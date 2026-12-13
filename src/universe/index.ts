@@ -1,0 +1,1 @@
+export { solarSystem } from './sol'
