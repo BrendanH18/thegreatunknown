@@ -1,0 +1,37 @@
+import { expect, test } from '@playwright/test'
+
+const dev = 'http://127.0.0.1:5173'
+
+for (const [name, url] of [['dev', dev], ['preview', '/']] as const) {
+  test(`${name} isolates the document and module response`, async ({ request }) => {
+    const document = await request.get(url)
+    expect(document.status()).toBe(200)
+    const html = await document.text()
+    const script = html.match(/<script type="module"[^>]*src="([^"]+)"/g)?.at(-1)
+    const src = script?.match(/src="([^"]+)"/)?.[1]
+    if (!src) throw new Error('Missing module entry')
+    const module = await request.get(new URL(src, document.url()).href)
+    expect(module.status()).toBe(200)
+    expect(module.headers()['content-type']).toContain('javascript')
+    for (const response of [document, module]) {
+      expect(response.headers()['cross-origin-opener-policy']).toBe('same-origin')
+      expect(response.headers()['cross-origin-embedder-policy']).toBe('require-corp')
+    }
+  })
+}
+
+test('only preview accepts the Boat host and refuses lookalikes', async ({ request }) => {
+  const host = 'box-node-0000000000000000-4173.on.boat.dev'
+  const headers = { host }
+  expect((await request.get('/', { headers })).status()).toBe(200)
+  expect((await request.get(dev, { headers })).status()).toBe(403)
+  for (const invalid of [host + '.example.org', 'noton.boat.dev', 'example.org']) {
+    expect((await request.get('/', { headers: { host: invalid } })).status()).toBe(403)
+  }
+})
+
+test('preview serves no source, configuration, git metadata or dev endpoints', async ({ request }) => {
+  for (const path of ['/src/main.ts', '/package.json', '/.git/HEAD', '/@vite/client', '/@fs/etc/hosts']) {
+    expect((await request.get(path)).status(), path).toBe(404)
+  }
+})

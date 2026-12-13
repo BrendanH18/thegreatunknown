@@ -1,0 +1,4 @@
+saveExact: true
+strictPeerDependencies: true
+managePackageManagerVersions: false
+packageManagerStrictVersion: true

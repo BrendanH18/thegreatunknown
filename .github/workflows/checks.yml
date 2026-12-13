@@ -1,0 +1,31 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: boat
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Prepare pinned Node and pnpm
+        run: |
+          if ! command -v sfw >/dev/null; then
+            npm install -g sfw
+          fi
+          sfw npm install --prefix "$RUNNER_TEMP/qa" --ignore-scripts --no-audit --no-fund node-linux-x64@24.22.1 pnpm@10.34.5
+          echo "$RUNNER_TEMP/qa/node_modules/.bin" >> "$GITHUB_PATH"
+      - run: sfw pnpm install --frozen-lockfile
+      - run: pnpm run format:check
+      - run: pnpm run lint
+      - run: pnpm run test
+      - run: pnpm run build
+      - name: Install test browsers
+        run: sfw pnpm exec playwright install --with-deps chromium webkit chrome
+      - run: pnpm run test:e2e

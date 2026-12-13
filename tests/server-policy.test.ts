@@ -1,0 +1,38 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, test } from 'vitest'
+import { checkStaticBuild } from '../tools/server-policy'
+import config from '../vite.config'
+
+test('dev and preview isolate pages and only the static preview accepts Boat hosts', () => {
+  for (const server of [config.server, config.preview]) {
+    expect(server?.headers).toMatchObject({
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+    })
+  }
+  expect(config.server?.host).toBe('127.0.0.1')
+  expect(config.server?.allowedHosts).toBeUndefined()
+  expect(config.preview).toMatchObject({
+    host: '0.0.0.0',
+    port: 4173,
+    strictPort: true,
+    allowedHosts: ['.on.boat.dev'],
+    cors: false,
+  })
+})
+
+test('preview rejects symlinks at the root and inside the build', ({ onTestFinished }) => {
+  const root = mkdtempSync(join(tmpdir(), 'tgu-'))
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+  const dist = join(root, 'dist')
+  mkdirSync(join(dist, 'assets'), { recursive: true })
+  writeFileSync(join(dist, 'index.html'), '<title>Test</title>')
+  expect(() => checkStaticBuild(dist)).not.toThrow()
+  const link = join(root, 'link')
+  symlinkSync(dist, link)
+  expect(() => checkStaticBuild(link)).toThrow('static build directory')
+  symlinkSync(root, join(dist, 'assets', 'outside'))
+  expect(() => checkStaticBuild(dist)).toThrow('Non-static entry')
+})

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>The Great Unknown</title>
+    <style>
+      body {
+        margin: 0;
+        background: #070b11;
+        color: #f4f6f9;
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      #space {
+        display: block;
+        width: 100%;
+        height: 100dvh;
+      }
+      #hud {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      #startup {
+        max-width: 32rem;
+        margin: 10vh auto;
+        padding: 1.5rem;
+      }
+      h1 {
+        font-size: clamp(1.5rem, 5vw, 2rem);
+        font-weight: 500;
+      }
+      #status {
+        color: #bcc6d4;
+      }
+    </style>
+    <noscript>
+      <style>
+        #status {
+          display: none;
+        }
+      </style>
+    </noscript>
+  </head>
+  <body>
+    <canvas id="space" aria-label="Spaceflight view">
+      A browser with canvas support is required for the spaceflight view.
+    </canvas>
+    <main id="hud">
+      <section id="startup">
+        <h1>The Great Unknown</h1>
+        <p id="status" role="status">Loading The Great Unknown…</p>
+        <noscript>Enable JavaScript to load the spaceflight view.</noscript>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
