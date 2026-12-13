@@ -1,30 +1,40 @@
-# W3 Sol · M2 data candidate
+# W3 Sol · C103 revision 2
 
-Implementation `5ed6cad2cd0e91e9cb19bbe4194b77295c955aab` on the supplied
-A003 staging base. The verification log records the pushed head including
-this handoff. Only `solarSystem()` crosses the stream boundary. It returns
-fresh, validated records for the Sun, eight planets, Pluto, 23 moons and
-a massless belt. W4 owns SOIs and propagation. W2 owns belt tracers.
+Implementation `b3892663e94dab7086626909a669be16fb71086f` follows the
+reviewed candidate `35176eb`. Merged reviewed main for ancestry. Only
+`solarSystem()` crosses the stream boundary. It returns a fresh validated
+Sun, eight planets, Pluto, 23 moons and a massless main belt. W4 owns SOIs
+and propagation. W2 owns belt tracers.
+
+## C103 correction
+
+Instantaneous elements implied the wrong mean motion for fixed ellipses.
+All 32 orbits now retain J2000 position and velocity direction with speed
+fitted using individual parent plus child GM. The 21 synchronous moons
+follow mean PCK W. The other 11 orbits use SSD sidereal periods. Earth is
+365.256355 days and the Moon 27.32166171 days. Hyperion tumbles in reality.
+Its labelled 13-day roll is independent of its 21.276658-day orbit.
 
 ## Evidence
 
-- Boat bx_95c74j8b, 34 Sol tests and six existing tests passed, plus
-  format, lint, strict typechecking and Vite build. Vite warns about
-  the existing render chunk. Sol has no rendering or screenshot changes.
-- Earth 365.2543923 days, Moon 27.2846058 days with combined GM.
-  Eight independent Horizons position fixtures pass within 1 m per axis.
-  Greenwich differs by ~0.0013° from ITRF93. Pluto's flipped pole preserves
-  angular velocity and the IAU prime ray. W10 still needs the W1 integration test.
-- Ignored `artifacts/w3/sol/` has source, regeneration, physics, standalone
-  Vite library timing/size and head verification logs. The isolated library
-  was 7,470 bytes gzip in preflight. Production integration is pending.
-- Merge [provenance](../../../src/universe/data/PROVENANCE.md) into credits
-  before distribution. NASA/JPL, PDS/SETI, ESA and USNO/IERS public data
-  are outside Socket Firewall coverage. No project dependencies added.
+- Boat bx_95c74j8b. All 74 Sol tests passed. See ignored
+  `artifacts/w3/sol-r2/verify.log` for exact pushed SHA and full checks.
+  `regeneration.log` covers repeat generation and corrupted kernel copies.
+- `fit.log` compares original and fitted orbits. `locks.log` checks W1
+  rotation and W4 propagation at 256 phases per synchronous moon. Worst
+  reference position residual <9 mm, relative period error <3 × 10⁻⁸.
+  Mean spin slip <10⁻⁹ °/year. At equivalent phases ~100 years apart
+  longitude differs by <2 × 10⁻⁸ °. These measure model consistency.
+- Seven Horizons site rays include Greenwich and flipped Pluto/Charon.
+  No visual changes. Existing renderer chunk size warning remains.
+- [Sources, units and approximations](../../../src/universe/data/PROVENANCE.md)
+  are linked in CREDITS.md. Public scientific references are outside
+  Socket Firewall package coverage. No dependencies added.
 
 ## Limits
 
-Primary centres follow system barycentres. The Moon retains J2000 position
-with a +3.56 m/s speed adjustment for mean orbital size. Fixed Kepler orbits
-and spin rates drift apart. Hyperion uses a labelled illustrative roll.
+The largest speed change is −25.07 m/s for Mimas. The largest fractional
+change is +0.4151% for the Moon. Fixed planes and apsides omit perturbations,
+and primary centres follow system barycentres. Optical libration remains
+(~13° peak to peak for the Moon). Physical libration is frozen at J2000.
 Some temperatures, thin gas profiles, cutoffs and colours are estimates.
