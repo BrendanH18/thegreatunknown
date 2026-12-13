@@ -140,12 +140,36 @@ async function check(browser, name, backend, viewport, deviceScaleFactor) {
       window.loss.loseContext()
     })
     await page.getByText('Graphics interrupted.', { exact: false }).waitFor()
+    await lostSurface(page, 'chrome-interrupted')
     await page.evaluate(() => window.loss.restoreContext())
     await ready()
     await capture(page, name + '-recovered')
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+      window.loss.loseContext()
+    })
+    await page.locator('#space').waitFor({ state: 'hidden' })
+    await page.evaluate(() =>
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+    )
+    await page.getByText('Graphics interrupted.', { exact: false }).waitFor()
+    await lostSurface(page, 'chrome-suspended-loss')
+    await page.evaluate(() => window.loss.restoreContext())
+    await ready()
+    await capture(page, name + '-resumed')
   }
   assert.deepEqual(errors, [])
   await page.close()
+}
+
+async function lostSurface(page, name) {
+  assert.equal(await page.locator('#space').isVisible(), false)
+  assert.equal(await page.locator('#status').isVisible(), true)
+  assert.equal(
+    await page.locator('body').evaluate((e) => getComputedStyle(e).backgroundColor),
+    'rgb(7, 11, 17)',
+  )
+  await page.screenshot({ path: output + '/' + name + '.png' })
 }
 
 async function unsupported(browser) {
@@ -161,7 +185,7 @@ async function unsupported(browser) {
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(url)
   await page.getByText('Unable to start graphics.', { exact: false }).waitFor()
-  await page.screenshot({ path: output + '/unsupported.png' })
+  await lostSurface(page, 'unsupported')
   assert.deepEqual(errors, [])
   await page.close()
 }

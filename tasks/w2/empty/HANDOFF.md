@@ -44,3 +44,9 @@ Recheck the r187 internal RAF stop, partial backend cleanup and GL
 framebuffer workaround on Three upgrades. The probe counts API calls,
 without measuring driver memory, native GPU time or real Safari performance.
 Hosted HTTPS and native devices remain separate integration checks.
+
+F002 round one found light text on a white Chrome error surface. The
+integration revision hides the broken graphics surface, retains its size,
+listens during back-forward cache suspension and distinguishes a module
+download error. The probe captures both interruption cases before restoration.
+Keep these checks when wiring up the simulation.
