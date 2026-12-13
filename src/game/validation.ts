@@ -1,0 +1,139 @@
+import type { Journal, Save, Star, Upgrade, Vec3 } from '../core/contracts'
+
+export const items = ['engine', 'scanner', 'shield', 'jump'] as const
+export const dataAward = (id: string) => (id === 'moon' ? 6 : 4)
+export const nameKey = (name: string) => name.toUpperCase().normalize('NFC')
+export function price(item: Upgrade, level: number) {
+  const materials = item === 'scanner' ? 0 : item === 'shield' ? 2 : 1
+  const science = item === 'engine' ? 3 : item === 'shield' ? 1 : 2
+  return { resources: materials * level, data: science * level }
+}
+
+export function validName(name: string) {
+  return (
+    typeof name === 'string' &&
+    name === name.trim().normalize('NFC') &&
+    /^[\p{L}\p{N} '.-]{1,48}$/u.test(name)
+  )
+}
+
+export function validId(id: string) {
+  return (
+    typeof id === 'string' &&
+    /^[a-zA-Z0-9_:+.,/-]{1,256}$/.test(id) &&
+    /[a-zA-Z0-9]/.test(id) &&
+    !id.startsWith('local/') &&
+    id !== 'galaxy'
+  )
+}
+
+const finite = Number.isFinite
+const positive = (n: number) => finite(n) && n > 0
+const unit = (n: number) => finite(n) && n >= 0 && n <= 1
+const vector = (v: Vec3) => finite(v?.x) && finite(v.y) && finite(v.z)
+const label = (s: string) => typeof s === 'string' && s.length <= 512 && !!s.trim()
+const record = (value: object, size: number) =>
+  !!value && Object.getPrototypeOf(value) === Object.prototype && Object.keys(value).length === size
+
+export function validStar(s: Star) {
+  return (
+    record(s, 7) &&
+    validId(s.id) &&
+    label(s.name) &&
+    record(s.position, 3) &&
+    vector(s.position) &&
+    label(s.spectralClass) &&
+    finite(s.absoluteMagnitude) &&
+    positive(s.mass) &&
+    positive(s.temperature)
+  )
+}
+
+function check(ok: boolean) {
+  if (!ok) throw new RangeError('Invalid flight or survey record')
+}
+
+function dense(list: readonly unknown[]) {
+  check(Array.isArray(list) && Object.keys(list).length === list.length)
+}
+
+function ids(list: readonly string[]) {
+  dense(list)
+  const set = new Set(list)
+  check(set.size === list.length)
+  for (const id of set) check(validId(id))
+  return set
+}
+
+export function validateJournal(j: Journal, time = Infinity) {
+  check(record(j, 10) && ['sol', 'unknown', 'sandbox'].includes(j.mode))
+  check(Number.isInteger(j.seed) && j.seed >= 0 && j.seed <= 0xffffffff && label(j.objective))
+  check(
+    record(j.upgrades, 4) &&
+      finite(j.cooldown) &&
+      j.cooldown >= 0 &&
+      j.cooldown <= (j.mode === 'sandbox' ? 20 : j.upgrades.jump ? 60 : 0),
+  )
+  ids(j.visited)
+  const sampled = ids(j.sampled)
+  const found = new Set<string>()
+  const names = new Set<string>()
+  let data = 0,
+    resources = 2 * sampled.size
+  dense(j.discoveries)
+  let last = -Infinity
+  for (const d of j.discoveries) {
+    check(record(d, 4) && validId(d.bodyId) && !found.has(d.bodyId) && d.first === true)
+    check(finite(d.time) && d.time >= last && d.time <= time)
+    check(validName(d.name) && !names.has(nameKey(d.name)))
+    found.add(d.bodyId)
+    names.add(nameKey(d.name))
+    data += dataAward(d.bodyId)
+    last = d.time
+  }
+  for (const id of sampled) check(found.has(id))
+  for (const key of items) {
+    const n = j.upgrades[key]
+    check(Number.isInteger(n) && n >= 0 && n <= 3)
+    if (j.mode === 'sandbox') check(n === 3)
+    else {
+      const spent = price(key, (n * (n + 1)) / 2)
+      resources -= spent.resources
+      data -= spent.data
+    }
+  }
+  check(resources >= 0 && resources === j.resources && data >= 0 && data === j.data)
+}
+
+export function validateSave(s: Save) {
+  if (s?.version !== 1 || s.generatorVersion !== 1) throw new Error('Incompatible save version')
+  check(record(s, 8) && finite(s.time) && validStar(s.system))
+  check(s.targetId === null || validId(s.targetId))
+  validateJournal(s.journal, s.time)
+  const p = s.ship
+  check(record(p, 12) && validId(p.frameId) && positive(p.dryMass) && finite(p.fuel) && p.fuel >= 0)
+  check(unit(p.heat) && unit(p.integrity) && finite(p.deltaV) && p.deltaV >= 0)
+  check(
+    typeof p.landed === 'boolean' &&
+      ['manual', 'damp', 'prograde', 'retrograde', 'target', 'pilot'].includes(p.hold),
+  )
+  const vectors = [p.position, p.velocity, p.angularVelocity, s.system.position]
+  check(new Set(vectors).size === vectors.length)
+  for (const v of vectors) check(record(v, 3) && vector(v))
+  const q = p.attitude
+  check(
+    record(q, 4) &&
+      finite(q.x) &&
+      finite(q.y) &&
+      finite(q.z) &&
+      finite(q.w) &&
+      Math.abs(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w - 1) < 1e-6,
+  )
+  dense(s.nodes)
+  let previous = -Infinity
+  for (const n of s.nodes) {
+    check(record(n, 4) && finite(n.time) && n.time >= s.time && n.time > previous)
+    check(finite(n.prograde) && finite(n.normal) && finite(n.radial))
+    previous = n.time
+  }
+}
