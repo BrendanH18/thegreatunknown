@@ -1,0 +1,99 @@
+import { expect, test, vi } from 'vitest'
+import { Group, Mesh, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
+import type { Body, Vec3 } from '../core/contracts'
+import { altitudes, radius, sample } from './precision/route'
+import { createViewport } from './viewport'
+
+function setup() {
+  const camera = new PerspectiveCamera()
+  const scene = new Scene()
+  const factory = vi.fn((body: Body) => {
+    const root = new Group()
+    root.name = body.id
+    const eye = new Vector3()
+    const light = new Vector3()
+    const update = vi.fn((p: Readonly<Vec3>, s: Readonly<Vec3>, time: number) => {
+      eye.copy(p)
+      light.copy(s)
+      return time
+    })
+    return { root, eye, light, update, stats: () => ({}), dispose: vi.fn() }
+  })
+  const view = createViewport(scene, camera, factory)
+  function draw(h: number, height = 540) {
+    const { session, pose } = sample(h)
+    view.update(session, pose, height)
+  }
+  return { scene, camera, factory, view, draw }
+}
+
+test('delivers unscaled inverse-spun camera and lighting at presentation time', () => {
+  const { camera, factory, view } = setup()
+  const { session, pose } = sample(10)
+  const { flight } = session
+  const [sun, earth] = flight.sources
+  const body = { ...earth!.body, spinRate: Math.PI / 84 }
+  const sources = [sun!, { ...earth!, body }]
+  view.update({ ...session, flight: { ...flight, sources } }, { ...pose, fov: 49 }, 540)
+  const visual = factory.mock.results[0]!.value
+  expect(visual.root.name).toBe('earth')
+  expect(visual.eye.distanceTo(new Vector3(0, -1, Math.sqrt((radius + 10) ** 2 - 1)))).toBeLessThan(
+    1e-8,
+  )
+  expect(visual.light.distanceTo(new Vector3(0, -0.8, 0.6))).toBeLessThan(1e-14)
+  expect(visual.update).toHaveReturnedWith(42)
+  expect(camera.fov).toBe(49)
+  expect(camera.position.length()).toBe(0)
+  expect(camera.quaternion.toArray()).toEqual([0, pose.attitude.y, 0, pose.attitude.w])
+  view.dispose()
+})
+
+test('rebases at one km and on frame changes, preserving a neighbouring metre-scale object', () => {
+  const { scene, view, draw, factory } = setup()
+  draw(10)
+  draw(1000)
+  expect(view.stats().rebases).toBe(1)
+  draw(1006)
+  expect(view.stats().rebases).toBe(2)
+  const { session, pose } = sample(1006)
+  view.update(session, { ...pose, frame: { ...pose.frame, id: 'local/earth/1' } }, 540)
+  expect(view.stats().rebases).toBe(3)
+  const plate = scene.getObjectByName('plate')!
+  const expected = new Vector3(-3.72, -0.9, -2.21)
+  for (const h of [...altitudes, ...altitudes.toReversed()]) {
+    draw(h)
+    expect(plate.position.distanceTo(expected)).toBeLessThan(h < 3e8 ? 1e-7 : 0.00005)
+  }
+  expect(factory).toHaveBeenCalledTimes(2)
+  view.dispose()
+  expect(scene.children).toHaveLength(0)
+  for (const result of factory.mock.results) expect(result.value.dispose).toHaveBeenCalledOnce()
+})
+
+test('continuously covers the sphere before retiring detail and releases both LODs', () => {
+  const { scene, view, draw } = setup()
+  draw(4e8)
+  const earth = scene.getObjectByName('earth')!
+  const disc = scene.children.find(
+    (node) => node instanceof Mesh && node.position.length() < 1e9,
+  ) as Mesh
+  const release = vi.fn()
+  disc.geometry.addEventListener('dispose', release)
+  const material = Array.isArray(disc.material) ? disc.material[0]! : disc.material
+  material.addEventListener('dispose', release)
+  let previous = 0
+  for (let height = 800; height >= 210; height--) {
+    draw(4e8, height)
+    const alpha = disc.visible ? material.opacity : 0
+    expect(alpha).toBeGreaterThanOrEqual(previous)
+    expect(alpha - previous).toBeLessThan(0.004)
+    expect(earth.visible || alpha === 1).toBe(true)
+    previous = alpha
+  }
+  expect(earth.visible).toBe(false)
+  draw(4e8, 800)
+  expect(earth.visible).toBe(true)
+  expect(disc.visible).toBe(false)
+  view.dispose()
+  expect(release).toHaveBeenCalledTimes(2)
+})

@@ -6,13 +6,15 @@ import {
   WebGPUCoordinateSystem,
   WebGPURenderer,
 } from 'three/webgpu'
-import type { Renderer, WorldFactory } from '../core/contracts'
+import type { Belt, Random, Renderer, WorldFactory } from '../core/contracts'
+import { createViewport } from './viewport'
 
-// M0 has no bodies to pass to the optional factory.
 export const createRenderer: (
   canvas: HTMLCanvasElement,
   worlds?: WorldFactory<Object3D>,
-) => Promise<Renderer> = async (canvas) => {
+  // Reserved for the M2 instanced belt.
+  debris?: { belt: Belt; random: Random },
+) => Promise<Renderer> = async (canvas, worlds) => {
   const gpu = new WebGPURenderer({
     canvas,
     alpha: false,
@@ -20,7 +22,7 @@ export const createRenderer: (
     forceWebGL: !navigator.gpu,
   })
   gpu.toneMapping = ACESFilmicToneMapping
-  gpu.setClearColor(0x142442, 1)
+  gpu.setClearColor(worlds ? 0x080f1c : 0x142442, 1)
   try {
     await gpu.init()
   } catch (error) {
@@ -33,7 +35,8 @@ export const createRenderer: (
 
   const backend = gpu.coordinateSystem === WebGPUCoordinateSystem ? 'webgpu' : 'webgl2'
   const scene = new Scene()
-  const camera = new PerspectiveCamera()
+  const camera = new PerspectiveCamera(50, canvas.width / canvas.height, 0.02, 1e14)
+  const viewport = worlds && createViewport(scene, camera, worlds)
   if (backend === 'webgl2') {
     // r187 drops the ACES target's framebuffer cache without deleting the GL
     // framebuffer. Register before Three's texture teardown on resize/dispose.
@@ -55,11 +58,15 @@ export const createRenderer: (
   function dispose() {
     if (disposed) return
     disposed = true
-    if (backend === 'webgpu' && draws) {
-      const context = gpu.getContext() as GPUCanvasContext
-      context.unconfigure()
+    try {
+      viewport?.dispose()
+    } finally {
+      if (backend === 'webgpu' && draws) {
+        const context = gpu.getContext() as GPUCanvasContext
+        context.unconfigure()
+      }
+      void gpu.dispose().catch((error: unknown) => console.error('Renderer cleanup failed', error))
     }
-    void gpu.dispose().catch((error: unknown) => console.error('Renderer cleanup failed', error))
   }
 
   // Deliver loss after the current render unwinds. The root owns recovery.
@@ -68,9 +75,7 @@ export const createRenderer: (
     gpu.onError = () => resolve('Graphics backend error')
   })
 
-  function draw() {
-    if (disposed) return
-    const start = performance.now()
+  function submit(start: number) {
     try {
       gpu.render(scene, camera)
     } finally {
@@ -86,7 +91,12 @@ export const createRenderer: (
   return {
     backend,
     lost,
-    draw,
+    draw(session, pose) {
+      if (disposed) return
+      const start = performance.now()
+      viewport?.update(session, pose, canvas.height)
+      submit(start)
+    },
     resize(width, height, pixelRatio) {
       if (disposed || !Number.isFinite(width) || !Number.isFinite(height)) return
       if (width <= 0 || height <= 0) return
@@ -99,9 +109,16 @@ export const createRenderer: (
       gpu.setSize(w, h, false)
       camera.aspect = w / h
       camera.updateProjectionMatrix()
-      draw()
+      submit(performance.now())
     },
-    stats: () => ({ backend, draws, submitMs, width: canvas.width, height: canvas.height }),
+    stats: () => ({
+      backend,
+      draws,
+      submitMs,
+      width: canvas.width,
+      height: canvas.height,
+      ...viewport?.stats(),
+    }),
     dispose,
   }
 }
