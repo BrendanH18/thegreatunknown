@@ -96,7 +96,7 @@ apoapsis or period, or no target.
 | W7 | createProgression(mode: Mode, seed: number, saved?: Journal): Progression, createSaveStore(): SaveStore |
 | W8 | createHud(root: HTMLElement, dispatch: Dispatch): Hud |
 | W9 | createAudio(random: Random): CockpitAudio |
-| W10 | mountDeviceTest: MountDeviceTest. Test public exports and browser controls. Only the opt-in self-test uses a lazy production diagnostics module. |
+| W10 | mountDeviceTest: MountDeviceTest&lt;HTMLElement&gt;. Test public exports and browser controls. Only the opt-in self-test uses a lazy production diagnostics module. |
 
 ## Jobs, data and trust
 
@@ -157,7 +157,7 @@ There is no mutation interface for the starting state.
 ### A003 · Diagnostic counters
 
 The exact adapter in src/core/contracts/measurement.ts refines Stats. W10
-exports mountDeviceTest: MountDeviceTest from src/diagnostics/index.ts.
+exports mountDeviceTest: MountDeviceTest<HTMLElement> from src/diagnostics/index.ts.
 The root takes one cold navigation reading before importing diagnostics.
 Set cold=false if response timing data is incomplete, a resource came from
 cache, the page resumed, or the tab was hidden. Use -1 for unavailable

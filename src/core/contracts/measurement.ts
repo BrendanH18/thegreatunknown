@@ -43,4 +43,4 @@ export interface DeviceTest {
   dispose(): void
 }
 
-export type MountDeviceTest = (root: HTMLElement, adapter: DeviceAdapter) => DeviceTest
+export type MountDeviceTest<Root> = (root: Root, adapter: DeviceAdapter) => DeviceTest
