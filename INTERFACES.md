@@ -27,7 +27,7 @@ dependencies. Use typed fixtures while implementations are in progress.
   Signed rad/s gives retrograde rotation with negative sign, zero for static.
   W2, W4 and the root use this same function for rendering and surface state.
 - Frame axes remain inertially parallel. W4 owns one stable ephemeris tree
-  per system and a second identical tree for presentation. Each owns a
+  per system, a second for presentation and a third for prediction. Each owns a
   zero root 'galaxy', stellar offset from Sol, planets and moons. Each
   GravitySource.frame.id equals body.id. Ephemeris.frame resolves only in
   that tree. Dispose on system change. The ship and path points use body IDs.
@@ -267,8 +267,13 @@ a single massive collision object. W10 verifies the Earth Greenwich ray
 at J2000 and a flipped-pole orientation against independent reference data.
 Validate a belt's parentId against bodies before accepting the system and
 reject unknown parents. Prepare the new belt's renderer on the replacement
-canvas before committing a jump. Swap canvases and dispose the old renderer
-only on acceptance. A failed preparation leaves the prior flight intact.
+canvas before committing a jump. Guard the preparation with a generation ID.
+On failure, rejection or supersession, release the temporary renderer, jobs,
+canvas, handlers and all system resources even after an asynchronous return.
+Leave the old flight and controls intact. On acceptance detach old listeners,
+dispose Input, clear all held controls, swap canvases, attach resize and loss
+handlers and createInput with the current settings. Restore focus to the
+new canvas. Dispose the old renderer and system only after a successful swap.
 Implementation reviews check for mutable aliasing of borrowed records.
 
 A003 freezes inputs for W6 pilot (excluding node execution and autopilot),
@@ -311,16 +316,26 @@ active force. Only the root owns planned burn timing.
 
 ## A006 · Navigation and presentation
 
-W4 exports createEphemeris from src/physics/ephemeris.ts for the precision
-route and via the index with createOrbitStepper for normal play. The latter
+The lead may import W4 createEphemeris from src/physics/ephemeris.ts for the
+M1 10 m to 1 AU return test. Normal play uses the W4 index for createEphemeris
+and createOrbitStepper. The latter
 returns the OrbitStepper subset of Dynamics. Its presentation tree is never
 used for prediction. Keep createDynamics for the full predictor. Before
 that arrives, trajectory stays null and the burn planner stays unavailable.
 
-- Use a body-centred non-rotating accelerating frame. Subtract the acceleration
-  of the parent origin for each perturber. Apply a direct point-mass attraction
-  only for the primary. Ship mass never changes the analytic body orbits.
-  Maintain a pure two-body numerical oracle with a single central body.
+- Use a non-rotating frame centred on primary p. With ship position r and
+  body positions r_k relative to p at the same trial epoch, gravity is
+  `−μ_p r/|r|³ + Σ_k μ_k [(r_k − r)/|r_k − r|³ − r_k/|r_k|³]`.
+  Include every other massive body once, in system order. Use the simulation
+  ephemerides, including the indirect term even for moons with no modelled
+  reflex motion. Resolve position and velocity continuously at frame changes.
+  The acceleration need not be continuous because our prescribed conics
+  omit perturbations on the bodies. This limitation is visible in flight
+  model notes. Test energy on a single-primary numerical oracle.
+- When propulsion has a finite cutoffSeconds inside a trial, split force
+  integration there. Use one-sided acceleration limits, or interior stages.
+  Do not give a last-stage value at cutoff weight over the powered interval.
+  An omitted cutoff means a continuous profile. Only Pilot.commit debits fuel.
 - Set allowRails only while coasting at warp ≥1,000. A true value permits
   but never forces analytic motion. Keep numeric force evaluation for thrust,
   atmospheric flight and near encounters. With allowRails=false, always use
@@ -350,10 +365,11 @@ that arrives, trajectory stays null and the burn planner stays unavailable.
 
 The adapter accepts DeviceAction only. The root also checks at runtime and
 discards new, load, save and jump actions from every source in the test.
+Explain blocked actions to the owner during the manual flight.
 Settings changes never escape this in-memory flight. Reject any pending
 begin with AbortError when end is called. During native manual testing use
-phase=measure and routeComplete=false until owner confirmation, which the
-diagnostic interface records separately. Native results cannot replace
+phase=measure and routeComplete=false throughout. W10 records the owner
+confirmation separately. Native results cannot replace
 scripted ones. On all other runs use a 60 Hz simulation tick schedule.
 Reject dropped ticks during an automated run. Keep increasing frame indices
 for the entire pass even if two frames bracket the same tick. Count a
@@ -364,3 +380,7 @@ The heap route runs High at 2560×1440. Repeated scans complete as ordinary
 requests with no duplicate reward, or are rejected by gameplay as already
 recorded. Do not clear the journal to induce a new reward. The root supplies
 the same inputs each loop. An interrupted or incomplete workload cannot pass.
+Use Stats keys tickIndex (0 at the first warmup frame) and droppedSeconds
+(per pass), including on catch-up frames. All automated replay inputs use
+60 Hz fixed wall ticks, with 1× warp throughout version 1. Begin the J2000
+orbit over the illuminated hemisphere, 400 km above Earth.

@@ -17,3 +17,5 @@ reviewed change so that recording a verdict cannot alter the approved tree.
 | F002 | feat/w2/empty | APPROVE | 2 | 116e835. Chrome loss and suspension now legible. Three software render paths clean. Repeat context-loss paths in CI. |
 | A003 | feat/ops/flight-boundaries | APPROVE | 2 | 08c3ecd. Closed bindings, relative commands, replay phases, terrain level samples and worker paths verified. |
 | A004 | feat/ops/preview-notices | APPROVE | 2 | 0e1c1e0. Visible UTF-8 license copies exact in dev and preview with and without scripts. F011 must check public bytes. |
+| A005 | feat/ops/galaxy-cards | APPROVE | 1 | 2e94863 relative to 35176eb. Reviewed the cards only. Check all dependencies before integration. |
+| A006 | feat/ops/navigation | REQUEST_CHANGES | 1 | 46d396e. Define differential tidal acceleration and cleanup for rejected and accepted jump preparations. |

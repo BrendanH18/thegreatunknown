@@ -95,3 +95,12 @@
 - Warm shaders and textures before first interactive flight and measure
   that cost from navigation, including the first uploaded images. The first
   W5 capture demonstrates that the cost is significant on software graphics.
+
+### A006 revision
+
+- Apply direct and indirect gravity for every other massive body in stable
+  system order. Keep accelerations physically explicit and test state
+  continuity at SOI switches. Fixed conics omit real third-body tides.
+- Add a trial fuel cutoff for integration across the last partial thrust
+  interval. A continuous test force can omit it. Dispose unused jump-time
+  graphics immediately. Rebind all input when replacing a canvas.

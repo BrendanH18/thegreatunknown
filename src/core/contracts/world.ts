@@ -159,6 +159,7 @@ export interface Trajectory {
 
 /** A numerical step without the map's patched-conic approximation. */
 export interface OrbitStepper extends Ephemeris, Subsystem {
+  /** The integrator never stamps this independent presentation tree. */
   readonly presentation: Ephemeris
   /** Mutates position and velocity only. Accepted time and frame are in result. */
   advance(
@@ -189,6 +190,8 @@ export interface Ephemeris {
 /** Read-only trial force evaluator. May be sampled repeatedly or out of order. */
 export interface Propulsion {
   readonly active: boolean
+  /** Elapsed seconds to fuel exhaustion. Omit for a continuous profile. */
+  readonly cutoffSeconds?: number
   accelerationAt(elapsed: number, out: Vec3): void
 }
 
