@@ -26,3 +26,19 @@ reviewed change so that recording a verdict cannot alter the approved tree.
 | F012 | feat/ops/ci-graphics | APPROVE | 1 | ff5ad42. Positive and negative graphics, lifecycle, TLS and hosted evidence passed. |
 | M0 | main | APPROVE | 2 | Condition met by fast-forward to ff5ad42. All six public files and four captures reproduced. Boat Actions green on this SHA. |
 | C310 | feat/w10/flight-host | APPROVE | 1 | 3025578. Restricted hosting and lifecycle tests. Retain visible credits and recheck the final flight assets before release. |
+| A005 | feat/ops/galaxy-cards | APPROVE | 1 | 2e94863 relative to 35176eb. Reviewed the cards only. Check all dependencies before integration. |
+| A006 | feat/ops/navigation | REQUEST_CHANGES | 1 | 46d396e. Define differential tidal acceleration and cleanup for rejected and accepted jump preparations. |
+| A006 | feat/ops/navigation | REQUEST_CHANGES | 2 | 850cbf0. Gravity equation and jump handling accepted. Specify the W6 cutoff producer and align the W4 card with the revised force and impulse rules. |
+| C104 | feat/w4/conics | APPROVE | 2 | ebe33e5. Independent numerical oracle, high-e velocity and last-stage limits reproduced. Allocation caveat remains. |
+| C204 | feat/w4/ephemeris | APPROVE | 1 | 5774aba. Atomic frame sampling, transforms and orientations verified, including the revised C104 solver in combination. |
+| A006 | feat/ops/navigation | APPROVE | 3 | c3f3c33. Cutoff timing and direct and indirect gravity specified. |
+| C101 | feat/w1/clock | APPROVE | 2 | e89cdc3. New domain-separated streams matched 487 independent reference cases and passed frame and clock probes. |
+| C201 | feat/w1/controls | REQUEST_CHANGES | 1 | 93fb135. Release held keys on Meta or context menu and fix edits to non-default remappings. |
+| C103 | feat/w3/sol | APPROVE | 2 | 0064c69. All 32 periods verified. Mean motion locks for 21 moons, with constant phase offsets. |
+| C102 | feat/w2/viewport | APPROVE | 1 | 5822a32. Independent 10 m to 1 AU sweep repeated twice. Hidden detail lifetime remains open. |
+| C106 | feat/w6/pilot | APPROVE | 1 | a862cfd. Accurate rocket equation and torque. Small hold corrections interfere with warp. |
+| C201 | feat/w1/controls | REQUEST_CHANGES | 2 | f0c40db. Reapplying ambiguous mappings reverts edits. |
+| M001 | feat/ops/m0-close | APPROVE | 1 | 9fe8ed8. M0 evidence matched the active release, logs and captures. Main now at this SHA. |
+| C107 | feat/w7/survey | APPROVE | 1 | 0b5ff32. Confirmed real IndexedDB, award boundaries and root-only ship effects. |
+| C109 | feat/w9/mix | APPROVE | 1 | 4c65070. Gesture-only activation, cabin isolation and measured vacuum silence. |
+| C201 | feat/w1/controls | APPROVE | 3 | 4a062e4. Stable replacement from defaults under 3,000 random layouts. Meta and menu releases pass. |

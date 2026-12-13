@@ -66,3 +66,5 @@ Historical events, 2026-12-13 UTC. Check current state and expiry via
 | tgu-review-3 | bx_64eyu8ap | Fable | feat/ops/navigation | A005 and A006 after C103 |
 | tgu-perf | bx_qj4kxuaw | lead | feat/ops/ci-graphics | M0 rendering, lifecycle and loopback HTTPS checks |
 | tgu-integration | bx_vxakbg6e | lead | main | M0 served, SHA-256 matched ff5ad42 in full acceptance review |
+| tgu-rollback-flight-core | bx_p6d8qwv5 | lead | pre-I110 | forked from tgu-integration before combining branches, exact stop requested 23:00 UTC |
+| tgu-perf | bx_qj4kxuaw | lead | feat/ops/foundation | combined probes on private test tree |

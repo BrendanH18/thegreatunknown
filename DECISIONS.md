@@ -111,3 +111,11 @@ W6 owns the constitutive demand and tells W4 the exact depletion time.
 Positive infinity denotes no finite cutoff without deleting a hot-path
 property. At exhaustion the force is already zero. The final powered
 quadrature stage must approach that time from the left.
+
+## I110 · Combine the approved orbital foundations first
+
+Keep M0's production entry, public directory, workflow and host together
+while integrating the independent libraries. Retain the previous host
+snapshot for rollback. Preserve the more recent M0 review and operations
+records where A006 shares older versions. Only the later flight release
+will activate gameplay, its new inventory and the local device lab.

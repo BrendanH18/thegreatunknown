@@ -160,3 +160,17 @@ browser counters. The interrupted image comes from the lifecycle probe.
 No measurements of sustained play, Apple hardware or native Safari yet.
 The next acceptance gate is the M1 precision flight. Connect the same
 flight to a temporary device test with an explicit local export.
+
+## 2026-12-13 · 23:01 UTC · First integration of approved flight components
+
+The M0 public preview still serves the accepted empty scene. The main
+workflow on the M0 evidence commit 9fe8ed8 passed on the
+[Boat runner](https://github.com/BrendanH18/thegreatunknown/actions/runs/49168521121/job/151253606018).
+The preflight integration combines reviewed core timing, input, frame
+transforms, the precision viewport, Sol, conics, pilot, survey and sound.
+The browser entry, workflow, public files and production server stay at M0.
+
+The separate flight candidate has reached lunar orbit in a controlled-clock
+WebKit trial. This is preliminary evidence from a private integration.
+The player-facing build still needs the boundary, orbit chart and release
+checks before publication. Keep M1–M8 and native performance open.
