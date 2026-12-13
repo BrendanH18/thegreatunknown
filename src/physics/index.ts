@@ -33,10 +33,9 @@ function excess(x: number, open: boolean): number {
 // and convex. The linear and cubic limits give a close seed even when
 // |1-e| is one ulp. Switch to logarithmic growth for distant hyperbolas.
 function anomaly(mean: number, e: number, gap: number): number {
-  if (mean === 0 || e === 0) return mean
+  if (e === 0) return mean
   const m = Math.abs(mean)
   const open = e > 1
-  if (!open && m === Math.PI) return mean
   let x = Math.min(m / gap, Math.PI)
   if (open && m >= e) x = Math.asinh(m / e)
   else if (e > 0.5) x = Math.min(x, Math.cbrt((6 * m) / e))
@@ -45,9 +44,9 @@ function anomaly(mean: number, e: number, gap: number): number {
     const residual = gap * x + e * excess(x, open) - m
     const half = open ? Math.sinh(x / 2) : Math.sin(x / 2)
     const step = residual / (gap + e * (2 * half * half))
-    if (Math.abs(step) <= 4 * Number.EPSILON * x) return mean < 0 ? -x : x
     // A tangent taken below the root can overshoot the elliptic domain.
     x = open ? x - step : Math.min(Math.PI, x - step)
+    if (Math.abs(step) <= 4 * Number.EPSILON * x) return mean < 0 ? -x : x
   }
   throw new RangeError('Kepler solve exceeded double precision domain')
 }
@@ -79,15 +78,21 @@ export function propagate(orbit: Elements, mu: number, time: number, out: State)
   // w = sqrt(2/|1-e|) sin(E/2) or its sinh counterpart. Both tend to
   // Barker's D at fixed time from periapsis. This avoids cos(E)-e and
   // 1-e cos(E) cancellation in the Cartesian conversion too.
-  let w: number
-  let c: number
+  let u: number // w²
+  let s: number // sin(E)/sqrt(1-e) or sinh(H)/sqrt(e-1)
   if (e === 1) {
     const rate = speed / Math.SQRT2 / q
     const b = orbit.meanAnomaly + dt * rate
     if (!positive(rate) || !Number.isFinite(b)) throw new RangeError('Invalid Barker time')
     // For huge times the linear term is below one ulp and 1.5 b can overflow.
-    w = Math.abs(b) > 1e25 ? Math.cbrt(3) * Math.cbrt(b) : 2 * Math.sinh(Math.asinh(1.5 * b) / 3)
-    c = 1
+    const d =
+      Math.abs(b) < 1e-9
+        ? b
+        : Math.abs(b) > 1e25
+          ? Math.cbrt(3) * Math.cbrt(b)
+          : 2 * Math.sinh(Math.asinh(1.5 * b) / 3)
+    u = d * d
+    s = Math.SQRT2 * d
   } else {
     const gap = Math.abs(e - 1)
     const a = q / gap
@@ -98,13 +103,47 @@ export function propagate(orbit: Elements, mu: number, time: number, out: State)
         ? centered(centered(orbit.meanAnomaly, turn) + centered(dt, turn / n) * n, turn)
         : orbit.meanAnomaly + dt * n
     if (!Number.isFinite(mean)) throw new RangeError('Mean anomaly out of range')
-    const half = anomaly(mean, e, gap) / 2
-    w = Math.sqrt(2 / gap) * (e < 1 ? Math.sin(half) : Math.sinh(half))
-    c = e > 1 ? Math.cosh(half) : Math.abs(half) === Math.PI / 2 ? 0 : Math.cos(half)
+    const m = Math.abs(mean)
+    if (m < 1e-40) {
+      // Even at the minimum gap (2^-53), the cubic correction relative
+      // to the linear root is below 1e-30. Avoid Newton oscillating by
+      // one subnormal ulp and avoid halving the smallest anomaly.
+      s = mean / gap / Math.sqrt(gap)
+      u = 0.5 * s * s
+    } else if (e < 1 && m >= Math.PI / 2) {
+      // Near apoapsis a small error in E can dominate the very low speed of
+      // a long ellipse. Solve directly for d = π - |E|, with derivative >= 1
+      // on this quadrant. Respect Math.PI as the exact half-turn convention.
+      // The low part of π restores the bits lost in the subtraction.
+      const distance = m === Math.PI ? 0 : Math.PI - m + 1.2246467991473532e-16
+      let d = distance / (1 + e)
+      for (let i = 0; i < 12; i++) {
+        const step = (d + e * Math.sin(d) - distance) / (1 + e * Math.cos(d))
+        d -= step
+        if (Math.abs(step) <= 4 * Number.EPSILON * d) break
+        if (i === 11) throw new RangeError('Apoapsis solve exceeded double precision domain')
+      }
+      u = (1 + Math.cos(d)) / gap
+      s = (Math.sign(mean) * Math.sin(d)) / Math.sqrt(gap)
+    } else {
+      const angle = anomaly(mean, e, gap)
+      if (e > 1 && m >= e) {
+        // Recover sinh H from Kepler's equation. Exponentiating a rounded
+        // H amplifies its absolute error at large distances.
+        const sinh = mean / e + angle / e
+        const abs = Math.abs(sinh)
+        // cosh H and |sinh H| agree to a relative 5e-17 beyond 1e8.
+        const cosh = abs > 1e8 ? abs : Math.sqrt(1 + sinh * sinh)
+        u = (cosh - 1) / gap
+        s = sinh / Math.sqrt(gap)
+      } else {
+        const half = angle / 2
+        const w = Math.sqrt(2 / gap) * (e < 1 ? Math.sin(half) : Math.sinh(half))
+        u = w * w
+        s = Math.SQRT2 * w * (e > 1 ? Math.cosh(half) : Math.cos(half))
+      }
+    }
   }
-
-  const u = w * w
-  const s = Math.SQRT2 * w * c
   const radialFactor = 1 + e * u
   const scale = speed / radialFactor
   const x = q * (1 - u)
@@ -145,6 +184,8 @@ export function propagate(orbit: Elements, mu: number, time: number, out: State)
  * Osculating radii (m), period (s) and specific energy (J/kg) for a
  * finite, non-radial relative state and positive combined GM. Roundoff
  * within eight epsilons of escape energy is classified as parabolic.
+ * Test period !== null for a bound orbit and use the energy sign for
+ * escape type. Eccentricity alone can round to one on either side.
  */
 export function describe(state: State, mu: number, out: Orbit): void {
   const { position: r, velocity: v } = state
