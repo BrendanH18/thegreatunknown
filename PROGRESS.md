@@ -31,3 +31,10 @@ The hosted device test is the owner's chosen path for Apple evidence.
 A001 and A002 revised. The device protocol fixes thresholds, invalidation
 and local export. W2 empty scene is separate from M1. Raw timing and
 fallback screenshots from W10 are in artifacts/w10/tooling/.
+
+### 20:10 UTC · Architecture approval
+
+Fable approved A001 round two. Remote main and review/A001 match b4d175f.
+Integration reproduced all five browser readbacks. W1 and W4 are preparing
+foundation work. A002 round two needs repeatable workloads and refresh
+handling. No unreviewed cards or application code have entered main.
