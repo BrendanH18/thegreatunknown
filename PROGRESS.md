@@ -47,3 +47,12 @@ and WebKit. Recovered Chrome from forced context loss. Screenshots inspected
 in artifacts/w2/empty/. All timings are Linux software graphics. The A001
 integration snapshot has a stopped rollback fork. A003 will combine the
 work when the predecessor approvals are in hand. No M0 sign-off yet.
+
+### 20:15 UTC · Combined branch
+
+A003 at 1dbfb78 passed six unit tests, ten HTTP/browser checks and the W2
+graphics probe. The first compile caught HTMLElement leaking into workers.
+The UI mount now has a generic root type. Native devices and the public
+URL remain pending. W3 is preparing Sol, W5 the first Earth material and
+W10 a server isolated from all repository credentials. Reviewed branches
+only will enter main.

@@ -12,8 +12,10 @@ source, license, modifications and attribution before distribution.
 
 ## Software
 
-- [Three.js 0.187.0](https://github.com/mrdoob/three.js), MIT. Graphics runtime.
-- [Rapier 3D compat 0.21.0](https://github.com/dimforge/rapier.js), Apache-2.0.
+- [Three.js 0.187.0](https://github.com/mrdoob/three.js), [MIT](public/licenses/three.txt).
+  Copyright © 2010–2026 three.js authors. Graphics runtime.
+- [Rapier 3D compat 0.21.0](https://github.com/dimforge/rapier.js),
+  [Apache-2.0](public/licenses/rapier.txt).
   Local contacts. Load separately from the initial flight scene.
 - Development tools include Vite, Vitest, ESLint, typescript-eslint, Prettier,
   @types/node, @types/three and pnpm (MIT), TypeScript and Playwright

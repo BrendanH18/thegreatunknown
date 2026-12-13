@@ -65,3 +65,9 @@
 - Carry sampled IDs in the journal. Prepare jump targets before committing
   cooldown and fuel in the same synchronous turn. Permit only reviewed
   interface increments, leaving detailed contact and autopilot work for M3.
+
+- Keep distributable runtime licenses in public/licenses. Copy files from
+  the exact pinned dependency installation on Boat and verify with cmp.
+- Run the publicly hosted static build as a separate OS identity with no
+  visibility into the home directory. Check the live site from another
+  Boat sandbox including response headers, workers and actual pixels.

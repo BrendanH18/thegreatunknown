@@ -25,3 +25,7 @@ Historical events, 2026-12-13 UTC. Check current state and expiry via
 | tgu-review-2 | bx_phavd88p | Fable | feat/ops/flight-cards | A002 R3 submitted |
 | tgu-perf | bx_qj4kxuaw | lead | feat/ops/flight-boundaries | A003 verification |
 | tgu-review-3 | bx_64eyu8ap | Fable | feat/ops/flight-boundaries | A003 |
+| tgu-run-w3 | bx_95c74j8b | W3 | feat/w3/sol | Sol dataset |
+| tgu-run-w5 | bx_5guar3sa | W5 | feat/w5/earth | opening Earth material |
+| tgu-run-w10 | bx_d89v6v74 | W10 | feat/w10/host | isolated service, replaces deleted bx_v75s3m35 |
+| tgu-perf | bx_qj4kxuaw | lead | feat/ops/preview-notices | A003 clean, staging notices |
