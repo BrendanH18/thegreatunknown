@@ -1,5 +1,6 @@
 """Regenerate Sol's J2000 numbers in Boat using only Python's standard library."""
-from math import atan2, cos, hypot, radians, sin, sqrt, tau
+from hashlib import sha256
+from math import atan2, cbrt, cos, hypot, radians, sin, sqrt, tau
 from pathlib import Path
 import json
 import os
@@ -16,6 +17,15 @@ groups = [
     "Saturn Mimas Enceladus Tethys Dione Rhea Titan Hyperion Iapetus Phoebe",
     "Uranus Ariel Umbriel Titania Oberon Miranda", "Neptune Triton", "Pluto Charon",
 ]
+# SSD Planetary Physical Parameters [B], sidereal periods in Julian years.
+years = [0.2408467, 0.61519726, 1.0000174, 1.8808476, 11.862615,
+         29.447498, 84.016846, 164.79132, 247.92065]
+# SSD Satellite Mean Elements P (days) for the two asynchronous satellites.
+free_periods = {607: 21.276658, 609: 550.303910}
+checksums = {
+    "gm_de440.tpc": "924ddf4fb9ead9fe8a1aa55780bcabde40b09d00065d58226e24b68d8092f140",
+    "pck00011.tpc": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1",
+}
 
 
 def fetch(name, url):
@@ -24,12 +34,15 @@ def fetch(name, url):
         agent = f"thegreatunknown/1.0 ({os.environ['SSD_CONTACT']})"
         with urlopen(Request(url, headers={"User-Agent": agent}), timeout=60) as response:
             path.write_bytes(response.read())
-    return path.read_text()
+    data = path.read_bytes()
+    if name in checksums and sha256(data).hexdigest() != checksums[name]:
+        raise ValueError(f"Unexpected SHA-256 for {name}")
+    return data.decode()
 
 
 # Read numeric vectors in active NAIF text kernel sections only.
 kernel = {}
-for file in ["gm_de440.tpc", "pck00011.tpc"]:
+for file in checksums:
     for block in fetch(file, pck + file).split(r"\begindata")[1:]:
         for key, values in re.findall(r"(BODY\w+)\s*=\s*\(([^)]+)\)", block.split(r"\begintext")[0]):
             kernel[key] = [float(v.replace("D", "E")) for v in values.split()]
@@ -73,7 +86,11 @@ def orientation(body):
     return [x, y, z, atan2(z*v - y*t, u) % tau, rate]
 
 
-def orbit(target, center):
+def gm(code):
+    return kernel[f"BODY{code}_GM"][0]  # km³/s²
+
+
+def orbit(target, center, body, days):
     url = (f"https://ssd.jpl.nasa.gov/api/horizons.api?format=text&COMMAND={target}"
            f"&CENTER=500%40{center}&EPHEM_TYPE=ELEMENTS&TLIST=2451545.0"
            "&CSV_FORMAT=YES&REF_PLANE=ECLIPTIC&OUT_UNITS=KM-S")
@@ -85,36 +102,41 @@ def orbit(target, center):
     assert "Ecliptic of J2000.0" in data and "GEOMETRIC osculating" in data
     row = data.split("$$SOE")[1].split("$$EOE")[0].split(",")
     assert float(row[0]) == 2451545
-    e, q, inc, node, arg, mean, nu = [float(row[i]) for i in (2, 3, 4, 5, 6, 9, 10)]
-    inc, node, arg, mean, nu = map(radians, (inc, node, arg, mean, nu))
-    if target == 301:
-        # Fit mean a by scaling v² (vis-viva), preserving r and flight path angle.
-        a = 384400
-        r = q * (1 + e) / (1 + e*cos(nu))
-        scale = (2/r - 1/a) / (2/r - (1-e)/q)
-        # Eccentricity vector in radial and negative transverse directions.
-        c, s = scale*(1 + e*cos(nu)) - 1, scale*e*sin(nu)
-        e = hypot(c, s)
-        arg = (arg + nu - atan2(s, c)) % tau
-        anomaly = atan2(s*sqrt(1-e*e), e*e + c)
-        mean = (anomaly - e*sin(anomaly)) % tau
-        q = a * (1-e)
-    return [1000*q, e, inc, node, arg, mean]
+    e, q = float(row[2]), float(row[3])
+    inc, node, arg, nu = (radians(float(row[i])) for i in (4, 5, 6, 10))
+
+    # Keep position and flight path angle, fitting speed to the sidereal period.
+    # Horizons may use a different GM. Scale v²/GM, not just v².
+    mu = gm(center) + gm(body)
+    a = cbrt(mu * (days * 86400 / tau)**2)
+    r = q * (1 + e) / (1 + e*cos(nu))
+    scale = (2/r - 1/a) / (2/r - (1-e)/q)
+    assert scale > 0
+    # Reconstruct e cos(nu') and e sin(nu') from the scaled eccentricity vector.
+    c, s = scale*(1 + e*cos(nu)) - 1, scale*e*sin(nu)
+    e = hypot(c, s)
+    assert 0 < e < 1
+    arg = (arg + nu - atan2(s, c)) % tau
+    anomaly = atan2(s*sqrt(1-e*e), e*e + c)
+    mean = (anomaly - e*sin(anomaly)) % tau
+    return [1000*a*(1-e), e, inc, node, arg, mean]
 
 
 def record(name, parent, code, elements):
-    mu = kernel[f"BODY{code}_GM"][0] * 1e9
-    return [name, parent, mu, orientation(code), elements]
+    return [name, parent, gm(code) * 1e9, orientation(code), elements]
 
 
 rows = [record("Sun", None, 10, None)]
 for system, group in enumerate(groups, 1):
     planet, *moons = group.split()
     primary = system * 100 + 99
-    rows.append(record(planet, "sun", primary, orbit(system, 10)))
+    period = years[system - 1] * 365.25
+    rows.append(record(planet, "sun", primary, orbit(system, 10, primary, period)))
     for n, moon in enumerate(moons, 1):
         code = system * 100 + n
-        rows.append(record(moon, planet.lower(), code, orbit(code, primary)))
+        # A fixed spin model requires equal mean motion for synchronous moons.
+        period = free_periods.get(code) or 360 / abs(kernel[f"BODY{code}_PM"][1])
+        rows.append(record(moon, planet.lower(), code, orbit(code, primary, code, period)))
 
 with Path(__file__).with_name("j2000.ts").open("w") as out:
     print("// Generated by generate.py. See PROVENANCE.md for sources and assumptions.", file=out)

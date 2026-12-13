@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest'
-import type { Body, Elements } from '../core/contracts'
+import { bodyRotation } from '../core'
+import type { Body, State } from '../core/contracts'
+import { propagate } from '../physics'
+import { references } from './data/references'
 import { solarSystem } from './index'
 import { validateSol } from './solValidation'
 
@@ -25,6 +28,8 @@ it('returns independent snapshots in a stable, parent-first order', () => {
   }
   expect(bodies).toHaveLength(33)
   expect(bodies[0]).toMatchObject({ id: 'sun', parentId: null, orbit: null, kind: 'star' })
+  expect(find('sun').mu).toBe(1.3271244004127942e20)
+  expect(references.map(([id]) => id)).toEqual(bodies.slice(1).map((b) => b.id))
   for (const [parent, children] of Object.entries(families)) {
     const family = bodies.filter((b) => b.parentId === parent)
     expect(family.map((b) => b.id)).toEqual(children.split(' '))
@@ -80,23 +85,37 @@ it('rejects broken hierarchy, units, geometry and nonfinite data', () => {
   expect(() => validateSol({ ...system, belt })).toThrow(/belt/)
 })
 
-it.each([
-  ['mercury', 87.969, 0.001],
-  ['earth', 365.256, 0.001],
-  ['moon', 27.321582, 0.005],
-  ['phobos', 0.31891, 0.001],
-  ['io', 1.76914, 0.002],
-  ['titan', 15.9454, 0.001],
-  ['miranda', 1.41348, 0.001],
-  ['triton', 5.87699, 0.001],
-  ['charon', 6.38722, 0.001],
-] as const)('%s has a plausible relative period', (id, days, tolerance) => {
-  const b = find(id)
+const turn = 2 * Math.PI
+const year = 365.25 * 86400
+
+function meanMotion(b: Body): number {
   const { periapsis, eccentricity } = b.orbit!
   const a = periapsis / (1 - eccentricity)
-  const period = 2 * Math.PI * Math.sqrt(a ** 3 / (find(b.parentId!).mu + b.mu))
-  expect(Math.abs(period / (days * 86400) - 1)).toBeLessThan(tolerance)
-})
+  return Math.sqrt((find(b.parentId!).mu + b.mu) / a ** 3)
+}
+
+function sample(b: Body, seconds: number): State {
+  const state = { position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 } }
+  propagate(b.orbit!, find(b.parentId!).mu + b.mu, seconds, state)
+  return state
+}
+
+it.each(references)(
+  '%s retains epoch position and velocity direction at the mean period',
+  (id, days, gm, r, v) => {
+    const b = find(id)
+    expect(Math.abs(b.mu / (gm * 1e9) - 1)).toBeLessThan(1e-11)
+    expect(Math.abs(turn / meanMotion(b) / (days * 86400) - 1)).toBeLessThan(1e-7)
+
+    const { position: p, velocity: u } = sample(b, 0)
+    expect(Math.hypot(p.x - r[0], p.y - r[1], p.z - r[2])).toBeLessThan(0.02)
+    const ratio = Math.hypot(u.x, u.y, u.z) / Math.hypot(...v)
+    expect(Math.abs(ratio - 1)).toBeLessThan(0.0042)
+    expect(Math.hypot(u.x - ratio * v[0], u.y - ratio * v[1], u.z - ratio * v[2])).toBeLessThan(
+      1e-6,
+    )
+  },
+)
 
 // Rounded physical references in SI. Gravity and escape here use spherical mean radii.
 it.each([
@@ -120,37 +139,62 @@ it.each([
   },
 )
 
-// Independent Horizons VECTORS at JD 2451545.0 TDB, rounded to 0.001 km.
-function positionKm(o: Elements): number[] {
-  const { sin, cos, sqrt } = Math
-  const { eccentricity: e, inclination: i, ascendingNode: node, argumentOfPeriapsis: w } = o
-  let E = o.meanAnomaly
-  for (let n = 0; n < 12; ++n) E = o.meanAnomaly + e * sin(E)
-  const a = o.periapsis / (1 - e) / 1000
-  const x = a * (cos(E) - e)
-  const y = a * sqrt(1 - e * e) * sin(E)
-  const u = x * cos(w) - y * sin(w)
-  const v = x * sin(w) + y * cos(w)
-  return [
-    u * cos(node) - v * cos(i) * sin(node),
-    u * sin(node) + v * cos(i) * cos(node),
-    v * sin(i),
-  ]
+function orientation(b: Body, time: number) {
+  const q = { x: 0, y: 0, z: 0, w: 0 }
+  bodyRotation(b, time, q)
+  const { x, y, z, w } = q
+  // First two columns of the body-to-ecliptic matrix.
+  return {
+    prime: [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)],
+    east: [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)],
+  } as const
 }
 
-it.each([
-  ['earth', -26502576.89, 144693955.628, -170.433],
-  ['moon', -291608.384, -274979.742, 36271.197],
-  ['phobos', -1988.978, -9287.524, 558.161],
-  ['io', 399714.236, 129266.651, 10663.256],
-  ['titan', -946802.938, 766868.032, -302959.988],
-  ['miranda', -104329.532, 4597.697, -77052.51],
-  ['triton', -205696.474, 124061.524, 261000.774],
-  ['charon', -6837.721, -14480.6, -11298.556],
-] as const)('%s starts within a metre per axis of the reference position', (id, x, y, z) => {
-  positionKm(find(id).orbit!).forEach((v, i) =>
-    expect(Math.abs(v - [x, y, z][i]!)).toBeLessThan(0.001),
+function parentLongitude(b: Body, time: number): number {
+  const p = sample(b, time).position
+  const { prime, east } = orientation(b, time)
+  const project = ([x, y, z]: typeof prime) => -(x * p.x + y * p.y + z * p.z)
+  return Math.atan2(project(east), project(prime))
+}
+
+const synchronous = bodies.filter(
+  (b) => b.parentId && b.parentId !== 'sun' && b.id !== 'hyperion' && b.id !== 'phoebe',
+)
+
+it.each(synchronous)(
+  '$name repeats its sub-parent longitude after a century of whole orbits',
+  (b) => {
+    const n = meanMotion(b)
+    const { ascendingNode: node, inclination: i } = b.orbit!
+    const { x, y, z } = b.pole
+    const alignment = (x * Math.sin(node) - y * Math.cos(node)) * Math.sin(i) + z * Math.cos(i)
+    // The Moon has the largest spin tilt to its orbit, about 6.81°.
+    expect(alignment * Math.sign(b.spinRate)).toBeGreaterThan(Math.cos((7 * turn) / 360))
+    // Unwrapped mean drift detects even a full extra spin per orbit.
+    expect(Math.abs(Math.abs(b.spinRate) - n) * year).toBeLessThan(1e-10)
+    const period = turn / n
+    const elapsed = Math.round((100 * year) / period) * period
+    for (const phase of [0, 0.25, 0.5, 0.75]) {
+      const t = phase * period
+      const delta = parentLongitude(b, t + elapsed) - parentLongitude(b, t)
+      expect(Math.abs(Math.sin(delta / 2))).toBeLessThan(1e-8)
+    }
+  },
+)
+
+it('retains optical libration, mutual Pluto locking and asynchronous spins', () => {
+  expect(synchronous).toHaveLength(21)
+  const moon = find('moon')
+  const angles = Array.from({ length: 64 }, (_, i) =>
+    parentLongitude(moon, (i * turn) / (64 * meanMotion(moon))),
   )
+  const swing = ((Math.max(...angles) - Math.min(...angles)) * 360) / turn
+  expect(swing).toBeGreaterThan(12)
+  expect(swing).toBeLessThan(14)
+  expect(find('pluto').spinRate).toBe(find('charon').spinRate)
+  expect(turn / find('hyperion').spinRate / 86400).toBeCloseTo(13)
+  expect(find('hyperion').features?.[0]).toMatch(/chaotic/i)
+  expect(turn / find('phoebe').spinRate / 86400).toBeCloseTo(0.386416, 5)
 })
 
 it('flips Pluto’s pole and spin sign together to preserve angular velocity', () => {
@@ -163,30 +207,26 @@ it('flips Pluto’s pole and spin sign together to preserve angular velocity', (
   expect(sign * pole.z).toBeCloseTo(-0.38776583, 8)
 })
 
-// Horizons centre-to-site vectors at zero longitude and latitude. Earth uses ITRF93
-// (true pole), hence a looser tolerance for our fixed mean pole.
+// Horizons equatorial site rays. ITRF93 and lunar MEAN_ME need looser tolerances
+// than sites that use the same IAU frames as the orientation kernel.
 it.each([
   ['earth', 1128.806554, -5759.508647, 2496.895572, 1, 3e-5],
+  ['moon', 1362.539222, 1076.937234, 47.453366, 1, 4e-5],
   ['pluto', -396.285377, -869.120019, -706.855843, -1, 1e-8],
+  ['charon', 202.094537, 443.227073, 360.47685, -1, 1e-8],
+  ['ariel', -531.5765, 144.233237, 185.203693, -1, 1e-8],
   ['triton', 739.417807, -518.237359, -1007.083962, -1, 1e-8],
   ['mars', -2400.211252, -2153.80117, 1065.003748, 1, 1e-8],
 ] as const)(
   '%s preserves the zero meridian and spin sense about a northern pole',
   (id, u, v, w, sign, tolerance) => {
+    const b = find(id)
+    expect(b.pole.z).toBeGreaterThan(0)
+    expect(Math.sign(b.spinRate)).toBe(sign)
     const {
-      pole: { x, y, z },
-      primeMeridian,
-      spinRate,
-    } = find(id)
-    expect(z).toBeGreaterThan(0)
-    expect(Math.sign(spinRate)).toBe(sign)
+      prime: [x, y, z],
+    } = orientation(b, 0)
     const length = Math.hypot(u, v, w)
-    expect(Math.abs(x * u + y * v + z * w) / length).toBeLessThan(tolerance)
-    const projected = Math.hypot(1 - x * x, x * y, x * z)
-    const c = ((1 - x * x) * u - x * y * v - x * z * w) / (projected * length)
-    const s = (z * v - y * w) / (projected * length)
-    expect(Math.hypot(c - Math.cos(primeMeridian), s - Math.sin(primeMeridian))).toBeLessThan(
-      tolerance,
-    )
+    expect(Math.hypot(x - u / length, y - v / length, z - w / length)).toBeLessThan(tolerance)
   },
 )

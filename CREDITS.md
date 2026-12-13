@@ -32,8 +32,11 @@ from NASA/JPL-Caltech Solar System Dynamics, NAIF and the contributing
 ephemeris teams, NASA PDS Ring-Moon Systems Node, NASA Science and NSSDCA,
 ESA and USNO/IERS. See the [source list, epoch and conversion details](src/universe/data/PROVENANCE.md).
 
-For a playable fixed-element model we preserve the Moon's initial direction
-and position but fit its initial speed to the mean orbital size. Primaries
-use their systems' barycentres. The model omits reflex motion and evolving
-libration. Hyperion uses an illustrative 13-day roll. Many temperatures,
-atmospheric cutoffs and colours are approximate.
+For all 32 orbits we preserve the Horizons J2000 position and velocity
+direction and fit speed to mean sidereal motion with combined gravity.
+The 21 synchronous moons use NAIF's mean rotation rates. The other
+orbits use SSD periods. Primaries follow system barycentres, omitting
+reflex motion. Eccentricity produces optical libration. Physical libration
+is frozen at epoch. Hyperion uses an illustrative 13-day roll in place of
+chaotic tumbling. Many temperatures, atmospheric cutoffs and colours are
+approximate.
