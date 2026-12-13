@@ -70,7 +70,7 @@ it('uses Barker time and never wraps either type of escape', () => {
 // Offline independent oracle. 88-digit Decimal bisection on the original
 // Kepler/Barker equations, direct conic coordinates, velocity via true
 // anomaly, then three successive rotations. Full inputs and generator in
-// the task evidence. These fixtures include nonzero anomaly and epoch.
+// src/physics/oracle.py. These fixtures include nonzero anomaly and epoch.
 it.each([
   [
     0.61,
@@ -286,4 +286,58 @@ it('handles distant unbound states without folding or overflowing the time varia
   expect(large.position.y).toBeLessThan(0)
   expect(large.velocity.x).toBeGreaterThan(0)
   expect(large.velocity.y).toBeGreaterThan(0)
+})
+
+it('resolves both signs of a subnormal hyperbolic mean anomaly', () => {
+  // At this scale H = M/(e-1) within one subnormal ulp. The old Newton
+  // update oscillated between neighbouring doubles instead of converging.
+  for (const sign of [-1, 1]) {
+    const state = sample({
+      ...unit,
+      eccentricity: 2.745913070736886,
+      meanAnomaly: sign * 4.2750024447e-314,
+    })
+    expect(state.position.x).toBe(1)
+    expect(Math.abs(state.position.y - sign * 3.586586342e-314)).toBeLessThanOrEqual(
+      2 * Number.MIN_VALUE,
+    )
+    expect(Math.abs(state.velocity.x + sign * 1.853115305e-314)).toBeLessThanOrEqual(
+      Number.MIN_VALUE,
+    )
+    expect(state.velocity.y).toBeCloseTo(1.9354361448358057, 14)
+  }
+})
+
+it('retains the small radial velocity on either side of a high-e apoapsis', () => {
+  const slow = { ...unit, eccentricity: 1 - Number.EPSILON / 2 }
+  for (const sign of [-1, 1]) {
+    const state = sample({ ...slow, meanAnomaly: sign * (Math.PI - 2 ** -30) })
+    vector(state.velocity, [-sign * 2.4532697892871682e-18, -7.850462293418876e-17, 0])
+    expect(state.position.y).toBeCloseTo(sign * 0.06250000821846555, 15)
+  }
+  const apo = sample({ ...slow, meanAnomaly: Math.PI })
+  vector(apo.velocity, [0, -7.850462293418876e-17, 0])
+})
+
+it('retains the energy classification when eccentricity rounds to one', () => {
+  const position = { x: 1, y: 0, z: 0 }
+  for (const x of [1, 2]) {
+    const orbit = inspect({ position, velocity: { x, y: 1e-10, z: 0 } }, 1)
+    expect(orbit.eccentricity).toBe(1)
+    expect(orbit.energy < 0).toBe(x === 1)
+    expect(orbit.period !== null).toBe(x === 1)
+    expect(orbit.apoapsis !== null).toBe(x === 1)
+  }
+})
+
+it('distinguishes the combined lunar GM from Earth alone', () => {
+  const moon = { ...unit, eccentricity: 0.0554, periapsis: 384400000 * (1 - 0.0554) }
+  const combined = earthGM + 4902.800118e9
+  // Independent two-body reference in seconds. Both periods fall inside
+  // the broader observational tolerance, so test absolute values too.
+  const seconds = 2357389.940933382
+  expect(inspect(sample(moon, combined), combined).period).toBeCloseTo(seconds, 6)
+  expect(inspect(sample(moon, earthGM), earthGM).period).toBeCloseTo(2371843.623348489, 6)
+  vector(sample(moon, combined, seconds / 2).position, [-384400000 * (1 + 0.0554), 0, 0], 1e-14)
+  expect(Math.abs(sample(moon, earthGM, seconds / 2).position.y)).toBeGreaterThan(6e6)
 })

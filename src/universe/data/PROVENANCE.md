@@ -12,7 +12,9 @@ coverage. No API calls are made at build time or in the game.
 
 ## Epoch and orbits
 
-Run `python3 src/universe/data/generate.py ~/research` in Boat. For a fresh
+Run `python3 src/universe/data/generate.py ~/research` in Boat (Python 3.11+
+for cbrt, verified with 3.12.3). The generator verifies both NAIF kernels
+against pinned SHA-256 digests before using the coefficients. For a fresh
 cache set SSD_CONTACT to a valid public contact for the User-Agent. Requests
 are serial and cached. Keep the checked-in snapshot for reproducible builds.
 A fresh query can change as JPL refines its ephemerides. Regeneration
@@ -20,26 +22,61 @@ covers j2000.ts. Profiles and the belt sample are curated separately.
 
 - [Horizons API v1.2](https://ssd-api.jpl.nasa.gov/doc/horizons.html),
   geometric ELEMENTS at TLIST 2451545.0 TDB (J2000, epoch 0 s), KM-S,
-  J2000 ecliptic, +X equinox, +Z north. Multiply QR in km by 1000 for
-  metres, retain EC and convert IN, OM, W and MA from degrees to radians. No
-  Laplace or equatorial angles are passed through as ecliptic.
+  J2000 ecliptic, +X equinox, +Z north. Read QR (km), EC, IN, OM, W and TA
+  (true anomaly). Convert angles from degrees to radians and distances to
+  metres after fitting. No Laplace or equatorial angles enter as ecliptic.
 - Targets 1–9 relative to Sun 10 are system barycentres (DE441).
   Approximate each as the primary centre. This omits reflex motion, notably
   Earth's ~4,700 km and Pluto's ~2,100 km orbital offsets. Moons use their
   physical primary as centre, including 301/399 and 901/999. Solutions
   in order of planet are DE441, MAR099, JUP365, SAT441L, URA184, NEP098
-  and PLU060, including merged kernels. Treat as fixed two-body ellipses.
-  Perturbations, precession, resonances and exact tidal locking drift out
-  of phase. Instantaneous periods can differ from mean sidereal periods.
-- The Moon's osculating a of 381,874.525 km gives 27.016 days. Fit
-  [SSD mean a](https://ssd.jpl.nasa.gov/sats/elem/) of 384,400 km, preserving
-  J2000 position and velocity direction. Scale speed from 973.962 to
-  977.520 m/s via v² = GM(2/r − 1/a), recompute eccentricity vector,
-  argument and mean anomaly. Relative GM always sums the two bodies.
-- Test positions use separate Horizons VECTORS queries with the same
-  centres and VEC_TABLE=2. Meridian tests negate the vector from
-  CENTER=coord@body to COMMAND=body, GEODETIC SITE_COORD='0,0,0'.
-  Pluto's spin direction also uses the normalized position × velocity.
+  and PLU060, including merged kernels.
+
+### Period fit and limits
+
+- Use [SSD sidereal orbital periods](https://ssd.jpl.nasa.gov/planets/phys_par.html)
+  (reference B, Julian years × 365.25 days) for Mercury through Pluto.
+  This yields 10,755.6986 days for Saturn and 90,553.0174 for Pluto.
+  Hyperion and Phoebe use [SSD satellite P](https://ssd.jpl.nasa.gov/sats/elem/)
+  from SAT441, 21.276658 and 550.303910 days respectively.
+- For the 21 synchronous moons use 360° / |linear PCK W rate| in days.
+  This matches the constant model spin including retrograde systems.
+  The lunar rate 13.17635815°/day gives 27.32166171 days, within 0.07 s
+  of the 27.321661-day sidereal target. See [NASA on the sidereal month](https://eclipse.gsfc.nasa.gov/SEhelp/moonorbit.html).
+  The 27.321582-day tropical period follows the moving equinox.
+- Preserve J2000 position and velocity direction for every orbit. Set
+  μ = GM(parent) + GM(child) and a = ∛(μ(T/2π)²) with T in seconds.
+  At the original radius r choose speed √(μ(2/r − 1/a)). Horizons may
+  use a different system GM, so rescale v²/μ by the ratio of new to old
+  (2/r − 1/a). This scales both 1 + e cos ν and e sin ν. Recover e and
+  ν, retain argument + ν and the orbit plane, then recompute periapsis
+  and mean anomaly via eccentric anomaly. These fixed ellipses omit
+  perturbations, precession, resonances and tidal evolution.
+- Relative to Horizons the largest speed adjustment is −25.07 m/s for
+  Mimas. The largest fraction is +0.4151% for the Moon (+4.043 m/s,
+  fitted a ≈ 384,748 km). Saturn changes by −21.92 m/s and Pluto by
+  +9.51 m/s. Matching mean rates removes secular spin slip. Optical
+  libration from eccentricity and tilt remains, e.g. ~12.97° peak to
+  peak in lunar sub-Earth longitude. Physical libration terms in the
+  attitude model are evaluated only at epoch. The century-long repeat
+  test measures internal consistency. Position errors relative to a
+  multi-body ephemeris still accumulate.
+
+### Independent checks
+
+`references.ts` pins test inputs separately from generation. Periods
+follow the sources above, with the lunar sidereal target and individual
+kernel GMs rounded to 12 significant figures. Earth, Moon, Phobos, Io,
+Titan, Miranda, Triton and Charon use Horizons VECTORS queries with the
+same centres and VEC_TABLE=2. For the other 24, solve E − e sin E = MA
+from the original Horizons A, EC and MA. Rotate the ellipse position and
+its time derivative by Rz(OM) Rx(IN) Rz(W) with the Horizons Keplerian GM.
+Store pre-fit positions to 0.001 m and velocities to 10⁻⁸ m/s. Tests use
+W4 to check all 32 positions within 2 cm and velocities within 10⁻⁶ m/s
+after scaling only speed. Tests of W1 negate the vector from CENTER=coord@body
+to COMMAND=body, GEODETIC SITE_COORD='0,0,0'. Pluto's spin direction
+also uses normalized position × velocity. ITRF93 Earth and MEAN_ME Moon
+differ from the fixed model by ~0.0013° and ~0.0018° at epoch.
 
 ## Gravity and attitude
 
