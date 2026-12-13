@@ -1,0 +1,97 @@
+# The Great Unknown
+
+A browser spaceflight game about understanding an orbit, acting on that
+knowledge, and returning with observations that belong to the player.
+Correct simulation takes precedence. Time controls, guidance and a costed
+fictional jump are explicit tools. Do not change the stack, cut a feature or
+add a paid service without the owner's approval.
+
+## Delivery and ownership
+
+Start with the architecture gate, then W1, W2, W4 and W10. W10 provides the
+first pinned install and CI. Use fixtures against reviewed interfaces to
+parallelize all ten streams as soon as dependencies allow. Limit each stream
+to one active implementation and three independent reviews across the team.
+Throttle on Pi memory pressure or sustained load above four. Investigate a
+stalled worker after 30 minutes, correct its card and restart if necessary.
+
+| Stream | Exclusive path | First deliverable | Later work |
+| --- | --- | --- | --- |
+| W1 engine | src/core except contracts | 60 Hz loop, hierarchy, seeded random | ECS, events, input, settings, loader, job pool |
+| W2 render | src/render, shaders/render | WebGPURenderer, WebGL2, log depth | HDR, ACES, bloom, exposure, TAA, sky, ship, shader reload |
+| W3 universe | src/universe, public/catalogue | dated Solar System elements | licensed local stars, cell streaming, stars, planets, anomalies |
+| W4 physics | src/physics | ellipse, parabola and hyperbola solver | gravity, rails, SOI, drag, predictions and contact |
+| W5 worlds | src/planet, shaders/planet, public/worlds | real scale Earth and atmospheric limb | terrain, climate, stars, lensing, ocean, clouds |
+| W6 flight | src/ship | body controls, propellant and assists | autopilot, landing, damage, heat, instruments |
+| W7 game | src/game | survey and mission state | upgrades, jump, persistence, modes, journal |
+| W8 UX | src/ui, public/fonts | cockpit telemetry, touch, interactions | maps, settings, scanner, tutorial, accessible dialogs |
+| W9 sound | src/audio | unlockable cockpit mix | ambient score, atmosphere and UI feedback |
+| W10 quality | tests, tools, CI | scripts, lock, Vite isolation, Vitest, Playwright | numerical oracles, perf gates, image comparisons |
+| Lead | contracts, composition root, ops, coordination | define, integrate, verify | resolve interface changes, review, release evidence |
+
+Stream tests may be colocated. Each card assigns any additional exact paths.
+Write cards before dispatch. Aim for under 800 changed lines per review
+excluding generated locks and data. Isolate each change on feat/stream/task,
+use conventional commits, sync with main before requesting review and push
+the exact candidate SHA. Use a paired base fork, a separate review fork and
+main-only integration. SCP is only for iteration and ignored evidence. Fork
+integration before risky changes or dependency upgrades.
+
+Every candidate including configuration and lead changes goes through
+Claude Code, claude-fable-5-2 high. Review the whole diff, inspect visuals,
+run meaningful checks and record the verdict. Address requests with the
+original owner and re-review the entire revised candidate. Rethink and
+document after three failed attempts. Dispute once with evidence. Only an
+explicit APPROVE qualifies for main. Integrate unchanged approved trees and
+tag with the review ID. Repeat architecture, gameplay and visual review for
+each milestone. Keep reviews/QUEUE.md and reviews/LOG.md current.
+
+## Milestones and release evidence
+
+- [ ] **M0.** Verify stopped base and forks, private GitHub access, checks
+  on Boat, strict TS/Vite and reviewed contracts. Render a real empty scene
+  in Chromium, Chrome and WebKit. Test a hosted production build over HTTPS,
+  both isolation headers and SharedArrayBuffer. Verify cleanup and recovery.
+- [ ] **M1.** Fixed simulation ticks and render interpolation. Render from
+  10 m altitude out to 1 AU and back. Measure local precision at every
+  reference transition, compare projected landmarks, inspect both backends
+  for jitter, depth fighting and continuous angular LOD fades.
+- [ ] **M2.** Sun, eight planets, major moons, Pluto and instanced belt.
+  Validate J2000 orientation, mass, radii, spin, gravity and escape speed.
+  Prove Earth period error <0.1% against 365.256 days, Moon <0.5%.
+  Test 100 circular orbits at 1,000x with relative energy drift <0.01%.
+  Validate 100,000x and return to numerical integration on thrust or approach.
+- [ ] **M3.** Newtonian translation and attitude, RCS, Tsiolkovsky fuel,
+  prograde, retrograde, target hold, kill rotation and guidance. Plan and
+  execute a manual lunar transfer. Check draggable nodes, patched conic
+  projections, closest approach, SOI crossings and burn timing against flight.
+- [ ] **M4.** Crack-free worker cube-sphere terrain with warped noise,
+  craters, ridges and erosion across six rocky/ice/ocean/volcanic biomes.
+  Verify Rapier local contacts, landing and launch, exponential drag and
+  thermal load. Inspect spectral scattering, ozone, sunsets, glint, coasts,
+  cloud parallax, moving storms, pressure-dependent exhaust and working
+  cockpit gauges from orbit and on the ground.
+- [ ] **M5.** Credit and stream the real 100 ly catalogue, lazy deterministic
+  barred spiral with dust, bulge and halo, stellar populations and binary
+  systems. Validate stable canonical bytes across browsers and visit order.
+  Verify searchable system and galaxy views, zoom, actual-position sky,
+  jump fuel and cooldown. Check mass, colours, lifetime, frost and habitable zones.
+- [ ] **M6.** Play Sol Campaign, a seeded Great Unknown start and Sandbox.
+  Verify scan, discovery ownership, naming, codex facts, data, resources,
+  upgrades, guided first burns, capture, collection, indexed saves and reloads.
+- [ ] **M7.** Inspect black hole lensing, beamed disk, pulsars, rogue and
+  eyeball planets, Roche rings, ringed super-Earths and nebula interiors.
+  Check stellar granulation and corona, ambient music and cockpit/atmospheric
+  audio, photo export, remapping, presets, scale, FOV, gamepad, subtitles for
+  speech, reduced motion and colour-safe alternatives.
+- [ ] **M8.** Enforce real measurements in CI and inspect evidence. Target
+  60 fps High at 2560×1440 on M-series Safari and Chrome, 30+ Low on an
+  integrated GPU, sim ≤3 ms, render CPU ≤5 ms and GPU ≤12 ms. Initial wire
+  payload ≤15 MB and first interactive frame ≤6 s on a fast connection.
+  No >50 ms terrain boundary hitch or sustained heap growth over ten minutes.
+  Require native macOS, iOS and iPadOS Safari plus Chrome, Firefox and Edge,
+  fallback behavior, final Fable approval, hosted build, controls and credits.
+
+At each milestone update PROGRESS.md with the SHA, preview, 3–5 screenshots,
+perf, verdicts, gaps and next actions. Record any hour-long block immediately.
+Never count missing measurements or simulated devices as passing evidence.

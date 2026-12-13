@@ -59,6 +59,7 @@ sfw playwright install --with-deps chromium webkit firefox
 sfw playwright install msedge
 sfw rustup target add wasm32-unknown-unknown
 sfw cargo install wasm-pack --version 0.15.1 --locked --jobs 3
+ln -s "$HOME/.cargo/bin/wasm-pack" "$HOME/.local/bin/wasm-pack"
 ```
 
 [Socket Firewall Free](https://docs.socket.dev/docs/socket-firewall-free)
