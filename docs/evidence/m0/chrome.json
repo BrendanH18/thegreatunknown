@@ -1,0 +1,109 @@
+{
+  "url": "https://box-node-0347c799cd00aea3-4173.on.boat.dev/",
+  "name": "chrome",
+  "version": "151.0.7922.108",
+  "backend": "WebGL2",
+  "graphics": {
+    "width": 1280,
+    "height": 720,
+    "context": "webgl2"
+  },
+  "tls": "TLS 1.3",
+  "isolation": {
+    "page": true,
+    "worker": true,
+    "value": 42
+  },
+  "notices": [
+    "/horizon.svg",
+    "/licenses/three.txt",
+    "/licenses/rapier.txt"
+  ],
+  "transport": [
+    {
+      "path": "/",
+      "encoding": "gzip",
+      "cache": "no-store",
+      "decoded": 1657,
+      "requestBodySize": 0,
+      "requestHeadersSize": 693,
+      "responseBodySize": 1336,
+      "responseHeadersSize": 0
+    },
+    {
+      "path": "/assets/index-Bhw-hzZp.js",
+      "encoding": "gzip",
+      "cache": "public, max-age=31536000, immutable",
+      "decoded": 4061,
+      "requestBodySize": 0,
+      "requestHeadersSize": 617,
+      "responseBodySize": 1927,
+      "responseHeadersSize": 0
+    },
+    {
+      "path": "/assets/render-CtDYA7Tc.js",
+      "encoding": "gzip",
+      "cache": "public, max-age=31536000, immutable",
+      "decoded": 812207,
+      "requestBodySize": 0,
+      "requestHeadersSize": 619,
+      "responseBodySize": 217158,
+      "responseHeadersSize": 0
+    }
+  ],
+  "readyMs": 219.73500000033528,
+  "timing": [
+    {
+      "path": "/",
+      "nextHopProtocol": "h2",
+      "duration": 108.5,
+      "transferSize": 1139,
+      "encodedBodySize": 839,
+      "decodedBodySize": 1657
+    },
+    {
+      "path": "/assets/index-Bhw-hzZp.js",
+      "nextHopProtocol": "h2",
+      "duration": 37.43999999947846,
+      "transferSize": 2110,
+      "encodedBodySize": 1810,
+      "decodedBodySize": 4061
+    },
+    {
+      "path": "/assets/render-CtDYA7Tc.js",
+      "nextHopProtocol": "h2",
+      "duration": 58.889999999664724,
+      "transferSize": 217119,
+      "encodedBodySize": 216819,
+      "decodedBodySize": 812207
+    },
+    {
+      "path": "/horizon.svg",
+      "nextHopProtocol": "h2",
+      "duration": 60.489999999292195,
+      "transferSize": 549,
+      "encodedBodySize": 249,
+      "decodedBodySize": 333
+    }
+  ],
+  "pixels": [
+    [
+      2,
+      18,
+      50,
+      255
+    ],
+    [
+      2,
+      18,
+      50,
+      255
+    ],
+    [
+      2,
+      18,
+      50,
+      255
+    ]
+  ]
+}

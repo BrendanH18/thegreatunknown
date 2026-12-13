@@ -65,3 +65,56 @@ recovers matching pixels. Re-review underway. A003 and A004 requested
 changes to controls, worker entries, metrics and license visibility.
 W1 and W4 worker tests passed. Their independent reviews are pending.
 CI permission remains separate from direct Boat results.
+
+### 20:29 UTC · Integration and physics
+
+Main advanced to 0e1c1e0 after F010, F002, A003 and A004 approvals. Exact
+integration passed 6 unit and 15 HTTP/browser checks plus WebGPU, WebGL2,
+suspend and recovery probes in Boat. F011 and the public preview remain
+open. CI permission is outstanding. M0 still needs its full milestone review.
+
+C101, C104 and C103 are separately under review. On 35176eb in the perf
+fork we verified 33 pole rotations and all 32 child conics with the shared
+W1, W3 and W4 implementations. Earth 365.25439235 days and Moon 27.28460580
+days passed the period limits. The Moon uses a speed fit to mean orbital
+size. See CREDITS.md. This check does not prove long-term ship integration.
+Input, HUD, audio, journal and propulsion work started on A003 interfaces.
+### 20:41 UTC · M0 CI permission outstanding for one hour
+
+The Boat GitHub installation still omits BrendanH18/thegreatunknown.
+GitHub denied the API request with HTTP 403 at 19:41 UTC. The owner has
+the [installation link](https://github.com/settings/installations/184500011).
+The main workflow queued and has no completed CI run. Recheck immediately
+when repository access changes. This blocks the CI acceptance gate, while
+direct builds and checks continue on detached commits in Boat. Fable
+approved production staging at 51f91f7, now on main. The integration disk
+has a rollback fork of the preceding approved build.
+
+### 20:42 UTC · M0 hosted candidate
+
+[Live graphics check](https://box-node-0347c799cd00aea3-4173.on.boat.dev)
+at 51f91f7. Current host expiry 21:40 UTC, 13 December, subject to renewal.
+The M0 view shows the clear colour, graphics backend and software notices.
+Flight and the device self-test are still in development. No native Apple
+performance or completed milestone is claimed.
+
+| Browser in a separate Boat fork | Backend | Ready from navigation | Response body bytes | Capture and measurements |
+| --- | --- | ---: | ---: | --- |
+| Chromium 160 | WebGPU | 235.48 ms | 220,403 | [Image](docs/evidence/m0/chromium.png) · [JSON](docs/evidence/m0/chromium.json) |
+| Chrome 151 | WebGL2 | 219.74 ms | 220,421 | [Image](docs/evidence/m0/chrome.png) · [JSON](docs/evidence/m0/chrome.json) |
+| WebKit 27.2 | WebGL2 | 320.30 ms | 219,783 | [Image](docs/evidence/m0/webkit.png) · [JSON](docs/evidence/m0/webkit.json) |
+
+All three used software graphics on x86 Linux. Single samples cover document
+and script bodies and time to the backend label. These do not measure
+flight FPS or release performance. Three sampled pixels agreed per browser.
+Both isolation headers survived the proxy. A worker changed a shared word
+from 41 to 42. Source, repository and staging paths gave 404. Integration
+passed 16 unit checks, 15 HTTP/browser checks and the [context-loss
+test](docs/evidence/m0/chrome-interrupted.png).
+
+A001, A002, F010, F002, A003, A004 and F011 approved. Full-repository
+M0 review and CI runner permission remain open. Next up are the 60 Hz
+presentation clock, near-to-far sweep, true-scale Earth, numerical gravity
+and the isolated local-export route. Fable requested a better separation
+of seeded streams, period fits to preserve synchronous moons and more
+precise solver profiling before we adopt the first numerical branches.
