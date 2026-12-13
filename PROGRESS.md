@@ -118,3 +118,17 @@ presentation clock, near-to-far sweep, true-scale Earth, numerical gravity
 and the isolated local-export route. Fable requested a better separation
 of seeded streams, period fits to preserve synchronous moons and more
 precise solver profiling before we adopt the first numerical branches.
+
+### 21:06 UTC · Boat CI access restored
+
+Boat now lists the private repository. The run for the approved
+[evidence branch](https://github.com/BrendanH18/thegreatunknown/actions/runs/49161346193)
+passed at 40f48c7 on a Boat runner. The original main job had no runner
+assignment, so the lead restarted the [main check on the same commit](https://github.com/BrendanH18/thegreatunknown/actions/runs/49162121037)
+and cleared redundant queued push jobs from before access was granted.
+
+M000 approved the evidence branch and withheld milestone approval. F012
+stages the W10 checks that require actual graphics pixels, readable
+recovery, suspension, resource disposal and a loopback TLS test in CI.
+The production assets remain unchanged. Repeat the independent M0
+milestone check on the strengthened workflow before marking it complete.

@@ -1,5 +1,8 @@
 name: Checks
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**']
+  pull_request:
 permissions:
   contents: read
 concurrency:
@@ -29,3 +32,7 @@ jobs:
       - name: Install test browsers
         run: sfw pnpm exec playwright install --with-deps chromium webkit chrome
       - run: pnpm run test:e2e
+      - name: Verify graphics pixels, idle work, cleanup, resume and context recovery
+        run: node src/render/probe.mjs
+      - name: Verify production release over loopback HTTPS
+        run: node tests/host-https.ts --local

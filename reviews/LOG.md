@@ -21,3 +21,5 @@ reviewed change so that recording a verdict cannot alter the approved tree.
 | C103 | feat/w3/sol | REQUEST_CHANGES | 1 | 35176eb. Some osculating elements drift relative to synchronous rotations. Fit mean rates and verify all periods and long-term locks. |
 | C104 | feat/w4/conics | REQUEST_CHANGES | 1 | 045ddd0. Allocation evidence sensitive to object layout. Document and reprobe it. Include tiny hyperbolic anomalies. |
 | F011 | feat/w10/host | APPROVE | 1 | 51f91f7. Static response isolation, worker, cleanup, header, license and loopback TLS evidence verified. Public HTTPS tested independently after approval. |
+| M000 | feat/ops/m0-evidence | APPROVE | 1 | 40f48c7. The four images reproduced, and the public build matched the approved release bytes. |
+| M0 | main | BLOCK | 1 | CI was unregistered. M000 also requested automated assertions on pixels, recovery and disposal. |
