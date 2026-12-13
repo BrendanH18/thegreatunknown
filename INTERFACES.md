@@ -136,3 +136,15 @@ Use the same flight code in a fresh memory-only Sandbox with deterministic
 start and input replay selected by the root. Never open player storage or
 provide a privileged state setter. W10 consumes public controls and read-only
 samples. See tasks/w10/MEASUREMENTS.md for pass conditions.
+
+Before device implementation, the lead must land the typed adapter in A003.
+W10 exports mountDeviceTest(root: HTMLElement, adapter: DeviceAdapter):
+DeviceTest with dispose(). The root owns scenarioVersion and deterministic
+replay controls begin(scenario): Promise<void> and end(): void, restricted
+to high, low, heap, terrain and native in tasks/w10/MEASUREMENTS.md.
+FrameSample refines Stats with frame and gpuFrame indices, timestampMs,
+simulationMs, submissionMs, synchronousMs, gpuMs, gpuDisjoint, heapBytes,
+terrainCrossing, routeComplete, valid, backend, width and height. Pass the
+exact build sha, startupMs, startupBytes and cold flag as adapter fields.
+Read-only applies to state and counters. Dispatch uses public controls only.
+There is no mutation interface for the starting state.

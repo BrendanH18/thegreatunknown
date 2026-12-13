@@ -2,7 +2,7 @@
 
 | ID | Scope | State |
 | --- | --- | --- |
-| A001 | Whole bootstrap tree, plan and interfaces | Round two requested |
-| A002 | Cards and device gate | Round two requested against b4d175f |
-| F010 | W10 toolchain | Awaiting reviewed base and rebase |
-| F002 | W2 empty scene | Implementing M0 only |
+| A001 | Whole bootstrap tree, plan and interfaces | APPROVE b4d175f |
+| A002 | Cards and device gate | Round three requested against b4d175f |
+| F010 | W10 toolchain | Approved separately at b9599b0, waiting for A002 |
+| F002 | W2 empty scene | Submitted 60d77a6 |

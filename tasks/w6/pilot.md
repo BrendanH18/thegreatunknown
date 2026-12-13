@@ -5,7 +5,7 @@ RUN ON: tgu-run-w6 (Boat ID in dispatch, all builds/tests/browsers there, only e
 OWNS: src/ship/, colocated tests, tasks/w6/pilot/HANDOFF.md
 MUST NOT TOUCH: all other paths, especially src/core/contracts/ and other workers’ files
 INTERFACES: INTERFACES.md and src/core/contracts/ — createShip, createPilot, Pilot, Ship and Controls
-CONTEXT: M3. Test engine levels via Pilot.plan. +Y up, −Z forward. Defaults should support an Earth parking orbit to Luna with margin and enforce mass conservation. Document human-scale dry mass, fuel, Isp, thrust, RCS arm and inertias. No hidden assists.
+CONTEXT: Await detailed interface approval before dependent implementation. M3. Test engine levels via Pilot.plan. +Y up, −Z forward. Defaults should support an Earth parking orbit to Luna with margin and enforce mass conservation. Document human-scale dry mass, fuel, Isp, thrust, RCS arm and inertias. No hidden assists.
 DEFINITION OF DONE:
   - Newtonian six-axis action, body torque and angular inertia, finite RCS, normalized quaternion update, one shared propellant pool with distinct main and RCS Isp. Produce a pure time-dependent acceleration profile. Commit fuel only for the accepted interval, no double integration.
   - Explicit damp, prograde, retrograde and target hold with stable near-alignment, antiparallel and zero vectors. Reject invalid dt or control extremes safely. Read out ideal delta-v.

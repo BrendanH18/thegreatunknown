@@ -5,3 +5,8 @@ owns initial orbit and opening camera composition. W1 input/jobs, W3 universe
 streaming and W4 dynamics follow foundation units via separate cards. M0
 tooling and empty-scene prototypes ran before approval on separate feature
 refs only. Rebase both onto the reviewed tree before integration.
+
+Round three specifies the root-owned route, quantization, numeric target,
+missing-probe treatment, browser matrix and handovers. Await A003 for typed
+diagnostics and later gameplay interfaces. The lead owns camera composition,
+W2 the exterior. CI installation selection remains blocked.

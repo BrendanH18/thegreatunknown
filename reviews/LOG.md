@@ -7,3 +7,5 @@ reviewed change so that recording a verdict cannot alter the approved tree.
 | --- | --- | --- | --- | --- |
 | A001 | feat/ops/architecture | REQUEST_CHANGES | 1 | 49c5b17. Trial propulsion, common presentation time, poles, frame resolver, worker ownership, key isolation, scope. |
 | A002 | feat/ops/flight-cards | REQUEST_CHANGES | 1 | 9229289. Device criteria, mismatched cards and contracts, overlapping W2 scope. |
+| A001 | feat/ops/architecture | APPROVE | 2 | b4d175f. Seven findings resolved. Strict checks and five WebGL2 readbacks passed. Clarify star, belt and orientation oracles before M2. |
+| A002 | feat/ops/flight-cards | REQUEST_CHANGES | 2 | 4480821. Define reproducible scenes and a rule for frame quantization at nominal refresh. |
