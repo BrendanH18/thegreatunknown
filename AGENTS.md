@@ -43,3 +43,6 @@ settings or store knowledge in agent memory.
   Track resources and dispose them. Include accessibility and mobile input.
 * Record provenance and licenses in CREDITS.md before distributing data,
   assets or third-party code. Keep streamed content out of the initial budget.
+* For native Apple evidence provide the hosted browser self-test with local
+  export on Mac, iPhone and iPad. Never require a local tool install, terminal
+  command or automatic results upload. See tasks/w10/device.md.
