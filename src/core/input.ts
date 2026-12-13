@@ -1,5 +1,5 @@
 import type { Action, Binding, Controls, Dispatch, Input, Settings } from './contracts'
-import { keyMap } from './settings'
+import { keyMap, resolveBindings } from './settings'
 
 const commands: Partial<Record<Binding, Action>> = {
   holdManual: { type: 'hold', hold: 'manual' },
@@ -63,10 +63,12 @@ export function createInput(
   dispatch: Dispatch,
   settings: Settings,
 ): Input {
-  let keys = keyMap(settings.bindings)
+  let layout = resolveBindings(settings.bindings)
+  let keys = keyMap(layout)
   const held = new Set<Binding>()
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
+  const capture = { ...options, capture: true }
   const stats = { keys: 0, dragging: false, padIndex: -1, armed: false }
   let previous = 0
   let cut = false
@@ -74,6 +76,7 @@ export function createInput(
   let x = 0
   let y = 0
   let focused = document.hasFocus()
+  let modal = false
 
   function endDrag() {
     if (pointer === -1) return
@@ -95,6 +98,29 @@ export function createInput(
     return target === canvas || target === document.body || target === document.documentElement
   }
 
+  function checkModal() {
+    modal = !!document.querySelector(
+      'dialog[open], [aria-modal="true"]:not(dialog,[hidden],[aria-hidden="true"])',
+    )
+    if (modal) reset()
+  }
+
+  // HUD text updates are frequent. Only element changes or modal attributes
+  // can invalidate the cached result between input events.
+  const observer = new MutationObserver((records) => {
+    for (const change of records) {
+      if (change.type === 'attributes') return checkModal()
+      for (const node of change.addedNodes) if (node instanceof Element) return checkModal()
+      for (const node of change.removedNodes) if (node instanceof Element) return checkModal()
+    }
+  })
+  observer.observe(document, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ['open', 'aria-modal', 'hidden', 'aria-hidden'],
+  })
+  checkModal()
+
   function active() {
     if (
       listeners.signal.aborted ||
@@ -102,9 +128,7 @@ export function createInput(
       document.hidden ||
       !owns(document.activeElement) ||
       document.body.isContentEditable ||
-      document.querySelector(
-        'dialog[open], [aria-modal="true"]:not(dialog,[hidden],[aria-hidden="true"])',
-      )
+      modal
     ) {
       reset()
       return false
@@ -123,7 +147,13 @@ export function createInput(
     dispatch({ ...action })
   }
 
+  // System shortcuts and native menus can swallow unrelated key releases.
+  function interrupt(event: KeyboardEvent) {
+    if (event.metaKey || event.key === 'Meta' || event.code.startsWith('Meta')) reset()
+  }
+
   function down(event: KeyboardEvent) {
+    checkModal()
     const binding = keys.get(event.code)
     if (
       !binding ||
@@ -157,14 +187,17 @@ export function createInput(
     if (pointer === event.pointerId) endDrag()
   }
 
+  window.addEventListener('contextmenu', reset, capture)
+  window.addEventListener('keydown', interrupt, capture)
   window.addEventListener('keydown', down, options)
   window.addEventListener(
     'keyup',
     (event) => {
+      interrupt(event)
       const binding = keys.get(event.code)
       if (binding) held.delete(binding)
     },
-    { ...options, capture: true },
+    capture,
   )
   window.addEventListener(
     'blur',
@@ -193,12 +226,13 @@ export function createInput(
     options,
   )
   document.addEventListener('visibilitychange', reset, options)
-  document.addEventListener('focusin', active, { ...options, capture: true })
+  document.addEventListener('focusin', active, capture)
   canvas.addEventListener(
     'pointerdown',
     (event) => {
       if (event.defaultPrevented || !event.isPrimary || event.button !== 0 || pointer !== -1) return
       canvas.focus({ preventScroll: true })
+      checkModal()
       if (!active()) return
       canvas.setPointerCapture(event.pointerId)
       pointer = event.pointerId
@@ -275,7 +309,8 @@ export function createInput(
     },
     rebind(bindings) {
       reset()
-      keys = keyMap(bindings)
+      layout = resolveBindings(bindings, layout)
+      keys = keyMap(layout)
     },
     stats() {
       stats.keys = held.size
@@ -283,6 +318,7 @@ export function createInput(
     },
     dispose() {
       listeners.abort()
+      observer.disconnect()
       reset()
     },
   }

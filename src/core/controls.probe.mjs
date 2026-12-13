@@ -36,7 +36,7 @@ async function setup() {
   window.test = { input, actions, key, read, check, core }
 }
 
-function keyboard() {
+async function keyboard() {
   const { input, actions, key, read, check } = window.test
   const release = (code) => key(code, {}, 'keyup')
   for (const code of ['KeyW', 'KeyA', 'KeyQ', 'KeyL', 'KeyI', 'KeyU', 'Space'])
@@ -60,6 +60,19 @@ function keyboard() {
   release('KeyF')
   check(!read().pitch, 'keyup during capture')
   input.rebind({})
+  key('KeyW')
+  check(read().pitch === 1, 'pitch held before Meta')
+  document.addEventListener('keydown', (e) => e.stopPropagation(), { once: true })
+  key('MetaLeft', { metaKey: true })
+  check(!read().pitch, 'Meta down clears held pitch before UI capture')
+  release('MetaLeft')
+  check(!read().pitch, 'missing W release')
+  key('Space')
+  release('MetaRight')
+  check(!read().throttle, 'Meta up alone clears thrust')
+  key('KeyA')
+  key('KeyF', { metaKey: true })
+  check(!read().yaw, 'Meta chord without modifier event')
   for (const modifier of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey', 'isComposing'])
     check(!key('KeyF', { [modifier]: true }), modifier)
   document.addEventListener('keydown', (e) => e.preventDefault(), { once: true })
@@ -75,7 +88,13 @@ function keyboard() {
   check(!key('Escape') && !actions.length, 'modal close restores focus')
   const modal = document.createElement('section')
   modal.setAttribute('aria-modal', 'true')
+  modal.hidden = true
   document.body.append(modal)
+  key('Space')
+  check(read().throttle, 'hidden modal')
+  modal.hidden = false
+  await Promise.resolve()
+  check(!read().throttle, 'opening modal clears held thrust without a key event')
   check(!key('Space'), 'unfocused modal')
   modal.remove()
   for (const type of ['blur', 'pagehide', 'visibilitychange']) {
@@ -119,6 +138,35 @@ function keyboard() {
     check(actions.pop().hold === hold, code)
   }
   key('Space')
+}
+
+function remap() {
+  const { input, actions, key, read, check, core } = window.test
+  const settings = core.defaultSettings()
+  const prior = {
+    ...settings.bindings,
+    pitchUp: 'KeyS',
+    pitchDown: 'KeyW',
+    scan: 'KeyG',
+    galaxy: 'KeyF',
+  }
+  input.rebind(prior)
+  key('KeyW')
+  check(read().pitch === -1, 'pre-swapped layout')
+  input.rebind({ ...prior, pitchUp: 'KeyW' })
+  key('KeyW')
+  check(read().pitch === 1, 'swap back to W')
+  input.rebind({ thrust: 'KeyG' })
+  key('KeyG')
+  key('Space')
+  check(read().throttle && actions.pop().type === 'scan', 'swap with nondefault owner')
+  key('KeyF')
+  check(actions.pop().panel === 'galaxy', 'retain galaxy')
+  check(core.writeSettings({ ...settings, bindings: prior }), 'save pre-swapped')
+  check(core.writeSettings({ ...settings, bindings: { ...prior, thrust: 'KeyG' } }), 'save edit')
+  const saved = core.readSettings().bindings
+  check(saved.thrust === 'KeyG' && saved.scan === 'Space' && saved.galaxy === 'KeyF', 'saved swap')
+  input.rebind({})
 }
 
 function gamepad() {
@@ -202,7 +250,7 @@ function storage(label) {
   const report = document.createElement('pre')
   report.textContent = [
     label + '   /   10,000 idle reads in ' + ms.toFixed(1) + ' ms',
-    'PASS   Keyboard bindings, swap, cut and pause',
+    'PASS   Remaps, Meta and context menu recovery',
     'PASS   Text entry, modal close and pointer drag',
     'PASS   Simulated gamepad disconnect and recovery',
     'PASS   Storage size, quota and denied access',
@@ -225,6 +273,12 @@ async function run(browser, name) {
   assert.equal(await page.evaluate(() => window.test.read().pitch), 1)
   await page.keyboard.up('w')
   assert.equal(await page.evaluate(() => window.test.read().pitch), 0)
+  await page.keyboard.down('Space')
+  assert.equal(await page.evaluate(() => window.test.read().throttle), 1)
+  await page.mouse.click(200, 180, { button: 'right' })
+  assert.equal(await page.evaluate(() => window.test.read().throttle), 0)
+  await page.keyboard.up('Space')
+  await page.evaluate(remap)
   await page.evaluate(keyboard)
   await page.locator('input').focus()
   await page.keyboard.type('wasd f')
@@ -243,7 +297,7 @@ async function run(browser, name) {
   await page.evaluate(gamepad)
   const ms = await page.evaluate(storage, name + ' ' + browser.version())
   assert.deepEqual(errors, [])
-  await page.screenshot({ path: 'artifacts/w1/controls/' + name + '.png' })
+  await page.screenshot({ path: 'artifacts/w1/controls-r2/' + name + '.png' })
   log(name, browser.version(), 'passed, 10k idle reads (ms)', ms)
 }
 

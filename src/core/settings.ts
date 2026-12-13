@@ -1,4 +1,4 @@
-import type { Binding, Bindings, Settings } from './contracts'
+import type { Binding, Settings } from './contracts'
 
 const layout: Record<Binding, string> = {
   pitchUp: 'KeyW',
@@ -42,24 +42,22 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-// Treat the layout as a permutation. An explicit change wins over a
-// conflicting default, including when the caller supplied a full layout.
-export function resolveBindings(value: unknown) {
-  const result = { ...layout }
-  if (record(value)) {
-    for (const action of actions) {
-      if (!Object.hasOwn(value, action)) continue
-      const code = value[action]
-      if (code === layout[action]) continue
-      const owner = actions.find((key) => result[key] === code)
-      if (owner) [result[action], result[owner]] = [result[owner], result[action]]
-    }
+// Compare against the original permutation throughout. An unchanged field
+// in a copied layout must never undo a swap made by the field being edited.
+export function resolveBindings(value: unknown, previous = layout) {
+  if (!record(value) || !Object.keys(value).length) return { ...layout }
+  const result = { ...previous }
+  for (const action of actions) {
+    if (!Object.hasOwn(value, action)) continue
+    const code = value[action]
+    if (code === previous[action]) continue
+    const owner = actions.find((key) => result[key] === code)
+    if (owner) [result[action], result[owner]] = [result[owner], result[action]]
   }
   return result
 }
 
-export function keyMap(bindings: Readonly<Bindings>) {
-  const resolved = resolveBindings(bindings)
+export function keyMap(resolved: Record<Binding, string>) {
   return new Map(actions.map((key) => [resolved[key], key]))
 }
 
@@ -82,7 +80,7 @@ function limit(value: unknown, min: number, max: number, fallback: number) {
     : fallback
 }
 
-function validate(value: unknown) {
+function validate(value: unknown, previous = layout) {
   const result = defaultSettings()
   if (!record(value)) return result
   const { preset, palette, reducedMotion, subtitles } = value
@@ -94,7 +92,7 @@ function validate(value: unknown) {
   result.scale = limit(value.scale, 0.5, 2, result.scale)
   result.fov = limit(value.fov, 30, 120, result.fov)
   result.volume = limit(value.volume, 0, 1, result.volume)
-  result.bindings = resolveBindings(value.bindings)
+  result.bindings = resolveBindings(value.bindings, previous)
   return result
 }
 
@@ -110,7 +108,9 @@ export function readSettings(): Settings {
 
 export function writeSettings(settings: Settings): boolean {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(validate(settings)))
+    if (!record(settings)) return false
+    const previous = resolveBindings(readSettings().bindings)
+    localStorage.setItem(storageKey, JSON.stringify(validate(settings, previous)))
     return true
   } catch {
     return false
