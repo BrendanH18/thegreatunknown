@@ -64,3 +64,4 @@ Historical events, 2026-12-13 UTC. Check current state and expiry via
 | tgu-review | bx_b9yc984u | Fable | feat/ops/m0-evidence | F011 approved, M0 technical audit next |
 | tgu-review-2 | bx_phavd88p | Fable | feat/w5/earth | C105 after C104 |
 | tgu-review-3 | bx_64eyu8ap | Fable | feat/ops/navigation | A005 and A006 after C103 |
+| tgu-perf | bx_qj4kxuaw | lead | feat/ops/ci-graphics | M0 rendering, lifecycle and loopback HTTPS checks |

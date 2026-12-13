@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('software notices are reachable and decoded correctly', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?graphics')
   const notices = page.getByRole('navigation', { name: 'Software licenses' })
   await expect(notices.getByRole('link', { name: 'Rapier' })).toHaveAttribute(
     'href',

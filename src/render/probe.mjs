@@ -8,7 +8,7 @@ import { chromium, webkit } from '@playwright/test'
 import { preview } from 'vite'
 
 const output = 'artifacts/w2/empty'
-const url = 'http://127.0.0.1:4173/'
+const url = 'http://127.0.0.1:4173/?graphics'
 const args = [
   '--enable-unsafe-webgpu',
   '--enable-unsafe-swiftshader',
@@ -83,11 +83,12 @@ async function check(browser, name, backend, viewport, deviceScaleFactor) {
   page.on('console', (message) => {
     const source = message.location().url
     if (['error', 'warning'].includes(message.type())) log(name, source, message.text())
-    if (message.type() === 'error' && source !== url + 'favicon.ico') errors.push(message.text())
+    if (message.type() === 'error') errors.push(message.text())
   })
   await page.addInitScript(instrument)
   await page.goto(url)
-  const ready = () => page.getByText('Empty scene · ' + backend).waitFor({ timeout: 8000 })
+  const ready = () =>
+    page.getByText('Empty scene · ' + backend, { exact: true }).waitFor({ timeout: 8000 })
   await ready()
   const size = await page.locator('#space').evaluate((canvas) => [canvas.width, canvas.height])
   const ratio = Math.min(2, deviceScaleFactor)
