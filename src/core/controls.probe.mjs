@@ -140,33 +140,55 @@ async function keyboard() {
   key('Space')
 }
 
-function remap() {
-  const { input, actions, key, read, check, core } = window.test
-  const settings = core.defaultSettings()
-  const prior = {
-    ...settings.bindings,
-    pitchUp: 'KeyS',
-    pitchDown: 'KeyW',
-    scan: 'KeyG',
-    galaxy: 'KeyF',
+async function remap(page) {
+  const defaults = await page.evaluate(() => window.test.core.defaultSettings().bindings)
+  const duplicate = { ...defaults, thrust: 'KeyG' }
+  const normalized = { ...duplicate, galaxy: 'Space' }
+  const complete = { ...defaults, pitchUp: 'KeyS', pitchDown: 'KeyW', scan: 'KeyG', galaxy: 'KeyF' }
+  const swapped = { ...complete, thrust: 'KeyG', scan: 'Space' }
+  for (const [bindings, expected] of [
+    [duplicate, normalized],
+    [complete, complete],
+    [swapped, swapped],
+    [{ thrust: 'KeyG' }, normalized],
+    [swapped, swapped],
+    [duplicate, normalized],
+    [{}, defaults],
+  ]) {
+    await page.evaluate((map) => {
+      window.test.settings = { ...window.test.core.defaultSettings(), bindings: Object.freeze(map) }
+    }, bindings)
+    for (const volume of [0.3, 0.3, 0.9]) {
+      await page.keyboard.down('w')
+      const stored = await page.evaluate((level) => {
+        const { core, input, settings, check, read } = window.test
+        settings.volume = level
+        input.rebind(settings.bindings)
+        check(!read().pitch, 'rebind releases W')
+        check(core.writeSettings(settings), 'write layout')
+        return core.readSettings()
+      }, volume)
+      await page.keyboard.up('w')
+      assert.deepEqual(stored.bindings, expected)
+      assert.equal(stored.volume, volume)
+      await page.keyboard.down('w')
+      assert.equal(
+        await page.evaluate(() => window.test.read().pitch),
+        expected.pitchUp === 'KeyW' ? 1 : -1,
+      )
+      await page.keyboard.up('w')
+      await page.keyboard.down(expected.thrust)
+      assert.equal(await page.evaluate(() => window.test.read().throttle), 1)
+      await page.keyboard.up(expected.thrust)
+      assert.ok(await page.evaluate(() => Object.values(window.test.read()).every((x) => x === 0)))
+      await page.keyboard.press(expected.scan)
+      await page.keyboard.press(expected.galaxy)
+      assert.deepEqual(await page.evaluate(() => window.test.actions.splice(0)), [
+        { type: 'scan' },
+        { type: 'panel', panel: 'galaxy' },
+      ])
+    }
   }
-  input.rebind(prior)
-  key('KeyW')
-  check(read().pitch === -1, 'pre-swapped layout')
-  input.rebind({ ...prior, pitchUp: 'KeyW' })
-  key('KeyW')
-  check(read().pitch === 1, 'swap back to W')
-  input.rebind({ thrust: 'KeyG' })
-  key('KeyG')
-  key('Space')
-  check(read().throttle && actions.pop().type === 'scan', 'swap with nondefault owner')
-  key('KeyF')
-  check(actions.pop().panel === 'galaxy', 'retain galaxy')
-  check(core.writeSettings({ ...settings, bindings: prior }), 'save pre-swapped')
-  check(core.writeSettings({ ...settings, bindings: { ...prior, thrust: 'KeyG' } }), 'save edit')
-  const saved = core.readSettings().bindings
-  check(saved.thrust === 'KeyG' && saved.scan === 'Space' && saved.galaxy === 'KeyF', 'saved swap')
-  input.rebind({})
 }
 
 function gamepad() {
@@ -250,7 +272,7 @@ function storage(label) {
   const report = document.createElement('pre')
   report.textContent = [
     label + '   /   10,000 idle reads in ' + ms.toFixed(1) + ' ms',
-    'PASS   Remaps, Meta and context menu recovery',
+    'PASS   Repeated remaps, Meta and context menu recovery',
     'PASS   Text entry, modal close and pointer drag',
     'PASS   Simulated gamepad disconnect and recovery',
     'PASS   Storage size, quota and denied access',
@@ -271,6 +293,8 @@ async function run(browser, name) {
   await page.evaluate(setup)
   await page.keyboard.down('w')
   assert.equal(await page.evaluate(() => window.test.read().pitch), 1)
+  await page.keyboard.press('Meta')
+  assert.equal(await page.evaluate(() => window.test.read().pitch), 0)
   await page.keyboard.up('w')
   assert.equal(await page.evaluate(() => window.test.read().pitch), 0)
   await page.keyboard.down('Space')
@@ -278,7 +302,7 @@ async function run(browser, name) {
   await page.mouse.click(200, 180, { button: 'right' })
   assert.equal(await page.evaluate(() => window.test.read().throttle), 0)
   await page.keyboard.up('Space')
-  await page.evaluate(remap)
+  await remap(page)
   await page.evaluate(keyboard)
   await page.locator('input').focus()
   await page.keyboard.type('wasd f')
@@ -297,7 +321,7 @@ async function run(browser, name) {
   await page.evaluate(gamepad)
   const ms = await page.evaluate(storage, name + ' ' + browser.version())
   assert.deepEqual(errors, [])
-  await page.screenshot({ path: 'artifacts/w1/controls-r2/' + name + '.png' })
+  await page.screenshot({ path: 'artifacts/w1/controls-r3/' + name + '.png' })
   log(name, browser.version(), 'passed, 10k idle reads (ms)', ms)
 }
 

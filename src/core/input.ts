@@ -63,8 +63,7 @@ export function createInput(
   dispatch: Dispatch,
   settings: Settings,
 ): Input {
-  let layout = resolveBindings(settings.bindings)
-  let keys = keyMap(layout)
+  let keys = keyMap(resolveBindings(settings.bindings))
   const held = new Set<Binding>()
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
@@ -309,8 +308,7 @@ export function createInput(
     },
     rebind(bindings) {
       reset()
-      layout = resolveBindings(bindings, layout)
-      keys = keyMap(layout)
+      keys = keyMap(resolveBindings(bindings))
     },
     stats() {
       stats.keys = held.size

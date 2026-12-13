@@ -9,12 +9,15 @@ bubble. The root owns pause, touch merging, audio unlock and all feedback.
 
 ## Mapping
 
-- defaultSettings().bindings lists all 32 A003 physical keys. A complete
-  permutation replaces the layout. A single edit swaps with the current
-  owner, including when submitted as a change to a copy of the prior map.
-  An empty map resets defaults. Input uses the active layout and writes
-  use the last saved layout. Pass W8's full permutation to both, especially
-  after a failed write when the active and saved layouts might differ.
+- Every rebind, read and write resolves its map independently from the
+  32 A003 defaults in defaultSettings().bindings. Complete permutations
+  apply exactly as submitted. W8 and the root should send both sides of
+  every swap in the complete map to preserve other custom bindings.
+- Missing keys start at defaults. Ignore unknown names, invalid codes and
+  explicit default entries. In default layout order, swap each requested
+  nondefault code with its current owner. For duplicate requests the last
+  nondefault request wins. For example, setting thrust to KeyG on a copy
+  of the defaults always gives galaxy Space. An empty map resets defaults.
 - Primary drag sends incremental look at 0.004 radians per CSS pixel,
   positive left and up. Space is momentary. X cuts held thrust and sends
   throttle zero. Pause, panel commands, Meta and context menus clear all
@@ -35,14 +38,18 @@ thegreatunknown.settings.v1 in localStorage. Reads over 4096 UTF-16 units
 fall back to defaults. Scale clamps to 0.5–2, vertical FOV to 30–120 degrees
 and volume to 0–1. A false write result leaves session handling to the root.
 
-## C201 revision
+## C201 round three
 
 In bx_f7tsfgb7 run `node src/core/controls.probe.mjs` for Chromium, Chrome
-and Linux WebKit. The probe covers lost releases on Meta and right-click,
-nondefault remaps and persistence, focus, drag, simulated pads and lifecycle,
-and actual quota exhaustion. Unit tests also cover malformed writes.
-See ignored artifacts/w1/controls-r2/ for the checked SHA, suite logs,
-idle read timings and fixture captures. Original evidence remains under
-artifacts/w1/controls/. Physical pads, OS lifecycle, native Safari and
-integrated HUD behavior remain unverified. Idle reads do not measure flight
-performance.
+and Linux WebKit. The probe repeats each map with unchanged and changed
+volume, checks saved layouts and presses the mapped keys after every call.
+It also covers lost releases on Meta and right-click, focus, drag, simulated
+pads and lifecycle, and actual quota exhaustion. Unit tests also cover
+malformed writes, collision order and a permutation of all 32 codes.
+
+See ignored artifacts/w1/controls-r3/ for the checked SHA, logs, idle read
+timings and fixture captures. The r2-repro.log file records the expected
+failure of the new regression test on f0c40db. Earlier evidence remains
+under controls/ and controls-r2/. Physical pads, OS lifecycle, native Safari
+and integrated HUD behavior remain unverified. Idle reads do not measure
+flight performance.

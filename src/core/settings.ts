@@ -42,15 +42,16 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-// Compare against the original permutation throughout. An unchanged field
-// in a copied layout must never undo a swap made by the field being edited.
-export function resolveBindings(value: unknown, previous = layout) {
-  if (!record(value) || !Object.keys(value).length) return { ...layout }
-  const result = { ...previous }
+// Every submission starts from defaults. In a permutation each requested
+// code has a unique destination, so later swaps cannot disturb it. For
+// duplicates the last nondefault request in layout order owns the code.
+export function resolveBindings(value: unknown) {
+  const result = { ...layout }
+  if (!record(value)) return result
   for (const action of actions) {
     if (!Object.hasOwn(value, action)) continue
     const code = value[action]
-    if (code === previous[action]) continue
+    if (code === layout[action]) continue
     const owner = actions.find((key) => result[key] === code)
     if (owner) [result[action], result[owner]] = [result[owner], result[action]]
   }
@@ -80,7 +81,7 @@ function limit(value: unknown, min: number, max: number, fallback: number) {
     : fallback
 }
 
-function validate(value: unknown, previous = layout) {
+function validate(value: unknown) {
   const result = defaultSettings()
   if (!record(value)) return result
   const { preset, palette, reducedMotion, subtitles } = value
@@ -92,7 +93,7 @@ function validate(value: unknown, previous = layout) {
   result.scale = limit(value.scale, 0.5, 2, result.scale)
   result.fov = limit(value.fov, 30, 120, result.fov)
   result.volume = limit(value.volume, 0, 1, result.volume)
-  result.bindings = resolveBindings(value.bindings, previous)
+  result.bindings = resolveBindings(value.bindings)
   return result
 }
 
@@ -109,8 +110,7 @@ export function readSettings(): Settings {
 export function writeSettings(settings: Settings): boolean {
   try {
     if (!record(settings)) return false
-    const previous = resolveBindings(readSettings().bindings)
-    localStorage.setItem(storageKey, JSON.stringify(validate(settings, previous)))
+    localStorage.setItem(storageKey, JSON.stringify(validate(settings)))
     return true
   } catch {
     return false
