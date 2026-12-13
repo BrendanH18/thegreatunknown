@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { gzipSync } from 'node:zlib'
-import { readBuild } from './host-build.ts'
+import { notices, readBuild } from './host-build.ts'
 import { previewHeaders } from './server-policy.ts'
 
 const host =
@@ -50,10 +50,13 @@ export function createHost(root: string) {
     response.setHeader('Vary', 'Accept-Encoding')
     if (!variant) return reject(406)
     if (variant === 'gzip') response.setHeader('Content-Encoding', variant)
+    const hashed = path.startsWith('/assets/')
     response.writeHead(200, {
       ...previewHeaders,
-      'Cache-Control': document ? 'no-store' : 'public, max-age=31536000, immutable',
-      'Content-Type': document ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8',
+      'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-store',
+      'Content-Type':
+        notices.get(path) ??
+        (document ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8'),
       'Content-Length': file[variant].length,
     })
     response.end(request.method === 'HEAD' ? undefined : file[variant])

@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { chromium, webkit, type Browser, type Response } from '@playwright/test'
-import { readBuild } from './host-build.ts'
+import {
+  chromium,
+  webkit,
+  type APIRequestContext,
+  type Browser,
+  type Response,
+} from '@playwright/test'
+import { notices, readBuild } from './host-build.ts'
 import { previewHeaders } from './server-policy.ts'
 
 const release = readBuild('dist')
@@ -31,16 +37,35 @@ async function roundTrip() {
   }
 }
 
-async function checkResponses(responses: Response[], url: URL) {
+function checkPolicy(headers: Record<string, string>, path: string) {
+  for (const [name, expected] of Object.entries(previewHeaders)) {
+    assert.equal(headers[name.toLowerCase()], expected, path + ' ' + name)
+  }
+}
+
+async function checkResponses(responses: Response[], url: URL, request: APIRequestContext) {
   const remaining = new Map(release)
   const transport = []
+  // A browser need not fetch the favicon or follow the license links on load.
+  for (const [path, mime] of notices) {
+    const bytes = remaining.get(path)
+    assert.ok(bytes, 'Missing local file ' + path)
+    const response = await request.get(new URL(path, url).href, { maxRedirects: 0 })
+    assert.equal(response.status(), 200, path)
+    const headers = response.headers()
+    checkPolicy(headers, path)
+    assert.equal(headers['content-type'], mime)
+    assert.equal(headers['cache-control'], 'no-store')
+    assert.ok(bytes.equals(await response.body()), 'Different release file at ' + path)
+    remaining.delete(path)
+  }
   for (const response of responses) {
     const resource = new URL(response.url())
     if (resource.protocol === 'blob:' || resource.protocol === 'data:') continue
     assert.equal(resource.origin, url.origin)
     const path = resource.pathname
-    if (path === '/favicon.ico' && response.status() === 404) continue
     assert.equal(response.status(), 200, path)
+    if (notices.has(path)) continue
     const key = path === '/' ? '/index.html' : path
     const bytes = remaining.get(key)
     assert.ok(bytes, 'Unexpected response ' + path)
@@ -48,9 +73,7 @@ async function checkResponses(responses: Response[], url: URL) {
     assert.ok(bytes.equals(await response.body()), 'Different build at ' + path)
 
     const headers = response.headers()
-    for (const [name, expected] of Object.entries(previewHeaders)) {
-      assert.equal(headers[name.toLowerCase()], expected, path + ' ' + name)
-    }
+    checkPolicy(headers, path)
     const cache = headers['cache-control'] ?? ''
     assert.match(cache, path === '/' ? /\bno-store\b/ : /\bimmutable\b/)
     const encoding = headers['content-encoding'] ?? ''
@@ -77,9 +100,7 @@ async function probe(browser: Browser, name: string, backend: string, url: URL, 
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('requestfailed', (request) => errors.push('Failed ' + request.url()))
   page.on('console', (message) => {
-    if (message.type() === 'error' && message.location().url !== url.origin + '/favicon.ico') {
-      errors.push(message.text())
-    }
+    if (message.type() === 'error') errors.push(message.text())
   })
   await page.addInitScript(() => {
     document.addEventListener('securitypolicyviolation', (event) =>
@@ -160,7 +181,7 @@ async function probe(browser: Browser, name: string, backend: string, url: URL, 
       'Wrong M0 pixel ' + pixel,
     )
   }
-  const transport = await checkResponses(responses, url)
+  const transport = await checkResponses(responses, url, page.request)
   const tls = (await documentResponse?.securityDetails())?.protocol ?? null
   if (url.protocol === 'https:') assert.ok(tls, 'No TLS protocol reported')
   assert.equal(await status.innerText(), 'Empty scene · ' + backend)
@@ -173,6 +194,7 @@ async function probe(browser: Browser, name: string, backend: string, url: URL, 
     graphics,
     tls,
     isolation,
+    notices: [...notices.keys()],
     transport,
     ...result,
   }

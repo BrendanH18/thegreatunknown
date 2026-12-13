@@ -12,6 +12,7 @@ const entry = '/assets/index-AbCd_0-1.js'
 const render = '/assets/render-1234ABcd.js'
 const html = '<script type="module" src="' + entry + '"></script>'
 const bundle = 'export default 0;'.repeat(200)
+const licenses = ['/licenses/three.txt', '/licenses/rapier.txt']
 let root: string
 let server: Server
 
@@ -21,6 +22,9 @@ beforeEach(() => {
   writeFileSync(join(root, 'index.html'), html)
   writeFileSync(join(root, entry), 'import(".' + render + '")')
   writeFileSync(join(root, render), bundle)
+  writeFileSync(join(root, 'horizon.svg'), '<svg/>')
+  mkdirSync(join(root, 'licenses'))
+  for (const path of licenses) writeFileSync(join(root, path), 'Copyright © ' + path)
 })
 
 afterEach(async () => {
@@ -56,6 +60,26 @@ test.each(['.env', 'main.ts', 'assets/mod.js', 'assets/render-00000000.js', 'ass
 test('rejects inconsistent releases', () => {
   writeFileSync(join(root, entry), 'import("./render-different.js")')
   expect(() => createHost(root)).toThrow('Mismatched')
+})
+
+test('requires complete M0 notices and serves UTF-8 without immutable caching', async () => {
+  const send = await start()
+  for (const path of licenses) {
+    const res = await send(path)
+    expect(res.status).toBe(200)
+    expect(res.body.toString()).toBe('Copyright © ' + path)
+    expect(res.headers['content-type']).toBe('text/plain; charset=utf-8')
+    expect(res.headers['cache-control']).toBe('no-store')
+  }
+  const icon = await send('/horizon.svg')
+  expect(icon.headers['content-type']).toBe('image/svg+xml')
+  expect(icon.headers['cache-control']).toBe('no-store')
+  writeFileSync(join(root, 'licenses', 'extra.txt'), 'private')
+  expect(() => readBuild(root)).toThrow('Unexpected license layout')
+  expect((await send('/licenses/extra.txt')).status).toBe(404)
+  rmSync(join(root, 'licenses', 'extra.txt'))
+  rmSync(join(root, 'licenses', 'three.txt'))
+  expect(() => readBuild(root)).toThrow('Unexpected license layout')
 })
 
 async function start() {

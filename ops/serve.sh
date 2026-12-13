@@ -15,8 +15,8 @@ node tools/host-build.ts "$stage"
 install -m 0555 "$(command -v node)" "$stage/node"
 install -m 0444 tools/{host,host-build,server-policy}.ts "$stage/"
 cd "$stage"
-chmod 0444 dist/index.html dist/assets/*.js
-chmod 0555 dist/assets dist .
+chmod -R a=rX dist
+chmod 0555 .
 sudo -n -u nobody -- /bin/sh -ec '
   test "$(id -u)" != 0
   test ! -x /home/user
