@@ -20,3 +20,7 @@ source, license, modifications and attribution before distribution.
 - Development tools include Vite, Vitest, ESLint, typescript-eslint, Prettier,
   @types/node, @types/three and pnpm (MIT), TypeScript and Playwright
   (Apache-2.0). Versions are pinned in package.json and pnpm-lock.yaml.
+
+The horizon icon in public/horizon.svg is original project artwork.
+Rapier is Copyright 2020 Dimforge EURL. Check the embedded Rust dependency
+notices before introducing WASM in the flight runtime.

@@ -40,6 +40,18 @@
       #fallback {
         display: none;
       }
+      #licenses {
+        margin-top: 2rem;
+        color: #a4b4c8;
+        font-size: 0.8125rem;
+        pointer-events: auto;
+      }
+      #licenses a {
+        display: inline-block;
+        padding: 0.75rem 0.4rem;
+        color: #d3e3f5;
+        text-underline-offset: 0.2rem;
+      }
     </style>
     <noscript>
       <style>
@@ -62,6 +74,11 @@
         <h1>The Great Unknown</h1>
         <p id="status" role="status">Loading The Great Unknown…</p>
         <p id="fallback">Enable JavaScript to load the spaceflight view.</p>
+        <nav id="licenses" aria-label="Software licenses">
+          Licenses
+          <a href="/licenses/three.txt">Three.js</a>
+          <a href="/licenses/rapier.txt">Rapier</a>
+        </nav>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>

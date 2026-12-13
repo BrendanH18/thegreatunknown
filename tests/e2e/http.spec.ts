@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
 const dev = 'http://127.0.0.1:5173'
@@ -6,6 +7,20 @@ for (const [name, url] of [
   ['dev', dev],
   ['preview', '/'],
 ] as const) {
+  test(`${name} serves the pinned license files as UTF-8`, async ({ request }) => {
+    for (const [file, pkg] of [
+      ['three', 'three'],
+      ['rapier', '@dimforge/rapier3d-compat'],
+    ]) {
+      const path = `/licenses/${file}.txt`
+      const response = await request.get(name === 'dev' ? dev + path : path)
+      expect(response.status()).toBe(200)
+      expect(response.headers()['content-type']).toMatch(/^text\/plain;\s*charset=utf-8$/i)
+      const original = await readFile(`node_modules/${pkg}/LICENSE`)
+      expect((await response.body()).equals(original)).toBe(true)
+    }
+  })
+
   test(`${name} isolates the document and module response`, async ({ request }) => {
     const document = await request.get(url)
     expect(document.status()).toBe(200)

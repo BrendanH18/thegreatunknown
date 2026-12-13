@@ -1,5 +1,12 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Connect } from 'vite'
 import { checkStaticBuild, isolationHeaders, previewHeaders } from './tools/server-policy.ts'
+
+const notices: Connect.NextHandleFunction = (request, response, next) => {
+  if (/^\/licenses\/(?:three|rapier)\.txt(?:\?|$)/.test(request.url ?? '')) {
+    response.setHeader('Content-Type', 'text/plain; charset=utf-8')
+  }
+  next()
+}
 
 export default defineConfig({
   appType: 'mpa',
@@ -20,8 +27,12 @@ export default defineConfig({
   plugins: [
     {
       name: 'static-preview',
-      configurePreviewServer() {
+      configureServer(server) {
+        server.middlewares.use(notices)
+      },
+      configurePreviewServer(server) {
         checkStaticBuild('dist')
+        server.middlewares.use(notices)
       },
     },
   ],
