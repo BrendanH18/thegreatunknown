@@ -119,3 +119,9 @@ while integrating the independent libraries. Retain the previous host
 snapshot for rollback. Preserve the more recent M0 review and operations
 records where A006 shares older versions. Only the later flight release
 will activate gameplay, its new inventory and the local device lab.
+
+The offline seed comparison must compare aligned waveforms. Average
+levels alone discard timing, so distinct scores can sound different at
+nearly identical levels. Keep the same seeds and level checks for the
+gain tests. Compare both stereo channels sample by sample for identity
+and variation, as in the W9 adaptive probe. No mixer change.

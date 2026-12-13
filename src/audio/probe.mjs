@@ -105,6 +105,7 @@ async function measure(capture) {
   controls.strafe = 0
   controls.throttle = 0
 
+  let reference
   async function render(seed, volume, cue) {
     const ctx = new OfflineAudioContext(2, 4 * rate, rate)
     const mix = createMix(ctx, createRandom(seed))
@@ -113,7 +114,17 @@ async function measure(capture) {
     if (cue) mix.cue(cue)
     const data = await ctx.startRendering()
     mix.dispose()
-    return levels(data)
+    if (cue) return levels(data)
+    // Two scores can carry the same energy at different times. Measure
+    // the residual of time-aligned stereo samples against the first score.
+    reference ??= data
+    let squared = 0
+    for (let channel = 0; channel < 2; channel++) {
+      const a = reference.getChannelData(channel)
+      const b = data.getChannelData(channel)
+      for (let i = 0; i < a.length; i++) squared += (a[i] - b[i]) ** 2
+    }
+    return { ...levels(data), difference: Math.sqrt(squared / (2 * data.length)) }
   }
   result.score = await render(402, 1)
   result.repeat = await render(402, 5)
@@ -215,7 +226,8 @@ async function check(engine, url) {
     assert.ok(r.wind.rms > r.thin.rms && r.thin.rms > 0)
     assert.ok(r.burn.rms > 0 && r.jet.rms > 0 && r.score.rms > 0)
     assert.ok(Math.abs(r.score.rms - r.repeat.rms) < 1e-6)
-    assert.ok(Math.abs(r.score.rms - r.other.rms) > 1e-5)
+    assert.ok(r.repeat.difference < 1e-6)
+    assert.ok(r.other.difference > 0.1 * r.score.rms)
     assert.ok(Math.abs(r.quiet.rms / r.score.rms - 0.5) < 0.001)
     if (engine === chromium) {
       assert.equal(r.pause.peak, 0)

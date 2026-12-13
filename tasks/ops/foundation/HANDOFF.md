@@ -40,3 +40,14 @@ The public preview stays at its reviewed version until a flight release.
 This is a component integration. It does not connect the stepper, cutoff
 timing, controller, diagnostics, charts or terrain. No M1 claim. The input
 and orbit probes do not test physical controllers or native Apple GPUs.
+
+The first combined check at fb73b10 reached the C109 audio probe and
+stopped before HTTPS. See artifacts/ops/foundation-before/checks.log.
+For seeds 402 and 408 the four-second stereo levels differed by only
+0.0000004844 RMS. Testing the difference in levels against 0.00001
+cannot distinguish a shifted note. The only executable edit since the
+first assembly ports the aligned residual check from the C309 probe to
+the original C109 fixture. The seeds remain 402 and 408. Require repeat
+residual RMS below 0.000001 and different-seed residual above 10% of the
+original RMS. Check that substituting 402 for 408 fails. No production
+code changes. Run every check again on the updated revision.
