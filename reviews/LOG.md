@@ -9,3 +9,4 @@ reviewed change so that recording a verdict cannot alter the approved tree.
 | A002 | feat/ops/flight-cards | REQUEST_CHANGES | 1 | 9229289. Device criteria, mismatched cards and contracts, overlapping W2 scope. |
 | A001 | feat/ops/architecture | APPROVE | 2 | b4d175f. Seven findings resolved. Strict checks and five WebGL2 readbacks passed. Clarify star, belt and orientation oracles before M2. |
 | A002 | feat/ops/flight-cards | REQUEST_CHANGES | 2 | 4480821. Define reproducible scenes and a rule for frame quantization at nominal refresh. |
+| F010 | feat/w10/tooling | APPROVE | 1 | b9599b0 vs 4480821. Fresh install, build, two unit and ten HTTP/browser checks. Headers, link refusal and exposed paths checked. CI access unresolved. |

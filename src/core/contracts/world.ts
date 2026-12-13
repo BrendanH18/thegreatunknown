@@ -96,10 +96,19 @@ export interface Star {
   readonly mass: number
 }
 
+/** Annulus limits in metres. Individual particles are massless visual tracers. */
+export interface Belt {
+  readonly parentId: string
+  readonly inner: number
+  readonly outer: number
+  readonly inclinationRms: number
+}
+
 export interface StarSystem {
   readonly star: Star
   readonly companions: readonly Star[]
   readonly bodies: readonly Body[]
+  readonly belt?: Belt
 }
 
 export interface Random {

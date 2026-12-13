@@ -38,3 +38,12 @@ Fable approved A001 round two. Remote main and review/A001 match b4d175f.
 Integration reproduced all five browser readbacks. W1 and W4 are preparing
 foundation work. A002 round two needs repeatable workloads and refresh
 handling. No unreviewed cards or application code have entered main.
+
+### 20:12 UTC · Rendering and tooling
+
+F010 received approval for b9599b0. The W2 candidate at 60d77a6 returned
+matching empty-scene pixels with WebGPU in Chromium and WebGL2 in Chrome
+and WebKit. Recovered Chrome from forced context loss. Screenshots inspected
+in artifacts/w2/empty/. All timings are Linux software graphics. The A001
+integration snapshot has a stopped rollback fork. A003 will combine the
+work when the predecessor approvals are in hand. No M0 sign-off yet.

@@ -53,3 +53,15 @@
 - Use one ship propellant mass shared by the main and RCS plumbing with
   separate specific impulses. Use parent plus child GM for relative periods.
   W2 owns the 1 km GPU rebase. W1 owns transforms.
+
+### A003 · Interaction and evidence
+
+- Use explicit physical keys and a transient main engine command. The root
+  resolves modal commands and combines touch, keyboard and gamepad once.
+  Power and motion remain under the player's control.
+- Stage new devices through a closed replay menu on a memory-only flight.
+  A missing telemetry probe has a dedicated sentinel and cannot score a pass.
+  Separate aggregation from the interface to make invalidation testable.
+- Carry sampled IDs in the journal. Prepare jump targets before committing
+  cooldown and fuel in the same synchronous turn. Permit only reviewed
+  interface increments, leaving detailed contact and autopilot work for M3.

@@ -13,3 +13,15 @@ Historical events, 2026-12-13 UTC. Check current state and expiry via
 | tgu-run-w2 | bx_2khx7mp7 | W2 | feat/w2/empty | M0 work dispatched |
 | tgu-review-2 | bx_phavd88p | Fable | feat/ops/flight-cards | A002 R2, replaces deleted bx_q9dc4eqd |
 | tgu-perf | bx_qj4kxuaw | lead | feat/w10/tooling | resumed for combined F010 checks |
+| tgu-review-3 | bx_64eyu8ap | Fable | feat/w10/tooling | F010 approved and stopped |
+| tgu-run-w2 | bx_2khx7mp7 | W2 | feat/w2/empty | stopped after 60d77a6 |
+| tgu-review | bx_b9yc984u | Fable | feat/w2/empty | F002 submitted following A001 approval |
+| tgu-perf | bx_qj4kxuaw | lead | feat/w10/tooling | stopped after b9599b0 |
+| tgu-run-w1 | bx_f7tsfgb7 | W1 | feat/w1/clock | provisioned |
+| tgu-run-w4 | bx_htbb8d4j | W4 | feat/w4/conics | provisioned |
+| tgu-integration | bx_vxakbg6e | lead | main | A001 |
+| tgu-integration | bx_vxakbg6e | lead | main | stopped at A001, exact snapshot 8 |
+| tgu-rollback-a001 | bx_ukmvyp22 | lead | main | stopped rollback before dependency adoption |
+| tgu-review-2 | bx_phavd88p | Fable | feat/ops/flight-cards | A002 R3 submitted |
+| tgu-perf | bx_qj4kxuaw | lead | feat/ops/flight-boundaries | A003 verification |
+| tgu-review-3 | bx_64eyu8ap | Fable | feat/ops/flight-boundaries | A003 |

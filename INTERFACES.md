@@ -55,15 +55,20 @@ dependencies. Use typed fixtures while implementations are in progress.
    time with compensated summation, change frame and sample the sim tree.
    On an approach, SOI, atmosphere, surface or burn boundary, discard unused
    warp time and show a drop to 1×. Do not catch up that remainder. A zero
-   interval requires an event and consumes no fuel. No retry loop per tick.
+   interval requires an event and consumes no fuel. The event must change
+   state so that a second zero interval is impossible. A changed frameId
+   denotes an SOI crossing. The root owns the burn boundary. No retry loop.
 3. The root computes renderTime = previous.time + alpha × (current.time −
    previous.time). Stamp Dynamics.presentation at renderTime. Re-express both
    ship endpoints in one body frame at their respective epochs, interpolate
-   position/velocity and slerp attitude. Reset both snapshots on a jump.
+   translation using cubic Hermite with the endpoint velocities, and slerp
+   attitude. Sample a coast analytically if curvature at high warp would
+   defeat this interpolation. Reset both snapshots on a jump.
    Renderer.draw gets this presentation Session with flight.time = renderTime,
    the matching camera, and sources from the presentation tree. Use that
    time for WorldVisual.update, spin and lighting. realSeconds is wall delta.
-   Never stamp simulation objects for presentation. Gameplay sees tick state.
+   Never stamp simulation objects for presentation. HUD and audio read the
+   presentation session. Gameplay sees tick state.
 4. Numerical state and scratch outputs are distinct. Reuse objects in hot
    paths. Compute predictions from copies on demand. Debug samples are
    bounded and off the hot path. Dispose all subsystem resources. On device
@@ -83,7 +88,7 @@ apoapsis or period, or no target.
 | Owner | Named exports |
 | --- | --- |
 | W1 | createLoop(callbacks: LoopCallbacks): Loop, relativeState(from: Frame, to: Frame, out: State): void giving from minus to, bodyRotation(body: Body, time: number, out: Quaternion): void, createRandom(seed: number): Random, createInput(canvas: HTMLCanvasElement, dispatch: Dispatch, settings: Settings): Input, createJobs(makeWorker: WorkerFactory): JobPool |
-| W2 | createRenderer(canvas: HTMLCanvasElement, worlds?: WorldFactory&lt;Object3D&gt;): Promise&lt;Renderer&gt;. Object3D is from three/webgpu. Omit factory for an empty scene. |
+| W2 | createRenderer(canvas: HTMLCanvasElement, worlds?: WorldFactory&lt;Object3D&gt;, debris?: { belt: Belt, random: Random }): Promise&lt;Renderer&gt;. Object3D is from three/webgpu. Omit factory for an empty scene. |
 | W3 | solarSystem(): StarSystem, createUniverse(random: Random, jobs: JobPool): Universe |
 | W4 | propagate(orbit: Elements, mu: number, time: number, out: State): void, describe(state: State, mu: number, out: Orbit): void, createDynamics(system: StarSystem, surface: Surface): Dynamics |
 | W5 | createWorldFactory: CreateWorldFactory&lt;Object3D&gt;, surface: Surface. W2 places and rotates the root. Camera and sun direction arrive in unscaled body axes. |
@@ -91,7 +96,7 @@ apoapsis or period, or no target.
 | W7 | createProgression(mode: Mode, seed: number, saved?: Journal): Progression, createSaveStore(): SaveStore |
 | W8 | createHud(root: HTMLElement, dispatch: Dispatch): Hud |
 | W9 | createAudio(random: Random): CockpitAudio |
-| W10 | Test public exports and browser controls. Only the opt-in self-test uses a lazy production diagnostics module. |
+| W10 | mountDeviceTest: MountDeviceTest. Test public exports and browser controls. Only the opt-in self-test uses a lazy production diagnostics module. |
 
 ## Jobs, data and trust
 
@@ -120,10 +125,10 @@ including generator version before creating progression. Cache separately.
 
 ## Boundaries for later review
 
-M3–M8 signatures are previews. Before each dependent implementation, approve
+M3–M8 signatures are previews. Before more dependent implementations, approve
 the detailed changes for contact mass, attitude, drag, heating and damage,
-autopilot and multiple-node UI, binary barycentres, scanner cancellation,
-jump resource transactions, upgrade effects, save migrations and diagnostics.
+autopilot and multiple-node UI, binary barycentres, additional
+upgrade effects, save migrations and advanced diagnostics.
 No feature is removed by staging these reviews.
 
 ## Opt-in device measurement
@@ -137,7 +142,7 @@ start and input replay selected by the root. Never open player storage or
 provide a privileged state setter. W10 consumes public controls and read-only
 samples. See tasks/w10/MEASUREMENTS.md for pass conditions.
 
-Before device implementation, the lead must land the typed adapter in A003.
+A003 provides the typed adapter ahead of device implementation.
 W10 exports mountDeviceTest(root: HTMLElement, adapter: DeviceAdapter):
 DeviceTest with dispose(). The root owns scenarioVersion and deterministic
 replay controls begin(scenario): Promise<void> and end(): void, restricted
@@ -148,3 +153,109 @@ terrainCrossing, routeComplete, valid, backend, width and height. Pass the
 exact build sha, startupMs, startupBytes and cold flag as adapter fields.
 Read-only applies to state and counters. Dispatch uses public controls only.
 There is no mutation interface for the starting state.
+
+### A003 · Diagnostic counters
+
+The exact adapter in src/core/contracts/measurement.ts refines Stats. W10
+exports mountDeviceTest: MountDeviceTest from src/diagnostics/index.ts.
+The root takes one cold navigation reading before importing diagnostics.
+Set cold=false if response timing data is incomplete, a resource came from
+cache, the page resumed, or the tab was hidden. Use -1 for unavailable
+numeric samples. Units are milliseconds, physical pixels and bytes.
+timestampMs uses performance.now() at frame start. simulationMs includes
+all ticks for the frame. submissionMs is CPU time spent in Renderer.draw,
+and synchronousMs covers the entire synchronous frame. gpuFrame identifies
+the delayed timestamp result, never count a duplicate. Negative gpuFrame
+means no result, and gpuDisjoint invalidates the pass. terrainCrossing marks
+a committed LOD change. routeComplete signals the full scripted traverse.
+valid=false for loss, a discontinuity or a replay error. W10 additionally
+watches visibility, dimensions, navigation, long tasks and owner aborts.
+
+Only the root chooses states. begin() is a closed scenario selector, with
+no arguments for position, inventory, seed or storage. end() stops the
+replay, restores normal sizing and discards test inputs. These functions
+exist only on the isolated test page. No test messages on window or DOM
+events. Export only the permitted aggregate fields. Record actual capabilities
+and mark unfinished scenarios unavailable. A probe-only measurement
+library may land independently ahead of the loader and full flight route.
+
+### A003 · Flight controls and jobs
+
+W1 owns createInput, defaultSettings(): Settings, readSettings(): Settings
+and writeSettings(settings: Settings): boolean. defaultSettings never opens
+storage. Keep the optional player store independent of all SaveStore calls.
+Bindings map action names to unique KeyboardEvent.code strings. The initial
+layout is pitchUp W, pitchDown S, yawLeft A, yawRight D, rollLeft Q,
+rollRight E, strafeLeft J, strafeRight L, liftUp I, liftDown K, forward U,
+backward O, thrust Space (momentary main engine), cut X, holdDamp Z,
+holdPrograde P, holdRetrograde R, holdTarget T, scan F, orbit M, system N,
+galaxy G, view V, settings Comma, pause Escape, debug Backquote, slower
+BracketLeft and faster BracketRight. Rebindings use the same closed keys.
+Roll left, pitch up and yaw left are positive about local +Z, +X and +Y.
+Positive strafe, lift and surge point right, up and forward. Never interpret
+a held key as a repeat toggle. Overlay panels intercept their own close keys.
+The root merges momentary Input.read axes with touch and throttle controls
+from Dispatch, saturating once. Input dispatches actions for toggles. The
+root interprets repeated panel requests as close, cycles cockpit and chase
+with view, and applies warp through [1, 2, 5, 10, 100, 1000, 10000, 100000].
+
+JobPool.submit sends a Job and receives {id, result: Float64Array} or
+{id, error: string} from one handler per Worker. W1 exports
+serveJobs(handler: JobHandler): void from src/core/worker.ts for use in
+dedicated module worker entries. The root imports terrainJob and starsJob
+from src/planet/worker and src/universe/worker respectively. Do not import
+browser or renderer code in a worker. The caller supplies a uint32 seed.
+SAB word 0 is the Int32 ready flag at offset 0, payload starts at offset 8,
+Float64 aligned. The writer stores 1 with Atomics.store only after filling
+the buffer. No slot reuse before a response or worker termination.
+
+### A003 · Staged flight and journal transactions
+
+W6 Pilot.plan receives one shared propellant pool. engineLevel is an integer
+0–3 and node is the next planned burn. The root starts or cancels execution,
+rotates the desired inertial burn into targetDirection while executing and
+limits throttle to residual delta-v. The pilot never fires merely because a
+future node exists. Terminal guidance, contact and drag remain separate gates.
+
+W7 advances scan and cooldown by unpaused realSeconds. A second scan toggles
+cancel. Pause, missing target, change of target or range loss cancels without
+reward. A first discovery is keyed by stable full body ID, and sampled IDs in
+Journal prevent repeated collection. Keep Sol IDs fixed. Validate stored fuel,
+time, IDs, names, progression and strictly ordered finite node times before
+use. Save.version and generatorVersion start at 1. SaveStore.load returns
+null only for no save. Surface incompatible versions and I/O errors to the
+root. Do not delete the player's snapshot during recovery. An accepted rename
+or purchase updates the journal synchronously. All upgrades are capped at 3.
+Sandbox starts with all upgrades and a separate optional cheat menu.
+
+A jump is a two-phase operation. The root resolves a different known star,
+prepares its system and safe orbit, then calls Progression.act once with a
+current Flight. W7 rejects unavailable drive, cooldown, invalid destination,
+insufficient fuel or unsafe state without cost. For an accepted jump only,
+return Outcome.jump, apply its 60 / level second cooldown to the journal
+and cancel scans. Charge 500 / level kg from the shared pool in the root
+once, synchronously adopt the prepared system, refresh delta-v, clear
+nodes and target, reset presentation and return to 1×. Do not autosave
+until these operations finish. No physics between jumps is bypassed.
+
+### M2 clarifications after A001
+
+The Sol StarSystem contains one parentless luminous Body. Its id equals
+star.id ('sun'), orbit is null, kind is star, and its SOI is positive
+Infinity (runtime only). Every massive object in a system has a Body.
+All planets and moons follow their parents in bodies. W3 supplies Sol.belt
+with limits, central body and RMS inclination in radians. W2 owns instanced
+tracers and accepts an optional third createRenderer argument
+{ belt: Belt, random: Random } from the root, derived once with
+random.fork('belt/' + system.star.id). Keep orbital motion in simulation
+time and evaluate the tracers relative to the central body. A belt is never
+a single massive collision object. W10 verifies the Earth Greenwich ray
+at J2000 and a flipped-pole orientation against independent reference data.
+Implementation reviews check for mutable aliasing of borrowed records.
+
+A003 freezes inputs for W6 pilot (excluding node execution and autopilot),
+W7 survey, W8 flight HUD, W9 mix and W10 measurement collection. The
+remaining M3–M8 interfaces await their detailed reviews. W9 treats chase
+and photo as external views. Without atmosphere they carry no engine or
+environment sound. Allow music and UI cues. W8 uses the public read-only
+Session, dispatches Action and leaves all simulation mutation to the root.

@@ -10,12 +10,11 @@ import type {
   Random,
   Star,
   State,
+  Stats,
   Subsystem,
   Trajectory,
   Vec3,
 } from './world'
-
-import type { Stats } from './world'
 
 export interface Loop extends Subsystem {
   start(): void
@@ -101,6 +100,8 @@ export interface Journal {
   readonly resources: number
   readonly objective: string
   readonly cooldown: number
+  /** Body IDs where this flight has already collected a sample. */
+  readonly sampled: readonly string[]
 }
 
 export type Action =
@@ -219,9 +220,13 @@ export interface SaveStore extends Subsystem {
   load(): Promise<Save | null>
 }
 
+export type Outcome =
+  | { accepted: false; message: string }
+  | { accepted: true; message: string; jump?: { fuelKg: number; cooldownSeconds: number } }
+
 export interface Progression extends Subsystem {
   readonly journal: Journal
   readonly scanProgress: number
   advance(flight: Flight, realSeconds: number): void
-  act(action: Action, flight: Flight): { accepted: boolean; message: string }
+  act(action: Action, flight: Flight): Outcome
 }
