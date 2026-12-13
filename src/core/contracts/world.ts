@@ -157,6 +157,21 @@ export interface Trajectory {
   readonly closest: { time: number; distance: number } | null
 }
 
+/** A numerical step without the map's patched-conic approximation. */
+export interface OrbitStepper extends Ephemeris, Subsystem {
+  readonly presentation: Ephemeris
+  /** Mutates position and velocity only. Accepted time and frame are in result. */
+  advance(
+    state: State,
+    frameId: string,
+    propulsion: Propulsion,
+    time: number,
+    requestedSeconds: number,
+    allowRails: boolean,
+    result: StepResult,
+  ): void
+}
+
 export interface GravitySource {
   readonly body: Body
   readonly frame: Frame
@@ -177,19 +192,7 @@ export interface Propulsion {
   accelerationAt(elapsed: number, out: Vec3): void
 }
 
-export interface Dynamics extends Ephemeris, Subsystem {
-  /** Independent render tree, never stamped by the integrator. */
-  readonly presentation: Ephemeris
-  /** Advance ship relative to dominant body, storing actual elapsed time and frame. */
-  advance(
-    state: State,
-    frameId: string,
-    propulsion: Propulsion,
-    time: number,
-    requestedSeconds: number,
-    allowRails: boolean,
-    result: StepResult,
-  ): void
+export interface Dynamics extends OrbitStepper {
   predict(
     state: State,
     frameId: string,

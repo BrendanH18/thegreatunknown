@@ -24,3 +24,8 @@
 | C110 | W10 metrics | Ready for dispatch |
 | C203 | W3 catalogue | Ready for dispatch |
 | C301 | W1 jobs | Follows controls |
+| A006 | Navigation and replay boundaries | Draft |
+| C304 | W4 ship integration | After C204 and A006 |
+| C404 | W4 patched conics | After C304 |
+| C202 | W2 vehicle | After C102 |
+| C205 | W5 orbital materials | After C105 |

@@ -89,3 +89,8 @@ do not measure terrain. JS heap alone cannot attest to native graphics,
 typed array or WASM retention. Always report raw frame intervals alongside
 terrain work. A frame interval over 50 ms is a miss even if cadence or OS
 scheduling contributed. Record the number of refresh intervals separately.
+
+Replay inputs use simulation ticks at 60 Hz and 1×. Reject dropped ticks or
+interrupted routes. Heap uses the fixed High drawing buffer and preset for
+all ten loops. Manual device tests never assert a scripted pass. See A006
+in INTERFACES.md for the exact sentinel, phase and cancellation rules.

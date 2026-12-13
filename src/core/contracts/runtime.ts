@@ -138,6 +138,7 @@ export interface Journal {
   readonly data: number
   readonly resources: number
   readonly objective: string
+  /** Remaining unpaused, real seconds before the next jump. */
   readonly cooldown: number
   /** Body IDs where this flight has already collected a sample. */
   readonly sampled: readonly string[]

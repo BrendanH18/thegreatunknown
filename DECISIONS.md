@@ -83,3 +83,15 @@
 - Early numerical and rendering reviews use pinned predecessor commits.
   Reverify rebased candidates in Boat before their own review. Inspect and
   review the whole assembled tree again before releasing a milestone.
+
+### A006 · Flight integration
+
+- Allow W4 to expose its existing time-stamped frame factory and a subset
+  of Dynamics for independent verification. Keep predictive conics separate
+  from the force integrator and only enable the planner when both exist.
+- Use independent device reports per exact build. In the normal opening
+  shot we can choose a date which gives dawn over the North Atlantic. The
+  measurement route keeps J2000 and uses the true lighting at that date.
+- Warm shaders and textures before first interactive flight and measure
+  that cost from navigation, including the first uploaded images. The first
+  W5 capture demonstrates that the cost is significant on software graphics.
