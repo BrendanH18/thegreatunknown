@@ -1,0 +1,101 @@
+{
+  "url": "https://box-node-0347c799cd00aea3-4173.on.boat.dev/",
+  "name": "chromium",
+  "version": "160.0.8195.19",
+  "backend": "WebGPU",
+  "graphics": {
+    "width": 1280,
+    "height": 720,
+    "context": "swiftshader"
+  },
+  "tls": "TLS 1.3",
+  "isolation": {
+    "page": true,
+    "worker": true,
+    "value": 42
+  },
+  "notices": [
+    "/horizon.svg",
+    "/licenses/three.txt",
+    "/licenses/rapier.txt"
+  ],
+  "transport": [
+    {
+      "path": "/",
+      "encoding": "gzip",
+      "cache": "no-store",
+      "decoded": 1657,
+      "requestBodySize": 0,
+      "requestHeadersSize": 708,
+      "responseBodySize": 1336,
+      "responseHeadersSize": 0
+    },
+    {
+      "path": "/assets/index-Bhw-hzZp.js",
+      "encoding": "gzip",
+      "cache": "public, max-age=31536000, immutable",
+      "decoded": 4061,
+      "requestBodySize": 0,
+      "requestHeadersSize": 622,
+      "responseBodySize": 1927,
+      "responseHeadersSize": 0
+    },
+    {
+      "path": "/assets/render-CtDYA7Tc.js",
+      "encoding": "gzip",
+      "cache": "public, max-age=31536000, immutable",
+      "decoded": 812207,
+      "requestBodySize": 0,
+      "requestHeadersSize": 624,
+      "responseBodySize": 217140,
+      "responseHeadersSize": 0
+    }
+  ],
+  "readyMs": 235.4799999995157,
+  "timing": [
+    {
+      "path": "/",
+      "nextHopProtocol": "h2",
+      "duration": 129.31499999947846,
+      "transferSize": 1139,
+      "encodedBodySize": 839,
+      "decodedBodySize": 1657
+    },
+    {
+      "path": "/assets/index-Bhw-hzZp.js",
+      "nextHopProtocol": "h2",
+      "duration": 39.82000000029802,
+      "transferSize": 2110,
+      "encodedBodySize": 1810,
+      "decodedBodySize": 4061
+    },
+    {
+      "path": "/assets/render-CtDYA7Tc.js",
+      "nextHopProtocol": "h2",
+      "duration": 74.00999999977648,
+      "transferSize": 217119,
+      "encodedBodySize": 216819,
+      "decodedBodySize": 812207
+    }
+  ],
+  "pixels": [
+    [
+      2,
+      18,
+      50,
+      255
+    ],
+    [
+      2,
+      18,
+      50,
+      255
+    ],
+    [
+      2,
+      18,
+      50,
+      255
+    ]
+  ]
+}
