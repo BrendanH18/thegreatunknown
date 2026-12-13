@@ -14,3 +14,6 @@ reviewed change so that recording a verdict cannot alter the approved tree.
 | A002 | feat/ops/flight-cards | APPROVE | 3 | 1f05d6a. Versioned flight scenarios and refresh limitations. Keep missing measurements open. |
 | A003 | feat/ops/flight-boundaries | REQUEST_CHANGES | 1 | 1dbfb78. Relative control actions, closed keys, replay boundaries and typed worker entries required. |
 | A004 | feat/ops/preview-notices | REQUEST_CHANGES | 1 | d84845a. Provide accessible license links, explicit UTF-8 and an automated fidelity check. |
+| F002 | feat/w2/empty | APPROVE | 2 | 116e835. Chrome loss and suspension now legible. Three software render paths clean. Repeat context-loss paths in CI. |
+| A003 | feat/ops/flight-boundaries | APPROVE | 2 | 08c3ecd. Closed bindings, relative commands, replay phases, terrain level samples and worker paths verified. |
+| A004 | feat/ops/preview-notices | APPROVE | 2 | 0e1c1e0. Visible UTF-8 license copies exact in dev and preview with and without scripts. F011 must check public bytes. |

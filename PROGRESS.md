@@ -65,3 +65,17 @@ recovers matching pixels. Re-review underway. A003 and A004 requested
 changes to controls, worker entries, metrics and license visibility.
 W1 and W4 worker tests passed. Their independent reviews are pending.
 CI permission remains separate from direct Boat results.
+
+### 20:29 UTC · Integration and physics
+
+Main advanced to 0e1c1e0 after F010, F002, A003 and A004 approvals. Exact
+integration passed 6 unit and 15 HTTP/browser checks plus WebGPU, WebGL2,
+suspend and recovery probes in Boat. F011 and the public preview remain
+open. CI permission is outstanding. M0 still needs its full milestone review.
+
+C101, C104 and C103 are separately under review. On 35176eb in the perf
+fork we verified 33 pole rotations and all 32 child conics with the shared
+W1, W3 and W4 implementations. Earth 365.25439235 days and Moon 27.28460580
+days passed the period limits. The Moon uses a speed fit to mean orbital
+size. See CREDITS.md. This check does not prove long-term ship integration.
+Input, HUD, audio, journal and propulsion work started on A003 interfaces.

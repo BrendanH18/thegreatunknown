@@ -34,3 +34,18 @@ Historical events, 2026-12-13 UTC. Check current state and expiry via
 | tgu-review | bx_b9yc984u | Fable | feat/w2/empty | F002 R2, active and suspended context loss |
 | tgu-run-w1 | bx_f7tsfgb7 | W1 | feat/w1/clock | stopped after c12cd04 |
 | tgu-run-w4 | bx_htbb8d4j | W4 | feat/w4/conics | stopped after 1651042 |
+| tgu-integration | bx_vxakbg6e | lead | main | M0 integration checks at 0e1c1e0 |
+| tgu-perf | bx_qj4kxuaw | lead | feat/w3/sol | C101, C104 and C103 passed on staged commits |
+| tgu-run-w2 | bx_xssgn86s | W2 | feat/w2/viewport | replaces deleted bx_2khx7mp7 |
+| tgu-run-w3 | bx_95c74j8b | W3 | feat/w3/sol | stopped after data validation |
+| tgu-run-w4 | bx_htbb8d4j | W4 | feat/w4/ephemeris | resumed after conics |
+| tgu-review | bx_b9yc984u | Fable | feat/w1/clock | C101 after F002 R2 approval |
+| tgu-review-2 | bx_phavd88p | Fable | feat/w4/conics | C104 after A004 R2 approval |
+| tgu-review-3 | bx_64eyu8ap | Fable | feat/w3/sol | C103 after A003 R2 approval |
+| tgu-run-w1 | bx_f7tsfgb7 | W1 | feat/w1/controls | resumed for bindings |
+| tgu-run-w6 | bx_mxp8n42m | W6 | feat/w6/pilot | propulsion and attitude |
+| tgu-run-w7 | bx_9z8rkn32 | W7 | feat/w7/survey | journal and upgrades |
+| tgu-run-w8 | bx_7necnryg | W8 | feat/w8/hud | opening flight instruments |
+| tgu-run-w9 | bx_7r8b9gkp | W9 | feat/w9/mix | flight audio |
+| tgu-run-w10 | bx_d89v6v74 | W10 | feat/w10/host | stopped after 51f91f7 |
+| tgu-integration | bx_vxakbg6e | lead | main | stopped after M0-main proof |

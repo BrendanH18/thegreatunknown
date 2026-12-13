@@ -71,3 +71,15 @@
 - Run the publicly hosted static build as a separate OS identity with no
   visibility into the home directory. Check the live site from another
   Boat sandbox including response headers, workers and actual pixels.
+
+### Reviewed foundations and test evidence
+
+- Keep the actual J2000 position and velocity direction for the Moon, with
+  a small change to speed to fit mean orbital size for the fixed Kepler
+  model. Report the tradeoff explicitly. Validate this approximation alongside
+  the untouched reference vectors. The ship uses numerical gravity.
+- HYG is a distinct data product. Keep any adapted data under its upstream
+  terms with provenance, credit and change history separate from game code.
+- Early numerical and rendering reviews use pinned predecessor commits.
+  Reverify rebased candidates in Boat before their own review. Inspect and
+  review the whole assembled tree again before releasing a milestone.
