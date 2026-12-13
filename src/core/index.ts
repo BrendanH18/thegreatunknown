@@ -1,3 +1,5 @@
 export { createLoop } from './loop'
 export { relativeState, bodyRotation } from './frames'
 export { createRandom } from './random'
+export { defaultSettings, readSettings, writeSettings } from './settings'
+export { createInput } from './input'
