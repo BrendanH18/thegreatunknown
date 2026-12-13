@@ -35,6 +35,43 @@ export type Panel =
   'flight' | 'orbit' | 'system' | 'galaxy' | 'codex' | 'upgrades' | 'settings' | 'menu'
 export type Upgrade = 'engine' | 'scanner' | 'shield' | 'jump'
 
+export type Binding =
+  | 'pitchUp'
+  | 'pitchDown'
+  | 'yawLeft'
+  | 'yawRight'
+  | 'rollLeft'
+  | 'rollRight'
+  | 'strafeLeft'
+  | 'strafeRight'
+  | 'liftUp'
+  | 'liftDown'
+  | 'forward'
+  | 'backward'
+  | 'thrust'
+  | 'cut'
+  | 'holdManual'
+  | 'holdDamp'
+  | 'holdPrograde'
+  | 'holdRetrograde'
+  | 'holdTarget'
+  | 'scan'
+  | 'orbit'
+  | 'system'
+  | 'galaxy'
+  | 'view'
+  | 'settings'
+  | 'pause'
+  | 'debug'
+  | 'slower'
+  | 'faster'
+  | 'execute'
+  | 'collect'
+  | 'capture'
+
+/** Absent keys use the default layout. */
+export type Bindings = Partial<Record<Binding, string>>
+
 export interface Settings {
   preset: 'low' | 'medium' | 'high' | 'ultra'
   scale: number
@@ -43,7 +80,7 @@ export interface Settings {
   palette: 'standard' | 'colorblind'
   subtitles: boolean
   volume: number
-  bindings: Record<string, string>
+  bindings: Bindings
 }
 
 /** Values normalized to [-1,1] except throttle in [0,1]. */
@@ -71,6 +108,8 @@ export interface Ship extends State {
 }
 
 export interface Pilot extends Subsystem {
+  /** Update only deltaV after a jump, upgrade, refuel or load. */
+  refresh(ship: Ship, engineLevel: number): void
   /** Plan without mutation. The profile is reusable until commit or the next plan. */
   plan(
     ship: Borrowed<Ship>,
@@ -105,6 +144,8 @@ export interface Journal {
 }
 
 export type Action =
+  | { type: 'cycleView' | 'slower' | 'faster' }
+  | { type: 'look'; yaw: number; pitch: number }
   | { type: 'panel'; panel: Panel }
   | { type: 'view'; view: View }
   | { type: 'hold'; hold: Hold }
@@ -186,7 +227,7 @@ export interface Renderer extends Subsystem {
 
 export interface Input extends Subsystem {
   read(out: Controls): void
-  rebind(bindings: Readonly<Record<string, string>>): void
+  rebind(bindings: Readonly<Bindings>): void
 }
 
 export interface Job {

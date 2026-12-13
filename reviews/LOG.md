@@ -11,3 +11,6 @@ reviewed change so that recording a verdict cannot alter the approved tree.
 | A002 | feat/ops/flight-cards | REQUEST_CHANGES | 2 | 4480821. Define reproducible scenes and a rule for frame quantization at nominal refresh. |
 | F010 | feat/w10/tooling | APPROVE | 1 | b9599b0 vs 4480821. Fresh install, build, two unit and ten HTTP/browser checks. Headers, link refusal and exposed paths checked. CI access unresolved. |
 | F002 | feat/w2/empty | REQUEST_CHANGES | 1 | 60d77a6. Confirmed white Chrome error surface washed out the loss message. Add active, suspended and unsupported-state evidence. |
+| A002 | feat/ops/flight-cards | APPROVE | 3 | 1f05d6a. Versioned flight scenarios and refresh limitations. Keep missing measurements open. |
+| A003 | feat/ops/flight-boundaries | REQUEST_CHANGES | 1 | 1dbfb78. Relative control actions, closed keys, replay boundaries and typed worker entries required. |
+| A004 | feat/ops/preview-notices | REQUEST_CHANGES | 1 | d84845a. Provide accessible license links, explicit UTF-8 and an automated fidelity check. |

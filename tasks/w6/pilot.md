@@ -8,7 +8,7 @@ INTERFACES: INTERFACES.md and src/core/contracts/ — createShip, createPilot, P
 CONTEXT: Await detailed interface approval before dependent implementation. M3. Test engine levels via Pilot.plan. +Y up, −Z forward. Defaults should support an Earth parking orbit to Luna with margin and enforce mass conservation. Document human-scale dry mass, fuel, Isp, thrust, RCS arm and inertias. No hidden assists.
 DEFINITION OF DONE:
   - Newtonian six-axis action, body torque and angular inertia, finite RCS, normalized quaternion update, one shared propellant pool with distinct main and RCS Isp. Produce a pure time-dependent acceleration profile. Commit fuel only for the accepted interval, no double integration.
-  - Explicit damp, prograde, retrograde and target hold with stable near-alignment, antiparallel and zero vectors. Reject invalid dt or control extremes safely. Read out ideal delta-v.
+  - Explicit damp, prograde, retrograde and target hold with stable near-alignment, antiparallel and zero vectors. Reject invalid dt or control extremes safely. Read out ideal delta-v. Implement Pilot.refresh for explicit propellant or engine-level changes.
   - Test analytic delta-v, empty tank, partial burn, mass/impulse, free rotation, assists, signed axes and long run norm stability.
   - Add meaningful tests. Pass strict typecheck, lint and relevant suites in Boat. Use sfw for package downloads.
   - Attach applicable screenshots, perf and logs under ignored artifacts/w6/pilot/ on the Pi via boat scp.

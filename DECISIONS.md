@@ -48,7 +48,7 @@
   The active fetch identity is read-only. The review VM's dry run confirmed
   GitHub denied write access. No sandbox needs usable write access.
 - Boat [machine specifications](https://docs.boat.dev/machines) confirm x86
-  Linux and no GPU. W10 gets an opt-in, view with read-only counters and public controls in a
+  Linux and no GPU. W10 gets an opt-in view with read-only counters and public controls in a
   memory-only session. No player save access or result upload.
 - Use one ship propellant mass shared by the main and RCS plumbing with
   separate specific impulses. Use parent plus child GM for relative periods.

@@ -29,3 +29,8 @@ Historical events, 2026-12-13 UTC. Check current state and expiry via
 | tgu-run-w5 | bx_5guar3sa | W5 | feat/w5/earth | opening Earth material |
 | tgu-run-w10 | bx_d89v6v74 | W10 | feat/w10/host | isolated service, replaces deleted bx_v75s3m35 |
 | tgu-perf | bx_qj4kxuaw | lead | feat/ops/preview-notices | A003 clean, staging notices |
+| tgu-review-2 | bx_phavd88p | Fable | feat/ops/preview-notices | A004 R1 completed |
+| tgu-review-3 | bx_64eyu8ap | Fable | feat/ops/flight-boundaries | A003 R1 completed |
+| tgu-review | bx_b9yc984u | Fable | feat/w2/empty | F002 R2, active and suspended context loss |
+| tgu-run-w1 | bx_f7tsfgb7 | W1 | feat/w1/clock | stopped after c12cd04 |
+| tgu-run-w4 | bx_htbb8d4j | W4 | feat/w4/conics | stopped after 1651042 |

@@ -1,6 +1,7 @@
 # Shared interfaces v1
 
-[world.ts](src/core/contracts/world.ts) and [runtime.ts](src/core/contracts/runtime.ts)
+[world.ts](src/core/contracts/world.ts), [measurement.ts](src/core/contracts/measurement.ts)
+and [runtime.ts](src/core/contracts/runtime.ts)
 are normative for M0–M2. Import types from src/core/contracts. The lead owns
 these files. For changes propose units, consumers, migration and tests first.
 Only the named public exports may cross streams. The composition root injects
@@ -87,11 +88,11 @@ apoapsis or period, or no target.
 
 | Owner | Named exports |
 | --- | --- |
-| W1 | createLoop(callbacks: LoopCallbacks): Loop, relativeState(from: Frame, to: Frame, out: State): void giving from minus to, bodyRotation(body: Body, time: number, out: Quaternion): void, createRandom(seed: number): Random, createInput(canvas: HTMLCanvasElement, dispatch: Dispatch, settings: Settings): Input, createJobs(makeWorker: WorkerFactory): JobPool |
+| W1 | createLoop(callbacks: LoopCallbacks): Loop, relativeState(from: Frame, to: Frame, out: State): void giving from minus to, bodyRotation(body: Body, time: number, out: Quaternion): void, createRandom(seed: number): Random, createInput(canvas: HTMLCanvasElement, dispatch: Dispatch, settings: Settings): Input, createJobs(makeWorker: WorkerFactory): JobPool, serveJobs (worker only), defaultSettings, readSettings, writeSettings (A003) |
 | W2 | createRenderer(canvas: HTMLCanvasElement, worlds?: WorldFactory&lt;Object3D&gt;, debris?: { belt: Belt, random: Random }): Promise&lt;Renderer&gt;. Object3D is from three/webgpu. Omit factory for an empty scene. |
-| W3 | solarSystem(): StarSystem, createUniverse(random: Random, jobs: JobPool): Universe |
+| W3 | solarSystem(): StarSystem, createUniverse(random: Random, jobs: JobPool): Universe, starsJob: JobHandler (worker only) |
 | W4 | propagate(orbit: Elements, mu: number, time: number, out: State): void, describe(state: State, mu: number, out: Orbit): void, createDynamics(system: StarSystem, surface: Surface): Dynamics |
-| W5 | createWorldFactory: CreateWorldFactory&lt;Object3D&gt;, surface: Surface. W2 places and rotates the root. Camera and sun direction arrive in unscaled body axes. |
+| W5 | createWorldFactory: CreateWorldFactory&lt;Object3D&gt;, surface: Surface, terrainJob: JobHandler (worker only). W2 places and rotates the root. Camera and sun direction arrive in unscaled body axes. |
 | W6 | createPilot(): Pilot, createShip(frameId: string, initial: State): Ship |
 | W7 | createProgression(mode: Mode, seed: number, saved?: Journal): Progression, createSaveStore(): SaveStore |
 | W8 | createHud(root: HTMLElement, dispatch: Dispatch): Hud |
@@ -162,7 +163,7 @@ The root takes one cold navigation reading before importing diagnostics.
 Set cold=false if response timing data is incomplete, a resource came from
 cache, the page resumed, or the tab was hidden. Use -1 for unavailable
 numeric samples. Units are milliseconds, physical pixels and bytes.
-timestampMs uses performance.now() at frame start. simulationMs includes
+timestampMs is the unmodified requestAnimationFrame callback timestamp. simulationMs includes
 all ticks for the frame. submissionMs is CPU time spent in Renderer.draw,
 and synchronousMs covers the entire synchronous frame. gpuFrame identifies
 the delayed timestamp result, never count a duplicate. Negative gpuFrame
@@ -197,23 +198,35 @@ a held key as a repeat toggle. Overlay panels intercept their own close keys.
 The root merges momentary Input.read axes with touch and throttle controls
 from Dispatch, saturating once. Input dispatches actions for toggles. The
 root interprets repeated panel requests as close, cycles cockpit and chase
-with view, and applies warp through [1, 2, 5, 10, 100, 1000, 10000, 100000].
+on cycleView and applies slower/faster through [1, 2, 5, 10, 100, 1000,
+10000, 100000], clamping at the ends. Bind view to cycleView. Absolute view
+and warp actions remain available to the HUD. Single letters denote codes
+KeyW etc. Use holdManual KeyH, execute Enter, collect KeyC and capture KeyB.
+Cut dispatches control throttle 0 and releases momentary thrust. A hold
+binding dispatches its named hold. The look action pans the chase or photo
+camera by inertial view offsets in radians, independent of ship attitude.
 
 JobPool.submit sends a Job and receives {id, result: Float64Array} or
 {id, error: string} from one handler per Worker. W1 exports
-serveJobs(handler: JobHandler): void from src/core/worker.ts for use in
+serveJobs(handler: JobHandler): void from src/core/jobs.worker.ts for use in
 dedicated module worker entries. The root imports terrainJob and starsJob
-from src/planet/worker and src/universe/worker respectively. Do not import
+from src/planet/terrain.worker.ts and src/universe/stars.worker.ts respectively. Do not import
 browser or renderer code in a worker. The caller supplies a uint32 seed.
 SAB word 0 is the Int32 ready flag at offset 0, payload starts at offset 8,
 Float64 aligned. The writer stores 1 with Atomics.store only after filling
-the buffer. No slot reuse before a response or worker termination.
+the buffer. The handler is the sole writer, returning the shared payload
+view. serveJobs posts it as {id, result} without transfer. The caller owns
+the zeroed SAB. Do not recycle before a response or worker termination.
+The lead owns src/workers/{terrain,stars}.worker.ts entry modules. Each
+imports serveJobs and its handler and calls serveJobs(handler) exactly once.
+Do not re-export worker endpoints through browser indices.
 
 ### A003 · Staged flight and journal transactions
 
 W6 Pilot.plan receives one shared propellant pool. engineLevel is an integer
 0–3 and node is the next planned burn. The root starts or cancels execution,
-rotates the desired inertial burn into targetDirection while executing and
+supplies the normalized inertial targetDirection in parallel frame axes
+(or zero when unavailable). During execution use burn direction. The root
 limits throttle to residual delta-v. The pilot never fires merely because a
 future node exists. Terminal guidance, contact and drag remain separate gates.
 
@@ -234,7 +247,7 @@ current Flight. W7 rejects unavailable drive, cooldown, invalid destination,
 insufficient fuel or unsafe state without cost. For an accepted jump only,
 return Outcome.jump, apply its 60 / level second cooldown to the journal
 and cancel scans. Charge 500 / level kg from the shared pool in the root
-once, synchronously adopt the prepared system, refresh delta-v, clear
+once, synchronously adopt the prepared system, call Pilot.refresh, clear
 nodes and target, reset presentation and return to 1×. Do not autosave
 until these operations finish. No physics between jumps is bypassed.
 
@@ -251,6 +264,8 @@ random.fork('belt/' + system.star.id). Keep orbital motion in simulation
 time and evaluate the tracers relative to the central body. A belt is never
 a single massive collision object. W10 verifies the Earth Greenwich ray
 at J2000 and a flipped-pole orientation against independent reference data.
+Validate a belt's parentId against bodies before accepting the system and
+reject unknown parents. Recreate renderer with the new belt on jump.
 Implementation reviews check for mutable aliasing of borrowed records.
 
 A003 freezes inputs for W6 pilot (excluding node execution and autopilot),
@@ -259,3 +274,34 @@ remaining M3–M8 interfaces await their detailed reviews. W9 treats chase
 and photo as external views. Without atmosphere they carry no engine or
 environment sound. Allow music and UI cues. W8 uses the public read-only
 Session, dispatches Action and leaves all simulation mutation to the root.
+
+### Replay sequence
+
+W10 subscribes before beginning a pass. begin resolves after the isolated
+world and prerequisites are ready and before the first warmup frame. Reject
+on missing scene, concurrent begin or unsupported mode. Automated passes
+suppress input and W10 dispatch. W10 may dispatch public actions only in
+native manual mode or while idle. The root sets phase=warmup during the
+15 s lead-in, then measure at the route's first tick. Each begin is one
+pass. W10 requests three separate High, Low and terrain passes. Within
+a heap pass loopIndex advances from 0 through 9 without reset. Else use 0.
+The last measured frame has routeComplete=true only after all transitions
+and required workload. Use drain for pending GPU samples with original
+frame IDs. Keep increasing frame IDs until end, which cancels any pending
+begin. Missing telemetry is still unknown after drain. When measuring
+terrain, terrainLevel and terrainMaxLevel cover 0 through maximum at the
+camera's ground point, or −1 if unavailable. Mark every tile level crossing
+with terrainDirection +1 for descent and −1 for ascent, 0 otherwise.
+Reject jumps over levels, missing transitions and inconsistent directions.
+
+### Integration sequencing
+
+One active assignment per stream. W1 clock precedes controls then jobs.
+W2 empty precedes viewport then vehicle. W4 conics precedes ephemeris,
+then ship dynamics. W10 host precedes metrics then device. Resolve
+boundary conditions once per step. An SOI switch changes the ship's frame
+and sets reason=approach. For atmosphere and approach the root changes
+warp to 1 and disables rails. W4 must not retrigger on the same side of the
+boundary at 1×. On contact the root enters landed/contact resolution and
+does not reissue the same free-flight request. Reason thrust describes an
+active force. Only the root owns planned burn timing.

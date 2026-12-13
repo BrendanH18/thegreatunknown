@@ -3,21 +3,26 @@ import type { Stats } from './world'
 
 /** Borrowed snapshot. Read scalar fields immediately, never retain the record. */
 export interface FrameSample extends Stats {
-  frame: number
-  timestampMs: number
-  simulationMs: number
-  submissionMs: number
-  synchronousMs: number
-  width: number
-  height: number
-  backend: 'webgpu' | 'webgl2'
-  terrainCrossing: boolean
-  gpuFrame: number
-  gpuMs: number
-  gpuDisjoint: boolean
-  heapBytes: number
-  routeComplete: boolean
-  valid: boolean
+  readonly frame: number
+  readonly timestampMs: number
+  readonly simulationMs: number
+  readonly submissionMs: number
+  readonly synchronousMs: number
+  readonly width: number
+  readonly height: number
+  readonly backend: 'webgpu' | 'webgl2'
+  readonly terrainCrossing: boolean
+  readonly terrainLevel: number
+  readonly terrainMaxLevel: number
+  readonly terrainDirection: -1 | 0 | 1
+  readonly phase: 'idle' | 'warmup' | 'measure' | 'drain'
+  readonly loopIndex: number
+  readonly gpuFrame: number
+  readonly gpuMs: number
+  readonly gpuDisjoint: boolean
+  readonly heapBytes: number
+  readonly routeComplete: boolean
+  readonly valid: boolean
 }
 
 export type Scenario = 'high' | 'low' | 'terrain' | 'heap' | 'native'

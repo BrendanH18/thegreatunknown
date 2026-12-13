@@ -56,3 +56,12 @@ The UI mount now has a generic root type. Native devices and the public
 URL remain pending. W3 is preparing Sol, W5 the first Earth material and
 W10 a server isolated from all repository credentials. Reviewed branches
 only will enter main.
+
+### 20:21 UTC · Foundation evidence
+
+A002 approved 1f05d6a. F002 requested readable Chrome interruptions.
+116e835 now shows the message during active and suspended WebGL loss and
+recovers matching pixels. Re-review underway. A003 and A004 requested
+changes to controls, worker entries, metrics and license visibility.
+W1 and W4 worker tests passed. Their independent reviews are pending.
+CI permission remains separate from direct Boat results.

@@ -101,6 +101,7 @@ export interface Belt {
   readonly parentId: string
   readonly inner: number
   readonly outer: number
+  /** Radians relative to the parent system's ecliptic plane. */
   readonly inclinationRms: number
 }
 
