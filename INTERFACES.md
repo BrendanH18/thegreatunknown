@@ -125,3 +125,14 @@ the detailed changes for contact mass, attitude, drag, heating and damage,
 autopilot and multiple-node UI, binary barycentres, scanner cancellation,
 jump resource transactions, upgrade effects, save migrations and diagnostics.
 No feature is removed by staging these reviews.
+
+## Opt-in device measurement
+
+The root lazily imports W10 diagnostics only for `?selftest`. Its adapter
+exposes `read(): Session`, `metrics(): Stats`, `dispatch: Dispatch` and
+`onFrame(callback: (stats: Stats) => void): () => void`. Stats are borrowed
+counters for the current frame, including timings, LOD events and validity.
+Use the same flight code in a fresh memory-only Sandbox with deterministic
+start and input replay selected by the root. Never open player storage or
+provide a privileged state setter. W10 consumes public controls and read-only
+samples. See tasks/w10/MEASUREMENTS.md for pass conditions.

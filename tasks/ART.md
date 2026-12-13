@@ -19,7 +19,7 @@ Open directly in a controllable chase view. No landing page or sign-in.
   decorative telemetry, gradients for their own sake and repeated boxes.
   Work at 1440×900 and scale down to a 390×844 safe-area portrait view.
 - Top left can pair a bespoke horizon mark and the words The Great Unknown.
-  Group time controls near the centre and compact tools opposite the brand.
+  Group time controls at top centre and compact tools opposite the brand.
   Prefer a clear flight readout at lower left and contextual target and scan
   affordance at lower right. Place an unobtrusive reticle at boresight.
   Keep navigation consistent in photo and cockpit modes. On small screens

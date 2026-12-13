@@ -9,7 +9,7 @@ CONTEXT: M3 opening view. Use the live orbit as the hero. Aim for a finely types
 DEFINITION OF DONE:
   - Overlay a readable wordmark, status and time warp, concise objective, targeting reticle and selected target, physical flight telemetry and affordances for maps, scan, view, pause and settings. Provide accessible labels, touch and narrow view. Only present working actions or clearly unavailable states.
   - Vanilla DOM with reused nodes and sampled formatting, no layout thrash. Maintain unobstructed middle composition. Color-safe state, reduced motion, focused keyboard interactions. Provide actual keyboard shortcuts to lead.
-  - Build an isolated typed fixture in Boat and iterate. Capture 16:9, laptop, portrait phone and touch tablet with contrast and bounds checks. Describe follow-up map and dialog interface needs.
+  - Build an isolated typed fixture in Boat and iterate. Capture 16:9, laptop, portrait phone, landscape phone and touch tablet with contrast and bounds checks. Describe follow-up map and dialog interface needs.
   - Add meaningful tests. Pass strict typecheck, lint and relevant suites in Boat. Use sfw for package downloads.
   - Attach applicable screenshots, perf and logs under ignored artifacts/w8/hud/ on the Pi via boat scp.
   - Write a concise task-local HANDOFF.md describing evidence, remaining work and risks.

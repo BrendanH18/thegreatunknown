@@ -5,7 +5,7 @@ RUN ON: tgu-run-w4 (Boat ID in dispatch, all builds/tests/browsers there, only e
 OWNS: src/physics/, colocated tests, tasks/w4/conics/HANDOFF.md
 MUST NOT TOUCH: all other paths, especially src/core/contracts/ and other workers’ files
 INTERFACES: INTERFACES.md and src/core/contracts/ — propagate(orbit, mu, time, out), describe(state, mu, out) per W4
-CONTEXT: M1/M2 foundation. No numerical ship dynamics until a follow-up. Use parent-relative ecliptic axes and document domains.
+CONTEXT: M1/M2 foundation. Use parent plus child GM for relative orbital periods. No numerical ship dynamics until a follow-up. Use parent-relative ecliptic axes and document domains.
 DEFINITION OF DONE:
   - Robust elliptic, parabolic and hyperbolic solvers. Validate invalid inputs. Cover eccentricities approaching 1 from either direction, backwards/long propagation and angular orientation.
   - Test against independently known Cartesian states, Earth and lunar periods, conservation of energy and angular momentum. Check no hot-path allocation. Include precision and timing results.

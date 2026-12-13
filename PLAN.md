@@ -92,3 +92,14 @@ each milestone. Keep reviews/QUEUE.md and reviews/LOG.md current.
 At each milestone update PROGRESS.md with the SHA, preview, 3–5 screenshots,
 perf, verdicts, gaps and next actions. Record any hour-long block immediately.
 Never count missing measurements or simulated devices as passing evidence.
+
+## Task boundaries
+
+W1 owns the shared transforms. W2 owns renderer-local rebasing and the
+vehicle exterior. The lead owns the opening camera and composition. W10
+owns the lazy diagnostics module described in INTERFACES.md and the device
+measurement procedure in tasks/w10/MEASUREMENTS.md. Use *.test.ts or
+*.spec.ts for colocated Vitest coverage, tests/e2e for Playwright, isolated
+temporary fixture pages only in Boat, and shaders/stream for shader sources.
+Request dependencies through W10 with a reason, size and license before
+adoption. Split large cards into separately reviewed increments as needed.

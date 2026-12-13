@@ -25,3 +25,9 @@ write key registration was revoked. GitHub denied a dry-run push in review.
 W10 M0 candidate 438b266 separately passed its two unit and ten HTTP/browser
 checks in Boat. W2 is building only the empty M0 scene. M1 remains gated.
 The hosted device test is the owner's chosen path for Apple evidence.
+
+### 20:02 UTC · Foundation cards
+
+A001 and A002 revised. The device protocol fixes thresholds, invalidation
+and local export. W2 empty scene is separate from M1. Raw timing and
+fallback screenshots from W10 are in artifacts/w10/tooling/.
