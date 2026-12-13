@@ -2,7 +2,10 @@ import { expect, test } from '@playwright/test'
 
 const dev = 'http://127.0.0.1:5173'
 
-for (const [name, url] of [['dev', dev], ['preview', '/']] as const) {
+for (const [name, url] of [
+  ['dev', dev],
+  ['preview', '/'],
+] as const) {
   test(`${name} isolates the document and module response`, async ({ request }) => {
     const document = await request.get(url)
     expect(document.status()).toBe(200)
@@ -30,8 +33,16 @@ test('only preview accepts the Boat host and refuses lookalikes', async ({ reque
   }
 })
 
-test('preview serves no source, configuration, git metadata or dev endpoints', async ({ request }) => {
-  for (const path of ['/src/main.ts', '/package.json', '/.git/HEAD', '/@vite/client', '/@fs/etc/hosts']) {
+test('preview serves no source, configuration, git metadata or dev endpoints', async ({
+  request,
+}) => {
+  for (const path of [
+    '/src/main.ts',
+    '/package.json',
+    '/.git/HEAD',
+    '/@vite/client',
+    '/@fs/etc/hosts',
+  ]) {
     expect((await request.get(path)).status(), path).toBe(404)
   }
 })

@@ -10,7 +10,9 @@
         margin: 0;
         background: #070b11;
         color: #f4f6f9;
-        font: 1rem/1.5 system-ui, sans-serif;
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
       }
       #space {
         display: block;
@@ -37,7 +39,8 @@
     </style>
     <noscript>
       <style>
-        #status {
+        #status,
+        #space {
           display: none;
         }
       </style>
@@ -51,7 +54,7 @@
       <section id="startup">
         <h1>The Great Unknown</h1>
         <p id="status" role="status">Loading The Great Unknown…</p>
-        <noscript>Enable JavaScript to load the spaceflight view.</noscript>
+        <noscript><p>Enable JavaScript to load the spaceflight view.</p></noscript>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>

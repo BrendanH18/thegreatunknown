@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite'
-import { checkStaticBuild, isolationHeaders } from './tools/server-policy'
+import { checkStaticBuild, isolationHeaders } from './tools/server-policy.ts'
 
 export default defineConfig({
   appType: 'mpa',

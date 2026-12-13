@@ -24,7 +24,10 @@ test('production page is isolated and supports shared memory', async ({ page, br
 })
 
 test('mobile fallback explains how to start with scripts disabled', async ({ browser }, info) => {
-  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 360, height: 740 } })
+  const page = await browser.newPage({
+    javaScriptEnabled: false,
+    viewport: { width: 360, height: 740 },
+  })
   try {
     await page.goto('/')
     await expect(page.getByText('Enable JavaScript', { exact: false })).toBeVisible()

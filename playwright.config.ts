@@ -15,7 +15,11 @@ export default defineConfig({
   projects: [
     { name: 'http', testMatch: 'http.spec.ts' },
     { name: 'chromium', testIgnore: 'http.spec.ts', use: { browserName: 'chromium' } },
-    { name: 'chrome', testIgnore: 'http.spec.ts', use: { browserName: 'chromium', channel: 'chrome' } },
+    {
+      name: 'chrome',
+      testIgnore: 'http.spec.ts',
+      use: { browserName: 'chromium', channel: 'chrome' },
+    },
     { name: 'webkit', testIgnore: 'http.spec.ts', use: { browserName: 'webkit' } },
   ],
 })
