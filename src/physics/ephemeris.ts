@@ -1,0 +1,166 @@
+import { relativeState } from '../core'
+import type {
+  Body,
+  Borrowed,
+  Ephemeris,
+  Frame,
+  GravitySource,
+  StarSystem,
+  State,
+  Vec3,
+} from '../core/contracts'
+import { propagate } from './index'
+
+function positive(value: number): boolean {
+  return Number.isFinite(value) && value > 0
+}
+
+function finite(v: Vec3): boolean {
+  return Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z)
+}
+
+function zero(): State {
+  return { position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 } }
+}
+
+function copy(from: Vec3, to: Vec3): void {
+  to.x = from.x
+  to.y = from.y
+  to.z = from.z
+}
+
+function validateBody(body: Body): void {
+  const { id, pole } = body
+  if (typeof id !== 'string' || !id.trim() || id === 'galaxy' || id.startsWith('local/'))
+    throw new RangeError('Invalid or reserved body ID')
+  if (!positive(body.radius) || !positive(body.mass) || !positive(body.mu))
+    throw new RangeError(`Invalid radius, mass or GM for ${id}`)
+  if (
+    !finite(pole) ||
+    pole.z < 0 ||
+    Math.abs(Math.hypot(pole.x, pole.y, pole.z) - 1) > 1e-12 ||
+    !Number.isFinite(body.spinRate) ||
+    !Number.isFinite(body.primeMeridian)
+  )
+    throw new RangeError(`Invalid rotation for ${id}`)
+}
+
+interface Track {
+  solve(): void
+  frame: Frame
+  next: State
+}
+
+/**
+ * W4 internal. Build one tree per consumer, initially stamped at J2000.
+ * All positions are already in metres, including the fixed stellar offset.
+ * Returned frames and their vectors are borrowed and updated in place.
+ */
+export function createEphemeris(system: StarSystem): Ephemeris {
+  const { star, bodies, belt } = system
+  const root = bodies[0]
+  if (
+    !root ||
+    root.id !== star.id ||
+    root.kind !== 'star' ||
+    root.parentId !== null ||
+    root.orbit !== null ||
+    root.mass !== star.mass ||
+    !finite(star.position) ||
+    system.companions.length !== 0
+  )
+    throw new RangeError('Expected a single parentless star matching the system')
+
+  const galaxy: Frame = { id: 'galaxy', parent: null, ...zero() }
+  const byId = new Map<string, GravitySource>()
+  const tracks: Track[] = []
+  const sources: GravitySource[] = []
+  let pendingTime = 0
+  for (const source of bodies) {
+    validateBody(source)
+    if (byId.has(source.id)) throw new RangeError(`Duplicate body ID ${source.id}`)
+    // Own orbital and rotation records as well as translations. The original
+    // catalogue and any prediction or presentation tree can outlive this one.
+    const body = structuredClone(source)
+    const { id, orbit, parentId } = body
+    let frame: Frame
+    let soi = Infinity
+    if (parentId === null) {
+      if (source !== root) throw new RangeError(`Unexpected root ${id}`)
+      frame = { id, parent: galaxy, ...zero() }
+      copy(star.position, frame.position)
+    } else {
+      // The parent-first contract rules out cycles without recursive traversal.
+      const parent = byId.get(parentId)
+      if (!parent || body.kind === 'star') throw new RangeError(`Invalid hierarchy at ${id}`)
+      if (
+        !orbit ||
+        !(orbit.periapsis > parent.body.radius + body.radius) ||
+        !(orbit.eccentricity >= 0 && orbit.eccentricity < 1)
+      )
+        throw new RangeError(`Expected a bound, non-intersecting orbit for ${id}`)
+
+      // Fixed Laplace SOI for patched conics. Use the mass ratio here and
+      // the independently supplied gravitational parameters for propagation.
+      const a = orbit.periapsis / (1 - orbit.eccentricity)
+      soi = a * (body.mass / parent.body.mass) ** (2 / 5)
+      if (!positive(soi)) throw new RangeError(`Invalid sphere of influence for ${id}`)
+      frame = { id, parent: parent.frame, ...zero() }
+      // Capture GM once and share the pending timestamp. Passing both
+      // through the inner loop boxed doubles per body on V8.
+      const mu = parent.body.mu + body.mu
+      const next = zero()
+      tracks.push({ frame, next, solve: () => propagate(orbit, mu, pendingTime, next) })
+    }
+    const entry = { body, frame, soi }
+    sources.push(entry)
+    byId.set(id, entry)
+  }
+  if (belt && !byId.has(belt.parentId)) throw new RangeError('Unknown belt parent')
+
+  function frame(id: string): Frame {
+    if (id === galaxy.id) return galaxy
+    const source = byId.get(id)
+    if (!source) throw new RangeError(`Unknown frame ${id}`)
+    return source.frame
+  }
+
+  function sample(time: number): void {
+    if (!Number.isFinite(time)) throw new RangeError('Invalid ephemeris time')
+    // Stage a full epoch before publishing. A failed solve must never leave
+    // a moon and its parent sampled at different times.
+    pendingTime = time
+    for (let i = 0; i < tracks.length; i++) {
+      const { solve, next } = tracks[i]!
+      solve()
+      if (!finite(next.position) || !finite(next.velocity))
+        throw new RangeError('Nonfinite ephemeris state')
+    }
+    for (let i = 0; i < tracks.length; i++) {
+      const { frame, next } = tracks[i]!
+      copy(next.position, frame.position)
+      copy(next.velocity, frame.velocity)
+    }
+  }
+
+  // Also validates all remaining elements and combined GM through propagate.
+  sample(0)
+  return { sources, frame, sample }
+}
+
+/**
+ * Translate an inertial state at the tree's sampled epoch. Spin belongs to
+ * surface poses only. Supply caller-owned output, optionally the input itself.
+ */
+export function switchFrame(state: Borrowed<State>, from: Frame, to: Frame, out: State): void {
+  if (out.position === out.velocity) throw new RangeError('Expected distinct output vectors')
+  const { x, y, z } = state.position
+  const { x: vx, y: vy, z: vz } = state.velocity
+  relativeState(from, to, out)
+  out.position.x += x
+  out.position.y += y
+  out.position.z += z
+  out.velocity.x += vx
+  out.velocity.y += vy
+  out.velocity.z += vz
+}
