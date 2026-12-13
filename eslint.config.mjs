@@ -8,7 +8,12 @@ export default defineConfig(
   {
     files: ['ops/probe.cjs'],
     languageOptions: {
-      globals: { require: 'readonly', process: 'readonly', console: 'readonly', document: 'readonly' },
+      globals: {
+        require: 'readonly',
+        process: 'readonly',
+        console: 'readonly',
+        document: 'readonly',
+      },
     },
   },
   {
