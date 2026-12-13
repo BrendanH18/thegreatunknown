@@ -166,7 +166,7 @@ async function lostSurface(page, name) {
   assert.equal(await page.locator('#space').isVisible(), false)
   assert.equal(await page.locator('#status').isVisible(), true)
   assert.equal(
-    await page.locator('body').evaluate((e) => getComputedStyle(e).backgroundColor),
+    await page.locator('body').evaluate((e) => window.getComputedStyle(e).backgroundColor),
     'rgb(7, 11, 17)',
   )
   await page.screenshot({ path: output + '/' + name + '.png' })
