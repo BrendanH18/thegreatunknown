@@ -6,6 +6,23 @@ export const isolationHeaders = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 } as const
 
+// The engine needs WASM and inline instrument styles, never executable inline scripts.
+export const previewHeaders = {
+  ...isolationHeaders,
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+} as const
+
 // The build is immutable during preview. Refuse links before Vite serves the tree.
 export function checkStaticBuild(directory: string): void {
   if (!lstatSync(directory).isDirectory()) throw new Error('Expected a static build directory')

@@ -10,6 +10,13 @@ for (const [name, url] of [
     const document = await request.get(url)
     expect(document.status()).toBe(200)
     const html = await document.text()
+    if (name === 'preview') {
+      const policy = document.headers()['content-security-policy']
+      expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval'")
+      expect(policy).not.toContain("'unsafe-eval'")
+      expect(policy).toContain("object-src 'none'")
+      expect(document.headers()['x-content-type-options']).toBe('nosniff')
+    }
     const script = html.match(/<script type="module"[^>]*src="([^"]+)"/g)?.at(-1)
     const src = script?.match(/src="([^"]+)"/)?.[1]
     if (!src) throw new Error('Missing module entry')

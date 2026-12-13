@@ -39,3 +39,8 @@ pushes. The owner must enable repository access for the existing Boat
 installation and verify the workflow. Fork results do not establish CI success.
 Browser CDNs, Chrome and OS package sources fall outside Socket Firewall Free
 coverage even with the wrapped Playwright command.
+
+The lead integrated the A001 revision and A002 cards, included all contracts
+in formatting, scoped ESLint globals to the Boat probe, added preliminary
+software credits and required a restrictive script CSP on production preview.
+These changes supersede the initial formatting exception.

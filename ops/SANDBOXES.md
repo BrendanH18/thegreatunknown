@@ -11,3 +11,5 @@ Historical events, 2026-12-13 UTC. Check current state and expiry via
 | tgu-run-w10 | bx_v75s3m35 | W10 | feat/w10/tooling | stopped after 438b266 |
 | tgu-perf | bx_qj4kxuaw | lead | feat/w10/tooling | stopped after isolation probes |
 | tgu-run-w2 | bx_2khx7mp7 | W2 | feat/w2/empty | M0 work dispatched |
+| tgu-review-2 | bx_phavd88p | Fable | feat/ops/flight-cards | A002 R2, replaces deleted bx_q9dc4eqd |
+| tgu-perf | bx_qj4kxuaw | lead | feat/w10/tooling | resumed for combined F010 checks |

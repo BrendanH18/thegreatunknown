@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite'
-import { checkStaticBuild, isolationHeaders } from './tools/server-policy.ts'
+import { checkStaticBuild, isolationHeaders, previewHeaders } from './tools/server-policy.ts'
 
 export default defineConfig({
   appType: 'mpa',
@@ -15,7 +15,7 @@ export default defineConfig({
     strictPort: true,
     cors: false,
     allowedHosts: ['.on.boat.dev'],
-    headers: isolationHeaders,
+    headers: previewHeaders,
   },
   plugins: [
     {

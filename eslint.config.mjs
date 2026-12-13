@@ -6,6 +6,12 @@ export default defineConfig(
   globalIgnores(['dist/', 'artifacts/', 'coverage/', 'playwright-report/', 'test-results/']),
   js.configs.recommended,
   {
+    files: ['ops/probe.cjs'],
+    languageOptions: {
+      globals: { require: 'readonly', process: 'readonly', console: 'readonly', document: 'readonly' },
+    },
+  },
+  {
     files: ['**/*.ts'],
     extends: [tseslint.configs.recommended],
     rules: {
