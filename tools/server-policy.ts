@@ -17,6 +17,7 @@ export const previewHeaders = {
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'none'",
+    "form-action 'none'",
     "frame-ancestors 'none'",
   ].join('; '),
   'X-Content-Type-Options': 'nosniff',
@@ -29,7 +30,7 @@ export function checkStaticBuild(directory: string): void {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (entry.isDirectory()) {
       checkStaticBuild(join(directory, entry.name))
-    } else if (!entry.isFile()) {
+    } else if (!entry.isFile() || lstatSync(join(directory, entry.name)).nlink !== 1) {
       throw new Error(`Non-static entry in build: ${entry.name}`)
     }
   }
