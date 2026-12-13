@@ -36,12 +36,18 @@
       #status {
         color: #bcc6d4;
       }
+      #fallback {
+        display: none;
+      }
     </style>
     <noscript>
       <style>
         #status,
         #space {
           display: none;
+        }
+        #fallback {
+          display: block;
         }
       </style>
     </noscript>
@@ -54,7 +60,7 @@
       <section id="startup">
         <h1>The Great Unknown</h1>
         <p id="status" role="status">Loading The Great Unknown…</p>
-        <noscript><p>Enable JavaScript to load the spaceflight view.</p></noscript>
+        <p id="fallback">Enable JavaScript to load the spaceflight view.</p>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>

@@ -8,5 +8,4 @@ self.onmessage = ({ data }: MessageEvent<Job>) => {
 }
 
 // @ts-expect-error Workers must not depend on the main thread document.
-type NoDocument = typeof document
-export type { NoDocument }
+export type NoDocument = typeof document

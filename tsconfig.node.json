@@ -4,5 +4,5 @@
     "types": ["node"]
   },
   "include": ["*.config.ts", "tests", "tools"],
-  "exclude": ["**/*.worker.ts"]
+  "exclude": ["tests/types"]
 }
