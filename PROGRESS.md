@@ -15,3 +15,13 @@
   with 403. Requested owner selection at 19:41 UTC. Retry after first workflow.
 - A001 is the first architecture gate. No milestone or release claimed.
   Next up are pinned tooling, the empty scene, HTTPS isolation and flight foundations.
+
+### 20:00 UTC · Architecture revision
+
+A001 and A002 requested changes. See reviews/LOG.md. Reworked step accounting,
+reference frames, worker boundaries and review credentials. Stopped base at
+snapshot generation 6 with only the fetch key usable by forks. The former
+write key registration was revoked. GitHub denied a dry-run push in review.
+W10 M0 candidate 438b266 separately passed its two unit and ten HTTP/browser
+checks in Boat. W2 is building only the empty M0 scene. M1 remains gated.
+The hosted device test is the owner's chosen path for Apple evidence.

@@ -1,9 +1,23 @@
-import type { Body, Burn, Frame, GravitySource, Orbit, Quaternion, Star, State, Trajectory, Vec3 } from './world'
+import type {
+  Body,
+  Borrowed,
+  Burn,
+  Frame,
+  GravitySource,
+  Orbit,
+  Propulsion,
+  Quaternion,
+  Random,
+  Star,
+  State,
+  Subsystem,
+  Trajectory,
+  Vec3,
+} from './world'
 
-export interface Disposable { dispose(): void }
-export type Stats = Readonly<Record<string, number | string | boolean>>
+import type { Stats } from './world'
 
-export interface Loop {
+export interface Loop extends Subsystem {
   start(): void
   stop(): void
   /** Inject absolute monotonic milliseconds. */
@@ -18,7 +32,8 @@ export interface LoopCallbacks {
 export type Mode = 'sol' | 'unknown' | 'sandbox'
 export type Hold = 'manual' | 'damp' | 'prograde' | 'retrograde' | 'target' | 'pilot'
 export type View = 'chase' | 'cockpit' | 'photo'
-export type Panel = 'flight' | 'orbit' | 'system' | 'galaxy' | 'codex' | 'upgrades' | 'settings' | 'menu'
+export type Panel =
+  'flight' | 'orbit' | 'system' | 'galaxy' | 'codex' | 'upgrades' | 'settings' | 'menu'
 export type Upgrade = 'engine' | 'scanner' | 'shield' | 'jump'
 
 export interface Settings {
@@ -56,10 +71,17 @@ export interface Ship extends State {
   landed: boolean
 }
 
-export interface Pilot {
-  /** Update attitude, propellant and engine acceleration for one approved step. */
-  command(ship: Ship, controls: Readonly<Controls>, targetDirection: Readonly<Vec3>,
-    seconds: number, acceleration: Vec3): void
+export interface Pilot extends Subsystem {
+  /** Plan without mutation. The profile is reusable until commit or the next plan. */
+  plan(
+    ship: Borrowed<Ship>,
+    controls: Readonly<Controls>,
+    targetDirection: Readonly<Vec3>,
+    engineLevel: number,
+    node: Readonly<Burn> | null,
+  ): Propulsion
+  /** Change only attitude, angular velocity, fuel and delta-v after integration. */
+  commit(ship: Ship, acceptedSeconds: number): void
 }
 
 export interface Discovery {
@@ -85,9 +107,9 @@ export type Action =
   | { type: 'panel'; panel: Panel }
   | { type: 'view'; view: View }
   | { type: 'hold'; hold: Hold }
-  | { type: 'target'; id: string }
+  | { type: 'target'; id: string | null }
   | { type: 'warp'; factor: number }
-  | { type: 'burn'; node: Burn | null }
+  | { type: 'burn'; nodes: readonly Burn[] }
   | { type: 'settings'; patch: Partial<Settings> }
   | { type: 'control'; axis: keyof Controls; value: number }
   | { type: 'new'; mode: Mode; seed: number }
@@ -104,34 +126,34 @@ export interface Flight {
   readonly warp: number
   readonly paused: boolean
   readonly rails: boolean
-  readonly ship: Readonly<Ship>
+  readonly ship: Borrowed<Ship>
   readonly controls: Readonly<Controls>
-  readonly primary: GravitySource
-  readonly sources: readonly GravitySource[]
-  readonly target: GravitySource
+  readonly primary: Borrowed<GravitySource>
+  readonly sources: Borrowed<readonly GravitySource[]>
+  readonly target: Borrowed<GravitySource> | null
   readonly orbit: Readonly<Orbit>
   readonly altitude: number
   readonly density: number
-  readonly node: Readonly<Burn> | null
-  readonly trajectory: Trajectory | null
+  readonly nodes: readonly Readonly<Burn>[]
+  readonly trajectory: Borrowed<Trajectory> | null
 }
 
 export interface Session {
   readonly flight: Flight
   readonly view: View
   readonly panel: Panel
-  readonly settings: Readonly<Settings>
+  readonly settings: Borrowed<Settings>
   readonly journal: Journal
   readonly scanProgress: number
   readonly message: string
   readonly debug: Readonly<Record<string, Stats>> | null
 }
 
-export interface Hud extends Disposable {
+export interface Hud extends Subsystem {
   update(session: Session): void
 }
 
-export interface CockpitAudio extends Disposable {
+export interface CockpitAudio extends Subsystem {
   unlock(): Promise<void>
   update(session: Session, realSeconds: number): void
   cue(event: 'scan' | 'jump' | 'select' | 'alert' | 'discovery'): void
@@ -145,21 +167,23 @@ export interface CameraPose {
 }
 
 /** W2 supplies the concrete graphics node type to the W5 factory. */
-export interface WorldVisual<Node> extends Disposable {
+export interface WorldVisual<Node> extends Subsystem {
   readonly root: Node
   update(cameraLocal: Readonly<Vec3>, sunDirection: Readonly<Vec3>, time: number): void
 }
 
-export type WorldFactory<Node> = (body: Body, settings: Readonly<Settings>) => WorldVisual<Node>
+export type WorldFactory<Node> = (body: Body, settings: Borrowed<Settings>) => WorldVisual<Node>
+export type CreateWorldFactory<Node> = (jobs: JobPool, random: Random) => WorldFactory<Node>
 
-export interface Renderer extends Disposable {
+export interface Renderer extends Subsystem {
   readonly backend: 'webgpu' | 'webgl2'
+  readonly lost: Promise<string>
   resize(width: number, height: number, pixelRatio: number): void
+  /** All positions and orientations refer to session.flight.time, the render timestamp. */
   draw(session: Session, camera: CameraPose, realSeconds: number): void
-  stats(): Stats
 }
 
-export interface Input extends Disposable {
+export interface Input extends Subsystem {
   read(out: Controls): void
   rebind(bindings: Readonly<Record<string, string>>): void
 }
@@ -173,27 +197,31 @@ export interface Job {
   readonly shared?: SharedArrayBuffer
 }
 
-export interface JobPool extends Disposable {
+export type JobHandler = (job: Job) => Float64Array
+export type WorkerFactory = (domain: Job['domain']) => Worker
+export interface JobPool extends Subsystem {
   submit(job: Job, signal?: AbortSignal): Promise<Float64Array>
-  stats(): Stats
 }
 
 export interface Save {
   readonly version: 1
+  readonly generatorVersion: number
   readonly time: number
   readonly system: Star
   readonly ship: Ship
   readonly journal: Journal
-  readonly targetId: string
-  readonly node: Burn | null
+  readonly targetId: string | null
+  readonly nodes: readonly Burn[]
 }
 
-export interface Progression {
+export interface SaveStore extends Subsystem {
+  save(snapshot: Save): Promise<void>
+  load(): Promise<Save | null>
+}
+
+export interface Progression extends Subsystem {
   readonly journal: Journal
   readonly scanProgress: number
   advance(flight: Flight, realSeconds: number): void
-  /** Validated progression actions. Return feedback for the UI. */
-  act(action: Action, flight: Flight): string
-  save(snapshot: Save): Promise<void>
-  load(): Promise<Save | null>
+  act(action: Action, flight: Flight): { accepted: boolean; message: string }
 }

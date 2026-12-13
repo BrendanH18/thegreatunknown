@@ -26,16 +26,13 @@ stalled worker after 30 minutes, correct its card and restart if necessary.
 | W7 game | src/game | survey and mission state | upgrades, jump, persistence, modes, journal |
 | W8 UX | src/ui, public/fonts | cockpit telemetry, touch, interactions | maps, settings, scanner, tutorial, accessible dialogs |
 | W9 sound | src/audio | unlockable cockpit mix | ambient score, atmosphere and UI feedback |
-| W10 quality | tests, tools, CI | scripts, lock, Vite isolation, Vitest, Playwright | numerical oracles, perf gates, image comparisons |
+| W10 quality | tests, tools, CI, src/diagnostics | scripts, lock, Vite isolation, Vitest, Playwright | numerical oracles, perf gates, image comparisons |
 | Lead | contracts, composition root, ops, coordination | define, integrate, verify | resolve interface changes, review, release evidence |
 
-Stream tests may be colocated. Each card assigns any additional exact paths.
-Write cards before dispatch. Aim for under 800 changed lines per review
-excluding generated locks and data. Isolate each change on feat/stream/task,
-use conventional commits, sync with main before requesting review and push
-the exact candidate SHA. Use a paired base fork, a separate review fork and
-main-only integration. SCP is only for iteration and ignored evidence. Fork
-integration before risky changes or dependency upgrades.
+Stream tests may be colocated. Cards assign additional exact paths. Use
+small review units, generally under 800 lines excluding generated locks
+and data. Use isolated Boat forks and keep main-only integration separate.
+Snapshot integration before risky changes.
 
 Every candidate including configuration and lead changes goes through
 Claude Code, claude-fable-5-2 high. Review the whole diff, inspect visuals,
@@ -43,13 +40,13 @@ run meaningful checks and record the verdict. Address requests with the
 original owner and re-review the entire revised candidate. Rethink and
 document after three failed attempts. Dispute once with evidence. Only an
 explicit APPROVE qualifies for main. Integrate unchanged approved trees and
-tag with the review ID. Repeat architecture, gameplay and visual review for
+record the review ID. Repeat architecture, gameplay and visual review for
 each milestone. Keep reviews/QUEUE.md and reviews/LOG.md current.
 
 ## Milestones and release evidence
 
 - [ ] **M0.** Verify stopped base and forks, private GitHub access, checks
-  on Boat, strict TS/Vite and reviewed contracts. Render a real empty scene
+  on Boat, strict TS/Vite and reviewed contracts. Check CSP and render a real empty scene
   in Chromium, Chrome and WebKit. Test a hosted production build over HTTPS,
   both isolation headers and SharedArrayBuffer. Verify cleanup and recovery.
 - [ ] **M1.** Fixed simulation ticks and render interpolation. Render from
@@ -59,7 +56,7 @@ each milestone. Keep reviews/QUEUE.md and reviews/LOG.md current.
 - [ ] **M2.** Sun, eight planets, major moons, Pluto and instanced belt.
   Validate J2000 orientation, mass, radii, spin, gravity and escape speed.
   Prove Earth period error <0.1% against 365.256 days, Moon <0.5%.
-  Test 100 circular orbits at 1,000x with relative energy drift <0.01%.
+  Test 100 circular orbits at 1,000x with rails disabled and relative energy drift <0.01%.
   Validate 100,000x and return to numerical integration on thrust or approach.
 - [ ] **M3.** Newtonian translation and attitude, RCS, Tsiolkovsky fuel,
   prograde, retrograde, target hold, kill rotation and guidance. Plan and

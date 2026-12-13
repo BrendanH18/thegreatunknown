@@ -1,90 +1,127 @@
 # Shared interfaces v1
 
-[world.ts](src/core/contracts/world.ts) and
-[runtime.ts](src/core/contracts/runtime.ts) are normative. Import types from
-src/core/contracts. The integrator owns them. Send a proposed diff, units,
-affected consumers, migration and tests as an interface change request before
-depending on a change. No imports of another stream's internals. The
-composition root injects dependencies. Index modules expose these functions
-as their milestones land. Missing subsystems use typed fixtures in tests.
+[world.ts](src/core/contracts/world.ts) and [runtime.ts](src/core/contracts/runtime.ts)
+are normative for M0–M2. Import types from src/core/contracts. The lead owns
+these files. For changes propose units, consumers, migration and tests first.
+Only the named public exports may cross streams. The composition root injects
+dependencies. Use typed fixtures while implementations are in progress.
 
-## Coordinates, time and precision
+## Coordinates and precision
 
-- SI metres, kg, seconds from J2000.0 TDB, kelvin, pascals and radians.
-  FOV alone uses vertical degrees. GMs are in m³/s². Atmospheric density is
-  kg/m³ at zero height. Energy is specific orbital energy in J/kg. Rings
-  use centre radii. Colours are packed sRGB 0xRRGGBB. Spin is signed seconds
-  per turn, negative for retrograde when tilt is expressed with north up.
-- Right-handed ecliptic J2000, +X toward the equinox and +Z north. Intrinsic
-  orbit rotations Rz(node) Rx(inclination) Rz(argument). Unit quaternions
-  xyzw map local to parent, camera/ship look down local −Z with +Y up and
-  +X right. Angular velocity is body-local rad/s. Body spin is around local
-  +Z. Apply the surface rotation separately from translational frames.
-- Frame objects have stable identity and inertially parallel axes. Sum
-  differences only to the lowest common ancestor, excluding that ancestor.
-  Reject disconnected trees and cycles. The galaxy root is a zero offset.
-  A star system carries the stellar offset from Sol, planets orbit the star,
-  moons orbit planets. Local tangent frames have their origin on the surface
-  and include spin velocity. Rotate axes after translation. Never add a
-  galactic offset then subtract it to recover metres. Only camera-local
-  coordinates enter GPU buffers. Rebase at 1 km from a cached origin or on
-  SOI change. Invalidate motion history on discontinuities.
-- JS numbers or Float64Array for simulation, including worker exchange.
-  Rapier receives only local contact proxies. Feed contact impulses back
-  into doubles. Capture previous/current snapshots at 60 Hz wall-clock.
-  Interpolate render state at alpha in [0,1), re-expressing snapshots in a
-  common frame. Discard backlog explicitly on hidden-tab resume. Warp
-  multiplies simulation time only. Clamp the requested interval *before*
-  fuel consumption for thrust, SOI, contact, atmosphere and node boundaries.
-  Pilot.command uses the accepted substep only. Never extrapolate through
-  a crossing. Update time by StepResult.seconds, then sample ephemerides.
-  In accelerated coasting, state and fuel remain continuous at handover.
-- Finite positive q and mu. For e = 1 propagate Barker's variable from epoch
-  with rate sqrt(mu/(2 q³)). For e > 1 use positive magnitude q/(e−1) for
-  mean motion. Never normalize an unbound mean anomaly. Predict from copies
-  on demand, with inertial states in the frame named by each point. Burn
-  components are m/s along velocity, orbital normal and outward radius
-  respectively, applied at absolute time. Null marks unbound quantities.
-- Hot-path outputs are caller-owned and distinct from inputs. Reuse vectors,
-  controls, snapshot records and visual nodes. Recompute trajectory and
-  debug strings at bounded cadence outside the hot path. Dispose listeners,
-  buffers, materials, workers and audio graphs on replacement.
+- SI metres, kg, seconds since J2000.0 TDB, kelvin, pascals and radians.
+  Vertical FOV uses degrees. Specific energy is J/kg. Use authoritative
+  GM in m³/s², mass for information and mass ratios. Relative orbits use
+  parent.mu + child.mu. The ship is a test particle. Rings use centre
+  radii. Colour is packed sRGB 0xRRGGBB. Density at zero height is kg/m³.
+  Atmosphere.top is the explicit cut-off altitude in metres.
+- Right-handed J2000 ecliptic axes, +X equinox, +Z north. Transform published
+  equatorial or Laplace-plane elements first. Use Rz(node) Rx(inclination)
+  Rz(argument). Unit quaternions xyzw map local to parent. Camera and ship
+  look down local −Z with +Y up and +X right. Angular velocity is body-local.
+- W1 bodyRotation maps body +Z to Body.pole, the unit axis in the northern
+  ecliptic hemisphere. At zero angle +X maps to the normalized projection
+  of ecliptic +X onto the body's equator. Project +Y instead if that length
+  is below 1e−8. Complete the right-handed basis, rotate about the pole by
+  primeMeridian + spinRate × time. Convert source meridians to this reference.
+  Signed rad/s gives retrograde rotation with negative sign, zero for static.
+  W2, W4 and the root use this same function for rendering and surface state.
+- Frame axes remain inertially parallel. W4 owns one stable ephemeris tree
+  per system and a second identical tree for presentation. Each owns a
+  zero root 'galaxy', stellar offset from Sol, planets and moons. Each
+  GravitySource.frame.id equals body.id. Ephemeris.frame resolves only in
+  that tree. Dispose on system change. The ship and path points use body IDs.
+  W1 owns short-lived 'local/<body>/<index>' surface origins with spin
+  velocity, attached below a body while a ground tile is active. Rotate
+  tangent axes only after translation. Never put tile IDs in saved states.
+- W1 relativeState sums offsets up to, excluding, the lowest common ancestor
+  and rejects disconnected or cyclic trees. Never subtract two absolute
+  galactic coordinates for local distances. W2 owns its 1 km cached-origin
+  rebase and always sends camera-relative floats to the GPU. Reset motion
+  history on frame discontinuity. Simulation and numerical job data remain
+  JS numbers or Float64Array. Rapier only supplies local contact impulses.
 
-## Public exports and ownership
+## Tick, trial and render
 
-The signatures below use the linked types. A worker can add private helpers.
-All init failures are surfaced to the caller. Async operations reject on error.
+1. W1 uses a fixed 1/60 s wall tick. At most eight ticks per callback.
+   Drop excess whole ticks, keep the fractional part, report dropped time.
+   On hiding, reset elapsed time and backlog. On return start a new baseline.
+   Alpha = remaining wall time × 60 in [0,1). Warp affects simulation only.
+2. The root retains previous/current simulation states. Limit the requested
+   duration to the next burn, and to 1× for active propulsion. Pilot.plan
+   freezes propulsion inputs and never mutates the ship. W4 may sample
+   accelerationAt repeatedly at any elapsed time in the trial. Advance
+   writes translation only up to the first event. Commit attitude and fuel
+   exactly once via Pilot.commit for StepResult.seconds. Advance absolute
+   time with compensated summation, change frame and sample the sim tree.
+   On an approach, SOI, atmosphere, surface or burn boundary, discard unused
+   warp time and show a drop to 1×. Do not catch up that remainder. A zero
+   interval requires an event and consumes no fuel. No retry loop per tick.
+3. The root computes renderTime = previous.time + alpha × (current.time −
+   previous.time). Stamp Dynamics.presentation at renderTime. Re-express both
+   ship endpoints in one body frame at their respective epochs, interpolate
+   position/velocity and slerp attitude. Reset both snapshots on a jump.
+   Renderer.draw gets this presentation Session with flight.time = renderTime,
+   the matching camera, and sources from the presentation tree. Use that
+   time for WorldVisual.update, spin and lighting. realSeconds is wall delta.
+   Never stamp simulation objects for presentation. Gameplay sees tick state.
+4. Numerical state and scratch outputs are distinct. Reuse objects in hot
+   paths. Compute predictions from copies on demand. Debug samples are
+   bounded and off the hot path. Dispose all subsystem resources. On device
+   loss the renderer resolves lost with a reason. The root restarts graphics
+   from current state or presents recovery instructions.
 
-| Owner | Public exports |
+Finite positive q and mu. For e = 1 advance Barker's variable at sqrt(mu/(2 q³)).
+For e > 1 use q/(e−1) as the positive magnitude of a for mean motion. Never
+wrap unbound anomalies. Check matched periapsis passage across e = 1.
+Burn components in m/s use the pre-burn velocity unit v, angular momentum
+unit h, and v × h in the dominant body's frame at the node time. Reject an
+undefined basis. Use an ordered list of manoeuvres. Null marks unbound
+apoapsis or period, or no target.
+
+## Public entry points
+
+| Owner | Named exports |
 | --- | --- |
-| W1 | createLoop(callbacks: LoopCallbacks): Loop, relativeState(from: Frame, to: Frame, out: State): void giving from minus to, createRandom(seed: number): Random, createInput(canvas: HTMLCanvasElement, dispatch: Dispatch, settings: Settings): Input, createJobs(): JobPool |
-| W2 | createRenderer(canvas: HTMLCanvasElement, worlds?: WorldFactory&lt;Object3D&gt;): Promise&lt;Renderer&gt; where Object3D comes from three/webgpu. A missing factory allows an empty scene. |
-| W3 | solarSystem(): StarSystem, createUniverse(seed: number, random: Random, jobs: JobPool): Universe |
+| W1 | createLoop(callbacks: LoopCallbacks): Loop, relativeState(from: Frame, to: Frame, out: State): void giving from minus to, bodyRotation(body: Body, time: number, out: Quaternion): void, createRandom(seed: number): Random, createInput(canvas: HTMLCanvasElement, dispatch: Dispatch, settings: Settings): Input, createJobs(makeWorker: WorkerFactory): JobPool |
+| W2 | createRenderer(canvas: HTMLCanvasElement, worlds?: WorldFactory&lt;Object3D&gt;): Promise&lt;Renderer&gt;. Object3D is from three/webgpu. Omit factory for an empty scene. |
+| W3 | solarSystem(): StarSystem, createUniverse(random: Random, jobs: JobPool): Universe |
 | W4 | propagate(orbit: Elements, mu: number, time: number, out: State): void, describe(state: State, mu: number, out: Orbit): void, createDynamics(system: StarSystem, surface: Surface): Dynamics |
-| W5 | createWorld: WorldFactory&lt;Object3D&gt;, surface: Surface. W2 translates and rotates the root. Camera and light arrive in unscaled body axes. |
+| W5 | createWorldFactory: CreateWorldFactory&lt;Object3D&gt;, surface: Surface. W2 places and rotates the root. Camera and sun direction arrive in unscaled body axes. |
 | W6 | createPilot(): Pilot, createShip(frameId: string, initial: State): Ship |
-| W7 | createProgression(mode: Mode, seed: number, saved?: Journal): Progression |
+| W7 | createProgression(mode: Mode, seed: number, saved?: Journal): Progression, createSaveStore(): SaveStore |
 | W8 | createHud(root: HTMLElement, dispatch: Dispatch): Hud |
 | W9 | createAudio(random: Random): CockpitAudio |
-| W10 | External tests consume the public exports and actual accessible browser controls. No production backdoor. |
+| W10 | Test public exports and browser controls. Only the opt-in self-test uses a lazy production diagnostics module. |
 
-## Runtime and data lifetime
+## Jobs, data and trust
 
-Body IDs are stable lowercase strings. Reserve sun, earth and moon. Generate
-globally unique procedural IDs from seed, signed cell and index. Cell edges
-are 10 light years, indexed with floor, Sol at the origin. Use 9,460,730,472,580,800
-metres per light year. Stream catalogue cells within 100 light years and
-filter duplicate sources at the boundary. Use one seeded generator with
-domain-separated keys. Quantize transcendentals for serialized results and
-compare canonical bytes across engines. Save immutable facts and player
-state in IndexedDB with a schema version. Validate all fields on load.
-Cache regenerated data separately, keyed by generator version and seed.
+The root injects worker factories. Module-worker entries connect W3 stars and
+W5 terrain JobHandlers with W1 messaging. Copy params on submission, transfer
+the fresh private result buffer once, never transfer shared. Shared slots
+have a single writer with atomic ready flags. An abort rejects and retires
+the slot until acknowledged. Handle errors and unavailable shared memory.
+Use DOM or WebWorker library declarations for AbortSignal.
 
-Only the composition root dispatches actions into simulation and storage.
-UI callbacks request state changes. Session is a borrowed, read-only view.
-Normalize heat, integrity, scan progress and volume to [0,1]. Cooldown is
-in simulated seconds. The controls use positive pitch for nose up, positive
-yaw for nose right and positive roll for right wing down. Surge is forward.
-Input clears on blur. While a dialog owns focus, ignore flight keys. Audio
-unlocks only on a user gesture. Narration, if added, has text equivalents.
-Backtick toggles sampled per-subsystem stats. No UI framework owns the loop.
+Use uint32 seeds, one explicit random tree and independent stable keys.
+Identity and serialized fields use integer operations, +, −, ×, ÷, sqrt
+or a specified deterministic approximation. No engine-dependent math at
+branch or rounding boundaries. Canonical bytes must match across browsers.
+Stable IDs include sun, earth and moon. Floor signed 10 ly cells from Sol,
+9,460,730,472,580,800 metres per ly. Stream real data within 100 ly.
+
+Only the composition root applies actions. Expose deep borrowed state.
+Fuel and dry mass use kg. Scale multiplies backing resolution. Heat, hull,
+scan and volume use [0,1]. W1 persists settings separately. Bind only known
+action names to validated KeyboardEvent.code strings. Clear on blur, suppress
+flight keys during text input, unlock audio on gesture. Use textContent,
+never HTML, for user and catalogue text. Normalize names to NFC, 1–48
+letters, digits, spaces, apostrophes, periods or hyphens. Validate saves
+including generator version before creating progression. Cache separately.
+
+## Boundaries for later review
+
+M3–M8 signatures are previews. Before each dependent implementation, approve
+the detailed changes for contact mass, attitude, drag, heating and damage,
+autopilot and multiple-node UI, binary barycentres, scanner cancellation,
+jump resource transactions, upgrade effects, save migrations and diagnostics.
+No feature is removed by staging these reviews.

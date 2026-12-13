@@ -1,9 +1,13 @@
 # Boat inventory
 
-Check live status using `boat list --label project=tgu`. Timestamps are UTC.
-Only running forks have a compute cost. See BOAT.md for TTL and cleanup.
+Historical events, 2026-12-13 UTC. Check current state and expiry via
+`boat list --label project=tgu`. See BOAT.md for TTL and cleanup.
 
-| Name | ID | Owner | Ref | State |
+| Name | ID | Owner | Ref | Last recorded event |
 | --- | --- | --- | --- | --- |
-| tgu-base | bx_w9jqrcdr | ops | 6b47bda | stopped 19:43 UTC, exact snapshot generation 4 |
-| tgu-review | bx_b9yc984u | Fable | feat/ops/architecture | fork verified, TTL to 20:14 UTC |
+| tgu-base | bx_w9jqrcdr | ops | clean clone | stopped 19:58, exact snapshot generation 6 |
+| tgu-review | bx_b9yc984u | Fable | feat/ops/architecture | A001 checks and read-only proof |
+| tgu-review-2 | bx_q9dc4eqd | Fable | feat/ops/flight-cards | A002 round one returned |
+| tgu-run-w10 | bx_v75s3m35 | W10 | feat/w10/tooling | stopped after 438b266 |
+| tgu-perf | bx_qj4kxuaw | lead | feat/w10/tooling | stopped after isolation probes |
+| tgu-run-w2 | bx_2khx7mp7 | W2 | feat/w2/empty | M0 work dispatched |

@@ -36,3 +36,14 @@
 - Treat real orbital data as dated approximations with documented epochs,
   reference planes and limitations. See [JPL planetary fits](https://ssd.jpl.nasa.gov/planets/approx_pos.html)
   and [satellite elements](https://ssd.jpl.nasa.gov/sats/elem/).
+- A001 round one identified circular fuel accounting and presentation jitter.
+  Use a pure propulsion profile, integrate to the first event, then commit
+  only accepted time. Keep render ephemerides separate and use one interpolated
+  time for all visual poses. V1 freezes the M0–M2 surface. Later work retains
+  multiple manoeuvre nodes, binaries, upgrades and physical contact.
+- Per owner choice the Apple test runs via a hosted page opened by the owner,
+  with local export. Agents run no project commands on Apple equipment.
+- The base's repo write identity is encrypted. Its high-entropy unlock value
+  exists only on the Pi. Remove the sealed identity from forks before use.
+  The active fetch identity is read-only. The review VM's dry run confirmed
+  GitHub denied write access. No sandbox needs usable write access.

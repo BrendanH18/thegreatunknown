@@ -18,6 +18,7 @@ boat scp -r "$id":/home/user/captures/ "artifacts/$stream/$task/"
 boat stop "$id" --exact
 boat snapshot latest "$id"
 boat fork "$base" --no-env --keep-files --label project=tgu --ttl 1800 --wait
+boat exec "$id" 'rm -f ~/.ssh/tgu_write ~/.ssh/tgu_write.pub && test ! -e ~/.ssh/tgu_write'
 boat rename "$id" "tgu-run-$stream"
 boat info "$id"
 boat extend "$id" --ttl 1200
@@ -56,6 +57,7 @@ provision with the following commands in the VM.
 ```sh
 sfw npm install -g playwright@1.66.0 typescript@7.0.2
 sfw playwright install --with-deps chromium webkit firefox
+command -v google-chrome || sfw playwright install chrome
 sfw playwright install msedge
 sfw rustup target add wasm32-unknown-unknown
 sfw cargo install wasm-pack --version 0.15.1 --locked --jobs 3
@@ -67,5 +69,15 @@ covers npm, pnpm and Cargo public registry traffic. Browser CDNs, OS packages
 including the Microsoft repository, and rustup toolchain downloads are outside
 that coverage even with the wrapper. Generate an Ed25519 project key inside
 the private VM, pin the [published GitHub host key](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints)
-and add only its public half via gh as a repo-scoped writable deploy key.
-Revoke the key on retirement. Do not share the snapshot.
+and register only the public half for read-only fetches. Keep a separate,
+encrypted write identity on the stopped base only. The unlock secret stays
+on the Pi. Remove that encrypted identity immediately on every fork, before
+any review, workload or hosting. Never share snapshots. Retire both key
+registrations with the project. Before public hosting isolate the static
+output from all credentials, processes and repository files.
+
+Use `NODE_PATH="$(npm root -g)" node ops/probe.cjs` in the VM for WebGL2
+readback. For explicit software WebGPU testing on a trustworthy origin
+use Chromium with `--enable-unsafe-webgpu --enable-features=Vulkan
+--use-webgpu-adapter=swiftshader`. Check the actual backend and pixels.
+Never report software-adapter timings as native GPU measurements.

@@ -3,10 +3,22 @@ export interface Vec3 {
   x: number
   y: number
   z: number
+  w?: never
 }
 
-export interface Quaternion extends Vec3 {
+export interface Quaternion {
+  x: number
+  y: number
+  z: number
   w: number
+}
+
+export type Borrowed<T> = { readonly [K in keyof T]: Borrowed<T[K]> }
+export type Stats = Readonly<Record<string, number | string | boolean>>
+
+export interface Subsystem {
+  stats(): Stats
+  dispose(): void
 }
 
 export interface State {
@@ -33,12 +45,22 @@ export interface Elements {
 }
 
 export type BodyKind =
-  | 'star' | 'rocky' | 'ice' | 'ocean' | 'desert' | 'volcanic' | 'lava'
-  | 'gas' | 'white-dwarf' | 'neutron-star' | 'black-hole'
+  | 'star'
+  | 'rocky'
+  | 'ice'
+  | 'ocean'
+  | 'desert'
+  | 'volcanic'
+  | 'lava'
+  | 'gas'
+  | 'white-dwarf'
+  | 'neutron-star'
+  | 'black-hole'
 
 export interface Atmosphere {
   readonly density: number
   readonly scaleHeight: number
+  readonly top: number
   readonly pressure: number
   readonly composition: string
 }
@@ -52,8 +74,9 @@ export interface Body {
   readonly mass: number
   readonly mu: number
   readonly orbit: Elements | null
-  readonly tilt: number
-  readonly spinPeriod: number
+  /** Unit pole in the northern ecliptic hemisphere. Signed radians per second. */
+  readonly pole: Readonly<Vec3>
+  readonly spinRate: number
   readonly primeMeridian: number
   readonly temperature: number
   readonly composition: string
@@ -75,6 +98,7 @@ export interface Star {
 
 export interface StarSystem {
   readonly star: Star
+  readonly companions: readonly Star[]
   readonly bodies: readonly Body[]
 }
 
@@ -86,11 +110,10 @@ export interface Random {
   fork(key: string): Random
 }
 
-export interface Universe {
+export interface Universe extends Subsystem {
   readonly sol: StarSystem
   cell(x: number, y: number, z: number): Promise<readonly Star[]>
   system(star: Star): StarSystem
-  dispose(): void
 }
 
 export interface Surface {
@@ -130,14 +153,40 @@ export interface GravitySource {
   readonly soi: number
 }
 
-export interface Dynamics {
-  /** Stamp ephemerides in-place at absolute simulated time. */
+export interface Ephemeris {
   readonly sources: readonly GravitySource[]
+  /** Resolve stable identity in this tree. Throws RangeError for unknown IDs. */
+  frame(id: string): Frame
+  /** Stamp ephemerides in-place at absolute simulated time. */
   sample(time: number): void
+}
+
+/** Read-only trial force evaluator. May be sampled repeatedly or out of order. */
+export interface Propulsion {
+  readonly active: boolean
+  accelerationAt(elapsed: number, out: Vec3): void
+}
+
+export interface Dynamics extends Ephemeris, Subsystem {
+  /** Independent render tree, never stamped by the integrator. */
+  readonly presentation: Ephemeris
   /** Advance ship relative to dominant body, storing actual elapsed time and frame. */
-  advance(state: State, frameId: string, thrustAcceleration: Readonly<Vec3>,
-    time: number, requestedSeconds: number, allowRails: boolean, result: StepResult): void
-  predict(state: State, frameId: string, time: number, targetId: string, node: Burn | null): Trajectory
+  advance(
+    state: State,
+    frameId: string,
+    propulsion: Propulsion,
+    time: number,
+    requestedSeconds: number,
+    allowRails: boolean,
+    result: StepResult,
+  ): void
+  predict(
+    state: State,
+    frameId: string,
+    time: number,
+    targetId: string | null,
+    nodes: readonly Burn[],
+  ): Trajectory
 }
 
 export interface StepResult {

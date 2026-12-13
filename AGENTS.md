@@ -16,7 +16,7 @@ settings or store knowledge in agent memory.
   extend as needed and stop or delete it as soon as done. Never disable
   auto-stop. Keep agent credentials on the Pi. Never log secrets.
 * No Mac installs without explicit approval of the exact command and reason.
-  No execution on the Mac for this project. Use Codex gpt-6.3-astra for
+  Only the owner may open the hosted browser self-test on the Mac. Use Codex gpt-6.3-astra for
   computer use, choosing effort for the task. Supply screenshots for Fable's
   independent visual assessment.
 * Prefix every dependency install, sync, fetch, update, restore or on-demand
