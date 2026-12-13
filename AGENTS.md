@@ -1,0 +1,45 @@
+# thegreatunknown
+
+Read PLAN.md, PROGRESS.md, DECISIONS.md and INTERFACES.md before resuming.
+Keep them current. Project rules live here, project settings and hooks in
+tracked files. CLAUDE.md imports exactly this file. Never ignore shared
+settings or store knowledge in agent memory.
+
+## Execution
+
+* Run agents and Claude Code on pi5 only. The Pi is for editing files, Git,
+  orchestration and system status. Check memory and load with `free -h` and
+  `uptime`. Pause low-priority work for active swapping or sustained load > 4.
+* Every project command runs on Boat, including installs, linters, builds,
+  tests, servers, browsers, profiling, data generation and CI. Use ops/BOAT.md
+  and ops/SANDBOXES.md. Start each fork with an explicit --ttl in seconds,
+  extend as needed and stop or delete it as soon as done. Never disable
+  auto-stop. Keep agent credentials on the Pi. Never log secrets.
+* No Mac installs without explicit approval of the exact command and reason.
+  No execution on the Mac for this project. Use Codex gpt-6.3-astra for
+  computer use, choosing effort for the task. Supply screenshots for Fable's
+  independent visual assessment.
+* Prefix every dependency install, sync, fetch, update, restore or on-demand
+  download with `sfw` inside the sandbox, scripts and CI included. Only in a
+  fresh Boat VM without it bootstrap via `npm install -g sfw`. Stop and report
+  a firewall failure or block. Never bypass it. Flag unsupported registries.
+  Private Linux amd64 CI uses `runs-on: boat`. No Namespace or larger paid
+  runners. Public projects use standard GitHub runners. Ask before adding a
+  paid service, changing the core stack or dropping any feature.
+* A task card assigns scope and a Boat ID. Stay within it. Ask the integrator
+  for interface changes. Provide meaningful tests and evidence, including
+  screenshots for visual work, and a task-local HANDOFF.md with remaining
+  risks. Record review outcomes under reviews/. Report factual results only.
+
+## Implementation
+
+* Physics first. Use SI, JS doubles, inertial parent-relative states and
+  camera-relative GPU inputs. Keep approximations and gameplay assists visible.
+* Strict TypeScript, Vite, pnpm, ESLint and Prettier. Explain any unavoidable
+  explicit any in a comment. Use Three WebGPURenderer and TSL, WebGL2 fallback,
+  Rapier WASM only for local contact. Justify Rust hot paths with measurements.
+* One explicit seeded PRNG. No Math.random, per-frame object churn or heavy
+  render-loop UI. Give every subsystem debug stats for the backtick overlay.
+  Track resources and dispose them. Include accessibility and mobile input.
+* Record provenance and licenses in CREDITS.md before distributing data,
+  assets or third-party code. Keep streamed content out of the initial budget.
