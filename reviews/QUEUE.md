@@ -13,7 +13,7 @@
 | C105 | W5 Earth orbit material | In progress |
 | F011 | W10 production server | Next for review at 51f91f7 |
 | A004 | Public license copies and shell | APPROVE 0e1c1e0 |
-| A005 | Workstream review cards and operating record | Draft |
+| A005 | Workstream review cards and operating record | APPROVE 2e94863 |
 | C102 | W2 precision viewport | In progress |
 | C201 | W1 controls | In progress |
 | C204 | W4 ephemeris | In progress |
@@ -24,7 +24,7 @@
 | C110 | W10 metrics | Ready for dispatch |
 | C203 | W3 catalogue | Ready for dispatch |
 | C301 | W1 jobs | Follows controls |
-| A006 | Navigation and replay boundaries | Draft |
+| A006 | Navigation and replay boundaries | R3 requested |
 | C304 | W4 ship integration | After C204 and A006 |
 | C404 | W4 patched conics | After C304 |
 | C202 | W2 vehicle | After C102 |

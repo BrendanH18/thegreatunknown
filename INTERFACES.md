@@ -268,11 +268,11 @@ at J2000 and a flipped-pole orientation against independent reference data.
 Validate a belt's parentId against bodies before accepting the system and
 reject unknown parents. Prepare the new belt's renderer on the replacement
 canvas before committing a jump. Guard the preparation with a generation ID.
-On failure, rejection or supersession, release the temporary renderer, jobs,
+On failure, rejection or supersession, release the temporary renderer, its preparation jobs,
 canvas, handlers and all system resources even after an asynchronous return.
 Leave the old flight and controls intact. On acceptance detach old listeners,
 dispose Input, clear all held controls, swap canvases, attach resize and loss
-handlers and createInput with the current settings. Restore focus to the
+handlers and createInput with the current settings. Do not restore pointer lock without a fresh gesture. Restore focus to the
 new canvas. Dispose the old renderer and system only after a successful swap.
 Implementation reviews check for mutable aliasing of borrowed records.
 
@@ -332,6 +332,16 @@ that arrives, trajectory stays null and the burn planner stays unavailable.
   The acceleration need not be continuous because our prescribed conics
   omit perturbations on the bodies. This limitation is visible in flight
   model notes. Test energy on a single-primary numerical oracle.
+- W6 Pilot.plan computes cutoffSeconds from the frozen profile, including
+  any change in flow after the end of a torque pulse. It must expose the
+  shared pool's exhaustion time even when that lies beyond the request.
+  An empty tank gives 0 and active=false. Without depletion use positive
+  Infinity or omit the property. For nonnegative finite elapsed seconds,
+  accelerationAt must write exactly zero at and after depletion and while
+  inactive. W4 may sample either side. Before mutating state, W4 rejects
+  NaN, negative cutoffs and an active profile with a zero cutoff with
+  RangeError. W6 migrates its A003 private cutoff in the follow-up card
+  before root integration. Non-depleting analytic test profiles may omit it.
 - When propulsion has a finite cutoffSeconds inside a trial, split force
   integration there. Use one-sided acceleration limits, or interior stages.
   Do not give a last-stage value at cutoff weight over the powered interval.
@@ -380,7 +390,10 @@ The heap route runs High at 2560×1440. Repeated scans complete as ordinary
 requests with no duplicate reward, or are rejected by gameplay as already
 recorded. Do not clear the journal to induce a new reward. The root supplies
 the same inputs each loop. An interrupted or incomplete workload cannot pass.
-Use Stats keys tickIndex (0 at the first warmup frame) and droppedSeconds
-(per pass), including on catch-up frames. All automated replay inputs use
+Use numeric Stats keys tickIndex (completed fixed ticks since begin, 0 on
+first warmup frame, unchanged on zero-step frames, final count after catch-up)
+and droppedSeconds
+(per pass). A measured failure such as a >50 ms interval remains a failure
+when dropped ticks also invalidate route completion. Absent evidence stays unknown. All automated replay inputs use
 60 Hz fixed wall ticks, with 1× warp throughout version 1. Begin the J2000
 orbit over the illuminated hemisphere, 400 km above Earth.

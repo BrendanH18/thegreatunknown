@@ -104,3 +104,10 @@
 - Add a trial fuel cutoff for integration across the last partial thrust
   interval. A continuous test force can omit it. Dispose unused jump-time
   graphics immediately. Rebind all input when replacing a canvas.
+
+### A006 · Shared tank depletion
+
+W6 owns the constitutive demand and tells W4 the exact depletion time.
+Positive infinity denotes no finite cutoff without deleting a hot-path
+property. At exhaustion the force is already zero. The final powered
+quadrature stage must approach that time from the left.

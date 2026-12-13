@@ -9,6 +9,7 @@ CONTEXT: Await detailed interface approval before dependent implementation. M3. 
 DEFINITION OF DONE:
   - Newtonian six-axis action, body torque and angular inertia, finite RCS, normalized quaternion update, one shared propellant pool with distinct main and RCS Isp. Produce a pure time-dependent acceleration profile. Commit fuel only for the accepted interval, no double integration.
   - Explicit damp, prograde, retrograde and target hold with stable near-alignment, antiparallel and zero vectors. Reject invalid dt or control extremes safely. Read out ideal delta-v. Implement Pilot.refresh for explicit propellant or engine-level changes.
+  - A006 migration for the follow-up cutoff card. Expose the frozen shared-pool exhaustion time from Pilot.plan as Propulsion.cutoffSeconds before integrating with W4. An empty pool is inactive with zero cutoff. A non-depleting profile may use positive Infinity. Zero all acceleration components at and after exhaustion. The first A003 pilot may retain its private cutoff until that follow-up.
   - Test analytic delta-v, empty tank, partial burn, mass/impulse, free rotation, assists, signed axes and long run norm stability.
   - Add meaningful tests. Pass strict typecheck, lint and relevant suites in Boat. Use sfw for package downloads.
   - Attach applicable screenshots, perf and logs under ignored artifacts/w6/pilot/ on the Pi via boat scp.

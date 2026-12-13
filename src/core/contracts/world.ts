@@ -190,8 +190,9 @@ export interface Ephemeris {
 /** Read-only trial force evaluator. May be sampled repeatedly or out of order. */
 export interface Propulsion {
   readonly active: boolean
-  /** Elapsed seconds to fuel exhaustion. Omit for a continuous profile. */
+  /** Seconds to depletion. Zero only when inactive. Omit or use +Infinity for no cutoff. */
   readonly cutoffSeconds?: number
+  /** Write zero at or after depletion. The caller may sample either side. */
   accelerationAt(elapsed: number, out: Vec3): void
 }
 

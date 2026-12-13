@@ -19,3 +19,4 @@ reviewed change so that recording a verdict cannot alter the approved tree.
 | A004 | feat/ops/preview-notices | APPROVE | 2 | 0e1c1e0. Visible UTF-8 license copies exact in dev and preview with and without scripts. F011 must check public bytes. |
 | A005 | feat/ops/galaxy-cards | APPROVE | 1 | 2e94863 relative to 35176eb. Reviewed the cards only. Check all dependencies before integration. |
 | A006 | feat/ops/navigation | REQUEST_CHANGES | 1 | 46d396e. Define differential tidal acceleration and cleanup for rejected and accepted jump preparations. |
+| A006 | feat/ops/navigation | REQUEST_CHANGES | 2 | 850cbf0. Gravity equation and jump handling accepted. Specify the W6 cutoff producer and align the W4 card with the revised force and impulse rules. |
