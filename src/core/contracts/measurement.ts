@@ -1,4 +1,4 @@
-import type { Dispatch, Session } from './runtime'
+import type { Action, Session } from './runtime'
 import type { Stats } from './world'
 
 /** Borrowed snapshot. Read scalar fields immediately, never retain the record. */
@@ -27,6 +27,10 @@ export interface FrameSample extends Stats {
 
 export type Scenario = 'high' | 'low' | 'terrain' | 'heap' | 'native'
 
+export type DeviceAction = Action & {
+  type: Exclude<Action['type'], 'new' | 'save' | 'load' | 'jump'>
+}
+
 /** Only bound to an opt-in, new, memory-only Sandbox flight. */
 export interface DeviceAdapter {
   readonly sha: string
@@ -35,7 +39,7 @@ export interface DeviceAdapter {
   readonly startupMs: number
   readonly startupBytes: number
   readonly cold: boolean
-  readonly dispatch: Dispatch
+  readonly dispatch: (action: DeviceAction) => void
   read(): Session
   metrics(): FrameSample
   onFrame(callback: (stats: FrameSample) => void): () => void

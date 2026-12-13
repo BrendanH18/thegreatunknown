@@ -71,3 +71,43 @@
 - Run the publicly hosted static build as a separate OS identity with no
   visibility into the home directory. Check the live site from another
   Boat sandbox including response headers, workers and actual pixels.
+
+### Reviewed foundations and test evidence
+
+- Keep the actual J2000 position and velocity direction for the Moon, with
+  a small change to speed to fit mean orbital size for the fixed Kepler
+  model. Report the tradeoff explicitly. Validate this approximation alongside
+  the untouched reference vectors. The ship uses numerical gravity.
+- HYG is a distinct data product. Keep any adapted data under its upstream
+  terms with provenance, credit and change history separate from game code.
+- Early numerical and rendering reviews use pinned predecessor commits.
+  Reverify rebased candidates in Boat before their own review. Inspect and
+  review the whole assembled tree again before releasing a milestone.
+
+### A006 · Flight integration
+
+- Allow W4 to expose its existing time-stamped frame factory and a subset
+  of Dynamics for independent verification. Keep predictive conics separate
+  from the force integrator and only enable the planner when both exist.
+- Use independent device reports per exact build. In the normal opening
+  shot we can choose a date which gives dawn over the North Atlantic. The
+  measurement route keeps J2000 and uses the true lighting at that date.
+- Warm shaders and textures before first interactive flight and measure
+  that cost from navigation, including the first uploaded images. The first
+  W5 capture demonstrates that the cost is significant on software graphics.
+
+### A006 revision
+
+- Apply direct and indirect gravity for every other massive body in stable
+  system order. Keep accelerations physically explicit and test state
+  continuity at SOI switches. Fixed conics omit real third-body tides.
+- Add a trial fuel cutoff for integration across the last partial thrust
+  interval. A continuous test force can omit it. Dispose unused jump-time
+  graphics immediately. Rebind all input when replacing a canvas.
+
+### A006 · Shared tank depletion
+
+W6 owns the constitutive demand and tells W4 the exact depletion time.
+Positive infinity denotes no finite cutoff without deleting a hot-path
+property. At exhaustion the force is already zero. The final powered
+quadrature stage must approach that time from the left.

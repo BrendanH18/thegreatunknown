@@ -110,7 +110,7 @@ export interface Ship extends State {
 export interface Pilot extends Subsystem {
   /** Update only deltaV after a jump, upgrade, refuel or load. */
   refresh(ship: Ship, engineLevel: number): void
-  /** Plan without mutation. The profile is reusable until commit or the next plan. */
+  /** Freeze demand and time to shared-pool exhaustion until commit or the next plan. */
   plan(
     ship: Borrowed<Ship>,
     controls: Readonly<Controls>,
@@ -138,6 +138,7 @@ export interface Journal {
   readonly data: number
   readonly resources: number
   readonly objective: string
+  /** Remaining unpaused, real seconds before the next jump. */
   readonly cooldown: number
   /** Body IDs where this flight has already collected a sample. */
   readonly sampled: readonly string[]

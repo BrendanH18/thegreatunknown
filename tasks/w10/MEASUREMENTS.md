@@ -27,7 +27,7 @@ unknown. Bump scenarioVersion for any route or workload change.
 - heap repeats the same 60 s sequence ten times after one 15 s warm-up.
   Do not reload, replace the session, drop caches or force GC between loops.
 - terrain uses the reviewed guided approach and ascent, equatorial Earth
-  from 400 km to 10 m above ground and back, High, 1× in the terrain zone.
+  from 400 km to 10 m above ground and back, High, 1× throughout.
   Review the physical approach, timing and autopilot as a distinct replay
   before accepting terrain results. Repeat three times. Log LOD
   levels and crossing times. Require every supported level in both directions.
@@ -89,3 +89,8 @@ do not measure terrain. JS heap alone cannot attest to native graphics,
 typed array or WASM retention. Always report raw frame intervals alongside
 terrain work. A frame interval over 50 ms is a miss even if cadence or OS
 scheduling contributed. Record the number of refresh intervals separately.
+
+Replay inputs use fixed wall ticks at 60 Hz and 1×. Reject dropped ticks or
+interrupted routes. Heap uses the fixed High drawing buffer and preset for
+all ten loops. Manual device tests never assert a scripted pass. See A006
+in INTERFACES.md for the exact sentinel, phase and cancellation rules.

@@ -24,3 +24,16 @@ source, license, modifications and attribution before distribution.
 The horizon icon in public/horizon.svg is original project artwork.
 Rapier is Copyright 2020 Dimforge EURL. Check the embedded Rust dependency
 notices before introducing WASM in the flight runtime.
+
+## Solar System
+
+Orbital elements, orientation and physical parameters use numerical data
+from NASA/JPL-Caltech Solar System Dynamics, NAIF and the contributing
+ephemeris teams, NASA PDS Ring-Moon Systems Node, NASA Science and NSSDCA,
+ESA and USNO/IERS. See the [source list, epoch and conversion details](src/universe/data/PROVENANCE.md).
+
+For a playable fixed-element model we preserve the Moon's initial direction
+and position but fit its initial speed to the mean orbital size. Primaries
+use their systems' barycentres. The model omits reflex motion and evolving
+libration. Hyperion uses an illustrative 13-day roll. Many temperatures,
+atmospheric cutoffs and colours are approximate.

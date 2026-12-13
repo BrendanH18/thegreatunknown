@@ -27,7 +27,7 @@ dependencies. Use typed fixtures while implementations are in progress.
   Signed rad/s gives retrograde rotation with negative sign, zero for static.
   W2, W4 and the root use this same function for rendering and surface state.
 - Frame axes remain inertially parallel. W4 owns one stable ephemeris tree
-  per system and a second identical tree for presentation. Each owns a
+  per system, a second for presentation and a third for prediction. Each owns a
   zero root 'galaxy', stellar offset from Sol, planets and moons. Each
   GravitySource.frame.id equals body.id. Ephemeris.frame resolves only in
   that tree. Dispose on system change. The ship and path points use body IDs.
@@ -91,7 +91,7 @@ apoapsis or period, or no target.
 | W1 | createLoop(callbacks: LoopCallbacks): Loop, relativeState(from: Frame, to: Frame, out: State): void giving from minus to, bodyRotation(body: Body, time: number, out: Quaternion): void, createRandom(seed: number): Random, createInput(canvas: HTMLCanvasElement, dispatch: Dispatch, settings: Settings): Input, createJobs(makeWorker: WorkerFactory): JobPool, serveJobs (worker only), defaultSettings, readSettings, writeSettings (A003) |
 | W2 | createRenderer(canvas: HTMLCanvasElement, worlds?: WorldFactory&lt;Object3D&gt;, debris?: { belt: Belt, random: Random }): Promise&lt;Renderer&gt;. Object3D is from three/webgpu. Omit factory for an empty scene. |
 | W3 | solarSystem(): StarSystem, createUniverse(random: Random, jobs: JobPool): Universe, starsJob: JobHandler (worker only) |
-| W4 | propagate(orbit: Elements, mu: number, time: number, out: State): void, describe(state: State, mu: number, out: Orbit): void, createDynamics(system: StarSystem, surface: Surface): Dynamics |
+| W4 | propagate(orbit: Elements, mu: number, time: number, out: State): void, describe(state: State, mu: number, out: Orbit): void, createEphemeris(system: StarSystem): Ephemeris, createOrbitStepper(system: StarSystem, surface: Surface): OrbitStepper, createDynamics(system: StarSystem, surface: Surface): Dynamics |
 | W5 | createWorldFactory: CreateWorldFactory&lt;Object3D&gt;, surface: Surface, terrainJob: JobHandler (worker only). W2 places and rotates the root. Camera and sun direction arrive in unscaled body axes. |
 | W6 | createPilot(): Pilot, createShip(frameId: string, initial: State): Ship |
 | W7 | createProgression(mode: Mode, seed: number, saved?: Journal): Progression, createSaveStore(): SaveStore |
@@ -135,8 +135,8 @@ No feature is removed by staging these reviews.
 ## Opt-in device measurement
 
 The root lazily imports W10 diagnostics only for `?selftest`. Its adapter
-exposes `read(): Session`, `metrics(): Stats`, `dispatch: Dispatch` and
-`onFrame(callback: (stats: Stats) => void): () => void`. Stats are borrowed
+exposes `read(): Session`, `metrics(): FrameSample`, restricted public dispatch and
+`onFrame(callback: (stats: FrameSample) => void): () => void`. Samples are borrowed
 counters for the current frame, including timings, LOD events and validity.
 Use the same flight code in a fresh memory-only Sandbox with deterministic
 start and input replay selected by the root. Never open player storage or
@@ -150,7 +150,8 @@ replay controls begin(scenario): Promise<void> and end(): void, restricted
 to high, low, heap, terrain and native in tasks/w10/MEASUREMENTS.md.
 FrameSample refines Stats with frame and gpuFrame indices, timestampMs,
 simulationMs, submissionMs, synchronousMs, gpuMs, gpuDisjoint, heapBytes,
-terrainCrossing, routeComplete, valid, backend, width and height. Pass the
+terrainCrossing, terrainLevel, terrainMaxLevel, terrainDirection, phase,
+loopIndex, routeComplete, valid, backend, width and height. Pass the
 exact build sha, startupMs, startupBytes and cold flag as adapter fields.
 Read-only applies to state and counters. Dispatch uses public controls only.
 There is no mutation interface for the starting state.
@@ -209,7 +210,7 @@ camera by inertial view offsets in radians, independent of ship attitude.
 JobPool.submit sends a Job and receives {id, result: Float64Array} or
 {id, error: string} from one handler per Worker. W1 exports
 serveJobs(handler: JobHandler): void from src/core/jobs.worker.ts for use in
-dedicated module worker entries. The root imports terrainJob and starsJob
+dedicated module worker entries. These entries import terrainJob and starsJob
 from src/planet/terrain.worker.ts and src/universe/stars.worker.ts respectively. Do not import
 browser or renderer code in a worker. The caller supplies a uint32 seed.
 SAB word 0 is the Int32 ready flag at offset 0, payload starts at offset 8,
@@ -265,7 +266,14 @@ time and evaluate the tracers relative to the central body. A belt is never
 a single massive collision object. W10 verifies the Earth Greenwich ray
 at J2000 and a flipped-pole orientation against independent reference data.
 Validate a belt's parentId against bodies before accepting the system and
-reject unknown parents. Recreate renderer with the new belt on jump.
+reject unknown parents. Prepare the new belt's renderer on the replacement
+canvas before committing a jump. Guard the preparation with a generation ID.
+On failure, rejection or supersession, release the temporary renderer, its preparation jobs,
+canvas, handlers and all system resources even after an asynchronous return.
+Leave the old flight and controls intact. On acceptance detach old listeners,
+dispose Input, clear all held controls, swap canvases, attach resize and loss
+handlers and createInput with the current settings. Do not restore pointer lock without a fresh gesture. Restore focus to the
+new canvas. Dispose the old renderer and system only after a successful swap.
 Implementation reviews check for mutable aliasing of borrowed records.
 
 A003 freezes inputs for W6 pilot (excluding node execution and autopilot),
@@ -305,3 +313,87 @@ warp to 1 and disables rails. W4 must not retrigger on the same side of the
 boundary at 1×. On contact the root enters landed/contact resolution and
 does not reissue the same free-flight request. Reason thrust describes an
 active force. Only the root owns planned burn timing.
+
+## A006 · Navigation and presentation
+
+The lead may import W4 createEphemeris from src/physics/ephemeris.ts for the
+M1 10 m to 1 AU return test. Normal play uses the W4 index for createEphemeris
+and createOrbitStepper. The latter
+returns the OrbitStepper subset of Dynamics. Its presentation tree is never
+used for prediction. Keep createDynamics for the full predictor. Before
+that arrives, trajectory stays null and the burn planner stays unavailable.
+
+- Use a non-rotating frame centred on primary p. With ship position r and
+  body positions r_k relative to p at the same trial epoch, gravity is
+  `−μ_p r/|r|³ + Σ_k μ_k [(r_k − r)/|r_k − r|³ − r_k/|r_k|³]`.
+  Include every other massive body once, in system order. Use the simulation
+  ephemerides, including the indirect term even for moons with no modelled
+  reflex motion. Resolve position and velocity continuously at frame changes.
+  The acceleration need not be continuous because our prescribed conics
+  omit perturbations on the bodies. This limitation is visible in flight
+  model notes. Test energy on a single-primary numerical oracle.
+- W6 Pilot.plan computes cutoffSeconds from the frozen profile, including
+  any change in flow after the end of a torque pulse. It must expose the
+  shared pool's exhaustion time even when that lies beyond the request.
+  An empty tank gives 0 and active=false. Without depletion use positive
+  Infinity or omit the property. For nonnegative finite elapsed seconds,
+  accelerationAt must write exactly zero at and after depletion and while
+  inactive. W4 may sample either side. Before mutating state, W4 rejects
+  NaN, negative cutoffs and an active profile with a zero cutoff with
+  RangeError. W6 migrates its A003 private cutoff in the follow-up card
+  before root integration. Non-depleting analytic test profiles may omit it.
+- When propulsion has a finite cutoffSeconds inside a trial, split force
+  integration there. Use one-sided acceleration limits, or interior stages.
+  Do not give a last-stage value at cutoff weight over the powered interval.
+  An omitted cutoff means a continuous profile. Only Pilot.commit debits fuel.
+- Set allowRails only while coasting at warp ≥1,000. A true value permits
+  but never forces analytic motion. Keep numeric force evaluation for thrust,
+  atmospheric flight and near encounters. With allowRails=false, always use
+  numerical integration. At warp=1, never repeat an approach boundary where
+  there was no transition. No silent ship teleport or skipped impact.
+- M2 integrates without aerodynamic forces and ends free flight at a surface
+  contact. M4 adds atmosphere, heating and full rigid-body landing. Label
+  previews accordingly. Pick the first crossing within a trial, including
+  enter/exit during one long accelerated tick. Transform both state vectors
+  at the accepted instant, preserving inertial position and velocity.
+- Map predictions use patched conics on a third tree. No prediction call
+  may change a presentation frame, a running trajectory or simulation time.
+  Points are labelled with local frame and absolute time. At an SOI change
+  include endpoints at the same time in both frames. Mark closest approach
+  to the requested target by centre distance. Null when it is unavailable.
+  Apply manoeuvres in order, using the pre-burn orthonormal frame at each.
+  Never apply any prediction impulse to the flight. Raise RangeError for
+  singular bases, non-finite nodes or nodes not in strict future order.
+- Input look is a delta. Positive yaw turns left, positive pitch up.
+  Accumulate yaw modulo a full turn, pitch limited to ±89°. Clear the
+  offsets on view change. A settings patch replaces only specified keys.
+  A bindings patch supplies a replacement mapping completed from defaults.
+  Swapping two assigned codes is the resolution for conflicts. Provide a
+  reset to defaults. Do not leave the previous key pressed after a change.
+
+### Native test isolation
+
+The adapter accepts DeviceAction only. The root also checks at runtime and
+discards new, load, save and jump actions from every source in the test.
+Explain blocked actions to the owner during the manual flight.
+Settings changes never escape this in-memory flight. Reject any pending
+begin with AbortError when end is called. During native manual testing use
+phase=measure and routeComplete=false throughout. W10 records the owner
+confirmation separately. Native results cannot replace
+scripted ones. On all other runs use a 60 Hz simulation tick schedule.
+Reject dropped ticks during an automated run. Keep increasing frame indices
+for the entire pass even if two frames bracket the same tick. Count a
+terrain crossing at the ground point only, level 0 coarsest. Outside the
+terrain route set both levels to −1, direction 0 and crossing false.
+
+The heap route runs High at 2560×1440. Repeated scans complete as ordinary
+requests with no duplicate reward, or are rejected by gameplay as already
+recorded. Do not clear the journal to induce a new reward. The root supplies
+the same inputs each loop. An interrupted or incomplete workload cannot pass.
+Use numeric Stats keys tickIndex (completed fixed ticks since begin, 0 on
+first warmup frame, unchanged on zero-step frames, final count after catch-up)
+and droppedSeconds
+(per pass). A measured failure such as a >50 ms interval remains a failure
+when dropped ticks also invalidate route completion. Absent evidence stays unknown. All automated replay inputs use
+60 Hz fixed wall ticks, with 1× warp throughout version 1. Begin the J2000
+orbit over the illuminated hemisphere, 400 km above Earth.
