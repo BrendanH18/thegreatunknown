@@ -45,7 +45,7 @@ each milestone. Keep reviews/QUEUE.md and reviews/LOG.md current.
 
 ## Milestones and release evidence
 
-- [ ] **M0.** Verify stopped base and forks, private GitHub access, checks
+- [x] **M0.** Verify stopped base and forks, private GitHub access, checks
   on Boat, strict TS/Vite and reviewed contracts. Check CSP and render a real empty scene
   in Chromium, Chrome and WebKit. Test a hosted production build over HTTPS,
   both isolation headers and SharedArrayBuffer. Verify cleanup and recovery.

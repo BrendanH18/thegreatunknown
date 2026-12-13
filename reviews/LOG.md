@@ -23,3 +23,6 @@ reviewed change so that recording a verdict cannot alter the approved tree.
 | F011 | feat/w10/host | APPROVE | 1 | 51f91f7. Static response isolation, worker, cleanup, header, license and loopback TLS evidence verified. Public HTTPS tested independently after approval. |
 | M000 | feat/ops/m0-evidence | APPROVE | 1 | 40f48c7. The four images reproduced, and the public build matched the approved release bytes. |
 | M0 | main | BLOCK | 1 | CI was unregistered. M000 also requested automated assertions on pixels, recovery and disposal. |
+| F012 | feat/ops/ci-graphics | APPROVE | 1 | ff5ad42. Positive and negative graphics, lifecycle, TLS and hosted evidence passed. |
+| M0 | main | APPROVE | 2 | Condition met by fast-forward to ff5ad42. All six public files and four captures reproduced. Boat Actions green on this SHA. |
+| C310 | feat/w10/flight-host | APPROVE | 1 | 3025578. Restricted hosting and lifecycle tests. Retain visible credits and recheck the final flight assets before release. |

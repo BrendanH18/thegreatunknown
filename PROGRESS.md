@@ -132,3 +132,31 @@ stages the W10 checks that require actual graphics pixels, readable
 recovery, suspension, resource disposal and a loopback TLS test in CI.
 The production assets remain unchanged. Repeat the independent M0
 milestone check on the strengthened workflow before marking it complete.
+
+### 21:30 UTC · M0 approved
+
+Fable approved F012 and the full milestone on condition that main take
+ff5ad427e01c6ca8aa58d360d2454a3ea0ae42f6 unchanged. The fast-forward and
+review/F012 tag both resolve to that SHA. [Boat Actions attempt four](https://github.com/BrendanH18/thegreatunknown/actions/runs/49163865894/job/151241738130)
+passed all checks, including recovery and isolated TLS. Earlier failures
+involved a WebKit timeout, an apt mirror and firewall startup. The separate
+[post-integration run](https://github.com/BrendanH18/thegreatunknown/actions/runs/49166079803)
+also hit firewall startup on its first attempt. The install stopped before
+dependencies. A retry keeps the same firewall.
+
+[Public graphics check](https://box-node-0347c799cd00aea3-4173.on.boat.dev/)
+on tgu-integration, lease through 22:28 UTC on 13 December 2026.
+All six public files match the accepted build byte for byte. The reviewer
+also reproduced the four captures from the M000 record.
+
+[Chromium WebGPU](docs/evidence/m0/chromium.png) ·
+[Chrome WebGL2](docs/evidence/m0/chrome.png) ·
+[WebKit portrait](docs/evidence/m0/webkit.png) ·
+[Chrome recovery prompt](docs/evidence/m0/chrome-interrupted.png)
+
+Readiness observations from separate Boat runs range from 220 to 648 ms.
+All use Linux software graphics. Response byte counts above use different
+browser counters. The interrupted image comes from the lifecycle probe.
+No measurements of sustained play, Apple hardware or native Safari yet.
+The next acceptance gate is the M1 precision flight. Connect the same
+flight to a temporary device test with an explicit local export.

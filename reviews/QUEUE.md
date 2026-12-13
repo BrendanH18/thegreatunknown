@@ -29,6 +29,7 @@
 | C404 | W4 patched conics | After C304 |
 | C202 | W2 vehicle | In progress |
 | C205 | W5 orbital materials | In progress |
-| M000 | M0 full audit and public evidence | Evidence APPROVE, milestone awaiting proved CI |
+| M000 | M0 full audit and public evidence | APPROVE 40f48c7, M0 APPROVE ff5ad42 after CI |
 | C210 | W10 local self-test and export | In progress |
-| F012 | M0 CI graphics and acceptance audit | Pending CI outcome and independent review |
+| F012 | M0 CI graphics and acceptance audit | APPROVE ff5ad42 and integrated |
+| M001 | M0 acceptance record | Evidence review pending |
