@@ -1,0 +1,3 @@
+{"name":"chromium","width":1280,"height":720,"ms":2265.605000000447,"backend":"webgpu","isolated":true,"fuel":"Fuel  18000 kg","transfer":3319393,"after":"Fuel  17942 kg","errors":[],"requests":12}
+{"name":"webkit","width":390,"height":844,"ms":1626.22,"backend":"webgl2","isolated":true,"fuel":"Fuel  18000 kg","transfer":1418561,"after":"Fuel  17972 kg","errors":[],"requests":12}
+{"name":"chrome","width":800,"height":508,"ms":1793.245000001043,"backend":"webgl2","isolated":true,"fuel":"Fuel  18000 kg","transfer":1416758,"after":"Fuel  17935 kg","errors":[],"requests":14}

@@ -190,3 +190,73 @@ See [the assembly record](tasks/ops/first-flight/HANDOFF.md) and
 [review results](reviews/LOG.md). Next verify the exact release revision,
 including C1210's strict polar regression, then obtain the branch and
 milestone verdicts. There is no landing or persistent voyage in this build.
+
+## 2026-12-14 · 04:50 UTC · The first public orbit
+
+[Play the orbital preview](https://box-node-0347c799cd00aea3-4173.on.boat.dev/) at
+[the reviewed I111 revision](https://github.com/BrendanH18/thegreatunknown/commit/b0bceaeb3c795f8920b3b48f02ad73b202358c6f).
+V switches to the cockpit. Press M and give the forecast a moment to
+finish. The [flight guide](README.md) describes how to reach the Moon.
+Reloading restarts the flight. Galaxy travel and surface operations
+are still in development.
+
+### M1 · Scale and precision
+
+The controlled run from 10 m to 1 AU and back covered 679 frames with
+509 rebases per renderer, plus 49 coast frames. On all three routes each
+of the eight nearby polar checks recorded zero arc hits. The WebGPU
+sweep had a 240 ms p95 frame interval in software. Transition and pixel
+checks measure continuity independently of hardware speed. C1210 and
+I111 were approved. Full milestone review requested.
+
+[10 m](docs/evidence/orbit/controls/webgpu-10.png) ·
+[1 AU](docs/evidence/orbit/controls/webgpu-149597870700.png) ·
+[Return](docs/evidence/orbit/controls/webgpu-return.png) ·
+[Measurements](docs/evidence/orbit/controls/summary.jsonl)
+
+### M2 · Solar System
+
+Earth and Moon sidereal tolerances, physical reference checks and the
+conic oracle passed. The isolated 100-orbit numerical test at 1,000×
+measured peak relative energy change of 1.09 × 10⁻⁹. The transfer uses
+Kepler coasts at high warp. A satellite close to strong perturbers can
+diverge from the numerical solution. I111 was approved. Full milestone
+review requested, including the limits of the J2000 elements.
+
+[Earth](docs/evidence/orbit/live/chromium-start.png) ·
+[Departure plan](docs/evidence/orbit/controls/02-departure-plan.png) ·
+[Lunar orbit](docs/evidence/orbit/controls/07-bound.png)
+
+### M3 · Ship and planner
+
+Both controlled lunar flights ended with 2,675 kg of fuel after capture
+and one more orbit. In a separate [public input check](docs/evidence/orbit/live/public.log)
+the ordinary page became active in 1.63–2.27 s, with 1.42–3.32 MB of
+encoded response bodies recorded by then. All three browsers consumed
+fuel during a held burn. In [fresh sessions](docs/evidence/orbit/live/planner.log)
+each forecast covered the new 10 m/s command with the initial fuel
+intact. I111 was approved. Full milestone review requested, including
+the time available to enter and authorise each manoeuvre.
+
+[Cockpit](docs/evidence/orbit/live/chrome-cockpit.png) ·
+[Phone burn](docs/evidence/orbit/live/webkit-burn.png) ·
+[Completed forecast](docs/evidence/orbit/live/chromium-planned.png) ·
+[Lunar ignition](docs/evidence/orbit/controls/06-capture-ignition.png)
+
+### Verification and next steps
+
+The detached build passed 578 unit tests, nine separate correction cases
+and 90 browser tests. The clean opening gap reached 1,367 ms on software
+WebGPU. The lead passed 8/8 profile cases. The reviewer passed 5/8 and
+reproduced the same three interruptions on a control. Fable approved the
+assembly after comparison. The build uses foundation audio. The first
+gesture may stall WebKit. Native Apple and hardware performance remain open.
+
+[Branch CI](https://github.com/BrendanH18/thegreatunknown/actions/runs/49204416544)
+passed on the release SHA. Both attempts at
+[main CI](https://github.com/BrendanH18/thegreatunknown/actions/runs/49214396147)
+stopped before the project install. The Socket Firewall wrapper could
+neither fetch the latest release nor use a valid cache. Keep the gate
+closed until the runner can start the firewall. Next investigate the
+bootstrap, review the milestones and connect verified star and journey
+work. The private contact runtime stays out of the hosted build.

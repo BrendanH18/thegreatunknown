@@ -76,3 +76,11 @@ The M0 host stays on tgu-integration bx_vxakbg6e until a reviewed update.
 Review forks bx_b9yc984u, bx_phavd88p and bx_64eyu8ap are independent.
 Use boat info to see the actual expiry and state of a fork. These IDs
 describe the 14 December review window, not permanent infrastructure.
+
+## Public orbit · 2026-12-14 04:50 UTC
+
+The M0 environment was preserved before promotion as tgu-backup-i111
+bx_yk6yz9mx, verified stopped at 51f91f7. The integration VM bx_vxakbg6e
+serves the read-only b0bceae build on 4173. The reviewer fork bx_phavd88p
+stopped after approval. The lead used bx_qj4kxuaw for the clean controls
+and bx_vxakbg6e for public probes. All active forks have finite leases.

@@ -1,0 +1,6 @@
+chromium Forecast ready · 1 of 1 burns covered · horizon
+{"name":"chromium","width":1280,"height":720,"ms":1092.1549999974668,"backend":"webgpu","isolated":true,"fuel":"Fuel  18000 kg","transfer":3319393,"after":"Fuel  18000 kg","errors":[],"requests":12}
+webkit Forecast ready · 1 of 1 burns covered · horizon
+{"name":"webkit","width":390,"height":844,"ms":1121.48,"backend":"webgl2","isolated":true,"fuel":"Fuel  18000 kg","transfer":1418336,"after":"Fuel  18000 kg","errors":[],"requests":12}
+chrome Forecast ready · 1 of 1 burns covered · horizon
+{"name":"chrome","width":800,"height":508,"ms":1271.195000000298,"backend":"webgl2","isolated":true,"fuel":"Fuel  18000 kg","transfer":1416758,"after":"Fuel  18000 kg","errors":[],"requests":13}

@@ -415,3 +415,12 @@ the requested physical canvas dimensions. Ordinary flight may reduce the
 backing resolution and reports this in settings. The orbital composition
 provides a star worker only. Voyage types describe future consumers and
 do not enable archive writes, travel or a terrain worker in this build.
+
+## I111 hosted capabilities
+
+The root path opens flight. The isolated graphics and self-test routes
+are preserved. The host serves the immutable output corresponding to the
+embedded build ID. The graphics probe additionally compares every released
+file. Neither an available Galaxy key binding nor a stars worker file
+establishes a live star feed. The assembly uses C109 audio and no archive,
+contact runtime or galaxy action. The release record adds no runtime API.

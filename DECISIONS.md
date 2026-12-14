@@ -137,3 +137,13 @@ Use the first hidden Earth submission for the plume preview. The live
 session remains unpowered. Reject the old polar arc even on the return
 leg. Record the reviewed verdict in the next change to preserve the
 identity of the exact tree being reviewed.
+
+## 2026-12-14 · Publish the reviewed orbital assembly
+
+Promote I111 without changing any release file. Its own six commands
+passed on both forks. The extra manual profile interruptions reproduce on
+the approved control, and the diagnostic deliberately interrupts after
+a long gap. Keep that rule and disclose the failed runs. The exact release
+is served while M103 records, images and full milestone reviews follow.
+The branch CI passed, but main CI failed during firewall startup. Keep
+that separate from the actual game checks and fix it before release.

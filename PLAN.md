@@ -112,3 +112,12 @@ conic controls and M3 lunar flight. Each milestone still requires its own
 technical and visual verdict. Use the measurements for their stated route
 and hardware only. Keep landing, galaxy jumps, persistent progress and
 presentation experiments isolated until their dependencies are reviewed.
+
+## I111 public orbit
+
+The M1–M3 implementation is available at b0bceae. Require separate
+full-repository architecture, visual and gameplay verdicts under M103.
+Resolve the main runner bootstrap failure without bypassing the firewall.
+Keep the native device and hardware budgets open. The next release needs
+reviewed star streaming and persistent journeys. Keep surface work private
+until the source and safety issues are resolved.

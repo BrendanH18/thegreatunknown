@@ -84,5 +84,6 @@
 | G001 | ops GPU cost and location rules | APPROVE df29cdc. G003 first trial terminated |
 | A023 | ops handover-proofs | APPROVE 754db74 |
 | C1205 | W5 polar discontinuity | APPROVE 9220bf2. WebGL2 cost remains open |
-| C1210 | W10 strict polar check | 4594c57, independent review required before I111 |
-| I111 | Orbital release assembly | Waiting for exact-revision checks and review |
+| C1210 | W10 strict polar check | APPROVE 4594c57. Independent historical pixel splices rejected |
+| I111 | Orbital release assembly | APPROVE b0bceae. First orbital release on main, inherited profile interruptions disclosed |
+| M103 | Public orbit evidence and M1, M2, M3 reviews | Ready for full architecture, gameplay and visual assessment at b0bceae |
