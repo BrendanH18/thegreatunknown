@@ -30,6 +30,9 @@ settings or store knowledge in agent memory.
   Prepare jobs on Boat, set automatic stop at creation and terminate promptly
   after retrieving results. Keep CI, builds and hosting on Boat.
 * No Mac installs without explicit approval of the exact command and reason.
+  This includes global and project tools, downloaded binaries, runtime
+  packages and dependencies. Installation on pi5 and Boat needs no extra
+  permission, with project execution confined to the compute rules above.
   Only the owner may open the hosted browser self-test on the Mac. Use Codex gpt-6.3-astra for
   computer use, choosing effort for the task. Supply screenshots to the
   independent reviewer for visual assessment.
@@ -37,8 +40,13 @@ settings or store knowledge in agent memory.
   download with `sfw` inside the sandbox, scripts and CI included. Only in a
   fresh Boat VM without it bootstrap via `npm install -g sfw`. Stop and report
   a firewall failure or block. Never bypass it. Flag unsupported registries.
-  Private Linux amd64 CI uses `runs-on: boat`. No Namespace or larger paid
-  runners. Public projects use standard GitHub runners. Ask before adding a
+  When pi5's noninteractive shell cannot find Node or sfw, use
+  `export PATH="$PATH:$HOME/.local/share/fnm/aliases/default/bin"`.
+  Private Linux amd64 CI uses `runs-on: boat`. For private jobs Boat
+  cannot run and public CI use standard GitHub-hosted runners only.
+  Use ubuntu-24.04, ubuntu-24.04-arm, ubuntu-22.04 for older glibc,
+  macos-26, macos-15-intel or windows-latest as appropriate.
+  Never use Namespace or larger paid runners. Ask before adding a
   paid service, changing the core stack or dropping any feature.
 * A task card assigns scope and a Boat ID. Stay within it. Ask the integrator
   for interface changes. Provide meaningful tests and evidence, including
@@ -60,3 +68,9 @@ settings or store knowledge in agent memory.
 * For native Apple evidence provide the hosted browser self-test with local
   export on Mac, iPhone and iPad. Never require a local tool install, terminal
   command or automatic results upload. See tasks/w10/device.md.
+
+## Art, interaction and sound
+
+* For M4–M8 work, read [the art and UX direction](docs/ART_DIRECTION.md).
+  Apply its visual review criteria to the play view and transitions.
+  Flag the M4 and M7 hosted previews for the owner's visual inspection.
