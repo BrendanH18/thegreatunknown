@@ -5,6 +5,11 @@ async function draws(page: Page) {
   return Number(text?.match(/draws (\d+)/)?.[1])
 }
 
+async function ticks(page: Page) {
+  const text = await page.locator('pre.telemetry').textContent()
+  return Number(text?.match(/^ticks\s+ticks (\d+)/m)?.[1])
+}
+
 test('a planner regains focus, aborts and recovers after renderer loss', async ({
   page,
   browser,
@@ -47,17 +52,37 @@ test('a planner regains focus, aborts and recovers after renderer loss', async (
   await expect(speed).toHaveValue('24')
   await expect(execute).toBeEnabled()
   await page.screenshot({ path: info.outputPath('resumed.png') })
+  const paused = await ticks(page)
+  await expect(page.locator('.fuel')).toContainText('18000')
   await execute.click()
   await expect(page.locator('.objective')).toContainText('Burn armed', { timeout: 12000 })
-  await page.keyboard.down('w')
-  await expect(page.locator('.objective')).toContainText('aborted by pilot', { timeout: 12000 })
-  await page.keyboard.up('w')
+  // The scrollable debug pane covers the guidance button at this size.
+  await page.keyboard.press('Backquote')
+  await expect(pane).toBeHidden()
+  await page.getByRole('button', { name: 'Abort burn', exact: true }).click({ timeout: 12000 })
+  await expect(page.locator('.objective')).toContainText('Burn aborted · 24.000 m/s remaining', {
+    timeout: 12000,
+  })
   await expect(page.locator('.thrust')).toHaveText('0%')
-  await expect(page.locator('.fuel')).toContainText('18000')
+  await page.keyboard.press('Backquote')
+  await expect(pane).toBeVisible()
   await expect(pane).toContainText('held false')
   await page.keyboard.press('m')
   await expect(speed).toHaveValue('24')
   await expect(pane).toContainText('held true')
+  // Steering alone can spend propellant before ignition. The C206
+  // rotation command has unit Euclidean norm or less, so its component
+  // sum is at most sqrt(3). Allow for whole-kg HUD rounding.
+  const seconds = ((await ticks(page)) - paused) / 60
+  expect(seconds).toBeGreaterThanOrEqual(0)
+  expect(seconds).toBeLessThan(60)
+  const maxSteeringKg = (seconds * Math.sqrt(3) * 2 * 1500) / (300 * 9.80665)
+  const tank = await page.locator('.fuel').textContent()
+  const fuel = Number(tank?.match(/(\d+) kg/)?.[1])
+  expect(fuel).toBeLessThanOrEqual(18000)
+  expect(18000 - fuel).toBeLessThanOrEqual(maxSteeringKg + 0.5)
+  await expect(pane).toContainText(/mainKgS 0\s+translationKgS 0\s/)
+  console.log({ seconds, maxSteeringKg, fuel })
   const prior = await draws(page)
   await page.screenshot({ path: info.outputPath('cancelled.png') })
 

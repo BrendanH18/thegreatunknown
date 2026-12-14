@@ -175,7 +175,9 @@ export async function openView(
       }
     }
     observer.observe(canvas)
-    draw(play.update(0, 0), 0)
+    // Use the hidden submission that requests Earth, before the texture
+    // wait. A separate fourth draw can block on the driver queue.
+    draw(plumePreview(play.update(0, 0)), 0)
     const start = performance.now()
     while (globe?.stats().status !== 'ready') {
       if (stopped) throw signal.reason
@@ -183,9 +185,7 @@ export async function openView(
         throw new Error('Earth textures unavailable')
       await new Promise<void>((resolve) => window.setTimeout(resolve, 16))
     }
-    // Warm the propulsion pipeline without dispatching a burn. Draw the
-    // untouched coast last so the launch frame contains no exhaust.
-    draw(plumePreview(play.update(0, 0)), 0)
+    // Both prepared views use the real coasting state.
     play.dispatch({ type: 'view', view: 'cockpit' })
     draw(play.update(0, 0), 0)
     play.dispatch({ type: 'view', view: 'chase' })

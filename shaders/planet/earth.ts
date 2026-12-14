@@ -34,11 +34,19 @@ type Scalar = Node<'float'>
 // implicit mip selection would smear a whole hemisphere across the date line.
 function sample(map: Texture, n: Direction) {
   const horizontal = length(n.xy)
-  const longitude = atan(n.y, n.x.add(horizontal.lessThan(1e-7).select(1e-7, 0)))
+  // Only atan(0, 0) needs a fallback. Shifting X inside a disk jumps U at
+  // its boundary and sends the straddling pixel quads to unrelated mips.
+  const longitude = atan(n.y, horizontal.equal(0).select(1, n.x))
   const latitude = atan(n.z, horizontal)
   const uv = vec2(longitude.div(2 * Math.PI), latitude.div(Math.PI)).add(0.5)
   const wrap = (delta: Node<'vec2'>) => vec2(delta.x.sub(delta.x.round()), delta.y)
-  return texture(map, uv).grad(wrap(dFdx(uv)), wrap(dFdy(uv)))
+  const mapped = texture(map, uv).grad(wrap(dFdx(uv)), wrap(dFdy(uv)))
+
+  // All meridians meet at one point. Interpolate from one sample of the
+  // pole row to the regular filtered map by the first texel centre. This
+  // also suppresses the undefined longitude gradient at the centre itself.
+  const pole = texture(map, vec2(0.5, n.z.greaterThan(0).select(1, 0))).level(float(0))
+  return mix(pole, mapped, smoothstep(0, Math.sin(Math.PI / map.width), horizontal))
 }
 
 // Intersect a ray leaving the surface with a concentric deck. Rationalized

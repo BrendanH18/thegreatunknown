@@ -54,8 +54,11 @@ function report(directory, revision, label) {
       }
       for (const stage of ['opening', '1-burn', '2-burn', '1-cockpit', '2-cockpit'])
         assert(stages[stage])
-      if (label === 'candidate' && stages['1-burn'].pipelines)
-        coldPrograms.push(name + '-' + suffix)
+      if (label === 'candidate') {
+        for (const stage of ['opening', '1-burn', '2-burn']) {
+          if (stages[stage].pipelines) coldPrograms.push(name + '-' + suffix + '-' + stage)
+        }
+      }
       console.log(
         JSON.stringify({
           label,
@@ -74,7 +77,14 @@ function report(directory, revision, label) {
   }
 }
 
-if (argv[2]) report(argv[2], '6bf54462487700a7a9a44ae71c64143c2424600a', 'prior baseline')
-if (argv[3]) report(argv[3], 'd420757ad44c042c4ba29617834b73b8f3edaa43', 'unwarmed')
+if (argv[2] === '--pair') {
+  // Compare with R2 and the same R2 checkout minus exactly the plume draw.
+  const r2 = '865d8f347809498325359d27e5011360646176c1'
+  report(argv[3] + '/original', r2, 'four submissions')
+  report(argv[3] + '/control', r2, 'unwarmed')
+} else {
+  if (argv[2]) report(argv[2], '6bf54462487700a7a9a44ae71c64143c2424600a', 'prior baseline')
+  if (argv[3]) report(argv[3], 'd420757ad44c042c4ba29617834b73b8f3edaa43', 'unwarmed')
+}
 report('artifacts/w10/flight-profile', sha, 'candidate')
-assert.deepEqual(coldPrograms, [], 'first burn requested additional pipelines')
+assert.deepEqual(coldPrograms, [], 'opening or burn requested additional pipelines')

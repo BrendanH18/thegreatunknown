@@ -3,7 +3,7 @@ import flights from './flight.config'
 
 export default defineConfig({
   ...flights,
-  outputDir: '../../artifacts/ops/warm-view-r2/loss',
+  outputDir: '../../artifacts/ops/warm-view-r3/loss',
   projects: flights
     .projects!.filter((project) => project.name === 'gpu' || project.name === 'chromium')
     .map((project) => ({
