@@ -77,18 +77,17 @@ Check the first minute with a pointer, keyboard and touch in portrait and
 landscape.
 
 - Anchor the translucent flight HUD at the edges. Keep **at least 85%**
-  of the viewport unobstructed in normal flight. Measure the union of
-  visible occupied regions, including panel backgrounds and touch controls.
-  Count overlapping areas once. Exclude empty layout containers. Report
-  the viewport, flight state and any exceptions separately. Inspect the
-  actual subject too. A small panel can still hide the ship.
+  of the viewport unobstructed in normal flight. Measure it as described
+  below. Also inspect the actual subject. A small panel can hide the ship.
 - Use crisp geometric sans-serif labels and aligned, fixed-width figures
   for changing telemetry. Set `font-variant-numeric: tabular-nums` and
   check the actual font as the values change. Reserve room for signs,
   digits and units.
 - Use off-white readouts, muted amber cautions and clear red critical
-  heat, collision and fuel warnings. Keep labels and shapes legible
-  without colour, especially against the sunlit planet.
+  heat, collision and fuel warnings. For M4–M8 this supersedes the amber
+  active-control convention in [the earlier brief](../tasks/ART.md).
+  Show selection with shape, weight or an outline. Keep labels and
+  warnings legible without colour, especially against the sunlit planet.
 - Draw fine antialiased orbital conics. Distinguish prograde, current
   orbit, planned burn and sphere-of-influence transfer with colour-blind
   safe colours and redundant line or marker shapes. Mark apoapsis,
@@ -96,6 +95,42 @@ landscape.
   In both orbital and galaxy maps, prioritise the selection and move or
   suppress competing labels before they overlap. Keep the selected
   address and destination readable during motion and loading.
+
+### How to measure an open view
+
+Check active flight with all drawers closed, both on first entry with
+the lesson offered and on a returning flight. Include coasting and
+powered flight, chase and cockpit, compact portrait, landscape and
+desktop. Use the full content viewport, including safe-area padding
+and any space reserved for a sound strip. Measure each state and size
+individually. Do not average results across them.
+
+1. Save the live frame and record the build, view, accepted tick,
+   viewport, pixel ratio, input mode, sound choice, palette and text
+   size. For the mask, hold that exact presentation without invoking
+   Pause or changing layout. Hide only the 3D scene and make the page
+   background transparent. Preserve all HUD layers and reserved strips,
+   even those outside the HUD root. Capture an unscaled transparent PNG.
+   The physical ship and its built-in instruments belong to the scene.
+   Any screen overlay drawn in the canvas needs its own aligned mask.
+2. Count a pixel once if **any** HUD layer has nonzero alpha there
+   (at least 1 on the 8-bit PNG scale). Include translucent backplates,
+   gradients, shadows, antialiasing, labels, reticles and visible touch
+   controls. Empty transparent containers and invisible hit padding
+   occupy no pixels. Check hit rectangles separately. A capture missing
+   transparency or any visible overlay cannot certify a pass.
+3. Divide occupied pixels by the full image width times height. Pass
+   only if `100 × occupied ≤ 15 × width × height`, before rounding.
+   Keep the live image, mask and counts together. Higher alpha cutoffs
+   can help diagnose the design but cannot change the result.
+
+Report critical alerts, expanded controls, pause, loss, maps and
+dialogs separately. They may use more space while needed. A persistent
+prompt or strip in active flight stays in the normal measurement.
+Preserve warnings, readable contrast, the 44 CSS pixel touch targets,
+keyboard access and pause or Escape even if the view fails. Record the
+failure and revise the composition. Never hide a required control,
+weaken contrast or shrink a target to pass.
 
 ## Sound and silence · W9
 
@@ -109,13 +144,13 @@ carefully as the loudest passage.
 
 ## Visual review and owner previews
 
-For M4–M8, give the independent Opus 5.5 reviewer representative, native
-resolution captures with the build, backend, viewport, quality setting
-and route to reproduce them. Include the actual play view. A clean
-photograph can supplement it. For transitions, include ordered frames
-before, during and after the change. Watch the transition at play speed
-where available. Identify emulated devices, software rendering and
-unverified hardware.
+For M4–M8, give the independent reviewer selected by [AGENTS.md](../AGENTS.md)
+representative native-resolution captures with the build, backend,
+viewport, quality setting and route to reproduce them. Include the
+actual play view. A clean photograph can supplement it. For transitions,
+include ordered frames before, during and after the change. Watch at
+play speed where available. Identify emulated devices, software
+rendering and unverified hardware.
 
 Treat each of these as an actionable quality finding. Record the affected
 shot, what the player loses, the responsible area and a reproducible

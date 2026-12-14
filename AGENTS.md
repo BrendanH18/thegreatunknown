@@ -29,21 +29,25 @@ settings or store knowledge in agent memory.
   credits only, with no top-ups or postpaid charges. Follow ops/RUNPOD.md.
   Prepare jobs on Boat, set automatic stop at creation and terminate promptly
   after retrieving results. Keep CI, builds and hosting on Boat.
-* No Mac installs without explicit approval of the exact command and reason.
-  This includes global and project tools, downloaded binaries, runtime
-  packages and dependencies. Installation on pi5 and Boat needs no extra
-  permission, with project execution confined to the compute rules above.
-  Only the owner may open the hosted browser self-test on the Mac. Use Codex gpt-6.3-astra for
-  computer use, choosing effort for the task. Supply screenshots to the
-  independent reviewer for visual assessment.
+* Before installing anything on the Mac, tell the owner what you want to
+  install, why and the exact command. Wait for explicit approval. This
+  covers apps, Homebrew formulae and casks, language runtimes, global
+  tools, shell installers such as `curl | sh`, binaries and project
+  dependencies. Never work around it by downloading into the project.
+  Installation on pi5 and Boat needs no extra permission, with project
+  execution confined to the compute rules above.
+  Only the owner may open the hosted browser self-test on the Mac.
+  Use Codex gpt-6.3-astra for computer use, choosing effort for the task.
+  Supply screenshots to the independent reviewer for visual assessment.
 * Prefix every dependency install, sync, fetch, update, restore or on-demand
   download with `sfw` inside the sandbox, scripts and CI included. Only in a
   fresh Boat VM without it bootstrap via `npm install -g sfw`. Stop and report
   a firewall failure or block. Never bypass it. Flag unsupported registries.
   When pi5's noninteractive shell cannot find Node or sfw, use
   `export PATH="$PATH:$HOME/.local/share/fnm/aliases/default/bin"`.
-  Private Linux amd64 CI uses `runs-on: boat`. For private jobs Boat
-  cannot run and public CI use standard GitHub-hosted runners only.
+* Private Linux amd64 CI uses `runs-on: boat`. Only private jobs that
+  Boat cannot run may use standard GitHub-hosted runners. Public
+  repositories use standard GitHub-hosted runners for all jobs.
   Use ubuntu-24.04, ubuntu-24.04-arm, ubuntu-22.04 for older glibc,
   macos-26, macos-15-intel or windows-latest as appropriate.
   Never use Namespace or larger paid runners. Ask before adding a
