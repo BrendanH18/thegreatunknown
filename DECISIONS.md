@@ -125,3 +125,15 @@ levels alone discard timing, so distinct scores can sound different at
 nearly identical levels. Keep the same seeds and level checks for the
 gain tests. Compare both stereo channels sample by sample for identity
 and variation, as in the W9 adaptive probe. No mixer change.
+
+## I111 · Scoped flight release
+
+Use the last reviewed foundation and copy only the measured flight inputs.
+The [manifest](tasks/ops/first-flight/sources.tsv) identifies every source
+revision. Review the integration delta separately. This avoids coupling
+basic orbital flight to the experimental terrain, damage, jump, contact
+and archive work. Keep paused scene reuse limited to the ordinary game.
+Use the first hidden Earth submission for the plume preview. The live
+session remains unpowered. Reject the old polar arc even on the return
+leg. Record the reviewed verdict in the next change to preserve the
+identity of the exact tree being reviewed.

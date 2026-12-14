@@ -174,3 +174,19 @@ The separate flight candidate has reached lunar orbit in a controlled-clock
 WebKit trial. This is preliminary evidence from a private integration.
 The player-facing build still needs the boundary, orbit chart and release
 checks before publication. Keep M1–M8 and native performance open.
+
+## 2026-12-14 · 03:18 UTC · Orbital flight candidate
+
+The [M0 preview](https://box-node-0347c799cd00aea3-4173.on.boat.dev/) remains
+separate during integration review. The I111 rehearsal 5e420f5 passed
+578 unit, 90 browser and four lunar tests. Two pilot runs retained 2,675 kg
+after lunar capture and an additional orbit. The software WebGPU opening
+frame gap was 1,117 ms in the clean pass. Apple results remain open.
+The independent I108 R3 review approved startup and loss recovery and
+identified a scheduling-sensitive manual profile suite. Keep that result
+visible alongside successful isolated runs.
+
+See [the assembly record](tasks/ops/first-flight/HANDOFF.md) and
+[review results](reviews/LOG.md). Next verify the exact release revision,
+including C1210's strict polar regression, then obtain the branch and
+milestone verdicts. There is no landing or persistent voyage in this build.

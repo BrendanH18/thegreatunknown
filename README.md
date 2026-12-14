@@ -1,9 +1,66 @@
 # The Great Unknown
 
-A browser-based exploration and orbital flight game. Development is in
-progress. Check [progress](PROGRESS.md) for verified builds and current
-limitations, [the plan](PLAN.md) for acceptance criteria and
-[credits](CREDITS.md) for provenance.
+Start 400 km above Earth. Look around, try the cockpit, then use the
+orbit chart to plan a transfer to the Moon. This orbital flight build
+requires WebGPU or WebGL2 with floating point colour targets. It runs in
+the browser. Reloading starts a new flight. Display preferences persist
+when local storage is available.
 
-The [Boat guide](ops/BOAT.md) describes the isolated execution environment.
-The Pi checkout is for editing and coordination only.
+## Fly
+
+| Action | Default keys |
+| --- | --- |
+| Scan target, collect | F, C |
+| Switch between chase and cockpit | V |
+| Pitch, yaw and roll | W / S, A / D, Q / E |
+| Translate sideways, vertically and along the ship | J / L, I / K, U / O |
+| Main engine, cut | Space, X |
+| Manual attitude, damp rotation | H, Z |
+| Hold prograde, retrograde, target | P, R, T |
+| Orbit planner, system chart | M, N |
+| Slow or accelerate time | [ and ] |
+| Pause, preferences, diagnostics | Escape, comma, backtick |
+
+For a first manoeuvre, open **Orbit**, leave the burn time at 60 seconds
+and enter 10 m/s prograde. Choose **Add burn**. Check the projected orbit
+and fuel, then choose **Execute next burn**. Give guidance time to turn.
+Watch for **Burn complete** and compare the new high point with the old
+one. Steering or **Abort** cancels an armed burn. Thrust already delivered
+and propellant already used still count.
+
+## Reach the Moon
+
+Start a fresh flight. Select Moon and open **Orbit**. The planner pauses
+flight. Read T₀ under **Flight model and units**. For each burn subtract
+the whole seconds of the current T₀ from the desired epoch and enter the
+difference in **T+ (s)**. Plan one burn at a time.
+
+| Burn | Epoch in seconds since J2000 TDB | Prograde (m/s) | Normal (m/s) | Radial (m/s) |
+| --- | ---: | ---: | ---: | ---: |
+| Depart Earth | 21,079,830 | 3,128 | 0 | 0 |
+| Correct the approach | 21,133,820 | −223 | 721 | 85 |
+| Brake at the Moon | Closest approach, rounded to a minute | −600 | 0 | 0 |
+
+1. Add the burn and check the forecast. Leave the planner and increase
+   time warp. When warp drops before ignition, press M promptly and
+   choose **Execute next burn**. Aim to reopen the chart within ten
+   seconds of the drop. The ship needs time to align.
+2. Wait for completion, then plan the second burn. After it completes,
+   coast toward the Moon. The approach warning slows the clock. Advance
+   again until the Moon is the primary.
+3. Read the new **Closest** delay and convert it to seconds. Add that
+   delay to T₀ and round the sum to the nearest 60 seconds to get the
+   braking epoch. Use the same add, coast and execute sequence.
+4. Look for a finite apoapsis and a periapsis above the lunar surface.
+   Coast for another orbit to check the result.
+
+This route is sensitive to starting conditions. The forecast uses
+ideal impulses, while the engine burns over time. A missed or partial
+burn calls for a new trajectory. The diagram unfolds orbital planes and
+shows distances from each primary. At high warp the game may use a
+two-body approximation. Surface contact ends this flight.
+
+See [build status](PROGRESS.md), [credits](CREDITS.md) and the
+[engineering plan](PLAN.md). The [Boat guide](ops/BOAT.md) covers the
+isolated development environment. For optional device measurements open
+`?selftest` on the hosted site. Exporting saves results locally.

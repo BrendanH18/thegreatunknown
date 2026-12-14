@@ -397,3 +397,21 @@ and droppedSeconds
 when dropped ticks also invalidate route completion. Absent evidence stays unknown. All automated replay inputs use
 60 Hz fixed wall ticks, with 1× warp throughout version 1. Begin the J2000
 orbit over the illuminated hemisphere, 400 km above Earth.
+
+## I111 · Orbital flight
+
+The first playable build uses the planning interfaces in
+src/core/contracts/planning.ts. Forecasts take a snapshot. Later requests
+supersede earlier ones. Execution belongs to the live controller. A plan
+alone cannot debit fuel. Ignition and cutoff consume only accepted time.
+A positive partial step with StepResult.rails set must be interpolated
+along its accepted analytic arc. The displayed policy can already be back
+at 1×. The navigation display and step replay therefore have separate
+sources. Unit vectors and velocities remain in parent-relative SI doubles.
+
+The ordinary flight can reuse an unchanged paused image. Every measured
+route submits every sample. After drawing, fixed-size tests must match
+the requested physical canvas dimensions. Ordinary flight may reduce the
+backing resolution and reports this in settings. The orbital composition
+provides a star worker only. Voyage types describe future consumers and
+do not enable archive writes, travel or a terrain worker in this build.

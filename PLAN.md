@@ -104,3 +104,11 @@ temporary fixture pages only in Boat, and shaders/<stream>/ for shader sources.
 Others keep browser probes beside the code or in Boat-only fixtures.
 Request dependencies through W10 with a reason, size and license before
 adoption. Split large cards into separately reviewed increments as needed.
+
+## I111 · First playable flight
+
+Review one orbital build against the M1 precision excursion, M2 body and
+conic controls and M3 lunar flight. Each milestone still requires its own
+technical and visual verdict. Use the measurements for their stated route
+and hardware only. Keep landing, galaxy jumps, persistent progress and
+presentation experiments isolated until their dependencies are reviewed.

@@ -8,6 +8,7 @@ import { check } from './check.mjs'
 
 const dir = 'artifacts/w10/precision-r2/'
 const summaries = []
+const options = { requireArc: argv.includes('--require-arc') }
 function displace(box) {
   box.dx += 2
   box.error = Math.hypot(box.dx, box.dy)
@@ -19,12 +20,7 @@ for (const name of ['webgpu', 'webgl2', 'webkit']) {
   const { sha, version, width, height } = trace
   assert.equal(sha, head)
   assert.deepEqual([width, height], name === 'webkit' ? [390, 640] : [768, 432])
-  const result = check(trace, backend)
-  if (argv.includes('--require-arc')) {
-    for (const p of [result.ground.outbound, result.ground.inbound]) {
-      assert.ok(p.arc >= 50 && p.peak >= 20)
-    }
-  }
+  const result = check(trace, backend, options)
   const controls = {
     frozen: ({ rows }) => rows.forEach((r) => (r.time = 42)),
     truncated: ({ rows }) => rows.pop(),
@@ -43,7 +39,7 @@ for (const name of ['webgpu', 'webgl2', 'webkit']) {
   for (const [key, mutate] of Object.entries(controls)) {
     const copy = globalThis.structuredClone(trace)
     mutate(copy)
-    assert.throws(() => check(copy, backend), assert.AssertionError, key)
+    assert.throws(() => check(copy, backend, options), assert.AssertionError, key)
   }
   const row = JSON.stringify({
     name,

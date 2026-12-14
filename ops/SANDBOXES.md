@@ -68,3 +68,11 @@ Historical events, 2026-12-13 UTC. Check current state and expiry via
 | tgu-integration | bx_vxakbg6e | lead | main | M0 served, SHA-256 matched ff5ad42 in full acceptance review |
 | tgu-rollback-flight-core | bx_p6d8qwv5 | lead | pre-I110 | forked from tgu-integration before combining branches, exact stop requested 23:00 UTC |
 | tgu-perf | bx_qj4kxuaw | lead | feat/ops/foundation | combined probes on private test tree |
+
+## I111 review window
+
+The lead verifies the selected flight files on tgu-perf bx_qj4kxuaw.
+The M0 host stays on tgu-integration bx_vxakbg6e until a reviewed update.
+Review forks bx_b9yc984u, bx_phavd88p and bx_64eyu8ap are independent.
+Use boat info to see the actual expiry and state of a fork. These IDs
+describe the 14 December review window, not permanent infrastructure.

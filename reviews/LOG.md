@@ -42,3 +42,81 @@ reviewed change so that recording a verdict cannot alter the approved tree.
 | C107 | feat/w7/survey | APPROVE | 1 | 0b5ff32. Confirmed real IndexedDB, award boundaries and root-only ship effects. |
 | C109 | feat/w9/mix | APPROVE | 1 | 4c65070. Gesture-only activation, cabin isolation and measured vacuum silence. |
 | C201 | feat/w1/controls | APPROVE | 3 | 4a062e4. Stable replacement from defaults under 3,000 random layouts. Meta and menu releases pass. |
+| C105 | feat/w5/earth | APPROVE | 1 | f177695. NASA sources and orbital rendering verified. Pin compact preset on constrained devices and repeat texture path on real flight. |
+| C203 | feat/w3/catalogue | APPROVE | 1 | 479d885. 4,049 stars reproduced. Display estimates cautiously and review mass bins, credits and transport before publication. |
+| C110 | feat/w10/metrics | REQUEST_CHANGES | 1 | 79c230b. Keep a measured miss when probes are absent or ticks drop. Ignore unrelated delayed timings beyond the route. |
+| C210 | feat/w10/device | REQUEST_CHANGES | 1 | 012f5d0. Adopt C110 corrections, exercise GPU timing and retain share, cancellation and five-browser checks in the repo. |
+| C202 | feat/w2/vehicle | REQUEST_CHANGES | 1 | d2f3260. Reflected lighting ignores the planet phase and distance. Add measured umbra and daylight captures. |
+| C206 | feat/w6/cutoff | APPROVE | 1 | 3cd5c52. Exact exhaustion boundary verified. |
+| I101 | feat/ops/arrival | REQUEST_CHANGES | 1 | efbb6f3. Pin exterior orientation against vehicle rotation. |
+| I102 | feat/ops/ticks | APPROVE | 1 | fa4005b. Rerun with corrected I101. |
+| C301 | feat/w1/jobs | APPROVE | 1 | d161a5c. Reserve header bytes 4 through 7 for ownership. |
+| C401 | feat/w1/runtime | APPROVE | 1 | 7f0a725. Guard null loader output before runtime integration. |
+| I106 | feat/ops/shared-timer | APPROVE | 1 | 811d9e8. All three type environments verified. |
+| C207 | feat/w7/guide | REQUEST_CHANGES | 1 | ff061af. Orbital hints reject a one-ulp inversion between apsides of a circular orbit. |
+| C304 | feat/w4/stepper | REQUEST_CHANGES | 1 | 420d2bf. Resolve repeated zero-duration shell warnings and false SOI re-entry under compensated time. |
+| C303 | feat/w3/cells | REQUEST_CHANGES | 1 | 653a7fe. Reverse arm winding and use an independent ridge or longitude test before versioning. |
+| C403 | feat/w3/stellar-estimates | APPROVE | 1 | b4b2f02. All 4,049 records match outside the three estimate fields. Bound hot estimates on bright typed stars next. |
+| C410 | feat/w10/oracles | APPROVE | 1 | e5f861b. Independent checks reproduced for Sol and all 21 synchronous moons. |
+| C110 | feat/w10/metrics | APPROVE | 2 | be166a4. Corrected delayed sample handling. Measured failures survive interruption and missing probes. |
+| C210 | feat/w10/device | APPROVE | 2 | 91f1629. Five-browser synthetic checks passed twice. Share, interruption and file handling exercised. |
+| I104 | feat/ops/device-root | APPROVE | 1 | 6c6fdd2 as a library. I105 owns real navigation and isolation checks. C510 will retain a joint test. |
+| I101 | feat/ops/arrival | APPROVE | 2 | 4193dec. Rotation independence reproduced after piloting in Chromium and WebKit. |
+| I102 | feat/ops/ticks | APPROVE | 2 | Unchanged fa4005b rechecked with revised camera at 4193dec. Repeat with final stepper. |
+| C202 | feat/w2/vehicle | APPROVE | 2 | d7523d4. Day to umbra brightness fell to 3%. Show compressed fill assist and the primary-only shadow caveat. |
+| C302 | feat/w2/belt | APPROVE | 1 | 7ecd38b. Kepler projections, masking and cleanup verified. Check compact contrast against the sky. |
+| C402 | feat/w2/instruments | APPROVE | 1 | 568af40 with d7523d4. Working gauges and teardown. Prewarm the first switch and check phone text on hardware. |
+| C108 | feat/w8/hud | REQUEST_CHANGES | 1 | 2418e8c. Escape leaves flight keys on the closed select. Reproduce with real keyboard events and restore flight focus. |
+| C208 | feat/w8/settings | APPROVE | 1 | 7a9da9a. All 32 swaps and accessible dialog flows pass. Keep rejected patches in sync with the displayed value. |
+| C308 | feat/w8/system | APPROVE | 1 | 4d8c4d1. Positions, periods and gestures verified. Address omitted large limbs and lost focus on clear. |
+| C408 | feat/w8/orbit | REQUEST_CHANGES | 1 | 72ee1ce. A 65.5° plane change projects the safe departure through Earth. Resolve foreshortening visually and test the actual first leg. |
+| I105 | feat/ops/shell | REQUEST_CHANGES | 1 | 02616c3. Empty storage opens at 60°, device at 51°. Forced compact Low overwrites saved preferences. Keep the two settings separate. |
+| C207 | feat/w7/guide | APPROVE | 2 | 52498ef. One millimetre tolerance holds through 900,000 samples per engine and real stepper runs. |
+| C307 | feat/w7/snapshot | APPROVE | 1 | e957de3. 1,550 malformed mutations rejected. Preserve unreadable slots and expose explicit recovery before adoption. |
+| A008 | feat/ops/m1-preflight | APPROVE | 1 | 9dfcb78. Staged HYG credit, follow-up ownership and 199-case conic oracle verified. |
+| C205 | feat/w5/worlds | APPROVE | 1 | 1f78722. 63 draws, phase, ring filtering and flux verified. Cold software compilation up to 3.1 s. Hot shader cache affects results. |
+| C304 | feat/w4/stepper | REQUEST_CHANGES | 2 | efd3e5e. Exit bounce and numerical progress inside the shell fixed. Receding grazing pass at epoch 800000000 repeats a sub-ulp interval. Align start and probe classification. |
+| C404 | feat/w4/prediction | APPROVE | 1 | 1569029. Patched forecast independent, continuous and bounded. Replan near lunar arrival. Synchronous run off live tick. |
+| C504 | feat/w4/incremental | APPROVE | 1 | 5edfcff. 163 paths matched at three slice budgets. Occasional slices over 1 ms remain visible. |
+| C306 | feat/w6/finite-burn | APPROVE | 1 | 2580924. Verified fuel accounting, first moment and timing. A frame change cancels a burn. |
+| C506 | feat/w6/lunar | APPROVE | 1 | 7564e22. Four lunar captures and unbraked control verified. Repeated on R2. Separate real-root and browser proofs required. |
+| A014 | feat/ops/flight-contracts | APPROVE | 1 | 71573e3. Contracts, factories and frame counters verified. Do not promote the underlying C304 R2 freeze. |
+| C303 | feat/w3/cells | APPROVE | 2 | 0f8ced2. Verified trailing arms, bar orientation, unchanged HYG, both new pins in three engines. |
+| C503 | feat/w3/formation | APPROVE | 1 | d1288a3. Checked spacing and three-engine generation. Use C603's joint pin with R2 cells. Long-term stability remains open. |
+| C603 | feat/w3/neighbourhood | APPROVE | 1 | 5aaa369. Verified changes to 14 estimates, canonical identities, 1,602 systems and pin. Fix depth and cutoff in C903 before public sky. |
+| C502 | feat/w2/sky | APPROVE | 1 | d6381f3. Verified astrometry and depth. C1002 must address bright-star compression and faint points before M5. |
+| C702 | feat/w2/starlight | APPROVE | 1 | b04316c. Good parallax and disposal. C1002 must address per-frame upload, Low cockpit overrun and realistic samples before public wiring. |
+| C501 | feat/w1/tangent | APPROVE | 1 | a2a609c. Independent 60,000-sample round trip, including polar regions, within 5.3 nm. |
+| C601 | feat/w1/residency | APPROVE | 1 | fa775bc. Verified arithmetic and 160,000 ledger operations. Final retest medians 122 and 685 ns differ from initial handoff. |
+| C701 | feat/w1/streams | APPROVE | 1 | e2a6c27. Fault and re-entry stress, 88,593 requests, no leaks. Remove allocating stats reads from streaming path. |
+| C602 | feat/w2/admission | REQUEST_CHANGES | 1 | 4bec552. Near-surface denial throws on every draw. Eviction after 24 draws can cause a full reload within 0.2 s. Add bounded fallback, time or pressure based retention and return captures. |
+| C801 | feat/w1/local-pose | APPROVE | 1 | 613934e. Verified 12,000 rotations and impulses, 4.30 µm drift in a day. Allocation source still open. |
+| C901 | feat/w1/focus | APPROVE | 1 | ce46860. Verified 600,000 simulated polls. Add hysteresis near the 0.15 dead zone before hardware sign-off. |
+| A016 | feat/ops/voyage-contract | APPROVE | 1 | d15c4b5. 26 normalized output files unchanged. A018 clarifies panel pause, cooldown and batch rejection. |
+| F013 | feat/w10/ci-reliability | APPROVE | 1 | 0484489. Reproduced apt mirror case, rejected ten near misses, verified green Boat job. Trace upload on a failed hosted run unverified. |
+| I105 | feat/ops/shell | APPROVE | 2 | 204bee8. Fresh FOV 51°, saved 60° survives, compact Low uses 4096 maps without overwriting High. Budget and capability handling continue separately. |
+| I107 | feat/ops/transfers | APPROVE | 1 | fdab58b. 565 unit and 63 browser checks. Real UI burn complete, stray execute rejected, abort before and after ignition verified. Whole route requires I109. |
+| C510 | feat/w10/flight-profile | APPROVE | 1 | 8279b5d, 502 unit, 60 browser and 8 profile checks. Carry I108 compact assertion. Readiness can precede a gap. Four identical heap values do not establish stability. |
+| I108 | feat/ops/warm-view | REQUEST_CHANGES | 1 | 072eb03 removed the first-burn pipeline, but WebKit still stalled for 1277 ms. Report the same-base startup cost and test background, abort and real loss paths. |
+| C802 | feat/w2/targets | REQUEST_CHANGES | 1 | 728ca44 fails on four large or high density screen configurations. Restore the regular pixel ratio cap, fit to actual capacity, disclose the filter fallback and keep the lab exact. |
+| C304 | feat/w4/stepper | APPROVE | 3 | 4b699d8. 693 tests, 199 oracle cases. Chrome touch timeout with concurrent loads, then 84/84. Verified 1,116 real tick grazing runs and six analytic or numeric replays. Earth entry p95 5.19 ms. Low Io rail drift up to 123.7 km. |
+| C806 | feat/w6/corrections | APPROVE | 1 | a222d06. 696 tests, one opt-in skip and 84 browser checks. Reproduced capture and three rejections. All 12 correction trials passed on C304 R3. Browser proof remains separate. |
+| C406 | feat/w6/thermal | APPROVE | 1 | 19cac3d. 447 tests including 14 thermal cases and 48 browser checks. Rarefied Mars heating can exceed the free molecular bound by 10%. C1006 to clamp it before live integration. |
+| C608 | feat/w8/guidance | APPROVE | 1 | aa17433. 561 tests, 60 browser, eight UI configurations. Keyboard abort works. Keep integration evidence for real burns. |
+| C108 | feat/w8/hud | REQUEST_CHANGES | 2 | 2cd6348. Menu focus, release and selection fixes confirmed. Chromium touch approaches 120 s and times out on downstream gates. R3 tests only. |
+| C408 | feat/w8/orbit | REQUEST_CHANGES | 2 | 3c581dd. True radii 8752 and 12267 km independently verified. Full gate 83/84 then 82/84 under menu and pad timeouts. Recheck after C108 R3. |
+| I109 | feat/ops/lunar-proof | APPROVE | 1 | 36f9852. 701 unit, 84 browser, 4 lunar checks. An extra 10 s reaction delay worked, 25 s lost burn two. Scheduled frames usually exercise tick endpoints. |
+| C710 | feat/w10/precision | REQUEST_CHANGES | 1 | cbbfe92. 695 unit, 84 browser, all traces matched. Blue channel test misses nonblack gaps. Report the broken ring 0.6 m from the pole. Add patch fault proof. |
+| G001 | feat/ops/runpod-budget | APPROVE | 1 | df29cdc. Early separate verdict. 183 unit, 15 browser, graphics and loopback TLS. Check actual caps, zero storage and stop at creation separately. No provider access in review. |
+| C602 | feat/w2/admission-current | APPROVE | 2 | d5a1fac. 722 unit, 84 browser and six probes. Near-surface denial recovered, 5 s retention works. Address pressure and backoff before transfers. |
+| C902 | feat/w2/uploads | APPROVE | 1 | d09600c. 693 unit, 84 browser. Pixel parity, 1 and 4 MiB caps and 15 retirements. WebKit 94 ms and WebGPU 52 ms maximum gaps in review. |
+| C802 | feat/w2/targets | APPROVE | 2 | 9b91934. 773 unit, 90 browser, seven probes. Restored 15 starts, exact calibrated sizes and disposal. High fallback reason omits 2× device limitation. |
+| I116 | feat/ops/screen-fit | APPROVE | 1 | 3cf1cc6. 800 unit, 117 browser, 18 display cases and loopback HTTPS. Fixed-size mismatch rejected. Add root-level fault injection and filter visibility follow-up. |
+| I108 | feat/ops/warm-view | REQUEST_CHANGES | 2 | 865d8f3. 771 unit, 90 browser, tabs passed, 5/8 profiles. Loss abort used fuel once, then passed alone. Cold WebGPU readiness 2324–2555 ms vs 521–797 control. WebKit still stalled 1984 ms at first burn. Move plume work, separate audio and change the abort input. |
+| A018 | feat/ops/replay-policy | APPROVE | 1 | 1577676. 712 unit, 80/84 browser, isolated 6/6. Accepted arc, numerical evidence and encounter probe confirmed. |
+| C108 | feat/w8/hud | APPROVE | 3 | 3749416. 796 unit, 111 browser and 24 repeated cases passed. Touch 44.4 s, pad 37.1 s maxima, half-scale scene with full HUD. |
+| C408 | feat/w8/orbit | APPROVE | 3 | f0cc24c. 796 unit, 111 browser and both probes passed. 8751.6 km and 12266.8 km reproduced. Drag is coarse and omits inclination. |
+| C710 | feat/w10/precision | APPROVE | 2 | dd416c1. 825 unit, 129 browser. Arcs of 85, 83, 101 pixels and all 432 fault controls reproduced. Retire the old exception at integration in C1210. |
+| C1205 | feat/w5/polar | APPROVE | 1 | 9220bf2. 872 unit, 129 browser. Zero arc hits and unchanged distant frames. Three alternating WebGL2 trials showed a 10–20% median rise. Native cost unknown. |
+| A023 | feat/ops/handover-proofs | APPROVE | 1 | 754db74. 824 unit, 129 browser. Budget unchanged. C108 R3 kept its edits in tests and handoff. |
+| I108 | feat/ops/warm-view | APPROVE | 3 | 6617058. 771 unit, 90 browser, six loss, fifteen response and tab cases. WebGPU 378–453 ms vs 1385–1610 R2. Thirty held frames matched. Two combined profiles gave 5/8, also 5/8 on d420757. Isolated three passed. First gesture still stalls WebKit with audio. |

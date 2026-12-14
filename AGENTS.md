@@ -10,11 +10,19 @@ settings or store knowledge in agent memory.
 * Run agents and Claude Code on pi5 only. The Pi is for editing files, Git,
   orchestration and system status. Check memory and load with `free -h` and
   `uptime`. Pause low-priority work for active swapping or sustained load > 4.
-* Every project command runs on Boat, including installs, linters, builds,
-  tests, servers, browsers, profiling, data generation and CI. Use ops/BOAT.md
-  and ops/SANDBOXES.md. Start each fork with an explicit --ttl in seconds,
-  extend as needed and stop or delete it as soon as done. Never disable
-  auto-stop. Keep agent credentials on the Pi. Never log secrets.
+* Except for the GPU work below, every project command runs on Boat, including
+  installs, linters, builds, tests, servers, browsers, profiling, data generation
+  and CI. Use ops/BOAT.md and ops/SANDBOXES.md. Start each fork with an
+  explicit --ttl in seconds, extend as needed and stop or delete it as soon
+  as done. Never disable auto-stop. Keep agent credentials on the Pi.
+  Never log secrets.
+* The owner approved RunPod for offline GPU rendering, asset generation and
+  hardware profiling only. Only the lead holds the key or operates paid
+  jobs, including stopping and terminating them. Use one US$9.57
+  lifetime project cap, including storage and failed jobs. Use existing prepaid
+  credits only, with no top-ups or postpaid charges. Follow ops/RUNPOD.md.
+  Prepare jobs on Boat, set automatic stop at creation and terminate promptly
+  after retrieving results. Keep CI, builds and hosting on Boat.
 * No Mac installs without explicit approval of the exact command and reason.
   Only the owner may open the hosted browser self-test on the Mac. Use Codex gpt-6.3-astra for
   computer use, choosing effort for the task. Supply screenshots for Fable's

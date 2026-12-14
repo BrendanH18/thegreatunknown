@@ -2,8 +2,8 @@ TASK: Assemble a playable flight candidate from independently approved inputs
 BRANCH: feat/ops/first-flight
 WORKTREE: ~/thegreatunknown
 RUN ON: tgu-perf (Boat ID in dispatch, all builds/tests/browsers there, only editing and Git on pi5)
-OWNS: Approved files listed in the integration handoff, release records, PROGRESS.md, DECISIONS.md, INTERFACES.md, PLAN.md, ops/SANDBOXES.md, reviews/ and tasks/ for the included inputs, tasks/ops/first-flight.md, tasks/ops/first-flight/HANDOFF.md
-MUST NOT TOUCH: all other paths, especially src/core/contracts/ and other workers’ files
+OWNS: README.md, AGENTS.md and ops/RUNPOD.md from A023, tasks/ops/first-flight/{sources.tsv,verify.py}, approved files listed in the integration handoff, release records, PROGRESS.md, DECISIONS.md, INTERFACES.md, PLAN.md, ops/SANDBOXES.md, reviews/ and tasks/ for the included inputs, tasks/ops/first-flight.md, tasks/ops/first-flight/HANDOFF.md
+MUST NOT TOUCH: all other paths, including unlisted research. Preserve approved shared contract bytes
 INTERFACES: INTERFACES.md and src/core/contracts/ — Only existing approved interfaces. Record any integration changes as a separate, explicit delta. No prototype becomes public without review.
 CONTEXT: The foundation on main is reviewed. Retain its ancestry. Do not bring staging-only commits into the release history.
 DEFINITION OF DONE:

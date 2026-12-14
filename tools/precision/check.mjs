@@ -47,21 +47,27 @@ function summarize(rows, backend) {
   }
 }
 
-function groundProof(rows, trials) {
+function groundProof(rows, trials, requireArc) {
   const near = rows.filter((r) => r.h <= 10.1)
   assert.deepEqual(
     near.map((r) => r.h),
     [10, 10.003, 10.02, 10.1, 10.1, 10.02, 10.003, 10],
   )
   const patches = near.map((r) => r.ground)
-  for (const p of patches) {
+  for (const [i, p] of patches.entries()) {
     assert.equal(p.unexpected, 0, 'ground contrast outside C1205 envelope')
+    if (!requireArc)
+      assert.equal(p.arc, 0, `polar arc on ${i < 4 ? 'outbound' : 'inbound'} ${near[i].h} m`)
     assert.ok(
       p.sampled > 6000 && p.peak <= 34 && p.background < 8 && p.arc <= 130,
       JSON.stringify(p),
     )
     if (p.arc)
       assert.ok(p.sectors >= 3 && p.meanRadius >= 0.55 && p.meanRadius <= 0.67, JSON.stringify(p))
+  }
+  if (requireArc) {
+    for (const p of [patches[0], patches.at(-1)])
+      assert.ok(p.arc >= 50 && p.peak >= 20, 'missing historical 10 m arc')
   }
   const cases = new Set()
   for (const { offset, rgb, dx, dy, length, thickness, unexpected } of trials) {
@@ -71,6 +77,7 @@ function groundProof(rows, trials) {
   assert.equal(cases.size, 144)
   return {
     finding: patches.some((p) => p.arc) ? 'polar contrast (C1205)' : 'no excursion above threshold',
+    arcs: patches.map((p) => p.arc),
     controls: cases.size,
     outbound: patches[0],
     inbound: patches.at(-1),
@@ -79,7 +86,7 @@ function groundProof(rows, trials) {
   }
 }
 
-export function check({ rows, control, orbit, seed }, backend) {
+export function check({ rows, control, orbit, seed }, backend, { requireArc = false } = {}) {
   assert.equal(rows.length, 679)
   assert.equal(orbit.length, 49)
   const sweep = summarize(rows, backend)
@@ -161,7 +168,7 @@ export function check({ rows, control, orbit, seed }, backend) {
   return {
     sweep,
     coast,
-    ground: groundProof(rows, control.ground),
+    ground: groundProof(rows, control.ground, requireArc),
     coldRadius: rows[loading].px,
     markers: markers.length,
     markerError: max(markers, (r) => r.marker.error),

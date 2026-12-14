@@ -10,7 +10,7 @@
 | C101 | W1 clock, frame math, rotation and RNG | APPROVE e89cdc3 |
 | C104 | W4 propagation and diagnostics | APPROVE ebe33e5 |
 | C103 | W3 Solar System | APPROVE 0064c69 |
-| C105 | W5 Earth orbit material | In review at f177695 |
+| C105 | W5 Earth orbit material | APPROVE f177695 |
 | F011 | W10 production server | APPROVE 51f91f7 |
 | A004 | Public license copies and shell | APPROVE 0e1c1e0 |
 | A005 | Workstream review cards and operating record | APPROVE 2e94863 |
@@ -19,18 +19,70 @@
 | C204 | W4 ephemeris | APPROVE 5774aba with C104 R2 |
 | C106 | W6 pilot | APPROVE a862cfd |
 | C107 | W7 journal | APPROVE 0b5ff32 |
-| C108 | W8 flight instruments | In progress |
+| C108 | W8 flight instruments | APPROVE R3 3749416. Repeat tests 24/24 |
 | C109 | W9 sound | APPROVE 4c65070 |
-| C110 | W10 metrics | Awaiting review |
-| C203 | W3 catalogue | Awaiting review |
-| C301 | W1 jobs | Follows controls |
+| C110 | W10 metrics | APPROVE be166a4 |
+| C203 | W3 catalogue | APPROVE 479d885 |
+| C301 | W1 jobs | APPROVE d161a5c |
 | A006 | Navigation and replay boundaries | APPROVE c3f3c33 |
-| C304 | W4 ship integration | After C204 and A006 |
-| C404 | W4 patched conics | After C304 |
-| C202 | W2 vehicle | In progress |
-| C205 | W5 orbital materials | In progress |
+| C304 | W4 ship integration | APPROVE R3 4b699d8. Numeric entry and Io limits remain |
+| C404 | W4 patched conics | APPROVE 1569029 |
+| C202 | W2 vehicle | R2 approved at d7523d4 |
+| C205 | W5 orbital materials | APPROVE 1f78722 |
 | M000 | M0 full audit and public evidence | APPROVE 40f48c7, M0 APPROVE ff5ad42 after CI |
-| C210 | W10 local self-test and export | In progress |
+| C210 | W10 local self-test and export | APPROVE 91f1629 |
 | F012 | M0 CI graphics and acceptance audit | APPROVE ff5ad42 and integrated |
 | M001 | M0 acceptance record | APPROVE 9fe8ed8 on main |
 | I110 | Integration of approved orbital foundations | Review before promotion, including combined probes |
+| A008 | Staged integrations and follow-up cards | APPROVE 9dfcb78 |
+| C206 | W6 cutoff | APPROVE 3cd5c52 |
+| C208 | W8 settings | Approved 7a9da9a |
+| C303 | W3 stellar cells | APPROVE R2 0f8ced2 |
+| C310 | W10 verified host and CI lifecycle | APPROVE 3025578 |
+| I101 | Orbit and camera | APPROVE 4193dec |
+| C302 | Belt motion | Approved at 7ecd38b |
+| C402 | Cockpit and flight instruments | Approved at 568af40 with d7523d4 |
+| C401 | Engine runtime | APPROVE 7f0a725 |
+| I102 | Numerical tick and telemetry | APPROVE fa4005b rechecked on 4193dec |
+| I104 | Self-test adapter | APPROVE 6c6fdd2 |
+| I105 | Startup and rendering | APPROVE R2 204bee8 |
+| C308 | W8 live system chart | Approved 4d8c4d1 |
+| C410 | W10 Solar System oracles | APPROVE e5f861b |
+| C207 | W7 objective guidance | Approved R2 at 52498ef |
+| C403 | Stellar profile estimates | APPROVE b4b2f02 |
+| C501 | W1 local surface axes | APPROVE a2a609c |
+| C306 | W6 finite burn guidance | APPROVE 2580924 |
+| C307 | W7 state validation and recovery | Approved at e957de3 |
+| C408 | W8 multiple-node editor | APPROVE R3 f0cc24c. True radii verified |
+| I106 | Shared timer integration | APPROVE 811d9e8 |
+| C504 | w4 incremental | APPROVE 5edfcff |
+| C601 | w1 residency | APPROVE fa775bc |
+| C502 | w2 sky | APPROVE d6381f3. Brightness follow-up C1002 |
+| C406 | w6 thermal | APPROVE 19cac3d. Require rarefied-flow cap before wiring |
+| C503 | w3 formation | APPROVE d1288a3 with C603 |
+| C510 | W10 flight-profile | APPROVE 8279b5d. Pair with I108 compact assertion |
+| C506 | W6 lunar | APPROVE 7564e22 |
+| C701 | W1 streams | APPROVE e2a6c27 |
+| C603 | W3 neighbourhood | APPROVE 5aaa369. Hold public feed for C903 |
+| C602 | W2 admission | APPROVE d5a1fac, round 2 |
+| F013 | W10 CI reliability | APPROVE 0484489 |
+| A014 | Transfer and sky contracts | APPROVE 71573e3 |
+| I107 | Real node editing and guidance | APPROVE fdab58b |
+| C608 | W8 burn status and cancellation | APPROVE aa17433 |
+| C702 | W2 observer lighting and sky | APPROVE b04316c. Hold public wiring for C1002 |
+| C801 | w1 local-pose | APPROVE 613934e |
+| A016 | Voyage contracts and first flight fixes | APPROVE d15c4b5 |
+| I108 | Prewarm, paused chart and profiling | APPROVE R3 6617058. Combined manual suite timing remains open |
+| C901 | W1 focus | APPROVE ce46860 |
+| C802 | W2 targets | APPROVE R2 9b91934, 15 startup cases |
+| I109 | Visible lunar transfer | APPROVE 36f9852 |
+| C710 | W10 precision | APPROVE R2 dd416c1. C1210 must retire the ring allowance |
+| C806 | W6 corrections | APPROVE a222d06 |
+| C902 | W2 uploads | APPROVE d09600c |
+| A018 | Replay policy and sky findings | APPROVE R1 1577676 |
+| I116 | ops display fallback | APPROVE 3cf1cc6, screen matrix and exact route checks |
+| G001 | ops GPU cost and location rules | APPROVE df29cdc. G003 first trial terminated |
+| A023 | ops handover-proofs | APPROVE 754db74 |
+| C1205 | W5 polar discontinuity | APPROVE 9220bf2. WebGL2 cost remains open |
+| C1210 | W10 strict polar check | 4594c57, independent review required before I111 |
+| I111 | Orbital release assembly | Waiting for exact-revision checks and review |
