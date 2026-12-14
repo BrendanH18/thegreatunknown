@@ -66,7 +66,7 @@ export function defaultSettings(): Settings {
   return {
     preset: 'high',
     scale: 1,
-    fov: 60,
+    fov: 51,
     reducedMotion: false,
     palette: 'standard',
     subtitles: true,

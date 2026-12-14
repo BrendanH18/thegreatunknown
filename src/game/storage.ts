@@ -10,41 +10,77 @@ function freeze(value: unknown) {
   }
 }
 
+function transact(tx: IDBTransaction, snapshot?: Save) {
+  return new Promise<Save | null>((resolve, reject) => {
+    let previous: Save | null = null
+    let failure: unknown
+    // A cancelled request can error without a subsequent transaction abort
+    // event in WebKit. Never let that strand the rest of the queue.
+    tx.onerror = (event) => reject(failure ?? (event.target as IDBRequest).error)
+    tx.onabort = () => reject(failure ?? tx.error ?? new Error('Storage aborted'))
+    tx.oncomplete = () => resolve(previous)
+    // An absent cursor is the only empty slot. Read and validate even on
+    // replacement so a concurrent or newer client cannot lose an unreadable
+    // flight between a separate preflight read and the write.
+    const store = tx.objectStore('flight')
+    const cursor = store.openCursor('current')
+    cursor.onsuccess = () => {
+      try {
+        if (cursor.result) {
+          const saved: Save = cursor.result.value
+          validateSave(saved)
+          previous = saved
+        }
+        if (snapshot) store.put(snapshot, 'current')
+      } catch (error) {
+        failure = error
+        tx.abort()
+      }
+    }
+  })
+}
+
 export function createSaveStore(): SaveStore {
   let disposed = false
   let writes = 0
   let reads = 0
+  let tail = Promise.resolve()
+  let cancel: (() => void) | undefined
 
-  // One connection per operation. Even a blocked or failed open can be
-  // retried on the same store. Only transaction completion promises durability.
   function access(snapshot?: Save) {
     return new Promise<Save | null>((resolve, reject) => {
       if (disposed) throw new Error('Save store closed')
       const open = indexedDB.open('thegreatunknown', 1)
       let blocked = false
+      cancel = () => reject(new Error('Save store closed'))
       open.onblocked = () => {
         blocked = true
         reject(new Error('Close other game tabs and retry'))
       }
       open.onerror = () => reject(open.error)
       open.onupgradeneeded = () => {
-        if (blocked || disposed) open.transaction?.abort()
-        else open.result.createObjectStore('flight')
+        if (blocked || disposed) return open.transaction?.abort()
+        try {
+          open.result.createObjectStore('flight')
+        } catch (error) {
+          open.transaction?.abort()
+          reject(error)
+        }
       }
       open.onsuccess = () => {
         const db = open.result
         try {
-          if (blocked || disposed) throw new Error('Save store closed')
+          if (blocked || disposed) return
           const tx = db.transaction('flight', snapshot ? 'readwrite' : 'readonly')
-          const store = tx.objectStore('flight')
-          const cursor = snapshot ? null : store.openCursor('current')
-          if (snapshot) store.put(snapshot, 'current')
-          tx.onabort = () => reject(tx.error ?? new Error('Storage aborted'))
-          tx.oncomplete = () => {
-            if (cursor?.result?.value === null) reject(new Error('Invalid saved flight'))
-            else if (cursor?.result) resolve(cursor.result.value)
-            else resolve(null)
+          cancel = () => {
+            try {
+              tx.abort()
+            } catch {
+              // Already committing or finished. Only the terminal event
+              // can say whether this write was durable.
+            }
           }
+          resolve(transact(tx, snapshot))
         } catch (error) {
           reject(error)
         } finally {
@@ -54,25 +90,35 @@ export function createSaveStore(): SaveStore {
     })
   }
 
+  // Serialize through commit, even after a failed open or transaction.
+  function enqueue(snapshot?: Save) {
+    const result = tail.then(() => access(snapshot))
+    const clear = () => {
+      cancel = undefined
+    }
+    tail = result.then(clear, clear)
+    return result
+  }
+
   return {
     async save(snapshot) {
+      if (disposed) throw new Error('Save store closed')
+      // Capture borrowed flight state before the first await, even if busy.
       const copy = structuredClone(snapshot)
       validateSave(copy)
-      await access(copy)
+      await enqueue(copy)
       writes++
     },
     async load() {
-      const copy = await access()
-      if (copy !== null) {
-        validateSave(copy)
-        freeze(copy)
-      }
+      const copy = await enqueue()
+      if (copy !== null) freeze(copy)
       reads++
       return copy
     },
     stats: () => ({ reads, writes }),
     dispose() {
       disposed = true
+      cancel?.()
     },
   }
 }

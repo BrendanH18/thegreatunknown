@@ -1,0 +1,90 @@
+import {
+  HalfFloatType,
+  type PerspectiveCamera,
+  RenderPipeline,
+  RenderTarget,
+  type Scene,
+  WebGPUCoordinateSystem,
+  type WebGPURenderer,
+} from 'three/webgpu'
+import { texture } from 'three/tsl'
+import { smoothEdges } from '../../shaders/render/edges'
+
+export function limits(gpu: WebGPURenderer) {
+  if (gpu.coordinateSystem === WebGPUCoordinateSystem) {
+    const backend = gpu.backend as typeof gpu.backend & {
+      device?: GPUDevice
+      compatibilityMode?: boolean
+    }
+    const maxTextureSize = backend.device?.limits?.maxTextureDimension2D ?? 0
+    return {
+      maxTextureSize,
+      maxTargetSize: maxTextureSize,
+      halfFloat: true,
+      // Three r187 WebGPUUtils maps sample counts below four to one.
+      msaa: backend.compatibilityMode ? 0 : 4,
+    }
+  }
+  const gl = gpu.getContext() as WebGL2RenderingContext
+  const maxTextureSize = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 0
+  const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array | null
+  const bounds = [
+    maxTextureSize,
+    Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)) || maxTextureSize,
+    viewport?.[0] ?? maxTextureSize,
+    viewport?.[1] ?? maxTextureSize,
+  ].filter((value) => value > 0)
+  const maxTargetSize = bounds.length ? Math.min(...bounds) : 0
+  const halfFloat = !!(
+    gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')
+  )
+  function mask(format: number) {
+    const counts = gl.getInternalformatParameter(
+      gl.RENDERBUFFER,
+      format,
+      gl.SAMPLES,
+    ) as Int32Array | null
+    return (counts?.includes(4) ? 4 : 0) | (counts?.includes(2) ? 2 : 0)
+  }
+  return {
+    maxTextureSize,
+    maxTargetSize,
+    halfFloat,
+    msaa: halfFloat ? mask(gl.RGBA16F) & mask(gl.DEPTH_COMPONENT24) : 0,
+  }
+}
+
+// Explicit linear HDR scene and depth. RenderPipeline fuses edge smoothing,
+// ACES and sRGB into the single-sample, depthless canvas. No scratch target.
+export function createTargets(gpu: WebGPURenderer) {
+  const sceneTarget = new RenderTarget(1, 1, { type: HalfFloatType })
+  const output = new RenderPipeline(gpu, smoothEdges(sceneTarget.texture))
+  const resolved = new RenderPipeline(gpu, texture(sceneTarget.texture))
+  return {
+    configure(samples: number) {
+      if (sceneTarget.samples === samples) return
+      sceneTarget.dispose()
+      sceneTarget.samples = samples
+    },
+    resize(w: number, h: number) {
+      // setSize dispatches dispose synchronously. Retire the old attachments
+      // before resizing the canvas or submitting a replacement.
+      sceneTarget.setSize(w, h)
+    },
+    render(scene: Scene, camera: PerspectiveCamera) {
+      gpu.setRenderTarget(sceneTarget)
+      try {
+        gpu.render(scene, camera)
+      } finally {
+        gpu.setRenderTarget(null)
+      }
+      if (sceneTarget.samples) resolved.render()
+      else output.render()
+    },
+    dispose() {
+      output.dispose()
+      resolved.dispose()
+      sceneTarget.dispose()
+    },
+  }
+}

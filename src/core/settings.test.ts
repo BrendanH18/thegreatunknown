@@ -10,7 +10,16 @@ it('uses fresh defaults without opening storage', () => {
   vi.stubGlobal('localStorage', { getItem: read })
   defaultSettings().bindings.pitchUp = 'KeyS'
   expect(defaultSettings().bindings.pitchUp).toBe('KeyW')
+  expect(defaultSettings().fov).toBe(51)
   expect(read).not.toHaveBeenCalled()
+})
+
+it('distinguishes a missing FOV from an explicit previous default', () => {
+  let raw = '{"preset":"medium"}'
+  vi.stubGlobal('localStorage', { getItem: () => raw })
+  expect(readSettings().fov).toBe(51)
+  raw = '{"fov":60}'
+  expect(readSettings().fov).toBe(60)
 })
 
 it('swaps either side of every pair and round trips the entire permutation', () => {

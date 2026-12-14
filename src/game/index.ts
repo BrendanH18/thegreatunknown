@@ -1,5 +1,6 @@
 import { relativeState } from '../core'
 import type { Flight, Journal, Mode, Outcome, Progression } from '../core/contracts'
+import { complete, instruction, milestone } from './guide'
 import {
   dataAward,
   items,
@@ -15,21 +16,6 @@ export { createSaveStore } from './storage'
 
 const accept = (message: string): Outcome => ({ accepted: true, message })
 const reject = (message: string): Outcome => ({ accepted: false, message })
-
-function objective(j: Journal) {
-  if (j.mode === 'sol') {
-    if (!j.discoveries.some((d) => d.bodyId === 'earth')) return 'Scan Earth'
-    if (!j.sampled.includes('earth')) return 'Collect orbital dust within 500 km of Earth'
-    if (!j.discoveries.some((d) => d.bodyId === 'moon'))
-      return 'Target the Moon and plan a prograde transfer'
-    if (!j.sampled.includes('moon'))
-      return 'Burn retrograde for lunar capture and collect dust within 500 km'
-  }
-  if (!j.discoveries.length)
-    return j.mode === 'sandbox' ? 'Sandbox · Select a survey target' : 'Scan your starting world'
-  if (!j.upgrades.jump) return 'Collect dust and unlock jump · 2 data + 1 resource'
-  return 'Chart another world or jump to a new star'
-}
 
 export function createProgression(mode: Mode, seed: number, saved?: Journal): Progression {
   const level = mode === 'sandbox' ? 3 : 0
@@ -50,7 +36,8 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
       : { ...structuredClone(saved) }
   validateJournal(j)
   if (j.mode !== mode || j.seed !== seed) throw new RangeError('Wrong flight')
-  j.objective = objective(j)
+  let goal = milestone(j)
+  j.objective = goal
   const visited = new Set(j.visited)
   const offset = { position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 } }
   let scanning: string | null = null
@@ -63,8 +50,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
     j.visited = [...visited]
   }
 
-  function cancel(reason?: string) {
-    if (reason && scanning) j.objective = `${reason} · ${objective(j)}`
+  function cancel() {
     scanning = null
     progress = 0
   }
@@ -88,11 +74,19 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
     const award = dataAward(b.id)
     j.discoveries = [...j.discoveries, { bodyId: b.id, time: f.time, name, first: true }]
     j.data += award
-    j.objective = `${name} · ${b.temperature} K · +${award} data. ${objective(j)}`
     cancel()
+    guide(f, true)
   }
 
   const scanRange = () => 1_000_000 * (1 + j.upgrades.scanner)
+  function guide(f: Flight, changed = false) {
+    if (goal === complete) return
+    if (changed) goal = milestone(j)
+    const hint = mode === 'sol' ? instruction(goal, f, scanning !== null, scanRange()) : goal
+    if (j.objective !== hint) j.objective = hint
+    if (hint === complete) goal = complete
+  }
+
   return {
     journal: j,
     get scanProgress() {
@@ -100,21 +94,36 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
     },
     advance(f, seconds) {
       if (disposed) return
-      if (f.paused) return cancel('Scan interrupted')
+      if (f.paused) {
+        if (scanning) {
+          cancel()
+          guide(f)
+        }
+        return
+      }
       if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError('Invalid elapsed seconds')
       visit(f.primary.body.id)
-      j.cooldown = Math.max(0, j.cooldown - seconds)
-      if (j.cooldown < 1e-10) j.cooldown = 0
-      if (!scanning) return
-      if (scanning !== f.target?.body.id || !Number.isFinite(f.time)) return cancel('Target lost')
-      if (!near(f, scanRange())) return cancel('Scan out of range')
+      if (j.cooldown > 0) {
+        j.cooldown -= seconds
+        if (j.cooldown < 1e-10) j.cooldown = 0
+      }
+      if (!scanning) {
+        if (mode === 'sol') guide(f)
+        return
+      }
+      if (scanning !== f.target?.body.id || !Number.isFinite(f.time) || !near(f, scanRange())) {
+        cancel()
+        return guide(f)
+      }
       progress += (seconds * (1 + j.upgrades.scanner)) / 4
       if (progress >= 1 - 1e-12) discover(f)
+      else guide(f)
     },
     act(action, f) {
       if (disposed) return reject('Survey closed')
       if (action.type === 'pause' || action.type === 'target') {
-        if (action.type !== 'target' || action.id !== scanning) cancel('Scan cancelled')
+        if (action.type !== 'target' || action.id !== scanning) cancel()
+        guide(f)
         return reject('Flight control')
       }
       const body = f.target?.body
@@ -124,8 +133,10 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
           if (f.paused) return reject('Resume flight first')
           if (action.type === 'scan' && scanning) {
             cancel()
+            guide(f)
             return accept('Scan cancelled')
           }
+          guide(f)
           if (!body || !validId(body.id)) return reject('Select a survey target')
           const known = j.discoveries.find((d) => d.bodyId === body.id)
           if (action.type === 'scan') {
@@ -133,7 +144,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
             if (!near(f, scanRange()))
               return reject(`Approach within ${scanRange() / 1000} km of ${body.name}`)
             scanning = body.id
-            j.objective = objective(j)
+            guide(f)
             return accept(`Scanning ${body.name} · ${body.kind} · scan again to cancel`)
           }
           if (scanning || !known) return reject(`Finish scanning ${body.name} first`)
@@ -141,7 +152,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
           if (!near(f, 500_000)) return reject(`Approach within 500 km of ${known.name}`)
           j.sampled = [...j.sampled, body.id]
           j.resources += 2
-          j.objective = objective(j)
+          guide(f, true)
           return accept(`${known.name} orbital dust · +2 resources · ${body.composition}`)
         }
         case 'rename': {
@@ -151,7 +162,6 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
           if (j.discoveries.some((other) => other !== d && nameKey(other.name) === nameKey(name)))
             return reject('Name already taken')
           j.discoveries = j.discoveries.map((other) => (other === d ? { ...d, name } : other))
-          j.objective = objective(j)
           return accept(`${d.name} renamed to ${name}`)
         }
         case 'upgrade': {
@@ -167,7 +177,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
           j.data -= data
           j.resources -= resources
           j.upgrades = { ...j.upgrades, [item]: n }
-          j.objective = objective(j)
+          guide(f, true)
           return accept(`${item} level ${n} · spent ${cost}`)
         }
         case 'jump': {
@@ -195,6 +205,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
           if (!Number.isFinite(ship.fuel) || ship.fuel < fuelKg)
             return reject(`Need ${fuelKg} kg of fuel`)
           cancel()
+          j.objective = goal
           j.cooldown = 60 / drive
           visit(action.star.id)
           return {
@@ -209,6 +220,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
     },
     stats: () => ({
       scanning: scanning ?? '',
+      goal,
       progress,
       cooldown: j.cooldown,
       discoveries: j.discoveries.length,

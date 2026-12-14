@@ -97,12 +97,31 @@ async function keyboard() {
   check(!read().throttle, 'opening modal clears held thrust without a key event')
   check(!key('Space'), 'unfocused modal')
   modal.remove()
+  key('Space')
+  check(read().throttle, 'flight after modal removal')
+  document.body.append(modal)
+  modal.remove()
+  check(!read().throttle, 'transient modal in one task')
+  key('Space')
+  document.body.append(modal)
+  check(!read().throttle, 'modal insertion before observer delivery')
+  modal.hidden = true
+  key('Space')
+  modal.hidden = false
+  modal.hidden = true
+  await Promise.resolve()
+  check(!read().throttle, 'transient modal attribute')
+  modal.remove()
   for (const type of ['blur', 'pagehide', 'visibilitychange']) {
     key('KeyW')
     check(read().pitch === 1, type)
     const target = type === 'visibilitychange' ? document : window
     target.dispatchEvent(new Event(type))
     window.dispatchEvent(new Event('focus'))
+    if (type === 'pagehide') {
+      check(!key('Space'), 'suspended until pageshow')
+      window.dispatchEvent(new Event('pageshow'))
+    }
     key('KeyW', { repeat: true })
     check(!read().pitch, type + ' reset')
   }
@@ -194,7 +213,7 @@ async function remap(page) {
 function gamepad() {
   const { actions, read, key, check } = window.test
   const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }))
-  const pad = { index: 1, mapping: 'standard', connected: true, buttons, axes: [0.15, 0] }
+  const pad = { index: 1, mapping: 'standard', connected: true, buttons, axes: [0.15, 0, 0, 0] }
   const pads = [null, pad]
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads })
   check(!read().yaw, 'dead zone')
@@ -212,11 +231,17 @@ function gamepad() {
   check(!read().yaw, 'disconnect')
   pad.connected = true
   check(!read().throttle && !actions.length, 'held on reconnect')
-  pad.axes = [0, NaN]
+  pad.axes = [0, NaN, 0, 0]
   for (const b of buttons) {
     b.pressed = false
     b.value = 0
   }
+  read()
+  buttons[7].value = 1
+  check(!read().throttle, 'invalid samples cannot arm')
+  pad.axes[1] = 0
+  check(!read().throttle, 'invalid sample recovery requires neutral')
+  buttons[7].value = 0
   read()
   buttons[7].value = 1
   check(read().throttle === 1, 'recovery')
@@ -321,7 +346,7 @@ async function run(browser, name) {
   await page.evaluate(gamepad)
   const ms = await page.evaluate(storage, name + ' ' + browser.version())
   assert.deepEqual(errors, [])
-  await page.screenshot({ path: 'artifacts/w1/controls-r3/' + name + '.png' })
+  await page.screenshot({ path: 'artifacts/w1/focus/controls-' + name + '.png' })
   log(name, browser.version(), 'passed, 10k idle reads (ms)', ms)
 }
 

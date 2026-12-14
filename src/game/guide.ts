@@ -1,0 +1,180 @@
+import type { Flight, Journal } from '../core/contracts'
+
+export const complete = 'Survey complete · Explore another world'
+const earthScan = 'Scan Earth'
+const earthDust = 'Collect Earth dust'
+const moonScan = 'Scan the Moon'
+const moonDust = 'Collect Moon dust'
+const home = 'Return to Earth orbit'
+const apsisTolerance = 0.001 // metres
+
+// Resolve the ledger on changes only. In v1 the final invitation is the only
+// durable return marker. Never replay saved flight advice or award anything here.
+export function milestone(j: Journal) {
+  if (j.mode === 'sandbox') return 'Sandbox · Choose a survey target'
+  if (j.mode === 'unknown') {
+    if (!j.discoveries.length) return 'Scan your starting world'
+    if (j.upgrades.jump) return 'Chart another world'
+    if (!j.resources && j.sampled.length < j.discoveries.length) return 'Collect orbital dust'
+    if (!j.resources) return 'Scan another world'
+    return j.data >= 2 ? 'Unlock jump · 2 data + 1 resource' : 'Scan another world for data'
+  }
+  if (!j.discoveries.some((d) => d.bodyId === 'earth')) return earthScan
+  if (!j.sampled.includes('earth')) return earthDust
+  if (!j.discoveries.some((d) => d.bodyId === 'moon')) return moonScan
+  if (!j.sampled.includes('moon')) return moonDust
+  return j.objective === complete ? complete : home
+}
+
+function thrustHint({ ship }: Flight) {
+  // Hold may still be slewing. Project local -Z onto primary-relative
+  // velocity, reserving direction labels for a 10° cone.
+  const { x, y, z, w } = ship.attitude
+  const v = ship.velocity
+  const speed = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+  const along =
+    -2 * (x * z + w * y) * v.x - 2 * (y * z - w * x) * v.y + (2 * (x * x + y * y) - 1) * v.z
+  if (speed > 0 && Number.isFinite(speed)) {
+    if (along > 0.984808 * speed) return 'Prograde · Monitor orbital speed'
+    if (along < -0.984808 * speed) return 'Retrograde · Monitor orbital speed'
+  }
+  return 'Check thrust direction against velocity'
+}
+
+function nodeHint(f: Flight) {
+  const node = f.nodes[0]!
+  const { time, prograde, normal, radial } = node
+  const cost = Math.sqrt(prograde * prograde + normal * normal + radial * radial)
+  if (!Number.isFinite(time) || time < f.time) return 'Check the expired node'
+  if (!Number.isFinite(cost) || cost === 0) return 'Check the node’s delta-v'
+  if (!(cost <= f.ship.deltaV)) return 'Reduce node delta-v to fit fuel'
+  // A one-minute reminder, never a burn start time or an execution cue.
+  if (time - f.time > 60) return 'Monitor time to the next node'
+  if (f.warp !== 1 || f.rails) return 'Node near · Return to 1×'
+  if (normal !== 0 || radial !== 0) return 'Check the planned burn direction'
+  return prograde > 0 ? 'Check prograde alignment' : 'Check retrograde alignment'
+}
+
+function hazard(f: Flight, height: number, inbound: boolean) {
+  const { primary, ship, orbit, time } = f
+  const { id, radius, atmosphere } = primary.body
+  if (ship.frameId !== id || !Number.isFinite(time) || !Number.isFinite(height))
+    return 'Check flight telemetry'
+  if (ship.landed || f.altitude <= 0 || height <= 0) return 'At surface · Check ship status'
+  const air = atmosphere?.top ?? 0
+  if (height <= air || f.density > 0) return 'In atmosphere · Check altitude'
+  // An outbound escape's periapsis is in the past. A bound orbit returns.
+  if (orbit && (inbound || orbit.energy < 0)) {
+    if (orbit.periapsis <= radius) return 'Impact risk · Check periapsis'
+    if (orbit.periapsis <= radius + air) return 'Air entry risk · Check periapsis'
+  }
+}
+
+export function instruction(goal: string, f: Flight, scanning: boolean, range: number) {
+  const { primary, target, ship, orbit, trajectory, time } = f
+  const id = primary.body.id
+  const radius = primary.body.radius
+  const p = ship.position
+  const v = ship.velocity
+  const distance = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z)
+  const height = distance - radius
+  const inbound = p.x * v.x + p.y * v.y + p.z * v.z < 0
+  const warning = hazard(f, height, inbound)
+  if (warning) return warning
+  // A path must cover the current tick in this frame. Never retain borrowed
+  // paths, nodes, targets or flight snapshots across ticks.
+  const first = trajectory?.points[0]
+  const end = trajectory?.points.at(-1)
+  const forecast =
+    first &&
+    first.frameId === id &&
+    Number.isFinite(first.time) &&
+    first.time <= time &&
+    end &&
+    Number.isFinite(end.time) &&
+    end.time > time
+  const closest = trajectory?.closest
+  const approach =
+    forecast &&
+    closest &&
+    closest.time > time &&
+    closest.time <= end.time &&
+    Number.isFinite(closest.distance) &&
+    closest.distance >= 0
+  if (approach && target) {
+    if (closest.distance <= target.body.radius) return 'Impact forecast · Check approach'
+    if (closest.distance <= target.body.radius + (target.body.atmosphere?.top ?? 0))
+      return 'Air entry forecast · Check approach'
+  }
+  if (scanning) return 'Keep the scan target in range'
+  const opening = goal === earthScan || goal === earthDust
+  const destination = opening || goal === home ? 'earth' : 'moon'
+  const local = id === destination
+  const sample = goal === moonDust || goal === earthDust
+  const limit = sample ? 500_000 : range
+  const selected = target?.body.id === destination
+
+  // Survey actions use mean radius and work independently of the predictor.
+  if (opening && local && selected && height <= limit) return goal
+  if (id !== 'earth' && id !== 'moon') return 'Find Earth in the Sol system'
+  if (!selected && !(local && goal === home))
+    return destination === 'earth' ? 'Target Earth' : 'Target the Moon'
+  const speed2 = v.x * v.x + v.y * v.y + v.z * v.z
+  // Reject missing or inconsistent elements before suggesting any plan.
+  // For circular orbits, roundoff can also put apoapsis just below periapsis.
+  if (
+    !orbit ||
+    !Number.isFinite(speed2) ||
+    speed2 <= 0 ||
+    !(orbit.periapsis > 0 && orbit.periapsis <= distance + apsisTolerance)
+  )
+    return 'Check orbit telemetry'
+  const { energy, apoapsis, period, periapsis } = orbit
+  const bound =
+    energy < 0 &&
+    Number.isFinite(energy) &&
+    period !== null &&
+    period > 0 &&
+    Number.isFinite(period) &&
+    apoapsis !== null &&
+    Number.isFinite(apoapsis) &&
+    apoapsis >= periapsis - apsisTolerance &&
+    apoapsis >= distance - apsisTolerance
+  const escape = energy >= 0 && Number.isFinite(energy) && period === null && apoapsis === null
+  if (!bound && !escape) return 'Check orbit telemetry'
+  const captured = bound && apoapsis < primary.soi
+  if (goal === home && local && captured) return complete
+  if (!selected) return 'Target Earth'
+  if (local && captured && height <= limit) return sample ? moonDust : 'Lunar orbit · Scan the Moon'
+
+  const { throttle, strafe, lift, surge } = f.controls
+  const hasFuel = ship.fuel > 0 && ship.deltaV > 0
+  if (throttle > 0 && hasFuel) return thrustHint(f)
+  if (strafe || lift || surge) return 'Check velocity after translation'
+
+  if (forecast && f.nodes.length) return hasFuel ? nodeHint(f) : 'Check fuel reserve'
+  if (local && captured) {
+    if (periapsis - radius <= limit)
+      return sample ? 'Watch for dust within 500 km' : 'Watch for scan range at periapsis'
+    if (forecast && hasFuel) return 'Preview a lower periapsis'
+    return sample ? 'Check dust range · 500 km' : 'Check scanner range'
+  }
+  if (local) {
+    if (bound) return 'Check apoapsis against escape range'
+    if (!inbound) return 'Outbound flyby · Track distance'
+    if (!forecast) return 'Unbound · Watch periapsis'
+    if (hasFuel) return 'Preview retrograde capture at periapsis'
+    return 'Unbound · Check fuel reserve'
+  }
+
+  if (!forecast)
+    return destination === 'earth' ? 'Track Earth range for return' : 'Track range to the Moon'
+  if (approach && closest.distance < target.soi && end.frameId === destination)
+    return 'Coast · Monitor closest approach'
+  if (!hasFuel) return 'Check fuel reserve'
+  if (destination === 'earth') return 'Preview a return to Earth'
+  const lunarOrbit = target.body.orbit
+  if (bound && lunarOrbit && apoapsis < lunarOrbit.periapsis - target.soi)
+    return 'Preview prograde to raise apoapsis'
+  return 'Check the Moon encounter forecast'
+}

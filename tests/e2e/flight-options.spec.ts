@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test'
+
+const key = 'thegreatunknown.settings.v1'
+
+test('compact flight uses Low maps while saving the preferred preset and explicit FOV', async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript((key) => {
+    if (!localStorage.getItem(key))
+      localStorage.setItem(key, JSON.stringify({ preset: 'high', fov: 70 }))
+  }, key)
+  const days: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/worlds/earth/day-')) days.push(request.url())
+  })
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
+  await expect(page.getByRole('img', { name: 'Spaceflight view' })).toBeFocused()
+  await page.keyboard.press(',')
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
+  await expect(dialog.locator('[name=fov]')).toHaveValue('70')
+  await expect(dialog.locator('[value=high]')).toBeChecked()
+  await expect(dialog.getByRole('status')).toContainText('Low active')
+  await dialog.getByText('Speech subtitles').click()
+  const stored = () =>
+    page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as unknown, key)
+  await expect.poll(stored).toMatchObject({ preset: 'high', fov: 70, subtitles: false })
+  await dialog.locator('label').filter({ hasText: 'medium' }).click()
+  await expect.poll(stored).toMatchObject({ preset: 'medium', fov: 70, subtitles: false })
+  await page.screenshot({ path: info.outputPath('compact-preference.png') })
+  await page.reload()
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
+  await page.keyboard.press(',')
+  await expect(dialog.locator('[value=medium]')).toBeChecked()
+  await expect(dialog.locator('[name=fov]')).toHaveValue('70')
+  expect(days.length).toBeGreaterThan(0)
+  expect(days.every((url) => url.endsWith('/day-4096.webp'))).toBe(true)
+})
+
+test('a fresh profile starts with the same vertical FOV as the lab', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 740, height: 520 })
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
+  await page.keyboard.press(',')
+  await expect(page.locator('dialog [name=fov]')).toHaveValue('51')
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBeNull()
+})

@@ -1,0 +1,420 @@
+import { it, expect, vi } from 'vitest'
+import { defaultSettings } from '../core'
+import type { Controls } from '../core/contracts'
+import { createProgression } from '../game'
+import { createForecast, createOrbitStepper } from '../physics'
+import { createPilot } from '../ship'
+import { solarSystem } from '../universe'
+import { createActions } from './actions'
+import { arrive } from './arrival'
+import { zeroControls } from './telemetry'
+import { createTicks } from './ticks'
+const system = solarSystem()
+const earth = system.bodies.find((b) => b.id === 'earth')!
+const dt = 1 / 60
+function rig(isolated = false, measured = true) {
+  const build = () => createOrbitStepper(system, { height: () => 0 })
+  const { dynamics: sim, beginPrediction } = createForecast(system, { height: () => 0 })
+  const pilot = createPilot()
+  const { ship, time } = arrive(earth, measured)
+  const game = createProgression(isolated ? 'sandbox' : 'sol', 1)
+  const t = createTicks(
+    ship,
+    time,
+    sim,
+    build(),
+    pilot,
+    game.journal.upgrades.engine,
+    beginPrediction,
+  )
+  const keys = zeroControls()
+  const input = {
+    read: (c: Controls) => Object.assign(c, keys),
+    rebind: vi.fn(() => Object.assign(keys, zeroControls())),
+    dispose: vi.fn(),
+    stats: () => ({}),
+  }
+  const audio = {
+    update: vi.fn(),
+    unlock: vi.fn(),
+    cue: vi.fn(),
+    stats: () => ({}),
+    dispose: vi.fn(),
+  }
+  const store = vi.fn(() => true)
+  const focus = vi.fn()
+  const play = createActions(t, {
+    input,
+    audio,
+    store,
+    game,
+    settings: defaultSettings(),
+    isolated,
+    focus,
+    diagnostics: () => ({}),
+  })
+  function run(n = 1) {
+    for (let i = 0; i < n; i++) play.step(dt)
+    return play.present(1, n * dt)
+  }
+  return {
+    play,
+    dispatch: play.dispatch,
+    t,
+    ship,
+    keys,
+    store,
+    audio,
+    input,
+    game,
+    run,
+    focus,
+    sim,
+  }
+}
+
+it('flies an actual 33-body insertion through a survey and collects its data once', () => {
+  const { play, dispatch, run, game, audio, t } = rig()
+  expect(play.read().flight.sources).toHaveLength(33)
+  dispatch({ type: 'scan' })
+  expect(run(120).scanProgress).toBeCloseTo(0.5)
+  expect(run(120).journal.discoveries[0]?.bodyId).toBe('earth')
+  expect(game.journal.data).toBeGreaterThan(0)
+  expect(play.read().message).toMatch(/Earth · \d+ K · \+\d+ data/)
+  expect(audio.cue).toHaveBeenCalledWith('discovery')
+  dispatch({ type: 'collect' })
+  dispatch({ type: 'collect' })
+  expect(game.journal.resources).toBe(2)
+  expect(t.current().altitude).toBeCloseTo(400000, 2)
+  expect(t.current().time).toBe(4)
+})
+
+it('applies normalized combined thrust and releases both input sources before modal resume', () => {
+  const { dispatch, keys, play, run, focus, t, input } = rig()
+  keys.throttle = 0.36
+  keys.pitch = -0.25
+  dispatch({ type: 'control', axis: 'throttle', value: 0.8 })
+  dispatch({ type: 'control', axis: 'pitch', value: 0.25 })
+  expect(run().flight.controls).toEqual({ ...zeroControls(), throttle: 1 })
+  expect(t.ship.fuel).toBeLessThan(18000)
+  const fuel = t.ship.fuel
+  dispatch({ type: 'panel', panel: 'settings' })
+  expect(run(60).flight.paused).toBe(true)
+  dispatch({ type: 'control', axis: 'throttle', value: 1 })
+  dispatch({ type: 'panel', panel: 'flight' })
+  expect(run().flight.controls).toEqual(zeroControls())
+  expect(t.ship.fuel).toBe(fuel)
+  expect(input.rebind).toHaveBeenCalled()
+  expect(focus).toHaveBeenCalled()
+  play.dispose()
+  expect(input.dispose).toHaveBeenCalledOnce()
+})
+
+it('uses true coasting and recovers numeric motion on thrust', () => {
+  const { dispatch, t, play, run, ship } = rig()
+  dispatch({ type: 'warp', factor: 100000 })
+  expect(run().flight.rails).toBe(true)
+  const hi = t.current().time
+  expect(hi).toBeCloseTo(100000 / 60)
+  const mid = play.present(0.5, 0)
+  expect(mid.flight.altitude).toBeCloseTo(400000, 3)
+  expect(mid.flight.time).toBeCloseTo(hi / 2)
+  expect(t.current().time).toBe(hi)
+  dispatch({ type: 'control', axis: 'throttle', value: 1 })
+  expect(run().flight.rails).toBe(false)
+  expect(ship.fuel).toBeLessThan(18000)
+  expect(t.current().warp).toBe(1)
+  expect(t.current().time - hi).toBeCloseTo(dt, 11)
+})
+
+it('integrates the last millisecond of real W6 fuel through W4', () => {
+  const { dispatch, ship, t, run } = rig()
+  const reference = rig()
+  const velocity = ship.velocity
+  const rate = 240_000 / (450 * 9.80665)
+  ship.fuel = rate * 0.001
+  t.refresh(0)
+  const ideal = ship.deltaV
+  dispatch({ type: 'control', axis: 'throttle', value: 1 })
+  run()
+  reference.run()
+  expect(ship.fuel).toBe(0)
+  expect(ship.deltaV).toBe(0)
+  const v = reference.ship.velocity
+  expect(Math.hypot(velocity.x - v.x, velocity.y - v.y, velocity.z - v.z)).toBeCloseTo(ideal, 8)
+})
+
+it('keeps all diagnostics and sterile changes in memory, including reset and manual controls', () => {
+  const { dispatch, play, run, store } = rig(true)
+  for (const type of ['save', 'load'] as const) {
+    dispatch({ type })
+    expect(play.read().message).toContain('disabled')
+  }
+  dispatch({ type: 'new', mode: 'sol', seed: 7 })
+  dispatch({ type: 'jump', star: system.star })
+  expect(play.read().journal.mode).toBe('sandbox')
+  expect(play.read().journal.seed).toBe(1)
+  dispatch({ type: 'settings', patch: { volume: 0.25, bindings: { pitchUp: 'KeyS' } } })
+  expect(play.read().settings.bindings.pitchDown).toBe('KeyW')
+  dispatch({ type: 'settings', patch: { bindings: {}, scale: NaN } })
+  expect(play.read().settings.scale).toBe(1)
+  expect(play.read().settings.volume).toBe(0.25)
+  dispatch({ type: 'debug' })
+  expect(run().debug?.ticks?.ticks).toBe(1)
+  expect(store).not.toHaveBeenCalled()
+})
+
+it('routes camera changes without changing attitude and remembers a manual pause across settings', () => {
+  const { dispatch, play, ship, run, store } = rig()
+  const q = { ...ship.attitude }
+  dispatch({ type: 'look', yaw: 3, pitch: -15 })
+  expect(play.look.pitch).toBeCloseTo((-89 * Math.PI) / 180)
+  dispatch({ type: 'cycleView' })
+  expect(play.look).toEqual({ yaw: 0, pitch: 0 })
+  expect(ship.attitude).toEqual(q)
+  dispatch({ type: 'pause' })
+  dispatch({ type: 'panel', panel: 'settings' })
+  dispatch({ type: 'settings', patch: { preset: 'low' } })
+  dispatch({ type: 'panel', panel: 'flight' })
+  expect(store).toHaveBeenCalledOnce()
+  expect(run(10).flight.time).toBe(0)
+  dispatch({ type: 'pause' })
+  dispatch({ type: 'scan' })
+  run(40)
+  dispatch({ type: 'target', id: 'moon' })
+  dispatch({ type: 'hold', hold: 'target' })
+  expect(run().scanProgress).toBe(0)
+  expect(ship.hold).toBe('target')
+  dispatch({ type: 'target', id: null })
+  expect(ship.hold).toBe('manual')
+})
+
+function burn(time = 45, prograde = 8) {
+  return { time, prograde, normal: 0, radial: 0 }
+}
+
+type Rig = ReturnType<typeof rig>
+function settle({ play, t }: Rig) {
+  for (let i = 0; i < 5000 && t.planning.display.state === 'computing'; i++) play.present(1, dt)
+  return play.present(1, dt)
+}
+function arm(r: Rig, nodes = [burn()]) {
+  r.dispatch({ type: 'panel', panel: 'orbit' })
+  r.dispatch({ type: 'burn', nodes })
+  expect(settle(r).planner?.state).toBe('ready')
+  r.dispatch({ type: 'execute' })
+  expect(r.play.read().panel).toBe('flight')
+  expect(r.t.nav.paused).toBe(false)
+  expect(r.ship.hold).toBe('target')
+  expect(r.t.planning.display.guidance?.phase).toBe('aligning')
+}
+
+it('replaces projected impulses on edit and retarget and never executes stale, late or impossible plans', () => {
+  const r = rig()
+  const { ship, t, dispatch, play } = r
+  dispatch({ type: 'panel', panel: 'orbit' })
+  const first = burn()
+  dispatch({ type: 'burn', nodes: [first] })
+  first.prograde = 1e6
+  expect(t.nav.nodes).toEqual([burn()])
+  dispatch({ type: 'execute' })
+  expect(play.read().message).toContain('current projection')
+  for (const nodes of [
+    [burn(0)],
+    [burn(3), burn(2)],
+    [burn(4, Infinity)],
+    [burn(2, 0)],
+    [burn(NaN)],
+    [burn(10, 8000)],
+    Array.from({ length: 1025 }, (_, i) => burn(i + 1, 1)),
+  ]) {
+    dispatch({ type: 'burn', nodes })
+    expect(t.nav.nodes).toEqual([burn()])
+  }
+  dispatch({ type: 'target', id: 'moon' })
+  expect(t.planning.stats.cancellations).toBe(2)
+  expect(t.current().trajectory).toBeNull()
+  expect(settle(r).flight.trajectory?.closest).not.toBeNull()
+  dispatch({ type: 'burn', nodes: [burn(0.1, 50)] })
+  expect(t.current().trajectory).toBeNull()
+  settle(r)
+  dispatch({ type: 'execute' })
+  expect(play.read().message).toContain('Ignition time passed')
+  dispatch({ type: 'burn', nodes: [] })
+  dispatch({ type: 'panel', panel: 'flight' })
+  expect(t.planning.stats.cancellations).toBe(3)
+  dispatch({ type: 'execute' })
+  expect(t.planning.display.guidance).toBeNull()
+  expect(ship.fuel).toBe(18000)
+  expect(t.current().nodes).toEqual([])
+})
+
+it('brakes the real 100,000× coast before ignition and never fires an unarmed node', () => {
+  const r = rig()
+  const { dispatch, t, run, ship } = r
+  dispatch({ type: 'panel', panel: 'orbit' })
+  dispatch({ type: 'burn', nodes: [burn(1900, 250)] })
+  settle(r)
+  const cutoff = t.planning.coastLeft(0)
+  expect(cutoff).toBeGreaterThan(1800)
+  expect(cutoff).toBeLessThan(1860)
+  dispatch({ type: 'panel', panel: 'flight' })
+  dispatch({ type: 'warp', factor: 100000 })
+  run(2)
+  expect(t.current().time).toBeCloseTo(cutoff, 8)
+  expect(t.current().warp).toBe(1)
+  dispatch({ type: 'warp', factor: 1000 })
+  expect(t.current().warp).toBe(1)
+  run(Math.floor((1900 - cutoff) * 60) - 1)
+  run(3)
+  expect(ship.fuel).toBe(18000)
+  expect(t.current().nodes).toHaveLength(0)
+  expect(r.play.read().message).toContain('Burn time passed')
+})
+
+it('delivers a finite burn with an ignition split and never executes a second node on its own', () => {
+  const r = rig()
+  const { dispatch, t, ship, run, play } = r
+  arm(r, [burn(45.003, 10), burn(90, 20)])
+  dispatch({ type: 'execute' })
+  dispatch({ type: 'warp', factor: 1000 })
+  expect(t.current().warp).toBe(1)
+  run(120)
+  dispatch({ type: 'pause' })
+  const fuel = ship.fuel
+  const time = t.current().time
+  run(50)
+  expect(t.current().time).toBe(time)
+  expect(ship.fuel).toBe(fuel)
+  dispatch({ type: 'pause' })
+  let split = false,
+    thrust = 0
+  for (let i = 0; i < 3000 && t.planning.display.guidance; i++) {
+    play.step(dt)
+    if (t.stats().accepted < dt) split = true
+    if (t.nav.controls.throttle > 0) thrust++
+  }
+  expect(split).toBe(true)
+  expect(thrust).toBeGreaterThan(50)
+  expect(play.read().message).toContain('Burn complete')
+  expect(t.current().time).toBeCloseTo(45.51, 1)
+  expect(ship.hold).toBe('manual')
+  expect(t.current().nodes).toEqual([burn(90, 20)])
+  expect(ship.fuel).toBeLessThan(17946)
+  const remaining = ship.fuel
+  run(3000)
+  expect(ship.fuel).toBe(remaining)
+  expect(t.nav.nodes).toHaveLength(0)
+})
+
+it('aborts a partially delivered burn, preserves manual input and requires a fresh plan', () => {
+  const r = rig()
+  const { dispatch, t, ship, play, keys } = r
+  arm(r, [burn(45, 30)])
+  for (let i = 0; i < 2900 && t.nav.controls.throttle === 0; i++) play.step(dt)
+  expect(t.nav.controls.throttle).toBe(1)
+  const fuel = ship.fuel
+  keys.throttle = 0.25
+  play.step(dt)
+  expect(ship.fuel).toBeLessThan(fuel)
+  expect(t.nav.controls.throttle).toBe(0.25)
+  expect(play.read().message).toContain('aborted by pilot')
+  expect(t.nav.nodes).toHaveLength(0)
+  keys.throttle = 0
+  arm(r, [burn(95)])
+  dispatch({ type: 'abortBurn' })
+  dispatch({ type: 'abortBurn' })
+  expect(t.nav.nodes).toEqual([burn(95)])
+  expect(t.planning.display.guidance).toBeNull()
+  expect(ship.hold).toBe('manual')
+  dispatch({ type: 'hold', hold: 'prograde' })
+  dispatch({ type: 'warp', factor: 100000 })
+  expect(play.read().message).toContain('manual or damp')
+  expect(t.current().warp).toBe(1)
+})
+
+it('cancels targeting at a frame switch, refuses a collapsed approach and reports scanner range loss', () => {
+  const r = rig()
+  const { dispatch, t, ship, play } = r
+  arm(r)
+  t.planning.advance(1, true, false)
+  expect(t.planning.display.guidance).toBeNull()
+  expect(t.planning.message()).toContain('frame change')
+  dispatch({ type: 'scan' })
+  play.present(1, 1)
+  ship.position.x += 3e7
+  expect(play.present(1, 1).message).toContain('out of range')
+  dispatch({ type: 'panel', panel: 'orbit' })
+  dispatch({ type: 'burn', nodes: [burn(1e9, 2)] })
+  const state = settle(r)
+  expect(state.planner?.state).toBe('truncated')
+  dispatch({ type: 'execute' })
+  expect(play.read().panel).toBe('orbit')
+  expect(t.planning.display.guidance).toBeNull()
+})
+
+it('captures the Moon from the actual campaign insertion with three explicit commands', () => {
+  const r = rig(false, false)
+  const { play, dispatch, ship, t } = r
+  const start = t.current().time
+  let ticks = 0
+  let rails = 0
+  let changed = 0
+  function one() {
+    const frame = ship.frameId
+    play.step(dt)
+    play.present(1, dt)
+    if (frame !== ship.frameId) changed++
+    if (t.nav.rails) rails++
+    if (++ticks > 40000 || t.contact) throw new Error('Transfer failed')
+  }
+  function coast(done: () => boolean) {
+    while (!done()) {
+      if (t.nav.warp !== 100000) dispatch({ type: 'warp', factor: 100000 })
+      one()
+    }
+  }
+  function chart() {
+    dispatch({ type: 'panel', panel: 'orbit' })
+    const s = settle(r)
+    expect(s.planner?.state).toBe('ready')
+    return s.flight.trajectory!.closest!
+  }
+  function execute(node: ReturnType<typeof burn>) {
+    const horizon = t.nav.trajectory!.points.at(-1)!.time
+    expect(node.time).toBeLessThanOrEqual(horizon)
+    dispatch({ type: 'burn', nodes: [node] })
+    expect(settle(r).planner?.state).toBe('ready')
+    dispatch({ type: 'panel', panel: 'flight' })
+    coast(() => t.planning.coastLeft(t.current().time) < 1e-6)
+    expect(t.nav.warp).toBe(1)
+    chart()
+    dispatch({ type: 'execute' })
+    expect(t.planning.display.guidance).toBeTruthy()
+    while (t.planning.display.guidance) one()
+    expect(play.read().message).toContain('Burn complete')
+    expect(t.nav.nodes).toHaveLength(0)
+  }
+  dispatch({ type: 'target', id: 'moon' })
+  dispatch({ type: 'warp', factor: 1000 })
+  for (let i = 0; i < 6; i++) one()
+  chart()
+  execute(burn(start + 5610, 3128))
+  expect(chart().distance).toBeGreaterThan(100e6)
+  execute({ ...burn(start + 59600, -223), normal: 721, radial: 85 })
+  coast(() => ship.frameId === 'moon')
+  const nearest = chart()
+  expect(nearest.distance).toBeLessThan(8e6)
+  execute(burn(Math.round(nearest.time / 60) * 60, -600))
+  const orbit = t.current().orbit
+  expect(orbit.energy).toBeLessThan(0)
+  const after = t.current().time + orbit.period!
+  coast(() => t.current().time >= after)
+  expect(ship.frameId).toBe('moon')
+  expect(changed).toBe(1)
+  expect(rails).toBeGreaterThan(100)
+  expect(t.current().orbit.periapsis).toBeGreaterThan(6e6)
+  expect(t.current().orbit.apoapsis).toBeLessThan(10e6)
+  expect(ship.fuel).toBeCloseTo(2675.48, 1)
+  play.dispose()
+}, 60_000)

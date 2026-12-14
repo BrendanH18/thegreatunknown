@@ -10,6 +10,8 @@ import type {
 } from '../core/contracts'
 import { guidance, integrate, normalize, rotate } from './attitude.ts'
 
+export { createBurnGuidance } from './guidance.ts'
+
 const g0 = 9.80665
 const mainThrust = 240_000
 const jet = 1500
@@ -148,6 +150,11 @@ export function createPilot(): Pilot {
   const profile: Propulsion = {
     get active() {
       return pending !== null && burn.cutoff > 0 && burn.combinedFlow > 0
+    },
+    // Elapsed seconds from plan, even beyond this tick. An empty tank is
+    // inactive at zero. Idle and pulses that leave fuel have no finite cutoff.
+    get cutoffSeconds() {
+      return burn.cutoff
     },
     accelerationAt(t, out) {
       if (!pending) throw new Error('No planned trial')

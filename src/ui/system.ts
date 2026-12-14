@@ -1,0 +1,225 @@
+import type { Dispatch, Flight, Session } from '../core/contracts'
+import { horizon } from './glass'
+import { measure } from './readings'
+import { ellipse, Projection, range } from './systemGeometry'
+import { navigate } from './systemInput'
+import { Marker, plot } from './systemPlot'
+import './system.css'
+
+const markup = `
+<header><h2>${horizon}System chart</h2><button>Return to flight</button></header>
+<section>
+  <div class="epoch"><span></span><time></time></div>
+  <canvas tabindex="0" aria-label="Ecliptic chart. Arrow keys pan, plus and minus zoom. Select targets in the list."></canvas>
+  <small>J2000 ecliptic · Schematic markers<span></span></small>
+  <nav aria-label="Chart view">
+    <button>System</button><button>Inner</button><button>Ship</button>
+    <button aria-label="Zoom out">−</button><button aria-label="Zoom in">+</button>
+  </nav>
+</section>
+<aside>
+  <div class="selection">
+    <small>Flight target</small><strong role="status"></strong>
+    <button class="focus">Focus</button><button class="clear" aria-label="Clear target">×</button>
+    <span></span><span class="period"></span>
+  </div>
+  <input type="search" aria-label="Search by body or parent" placeholder="Search by body or parent" autocomplete="off">
+  <div class="headings"><small></small><small>From ship · centre</small></div>
+  <div class="results" role="group" aria-label="Select flight target"></div>
+</aside>`
+
+function write(node: Element, value: string) {
+  if (node.textContent !== value) node.textContent = value
+}
+
+export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, close: () => void) {
+  dialog.className = 'tgu-system'
+  dialog.innerHTML = markup
+  const find = (selector: string) => dialog.querySelector<HTMLElement>(selector)!
+  const canvas = dialog.querySelector('canvas')!
+  const view = new Projection()
+  const chart = plot(canvas, view)
+  const scaleNote = find('section small span')
+  const time = find('time')
+  const origin = find('.epoch span')
+  const results = find('.results')
+  const count = find('.headings small')
+  const heading = find('strong')
+  const details = find('.selection span')
+  const period = find('.period')
+  const search = dialog.querySelector('input')!
+  const focus = dialog.querySelector<HTMLButtonElement>('.focus')!
+  const clear = dialog.querySelector<HTMLButtonElement>('.clear')!
+  const markers: Marker[] = []
+  const ship = new Marker('')
+  ship.name = 'Ship'
+  const byId = new Map<string, Marker>()
+  let anchor: Marker
+  type Preset = 'all' | 'inner' | 'ship' | Marker
+  const presets = ['all', 'inner', 'ship'] as const
+  const buttons = dialog.querySelectorAll<HTMLButtonElement>('nav button')
+  let preset: Preset | undefined = 'inner'
+  let target = ''
+  let next = 0
+  const dirty = () => {
+    preset = undefined
+    next = 0
+  }
+  function show(value: Preset) {
+    preset = value
+    next = 0
+  }
+  function choose(m: Marker) {
+    if (!m.visible) show(m)
+    dispatch({ type: 'target', id: m.id })
+  }
+
+  function filter() {
+    const term = search.value.trim().toLowerCase()
+    let found = 0
+    for (const m of markers) {
+      const row = results.children[m.index] as HTMLButtonElement
+      row.hidden =
+        !m.name.toLowerCase().includes(term) && !m.parent?.name.toLowerCase().includes(term)
+      if (!row.hidden) found++
+    }
+    write(count, found ? found + (found === 1 ? ' body' : ' bodies') : 'No matches')
+  }
+  search.oninput = filter
+  search.onkeydown = (e) => {
+    const first = results.querySelector('button:not([hidden])') as HTMLButtonElement | null
+    if (e.key === 'ArrowDown') first?.focus()
+    if (e.key === 'Enter' && !e.repeat && !e.isComposing) first?.click()
+  }
+  find('header button').onclick = close
+  focus.onclick = () => show(byId.get(target)!)
+  clear.onclick = () => dispatch({ type: 'target', id: null })
+  buttons.forEach((button, i) => {
+    button.onclick = () => {
+      if (i < 3) return show(presets[i]!)
+      view.zoom(i === 3 ? 0.5 : 2)
+      dirty()
+    }
+  })
+  navigate(canvas, view, dirty, (x, y) => {
+    const m = chart.hit(markers, x, y)
+    if (m) choose(m)
+  })
+  canvas.focus()
+
+  function populate(sources: Flight['sources']) {
+    byId.clear()
+    markers.length = 0
+    results.replaceChildren()
+    for (const { body } of sources) {
+      const m = new Marker(body.id, body.color)
+      m.index = markers.length
+      m.radius = body.radius
+      m.name = body.name
+      if (body.parentId && body.orbit) {
+        m.parent = byId.get(body.parentId)!
+        m.path = ellipse(body.orbit, body.mu + sources[m.parent.index]!.body.mu)
+      }
+      markers.push(m)
+      byId.set(body.id, m)
+      const row = document.createElement('button')
+      if (m.parent?.parent) row.className = 'moon'
+      const name = document.createElement('span')
+      name.textContent = m.name
+      name.style.setProperty('--body', m.color)
+      row.append(name, document.createElement('span'))
+      row.onclick = () => choose(m)
+      results.append(row)
+    }
+    filter()
+    show('inner')
+  }
+
+  function centre(flight: Flight, request: Preset) {
+    const primary = byId.get(flight.primary.body.id)!
+    const root = markers[0]!
+    anchor = request === 'ship' ? primary : typeof request === 'string' ? root : request
+    let radius = anchor.parent?.parent ? anchor.path!.extent : 3 * anchor.radius
+    if (request === 'ship') {
+      const { x, y, z } = flight.ship.position
+      radius = Math.max(primary.radius, Math.hypot(x, y, z))
+    } else if (request === 'inner') {
+      // Resolve the inner planets without assuming any particular object IDs.
+      radius =
+        markers.reduce((r, m) => (m.parent === root ? Math.min(r, m.path!.extent) : r), Infinity) *
+        4
+      if (!Number.isFinite(radius)) radius = 3 * root.radius
+    } else {
+      for (const m of markers) if (m.parent === anchor) radius = Math.max(radius, m.path!.extent)
+    }
+    view.x = view.y = 0
+    view.scale = (Math.min(view.width, view.height) * 0.4) / radius
+  }
+
+  return {
+    samples: 0,
+    update({ flight, settings }: Session, now: number) {
+      const id = flight.target?.body.id ?? ''
+      if (now < next && target === id) return
+      const { sources, primary, ship: craft } = flight
+      if (
+        markers.length !== sources.length ||
+        sources.some(({ body }, i) => {
+          const m = markers[i]!
+          return (
+            body.id !== m.id ||
+            body.name !== m.name ||
+            m.tint !== body.color ||
+            body.radius !== m.radius ||
+            (m.parent?.id ?? null) !== body.parentId ||
+            (body.orbit &&
+              !m.path?.matches(body.orbit, body.mu + sources[m.parent!.index]!.body.mu))
+          )
+        })
+      )
+        populate(sources)
+      view.width = canvas.clientWidth
+      view.height = canvas.clientHeight
+      if (!view.width || !view.height) return
+      if (preset) centre(flight, preset)
+      presets.forEach((p, i) => {
+        if (buttons[i]!.ariaPressed !== String(preset === p))
+          buttons[i]!.ariaPressed = String(preset === p)
+      })
+      const reference = sources[anchor.index]!.frame
+      view.locate(primary.frame, reference, ship, craft.position)
+      for (const m of markers) {
+        const source = sources[m.index]!
+        view.locate(source.frame, reference, m)
+        const row = results.children[m.index]!
+        if (row.ariaPressed !== String(m.id === id)) row.ariaPressed = String(m.id === id)
+        m.distance = measure(range(source.frame, primary.frame, craft.position))
+        write(row.lastElementChild!, m.distance)
+      }
+      const selected = byId.get(id)
+      if (focus.disabled !== !selected) focus.disabled = clear.disabled = !selected
+      write(heading, selected?.name ?? 'No target')
+      write(
+        details,
+        selected
+          ? `Radius ${measure(selected.radius)} · ${selected.distance} to centre`
+          : 'Select a marker or a body below',
+      )
+      const seconds = selected?.path?.period
+      write(
+        period,
+        seconds && selected.parent
+          ? `Orbits ${selected.parent.name} every ${seconds < 86400 ? (seconds / 3600).toFixed(2) + ' h' : (seconds / 86400).toFixed(2) + ' d'}`
+          : '',
+      )
+      write(origin, anchor.name + ' frame')
+      write(time, (flight.paused ? 'Paused · ' : '') + flight.time.toFixed(1) + ' s from J2000 TDB')
+      const safe = settings.palette === 'colorblind'
+      dialog.classList.toggle('safe', safe)
+      write(scaleNote, chart.draw(markers, ship, selected, safe) ? ' · Mean limbs to scale' : '')
+      target = id
+      next = now + 100
+      this.samples++
+    },
+  }
+}

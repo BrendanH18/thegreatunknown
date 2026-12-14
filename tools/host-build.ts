@@ -1,51 +1,78 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { checkStaticBuild } from './server-policy.ts'
 
-export const notices = new Map([
+const text = 'text/plain; charset=utf-8'
+const binary = 'application/octet-stream'
+export const publicFiles = new Map([
   ['/horizon.svg', 'image/svg+xml'],
-  ['/licenses/three.txt', 'text/plain; charset=utf-8'],
-  ['/licenses/rapier.txt', 'text/plain; charset=utf-8'],
+  ['/licenses/three.txt', text],
+  ['/licenses/rapier.txt', text],
+  ['/catalogue/LICENSE.txt', text],
+  ['/catalogue/README.md', text],
+  ['/catalogue/hyg-4.4.bin', binary],
+  ['/worlds/earth/CREDITS.md', text],
+  ['/worlds/earth/cloud.webp', 'image/webp'],
+  ['/worlds/earth/day-4096.webp', 'image/webp'],
+  ['/worlds/earth/day-8192.webp', 'image/webp'],
+  ['/worlds/earth/lights-4096.bin', binary],
+  ['/worlds/earth/lights-8192.bin', binary],
 ])
 
-// M0 Vite output only. Extend this list deliberately when the build changes.
-// Reject stale extra chunks as well as source files, maps and hidden files.
+export function mimeType(path: string) {
+  if (path === '/index.html') return 'text/html; charset=utf-8'
+  const mime = publicFiles.get(path)
+  if (mime) return mime
+  if (!/^\/assets\/[\w-]+(?:\.[\w-]+)*-[\w-]{8}\.(js|css)$/.test(path)) {
+    throw new Error('Unexpected asset ' + path)
+  }
+  return path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8'
+}
+
+// Keep the inventory outside both the public tree and the Vite preview root.
+export function inventoryPath(root: string) {
+  return join(root, '../artifacts/w10/release.json')
+}
+
+export function inventory(files: Map<string, Buffer>) {
+  const hashes: Record<string, string> = {}
+  for (const path of [...files.keys()].sort()) {
+    mimeType(path)
+    hashes[path] = createHash('sha256').update(files.get(path)!).digest('hex')
+  }
+  return JSON.stringify(hashes, null, 2) + '\n'
+}
+
 export function readBuild(root: string): Map<string, Buffer> {
   checkStaticBuild(root)
-  const layout = readdirSync(root).sort().join('/')
-  if (layout !== 'assets/horizon.svg/index.html/licenses') {
-    throw new Error('Unexpected build layout')
+  const files = new Map<string, Buffer>()
+  const directories = new Set(['assets', 'licenses', 'catalogue', 'worlds', 'worlds/earth'])
+  for (const path of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
+    const file = join(root, path)
+    if (directories.has(path) && lstatSync(file).isDirectory()) continue
+    mimeType('/' + path)
+    files.set('/' + path, readFileSync(file))
   }
-  const assets = readdirSync(join(root, 'assets'))
-  const entry = assets.find((name) => /^index-[\w-]{8}\.js$/.test(name))
-  const render = assets.find((name) => /^render-[\w-]{8}\.js$/.test(name))
-  if (assets.length !== 2 || !entry || !render) throw new Error('Unexpected M0 assets')
-
-  const html = readFileSync(join(root, 'index.html'))
-  const script = readFileSync(join(root, 'assets', entry))
-  if (!html.includes('src="/assets/' + entry + '"') || !script.includes(render)) {
-    throw new Error('Mismatched M0 chunks')
+  for (const path of ['/index.html', ...publicFiles.keys()]) {
+    if (!files.has(path)) throw new Error('Missing ' + path)
   }
-  const files = new Map<string, Buffer>([
-    ['/index.html', html],
-    ['/assets/' + entry, script],
-    ['/assets/' + render, readFileSync(join(root, 'assets', render))],
-  ])
-  const names = readdirSync(join(root, 'licenses')).sort().join('/')
-  if (names !== 'rapier.txt/three.txt') throw new Error('Unexpected license layout')
-  for (const path of notices.keys()) files.set(path, readFileSync(join(root, path)))
+  const manifest = inventoryPath(root)
+  const stat = lstatSync(manifest)
+  if (!stat.isFile() || stat.nlink !== 1 || readFileSync(manifest, 'utf8') !== inventory(files)) {
+    throw new Error('Mismatched release inventory')
+  }
   return files
 }
 
-// Copy only verified bytes from the private checkout into a fresh stage.
-// The unprivileged server independently reads and validates its copy at boot.
+// Copy only verified bytes. The service rechecks the copy before listening.
 if (import.meta.main) {
   const build = readBuild('dist')
   const destination = join(process.argv[2]!, 'dist')
-  mkdirSync(destination)
-  mkdirSync(join(destination, 'assets'))
-  mkdirSync(join(destination, 'licenses'))
-  for (const [path, bytes] of build) {
-    writeFileSync(join(destination, path), bytes, { flag: 'wx', mode: 0o444 })
+  const write = (file: string, bytes: Buffer | string) => {
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, bytes, { flag: 'wx', mode: 0o444 })
   }
+  for (const [path, bytes] of build) write(join(destination, path), bytes)
+  write(inventoryPath(destination), inventory(build))
 }

@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/svg+xml" href="/horizon.svg" />
     <title>The Great Unknown</title>
@@ -36,6 +36,90 @@
       }
       #status {
         color: #bcc6d4;
+      }
+      .flying {
+        height: 100dvh;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      .flying #space {
+        touch-action: none;
+        outline: none;
+      }
+      .flying #startup {
+        position: absolute;
+        width: min(calc(100% - 4rem), 29rem);
+        top: 50%;
+        left: 50%;
+        margin: 0;
+        transform: translate(-50%, -50%);
+      }
+      .flying #startup::before {
+        content: '';
+        display: block;
+        width: 3rem;
+        height: 3rem;
+        background: center / cover url('/horizon.svg');
+      }
+      .flying h1 {
+        margin: 0.75rem 0 0.125rem;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+      }
+      .flying #status {
+        margin-top: 0.35rem;
+      }
+      #retry {
+        pointer-events: auto;
+        font: inherit;
+        padding: 0.65rem 1.2rem;
+        color: #101824;
+        border: 0;
+        border-radius: 0.4rem;
+        background: #ffc477;
+      }
+      #credits {
+        display: none;
+        position: absolute;
+        z-index: 5;
+        left: 50%;
+        top: 42%;
+        translate: -50% -50%;
+        white-space: nowrap;
+        pointer-events: auto;
+        background: #06101ff0;
+        padding: 0.35rem 0.75rem;
+        border-radius: 0.5rem;
+        font-size: 0.875rem;
+      }
+      #hud:has(.tgu.paused):not(:has(dialog[open])) #credits {
+        display: block;
+      }
+      #credits summary {
+        color: #e2ebfc;
+        cursor: pointer;
+        padding: 0.65rem;
+      }
+      #credits a {
+        color: #bcd2e8;
+        padding: 0.85rem 0.4rem;
+        display: inline-block;
+      }
+      .telemetry {
+        position: absolute;
+        z-index: 6;
+        inset: 13% 6% auto;
+        max-height: 60%;
+        overflow: auto;
+        margin: 0;
+        padding: 1rem;
+        pointer-events: auto;
+        background: #020a15ed;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font:
+          12px/1.55 ui-monospace,
+          monospace;
       }
       #fallback {
         display: none;
@@ -73,13 +157,24 @@
       <section id="startup">
         <h1>The Great Unknown</h1>
         <p id="status" role="status">Loading The Great Unknown…</p>
+        <button id="retry" type="button" hidden>Restart flight</button>
         <p id="fallback">Enable JavaScript to load the spaceflight view.</p>
         <nav id="licenses" aria-label="Software licenses">
           Licenses
           <a href="/licenses/three.txt">Three.js</a>
           <a href="/licenses/rapier.txt">Rapier</a>
+          <a href="/worlds/earth/CREDITS.md">NASA imagery</a>
+          <a href="/catalogue/LICENSE.txt">HYG stars</a>
         </nav>
       </section>
+      <details id="credits">
+        <summary>Credits and licenses</summary>
+        <a href="/licenses/three.txt" target="_blank" rel="noopener">Three.js</a>
+        <a href="/licenses/rapier.txt" target="_blank" rel="noopener">Rapier</a>
+        <br />
+        <a href="/worlds/earth/CREDITS.md" target="_blank" rel="noopener">NASA imagery</a>
+        <a href="/catalogue/LICENSE.txt" target="_blank" rel="noopener">HYG stars</a>
+      </details>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

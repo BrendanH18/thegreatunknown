@@ -75,7 +75,7 @@ test('continuously covers the sphere before retiring detail and releases both LO
   draw(4e8)
   const earth = scene.getObjectByName('earth')!
   const disc = scene.children.find(
-    (node) => node instanceof Mesh && node.position.length() < 1e9,
+    (node) => node instanceof Mesh && node.visible && node.position.length() < 1e9,
   ) as Mesh
   const release = vi.fn()
   disc.geometry.addEventListener('dispose', release)

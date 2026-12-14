@@ -1,0 +1,251 @@
+.tgu-system.tgu-orbit {
+  & section {
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
+    padding: 12px var(--pad) 18px;
+    color: var(--ice);
+    text-align: center;
+  }
+  & .empty {
+    align-self: center;
+    font-size: 18px;
+  }
+  & .forecast {
+    color: var(--gold);
+    overflow-wrap: anywhere;
+    margin-bottom: 6px;
+    flex: none;
+    max-height: 40%;
+    overflow: auto;
+  }
+  & .model {
+    color: var(--ice);
+    font-size: 13px;
+  }
+  & summary {
+    cursor: pointer;
+    line-height: 44px;
+    color: var(--ice);
+  }
+  & canvas {
+    cursor: default;
+    touch-action: none;
+    min-width: 0;
+    min-height: 0;
+  }
+  & select {
+    min-width: 44px;
+    min-height: 44px;
+    font: inherit;
+    color: white;
+    padding: 0 8px;
+    background: #16263b;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  & :is(.legs, .pick, .actions, .legend, .live) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  & .legs select {
+    font-size: 17px;
+    max-width: 65%;
+  }
+  & :is(.legs, .pick) button {
+    color: var(--gold);
+    border: 1px solid;
+    white-space: nowrap;
+  }
+  & [aria-pressed='true'] {
+    background: #433421;
+  }
+  & .geometry {
+    color: white;
+    font-size: 14px;
+    margin-top: 4px;
+  }
+  & .route {
+    margin: 8px 0;
+  }
+  & .legend {
+    justify-content: center;
+    flex-wrap: wrap;
+    color: #94deff;
+  }
+  & .legend span,
+  & .budget {
+    color: var(--gold);
+  }
+  & .approach {
+    color: white;
+    border-top: 1px solid var(--rule);
+    padding-top: 12px;
+    margin-top: 14px;
+    font-size: 17px;
+  }
+  & aside {
+    padding-block: 18px;
+  }
+  & .editor {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  & .pick {
+    padding: 20px 0 12px;
+    border-top: 1px solid var(--rule);
+    margin-top: 16px;
+  }
+  & .pick select {
+    flex: 1;
+  }
+  & :is(.apsides, .clock, p) {
+    font-size: 13px;
+    color: var(--ice);
+    margin: 4px 0;
+  }
+  & label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  & input[type='number'] {
+    width: 50%;
+    text-align: right;
+    padding: 0 6px;
+    box-sizing: border-box;
+  }
+  & .timeline {
+    position: relative;
+    min-width: 0;
+  }
+  & .ticks {
+    pointer-events: none;
+    position: absolute;
+    inset: 15px 9px;
+    & i {
+      position: absolute;
+      height: 100%;
+      width: 2px;
+      background: var(--gold);
+    }
+  }
+  & input[type='range'] {
+    cursor: pointer;
+    margin: 0;
+    padding: 0;
+    border: none;
+    width: 100%;
+    display: block;
+    appearance: none;
+    background: linear-gradient(var(--ice), var(--ice)) center/100% 2px no-repeat;
+    touch-action: pan-y;
+  }
+  & input[type='range']::-webkit-slider-thumb {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--gold);
+  }
+  & input[type='range']::-moz-range-thumb {
+    background: var(--gold);
+    border: 0;
+    width: 18px;
+    height: 18px;
+  }
+  & :is(input, select, button):disabled {
+    opacity: 1;
+    background-color: #1d2c40;
+    color: #b8cadf;
+    -webkit-text-fill-color: #b8cadf;
+    border-color: #597087;
+    cursor: default;
+  }
+  & input::-webkit-inner-spin-button {
+    appearance: none;
+  }
+  & .validation {
+    color: var(--ice);
+    min-height: 1.5em;
+    font-size: 14px;
+    margin: 4px 0;
+  }
+  & .apply {
+    color: #141e2b;
+    background: var(--gold);
+    font-weight: 700;
+    flex: 1;
+  }
+  & .actions {
+    flex-wrap: wrap;
+  }
+  & .execute {
+    width: 100%;
+    border: 1px solid;
+    color: var(--gold);
+    margin: 2px 0;
+  }
+  & .clearPlan {
+    color: var(--ice);
+    text-decoration: underline;
+  }
+  @media (max-width: 760px), (max-height: 740px) {
+    & section,
+    & aside {
+      padding: 6px 10px;
+    }
+    & .approach {
+      margin-top: 5px;
+      padding-top: 5px;
+      font-size: 14px;
+    }
+    & .route,
+    & .geometry,
+    & .legend {
+      font-size: 12px;
+      margin: 3px 0;
+      gap: 5px;
+    }
+    & .pick {
+      margin-top: 6px;
+      padding: 6px 0;
+    }
+    & .component {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(44px, 100% - 183px, 35%);
+      gap: 8px;
+      margin: 4px 0;
+    }
+    & input[type='number'] {
+      width: 54%;
+      padding: 0 3px;
+    }
+    & .legs select {
+      font-size: 15px;
+    }
+  }
+  @media (max-width: 640px) and (orientation: portrait) {
+    &[open] {
+      grid-template-rows: auto minmax(220px, 1fr) clamp(215px, 100dvh - 360px, 438px);
+    }
+  }
+  @media (min-width: 370px) and (max-width: 640px) and (orientation: portrait) {
+    & .execute {
+      width: auto;
+      margin: 0;
+    }
+  }
+  @media (max-height: 390px) {
+    & .approach,
+    & .legend,
+    & .geometry,
+    & .route {
+      font-size: 12px;
+      line-height: 1.2;
+      margin: 2px 0;
+    }
+  }
+}

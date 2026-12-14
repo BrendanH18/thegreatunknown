@@ -100,7 +100,7 @@ for sign in [-1, 1]:
 # result (JSON null) or a relative error outside the test envelope.
 runner = """
 import {readFileSync} from 'node:fs'
-import {propagate} from './index.ts'
+import {propagate} from './conics.ts'
 const cases = JSON.parse(readFileSync(0))
 const result = cases.map(([periapsis,eccentricity,mu,time,epoch,meanAnomaly,
                             ascendingNode,inclination,argumentOfPeriapsis])=>{

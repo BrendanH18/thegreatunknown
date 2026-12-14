@@ -84,7 +84,18 @@ function next() {
     return
   }
   const { session, pose } = sample(h)
-  renderer.draw(session, pose, 1 / 60)
+  // Keep the camera and all oracle targets untouched. Photograph from
+  // 30 m ahead of the craft, with its entire exterior behind the eye.
+  // The tile origin is one radius along the pole and we look down it.
+  const ship = {
+    ...session.flight.ship,
+    frameId: session.flight.primary.frame.id,
+    position: new Vector3()
+      .copy(session.flight.primary.body.pole)
+      .multiplyScalar(radius + 30)
+      .add(session.flight.ship.position),
+  }
+  renderer.draw({ ...session, view: 'photo', flight: { ...session.flight, ship } }, pose, 1 / 60)
   output.textContent = JSON.stringify({ h, index, frame: pose.frame.id, ...renderer.stats() })
 }
 document.querySelector('button')!.onclick = next

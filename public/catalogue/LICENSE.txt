@@ -1,0 +1,24 @@
+HYG 4.4 within 100 light-years
+
+Adapted by The Great Unknown from the HYG Stellar Database by David Nash
+(Astronomy Nexus) and contributors. Based on Hipparcos, the Yale Bright
+Star Catalogue and the Gliese Catalogue of Nearby Stars.
+
+Source and contributor credits
+https://codeberg.org/astronexus/hyg/src/commit/53e3df311869e813ace5f1ad2ec4ce909f13256c/data/hyg
+https://codeberg.org/astronexus/hyg/src/commit/53e3df311869e813ace5f1ad2ec4ce909f13256c/ACKNOWLEDGMENTS.md
+
+HYG 4.4 and this adapted data product (hyg-4.4.bin) are licensed under
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+https://creativecommons.org/licenses/by-sa/4.0/
+https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+You may share and adapt the data, including commercially. Give credit,
+link the license, indicate changes and share adaptations under the same
+terms. No additional restrictions. No endorsement or warranty is implied.
+This notice applies to the data. Game software is distributed separately.
+
+Changes on 2026-12-13 by The Great Unknown
+Filtered by distance, selected columns, converted positions to J2000
+ecliptic coordinates relative to Sol, quantized axes and encoded gzip JSON.
+See README.md alongside this file for provenance and reproduction.

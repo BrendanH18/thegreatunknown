@@ -67,7 +67,8 @@ async function measure({ data, h }) {
     const error = Math.hypot((x0 + x1 + 1) / 2 - cx, (y0 + y1 + 1) / 2 - cy)
     return { count, error, width: x1 - x0 + 1, span }
   }
-  const plate = locate(-1.65, -0.9, 4, 1, (r, g, b) => r > 190 && g > 50 && g < 190 && b < 90)
+  // Reject half-covered edge samples (red ~202 with MSAA versus ~241 on the face).
+  const plate = locate(-1.65, -0.9, 4, 1, (r, g, b) => r > 210 && g > 50 && g < 190 && b < 90)
   const radius = 6371000
   const centre = Math.sqrt((radius + h) ** 2 - (h / 10) ** 2)
   const green = (r, g, b) => g > 190 && g > r * 1.4 && g > b * 1.4

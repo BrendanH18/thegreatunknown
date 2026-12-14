@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8" />
+<link rel="icon" href="data:," />
+<style>
+  body {
+    margin: 0;
+  }
+  canvas {
+    display: block;
+  }
+</style>
+<canvas></canvas>
+<script type="module">
+  import { Euler, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu'
+  import { createWorldFactory } from '../../planet'
+  import { createRenderer } from '../index'
+  import { au, radius, sample } from './route'
+
+  // W5 dawn over the Atlantic. Hold every camera and mesh transform
+  // fixed while rotating the Earth-Sun vector through the test phases.
+  const rad = Math.PI / 180
+  function direction(lat, lon) {
+    const r = Math.cos(lat * rad)
+    return new Vector3(r * Math.cos(lon * rad), r * Math.sin(lon * rad), Math.sin(lat * rad))
+  }
+  const phone = innerWidth < 600
+  const up = direction(35, -79)
+  const east = direction(0, 11)
+  const heading = (phone ? 27 : 47) * rad
+  const dip = (phone ? 16 : 15) * rad
+  const look = up
+    .clone()
+    .cross(east)
+    .multiplyScalar(Math.cos(heading))
+    .addScaledVector(east, Math.sin(heading))
+    .multiplyScalar(Math.cos(dip))
+    .addScaledVector(up, -Math.sin(dip))
+  const camera = new PerspectiveCamera()
+  camera.up.copy(up)
+  camera.lookAt(look)
+  camera.rotateZ(14 * rad)
+  const offset = phone ? new Vector3(0, 19.44, 162) : new Vector3(0, 11.8, 59)
+  const { session, pose } = sample(400000)
+  const { flight } = session
+  const [sun, earth] = flight.sources
+  flight.sources.length = 2
+  earth.body.name = 'Earth'
+  earth.body.pole = new Vector3(0, 0, 1)
+  earth.body.color = 0x497bb5
+  earth.body.atmosphere = { pressure: 101325, density: 1.225, top: 100000 }
+  sun.body.color = 0xfff9d0
+  session.settings.preset = phone ? 'low' : 'high'
+  pose.frame = earth.frame
+  pose.fov = 51
+  const ship = flight.ship
+  ship.frameId = earth.frame.id
+  ship.attitude = camera.quaternion
+    .clone()
+    .multiply(new Quaternion().setFromEuler(new Euler(16 * rad, -14 * rad, -13 * rad, 'YXZ')))
+  const position = up.clone().multiplyScalar(radius + 400000)
+  const eye = position.clone().add(offset.applyQuaternion(camera.quaternion))
+  flight.orbit.periapsis = position.length()
+  let world
+  const factory = createWorldFactory()
+  const renderer = await createRenderer(document.querySelector('canvas'), (body, settings) => {
+    const visual = factory(body, settings)
+    if (body.id === 'earth') world = visual
+    return visual
+  })
+  renderer.resize(innerWidth, innerHeight, 1)
+  renderer.lost.then((reason) => {
+    throw new Error(reason)
+  })
+  function render({
+    light = 'hero',
+    burn = false,
+    dry = false,
+    hidden = false,
+    inside = false,
+    seat = false,
+  } = {}) {
+    const solar =
+      light === 'hero' ? direction(8, 31) : up.clone().multiplyScalar(light === 'day' ? 1 : -1)
+    earth.frame.position = solar.multiplyScalar(-au)
+    session.view = seat ? 'cockpit' : 'chase'
+    ship.fuel = dry ? 0 : 18000
+    flight.controls.throttle = burn ? 1 : 0
+    ship.position = hidden ? eye.clone().add(offset) : position
+    pose.attitude = inside || seat ? ship.attitude : camera.quaternion
+    pose.position = seat ? position : eye
+    // Look straight down the central jet, clear of both smaller boxes.
+    if (inside)
+      pose.position = new Vector3(0, 0.24, 10).applyQuaternion(ship.attitude).add(position)
+    renderer.draw(session, pose, 1 / 60)
+    return { ...renderer.stats(), world: world.stats() }
+  }
+  render()
+  window.fixture = { render, renderer, world }
+</script>

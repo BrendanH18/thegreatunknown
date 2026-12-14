@@ -1,0 +1,102 @@
+import type { Dispatch } from '../core/contracts'
+
+export function menus(hud: HTMLElement, dispatch: Dispatch) {
+  const targets = new Map<string, string>()
+  const shortcuts = { orbit: '', system: '', galaxy: '' }
+  const dialog = document.createElement('dialog')
+  dialog.className = 'picker'
+  dialog.innerHTML =
+    '<div class="heading"><small></small><button>Cancel</button></div><div class="choices"></div>'
+  const title = dialog.querySelector('small')!
+  const list = dialog.querySelector<HTMLElement>('.choices')!
+  const guidance = hud.querySelector<HTMLElement>('.guidance')!
+
+  function close() {
+    if (!dialog.open) return
+    dialog.close()
+    if (dialog.contains(guidance)) hud.prepend(guidance)
+    dialog.remove()
+    // This is a local disclosure. Dispatching panel=flight would erase the flight log.
+    const canvas = document.querySelector<HTMLCanvasElement>('#space')
+    if (canvas) canvas.focus({ preventScroll: true })
+    else if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
+  }
+  dialog.querySelector('button')!.onclick = close
+  dialog.oncancel = (event) => {
+    event.preventDefault()
+    close()
+  }
+  dialog.onclick = (event) => {
+    if (event.target === dialog) close()
+  }
+  dialog.onkeydown = (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      close()
+      return
+    }
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
+    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
+    const buttons = Array.from(list.querySelectorAll('button'))
+    const index = buttons.findIndex((button) => button === event.target)
+    const count = buttons.length
+    let next = -1
+    if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = count - 1
+    else if (event.key === 'ArrowDown') next = (index + 1) % count
+    else if (event.key === 'ArrowUp') next = index <= 0 ? count - 1 : index - 1
+    else if (event.key.length === 1 && event.key !== ' ') {
+      for (let i = 1; i <= count; i++) {
+        const candidate = (index + i) % count
+        if (buttons[candidate]!.textContent.toLowerCase().startsWith(event.key.toLowerCase())) {
+          next = candidate
+          break
+        }
+      }
+    }
+    if (next < 0) return
+    event.preventDefault()
+    buttons[next]!.focus()
+  }
+
+  function show(current?: string) {
+    const label = current === undefined ? 'Maps' : 'Select target'
+    dialog.classList.toggle('charts', current === undefined)
+    dialog.setAttribute('aria-label', label)
+    title.textContent = label
+    list.replaceChildren()
+    function add(name: string, choose: () => void) {
+      const button = document.createElement('button')
+      button.textContent = name
+      button.onclick = () => {
+        close()
+        choose()
+      }
+      list.append(button)
+      return button
+    }
+    if (current === undefined) {
+      for (const panel of ['orbit', 'system', 'galaxy'] as const) {
+        const name = panel[0]!.toUpperCase() + panel.slice(1)
+        const button = add(name, () => dispatch({ type: 'panel', panel }))
+        const cap = document.createElement('kbd')
+        cap.textContent = shortcuts[panel]
+        button.append(cap)
+      }
+    } else {
+      for (const [id, name] of targets) {
+        const button = add(name, () => dispatch({ type: 'target', id: id || null }))
+        if (id === current) button.setAttribute('aria-current', 'true')
+      }
+    }
+    // Keep the live guidance readings and Abort control available inside the modal.
+    if (!guidance.hidden) dialog.prepend(guidance)
+    hud.append(dialog)
+    dialog.showModal()
+    const selected =
+      list.querySelector<HTMLButtonElement>('[aria-current]') ?? list.querySelector('button')!
+    selected.focus()
+    selected.scrollIntoView({ block: 'nearest' })
+  }
+  return { targets, shortcuts, show, close, dialog }
+}

@@ -1,0 +1,105 @@
+import { expect, it } from 'vitest'
+import type { Frame } from '../core/contracts'
+import { propagate } from '../physics'
+import { ellipse, Projection, range, trace } from './systemGeometry'
+
+const zero = { x: 0, y: 0, z: 0 }
+const star: Frame = {
+  id: 'star',
+  parent: null,
+  position: { x: 9e17, y: -9e17, z: 4e17 },
+  velocity: zero,
+}
+const planet: Frame = {
+  id: 'planet',
+  parent: star,
+  position: { x: 4e12, y: -3e12, z: 8e10 },
+  velocity: zero,
+}
+const moon: Frame = {
+  id: 'moon',
+  parent: planet,
+  position: { x: 4e8, y: 1e7, z: 2e6 },
+  velocity: zero,
+}
+
+it('keeps sub-metre ship motion in a distant moon frame and ranges in three dimensions', () => {
+  const view = new Projection()
+  const p = { x: 0, y: 0 }
+  const ship = { x: 1_800_000.125, y: -0.25, z: 80000 }
+  view.x = 1_800_000
+  view.locate(moon, moon, p, ship)
+  expect(p).toEqual({ x: 0.125, y: 0.25 })
+  expect(range(moon, moon, ship)).toBe(Math.hypot(ship.x, ship.y, ship.z))
+  view.locate(planet, moon, p)
+  expect(p).toEqual({ x: -401800000, y: 1e7 })
+})
+
+it('holds the pointed ecliptic coordinate fixed while zooming, including at the limits', () => {
+  const view = new Projection()
+  view.scale = 1e-4
+  view.pan(80, -120)
+  const p = { x: 0, y: 0 }
+  for (const factor of [2, 1e10, 1e-20]) {
+    view.zoom(factor, 80, -120)
+    view.locate(planet, planet, p)
+    expect(p.x).toBeCloseTo(80, 6)
+    expect(p.y).toBeCloseTo(-120, 6)
+  }
+})
+
+const orbit = {
+  periapsis: 4e12,
+  eccentricity: 0.28,
+  inclination: 0.53,
+  ascendingNode: 1.9,
+  argumentOfPeriapsis: 0.27,
+  meanAnomaly: 0.42,
+  epoch: 2800,
+}
+
+it('matches independently timed samples on both sides of an inclined eccentric orbit', () => {
+  const mu = 1.3e20
+  const path = ellipse(Object.freeze(orbit), mu)
+  const motion = Math.sqrt(mu / path.a ** 3)
+  const out = { position: { ...zero }, velocity: { ...zero } }
+  for (const angle of [-3, -1.6, 0.3, 2.8]) {
+    const mean = angle - orbit.eccentricity * Math.sin(angle)
+    propagate(orbit, mu, orbit.epoch + (mean - orbit.meanAnomaly) / motion, out)
+    expect(Math.abs(path.x(angle) - out.position.x)).toBeLessThan(0.02)
+    expect(Math.abs(path.y(angle) - out.position.y)).toBeLessThan(0.02)
+  }
+})
+
+it('clips a multi-AU track to a subpixel chord at one metre per pixel', () => {
+  const view = new Projection()
+  view.width = view.height = 400
+  const path = ellipse(orbit, 1.3e20)
+  let segments = 0,
+    nearest = Infinity,
+    x = 0,
+    y = 0
+  const pen = {
+    beginPath() {},
+    stroke() {},
+    moveTo(a: number, b: number) {
+      x = a
+      y = b
+    },
+    lineTo(a: number, b: number) {
+      segments++
+      const dx = a - x,
+        dy = b - y
+      const t = Math.max(0, Math.min(1, ((200 - x) * dx + (200 - y) * dy) / (dx * dx + dy * dy)))
+      nearest = Math.min(nearest, Math.hypot(x + t * dx - 200, y + t * dy - 200))
+    },
+  }
+  trace(
+    pen as CanvasRenderingContext2D,
+    view,
+    { x: 200 - path.x(2.36), y: 200 + path.y(2.36) },
+    path,
+  )
+  expect(segments).toBeLessThan(10)
+  expect(nearest).toBeLessThan(0.31)
+})

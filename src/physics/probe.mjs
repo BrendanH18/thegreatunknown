@@ -3,7 +3,7 @@ import { Session } from 'node:inspector/promises'
 import process from 'node:process'
 import console from 'node:console'
 import { performance } from 'node:perf_hooks'
-import { propagate, describe } from './index.ts'
+import { propagate, describe } from './conics.ts'
 
 const elements = [0, 0.6, 1 - 1e-12, 1, 1 + 1e-12, 1.8].map((eccentricity) => ({
   eccentricity,

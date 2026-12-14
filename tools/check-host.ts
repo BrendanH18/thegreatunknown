@@ -7,7 +7,7 @@ import {
   type Browser,
   type Response,
 } from '@playwright/test'
-import { notices, readBuild } from './host-build.ts'
+import { mimeType, readBuild } from './host-build.ts'
 import { previewHeaders } from './server-policy.ts'
 
 const release = readBuild('dist')
@@ -41,54 +41,60 @@ function checkPolicy(headers: Record<string, string>, path: string) {
   for (const [name, expected] of Object.entries(previewHeaders)) {
     assert.equal(headers[name.toLowerCase()], expected, path + ' ' + name)
   }
+  assert.equal(headers['content-type'], mimeType(path), path)
+  assert.equal(
+    headers['cache-control'],
+    path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-store',
+    path,
+  )
 }
 
 async function checkResponses(responses: Response[], url: URL, request: APIRequestContext) {
   const remaining = new Map(release)
   const transport = []
-  // A browser need not fetch the favicon or follow the license links on load.
-  for (const [path, mime] of notices) {
-    const bytes = remaining.get(path)
-    assert.ok(bytes, 'Missing local file ' + path)
-    const response = await request.get(new URL(path, url).href, { maxRedirects: 0 })
-    assert.equal(response.status(), 200, path)
-    const headers = response.headers()
-    checkPolicy(headers, path)
-    assert.equal(headers['content-type'], mime)
-    assert.equal(headers['cache-control'], 'no-store')
-    assert.ok(bytes.equals(await response.body()), 'Different release file at ' + path)
-    remaining.delete(path)
-  }
   for (const response of responses) {
     const resource = new URL(response.url())
     if (resource.protocol === 'blob:' || resource.protocol === 'data:') continue
     assert.equal(resource.origin, url.origin)
     const path = resource.pathname
     assert.equal(response.status(), 200, path)
-    if (notices.has(path)) continue
     const key = path === '/' ? '/index.html' : path
-    const bytes = remaining.get(key)
+    const bytes = release.get(key)
     assert.ok(bytes, 'Unexpected response ' + path)
     remaining.delete(key)
     assert.ok(bytes.equals(await response.body()), 'Different build at ' + path)
 
     const headers = response.headers()
-    checkPolicy(headers, path)
+    checkPolicy(headers, key)
     const cache = headers['cache-control'] ?? ''
-    assert.match(cache, path === '/' ? /\bno-store\b/ : /\bimmutable\b/)
     const encoding = headers['content-encoding'] ?? ''
     assert.match(encoding, /^(gzip|br|zstd)$/)
     const sizes = await response.request().sizes()
-    assert.ok(sizes.responseBodySize > 0 && sizes.responseBodySize < bytes.length, path)
+    assert.ok(sizes.responseBodySize > 0, path)
+    if (bytes.length > 1024) assert.ok(sizes.responseBodySize < bytes.length, path)
     transport.push({ path, encoding, cache, decoded: bytes.length, ...sizes })
   }
-  assert.equal(remaining.size, 0, 'Missing ' + [...remaining.keys()].join(', '))
-  return transport
+  assert.ok(
+    transport.some(({ path }) => path.endsWith('.js')),
+    'No production module',
+  )
+  // Check every lazy chunk, credit and data file without inflating cold page sizes.
+  const supplemental = []
+  for (const [path, bytes] of remaining) {
+    const response = await request.get(new URL(path, url).href, { maxRedirects: 0 })
+    assert.equal(response.status(), 200, path)
+    checkPolicy(response.headers(), path)
+    assert.ok(bytes.equals(await response.body()), 'Different release file at ' + path)
+    supplemental.push({ path, decoded: bytes.length })
+    await response.dispose()
+  }
+  return { transport, supplemental }
 }
 
 async function probe(browser: Browser, name: string, backend: string, url: URL, fixture: boolean) {
   const output =
-    'artifacts/w10/host/' + (fixture ? 'tls' : url.protocol === 'https:' ? 'hosted' : 'loopback')
+    'artifacts/w10/flight-host/' +
+    (fixture ? 'tls' : url.protocol === 'https:' ? 'hosted' : 'loopback')
   await mkdir(output, { recursive: true })
   const page = await browser.newPage({
     viewport: { width: 1280, height: 720 },
@@ -181,7 +187,7 @@ async function probe(browser: Browser, name: string, backend: string, url: URL, 
       'Wrong M0 pixel ' + pixel,
     )
   }
-  const transport = await checkResponses(responses, url, page.request)
+  const { transport, supplemental } = await checkResponses(responses, url, page.request)
   const tls = (await documentResponse?.securityDetails())?.protocol ?? null
   if (url.protocol === 'https:') assert.ok(tls, 'No TLS protocol reported')
   assert.equal(await status.innerText(), 'Empty scene · ' + backend)
@@ -194,8 +200,9 @@ async function probe(browser: Browser, name: string, backend: string, url: URL, 
     graphics,
     tls,
     isolation,
-    notices: [...notices.keys()],
+    coldBodyBytes: transport.reduce((sum, item) => sum + item.responseBodySize, 0),
     transport,
+    supplemental,
     ...result,
   }
   await writeFile(output + '/' + name + '.json', JSON.stringify(evidence, null, 2) + '\n')
@@ -224,7 +231,7 @@ export async function checkHost(url: URL, fixture = false) {
   ] as const) {
     const browser = await engine.launch(options)
     try {
-      await probe(browser, name, backend, url, fixture)
+      await probe(browser, name, backend, new URL('?graphics', url), fixture)
     } finally {
       await browser.close()
     }

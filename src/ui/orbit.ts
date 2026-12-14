@@ -1,0 +1,441 @@
+import type { Burn, Dispatch, PlanningDisplay, Session } from '../core/contracts'
+import { horizon } from './glass'
+import { assess, cost, delay, edit, problem } from './orbitPlan'
+import { plot, timeAt, type Track } from './orbitPlot'
+import { measure } from './readings'
+import './system.css'
+import './orbit.css'
+
+const fields = ['time', 'prograde', 'normal', 'radial'] as const
+const markup = `
+<header><h2>${horizon}Orbit planner</h2><button>Return to flight</button></header>
+<section>
+  <div class="legs">
+    <select aria-label="Forecast leg"></select>
+    <button aria-pressed="false">Close-up</button>
+  </div>
+  <canvas role="img" aria-label="Projected patched conics"></canvas>
+  <div class="empty" hidden>Prediction unavailable</div>
+  <div class="legend">Planes unfolded · True radii <span>■ Drag burn</span></div>
+  <div class="geometry"></div>
+  <div class="route"></div>
+  <div class="approach"></div>
+</section>
+<aside>
+  <div class="forecast" role="status"></div>
+  <div class="editor">
+  <div class="live"></div>
+  <div class="apsides"></div>
+  <div class="pick"><select aria-label="Planned burn"></select><button>+ New</button></div>
+  <div class="clock"></div>
+  ${fields
+    .map((key, i) => {
+      const label = ['T+ (s)', 'Prograde', 'Normal', 'Radial'][i]
+      const slider = `<input aria-label="Adjust ${key}" type="range" step="1">`
+      return `<div class="component"><label>${label}
+        <input type="number" name="${key}" step="any" aria-label="${key} ${i ? 'in metres per second' : 'in seconds from reference'}"></label>
+        ${i ? slider : `<div class="timeline"><div class="ticks" aria-hidden="true"></div>${slider}</div>`}</div>`
+    })
+    .join('')}
+  <div class="budget"></div>
+  <div class="validation" role="status"></div>
+  <div class="actions"><button class="remove">Delete</button><button class="apply"></button>
+  <div class="model">Forecast uses ideal impulses. Execution uses finite thrust at 1×.</div>
+  <button class="execute">Execute next burn</button></div>
+  <button class="clearPlan" hidden>Clear all burns</button>
+  <div class="message" role="status"></div>
+  <details><summary>Flight model and units</summary><p><span class="epochNote"></span> T+ is measured from the paused flight time. Velocity components in m/s. Forecast uses instantaneous burns, without drag or manual thrust. Pe and Ap mark sampled periapsis and apoapsis. All radii from centre. Each patched conic is shown face-on in the direction of travel. The chart preserves sample radii and swept angles, omitting tilt between planes. Drag a square along the existing forecast or use the time field or slider. Ticks mark planned burns. The ring shows the draft until you apply it. ≈ marks interpolation between samples.</p></details>
+  </div>
+</aside>`
+
+function write(node: Element, text: string) {
+  if (node.textContent !== text) node.textContent = text
+}
+
+function samePlan(nodes: readonly Burn[], plan: Burn[]) {
+  if (nodes.length !== plan.length) return false
+  for (let i = 0; i < nodes.length; i++)
+    for (const key of fields) if (nodes[i]![key] !== plan[i]![key]) return false
+  return true
+}
+
+function option(select: HTMLSelectElement, i: number, text: string) {
+  const item = select.options[i]
+  if (item) write(item, text)
+  else select.add(new Option(text, String(i)))
+}
+
+export function createOrbit(dialog: HTMLDialogElement, dispatch: Dispatch, close: () => void) {
+  dialog.className = 'tgu-system tgu-orbit'
+  dialog.innerHTML = markup
+  const find = <T extends HTMLElement = HTMLButtonElement>(s: string) => dialog.querySelector<T>(s)!
+  const legs = find<HTMLSelectElement>('.legs select')
+  const pick = find<HTMLSelectElement>('.pick select')
+  const zoom = find('.legs button')
+  const reset = find('.pick button')
+  const apply = find('.apply')
+  const remove = find('.remove')
+  const clear = find('.clearPlan')
+  const execute = find('.execute')
+  const canvas = find<HTMLCanvasElement>('canvas')
+  const status = find('.validation')
+  const editor = find<HTMLElement>('.editor')
+  const geometry = find<HTMLElement>('.geometry')
+  const dragHint = find<HTMLElement>('.legend span')
+  const ticks = find<HTMLElement>('.ticks')
+  let track: Track = []
+  let drag: { id: number; x: number; y: number; original: string; dirty: boolean } | undefined
+  let plan: Burn[] = []
+  let selected = -1
+  let reference = NaN
+  let now = 0,
+    budget = 0,
+    next = 0
+  let ready = false,
+    dirty = false,
+    detail = false
+  let forecast: ReturnType<typeof assess>['forecast'] = null
+  let editable = false
+  let state: PlanningDisplay['state'] | undefined
+  let impulses: number | undefined
+  let frame = ''
+  let guiding = false
+  let follow = false
+  let requested: number | undefined
+
+  const controls = fields.map((key) => {
+    const number = find<HTMLInputElement>(`[name="${key}"]`)
+    const slider = number.closest('div')!.querySelector('input[type=range]') as HTMLInputElement
+    const change = () => {
+      dirty = true
+      if (key === 'time') {
+        follow = true
+        next = Math.min(next, performance.now() + 40)
+      }
+      validate()
+    }
+    number.oninput = () => {
+      slider.value = number.value
+      change()
+    }
+    slider.oninput = () => {
+      number.value = slider.value
+      change()
+    }
+    return { key, number, slider }
+  })
+  function draft(): Burn {
+    const burn = { time: 0, prograde: 0, normal: 0, radial: 0 }
+    for (const c of controls) burn[c.key] = c.number.valueAsNumber
+    burn.time += reference
+    return burn
+  }
+  function select(index: number) {
+    selected = index
+    reference = now
+    const node = plan[index]
+    const absolute = node?.time ?? (plan.at(-1)?.time ?? now) + 60
+    const offset = absolute - reference
+    // Keep decimal T+ concise only when the precise scheduled epoch survives.
+    const rounded = Number(offset.toFixed(6))
+    for (const { key, number, slider } of controls) {
+      number.value = String(
+        key === 'time' ? (rounded + reference === absolute ? rounded : offset) : (node?.[key] ?? 0),
+      )
+      slider.value = number.value
+    }
+    pick.selectedIndex = node ? index : plan.length
+    write(apply, node ? 'Update burn' : 'Add burn')
+    dirty = false
+    follow = true
+    next = 0
+    validate()
+  }
+  function validate() {
+    const node = draft()
+    const edited = edit(plan, selected, node)
+    const end = forecast?.end ?? now
+    // Earlier edits can restore coverage of later nodes. Only execution
+    // depends on the current projection's horizon.
+    const error = problem(edited, now, Infinity, budget)
+    write(reset, dirty ? 'Reset' : '+ New')
+    write(status, dirty ? error || 'Unsaved changes' : '')
+    const sum = cost(edited)
+    write(
+      find('.budget'),
+      `Δv  ${Number.isFinite(sum) ? sum.toFixed(1) : '—'} / ${budget.toFixed(1)} m/s`,
+    )
+    write(find('.clock'), `From now ${delay(node.time - now)} · Δv in m/s`)
+    write(find('.epochNote'), `T₀ ${reference} s from J2000 TDB.`)
+    const timeline = controls[0]!.slider
+    const reading = timeline.value + ' seconds from now'
+    if (timeline.ariaValueText !== reading) timeline.ariaValueText = reading
+    apply.disabled = !editable || !!error || !dirty || samePlan(edited, plan)
+    const rest = edit(plan, selected)
+    remove.disabled = !editable || !plan[selected] || !!problem(rest, now, Infinity, budget)
+    clear.hidden = !state || !plan.length
+    reset.disabled = !editable
+    execute.disabled = dirty || !ready || !plan.length || !!problem(plan, now, end, budget)
+    for (const { number, slider } of controls) number.disabled = slider.disabled = !editable
+  }
+  find('header button').onclick = close
+  zoom.onclick = () => {
+    detail = !detail
+    zoom.ariaPressed = String(detail)
+    next = 0
+  }
+  legs.onchange = () => {
+    follow = false
+    next = 0
+  }
+  pick.onchange = () => {
+    select(pick.selectedIndex)
+    showSelection()
+  }
+  function showSelection() {
+    editor.scrollTop = 0
+    const bottom = controls[0]!.number.getBoundingClientRect().bottom
+    const cutoff = editor.getBoundingClientRect().bottom - 4
+    if (bottom > cutoff) editor.scrollTop = Math.ceil(bottom - cutoff)
+  }
+  reset.onclick = () => {
+    select(dirty ? selected : plan.length)
+    controls[0]!.number.focus({ preventScroll: true })
+    revealTime()
+  }
+  function revealTime() {
+    const field = controls[0]!.number
+    const bounds = field.getBoundingClientRect(),
+      pane = editor.getBoundingClientRect()
+    if (bounds.top < pane.top + 4 || bounds.bottom > pane.bottom - 4)
+      editor.scrollTop += bounds.top - pane.top - 32
+  }
+  controls[0]!.number.onfocus = revealTime
+  canvas.onpointerdown = (e) => {
+    if (!editable || e.button !== 0 || drag) return
+    const box = canvas.getBoundingClientRect()
+    let best = 22,
+      index = -1
+    for (const v of track) {
+      if (v.burn < 0 || v.x < 0 || v.y < 0 || v.x > canvas.clientWidth || v.y > canvas.clientHeight)
+        continue
+      const d = Math.hypot(e.clientX - box.left - v.x, e.clientY - box.top - v.y)
+      if (d < best) {
+        best = d
+        index = v.burn
+      }
+    }
+    if (index < 0 || (dirty && index !== selected)) return
+    e.preventDefault()
+    canvas.setPointerCapture(e.pointerId)
+    if (index !== selected) select(index)
+    drag = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      original: controls[0]!.number.value,
+      dirty,
+    }
+    revealTime()
+  }
+  canvas.onpointermove = (e) => {
+    if (e.pointerId !== drag?.id || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 3) return
+    const box = canvas.getBoundingClientRect(),
+      input = controls[0]!.number
+    const time = timeAt(track, e.clientX - box.left, e.clientY - box.top, draft().time)
+    input.value = String(Math.max(1, Math.round(time - reference)))
+    input.dispatchEvent(new Event('input'))
+  }
+  canvas.onpointerup = (e) => {
+    if (e.pointerId === drag?.id) drag = undefined
+  }
+  canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+    if (e.pointerId !== drag?.id) return
+    controls[0]!.number.value = drag.original
+    dirty = drag.dirty
+    drag = undefined
+    next = 0
+    validate()
+  }
+  function submit(nodes: Burn[], focusTime?: number) {
+    // Invalidate synchronously, including the gap before the next HUD sample.
+    ready = false
+    execute.disabled = true
+    requested = focusTime
+    // Apply may become disabled on the very next sample. Keep keyboard
+    // focus in the editor without implicitly arming the execution button.
+    pick.focus({ preventScroll: true })
+    showSelection()
+    next = 0
+    dispatch({ type: 'burn', nodes })
+  }
+  apply.onclick = () => {
+    validate()
+    if (apply.disabled) return
+    const node = draft()
+    submit(edit(plan, selected, node), node.time)
+  }
+  remove.onclick = () => {
+    validate()
+    if (!remove.disabled) submit(edit(plan, selected))
+  }
+  clear.onclick = () => submit([])
+  execute.onclick = () => {
+    validate()
+    if (execute.disabled) return
+    ready = false
+    execute.disabled = true
+    next = 0
+    dispatch({ type: 'execute' })
+  }
+  dialog.addEventListener('keydown', (e) => {
+    if (e.repeat && e.key === 'Enter') e.preventDefault()
+  })
+  find('header button').focus()
+
+  return {
+    samples: 0,
+    update({ flight, settings, message, planner }: Session, stamp: number) {
+      const { ship, trajectory, nodes, primary, orbit, controls: axes } = flight
+      const changed = !samePlan(nodes, plan)
+      if (
+        stamp < next &&
+        !changed &&
+        state === planner?.state &&
+        impulses === planner?.impulses &&
+        guiding === !!planner?.guidance &&
+        !!forecast === !!trajectory &&
+        now === flight.time &&
+        frame === primary.body.id &&
+        budget === ship.deltaV &&
+        editable === (!!planner && !ship.landed)
+      )
+        return
+      state = planner?.state
+      impulses = planner?.impulses
+      guiding = !!planner?.guidance
+      frame = primary.body.id
+      editable = !!planner && !ship.landed
+      now = flight.time
+      budget = ship.deltaV
+      const points = trajectory?.points ?? []
+      const result = assess(planner, points, nodes, now, frame)
+      forecast = result.forecast
+      write(find('.forecast'), result.summary)
+      write(find('.empty'), state === 'computing' ? 'Computing path…' : 'Prediction unavailable')
+      ready =
+        result.ready &&
+        !!forecast &&
+        editable &&
+        forecast.legs.every((l) => flight.sources.some((s) => s.body.id === l.id))
+      const safe = settings.palette === 'colorblind'
+      dialog.classList.toggle('safe', safe)
+      const thrust = Math.round(100 * axes.throttle)
+      write(
+        find('.live'),
+        `${primary.body.name} · ${flight.paused ? 'Paused' : flight.warp + '×'} · Manual thrust ${thrust}%`,
+      )
+      write(
+        find('.apsides'),
+        `Current Pe ${measure(orbit.periapsis)} · Ap ${orbit.apoapsis === null ? 'unbound' : measure(orbit.apoapsis)}`,
+      )
+      write(find('.message'), message)
+      const closest = trajectory?.closest
+      write(
+        find('.approach'),
+        closest && flight.target && forecast
+          ? `Closest · ${flight.target.body.name} centre · ${measure(closest.distance)} · ${delay(closest.time - now)}`
+          : 'Closest approach unavailable',
+      )
+
+      if (changed || !Number.isFinite(reference)) {
+        drag = undefined
+        plan = nodes.map((n) => ({ ...n }))
+        pick.length = 0
+        plan.forEach((n, i) => option(pick, i, `Burn ${i + 1} · ${delay(n.time - now)}`))
+        option(pick, plan.length, 'New burn')
+        select(
+          Math.max(
+            0,
+            plan.findIndex((n) => n.time === requested),
+          ),
+        )
+        requested = undefined
+      }
+      const timeline = controls[0]!.slider
+      const duration = Math.max(
+        1,
+        Math.ceil(Math.max(forecast?.end ?? now + 3600, plan.at(-1)?.time ?? now) - reference),
+      )
+      if (changed || Number(timeline.max) !== duration) {
+        ticks.replaceChildren(
+          ...plan.map((node) => {
+            const mark = document.createElement('i')
+            mark.style.left =
+              (100 * Math.max(0, node.time - reference - 1)) / Math.max(1, duration - 1) + '%'
+            return mark
+          }),
+        )
+      }
+      for (const { slider, key, number } of controls) {
+        slider.min = String(key === 'time' ? 1 : -Math.floor(budget))
+        slider.max = String(key === 'time' ? duration : Math.floor(budget))
+        slider.value = number.value
+      }
+      validate()
+      if (changed && document.activeElement === pick) showSelection()
+      const time = draft().time
+      const route = find('.route')
+      const name = (id: string) => flight.sources.find((s) => s.body.id === id)?.body.name ?? id
+      const arcs = forecast?.legs ?? []
+      if (legs.length > Math.max(1, arcs.length)) legs.length = Math.max(1, arcs.length)
+      arcs.forEach(({ first, last, id }, i) => {
+        option(legs, i, `${i + 1} / ${arcs.length} · ${name(id)}`)
+        if (follow && time >= points[first]!.time && time <= points[last]!.time)
+          legs.selectedIndex = i
+      })
+      const leg = arcs[legs.selectedIndex]
+      zoom.disabled = legs.disabled = !leg
+      const body = flight.sources.find((s) => s.body.id === leg?.id)?.body
+      find('.empty').hidden = !!leg && !!body
+      canvas.hidden = !leg || !body
+      if (leg && body) {
+        const { first, last } = leg
+        const incoming = first
+          ? `From ${name(points[first - 1]!.frameId)} · SOI in ${delay(points[first]!.time - now)}`
+          : ''
+        const outgoing =
+          last < points.length - 1
+            ? `To ${name(points[last + 1]!.frameId)} · SOI out ${delay(points[last]!.time - now)}`
+            : 'End ' + delay(points[last]!.time - now)
+        write(
+          route,
+          [body.name + ' radius ' + measure(body.radius), incoming, outgoing]
+            .filter(Boolean)
+            .join(' · '),
+        )
+        const view = plot(canvas, flight, leg, detail, time, safe)
+        track = view?.track ?? []
+        write(geometry, view?.readout ?? '')
+        write(dragHint, track.some((v) => v.burn >= 0) ? '■ Drag burn' : 'Patched conics')
+        zoom.disabled = !view?.canZoom
+        if (zoom.disabled) {
+          detail = false
+          zoom.ariaPressed = 'false'
+        }
+      } else {
+        track = []
+        drag = undefined
+        write(geometry, '')
+        write(dragHint, '')
+        canvas.width = 0
+        canvas.ariaDescription = 'No path'
+        option(legs, 0, 'No forecast')
+        write(route, primary.body.name + ' radius ' + measure(primary.body.radius))
+      }
+      if (leg) follow = false
+      next = stamp + 200
+      this.samples++
+    },
+  }
+}

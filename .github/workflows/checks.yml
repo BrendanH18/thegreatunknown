@@ -17,11 +17,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - name: Prepare pinned Node and pnpm
+      - name: Prepare Socket Firewall
         run: |
           if ! command -v sfw >/dev/null; then
             npm install -g sfw
           fi
+          sfw --version
+      - name: Prepare pinned Node and pnpm
+        run: |
           sfw npm install --prefix "$RUNNER_TEMP/qa" --ignore-scripts --no-audit --no-fund node-linux-x64@24.22.1 pnpm@10.34.5
           echo "$RUNNER_TEMP/qa/node_modules/.bin" >> "$GITHUB_PATH"
       - run: sfw pnpm install --frozen-lockfile
@@ -30,9 +33,23 @@ jobs:
       - run: pnpm run test
       - run: pnpm run build
       - name: Install test browsers
-        run: sfw pnpm exec playwright install --with-deps chromium webkit chrome
+        run: bash tests/ci/install-browsers.sh
       - run: pnpm run test:e2e
       - name: Verify graphics pixels, idle work, cleanup, resume and context recovery
         run: node src/render/probe.mjs
       - name: Verify production release over loopback HTTPS
         run: node tests/host-https.ts --local
+      - name: Preserve browser failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            test-results/**/trace.zip
+            test-results/**/error-context.md
+            test-results/**/*.png
+            artifacts/w2/empty/*.png
+            artifacts/w10/flight-host/tls/*.png
+            artifacts/w10/flight-host/tls/*.json

@@ -1,4 +1,5 @@
 import type { Action, Binding, Controls, Dispatch, Input, Settings } from './contracts'
+import { axis, createPads } from './input-pads'
 import { keyMap, resolveBindings } from './settings'
 
 const commands: Partial<Record<Binding, Action>> = {
@@ -31,25 +32,6 @@ const padCommands: [number, Binding][] = [
   [2, 'view'],
 ]
 
-function firstPad() {
-  try {
-    const pads = navigator.getGamepads?.()
-    if (pads) {
-      for (let i = 0; i < pads.length; i++) {
-        const pad = pads[i]
-        if (pad?.connected && pad.mapping === 'standard') return pad
-      }
-    }
-  } catch {
-    // A permissions policy can deny access even if the API is present.
-  }
-}
-
-function axis(value = 0, dead = 0.15) {
-  if (!Number.isFinite(value) || Math.abs(value) <= dead) return 0
-  return Math.sign(value) * Math.min(1, (Math.abs(value) - dead) / (1 - dead))
-}
-
 function button(pad: Gamepad, index: number) {
   return Number(!!pad.buttons[index]?.pressed)
 }
@@ -68,14 +50,16 @@ export function createInput(
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   const capture = { ...options, capture: true }
-  const stats = { keys: 0, dragging: false, padIndex: -1, armed: false }
-  let previous = 0
+  const pads = createPads()
+  const stats = Object.assign(pads.stats, { keys: 0, dragging: false })
   let cut = false
   let pointer = -1
   let x = 0
   let y = 0
   let focused = document.hasFocus()
-  let modal = false
+  let suspended = false
+  const selector = 'dialog[open], [aria-modal="true"]:not(dialog,[hidden],[aria-hidden="true"])'
+  let modal = !!document.querySelector(selector)
 
   function endDrag() {
     if (pointer === -1) return
@@ -88,41 +72,61 @@ export function createInput(
   function reset() {
     held.clear()
     endDrag()
-    previous = stats.keys = 0
-    stats.padIndex = -1
-    stats.armed = cut = false
+    pads.reset()
+    stats.keys = 0
+    cut = false
   }
 
   function owns(target: EventTarget | null) {
     return target === canvas || target === document.body || target === document.documentElement
   }
 
-  function checkModal() {
-    modal = !!document.querySelector(
-      'dialog[open], [aria-modal="true"]:not(dialog,[hidden],[aria-hidden="true"])',
-    )
-    if (modal) reset()
+  function containsModal(nodes: NodeList) {
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i]!
+      if (!(node instanceof Element)) continue
+      if (node.matches(selector) || (node.firstElementChild && node.querySelector(selector)))
+        return true
+    }
+    return false
   }
 
-  // HUD text updates are frequent. Only element changes or modal attributes
-  // can invalidate the cached result between input events.
-  const observer = new MutationObserver((records) => {
+  // A modal can open and close within one delivery. Invalidate held input
+  // even then. Ignore text replacements and unrelated HUD visibility changes.
+  function mutations(records: MutationRecord[]) {
     for (const change of records) {
-      if (change.type === 'attributes') return checkModal()
-      for (const node of change.addedNodes) if (node instanceof Element) return checkModal()
-      for (const node of change.removedNodes) if (node instanceof Element) return checkModal()
+      if (change.type === 'attributes') {
+        const node = change.target as Element
+        if (change.attributeName === 'open' && !(node instanceof HTMLDialogElement)) continue
+        if (
+          change.attributeName !== 'open' &&
+          change.attributeName !== 'aria-modal' &&
+          node.getAttribute('aria-modal') !== 'true'
+        )
+          continue
+      } else if (!containsModal(change.addedNodes) && !containsModal(change.removedNodes)) continue
+      reset()
+      modal = !!document.querySelector(selector)
+      return
     }
-  })
+  }
+  const observer = new MutationObserver(mutations)
   observer.observe(document, {
     subtree: true,
     childList: true,
     attributeFilter: ['open', 'aria-modal', 'hidden', 'aria-hidden'],
   })
-  checkModal()
 
-  function active() {
+  function active(event?: Event) {
+    // Drain same-task changes before input can escape. An idle read with no
+    // armed pad can only observe neutral, so skip allocating a record list.
+    if (event || held.size || pads.stats.armed || modal) {
+      const pending = observer.takeRecords()
+      if (pending.length) mutations(pending)
+    }
     if (
       listeners.signal.aborted ||
+      suspended ||
       !focused ||
       document.hidden ||
       !owns(document.activeElement) ||
@@ -152,7 +156,6 @@ export function createInput(
   }
 
   function down(event: KeyboardEvent) {
-    checkModal()
     const binding = keys.get(event.code)
     if (
       !binding ||
@@ -163,7 +166,7 @@ export function createInput(
       event.altKey ||
       event.shiftKey ||
       (event.target !== window && event.target !== document && !owns(event.target)) ||
-      !active()
+      !active(event)
     )
       return
     event.preventDefault()
@@ -173,7 +176,7 @@ export function createInput(
   }
 
   function move(event: PointerEvent) {
-    if (pointer !== event.pointerId || !active()) return
+    if (pointer === -1 || !active(event) || pointer !== event.pointerId) return
     if (!(event.buttons & 1)) return endDrag()
     const yaw = (x - event.clientX) * 0.004
     const pitch = (y - event.clientY) * 0.004
@@ -213,17 +216,25 @@ export function createInput(
     },
     options,
   )
-  window.addEventListener('pagehide', reset, options)
   window.addEventListener(
-    'gamepaddisconnected',
-    (event) => {
-      if (event.gamepad.index === stats.padIndex) {
-        stats.padIndex = -1
-        stats.armed = false
-      }
+    'pagehide',
+    () => {
+      suspended = true
+      reset()
     },
     options,
   )
+  window.addEventListener(
+    'pageshow',
+    () => {
+      suspended = false
+      focused = document.hasFocus()
+      reset()
+    },
+    options,
+  )
+  window.addEventListener('gamepadconnected', pads.changed, options)
+  window.addEventListener('gamepaddisconnected', pads.changed, options)
   document.addEventListener('visibilitychange', reset, options)
   document.addEventListener('focusin', active, capture)
   canvas.addEventListener(
@@ -231,8 +242,7 @@ export function createInput(
     (event) => {
       if (event.defaultPrevented || !event.isPrimary || event.button !== 0 || pointer !== -1) return
       canvas.focus({ preventScroll: true })
-      checkModal()
-      if (!active()) return
+      if (!active(event)) return
       canvas.setPointerCapture(event.pointerId)
       pointer = event.pointerId
       x = event.clientX
@@ -247,34 +257,20 @@ export function createInput(
   canvas.addEventListener('lostpointercapture', release, options)
 
   function poll(out: Controls) {
-    const pad = firstPad()
-    if (!pad || pad.index !== stats.padIndex) {
-      stats.padIndex = pad?.index ?? -1
-      stats.armed = false
-      previous = 0
-    }
+    const pad = pads.poll()
+    const { pressed, throttle } = pads.state
+    if (!throttle) cut = false
     if (!pad) return
     const yaw = -axis(pad.axes[0])
     const pitch = -axis(pad.axes[1])
     const strafe = axis(pad.axes[2])
     const lift = -axis(pad.axes[3])
-    const throttle = Math.max(0, axis(pad.buttons[7]?.value, 0.05))
-    if (!throttle) cut = false
-    let mask = 0
-    for (let i = 0; i <= 13; i++) mask |= button(pad, i) << i
-    // Require a neutral sample after focus loss, a panel or a new device.
-    if (!stats.armed) {
-      stats.armed = !(mask || yaw || pitch || strafe || lift || throttle)
-      return
-    }
-    const pressed = mask & ~previous
-    previous = mask
     if (pressed) {
       for (const [index, binding] of padCommands) {
         if (!(pressed & (1 << index))) continue
         command(binding)
         keyboard(out)
-        if (!stats.armed) return
+        if (pads.state.index < 0) return
       }
     }
     if (!cut) out.throttle = Math.max(out.throttle, throttle)

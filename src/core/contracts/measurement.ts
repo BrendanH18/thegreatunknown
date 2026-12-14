@@ -4,6 +4,10 @@ import type { Stats } from './world'
 /** Borrowed snapshot. Read scalar fields immediately, never retain the record. */
 export interface FrameSample extends Stats {
   readonly frame: number
+  /** Completed fixed wall ticks in this pass, zero at the baseline callback. */
+  readonly tickIndex: number
+  /** Cumulative wall seconds discarded by the loop since this pass began. */
+  readonly droppedSeconds: number
   readonly timestampMs: number
   readonly simulationMs: number
   readonly submissionMs: number

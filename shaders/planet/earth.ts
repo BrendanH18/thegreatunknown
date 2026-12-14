@@ -1,0 +1,168 @@
+import {
+  AdditiveBlending,
+  BackSide,
+  MeshBasicNodeMaterial,
+  type Node,
+  type Texture,
+} from 'three/webgpu'
+import {
+  atan,
+  dFdx,
+  dFdy,
+  dot,
+  exp,
+  float,
+  length,
+  max,
+  mix,
+  mx_noise_float,
+  normalize,
+  positionLocal,
+  pow,
+  reflect,
+  smoothstep,
+  sqrt,
+  texture,
+  vec2,
+  vec3,
+} from 'three/tsl'
+
+type Direction = Node<'vec3'>
+type Scalar = Node<'float'>
+
+// Longitude increases east from +X. Supply periodic U derivatives explicitly:
+// implicit mip selection would smear a whole hemisphere across the date line.
+function sample(map: Texture, n: Direction) {
+  const horizontal = length(n.xy)
+  const longitude = atan(n.y, n.x.add(horizontal.lessThan(1e-7).select(1e-7, 0)))
+  const latitude = atan(n.z, horizontal)
+  const uv = vec2(longitude.div(2 * Math.PI), latitude.div(Math.PI)).add(0.5)
+  const wrap = (delta: Node<'vec2'>) => vec2(delta.x.sub(delta.x.round()), delta.y)
+  return texture(map, uv).grad(wrap(dFdx(uv)), wrap(dFdy(uv)))
+}
+
+// Intersect a ray leaving the surface with a concentric deck. Rationalized
+// positive root remains well conditioned at noon. All distances in radii.
+function deck(n: Direction, ray: Direction, height: number) {
+  const mu = dot(n, ray).max(0)
+  const rise = height * (height + 2)
+  return normalize(n.add(ray.mul(float(rise).div(sqrt(mu.mul(mu).add(rise)).add(mu)))))
+}
+
+// At the north pole the MODIS mosaic converges to different values by
+// longitude. Fade to local mean cover over the last few degrees.
+function cloudCover(map: Texture, n: Direction) {
+  return mix(sample(map, n).r, 0.43, smoothstep(0.997, 0.99998, n.z))
+}
+
+// Saturated tangent path, with a longer blue tail and warm low-altitude
+// twilight. A fitted single-scattering approximation until M4.
+function scatter(mu: Scalar, forward: Scalar, density: Scalar) {
+  const lit = smoothstep(-0.18, 0.24, mu)
+  const sunset = smoothstep(-0.102, 0.012, mu).mul(smoothstep(0.01, 0.15, mu).oneMinus())
+  const blue = vec3(0.085, 0.36, 0.92)
+    .mul(lit)
+    .add(vec3(0.002, 0.008, 0.026))
+  const glow = vec3(1, 0.37, 0.075).mul(sunset).mul(density).mul(forward.mul(2.8).add(0.46))
+  const sunward = pow(forward, 5).mul(smoothstep(-0.11, 0.045, mu))
+  const aureole = vec3(1, 0.45, 0.14).mul(sunward).mul(2.8)
+  return blue.mul(forward.mul(0.7).add(1)).add(glow).add(aureole)
+}
+
+export function limb(eye: Direction, sun: Direction, radius: number, top: number) {
+  // Render the far shell, occluded by opaque terrain. Measure closest
+  // approach to the actual ray, including at oblique viewing angles.
+  const p = positionLocal.mul(1 + top / radius)
+  const v = normalize(eye.sub(p))
+  const tangent = p.sub(v.mul(dot(p, v)))
+  const h = max(length(tangent).sub(1).mul(radius), 0)
+  const density = exp(h.div(-8400))
+  const mu = dot(normalize(tangent), sun)
+  const forward = pow(dot(v.negate(), sun).max(0), 12)
+  const opacity = exp(density.mul(-4))
+    .oneMinus()
+    .mul(smoothstep(top * 0.75, top, h).oneMinus())
+  const mat = new MeshBasicNodeMaterial()
+  mat.colorNode = scatter(mu, forward, density)
+    .mul(opacity)
+    .mul(mix(vec3(0.19, 0.52, 1), vec3(1), density))
+  mat.side = BackSide
+  mat.transparent = true
+  mat.depthWrite = false
+  mat.blending = AdditiveBlending
+  return mat
+}
+
+export function earth(
+  eye: Direction,
+  sun: Direction,
+  radius: number,
+  day: Texture,
+  lights: Texture,
+  cloud: Texture,
+) {
+  const n = normalize(positionLocal)
+  const v = normalize(eye.sub(n))
+  const mu = dot(n, sun)
+  const facing = dot(n, v).saturate()
+  const forward = pow(dot(v.negate(), sun).max(0), 12)
+  const noon = smoothstep(-0.035, 0.13, mu)
+  const irradiance = sqrt(mu.max(0).add(0.015)).mul(noon)
+  const tint = mix(vec3(1.4, 0.58, 0.29), vec3(1), smoothstep(0, 0.27, mu))
+
+  // The BMNG base ocean is almost uniformly dark blue. Reject bright ice
+  // and terrain before applying a two-lobe glint to this approximate mask.
+  const albedo = sample(day, n).rgb
+  const sea = smoothstep(0.001, 0.004, albedo.b.sub(max(albedo.r, albedo.g))).mul(
+    smoothstep(0.008, 0.055, albedo.r).oneMinus(),
+  )
+  const water = vec3(0.002, 0.015, 0.042).add(albedo.mul(0.46))
+  const reflection = dot(reflect(sun.negate(), n), v).saturate()
+  const fresnel = pow(facing.oneMinus(), 4).mul(0.82).add(0.18)
+  const swell = mx_noise_float(n.mul(vec3(190, 240, 620)))
+  const glitter = pow(reflection, 300)
+    .mul(2.2)
+    .add(pow(reflection, 45).mul(0.16))
+    .mul(swell.mul(0.36).add(1))
+  const ocean = water.add(vec3(1, 0.88, 0.71).mul(glitter).mul(fresnel))
+  const fine = mx_noise_float(n.mul(2800)).mul(
+    smoothstep(0.00019, 0.00064, length(n.fwidth())).oneMinus(),
+  )
+  const ground = mix(albedo.mul(1.23), ocean, sea).mul(fine.mul(0.31).add(1))
+
+  const height = 5200 / radius
+  const cover = deck(n, v, height)
+  const shadow = cloudCover(cloud, deck(n, sun, height))
+  const diffuse = ground.mul(irradiance).mul(tint).mul(shadow.mul(0.84).oneMinus())
+  const dark = mix(albedo.mul(0.022).add(vec3(0.003, 0.005, 0.009)), vec3(0.001, 0.003, 0.008), sea)
+  const power = sample(lights, n).r
+  const filaments = pow(fine.mul(1.4).add(0.72).max(0.2), 2)
+  const emission = mix(vec3(1, 0.26, 0.05), vec3(1, 0.56, 0.18), power)
+    .mul(power.mul(power.add(0.33)))
+    .mul(filaments)
+    .mul(smoothstep(-0.1, 0.012, mu).oneMinus())
+  const terrain = diffuse.add(dark).add(emission)
+
+  // MODIS establishes the weather. Break up the cloud edges at kilometre
+  // scales with band-limited detail fixed to the same body directions.
+  const base = cloudCover(cloud, cover)
+  const octave = (scale: number) =>
+    mx_noise_float(cover.mul(scale)).mul(
+      smoothstep(0.7, 2.4, length(cover.fwidth()).mul(scale)).oneMinus(),
+    )
+  const detail = octave(190).add(octave(530).mul(0.66)).add(octave(1700).mul(0.39))
+  const thickness = base.mul(detail.mul(0.7).add(1))
+  const opacity = smoothstep(0.02, 0.85, thickness)
+  const light = smoothstep(-0.065, 0.09, dot(cover, sun)).mul(sqrt(mu.max(0).add(0.08)))
+  const clouds = tint
+    .mul(light)
+    .mul(thickness.mul(0.74).add(0.52))
+    .add(vec3(0.013, 0.025, 0.051))
+  const surface = mix(terrain, clouds, opacity)
+
+  const path = float(0.054).div(facing.add(0.014))
+  const haze = scatter(mu, forward, exp(facing.mul(-15)))
+  const mat = new MeshBasicNodeMaterial()
+  mat.colorNode = mix(surface, haze, exp(path.negate()).oneMinus())
+  return mat
+}

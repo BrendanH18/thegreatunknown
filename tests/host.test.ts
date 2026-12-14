@@ -2,34 +2,47 @@ import { once } from 'node:events'
 import { linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request, type IncomingHttpHeaders, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { readBuild } from '../tools/host-build.ts'
+import { build, type InlineConfig } from 'vite'
+import { inventory, inventoryPath, publicFiles, readBuild } from '../tools/host-build.ts'
+import { releaseManifest } from '../tools/host-manifest.ts'
 import { createHost } from '../tools/host.ts'
 
 const entry = '/assets/index-AbCd_0-1.js'
 const render = '/assets/render-1234ABcd.js'
 const html = '<script type="module" src="' + entry + '"></script>'
 const bundle = 'export default 0;'.repeat(200)
-const licenses = ['/licenses/three.txt', '/licenses/rapier.txt']
+const licenses = [
+  '/licenses/three.txt',
+  '/licenses/rapier.txt',
+  '/worlds/earth/CREDITS.md',
+  '/catalogue/LICENSE.txt',
+  '/catalogue/README.md',
+]
 let root: string
 let server: Server
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'tgu-host-'))
-  mkdirSync(join(root, 'assets'))
-  writeFileSync(join(root, 'index.html'), html)
-  writeFileSync(join(root, entry), 'import(".' + render + '")')
-  writeFileSync(join(root, render), bundle)
-  writeFileSync(join(root, 'horizon.svg'), '<svg/>')
-  mkdirSync(join(root, 'licenses'))
-  for (const path of licenses) writeFileSync(join(root, path), 'Copyright © ' + path)
+  root = join(mkdtempSync(join(tmpdir(), 'tgu-host-')), 'dist')
+  const files = new Map([
+    ['/index.html', Buffer.from(html)],
+    [entry, Buffer.from('import("./render-1234ABcd.js")')],
+    [render, Buffer.from(bundle)],
+  ])
+  for (const path of publicFiles.keys()) files.set(path, Buffer.from('Copyright © ' + path))
+  for (const [path, bytes] of files) {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), bytes)
+  }
+  mkdirSync(dirname(inventoryPath(root)), { recursive: true })
+  writeFileSync(inventoryPath(root), inventory(files))
 })
 
 afterEach(async () => {
   if (server?.listening) await server[Symbol.asyncDispose]()
-  rmSync(root, { recursive: true, force: true })
+  rmSync(dirname(root), { recursive: true, force: true })
 })
 
 test('rejects links before staging, including hard links to files outside the build', () => {
@@ -49,20 +62,32 @@ test('rejects links before staging, including hard links to files outside the bu
   }
 })
 
-test.each(['.env', 'main.ts', 'assets/mod.js', 'assets/render-00000000.js', 'assets/foo.js.map'])(
-  'rejects unexpected file %s at boot',
-  (path) => {
-    writeFileSync(join(root, path), 'private')
-    expect(() => createHost(root)).toThrow('Unexpected')
-  },
-)
+test.each([
+  '.env',
+  'main.ts',
+  'assets/mod.js',
+  'assets/.hidden-12345678.js',
+  'assets/foo.js.map',
+  'catalogue/extra.bin',
+  'worlds/earth/extra.webp',
+])('rejects unexpected file %s at boot', (path) => {
+  writeFileSync(join(root, path), 'private')
+  expect(() => createHost(root)).toThrow('Unexpected')
+})
 
-test('rejects inconsistent releases', () => {
-  writeFileSync(join(root, entry), 'import("./render-different.js")')
+test.each([
+  entry,
+  render,
+  '/assets/render-00000000.js',
+  '/assets/stale.worker-00000000.js',
+  '/index.html',
+  '/catalogue/hyg-4.4.bin',
+])('rejects stale or changed bytes at %s', (path) => {
+  writeFileSync(join(root, path), 'import("./render-different.js")')
   expect(() => createHost(root)).toThrow('Mismatched')
 })
 
-test('requires complete M0 notices and serves UTF-8 without immutable caching', async () => {
+test('requires complete notices and serves UTF-8 without immutable caching', async () => {
   const send = await start()
   for (const path of licenses) {
     const res = await send(path)
@@ -75,11 +100,77 @@ test('requires complete M0 notices and serves UTF-8 without immutable caching', 
   expect(icon.headers['content-type']).toBe('image/svg+xml')
   expect(icon.headers['cache-control']).toBe('no-store')
   writeFileSync(join(root, 'licenses', 'extra.txt'), 'private')
-  expect(() => readBuild(root)).toThrow('Unexpected license layout')
+  expect(() => readBuild(root)).toThrow('Unexpected')
   expect((await send('/licenses/extra.txt')).status).toBe(404)
   rmSync(join(root, 'licenses', 'extra.txt'))
   rmSync(join(root, 'licenses', 'three.txt'))
-  expect(() => readBuild(root)).toThrow('Unexpected license layout')
+  expect(() => readBuild(root)).toThrow('Missing')
+})
+
+test('serves real split modules, shared code, CSS, a worker and binary assets', async () => {
+  const project = dirname(root)
+  for (const [file, source] of Object.entries({
+    'index.html': '<script type="module" src="/main.ts"></script>',
+    'main.ts':
+      'import "./main.css"; import("./game.ts"); import("./selftest.ts"); new Worker(new URL("./stars.worker.ts", import.meta.url), {type:"module"})',
+    'main.css': 'body {color: red}',
+    'game.ts': 'import "./shared.ts"; import "./game.css"; console.log(1)',
+    'game.css': 'body {color: blue}',
+    'selftest.ts': 'import "./shared.ts"; console.log(2)',
+    'shared.ts': 'console.log(3)',
+    'stars.worker.ts':
+      'self.onmessage = () => import("./decode.ts").then(m=>postMessage(m.answer))',
+    'decode.ts': 'export const answer = 42',
+  }))
+    writeFileSync(join(project, file), source)
+  const config: InlineConfig = {
+    root: project,
+    publicDir: resolve('public'),
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [releaseManifest],
+    worker: { format: 'es' },
+  }
+  await build(config)
+  const files = readBuild(root)
+  const assets = [...files.keys()].filter((path) => path.startsWith('/assets/'))
+  for (const prefix of ['index', 'game', 'shared', 'selftest', 'stars.worker', 'decode']) {
+    expect(
+      assets.some((path) => path.startsWith('/assets/' + prefix + '-') && path.endsWith('.js')),
+    ).toBe(true)
+  }
+  expect(assets.filter((path) => path.endsWith('.css'))).toHaveLength(2)
+  const send = await start()
+  for (const [path, bytes] of files) {
+    const res = await send(path)
+    expect(res.status).toBe(200)
+    expect(res.body.equals(bytes)).toBe(true)
+    if (path.endsWith('.css')) expect(res.headers['content-type']).toBe('text/css; charset=utf-8')
+    if (path.endsWith('.bin')) expect(res.headers['content-type']).toBe('application/octet-stream')
+    if (path.endsWith('.webp')) expect(res.headers['content-type']).toBe('image/webp')
+  }
+  const dependency = assets.find((path) => path.includes('/decode-'))!
+  rmSync(join(root, dependency))
+  expect(() => readBuild(root)).toThrow('Mismatched')
+  expect((await send(dependency)).body.equals(files.get(dependency)!)).toBe(true)
+  await expect(
+    build({
+      ...config,
+      plugins: [
+        releaseManifest,
+        {
+          name: 'orphan',
+          generateBundle() {
+            this.emitFile({
+              type: 'asset',
+              fileName: 'assets/orphan-12345678.js',
+              source: 'private',
+            })
+          },
+        },
+      ],
+    }),
+  ).rejects.toThrow('Unreachable output')
 })
 
 async function start() {

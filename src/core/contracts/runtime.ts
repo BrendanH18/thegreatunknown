@@ -1,3 +1,4 @@
+import type { PlanningDisplay } from './planning'
 import type {
   Body,
   Borrowed,
@@ -153,6 +154,7 @@ export type Action =
   | { type: 'target'; id: string | null }
   | { type: 'warp'; factor: number }
   | { type: 'burn'; nodes: readonly Burn[] }
+  | { type: 'abortBurn' }
   | { type: 'settings'; patch: Partial<Settings> }
   | { type: 'control'; axis: keyof Controls; value: number }
   | { type: 'new'; mode: Mode; seed: number }
@@ -183,6 +185,7 @@ export interface Flight {
 
 export interface Session {
   readonly flight: Flight
+  readonly planner?: PlanningDisplay
   readonly view: View
   readonly panel: Panel
   readonly settings: Borrowed<Settings>

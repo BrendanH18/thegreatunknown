@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process'
 import { defineConfig, type Connect } from 'vite'
+import { releaseManifest } from './tools/host-manifest.ts'
 import { checkStaticBuild, isolationHeaders, previewHeaders } from './tools/server-policy.ts'
 
 const notices: Connect.NextHandleFunction = (request, response, next) => {
@@ -10,6 +12,11 @@ const notices: Connect.NextHandleFunction = (request, response, next) => {
 
 export default defineConfig({
   appType: 'mpa',
+  define: {
+    __BUILD_SHA__: JSON.stringify(
+      execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+    ),
+  },
   build: { outDir: 'dist' },
   server: {
     host: '127.0.0.1',
@@ -25,6 +32,7 @@ export default defineConfig({
     headers: previewHeaders,
   },
   plugins: [
+    releaseManifest,
     {
       name: 'static-preview',
       configureServer(server) {

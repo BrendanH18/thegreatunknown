@@ -1,7 +1,11 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import type * as Three from 'three/webgpu'
-import { ACESFilmicToneMapping, WebGPURenderer } from 'three/webgpu'
+import { ACESFilmicToneMapping, Group, Vector3, WebGPURenderer } from 'three/webgpu'
+import { createRandom } from '../core'
+import type { Star } from '../core/contracts'
+import { au, sample } from './precision/route'
 import { createRenderer } from './index'
+import { limits } from './targets'
 
 const mock = vi.hoisted(() => ({
   init: vi.fn().mockResolvedValue(undefined),
@@ -10,6 +14,7 @@ const mock = vi.hoisted(() => ({
   release: vi.fn(),
   render: vi.fn(),
   unconfigure: vi.fn(),
+  maxSize: 0,
 }))
 
 vi.mock('three/webgpu', async (load) => {
@@ -20,10 +25,16 @@ vi.mock('three/webgpu', async (load) => {
       class {
         constructor(readonly options: { canvas: HTMLCanvasElement }) {}
         coordinateSystem = three.WebGPUCoordinateSystem
+        shadowMap = { enabled: false }
         init = mock.init
         render = mock.render
         dispose = mock.dispose
-        backend = { dispose: mock.release }
+        backend = {
+          dispose: mock.release,
+          device: { limits: { maxTextureDimension2D: mock.maxSize } },
+        }
+        xr = { enabled: false }
+        setRenderTarget = vi.fn()
         _animation = { stop: mock.stop }
         setClearColor = vi.fn()
         getContext = () => ({ unconfigure: mock.unconfigure })
@@ -40,11 +51,172 @@ const canvas = () => ({ width: 300, height: 150 }) as HTMLCanvasElement
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mock.maxSize = 0
+})
+
+test('fourth argument tracks batch identity, physical eye motion and retained sky storage', async () => {
+  const { session, pose } = sample(400000)
+  const [sun, earth] = session.flight.sources
+  const flight = { ...session.flight, sources: [sun!, earth!] }
+  const factory = () => ({
+    root: new Group(),
+    update: vi.fn(),
+    dispose: vi.fn(),
+    stats: () => ({}),
+  })
+  const draw = (renderer: Awaited<ReturnType<typeof createRenderer>>) =>
+    renderer.draw({ ...session, flight }, pose, 0)
+  const plain = await createRenderer(canvas(), factory)
+  draw(plain)
+  const baseline = plain.stats()
+  expect(baseline).not.toHaveProperty('skyDraws')
+  plain.dispose()
+
+  let batch: readonly Star[] = []
+  const feed = { random: createRandom(702), sample: vi.fn(() => batch) }
+  const renderer = await createRenderer(canvas(), factory, undefined, feed)
+  draw(renderer)
+  const stats = renderer.stats()
+  expect(stats).toMatchObject({
+    skyStars: 0,
+    skyDraws: 1,
+    skySourceBytes: 524288,
+    skyCpuBytes: 524520 + 262144 + 524288,
+    geometryBytes: Number(baseline.geometryBytes) + 524520,
+    textureBytes: Number(baseline.textureBytes) + 262144,
+    frameUploadBytes: Number(baseline.frameUploadBytes) + Number(stats.skyUploadBytes),
+  })
+  const position = new Vector3()
+    .copy(sun!.frame.position)
+    .add(earth!.frame.position)
+    .add(pose.position)
+    .add(new Vector3(au, 0, -4 * au))
+  batch = [
+    {
+      id: 'near',
+      name: '',
+      temperature: 6000,
+      absoluteMagnitude: 1,
+      position,
+      mass: 1,
+      spectralClass: '',
+    },
+  ]
+  draw(renderer)
+  expect(renderer.stats()).toMatchObject({ skyStars: 1, skyDraws: 2, frameUploadBytes: 524380 })
+  const scene = mock.render.mock.calls.at(-2)![0] as Three.Scene
+  const stars = scene.getObjectByName('stars') as Three.Mesh
+  const rays = stars.geometry.getAttribute('starRay')
+  expect(rays.getX(0) / -rays.getZ(0)).toBeCloseTo(0.25, 5)
+  draw(renderer)
+  expect(renderer.stats()).toMatchObject({ skyUploadBytes: 0, frameUploadBytes: 0 })
+  batch = batch.slice()
+  draw(renderer)
+  expect(renderer.stats()).toMatchObject({ skyUploadBytes: 524288, frameUploadBytes: 524288 })
+  pose.position.x += 0.5 * au
+  draw(renderer)
+  expect(rays.getX(0) / -rays.getZ(0)).toBeCloseTo(0.125, 5)
+  expect(renderer.stats().skyUploadBytes).toBe(262144)
+  renderer.draw({ ...session, flight: { ...flight, sources: [] } }, pose, 0)
+  expect(renderer.stats()).toMatchObject({ skyDraws: 0, skyUploadBytes: 0 })
+  batch = []
+  draw(renderer)
+  expect(renderer.stats()).toMatchObject({ skyStars: 0, skyDraws: 1, skyUploadBytes: 0 })
+  renderer.dispose()
+  draw(renderer)
+  expect(feed.sample).toHaveBeenCalledTimes(6)
+  expect(scene.children).toHaveLength(0)
+  expect(renderer.stats()).toMatchObject({ resourceBytes: 0, skyCpuBytes: 0, skyDraws: 0 })
+})
+
+test('intersects exact GL colour and depth sample counts and all backing limits', () => {
+  const gl = {
+    MAX_TEXTURE_SIZE: 1,
+    MAX_RENDERBUFFER_SIZE: 2,
+    MAX_VIEWPORT_DIMS: 3,
+    RGBA16F: 4,
+    DEPTH_COMPONENT24: 5,
+    getParameter: (key: number) => [0, 8192, 4096, [3072, 2560]][key],
+    getExtension: () => true,
+    getInternalformatParameter: (_: unknown, format: number) =>
+      new Int32Array(format === 4 ? [4, 2] : [2]),
+  }
+  const gpu = { getContext: () => gl } as unknown as Three.WebGPURenderer
+  expect(limits(gpu)).toMatchObject({
+    maxTextureSize: 8192,
+    maxTargetSize: 2560,
+    halfFloat: true,
+    msaa: 2,
+  })
+  gl.getInternalformatParameter = (_, format) => new Int32Array(format === 4 ? [4] : [2])
+  expect(limits(gpu).msaa).toBe(0)
+})
+
+test('retains the original request across device limits, DPR and preset-only changes', async () => {
+  mock.maxSize = 3072
+  const view = canvas()
+  const renderer = await createRenderer(view, () => ({
+    root: new Group(),
+    dispose: vi.fn(),
+    update: vi.fn(),
+    stats: () => ({}),
+  }))
+  expect(renderer.stats().maxTextureSize).toBe(3072)
+  renderer.resize(2048, 200, 2)
+  expect(renderer.stats()).toMatchObject({
+    requestedWidth: 4096,
+    width: 3072,
+    height: 300,
+    sizeFallback: 'device',
+    effectiveScale: 1.5,
+  })
+  renderer.resize(640, 360, 3)
+  expect(renderer.stats()).toMatchObject({
+    requestedWidth: 1920,
+    requestedHeight: 1080,
+    requestedScale: 3,
+    width: 1280,
+    height: 720,
+    sizeFallback: 'dpr',
+    effectiveScale: 2,
+    outputBytes: 1280 * 720 * 4,
+    sceneTargetBytes: 0,
+  })
+  renderer.resize(2560, 1440, 1)
+  const { session, pose } = sample(400000)
+  const low = { ...session, settings: { ...session.settings, preset: 'low' as const } }
+  const high = { ...session, settings: { ...session.settings, preset: 'high' as const } }
+  for (let cycle = 0; cycle < 10; cycle++) {
+    renderer.draw(low, pose, 0)
+    expect(renderer.stats()).toMatchObject({
+      sizeFallback: 'budget',
+      requestedWidth: 2560,
+      requestedHeight: 1440,
+      width: view.width,
+      height: view.height,
+      sampleCount: 1,
+      targetOverBudget: false,
+    })
+    expect(view.width).toBeLessThan(2560)
+    renderer.draw(high, pose, 0)
+    expect(renderer.stats()).toMatchObject({
+      sizeFallback: 'none',
+      width: 2560,
+      height: 1440,
+      sampleCount: 1,
+      aaFallback: 'budget',
+      targetOverBudget: false,
+    })
+    expect(view).toMatchObject({ width: 2560, height: 1440 })
+  }
+  renderer.dispose()
+  expect(renderer.stats().targetBytes).toBe(0)
 })
 
 test('bounds the backing buffer, skips redundant resizes and reuses the empty scene', async () => {
   const view = canvas()
   const renderer = await createRenderer(view)
+  expect(renderer.stats().maxTextureSize).toBe(0)
   expect(WebGPURenderer).toHaveBeenCalledWith(
     expect.objectContaining({ canvas: view, logarithmicDepthBuffer: true }),
   )

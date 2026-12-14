@@ -1,0 +1,288 @@
+import { expect, it } from 'vitest'
+import type { Flight, GravitySource, Progression, Trajectory } from '../core/contracts'
+import { describe, propagate } from '../physics'
+import { solarSystem } from '../universe'
+import { createProgression } from './index'
+
+const sol = solarSystem()
+const vec = (x = 0, y = 0, z = 0) => ({ x, y, z })
+function source(id: string, soi: number, parent: GravitySource | null, x: number): GravitySource {
+  const body = sol.bodies.find((b) => b.id === id)!
+  const frame = { id, parent: parent?.frame ?? null, position: vec(x), velocity: vec() }
+  return { body, frame, soi }
+}
+const earth = source('earth', 925e6, null, 0)
+const moon = source('moon', 66e6, earth, 384e6)
+
+function circular(primary = earth, altitude = 400_000) {
+  const { id, radius, mu } = primary.body
+  const r = radius + altitude
+  const speed = Math.sqrt(mu / r)
+  return {
+    time: 100,
+    warp: 1,
+    paused: false,
+    rails: false,
+    ship: {
+      position: vec(r),
+      velocity: vec(0, 0, -speed),
+      attitude: { ...vec(), w: 1 },
+      angularVelocity: vec(),
+      hold: 'manual',
+      frameId: id,
+      landed: false,
+      dryMass: 6000,
+      fuel: 18000,
+      heat: 0,
+      integrity: 1,
+      deltaV: 6100,
+    },
+    controls: { throttle: 0, pitch: 0, yaw: 0, roll: 0, strafe: 0, lift: 0, surge: 0 },
+    primary,
+    target: primary,
+    sources: [earth, moon],
+    orbit: {
+      periapsis: r,
+      apoapsis: r,
+      energy: -mu / (2 * r),
+      period: (2 * Math.PI * r) / speed,
+      eccentricity: 0,
+    },
+    altitude,
+    density: 0,
+    trajectory: null,
+    nodes: [],
+  } satisfies Flight
+}
+
+function predict(f: Flight, end = f.primary, distance?: number): Trajectory {
+  const { time, ship } = f
+  const point = { position: ship.position, velocity: ship.velocity }
+  return {
+    points: [
+      { ...point, time, frameId: ship.frameId },
+      { ...point, time: time + 1000, frameId: end.body.id },
+    ],
+    closest: distance === undefined ? null : { time: time + 900, distance },
+  }
+}
+
+function passage(primary: GravitySource, outbound = false) {
+  const f = circular(primary)
+  const r = f.ship.position.x
+  const q = r - 100_000
+  const energy = 1e6
+  const v = (Math.sqrt(2 * (energy + primary.body.mu / q)) * q) / r
+  const radial = Math.sqrt(2 * (energy + primary.body.mu / r) - v * v)
+  f.ship.velocity = vec(outbound ? radial : -radial, 0, -v)
+  const eccentricity = 1 + (2 * energy * q) / primary.body.mu
+  return { ...f, orbit: { periapsis: q, apoapsis: null, period: null, energy, eccentricity } }
+}
+
+function hint(p: Progression, f: Flight) {
+  p.advance(f, 0)
+  expect(p.journal.objective.length).toBeLessThanOrEqual(42)
+  return p.journal.objective
+}
+
+function scan(p: Progression, f: Flight) {
+  expect(p.act({ type: 'scan' }, f).accepted).toBe(true)
+  p.advance(f, 4)
+}
+
+function departure() {
+  const p = createProgression('sol', 5)
+  const f = circular()
+  scan(p, f)
+  expect(p.act({ type: 'collect' }, f).accepted).toBe(true)
+  expect(p.journal.objective).toBe('Target the Moon')
+  return p
+}
+
+it.each([
+  { primary: earth, expected: 'Track range to the Moon' },
+  { primary: moon, expected: 'Lunar orbit · Scan the Moon' },
+])(
+  'keeps guidance stable over a full circular orbit of $primary.body.name',
+  ({ primary, expected }) => {
+    const p = departure()
+    const f = { ...circular(primary), target: moon }
+    const { period, periapsis } = f.orbit
+    const elements = {
+      epoch: f.time,
+      periapsis,
+      eccentricity: 0,
+      inclination: 0,
+      ascendingNode: 0,
+      argumentOfPeriapsis: 0,
+      meanAnomaly: 0,
+    }
+    // Recompute osculating elements at every phase, including the closing point.
+    const intervals = 8192
+    let unexpected = 0
+    for (let i = 0; i <= intervals; i++) {
+      f.time = elements.epoch + (i * period) / intervals
+      propagate(elements, primary.body.mu, f.time, f.ship)
+      describe(f.ship, primary.body.mu, f.orbit)
+      p.advance(f, 0)
+      if (p.journal.objective !== expected) unexpected++
+    }
+    expect(unexpected).toBe(0)
+  },
+)
+
+it('allows at most one millimetre of apsis inversion even when both radii fit the position', () => {
+  const p = departure()
+  const f = circular(moon)
+  const r = f.ship.position.x
+  f.orbit.apoapsis = r - 0.001
+  expect(hint(p, f)).toBe('Lunar orbit · Scan the Moon')
+  f.orbit.periapsis = r + 0.0005
+  expect(hint(p, f)).toBe('Check orbit telemetry')
+})
+
+it('starts with the selected world and recovers from wrong targets, failed and interrupted scans', () => {
+  const p = createProgression('sol', 5)
+  const f = circular()
+  expect(hint(p, { ...f, target: null })).toBe('Target Earth')
+  expect(p.act({ type: 'scan' }, { ...f, target: moon }).accepted).toBe(false)
+  expect(p.journal.objective).toBe('Target Earth')
+  expect(hint(p, f)).toBe('Scan Earth')
+  p.act({ type: 'scan' }, f)
+  p.advance(f, 1)
+  expect(p.journal.objective).toContain('in range')
+  expect(hint(p, circular(earth, 1_000_001))).toContain('range')
+  expect(p.scanProgress).toBe(0)
+  p.act({ type: 'scan' }, f)
+  p.advance({ ...f, paused: true }, 4)
+  expect(p.journal.objective).toBe('Scan Earth')
+  expect(p.journal.data).toBe(0)
+  scan(p, f)
+  const restored = createProgression('sol', 5, p.journal)
+  expect(hint(restored, f)).toBe('Collect Earth dust')
+  expect(restored.journal.data).toBe(4)
+  expect(restored.act({ type: 'scan' }, f).accepted).toBe(false)
+})
+
+it('previews only with a current forecast and gives time and budget checks without firing a node', () => {
+  const p = departure()
+  const f = { ...circular(), target: moon }
+  const node = { time: 300, prograde: 3100, normal: 0, radial: 0 }
+  const planned = { ...f, nodes: [node] }
+  const path = predict(f)
+  const idle = hint(p, planned)
+  expect(idle).toContain('range to the Moon')
+  expect(hint(p, { ...planned, trajectory: { ...path, points: [] } })).toBe(idle)
+  expect(hint(p, { ...planned, time: 1200, trajectory: path })).toBe(idle)
+  expect(hint(p, { ...f, trajectory: path })).toContain('raise apoapsis')
+  const flight = { ...planned, trajectory: path }
+  const before = structuredClone(flight)
+  expect(hint(p, flight)).toContain('time')
+  expect(flight).toEqual(before)
+  flight.time = 250
+  expect(hint(p, { ...flight, warp: 100 })).toContain('1×')
+  expect(hint(p, flight)).toContain('prograde')
+  node.prograde = -400
+  expect(hint(p, flight)).toContain('retrograde')
+  node.normal = 100
+  expect(hint(p, flight)).toContain('direction')
+  node.radial = 6200
+  expect(hint(p, flight)).toContain('delta-v')
+  flight.time = 301
+  expect(hint(p, flight)).toContain('expired')
+  expect(p.journal.sampled).toEqual(['earth'])
+})
+
+it('compares actual thrust with velocity even when hold disagrees, and prioritizes impact risk', () => {
+  const p = departure()
+  const f = { ...circular(), target: moon }
+  f.controls.throttle = 1
+  const ship = { ...f.ship, hold: 'retrograde' as const }
+  expect(hint(p, { ...f, ship })).toContain('Prograde')
+  f.ship.attitude = { ...vec(0, 1), w: 0 }
+  expect(hint(p, f)).toContain('Retrograde')
+  f.ship.attitude = { ...vec(0, Math.SQRT1_2), w: Math.SQRT1_2 }
+  expect(hint(p, f)).toContain('direction')
+  f.orbit.periapsis = earth.body.radius
+  expect(hint(p, f)).toContain('Impact')
+  f.orbit.periapsis += 100
+  expect(hint(p, f)).toContain('Air entry')
+  expect(hint(p, { ...f, altitude: 0 })).toContain('surface')
+})
+
+it('withholds manoeuvre guidance on broken telemetry and ignores a stale path after load', () => {
+  const p = departure()
+  const f = { ...circular(), target: moon }
+  const planned = { ...f, trajectory: predict(f) }
+  expect(hint(p, planned)).toContain('prograde')
+  const resumed = createProgression('sol', 5, p.journal)
+  expect(resumed.journal.objective).not.toContain('prograde')
+  expect(hint(resumed, { ...planned, time: NaN })).toContain('telemetry')
+  expect(hint(resumed, { ...planned, ship: { ...f.ship, velocity: vec() } })).toContain('telemetry')
+  expect(hint(resumed, { ...planned, trajectory: predict(circular(moon)) })).toContain('range')
+  f.orbit.apoapsis = f.orbit.periapsis - 1
+  expect(hint(resumed, planned)).toContain('telemetry')
+  expect(resumed.journal.sampled).toEqual(['earth'])
+})
+
+it('distinguishes a predicted encounter, escape, lunar capture, sampling and a bound return', () => {
+  const p = departure()
+  const f = { ...circular(), target: moon }
+  const r = moon.body.radius
+  expect(hint(p, { ...f, trajectory: predict(f, moon, r) })).toContain('Impact')
+  expect(hint(p, { ...f, trajectory: predict(f, moon, r + 400_000) })).toContain('Coast')
+  const flyby = passage(moon)
+  expect(hint(p, flyby)).toContain('Unbound')
+  const forecast = { ...flyby, trajectory: predict(flyby) }
+  expect(hint(p, forecast)).toContain('Preview retrograde')
+  expect(hint(p, { ...forecast, ship: { ...flyby.ship, fuel: 0 } })).toContain('fuel')
+  const leaving = passage(moon, true)
+  leaving.orbit.periapsis = r - 1
+  expect(hint(p, leaving)).toContain('Outbound')
+  const captured = circular(moon)
+  expect(hint(p, { ...captured, orbit: { ...captured.orbit, apoapsis: moon.soi } })).toContain(
+    'apoapsis',
+  )
+  expect(hint(p, captured)).toContain('Lunar orbit')
+  scan(p, captured)
+  expect(p.journal.objective).toBe('Collect Moon dust')
+  expect(p.act({ type: 'collect' }, captured).accepted).toBe(true)
+  expect(p.journal.objective).toBe('Target Earth')
+  const returning = createProgression('sol', 5, p.journal)
+  expect(hint(returning, { ...captured, target: earth })).toContain('return')
+  const low = predict(captured, earth, earth.body.radius + 500)
+  expect(hint(returning, { ...captured, target: earth, trajectory: low })).toContain('Air entry')
+  expect(hint(returning, passage(earth))).toContain('Unbound')
+  expect(hint(returning, circular(earth, 1000))).toContain('atmosphere')
+  const done = hint(returning, circular())
+  expect(done).toContain('complete')
+  const restored = createProgression('sol', 5, returning.journal)
+  expect(hint(restored, captured)).toBe(done)
+  expect(restored.act({ type: 'collect' }, captured).accepted).toBe(false)
+  expect(restored.journal).toMatchObject({ data: 10, resources: 4, sampled: ['earth', 'moon'] })
+})
+
+it('honours scanner range, distinguishes dust range and keeps a flyby scan on reload', () => {
+  const p = departure()
+  const f = circular(moon, 1_500_000)
+  expect(p.act({ type: 'scan' }, f).accepted).toBe(false)
+  expect(p.act({ type: 'upgrade', item: 'scanner' }, f).accepted).toBe(true)
+  expect(p.journal.objective).toContain('Scan the Moon')
+  scan(p, passage(moon))
+  const restored = createProgression('sol', 5, p.journal)
+  expect(hint(restored, f)).toContain('500 km')
+  f.orbit.periapsis = moon.body.radius + 500_000
+  expect(hint(restored, f)).toContain('Watch for dust')
+  expect(hint(restored, circular(moon, 500_000))).toBe('Collect Moon dust')
+  expect(restored.journal.data).toBe(8)
+})
+
+it('keeps seeded and sandbox goals separate and avoids rewriting stable tick state', () => {
+  const f = circular()
+  expect(hint(createProgression('unknown', 5), f)).toBe('Scan your starting world')
+  expect(hint(createProgression('sandbox', 5), f)).toContain('Sandbox')
+  const p = departure()
+  Object.freeze(p.journal)
+  for (let i = 0; i < 100; i++) p.advance(f, 1 / 60)
+  expect(p.journal.objective).toBe('Target the Moon')
+})

@@ -145,7 +145,7 @@ export function sample(h: number) {
       sampled: [],
     },
     panel: 'flight',
-    view: 'photo',
+    view: 'cockpit',
     scanProgress: 0,
     message: '',
     debug: null,

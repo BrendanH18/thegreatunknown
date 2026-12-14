@@ -1,43 +1,10 @@
 // Node 24 --expose-gc --trace-gc. Pass the W3 index.ts path if staged separately.
 import console from 'node:console'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import process from 'node:process'
-import { pathToFileURL } from 'node:url'
-import { build } from 'vite'
+import { load } from './load.probe.mjs'
 
-// Bundle the two entry points independently of the application and its renderer.
-const outDir = mkdtempSync(join(tmpdir(), 'w4-probe-'))
-async function load() {
-  try {
-    await build({
-      configFile: false,
-      publicDir: false,
-      build: {
-        outDir,
-        emptyOutDir: false,
-        minify: false,
-        lib: {
-          entry: {
-            physics: 'src/physics/ephemeris.ts',
-            sol: process.argv[2] ?? 'src/universe/index.ts',
-          },
-          formats: ['es'],
-          fileName: (_, name) => name + '.mjs',
-        },
-      },
-    })
-    const physics = await import(pathToFileURL(join(outDir, 'physics.mjs')))
-    const { solarSystem } = await import(pathToFileURL(join(outDir, 'sol.mjs')))
-    return { ...physics, system: solarSystem() }
-  } finally {
-    rmSync(outDir, { recursive: true, force: true })
-  }
-}
-
-const { createEphemeris, switchFrame, system } = await load()
+const { createEphemeris, switchFrame, system } = await load('src/physics/ephemeris.ts')
 const sim = createEphemeris(system)
 const view = createEphemeris(system)
 const earth = sim.frame('earth')

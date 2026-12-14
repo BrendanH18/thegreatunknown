@@ -10,6 +10,15 @@ source, license, modifications and attribution before distribution.
   and [Planetary Satellite Mean Elements](https://ssd.jpl.nasa.gov/sats/elem/).
   These describe the limits of fitted orbital elements.
 
+## Earth imagery
+
+Courtesy of NASA Earth Observatory. We adapted Reto Stöckli's 2004 July
+Blue Marble, Joshua Stevens's 2016 Black Marble from VIIRS data by Miguel
+Román and the 2002 MODIS cloud layer by Reto Stöckli and Robert Simmon.
+See the [Earth source credits, processing and usage terms](public/worlds/earth/CREDITS.md).
+Earth imagery is historical. The night atlas represents artificial lighting
+rather than real-time conditions. No NASA endorsement is implied.
+
 ## Software
 
 - [Three.js 0.187.0](https://github.com/mrdoob/three.js), [MIT](public/licenses/three.txt).
@@ -40,3 +49,13 @@ reflex motion. Eccentricity produces optical libration. Physical libration
 is frozen at epoch. Hyperion uses an illustrative 13-day roll in place of
 chaotic tumbling. Many temperatures, atmospheric cutoffs and colours are
 approximate.
+
+## Nearby stars
+
+[HYG 4.4](public/catalogue/README.md) by David Nash (Astronomy Nexus) and
+contributors. The 100 light-year subset was filtered, transformed into
+J2000 ecliptic coordinates, quantised and compressed by The Great Unknown.
+Source and adapted stellar data are available under
+[CC BY-SA 4.0](public/catalogue/LICENSE.txt). The application estimates
+mass and temperature where those quantities are unavailable. Keep the
+original credits and change record with further adaptations of the data.

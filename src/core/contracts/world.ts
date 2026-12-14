@@ -209,6 +209,7 @@ export interface Dynamics extends OrbitStepper {
 export interface StepResult {
   seconds: number
   frameId: string
+  /** True if this positive interval used analytic motion, even when an encounter ended it. */
   rails: boolean
   reason: 'normal' | 'approach' | 'thrust' | 'atmosphere' | 'surface'
 }

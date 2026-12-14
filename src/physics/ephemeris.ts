@@ -9,7 +9,7 @@ import type {
   State,
   Vec3,
 } from '../core/contracts'
-import { propagate } from './index'
+import { propagate } from './conics'
 
 function positive(value: number): boolean {
   return Number.isFinite(value) && value > 0
@@ -52,7 +52,7 @@ interface Track {
 }
 
 /**
- * W4 internal. Build one tree per consumer, initially stamped at J2000.
+ * Build one tree per consumer, initially stamped at J2000.
  * All positions are already in metres, including the fixed stellar offset.
  * Returned frames and their vectors are borrowed and updated in place.
  */

@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { gzipSync } from 'node:zlib'
-import { notices, readBuild } from './host-build.ts'
+import { mimeType, readBuild } from './host-build.ts'
 import { previewHeaders } from './server-policy.ts'
 
 const host =
@@ -54,9 +54,7 @@ export function createHost(root: string) {
     response.writeHead(200, {
       ...previewHeaders,
       'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-store',
-      'Content-Type':
-        notices.get(path) ??
-        (document ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8'),
+      'Content-Type': mimeType(document ? '/index.html' : path),
       'Content-Length': file[variant].length,
     })
     response.end(request.method === 'HEAD' ? undefined : file[variant])
@@ -64,5 +62,5 @@ export function createHost(root: string) {
 }
 
 if (import.meta.main) {
-  createHost('dist').listen(4173, '0.0.0.0', () => console.log('Serving M0 on port 4173'))
+  createHost('dist').listen(4173, '0.0.0.0', () => console.log('Serving release on port 4173'))
 }

@@ -60,6 +60,7 @@ it('samples frozen spinning thrust out of order, then accepts only the event int
   const c = { ...full }
   const trial = pilot.plan(ship, c, zero, 0, null)
   const a = { ...zero }
+  expect(trial.cutoffSeconds).toBeCloseTo((18000 * mainVe) / 240000, 11)
   trial.accelerationAt(0.5, a)
   expect(a.x).toBeCloseTo(-240000 / (24000 - 120000 / mainVe), 11)
   expect(a.z).toBeCloseTo(0, 11)
@@ -73,6 +74,7 @@ it('samples frozen spinning thrust out of order, then accepts only the event int
   const b = { ...zero }
   trial.accelerationAt(0, b)
   expect(b).toEqual(a)
+  expect(trial.cutoffSeconds).toBeCloseTo((18000 * mainVe) / 240000, 11)
   pilot.commit(ship, 0.25)
   expect(ship.attitude.y).toBeCloseTo(Math.sin(Math.PI / 8), 12)
   expect(ship.fuel).toBeCloseTo(18000 - 60000 / mainVe, 10)
@@ -117,6 +119,7 @@ it('cuts off all circuits together mid-tick and coasts at the attained body rate
   ship.fuel = flow * end
   const c = { ...full, strafe: 1, pitch: 1 }
   const trial = pilot.plan(ship, c, zero, 0, null)
+  expect(trial.cutoffSeconds).toBe(end)
   const a = { ...zero }
   trial.accelerationAt(end / 2, a)
   const mass = 6000 + (flow * end) / 2
@@ -132,6 +135,7 @@ it('cuts off all circuits together mid-tick and coasts at the attained body rate
   ship.hold = 'damp'
   const dry = pilot.plan(ship, full, zero, 0, null)
   expect(dry.active).toBe(false)
+  expect(dry.cutoffSeconds).toBe(0)
   dry.accelerationAt(0, a)
   expect(a).toEqual(zero)
   pilot.commit(ship, 1)
@@ -145,15 +149,89 @@ it('spends fuel on damping, stopping exactly or running out first', () => {
   ship.hold = 'damp'
   ship.angularVelocity.z = 0.5
   ship.fuel = 3000 / jetVe
-  expect(pilot.plan(ship, idle, zero, 0, null).active).toBe(true)
+  const short = pilot.plan(ship, idle, zero, 0, null)
+  expect(short.active).toBe(true)
+  expect(short.cutoffSeconds).toBe(1)
   pilot.commit(ship, 2)
   expect(ship.angularVelocity.z).toBe(0.25)
   expect(ship.fuel).toBe(0)
   ship.fuel = 100
-  pilot.plan(ship, full, zero, 0, null)
+  const continued = pilot.plan(ship, full, zero, 0, null)
+  // One second of damping, then only the main engine draws from the tank.
+  expect(continued.cutoffSeconds).toBeCloseTo(((100 - 3000 / jetVe) * mainVe) / 240000, 13)
   pilot.commit(ship, 1.5)
   expect(ship.angularVelocity).toEqual(zero)
   expect(ship.fuel).toBeCloseTo(100 - 360000 / mainVe - 3000 / jetVe, 10)
+})
+
+it('distinguishes a completed torque pulse from depletion and an idle coast', () => {
+  const ship = fixture()
+  const pilot = createPilot()
+  ship.hold = 'damp'
+  ship.angularVelocity.x = 0.25
+  const pulse = pilot.plan(ship, idle, zero, 0, null)
+  expect(pulse.active).toBe(true)
+  expect(pulse.cutoffSeconds).toBe(Infinity)
+  pilot.commit(ship, 2)
+  expect(pilot.stats().lastPoweredSeconds).toBe(1)
+  expect(ship.fuel).toBeCloseTo(18000 - 3000 / jetVe, 10)
+
+  const coast = pilot.plan(ship, idle, zero, 0, null)
+  expect(coast.active).toBe(false)
+  expect(coast.cutoffSeconds).toBe(Infinity)
+  const a = { x: 1, y: 2, z: 3 }
+  coast.accelerationAt(1, a)
+  expect(a).toEqual(zero)
+  pilot.commit(ship, tick)
+  expect(pilot.stats().lastFuelKg).toBe(0)
+})
+
+it('delivers exactly the remaining main delta-v after an interrupted final burn', () => {
+  const ship = fixture()
+  const pilot = createPilot()
+  ship.fuel = 0.6
+  const available = mainVe * Math.log1p(ship.fuel / ship.dryMass)
+  const flow = 240000 / mainVe
+  const a = { ...zero }
+  let delivered = 0
+
+  // Accept a short event interval, then a full tick spanning the remaining burn.
+  for (const seconds of [tick / 4, tick]) {
+    const before = structuredClone(ship)
+    const trial = pilot.plan(ship, full, zero, 0, null)
+    expect(trial.active).toBe(true)
+    const cutoff = trial.cutoffSeconds
+    if (cutoff === undefined) throw new Error('Missing depletion time')
+    expect(cutoff).toBeCloseTo(before.fuel / flow, 15)
+    trial.accelerationAt(cutoff, a)
+    expect(a).toEqual(zero)
+    trial.accelerationAt(cutoff + tick, a)
+    expect(a).toEqual(zero)
+
+    // Two-point Gauss quadrature samples strictly inside the powered interval.
+    const half = Math.min(seconds, cutoff) / 2
+    for (const sign of [-1, 1]) {
+      trial.accelerationAt(half * (1 + sign / Math.sqrt(3)), a)
+      delivered -= half * a.z
+    }
+    expect(trial.cutoffSeconds).toBe(cutoff)
+    expect(ship).toEqual(before)
+    pilot.commit(ship, seconds)
+    expect(ship.fuel).toBeCloseTo(Math.max(0, before.fuel - seconds * flow), 14)
+    expect(pilot.stats().lastPoweredSeconds).toBe(2 * half)
+  }
+  expect(delivered).toBeCloseTo(available, 13)
+  expect(ship.fuel).toBe(0)
+  expect(ship.deltaV).toBe(0)
+
+  const dry = pilot.plan(ship, full, zero, 0, null)
+  expect(dry.active).toBe(false)
+  expect(dry.cutoffSeconds).toBe(0)
+  dry.accelerationAt(tick, a)
+  expect(a).toEqual(zero)
+  pilot.commit(ship, tick)
+  expect(pilot.stats().lastFuelKg).toBe(0)
+  expect(pilot.stats().lastPoweredSeconds).toBe(0)
 })
 
 it.each(['prograde', 'retrograde', 'target'] as const)(
