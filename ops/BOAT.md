@@ -44,10 +44,9 @@ In a new sandbox lacking Socket Firewall, first use `npm install -g sfw`.
 Run `sfw pnpm install --frozen-lockfile` inside Boat. Wrap other package
 fetches at the point of execution. A firewall failure stops that install.
 
-The Pi reviewer uses Claude Code. The local CLI equivalent of the Fable
-session configuration is `claude --model claude-fable-5-2 --effort high
---print`. The T3 Claude provider uses the same model ID and effort. Reviewers
-read the isolated checkout and run commands only in their review fork.
+The Pi reviewer uses Claude Code. Select the model and effort specified
+in [AGENTS.md](../AGENTS.md) for each new review. Reviewers read the
+isolated checkout and run project commands only in their review fork.
 
 ## Base recipe
 

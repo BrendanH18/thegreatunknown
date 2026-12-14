@@ -10,6 +10,12 @@ settings or store knowledge in agent memory.
 * Run agents and Claude Code on pi5 only. The Pi is for editing files, Git,
   orchestration and system status. Check memory and load with `free -h` and
   `uptime`. Pause low-priority work for active swapping or sustained load > 4.
+* For the remainder of the game build run that began on 13 December 2026,
+  use Claude Opus 5.5 at high effort for all independent reviews, rechecks
+  and milestone sign-offs. In T3 select `claudeAgent` with model
+  `claude-opus-5-5` and `effort=high`. This overrides earlier Fable
+  assignments for unfinished reviews. Completed verdicts stand. The default
+  for other runs remains Claude Fable 5.2 (`claude-fable-5-2`) at high effort.
 * Except for the GPU work below, every project command runs on Boat, including
   installs, linters, builds, tests, servers, browsers, profiling, data generation
   and CI. Use ops/BOAT.md and ops/SANDBOXES.md. Start each fork with an
@@ -25,8 +31,8 @@ settings or store knowledge in agent memory.
   after retrieving results. Keep CI, builds and hosting on Boat.
 * No Mac installs without explicit approval of the exact command and reason.
   Only the owner may open the hosted browser self-test on the Mac. Use Codex gpt-6.3-astra for
-  computer use, choosing effort for the task. Supply screenshots for Fable's
-  independent visual assessment.
+  computer use, choosing effort for the task. Supply screenshots to the
+  independent reviewer for visual assessment.
 * Prefix every dependency install, sync, fetch, update, restore or on-demand
   download with `sfw` inside the sandbox, scripts and CI included. Only in a
   fresh Boat VM without it bootstrap via `npm install -g sfw`. Stop and report

@@ -34,9 +34,10 @@ small review units, generally under 800 lines excluding generated locks
 and data. Use isolated Boat forks and keep main-only integration separate.
 Snapshot integration before risky changes.
 
-Every candidate including configuration and lead changes goes through
-Claude Code, claude-fable-5-2 high. Review the whole diff, inspect visuals,
-run meaningful checks and record the verdict. Address requests with the
+Every candidate, including configuration and lead changes, requires
+independent Claude Code review. Use the model and effort specified in
+[AGENTS.md](AGENTS.md). Review the whole diff, inspect visuals, run
+meaningful checks and record the verdict. Address requests with the
 original owner and re-review the entire revised candidate. Rethink and
 document after three failed attempts. Dispute once with evidence. Only an
 explicit APPROVE qualifies for main. Integrate unchanged approved trees and
@@ -87,7 +88,7 @@ each milestone. Keep reviews/QUEUE.md and reviews/LOG.md current.
   payload ≤15 MB and first interactive frame ≤6 s on a fast connection.
   No >50 ms terrain boundary hitch or sustained heap growth over ten minutes.
   Require native macOS, iOS and iPadOS Safari plus Chrome, Firefox and Edge,
-  fallback behavior, final Fable approval, hosted build, controls and credits.
+  fallback behavior, final independent approval, hosted build, controls and credits.
 
 At each milestone update PROGRESS.md with the SHA, preview, 3–5 screenshots,
 perf, verdicts, gaps and next actions. Record any hour-long block immediately.

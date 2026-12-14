@@ -1,5 +1,12 @@
 # Decision record
 
+## 2026-12-14 · Reviewer for the rest of this run
+
+The owner switched the independent reviewer from Fable 5.2 to Opus 5.5
+at high effort for the remainder of the current build run. See
+[AGENTS.md](AGENTS.md). Preserve findings and test evidence from interrupted
+reviews. Each unfinished candidate still needs an independent verdict.
+
 ## 2026-12-13 · Bootstrap
 
 - The existing private BrendanH18/thegreatunknown repo was empty. The Pi
