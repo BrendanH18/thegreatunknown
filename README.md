@@ -64,3 +64,10 @@ See [build status](PROGRESS.md), [credits](CREDITS.md) and the
 [engineering plan](PLAN.md). The [Boat guide](ops/BOAT.md) covers the
 isolated development environment. For optional device measurements open
 `?selftest` on the hosted site. Exporting saves results locally.
+
+## License
+
+Original project code is licensed under the [MIT License](LICENSE). Third-party
+dependencies, planetary imagery, and stellar catalogue data (including HYG 4.4
+under CC BY-SA 4.0) remain under their respective licenses and terms as
+documented in [CREDITS.md](CREDITS.md).

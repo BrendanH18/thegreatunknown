@@ -1,0 +1,36 @@
+name: Bug report
+description: Report a rendering, physics, flight, or UI issue
+labels: ['bug']
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start a flight in Earth orbit
+        2. Press M to open the orbit planner
+        3. ...
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Browser, OS, and GPU
+      placeholder: 'e.g. Safari 19 / macOS 26 / Apple M3 Pro (WebGPU)'
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Screenshots, console errors, or backtick overlay stats
+      description: Optional screenshots, console logs, or diagnostics from the backtick (`) overlay.
