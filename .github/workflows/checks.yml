@@ -19,11 +19,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Prepare Socket Firewall
+        timeout-minutes: 3
         run: |
           if ! command -v sfw >/dev/null; then
             npm install -g sfw
           fi
-          sfw --version
+          node tools/ci/firewall/check.mjs
       - name: Prepare pinned Node and pnpm
         run: |
           sfw npm install --prefix "$RUNNER_TEMP/qa" --ignore-scripts --no-audit --no-fund node-linux-x64@24.22.1 pnpm@10.34.5
