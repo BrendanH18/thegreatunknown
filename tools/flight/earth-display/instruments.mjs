@@ -32,7 +32,7 @@ const advice = {
   braking: ['Braking', 'Shedding speed under power.'],
   fall: ['Free fall', 'Stand by for approach guidance.'],
   approach: ['Arm approach', 'Flight held. Engage guidance for powered descent.'],
-  armed: ['Approach armed', 'Guidance takes over at 8 km.'],
+  armed: ['Approach armed', 'Guidance is taking over the descent.'],
   tracking: ['Powered approach', 'Guidance is steadying your descent.'],
   offer: ['Approach stable', 'Descend to 54 m, climb away or wait under power.'],
   deferred: ['Still descending', 'Choose Descend or Climb before 830 m.'],

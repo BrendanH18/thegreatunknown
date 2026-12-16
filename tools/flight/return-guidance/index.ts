@@ -57,7 +57,7 @@ const advice: Record<Phase, string> = {
   aim: 'Acquiring retrograde for the main brake',
   braking: 'Retrograde burn to 9000 kg fuel',
   fall: 'Choose approach before 6.5 km. Steering begins at 8 km or on late selection.',
-  armed: 'Approach armed · Waiting for 8 km',
+  armed: 'Approach armed · Engaging descent guidance',
   tracking: 'Powered descent · Stabilizing the approach',
   airborne: 'Flight paused after 10 s of stable descent',
   aborted: 'Flight stopped by pilot · No contact',

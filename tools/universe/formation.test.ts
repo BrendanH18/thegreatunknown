@@ -101,6 +101,21 @@ const near = (v: number, ref: number, tolerance = 1e-12) =>
   assert(Math.abs(v / ref - 1) < tolerance)
 const angle = (x: number) => x >= 0 && x < turn
 
+test('only the flexed inner moon has lava, without changing its parent or solar budget', () => {
+  const a = formSystem(solar, createRandom(1))
+  const molten = a.system.bodies.filter((b) => b.kind === 'lava')
+  expect(molten.map((b) => b.id)).toEqual([solar.id + '/disk/p0/m0'])
+  const moon = molten[0]!
+  const parent = a.system.bodies.find((b) => b.id === moon.parentId)!
+  expect(parent.kind).toBe('rocky')
+  const forcing =
+    moon.orbit!.eccentricity * (parent.mass / moon.mass) * (moon.radius / axis(moon)) ** 3
+  expect(forcing).toBeGreaterThanOrEqual(1e-5)
+  expect(moon.temperature).toBe(parent.temperature)
+  expect(moon.features).toContain('Tidal activity inferred from orbit')
+  expect(formSystem(solar, createRandom(1))).toEqual(a)
+})
+
 // Independent fractional powers and SI reconstruction, including every earlier sibling.
 function inspect(result: ReturnType<typeof formSystem>) {
   const {

@@ -1,4 +1,4 @@
-/* global __CONTACT__,document,window,performance,requestAnimationFrame,cancelAnimationFrame,AbortController,structuredClone */
+/* global __CONTACT__,console,document,window,performance,requestAnimationFrame,cancelAnimationFrame,AbortController,structuredClone */
 import { advancing, choices, createMission, phase } from '../pilot-release/mission'
 import { opener } from '../earth-pilot/open'
 import { receive } from '../orbital-descent/receiver.mjs'
@@ -345,6 +345,7 @@ export function mountReturn() {
       end()
       flight = view = wake = scene = audio = cockpit = undefined
       deck.hidden = false
+      if (failure) console.info('Earth Return interrupted', String(failure))
       panel.finish(failure, completed)
     })
 }
