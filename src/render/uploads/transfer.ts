@@ -3,6 +3,7 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   RedFormat,
+  RepeatWrapping,
   RGBAFormat,
   REVISION,
   SRGBColorSpace,
@@ -151,7 +152,7 @@ function retire(batch?: Batch) {
 
 /** Borrow immutable packed chains until cancellation or promotion. One
  * ledger across all slots. The owner begins each frame before pumping. */
-export function transfers(renderer: WebGPURenderer, ledger: Ledger) {
+export function transfers(renderer: WebGPURenderer, ledger: Ledger, earth?: { lost(): void }) {
   const { write, max, device, gl } = driver(renderer)
   const active = new Map<string, Batch>()
   const pending = new Map<string, Job>()
@@ -161,6 +162,7 @@ export function transfers(renderer: WebGPURenderer, ledger: Ledger) {
   function cancel(slot: string) {
     const job = pending.get(slot)
     pending.delete(slot)
+    if (job) job.sources.length = 0
     retire(job)
   }
   function release(slot: string) {
@@ -172,10 +174,15 @@ export function transfers(renderer: WebGPURenderer, ledger: Ledger) {
     disposed = true
     for (const slot of pending.keys()) cancel(slot)
     for (const slot of active.keys()) release(slot)
-    gl?.canvas.removeEventListener('webglcontextlost', dispose)
+    gl?.canvas.removeEventListener('webglcontextlost', lost)
   }
-  gl?.canvas.addEventListener('webglcontextlost', dispose)
-  void device?.lost.then(dispose)
+  function lost() {
+    if (disposed) return
+    earth?.lost()
+    dispose()
+  }
+  gl?.canvas.addEventListener('webglcontextlost', lost)
+  void device?.lost.then(lost)
 
   function request(slot: string, inputs: readonly Source[], visible = true) {
     if (disposed) throw new Error('Disposed')
@@ -202,6 +209,10 @@ export function transfers(renderer: WebGPURenderer, ledger: Ledger) {
           source.format === 'r8' ? RedFormat : RGBAFormat,
         )
         job.maps.push(map)
+        if (earth) {
+          map.wrapS = RepeatWrapping
+          map.anisotropy = width === 8192 ? 4 : 1
+        }
         if (source.format === 'srgb') map.colorSpace = SRGBColorSpace
         map.magFilter = LinearFilter
         map.minFilter = LinearMipmapLinearFilter
@@ -224,16 +235,18 @@ export function transfers(renderer: WebGPURenderer, ledger: Ledger) {
     }
   }
 
-  async function flush() {
+  function pendingSlot() {
+    for (const [name, candidate] of pending) {
+      if (candidate.visible) return name
+    }
+    return pending.keys().next().value
+  }
+
+  async function flush(allowance = Infinity) {
     if (busy || disposed || !pending.size) return
     const { frame, frameUpload, preset } = ledger.stats()
     if (frame < 0 || frameUpload >= limits[preset].upload) return
-    let slot = pending.keys().next().value!
-    for (const [name, candidate] of pending) {
-      if (!candidate.visible) continue
-      slot = name
-      break
-    }
+    const slot = pendingSlot()!
     const job = pending.get(slot)!
     busy = true
     try {
@@ -243,7 +256,7 @@ export function transfers(renderer: WebGPURenderer, ledger: Ledger) {
       device?.pushErrorScope('validation')
       let error: GPUError | null | undefined
       try {
-        submit(job, limits[preset].upload - frameUpload)
+        submit(job, Math.min(allowance, limits[preset].upload - frameUpload))
       } finally {
         if (device) {
           const errors = await Promise.all([
@@ -261,7 +274,8 @@ export function transfers(renderer: WebGPURenderer, ledger: Ledger) {
       retire(active.get(slot))
       active.set(slot, { ticket: job.ticket, maps: job.maps })
     } catch (error) {
-      if (pending.get(slot) === job) cancel(slot)
+      if (pending.get(slot) !== job) return
+      cancel(slot)
       throw error
     } finally {
       busy = false
@@ -273,6 +287,7 @@ export function transfers(renderer: WebGPURenderer, ledger: Ledger) {
     release,
     dispose,
     flush,
+    pendingSlot,
     get: (slot: string): readonly DataTexture[] | undefined => active.get(slot)?.maps,
     stats: () => ({
       busy,

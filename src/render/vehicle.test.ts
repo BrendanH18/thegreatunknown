@@ -2,6 +2,7 @@ import {
   DirectionalLight,
   HemisphereLight,
   InstancedMesh,
+  Matrix4,
   Mesh,
   Quaternion,
   Scene,
@@ -9,11 +10,12 @@ import {
 } from 'three/webgpu'
 import { expect, test, vi } from 'vitest'
 import { sample } from './precision/route'
+import { createSurfaceNight } from './surfaceNight'
 import { createVehicle } from './vehicle'
 
-function setup() {
+function setup(display?: Parameters<typeof createVehicle>[1]) {
   const scene = new Scene()
-  const craft = createVehicle(scene)
+  const craft = createVehicle(scene, display)
   const root = scene.getObjectByName('survey craft')!
   const { session, pose } = sample(400000)
   const { primary, ship } = session.flight
@@ -28,6 +30,88 @@ function setup() {
   const chase = { ...session, flight, view: 'chase' as const }
   return { scene, craft, root, chase, eye }
 }
+
+test('keeps the instrument per scene and the original optical materials and exhaust intact', () => {
+  const instrument = createSurfaceNight({
+    up: new Vector3(0, 0, 1),
+    east: new Vector3(1, 0, 0),
+    north: new Vector3(0, 1, 0),
+    radius: 1.7e6,
+    height: 39,
+  })
+  const { root, craft, chase, eye } = setup(instrument.vehicle)
+  const other = setup()
+  const surfaces = root.children.slice(0, 3) as Mesh[]
+  const optical = surfaces.map((mesh) => mesh.material)
+  const jets = root.children[3]!
+  const plume = (jets.children[0] as Mesh).material
+  const pads = root.getObjectByName('Pad centres') as InstancedMesh
+  const collars = root.getObjectByName('Pad locators') as InstancedMesh
+  const ticks = root.getObjectByName('Pad range ticks') as InstancedMesh
+  expect(other.root.getObjectByName(pads.name)).toBeUndefined()
+  expect(pads.visible).toBe(false)
+  expect(instrument.stats()).toEqual({ attached: true, active: false })
+  chase.flight.controls.throttle = 0.2
+  craft.update(chase, eye, 900)
+  const before = craft.stats()
+  instrument.set(true)
+  const hull = surfaces[0]!.material,
+    rods = surfaces[2]!.material
+  expect(hull).not.toBe(optical[0])
+  expect(surfaces[1]!.material).toBe(hull)
+  expect(rods).not.toBe(optical[2])
+  const resources = [
+    hull,
+    rods,
+    pads.geometry,
+    collars.geometry,
+    ticks.geometry,
+    ticks,
+    pads,
+    collars,
+    pads.material,
+    ...new Set(optical),
+  ]
+  const spies = resources.map((resource) => vi.spyOn(resource as { dispose(): void }, 'dispose'))
+  root.updateMatrixWorld()
+  for (const mesh of [pads, collars]) {
+    expect(mesh.visible).toBe(true)
+    expect(mesh.material).toMatchObject({ depthTest: true, depthWrite: true })
+    expect(mesh.count).toBe(4)
+    for (let i = 0; i < 4; i++) {
+      const m = new Matrix4()
+      mesh.getMatrixAt(i, m)
+      const point = new Vector3().setFromMatrixPosition(m).applyMatrix4(mesh.matrixWorld)
+      const expected = new Vector3(i & 2 ? 3 : -3, i & 1 ? 3 : -3, 7.75)
+        .applyQuaternion(chase.flight.ship.attitude)
+        .add(new Vector3(-6, 3, -46))
+      expect(point.distanceTo(expected)).toBeLessThan(1e-10)
+    }
+  }
+  for (let i = 0; i < 20; i++) {
+    instrument.set(false)
+    for (const [j, mesh] of surfaces.entries()) expect(mesh.material).toBe(optical[j])
+    expect(pads.visible || collars.visible || ticks.visible).toBe(false)
+    instrument.set(true)
+    expect(surfaces[0]!.material).toBe(hull)
+    expect(surfaces[2]!.material).toBe(rods)
+  }
+  craft.update(chase, eye, 900)
+  expect(craft.stats()).toEqual(before)
+  expect((jets.children[0] as Mesh).material).toBe(plume)
+  expect(jets.visible).toBe(true)
+  chase.flight.controls.throttle = 0
+  craft.update(chase, eye, 900)
+  expect(jets.visible).toBe(false)
+  craft.update({ ...chase, view: 'cockpit' }, eye, 900)
+  expect(root.visible).toBe(false)
+  craft.dispose()
+  expect(instrument.stats().attached).toBe(false)
+  instrument.set(true)
+  expect(pads.parent).toBeNull()
+  for (const spy of spies) expect(spy).toHaveBeenCalledOnce()
+  other.craft.dispose()
+})
 
 test('places a borrowed pose across parent changes and aims sunlight at the hull', () => {
   const { scene, craft, root, chase, eye } = setup()

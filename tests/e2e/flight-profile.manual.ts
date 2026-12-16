@@ -1,102 +1,69 @@
-import { execFileSync } from 'node:child_process'
-import { writeFile } from 'node:fs/promises'
-import { test, expect } from '@playwright/test'
-import { fly, launch } from '../../tools/perf/flight-route'
-import { download } from '../fixtures/device'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { interruptions } from '../../src/diagnostics/report'
+import { nativeReport, requireCompletion, size } from '../../tools/manual-evidence/checks'
+import { isolate, observe } from '../../tools/manual-evidence/observe'
+import { configureLab, fly } from '../../tools/perf/flight-route'
 
-test.use({ viewport: { width: 320, height: 480 }, serviceWorkers: 'block' })
+// Only this manual exercise uses Mesa and a running local sound sink.
+// The stock control uses identical checks, including mandatory completion.
+const stock = process.env.TGU_MANUAL_STOCK === '1'
+test.use({
+  viewport: size,
+  serviceWorkers: 'block',
+  actionTimeout: 10000,
+  launchOptions: async ({ launchOptions, browserName }, use) => {
+    if (stock || browserName !== 'chromium') return use(launchOptions)
+    await use({
+      ...launchOptions,
+      args: [
+        ...(launchOptions.args ?? []),
+        '--enable-gpu',
+        '--use-gl=angle',
+        '--use-angle=gl',
+        '--ignore-gpu-blocklist',
+      ],
+      env: { ...process.env, LIBGL_ALWAYS_SOFTWARE: '1' },
+    })
+  },
+})
 
-test('isolated manual flight, local round trip and teardown', async ({
+type Mark = (name: string) => Promise<void>
+
+test('isolation catches an extra export and a caught storage read', async ({
   page,
-  baseURL,
   browser,
-  viewport,
 }, info) => {
-  test.setTimeout(120000)
-  const violations: string[] = []
-  page.on('pageerror', (e) => violations.push(e.message))
-  await page.context().route('**/*', (route) => {
-    const request = route.request()
-    const url = new URL(request.url())
-    if (url.protocol === 'blob:') return route.continue()
-    if (
-      request.method() === 'GET' &&
-      url.origin === baseURL &&
-      (url.pathname + url.search === '/?selftest' ||
-        (!url.search &&
-          (url.pathname === '/horizon.svg' ||
-            /^\/(assets\/[\w-]+\.(js|css)|worlds\/earth\/[\w.-]+)$/.test(url.pathname))))
-    )
-      return route.continue()
-    violations.push(request.method() + ' ' + url.pathname)
-    return route.abort()
-  })
-  await page.context().routeWebSocket('**/*', (socket) => {
-    violations.push('socket')
-    return socket.close()
-  })
-  await page.addInitScript(() => {
-    function block(key: string) {
-      const denied = () => {
-        document.documentElement.dataset.forbidden = key
-        throw Error('Persistent storage forbidden')
-      }
-      return { get: denied, set: denied }
+  const guard = await isolate(page, info)
+  const lab = await configureLab(page, info.project.name, browser.version())
+  await lab.locator('form button').click()
+  await lab.locator('.abort').click()
+  await guard.download()
+  await guard.verify()
+  await Promise.all([page.waitForEvent('download'), lab.locator('.results a').click()])
+  await expect(guard.verify()).rejects.toThrow('unexpected download')
+  await page.evaluate(() => {
+    try {
+      void window.localStorage
+    } catch {
+      // A caller swallowing the exception must still fail isolation.
     }
-    for (const key of ['localStorage', 'sessionStorage', 'indexedDB', 'caches', 'cookieStore'])
-      Object.defineProperty(window, key, block(key))
-    Object.defineProperty(document, 'cookie', block('cookie'))
-    Object.defineProperty(navigator, 'storage', block('storage'))
   })
-  const lab = await launch(page, info.project.name, browser.version())
-  // Let launch paints settle before the first audio-unlocking gesture.
-  // The production collector includes all these frames and any stalls.
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        let remaining = 12
-        function paint() {
-          if (--remaining) requestAnimationFrame(paint)
-          else resolve()
-        }
-        requestAnimationFrame(paint)
-      }),
-  )
-  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-  // Software graphics can exceed one second during launch or first input.
-  // Exercise reset once for that outcome, retaining the failed observation.
-  const article = lab.locator('article')
-  if (!(await article.isVisible())) {
-    await expect(page.locator('.choose')).toHaveAttribute('value', 'earth')
-    await page.keyboard.press('f')
-    await expect(page.getByText('Collect', { exact: true }).or(article)).toBeVisible({
-      timeout: 15000,
-    })
-  }
-  if (await article.isVisible()) {
-    const interrupted = await download(page)
-    await writeFile(info.outputPath('interrupted.json'), interrupted)
-    expect(JSON.parse(interrupted.toString())).toMatchObject({
-      data: {
-        sha,
-        scenario: 'native',
-        interruption: 'frame',
-        manualConfirmed: false,
-        result: 'interrupted',
-      },
-      results: { workload: 'unknown' },
-    })
-    await lab.locator('.reset').click()
-    await lab.locator('form button').click()
-    await lab.locator('.launch').click()
-    await expect(lab.locator('.toggle')).toBeVisible({ timeout: 30000 })
-    await page.locator('#space').focus()
-    await page.keyboard.press('f')
-  }
-  const backend = await page.locator('#space').getAttribute('data-backend')
+  await expect(guard.verify()).rejects.toThrow('storage access: localStorage')
+})
+
+async function complete(page: Page, lab: Locator, mark: Mark) {
+  await mark('scan')
   await expect(page.locator('.choose')).toHaveAttribute('value', 'earth')
-  await expect(page.locator('.scan span')).toHaveText('Collect', { timeout: 15000 })
-  await fly(page)
+  await page.keyboard.press('f')
+  const collect = page.locator('.scan span').filter({ hasText: /^Collect$/ })
+  await expect(collect.or(lab.locator('.results article'))).toBeVisible({ timeout: 15000 })
+  if (await lab.locator('.results article').isVisible()) return false
+  await expect(collect).toBeVisible()
+  await expect(page.locator('.choose')).toHaveAttribute('value', 'earth')
+  await fly(page, mark)
+  await mark('settings')
   await page.keyboard.press(',')
   const settings = page.getByRole('dialog', { name: 'Settings' })
   await expect(settings.locator('[value=low]')).toBeChecked()
@@ -104,45 +71,164 @@ test('isolated manual flight, local round trip and teardown', async ({
   await expect(settings.locator('[name=subtitles]')).not.toBeChecked()
   await settings.getByText('Done').click()
   await expect(settings).toHaveCount(0)
+  await mark('checklist')
   await lab.locator('.toggle').click()
-  await expect(lab.locator('.confirm')).toBeDisabled()
-  for (const item of await lab.locator('.manual input').all()) await item.check()
+  const items = lab.locator('.manual input')
+  await expect(items).toHaveCount(4)
+  for (const item of await items.all()) {
+    await expect(lab.locator('.confirm')).toBeDisabled()
+    await item.check()
+  }
+  await mark('confirm')
   await lab.locator('.confirm').click()
-  await expect(lab.locator('article')).toContainText('GPU unknown')
-  await expect(page.locator('.tgu')).toHaveCount(0)
-  await expect(page.locator('#space')).toBeHidden()
-  await page.screenshot({ path: info.outputPath('manual.png') })
-  const buffer = await download(page)
-  const report = JSON.parse(buffer.toString())
-  expect(report).toMatchObject({
-    data: {
-      sha,
-      scenarioVersion: 1,
-      scenario: 'native',
-      manualConfirmed: true,
-      owner: { device: 'boat', os: 'linux', browser: info.project.name },
-      result: { ...viewport, backend, gpuP95: -1, gpuSamples: 0, issue: null },
-    },
-    results: { descriptive: true },
-  })
-  expect(report.data.result.simulationP95).toBeGreaterThanOrEqual(0)
-  expect(report.data.result.submissionP95).toBeGreaterThanOrEqual(0)
-  expect(report.data.result.longestMs).toBeGreaterThanOrEqual(report.data.result.intervalP95)
+  return true
+}
+
+async function reload(lab: Locator, buffer: Buffer, sha: string) {
   await lab.locator('summary').click()
   const file = { name: 'manual.json', mimeType: 'application/json', buffer }
-  await lab.locator('[type=file]').setInputFiles(file)
+  const input = lab.locator('[type=file]')
+  await input.setInputFiles(file)
   await expect(lab.locator('.checked p')).toHaveText(await lab.locator('.results p').innerText())
-  await lab.locator('[type=file]').setInputFiles({
-    ...file,
-    buffer: Buffer.from(buffer.toString().replace('"descriptive":true', '"descriptive":false')),
-  })
-  await expect(lab.locator('.checked')).toContainText('Invalid report')
-  await lab.locator('.reset').click()
-  await expect(lab.locator('.results a')).toHaveCount(0)
-  await lab.locator('form button').click()
-  await lab.locator('.abort').click()
-  await expect(lab.locator('article')).toContainText('Stopped by owner')
-  await expect(lab.locator('article')).toContainText('workload · unknown')
-  await expect(page.locator('html')).not.toHaveAttribute('data-forbidden', /.+/)
-  expect(violations).toEqual([])
+  const json = buffer.toString()
+  const altered = json.includes('"descriptive":true')
+    ? json.replace('"descriptive":true', '"descriptive":false')
+    : json.replace('"workload":"unknown"', '"workload":"pass"')
+  const foreign = json.replace(sha, (sha[0] === 'a' ? 'b' : 'a') + sha.slice(1))
+  for (const invalid of [altered, foreign]) {
+    expect(invalid).not.toBe(json)
+    await input.setInputFiles({ ...file, buffer: Buffer.from(invalid) })
+    await expect(lab.locator('.checked')).toContainText('Invalid report')
+    await input.setInputFiles(file)
+    await expect(lab.locator('.checked p')).toHaveText(await lab.locator('.results p').innerText())
+  }
+  await lab.locator('summary').click()
+}
+
+async function launch(page: Page, lab: Locator, mark: Mark) {
+  const article = lab.locator('.results article')
+  const launch = lab.locator('.launch')
+  await expect(launch.or(article)).toBeVisible({ timeout: 15000 })
+  if (await article.isVisible()) return null
+  await mark('launch')
+  await launch.click()
+  await expect(lab.locator('.toggle').or(article)).toBeVisible({ timeout: 30000 })
+  if (await article.isVisible()) return null
+  const backend = await page.locator('#space').getAttribute('data-backend')
+  await page.locator('#space').focus()
+  await mark('opening frames')
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let remaining = 12
+        requestAnimationFrame(function paint() {
+          if (--remaining) requestAnimationFrame(paint)
+          else resolve()
+        })
+      }),
+  )
+  return backend
+}
+
+test('isolated manual flight, interruption, local round trip and teardown', async ({
+  page,
+  browser,
+  browserName,
+}, info) => {
+  test.setTimeout(120000)
+  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+  const version = browser.version()
+  const guard = await isolate(page, info)
+  const lab = await configureLab(page, info.project.name, version)
+  await expect(page.locator('html')).toHaveAttribute('data-build', sha)
+  const article = lab.locator('.results article')
+
+  async function exercise(name: 'gap' | 'flight' | 'owner') {
+    const trace = await observe(page, info, sha, name)
+    let backend: string | null = null
+    let confirmed = false
+    let inputError: unknown
+    try {
+      await lab.locator('form button').click()
+      if (name === 'owner') {
+        await trace.mark('owner')
+        await lab.locator('.abort').click()
+      } else {
+        backend = await launch(page, lab, trace.mark)
+        if (!(await article.isVisible())) {
+          if (name === 'gap') {
+            // A real main-thread stall in the interruption control only.
+            await trace.mark('deliberate stall')
+            await page.evaluate(() => {
+              const until = performance.now() + 1150
+              while (performance.now() < until) {
+                /* occupy this task */
+              }
+            })
+          } else confirmed = await complete(page, lab, trace.mark)
+        }
+      }
+      await expect(article).toBeVisible()
+    } catch (error) {
+      // A late interruption can retire any control. Keep its report too.
+      if (!(await article.isVisible())) throw error
+      inputError = error
+    } finally {
+      await trace.save()
+    }
+    const buffer = await guard.download()
+    await page.screenshot({ path: info.outputPath(name + '.png') })
+    const data = nativeReport(buffer.toString(), {
+      sha,
+      browser: info.project.name,
+      version,
+      backend,
+    })
+    console.log(name, stock ? 'stock' : 'prepared', data.interruption ?? data.result)
+    if (data.interruption) {
+      await expect(article).toContainText(interruptions[data.interruption])
+      await expect(article).toContainText('workload · unknown')
+    } else {
+      await expect(article).toContainText('GPU unknown')
+      await expect(article).toContainText('Descriptive only · checklist confirmed')
+    }
+    await expect(page.locator('.tgu')).toHaveCount(0)
+    await expect(page.locator('#space')).toBeHidden()
+    await reload(lab, buffer, sha)
+    if (name === 'flight') {
+      requireCompletion(data)
+      expect(confirmed).toBe(true)
+    } else {
+      expect(data.result).toBe('interrupted')
+      expect(name === 'owner' ? ['owner'] : ['frame', 'timeout']).toContain(data.interruption)
+    }
+    if (inputError) throw inputError
+    await lab.locator('.reset').click()
+    await expect(lab.locator('.results a')).toHaveCount(0)
+  }
+
+  try {
+    // Fixed sequence. The interrupted report never satisfies the flight.
+    await exercise('gap')
+    await exercise('owner')
+    // Avoid WebKit's long first wake of Boat's idle PulseAudio null sink.
+    // Web Audio remains live and the flight itself still owns the first gesture.
+    const sink =
+      !stock && browserName === 'webkit'
+        ? spawn(
+            'pacat',
+            ['--playback', '--raw', '--latency-msec=20', '--process-time-msec=10', '/dev/zero'],
+            { timeout: 120000 },
+          )
+        : undefined
+    try {
+      if (sink) await once(sink, 'spawn')
+      await exercise('flight')
+      if (sink) expect(sink.exitCode).toBeNull()
+    } finally {
+      sink?.kill()
+    }
+  } finally {
+    await guard.verify()
+  }
 })

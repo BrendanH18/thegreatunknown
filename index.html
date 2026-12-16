@@ -80,30 +80,84 @@
       }
       #credits {
         display: none;
-        position: absolute;
-        z-index: 5;
-        left: 50%;
-        top: 42%;
-        translate: -50% -50%;
-        white-space: nowrap;
+        max-width: 100%;
+        justify-self: center;
         pointer-events: auto;
-        background: #06101ff0;
-        padding: 0.35rem 0.75rem;
-        border-radius: 0.5rem;
+        background: #09192a;
+        border-radius: 0 0 8px 8px;
         font-size: 0.875rem;
+        line-height: 1.25;
       }
-      #hud:has(.tgu.paused):not(:has(dialog[open])) #credits {
-        display: block;
+      /* Keep a scroll container on resume. Its content fits again, so
+         the browser drops the previous tray offset before the next pause. */
+      #hud:has(> div:not([hidden]) > .tgu:not(.paused):not([hidden])) {
+        overflow: hidden;
+      }
+      /* The optional sound prompt sits above the canvas. Anchor it outside
+         the scrollport so neither clipping nor a swipe moves its buttons. */
+      #hud > .flight-sound:not([hidden]) {
+        position: fixed;
+        top: 0;
+        padding-left: max(8px, env(safe-area-inset-left));
+        padding-right: max(8px, env(safe-area-inset-right));
+      }
+      /* Size the strip from the actual text, including wrapped links. Only
+         the visible flight participates during a change of vehicle. */
+      #hud:has(> div:not([hidden]) > .tgu.paused:not([hidden])):not(:has(dialog[open])) {
+        display: grid;
+        grid-template: auto minmax(min-content, 1fr) / minmax(0, 1fr);
+        overflow: auto;
+        overscroll-behavior: contain;
+        inset: var(--sound-inset, env(safe-area-inset-top)) env(safe-area-inset-right)
+          env(safe-area-inset-bottom) env(safe-area-inset-left);
+        /* On a short screen the sound strip can leave the entire header
+           above the scrollport. Allow a return swipe on the instruments. */
+        @media (max-height: 610px) {
+          &:has(> .flight-sound) .tgu :is(.warp, .flight) {
+            pointer-events: auto;
+          }
+        }
+        & #credits {
+          display: flow-root;
+        }
+        & > div:has(> .tgu.paused:not([hidden])) {
+          position: relative;
+        }
       }
       #credits summary {
-        color: #e2ebfc;
+        color: #ffcf90;
         cursor: pointer;
-        padding: 0.65rem;
+        padding: 0 12px;
+        line-height: max(44px, 1.5em);
+        text-align: center;
+        font-weight: 600;
+      }
+      #credits[open] summary {
+        float: left;
+      }
+      #credits[open] {
+        width: min(100%, 40em);
+        text-align: center;
       }
       #credits a {
-        color: #bcd2e8;
-        padding: 0.85rem 0.4rem;
-        display: inline-block;
+        color: #d5e7ff;
+        padding: 0 8px;
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        text-underline-offset: 0.2em;
+      }
+      #credits :focus-visible {
+        outline: 2px solid white;
+        outline-offset: -3px;
+      }
+      #credits :is(a, summary):hover {
+        background: #213950;
+      }
+      @media (max-width: 600px) {
+        #credits[open] summary span {
+          display: none;
+        }
       }
       .telemetry {
         position: absolute;
@@ -168,10 +222,9 @@
         </nav>
       </section>
       <details id="credits">
-        <summary>Credits and licenses</summary>
+        <summary aria-label="Credits and licenses">Credits<span> and licenses</span></summary>
         <a href="/licenses/three.txt" target="_blank" rel="noopener">Three.js</a>
         <a href="/licenses/rapier.txt" target="_blank" rel="noopener">Rapier</a>
-        <br />
         <a href="/worlds/earth/CREDITS.md" target="_blank" rel="noopener">NASA imagery</a>
         <a href="/catalogue/LICENSE.txt" target="_blank" rel="noopener">HYG stars</a>
       </details>

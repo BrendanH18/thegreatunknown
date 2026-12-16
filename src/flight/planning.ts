@@ -53,6 +53,7 @@ export function createPlanning(
   let active: BurnGuidance | null = null
   let spent = false
   let notice = ''
+  let outcome: 'complete' | 'stopped' = 'stopped'
   // Until we have an exact schedule, allow more than the longest full
   // tank burn. Leave time for a manual decision and attitude acquisition.
   let brakeAt = Infinity
@@ -123,6 +124,7 @@ export function createPlanning(
             display.impulses === planned.length &&
             (display.reason === 'horizon' || display.reason === 'surface')
           display.state = reached ? 'ready' : 'truncated'
+          if (reached) display.reason += ' · ballistic, no drag'
           const initial = before()
           if (initial && planned[0]) {
             const probe = createBurnGuidance(ship, planned[0], initial, level)
@@ -151,6 +153,7 @@ export function createPlanning(
   function finish(reason = '') {
     if (!active) return
     const result = active.stats()
+    outcome = !reason && result.phase === 'complete' ? 'complete' : 'stopped'
     if (spent || result.phase === 'complete') remaining(nav.nodes.slice(1))
     notice = 'Burn ' + (reason || result.phase) + ' · ' + result.error.toFixed(3) + ' m/s remaining'
     ship.hold = 'manual'
@@ -245,11 +248,15 @@ export function createPlanning(
 
   return {
     display,
+    get outcome() {
+      return outcome
+    },
     stats,
     project,
     close,
     slice,
     edit,
+    validate: (now: number) => problem(nav.nodes, now, ship.deltaV),
     arm,
     prepare,
     accept,

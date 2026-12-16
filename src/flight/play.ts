@@ -1,13 +1,27 @@
+import { supply } from '../../tools/flight/orbit-transfer/index'
+import { bind as bindOrbit } from '../../tools/flight/orbit-hold/index'
 import { createAudio } from '../audio'
 import { createInput, writeSettings } from '../core'
-import type { Dispatch, Input, Random, Settings, StarSystem, Stats } from '../core/contracts'
+import type {
+  Dispatch,
+  Input,
+  JobPool,
+  Random,
+  Settings,
+  StarSystem,
+  Stats,
+} from '../core/contracts'
 import { createProgression } from '../game'
+import type { Passage } from './journey'
+import { connectJourney } from './journeyPanels'
 import { createOrbitStepper, createForecast } from '../physics'
 import { surface } from '../planet'
 import { createPilot } from '../ship'
-import { createHud } from '../ui'
+import { createHud, type LessonAdapter } from '../ui'
 import { createActions } from './actions'
 import { arrive, createCamera } from './arrival'
+import { createAtlasRoute } from './atlasRoute'
+import { flightPhotos, type PhotoView } from './photos'
 import { createTicks } from './ticks'
 
 interface PlayOptions {
@@ -15,10 +29,13 @@ interface PlayOptions {
   root: HTMLElement
   settings: Settings
   qualityNotice: () => string
+  passage?: Passage
+  photoView?: PhotoView
   isolated: boolean
   automated: boolean
   seed: number
   random: Random
+  jobs: JobPool
   system: StarSystem
   diagnostics: () => Record<string, Stats>
 }
@@ -28,18 +45,27 @@ export function createPlay({
   root,
   settings,
   qualityNotice,
+  passage,
+  photoView,
   isolated,
   automated,
   system,
   seed,
   random,
+  jobs,
   diagnostics,
 }: PlayOptions) {
   const earth = system.bodies.find((b) => b.id === 'earth')
-  if (!earth) throw new Error('Missing insertion body')
-  const { time, ship } = arrive(earth, isolated)
+  if (!earth && !passage) throw new Error('Missing insertion body')
+  const { time, ship } = passage ?? arrive(earth!, isolated)
   const { dynamics: sim, beginPrediction } = createForecast(system, surface)
-  const game = createProgression(isolated ? 'sandbox' : 'sol', seed)
+  const record = passage?.record
+  const snapshot = record?.voyage.snapshot
+  const game = createProgression(
+    passage?.voyage.authority.mode ?? (isolated ? 'sandbox' : 'sol'),
+    seed,
+    snapshot?.journal,
+  )
   const pilot = createPilot()
   const t = createTicks(
     ship,
@@ -49,54 +75,120 @@ export function createPlay({
     pilot,
     game.journal.upgrades.engine,
     beginPrediction,
+    record && {
+      temperatureK: record.temperatureK,
+      shieldKg: record.shieldKg,
+      integrity: ship.integrity,
+    },
   )
+  if (passage?.departure) t.select(null)
+  else if (snapshot) {
+    t.select(snapshot.targetId)
+    if (snapshot.nodes.length) {
+      const issue = t.planning.edit(snapshot.nodes, time)
+      if (issue) {
+        t.dispose()
+        game.dispose()
+        throw new Error(issue)
+      }
+      t.planning.close()
+    }
+  }
   const camera = createCamera(sim.presentation, ship)
-  const audio = createAudio(random.fork('sound'))
+  const audio = passage?.audio ?? createAudio(random.fork('sound'))
   const events = new AbortController()
   const options = { signal: events.signal }
   const focus = () => canvas.focus({ preventScroll: true })
   canvas.tabIndex = 0
+  const campaign = passage && { live: false }
+  let physical: Input | undefined
   const human: Dispatch = (a) => {
-    if (!automated) actions.dispatch(a)
+    if (automated || photos?.visible() || (campaign && !campaign.live)) return
+    if (!journey?.handle(a)) actions.dispatch(a)
   }
-  const input: Input = automated
-    ? {
-        read() {},
-        rebind() {},
-        dispose() {},
-        stats() {
-          return { replay: true }
-        },
-      }
-    : createInput(canvas, human, settings)
-  const hud = createHud(root, human)
+  const input: Input = {
+    read(out) {
+      physical?.read(out)
+    },
+    rebind(bindings) {
+      physical?.rebind(bindings)
+    },
+    dispose() {
+      physical?.dispose()
+    },
+    stats() {
+      return physical?.stats() ?? { replay: true }
+    },
+  }
   const diagnosticsPane = document.createElement('pre')
   diagnosticsPane.className = 'telemetry'
   diagnosticsPane.hidden = true
   root.append(diagnosticsPane)
+  const entryInstrument = isolated ? undefined : t.entry
   const actions = createActions(t, {
     input,
     audio,
     game,
     settings,
     qualityNotice,
+    entryInstrument: !!entryInstrument,
+    ...(campaign && { campaign }),
     isolated,
     store: writeSettings,
     focus,
     diagnostics: () => ({
       ...diagnostics(),
       hud: hud.stats(),
+      atlas: atlas?.stats() ?? {},
+      journey: journey?.stats() ?? {},
+      ...(photos && { photograph: photos.stats() }),
       physics: sim.stats(),
       pilot: pilot.stats(),
     }),
   })
+  const photos: ReturnType<typeof flightPhotos> | undefined =
+    passage && !isolated && photoView
+      ? flightPhotos(photoView, canvas, root, t, actions)
+      : undefined
+  // The observer still records the real session. Hide its invitation and
+  // planner instructions while entry or the terminal message needs the room.
+  const lesson = actions.lesson
+  const visibleLesson: LessonAdapter | undefined = lesson
+    ? (editor, edge) => {
+        const urgent =
+          t.contact || t.destroyed || t.entry.sample().bodyId !== null || t.entry.read().heat > 0.01
+        const display = lesson(editor, urgent ? undefined : edge)
+        return urgent ? null : display
+      }
+    : undefined
+  const hud: ReturnType<typeof createHud> = createHud(
+    root,
+    human,
+    !!passage,
+    visibleLesson,
+    photos?.open,
+    entryInstrument,
+  )
+  const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
+    ? null
+    : createAtlasRoute(root, human, system.star, game.journal, random, jobs, actions.preview, () =>
+        t.planning.display.guidance ? 'Abort the active burn first' : null,
+      )
+  const journey: ReturnType<typeof connectJourney> | undefined =
+    passage && connectJourney(root, passage, game, t, actions, atlas!, human)
   let displayed: ReturnType<typeof diagnostics> | null = null
-  if (!automated) {
-    const unlock = () => {
-      void audio.unlock()
+  function activate() {
+    if (automated) return
+    physical = createInput(canvas, human, settings)
+    journey?.adopt()
+    if (campaign) campaign.live = true
+    if (!passage?.audio) {
+      const unlock = () => {
+        void audio.unlock()
+      }
+      window.addEventListener('pointerdown', unlock, { ...options, capture: true })
+      window.addEventListener('keydown', unlock, { ...options, capture: true })
     }
-    window.addEventListener('pointerdown', unlock, { ...options, capture: true })
-    window.addEventListener('keydown', unlock, { ...options, capture: true })
     canvas.addEventListener('pointerdown', focus, options)
     canvas.addEventListener(
       'dblclick',
@@ -107,10 +199,20 @@ export function createPlay({
     )
     window.addEventListener('blur', actions.release, options)
     document.addEventListener('visibilitychange', actions.release, options)
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) atlas?.visible(false)
+      },
+      options,
+    )
   }
+  if (!passage) activate()
   function update(alpha: number, seconds: number) {
     const session = actions.present(alpha, seconds)
+    if (campaign?.live) journey?.update(session.panel)
     hud.update(session)
+    atlas?.visible(session.panel === 'galaxy' && !document.hidden)
     if (displayed !== session.debug) {
       displayed = session.debug
       diagnosticsPane.hidden = displayed === null
@@ -129,10 +231,37 @@ export function createPlay({
     }
     return session
   }
+  if (passage && campaign && !isolated && !automated && system.star.id === 'sun')
+    bindOrbit(canvas, {
+      passage,
+      ticks: t,
+      ship,
+      pilot,
+      sim,
+      journal: game.journal,
+      read: actions.read,
+      lifetime: events.signal,
+      live: () => campaign.live && !!physical && !photos?.visible() && !root.hidden,
+    })
+  if (earth && passage && campaign && !isolated && !automated && system.star.id === 'sun')
+    supply(
+      canvas,
+      { earth, ship, epoch: time, pilot, t, dynamics: sim },
+      events.signal,
+      record !== undefined &&
+        passage.departure === undefined &&
+        passage.serviceNotice === undefined,
+    )
   return {
     settings,
+    activate,
     dispatch: actions.dispatch,
-    step: actions.step,
+    photos,
+    step(dt: number) {
+      if (photos?.visible()) return
+      actions.step(dt)
+      if (campaign?.live) journey?.switched()
+    },
     read: actions.read,
     release: actions.release,
     update,
@@ -145,10 +274,14 @@ export function createPlay({
         s.settings.fov,
         actions.look.yaw,
         actions.look.pitch,
+        actions.framing,
       )
     },
     dispose() {
       events.abort()
+      photos?.dispose()
+      journey?.dispose()
+      atlas?.dispose()
       hud.dispose()
       diagnosticsPane.remove()
       actions.dispose()

@@ -1,0 +1,184 @@
+import type { CameraPose, Renderer, Session } from '../core/contracts'
+import { createPhotographer } from '../render/photograph'
+import { createPhotoPanel, type PhotoSample } from '../ui'
+import type { createActions } from './actions'
+import type { Ticks } from './ticks'
+
+export interface PhotoView {
+  gpu: Renderer
+  available(): boolean
+  frame(): { session: Session; pose: CameraPose }
+}
+
+// Bound to exactly one flight and GPU context. The menu never receives
+// a renderer, object URL owner or a reference to the mutable simulation.
+export function flightPhotos(
+  view: PhotoView,
+  canvas: HTMLCanvasElement,
+  root: HTMLElement,
+  ticks: Ticks,
+  actions: ReturnType<typeof createActions>,
+) {
+  const camera = createPhotographer(canvas, view.gpu)
+  const events = new AbortController()
+  const options = { signal: events.signal }
+  let panel: ReturnType<typeof createPhotoPanel> | undefined
+  let shot: AbortController | undefined
+  let ready: (() => void) | undefined
+  let wasPaused = false
+  let url = ''
+  let downloads = 0
+  let sequence = 0
+  let bytes = 0
+
+  function forget() {
+    if (url) URL.revokeObjectURL(url)
+    url = ''
+    bytes = 0
+  }
+  function show(phase: PhotoSample['phase'], notice: string) {
+    panel?.update({
+      phase,
+      width: canvas.width,
+      height: canvas.height,
+      notice,
+      ...(url && phase === 'preview' && { url }),
+    })
+  }
+  function cancel() {
+    ready = undefined
+    shot?.abort()
+    shot = undefined
+  }
+  function close() {
+    if (!panel) return
+    cancel()
+    panel.dispose()
+    panel = undefined
+    forget()
+    actions.pause(wasPaused)
+    if (!document.hidden && canvas.isConnected) canvas.focus({ preventScroll: true })
+  }
+  function invalidate() {
+    if (!panel) return
+    cancel()
+    show('ready', 'View changed · capture a new photograph.')
+    forget()
+  }
+  function eligible() {
+    if (!panel || document.hidden || !canvas.isConnected || !ticks.nav.paused || !view.available())
+      return false
+    const stats = view.gpu.stats()
+    return (
+      !stats.temporaryPreview &&
+      !stats.surfaceHold &&
+      !stats.surfaceFallback &&
+      stats.earthStatus !== 'loading' &&
+      stats.width === canvas.width &&
+      stats.height === canvas.height
+    )
+  }
+  async function capture() {
+    if (!panel || shot) return
+    // Retake has already removed the previous image from the dialog.
+    forget()
+    const request = new AbortController()
+    shot = request
+    const timeout = window.setTimeout(() => request.abort(), 15000)
+    let loading = false
+    try {
+      // Keep pumping the paused scene until the requested view is complete.
+      // Only the PNG encoder itself needs exclusive access to the buffer.
+      if (!eligible()) {
+        loading = true
+        show('capturing', 'Waiting for the view to finish loading. You can close this window.')
+        await new Promise<void>((resolve) => {
+          function settle() {
+            request.signal.removeEventListener('abort', settle)
+            resolve()
+          }
+          ready = settle
+          request.signal.addEventListener('abort', settle, { once: true })
+        })
+        if (request !== shot) return
+        ready = undefined
+        request.signal.throwIfAborted()
+        loading = false
+        show('capturing', '')
+      }
+      const blob = await camera.capture(() => {
+        if (!eligible()) throw new Error('View changed')
+        return view.frame()
+      }, request.signal)
+      if (shot !== request) return
+      if (!eligible()) return invalidate()
+      url = URL.createObjectURL(blob)
+      sequence++
+      bytes = blob.size
+      show('preview', '')
+    } catch {
+      if (shot === request) {
+        show(
+          'error',
+          loading
+            ? 'The view is still loading. Try again in a moment.'
+            : 'Could not capture this view. Try again or lower render scale in Settings.',
+        )
+        forget()
+      }
+    } finally {
+      window.clearTimeout(timeout)
+      if (shot === request) shot = undefined
+    }
+  }
+  function download() {
+    if (!panel || !url || shot || document.hidden || !canvas.isConnected) return
+    const file = document.createElement('a')
+    file.href = url
+    file.download = 'thegreatunknown-' + sequence + '.png'
+    root.append(file)
+    try {
+      file.click()
+      downloads++
+    } finally {
+      file.remove()
+    }
+  }
+  function open() {
+    if (panel || events.signal.aborted || document.hidden || actions.read().panel !== 'flight')
+      return
+    if (ticks.planning.display.guidance)
+      return actions.note('Abort the active burn before taking a photograph', 'alert')
+    if (ticks.destroyed || ticks.contact) return actions.note('Flight ended', 'alert')
+    wasPaused = ticks.nav.paused
+    actions.pause(true)
+    panel = createPhotoPanel(root, (command) => {
+      if (command === 'close') close()
+      else if (command === 'download') download()
+      else void capture()
+    })
+    show('ready', 'Flight paused')
+  }
+
+  window.addEventListener('resize', invalidate, options)
+  window.addEventListener('pagehide', invalidate, options)
+  document.addEventListener('visibilitychange', invalidate, options)
+  return {
+    open,
+    invalidate,
+    visible: () => !!panel,
+    capturing: () => !!shot && !ready,
+    presented() {
+      if (ready && eligible()) ready()
+    },
+    stats: () => ({ ...camera.stats(), visible: !!panel, bytes, downloads }),
+    dispose() {
+      events.abort()
+      cancel()
+      panel?.dispose()
+      panel = undefined
+      forget()
+      camera.dispose()
+    },
+  }
+}

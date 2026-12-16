@@ -1,5 +1,6 @@
 import {
   Data3DTexture,
+  BufferAttribute,
   DirectionalLight,
   FloatType,
   HalfFloatType,
@@ -15,18 +16,15 @@ import {
   RGFormat,
   type Scene,
   Texture,
+  type WebGPURenderer,
 } from 'three/webgpu'
 import type { Settings } from '../core/contracts'
+import { limits } from '../core/runtime/residency'
+import type { EarthStream } from './uploads/earth'
+import type { SurfaceVisit } from './surfacePass'
+import type { GraphicsTicket } from './reservations'
 
 type Preset = Settings['preset']
-const MiB = 1024 ** 2
-// tasks/ops/GPU.md. Keep W1's prototype out of the application bundle.
-const budgets = {
-  low: [80, 32, 48, 1],
-  medium: [128, 48, 80, 2],
-  high: [320, 80, 176, 4],
-  ultra: [448, 128, 256, 6],
-} as const
 
 function levels(w: number, h: number, d = 1) {
   let pixels = 0
@@ -77,9 +75,10 @@ export function backingSize(
   requestedScale: number,
   maxTargetSize: number,
   preset?: Preset,
+  targetLimit = limits[preset ?? 'low'].target,
 ) {
   const longest = Math.max(width, height)
-  const available = budgets[preset ?? 'low'][2] * MiB - shadowAllowance
+  const available = targetLimit - shadowAllowance
   const stride = canvasStride + (preset ? sceneStride : 0)
   let effectiveScale = requestedScale
   let sizeFallback = 'none'
@@ -102,8 +101,14 @@ export function backingSize(
 
 // Supported counts form a mask. A request for two samples can round up
 // to four in GL, so only request exact counts shared by both formats.
-export function targetSamples(preset: Preset, w: number, h: number, msaa: number) {
-  const available = budgets[preset][2] * MiB - shadowAllowance
+export function targetSamples(
+  preset: Preset,
+  w: number,
+  h: number,
+  msaa: number,
+  targetLimit = limits[preset].target,
+) {
+  const available = targetLimit - shadowAllowance
   const single = w * h * (canvasStride + sceneStride)
   if (single > available)
     throw new RangeError(`${preset} render target budget exceeded at ${w}×${h}`)
@@ -129,7 +134,51 @@ function sampled(material: Material) {
   return [...maps]
 }
 
-export function createAdmission(scene: Scene, camera: PerspectiveCamera) {
+// The W5 sphere and limb share one indexed geometry. Preload whole
+// attributes while hidden. Even the compact sphere exceeds 1 MiB in total.
+export function earthBuffers(root: Object3D, gpu: WebGPURenderer) {
+  const attributes = (
+    gpu as unknown as {
+      _attributes: { update(buffer: BufferAttribute, kind: number): void }
+    }
+  )._attributes
+  const buffers = new Map<BufferAttribute, number>()
+  root.traverse((node) => {
+    if (!(node instanceof Mesh)) return
+    const { index, attributes } = node.geometry
+    // Three r187 AttributeType.VERTEX and INDEX.
+    if (index) buffers.set(index, 2)
+    for (const buffer of Object.values(attributes))
+      if (buffer instanceof BufferAttribute) buffers.set(buffer, 1)
+  })
+  const remaining = new Map(buffers)
+  return {
+    get ready() {
+      return !remaining.size
+    },
+    stage(available: number, uploaded: (buffer: BufferAttribute) => void) {
+      for (const [buffer, kind] of remaining) {
+        if (buffer.array.byteLength > available) continue
+        attributes.update(buffer, kind)
+        uploaded(buffer)
+        available -= buffer.array.byteLength
+        remaining.delete(buffer)
+      }
+    },
+    dispose() {
+      // A never-rendered geometry has no Three cleanup listener yet.
+      for (const buffer of buffers.keys()) buffer.dispose()
+    },
+  }
+}
+
+export function createAdmission(
+  scene: Scene,
+  camera: PerspectiveCamera,
+  stream?: EarthStream,
+  visitSurface?: SurfaceVisit,
+  ticket?: GraphicsTicket,
+) {
   const pending = new WeakMap<Object3D, number>()
   const materials = new WeakMap<Material, Texture[]>()
   const stamps = new WeakMap<object, { scan: number; submitted: number; uploaded: number }>()
@@ -161,8 +210,15 @@ export function createAdmission(scene: Scene, camera: PerspectiveCamera) {
     overlap = 0,
     peakOverlap = 0
   let lastDenialReason = 'none'
+  let mapUpload = 0,
+    meshUpload = 0
+  // Leave room for uniforms, alignment and pass setup outside the graph.
+  const headroom = stream || visitSurface ? 64 * 1024 : 0
+  let externalTarget = 0
+  let externalUpload = 0
 
-  function charge(resource: { version: number }, bytes: number, visible: boolean) {
+  let preload: Map<BufferAttribute, number> | undefined
+  function charge(resource: { version: number }, bytes: number, visible: boolean, kind = 1) {
     let stamp = stamps.get(resource)
     if (!stamp) {
       stamp = { scan: -1, submitted: -1, uploaded: -1 }
@@ -171,6 +227,7 @@ export function createAdmission(scene: Scene, camera: PerspectiveCamera) {
     if (visible && stamp.submitted !== scan && stamp.uploaded !== resource.version) {
       stamp.submitted = scan
       upload += bytes
+      if (preload && resource instanceof BufferAttribute) preload.set(resource, kind)
       if (commit) stamp.uploaded = resource.version
     }
     if (stamp.scan === scan) return false
@@ -186,6 +243,7 @@ export function createAdmission(scene: Scene, camera: PerspectiveCamera) {
       materials.set(material, maps)
     }
     for (const map of maps) {
+      if (stream?.managed.has(map)) continue
       const image = map.image as { width: number; height: number; depth?: number } | undefined
       if (!image?.width || !image.height) continue
       const { width: w, height: h, depth: d = 1 } = image
@@ -200,11 +258,17 @@ export function createAdmission(scene: Scene, camera: PerspectiveCamera) {
   }
 
   function visit(node: Object3D, visible: boolean) {
+    // C1305 owns all dynamic slots (including hidden and free ones). Its
+    // reservation replaces that subtree only. Charge the globe normally.
+    if (visitSurface && node === visitSurface.root) {
+      visit(visitSurface.globe!, visible)
+      return
+    }
     reserved += pending.get(node) ?? 0
     visible &&= node.visible
     if (node instanceof Mesh) {
       const { index, attributes } = node.geometry
-      if (index && charge(index, index.array.byteLength, visible))
+      if (index && charge(index, index.array.byteLength, visible, 2))
         geometry += index.array.byteLength
       for (const key in attributes) {
         const attr = attributes[key]!
@@ -229,11 +293,54 @@ export function createAdmission(scene: Scene, camera: PerspectiveCamera) {
     scan++
     commit = submit
     reserved = geometry = texture = decoded = upload = allocations = 0
+    if (stream) {
+      reserved = stream.reserved
+      texture = stream.resident
+      allocations = stream.count
+    }
+    if (visitSurface) {
+      const prior = visitSurface.incumbent
+      externalUpload = prior?.frameUploadBytes ?? 0
+      externalTarget = prior?.targetBytes ?? 0
+      geometry += visitSurface.geometry + (prior?.geometryBytes ?? 0)
+      texture += visitSurface.texture + (prior?.textureBytes ?? 0)
+      upload += externalUpload
+    }
     visit(scene, true)
   }
 
+  function staged(buffer: BufferAttribute) {
+    stamps.get(buffer)!.uploaded = buffer.version
+    meshUpload += buffer.array.byteLength
+    upload += buffer.array.byteLength
+  }
+
+  // A cold full viewport can exceed Low before terrain contributes even
+  // one byte. Stage ordinary visible attributes using the same r187 path
+  // as Earth. Keep the canvas untouched until the rest fits together.
+  function prewarm(gpu: WebGPURenderer, available: number) {
+    const attributes = (
+      gpu as unknown as { _attributes: { update(buffer: BufferAttribute, kind: number): void } }
+    )._attributes
+    preload = new Map()
+    measure(false)
+    upload = externalUpload
+    try {
+      for (const [buffer, kind] of preload) {
+        if (upload + buffer.array.byteLength > available) continue
+        attributes.update(buffer, kind)
+        staged(buffer)
+      }
+    } finally {
+      preload = undefined
+    }
+    startupUpload += meshUpload
+    peakUpload = Math.max(peakUpload, upload)
+    record()
+  }
+
   function record() {
-    const targets = hdr + output + shadow
+    const targets = hdr + output + shadow + externalTarget
     const total = geometry + texture + reserved + targets
     peakGeometry = Math.max(peakGeometry, geometry)
     peakTexture = Math.max(peakTexture, texture + reserved)
@@ -245,11 +352,12 @@ export function createAdmission(scene: Scene, camera: PerspectiveCamera) {
   }
 
   function begin(next: Preset, w: number, h: number, samples = 0) {
-    if (next === preset && width === w && height === h && hdr) return
+    const bytes = w * h * sceneStride * (samples + 1)
+    if (next === preset && width === w && height === h && hdr === bytes) return
     preset = next
     width = w
     height = h
-    hdr = w * h * sceneStride * (samples + 1)
+    hdr = bytes
     output = w * h * canvasStride
     peakGeometry = peakTexture = peakTarget = peak = peakUpload = peakOverlap = 0
   }
@@ -261,7 +369,7 @@ export function createAdmission(scene: Scene, camera: PerspectiveCamera) {
     const target: unknown = fourth
     if (!(target instanceof RenderTarget)) return
     if (eye === camera) {
-      begin(preset, target.width, target.height)
+      begin(preset, target.width, target.height, target.samples)
       hdr = targetBytes(target)
       shadow = 0
       for (const light of scene.children) {
@@ -274,6 +382,9 @@ export function createAdmission(scene: Scene, camera: PerspectiveCamera) {
 
   return {
     begin,
+    resetWrites() {
+      upload = mapUpload = meshUpload = externalUpload = 0
+    },
     resize(w: number, h: number) {
       // Only the canvas and any retained shadow survive between resize
       // and draw. The latter supplies the new preset and reserves HDR.
@@ -292,13 +403,18 @@ export function createAdmission(scene: Scene, camera: PerspectiveCamera) {
     loaded(root: Object3D) {
       pending.delete(root)
     },
-    admit(budget: Preset, bulk: boolean) {
+    admit(budget: Preset, bulk: boolean, relieve?: () => boolean) {
       measure(false)
-      const [maps, buffers, , transfer] = budgets[budget]
+      const limit = ticket ?? limits[budget]
+      while ((texture + reserved > limit.texture || geometry > limit.geometry) && relieve?.())
+        measure(false)
       let reason = ''
-      if (texture + reserved > maps * MiB) reason = 'texture'
-      else if (geometry > buffers * MiB) reason = 'geometry'
-      else if (!bulk && !startup && upload > transfer * MiB) reason = 'upload'
+      if (texture + reserved > limit.texture) reason = 'texture'
+      else if (geometry > limit.geometry) reason = 'geometry'
+      else if (externalTarget && hdr + output + shadowAllowance + externalTarget > limit.target)
+        reason = 'target'
+      else if (!bulk && !startup && upload + headroom > (ticket?.upload ?? limits[preset].upload))
+        reason = 'upload'
       if (reason) {
         denied++
         lastDenialReason = reason
@@ -307,20 +423,62 @@ export function createAdmission(scene: Scene, camera: PerspectiveCamera) {
       record()
       return true
     },
-    finish(switching: number) {
+    finish(
+      switching: number,
+      frame = 0,
+      buffers?: ReturnType<typeof earthBuffers>,
+      stage?: (remaining: number) => number,
+    ) {
+      const available = (ticket?.upload ?? limits[preset].upload) - headroom
+      meshUpload = mapUpload = 0
+      if (ticket) {
+        measure(false)
+        ticket.measure(
+          texture + reserved,
+          geometry,
+          hdr + output + shadowAllowance + externalTarget,
+        )
+      }
+      if (visitSurface) {
+        // Check again after late additions (seat, discs, sky) and before
+        // committing version stamps, queuing writes or clearing the canvas.
+        if (!ticket) measure(false)
+        const limit = limits[preset]
+        if (
+          geometry > limit.geometry ||
+          texture + reserved > limit.texture ||
+          hdr + output + shadowAllowance + externalTarget > limit.target
+        ) {
+          upload = externalUpload
+          visitSurface.refused()
+          return false
+        }
+        if (upload > available) {
+          if (startup) prewarm(visitSurface.gpu, available)
+          else upload = externalUpload
+          if (meshUpload) visitSurface.prewarm()
+          else visitSurface.refused()
+          return false
+        }
+      }
       measure(true)
+      if (buffers && !buffers.ready) buffers.stage(available - upload, staged)
+      mapUpload = stream?.pump(frame, preset, available - upload) ?? 0
+      upload += mapUpload
+      if (stage) upload += stage(available - upload)
       overlap = switching
       record()
       if (startup) {
         startupUpload += upload
-        startup = reserved > 0
+        startup = !stream && reserved > 0
       } else {
         peakUpload = Math.max(peakUpload, upload)
-        if (upload > budgets[preset][3] * MiB) misses++
+        if (upload > (ticket?.upload ?? limits[preset].upload)) misses++
       }
+      return true
     },
     stats() {
-      const [maps, buffers, targets, transfer] = budgets[preset]
+      const limit = ticket ?? limits[preset]
       return {
         resourcePreset: preset,
         resourceWidth: width,
@@ -328,12 +486,16 @@ export function createAdmission(scene: Scene, camera: PerspectiveCamera) {
         geometryBytes: geometry,
         textureBytes: texture,
         decodedImageBytes: decoded,
-        targetBytes: hdr + output + shadow,
+        targetBytes: hdr + output + shadow + externalTarget,
         sceneTargetBytes: hdr,
         outputBytes: output,
         shadowBytes: shadow,
         reservedBytes: reserved,
-        resourceBytes: geometry + texture + reserved + hdr + output + shadow,
+        resourceBytes: geometry + texture + reserved + hdr + output + shadow + externalTarget,
+        ...(visitSurface && {
+          incumbentTargetBytes: externalTarget,
+          incumbentUploadBytes: externalUpload,
+        }),
         allocations,
         peakGeometryBytes: peakGeometry,
         peakTextureBytes: peakTexture,
@@ -344,26 +506,30 @@ export function createAdmission(scene: Scene, camera: PerspectiveCamera) {
         overlapBytes: overlap,
         peakOverlapBytes: peakOverlap,
         frameUploadBytes: upload,
+        stagedMeshBytes: meshUpload,
+        ...(stream && { mapUploadBytes: mapUpload, ...stream.stats() }),
         peakUploadBytes: peakUpload,
         startupUploadBytes: startupUpload,
         uploadMisses: misses,
         admissionDenials: denied,
         lastDenialReason,
-        targetOverBudget: hdr + output + shadow > targets * MiB,
-        targetLimitBytes: targets * MiB,
-        geometryLimitBytes: buffers * MiB,
-        textureLimitBytes: maps * MiB,
+        targetOverBudget: hdr + output + shadow + externalTarget > limit.target,
+        targetLimitBytes: limit.target,
+        geometryLimitBytes: limit.geometry,
+        textureLimitBytes: limit.texture,
         storageOverBudget:
-          texture + reserved > maps * MiB ||
-          geometry > buffers * MiB ||
-          hdr + output + shadow > targets * MiB,
-        uploadLimitBytes: transfer * MiB,
+          texture + reserved > limit.texture ||
+          geometry > limit.geometry ||
+          hdr + output + shadow + externalTarget > limit.target,
+        uploadLimitBytes: limit.upload,
       }
     },
     dispose() {
       scene.onAfterRender = after
       geometry = texture = decoded = upload = allocations = reserved = overlap = 0
       hdr = output = shadow = 0
+      externalTarget = externalUpload = 0
+      stream?.dispose()
     },
   }
 }

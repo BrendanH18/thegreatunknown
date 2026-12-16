@@ -1,0 +1,421 @@
+import type { Action, Dispatch, Mode, Panel, Progression, SlotHeader } from '../core/contracts'
+import { indexHistory, indexRecords, readHistory } from '../game'
+import type { Service } from '../game/sandbox'
+import { createFlightMenu, createJournal, type JournalSample } from '../ui'
+import type { createActions } from './actions'
+import type { createAtlasRoute } from './atlasRoute'
+import type { Passage } from './journey'
+import { trackFlight } from './journeyRecord'
+import { journeyRecovery, ReviewChanged } from './journeyRecovery'
+import { serviceFlight } from './journeyService'
+import { SceneRefusal } from './sceneBudget'
+import type { Ticks } from './ticks'
+
+const modes: Mode[] = ['sol', 'unknown', 'sandbox']
+type Request = Action | { type: 'service'; command: Service }
+
+function download(blob: Blob, mode: Mode, fingerprint?: string) {
+  const suffix = fingerprint ? '-preserved-' + fingerprint : ''
+  const link = document.createElement('a')
+  const url = URL.createObjectURL(blob)
+  link.href = url
+  link.download =
+    'thegreatunknown-' +
+    mode +
+    suffix +
+    (blob.type === 'application/octet-stream' ? '.bin' : '.json')
+  document.body.append(link)
+  try {
+    link.click()
+  } finally {
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000)
+  }
+}
+
+function rejection(error: unknown) {
+  if (error instanceof ReviewChanged) return 'Copy unavailable or changed · review again'
+  if (error instanceof SceneRefusal) return error.message
+  if (error instanceof Error) {
+    if (error.name === 'QuotaExceededError')
+      return 'Device storage full · export a backup before freeing space'
+    if (error.message.startsWith('Voyage changed.'))
+      return 'Save changed in another window · review the updated slot'
+    if (error.name === 'TimeoutError') return 'No response · check your storage and connection'
+    if (error.message === 'Choose a flight in open space') return 'Reach open space before saving'
+    if (error.message === 'No safe parking orbit') return 'No safe parking orbit at this star'
+  }
+  return 'Could not verify this flight · keep flying or export a backup'
+}
+
+export function connectJourney(
+  root: HTMLElement,
+  passage: Passage,
+  game: Progression,
+  t: Ticks,
+  actions: ReturnType<typeof createActions>,
+  atlas: ReturnType<typeof createAtlasRoute>,
+  dispatch: Dispatch,
+) {
+  const { archive, voyage } = passage
+  const { mode, seed } = voyage.authority
+  const log = trackFlight(passage, game, t, actions)
+  const recovery = journeyRecovery(passage, log.snapshot)
+  let panel: Panel = 'flight'
+  let menu: ReturnType<typeof createFlightMenu> | undefined
+  let book: ReturnType<typeof createJournal> | undefined
+  let slots: SlotHeader[] = []
+  let records: JournalSample['records'] | undefined
+  let history: JournalSample['history']
+  let pending: AbortController | undefined
+  let servicing = false
+  let draining: Promise<void> | undefined
+  let busy = false
+  let notice = ''
+  let disposed = false
+  let adopted = false
+  let manualPause = true
+
+  function paint() {
+    if (menu)
+      menu.update({
+        slots,
+        mode,
+        seed,
+        canSave: !log.problem(),
+        ...recovery.sample(busy),
+        canTravel: !t.contact && !t.destroyed,
+        busy,
+        notice,
+      })
+    if (book && records && (panel === 'codex' || panel === 'upgrades'))
+      book.update({ records, ...(history && { history }), resolve, notice, busy, panel })
+  }
+  async function resolve(id: string, signal: AbortSignal) {
+    const body = await voyage.body(id, signal)
+    if (!body) return null
+    const star = body.kind === 'star' ? await voyage.authority.star(id, signal) : null
+    return star ? { body, star } : { body }
+  }
+
+  // A blocked database must not trap the player in a modal. Keep failed
+  // slots absent so the menu allows a recovery export, never overwrite.
+  async function inspect(signal: AbortSignal) {
+    const result = await Promise.allSettled(
+      modes.map((m) => (m === mode ? recovery.inspect(signal) : archive.inspect(m, signal))),
+    )
+    signal.throwIfAborted()
+    slots = result.flatMap((s) => (s.status === 'fulfilled' && s.value ? [s.value] : []))
+    return slots.length === modes.length
+      ? log.problem()
+      : 'Some slots unavailable · try Export or start a new flight'
+  }
+  async function command(a: Action, signal: AbortSignal) {
+    if (a.type === 'prepareRecovery') {
+      await recovery.prepare(a.mode, signal)
+      return ''
+    } else if (a.type === 'recoverVoyage') {
+      const written = await recovery.replace(a, signal)
+      signal.throwIfAborted()
+      slots = slots.filter((s) => s.mode !== mode).concat(written)
+      return 'Original preserved · Flight saved on this device · Rev ' + written.revision
+    } else if (a.type === 'listPreserved') {
+      await recovery.list(a, signal)
+      return ''
+    } else if (a.type === 'exportPreserved') {
+      const blob = await recovery.original(a, signal)
+      signal.throwIfAborted()
+      download(blob, a.mode, a.fingerprint)
+      return 'Preserved copy requested · check your downloads'
+    }
+    recovery.retire()
+    if (a.type === 'new')
+      await passage.exchange({ kind: 'new', mode: a.mode, seed: a.seed }, signal)
+    else if (a.type === 'jump') {
+      const id = a.star.id
+      if (!atlas.confirmed(id) || log.problem()) throw new Error('Stale selection')
+      const record = log.snapshot()
+      // Resolve again with the flight authority. The menu only supplies
+      // an ID and cannot alter the system, insertion or fuel calculation.
+      await passage.exchange(
+        {
+          kind: 'jump',
+          id,
+          record,
+          departure() {
+            if (
+              document.hidden ||
+              actions.read().panel !== 'galaxy' ||
+              !atlas.confirmed(id) ||
+              log.problem()
+            )
+              throw new Error('Departure no longer confirmed')
+            return actions.preview()
+          },
+        },
+        signal,
+      )
+    } else if (a.type === 'backupVoyage') {
+      const blob = await archive.exportCopy(a.mode, signal)
+      signal.throwIfAborted()
+      if (!blob) return 'No backup available'
+      download(blob, a.mode)
+      return 'Export requested · check your downloads'
+    } else if (a.type === 'save' || a.type === 'resumeVoyage') {
+      const selected = a.type === 'resumeVoyage' ? a.mode : mode
+      const expected = slots.find((s) => s.mode === selected)
+      if (!expected) throw new Error('Unknown slot')
+      if (a.type === 'resumeVoyage')
+        await passage.exchange({ kind: 'load', header: expected }, signal)
+      else {
+        const record = log.snapshot()
+        await passage.verifyPrevious(expected, signal)
+        const written = await archive.write(expected, record, voyage.authority, signal)
+        signal.throwIfAborted()
+        slots = slots.map((s) => (s === expected ? written : s))
+        return 'Flight saved on this device · Rev ' + written.revision
+      }
+    }
+    return ''
+  }
+
+  function requestService(command: Service) {
+    if (disposed || busy || pending || document.hidden || mode !== 'sandbox') return
+    if (draining) {
+      notice = 'Wait for the previous request to finish'
+      paint()
+      return
+    }
+    run({ type: 'service', command })
+  }
+
+  function run(a?: Request) {
+    if (busy || disposed) return
+    const owner = new AbortController()
+    pending = owner
+    servicing = a?.type === 'service'
+    busy = true
+    notice = a?.type === 'new' || a?.type === 'resumeVoyage' ? 'Preparing orbit…' : ''
+    paint()
+    const task = settle(owner, draining, a).finally(() => {
+      if (draining === task) draining = undefined
+    })
+    draining = task
+  }
+
+  async function settle(owner: AbortController, previous?: Promise<void>, a?: Request) {
+    // The archive releases its per-mode lock in a finally block. A list
+    // can be closed and reopened in the very same browser event.
+    if (previous) await previous
+    if (owner.signal.aborted) return
+    // Bound the operation, not the pilot's time to read the offer. A
+    // successful review keeps this signal live until its ticket is retired.
+    const deadline = new AbortController()
+    const timer = window.setTimeout(
+      () => deadline.abort(new DOMException('No response', 'TimeoutError')),
+      a ? 60000 : 15000,
+    )
+    const signal = AbortSignal.any([owner.signal, deadline.signal])
+    try {
+      let text: string
+      if (a?.type === 'service') {
+        const ownsMenu = () => {
+          const held = recovery.sample(false)
+          return (
+            adopted &&
+            !disposed &&
+            pending === owner &&
+            busy &&
+            !!menu &&
+            panel === 'menu' &&
+            !held.recovery &&
+            !held.preserved
+          )
+        }
+        text = await serviceFlight(
+          a.command,
+          passage,
+          game,
+          t,
+          actions,
+          log,
+          manualPause,
+          ownsMenu,
+          signal,
+        )
+      } else text = a ? await command(a, signal) : await inspect(signal)
+      if (!owner.signal.aborted) notice = text
+    } catch (error) {
+      if (owner.signal.aborted) return
+      notice =
+        a?.type === 'service'
+          ? 'Service cancelled · original flight retained'
+          : rejection(signal.aborted ? signal.reason : error)
+      if (a?.type === 'jump') {
+        actions.dispatch({ type: 'panel', panel: 'flight' })
+        actions.note('Jump cancelled · ' + notice, 'alert')
+      } else if (
+        a?.type === 'save' ||
+        a?.type === 'resumeVoyage' ||
+        a?.type === 'prepareRecovery' ||
+        a?.type === 'recoverVoyage'
+      ) {
+        slots = []
+        await inspect(AbortSignal.any([owner.signal, AbortSignal.timeout(15000)])).catch(() => {})
+      }
+    } finally {
+      window.clearTimeout(timer)
+      if (pending === owner && !disposed && (servicing || !owner.signal.aborted)) {
+        const cancelled = servicing && owner.signal.aborted
+        servicing = false
+        pending = undefined
+        busy = false
+        if (cancelled) notice = 'Service cancelled · original flight retained'
+        if (cancelled && !document.hidden && !slots.length) run()
+        else paint()
+      }
+    }
+  }
+
+  async function showRecords(signal: AbortSignal) {
+    // Yield once for the panel change. Index only while paused, never
+    // once per tick. A missing history cannot license any new facts.
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0))
+    if (signal.aborted) return
+    try {
+      records = indexRecords(game.journal)
+      paint()
+      const evidence = await readHistory(log.snapshot().voyage, voyage.authority, signal)
+      if (signal.aborted) return
+      history = indexHistory(evidence)
+    } catch {
+      if (signal.aborted) return
+      if (!records) {
+        actions.dispatch({ type: 'panel', panel: 'flight' })
+        actions.note('Journal unavailable', 'alert')
+        return
+      }
+      if (!notice) notice = 'Visit history unavailable'
+    }
+    paint()
+  }
+
+  function withdraw() {
+    pending?.abort()
+    // Keep the menu pause through cancellation, even if GPU retirement
+    // outlives the abort event. Only this owner's finally can release it.
+    if (servicing && !disposed) return
+    pending = undefined
+    busy = false
+    notice = ''
+    recovery.retire()
+  }
+  function close() {
+    withdraw()
+    recovery.clear()
+    slots = []
+    document.removeEventListener('visibilitychange', visibility)
+    menu?.dispose()
+    menu = undefined
+    book?.dispose()
+    book = records = history = undefined
+  }
+  function visibility() {
+    if (!menu) return
+    if (document.hidden) {
+      withdraw()
+      slots = []
+      recovery.clear()
+      paint()
+    } else void run()
+  }
+  function handle(a: Action) {
+    if (disposed) return true
+    const visible = actions.read().panel
+    if (servicing && a.type === 'panel') {
+      withdraw()
+      return true
+    }
+    // Opening the first panel masks the pilot's own pause until return.
+    if (visible === 'flight' && a.type === 'panel') manualPause = t.nav.paused
+    if (visible === 'flight' && a.type === 'collect') {
+      // The next event can change target or pause before the next frame.
+      // Attribute the sample while the accepted action is still current.
+      actions.dispatch(a)
+      log.observe()
+      return true
+    }
+    if (a.type === 'panel' && visible === 'menu' && a.panel === 'menu') {
+      withdraw()
+      paint()
+      return true
+    }
+    if (a.type === 'panel' && visible !== a.panel && (visible === 'galaxy' || visible === 'menu')) {
+      pending?.abort()
+      recovery.clear()
+    }
+    if (
+      (visible === 'menu' &&
+        (a.type === 'save' ||
+          a.type === 'resumeVoyage' ||
+          a.type === 'backupVoyage' ||
+          a.type === 'prepareRecovery' ||
+          a.type === 'recoverVoyage' ||
+          a.type === 'listPreserved' ||
+          a.type === 'exportPreserved' ||
+          a.type === 'new')) ||
+      (visible === 'galaxy' && a.type === 'jump')
+    ) {
+      if (!document.hidden) void run(a)
+      return true
+    }
+    if (
+      (visible === 'codex' || visible === 'upgrades') &&
+      book &&
+      (a.type === 'rename' || a.type === 'upgrade')
+    ) {
+      if (a.type === 'upgrade' && t.planning.display.guidance)
+        notice = 'Finish or abort the burn before upgrading'
+      else {
+        actions.dispatch(a)
+        log.observe()
+        notice = actions.read().message
+        records = indexRecords(game.journal)
+      }
+      paint()
+      return true
+    }
+    return false
+  }
+  function update(next: Panel) {
+    log.observe()
+    if (panel === next) return
+    close()
+    panel = next
+    if (panel === 'menu') {
+      menu = createFlightMenu(root, dispatch, mode === 'sandbox' ? requestService : undefined)
+      document.addEventListener('visibilitychange', visibility)
+      void run()
+    } else if (panel === 'codex' || panel === 'upgrades') {
+      book = createJournal(root, dispatch)
+      pending = new AbortController()
+      void showRecords(pending.signal)
+    }
+  }
+  return {
+    handle,
+    update,
+    adopt() {
+      log.adopt()
+      adopted = true
+      if (passage.serviceNotice) actions.note(passage.serviceNotice)
+    },
+    switched: log.switched,
+    stats: () => ({ ...log.stats(), ...archive.stats(), busy }),
+    dispose() {
+      disposed = true
+      close()
+      log.dispose()
+    },
+  }
+}

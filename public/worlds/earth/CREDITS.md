@@ -9,7 +9,10 @@ on their NASA source pages. No NASA endorsement is implied.
 - [Blue Marble Next Generation with topography](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/),
   July 2004, by Reto Stöckli, NASA Earth Observatory, Goddard Space Flight
   Center. MODIS and topographic data. Resampled, repaired the polar ocean
-  seam, sharpened and encoded as WebP.
+  seam, sharpened and encoded as WebP. The same data was box filtered
+  and classified by colour into an approximate 8192 × 4096 land mask.
+  The gzip file `approach.bin` packs one bit per sample, north first.
+  Ice is solid. Shallow water, shadows and small islands are uncertain.
 - [Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/),
   2016 grayscale, by Joshua Stevens, NASA Earth Observatory, from Suomi NPP
   VIIRS data provided by Miguel Román, NASA GSFC. Resampled, sharpened,

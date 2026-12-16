@@ -1,8 +1,9 @@
 import { expect, test, vi } from 'vitest'
-import { type Mesh, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
+import { Group, type Mesh, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
 import { createRandom } from '../core'
 import { au, sample } from './precision/route'
 import { createSky, daylight, dustVolume } from './sky'
+import { createViewport } from './viewport'
 
 const pc = 3.085677581491367e16
 const camera = new PerspectiveCamera(51, 1.6, 0.02, 1e14)
@@ -114,4 +115,96 @@ test('bounded admission, daylight suppression, batch retirement and idempotent t
   expect(dispose).toHaveBeenCalledTimes(4)
   expect(scene.children).toHaveLength(0)
   expect(sky.stats()).toMatchObject({ skyDraws: 0, skyTextureBytes: 0, skyBufferBytes: 0 })
+})
+
+test('a full batch translates through one uniform, with a bounded rebase on close approach', () => {
+  const { sky, ray } = setup()
+  const eye = new Vector3()
+  const far = star(new Vector3(pc, 0, -pc))
+  const near = star(new Vector3(0, 0, -100 * au))
+  const corner = new Vector3(74, 46, -100).multiplyScalar(au)
+  sky.setStars([near, star(corner), ...Array<typeof far>(16382).fill(far)])
+  sky.update(eye, camera, 900, 0)
+  const focal = 450 * camera.projectionMatrix.elements[5]
+  const travel = new Vector3(2, -3, 4).setLength(au)
+  for (let i = 1; i <= 100; i++) {
+    eye.copy(travel).multiplyScalar(i / 100)
+    sky.update(eye, camera, 900, 0)
+    expect(sky.stats().skyUploadBytes).toBe(0)
+    expect(sky.stats().skyTranslationErrorPx).toBeGreaterThan(0)
+    expect(sky.stats().skyTranslationErrorPx).toBeLessThan(0.01)
+    // Isolate the subtraction bound from sampling and half-float rounding.
+    const translated = (a: number, d: number) => Math.fround(a - Math.fround(d / (1000 * pc)))
+    const x = translated(ray.getX(1), eye.x)
+    const y = translated(ray.getY(1), eye.y)
+    const z = translated(ray.getZ(1), eye.z)
+    const exact = corner.clone().sub(eye)
+    const error = focal * Math.hypot(x / z - exact.x / exact.z, y / z - exact.y / exact.z)
+    expect(error).toBeLessThan(sky.stats().skyTranslationErrorPx)
+  }
+  // Cumulative displacement, even on a stationary final frame.
+  eye.set(4 * au, 0, 0)
+  sky.update(eye, camera, 900, 1)
+  expect(sky.stats().skyUploadBytes).toBe(262144)
+  expect(ray.getX(0) / -ray.getZ(0)).toBeCloseTo(-0.04, 7)
+  sky.update(eye, camera, 900, 0)
+  expect(sky.stats().skyUploadBytes).toBe(0)
+  eye.x += au
+  sky.update(eye, camera, 200000, 0)
+  expect(sky.stats().skyUploadBytes).toBe(262144)
+  sky.dispose()
+})
+
+test('invalid replacements preserve both buffers, even across a subsequent rebase', () => {
+  const { sky, ray, tint } = setup()
+  const observer = new Vector3()
+  const cool = star(new Vector3(0, 0, -au), 1, 3000)
+  const hot = star(new Vector3(au, au, -au), 2, 20000)
+  sky.setStars([cool])
+  sky.update(observer, camera, 900, 0)
+  for (const bad of [
+    { ...hot, absoluteMagnitude: -Infinity },
+    { ...hot, temperature: NaN },
+    { ...hot, position: new Vector3(1, NaN, 0) },
+  ])
+    expect(() => sky.setStars([hot, bad])).toThrow(RangeError)
+  observer.x = au
+  sky.update(observer, camera, 900, 0)
+  expect(sky.stats()).toMatchObject({ skyRejectedBatches: 3, skyStars: 1 })
+  expect(ray.getX(0) / -ray.getZ(0)).toBeCloseTo(-1)
+  expect(tint.getX(0)).toBeGreaterThan(tint.getZ(0))
+  sky.setStars([hot])
+  sky.update(observer, camera, 900, 0)
+  expect(ray.getX(0)).toBe(0)
+  expect(tint.getX(0)).toBeLessThan(tint.getZ(0))
+  sky.dispose()
+})
+
+test('a bad immutable feed publication is rejected once and the next one is drawn', () => {
+  const { session, pose } = sample(400000)
+  const source = star(new Vector3(0, 0, -pc))
+  let batch = [source]
+  const view = createViewport(
+    new Scene(),
+    camera.clone(),
+    () => ({
+      root: new Group(),
+      update() {},
+      dispose() {},
+      stats: () => ({}),
+    }),
+    undefined,
+    { random: createRandom(17), sample: () => batch },
+  )
+  view.update(session, pose, 900)
+  batch = Array<typeof source>(16385).fill(source)
+  for (let i = 0; i < 3; i++) {
+    pose.position.x += 1000
+    view.update(session, pose, 900)
+    expect(view.stats()).toMatchObject({ skyStars: 1, skyRejectedBatches: 1, skyUploadBytes: 0 })
+  }
+  batch = [source, star(new Vector3(pc, 0, 0))]
+  view.update(session, pose, 900)
+  expect(view.stats()).toMatchObject({ skyStars: 2, skyRejectedBatches: 1, skyUploadBytes: 524288 })
+  view.dispose()
 })

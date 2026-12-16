@@ -1,8 +1,17 @@
-import type { CockpitAudio, Random, Session } from '../core/contracts'
+import type { Random, Session } from '../core/contracts'
+import { createAmbience } from './ambience'
+import { createFeedback } from './feedback'
 import { createFlightSound, smooth, unit } from './flight'
-import { createScore } from './score'
+import type { Cooldowns } from './indicators'
 
-export function createMix(ctx: BaseAudioContext, random: Random) {
+// Keep the optional score upstream of the master. Zero omits its graph
+// entirely for isolated measurements. No new player setting in A003.
+export function createMix(
+  ctx: BaseAudioContext,
+  random: Random,
+  musicLevel = 1,
+  cooldowns: Cooldowns = new Map(),
+) {
   const bus = ctx.createWaveShaper()
   // Soft saturation before the volume fader. Even coincident peaks are
   // bounded to 0.72 full scale, with unity slope near silence.
@@ -13,31 +22,52 @@ export function createMix(ctx: BaseAudioContext, random: Random) {
   const fade = smooth(master.gain)
   bus.connect(master).connect(ctx.destination)
   const sound = createFlightSound(ctx, random.fork('audio/hull'), bus)
-  const music = createScore(ctx, random.fork('audio/score'), bus)
+  const music = unit(musicLevel) ? createAmbience(ctx, random, bus) : undefined
+  const cues = createFeedback(ctx, bus, cooldowns, music?.cue)
   let volume = 0
 
   function mute() {
+    if (!volume) return
     volume = 0
-    fade(0, ctx.currentTime, 0.008)
+    const now = ctx.currentTime
+    fade(0, now, 0.008)
+    music?.mute()
+    cues.mute()
+    sound.mute(now)
   }
 
   return {
     mute,
     update(session: Session) {
+      const value = session.flight.paused ? 0 : unit(session.settings.volume)
+      if (!value) return mute()
+      volume = value
       const now = ctx.currentTime
       sound.update(session, now)
-      volume = session.flight.paused ? 0 : unit(session.settings.volume)
-      fade(volume, now, volume ? 0.022 : 0.008)
-      if (volume) music.update(session, now)
+      fade(volume, now, 0.022)
+      music?.update(session, musicLevel)
+      cues.update(session)
     },
-    cue(event: Parameters<CockpitAudio['cue']>[0]) {
-      if (volume) music.cue(event, ctx.currentTime)
+    cue: cues.cue,
+    stats() {
+      const score = music?.stats()
+      return {
+        ...sound.stats,
+        scene: score?.scene ?? 'off',
+        location: score?.location ?? '',
+        phrases: score?.phrases ?? 0,
+        voices: score?.voices ?? 0,
+        ambience: score?.volume ?? 0,
+        ...cues.stats(),
+        volume,
+      }
     },
-    stats: () => ({ ...sound.stats, volume, voices: music.voices() }),
     dispose() {
-      sound.dispose()
-      music.dispose()
       master.disconnect()
+      bus.disconnect()
+      sound.dispose()
+      music?.dispose()
+      cues.dispose()
     },
   }
 }

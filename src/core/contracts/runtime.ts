@@ -147,6 +147,7 @@ export interface Journal {
 
 export type Action =
   | { type: 'cycleView' | 'slower' | 'faster' }
+  | { type: 'frameTarget' }
   | { type: 'look'; yaw: number; pitch: number }
   | { type: 'panel'; panel: Panel }
   | { type: 'view'; view: View }
@@ -158,6 +159,11 @@ export type Action =
   | { type: 'settings'; patch: Partial<Settings> }
   | { type: 'control'; axis: keyof Controls; value: number }
   | { type: 'new'; mode: Mode; seed: number }
+  | { type: 'resumeVoyage' | 'backupVoyage'; mode: Mode }
+  | { type: 'prepareRecovery'; mode: Mode }
+  | { type: 'recoverVoyage'; mode: Mode; fingerprint: string }
+  | { type: 'listPreserved'; mode: Mode; after: string | null }
+  | { type: 'exportPreserved'; mode: Mode; fingerprint: string }
   | { type: 'rename'; id: string; name: string }
   | { type: 'upgrade'; item: Upgrade }
   | { type: 'jump'; star: Star }

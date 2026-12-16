@@ -1,0 +1,564 @@
+import type { Action, Dispatch, FlightMenu, MenuSample, Mode, SlotHeader } from '../core/contracts'
+import type { Service } from '../game/sandbox'
+import styles from './flightMenu.css?inline'
+import { preservedDialog } from './flightMenuPreserved'
+import {
+  matchesFlight,
+  recoveryDialog,
+  recoveryTarget,
+  reviewable,
+  type RecoveryTarget,
+} from './flightMenuRecovery'
+
+const modes = ['sol', 'unknown', 'sandbox'] as const
+const services = [
+  ['refuel', 'Refuel', 'Fill the tank to 18,000 kg.'],
+  [
+    'repair',
+    'Repair hull and shield',
+    'Restore the hull, fit 24 kg of shielding and cool to 300 K.',
+  ],
+  ['resetDrive', 'Reset jump drive', 'Clear the cooldown. Your next jump still uses fuel.'],
+] as const
+type Choice = Action | { type: 'service'; command: Service }
+const names = { sol: 'Sol Campaign', unknown: 'The Great Unknown', sandbox: 'Sandbox' }
+const descriptions = {
+  sol: 'Survey the Solar System and earn upgrades.',
+  unknown: 'Begin around a distant star chosen by your seed.',
+  sandbox: 'Explore from Sol with all upgrades unlocked.',
+}
+
+function slotFor(sample: MenuSample, mode: Mode) {
+  const matches = sample.slots.filter((s) => s.mode === mode)
+  const slot = matches[0]
+  if (!slot || matches.length !== 1) return
+  const { revision, seed, time } = slot
+  if (revision === 0 && seed === null && time === null) return slot
+  if (
+    Number.isSafeInteger(revision) &&
+    revision > 0 &&
+    seed !== null &&
+    Number.isInteger(seed) &&
+    seed >= 0 &&
+    seed <= 0xffffffff &&
+    Number.isFinite(time)
+  )
+    return slot
+}
+
+function details(slot: SlotHeader) {
+  return `Seed ${slot.seed} · Rev ${slot.revision}\n${slot.time} s from J2000`
+}
+
+// Static orbital diagram. Never interpret a notice or saved value as markup.
+const orbit = `<svg aria-hidden="true" viewBox="0 0 320 200" fill="none">
+  <g stroke="currentColor">
+    <circle cx="215" cy="118" r="66" fill="#173350"/>
+    <path d="M161 80a66 66 0 0 1 106 78c13-56-37-101-106-78" fill="currentColor"/>
+    <circle cx="215" cy="118" r="72" opacity=".35"/>
+    <path d="M143 118h-16m144-60 11-11m-11 131 11 11"/>
+    <g transform="rotate(-24 215 118)">
+      <ellipse cx="215" cy="118" rx="126" ry="35" stroke-dasharray="3 5" opacity=".5"/>
+      <path d="M89 118a126 35 0 0 0 252 0"/>
+      <circle cx="115" cy="139" r="5" fill="var(--gold)" stroke="none"/>
+    </g>
+    <path d="M60 95v12m-6-6h12M124 35v6m-3-3h6M42 153v4m-2-2h4M88 59v3m-1-1h3"/>
+  </g></svg>`
+
+const template = `
+<header>
+  ${orbit}
+  <div class="line"><small><span aria-hidden="true">Ⅱ &nbsp;</span>Flight paused</small><button class="back" autofocus>Return to flight</button></div>
+  <h2></h2><div class="current"></div>
+  <div class="line"><button class="save primary">Save flight</button><button class="atlas">Galaxy atlas</button></div>
+</header>
+<div class="notice" tabindex="-1" role="status" aria-atomic="true"></div>
+<nav aria-label="Manage flights"><button aria-pressed="true">Saved flights</button><button aria-pressed="false">New flight</button></nav>
+<section aria-label="On this device">
+  ${modes
+    .map(
+      (mode) => `<div class="row" data-slot="${mode}">
+    <div><strong>${names[mode]}</strong><div class="record"></div></div>
+    <div class="line"><button aria-label="Load ${names[mode]}">Load</button>
+    <button class="prepareRecovery" hidden>Review recovery</button>
+    <button class="backup" aria-label="Export ${names[mode]}">Export</button>
+    <button class="listPreserved" aria-label="Preserved copies · ${names[mode]}" hidden>Preserved copies</button></div>
+  </div>`,
+    )
+    .join('')}
+  <p>One save per mode on this device. Export a local copy for recovery.</p>
+</section>
+<section aria-label="Start a new flight" hidden>
+  <div class="line"><label>Seed <input inputmode="numeric" autocomplete="off" spellcheck="false"></label>
+    <button class="reroll" aria-label="Reroll seed">Reroll</button></div>
+  <div class="validation" role="status"></div>
+  ${modes
+    .map(
+      (mode) => `<button class="launch" data-mode="${mode}">
+    <span><strong>${names[mode]}</strong><span>${descriptions[mode]}</span></span>
+    <span aria-hidden="true">›</span></button>`,
+    )
+    .join('')}
+  <p>Starting a new flight leaves your saved flights intact.</p>
+</section>
+<dialog role="alertdialog">
+  <h3></h3><p></p>
+  <div class="line"><button autofocus>Cancel</button><button class="primary accept"></button></div>
+</dialog>`
+
+export function createFlightMenu(
+  root: HTMLElement,
+  dispatch: Dispatch,
+  service?: (command: Service) => void,
+): FlightMenu {
+  const menu = document.createElement('dialog')
+  menu.className = 'flight-menu'
+  menu.ariaLabel = 'Flight menu'
+  menu.innerHTML = template
+  const style = document.createElement('style')
+  style.textContent = styles
+  menu.prepend(style)
+  const find = (selector: string) => menu.querySelector<HTMLElement>(selector)!
+  const button = (selector: string) => menu.querySelector<HTMLButtonElement>(selector)!
+  const back = button('.back')
+  const save = button('.save')
+  const atlas = button('.atlas')
+  const seed = menu.querySelector('input')!
+  const notice = find('.notice')
+  const review = menu.querySelector('dialog')!
+  const cancel = review.querySelector('button')!
+  const accept = button('.accept')
+  const tab = document.createElement('button')
+  const bay = document.createElement('section')
+  if (service) {
+    tab.textContent = 'Service'
+    tab.ariaPressed = 'false'
+    tab.hidden = bay.hidden = true
+    bay.ariaLabel = 'Free Sandbox service'
+    bay.innerHTML = '<p>Free Sandbox service · Changes apply to this flight only.</p>'
+    find('nav').append(tab)
+    review.before(bay)
+  }
+  const rows = modes.map((mode) => ({
+    mode,
+    record: find(`[data-slot="${mode}"] .record`),
+    load: button(`[data-slot="${mode}"] button`),
+    prepare: button(`[data-slot="${mode}"] .prepareRecovery`),
+    backup: button(`[data-slot="${mode}"] .backup`),
+    list: button(`[data-slot="${mode}"] .listPreserved`),
+    launch: button(`[data-mode="${mode}"]`),
+  }))
+  const lifetime = new AbortController()
+  const { signal } = lifetime
+  let sample: MenuSample
+  let updates = 0
+  let pending: { action: Choice; source: HTMLButtonElement } | undefined
+  let servicing = false
+  let requested: RecoveryTarget | undefined
+  let recovery: ReturnType<typeof recoveryDialog> | undefined
+  let returnFocus: Mode | undefined
+  let collection: ReturnType<typeof preservedDialog> | undefined
+  let listSource: HTMLButtonElement | undefined
+
+  function validate() {
+    const valid = /^[0-9]{1,10}$/.test(seed.value) && Number(seed.value) <= 0xffffffff
+    const hint = valid ? '' : 'Use 1–10 digits, from 0 to 4294967295.'
+    seed.ariaInvalid = String(!valid)
+    seed.ariaDescription = find('.validation').textContent = hint
+    for (const { launch } of rows) launch.disabled = !valid || sample.busy
+    return valid
+  }
+
+  function dismiss() {
+    const source = pending?.source
+    pending = undefined
+    review.close()
+    source?.focus()
+  }
+
+  function send(action: Choice) {
+    const withdraw = action.type === 'panel' && action.panel === 'menu'
+    if (!menu.open || (sample.busy && !withdraw) || pending || recovery || collection) return
+    try {
+      if (action.type === 'service') {
+        if (!service || sample.mode !== 'sandbox' || document.hidden || bay.hidden || servicing)
+          return
+        servicing = true
+        service(action.command)
+        if (!sample.busy) servicing = false
+      } else dispatch(action)
+    } catch {
+      servicing = false
+      requested = undefined
+      notice.textContent = 'Request failed. Check your flight and try again.'
+      notice.focus()
+    }
+  }
+
+  function ask(
+    source: HTMLButtonElement,
+    action: Choice,
+    heading: string,
+    message: string,
+    label: string,
+  ) {
+    if (!menu.open || pending || source.disabled || sample.busy) return
+    pending = { action, source }
+    review.ariaLabel = find('h3').textContent = heading
+    review.ariaDescription = review.querySelector('p')!.textContent = message
+    accept.textContent = label
+    review.showModal()
+    cancel.focus()
+  }
+  function click(target: HTMLButtonElement, handle: () => void) {
+    target.addEventListener(
+      'click',
+      () => {
+        if (
+          menu.open &&
+          !requested &&
+          !collection &&
+          !recovery &&
+          !sample.busy &&
+          !target.disabled &&
+          !target.closest('[hidden]') &&
+          review.open === review.contains(target)
+        )
+          handle()
+      },
+      { signal },
+    )
+  }
+  function active() {
+    return `${names[sample.mode]} · Seed ${sample.seed}`
+  }
+  click(cancel, dismiss)
+  click(accept, () => {
+    if (!pending) return
+    const { action } = pending
+    dismiss()
+    send(action)
+  })
+  const close = () => send({ type: 'panel', panel: 'flight' })
+  click(back, close)
+  const cancelService = () => {
+    if (servicing && sample.busy) send({ type: 'panel', panel: 'menu' })
+  }
+  back.addEventListener('click', cancelService, { signal })
+  if (service) {
+    for (const [command, label, detail] of services) {
+      const source = document.createElement('button')
+      source.className = 'launch'
+      source.ariaLabel = label
+      source.innerHTML = `<span><strong>${label}</strong><span>${detail}</span></span><span aria-hidden="true">›</span>`
+      bay.append(source)
+      click(source, () => {
+        if (sample.mode !== 'sandbox' || document.hidden || sample.recovery) return
+        ask(
+          source,
+          { type: 'service', command },
+          label + '?',
+          active() +
+            '\n\n' +
+            detail +
+            '\n\nFree service. Your orbit and saved flights stay unchanged.',
+          'Confirm service',
+        )
+      })
+    }
+  }
+  click(atlas, () => send({ type: 'panel', panel: 'galaxy' }))
+  click(save, () => {
+    const slot = slotFor(sample, sample.mode)
+    if (!slot || !sample.canSave) return
+    if (!slot.revision) return send({ type: 'save' })
+    ask(
+      save,
+      { type: 'save' },
+      'Replace saved flight?',
+      `${active()} will overwrite this save on your device.\n\n${names[slot.mode]} · ${details(slot)}\n\nThis cannot be undone.`,
+      'Replace save',
+    )
+  })
+  function retire() {
+    const old = recovery
+    recovery = undefined
+    requested = undefined
+    old?.dispose()
+  }
+  function finish(action: Action) {
+    if (!recovery || !menu.open || !recovery.dialog.open || signal.aborted) return
+    const valid = recovery.valid(sample) && !document.hidden
+    retire()
+    if (valid && action.type === 'panel') returnFocus = sample.mode
+    send(valid ? action : { type: 'panel', panel: 'menu' })
+  }
+  function closeCollection() {
+    if (!collection) return
+    collection.dispose()
+    collection = undefined
+    send({ type: 'panel', panel: 'menu' })
+    if (!sample.busy) {
+      listSource?.focus()
+      listSource = undefined
+    }
+  }
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden && pending?.action.type === 'service') dismiss()
+      if (document.hidden) closeCollection()
+      if (document.hidden && (requested || recovery)) {
+        retire()
+        send({ type: 'panel', panel: 'menu' })
+      }
+    },
+    { signal },
+  )
+  for (const { mode, launch, load, backup, prepare, list } of rows) {
+    click(list, () => {
+      if (!sample.canListPreserved || sample.recovery || document.hidden) return
+      listSource = list
+      collection = preservedDialog(menu, mode, names[mode], dispatch, closeCollection)
+      collection.start()
+    })
+    click(prepare, () => {
+      if (mode !== sample.mode || sample.recovery || document.hidden) return
+      requested = recoveryTarget(sample)
+      if (requested) send({ type: 'prepareRecovery', mode })
+    })
+    click(backup, () => send({ type: 'backupVoyage', mode }))
+    click(load, () => {
+      const slot = slotFor(sample, mode)
+      if (!slot?.revision) return
+      ask(
+        load,
+        { type: 'resumeVoyage', mode },
+        `Load ${names[mode]}?`,
+        `${details(slot)}\n\nYou will lose unsaved progress in ${active()}.`,
+        'Load flight',
+      )
+    })
+    click(launch, () => {
+      if (!validate()) return
+      ask(
+        launch,
+        { type: 'new', mode, seed: Number(seed.value) },
+        `Start ${names[mode]}?`,
+        `Seed ${Number(seed.value)}\n\nYou will lose unsaved progress in ${active()}. Saved flights stay on this device.`,
+        'Start flight',
+      )
+    })
+  }
+  menu.querySelectorAll<HTMLButtonElement>('nav button').forEach((tab, index, tabs) =>
+    click(tab, () => {
+      menu.querySelectorAll('section').forEach((section, i) => {
+        section.hidden = i !== index
+        tabs[i]!.ariaPressed = String(i === index)
+      })
+      tab.focus()
+      tab.scrollIntoView({ block: 'start' })
+    }),
+  )
+  seed.addEventListener(
+    'input',
+    () => {
+      if (pending?.action.type === 'new') dismiss()
+      validate()
+    },
+    { signal },
+  )
+  click(button('.reroll'), () => {
+    seed.value = String(crypto.getRandomValues(new Uint32Array(1))[0])
+    validate()
+    seed.focus()
+  })
+
+  function escape() {
+    if (servicing) cancelService()
+    else if (collection) closeCollection()
+    else if (recovery) recovery.cancel()
+    else if (requested && !sample.busy) {
+      retire()
+      send({ type: 'panel', panel: 'menu' })
+    } else if (pending) dismiss()
+    else close()
+  }
+  for (const dialog of [menu, review])
+    dialog.addEventListener(
+      'cancel',
+      (e) => {
+        e.preventDefault()
+        if (dialog.open) escape()
+      },
+      { signal },
+    )
+  menu.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.isComposing) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        if (!e.repeat) escape()
+      } else if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
+      else if (e.key === 'Tab') {
+        // Also cycle on browsers that skip buttons in the system tab order.
+        const layer = collection?.dialog ?? recovery?.dialog ?? (review.open ? review : menu)
+        const controls = Array.from(
+          layer.querySelectorAll<HTMLElement>('button:enabled,input:enabled'),
+        ).filter((node) => node.getClientRects().length)
+        const index = controls.indexOf(document.activeElement as HTMLElement)
+        e.preventDefault()
+        controls
+          .at(e.shiftKey ? (index <= 0 ? -1 : index - 1) : (index + 1) % controls.length)
+          ?.focus()
+      }
+    },
+    { signal },
+  )
+
+  root.append(menu)
+  return {
+    update(value) {
+      if (signal.aborted || value === sample) return
+      const changed = sample?.mode !== value.mode || sample.seed !== value.seed
+      if (collection && (changed || value.recovery || !collection.update(value))) {
+        collection.dispose()
+        collection = undefined
+        listSource = undefined
+      }
+      // Recheck the entire displayed header, even if only its epoch changed.
+      const action = pending?.action
+      const mode = action?.type === 'resumeVoyage' ? action.mode : value.mode
+      const obsolete =
+        (recovery && !recovery.valid(value)) ||
+        (requested && (!matchesFlight(requested, value) || (value.busy && !!value.recovery)))
+      if (obsolete) retire()
+      const stale =
+        obsolete ||
+        (action &&
+          (changed ||
+            value.busy ||
+            sample.canRecover !== value.canRecover ||
+            !!sample.recovery !== !!value.recovery ||
+            (action.type === 'save' && !value.canSave) ||
+            (action.type !== 'new' && detailsChanged(slotFor(sample, mode), slotFor(value, mode)))))
+      if (stale && pending) dismiss()
+      sample = value
+      if (!value.busy || changed) servicing = false
+      if (service) {
+        tab.hidden = value.mode !== 'sandbox'
+        if (changed && !bay.hidden) {
+          bay.hidden = true
+          tab.ariaPressed = 'false'
+          button('nav button').ariaPressed = 'true'
+          find('section').hidden = false
+        }
+      }
+      updates++
+      if (changed) seed.value = String(value.seed)
+      find('h2').textContent = names[value.mode]
+      find('.current').textContent = 'Active flight · Seed ' + value.seed
+      const current = slotFor(value, value.mode)
+      const busy = value.busy
+      seed.disabled = busy
+      for (const control of menu.querySelectorAll('button')) {
+        if (!collection?.dialog.contains(control)) control.disabled = busy
+      }
+      if (service) {
+        back.textContent = servicing ? 'Cancel service' : 'Return to flight'
+        if (servicing) back.disabled = false
+      }
+      atlas.disabled = busy || !value.canTravel
+      save.disabled = busy || !value.canSave || !current || !!value.canRecover
+      save.textContent =
+        !current || !value.canSave || value.canRecover ? 'Save unavailable' : 'Save flight'
+      for (const { mode, record, load, backup, prepare, list } of rows) {
+        list.hidden = !value.canListPreserved
+        list.disabled = busy || !!value.recovery
+        const slot = slotFor(value, mode)
+        const damaged = mode === value.mode && !!value.canRecover
+        prepare.hidden = !damaged || !recoveryTarget(value)
+        prepare.disabled = busy || prepare.hidden || !!value.recovery
+        prepare.ariaDescription = names[mode] + ' · Unreadable save'
+        load.hidden = !prepare.hidden
+        record.textContent = !prepare.hidden
+          ? 'Unreadable save · Export available'
+          : !slot
+            ? 'Unavailable · Try export'
+            : slot.revision
+              ? details(slot)
+              : 'Empty'
+        load.disabled = busy || damaged || !slot?.revision
+        backup.disabled = busy || slot?.revision === 0
+        load.ariaDescription = backup.ariaDescription = record.textContent
+      }
+      validate()
+      notice.textContent = [
+        busy && 'Working…',
+        stale && 'Flight or save changed. Review again.',
+        value.notice,
+      ]
+        .filter(Boolean)
+        .join(' ')
+      if (!menu.open) menu.showModal()
+      if (collection) return
+      if (listSource && !busy) {
+        const source = listSource
+        listSource = undefined
+        if (!changed && !source.hidden && !source.disabled) {
+          source.focus()
+          return
+        }
+      }
+      if (requested && !busy) {
+        const target = requested
+        requested = undefined
+        const offer = reviewable(target, value)
+        if (offer && !document.hidden) {
+          recovery = recoveryDialog(menu, target, offer, active(), finish)
+          return
+        }
+        if (!notice.textContent) notice.textContent = 'Recovery unavailable. Review the slot again.'
+        notice.focus()
+        return
+      }
+      if (recovery) return
+      if (returnFocus) {
+        const source = rows.find((row) => row.mode === returnFocus)?.prepare
+        returnFocus = undefined
+        if (!changed && !stale && source && !source.disabled) {
+          source.focus()
+          return
+        }
+      }
+      if (busy || stale || (notice.textContent && document.activeElement === notice)) {
+        notice.focus()
+        if (busy) menu.scrollTop = 0
+      } else if (
+        !menu.contains(document.activeElement) ||
+        (!notice.textContent && document.activeElement === notice)
+      )
+        back.focus()
+    },
+    stats: () => ({ updates, confirming: !!pending || !!recovery, busy: !!sample?.busy }),
+    dispose() {
+      if (signal.aborted) return
+      lifetime.abort()
+      collection?.dispose()
+      collection = undefined
+      retire()
+      dismiss()
+      menu.close()
+      menu.remove()
+    },
+  }
+}
+
+function detailsChanged(before: SlotHeader | undefined, after: SlotHeader | undefined) {
+  return (
+    before?.revision !== after?.revision ||
+    before?.seed !== after?.seed ||
+    before?.time !== after?.time
+  )
+}

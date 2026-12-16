@@ -44,7 +44,9 @@ export function createFlightSound(ctx: BaseAudioContext, random: Random, output:
   const buffer = ctx.createBuffer(2, 16000 * 6, 16000)
   for (let i = 0; i < 2; i++) {
     const data = buffer.getChannelData(i)
-    for (let j = 0; j < data.length; j++) data[j] = 2 * random.next() - 1
+    // C509 measured masking on descent. Trim only the common excitation,
+    // leaving the player's master range, music and indicators unchanged.
+    for (let j = 0; j < data.length; j++) data[j] = 0.35 * (2 * random.next() - 1)
   }
   noise.buffer = buffer
   noise.loop = true
@@ -103,6 +105,16 @@ export function createFlightSound(ctx: BaseAudioContext, random: Random, output:
   const stats = { pressurePa: 0, throttle: 0, rcs: 0 }
   return {
     stats,
+    mute(now: number) {
+      stats.pressurePa = stats.throttle = stats.rcs = 0
+      cabin(0, now, 0.006)
+      thrust(0, now, 0.006)
+      hiss(0, now, 0.006)
+      rush(0, now, 0.006)
+      valve.gain.cancelScheduledValues(now)
+      valve.gain.setTargetAtTime(0, now, 0.004)
+      valve.gain.setValueAtTime(0, now + 0.04)
+    },
     update({ flight, view }: Session, now: number) {
       const inside = view === 'cockpit'
       cabin(inside ? 1 : 0, now, 0.006)
@@ -134,6 +146,10 @@ export function createFlightSound(ctx: BaseAudioContext, random: Random, output:
     dispose() {
       noise.stop()
       pump.stop()
+      noise.disconnect()
+      pump.disconnect()
+      hull.disconnect()
+      wind.disconnect()
     },
   }
 }

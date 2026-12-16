@@ -1,5 +1,4 @@
 import type {
-  Ephemeris,
   OrbitStepper,
   Propulsion,
   StarSystem,
@@ -9,7 +8,8 @@ import type {
   Vec3,
 } from '../core/contracts'
 import { createEncounterReader, inside, owns, snapshot, type Snapshot } from './encounter'
-import { createEphemeris, switchFrame } from './ephemeris'
+import type { TrialTree } from './compact'
+import { createCompactEphemeris, createEphemeris, switchFrame } from './ephemeris'
 import { coast, createIntegrator, empty, length } from './integration'
 
 function copy(out: Vec3, value: Vec3) {
@@ -25,10 +25,20 @@ function same(a: Vec3, b: Vec3) {
 type Reason = StepResult['reason']
 
 export function createOrbitStepper(system: StarSystem, surface: Surface): OrbitStepper {
-  const tree = createEphemeris(system)
+  return stepper(createEphemeris(system), createEphemeris(system), surface)
+}
+
+export function createCompactStepper(system: StarSystem, surface: Surface): OrbitStepper {
+  return stepper(createCompactEphemeris(system), createCompactEphemeris(system), surface)
+}
+
+function stepper(tree: TrialTree, presentation: TrialTree, surface: Surface): OrbitStepper {
+  const { frame, sample, sources } = tree
   return {
-    ...tree,
-    presentation: createEphemeris(system),
+    frame,
+    sample,
+    sources,
+    presentation,
     ...createPropagation(tree, surface, 'flight'),
   }
 }
@@ -36,15 +46,17 @@ export function createOrbitStepper(system: StarSystem, surface: Surface): OrbitS
 // Predictions share the contact and dominance rules, but warp warnings
 // and atmospheric entry only interrupt live flight.
 export function createPropagation(
-  tree: Ephemeris,
+  tree: TrialTree,
   surface: Surface,
   mode: 'flight' | 'prediction',
 ) {
   const planning = mode === 'prediction'
+  const { field } = tree
   const numeric = createIntegrator(tree)
   const read = createEncounterReader(surface)
   const direction = empty().position
   const scratch = empty()
+  const midpoint = empty()
   let start = empty(),
     next = empty()
   let epoch = 0,
@@ -58,6 +70,7 @@ export function createPropagation(
     encounter = ''
   let reason: Reason = 'normal'
   let lastFrame = ''
+  let withAir = false
   // Keep force order unchanged. For overlapping SOIs the smallest containing
   // sphere wins, then the stable, case-sensitive body ID (also for siblings).
   const byId = new Map(tree.sources.map((source) => [source.body.id, source]))
@@ -78,6 +91,7 @@ export function createPropagation(
         source,
         acceleration,
         air: top && !planning ? body.radius + top : 0,
+        inGas: false,
         warning: planning ? 0 : 1.25 * Math.max(soi, body.radius + top),
         armed: false,
         left: snapshot(),
@@ -95,6 +109,14 @@ export function createPropagation(
 
   function nearWarning(g: Guard) {
     return g.left.distance <= g.warning * (1 + 8 * Number.EPSILON) + g.left.uncertainty
+  }
+
+  function gasSide(g: Guard, s: Snapshot) {
+    // A restamp of a moving centre must not undo an accepted entry
+    // while still inbound, or an exit while still outbound.
+    const inbound = s.radial < 0
+    const extra = withAir && g.inGas === inbound ? s.uncertainty : 0
+    return inside(s, g.air, false, extra)
   }
 
   function dominant(): Guard {
@@ -127,7 +149,7 @@ export function createPropagation(
       owns(s, g.source.soi, g === primary) !== (g === primary)
     )
       return 'approach'
-    if (g.air && inside(s, g.air) !== inside(g.left, g.air)) return 'atmosphere'
+    if (g.air && gasSide(g, s) !== g.inGas) return 'atmosphere'
     // An extremum may be just past the inbound crossing. Two receding
     // samples alone cannot establish an entry, even if their range jitters.
     if (i < rank && g.armed && (g.left.radial < 0 || s.radial < 0) && inside(s, g.warning))
@@ -138,17 +160,32 @@ export function createPropagation(
   // A short arc can enter AND leave a sphere. Split at a bracketed
   // stationary range, including an apoapsis inside the current SOI.
   // Evaluate candidates on fresh force/Kepler solutions.
-  function extremum(g: Guard, end: number) {
+  function extremum(g: Guard, end: number, gasTurn: boolean) {
     let lo = elapsed,
       hi = end
     const descending = g.left.radial < 0
+    let lowRate = g.left.radial,
+      highRate = g.right.radial
     for (let j = 0; j < 48; j++) {
-      const mid = lo + (hi - lo) / 2
+      let mid = lo + (hi - lo) / 2
+      // The range derivative changes almost linearly on a short graze.
+      // Keep the bracket if the secant stalls or fails to find tangency.
+      if (gasTurn && j < 6) {
+        const estimate = lo + ((hi - lo) * lowRate) / (lowRate - highRate)
+        if (estimate > lo && estimate < hi) mid = estimate
+      }
       if (mid === lo || mid === hi) break
       at(g, mid)
+      if (gasTurn && Math.abs(probe.radial) <= 32 * Number.EPSILON * probe.distance * probe.speed)
+        return mid
       const falling = probe.radial < 0
-      if (falling === descending) lo = mid
-      else hi = mid
+      if (falling === descending) {
+        lo = mid
+        lowRate = probe.radial
+      } else {
+        hi = mid
+        highRate = probe.radial
+      }
     }
     at(g, hi)
     return hi
@@ -168,14 +205,15 @@ export function createPropagation(
         rails && g === primary ? primaryReach : (end - elapsed) * Math.max(left.speed, right.speed)
       const descending = left.radial < 0
       const nowDescending = right.radial < 0
+      const nearAir = air > 0 && Math.abs(left.distance - air) <= reach
       if (
         descending !== nowDescending &&
         (left.clearance <= reach ||
-          (air && Math.abs(left.distance - air) <= reach) ||
+          nearAir ||
           (i <= rank && Math.abs(left.distance - source.soi) <= reach) ||
           (i < rank && warning && Math.abs(left.distance - warning) <= reach))
       ) {
-        const turning = extremum(g, end)
+        const turning = extremum(g, end, withAir && g === primary && nearAir)
         const there = event(i, probe)
         if (there !== 'normal') {
           hi = turning
@@ -184,38 +222,44 @@ export function createPropagation(
       }
       if (hit === 'normal') continue
       let lo = elapsed
-      // For monotone numerical crossings, try Newton steps in the bracket.
-      // Stop only on the accepted side, within both the radial tolerance
-      // and a nanosecond of travel. Keep bisection for grazes and turns.
+      // Keep Newton estimates inside the bracket. At a grazing gas crossing
+      // distance can resolve the accepted side but not nanoseconds of travel.
+      // Keep the extra time tolerance for the original approach search.
       const warningEntry = i < rank && g.armed
-      const threshold = warningEntry ? warning : source.soi
+      // A monotone numerical crossing of the primary has the same
+      // spherical threshold even when the caller does not request drag.
+      const airCrossing =
+        g === primary &&
+        hit === 'atmosphere' &&
+        (withAir || (!rails && descending === nowDescending))
+      const threshold = airCrossing ? air : warningEntry ? warning : source.soi
       const refine =
-        !rails &&
-        hit === 'approach' &&
-        !(warningEntry && nearWarning(g)) &&
-        descending === nowDescending &&
-        (g === primary ? !descending && left.distance > air : descending && threshold > air)
-      let sample = right
+        airCrossing ||
+        (!rails &&
+          hit === 'approach' &&
+          !(warningEntry && nearWarning(g)) &&
+          descending === nowDescending &&
+          (g === primary ? !descending && left.distance > air : descending && threshold > air))
+      let sample = hi === end ? right : probe
       let t = hi
       for (let j = 0; j < 56; j++) {
         // A compensated restamp can itself straddle an armed warning.
         // Resolve that entry to a few clock ulps so Kahan's half-ulp
         // carry still permits progress. Keep the integrated upper bracket.
         if (
-          warningEntry &&
-          hit === 'approach' &&
+          ((warningEntry && hit === 'approach') || (withAir && hit === 'atmosphere')) &&
           lo === 0 &&
           hi <= 4 * Number.EPSILON * Math.abs(epoch)
         )
           break
         let mid = lo + (hi - lo) / 2
-        if (refine && j < 4 && sample.radial !== 0) {
+        if (refine && j < (airCrossing ? 12 : 4) && sample.radial !== 0) {
           const gap = sample.distance - threshold
           const correction = (gap * sample.distance) / sample.radial
           if (
             t === hi &&
             Math.abs(gap) <= 8 * Number.EPSILON * threshold &&
-            Math.abs(correction) < 1e-9
+            ((airCrossing && withAir) || Math.abs(correction) < 1e-9)
           )
             break
           const estimate = t - correction
@@ -277,6 +321,33 @@ export function createPropagation(
     }
   }
 
+  // A cutoff, retry or early event can move the accepted midpoint into
+  // any substep. Start at the saved substep if possible. If an event moved
+  // the midpoint earlier, replay from the caller's still-unmodified state.
+  function replayMidpoint(initial: State, cutoff: number, saved: number) {
+    const mid = elapsed / 2
+    let t = saved,
+      h = mid
+    if (!saved || saved > mid) {
+      t = 0
+      copy(midpoint.position, initial.position)
+      copy(midpoint.velocity, initial.velocity)
+    }
+    for (let i = 0; t < mid; i++) {
+      const end = Math.min(mid, t + h, t < cutoff ? cutoff : Infinity)
+      if (i >= 16384 || !(end > t)) throw new RangeError('Midpoint step budget exhausted')
+      const error = numeric.trial(midpoint, t, end, scratch)
+      h = (end - t) * Math.min(4, 0.9 / error ** 0.2)
+      if (error <= 1) {
+        copy(midpoint.position, scratch.position)
+        copy(midpoint.velocity, scratch.velocity)
+        t = end
+      }
+    }
+    tree.sample(epoch + elapsed)
+    return midpoint
+  }
+
   const advance: OrbitStepper['advance'] = (
     state,
     frameId,
@@ -285,6 +356,7 @@ export function createPropagation(
     seconds,
     allowRails,
     result,
+    air,
   ) => {
     const { cutoffSeconds: cutoff = Infinity } = force
     rank = guards.length - 1
@@ -297,6 +369,7 @@ export function createPropagation(
       typeof allowRails !== 'boolean' ||
       typeof force.active !== 'boolean' ||
       typeof force.accelerationAt !== 'function' ||
+      (air !== undefined && typeof force.massAt !== 'function') ||
       typeof cutoff !== 'number' ||
       !(cutoff >= 0) ||
       (force.active && cutoff === 0) ||
@@ -312,6 +385,8 @@ export function createPropagation(
       Math.abs(time - (epoch + elapsed)) <= Number.EPSILON * Math.abs(time) &&
       same(state.position, start.position) &&
       same(state.velocity, start.velocity)
+    const carryAir = continuous && withAir
+    withAir = air !== undefined
     lastFrame = ''
     primary = guards[rank]!
     epoch = time
@@ -321,8 +396,9 @@ export function createPropagation(
     rails = allowRails && !force.active
     copy(start.position, state.position)
     copy(start.velocity, state.velocity)
-    numeric.begin(primary.source, force, time, cutoff)
+    let gas: Guard | undefined
     tree.sample(epoch)
+    field?.check(start, primary.source)
     for (let i = 0; i < guards.length; i++) {
       const g = guards[i]!
       read(primary.source, g.source, start, epoch, g.left)
@@ -334,7 +410,16 @@ export function createPropagation(
         encounter = g.source.body.id
         break
       }
-      if (allowRails && !force.active && g.air && inside(g.left, g.air, true)) {
+      if (g.air && !(withAir && carryAir)) g.inGas = inside(g.left, g.air)
+      if (withAir && g.inGas) {
+        // Like SOI selection, prefer the smallest sphere then stable ID.
+        gas ??= g
+        rails = false
+        if (allowRails || seconds > 1 / 60) {
+          seconds = Math.min(seconds, 1 / 60)
+          reason = 'atmosphere'
+        }
+      } else if (!withAir && allowRails && !force.active && g.air && inside(g.left, g.air, true)) {
         reason = 'atmosphere'
         encounter = g.source.body.id
       } else if (rails && i < rank && g.warning && nearWarning(g)) {
@@ -347,9 +432,16 @@ export function createPropagation(
       const owner = dominant()
       if (owner !== primary) encounter = owner.source.body.id
     }
+    const profile = field?.propulsion(force) ?? force
+    numeric.begin(primary.source, profile, time, cutoff, gas?.source)
     let suggested = seconds
+    let saved = 0
     while (elapsed < seconds && !encounter) {
-      let end = Math.min(seconds, limitStep(suggested, force, cutoff))
+      let end = Math.min(seconds, limitStep(suggested, profile, cutoff))
+      if (field) {
+        if (probes) tree.sample(epoch + elapsed)
+        end = field.limit(start, primary.source, elapsed, end, rails, profile.active)
+      }
       for (;;) {
         if (!(end > elapsed) || steps + retries >= 16384)
           throw new RangeError('Orbital step budget exhausted')
@@ -360,11 +452,17 @@ export function createPropagation(
         retries++
         end = elapsed + suggested
       }
+      field?.check(next, primary.source)
       readEnd(end)
       const accepted = locate(end)
       if (encounter) {
         trial(accepted, next)
         readEnd(accepted)
+      }
+      if (gas && elapsed > 0 && elapsed <= seconds / 2 && accepted >= seconds / 2) {
+        saved = elapsed
+        copy(midpoint.position, start.position)
+        copy(midpoint.velocity, start.velocity)
       }
       const old = start
       start = next
@@ -374,6 +472,7 @@ export function createPropagation(
         const swap = g.left
         g.left = g.right
         g.right = swap
+        if (g.air) g.inGas = gasSide(g, g.left)
         // The nominal predicate is identical to event() at every accepted
         // endpoint. Only a definite departure rearms the warning.
         if (i < rank && g.warning) {
@@ -387,9 +486,21 @@ export function createPropagation(
       if (planning) break
     }
     if (probes && !encounter) tree.sample(epoch + elapsed)
+    field?.check(start, primary.source)
+    if (air) {
+      // The last trial owns a clean half step only on a single accepted
+      // arc without later extremum probes (events replay their final arc).
+      const sample =
+        gas && elapsed > 0 && (steps > 1 || (probes && !encounter))
+          ? replayMidpoint(state, cutoff, saved)
+          : numeric.half
+      numeric.publish(air, sample, elapsed / 2)
+      if (!encounter && reason === 'atmosphere' && gas) encounter = gas.source.body.id
+    }
     const target = reason === 'surface' ? primary : dominant()
     if (primary !== target) {
       switchFrame(start, primary.source.frame, target.source.frame, start)
+      field?.check(start, target.source)
       reason = 'approach'
       encounter = target.source.body.id
     }
@@ -403,8 +514,26 @@ export function createPropagation(
     // The caller drops warp independently when it consumes the boundary.
     result.rails = rails && elapsed > 0
   }
+  const guarded: OrbitStepper['advance'] = (
+    state,
+    id,
+    force,
+    time,
+    seconds,
+    allow,
+    result,
+    air,
+  ) => {
+    try {
+      advance(state, id, force, time, seconds, allow, result, air)
+    } catch (error) {
+      lastFrame = ''
+      if (Number.isFinite(time)) tree.sample(time)
+      throw error
+    }
+  }
   return {
-    advance,
+    advance: field ? guarded : advance,
     stats: () => ({
       steps,
       retries,
@@ -413,6 +542,7 @@ export function createPropagation(
       encounter,
       rails,
       disposed,
+      ...(field && { weakFieldMinimumM: field.minimum, weakFieldMaxSpeed: field.maxSpeed }),
     }),
     dispose() {
       disposed = true

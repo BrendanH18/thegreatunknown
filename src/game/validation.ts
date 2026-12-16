@@ -72,21 +72,35 @@ function check(ok: boolean) {
   if (!ok) throw new RangeError('Invalid flight or survey record')
 }
 
+export const journalLimit = 65_536
 // Bound work before allocating sets or traversing potentially sparse arrays.
-function dense(list: readonly unknown[], limit = 65_536) {
+function dense(list: readonly unknown[], limit = journalLimit) {
   check(Array.isArray(list) && list.length <= limit && Object.keys(list).length === list.length)
   for (let i = 0; i < list.length; i++) check(Object.hasOwn(list, i))
 }
 
-function ids(list: readonly string[]) {
+const batch = 1024
+
+// Avoid timer clamping on long journals where the scheduler is available.
+export function yieldTask(): Promise<void> {
+  return (
+    globalThis.scheduler?.postTask?.(() => undefined, { priority: 'background' }) ??
+    new Promise<void>((done) => setTimeout(done, 0))
+  )
+}
+
+function* ids(list: readonly string[], known?: Set<string>) {
   dense(list)
-  const set = new Set(list)
-  check(set.size === list.length)
-  for (const id of set) check(validId(id))
+  const set = new Set<string>()
+  for (const id of list) {
+    check(validId(id) && !set.has(id) && (!known || known.has(id)))
+    set.add(id)
+    if (set.size % batch === 0) yield
+  }
   return set
 }
 
-export function validateJournal(j: Journal, time = Infinity) {
+function* journalSteps(j: Journal, time: number) {
   check(record(j, 10) && ['sol', 'unknown', 'sandbox'].includes(j.mode))
   check(Number.isInteger(j.seed) && j.seed >= 0 && j.seed <= 0xffffffff && label(j.objective))
   check(
@@ -95,12 +109,10 @@ export function validateJournal(j: Journal, time = Infinity) {
       j.cooldown >= 0 &&
       j.cooldown <= (j.mode === 'sandbox' ? 20 : j.upgrades.jump ? 60 : 0),
   )
-  ids(j.visited)
-  const sampled = ids(j.sampled)
+  yield* ids(j.visited)
   const found = new Set<string>()
   const names = new Set<string>()
-  let data = 0,
-    resources = 2 * sampled.size
+  let data = 0
   dense(j.discoveries)
   let last = -Infinity
   for (const d of j.discoveries) {
@@ -111,8 +123,10 @@ export function validateJournal(j: Journal, time = Infinity) {
     names.add(nameKey(d.name))
     data += dataAward(d.bodyId)
     last = d.time
+    if (found.size % batch === 0) yield
   }
-  for (const id of sampled) check(found.has(id))
+  const sampled = yield* ids(j.sampled, found)
+  let resources = 2 * sampled.size
   if (j.objective === complete)
     check(j.mode === 'sol' && sampled.has('earth') && sampled.has('moon'))
   for (const key of items) {
@@ -128,11 +142,25 @@ export function validateJournal(j: Journal, time = Infinity) {
   check(resources >= 0 && resources === j.resources && data >= 0 && data === j.data)
 }
 
+function finish(steps: Generator<void>) {
+  while (!steps.next().done) {
+    // Writes must validate the previous slot in the same live transaction.
+  }
+}
+
+export function validateJournal(j: Journal, time = Infinity) {
+  finish(journalSteps(j, time))
+}
+
 export function validateSave(s: Save) {
+  finish(saveSteps(s))
+}
+
+export function* saveSteps(s: Save) {
   if (s?.version !== 1 || s.generatorVersion !== 1) throw new Error('Incompatible save version')
   check(record(s, 8) && epoch(s.time) && validStar(s.system))
   check(s.targetId === null || validId(s.targetId))
-  validateJournal(s.journal, s.time)
+  yield* journalSteps(s.journal, s.time)
   const p = s.ship
   check(record(p, 12) && validId(p.frameId) && positive(p.dryMass) && finite(p.fuel) && p.fuel >= 0)
   // Explorer's shared tank, plus the operations used by Pilot.plan and refresh.

@@ -1,13 +1,43 @@
 import type { Save, SaveStore } from '../core/contracts'
-import { validateSave } from './validation'
+import { saveSteps, validateSave, yieldTask } from './validation'
 
 // Only walk the bounded-depth v1 record after validation. The root must
 // clone the returned snapshot before applying it to a live flight.
-function freeze(value: unknown) {
+function* freeze(value: unknown): Generator<void> {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
     Object.freeze(value)
-    for (const child of Object.values(value)) freeze(child)
+    if (Array.isArray(value)) {
+      for (let i = 0; i < value.length; i++) {
+        if (i && i % 1024 === 0) yield
+        yield* freeze(value[i])
+      }
+    } else {
+      for (const child of Object.values(value)) yield* freeze(child)
+    }
   }
+}
+
+// Only snapshots validated and frozen here may skip import validation.
+// Object.isFrozen alone would also trust a shallow-frozen external record.
+const prepared = new WeakSet<Save>()
+export function importSnapshot(input: Save, signal: AbortSignal) {
+  if (prepared.has(input)) return input
+  validateSave(input)
+  return prepareSnapshot(structuredClone(input), signal)
+}
+
+// A read owns the detached IndexedDB value. Yield between chunks after
+// commit, keeping the queue serialized until the snapshot is immutable.
+export async function prepareSnapshot(copy: Save, signal: AbortSignal) {
+  signal.throwIfAborted()
+  for (const steps of [saveSteps(copy), freeze(copy)]) {
+    while (!steps.next().done) {
+      await yieldTask()
+      signal.throwIfAborted()
+    }
+  }
+  prepared.add(copy)
+  return copy
 }
 
 function transact(tx: IDBTransaction, snapshot?: Save) {
@@ -28,7 +58,8 @@ function transact(tx: IDBTransaction, snapshot?: Save) {
       try {
         if (cursor.result) {
           const saved: Save = cursor.result.value
-          validateSave(saved)
+          // A stored null/undefined must never look like an absent cursor.
+          if (snapshot || saved == null) validateSave(saved)
           previous = saved
         }
         if (snapshot) store.put(snapshot, 'current')
@@ -92,7 +123,14 @@ export function createSaveStore(): SaveStore {
 
   // Serialize through commit, even after a failed open or transaction.
   function enqueue(snapshot?: Save) {
-    const result = tail.then(() => access(snapshot))
+    const result = tail.then(async () => {
+      const saved = await access(snapshot)
+      if (snapshot || saved === null) return null
+      const controller = new AbortController()
+      cancel = () => controller.abort(new Error('Save store closed'))
+      if (disposed) cancel()
+      return prepareSnapshot(saved, controller.signal)
+    })
     const clear = () => {
       cancel = undefined
     }
@@ -111,7 +149,6 @@ export function createSaveStore(): SaveStore {
     },
     async load() {
       const copy = await enqueue()
-      if (copy !== null) freeze(copy)
       reads++
       return copy
     },

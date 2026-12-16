@@ -3,54 +3,134 @@ import {
   type Object3D,
   PerspectiveCamera,
   Scene,
+  type Texture,
   WebGPUCoordinateSystem,
   WebGPURenderer,
 } from 'three/webgpu'
-import type { Belt, Random, Renderer, Settings, SkyFeed, WorldFactory } from '../core/contracts'
+import type {
+  Belt,
+  Random,
+  Renderer,
+  Settings,
+  SkyFeed,
+  MappedWorldFactory,
+  MapDecoder,
+} from '../core/contracts'
+import { monitorGraphics } from './monitorGraphics'
 import { backingSize, targetSamples } from './admission'
 import { createTargets, limits } from './targets'
 import { createViewport } from './viewport'
+import { earthStream } from './uploads/earth'
+import type { SurfacePass } from './surfacePass'
+import type { GraphicsTicket } from './reservations'
 
-export const createRenderer: (
+export type { SurfacePass } from './surfacePass'
+
+export async function createRenderer(
   canvas: HTMLCanvasElement,
-  worlds?: WorldFactory<Object3D>,
+  worlds?: MappedWorldFactory<Object3D, Texture>,
   debris?: { belt: Belt; random: Random },
   sky?: SkyFeed,
-) => Promise<Renderer> = async (canvas, worlds, debris, sky) => {
-  const gpu = new WebGPURenderer({
-    canvas,
-    alpha: false,
-    depth: !worlds,
-    logarithmicDepthBuffer: true,
-    forceWebGL: !navigator.gpu,
-  })
-  if (worlds) gpu.shadowMap.enabled = true
-  gpu.toneMapping = ACESFilmicToneMapping
-  gpu.setClearColor(worlds ? 0x080f1c : 0x142442, 1)
+  decoder?: MapDecoder,
+  surface?: SurfacePass,
+  ticket?: GraphicsTicket,
+): Promise<Renderer> {
+  ticket?.bind()
+  let gpu: WebGPURenderer | undefined
+  let initialized = false
+  let monitor: ReturnType<typeof monitorGraphics> | undefined
   try {
+    if (ticket) {
+      if (!worlds || !decoder || surface?.incumbent)
+        throw Error(
+          'A graphics ticket requires streamed worlds and replaces the incumbent callback',
+        )
+      canvas.width = canvas.height = 1
+    }
+    gpu = new WebGPURenderer({
+      canvas,
+      alpha: false,
+      depth: !worlds,
+      logarithmicDepthBuffer: true,
+      forceWebGL: !navigator.gpu,
+    })
+    monitor = monitorGraphics(gpu, ticket)
+    if (worlds) gpu.shadowMap.enabled = true
+    gpu.toneMapping = ACESFilmicToneMapping
+    gpu.setClearColor(worlds ? 0x080f1c : 0x142442, 1)
     await gpu.init()
+    initialized = true
+    if (monitor.failure) throw Error(monitor.failure)
+    if (gpu.coordinateSystem === WebGPUCoordinateSystem) monitor.watchDevice()
+    return createView(gpu, monitor, canvas, worlds, debris, sky, decoder, surface, ticket)
   } catch (error) {
+    monitor?.retire()
     // r187 dispose() re-awaits the rejected init. Release the partial backend
     // directly, including its canvas context-loss listener.
-    const partial = gpu.backend as typeof gpu.backend & { dispose(): Promise<void> }
-    await partial.dispose()
+    const cleanup = async () => {
+      if (!gpu) return
+      const partial = gpu.backend as typeof gpu.backend & { dispose(): Promise<void> }
+      if (initialized && ticket)
+        await shutdown(gpu, canvas, gpu.coordinateSystem === WebGPUCoordinateSystem)
+      else if (initialized) await gpu.dispose()
+      else await partial.dispose()
+      if (ticket) canvas.width = canvas.height = 0
+    }
+    const pending = cleanup()
+    ticket?.retire(pending)
+    await pending
     throw error
   }
+}
 
+// Three's r187 dispose waits for its own backend but does not fence the
+// caller's presentation or lose a supplied canvas's GL context.
+async function shutdown(gpu: WebGPURenderer, canvas: HTMLCanvasElement, webgpu: boolean) {
+  const { device, gl } = gpu.backend as unknown as {
+    device?: GPUDevice
+    gl?: WebGL2RenderingContext
+  }
+  if (device)
+    await Promise.race([device.queue.onSubmittedWorkDone().catch(() => device.lost), device.lost])
+  if (gl && !gl.isContextLost()) gl.finish()
+  if (webgpu) (gpu.getContext() as GPUCanvasContext).unconfigure()
+  canvas.width = canvas.height = 0
+  await gpu.dispose()
+  const extension = gl && !gl.isContextLost() ? gl.getExtension('WEBGL_lose_context') : null
+  if (extension) {
+    await new Promise<void>((resolve) => {
+      canvas.addEventListener('webglcontextlost', () => resolve(), { once: true })
+      extension.loseContext()
+    })
+  }
+}
+
+function createView(
+  gpu: WebGPURenderer,
+  monitor: ReturnType<typeof monitorGraphics>,
+  canvas: HTMLCanvasElement,
+  worlds?: MappedWorldFactory<Object3D, Texture>,
+  debris?: { belt: Belt; random: Random },
+  sky?: SkyFeed,
+  decoder?: MapDecoder,
+  surface?: SurfacePass,
+  ticket?: GraphicsTicket,
+): Renderer {
   const backend = gpu.coordinateSystem === WebGPUCoordinateSystem ? 'webgpu' : 'webgl2'
   const { maxTextureSize, maxTargetSize, halfFloat, msaa } = limits(gpu)
   if (worlds && !halfFloat) {
-    await gpu.dispose()
     const error = new Error(
       'Flight needs an RGBA16F render target. Try WebGPU or a browser with WebGL2 float colour support.',
     )
     error.name = 'HDRTargetUnsupportedError'
     throw error
   }
+  const stream = worlds && decoder && earthStream(gpu, decoder, maxTextureSize, dispose)
   const targets = worlds && createTargets(gpu)
   const scene = new Scene()
   const camera = new PerspectiveCamera(50, canvas.width / canvas.height, 0.02, 1e14)
-  const viewport = worlds && createViewport(scene, camera, worlds, debris, sky)
+  const viewport =
+    worlds && createViewport(scene, camera, worlds, debris, sky, gpu, stream, surface, ticket)
   if (backend === 'webgl2') {
     // r187 drops framebuffer caches without deleting the GL framebuffers.
     // Register before Three's texture teardown for ACES and shadow passes.
@@ -76,14 +156,27 @@ export const createRenderer: (
   let draws = 0
   let submitMs = 0
   let samples = 0
+  let temporary = ticket?.preview
 
   function sizeFlight() {
     if (!targets || !viewport) return
-    const size = backingSize(cssWidth, cssHeight, requestedScale, maxTargetSize, preset)
+    temporary = ticket?.preview
+    const size = backingSize(
+      cssWidth,
+      cssHeight,
+      requestedScale,
+      temporary ? Math.min(640, maxTargetSize || 640) : maxTargetSize,
+      ticket?.preset ?? preset,
+      ticket?.target,
+    )
     effectiveScale = size.effectiveScale
-    sizeFallback = size.sizeFallback
+    sizeFallback = temporary ? 'preview' : size.sizeFallback
     const { width: w, height: h } = size
     if (sized && canvas.width === w && canvas.height === h) return
+    if (ticket) {
+      const count = targetSamples(ticket.preset, w, h, temporary ? 0 : msaa, ticket.target)
+      ticket.resized(w * h * (16 + 12 * count) + 512 * 512 * 8)
+    }
     targets.resize(w, h)
     // Three sets width first. Avoid a transient landscape × portrait
     // allocation when rotating a tall canvas.
@@ -103,24 +196,34 @@ export const createRenderer: (
   function dispose() {
     if (disposed) return
     disposed = true
+    monitor.retire()
     try {
       targets?.dispose()
       viewport?.dispose()
     } finally {
-      if (backend === 'webgpu' && (draws || targets)) {
-        const context = gpu.getContext() as GPUCanvasContext
-        context.unconfigure()
+      if (ticket) {
+        const pending = Promise.all([
+          stream?.settled,
+          shutdown(gpu, canvas, backend === 'webgpu'),
+        ]).then(() => {})
+        ticket.retire(pending)
+        void pending.catch((error: unknown) => console.error('Renderer cleanup failed', error))
+      } else {
+        if (backend === 'webgpu' && (draws || targets)) {
+          const context = gpu.getContext() as GPUCanvasContext
+          context.unconfigure()
+        }
+        if (targets) canvas.width = canvas.height = 0
+        void gpu
+          .dispose()
+          .catch((error: unknown) => console.error('Renderer cleanup failed', error))
       }
-      if (targets) canvas.width = canvas.height = 0
-      void gpu.dispose().catch((error: unknown) => console.error('Renderer cleanup failed', error))
     }
   }
 
   // Deliver loss after the current render unwinds. The root owns recovery.
-  const lost = new Promise<string>((resolve) => {
-    gpu.onDeviceLost = (info) => resolve(info.message || 'Graphics device lost')
-    gpu.onError = () => resolve('Graphics backend error')
-  })
+  const { lost } = monitor
+  if (stream || surface) void lost.then(dispose)
 
   function submit(start: number) {
     try {
@@ -140,23 +243,36 @@ export const createRenderer: (
     backend,
     lost,
     draw(session, pose) {
-      if (disposed) return
+      if (disposed || monitor.failure) return
+      if (ticket && !ticket.writable()) return
+      ticket?.presented(false)
       const start = performance.now()
       if (viewport && targets) {
         // I105 can change the effective preset without a ResizeObserver
         // notification. Always re-fit from the original CSS request.
-        if (preset !== session.settings.preset) {
+        if (preset !== session.settings.preset || temporary !== ticket?.preview) {
+          ticket?.configure(session.settings.preset)
           preset = session.settings.preset
           sizeFlight()
         }
-        samples = targetSamples(preset, canvas.width, canvas.height, msaa)
+        samples = targetSamples(
+          preset,
+          canvas.width,
+          canvas.height,
+          temporary ? 0 : msaa,
+          ticket?.target,
+        )
         targets.configure(samples)
-        viewport.update(session, pose, canvas.height, cssHeight, samples)
+        if (!viewport.update(session, pose, canvas.height, cssHeight, samples)) return
       }
       submit(start)
+      viewport?.submitted()
+      if (ticket && !ticket.adopted && viewport && !monitor.failure)
+        ticket.presented(viewport.ready(session.flight.primary.body.id))
     },
     resize(width, height, pixelRatio) {
-      if (disposed || !Number.isFinite(width) || !Number.isFinite(height)) return
+      if (ticket && !ticket.writable()) return
+      if (disposed || monitor.failure || !Number.isFinite(width) || !Number.isFinite(height)) return
       if (width <= 0 || height <= 0) return
       cssWidth = width
       cssHeight = height
@@ -173,6 +289,10 @@ export const createRenderer: (
     },
     stats: () => ({
       backend,
+      ...(ticket && {
+        temporaryPreview: !disposed && (ticket.preview || !!viewport?.retainsPreview()),
+        graphicsFrozen: !ticket.writable(),
+      }),
       maxTextureSize,
       requestedWidth: Math.max(1, Math.floor(cssWidth * requestedScale)),
       requestedHeight: Math.max(1, Math.floor(cssHeight * requestedScale)),

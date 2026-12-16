@@ -24,7 +24,7 @@
     #020a15e6,
     #020a15b8 54px,
     transparent max(130px, 23%),
-    transparent 65%,
+    transparent var(--fade, 65%),
     #020a15d9
   );
   & :is(.flight, .target, .mission) {
@@ -130,6 +130,20 @@
   & .maps {
     padding: 0 12px;
     text-transform: capitalize;
+  }
+  & .flights {
+    gap: 4px;
+    padding: 0 10px;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: #0b1b2c;
+    color: var(--gold);
+    font-weight: 650;
+    -webkit-tap-highlight-color: transparent;
+    &:active {
+      color: #0b1b2c;
+      background: var(--gold);
+    }
   }
   & .pause svg:first-child {
     stroke-width: 3;
@@ -257,7 +271,14 @@
     border-bottom: 1px solid;
   }
   & .target {
-    width: 208px;
+    width: 250px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 54px;
+    column-gap: 8px;
+    & .range,
+    & .scan {
+      grid-column: 1/-1;
+    }
     & .choose {
       width: 100%;
       text-align: left;
@@ -276,6 +297,15 @@
       font-weight: 500;
     }
   }
+  & .frameTarget {
+    flex-direction: column;
+    gap: 1px;
+    font-size: 12px;
+    color: var(--ice);
+    border: 1px solid var(--rule);
+    background: #0b1b2cd9;
+    border-radius: 4px;
+  }
   & .range {
     margin: 9px 0;
     color: var(--ice);
@@ -290,6 +320,7 @@
     border-radius: 4px;
   }
   & .scan:enabled:active,
+  & .frameTarget:enabled:active,
   & .axes button.held {
     background: var(--gold);
     color: #121b26;
@@ -470,12 +501,17 @@
     }
     & .target {
       width: 155px;
+      grid-template-columns: minmax(0, 1fr) 48px;
+      column-gap: 6px;
+    }
+    & .choose {
+      gap: 4px;
     }
     & .choose svg:first-child {
-      width: 34px;
+      display: none;
     }
     & .target b {
-      font-size: 18px;
+      font-size: 16px;
     }
     & .range {
       margin: 4px 0;
@@ -565,50 +601,6 @@
     & .mission {
       margin-top: 90px;
     }
-    & .flight {
-      display: block;
-      min-width: 0;
-    }
-    & .state {
-      max-width: 145px;
-      gap: 5px;
-      padding-bottom: 3px;
-    }
-    & .state small:last-child {
-      padding-left: 5px;
-    }
-    & .state small {
-      font-size: 10px;
-      letter-spacing: 0.05em;
-    }
-    & .flight > div:not(.state) {
-      margin-top: 5px;
-    }
-    & .flight b {
-      font-size: 21px;
-    }
-    & .fuel,
-    & .reserve {
-      display: none;
-    }
-    & .axes {
-      grid-template-columns: repeat(4, 68px);
-      & button:nth-child(7) {
-        grid-area: 1/4/3;
-      }
-      & button:nth-child(14) {
-        grid-area: 3/4/5;
-      }
-      & button:nth-child(n + 4):nth-child(-n + 6) {
-        order: 1;
-      }
-      & button:nth-child(n + 11):nth-child(-n + 13) {
-        order: 2;
-      }
-    }
-    & section {
-      bottom: calc(4vh + 195px);
-    }
     & nav {
       gap: 0;
     }
@@ -620,6 +612,97 @@
   }
   .tgu .target {
     width: 135px;
+  }
+}
+
+/* Preserve the full accessible description and reserve the name row for
+   text. At the very narrow end the chevron shares the Target label row. */
+.tgu .target .choose {
+  position: relative;
+  & svg:last-child {
+    position: absolute;
+    right: 0;
+    top: 3px;
+    width: 14px;
+    height: 14px;
+  }
+}
+@media (max-width: 1080px), (max-height: 510px) {
+  .tgu .target .choose {
+    & svg:first-child {
+      display: none;
+    }
+  }
+}
+@media (max-width: 360px), (min-width: 471px) and (max-width: 580px) {
+  .tgu .target .name {
+    font-size: 14px;
+  }
+}
+
+/* Keep the Flights label even when the other tools collapse to icons. */
+.tgu:has(.flights) .picker {
+  background: #061120;
+}
+@media (max-width: 1080px) {
+  .tgu:has(.flights) {
+    & nav {
+      gap: 2px;
+    }
+    & .flights {
+      padding: 0 6px;
+    }
+  }
+}
+/* In short landscape, keep the four readings above the reticle. */
+@media (min-width: 471px) and (max-height: 380px) {
+  .tgu:has(section[hidden]):not(:has(> .lesson)) > .guidance {
+    top: 56px;
+    padding: 5px;
+    font-size: 13px;
+    width: min(520px, 100% - 2 * var(--edge));
+    grid-template-columns: repeat(4, auto) max-content;
+    & .phase {
+      grid-column: 1/5;
+    }
+    & .abort {
+      grid-area: 1/5/3;
+    }
+  }
+}
+@media (max-width: 550px) {
+  .tgu:has(.flights) {
+    & nav {
+      gap: 0;
+    }
+    & .flights {
+      width: 58px;
+      padding: 0;
+    }
+    & .flights svg {
+      display: none;
+    }
+    @media (min-width: 471px) {
+      & .brand {
+        visibility: hidden;
+      }
+      & .warp {
+        left: var(--edge);
+      }
+    }
+    @media (max-width: 420px) {
+      & .brand strong {
+        display: none;
+      }
+    }
+    @media (max-width: 370px) {
+      /* In a short portrait tray Abort shares the top row with navigation. */
+      &:has(.controls[aria-expanded='true']) .guidance .abort {
+        width: 50px;
+        padding: 0;
+        line-height: 1.1;
+      }
+    }
   }
 }
 
@@ -711,6 +794,17 @@
   }
 }
 @media (min-width: 510px) and (max-height: 510px) {
+  .tgu .guidance:not([hidden]) ~ .mission {
+    margin-top: 128px;
+    max-width: min(390px, 100% - 165px);
+    font-size: 13px;
+    & small {
+      display: none;
+    }
+  }
+  .tgu:has(.controls[aria-expanded='true']) .guidance:not([hidden]) ~ .mission {
+    margin-top: 48px;
+  }
   .tgu:has(.controls[aria-expanded='true']) .phase {
     grid-area: 1/2/2/-1;
     justify-self: start;
@@ -737,6 +831,247 @@
         position: absolute;
         top: 4px;
         max-width: calc(100% - 240px);
+      }
+    }
+  }
+}
+
+:is(.tgu, .tgu-orbit) .lesson {
+  --accent: #8ae1dc;
+  background: #091b2af7;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  padding: 10px 12px;
+  gap: 6px 12px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  font-size: 14px;
+  line-height: 1.35;
+  color: #f3f9ff;
+  & [hidden] {
+    display: none !important;
+  }
+  & .brief {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  & b {
+    font-weight: 650;
+    color: var(--accent);
+    font-size: 16px;
+    margin-right: 9px;
+  }
+  & em {
+    color: var(--gold);
+    font-style: normal;
+    font-weight: 600;
+  }
+  & span {
+    display: block;
+    color: var(--ice);
+  }
+  & .brief div:not(:empty) {
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  & button {
+    min-height: 44px;
+    min-width: 44px;
+    border-radius: 5px;
+    color: #061120;
+    background: var(--accent);
+    font-weight: 650;
+    padding: 0 10px;
+    text-shadow: none;
+    touch-action: manipulation;
+  }
+  & .lessonSkip {
+    color: var(--ice);
+    background: #162d42;
+    font-weight: 500;
+  }
+  & :focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+  }
+  &[data-stage='replay'] {
+    padding: 0;
+    border: 0;
+    flex: none;
+    width: fit-content;
+    & button {
+      color: var(--ice);
+      background: #102239;
+      font-weight: 500;
+    }
+  }
+}
+:is(.tgu, .tgu-orbit).safe .lesson {
+  --accent: #aff3ff;
+  --ice: #d9f4ff;
+  --gold: #ffeb80;
+}
+.tgu:has(> .lesson) {
+  & > .lesson {
+    max-width: 430px;
+    margin-top: clamp(14px, 4vh, 50px);
+  }
+  & .mission {
+    margin-top: 10px;
+  }
+  & .lesson:not([data-stage='replay']) ~ .mission:not(.feedback) {
+    display: none;
+  }
+  & .guidance:not([hidden]) ~ .lesson {
+    margin-left: auto;
+  }
+  & .guidance:not([hidden]) ~ .mission {
+    margin-top: 106px;
+  }
+  @media (max-width: 960px), (max-height: 510px) {
+    & > .lesson {
+      font-size: 13px;
+      padding: 6px 8px;
+      gap: 5px;
+      margin-top: 10px;
+      & b {
+        font-size: 14px;
+      }
+    }
+    & .guidance:not([hidden]) ~ .lesson {
+      margin: 194px 0 0;
+    }
+    & .guidance:not([hidden]) ~ .mission {
+      margin-top: 6px;
+    }
+  }
+  @media (max-width: 760px) {
+    & .guidance:not([hidden]) ~ .lesson {
+      margin-top: 144px;
+    }
+  }
+  @media (max-width: 470px) {
+    & .guidance[hidden] ~ .lesson {
+      margin-top: 74px;
+    }
+    & .lesson[data-stage='offer'] {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      & .brief {
+        grid-column: 1/-1;
+      }
+    }
+  }
+  @media (min-width: 471px) and (max-height: 510px) {
+    & .guidance:not([hidden]) ~ .lesson {
+      width: 46%;
+      margin: 8px 0 0 auto;
+      min-height: 104px;
+    }
+    &:has(> section[hidden]) > .guidance:not([hidden]) {
+      width: 49%;
+      padding: 5px;
+      grid-template-columns: auto auto max-content;
+      gap: 3px;
+      font-size: 13px;
+      & .phase {
+        grid-column: 1/-1;
+      }
+      & .abort {
+        grid-area: 2/3/4;
+      }
+    }
+    & .mission {
+      max-width: calc(100% - 165px);
+      font-size: 12px;
+      & small {
+        display: none;
+      }
+    }
+  }
+}
+.tgu:has(> section:not([hidden])) > .lesson[data-stage] {
+  @media (max-width: 760px) and (max-height: 780px), (max-height: 610px) {
+    display: none;
+  }
+}
+
+@media (max-width: 470px) and (max-height: 535px) {
+  .tgu .warp {
+    top: 58px;
+  }
+  .tgu:has(> .lesson) .guidance[hidden] ~ .lesson {
+    margin-top: 60px;
+  }
+  .tgu:has(.controls[aria-expanded='true']) {
+    & section {
+      bottom: calc(4vh + 165px);
+      padding: 0;
+      border: 0;
+    }
+    & .detail {
+      display: none;
+    }
+    & .axes {
+      row-gap: 2px;
+    }
+  }
+}
+
+/* The pause strip owns its own row. On short displays the controls and
+   readings can require more height than remains under enlarged text. */
+#hud:has(> #credits):not(:has(dialog[open])) > div:not([hidden]) > .tgu.paused:not([hidden]) {
+  position: relative;
+  box-sizing: border-box;
+  inset: auto;
+  height: 100%;
+  min-height: 272px;
+  @media (min-width: 471px) and (max-height: 510px) {
+    &:has(> section[hidden]) > .lesson[data-stage='offer'] {
+      display: flex;
+      margin-top: 6px;
+      padding: 4px 6px;
+      line-height: 1.2;
+    }
+  }
+  @media (max-width: 470px) {
+    min-height: 392px;
+  }
+  @media (max-height: 610px) {
+    &:has(> section:not([hidden])),
+    &:has(> .guidance:not([hidden])) {
+      min-height: 340px;
+      /* Leave a way to scroll back from the tray even when the whole
+         disclosure has scrolled away. The canvas owns its own gestures. */
+      & header {
+        pointer-events: auto;
+      }
+    }
+    @media (max-width: 470px) {
+      & footer {
+        bottom: 8px;
+      }
+      &:not(:has(> .lesson)) > .guidance[hidden] ~ .mission {
+        margin-top: 74px;
+      }
+      &:has(> section[hidden]) > .lesson[data-stage='offer'] {
+        display: flex;
+        padding: 3px 4px;
+        margin-top: 58px;
+        line-height: 1.15;
+        gap: 4px;
+        & button {
+          padding: 0 4px;
+        }
+        & .lessonStart {
+          max-width: 56px;
+        }
+      }
+      &:has(> section:not([hidden])),
+      &:has(> .guidance:not([hidden])) {
+        min-height: 480px;
       }
     }
   }

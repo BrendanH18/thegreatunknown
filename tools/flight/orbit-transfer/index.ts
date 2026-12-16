@@ -1,0 +1,467 @@
+import { TerrainError } from '../return-coast/terrain'
+import { arrivalTime } from '../../../src/flight/arrival'
+import { watch } from '../return-forecast/prefix'
+import { evaluate, register } from '../return-forecast/check'
+import './transfer.css'
+import '../orbit-notice/notice.css'
+import type { Session } from '../../../src/core/contracts'
+import { listen, submitted as observe } from '../orbit-hold'
+import * as receiver from '../flying-return'
+import type { Live, Publication } from '../flying-return'
+
+type Root = ReturnType<typeof receiver.connect>
+type Ticket = Awaited<ReturnType<Root['prepare']>>
+type Transferred = ReturnType<Root['claim']>
+type Stamp = NonNullable<ReturnType<Parameters<Parameters<typeof listen>[0]>[0]>>
+type Offer = {
+  original: Stamp
+  owner: Source
+  root: Root
+  publication: Publication
+  controller: AbortController
+  ticket?: Ticket
+  bytes?: Uint8Array
+}
+type Source = { live: Live; signal: AbortSignal; loaded: boolean }
+const { connect } = receiver as typeof receiver & { connect?: (live: Live) => Root }
+const sources = new WeakMap<HTMLCanvasElement, Source>()
+let controller: ReturnType<typeof install> | undefined
+let release:
+  | {
+      ticks: Live['t']
+      withdrawn: boolean
+      lifetime: AbortSignal
+      retired: boolean
+      failed: boolean
+    }
+  | undefined
+
+export function supply(
+  canvas: HTMLCanvasElement,
+  live: Live,
+  signal: AbortSignal,
+  loaded: boolean,
+) {
+  if (sources.has(canvas) || signal.aborted) throw Error('Invalid source')
+  const source = { live, signal, loaded }
+  watch(live, signal)
+  sources.set(canvas, source)
+  signal.addEventListener(
+    'abort',
+    () => {
+      sources.delete(canvas)
+      controller?.revoke(source)
+    },
+    { once: true },
+  )
+}
+
+// The old action owner relinquishes only its ticks. Every other disposal,
+// including normal flight replacement, follows its existing path.
+export function retiring(ticks: Live['t']) {
+  if (!release || release.ticks !== ticks) return false
+  if (release.withdrawn) throw Error('Repeated withdrawal')
+  release.withdrawn = true
+  return true
+}
+
+// Abort listeners can throw without propagating to the caller of abort().
+// The current journey must reach its own final disposal before we can claim.
+export function retired(signal: AbortSignal) {
+  if (release && release.lifetime === signal) release.retired = true
+}
+
+// Only absorb an error during the synchronous withdrawal. In every other
+// context preserve the original caller's exception behavior.
+export function refuseTransfer(error: unknown) {
+  if (!release) throw error
+  release.failed = true
+  console.info('Retirement issue', String(error))
+}
+
+export function refresh(canvas: HTMLCanvasElement, frame: Session) {
+  return !!controller && sources.has(canvas) && controller.fresh(frame)
+}
+
+export function submitted(canvas: HTMLCanvasElement, frame: Session, current: () => boolean) {
+  if (!controller) return
+  let stamp: Stamp | undefined
+  if (frame.flight.paused) {
+    const unlisten = listen((take) => {
+      stamp = take()
+    })
+    try {
+      observe(canvas, frame, current)
+    } finally {
+      unlisten()
+    }
+  }
+  controller.update(stamp, sources.get(canvas))
+}
+
+export function mount(stop: () => void, signal: AbortSignal) {
+  if (controller || signal.aborted) throw Error('Unavailable game')
+  controller = install(stop, signal)
+}
+
+async function bounded(stream: ReadableStream<Uint8Array>, size: number) {
+  const out = new Uint8Array(size)
+  let offset = 0,
+    complete = false
+  const reader = stream.getReader()
+  try {
+    for (;;) {
+      const chunk = await reader.read()
+      if (chunk.done) break
+      if (chunk.value.byteLength > size - offset) throw Error('Terrain too large')
+      out.set(chunk.value, offset)
+      offset += chunk.value.byteLength
+    }
+    if (offset !== size) throw Error('Truncated terrain')
+    complete = true
+    return out
+  } finally {
+    if (!complete) void reader.cancel().catch(() => {})
+    reader.releaseLock()
+  }
+}
+function same(a: unknown, b: unknown) {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+function install(stop: (() => void) | undefined, signal: AbortSignal) {
+  if (!stop) throw Error('Missing source owner')
+  const panel = document.createElement('section')
+  panel.id = 'return-transfer'
+  panel.setAttribute('aria-label', 'Return from orbit')
+  panel.hidden = true
+  const info = document.createElement('p')
+  info.setAttribute('role', 'status')
+  info.tabIndex = -1
+  let command = document.createElement('button')
+  const cancel = document.createElement('button')
+  command.type = cancel.type = 'button'
+  cancel.textContent = 'Cancel'
+  panel.append(info, command, cancel)
+  document.body.append(panel)
+  const events = new AbortController()
+  const options = { signal: events.signal }
+  let pending: Offer | undefined
+  let requested: 'prepare' | 'claim' | undefined
+  let shown: Stamp | undefined, bound: Source | undefined
+  let transferring = false,
+    closed = false
+  let session: Transferred | undefined
+  const frame = 0
+  let stage = 'off',
+    dirty = false
+  function fresh(frame: Session) {
+    if (!frame.flight.paused || frame.panel !== 'flight' || document.hidden) {
+      if (bound || pending) clear()
+      return false
+    }
+    return dirty
+  }
+
+  function show(key: string, description: string, text: string) {
+    if (stage === key) return
+    if (key === 'off') dirty = true
+    stage = key
+    panel.dataset.phase = key
+    panel.hidden = key === 'off'
+    info.textContent = description
+    // Withdraw the old element. A delayed activation must not become the
+    // next command, even when the panel is in the same place.
+    const next = document.createElement('button')
+    next.type = 'button'
+    command.replaceWith(next)
+    command = next
+    command.textContent = text
+    command.hidden = !text
+    cancel.hidden = !['preparing', 'prepared', 'ready', 'planning', 'advanced'].includes(key)
+    cancel.textContent = session ? 'End trial' : 'Cancel'
+  }
+  function revoke(owner: Source) {
+    if (!transferring && bound === owner) clear()
+  }
+  function clear() {
+    requested = undefined
+    const old = pending
+    pending = undefined
+    old?.controller.abort()
+    shown = undefined
+    bound = undefined
+    show('off', '', '')
+  }
+  function close(reason?: string) {
+    if (closed) return
+    closed = true
+    cancelAnimationFrame(frame)
+    events.abort()
+    clear()
+    session?.dispose()
+    session = undefined
+    stop = undefined
+    controller = undefined
+    panel.remove()
+    if (reason) {
+      const status = document.createElement('p')
+      status.id = 'return-ended'
+      status.setAttribute('role', 'status')
+      status.textContent = reason
+      document.body.append(status)
+    }
+  }
+  function lost() {
+    if (transferring || session) close('Transfer interrupted. Return trial ended.')
+    else clear()
+  }
+  signal.addEventListener(
+    'abort',
+    () => {
+      if (!transferring) close()
+    },
+    { once: true },
+  )
+  document.addEventListener('visibilitychange', lost, options)
+  window.addEventListener('pagehide', lost, options)
+  function other(event: Event) {
+    if (
+      event instanceof KeyboardEvent &&
+      event.repeat &&
+      (event.key === 'Enter' || event.key === ' ') &&
+      panel.contains(event.target as Node)
+    ) {
+      event.preventDefault()
+      return
+    }
+    if (session && event instanceof KeyboardEvent && event.key === 'Escape' && event.isTrusted)
+      close('Return trial ended.')
+    if (closed || transferring || session || panel.contains(event.target as Node)) return
+    if (event instanceof KeyboardEvent && event.key === 'Tab') return
+    clear()
+  }
+  for (const type of ['pointerdown', 'keydown', 'wheel'])
+    window.addEventListener(type, other, { ...options, capture: true })
+  cancel.addEventListener(
+    'click',
+    (event) => {
+      if (!event.isTrusted || transferring || closed) return
+      if (session) close('Return trial ended.')
+      else clear()
+    },
+    options,
+  )
+
+  function failed(reason?: unknown) {
+    clear()
+    show(
+      'refused',
+      reason instanceof TerrainError
+        ? reason.message + '. Orbit retained.'
+        : 'Preparation refused. Orbit retained.',
+      'Try again',
+    )
+  }
+  async function prepare(original: Stamp, owner: Source) {
+    if (!connect || !owner.live.t.nav.paused || owner.signal.aborted) return failed()
+    let attempt: Offer | undefined
+    try {
+      const root = connect(owner.live)
+      const publication = root.hold()
+      register(owner.live, publication)
+      if (
+        !receiver.eligible(publication) ||
+        publication.ticks !== original.tick ||
+        publication.time !== original.seconds ||
+        publication.ship.fuel !== original.fuel ||
+        !same(publication.ship.position, owner.live.ship.position)
+      )
+        throw Error('Ineligible orbit')
+      const c = new AbortController()
+      attempt = { original, owner, root, publication, controller: c }
+      pending = attempt
+      show('preparing', 'Checking the approach…', '')
+      const stream = await root.terrain(publication, c.signal, owner.signal)
+      const bytes = await bounded(stream, 4194304)
+      c.signal.throwIfAborted()
+      if (pending !== attempt || owner.signal.aborted) return
+      const path = AbortSignal.any([c.signal, owner.signal])
+      const gate = await evaluate(
+        owner.live,
+        publication,
+        bytes,
+        path,
+        {
+          url: '/approach-1881dae9921fcfe4b293f508bf2bd85b06ab1103ab7a650d09def7dd10933e3f.mjs',
+          size: 244593,
+          sha: '1881dae9921fcfe4b293f508bf2bd85b06ab1103ab7a650d09def7dd10933e3f',
+        },
+        bounded,
+      )
+      if (pending !== attempt || path.aborted) return
+      if (!gate) {
+        clear()
+        show('refused', 'Approach refused. Orbit retained.', 'Try again')
+        return
+      }
+      info.textContent = 'Loading the return view…'
+      const ready = await checkDisplay(path)
+      if (pending !== attempt || path.aborted) return
+      if (document.hidden) return clear()
+      if (!ready) {
+        clear()
+        show(
+          'unavailable',
+          'Return view unavailable. Orbit retained. Resume or save in Flights before reloading.',
+          '',
+        )
+        return
+      }
+      info.textContent = 'Checking the star catalogue…'
+      await root.checkStars(publication, c.signal, owner.signal)
+      if (pending !== attempt || path.aborted) return
+      if (document.hidden) return clear()
+      const ticket = await root.prepare(publication, bytes, c.signal)
+      if (pending === attempt && !c.signal.aborted && !owner.signal.aborted) {
+        attempt.ticket = ticket
+        attempt.bytes = bytes
+        dirty = true
+      }
+    } catch (error) {
+      console.info('Preparation issue', String(error))
+      if (!closed && (!attempt || (pending === attempt && !attempt.owner.signal.aborted)))
+        failed(error)
+    }
+  }
+  function cross(offer: Offer) {
+    if (!offer.ticket || offer.controller.signal.aborted || offer.owner.signal.aborted)
+      return clear()
+    const root = offer.root
+    try {
+      root.sealStars(offer.ticket, offer.publication, offer.controller.signal, offer.owner.signal)
+    } catch {
+      return failed()
+    }
+    transferring = true
+    release = {
+      ticks: offer.owner.live.t,
+      withdrawn: false,
+      lifetime: signal,
+      retired: false,
+      failed: false,
+    }
+    pending = undefined
+    shown = undefined
+    bound = undefined
+    try {
+      const view = document.querySelector('#space')?.getAttribute('data-backend')
+      if (
+        !stop ||
+        !offer.bytes ||
+        !(['webgl2', 'webgpu'] as readonly (typeof view)[]).includes(view)
+      )
+        throw Error('Retired source')
+      stop()
+      stop = undefined
+      if (
+        closed ||
+        !release.withdrawn ||
+        !release.retired ||
+        release.failed ||
+        !signal.aborted ||
+        !offer.owner.signal.aborted ||
+        document.hidden
+      )
+        throw Error('Source failed to retire')
+      session = root.claim(offer.ticket, offer.publication)
+      const x = session.guide.sample()
+      if (
+        x.phase !== 'ready' ||
+        x.tick !== offer.original.tick ||
+        x.fuel !== offer.original.fuel ||
+        x.time !== offer.original.seconds
+      )
+        throw Error('Unexpected opening')
+      const acquired = session
+      enter(acquired, offer.bytes, view === 'webgl2' ? 'gl' : 'gpu')
+      session = undefined
+      close()
+    } catch (error) {
+      console.info('Withdrawal issue', String(error))
+      delete document.body.dataset.flight
+      const notice = closed && document.getElementById('return-ended')
+      if (notice) document.body.replaceChildren(notice)
+      else document.body.replaceChildren()
+      // An exception at the call site can leave the game listening for input.
+      // Try the original teardown if it hasn't even aborted the lifetime.
+      if (!signal.aborted && stop) {
+        try {
+          const retire = stop
+          retire()
+        } catch (reason) {
+          console.info('Retirement issue', String(reason))
+        }
+      }
+      if (!session) root.dispose()
+      offer.controller.abort()
+      close('Transfer failed. Return trial ended.')
+    } finally {
+      release = undefined
+      transferring = false
+    }
+  }
+  panel.addEventListener(
+    'click',
+    (event) => {
+      if (
+        event.target !== command ||
+        event.detail > 1 ||
+        !event.isTrusted ||
+        closed ||
+        transferring ||
+        requested ||
+        document.hidden
+      )
+        return
+      if (session) return
+      if (!shown || !bound || bound.signal.aborted) return
+      if (stage === 'prepared') requested = 'claim'
+      if (stage === 'offer' || stage === 'refused') requested = 'prepare'
+      if (requested) dirty = true
+    },
+    options,
+  )
+
+  function update(stamp: Stamp | undefined, owner: Source | undefined) {
+    if (closed || transferring || session) return
+    dirty = false
+    if (!stamp || !owner || owner.signal.aborted || document.hidden) return clear()
+    if (bound && (bound !== owner || !same(shown, stamp))) clear()
+    if (owner.loaded && stamp.epoch !== arrivalTime) {
+      if (pending || requested) clear()
+      bound = owner
+      shown = stamp
+      show('loaded', 'Loaded flight · Return trial unavailable. Resume to keep flying.', '')
+      return
+    }
+    bound = owner
+    shown = stamp
+    if (stage === 'off') show('offer', 'Earth · private trial', 'Prepare return')
+    const action = requested
+    requested = undefined
+    if (action === 'prepare' && !pending) void prepare(stamp, owner)
+    const offer = pending
+    if (offer && (!same(stamp, offer.original) || owner !== offer.owner)) return clear()
+    if (!offer?.ticket) return
+    if (action === 'claim' && stage === 'prepared') cross(offer)
+    else
+      show(
+        'prepared',
+        'Transfer ends this orbit. Cancel to save in Flights. Load restores flight only.',
+        'Transfer',
+      )
+  }
+  return { update, fresh, revoke }
+}
+
+import { enter, checkDisplay } from '../orbital-descent/receiver.mjs'

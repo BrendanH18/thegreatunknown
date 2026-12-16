@@ -196,7 +196,21 @@ it('keeps a native session interactive, pauseable and isolated until owner confi
   const dispatch = vi.spyOn(flight.play, 'dispatch')
   const d = createDevice(startup, async () => flight)
   await d.begin('native')
-  for (const type of ['new', 'save', 'load', 'jump']) d.dispatch({ type } as DeviceAction)
+  for (const type of [
+    'new',
+    'save',
+    'load',
+    'jump',
+    'resumeVoyage',
+    'backupVoyage',
+    'prepareRecovery',
+    'recoverVoyage',
+    'listPreserved',
+    'exportPreserved',
+    'unrecognised',
+    '__proto__',
+  ])
+    d.dispatch({ type } as DeviceAction)
   expect(dispatch).not.toHaveBeenCalled()
   d.dispatch({ type: 'settings', patch: { volume: 0 } })
   d.dispatch({ type: 'pause' })

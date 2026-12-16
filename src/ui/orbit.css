@@ -249,3 +249,95 @@
     }
   }
 }
+.tgu-orbit .orbitNotes {
+  display: contents;
+}
+.tgu-system.tgu-orbit:has(.lesson) {
+  & header {
+    gap: 10px;
+  }
+  & .lesson {
+    order: 1;
+    flex: 1;
+    max-width: 810px;
+  }
+  & header > button {
+    order: 2;
+    flex: none;
+  }
+  @media (max-width: 1110px), (max-height: 740px) {
+    & header {
+      padding-block: 5px;
+      gap: 5px;
+    }
+    & header h2 {
+      display: none;
+    }
+    & .lesson {
+      font-size: 13px;
+      line-height: 1.25;
+      padding: 5px 7px;
+      gap: 5px;
+      & b {
+        font-size: 14px;
+      }
+      & button {
+        padding-inline: 6px;
+      }
+    }
+  }
+  @media (max-width: 760px), (max-height: 510px) {
+    & .lesson {
+      flex-wrap: wrap;
+      & .brief {
+        flex-basis: 100%;
+      }
+      & button {
+        flex: auto;
+      }
+    }
+    & header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      border-left: 3px solid #8ae1dc;
+      background: #091b2a;
+      padding-inline: 8px;
+    }
+    & header .lesson {
+      display: contents;
+    }
+    & .brief {
+      grid-column: 1/-1;
+      grid-row: 1;
+    }
+    & header .lessonSkip {
+      grid-area: 2/1;
+      justify-self: start;
+    }
+    & header .lessonCompare,
+    & header .lessonStart,
+    & header .lessonFind {
+      grid-area: 2/1;
+      margin-left: 51px;
+      justify-self: end;
+    }
+    & header > button {
+      grid-area: 2/2;
+      padding-inline: 6px;
+    }
+    & .orbitNotes {
+      display: block;
+      max-height: 58px;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    & section {
+      grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+  }
+  @media (max-width: 640px) and (orientation: portrait) {
+    &[open] {
+      grid-template-rows: auto minmax(140px, 1fr) clamp(198px, 100dvh - 409px, 400px);
+    }
+  }
+}

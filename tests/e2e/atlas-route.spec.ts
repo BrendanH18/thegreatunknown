@@ -1,0 +1,170 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
+
+const binary = '**/catalogue/hyg-4.4.bin'
+const atlas = (page: Page) => page.getByRole('dialog', { name: 'Galaxy atlas', exact: true })
+
+async function launch(page: Page) {
+  test.setTimeout(120_000)
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
+  await expect(page.locator('#space')).toBeFocused()
+}
+
+async function ready(page: Page) {
+  await expect(atlas(page).locator('.sampleBar span')).toHaveText(
+    /^4049 local · [1-9]\d* modelled in 18 cells$/,
+    { timeout: 20_000 },
+  )
+}
+
+async function capture(page: Page, info: TestInfo, name: string) {
+  if (!process.env.TGU_ATLAS_PROOF) return
+  await page.screenshot({
+    path: 'artifacts/ops/atlas-route/' + info.project.name + '-' + name + '.png',
+  })
+}
+
+async function select(page: Page, term: string) {
+  const dialog = atlas(page)
+  const search = dialog.getByRole('searchbox')
+  if (!(await search.isVisible())) await dialog.getByText('Filter list').click()
+  await search.fill(term)
+  await search.press('Enter')
+  await expect(dialog.locator('.identity small')).toContainText(term)
+  await expect(dialog.locator('.review')).toBeDisabled()
+}
+
+test('real atlas loads once, honours pause and distinguishes travel restrictions', async ({
+  page,
+}, info) => {
+  const failures: string[] = []
+  page.on('pageerror', (error) => failures.push(error.message))
+  let requests = 0
+  page.on('request', (req) => {
+    if (req.url().includes('/catalogue/')) requests++
+  })
+  await page.setViewportSize({ width: 920, height: 560 })
+  await launch(page)
+  expect(requests).toBe(0)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.factor')).toHaveText('Paused')
+  const fuel = await page.locator('.fuel').textContent()
+  const opened = await page.evaluate(() => performance.now())
+  await page.keyboard.press('g')
+  await ready(page)
+  const cost = await page.evaluate((start) => {
+    const asset = performance
+      .getEntriesByType('resource')
+      .find((row) => row.name.includes('/catalogue/')) as PerformanceResourceTiming
+    return { readyMs: performance.now() - start, decoded: asset.decodedBodySize }
+  }, opened)
+  console.log(info.project.name, 'atlas', cost)
+  expect(cost.decoded).toBe(146332)
+  const dialog = atlas(page)
+  await expect(dialog.locator('.identity small')).toContainText('sun · Here')
+  await capture(page, info, 'sol')
+  await select(page, 'hyg/16496')
+  const status = dialog.locator('article [role=status]')
+  await expect(status).toHaveText('Unlock the jump drive first')
+  await expect(dialog.locator('.type')).toContainText('HYG')
+  await capture(page, info, 'hyg')
+  await select(page, 'hyg/71456')
+  await expect(status).toContainText('observation only')
+  await select(page, 'gen/1/')
+  await expect(dialog.locator('.type')).toContainText('Model')
+  await expect(status).toHaveText(/Unlock|observation only/)
+  await capture(page, info, 'model')
+  const search = dialog.getByRole('searchbox')
+  await search.fill('gen/1/999999,0,0/0')
+  await expect(dialog.locator('.results button')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  // Chromium consumes Escape to clear a nonempty native search field.
+  // WebKit cancels the dialog directly. Neither may deliver it as pause.
+  const cleared = await search.evaluateAll((rows: HTMLInputElement[]) => {
+    const field = rows[0]
+    return field && field === document.activeElement && !field.value
+  })
+  if (cleared) {
+    await expect(search).toHaveValue('')
+    await expect(dialog.locator('.results button').first()).toBeVisible()
+    await page.keyboard.press('Escape')
+  }
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('#space')).toBeFocused()
+  await expect(page.locator('.factor')).toHaveText('Paused')
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('g')
+    await ready(page)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
+  await expect(page.locator('.fuel')).toHaveText(fuel!)
+  await page.keyboard.press('v')
+  await expect(page.locator('.cycleView span')).toHaveText('cockpit')
+  await expect(page.locator('.factor')).toHaveText('Paused')
+  expect(requests).toBe(1)
+  expect(failures).toEqual([])
+})
+
+test('closing or hiding while loading rejects late arrivals and allows retry', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 400 })
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  let count = 0
+  let release = () => {}
+  const barrier = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(binary, async (route) => {
+    const attempt = ++count
+    if (attempt < 3) await barrier
+    if (attempt === 3) await route.fulfill({ status: 503 })
+    else await route.continue()
+  })
+  await launch(page)
+  await page.keyboard.press('g')
+  await expect.poll(() => count).toBe(1)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#space')).toBeFocused()
+  await page.keyboard.press('g')
+  await expect.poll(() => count).toBe(2)
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(atlas(page)).toHaveCount(0)
+  release()
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, 'hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(atlas(page).locator('section small')).toContainText('Catalogue unavailable')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#space')).toBeFocused()
+  await page.keyboard.press('g')
+  await ready(page)
+  expect(count).toBe(4)
+  await page.goto('/?graphics')
+  await expect(atlas(page)).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test.describe('compact flight atlas', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('touch browsing returns to the same ship without a held control', async ({ page }, info) => {
+    await launch(page)
+    await page.getByRole('button', { name: 'Open map' }).tap()
+    await page.getByRole('button', { name: /^Galaxy/ }).tap()
+    await ready(page)
+    const dialog = atlas(page)
+    await dialog.getByText('Filter list').tap()
+    await dialog.getByRole('searchbox').fill('hyg/16496')
+    await dialog.locator('.results button').first().tap()
+    await expect(dialog.locator('article [role=status]')).toHaveText('Unlock the jump drive first')
+    await capture(page, info, 'phone')
+    await dialog.getByText('Return to flight').tap()
+    await expect(page.locator('#space')).toBeFocused()
+    await expect(page.locator('.thrust')).toHaveText('0%')
+    await expect(page.locator('.factor')).toHaveText('1×')
+  })
+})

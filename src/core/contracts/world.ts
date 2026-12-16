@@ -170,7 +170,19 @@ export interface OrbitStepper extends Ephemeris, Subsystem {
     requestedSeconds: number,
     allowRails: boolean,
     result: StepResult,
+    /** Opt in to drag. Write the midpoint sample of the accepted interval only. */
+    air?: AirReading,
   ): void
+}
+
+export interface AirReading {
+  /** ID of the body supplying gas, or null in vacuum. */
+  bodyId: string | null
+  density: number
+  speed: number
+  pressurePa: number
+  dynamicPa: number
+  dissipationW: number
 }
 
 export interface GravitySource {
@@ -192,6 +204,8 @@ export interface Propulsion {
   readonly active: boolean
   /** Seconds to depletion. Zero only when inactive. Omit or use +Infinity for no cutoff. */
   readonly cutoffSeconds?: number
+  /** Total trial mass in kg. Remains valid after a cutoff until commit. */
+  massAt?(elapsed: number): number
   /** Write zero at or after depletion. The caller may sample either side. */
   accelerationAt(elapsed: number, out: Vec3): void
 }

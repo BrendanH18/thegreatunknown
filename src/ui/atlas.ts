@@ -1,0 +1,540 @@
+import type { AtlasQuery, AtlasSample, CreateAtlas, JumpQuote } from '../core/contracts'
+import { browseStars } from './atlas/browse'
+import { horizon } from './glass'
+import { navigate } from './systemInput'
+import {
+  AtlasView,
+  centre,
+  course,
+  limit,
+  marker,
+  name,
+  normalize,
+  range,
+  type Mark,
+} from './atlas/geometry'
+import { plot } from './atlas/plot'
+import { preview, properties, validStar } from './atlas/travel'
+import './system.css'
+import './atlas.css'
+
+const markup = `
+<header><h2>${horizon}Galaxy atlas</h2><button>Return to flight</button></header>
+<section>
+  <div class="epoch"><span></span><span>Galactic plane</span></div>
+  <canvas tabindex="0" aria-label="Star map. Arrows pan, plus and minus zoom. Search to select by name or ID."></canvas>
+  <small role="status">Loading catalogue…</small>
+  <nav aria-label="Map view">
+    <button>Galaxy</button><button>Local</button><button>Sol</button>
+    <button aria-label="Zoom out">−</button><button aria-label="Zoom in">+</button>
+  </nav>
+</section>
+<aside>
+  <article>
+    <div class="identity" aria-live="polite" aria-atomic="true"><small></small><strong></strong><button class="focus" disabled>Focus</button></div>
+    <div class="route"></div><div class="bearing"></div><div class="type"></div>
+    <div class="fuel"></div><div role="status"></div>
+    <div class="actions"><button class="browse">Find a star</button><button class="review" disabled>Review jump</button></div>
+  </article>
+  <div class="catalogue">
+    <div class="actions"><input type="search" aria-label="Star name or ID" placeholder="Star name or ID" autocomplete="off"><button class="back">Back</button></div>
+    <div class="pages"><small role="status"></small><button aria-label="Previous results">‹</button><button aria-label="Next results">›</button></div>
+    <div class="results" role="group" aria-label="Choose a star"></div>
+  </div>
+</aside>
+<dialog aria-label="Confirm jump">
+  <small>Jump request</small><h3></h3><p></p>
+  <div class="actions"><button autofocus>Cancel</button><button class="confirm">Confirm jump</button></div>
+</dialog>`
+
+export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
+  const dialog = document.createElement('dialog')
+  dialog.className = 'tgu-system tgu-atlas'
+  dialog.ariaLabel = 'Galaxy atlas'
+  dialog.innerHTML = markup
+  root.append(dialog)
+  const find = (selector: string) => dialog.querySelector<HTMLElement>(selector)!
+  const button = (selector: string) => dialog.querySelector<HTMLButtonElement>(selector)!
+  const canvas = dialog.querySelector('canvas')!
+  const search = dialog.querySelector('input')!
+  const confirm = dialog.querySelector('dialog')!
+  const results = find('.results')
+  const review = button('.review')
+  const status = find('article [role=status]')
+  const fuel = find('.fuel')
+  const focus = button('.focus')
+  const previous = button('.pages button')
+  const next = button('.pages button:last-child')
+  const nav = dialog.querySelectorAll<HTMLButtonElement>('nav button')
+  const view = new AtlasView()
+  const chart = plot(canvas, view)
+  let sample: AtlasSample | undefined
+  let selection = ''
+  let catalogueState = 'Loading catalogue…'
+  let points: Mark[] = []
+  let matches: Mark[] = []
+  let here: Mark | undefined, selected: Mark | undefined
+  let preset: Mark | 'galaxy' | 'sample' | undefined
+  let page = 0,
+    frame = 0,
+    disposed = false
+  let pending: string | undefined
+  let picker: ReturnType<typeof browseStars> | undefined
+  let waiting: AtlasQuery | undefined
+  let includesOrigin = false
+  let hasSol = false
+  const catalogue = find('.catalogue')
+  const browse = button('.browse')
+  let approved: JumpQuote | undefined
+  const size = 8
+
+  function schedule() {
+    if (!frame && !disposed)
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        view.width = canvas.clientWidth
+        view.height = canvas.clientHeight
+        if (!here || !view.width || !view.height) return
+        if (preset === 'sample') view.fit(points, includesOrigin ? undefined : here)
+        else if (preset) {
+          const galaxy = preset === 'galaxy'
+          view.x = preset === 'galaxy' ? centre : preset.u
+          view.y = preset === 'galaxy' ? 0 : preset.v
+          view.scale = Math.min(view.width, view.height) / (galaxy ? 112000 : 30)
+        }
+        nav[0]!.ariaPressed = String(preset === 'galaxy')
+        nav[1]!.ariaPressed = String(preset === here)
+        chart.draw(points, here, selected, !!picker)
+      })
+  }
+  const observer = new ResizeObserver(schedule)
+  observer.observe(canvas)
+  function show(value?: typeof preset) {
+    preset = value
+    schedule()
+  }
+  function cancel() {
+    approved = undefined
+    if (confirm.open) confirm.close()
+  }
+  function loading() {
+    return !!waiting || !!sample?.browse?.busy
+  }
+  function controls() {
+    catalogue.inert = browse.disabled = !!pending || loading()
+    nav[2]!.disabled = !hasSol || catalogue.inert
+    if (sample?.browse) {
+      picker ??= browseStars(dialog, request)
+      const note = waiting
+        ? 'Requesting sample…'
+        : [catalogueState, sample.description].filter(Boolean).join(' · ')
+      picker.display(sample.browse, note, !!pending, waiting)
+    }
+  }
+  function request(query: AtlasQuery) {
+    if (disposed || !sample?.browse || pending || confirm.open) return
+    waiting = query
+    dialog.classList.remove('searching')
+    find('aside').scrollTop = 0
+    search.value = ''
+    page = 0
+    picker?.open.focus()
+    controls()
+    refresh()
+    try {
+      sample.browse.request(query)
+    } catch {
+      if (disposed || waiting !== query) return
+      waiting = undefined
+      controls()
+      filter()
+      refresh()
+      find('.sampleBar span').textContent = 'Request failed · Browse stars to retry'
+    }
+  }
+  function refresh() {
+    if (!sample || disposed) return null
+    // quote(id) can change the root's active destination. Keep probing the
+    // submitted ID even if a replacement page no longer contains its row.
+    const destination = pending ?? (!loading() && selected !== here ? selected?.star.id : undefined)
+    const route = destination ? preview(sample, destination) : undefined
+    const q = route?.quote
+    // A list refresh alone says nothing about an outstanding transaction.
+    // The root can report rejection by blocking the requested destination.
+    if (pending && q && q.blocked !== null) {
+      pending = undefined
+      controls()
+    }
+    const message = pending
+      ? 'Jump requested · ' + pending
+      : loading()
+        ? 'Loading sample…'
+        : (route?.message ?? (selected ? 'Current system' : 'Selection unavailable'))
+    const text = route?.fuel ?? ''
+    const changed =
+      approved &&
+      (message ||
+        !q ||
+        q.fuelKg !== approved.fuelKg ||
+        q.availableKg !== approved.availableKg ||
+        q.afterJumpSeconds !== approved.afterJumpSeconds)
+    if (changed) {
+      cancel()
+      canvas.focus()
+    }
+    if (fuel.textContent !== text) fuel.textContent = text
+    const feedback = message || (changed ? 'Quote changed · Review again' : 'Eligible for jump')
+    if (status.textContent !== feedback) status.textContent = feedback
+    if (review.disabled !== !!message) {
+      const recover = document.activeElement === review
+      review.disabled = !!message
+      if (recover) canvas.focus()
+    }
+    return message ? null : q
+  }
+  function identity(m: Mark) {
+    return m.star.id + (m === here ? ' · Here' : m.visited ? ' · Visited' : ' · Unvisited')
+  }
+  function details() {
+    const m = selected
+    focus.disabled = !m
+    find('.epoch span:last-child').textContent =
+      picker && m && m !== here ? 'To ' + name(m.star) : 'Galactic plane'
+    find('.identity small').textContent = m ? identity(m) : selection
+    find('strong').textContent = m ? name(m.star) : 'Choose a star'
+    find('.route').textContent = m && here ? range(m.distance) + ' from ' + name(here.star) : ''
+    find('.bearing').textContent = m && here && m !== here ? course(here, m) : ''
+    find('.type').textContent = m ? properties(m.star) : ''
+    refresh()
+  }
+  function choose(m: Mark, centreOnStar = false) {
+    if (
+      disposed ||
+      pending ||
+      loading() ||
+      confirm.open ||
+      picker?.modal.open ||
+      !points.includes(m)
+    )
+      return
+    selection = m.star.id
+    selected = m
+    dialog.classList.remove('searching')
+    find('aside').scrollTop = 0
+    details()
+    for (const row of results.children)
+      row.ariaPressed = String((row as HTMLElement).dataset.id === m.star.id)
+    show(centreOnStar || !m.visible ? m : preset)
+    canvas.focus()
+  }
+  function list() {
+    results.replaceChildren()
+    const start = page * size
+    for (const m of matches.slice(start, start + size)) {
+      const row = document.createElement('button')
+      const star = document.createElement('span'),
+        distance = document.createElement('span')
+      star.textContent = name(m.star)
+      star.style.setProperty('--body', m.tint)
+      const id = document.createElement('small')
+      id.textContent = identity(m)
+      star.append(id)
+      distance.textContent = range(m.distance)
+      row.dataset.id = m.star.id
+      row.ariaPressed = String(m === selected)
+      row.append(star, distance)
+      row.onclick = () => {
+        if (results.contains(row)) choose(m)
+      }
+      results.append(row)
+    }
+    results.scrollTop = 0
+    previous.disabled = !page
+    next.disabled = start + size >= matches.length
+    find('.pages small').textContent = matches.length
+      ? `${start + 1}–${start + results.childElementCount} of ${matches.length} · 3D range`
+      : catalogueState || 'No matches'
+  }
+  function filter(keepPage = false) {
+    const id = search.value.trim()
+    const term = normalize(search.value)
+    matches = catalogueState
+      ? []
+      : points.filter((m) => (includesOrigin || m !== here) && m.search.includes(term))
+    const exact = matches.findIndex((m) => m.star.id === id)
+    if (exact > 0) matches.unshift(...matches.splice(exact, 1))
+    page = keepPage ? Math.max(0, Math.min(page, Math.ceil(matches.length / size) - 1)) : 0
+    list()
+  }
+  previous.onclick = () => {
+    page--
+    list()
+    next.focus()
+  }
+  next.onclick = () => {
+    page++
+    list()
+    previous.focus()
+  }
+  search.oninput = () => filter()
+  results.onkeydown = (e) => {
+    if (e.altKey || e.metaKey || e.ctrlKey) return
+    const row = e.target as HTMLElement
+    if (e.key === 'ArrowDown') {
+      if (row.nextElementSibling instanceof HTMLElement) row.nextElementSibling.focus()
+      else if (!next.disabled) {
+        page++
+        list()
+        button('.results button').focus()
+      }
+    } else if (e.key === 'ArrowUp') {
+      if (row.previousElementSibling instanceof HTMLElement) row.previousElementSibling.focus()
+      else if (page) {
+        page--
+        list()
+        button('.results button:last-child').focus()
+      } else search.focus()
+    } else return
+    e.preventDefault()
+  }
+  search.onkeydown = (e) => {
+    if (e.isComposing) return
+    const first = results.querySelector('button')
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      first?.focus()
+    }
+    if (e.key === 'Enter' && !e.repeat) first?.click()
+  }
+  browse.onclick = () => {
+    dialog.classList.add('searching')
+    search.focus()
+  }
+  button('.back').onclick = () => {
+    dialog.classList.remove('searching')
+    button('.browse').focus()
+  }
+  focus.onclick = () => {
+    show(selected)
+    canvas.focus()
+  }
+  nav[0]!.onclick = () => show('galaxy')
+  nav[1]!.onclick = () => show(here)
+  nav[1]!.disabled = nav[2]!.disabled = true
+  nav[2]!.onclick = () => {
+    const sol = points.find((m) => m.star.id === 'sun')
+    if (sol) choose(sol, true)
+  }
+  for (const i of [3, 4])
+    nav[i]!.onclick = () => {
+      view.zoom(i === 3 ? 0.5 : 2)
+      show()
+    }
+  navigate(
+    canvas,
+    view,
+    () => show(),
+    (x, y) => {
+      const m = chart.hit(points, x, y, selected)
+      if (m) choose(m)
+    },
+  )
+
+  review.onclick = () => {
+    const quote = refresh()
+    if (!selected || !quote || disposed || confirm.open) return
+    approved = { ...quote }
+    find('dialog h3').textContent = 'Jump to ' + name(selected.star) + '?'
+    find('dialog p').textContent =
+      selected.star.id + ' · ' + range(selected.distance) + '\n' + fuel.textContent
+    confirm.ariaLabel = find('dialog h3').textContent
+    confirm.ariaDescription = find('dialog p').textContent
+    confirm.showModal()
+    button('dialog button[autofocus]').focus()
+  }
+  button('dialog button[autofocus]').onclick = cancel
+  confirm.oncancel = (e) => {
+    e.preventDefault()
+    cancel()
+  }
+  button('.confirm').onclick = () => {
+    if (disposed || !selected || !confirm.open || !refresh() || !approved) return
+    cancel()
+    pending = selected.star.id
+    controls()
+    review.disabled = true
+    status.textContent = 'Jump requested · ' + pending
+    canvas.focus()
+    const { id, name, position, spectralClass, absoluteMagnitude, mass, temperature } =
+      selected.star
+    try {
+      dispatch({
+        type: 'jump',
+        star: {
+          id,
+          name,
+          position: { x: position.x, y: position.y, z: position.z },
+          spectralClass,
+          absoluteMagnitude,
+          mass,
+          temperature,
+        },
+      })
+    } catch {
+      pending = undefined
+      controls()
+      refresh()
+      status.textContent = 'Jump request failed · Review again'
+    }
+  }
+  const close = () => dispatch({ type: 'panel', panel: 'flight' })
+  button('header button').onclick = close
+  dialog.oncancel = (e) => {
+    e.preventDefault()
+    close()
+  }
+  dialog.onkeydown = (e) => {
+    if (e.repeat && (e.key === 'Enter' || e.key === 'Escape')) e.preventDefault()
+  }
+  dialog.showModal()
+  canvas.focus()
+  return {
+    update(value) {
+      if (
+        disposed ||
+        sample === value ||
+        !Number.isSafeInteger(value.revision) ||
+        value.revision < 0 ||
+        (sample && value.revision < sample.revision)
+      )
+        return
+
+      // The list and origin are stable within a revision. Quote completion
+      // may replace just the sample, or arrive through refresh().
+      if (sample && sample.revision === value.revision) {
+        if (value.current?.id !== sample.current?.id) return
+        if (sample.visited === value.visited && sample.description === value.description) {
+          sample = value
+          refresh()
+          return
+        }
+      }
+      const stars = value.browse?.busy ? null : value.stars
+      const index = new Map<string, Mark>()
+      const currentValid = validStar(value.current)
+      let invalid = !currentValid || (!!stars && stars.length > limit)
+      if (stars && !invalid)
+        for (const star of stars) {
+          if (!validStar(star) || index.has(star.id)) {
+            invalid = true
+            break
+          }
+          index.set(star.id, marker(star, value.current, value.visited))
+        }
+      if (index.size === limit && !index.has(value.current.id)) invalid = true
+      if (invalid) index.clear()
+      const reset = !here || here.star.id !== value.current?.id
+      const confirming = confirm.open
+      const active = document.activeElement
+      const browsing =
+        active instanceof HTMLElement && results.contains(active) ? active.dataset.id : undefined
+      cancel()
+      const requested = !!waiting || !!sample?.browse?.busy || (reset && !!value.browse)
+      const focusId = sample?.revision === value.revision ? undefined : value.browse?.focusId
+      waiting = undefined
+      sample = value
+      if (!value.browse && picker) {
+        picker.dispose()
+        picker = undefined
+      }
+      search.ariaLabel = search.placeholder = value.browse ? 'Filter this list' : 'Star name or ID'
+      browse.textContent = value.browse ? 'Filter list' : 'Find a star'
+      includesOrigin = !value.browse || index.has(value.current?.id)
+      // Only returned rows qualify for focus. The origin is always plotted.
+      const focusReturned = !pending && focusId && index.has(focusId)
+      here = currentValid ? marker(value.current, value.current, value.visited) : undefined
+      if (here) index.set(here.star.id, here)
+      else canvas.width = 0
+      const target = focusReturned ? index.get(focusId) : undefined
+      if (!pending && (reset || requested || target || value.browse?.busy)) {
+        selection = here?.star.id ?? ''
+        search.value = ''
+        page = 0
+      }
+      if (target) selection = target.star.id
+      selected = index.get(selection)
+      points = [...index.values()].sort((a, b) => a.distance - b.distance)
+      nav[1]!.disabled = !here
+      hasSol = index.has('sun')
+      find('.epoch span').textContent = here ? 'From ' + name(here.star) : 'Position unavailable'
+      catalogueState = invalid
+        ? 'Invalid star sample'
+        : !stars
+          ? value.browse?.busy
+            ? 'Loading…'
+            : 'Loading catalogue…'
+          : !stars.length
+            ? 'No matches'
+            : ''
+      controls()
+      if (!picker)
+        find('section small').textContent = [catalogueState, value.description]
+          .filter(Boolean)
+          .join(' · ')
+      details()
+      filter(true)
+      const kind = value.browse?.query.kind
+      if (target) show(target)
+      else if (requested && stars?.length && kind === 'regions') show('galaxy')
+      else if (requested && stars?.length && value.browse && 'page' in value.browse.query)
+        show('sample')
+      else
+        show(
+          reset || requested
+            ? here
+            : typeof preset === 'string'
+              ? preset
+              : index.get(preset?.star.id ?? ''),
+        )
+      if (browsing) {
+        const row = Array.from(results.querySelectorAll('button')).find(
+          (r) => r.dataset.id === browsing,
+        )
+        if (row) row.focus()
+        else search.focus()
+      } else if (
+        confirming ||
+        (target && !picker?.modal.open) ||
+        !dialog.contains(document.activeElement)
+      )
+        canvas.focus()
+    },
+    refresh,
+    stats: () => ({
+      ...chart.stats,
+      revision: sample?.revision ?? -1,
+      selection,
+      pending: !!pending,
+      records: points.length,
+      scale: view.scale,
+      x: view.x,
+      y: view.y,
+    }),
+    dispose() {
+      if (disposed) return
+      disposed = true
+      here = selected = preset = undefined
+      sample = undefined
+      points.length = matches.length = 0
+      results.replaceChildren()
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      cancel()
+      picker?.dispose()
+      dialog.close()
+      dialog.remove()
+      canvas.width = canvas.height = 0
+      document.querySelector<HTMLCanvasElement>('#space')?.focus({ preventScroll: true })
+    },
+  }
+}

@@ -15,13 +15,20 @@ import {
   cameraWorldMatrix,
   float,
   positionGeometry,
+  screenCoordinate,
   texture3D,
   uniform,
   uv,
   varying,
+  vec2,
   vec3,
   vec4,
 } from 'three/tsl'
+
+// Display gain in integrated linear intensity per V=0 star. Limit extreme
+// close encounters before the half-float target. Resolved suns use W5.
+export const pointGain = 24
+export const pointFluxLimit = 4096
 
 // Integral along the forward ray through a Gaussian ellipsoid in kpc.
 // In scaled space the perpendicular distance fixes the peak density.
@@ -49,6 +56,7 @@ function column(
 export function skyMaterials(axes: Matrix3, dust: Data3DTexture) {
   const galactic = uniform(axes)
   const eye = uniform(new Vector3())
+  const travel = uniform(new Vector3())
   const exposure = uniform(1)
   const focal = uniform(1)
   const pixel = uniform(new Vector2())
@@ -86,20 +94,32 @@ export function skyMaterials(axes: Matrix3, dust: Data3DTexture) {
 
   const source = attribute('starRay', 'vec4')
   const light = attribute('starLight', 'vec4')
-  const distance = source.xyz.length().max(1e-15)
-  const direction = source.xyz.div(distance)
+  const relative = source.xyz.sub(travel)
+  const distance = relative.length().max(1e-15)
+  const direction = relative.div(distance)
+  const ratio = source.xyz.length().div(distance)
+  const apparent = source.w.mul(ratio.mul(ratio))
   const clip = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(direction, 0)))
   const extinction = column(eye, galactic.mul(direction), 7, 0.12, distance)
-  const flux = source.w.mul(exposure).mul(extinction.mul(-0.36).exp())
-  // A circular Gaussian point spread in physical pixels. Combine the
-  // projected photosphere and a finite sensor footprint in quadrature.
-  const size = light.w.mul(source.w.sqrt()).mul(focal).div(clip.w.max(0.01))
-  const variance = size.mul(size).add(0.24).min(16)
-  const corner = positionGeometry.xy.mul(pixel).mul(variance.sqrt().mul(3.5)).mul(clip.w)
+  const flux = apparent.mul(exposure).mul(extinction.mul(-0.36).exp()).min(pointFluxLimit)
+  // Spread highlights into neighbouring pixels before ACES instead of
+  // compressing their energy. The 0.66 px sensor floor keeps a sampled
+  // Gaussian's phase ripple below 0.1%. Cap unresolved proxies at 4 px.
+  const size = light.w.mul(apparent.sqrt()).mul(focal).div(clip.w.max(0.01))
+  const variance = size.mul(size).add(0.44).add(flux.pow(0.75).mul(3.25)).min(16)
+  const corner = uv().mul(2).sub(1).mul(pixel).mul(variance.sqrt().mul(4)).mul(clip.w)
   points.vertexNode = vec4(clip.xy.add(corner), 0, clip.w)
-  const energy = flux.mul(26).div(variance.mul(2 * Math.PI))
-  const tint = varying(light.rgb.mul(energy.div(energy.mul(0.08).add(1))))
-  const offset = uv().sub(0.5).mul(7)
-  points.colorNode = tint.mul(offset.dot(offset).mul(-0.5).exp())
-  return { field, points, eye, exposure, focal, pixel }
+  const energy = flux.mul(pointGain).div(variance.mul(2 * Math.PI))
+  const tint = varying(light.rgb.mul(energy))
+  // Rasterization snaps quad corners to a subpixel grid. Evaluate the
+  // footprint at pixel centres relative to the unsnapped optical centre.
+  const centre = varying(clip.xy.mul(vec2(1, -1)).div(clip.w.max(1e-6)).add(1).div(pixel))
+  const offset = screenCoordinate.sub(centre)
+  points.colorNode = tint.mul(
+    offset
+      .dot(offset)
+      .mul(varying(float(-0.5).div(variance)))
+      .exp(),
+  )
+  return { field, points, eye, exposure, focal, pixel, travel }
 }

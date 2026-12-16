@@ -10,6 +10,56 @@ const earth = sol.bodies.find((b) => b.id === 'earth')!
 const deg = 180 / Math.PI
 
 describe('insertion at the real Earth', () => {
+  it.each([0.46, 1.6])('centres a body once in the presented frame at aspect %s', (aspect) => {
+    const { ship, time } = arrive(earth, false)
+    const original = structuredClone(ship)
+    const tree = createEphemeris(sol)
+    const camera = createCamera(tree, ship)
+    const frame = { id: 'moon', revision: 1 }
+    const view = () => camera(ship, 'chase', aspect, 51, 0, 0, frame)
+    const target = { position: new Vector3(), velocity: new Vector3() }
+    tree.sample(time + 473)
+    const baseline = new Quaternion().copy(camera(ship, 'chase', aspect, 51, 0, 0).attitude)
+    for (const id of ['moon', 'earth', 'neptune']) {
+      frame.id = id
+      frame.revision++
+      const pose = view()
+      relativeState(tree.frame(id), pose.frame, target)
+      const local = target.position
+        .sub(pose.position)
+        .normalize()
+        .applyQuaternion(new Quaternion().copy(pose.attitude).invert())
+      expect(local.x).toBeCloseTo(0, 12)
+      expect(local.y).toBeCloseTo(0, 12)
+      expect(local.z).toBeCloseTo(-1, 12)
+    }
+    expect(ship).toEqual(original)
+    const lock = new Quaternion().copy(view().attitude)
+    tree.sample(time + 900000)
+    ship.frameId = 'moon'
+    ship.position.y += 1234
+    Object.assign(ship.attitude, { x: 0, y: 1, z: 0, w: 0 })
+    expect(view().attitude).toEqual(lock)
+    const pan = camera(ship, 'chase', aspect, 51, 0.3, 0, frame)
+    expect(new Quaternion().copy(pan.attitude).angleTo(lock)).toBeCloseTo(0.3, 10)
+    expect(camera(ship, 'chase', aspect, 51, 0, 0).attitude).toEqual(baseline)
+  })
+
+  it('handles an axial or coincident framing target without corrupting the pose', () => {
+    const { ship } = arrive(earth, false)
+    const camera = createCamera(createEphemeris(sol), ship)
+    const baseline = new Quaternion().copy(camera(ship, 'chase', 1, 51, 0, 0).attitude)
+    const frame = { id: 'earth', revision: 1 }
+    const down = new Vector3(0, -1, 0).applyQuaternion(baseline)
+    Object.assign(ship.position, down.clone().multiplyScalar(7000000))
+    const pose = camera(ship, 'chase', 1, 51, 0, 0, frame)
+    const forward = new Vector3(0, 0, -1).applyQuaternion(pose.attitude)
+    expect(forward.dot(down)).toBeCloseTo(-1, 9)
+    Object.assign(ship.position, { x: 0, y: 0, z: 0 })
+    frame.revision++
+    expect(camera(ship, 'chase', 1, 51, 0, 0, frame).attitude).toEqual(baseline)
+  })
+
   it.each([true, false])(
     'uses a tangent inertial velocity at the right longitude, device=%s',
     (device) => {

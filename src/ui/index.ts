@@ -1,19 +1,37 @@
 import { relativeState } from '../core'
 import type { BurnPhase, Dispatch, Hud, Session } from '../core/contracts'
 import { controls } from './controls'
+import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
-import { menus } from './menus'
+import { lessonView, closedEditor, type LessonAdapter, type LessonEditor } from './lesson'
+import { focusFlight, menus } from './menus'
 import { key, measure } from './readings'
 import { createSettings } from './settings'
+import { flightPress } from './touch'
 import type { createOrbit } from './orbit'
 import type { createSystem } from './system'
 import './hud.css'
+import './compact.css'
 
-export function createHud(root: HTMLElement, dispatch: Dispatch): Hud {
+export { createAtlas } from './atlas'
+export { createFlightMenu } from './flightMenu'
+export { createJournal } from './journal'
+export { createPhotoPanel, type PhotoSample } from './photo'
+export type { JournalSample } from './codex'
+export type { LessonAdapter, LessonDisplay, LessonEdge, LessonEditor } from './lesson'
+
+export function createHud(
+  root: HTMLElement,
+  dispatch: Dispatch,
+  journeys = false,
+  lesson?: LessonAdapter,
+  photo?: () => void,
+  entry?: EntrySource,
+): Hud & { lessonEditor(): LessonEditor } {
   const hud = document.createElement('div')
   hud.className = 'tgu'
   hud.hidden = true
-  hud.innerHTML = glass
+  hud.innerHTML = glass(journeys)
   root.append(hud)
   const lifetime = new AbortController()
   const nodes = new Map<string, Element>()
@@ -32,12 +50,27 @@ export function createHud(root: HTMLElement, dispatch: Dispatch): Hud {
   }
   const tray = find('section')
   const toggle = find('.controls')
+  const instruments = entry && entryInstruments(hud, toggle, entry, lifetime.signal)
   const mission = find('.mission')
   const guidance = find('.guidance')
   let phase: BurnPhase | undefined
   const pilot = controls(find('.axes'), dispatch, lifetime.signal)
-  const picker = menus(hud, dispatch)
   const choose = find<HTMLButtonElement>('.choose')
+  const frame = find<HTMLButtonElement>('.frameTarget')
+  const picker = menus(
+    hud,
+    (action) => {
+      // Wait for flight to publish the selection before framing or surveying.
+      if (action.type === 'target') {
+        cancelSurvey()
+        frame.disabled = scan.disabled = true
+        next = 0
+      }
+      dispatch(action)
+    },
+    journeys ? photo : undefined,
+  )
+  let targetId: string | undefined
   const scan = find<HTMLButtonElement>('.scan')
   const slower = find<HTMLButtonElement>('.slower')
   const faster = find<HTMLButtonElement>('.faster')
@@ -46,12 +79,20 @@ export function createHud(root: HTMLElement, dispatch: Dispatch): Hud {
   const names = new Map<string, string>()
   let next = 0
   let samples = 0
+  let lastFuel = 0
   let paused = false
   let settings: ReturnType<typeof createSettings> | undefined
   let chart: HTMLDialogElement | undefined
   let activeChart: 'orbit' | 'system' | undefined
   let panelView: ReturnType<typeof createSystem | typeof createOrbit> | undefined
   let survey: 'scan' | 'collect' = 'scan'
+  let scanning = false
+  let discoveries = 0
+  let collected = 0
+  function lessonEditor() {
+    return panelView && 'lessonEditor' in panelView ? panelView.lessonEditor() : closedEditor
+  }
+  const guide = lesson && lessonView(hud, lesson, lessonEditor)
 
   function disable(button: HTMLButtonElement, value: boolean) {
     if (button.disabled !== value) button.disabled = value
@@ -85,7 +126,7 @@ export function createHud(root: HTMLElement, dispatch: Dispatch): Hud {
         : import('./system').then((m) => m.createSystem)
     void loader.then(
       (create) => {
-        if (chart === dialog) panelView = create(dialog, dispatch, close)
+        if (chart === dialog) panelView = create(dialog, dispatch, close, guide?.refresh)
       },
       () => {
         back.textContent = 'Chart unavailable · Return to flight'
@@ -122,8 +163,10 @@ export function createHud(root: HTMLElement, dispatch: Dispatch): Hud {
       tray.hidden &&
       event.key === 'Escape' &&
       event.target instanceof HTMLElement
-    )
-      event.target.blur()
+    ) {
+      if (event.target === frame || event.target === flights) focusFlight()
+      else event.target.blur()
+    }
   }
   // Own Escape only for this disclosure. W1 handles all flight bindings.
   window.addEventListener(
@@ -142,23 +185,116 @@ export function createHud(root: HTMLElement, dispatch: Dispatch): Hud {
     },
     { capture: true, signal: lifetime.signal },
   )
-  const maps = find('.maps')
-  // WebKit can route a tap's compatibility click to a held mouse capture.
-  // Release it on contact, before waiting for the deliberate click.
-  maps.onpointerdown = choose.onpointerdown = pilot.clear
-  choose.onclick = () => {
-    expand(false)
-    picker.show(choose.value)
+  const maps = find<HTMLButtonElement>('.maps')
+  const flights = hud.querySelector<HTMLButtonElement>('.flights')
+  if (flights && photo) flights.title = 'New and saved flights, journal, upgrades and photography'
+  // A primary button tap that becomes a multi-touch gesture is no longer
+  // a click, even if the other finger (possibly on the canvas) lifts first.
+  let primaryTap: number | undefined
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (event.pointerType === 'touch' && !event.isPrimary) primaryTap = undefined
+    },
+    { capture: true, signal: lifetime.signal },
+  )
+  function bindAction(button: HTMLButtonElement, action: () => void) {
+    let secondary: number | undefined
+    let allowClick = true
+    function activate() {
+      if (button.disabled || hud.hidden || picker.dialog.open || lifetime.signal.aborted) return
+      // W1 clears held keys when a HUD control takes focus.
+      button.focus({ preventScroll: true })
+      expand(false)
+      action()
+    }
+    button.onpointerdown = (event) => {
+      if (event.button !== 0 || button.disabled) return
+      allowClick = event.pointerType !== 'touch'
+      if (!allowClick && !event.isPrimary) {
+        // No native click is guaranteed for a second finger. Keep the first
+        // contact and W1 focus intact until the second finger commits.
+        event.preventDefault()
+        secondary = event.pointerId
+        button.setPointerCapture(secondary)
+        return
+      }
+      // WebKit can route a primary tap's click to a held mouse capture.
+      pilot.clear()
+      if (event.pointerType === 'touch') {
+        primaryTap = event.pointerId
+        // Wait for a deliberate native click before suspending W1 input.
+        focusFlight()
+      } else button.focus({ preventScroll: true })
+    }
+    button.onpointerup = (event) => {
+      if (event.pointerType === 'touch' && event.isPrimary) {
+        allowClick =
+          primaryTap === event.pointerId &&
+          button.contains(document.elementFromPoint(event.clientX, event.clientY))
+        primaryTap = undefined
+        return
+      }
+      if (event.pointerId !== secondary) return
+      secondary = undefined
+      if (button.contains(document.elementFromPoint(event.clientX, event.clientY))) activate()
+      else focusFlight()
+    }
+    button.onpointerleave =
+      button.onpointercancel =
+      button.onlostpointercapture =
+        (event) => {
+          if (event.pointerId === primaryTap) primaryTap = undefined
+          if (event.pointerId === secondary) {
+            secondary = undefined
+            focusFlight()
+          } else if (
+            document.activeElement === button &&
+            (event.buttons & 1 || event.type === 'pointercancel')
+          ) {
+            focusFlight()
+          }
+        }
+    button.onclick = (event) => {
+      // Ignore a compatibility click from this gesture. Keyboard and
+      // assistive activation have zero detail. A new pointerdown resets it.
+      if (event.detail && !allowClick) {
+        if (document.activeElement === button) focusFlight()
+        return
+      }
+      allowClick = false
+      activate()
+    }
   }
-  maps.onclick = () => {
-    expand(false)
-    picker.show()
+  bindAction(frame, () => {
+    dispatch({ type: 'frameTarget' })
+    focusFlight()
+  })
+  for (const [trigger, kind] of [
+    [choose, 'targets'],
+    [maps, 'charts'],
+    [flights, 'flights'],
+  ] as const) {
+    if (trigger)
+      bindAction(trigger, () => {
+        cancelAbort()
+        cancelSurvey()
+        picker.show(kind, choose.value)
+      })
   }
   find('.settings').onclick = () => dispatch({ type: 'panel', panel: 'settings' })
-  find('.abort').addEventListener('click', () => dispatch({ type: 'abortBurn' }), {
-    signal: lifetime.signal,
-  })
-  scan.onclick = () => dispatch({ type: survey })
+  const cancelAbort = flightPress(
+    find<HTMLButtonElement>('.abort'),
+    lifetime.signal,
+    () => !hud.hidden && !guidance.hidden,
+    () => dispatch({ type: 'abortBurn' }),
+  )
+  const cancelSurvey = flightPress(
+    scan,
+    lifetime.signal,
+    () => !hud.hidden && !picker.dialog.open,
+    () => dispatch({ type: survey }),
+  )
   for (const type of ['slower', 'faster', 'pause', 'cycleView'] as const)
     find('.' + type).onclick = () => dispatch({ type })
 
@@ -176,7 +312,10 @@ export function createHud(root: HTMLElement, dispatch: Dispatch): Hud {
     const throttle = Math.round(100 * controls.throttle)
     samples++
     const burn = session.planner?.guidance
-    if (phase && !burn) picker.close()
+    if (phase && !burn) {
+      cancelAbort()
+      picker.close()
+    }
     phase = burn?.phase
     if (guidance.hidden === !!burn) guidance.hidden = !burn
     if (burn) {
@@ -204,7 +343,9 @@ export function createHud(root: HTMLElement, dispatch: Dispatch): Hud {
     )
     reading('.alt', measure(flight.altitude))
     reading('.speed', measure(Math.hypot(x, y, z), true))
-    write('.fuel', 'Fuel  ' + Math.round(ship.fuel) + ' kg')
+    lastFuel = ship.fuel
+    const fuel = lastFuel > 0 && lastFuel < 1 ? '<1' : Math.round(lastFuel)
+    write('.mass', fuel + ' kg')
     write('.reserve', 'Δv  ' + measure(ship.deltaV, true))
     write('.thrust', throttle + '%')
     const arc = throttle + ' 100'
@@ -215,9 +356,15 @@ export function createHud(root: HTMLElement, dispatch: Dispatch): Hud {
     picker.targets.clear()
     picker.targets.set('', 'No target')
     for (const { body } of sources) picker.targets.set(body.id, names.get(body.id) ?? body.name)
-    const id = target?.body.id ?? ''
+    const idChanged = targetId !== target?.body.id
+    targetId = target?.body.id
+    const id = targetId ?? ''
     if (choose.value !== id) choose.value = id
-    write('.name', names.get(id) ?? target?.body.name ?? 'Select')
+    const name = names.get(id) ?? target?.body.name ?? 'Select'
+    write('.name', name)
+    const labelForCamera = target ? 'Frame target · ' + name : 'Frame target'
+    if (frame.ariaLabel !== labelForCamera) frame.ariaLabel = labelForCamera
+    disable(frame, !target)
     let range = 'No target'
     if (target) {
       relativeState(target.frame, primary.frame, offset)
@@ -231,7 +378,15 @@ export function createHud(root: HTMLElement, dispatch: Dispatch): Hud {
     write('.range', range)
     disable(scan, !target || paused)
     const known = names.has(id)
-    survey = known && !journal.sampled.includes(id) ? 'collect' : 'scan'
+    const active = scanProgress > 0
+    const intent = !active && known && !journal.sampled.includes(id) ? 'collect' : 'scan'
+    // Never reinterpret a pending Scan as Collect or a pending Cancel as
+    // a fresh Scan. A change back to the same target also needs a new press.
+    if (idChanged || paused || survey !== intent || scanning !== active) cancelSurvey()
+    survey = intent
+    scanning = active
+    discoveries = journal.discoveries.length
+    collected = journal.sampled.length
     const label = survey === 'collect' ? 'Collect' : known ? 'Inspect' : 'Scan'
     write(
       '.scan span',
@@ -257,12 +412,13 @@ export function createHud(root: HTMLElement, dispatch: Dispatch): Hud {
       pilot.update(bindings, paused)
       write(
         '.detail',
-        `${view} · ${throttle}% throttle · Fuel ${Math.round(ship.fuel)} kg · Δv ${measure(ship.deltaV, true)}`,
+        `${view} · ${throttle}% throttle · Fuel ${fuel} kg · Δv ${measure(ship.deltaV, true)}`,
       )
     }
   }
 
   return {
+    lessonEditor,
     update(session) {
       const now = performance.now()
       if (lifetime.signal.aborted) return
@@ -273,6 +429,9 @@ export function createHud(root: HTMLElement, dispatch: Dispatch): Hud {
       }
       if (session.panel !== 'flight') {
         if (!hud.hidden) {
+          cancelAbort()
+          cancelSurvey()
+          instruments?.hide()
           picker.close()
           expand(false)
           hud.hidden = true
@@ -285,10 +444,24 @@ export function createHud(root: HTMLElement, dispatch: Dispatch): Hud {
           if (!chart) openChart(session.panel)
           panelView?.update(session, now)
         }
+        guide?.display(
+          session.settings.bindings,
+          activeChart === 'orbit' && panelView
+            ? (chart?.querySelector('header') ?? undefined)
+            : undefined,
+        )
         return
       }
+      guide?.display(session.settings.bindings, hud)
+      instruments?.update(now)
       if (
         now < next &&
+        scanning === Boolean(session.scanProgress) &&
+        discoveries === session.journal.discoveries.length &&
+        collected === session.journal.sampled.length &&
+        // A paused replacement or refuel can publish within the same HUD interval.
+        (!paused || lastFuel === session.flight.ship.fuel) &&
+        targetId === session.flight.target?.body.id &&
         paused === session.flight.paused &&
         phase === session.planner?.guidance?.phase
       )
@@ -305,11 +478,14 @@ export function createHud(root: HTMLElement, dispatch: Dispatch): Hud {
       samples,
       chartSamples: activeChart === 'system' ? (panelView?.samples ?? 0) : 0,
       orbitSamples: activeChart === 'orbit' ? (panelView?.samples ?? 0) : 0,
+      ...guide?.stats(),
+      ...instruments?.stats(),
     }),
     dispose() {
       lifetime.abort()
       pilot.clear()
       picker.close()
+      guide?.dispose()
       closeChart()
       settings?.dispose()
       hud.remove()

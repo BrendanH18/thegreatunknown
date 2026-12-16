@@ -40,6 +40,13 @@ export default defineConfig({
       },
       configurePreviewServer(server) {
         checkStaticBuild('dist')
+        // Vite answers a matching ETag before its static setHeaders hook.
+        // Keep the same isolation policy on revalidated module workers.
+        server.middlewares.use((_request, response, next) => {
+          for (const [name, value] of Object.entries(previewHeaders))
+            response.setHeader(name, value)
+          next()
+        })
         server.middlewares.use(notices)
       },
     },

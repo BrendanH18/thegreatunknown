@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Atlas · C708</title>
+    <style>
+      body {
+        background: #030910;
+        display: grid;
+        min-height: 90dvh;
+        place-items: center;
+      }
+      #hud {
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="space"
+      tabindex="0"
+      aria-label="Flight"
+      style="position: absolute; width: 1px; height: 1px"
+    ></canvas>
+    <button>Open atlas</button>
+    <div id="hud"></div>
+    <script type="module" src="./fixture.ts"></script>
+  </body>
+</html>

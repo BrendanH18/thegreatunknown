@@ -1,0 +1,45 @@
+.owner-check {
+  max-width: 34rem;
+  padding: max(1rem, env(safe-area-inset-top)) max(0.6rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(0.6rem, env(safe-area-inset-left));
+  margin: auto;
+}
+.owner-check h1 {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  color: #b3c8d8;
+}
+.owner-check > section {
+  color: #b3c8d8;
+  font-size: 0.875rem;
+}
+.owner-check > section button {
+  float: right;
+  margin: 0 0 0.5rem 1rem;
+  border: 1px solid #698399;
+  background: #132637;
+  color: #f6f9ff;
+  border-radius: 0.5rem;
+  padding: 0.625rem;
+  min-height: 46px;
+  font: inherit;
+  cursor: pointer;
+}
+.owner-check textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font:
+    0.875rem/1.5 ui-monospace,
+    monospace;
+  color: #e0effc;
+  background: #0d1b28;
+  border: 1px solid #415a70;
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+  resize: none;
+}
+.owner-check :focus-visible {
+  outline: 3px solid #92e8fd;
+  outline-offset: 3px;
+}

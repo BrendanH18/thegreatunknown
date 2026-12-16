@@ -1,0 +1,98 @@
+import type { FlightRecord, Progression } from '../core/contracts'
+import { createEventLog } from '../game'
+import type { createActions } from './actions'
+import type { Passage } from './journey'
+import { checkOrbit } from './journeyOrbit'
+import type { Ticks } from './ticks'
+
+export function trackFlight(
+  passage: Passage,
+  game: Progression,
+  t: Ticks,
+  actions: ReturnType<typeof createActions>,
+) {
+  const { system, record, voyage } = passage
+  const systemId = system.star.id
+  const log = createEventLog(record?.voyage ?? { time: passage.time, systemId })
+  let broken = false
+  let last = ''
+  function observe() {
+    if (broken) return
+    try {
+      log.observe(systemId, t.current(), game.journal)
+      last = t.ship.frameId
+    } catch {
+      broken = true
+      actions.note('Visit log unavailable · saves and jumps suspended', 'alert')
+    }
+  }
+  function switched() {
+    if (last !== t.ship.frameId && !broken) {
+      // One rendered frame may span several fixed steps. Record a
+      // primary even when the next step leaves its sphere again.
+      game.advance(t.current(), 0)
+      observe()
+    }
+  }
+  function adopt() {
+    const departure = passage.departure
+    if (departure) {
+      const source = departure.flight()
+      if (source.time !== departure.time || source.ship.fuel - departure.fuel !== t.ship.fuel)
+        throw new Error('Departure changed')
+      // Progression and the event log belong to this candidate. The old
+      // flight is untouched if either check fails before the exchange.
+      const result = game.act({ type: 'jump', star: system.star }, source)
+      if (!result.accepted || result.jump?.fuelKg !== departure.fuel)
+        throw new Error(result.message)
+      log.observe(systemId, t.current(), game.journal)
+      actions.note(result.message + ' · assisted orbit · plan cleared')
+    }
+    game.advance(t.current(), 0)
+    log.observe(systemId, t.current(), game.journal)
+    last = t.ship.frameId
+    delete passage.record
+    delete passage.departure
+  }
+  function problem() {
+    if (broken) return 'Visit log unavailable'
+    if (t.planning.display.guidance || t.ship.hold === 'pilot')
+      return 'Finish or abort the burn first'
+    if (t.contact || t.destroyed || t.ship.landed) return 'Free flight has ended'
+    if (t.inGas()) return 'Leave the atmosphere before saving'
+    return t.planning.validate(t.current().time)
+  }
+  function snapshot(): FlightRecord {
+    const message = problem()
+    if (message) throw new Error(message)
+    const time = t.current().time
+    checkOrbit(system, t.ship, time)
+    const { temperatureK, shieldKg } = t.entry.read()
+    return {
+      version: 3,
+      temperatureK,
+      shieldKg,
+      voyage: log.snapshot({
+        version: 1,
+        generatorVersion: voyage.authority.generatorVersion,
+        time,
+        system: system.star,
+        ship: t.ship,
+        journal: game.journal,
+        targetId: t.nav.target,
+        nodes: t.nav.nodes,
+      }),
+    }
+  }
+  return {
+    adopt,
+    observe,
+    switched,
+    snapshot,
+    problem,
+    stats: () => ({ ...log.stats(), broken }),
+    dispose() {
+      log.dispose()
+    },
+  }
+}

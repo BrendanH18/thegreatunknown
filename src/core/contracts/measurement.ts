@@ -31,8 +31,21 @@ export interface FrameSample extends Stats {
 
 export type Scenario = 'high' | 'low' | 'terrain' | 'heap' | 'native'
 
+/** Operations that require a real voyage, stored records or a destination. */
+export type VoyageCommand =
+  | 'new'
+  | 'save'
+  | 'load'
+  | 'jump'
+  | 'resumeVoyage'
+  | 'backupVoyage'
+  | 'prepareRecovery'
+  | 'recoverVoyage'
+  | 'listPreserved'
+  | 'exportPreserved'
+
 export type DeviceAction = Action & {
-  type: Exclude<Action['type'], 'new' | 'save' | 'load' | 'jump'>
+  type: Exclude<Action['type'], VoyageCommand>
 }
 
 /** Only bound to an opt-in, new, memory-only Sandbox flight. */

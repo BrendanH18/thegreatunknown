@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { Flight, Frame, Journal, Save, Ship } from '../core/contracts'
 import { solarSystem } from '../universe'
-import { createProgression, createSaveStore } from './index'
+import { createProgression, createSaveStore, quoteJump } from './index'
 import { validateSave } from './validation'
 
 const sol = solarSystem()
@@ -159,6 +159,165 @@ it('preflights jumps, pays only via the root and counts unpaused real ticks', ()
     jump: { fuelKg: 500 / 3, cooldownSeconds: 20 },
   })
   expect(sandbox.scanProgress).toBe(0)
+})
+
+it.each([0, 1, 2, 3])('quotes and commits drive %i at the exact fuel boundary', (level) => {
+  const p = createProgression('sol', 42)
+  for (const body of sol.bodies.slice(1, 4)) survey(p, flight(source(body.id, sun.frame, 0)))
+  const f = flight()
+  for (let i = 0; i < level; i++)
+    expect(p.act({ type: 'upgrade', item: 'jump' }, f).accepted).toBe(true)
+  const act = () => p.act({ type: 'jump', star }, f)
+  const quote = () => quoteJump(star, p.journal, f)
+  const before = structuredClone(p.journal)
+  if (!level) {
+    expect(quote()).toEqual({
+      fuelKg: 0,
+      availableKg: 500,
+      cooldownSeconds: 0,
+      afterJumpSeconds: 0,
+      blocked: 'Unlock the jump drive first',
+    })
+    expect(act()).toEqual({ accepted: false, message: quote().blocked })
+    expect(p.journal).toEqual(before)
+    return
+  }
+  const fuelKg = 500 / level
+  const cooldownSeconds = 60 / level
+  const label = ['500', '250', '166.67'][level - 1]
+  f.ship.fuel = fuelKg
+  const preview = quote()
+  expect(preview).toEqual({
+    fuelKg,
+    availableKg: fuelKg,
+    cooldownSeconds: 0,
+    afterJumpSeconds: cooldownSeconds,
+    blocked: null,
+  })
+  // Drop the balance by one representable step after preview. Rounded
+  // display values still coincide, but the earlier quote grants nothing.
+  f.ship.fuel -= 2 ** (Math.floor(Math.log2(fuelKg)) - 52)
+  expect(quote().blocked).toBe(`Need ${label} kg of fuel`)
+  expect(act()).toEqual({ accepted: false, message: quote().blocked })
+  expect(f.ship.fuel).toBeLessThan(preview.availableKg)
+  expect(p.journal).toEqual(before)
+  f.ship.fuel = fuelKg
+  expect(act()).toEqual({
+    accepted: true,
+    message: `Jump to Haven · ${label} kg`,
+    jump: { fuelKg, cooldownSeconds },
+  })
+  expect(f.ship.fuel).toBe(fuelKg)
+  const committed = structuredClone(p.journal)
+  expect(committed.visited).toEqual([...before.visited, star.id])
+  expect(quote().cooldownSeconds).toBe(cooldownSeconds)
+  expect(act()).toEqual({ accepted: false, message: quote().blocked })
+  expect(p.journal).toEqual(committed)
+  p.advance(f, 0.25)
+  expect(quote()).toEqual({
+    ...preview,
+    cooldownSeconds: cooldownSeconds - 0.25,
+    blocked: `Drive cooling · ${cooldownSeconds} s`,
+  })
+})
+
+it('keeps the previous remaining cooldown distinct from the upgraded drive interval', () => {
+  const p = survey()
+  const f = flight()
+  survey(p, flight(moon))
+  const upgrade = { type: 'upgrade', item: 'jump' } as const
+  expect(p.act(upgrade, f).accepted).toBe(true)
+  const action = { type: 'jump', star } as const
+  expect(p.act(action, f).accepted).toBe(true)
+  p.advance(f, 0.125)
+  expect(p.act(upgrade, f).accepted).toBe(true)
+  const restored = createProgression('sol', 42, p.journal)
+  const quote = quoteJump(star, restored.journal, f)
+  expect(quote).toEqual({
+    fuelKg: 250,
+    availableKg: 500,
+    cooldownSeconds: 59.875,
+    afterJumpSeconds: 30,
+    blocked: 'Drive cooling · 60 s',
+  })
+  expect(restored.act(action, f)).toEqual({ accepted: false, message: quote.blocked })
+  expect(restored.journal.cooldown).toBe(59.875)
+})
+
+it('leaves scans, visits and flight untouched on cancellation and every unsafe attempt', () => {
+  const p = createProgression('sandbox', 7)
+  const f = flight()
+  p.act({ type: 'scan' }, f)
+  p.advance(f, 0.5)
+  const state = () => ({ journal: p.journal, stats: p.stats(), scan: p.scanProgress })
+  const initial = structuredClone(state())
+  const borrowed = structuredClone({ f, star })
+  // Cancel preparation by discarding a successful preview without acting.
+  expect(quoteJump(star, p.journal, f).blocked).toBeNull()
+  function refused(attempt: Flight, destination = star) {
+    const snapshot = structuredClone({ attempt, destination })
+    const { blocked } = quoteJump(destination, p.journal, attempt)
+    expect(blocked).toBeTruthy()
+    expect(p.act({ type: 'jump', star: destination }, attempt)).toEqual({
+      accepted: false,
+      message: blocked,
+    })
+    expect({ attempt, destination }).toEqual(snapshot)
+    expect(state()).toEqual(initial)
+  }
+  for (const patch of [
+    { paused: true },
+    { warp: 2 },
+    { rails: true },
+    { time: NaN },
+    { altitude: 0 },
+    { altitude: Infinity },
+    { density: 1e-12 },
+    { density: NaN },
+    ...Object.keys(f.controls).map((axis) => ({ controls: { ...f.controls, [axis]: 0.01 } })),
+    ...[
+      { landed: true },
+      { frameId: 'moon' },
+      { heat: 1 },
+      { heat: -1 },
+      { heat: NaN },
+      { integrity: 0 },
+      { integrity: 2 },
+      { integrity: NaN },
+      { fuel: Infinity },
+      { fuel: NaN },
+      { fuel: -1 },
+    ].map((ship) => ({ ship: { ...f.ship, ...ship } })),
+  ])
+    refused({ ...f, ...patch })
+  for (const patch of [
+    { id: 'sun' },
+    { id: 'earth' },
+    { id: 'local/fake' },
+    { name: '' },
+    { mass: NaN },
+    { extra: true },
+    { position: vector(Infinity) },
+  ])
+    refused(f, { ...star, ...patch })
+  expect({ f, star }).toEqual(borrowed)
+  expect(p.scanProgress).toBe(0.5)
+  expect(p.act({ type: 'jump', star }, f).accepted).toBe(true)
+  expect(p.scanProgress).toBe(0)
+})
+
+it('refuses a new destination that would overflow the v1 visit list', () => {
+  const visited = Array.from({ length: 65_536 }, (_, i) => 'hyg/' + (i + 1))
+  const p = createProgression('sandbox', 7, { ...createProgression('sandbox', 7).journal, visited })
+  const f = flight()
+  expect(quoteJump(star, p.journal, f).blocked).toMatch(/full/)
+  expect(p.act({ type: 'jump', star }, f).accepted).toBe(false)
+  expect(p.journal.cooldown).toBe(0)
+  expect(p.journal.visited.length).toBe(65_536)
+  const repeat = { ...star, id: 'hyg/1' }
+  expect(quoteJump(repeat, p.journal, f).blocked).toBeNull()
+  expect(p.act({ type: 'jump', star: repeat }, f).accepted).toBe(true)
+  expect(p.journal.visited.length).toBe(65_536)
 })
 
 function save(): Save {

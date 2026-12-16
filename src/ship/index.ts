@@ -11,6 +11,7 @@ import type {
 import { guidance, integrate, normalize, rotate } from './attitude.ts'
 
 export { createBurnGuidance } from './guidance.ts'
+export { createShield } from './shield.ts'
 
 const g0 = 9.80665
 const mainThrust = 240_000
@@ -147,17 +148,26 @@ export function createPilot(): Pilot {
     normalize(q)
   }
 
-  const profile: Propulsion = {
+  // A stale reference must never sample a later burn. Only the identity is
+  // per plan. Methods and all numerical scratch are shared by this pilot.
+  let profile: Profile
+  class Profile implements Propulsion {
     get active() {
-      return pending !== null && burn.cutoff > 0 && burn.combinedFlow > 0
-    },
+      return this === profile && pending !== null && burn.cutoff > 0 && burn.combinedFlow > 0
+    }
     // Elapsed seconds from plan, even beyond this tick. An empty tank is
     // inactive at zero. Idle and pulses that leave fuel have no finite cutoff.
     get cutoffSeconds() {
+      if (this !== profile) throw new Error('Replaced trial')
       return burn.cutoff
-    },
-    accelerationAt(t, out) {
-      if (!pending) throw new Error('No planned trial')
+    }
+    massAt(t: number) {
+      if (!pending || this !== profile) throw new Error('No matching planned trial')
+      checkTime(t)
+      return burn.dry + fuelAt(t)
+    }
+    accelerationAt(t: number, out: Vec3) {
+      if (!pending || this !== profile) throw new Error('No matching planned trial')
       checkTime(t)
       if (t >= burn.cutoff || burn.linearFlow === 0) {
         out.x = out.y = out.z = 0
@@ -169,7 +179,7 @@ export function createPilot(): Pilot {
       out.x /= mass
       out.y /= mass
       out.z /= mass
-    },
+    }
   }
 
   return {
@@ -210,6 +220,7 @@ export function createPilot(): Pilot {
             : Infinity
       }
       pending = ship
+      profile = new Profile()
       return profile
     },
     commit(ship, seconds) {

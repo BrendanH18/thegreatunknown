@@ -1,0 +1,274 @@
+import type { Mode } from '../core/contracts'
+
+const database = 'thegreatunknown-archive'
+const slots = 'slots'
+export const absent = Symbol('empty slot')
+
+export class ArchiveConflict extends Error {}
+
+export function conflict(): never {
+  throw new ArchiveConflict('Voyage changed. Inspect the slot again.')
+}
+
+// Never leave a blocked request with a continuation into a write transaction.
+// IDBOpenDBRequest itself has no cancel method. Count it until its terminal event.
+export function connections() {
+  let opening = 0
+  return (create: boolean, signal: AbortSignal) =>
+    new Promise<IDBDatabase | null>((resolve, reject) => {
+      signal.throwIfAborted()
+      if (opening >= 3) throw new Error('Archive opens pending. Close other tabs and retry.')
+      const request = indexedDB.open(database, 1)
+      opening++
+      let retired = false
+      let missing = false
+      function retire(reason: unknown) {
+        retired = true
+        signal.removeEventListener('abort', cancel)
+        reject(reason)
+      }
+      function cancel() {
+        retire(signal.reason)
+      }
+      signal.addEventListener('abort', cancel, { once: true })
+      request.onblocked = () => retire(new Error('Close other game tabs and retry'))
+      request.onupgradeneeded = (event) => {
+        try {
+          if (retired || event.oldVersion !== 0 || !create) {
+            missing = event.oldVersion === 0 && !create
+            request.transaction!.abort()
+          } else request.result.createObjectStore(slots)
+        } catch (error) {
+          retire(error)
+          request.transaction?.abort()
+        }
+      }
+      request.onerror = () => {
+        opening--
+        signal.removeEventListener('abort', cancel)
+        if (missing && request.error?.name === 'AbortError') resolve(null)
+        else reject(request.error)
+      }
+      request.onsuccess = () => {
+        opening--
+        signal.removeEventListener('abort', cancel)
+        const db = request.result
+        if (retired) db.close()
+        else {
+          db.onversionchange = () => db.close()
+          resolve(db)
+        }
+      }
+    })
+}
+
+export interface Row {
+  readonly bytes: Uint8Array<ArrayBuffer>
+  readonly digest: string
+}
+
+export function isRow(value: unknown): value is Row {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    Object.getPrototypeOf(value) === Object.prototype &&
+    Object.keys(value).length === 2 &&
+    'bytes' in value &&
+    value.bytes instanceof Uint8Array &&
+    value.bytes.buffer instanceof ArrayBuffer &&
+    value.bytes.byteLength === value.bytes.buffer.byteLength &&
+    'digest' in value &&
+    typeof value.digest === 'string'
+  )
+}
+
+function equal(a: Row, b: Row) {
+  if (Object.keys(a)[0] !== Object.keys(b)[0]) return false
+  if (a.digest !== b.digest || a.bytes.length !== b.bytes.length) return false
+  for (let i = 0; i < a.bytes.length; i++) {
+    if (a.bytes[i] !== b.bytes[i]) return false
+  }
+  return true
+}
+
+// Only archive-owned buffers. Detach large payloads after their last use
+// rather than keeping them live through commit and the next operation.
+function release(row: Row) {
+  if (row.bytes.length > 1024 * 1024) structuredClone(null, { transfer: [row.bytes.buffer] })
+}
+
+// The high-water mark survives damage to the header. Sample it in the
+// same transaction as the slot and advance it only with a successful put.
+export function counter(mode: Mode) {
+  return ['revision', mode]
+}
+
+// Start requests synchronously. Cancellation rolls back the entire batch.
+async function transaction<T>(
+  open: ReturnType<typeof connections>,
+  signal: AbortSignal,
+  options: { write?: boolean; create?: boolean },
+  start: (store: IDBObjectStore, done: (result: T) => void, fail: (error: unknown) => void) => void,
+): Promise<T | typeof absent> {
+  const db = await open(!!options.create, signal)
+  try {
+    signal.throwIfAborted()
+    if (!db) {
+      return absent
+    }
+    const tx = db.transaction(slots, options.write ? 'readwrite' : 'readonly')
+    return new Promise<T>((resolve, reject) => {
+      let result: T
+      let failure: unknown
+      function abort(reason: unknown) {
+        // An abort during a put can make the following request throw
+        // TransactionInactiveError. Preserve the original cancellation.
+        failure ??= reason
+        try {
+          tx.abort()
+        } catch {
+          // Commit may already be irreversible. Only the terminal event decides.
+        }
+      }
+      const cancel = () => {
+        abort(signal.reason)
+        // A queued reader has no commit to wait for. WebKit can defer the
+        // abort event behind a writer. Release the caller immediately.
+        if (!options.write) reject(signal.reason)
+      }
+      const clear = () => signal.removeEventListener('abort', cancel)
+      signal.addEventListener('abort', cancel, { once: true })
+      tx.oncomplete = () => {
+        clear()
+        resolve(result)
+      }
+      tx.onabort = () => {
+        clear()
+        reject(failure ?? tx.error ?? new Error('Archive transaction aborted'))
+      }
+      tx.onerror = (event) => {
+        // Explicit rollback even when another listener prevents the default.
+        const error = failure ?? (event.target as IDBRequest).error
+        abort(error)
+        clear()
+        reject(error)
+      }
+      try {
+        start(
+          tx.objectStore(slots),
+          (value) => {
+            result = value
+          },
+          abort,
+        )
+      } catch (error) {
+        // No write callback can have run if opening a cursor threw. An
+        // empty transaction need not deliver another request event.
+        abort(error)
+        clear()
+        reject(error)
+      }
+    })
+  } finally {
+    db?.close()
+  }
+}
+
+// Cursors distinguish absence from a stored null or undefined. The revision
+// and optional preservation key are read in the same transaction as the row.
+export function transact<T>(
+  open: ReturnType<typeof connections>,
+  key: IDBValidKey,
+  signal: AbortSignal,
+  options: { track?: Mode; write?: boolean; create?: boolean; copy?: IDBValidKey },
+  visit: (value: unknown, store: IDBObjectStore, revision: number, copy: unknown) => T,
+) {
+  return transaction<T>(open, signal, options, (store, done, fail) => {
+    const mark = options.track && store.openCursor(counter(options.track))
+    const copy = options.copy !== undefined ? store.openCursor(options.copy) : undefined
+    const request = store.openCursor(key)
+    request.onsuccess = () => {
+      try {
+        signal.throwIfAborted()
+        const revision = mark?.result ? mark.result.value : 0
+        if (!Number.isSafeInteger(revision) || (mark?.result && revision <= 0)) conflict()
+        done(
+          visit(
+            request.result ? request.result.value : absent,
+            store,
+            revision,
+            copy?.result ? copy.result.value : absent,
+          ),
+        )
+      } catch (error) {
+        fail(error)
+      }
+    }
+  })
+}
+
+export function scanKeys(
+  open: ReturnType<typeof connections>,
+  range: IDBKeyRange,
+  signal: AbortSignal,
+  visit: (key: IDBValidKey) => boolean,
+) {
+  return transaction<void>(open, signal, {}, (store, done, fail) => {
+    const request = store.openKeyCursor(range)
+    request.onsuccess = () => {
+      try {
+        signal.throwIfAborted()
+        const cursor = request.result
+        if (cursor && visit(cursor.key)) cursor.continue()
+        else done()
+      } catch (error) {
+        fail(error)
+      }
+    }
+  })
+}
+
+// Track both observations from the same readonly snapshot. Export deliberately
+// uses access without a comparison so a malformed counter cannot block backup.
+export async function observe(
+  open: ReturnType<typeof connections>,
+  mode: Mode,
+  signal: AbortSignal,
+) {
+  const snapshot = await transact(open, mode, signal, { track: mode }, (value, _, mark) => ({
+    value,
+    mark,
+  }))
+  signal.throwIfAborted()
+  return snapshot === absent ? { value: absent, mark: 0 } : snapshot
+}
+
+export async function access(
+  open: ReturnType<typeof connections>,
+  mode: Mode,
+  signal: AbortSignal,
+  compare?: { previous: Row | typeof absent; mark: number; next?: Row; revision?: number },
+): Promise<unknown> {
+  const options = compare ? { track: mode, write: !!compare.next, create: !!compare.next } : {}
+  const result = await transact(open, mode, signal, options, (value, store, mark) => {
+    if (!compare) return value
+    if (mark !== compare.mark) conflict()
+    const { previous, next, revision } = compare
+    if (previous === absent) {
+      if (value !== absent) conflict()
+    } else {
+      if (!isRow(value) || !equal(value, previous)) conflict()
+      release(previous)
+      release(value)
+    }
+    if (next) {
+      if (!revision || revision <= mark) conflict()
+      store.put(next, mode)
+      store.put(revision, counter(mode))
+      release(next)
+    }
+    return true
+  })
+  if (compare && result === absent) conflict()
+  return result
+}

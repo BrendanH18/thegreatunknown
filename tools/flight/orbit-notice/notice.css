@@ -1,0 +1,40 @@
+/* This is shown only over the paused orbit. Keep the toolbar above,
+   the lesson on the left and the entry readings and targets below. */
+#return-transfer:not([data-transferred]) {
+  box-sizing: border-box;
+  inset: auto max(8px, env(safe-area-inset-right)) max(24%, 148px) auto;
+  width: min(330px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-width: none;
+}
+@media (max-width: 480px) and (orientation: portrait) {
+  #return-transfer:not([data-transferred]) {
+    bottom: max(24%, calc(178px + env(safe-area-inset-bottom)));
+  }
+}
+@media (max-width: 480px) and (max-height: 600px) and (orientation: portrait),
+  (max-height: 460px) and (orientation: landscape) {
+  #return-transfer:not([data-transferred]) {
+    font:
+      13px/16px system-ui,
+      sans-serif;
+    padding: 3px 6px;
+  }
+  #return-transfer:not([data-transferred]) p {
+    margin: 0 0 4px;
+  }
+  #return-transfer[data-phase='loaded'] p {
+    margin: 4px;
+  }
+  #return-transfer:not([data-transferred]) button {
+    font:
+      14px/18px system-ui,
+      sans-serif;
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  #return-transfer:not([data-transferred]) {
+    top: calc(101px + env(safe-area-inset-top));
+    bottom: auto;
+    width: min(347px, calc(100vw - 154px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  }
+}

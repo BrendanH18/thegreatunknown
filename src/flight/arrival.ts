@@ -1,7 +1,8 @@
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu'
-import { bodyRotation } from '../core'
+import { bodyRotation, relativeState } from '../core'
 import type { Body, Borrowed, CameraPose, Ephemeris, Ship, View } from '../core/contracts'
 import { createShip } from '../ship'
+import { translation } from './telemetry'
 
 const rad = Math.PI / 180
 const x = new Vector3(1, 0, 0)
@@ -83,6 +84,14 @@ export function createCamera(tree: Ephemeris, initial: Borrowed<Ship>) {
   const shift = new Vector3()
   const position = new Vector3()
   const delta = new Quaternion()
+  const framed = new Quaternion()
+  const direction = new Vector3()
+  const up = new Vector3()
+  const zero = new Vector3()
+  const offset = translation()
+  const basis = new Matrix4()
+  let revision = -1
+  let centered = false
   const pose: CameraPose = { frame: tree.frame(initial.frameId), position, attitude, fov: 51 }
   return (
     ship: Borrowed<Ship>,
@@ -91,6 +100,7 @@ export function createCamera(tree: Ephemeris, initial: Borrowed<Ship>) {
     fov: number,
     yaw: number,
     pitch: number,
+    framing?: { readonly revision: number; readonly id: string | null },
   ) => {
     if (!Number.isFinite(aspect + fov + yaw + pitch) || aspect <= 0)
       throw new RangeError('Invalid camera geometry')
@@ -99,18 +109,41 @@ export function createCamera(tree: Ephemeris, initial: Borrowed<Ship>) {
     position.copy(ship.position)
 
     const exterior = view !== 'cockpit'
+    // Preserve screen up when possible, including a frame request from the cockpit.
+    if (exterior && framing?.id && revision !== framing.revision)
+      up.copy(y).applyQuaternion(attitude)
     attitude.copy(exterior ? reference : ship.attitude)
     // Blend over tablet widths so rotating a tablet doesn't snap the rig.
     const blend = Math.min(1, Math.max(0, (1.1 - aspect) / 0.57))
-    if (exterior) attitude.multiply(delta.slerpQuaternions(horizon, narrow, blend))
-    attitude.multiply(delta.setFromAxisAngle(y, yaw)).multiply(delta.setFromAxisAngle(x, pitch))
     if (exterior) {
+      attitude.multiply(delta.slerpQuaternions(horizon, narrow, blend))
       const zoom = Math.tan(25.5 * rad) / Math.tan((pose.fov * rad) / 2)
       const reach = ((94.4 - 19.55 * blend) / aspect) * zoom
       const distance = Math.min(320, Math.max(32, reach))
       shift.set(0, (distance * (0.2 - 0.08 * blend)) / zoom, distance)
-      position.add(shift.applyQuaternion(attitude))
+      if (framing?.id) {
+        if (revision !== framing.revision) {
+          revision = framing.revision
+          relativeState(tree.frame(framing.id), pose.frame, offset)
+          direction.copy(offset.position).sub(position)
+          const range = direction.length()
+          centered = Number.isFinite(range) && range > shift.y
+          if (centered) {
+            direction.divideScalar(range)
+            if (Math.abs(direction.dot(up)) > 1 - 1e-10)
+              up.copy(Math.abs(direction.y) < 0.9 ? y : x)
+            // Rotate down just enough to compensate for the above-ship camera.
+            framed
+              .setFromRotationMatrix(basis.lookAt(zero, direction, up))
+              .multiply(delta.setFromAxisAngle(x, -Math.asin(shift.y / range)))
+              .normalize()
+          }
+        }
+        if (centered) attitude.copy(framed)
+      }
     }
+    attitude.multiply(delta.setFromAxisAngle(y, yaw)).multiply(delta.setFromAxisAngle(x, pitch))
+    if (exterior) position.add(shift.applyQuaternion(attitude))
     return pose
   }
 }

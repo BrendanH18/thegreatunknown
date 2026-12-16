@@ -1,0 +1,609 @@
+import type {
+  Authority,
+  DamagedSlot,
+  FlightRecord,
+  Mode,
+  OpenStoredWorld,
+  RecoverableArchive,
+  RecoveryTicket,
+  SlotHeader,
+  VerifiedArchive,
+} from '../core/contracts'
+import { limit, serialize } from './archiveCodec'
+import {
+  absent,
+  access,
+  ArchiveConflict,
+  conflict,
+  connections,
+  counter,
+  isRow,
+  observe,
+  transact,
+  type Row,
+} from './archiveStorage'
+import {
+  compareOriginal,
+  encodeOriginal,
+  exportOriginal,
+  pageOriginals,
+  preserved,
+  type Review,
+} from './archiveRecovery'
+import {
+  assess,
+  checkRevision,
+  InvalidEnvelope,
+  matchesAssessment,
+  refused,
+  type Proof,
+} from './archiveVerified'
+import { readHistory } from './history'
+import { validId } from './validation'
+
+function check(ok: boolean): asserts ok {
+  if (!ok) throw new InvalidEnvelope('Invalid flight archive')
+}
+
+function fields(value: object, names: string[]) {
+  check(
+    !!value &&
+      Object.getPrototypeOf(value) === Object.prototype &&
+      Object.keys(value).length === names.length &&
+      names.every((key) => Object.hasOwn(value, key)),
+  )
+}
+
+function validSeed(seed: number | null): seed is number {
+  return seed !== null && Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff
+}
+
+function header(input: SlotHeader): SlotHeader {
+  fields(input, ['mode', 'revision', 'seed', 'time'])
+  const { mode, revision, seed, time } = input
+  check(
+    ['sol', 'unknown', 'sandbox'].includes(mode) &&
+      Number.isSafeInteger(revision) &&
+      (revision === 0
+        ? seed === null && time === null
+        : revision > 0 && validSeed(seed) && Number.isFinite(time)),
+  )
+  return Object.freeze({ mode, revision, seed, time })
+}
+
+function match(expected: SlotHeader, actual: SlotHeader) {
+  if (
+    actual.mode !== expected.mode ||
+    actual.revision !== expected.revision ||
+    actual.seed !== expected.seed ||
+    actual.time !== expected.time
+  )
+    conflict()
+}
+
+function selection(mode: Mode, authority: Authority) {
+  check(
+    authority.mode === mode &&
+      validSeed(authority.seed) &&
+      authority.generatorVersion === 1 &&
+      validId(authority.homeId) &&
+      (mode === 'unknown' || authority.homeId === 'sun'),
+  )
+}
+
+function envelope(input: FlightRecord) {
+  fields(input, ['version', 'voyage', 'temperatureK', 'shieldKg'])
+  const { version, voyage, temperatureK, shieldKg } = input
+  check(
+    version === 3 &&
+      voyage?.version === 2 &&
+      voyage.snapshot?.version === 1 &&
+      voyage.snapshot.generatorVersion === 1,
+  )
+  const { ship } = voyage.snapshot
+  check(
+    Number.isFinite(shieldKg) &&
+      shieldKg >= 0 &&
+      shieldKg <= 24 &&
+      Number.isFinite(temperatureK) &&
+      temperatureK >= 0 &&
+      temperatureK <= (shieldKg > 0 ? 1200 : 500_000) &&
+      ship?.dryMass === 5976 + shieldKg &&
+      ship.heat === Math.max(0, Math.min(1, (temperatureK - 300) / 1200)) &&
+      ship.landed === false,
+  )
+  return { version, voyage, temperatureK, shieldKg }
+}
+
+// C707 bounds and detaches the entire history before its first await.
+// Check the captured ship again so only the verified copy reaches storage.
+async function verify(input: FlightRecord, authority: Authority, signal: AbortSignal) {
+  const { version, temperatureK, shieldKg, voyage } = envelope(input)
+  const { record } = await readHistory(voyage, authority, signal)
+  signal.throwIfAborted()
+  return Object.freeze(envelope({ version, voyage: record, temperatureK, shieldKg }))
+}
+
+function describe(record: FlightRecord, revision: number) {
+  const {
+    time,
+    journal: { mode, seed },
+  } = record.voyage.snapshot
+  return header({ mode, revision, seed, time })
+}
+
+function parse(bytes: Uint8Array<ArrayBuffer>) {
+  check(bytes.length <= limit)
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes))
+}
+
+async function checksum(bytes: Uint8Array<ArrayBuffer>) {
+  check(bytes.length <= limit)
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  check(digest instanceof ArrayBuffer && digest.byteLength === 32)
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+function decode(
+  raw: Row,
+  mode: Mode,
+  value: { header: SlotHeader; record: FlightRecord } = parse(raw.bytes),
+) {
+  fields(value, ['header', 'record'])
+  const saved = header(value.header)
+  const record = envelope(value.record)
+  check(saved.mode === mode && saved.revision > 0)
+  const snapshot = record.voyage.snapshot
+  check(
+    saved.seed === snapshot.journal?.seed &&
+      saved.mode === snapshot.journal.mode &&
+      saved.time === snapshot.time,
+  )
+  return { header: saved, record, row: raw }
+}
+
+function recovery(value: unknown) {
+  const type = 'application/json'
+  if (isRow(value)) {
+    check(value.bytes.length <= limit)
+    try {
+      parse(value.bytes)
+      return new Blob([value.bytes], { type })
+    } catch {
+      value = { digest: value.digest, damagedText: new TextDecoder().decode(value.bytes) }
+    }
+  }
+  // An unknown structured clone can contain cycles, shared graphs or binary
+  // data. Avoid expanding one array buffer into millions of JSON properties.
+  const seen = new WeakSet<object>()
+  let remaining = limit
+  const json = JSON.stringify(value, (key, item: unknown) => {
+    remaining -= key.length + (typeof item === 'string' ? item.length : 16)
+    check(remaining >= 0)
+    if (typeof item === 'bigint') return String(item)
+    if (item && typeof item === 'object') {
+      if (seen.has(item)) return '[repeated reference]'
+      seen.add(item)
+      if (ArrayBuffer.isView(item) || item instanceof ArrayBuffer) {
+        remaining -= item.byteLength
+        check(remaining >= 0)
+        return new TextDecoder().decode(item)
+      }
+      if (Array.isArray(item)) check(item.length <= 65536)
+    }
+    return item
+  })
+  return new Blob([json ?? 'null'], { type })
+}
+
+const verifier = { checksum, decode, selection, verify }
+
+function archive() {
+  const lifetime = new AbortController()
+  const open = connections()
+  const active = new Set<Mode>()
+  // A digest detects damage, never authority. Keep one small proof per mode
+  // of bytes actually read or written with the corresponding live authority.
+  const verified = new Map<Mode, Proof & { replace: boolean }>()
+  // The root can await world creation between selection and load. Preserve
+  // its exact observation without adding fields to the public header.
+  const selections = new WeakMap<SlotHeader, { mark: number; digest?: string }>()
+  function selected(saved: SlotHeader, mark: number, digest?: string) {
+    const result = header(saved)
+    selections.set(result, digest === undefined ? { mark } : { mark, digest })
+    return result
+  }
+  function rememberWrite(saved: SlotHeader, digest: string) {
+    const mark = saved.revision
+    if (!lifetime.signal.aborted)
+      verified.set(saved.mode, { header: saved, mark, digest, replace: true })
+    return selected(saved, mark, digest)
+  }
+  let writes = 0
+  let reads = 0
+  let reviewOwner: AbortController | undefined
+  // Retain at most one bounded comparison per mode. A caller's fingerprint
+  // cannot stand in for the original bytes at the second inspection.
+  const assessments = new Map<Mode, Review>()
+
+  async function run<T>(
+    mode: Mode,
+    caller: AbortSignal,
+    work: (signal: AbortSignal) => Promise<T>,
+  ) {
+    const signal = AbortSignal.any([caller, lifetime.signal])
+    signal.throwIfAborted()
+    check(['sol', 'unknown', 'sandbox'].includes(mode))
+    if (active.has(mode)) throw new Error('Archive slot busy')
+    active.add(mode)
+    try {
+      return await work(signal)
+    } finally {
+      active.delete(mode)
+    }
+  }
+
+  async function current(
+    mode: Mode,
+    signal: AbortSignal,
+    {
+      read,
+      source,
+      selection,
+    }: {
+      read?: boolean
+      source?: Awaited<ReturnType<typeof observe>>
+      selection?: SlotHeader
+    } = {},
+  ) {
+    const { value: raw, mark } = source ?? (await observe(open, mode, signal))
+    signal.throwIfAborted()
+    const known = verified.get(mode)
+    const chosen = selection && selections.get(selection)
+    if (chosen && chosen.mark !== mark) conflict()
+    if (raw === absent) {
+      checkRevision(0, mark, known)
+      return {
+        mark,
+        header: header({ mode, revision: 0, seed: null, time: null }),
+        record: null,
+        row: absent,
+      } as const
+    }
+    check(isRow(raw) && raw.digest.length === 64 && raw.digest === (await checksum(raw.bytes)))
+    signal.throwIfAborted()
+    if (chosen && chosen.digest !== raw.digest) conflict()
+    // Reuse only a previously verified header after hashing the actual bytes.
+    // Reads always decode and resolve again. The final CAS still compares
+    // every byte, including after a cache hit.
+    const slot =
+      !read && known?.replace && known.digest === raw.digest
+        ? { header: known.header, record: null, row: raw }
+        : decode(raw, mode)
+    checkRevision(slot.header.revision, mark, known, raw.digest)
+    return { ...slot, mark }
+  }
+
+  // Keep a cold replacement's decoded graph out of the encode and CAS phases.
+  async function previous(
+    expected: SlotHeader,
+    authority: Authority,
+    signal: AbortSignal,
+    source: Awaited<ReturnType<typeof observe>>,
+    selection: SlotHeader,
+  ) {
+    const slot = await current(expected.mode, signal, { source, selection })
+    match(expected, slot.header)
+    if (slot.record) {
+      if (slot.header.seed !== authority.seed)
+        throw new Error('Read the previous voyage with its own authority before replacing it.')
+      await verify(slot.record, authority, signal)
+    }
+    return { previous: slot.row, mark: slot.mark } as const
+  }
+
+  // A readable envelope stays on the normal path even if its authority
+  // cannot currently be resolved. Storage and crypto errors propagate.
+  async function review(mode: Mode, signal: AbortSignal): Promise<Review> {
+    const captured = await transact(open, mode, signal, { track: mode }, (value, store, mark) => {
+      if (value === absent) conflict()
+      return { value, mark }
+    })
+    signal.throwIfAborted()
+    if (captured === absent) conflict()
+    const { value, mark } = captured
+    const bytes = encodeOriginal(value)
+    let prior = 0
+    if (isRow(value)) {
+      const intact = value.digest === (await checksum(value.bytes))
+      signal.throwIfAborted()
+      let readable = false
+      try {
+        const payload = parse(value.bytes)
+        const n = payload?.header?.revision
+        if (Number.isSafeInteger(n) && n > 0) prior = n
+        decode(value, mode, payload)
+        readable = true
+      } catch (error) {
+        // Only local parsing and structural checks can establish damage.
+        if (!(
+          error instanceof SyntaxError ||
+          error instanceof TypeError ||
+          error instanceof RangeError ||
+          error instanceof ArchiveConflict
+        ))
+          throw error
+      }
+      if (intact && readable) throw new Error('Readable save. Review the normal save instead.')
+    }
+    const last = Math.max(prior || 2 ** 52, mark, verified.get(mode)?.header.revision ?? 0)
+    check(last < Number.MAX_SAFE_INTEGER)
+    const fingerprint = await checksum(bytes)
+    const offer = Object.freeze({ mode, fingerprint, bytes: bytes.length })
+    const review = { bytes, mark, revision: last + 1, offer }
+    // Don't offer a value that changed during hashing.
+    const present = await transact(open, mode, signal, { track: mode }, (raw, store, n) => {
+      compareOriginal(review, raw, n)
+      return true
+    })
+    if (present === absent) conflict()
+    return review
+  }
+
+  function ticket(
+    owner: AbortController,
+    held: Review | undefined,
+    lifetimeSignal: AbortSignal,
+    reuse = false,
+  ): RecoveryTicket {
+    lifetimeSignal.throwIfAborted()
+    if (!held) conflict()
+    const offer = held.offer
+    const { mode, fingerprint } = offer
+    const witness = verified.get(mode)
+    const dispose = () => owner.abort()
+    lifetimeSignal.addEventListener(
+      'abort',
+      () => {
+        held = undefined
+        if (reviewOwner === owner) reviewOwner = undefined
+      },
+      { once: true },
+    )
+    return Object.freeze({
+      offer,
+      dispose,
+      stats: () => ({ active: !!held, disposed: lifetimeSignal.aborted }),
+      async replace(next: FlightRecord, authority: Authority, caller: AbortSignal) {
+        if (!held) throw new Error('Review expired. Inspect the slot again.')
+        const attempt = held
+        held = undefined
+        try {
+          return await run(mode, AbortSignal.any([caller, lifetimeSignal]), async (signal) => {
+            // Even if another tab restored the original pair, a successful
+            // intervening read or write by this owner retires this review.
+            if (verified.get(mode) !== witness) conflict()
+            selection(mode, authority)
+            const record = await verify(next, authority, signal)
+            const updated = describe(record, attempt.revision)
+            check(updated.mode === mode && updated.seed === authority.seed)
+            const bytes = await serialize(updated, record, signal)
+            const row = { bytes, digest: await checksum(bytes) }
+            const key = preserved(mode, fingerprint)
+            const committed = await transact(
+              open,
+              mode,
+              signal,
+              { track: mode, write: true, ...(reuse ? { copy: key } : {}) },
+              (value, store, mark, copy) => {
+                compareOriginal(attempt, value, mark)
+                // Verified recovery may reuse only an exact original. C1407
+                // still uses add unconditionally as its duplicate-key control.
+                if (copy === absent) store.add(value, key)
+                else compareOriginal(attempt, copy, mark)
+                store.put(row, mode)
+                store.put(updated.revision, counter(mode))
+                return true
+              },
+            )
+            if (committed === absent) conflict()
+            writes++
+            return rememberWrite(updated, row.digest)
+          })
+        } finally {
+          dispose()
+        }
+      },
+    })
+  }
+
+  const common: Omit<RecoverableArchive, 'prepareRecovery'> = {
+    exportPreserved: (mode, fingerprint, caller) =>
+      run(mode, caller, (signal) => exportOriginal(open, mode, fingerprint, signal, checksum)),
+    inspect: (mode, caller) =>
+      run(mode, caller, async (signal) => {
+        const { header: saved, row, mark } = await current(mode, signal)
+        if (row !== absent) await access(open, mode, signal, { previous: row, mark })
+        signal.throwIfAborted()
+        return selected(saved, mark, row === absent ? undefined : row.digest)
+      }),
+    async read(input, authority, caller) {
+      const expected = header(input)
+      const { mode, seed } = expected
+      return run(mode, caller, async (signal) => {
+        selection(mode, authority)
+        check(seed === null || seed === authority.seed)
+        const {
+          header: saved,
+          row,
+          record: source,
+          mark,
+        } = await current(mode, signal, { read: true, selection: input })
+        match(expected, saved)
+        if (!source) return null
+        const record = await verify(source, authority, signal)
+        // An authority lookup can span many tasks. Refuse a stale result.
+        await access(open, mode, signal, { previous: row, mark })
+        signal.throwIfAborted()
+        verified.set(mode, { header: saved, digest: row.digest, mark, replace: true })
+        reads++
+        return record
+      })
+    },
+    async write(input, next, authority, caller) {
+      const expected = header(input)
+      const { mode, revision } = expected
+      return run(mode, caller, async (signal) => {
+        selection(mode, authority)
+        check(revision < Number.MAX_SAFE_INTEGER)
+        // C707 detaches the candidate synchronously. Hold its first world
+        // lookup until the old slot and counter are pinned for the CAS.
+        let pending: ReturnType<typeof observe> | undefined
+        const pin = () => (pending ??= observe(open, mode, signal))
+        const record = await verify(
+          next,
+          {
+            ...authority,
+            async star(id, s) {
+              await pin()
+              s.throwIfAborted()
+              return authority.star(id, s)
+            },
+            async bodies(ids, s) {
+              await pin()
+              s.throwIfAborted()
+              return authority.bodies(ids, s)
+            },
+          },
+          signal,
+        )
+        const updated = describe(record, revision + 1)
+        check(updated.mode === mode && updated.seed === authority.seed)
+        const prior = await previous(expected, authority, signal, await pin(), input)
+        const bytes = await serialize(updated, record, signal)
+        const row = { bytes, digest: await checksum(bytes) }
+        await access(open, mode, signal, { ...prior, next: row, revision: updated.revision })
+        // Never turn a durable commit into an apparent failure on late abort.
+        writes++
+        return rememberWrite(updated, row.digest)
+      })
+    },
+    exportCopy: (mode, caller) =>
+      run(mode, caller, async (signal) => {
+        const value = await access(open, mode, signal)
+        signal.throwIfAborted()
+        // Avoid allocating a full parsed graph to export known large JSON.
+        // Failed or unavailable crypto must still allow ordinary recovery.
+        if (
+          isRow(value) &&
+          value.bytes.length > 1024 * 1024 &&
+          verified.get(mode)?.digest === value.digest
+        ) {
+          const digest = await checksum(value.bytes).catch(() => null)
+          signal.throwIfAborted()
+          if (digest === value.digest) return new Blob([value.bytes], { type: 'application/json' })
+        }
+        return value === absent ? null : recovery(value)
+      }),
+    stats: () => ({ reads, writes, active: active.size, disposed: lifetime.signal.aborted }),
+    dispose() {
+      lifetime.abort()
+      verified.clear()
+      assessments.clear()
+    },
+  }
+
+  function begin(caller: AbortSignal) {
+    reviewOwner?.abort()
+    const owner = new AbortController()
+    reviewOwner = owner
+    const signal = AbortSignal.any([caller, owner.signal, lifetime.signal])
+    return { owner, signal }
+  }
+
+  const control: RecoverableArchive = {
+    ...common,
+    async prepareRecovery(mode, caller) {
+      const { owner, signal } = begin(caller)
+      try {
+        const held = await run(mode, signal, (s) => review(mode, s))
+        return ticket(owner, held, signal)
+      } catch (error) {
+        owner.abort()
+        if (reviewOwner === owner) reviewOwner = undefined
+        throw error
+      }
+    },
+  }
+
+  function classify(mode: Mode, openWorld: OpenStoredWorld, signal: AbortSignal) {
+    return run(mode, signal, async (s) => {
+      const prior = verified.get(mode)
+      const result = await assess(open, mode, prior, openWorld, verifier, s)
+      s.throwIfAborted()
+      if (result.kind !== 'verified') return result
+      const { proof } = result
+      // A menu assessment guards against substitution but does not prime
+      // a cross-seed overwrite. Only an ordinary read or write can do that.
+      verified.set(mode, { ...proof, replace: !!prior?.replace && prior.digest === proof.digest })
+      return { kind: 'healthy' as const, header: selected(proof.header, proof.mark, proof.digest) }
+    })
+  }
+
+  const live: VerifiedArchive = {
+    ...common,
+    async assessSlot(mode, openWorld, caller) {
+      reviewOwner?.abort()
+      const signal = AbortSignal.any([caller, lifetime.signal])
+      assessments.delete(mode)
+      try {
+        const result = await classify(mode, openWorld, signal)
+        signal.throwIfAborted()
+        if (result.kind !== 'damaged') return result
+        assessments.set(mode, result.review)
+        return Object.freeze({
+          kind: 'damaged' as const,
+          offer: result.review.offer,
+          generation: result.review.mark,
+        })
+      } catch (error) {
+        return refused(error, signal)
+      }
+    },
+    async reviewSlot(expected, openWorld, caller) {
+      const { owner, signal } = begin(caller)
+      let issued = false
+      try {
+        // Snapshot even an untrusted caller's description before opening IDB.
+        const input: DamagedSlot = {
+          kind: expected.kind,
+          generation: expected.generation,
+          offer: { ...expected.offer },
+        }
+        const mode = input.offer.mode
+        const result = await classify(mode, openWorld, signal)
+        signal.throwIfAborted()
+        if (result.kind !== 'damaged') return result
+        if (!matchesAssessment(input, result.review, assessments.get(mode)))
+          return { kind: 'conflict' }
+        const next = ticket(owner, result.review, signal, true)
+        assessments.delete(mode)
+        issued = true
+        return { kind: 'ready', ticket: next }
+      } catch (error) {
+        return refused(error, signal)
+      } finally {
+        if (!issued) {
+          owner.abort()
+          if (reviewOwner === owner) reviewOwner = undefined
+        }
+      }
+    },
+    listPreserved: (mode, after, caller) =>
+      run(mode, caller, (signal) => pageOriginals(open, mode, after, signal)),
+  }
+  return { control, live }
+}
+
+export const createFlightArchive = (): RecoverableArchive => archive().control
+export const createVerifiedArchive = (): VerifiedArchive => archive().live

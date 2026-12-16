@@ -14,7 +14,7 @@ export const horizon = `<svg aria-hidden="true" width="44" height="40" viewBox="
         <path fill="var(--gold)" stroke="none" d="M27 0q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9"/>
       </svg>`
 
-export const glass = `
+export const glass = (journeys: boolean) => `
   <div class="guidance" role="group" aria-label="Burn guidance" hidden>
     <b class="phase" role="status"></b>
     <div><small>Ignition</small><span class="ignition"></span></div>
@@ -36,6 +36,7 @@ export const glass = `
     <nav aria-label="Flight tools">
       <button class="cycleView">${icon('M2 12Q12-3 22 12 12 27 2 12ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0')}<span></span></button>
       <button class="maps" aria-haspopup="dialog" aria-label="Open map">${icon('M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M5 13C-6 24 7 19 17 12S21 4 16 6')}<span>Maps</span></button>
+      ${journeys ? `<button class="flights" aria-haspopup="dialog" title="New and saved flights, journal and upgrades">Flights${icon('m5 9 7 7 7-7', 16)}</button>` : ''}
       <button class="settings">${icon('M3 6h4m4 0h10M3 12h11m4 0h3M3 18h5m4 0h9M7 4h4v4H7zM14 10h4v4h-4zM8 16h4v4H8z')}</button>
       <button class="pause">${icon('M9 5v14M15 5v14')}${icon('M7 4v16l12-8Z')}</button>
     </nav>
@@ -61,7 +62,7 @@ export const glass = `
       <div class="state"><small></small><small></small></div>
       <div><small>Altitude</small><b class="alt"></b><span class="altUnit"></span></div>
       <div><small>Speed</small><b class="speed"></b><span class="speedUnit"></span></div>
-      <div class="fuel"></div><div class="reserve"></div>
+      <div class="fuel">Fuel  <span class="mass"></span></div><div class="reserve"></div>
     </div>
     <button class="controls" aria-expanded="false">
       ${icon('M2 5h20v14H2zM6 9h1m4 0h1m4 0h1M6 12h1m4 0h1m4 0h1M8 15h8', 21)} Controls
@@ -75,6 +76,11 @@ export const glass = `
         </svg>
         <span><small>Target</small><b class="name" id="target-name"></b></span>
         ${icon('m5 9 7 7 7-7', 18)}
+      </button>
+      <button class="frameTarget" disabled aria-label="Frame target"
+        title="Center the exterior camera once without turning the ship">
+        ${icon('M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0', 22)}
+        Frame
       </button>
       <div class="range"></div>
       <button class="scan">${icon('M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M2 12h20', 20)}

@@ -1,26 +1,27 @@
 import {
   BufferGeometry,
-  CanvasTexture,
+  DataTexture,
   Float32BufferAttribute,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
   MeshBasicNodeMaterial,
-  SRGBColorSpace,
+  RedFormat,
   Vector2,
   Vector3,
 } from 'three/webgpu'
-import { mix, materialColor, positionLocal, uniform, vec2, vec3 } from 'three/tsl'
+import { color, mix, materialColor, positionLocal, uniform, vec2, vec3 } from 'three/tsl'
 import type { Session } from '../core/contracts'
 
-// A 2x physical display face and a strip of digits. Only a name or unit
-// change repaints the atlas. Numeric readings steer existing UVs instead.
+// A display face and a strip of digits. Numeric readings steer existing
+// UVs instead of repainting the atlas.
 function paint(canvas: HTMLCanvasElement, primary: string, target: string, unit: string) {
-  const ctx = canvas.getContext('2d')!
-  ctx.setTransform(2, 0, 0, 2, 0, 0)
-  ctx.fillStyle = '#081520'
-  ctx.fillRect(0, 0, 512, 128)
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  const scale = canvas.width / 512
+  ctx.setTransform(scale, 0, 0, scale, 0, 0)
+  ctx.clearRect(0, 0, 512, 128)
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'left'
-  ctx.fillStyle = '#99b9cd'
   ctx.font = 'bold 16px system-ui'
   for (const [x, labels] of [
     [10, ['REF', 'TGT', 'Pe']],
@@ -31,7 +32,6 @@ function paint(canvas: HTMLCanvasElement, primary: string, target: string, unit:
   ctx.fillText('kg', 447, 19)
   ctx.fillText('%', 447, 50)
   ctx.fillText('%', 447, 81)
-  ctx.fillStyle = '#ecfaff'
   ctx.font = '600 21px system-ui'
   // Leave enough room for the eleven-character Sol names. Elide longer
   // discovery names at a code point boundary instead of crushing the glyphs.
@@ -40,13 +40,11 @@ function paint(canvas: HTMLCanvasElement, primary: string, target: string, unit:
     return points.length > 11 ? points.slice(0, 10).join('') + '…' : name
   }
   ctx.fillText(label(primary), 63, 19, 112)
-  ctx.fillStyle = '#ffc073'
   ctx.fillText(label(target), 63, 50, 112)
-  ctx.fillStyle = '#f4fbff'
   ctx.textAlign = 'center'
   ctx.font = '600 21px monospace'
   for (let i = 0; i < 11; i++) ctx.fillText(i === 10 ? '-' : String(i), 8 + 16 * i, 114)
-  ctx.fillStyle = '#7393a8'
+  ctx.globalAlpha = 0.62
   for (let i = 0; i < 36; i++) {
     ctx.save()
     ctx.translate(242, 50)
@@ -54,6 +52,8 @@ function paint(canvas: HTMLCanvasElement, primary: string, target: string, unit:
     ctx.fillRect(-1, -50, 2, i % 3 === 0 ? 6 : 3)
     ctx.restore()
   }
+  ctx.globalAlpha = 1
+  return ctx.getImageData(0, 0, canvas.width, canvas.height).data
 }
 
 function selected(session: Session) {
@@ -93,12 +93,13 @@ export function instruments() {
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
   geometry.setAttribute('uv', uv)
   const canvas = typeof document === 'undefined' ? undefined : document.createElement('canvas')
-  if (canvas) {
-    canvas.width = 1024
-    canvas.height = 256
-  }
-  const map = new CanvasTexture(canvas)
-  map.colorSpace = SRGBColorSpace
+  // Upload only glyph coverage. Keep the colours in the material so the
+  // first Low draw can also replace every star and draw the entire seat.
+  const map = new DataTexture(null, 0, 0, RedFormat)
+  map.magFilter = LinearFilter
+  map.minFilter = LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  let mipBytes = 0
   const material = new MeshBasicNodeMaterial({ map })
   // Body-fixed attitude ball. A surface normal on the visible hemisphere
   // corresponds to the ray through that point looking down local -Z.
@@ -122,7 +123,12 @@ export function instruments() {
   const amount = mix(levels.y, levels.x, rail.step(-15.5))
   const line = t.min(t.oneMinus()).min(y.oneMinus()).step(0)
   const bar = mix(vec3(0.06, 0.12, 0.17), vec3(1.7, 0.61, 0.08), amount.step(t))
-  const readouts = mix(materialColor.rgb.mul(1.85), bar, line)
+  const nameColumn = positionLocal.x.add(122).abs().lessThan(64)
+  const targetLabel = nameColumn.and(positionLocal.y.abs().lessThan(15))
+  const value = nameColumn.and(positionLocal.y.greaterThan(15)).or(positionLocal.z.greaterThan(0))
+  const ink = value.select(color(0xf4fbff), targetLabel.select(color(0xffc073), color(0x99b9cd)))
+  const text = mix(color(0x081520), ink, materialColor.r)
+  const readouts = mix(text.mul(1.85), bar, line)
   material.colorNode = mix(face, readouts, radius.smoothstep(0.98, 1))
   const mesh = new Mesh(geometry, material)
   mesh.name = 'instruments'
@@ -162,11 +168,30 @@ export function instruments() {
       const distance = Math.abs(pe)
       const scale = distance < 10000 ? 1 : distance < 1e9 ? 1e3 : distance < 1e12 ? 1e6 : 1e9
       const suffix = scale === 1 ? 'm' : scale === 1e3 ? 'km' : scale === 1e6 ? 'Mm' : 'Gm'
-      if (primary !== ref.name || target !== name || unit !== suffix) {
+      // Low has 1 MiB for the entire first seat draw, including the
+      // surround and housing. Keep the original 2x face on larger presets.
+      const width = session.settings.preset === 'low' ? 768 : 1024
+      const resize = canvas && canvas.width !== width
+      if (primary !== ref.name || target !== name || unit !== suffix || resize) {
+        if (resize) {
+          if (atlasUpdates) map.dispose()
+          canvas.width = width
+          canvas.height = width / 4
+          map.image = { width, height: canvas.height, data: new Uint8Array(width * canvas.height) }
+          mipBytes = 0
+          for (let w: number = width; w; w >>= 1) mipBytes += w * Math.max(1, w >> 2)
+        }
         primary = ref.name
         target = name
         unit = suffix
-        if (canvas) paint(canvas, primary, target, unit)
+        if (canvas) {
+          const rgba = paint(canvas, primary, target, unit)
+          const data = map.image.data!
+          for (let y = 0; y < canvas.height; y++) {
+            const row = (canvas.height - 1 - y) * width
+            for (let x = 0; x < width; x++) data[row + x] = rgba[(y * width + x) * 4 + 3]!
+          }
+        }
         map.needsUpdate = true
         atlasUpdates++
       }
@@ -181,7 +206,14 @@ export function instruments() {
         uv.needsUpdate = true
       }
     },
-    stats: () => ({ atlasUpdates, digitUpdates }),
+    stats: () => ({
+      atlasUpdates,
+      digitUpdates,
+      ...(canvas && {
+        cockpitTextureBytes: mipBytes,
+        cockpitCanvasBytes: canvas.width * canvas.height * 4,
+      }),
+    }),
     dispose() {
       geometry.dispose()
       material.dispose()

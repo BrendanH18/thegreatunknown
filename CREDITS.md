@@ -16,6 +16,7 @@ Courtesy of NASA Earth Observatory. We adapted Reto Stöckli's 2004 July
 Blue Marble, Joshua Stevens's 2016 Black Marble from VIIRS data by Miguel
 Román and the 2002 MODIS cloud layer by Reto Stöckli and Robert Simmon.
 See the [Earth source credits, processing and usage terms](public/worlds/earth/CREDITS.md).
+The guidance and terrain coast mask derives from the same July Blue Marble.
 Earth imagery is historical. The night atlas represents artificial lighting
 rather than real-time conditions. No NASA endorsement is implied.
 

@@ -1,10 +1,19 @@
+import {
+  refuseTransfer,
+  refresh as transferRefresh,
+  submitted as submitOrbit,
+} from '../../tools/flight/orbit-transfer/index'
 import { createJobs, createLoop, createRandom, defaultSettings, readSettings } from '../core'
-import type { Loop, Renderer, Session, Subsystem } from '../core/contracts'
+import type { Loop, Renderer, Session, Settings, Subsystem } from '../core/contracts'
 import { createWorldFactory } from '../planet'
 import { createRenderer } from '../render'
 import { solarSystem } from '../universe'
-import type { MeasuredFlight, TestRoute } from './device'
+import { transferWake } from './earthStream'
+import type { TestRoute } from './device'
+import type { Passage } from './journey'
 import { createPlay, type Play } from './play'
+import { previewNotice, requireScene, sceneMark, sceneStats, type SceneLease } from './sceneBudget'
+import { flightSky } from './sky'
 import { createQuality, requiredSize } from './viewQuality'
 import { createBackdrop, plumePreview } from './warm'
 
@@ -16,13 +25,18 @@ export function frameSize(route: Route, canvas: HTMLCanvasElement, scale: number
   return [canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio * scale] as const
 }
 
-function taskWorker(domain: 'terrain' | 'stars') {
-  if (domain === 'terrain') throw new RangeError('No terrain jobs in orbital flight')
-  return new Worker(new URL('../workers/stars.worker.ts', import.meta.url), { type: 'module' })
+export function taskWorker(domain: 'terrain' | 'stars') {
+  return domain === 'terrain'
+    ? new Worker(new URL('../workers/terrain.worker.ts', import.meta.url), { type: 'module' })
+    : new Worker(new URL('../workers/stars.worker.ts', import.meta.url), { type: 'module' })
 }
 
-function options(route: Route) {
-  const settings = route === 'game' ? readSettings() : defaultSettings()
+export function flightDisplay(route: Route, previous?: Settings) {
+  const settings = previous
+    ? structuredClone(previous)
+    : route === 'game'
+      ? readSettings()
+      : defaultSettings()
   const compact =
     Math.min(window.innerWidth, window.innerHeight) < 580 ||
     window.matchMedia('(pointer: coarse)').matches
@@ -35,34 +49,63 @@ export async function openView(
   route: Route,
   signal: AbortSignal,
   fail: (error: unknown) => void,
-): Promise<MeasuredFlight> {
+  passage?: Passage,
+  display = flightDisplay(route),
+  lease?: SceneLease,
+) {
   signal.throwIfAborted()
+  const ticket = lease?.ticket
   const canvas = document.createElement('canvas')
-  canvas.id = 'space'
+  let old = document.querySelector<HTMLCanvasElement>('#space')
+  if (!old) throw new Error('Missing flight canvas')
+  let active = !passage
   canvas.setAttribute('role', 'img')
   canvas.setAttribute('aria-label', 'Spaceflight view')
   canvas.textContent = 'A browser with canvas support is required for the spaceflight view.'
   canvas.style.visibility = 'hidden'
-  document.querySelector('#space')!.replaceWith(canvas)
+  if (passage) {
+    // Hidden but laid out at the same CSS size. Only one canvas is live
+    // for input, diagnostics and accessibility, even during slow loads.
+    canvas.inert = true
+    canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100dvh;visibility:hidden'
+    old.after(canvas)
+  } else {
+    canvas.id = 'space'
+    old.replaceWith(canvas)
+    old = null
+  }
   const root = document.createElement('div')
   root.hidden = true
   document.querySelector('#hud')!.append(root)
-  const system = solarSystem()
-  const { settings, compact } = options(route)
-  const seed = 1
-  const random = createRandom(seed)
-  const jobs = createJobs(taskWorker)
+  const system = passage?.system ?? solarSystem()
+  const { settings, compact } = display
+  const seed = passage?.voyage.authority.seed ?? 1
+  const random = passage?.random ?? createRandom(seed)
+  // Retain workers across a voyage change. Reopening a cached module
+  // worker can fail under WebKit's cross-origin isolation checks.
+  const jobs = passage?.jobs ?? createJobs(taskWorker)
   const worlds = createWorldFactory(jobs, random.fork('worlds'))
   const belt = system.belt
+  const decoder = passage?.decoder
+  const sky = passage && decoder ? flightSky(passage.voyage, random.fork('sky')) : undefined
+  let preparing = !!decoder
+  let warmFrames = 0
   let globe: Subsystem | undefined
   let loading = false
   let renderer: Renderer | undefined
+  const transfers = decoder
+    ? transferWake(() => {
+        const stats = renderer?.stats()
+        return !!stats?.mapDecodedBytes && !stats.mapTransferBusy
+      })
+    : undefined
   let loop: Loop | undefined
   let player: Play | undefined
   let stopped = false
   let ready = false
   let resizeNeeded = true
   let scale = 0
+  let clearPreview: (() => void) | undefined
   const events = new AbortController()
   const backdrop = createBackdrop()
   const observer = new ResizeObserver(() => {
@@ -72,13 +115,30 @@ export async function openView(
     if (stopped) return
     stopped = true
     ready = false
+    clearPreview?.()
     events.abort()
     observer.disconnect()
-    loop?.dispose()
+    try {
+      loop?.dispose()
+    } catch (error) {
+      refuseTransfer(error)
+      loop?.stop()
+    }
     player?.dispose()
+    sky?.dispose()
+    transfers?.dispose()
     renderer?.dispose()
-    jobs.dispose()
+    if (decoder && renderer) {
+      const { resourceBytes, mapLayers, mapReservedBytes, mapResidentBytes, skyCpuBytes } =
+        renderer.stats()
+      performance.clearMarks('scene-retired')
+      performance.mark('scene-retired', {
+        detail: { resourceBytes, mapLayers, mapReservedBytes, mapResidentBytes, skyCpuBytes },
+      })
+    }
+    if (!passage) jobs.dispose()
     root.remove()
+    if (!active) canvas.remove()
     canvas.style.visibility = 'hidden'
     signal.removeEventListener('abort', dispose)
   }
@@ -95,15 +155,20 @@ export async function openView(
       throw new Error('Missing belt parent')
     const gpu = await createRenderer(
       canvas,
-      (body, prefs) => {
-        const world = worlds(body, prefs)
+      (body, prefs, maps) => {
+        const world = worlds(body, prefs, maps)
         if (body.id === 'earth') {
           globe = world
-          loading = true
+          if (maps) transfers?.watch(maps)
+          else loading = true
         }
         return world
       },
       belt ? { belt, random: random.fork('belt/' + system.star.id) } : undefined,
+      sky,
+      decoder,
+      undefined,
+      ticket,
     )
     if (stopped) {
       gpu.dispose()
@@ -126,14 +191,41 @@ export async function openView(
       },
       { signal: events.signal },
     )
-    const play = createPlay({
+    const play: Play = createPlay({
       canvas,
       root,
       settings,
       qualityNotice: quality.notice,
+      ...(passage && { passage }),
+      ...(passage &&
+        route === 'game' && {
+          photoView: {
+            gpu,
+            available: () => {
+              if (
+                !active ||
+                stopped ||
+                resizeNeeded ||
+                awaitingFrame ||
+                (ticket && !ticket.writable()) ||
+                window.devicePixelRatio * settings.scale !== scale ||
+                !play.read().flight.paused
+              )
+                return false
+              const stars = sky?.stats()
+              if (globe && !decoder && globe.stats().status === 'loading') return false
+              return !stars || stars.generation > 0 || (!stars.scheduled && !stars.retrying)
+            },
+            frame: () => ({
+              session: forRenderer(play.read()),
+              pose: play.pose(canvas.width / canvas.height),
+            }),
+          },
+        }),
       system,
       seed,
       random,
+      jobs,
       isolated: route !== 'game',
       automated: route !== 'game' && route !== 'native',
       diagnostics: () => ({
@@ -143,47 +235,110 @@ export async function openView(
         jobs: jobs.stats(),
         clock: loop?.stats() ?? {},
         earth: globe?.stats() ?? {},
+        ...(lease && { graphics: sceneStats(lease) }),
+        ...(decoder && sky && { decoder: { ...decoder.stats(), warmFrames }, stars: sky.stats() }),
       }),
     })
     player = play
     const forRenderer = quality.presentation(play.read())
     const fixed = requiredSize(route)
+    // Promotion changes the ticket before the full-size image is submitted.
+    let awaitingFrame = !!ticket?.preview
     let appliedPreset: Session['settings']['preset'] | undefined
     function draw(session: Session, seconds: number) {
       if (stopped) throw new Error('Inactive graphics device')
+      if (ticket && !ticket.writable()) return
       const ratio = window.devicePixelRatio * settings.scale
       const changed = resizeNeeded || ratio !== scale
+      // An encode owns the drawing buffer until validation releases it.
+      if (changed) play.photos?.invalidate()
+      else if (play.photos?.capturing()) return
       if (changed) {
         resizeNeeded = false
         scale = ratio
         const [width, height, pixelRatio] = frameSize(route, canvas, settings.scale)
-        gpu.resize(width, height, pixelRatio)
+        // The canvas is still hidden while compact map rows are copied.
+        // Avoid shading a full display for each transfer-only submission.
+        const pumpRatio = Math.min(pixelRatio, 400 / Math.max(1, width, height))
+        gpu.resize(width, height, preparing ? pumpRatio : pixelRatio)
       }
       const pose = play.pose(canvas.width / canvas.height)
       const frame = forRenderer(session)
       // Keep submitting through the first ready frame. A higher-resolution
       // world may replace the current one during this very draw.
-      const waiting = loading
-      if (waiting && globe?.stats().status !== 'loading') loading = false
-      if (backdrop.skip(frame, route === 'game', changed || waiting, pose)) return
+      if (active) sky?.observe(frame.flight)
+      const starsChanged = sky?.changed() ?? false
+      const waiting = loading || (transfers?.needsDraw(frame.flight.paused) ?? false)
+      if (loading && globe?.stats().status !== 'loading') loading = false
+      if (
+        backdrop.skip(
+          frame,
+          route === 'game',
+          changed || waiting || starsChanged || transferRefresh(canvas, frame),
+          pose,
+        )
+      )
+        return
       gpu.draw(frame, pose, seconds)
+      if (awaitingFrame && !ticket?.preview) awaitingFrame = false
+      if (preparing) {
+        warmFrames++
+        return
+      }
       if (changed || appliedPreset !== frame.settings.preset) {
         if (fixed && (canvas.width !== fixed[0] || canvas.height !== fixed[1]))
           throw new Error('Required display size unavailable')
         appliedPreset = frame.settings.preset
         quality.applied(gpu.stats())
       }
+      if (route === 'game' && passage)
+        submitOrbit(
+          canvas,
+          frame,
+          () =>
+            ready &&
+            active &&
+            !stopped &&
+            !signal.aborted &&
+            !awaitingFrame &&
+            !ticket?.preview &&
+            (!ticket || ticket.writable()) &&
+            !gpu.stats().temporaryPreview &&
+            earthStatus() === 'ready',
+        )
     }
     observer.observe(canvas)
     // Use the hidden submission that requests Earth, before the texture
     // wait. A separate fourth draw can block on the driver queue.
     draw(plumePreview(play.update(0, 0)), 0)
     const start = performance.now()
-    while (globe?.stats().status !== 'ready') {
-      if (stopped) throw signal.reason
-      if (!globe || globe.stats().status === 'failed' || performance.now() - start > 25000)
+    // A lease is ready only once the maps have reached their GPU textures.
+    // The renderer pumps on draw. A promotion may already have replaced
+    // the last factory handle while the current visual is still compact.
+    const earthStatus = () => (decoder ? gpu.stats().earthStatus : globe?.stats().status)
+    while (
+      !stopped &&
+      play.read().flight.primary.body.id === 'earth' &&
+      earthStatus() !== 'ready'
+    ) {
+      if (
+        (!globe && !ticket?.preview) ||
+        earthStatus() === 'failed' ||
+        performance.now() - start > 25000
+      )
         throw new Error('Earth textures unavailable')
       await new Promise<void>((resolve) => window.setTimeout(resolve, 16))
+      if (decoder && !stopped) {
+        // Drawing through a pending WebGPU error scope queues scene
+        // submissions faster than the driver can validate earlier writes.
+        const status = gpu.stats()
+        if (!status.mapTransferBusy && status.mapDecodedBytes) draw(play.read(), 0)
+      }
+    }
+    if (stopped) throw signal.reason ?? new Error('Flight interrupted')
+    if (preparing) {
+      preparing = false
+      resizeNeeded = true
     }
     // Both prepared views use the real coasting state.
     play.dispatch({ type: 'view', view: 'cockpit' })
@@ -194,54 +349,100 @@ export async function openView(
     play.release()
     ready = true
     canvas.dataset.backend = gpu.backend
-    canvas.style.visibility = 'visible'
-    root.hidden = route === 'standby'
-    if (route === 'game') {
-      loop = createLoop({
-        step(seconds) {
-          try {
-            play.step(seconds)
-          } catch (error) {
-            interrupted(new Error('Simulation stopped', { cause: error }))
-          }
-        },
-        render(alpha, seconds) {
-          try {
-            draw(play.update(alpha, seconds), seconds)
-          } catch (error) {
-            interrupted(error)
-          }
-        },
-      })
-      loop.start()
-      document.addEventListener(
-        'visibilitychange',
-        () => {
-          resizeNeeded = true
-        },
-        { signal: events.signal },
-      )
-      window.addEventListener(
-        'pagehide',
-        () => {
-          loop?.stop()
-          play.release()
-        },
-        { signal: events.signal },
-      )
-      window.addEventListener(
-        'pageshow',
-        (event) => {
-          if (event.persisted && !stopped) {
+    function activate() {
+      if (stopped) throw new Error('Flight no longer available')
+      if (passage) {
+        if (active || !old?.isConnected) throw new Error('Flight already replaced')
+        if (lease) {
+          requireScene(lease.ticket.adopt())
+          sceneMark(lease, 'adopted')
+          if (lease.ticket.preview)
+            clearPreview = previewNotice(
+              root,
+              lease,
+              () => awaitingFrame || !!gpu.stats().temporaryPreview,
+            )
+        }
+        play.activate()
+        old.replaceWith(canvas)
+        old = null
+        canvas.style.cssText = ''
+        canvas.inert = false
+        canvas.id = 'space'
+        active = true
+      }
+      canvas.style.visibility = 'visible'
+      root.hidden = route === 'standby'
+      if (route === 'game') {
+        loop = createLoop({
+          step(seconds) {
+            try {
+              play.step(seconds)
+            } catch (error) {
+              interrupted(new Error('Simulation stopped', { cause: error }))
+            }
+          },
+          render(alpha, seconds) {
+            try {
+              draw(play.update(alpha, seconds), seconds)
+              play.photos?.presented()
+            } catch (error) {
+              interrupted(error)
+            }
+          },
+        })
+        loop.start()
+        document.addEventListener(
+          'visibilitychange',
+          () => {
             resizeNeeded = true
-            loop?.start()
-          }
-        },
-        { signal: events.signal },
-      )
-      canvas.focus({ preventScroll: true })
+          },
+          { signal: events.signal },
+        )
+        window.addEventListener(
+          'pagehide',
+          () => {
+            loop?.stop()
+            play.release()
+          },
+          { signal: events.signal },
+        )
+        window.addEventListener(
+          'pageshow',
+          (event) => {
+            if (event.persisted && !stopped) {
+              resizeNeeded = true
+              loop?.start()
+            }
+          },
+          { signal: events.signal },
+        )
+        canvas.focus({ preventScroll: true })
+      }
     }
-    return { play, canvas, backend: gpu.backend, draw, ready: () => ready, dispose }
+    if (!passage) activate()
+    function redraw() {
+      resizeNeeded = true
+      if (lease) sceneMark(lease, 'restored')
+    }
+    function promote() {
+      if (!lease || stopped || !active) return
+      requireScene(lease.ticket.promote())
+      resizeNeeded = true
+      sceneMark(lease, 'promoted')
+    }
+    return {
+      play,
+      canvas,
+      backend: gpu.backend,
+      draw,
+      ready: () => ready,
+      activate,
+      dispose,
+      ticket,
+      redraw,
+      promote,
+    }
   } catch (error) {
     dispose()
     throw error

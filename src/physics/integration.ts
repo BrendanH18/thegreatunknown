@@ -1,5 +1,14 @@
 import { relativeState } from '../core'
-import type { Ephemeris, GravitySource, Propulsion, State, Vec3 } from '../core/contracts'
+import type {
+  AirReading,
+  Ephemeris,
+  GravitySource,
+  Propulsion,
+  State,
+  Vec3,
+} from '../core/contracts'
+import { airSample, evaluateAir, publishAir } from './air'
+import { switchFrame } from './ephemeris'
 
 export function empty(): State {
   return { position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 } }
@@ -80,24 +89,65 @@ function weighted(out: Vec3, a: Vec3, b: Vec3, c: Vec3, d: Vec3, e: Vec3, h: num
 }
 
 export function createIntegrator(tree: Ephemeris) {
-  const offset = empty(),
-    full = empty(),
+  const full = empty(),
     half = empty()
   const p = empty().position
-  const a = empty(),
-    b = empty(),
-    c = empty(),
-    d = empty()
+  const initial = empty().position,
+    second = empty().position
+  const coarse = { b: empty(), c: empty() },
+    fine = { b: empty(), c: empty() }
+  const d = empty()
+  const tides = tree.sources.map(() => ({ offset: empty(), indirect: 0 }))
   const thrust = empty().position
+  const stage = empty(),
+    relative = empty()
+  const air = airSample()
   let primary: GravitySource,
+    gas: GravitySource | undefined,
     force: Propulsion,
     epoch = 0,
     cutoff = Infinity
   let evaluations = 0
+  let stamped = NaN
 
-  function acceleration(position: Vec3, elapsed: number, powered: boolean, out: Vec3) {
-    evaluations++
+  function drag(source: GravitySource, position: Vec3, velocity: Vec3, elapsed: number) {
+    stage.position = position
+    stage.velocity = velocity
+    if (source !== primary) switchFrame(stage, primary.frame, source.frame, relative)
+    evaluateAir(
+      source.body,
+      source === primary ? stage : relative,
+      force.massAt!(elapsed),
+      air,
+      true,
+    )
+  }
+
+  // Only the source geometry and the acceleration of the translating
+  // origin are common to all stages at one time. Preserve source order
+  // and the per-source subtraction in the force sum.
+  function prepare(elapsed: number) {
     tree.sample(epoch + elapsed)
+    for (let i = 0; i < tree.sources.length; i++) {
+      const other = tree.sources[i]!
+      if (other === primary) continue
+      const tide = tides[i]!
+      relativeState(other.frame, primary.frame, tide.offset)
+      const centre = length(tide.offset.position)
+      tide.indirect = other.body.mu / (centre * centre * centre)
+    }
+    stamped = elapsed
+  }
+
+  function acceleration(
+    position: Vec3,
+    velocity: Vec3,
+    elapsed: number,
+    powered: boolean,
+    out: Vec3,
+  ) {
+    evaluations++
+    if (stamped !== elapsed) prepare(elapsed)
     const r = length(position)
     const f = -primary.body.mu / (r * r * r)
     let ax = f * position.x,
@@ -106,15 +156,13 @@ export function createIntegrator(tree: Ephemeris) {
     for (let i = 0; i < tree.sources.length; i++) {
       const other = tree.sources[i]!
       if (other === primary) continue
-      relativeState(other.frame, primary.frame, offset)
+      const { offset, indirect } = tides[i]!
       const k = offset.position
       const x = k.x - position.x,
         y = k.y - position.y,
         z = k.z - position.z
       const range = Math.sqrt(x * x + y * y + z * z)
-      const centre = length(k)
       const direct = other.body.mu / (range * range * range)
-      const indirect = other.body.mu / (centre * centre * centre)
       ax += x * direct - k.x * indirect
       ay += y * direct - k.y * indirect
       az += z * direct - k.z * indirect
@@ -126,45 +174,96 @@ export function createIntegrator(tree: Ephemeris) {
       ay += thrust.y
       az += thrust.z
     }
+    if (gas) {
+      drag(gas, position, velocity, elapsed)
+      ax += air.acceleration.x
+      ay += air.acceleration.y
+      az += air.acceleration.z
+    }
     out.x = ax
     out.y = ay
     out.z = az
     if (!Number.isFinite(dot(out, out))) throw new RangeError('Invalid acceleration')
   }
 
-  function rk4(start: State, t: number, end: number, powered: boolean, out: State) {
+  function middle(
+    start: State,
+    t: number,
+    end: number,
+    powered: boolean,
+    a: Vec3,
+    { b, c }: typeof fine,
+  ) {
     const { position: r, velocity: v } = start
     const h = end - t
     const mid = t + h / 2
-    acceleration(r, t, powered, a.velocity)
     combine(p, r, 1, v, h / 2)
-    combine(b.position, v, 1, a.velocity, h / 2)
-    acceleration(p, mid, powered, b.velocity)
+    combine(b.position, v, 1, a, h / 2)
+    acceleration(p, b.position, mid, powered, b.velocity)
     combine(p, r, 1, b.position, h / 2)
     combine(c.position, v, 1, b.velocity, h / 2)
-    acceleration(p, mid, powered, c.velocity)
+    acceleration(p, c.position, mid, powered, c.velocity)
+  }
+
+  function finish(
+    start: State,
+    t: number,
+    end: number,
+    powered: boolean,
+    a: Vec3,
+    { b, c }: typeof fine,
+    out: State,
+  ) {
+    const { position: r, velocity: v } = start
+    const h = end - t
     combine(p, r, 1, c.position, h)
     combine(d.position, v, 1, c.velocity, h)
-    acceleration(p, end, powered, d.velocity)
+    acceleration(p, d.position, end, powered, d.velocity)
     weighted(out.position, r, v, b.position, c.position, d.position, h / 6)
-    weighted(out.velocity, v, a.velocity, b.velocity, c.velocity, d.velocity, h / 6)
+    weighted(out.velocity, v, a, b.velocity, c.velocity, d.velocity, h / 6)
   }
 
   return {
-    begin(source: GravitySource, profile: Propulsion, time: number, depletion: number) {
+    begin(
+      source: GravitySource,
+      profile: Propulsion,
+      time: number,
+      depletion: number,
+      atmosphere?: GravitySource,
+    ) {
       primary = source
+      gas = atmosphere
       force = profile
       epoch = time
       cutoff = depletion
       evaluations = 0
+      // No reuse across calls, frame switches or compensated restamps.
+      stamped = NaN
     },
     evaluations: () => evaluations,
+    publish(out: AirReading, state: State, mid: number) {
+      if (gas && mid > 0) {
+        if (gas !== primary) tree.sample(epoch + mid)
+        drag(gas, state.position, state.velocity, mid)
+        if (gas !== primary) tree.sample(epoch + 2 * mid)
+        publishAir(out, air.density > 0 ? gas.body.id : null, air)
+      } else publishAir(out, null, air)
+    },
+    half,
     trial(start: State, t: number, end: number, out: State): number {
       const mid = t + (end - t) / 2
       const powered = force.active && t < cutoff
-      rk4(start, t, end, powered, full)
-      rk4(start, t, mid, powered, half)
-      rk4(half, mid, end, powered, out)
+      // Interleave the same three RK4 solves in epoch order. Only the
+      // first derivative is identical. The last stage stamps the endpoint
+      // for encounter reads and the next substep, even on a probe or retry.
+      acceleration(start.position, start.velocity, t, powered, initial)
+      middle(start, t, mid, powered, initial, fine)
+      finish(start, t, mid, powered, initial, fine, half)
+      middle(start, t, end, powered, initial, coarse)
+      acceleration(half.position, half.velocity, mid, powered, second)
+      middle(half, mid, end, powered, second, fine)
+      finish(start, t, end, powered, initial, coarse, full)
+      finish(half, mid, end, powered, second, fine, out)
       return Math.max(
         correct(out.position, full.position, 1e-6),
         correct(out.velocity, full.velocity, 1e-9),

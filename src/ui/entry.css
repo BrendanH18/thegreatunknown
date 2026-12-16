@@ -1,0 +1,347 @@
+.tgu.with-entry {
+  --fade: 82%;
+  & footer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  & .entryBlock {
+    justify-self: center;
+    width: min(100%, 252px);
+    display: grid;
+    gap: 4px;
+    justify-items: center;
+  }
+  & .controls {
+    position: relative;
+    inset: auto;
+    transform: none;
+  }
+  & .entry {
+    position: relative;
+    display: grid;
+    justify-content: stretch;
+    align-content: center;
+    gap: 2px;
+    width: 100%;
+    text-align: left;
+    font-size: 14px;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    padding: 5px 10px;
+    color: var(--ice);
+    background: #09192af5;
+    touch-action: manipulation;
+    & b {
+      color: white;
+    }
+    & em {
+      font-style: normal;
+      color: var(--ice);
+      position: absolute;
+      right: 9px;
+      top: 5px;
+    }
+    & strong {
+      font: inherit;
+      font-weight: 700;
+      letter-spacing: normal;
+      text-transform: none;
+      color: var(--gold);
+    }
+    & strong:empty {
+      display: none;
+    }
+    &:has(strong:not(:empty)) {
+      border-color: var(--gold);
+      background: #2a2118f7;
+    }
+    &[aria-disabled] {
+      cursor: default;
+    }
+  }
+  &.safe .entry {
+    --gold: #ffeb80;
+    --ice: #a5eaff;
+  }
+  & .entryWarning {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  @media (max-width: 960px), (max-height: 510px) {
+    & .entry {
+      font-size: 12px;
+      line-height: 14px;
+      padding: 2px 6px;
+      gap: 0;
+      & em {
+        right: 6px;
+        top: 2px;
+      }
+    }
+  }
+  @media (min-width: 761px) and (max-width: 960px) and (min-height: 511px) {
+    & .flight {
+      grid-template-columns: repeat(2, 118px);
+      column-gap: 8px;
+    }
+    & .target {
+      width: 212px;
+    }
+  }
+  @media (max-width: 760px) and (min-height: 511px), (max-width: 529px) {
+    & footer {
+      grid-template-columns: 1fr auto;
+      row-gap: 4px;
+    }
+    & .entryBlock {
+      grid-area: 1/1/2/-1;
+      width: min(100%, 370px);
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 8px;
+    }
+    & .controls {
+      padding: 0 4px;
+      font-size: 13px;
+    }
+    @media (max-width: 360px) {
+      & .controls svg {
+        display: none;
+      }
+    }
+    @media (min-width: 510px) {
+      & section {
+        bottom: calc(4vh + 170px);
+      }
+    }
+  }
+  @media (min-width: 530px) and (max-height: 510px) {
+    & .flight {
+      grid-template-columns: repeat(2, 92px);
+    }
+    & .entryBlock {
+      gap: 2px;
+    }
+    @media (max-width: 580px) {
+      & .target {
+        width: 135px;
+      }
+      & .entry {
+        padding-inline: 3px;
+      }
+    }
+  }
+  @media (min-width: 471px) and (max-height: 510px) {
+    & .lesson[data-stage='offer'] {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      & .brief {
+        grid-column: 1/-1;
+      }
+    }
+  }
+  /* The lesson vacates its row when space is needed by the touch tray.
+     Keep feedback outside guidance then, too. */
+  &:has(> section:not([hidden])):has(> .lesson) > .guidance:not([hidden]) ~ .mission {
+    @media (min-width: 471px) and (max-width: 509px) and (max-height: 510px) {
+      margin-top: 60px;
+    }
+    @media (min-width: 510px) and (max-width: 529px) and (max-height: 400px) {
+      margin-top: 43px;
+      font-size: 12px;
+    }
+    @media (min-width: 471px) and (max-width: 760px) and (min-height: 511px) {
+      margin-top: 128px;
+    }
+    @media (min-width: 761px) and (min-height: 511px) and (max-height: 610px),
+      (min-width: 761px) and (max-width: 960px) and (min-height: 611px) and (max-height: 680px) {
+      position: absolute;
+      top: 100px;
+      left: calc(var(--edge) + 440px);
+      right: var(--edge);
+      margin-top: 0;
+    }
+  }
+  @media (min-width: 510px) and (max-width: 529px) and (max-height: 400px) {
+    &:has(> section:not([hidden])) > .guidance {
+      row-gap: 2px;
+    }
+    & section {
+      bottom: calc(4vh + 166px);
+    }
+  }
+  /* At minimum portrait height, share the navigation row with Abort just
+     as the expanded control tray does. Leave room for both lesson and log. */
+  @media (max-width: 470px) and (max-height: 560px) {
+    &:has(> section[hidden]):has(> .lesson) {
+      & > .guidance:not([hidden]) {
+        top: 8px;
+        padding: 0;
+        background: none;
+        border: 0;
+        grid-template-columns: repeat(4, auto);
+        font-size: 12px;
+        gap: 3px 2px;
+        & div {
+          grid-row: 3;
+          background: #061120ed;
+          text-align: center;
+        }
+        & .phase {
+          grid-row: 2;
+        }
+        & .abort {
+          grid-area: 1/1/2/3;
+          justify-self: start;
+          width: 50px;
+          padding: 0;
+          font-size: 14px;
+        }
+        & ~ header .brand {
+          visibility: hidden;
+        }
+        & ~ .lesson {
+          margin-top: 60px;
+        }
+      }
+      & .mission small {
+        display: none;
+      }
+    }
+  }
+}
+
+/* The skiff sits below the bore. Back the instruments individually so the
+   ship stays lit between them, even against bright water or cloud. */
+.tgu.with-entry footer {
+  &::before,
+  & :is(.flight, .target, .controls)::before {
+    display: none;
+  }
+  & :is(.flight, .target, .controls) {
+    background: #061424ed;
+    border-radius: 5px;
+    box-shadow: 0 0 0 4px #061424ed;
+  }
+  & .flight {
+    justify-self: start;
+  }
+  & .controls {
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+}
+
+/* Keep the low centre clear for the camera's landscape arm. On short
+   screens place Controls beside the thermal readings or above their
+   outer corner, off the ship's right wing. */
+@media (min-width: 471px) and (max-height: 760px), (min-aspect-ratio: 3/2) and (min-width: 761px) {
+  .tgu.with-entry footer {
+    bottom: clamp(6px, 1.6vh, 22px);
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    & .entryBlock {
+      grid-area: auto;
+      width: min(100%, 370px);
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 6px;
+    }
+    & .controls {
+      font-size: 13px;
+      gap: 4px;
+      padding: 0 6px;
+    }
+    @media (max-width: 760px) {
+      & .controls {
+        flex-direction: column;
+        font-size: 12px;
+        gap: 1px;
+        padding: 0 4px;
+      }
+    }
+    @media (max-width: 665px) {
+      & .entryBlock {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+      & .controls {
+        grid-row: 1;
+        justify-self: end;
+        padding: 0 2px;
+      }
+    }
+    @media (max-width: 599px) {
+      --edge: 8px;
+      & .target {
+        width: 135px;
+      }
+    }
+    @media (max-width: 580px) and (min-height: 511px) {
+      & .flight {
+        grid-template-columns: 128px;
+        gap: 2px;
+      }
+      & .state {
+        gap: 4px;
+      }
+    }
+    @media (max-width: 529px) {
+      & .target {
+        width: 128px;
+      }
+    }
+  }
+}
+@media (max-width: 470px) and (max-height: 650px) {
+  .tgu.with-entry footer {
+    bottom: 3px;
+    row-gap: 2px;
+    @media (max-height: 560px) {
+      --edge: 8px;
+      & .entryBlock {
+        width: 100%;
+        align-items: end;
+      }
+      /* Give warnings and the open tray a full row. Keep Controls on
+         the right edge so it stays under the same thumb. */
+      & .entryBlock:has(.controls[aria-expanded='false']):has(.entry strong:empty) {
+        grid-template-columns: calc(36vw - 8px) auto;
+        justify-content: space-between;
+        & .entry {
+          padding-inline: 3px;
+          text-wrap: balance;
+          & b {
+            margin-right: 38px;
+          }
+          & em {
+            right: 3px;
+          }
+        }
+      }
+    }
+    & .target .range {
+      margin: 1px 0;
+      line-height: 1.1;
+    }
+    & .flight {
+      gap: 2px;
+      min-height: 98px;
+      & div:has(.speed) {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        & b {
+          margin-left: auto;
+        }
+      }
+    }
+    & :is(.flight, .target) {
+      box-shadow: 0 0 0 2px #061424ed;
+    }
+  }
+}

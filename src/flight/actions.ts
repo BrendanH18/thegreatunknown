@@ -1,3 +1,4 @@
+import { retiring } from '../../tools/flight/orbit-transfer/index'
 import { defaultSettings } from '../core'
 import type {
   Action,
@@ -14,6 +15,8 @@ import type {
   Stats,
   View,
 } from '../core/contracts'
+import { deviceAllowed } from './deviceAllowed'
+import { flightLesson } from './lesson'
 import { zeroControls } from './telemetry'
 import { warpRates, type Ticks } from './ticks'
 
@@ -62,6 +65,8 @@ interface IO {
   settings: Settings
   qualityNotice?(): string
   isolated: boolean
+  entryInstrument?: boolean
+  campaign?: { live: boolean }
   store(s: Settings): boolean
   focus(): void
   diagnostics(): Record<string, Stats>
@@ -73,6 +78,7 @@ export function createActions(t: Ticks, io: IO) {
   const controls = t.nav.controls
   const keyboard = zeroControls()
   const look = { yaw: 0, pitch: 0 }
+  const framing = { revision: 0, id: null as string | null }
   const session = {
     flight: t.present(0),
     planner: t.planning.display,
@@ -84,11 +90,22 @@ export function createActions(t: Ticks, io: IO) {
     message: '',
     debug: null as Record<string, Stats> | null,
   }
+  const lesson =
+    io.campaign && !isolated && session.journal.mode === 'sol'
+      ? flightLesson(t, game, session, io.campaign)
+      : undefined
   let info = false
   let debugIn = 0
   let timeout = 0
   let restorePause = false
   let disposed = false
+  let thermalIn = 0
+  let status = ''
+  let warning = ''
+  function stopped() {
+    if (t.destroyed) return 'Hull destroyed by heating · flight ended'
+    return t.contact ? 'Surface contact · free flight ended' : ''
+  }
 
   function release() {
     for (const axis of axes) extra[axis] = keyboard[axis] = controls[axis] = 0
@@ -109,7 +126,14 @@ export function createActions(t: Ticks, io: IO) {
   }
   function panel(name: Panel) {
     if (name === session.panel) name = 'flight'
-    if (name !== 'flight' && name !== 'settings' && name !== 'system' && name !== 'orbit')
+    if (
+      name !== 'flight' &&
+      name !== 'settings' &&
+      name !== 'system' &&
+      name !== 'orbit' &&
+      !(name === 'galaxy' && !isolated) &&
+      !(io.campaign && (name === 'menu' || name === 'codex' || name === 'upgrades'))
+    )
       return note('This chart is unavailable in this build', 'alert')
     session.message = ''
     if (session.panel === 'orbit') t.planning.close()
@@ -126,6 +150,7 @@ export function createActions(t: Ticks, io: IO) {
   }
   function view(mode: View) {
     if (mode === 'photo') return note('Photo mode is unavailable in this build', 'alert')
+    framing.id = null
     look.yaw = look.pitch = 0
     session.view = mode
     audio.cue('select')
@@ -133,10 +158,7 @@ export function createActions(t: Ticks, io: IO) {
 
   const dispatch: Dispatch = (a: Action) => {
     if (disposed) return
-    if (
-      isolated &&
-      (a.type === 'new' || a.type === 'save' || a.type === 'load' || a.type === 'jump')
-    )
+    if (isolated && !deviceAllowed(a))
       return note('New flights, saves and jumps are disabled during this test', 'alert')
     const planning = t.planning
     if (a.type === 'abortBurn') {
@@ -144,23 +166,28 @@ export function createActions(t: Ticks, io: IO) {
         planning.cancel()
         if (session.panel === 'orbit') planning.project(t.current().time)
         note(planning.message(), 'alert')
+        // The disappearing Abort button must not retain keyboard or pad focus.
+        if (lesson && session.panel === 'flight' && io.campaign?.live) io.focus()
       }
       return
     }
     if (a.type === 'panel') return panel(a.panel)
     if (a.type === 'execute' || a.type === 'burn') {
-      if (session.panel !== 'orbit' || t.contact)
+      if (session.panel !== 'orbit' || t.contact || t.destroyed)
         return note('Use the orbit planner in free flight', 'alert')
       if (a.type === 'burn') {
+        const first = !t.nav.nodes.length && a.nodes.length === 1
         const issue = planning.edit(a.nodes, t.current().time)
         const stopped = planning.message()
         if (issue || stopped) return note(issue || stopped, 'alert')
+        if (first) lesson?.changed('added')
         return note(a.nodes.length ? 'Plan updated · no burn armed' : 'Plan cleared')
       }
       const issue = planning.arm(t.current().time, game.journal.upgrades.engine)
       if (issue) return note(issue, 'alert')
       restorePause = false
       panel('flight')
+      lesson?.changed('armed')
       return note('Burn armed · steer to cancel')
     }
     if (a.type === 'settings') {
@@ -173,6 +200,10 @@ export function createActions(t: Ticks, io: IO) {
     }
     if (
       session.panel !== 'flight' &&
+      !(
+        (session.panel === 'codex' || session.panel === 'upgrades') &&
+        (a.type === 'upgrade' || a.type === 'rename')
+      ) &&
       !((session.panel === 'system' || session.panel === 'orbit') && a.type === 'target')
     )
       return
@@ -184,7 +215,7 @@ export function createActions(t: Ticks, io: IO) {
       }
       case 'pause':
         pause(!t.nav.paused)
-        if (t.contact) return note('Surface contact · free flight ended', 'alert')
+        if (stopped()) return note(stopped(), 'alert')
         audio.cue('select')
         return
       case 'debug':
@@ -197,6 +228,15 @@ export function createActions(t: Ticks, io: IO) {
           look.pitch = Math.min(maxPitch, Math.max(-maxPitch, look.pitch + a.pitch))
         }
         return
+      case 'frameTarget': {
+        const target = t.current().target
+        if (!target) return note('Select a body to frame', 'alert')
+        framing.id = target.body.id
+        framing.revision++
+        look.yaw = look.pitch = 0
+        session.view = 'chase'
+        return note('Camera facing ' + target.body.name)
+      }
       case 'cycleView':
         return view(session.view === 'chase' ? 'cockpit' : 'chase')
       case 'view':
@@ -207,6 +247,7 @@ export function createActions(t: Ticks, io: IO) {
         const i = warpRates.findIndex((x) => x === t.nav.warp)
         const rate = a.type === 'warp' ? a.factor : warpRates[i + (a.type === 'faster' ? 1 : -1)]
         if (rate === undefined) return
+        if (rate > 1 && t.inGas()) return note('Atmosphere · time warp locked at 1×', 'alert')
         if (
           rate > 1 &&
           (planning.display.guidance ||
@@ -228,6 +269,7 @@ export function createActions(t: Ticks, io: IO) {
         const progress = game.scanProgress
         t.select(a.id)
         game.act(a, t.current())
+        lesson?.scanning()
         if (session.panel === 'orbit') planning.project(t.current().time)
         const stopped = planning.message()
         if (stopped) return note(stopped, 'alert')
@@ -244,6 +286,7 @@ export function createActions(t: Ticks, io: IO) {
       case 'rename':
       case 'upgrade': {
         const outcome = game.act(a, t.current())
+        if (a.type === 'scan') lesson?.scanning()
         if (outcome.accepted && a.type === 'upgrade' && a.item === 'engine') {
           t.refresh(game.journal.upgrades.engine)
           t.synchronize()
@@ -274,14 +317,22 @@ export function createActions(t: Ticks, io: IO) {
       t.planning.cancel('aborted by pilot')
       controls.throttle = throttle
     }
+    const guiding = t.planning.display.guidance !== null
     const drops = t.stats().warpDrops
-    t.tick(dt, game.journal.upgrades.engine)
+    t.tick(dt, game.journal.upgrades.engine, game.journal.upgrades.shield)
+    if (guiding) lesson?.guidance()
     const message = t.planning.message()
-    if (t.contact) {
+    const thermal = t.entry.read()
+    const previousWarning = warning
+    warning = thermal.hullWarning === 'damaging' ? 'Hull damage' : thermal.shieldWarning
+    if (stopped()) {
       release()
-      note('Surface contact · free flight ended', 'alert')
+      note(stopped(), 'alert')
     } else if (message) note(message, message.startsWith('Burn complete') ? 'select' : 'alert')
-    else if (t.stats().warpDrops !== drops) note('Back to 1× · ' + t.stats().reason)
+    else if (warning && warning !== previousWarning) {
+      thermalIn = 0
+      note(warning === 'Hull damage' ? warning : 'Heat shield · ' + warning, 'alert')
+    } else if (t.stats().warpDrops !== drops) note('Back to 1× · ' + t.stats().reason)
   }
 
   function present(alpha: number, seconds: number): Session {
@@ -289,9 +340,35 @@ export function createActions(t: Ticks, io: IO) {
     const count = game.journal.discoveries.length
     const previousData = game.journal.data
     const progress = game.scanProgress
-    game.advance(t.current(), seconds)
+    if (!io.campaign || io.campaign.live) game.advance(t.current(), seconds)
+    lesson?.advanced(seconds)
     timeout -= seconds
-    if (timeout <= 0 && !t.contact) session.message = ''
+    if (timeout <= 0) {
+      if (io.entryInstrument || (thermalIn -= seconds) <= 0) {
+        thermalIn = 0.25
+        const thermal = t.entry.read()
+        status = ''
+        if (t.entry.sample().bodyId || thermal.heat > 0.01) {
+          status = t.entry.sample().bodyId
+            ? thermal.proxy
+              ? 'Drag · Earth heat proxy'
+              : 'Drag · no lift'
+            : 'Cooling'
+          // The dedicated instrument owns the live values and rounds them
+          // together. Keep the slower numeric fallback for other callers.
+          if (!io.entryInstrument)
+            status +=
+              ' · ' +
+              Math.round(thermal.temperatureK) +
+              ' K · Shield ' +
+              thermal.shieldKg.toFixed(1) +
+              ' kg · Hull ' +
+              Math.ceil(100 * thermal.integrity) +
+              '%'
+        }
+      }
+      session.message = stopped() || status
+    }
     if (session.panel === 'settings' && timeout <= 0) session.message = io.qualityNotice?.() ?? ''
     if (game.journal.discoveries.length > count) {
       const d = game.journal.discoveries[count]!
@@ -307,6 +384,7 @@ export function createActions(t: Ticks, io: IO) {
       session.debug = {
         ...io.diagnostics(),
         ticks: t.stats(),
+        air: t.entry.stats(),
         forecast: t.planning.stats,
         input: input.stats(),
         audio: audio.stats(),
@@ -319,19 +397,29 @@ export function createActions(t: Ticks, io: IO) {
 
   return {
     dispatch,
+    lesson: lesson?.render,
+    note,
+    pause,
     step,
     present,
     release,
+    // A panel can mask a user pause. Never unpause the real flight to compute a quote.
+    preview: () => ({
+      ...t.current(),
+      paused: session.panel === 'galaxy' ? restorePause : t.nav.paused,
+    }),
     look,
+    framing,
     read: (): Session => session,
     dispose() {
       if (disposed) return
       disposed = true
+      lesson?.dispose()
       release()
       input.dispose()
       audio.dispose()
       game.dispose()
-      t.dispose()
+      if (!retiring(t)) t.dispose()
     },
   }
 }

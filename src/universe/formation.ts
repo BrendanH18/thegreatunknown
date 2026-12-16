@@ -5,6 +5,8 @@ import { candidate, fitsPlanet, G, turn, type Neighbour } from './planetary'
 const solarMass = 1.3271244004127942e20 / G
 const au = 149597870700
 
+export class UnsupportedPrimary extends RangeError {}
+
 // C303 ranges. Reject mismatched classes instead of extrapolating a dwarf.
 function generated(star: Star) {
   const {
@@ -87,7 +89,7 @@ function primary(input: Star, start: boolean) {
       temperature <= 7400
     : distance2 > 100 && generated(input)
   if (!supported) {
-    throw new RangeError('Expected a resolved single FGKM dwarf')
+    throw new UnsupportedPrimary('Expected a resolved single FGKM dwarf')
   }
   const star = Object.freeze({
     id,

@@ -1,0 +1,234 @@
+import type { Binding, Bindings } from '../core/contracts'
+import type { createTutorial, LessonSignals } from '../game/tutorial'
+import { focusFlight } from './menus'
+import { key } from './readings'
+
+export type LessonEditor = Readonly<Pick<LessonSignals, 'draft' | 'canExecute'>>
+export type LessonEdge = 'compared' | 'replay' | 'dismiss'
+type Hint = NonNullable<ReturnType<ReturnType<typeof createTutorial>['observe']>>
+export type LessonDisplay = Hint | 'offer' | 'replay' | null
+export type LessonAdapter = (editor: LessonEditor, edge?: LessonEdge) => LessonDisplay
+export const closedEditor: LessonEditor = Object.freeze({ draft: null, canExecute: false })
+
+const shortcuts: Partial<Record<Hint['action'], Binding>> = {
+  scan: 'scan',
+  wait: 'scan',
+  collect: 'collect',
+  orbit: 'orbit',
+  pause: 'pause',
+  abortBurn: 'pause',
+}
+const fields: Partial<Record<Hint['stage'], string>> = {
+  edit: '[name=prograde]',
+  correct: '[name=time]',
+  add: '.apply',
+  consent: '.execute',
+}
+
+export function control(hint: Pick<Hint, 'action' | 'stage'>, bindings: Bindings) {
+  switch (hint.action) {
+    case 'target':
+      return 'Target → Earth'
+    case 'scan':
+      return 'Scan · ' + key(bindings, 'scan', 'F')
+    case 'collect':
+      return 'Collect · ' + key(bindings, 'collect', 'C')
+    case 'pause':
+      return 'Resume · ' + key(bindings, 'pause', 'Escape')
+    case 'orbit':
+      return 'Maps → Orbit · ' + key(bindings, 'orbit', 'M')
+    case 'abortBurn':
+      return (
+        'Abort burn · ' +
+        (hint.stage === 'frozen' ? 'Resume' : 'Pause') +
+        ' · ' +
+        key(bindings, 'pause', 'Escape')
+      )
+    case 'wait':
+      return hint.stage === 'scanning' ? 'Cancel · ' + key(bindings, 'scan', 'F') : ''
+    case 'flight':
+      return hint.stage === 'flight' ? '' : 'Return to flight'
+    default:
+      return ''
+  }
+}
+
+export function apsides({ before, predicted, actual }: Hint['values']) {
+  if (!(predicted > before && before > 0)) return ''
+  const km = (m: number) => (m / 1000).toFixed(2)
+  const result =
+    actual > 0
+      ? ' · Measured ' + km(actual) + ' (' + (actual - predicted).toFixed(2) + ' m vs preview)'
+      : ''
+  return 'Ap (km from centre) · Before ' + km(before) + ' · Preview ' + km(predicted) + result
+}
+
+// Preserve a held axis and keyboard focus. A second finger can end without
+// a compatibility click. Commit it once, on release inside the same button.
+function activate(button: HTMLButtonElement, run: () => void) {
+  let secondary: number | undefined
+  let suppress = false
+  button.onpointerdown = (event) => {
+    if (event.button) return
+    event.preventDefault()
+    suppress = event.pointerType === 'touch' && !event.isPrimary
+    if (suppress) {
+      secondary = event.pointerId
+      button.setPointerCapture(secondary)
+    }
+  }
+  button.onlostpointercapture = button.onpointercancel = (e) => {
+    if (secondary === e.pointerId) secondary = undefined
+  }
+  button.onpointerup = (e) => {
+    if (secondary !== e.pointerId) return
+    secondary = undefined
+    if (button.contains(document.elementFromPoint(e.clientX, e.clientY))) run()
+  }
+  button.onclick = (e) => {
+    e.stopPropagation()
+    if (!suppress || !e.detail) run()
+  }
+}
+
+export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () => LessonEditor) {
+  const box = document.createElement('div')
+  box.className = 'lesson'
+  box.setAttribute('role', 'group')
+  box.ariaLabel = 'First flight lesson'
+  box.innerHTML = `<div class="brief" role="status" aria-atomic="true" tabindex="-1"><b></b><em></em><span></span><div></div></div>
+  <button class="lessonStart"></button><button class="lessonFind">Show control</button><button class="lessonCompare">I compared Ap</button><button class="lessonSkip" aria-label="Skip lesson">Skip</button>`
+  const brief = box.querySelector<HTMLElement>('.brief')!
+  const title = brief.querySelector('b')!
+  const cue = brief.querySelector('em')!
+  const reason = brief.querySelector('span')!
+  const reading = brief.querySelector('div')!
+  const start = box.querySelector<HTMLButtonElement>('.lessonStart')!
+  const skip = box.querySelector<HTMLButtonElement>('.lessonSkip')!
+  const find = box.querySelector<HTMLButtonElement>('.lessonFind')!
+  let destination: HTMLElement | null = null
+  find.onclick = () => {
+    if (find.hidden || !destination?.isConnected) return
+    destination.scrollIntoView({ block: 'center' })
+    // Locate Execute without leaving a second Enter able to arm thrust.
+    // The model note immediately precedes it in tab order.
+    if (destination.matches('.execute')) {
+      const note = destination.previousElementSibling as HTMLElement
+      note.tabIndex = -1
+      note.focus({ preventScroll: true })
+    } else destination.focus({ preventScroll: true })
+  }
+  const compare = box.querySelector<HTMLButtonElement>('.lessonCompare')!
+  const header = hud.querySelector('header')!
+  let stage = ''
+  let host: HTMLElement | undefined
+  let keys: Bindings = {}
+  let binding: string | undefined
+  let before = 0,
+    predicted = 0,
+    actual = 0
+  let changes = 0
+  function render(value: LessonDisplay) {
+    if (!host || !value) {
+      destination = null
+      box.remove()
+      stage = ''
+      return
+    }
+    const hint = typeof value === 'string' ? null : value
+    const name = hint?.stage ?? String(value)
+    const action = hint?.action
+    const shortcut = action && shortcuts[action]
+    const currentKey = shortcut && keys[shortcut]
+    const values = hint?.values
+    const moved = box.parentElement !== host
+    if (moved) {
+      if (host === hud) header.after(box)
+      else host.append(box)
+    }
+    if (
+      !moved &&
+      stage === name &&
+      binding === currentKey &&
+      before === (values?.before ?? 0) &&
+      predicted === (values?.predicted ?? 0) &&
+      actual === (values?.actual ?? 0)
+    )
+      return
+    changes++
+    binding = currentKey
+    stage = name
+    before = values?.before ?? 0
+    predicted = values?.predicted ?? 0
+    actual = values?.actual ?? 0
+    box.dataset.stage = stage
+    const replay = value === 'replay'
+    brief.hidden = replay
+    title.textContent = hint?.title ?? 'First flight lesson'
+    reason.textContent =
+      hint?.reason ?? 'Survey Earth and try a small orbit change. You fly every step.'
+    cue.textContent = hint
+      ? host !== hud && action === 'abortBurn'
+        ? 'Return to flight → Abort burn'
+        : control(hint, keys)
+      : ''
+    reading.textContent =
+      values && ['compare', 'consent', 'check', 'done'].includes(name) ? apsides(values) : ''
+    start.hidden = !!hint
+    start.textContent = replay ? 'Replay lesson' : 'Start lesson'
+    skip.hidden = replay
+    compare.hidden = name !== 'compare'
+    const selector = hint && fields[hint.stage]
+    destination = selector
+      ? (host.closest('dialog')?.querySelector<HTMLElement>(selector) ?? null)
+      : null
+    find.hidden = !destination
+  }
+  function update(edge?: LessonEdge) {
+    if (!host) return
+    const state = editor()
+    if (edge === 'compared') {
+      // The preview can be replaced between a press and release.
+      const current = observe(state)
+      if (
+        !state.canExecute ||
+        !current ||
+        typeof current === 'string' ||
+        current.stage !== 'compare' ||
+        current.values.before !== before ||
+        current.values.predicted !== predicted
+      )
+        return render(current)
+    }
+    render(observe(state, edge))
+  }
+  function send(button: HTMLButtonElement, edge: LessonEdge) {
+    activate(button, () => {
+      if (!host || button.hidden || !box.isConnected || box.closest('[hidden]')) return
+      const focused = document.activeElement === button
+      update(edge)
+      if (focused) {
+        if (host === hud) focusFlight()
+        else if (box.isConnected && !brief.hidden) brief.focus({ preventScroll: true })
+        else host.querySelector('button')?.focus({ preventScroll: true })
+      }
+    })
+  }
+  send(compare, 'compared')
+  send(start, 'replay')
+  send(skip, 'dismiss')
+  return {
+    refresh: () => update(),
+    display(bindings: Bindings, parent?: HTMLElement) {
+      keys = bindings
+      host = parent
+      if (host) update()
+      else render(null)
+    },
+    stats: () => ({ lesson: stage, lessonChanges: changes }),
+    dispose() {
+      host = undefined
+      box.remove()
+    },
+  }
+}

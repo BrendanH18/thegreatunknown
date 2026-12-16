@@ -3,6 +3,7 @@ import { horizon } from './glass'
 import { assess, cost, delay, edit, problem } from './orbitPlan'
 import { plot, timeAt, type Track } from './orbitPlot'
 import { measure } from './readings'
+import type { LessonEditor } from './lesson'
 import './system.css'
 import './orbit.css'
 
@@ -16,10 +17,12 @@ const markup = `
   </div>
   <canvas role="img" aria-label="Projected patched conics"></canvas>
   <div class="empty" hidden>Prediction unavailable</div>
-  <div class="legend">Planes unfolded · True radii <span>■ Drag burn</span></div>
-  <div class="geometry"></div>
-  <div class="route"></div>
-  <div class="approach"></div>
+  <div class="orbitNotes">
+    <div class="legend">Planes unfolded · True radii <span>■ Drag burn</span></div>
+    <div class="geometry"></div>
+    <div class="route"></div>
+    <div class="approach"></div>
+  </div>
 </section>
 <aside>
   <div class="forecast" role="status"></div>
@@ -65,7 +68,12 @@ function option(select: HTMLSelectElement, i: number, text: string) {
   else select.add(new Option(text, String(i)))
 }
 
-export function createOrbit(dialog: HTMLDialogElement, dispatch: Dispatch, close: () => void) {
+export function createOrbit(
+  dialog: HTMLDialogElement,
+  dispatch: Dispatch,
+  close: () => void,
+  edited?: () => void,
+) {
   dialog.className = 'tgu-system tgu-orbit'
   dialog.innerHTML = markup
   const find = <T extends HTMLElement = HTMLButtonElement>(s: string) => dialog.querySelector<T>(s)!
@@ -102,6 +110,7 @@ export function createOrbit(dialog: HTMLDialogElement, dispatch: Dispatch, close
   let guiding = false
   let follow = false
   let requested: number | undefined
+  let snapshot: LessonEditor | undefined
 
   const controls = fields.map((key) => {
     const number = find<HTMLInputElement>(`[name="${key}"]`)
@@ -113,6 +122,7 @@ export function createOrbit(dialog: HTMLDialogElement, dispatch: Dispatch, close
         next = Math.min(next, performance.now() + 40)
       }
       validate()
+      edited?.()
     }
     number.oninput = () => {
       slider.value = number.value
@@ -152,6 +162,7 @@ export function createOrbit(dialog: HTMLDialogElement, dispatch: Dispatch, close
     validate()
   }
   function validate() {
+    snapshot = undefined
     const node = draft()
     const edited = edit(plan, selected, node)
     const end = forecast?.end ?? now
@@ -191,6 +202,7 @@ export function createOrbit(dialog: HTMLDialogElement, dispatch: Dispatch, close
   pick.onchange = () => {
     select(pick.selectedIndex)
     showSelection()
+    edited?.()
   }
   function showSelection() {
     editor.scrollTop = 0
@@ -202,6 +214,7 @@ export function createOrbit(dialog: HTMLDialogElement, dispatch: Dispatch, close
     select(dirty ? selected : plan.length)
     controls[0]!.number.focus({ preventScroll: true })
     revealTime()
+    edited?.()
   }
   function revealTime() {
     const field = controls[0]!.number
@@ -211,6 +224,15 @@ export function createOrbit(dialog: HTMLDialogElement, dispatch: Dispatch, close
       editor.scrollTop += bounds.top - pane.top - 32
   }
   controls[0]!.number.onfocus = revealTime
+  // A ready forecast can wrap after the plan has already been accepted.
+  // Keep the selected burn and T+ in view when that or a new hint shrinks
+  // the editor, without resetting the user's scroll on ordinary HUD updates.
+  const resize = new ResizeObserver(() => {
+    if (document.activeElement === pick) showSelection()
+    else if (document.activeElement === controls[0]!.number) revealTime()
+  })
+  resize.observe(editor)
+  dialog.addEventListener('close', () => resize.disconnect(), { once: true })
   canvas.onpointerdown = (e) => {
     if (!editable || e.button !== 0 || drag) return
     const box = canvas.getBoundingClientRect()
@@ -229,6 +251,7 @@ export function createOrbit(dialog: HTMLDialogElement, dispatch: Dispatch, close
     e.preventDefault()
     canvas.setPointerCapture(e.pointerId)
     if (index !== selected) select(index)
+    edited?.()
     drag = {
       id: e.pointerId,
       x: e.clientX,
@@ -256,11 +279,13 @@ export function createOrbit(dialog: HTMLDialogElement, dispatch: Dispatch, close
     drag = undefined
     next = 0
     validate()
+    edited?.()
   }
   function submit(nodes: Burn[], focusTime?: number) {
     // Invalidate synchronously, including the gap before the next HUD sample.
     ready = false
     execute.disabled = true
+    snapshot = undefined
     requested = focusTime
     // Apply may become disabled on the very next sample. Keep keyboard
     // focus in the editor without implicitly arming the execution button.
@@ -285,6 +310,7 @@ export function createOrbit(dialog: HTMLDialogElement, dispatch: Dispatch, close
     if (execute.disabled) return
     ready = false
     execute.disabled = true
+    snapshot = undefined
     next = 0
     dispatch({ type: 'execute' })
   }
@@ -294,6 +320,12 @@ export function createOrbit(dialog: HTMLDialogElement, dispatch: Dispatch, close
   find('header button').focus()
 
   return {
+    lessonEditor(): LessonEditor {
+      return (snapshot ??= Object.freeze({
+        draft: dirty ? Object.freeze(draft()) : null,
+        canExecute: !execute.disabled && Number.isFinite(reference),
+      }))
+    },
     samples: 0,
     update({ flight, settings, message, planner }: Session, stamp: number) {
       const { ship, trajectory, nodes, primary, orbit, controls: axes } = flight

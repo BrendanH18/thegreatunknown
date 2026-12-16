@@ -1,0 +1,146 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { createMapDecoder } from '../index'
+import { decodeMap, flipRows, mipChain, readExact } from './pixels'
+
+afterEach(() => vi.unstubAllGlobals())
+
+const aborted = { name: 'AbortError' }
+const signal = new AbortController().signal
+
+class Port {
+  static workers: Port[] = []
+  constructor() {
+    Port.workers.push(this)
+  }
+  postMessage = vi.fn()
+  terminate = vi.fn()
+  onmessage!: (event: { data: unknown }) => void
+  onmessageerror!: () => void
+}
+
+function fixture() {
+  vi.stubGlobal('Worker', Port)
+  Port.workers = []
+  return { decoder: createMapDecoder(), workers: Port.workers }
+}
+
+it('rejects unsupported environments, paths and inherited property names before fetching', async () => {
+  vi.stubGlobal('Worker', undefined)
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  const decoder = createMapDecoder()
+  for (const key of ['../cloud', 'constructor', '__proto__', ['cloud'], null]) {
+    await expect(decodeMap(key)).rejects.toThrow(TypeError)
+    await expect(decoder.decode(key as 'cloud', signal)).rejects.toThrow(TypeError)
+  }
+  expect(fetch).not.toHaveBeenCalled()
+  await expect(decoder.decode('cloud', signal)).rejects.toThrow('workers unavailable')
+  expect(decoder.stats()).toMatchObject({ running: 0, failed: 1 })
+})
+
+it('bounds the FIFO including its writer, unlinks aborted listeners and drains on disposal', async () => {
+  const { decoder, workers } = fixture()
+  const controller = new AbortController()
+  const remove = vi.spyOn(controller.signal, 'removeEventListener')
+  const active = decoder.decode('cloud', signal)
+  const queued = Array.from({ length: 5 }, () => decoder.decode('day-8192', controller.signal))
+  await expect(decoder.decode('cloud', signal)).rejects.toThrow(RangeError)
+  expect(decoder.stats()).toMatchObject({ running: 1, queued: 5, overflow: 1 })
+  controller.abort()
+  await Promise.all(queued.map((job) => expect(job).rejects.toMatchObject(aborted)))
+  await expect(decoder.decode('cloud', controller.signal)).rejects.toMatchObject(aborted)
+  expect(remove).toHaveBeenCalledTimes(5)
+  const next = decoder.decode('lights-4096', signal)
+  decoder.dispose()
+  decoder.dispose()
+  for (const job of [active, next, decoder.decode('cloud', signal)]) {
+    await expect(job).rejects.toMatchObject(aborted)
+  }
+  expect(workers).toHaveLength(1)
+  expect(workers[0]!.postMessage).toHaveBeenCalledExactlyOnceWith('cloud')
+  expect(workers[0]!.terminate).toHaveBeenCalledOnce()
+  expect(decoder.stats()).toMatchObject({ running: 0, queued: 0, cancelled: 7 })
+})
+
+it('ignores retired replies and recovers from worker and payload failures', async () => {
+  const { decoder, workers } = fixture()
+  const abort = new AbortController()
+  const first = decoder.decode('day-8192', abort.signal)
+  const second = decoder.decode('lights-8192', signal)
+  const third = decoder.decode('cloud', signal)
+  const stale = workers[0]!.onmessage
+  abort.abort()
+  await expect(first).rejects.toMatchObject(aborted)
+  stale({ data: { error: 'late' } })
+  expect(workers[1]!.postMessage).toHaveBeenCalledExactlyOnceWith('lights-8192')
+  workers[1]!.onmessageerror()
+  await expect(second).rejects.toThrow('Unreadable')
+  workers[2]!.onmessage({ data: { width: 2048, height: 1024, format: 'rgba8', levels: [] } })
+  await expect(third).rejects.toThrow('Invalid')
+  for (const worker of workers) expect(worker.terminate).toHaveBeenCalledOnce()
+  expect(decoder.stats()).toMatchObject({ failed: 2, cancelled: 1, running: 0 })
+})
+
+it('checks EOF and cancels oversized streams instead of retaining extra chunks', async () => {
+  const cancel = vi.fn()
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(Uint8Array.of(1, 2))
+      controller.enqueue(Uint8Array.of(3))
+    },
+    cancel,
+  })
+  await expect(readExact(stream, 2)).rejects.toThrow('Oversized')
+  expect(cancel).toHaveBeenCalledOnce()
+  await expect(readExact(new Blob(['ab']).stream(), 3)).rejects.toThrow('Truncated')
+  expect(await readExact(new Blob(['ab']).stream(), 2)).toEqual(Uint8Array.of(97, 98))
+})
+
+it('rejects truncated and same-length corrupt images before entering native codecs', async () => {
+  const bitmap = vi.fn()
+  vi.stubGlobal('createImageBitmap', bitmap)
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(new Response(new Uint8Array(100)))
+      .mockResolvedValueOnce(new Response(new Uint8Array(379556))),
+  )
+  await expect(decodeMap('cloud')).rejects.toThrow('Truncated')
+  await expect(decodeMap('cloud')).rejects.toThrow('integrity')
+  expect(bitmap).not.toHaveBeenCalled()
+})
+
+it('packs south first and averages the last two texels without reading a nonexistent row', () => {
+  const pixels = Uint8Array.of(0, 4, 100, 100, 4, 8, 120, 120)
+  flipRows(pixels, 4)
+  expect(mipChain(pixels, 4, 'r8').map((v) => [...v])).toEqual([
+    [4, 8, 120, 120, 0, 4, 100, 100],
+    [4, 110],
+    [57],
+  ])
+})
+
+it('filters only day RGB in linear light, leaving alpha and cloud channels linear', () => {
+  const pair = Uint8Array.of(255, 0, 1, 0, 0, 255, 3, 255)
+  expect([...mipChain(pair, 2, 'srgb')[1]!]).toEqual([188, 188, 2, 128])
+  expect([...mipChain(pair, 2, 'rgba8')[1]!]).toEqual([128, 128, 2, 128])
+})
+
+it('matches the inverse sRGB transfer function across the toe and all 256 codes', () => {
+  const pairs = new Uint8Array(1024 * 512 * 4)
+  for (let i = 0; i < 65536; i++) {
+    const j = (Math.floor(i / 512) * 2048 + (i % 512) * 2) * 4
+    pairs[j] = pairs[j + 4096] = i >> 8
+    pairs[j + 4] = pairs[j + 4100] = i & 255
+  }
+  const actual = mipChain(pairs, 1024, 'srgb')[1]!
+  const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+  let worst = 0
+  for (let i = 0; i < 65536; i++) {
+    const c = (linear((i >> 8) / 255) + linear((i & 255) / 255)) / 2
+    const srgb = c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055
+    worst = Math.max(worst, Math.abs(actual[i * 4]! - 255 * srgb))
+  }
+  expect(worst).toBeLessThanOrEqual(0.500000001)
+})

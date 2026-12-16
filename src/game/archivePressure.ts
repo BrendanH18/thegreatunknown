@@ -1,0 +1,214 @@
+import type {
+  Authority,
+  DamagedSlot,
+  FlightRecord,
+  Mode,
+  OpenStoredWorld,
+  RecoveryRefusal,
+  RecoveryTicket,
+  SlotHeader,
+  VerifiedArchive,
+} from '../core/contracts'
+import { absent, connections, isRow, scanKeys, transact } from './archiveStorage'
+import { journalLimit } from './validation'
+
+type Profile = 'compact' | 'desktop'
+const MiB = 1024 * 1024
+
+// Admission units, not heap limits. Reserve roughly 32x combined wire weight
+// for live + detached graphs, verification, codec, crypto, IDB and IPC copies.
+function budget(profile: Profile) {
+  return profile === 'desktop' ? 8 * MiB : MiB
+}
+
+// Use the recorder's event count, never infer it from the journal. The live
+// owner can supply all five lengths before making a detached checkpoint.
+export interface ArchiveCounts {
+  readonly nodes: number
+  readonly visited: number
+  readonly sampled: number
+  readonly discoveries: number
+  readonly events: number
+}
+
+export function archiveCounts({
+  voyage: {
+    events,
+    snapshot: { nodes, journal },
+  },
+}: FlightRecord): ArchiveCounts {
+  return {
+    nodes: nodes.length,
+    visited: journal.visited.length,
+    sampled: journal.sampled.length,
+    discoveries: journal.discoveries.length,
+    events: events.length,
+  }
+}
+
+// Upper estimate for canonical valid v3 output. IDs use <=256 ASCII bytes,
+// names <=48 four-byte letters, numbers <=25 bytes. Leave room for keys,
+// delimiters, three 512-unit labels and all fixed fields. Never validate here.
+export function archiveWeight({ nodes, visited, sampled, discoveries, events }: ArchiveCounts) {
+  if (
+    nodes > 1024 ||
+    [nodes, visited, sampled, discoveries, events].some(
+      (n) => !Number.isSafeInteger(n) || n < 0 || n > journalLimit,
+    )
+  )
+    return Infinity
+  return 16 * 1024 + 192 * nodes + 260 * (visited + sampled) + 560 * discoveries + 640 * events
+}
+
+interface Stage {
+  readonly counts: ArchiveCounts
+  readonly capture: () => FlightRecord
+  readonly authority: Authority
+  /** Abort on flight edits or authority/generation changes. Hold through settlement. */
+  readonly signal: AbortSignal
+}
+
+const deferred = Object.freeze({ kind: 'deferred' } as const)
+type Result<T> = typeof deferred | { kind: 'ok'; value: T }
+
+// One adapter per archive owner. The caller retains the original archive for
+// explicit export, stored-world assessment and a deliberate full-size retry.
+// A decline or exception never initiates an assessment, repair or retry.
+export function createArchivePressure(archive: VerifiedArchive, profile: Profile = 'compact') {
+  const open = connections()
+  const lifetime = new AbortController()
+  const limit = budget(profile)
+  // Only header objects actually returned by this foreground owner. Never
+  // retain the record, admit a guessed size, or use this as a CAS proof.
+  const admitted = new WeakSet<SlotHeader>()
+  let busy = false
+  let declined = 0
+  let measuredBytes: number | null = null
+
+  async function run<T extends { readonly kind: string }>(
+    caller: AbortSignal,
+    work: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
+    const page = new AbortController()
+    const signal = AbortSignal.any([caller, lifetime.signal, page.signal])
+    signal.throwIfAborted()
+    if (busy) throw new Error('Archive operation pending')
+    busy = true
+    measuredBytes = null
+    const hide = () => page.abort()
+    const visibility = () => {
+      if (document.hidden) hide()
+    }
+    try {
+      window.addEventListener('pagehide', hide)
+      document.addEventListener('visibilitychange', visibility)
+      visibility()
+      signal.throwIfAborted()
+      const result = await work(signal)
+      // A terminal commit wins a late cancellation.
+      if (result.kind === 'deferred') declined++
+      return result
+    } finally {
+      document.removeEventListener('visibilitychange', visibility)
+      window.removeEventListener('pagehide', hide)
+      busy = false
+    }
+  }
+
+  // Explicit foreground operation only. V3 has no sidecar length. Even this
+  // read materializes one structured clone. Release it before any decode.
+  // A peer can still grow the slot between requests. Only the real archive
+  // may verify headers, authority and the final byte-for-byte CAS.
+  async function measure(mode: Mode, signal: AbortSignal) {
+    const size = await transact(open, mode, signal, {}, (value) => {
+      if (value === absent) return 0
+      if (!isRow(value) || value.digest.length !== 64) return null
+      const length = value.bytes.length
+      structuredClone(null, { transfer: [value.bytes.buffer] })
+      return length
+    })
+    signal.throwIfAborted()
+    measuredBytes = size === absent ? 0 : size
+    return measuredBytes ?? Infinity
+  }
+
+  async function stage(
+    request: Stage,
+    prior: number,
+    signal: AbortSignal,
+    write: RecoveryTicket['replace'],
+  ): Promise<Result<SlotHeader>> {
+    signal.throwIfAborted()
+    if (prior + archiveWeight(request.counts) > limit) return deferred
+    const record = request.capture()
+    signal.throwIfAborted()
+    if (prior + archiveWeight(archiveCounts(record)) > limit) return deferred
+    const value = await write(record, request.authority, signal)
+    admitted.add(value)
+    return { kind: 'ok', value }
+  }
+
+  return {
+    inspect: (mode: Mode, caller: AbortSignal, cold: 'keys' | 'measure' = 'keys') =>
+      run<Result<SlotHeader>>(caller, async (signal) => {
+        if (cold === 'measure') {
+          if ((await measure(mode, signal)) > limit) return deferred
+        } else {
+          // The default cold path never requests the value of an existing
+          // key. Even one structured clone can exceed compact headroom.
+          let present = false
+          await scanKeys(open, IDBKeyRange.only(mode), signal, () => {
+            present = true
+            return false
+          })
+          signal.throwIfAborted()
+          if (present) return deferred
+        }
+        const value = await archive.inspect(mode, signal)
+        admitted.add(value)
+        return { kind: 'ok', value }
+      }),
+    read: (expected: SlotHeader, authority: Authority, caller: AbortSignal) =>
+      run<Result<FlightRecord | null>>(caller, async (signal) => {
+        if (!admitted.has(expected) || (await measure(expected.mode, signal)) > limit)
+          return deferred
+        return { kind: 'ok', value: await archive.read(expected, authority, signal) }
+      }),
+    write: (expected: SlotHeader, source: Stage) =>
+      run<Result<SlotHeader>>(source.signal, async (signal) => {
+        const request = { ...source }
+        if (!admitted.has(expected) || archiveWeight(request.counts) > limit) return deferred
+        const prior = await measure(expected.mode, signal)
+        return stage(request, prior, signal, (record, authority, s) =>
+          archive.write(expected, record, authority, s),
+        )
+      }),
+    // Only after separate explicit C1607 assessment and pilot confirmation.
+    // Budget extra copies for retained + fresh evidence, comparison and
+    // preservation. Compact never enters full ticket review.
+    repair: (expected: DamagedSlot, openStored: OpenStoredWorld, source: Stage) =>
+      run<Result<SlotHeader> | RecoveryRefusal>(source.signal, async (signal) => {
+        const request = { ...source }
+        const bytes = expected.offer.bytes
+        const prior = 4 * bytes
+        if (
+          profile !== 'desktop' ||
+          !Number.isSafeInteger(bytes) ||
+          bytes <= 0 ||
+          prior + archiveWeight(request.counts) > limit
+        )
+          return deferred
+        const review = await archive.reviewSlot(expected, openStored, signal)
+        if (review.kind !== 'ready') return review
+        try {
+          return await stage(request, prior, signal, (record, authority, s) =>
+            review.ticket.replace(record, authority, s),
+          )
+        } finally {
+          review.ticket.dispose()
+        }
+      }),
+    stats: () => ({ busy, measuredBytes, declined, disposed: lifetime.signal.aborted }),
+    dispose: () => lifetime.abort(),
+  }
+}

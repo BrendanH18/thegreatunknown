@@ -1,0 +1,102 @@
+import { Quaternion, Vector3 } from 'three/webgpu'
+import { bodyRotation, relativeState } from '../core'
+import type { Destination, FlightRecord, Ship, StarSystem } from '../core/contracts'
+import { createEphemeris } from '../physics'
+import { arrivalTime, circularStart } from './arrival'
+import { translation } from './telemetry'
+
+// The live contact surface is still the mean sphere. Leave space for the
+// maximum relief of the terrain oracle too, even when loading an older save.
+export function checkOrbit(system: StarSystem, ship: Ship, time: number) {
+  const tree = createEphemeris(system)
+  tree.sample(time)
+  const primary = tree.sources.find((source) => source.body.id === ship.frameId)
+  const { x, y, z } = ship.position
+  const radius = Math.hypot(x, y, z)
+  const speed = Math.hypot(ship.velocity.x, ship.velocity.y, ship.velocity.z)
+  if (
+    !primary ||
+    ship.landed ||
+    ship.hold === 'pilot' ||
+    !(ship.integrity > 0) ||
+    !Number.isFinite(radius + speed) ||
+    radius >= primary.soi ||
+    !(radius > primary.body.radius + Math.max(primary.body.atmosphere?.top ?? 0, 16_000)) ||
+    !(Math.hypot(ship.angularVelocity.x, ship.angularVelocity.y, ship.angularVelocity.z) < 100)
+  )
+    throw new RangeError('Choose a flight in open space')
+  const relative = translation()
+  for (const source of tree.sources) {
+    if (primary === source) continue
+    relativeState(source.frame, primary.frame, relative)
+    const p = relative.position
+    const r = Math.hypot(x - p.x, y - p.y, z - p.z)
+    if (
+      !(r > source.body.radius + Math.max(16_000, source.body.atmosphere?.top ?? 0)) ||
+      (source.body.parentId === primary.body.id && r <= source.soi)
+    )
+      throw new RangeError('Saved flight is inside another body or sphere of influence')
+  }
+}
+
+// A jump is an explicit assisted insertion. Prefer a planet with a
+// conservative, ring-free orbit. Empty systems use a stellar parking orbit
+// inside the first planet's periapsis. Arrival never consumes simulation time.
+export function insertion(system: StarSystem, destination: Destination, time = arrivalTime) {
+  if (!destination.available || destination.star.id !== system.star.id)
+    throw new RangeError('Unavailable destination')
+  const preferred = system.star.id === 'sun' ? 'earth' : destination.startId
+  const tree = createEphemeris(system)
+  tree.sample(time)
+  const host = tree.sources.find((source) => source.body.id === system.star.id)
+  if (!host) throw new Error('Unknown host')
+  for (const source of tree.sources) {
+    const { body, soi } = source
+    if (preferred ? body.id !== preferred : body.parentId !== system.star.id) continue
+    const height = Math.max(400_000, (body.atmosphere?.top ?? 0) + 100_000)
+    const r = body.radius + height
+    if (r >= 0.3 * soi || (body.rings && r >= body.rings[0])) continue
+    if (
+      tree.sources.some(
+        ({ body: moon, soi: extent }) =>
+          moon.parentId === body.id && moon.orbit && moon.orbit.periapsis - extent <= r,
+      )
+    )
+      continue
+    // Keep the original coastal dawn for Sol. Elsewhere choose a daytime
+    // orbit 35° west of the substellar meridian, in body-fixed coordinates.
+    let latitude = 35,
+      longitude = -79
+    if (system.star.id !== 'sun') {
+      const light = translation()
+      relativeState(host.frame, source.frame, light)
+      const rotation = new Quaternion()
+      bodyRotation(body, time, rotation)
+      const direction = new Vector3().copy(light.position).applyQuaternion(rotation.invert())
+      latitude = (Math.atan2(direction.z, Math.hypot(direction.x, direction.y)) * 180) / Math.PI
+      longitude = (Math.atan2(direction.y, direction.x) * 180) / Math.PI - 35
+    }
+    const ship = circularStart(body, time, height, latitude, longitude, 47)
+    checkOrbit(system, ship, time)
+    return ship
+  }
+  if (preferred) throw new RangeError('Home orbit unavailable')
+  const star = system.bodies[0]!
+  const radius = Math.min(
+    100 * star.radius,
+    ...tree.sources
+      .filter(({ body }) => body.parentId === star.id)
+      .map(({ body, soi }) => 0.5 * (body.orbit!.periapsis - soi)),
+  )
+  if (!(radius >= 3 * star.radius)) throw new RangeError('No safe parking orbit')
+  const ship = circularStart(star, time, radius - star.radius, 0, 0, 90)
+  checkOrbit(system, ship, time)
+  return ship
+}
+
+export function restoredShip(system: StarSystem, record: FlightRecord) {
+  const { snapshot } = record.voyage
+  if (system.star.id !== snapshot.system.id) throw new Error('Wrong system')
+  checkOrbit(system, snapshot.ship, snapshot.time)
+  return structuredClone(snapshot.ship)
+}

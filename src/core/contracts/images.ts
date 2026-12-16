@@ -1,0 +1,29 @@
+import type { Settings, WorldVisual } from './runtime'
+import type { Body, Borrowed, Subsystem } from './world'
+
+export type EarthLayer = 'day-4096' | 'day-8192' | 'lights-4096' | 'lights-8192' | 'cloud'
+
+/** Packed rows from the south pole upwards. Level zero first, through 1 × 1. */
+export interface PackedImage {
+  readonly format: 'r8' | 'rgba8' | 'srgb'
+  readonly width: number
+  readonly height: number
+  readonly levels: readonly Uint8Array<ArrayBuffer>[]
+}
+
+export interface MapDecoder extends Subsystem {
+  decode(layer: EarthLayer, signal: AbortSignal): Promise<PackedImage>
+}
+
+export interface EarthMaps<T> {
+  readonly day: T
+  readonly lights: T
+  readonly cloud: T
+}
+
+/** W2 retains ownership. W5 may only sample the maps during this visual's lifetime. */
+export type MappedWorldFactory<Node, T> = (
+  body: Body,
+  settings: Borrowed<Settings>,
+  maps?: Promise<EarthMaps<T>>,
+) => WorldVisual<Node>

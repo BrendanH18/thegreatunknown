@@ -8,7 +8,7 @@ import { mkdir } from 'node:fs/promises'
 import { Buffer } from 'node:buffer'
 import { execFileSync } from 'node:child_process'
 
-const dir = 'artifacts/w9/mix'
+const dir = 'artifacts/w9/adaptive'
 await mkdir(dir, { recursive: true })
 
 // Run on initial navigation. Playwright evaluate itself may activate a page.
@@ -38,9 +38,27 @@ async function measure(capture) {
   const { createMix } = await import('/src/audio/mix.ts')
   const controls = { throttle: 1, pitch: 0, roll: 0, yaw: 0, strafe: 1, surge: 0, lift: 0 }
   const ship = { fuel: 10, position: { x: 10, y: 0, z: 0 }, velocity: { x: 0, y: 240, z: 0 } }
-  const primary = { body: { pole: { x: 0, y: 0, z: 1 }, spinRate: 1 } }
-  const flight = { ship, controls, primary, paused: false, density: 0 }
-  const session = { flight, settings: { volume: 1 }, view: 'cockpit' }
+  const primary = {
+    soi: 1000,
+    body: { id: 'earth', radius: 9, pole: { x: 0, y: 0, z: 1 }, spinRate: 1 },
+  }
+  const flight = {
+    ship,
+    controls,
+    primary,
+    sources: [primary],
+    altitude: 1,
+    orbit: { energy: -1 },
+    paused: false,
+    density: 0,
+  }
+  const session = {
+    flight,
+    settings: { volume: 1 },
+    view: 'cockpit',
+    journal: { discoveries: [] },
+    scanProgress: 0,
+  }
   const audio = window.audio
   const start = performance.now()
   for (let i = 0; i < 10000; i++) {
@@ -48,6 +66,17 @@ async function measure(capture) {
     audio.cue('select')
   }
   const result = { updatesMs: performance.now() - start, live: audio.stats() }
+  // Interrupt an active cue on the gesture-owned clock. Rebuilding the
+  // graph must neither replay held thrust nor admit the same discovery.
+  audio.cue('discovery')
+  result.beforeSuspend = audio.stats()
+  const liveContext = window.contexts[0]
+  await liveContext.suspend()
+  audio.update(session, 0)
+  await liveContext.resume()
+  audio.update(session, 0)
+  audio.cue('discovery')
+  result.rebuilt = audio.stats()
   audio.dispose()
   audio.dispose()
   audio.update(session, 0)
@@ -58,15 +87,41 @@ async function measure(capture) {
   const rate = 48000
   function levels(buffer, from = 0, to = buffer.duration) {
     let peak = 0
+    let step = 0
     let sum = 0
     for (let c = 0; c < 2; c++) {
       const data = buffer.getChannelData(c)
       for (let i = Math.round(rate * from); i < Math.round(rate * to); i++) {
         peak = Math.max(peak, Math.abs(data[i]))
+        if (i) step = Math.max(step, Math.abs(data[i] - data[i - 1]))
         sum += data[i] ** 2
       }
     }
-    return { peak, rms: Math.sqrt(sum / (2 * (to - from) * rate)) }
+    return { peak, step, rms: Math.sqrt(sum / (2 * (to - from) * rate)) }
+  }
+
+  // Hann-windowed Goertzel bins around the sustained entrance, both channels.
+  function spectrum(buffer) {
+    const n = 2048
+    const bands = [0, 0, 0]
+    for (let c = 0; c < 2; c++) {
+      const samples = buffer.getChannelData(c).slice(rate * 2, rate * 2 + n)
+      for (let i = 0; i < n; i++) samples[i] *= 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)
+      for (let k = 1; k <= n / 2; k++) {
+        const hz = (k * rate) / n
+        const factor = 2 * Math.cos((2 * Math.PI * k) / n)
+        let a = 0,
+          b = 0
+        for (let i = 0; i < n; i++) {
+          const next = samples[i] + factor * a - b
+          b = a
+          a = next
+        }
+        bands[hz < 250 ? 0 : hz < 2000 ? 1 : 2] += a * a + b * b - factor * a * b
+      }
+    }
+    const total = bands.reduce((a, b) => a + b)
+    return bands.map((power) => power / total)
   }
 
   async function physical(view, density, throttle, strafe, exit = false) {
@@ -101,36 +156,101 @@ async function measure(capture) {
   flight.density = 1.225
   result.loaded = await render(402, 1, 'jump')
   result.loadedMute = await render(402, 0, 'alert')
+  result.cost = []
+  for (let i = 0; i < 4; i++) {
+    for (const music of i % 2 ? [1, 0] : [0, 1]) {
+      const ctx = new OfflineAudioContext(2, 4 * rate, rate)
+      const mix = createMix(ctx, createRandom(402), music)
+      session.settings.volume = 1
+      mix.update(session)
+      const start = performance.now()
+      for (let j = 0; j < 10000; j++) mix.update(session)
+      const ready = performance.now()
+      const data = await ctx.startRendering()
+      const rendered = performance.now()
+      result.cost.push({ music, updatesMs: ready - start, renderMs: rendered - ready })
+      const levelsNow = { ...levels(data), bands: spectrum(data), voices: mix.stats().voices }
+      if (music) result.withScore = levelsNow
+      else result.noScore = levelsNow
+      mix.dispose()
+    }
+  }
+  ship.velocity.y = 10
+  session.view = 'photo'
+  result.coRotating = await render(402, 1, null, 0)
+  ship.velocity.y = 240
   flight.density = 0
+  result.vacuum = await render(402, 1, null, 0)
+  result.alert = await render(402, 1, 'alert', 0)
+  session.view = 'cockpit'
   controls.strafe = 0
   controls.throttle = 0
 
   let reference
-  async function render(seed, volume, cue) {
+  async function render(seed, volume, cue, music = 1, compare = false) {
     const ctx = new OfflineAudioContext(2, 4 * rate, rate)
-    const mix = createMix(ctx, createRandom(seed))
+    const mix = createMix(ctx, createRandom(seed), music)
     session.settings.volume = volume
     mix.update(session)
     if (cue) mix.cue(cue)
     const data = await ctx.startRendering()
     mix.dispose()
-    if (cue) return levels(data)
-    // Two scores can carry the same energy at different times. Measure
-    // the residual of time-aligned stereo samples against the first score.
+    if (!compare) return levels(data)
+    // Equal energy need not imply equal sound. Null aligned stereo samples
+    // against the same-seed reference before computing residual RMS.
     reference ??= data
-    let squared = 0
-    for (let channel = 0; channel < 2; channel++) {
-      const a = reference.getChannelData(channel)
-      const b = data.getChannelData(channel)
-      for (let i = 0; i < a.length; i++) squared += (a[i] - b[i]) ** 2
+    let sum = 0
+    for (let c = 0; c < 2; c++) {
+      const a = reference.getChannelData(c)
+      const b = data.getChannelData(c)
+      for (let i = 0; i < a.length; i++) sum += (a[i] - b[i]) ** 2
     }
-    return { ...levels(data), difference: Math.sqrt(squared / (2 * data.length)) }
+    return {
+      ...levels(data),
+      difference: Math.sqrt(sum / (2 * data.length)),
+      tail: levels(data, 0.67, 0.82).rms,
+      bands: spectrum(data),
+    }
   }
-  result.score = await render(402, 1)
-  result.repeat = await render(402, 5)
+  result.score = await render(402, 1, null, 1, true)
+  result.repeat = await render(402, 5, null, 1, true)
+  result.ducked = await render(402, 1, 'alert', 1, true)
   result.quiet = await render(402, 0.5)
-  result.other = await render(408, 1)
+  // 408 shares the first Earth chord with 402. 209 has a different key.
+  result.other = await render(209, 1, null, 1, true)
   result.muted = await render(402, 0)
+  session.settings.volume = 1
+  const events = new OfflineAudioContext(2, rate, rate)
+  const adaptive = createMix(events, createRandom(402))
+  adaptive.update(session)
+  adaptive.cue('select')
+  adaptive.cue('jump')
+  adaptive.update(session)
+  result.jump = adaptive.stats()
+  adaptive.mute()
+  adaptive.cue('jump')
+  session.journal.discoveries.push({ first: true })
+  adaptive.update(session)
+  result.restart = adaptive.stats()
+  adaptive.dispose()
+  if (events.suspend) {
+    const signals = createMix(events, createRandom(402), 0)
+    signals.update(session)
+    signals.cue('discovery')
+    const pause = events.suspend(0.055).then(() => {
+      signals.mute()
+      return events.resume()
+    })
+    const resume = events.suspend(0.061).then(() => {
+      signals.update(session)
+      return events.resume()
+    })
+    const sample = await events.startRendering()
+    await Promise.all([pause, resume])
+    result.attack = levels(sample, 0, 0.05)
+    result.stale = levels(sample, 0.09)
+    signals.dispose()
+  }
   if (!capture) return result
 
   const ctx = new OfflineAudioContext(2, 26 * rate, rate)
@@ -155,7 +275,13 @@ async function measure(capture) {
     [12.6, () => (flight.density = 0)],
     [13, () => (flight.paused = true)],
     [14, () => (flight.paused = false)],
-    [15, () => mix.cue('discovery')],
+    [
+      15,
+      () => {
+        session.journal.discoveries.push({ first: true })
+        mix.cue('discovery')
+      },
+    ],
     [17, () => (session.scanProgress = 0.6)],
     [19, () => (session.scanProgress = 1)],
     [21, () => (session.view = 'photo')],
@@ -217,7 +343,18 @@ async function check(engine, url) {
     assert.deepEqual(errors, [])
     assert.deepEqual(states, ['closed'])
     assert.equal(r.disposed, 'disposed')
-    assert.ok(r.live.voices > 0 && r.live.voices < 12)
+    assert.equal(r.live.voices, 4)
+    assert.equal(r.beforeSuspend.last, 'discovery')
+    assert.equal(r.rebuilt.interruptions, 1)
+    assert.equal(r.rebuilt.suppressed, 1)
+    assert.equal(r.rebuilt.cues + r.rebuilt.cueVoices, 0)
+    assert.equal(r.jump.scene, 'jump')
+    assert.equal(r.jump.cueVoices, 1)
+    assert.equal(r.restart.scene, 'orbit')
+    if (engine !== firefox) {
+      assert.ok(r.attack.peak > 0.01)
+      assert.equal(r.stale.peak, 0)
+    }
     for (const silent of [r.chase, r.photo, r.idle, r.empty, r.muted, r.exit])
       assert.equal(silent.peak, 0)
     assert.ok(r.beforeExit.rms > 0)
@@ -225,9 +362,20 @@ async function check(engine, url) {
     assert.ok(r.loaded.peak <= 0.72 && r.loaded.rms > 0.01)
     assert.ok(r.wind.rms > r.thin.rms && r.thin.rms > 0)
     assert.ok(r.burn.rms > 0 && r.jet.rms > 0 && r.score.rms > 0)
-    assert.ok(Math.abs(r.score.rms - r.repeat.rms) < 1e-6)
     assert.ok(r.repeat.difference < 1e-6)
     assert.ok(r.other.difference > 0.1 * r.score.rms)
+    assert.equal(r.vacuum.peak, 0)
+    assert.equal(r.coRotating.peak, 0)
+    assert.ok(r.alert.peak > 0.01)
+    assert.equal(r.noScore.voices, 0)
+    assert.equal(r.withScore.voices, 4)
+    for (const mix of [r.noScore, r.withScore]) {
+      assert.ok(mix.peak <= 0.72 && mix.rms > 0.01 && mix.step < 0.5)
+      assert.ok(mix.bands.every((power) => power > 0))
+    }
+    assert.ok(r.score.bands[2] < 0.01 && r.score.step < 0.005)
+    // After the second alert tone ends but before the duck releases.
+    assert.ok(Math.abs(r.ducked.tail / r.score.tail - 0.28) < 0.01)
     assert.ok(Math.abs(r.quiet.rms / r.score.rms - 0.5) < 0.001)
     if (engine === chromium) {
       assert.equal(r.pause.peak, 0)

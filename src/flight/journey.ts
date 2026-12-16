@@ -1,0 +1,288 @@
+import { retired as finishJourney, refuseTransfer } from '../../tools/flight/orbit-transfer/index'
+import { mountFlightSound, type FlightSoundTicket } from '../audio/flightSound'
+import { createJobs, createRandom } from '../core'
+import type {
+  CockpitAudio,
+  Flight,
+  VerifiedArchive,
+  OpenStoredWorld,
+  FlightRecord,
+  JobPool,
+  MapDecoder,
+  Mode,
+  Random,
+  Ship,
+  SlotHeader,
+  StarSystem,
+  Voyage,
+} from '../core/contracts'
+import { createVerifiedArchive, quoteJump } from '../game'
+import { createVoyage } from '../universe'
+import { earthDecoder } from './earthStream'
+import { arrivalTime } from './arrival'
+import { insertion, restoredShip } from './journeyOrbit'
+import { verifiedService, type ServiceTransfer } from './journeyService'
+import { createSceneBudget, retired, type SceneLease } from './sceneBudget'
+import { flightDisplay, openView, taskWorker } from './view'
+
+interface Selection {
+  voyage: Voyage
+  random: Random
+}
+
+type Transfer =
+  | ServiceTransfer
+  | { kind: 'new'; mode: Mode; seed: number }
+  | { kind: 'load'; header: SlotHeader }
+  | { kind: 'jump'; id: string; record: FlightRecord; departure: () => Flight }
+
+export interface Departure {
+  flight: () => Flight
+  fuel: number
+  time: number
+}
+
+export interface Passage extends Selection {
+  readonly generation: number
+  audio?: CockpitAudio
+  system: StarSystem
+  ship: Ship
+  time: number
+  record?: FlightRecord
+  serviceNotice?: string
+  departure?: Departure
+  archive: VerifiedArchive
+  openStored: OpenStoredWorld
+  decoder?: MapDecoder
+  jobs: JobPool
+  exchange(next: Transfer, signal: AbortSignal): Promise<void>
+  verifyPrevious(header: SlotHeader, signal: AbortSignal): Promise<void>
+}
+
+// One lifetime for a seed and its worker-backed catalogue. New modes and
+// restores use distinct authorities. System changes retain the same one.
+export async function openGame(signal: AbortSignal, fail: (reason: unknown) => void) {
+  // The initial canvas has never drawn. A failed first load must leave
+  // only the recovery screen. Later transfers keep a real flight visible.
+  document.querySelector<HTMLCanvasElement>('#space')!.style.visibility = 'hidden'
+  const jobs = createJobs(taskWorker)
+  const archive = createVerifiedArchive()
+  // Keep the calibrated routes and the unstreamed comparison flight intact.
+  const query = new URLSearchParams(location.search)
+  const scene = query.get('scene')
+  const budget = scene === 'bounded' ? createSceneBudget() : undefined
+  const decoder = budget || scene === 'stream' ? earthDecoder() : undefined
+  const sound =
+    query.get('sound') === 'choice'
+      ? mountFlightSound(document.querySelector<HTMLElement>('#hud')!, createRandom(1))
+      : undefined
+  let current: Selection | undefined
+  let view: Awaited<ReturnType<typeof openView>> | undefined
+  let serial = 0
+  let disposed = false
+  function dispose() {
+    if (disposed) return
+    disposed = true
+    serial++
+    try {
+      sound?.dispose()
+    } catch (error) {
+      refuseTransfer(error)
+    }
+    view?.dispose()
+    current?.voyage.dispose()
+    archive.dispose()
+    decoder?.dispose()
+    jobs.dispose()
+    signal.removeEventListener('abort', dispose)
+    finishJourney(signal)
+  }
+
+  async function select(mode: Mode, seed: number, caller: AbortSignal) {
+    const random = createRandom(seed)
+    const voyage = await createVoyage(mode, seed, random, jobs, caller)
+    return { random, voyage }
+  }
+
+  // A passage lives as long as its active view. Keep stored-world reads
+  // out of exchange's scope, which includes the retired caller's signal.
+  const openStored: OpenStoredWorld = async (mode, seed, caller) =>
+    (await select(mode, seed, caller)).voyage
+
+  async function verifyPrevious(header: SlotHeader, caller: AbortSignal) {
+    if (header.seed === null || current?.voyage.authority.seed === header.seed) return
+    const previous = await select(header.mode, header.seed, caller)
+    try {
+      if (!(await archive.read(header, previous.voyage.authority, caller)))
+        throw new Error('Saved slot changed')
+    } finally {
+      previous.voyage.dispose()
+    }
+  }
+
+  // A view keeps this callback until disposal. Give it its own scope:
+  // sharing the relay's scope retains the source panel's aborted signal
+  // and, through its exception stack, every previous flight.
+  function watchLoss() {
+    let owner: typeof view
+    let lost = false
+    return {
+      report(reason: unknown) {
+        if (owner && owner === view) fail(reason)
+        else lost = true
+      },
+      ready(candidate: NonNullable<typeof view>) {
+        owner = candidate
+        return !lost && candidate.ready()
+      },
+    }
+  }
+
+  async function exchange(next: Transfer, caller: AbortSignal) {
+    const id = ++serial
+    caller.throwIfAborted()
+    const previous = view
+    const origin = current
+    const fresh = next.kind === 'load' || next.kind === 'new'
+    const lifetime = new AbortController()
+    const relay = () => lifetime.abort(caller.reason)
+    const conceal = () => {
+      if (document.hidden) lifetime.abort(new DOMException('Hidden flight', 'AbortError'))
+    }
+    if ((budget || sound) && previous) document.addEventListener('visibilitychange', conceal)
+    caller.addEventListener('abort', relay, { once: true })
+    const pending = AbortSignal.any([signal, lifetime.signal])
+    let opened: Selection | undefined
+    let candidate: typeof view
+    let lease: SceneLease | undefined
+    let audioTicket: FlightSoundTicket | undefined
+    try {
+      if (next.kind === 'new') opened = await select(next.mode, next.seed, pending)
+      else if (next.kind === 'load' && next.header.seed !== null)
+        opened = await select(next.header.mode, next.header.seed, pending)
+      else if (!fresh) opened = origin
+      if (!opened) throw new Error('Missing destination')
+      let record: FlightRecord | undefined
+      const { voyage } = opened
+      if (next.kind === 'load') {
+        const saved = await archive.read(next.header, voyage.authority, pending)
+        if (!saved) throw new Error('Save unavailable')
+        record = saved
+      } else if (next.kind === 'jump') record = next.record
+      else if (next.kind === 'service')
+        record = await verifiedService(next, voyage, previous?.play.read(), pending)
+      const key =
+        next.kind === 'jump' ? next.id : (record?.voyage.snapshot.system.id ?? voyage.home.id)
+      const destination = await voyage.resolve(key, pending)
+      if (!destination?.available) throw new Error('Destination unavailable')
+      const system = voyage.system(destination.star)
+      const time = record?.voyage.snapshot.time ?? arrivalTime
+      const ship =
+        next.kind !== 'jump' && record
+          ? restoredShip(system, record)
+          : insertion(system, destination, time)
+      let departure: Departure | undefined
+      if (next.kind === 'jump') {
+        const from = next.record.voyage.snapshot
+        const cost = quoteJump(destination.star, from.journal, next.departure())
+        if (cost.blocked) throw new Error(cost.blocked)
+        departure = { flight: next.departure, fuel: cost.fuelKg, time }
+        ship.fuel = from.ship.fuel - cost.fuelKg
+        ship.dryMass = from.ship.dryMass
+        ship.integrity = from.ship.integrity
+        ship.heat = from.ship.heat
+      }
+      const passage: Passage = {
+        ...opened,
+        generation: id,
+        system,
+        ship,
+        time,
+        archive,
+        ...(decoder && { decoder }),
+        jobs,
+        exchange,
+        verifyPrevious,
+        openStored,
+        ...(record && { record }),
+        ...(next.kind === 'service' && { serviceNotice: next.message }),
+        ...(departure && { departure }),
+      }
+      pending.throwIfAborted()
+      const loss = watchLoss()
+      const display = flightDisplay('game', previous?.play.settings)
+      if ((budget || sound) && previous) conceal()
+      pending.throwIfAborted()
+      lease = budget?.reserve(display)
+      if (sound) {
+        audioTicket = sound.prepare()
+        passage.audio = audioTicket.audio
+      }
+      candidate = await openView('game', pending, loss.report, passage, display, lease)
+      if (sound && previous) conceal()
+      pending.throwIfAborted()
+      if (id !== serial || disposed || !loss.ready(candidate)) throw new Error('Flight changed')
+      if (next.kind === 'service') {
+        if (!previous?.ready() || previous !== view || current !== origin)
+          throw Error('Flight changed')
+        if (!record) throw Error('Missing service record')
+        next.confirm(candidate.play.read(), system, record)
+        if (next.source.view === 'cockpit')
+          candidate.play.dispatch({ type: 'view', view: 'cockpit' })
+        pending.throwIfAborted()
+      }
+      // The source UI owns caller. Unsubscribe before committing, since
+      // retiring that UI aborts its outstanding operations synchronously.
+      caller.removeEventListener('abort', relay)
+      document.removeEventListener('visibilitychange', conceal)
+      candidate.activate()
+      // Only a successful synchronous reveal may transfer the mixer.
+      // A rejected ticket remains silent and cannot roll back graphics.
+      audioTicket?.commit(candidate.canvas)
+      current = opened
+      view = candidate
+      previous?.dispose()
+      // The outgoing modal makes the new canvas inert until its owning
+      // flight is disposed. Only now can a browser honour the focus call.
+      candidate.canvas.focus({ preventScroll: true })
+      if (fresh) origin?.voyage.dispose()
+      if (previous?.ticket) {
+        try {
+          await retired(previous.ticket)
+          if (!disposed && view === candidate && candidate.ready()) candidate.promote()
+        } catch (error) {
+          if (!disposed && view === candidate) fail(error)
+        }
+      }
+    } finally {
+      caller.removeEventListener('abort', relay)
+      document.removeEventListener('visibilitychange', conceal)
+      if (!candidate || candidate !== view) {
+        lifetime.abort()
+        candidate?.dispose()
+        audioTicket?.audio.dispose()
+        if (fresh) opened?.voyage.dispose()
+        if (lease) {
+          // Only unbound reservations can be cancelled. Once bound the
+          // renderer owns retirement, including failed initialization.
+          if (!candidate) lease.ticket.cancel()
+          try {
+            await retired(lease.ticket)
+            if (!disposed && previous && view === previous) previous.redraw()
+          } catch (error) {
+            if (!disposed) fail(error)
+          }
+        }
+      }
+    }
+  }
+
+  signal.addEventListener('abort', dispose, { once: true })
+  try {
+    await exchange({ kind: 'new', mode: 'sol', seed: 1 }, signal)
+    return { dispose }
+  } catch (error) {
+    dispose()
+    throw error
+  }
+}

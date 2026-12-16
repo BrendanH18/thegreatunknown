@@ -15,8 +15,9 @@ import {
   Vector3,
 } from 'three/webgpu'
 import { color, dot, mix, normalize, positionLocal, uniform } from 'three/tsl'
-import type { CreateWorldFactory, Surface } from '../core/contracts'
+import type { EarthMaps, JobPool, MappedWorldFactory, Random, Surface } from '../core/contracts'
 import { earth, limb } from '../../shaders/planet/earth'
+import { validEarthMaps } from './earthMaps'
 import { orbital } from './orbital'
 
 // M2 uses the same mean sphere for rendering and surface events.
@@ -41,10 +42,19 @@ async function night(width: number, signal: AbortSignal) {
   return map
 }
 
-export const createWorldFactory: CreateWorldFactory<Object3D> = () => (body, settings) => {
+export const createWorldFactory: (
+  jobs: JobPool,
+  random: Random,
+) => MappedWorldFactory<Object3D, Texture> = () => createWorld
+
+const createWorld: MappedWorldFactory<Object3D, Texture> = (body, settings, supplied) => {
   const radius = body.radius
   const compact = settings.preset === 'low' || settings.preset === 'medium'
-  if (body.id !== 'earth') return orbital(body, compact)
+  if (body.id !== 'earth') {
+    // A019 supplies maps only to Earth. Drain an accidental rejection too.
+    void supplied?.catch(() => {})
+    return orbital(body, compact)
+  }
   const root = new Group()
   const width = compact ? 4096 : 8192
   const segments = compact ? 256 : 512
@@ -59,13 +69,13 @@ export const createWorldFactory: CreateWorldFactory<Object3D> = () => (body, set
   globe.scale.setScalar(radius)
   root.add(globe)
   let status = 'loading'
-  const maps: Texture[] = []
+  const owned: Texture[] = []
   const controller = new AbortController()
   const { signal } = controller
   function releaseMaps() {
     controller.abort()
-    for (const map of maps) map.dispose()
-    maps.length = 0
+    for (const map of owned) map.dispose()
+    owned.length = 0
   }
 
   const top = body.atmosphere?.top ?? 90000
@@ -73,25 +83,32 @@ export const createWorldFactory: CreateWorldFactory<Object3D> = () => (body, set
   const sky = new Mesh(geometry, atmosphere)
   sky.scale.setScalar(radius + top)
   root.add(sky)
-  const loader = new TextureLoader().setPath(base)
-  const prepare = async (pending: Promise<Texture>) => {
+  async function prepare(pending: Promise<Texture>) {
     const map = await pending
     if (signal.aborted) map.dispose()
     else {
       map.wrapS = RepeatWrapping
       map.anisotropy = compact ? 1 : 4
-      maps.push(map)
+      owned.push(map)
     }
     return map
   }
-  void Promise.all([
-    prepare(loader.loadAsync('day-' + width + '.webp')),
-    prepare(night(width, signal)),
-    prepare(loader.loadAsync('cloud.webp')),
-  ])
-    .then(([day, lights, cloud]) => {
+  async function loadOwned(): Promise<EarthMaps<Texture>> {
+    const loader = new TextureLoader().setPath(base)
+    const [day, lights, cloud] = await Promise.all([
+      prepare(loader.loadAsync('day-' + width + '.webp')),
+      prepare(night(width, signal)),
+      prepare(loader.loadAsync('cloud.webp')),
+    ])
+    if (!signal.aborted) day.colorSpace = SRGBColorSpace
+    return { day, lights, cloud }
+  }
+  const borrow = supplied !== undefined
+  void (borrow ? supplied : loadOwned())
+    .then((maps) => {
       if (signal.aborted) return
-      day.colorSpace = SRGBColorSpace
+      if (borrow && !validEarthMaps(maps, width)) throw new Error('Invalid Earth maps')
+      const { day, lights, cloud } = maps
       globe.material = earth(eye, sun, radius, day, lights, cloud)
       plain.dispose()
       status = 'ready'
@@ -109,7 +126,7 @@ export const createWorldFactory: CreateWorldFactory<Object3D> = () => (body, set
     },
     stats: () => ({
       status,
-      maps: maps.length,
+      maps: status === 'ready' ? 3 : owned.length,
       segments,
       altitude: (eye.value.length() - 1) * radius,
     }),
@@ -119,6 +136,8 @@ export const createWorldFactory: CreateWorldFactory<Object3D> = () => (body, set
       root.removeFromParent()
       atmosphere.dispose()
       globe.material.dispose()
+      // A retained visual must not keep the texture nodes alive.
+      globe.material = plain
       root.clear()
       geometry.dispose()
       releaseMaps()

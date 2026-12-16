@@ -1,6 +1,8 @@
+import { mount } from '../../tools/flight/orbit-transfer/index'
 import type { DeviceAdapter, DeviceTest } from '../core/contracts'
-import { createDevice, navigation, type MeasuredFlight } from './device'
+import { createDevice, navigation } from './device'
 import { openView } from './view'
+import { openGame } from './journey'
 
 function resources() {
   return performance
@@ -19,7 +21,7 @@ export async function start(sha: string, testing: boolean, fail: (reason: unknow
   const { signal } = lifetime
   let adapter: DeviceAdapter | undefined
   let ui: DeviceTest | undefined
-  let idle: MeasuredFlight | undefined
+  let idle: { dispose(): void } | undefined
   let interrupted =
     document.hidden || ('wasDiscarded' in document && document.wasDiscarded === true)
   function changed() {
@@ -50,12 +52,15 @@ export async function start(sha: string, testing: boolean, fail: (reason: unknow
 
   try {
     status.textContent = 'Preparing Earth orbit…'
-    idle = await openView(testing ? 'standby' : 'game', signal, failed)
+    idle = testing ? await openView('standby', signal, failed) : await openGame(signal, failed)
     signal.throwIfAborted()
     startup.hidden = true
     performance.mark('flight-ready')
     document.body.dataset.flight = testing ? 'lab' : 'active'
-    if (!testing) return
+    if (!testing) {
+      mount(stop, signal)
+      return
+    }
 
     // Keep the calibration interval unloaded. Begin each pass with a new
     // physics tree and independent in-memory progress, including repeats.

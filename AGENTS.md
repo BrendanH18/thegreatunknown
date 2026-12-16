@@ -14,7 +14,10 @@ settings or store knowledge in agent memory.
   use Claude Opus 5.5 at high effort for all independent reviews, rechecks
   and milestone sign-offs. In T3 select `claudeAgent` with model
   `claude-opus-5-5` and `effort=high`. This overrides earlier Fable
-  assignments for unfinished reviews. Completed verdicts stand. The default
+  assignments for unfinished reviews. The owner allows up to seven reviewers
+  for this run. Give each a separate read-only worktree and a finite Boat
+  lease. Stage launches only while the Pi load and swap checks are clear.
+  Completed verdicts stand. The default
   for other runs remains Claude Fable 5.2 (`claude-fable-5-2`) at high effort.
 * Except for the GPU work below, every project command runs on Boat, including
   installs, linters, builds, tests, servers, browsers, profiling, data generation
@@ -56,6 +59,22 @@ settings or store knowledge in agent memory.
   for interface changes. Provide meaningful tests and evidence, including
   screenshots for visual work, and a task-local HANDOFF.md with remaining
   risks. Record review outcomes under reviews/. Report factual results only.
+
+## Milestone delivery for the current run
+
+* Prioritise a playable milestone on main. Integrate the existing systems,
+  verify the player journey and PLAN.md criteria, obtain independent Opus 5.5
+  High approval and publish the reviewed build for the owner. Ship M4 first,
+  then M5 through M8 in order, keeping the full feature set.
+* Review the actual integration for crashes, hangs, leaks, gate failures,
+  incorrect physics, broken play, unreadable or overlapping controls and
+  visible defects against docs/ART_DIRECTION.md. Aim for 30–60 minute reviews.
+  Use representative desktop and mobile breakpoints and focused failure tests.
+* A stable landing, sustained support and a clean powered takeoff count.
+  Do not start separate studies for microscopic contact tolerances, single
+  pixel or colour changes, one-frame rounding, exhaustive viewport censuses
+  or long mutation campaigns. Preserve real failure evidence and fix material
+  issues directly in the milestone candidate.
 
 ## Implementation
 

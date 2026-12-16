@@ -1,6 +1,7 @@
 import { createLoop } from '../core'
 import type { Action, DeviceAdapter, FrameSample, Scenario, Session } from '../core/contracts'
 import type { Play } from './play'
+import { deviceAllowed } from './deviceAllowed'
 import { createReplay } from './replay'
 import { requiredSize } from './viewQuality'
 
@@ -195,8 +196,7 @@ export function createDevice(startup: Startup, prepare: Prepare): DeviceAdapter 
       return view.play.read()
     },
     dispatch(a: Action) {
-      if (manual && a.type !== 'save' && a.type !== 'load' && a.type !== 'new' && a.type !== 'jump')
-        view?.play.dispatch(a)
+      if (manual && deviceAllowed(a)) view?.play.dispatch(a)
     },
     metrics: () => sample,
     onFrame(callback) {

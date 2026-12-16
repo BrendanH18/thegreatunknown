@@ -2,6 +2,7 @@ import type {
   Burn,
   Dynamics,
   Frame,
+  OrbitStepper,
   PathPoint,
   StarSystem,
   State,
@@ -10,10 +11,11 @@ import type {
   Trajectory,
   Vec3,
 } from '../core/contracts'
-import { createEphemeris, switchFrame } from './ephemeris'
+import type { TrialTree } from './compact'
+import { createCompactEphemeris, createEphemeris, switchFrame } from './ephemeris'
 import { createForecastArc } from './forecastArc'
 import { coast, dot, empty, length } from './integration'
-import { createOrbitStepper, createPropagation } from './stepper'
+import { createCompactStepper, createOrbitStepper, createPropagation } from './stepper'
 
 const day = 86400
 const maxPoints = 2048
@@ -120,8 +122,15 @@ class ForecastRequest implements PredictionRequest {
 // Both entry points replace the previous request and share
 // one forecast tree, independent of flight and presentation.
 export function createForecast(system: StarSystem, surface: Surface) {
-  const flight = createOrbitStepper(system, surface)
-  const tree = createEphemeris(system)
+  return forecast(createOrbitStepper(system, surface), createEphemeris(system), surface)
+}
+
+export function createCompactForecast(system: StarSystem, surface: Surface) {
+  return forecast(createCompactStepper(system, surface), createCompactEphemeris(system), surface)
+}
+
+function forecast(flight: OrbitStepper, tree: TrialTree, surface: Surface) {
+  const { field } = tree
   const solver = createPropagation(tree, surface, 'prediction')
   const sources = new Map(tree.sources.map((s) => [s.body.id, s]))
   const trial = empty(),
@@ -189,6 +198,7 @@ export function createForecast(system: StarSystem, surface: Surface) {
 
     yield 'initial'
     tree.sample(time)
+    field?.check(ship, primary)
     let slope = range(ship, primary.frame, time)
     let correctedFrame = false
     let endReason = 'pointLimit'
@@ -204,7 +214,8 @@ export function createForecast(system: StarSystem, surface: Surface) {
       const r = length(ship.position)
       // Resolve both angular motion and near-radial infall, even at rest.
       const dt = Math.min(day, (0.05 * r) / Math.max(length(ship.velocity), Math.sqrt(mu / r)))
-      const end = Math.min(time + dt, node?.time ?? Infinity, limit)
+      let end = Math.min(time + dt, node?.time ?? Infinity, limit)
+      if (field && end > time) end = field.limit(ship, primary, time, end, true)
       if (!(end > time)) {
         endReason = 'precision'
         break
@@ -216,6 +227,7 @@ export function createForecast(system: StarSystem, surface: Surface) {
       } else solver.advance(ship, frameId, idle, time, end - time, true, result)
       const nextTime = result.seconds === end - time ? end : time + result.seconds
       const next = sources.get(result.frameId)!
+      field?.check(ship, next)
       const changed = next !== primary
       const right = range(ship, next.frame, nextTime)
       // Refine a minimum on the old conic against a moving target. Both
@@ -237,6 +249,7 @@ export function createForecast(system: StarSystem, surface: Surface) {
           yield 'minimum'
           coast(start, mu, t - time, trial)
           tree.sample(t)
+          field?.check(trial, primary)
           range(trial, primary.frame, t, true)
         }
         yield 'restore'
@@ -262,6 +275,7 @@ export function createForecast(system: StarSystem, surface: Surface) {
       slope = right
       if (node?.time === time) {
         impulse(ship, node)
+        field?.check(ship, primary)
         predictionBurns++
         points.push(point(ship, frameId, time))
         slope = range(ship, primary.frame, time)

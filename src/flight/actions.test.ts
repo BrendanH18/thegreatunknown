@@ -12,7 +12,7 @@ import { createTicks } from './ticks'
 const system = solarSystem()
 const earth = system.bodies.find((b) => b.id === 'earth')!
 const dt = 1 / 60
-function rig(isolated = false, measured = true) {
+function rig(isolated = false, measured = true, entryInstrument = false) {
   const build = () => createOrbitStepper(system, { height: () => 0 })
   const { dynamics: sim, beginPrediction } = createForecast(system, { height: () => 0 })
   const pilot = createPilot()
@@ -50,6 +50,7 @@ function rig(isolated = false, measured = true) {
     game,
     settings: defaultSettings(),
     isolated,
+    entryInstrument,
     focus,
     diagnostics: () => ({}),
   })
@@ -72,6 +73,74 @@ function rig(isolated = false, measured = true) {
     sim,
   }
 }
+
+it('borrows a quote without changing the paused tick or spending anything', () => {
+  const { play, dispatch, run, keys, ship, game } = rig()
+  keys.throttle = 1
+  run()
+  const fuel = ship.fuel
+  const time = play.read().flight.time
+  for (const paused of [false, true]) {
+    if (paused) dispatch({ type: 'pause' })
+    dispatch({ type: 'panel', panel: 'galaxy' })
+    expect(run(120).panel).toBe('galaxy')
+    expect(run().flight.paused).toBe(true)
+    expect(play.preview().paused).toBe(paused)
+    expect(play.preview().controls.throttle).toBe(0)
+    expect(play.preview().time).toBe(time)
+    dispatch({ type: 'jump', star: system.star })
+    expect(ship.fuel).toBe(fuel)
+    expect(game.journal.cooldown).toBe(0)
+    dispatch({ type: 'panel', panel: 'flight' })
+    expect(play.preview().paused).toBe(paused)
+  }
+  play.dispose()
+})
+
+it('keeps catalogue navigation out of isolated device measurements', () => {
+  const { play, dispatch, run } = rig(true)
+  dispatch({ type: 'panel', panel: 'galaxy' })
+  expect(run().panel).toBe('flight')
+  expect(play.read().message).toContain('unavailable')
+  play.dispose()
+})
+
+it('frames only on demand without altering propulsion, steering, or the clock', () => {
+  const { play, dispatch, t, ship } = rig()
+  dispatch({ type: 'view', view: 'cockpit' })
+  dispatch({ type: 'target', id: null })
+  dispatch({ type: 'frameTarget' })
+  expect(play.read().view).toBe('cockpit')
+  expect(play.framing.id).toBeNull()
+  dispatch({ type: 'target', id: 'moon' })
+  dispatch({ type: 'hold', hold: 'prograde' })
+  dispatch({ type: 'look', yaw: 0.2, pitch: 0.1 })
+  dispatch({ type: 'control', axis: 'throttle', value: 0.6 })
+  const before = structuredClone(ship)
+  const time = t.current().time
+  expect(play.framing.id).toBeNull()
+  dispatch({ type: 'frameTarget' })
+  expect(play.read().view).toBe('chase')
+  expect(play.framing.id).toBe('moon')
+  expect(play.look).toEqual({ yaw: 0, pitch: 0 })
+  expect(ship).toEqual(before)
+  expect(t.current().time).toBe(time)
+  expect(t.nav.target).toBe('moon')
+  const request = play.framing.revision
+  dispatch({ type: 'target', id: 'earth' })
+  expect(play.framing).toEqual({ id: 'moon', revision: request })
+  dispatch({ type: 'frameTarget' })
+  expect(play.framing.revision).toBeGreaterThan(request)
+  expect(play.framing.id).toBe('earth')
+  play.step(dt)
+  expect(ship.fuel).toBeLessThan(before.fuel)
+  expect(ship.hold).toBe('prograde')
+  dispatch({ type: 'view', view: 'chase' })
+  expect(play.framing.id).toBeNull()
+  dispatch({ type: 'frameTarget' })
+  dispatch({ type: 'cycleView' })
+  expect(play.framing.id).toBeNull()
+})
 
 it('flies an actual 33-body insertion through a survey and collects its data once', () => {
   const { play, dispatch, run, game, audio, t } = rig()
@@ -150,6 +219,16 @@ it('keeps all diagnostics and sterile changes in memory, including reset and man
     dispatch({ type })
     expect(play.read().message).toContain('disabled')
   }
+  for (const type of ['resumeVoyage', 'backupVoyage', 'prepareRecovery'] as const) {
+    dispatch({ type, mode: 'sol' })
+    expect(play.read().message).toContain('disabled')
+  }
+  dispatch({ type: 'recoverVoyage', mode: 'sol', fingerprint: 'a'.repeat(64) })
+  expect(play.read().message).toContain('disabled')
+  dispatch({ type: 'listPreserved', mode: 'sol', after: null })
+  expect(play.read().message).toContain('disabled')
+  dispatch({ type: 'exportPreserved', mode: 'sol', fingerprint: 'a'.repeat(64) })
+  expect(play.read().message).toContain('disabled')
   dispatch({ type: 'new', mode: 'sol', seed: 7 })
   dispatch({ type: 'jump', star: system.star })
   expect(play.read().journal.mode).toBe('sandbox')
@@ -418,3 +497,42 @@ it('captures the Moon from the actual campaign insertion with three explicit com
   expect(ship.fuel).toBeCloseTo(2675.48, 1)
   play.dispose()
 }, 60_000)
+
+it('keeps model context and pilot feedback without duplicating the entry instrument', () => {
+  const { t, ship, run, dispatch, play } = rig(false, true, true)
+  Object.assign(ship.position, { x: earth.radius + 50_000, y: 0, z: 0 })
+  Object.assign(ship.velocity, { x: -100, y: 7700, z: 0 })
+  t.synchronize()
+  dispatch({ type: 'warp', factor: 1000 })
+  expect(run().message).toContain('Atmosphere')
+  expect(play.present(1, 15).message).toBe('Drag · no lift')
+  play.note('Pilot action')
+  expect(play.present(1, 1).message).toBe('Pilot action')
+  expect(play.present(1, 4).message).toBe('Drag · no lift')
+  dispatch({ type: 'pause' })
+  expect(play.present(1, 4).message).toBe('Drag · no lift')
+  play.dispose()
+})
+
+it('shows drag, warp refusal and the surface stop even after the notification expires', () => {
+  const { t, ship, run, dispatch, play } = rig()
+  Object.assign(ship.position, { x: earth.radius + 50_000, y: 0, z: 0 })
+  Object.assign(ship.velocity, { x: -100, y: 7700, z: 0 })
+  t.synchronize()
+  dispatch({ type: 'warp', factor: 1000 })
+  expect(run().message).toContain('Atmosphere')
+  expect(t.nav.warp).toBe(1)
+  const readout = play.present(1, 15)
+  expect(readout.message).toContain('Drag · no lift')
+  expect(readout.message).toContain('Shield 24.0 kg')
+  expect(readout.message).toContain('Hull 100%')
+  Object.assign(ship.position, { x: earth.radius + 0.03, y: 0, z: 0 })
+  Object.assign(ship.velocity, { x: -20, y: 10, z: 0 })
+  t.synchronize()
+  expect(run().message).toContain('Surface contact')
+  dispatch({ type: 'pause' })
+  const end = play.present(1, 20)
+  expect(end.message).toContain('free flight ended')
+  expect(end.flight.paused).toBe(true)
+  play.dispose()
+})

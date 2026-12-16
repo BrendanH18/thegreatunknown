@@ -67,12 +67,33 @@ export interface JumpQuote {
   readonly blocked: string | null
 }
 
+/** Explicit requests only. Cell axes are ecliptic, 10 ly, signed int16. */
+export type AtlasQuery =
+  | { readonly kind: 'local' | 'regions' }
+  | { readonly kind: 'visits' | 'nearby'; readonly page: number }
+  | {
+      readonly kind: 'cell'
+      readonly centre: readonly [number, number, number]
+      readonly page: number
+    }
+  | { readonly kind: 'exact'; readonly id: string }
+
+export interface AtlasBrowse {
+  readonly query: AtlasQuery
+  readonly pages: number
+  readonly busy: boolean
+  /** A successful exact lookup selects this ID once, without confirming travel. */
+  readonly focusId?: string
+  request(query: AtlasQuery): void
+}
+
 export interface AtlasSample {
   readonly revision: number
   readonly current: Star
   readonly stars: readonly Star[] | null
   readonly visited: ReadonlySet<string>
   readonly description: string
+  readonly browse?: AtlasBrowse
   quote(id: string): JumpQuote | null
 }
 

@@ -1,0 +1,134 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { Authority, DamagedSlot, FlightRecord, VerifiedArchive } from '../core/contracts'
+import { createVerifiedArchive } from './archive'
+import { archiveWeight, createArchivePressure } from './archivePressure'
+import { journalLimit } from './validation'
+
+const counts = { nodes: 1, visited: 2, sampled: 0, discoveries: 0, events: 2 }
+const empty = { mode: 'sandbox', seed: null, time: null, revision: 0 } as const
+const damaged: DamagedSlot = {
+  kind: 'damaged',
+  generation: 1,
+  offer: { mode: 'sandbox', fingerprint: 'a'.repeat(64), bytes: 20 },
+}
+const authority: Authority = {
+  mode: 'sandbox',
+  seed: 7,
+  homeId: 'sun',
+  generatorVersion: 1,
+  star: async () => null,
+  bodies: async () => [],
+}
+const open = async () => ({ authority, dispose: () => {} })
+const capture = vi.fn((): FlightRecord => {
+  throw Error('Unexpected capture')
+})
+const signal = new AbortController().signal
+const request = { counts, capture, authority, signal }
+let archive: VerifiedArchive
+beforeEach(() => {
+  vi.stubGlobal('window', new EventTarget())
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }))
+  archive = createVerifiedArchive()
+})
+afterEach(() => {
+  archive.dispose()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  capture.mockClear()
+})
+
+it('charges the independent event log and the full C807 maximum', () => {
+  const full = {
+    nodes: 1024,
+    visited: journalLimit,
+    sampled: journalLimit,
+    discoveries: journalLimit,
+    events: journalLimit,
+  }
+  expect(archiveWeight(full)).toBeGreaterThanOrEqual(105117415)
+  for (const key of Object.keys(counts)) {
+    for (const bad of [NaN, Infinity, -1, 0.1, journalLimit + 1]) {
+      expect(archiveWeight({ ...counts, [key]: bad })).toBe(Infinity)
+    }
+  }
+  expect(archiveWeight({ ...counts, nodes: 1025 })).toBe(Infinity)
+  expect(archiveWeight({ ...counts, events: journalLimit })).toBeGreaterThan(8 * 1024 * 1024)
+})
+
+it('declines before opening storage, capturing or requesting recovery', async () => {
+  const compact = createArchivePressure(archive)
+  const review = vi.spyOn(archive, 'reviewSlot')
+  const assess = vi.spyOn(archive, 'assessSlot')
+  expect(await compact.write(empty, { ...request, counts: { ...counts, events: 2000 } })).toEqual({
+    kind: 'deferred',
+  })
+  expect(await compact.repair(damaged, open, request)).toEqual({ kind: 'deferred' })
+  expect(compact.stats()).toMatchObject({ busy: false, measuredBytes: null, declined: 2 })
+  expect(capture).not.toHaveBeenCalled()
+  expect(review).not.toHaveBeenCalled()
+  expect(assess).not.toHaveBeenCalled()
+  compact.dispose()
+})
+
+it('propagates unavailable storage without inferring damage or emptiness', async () => {
+  const desktop = createArchivePressure(archive, 'desktop')
+  const assess = vi.spyOn(archive, 'assessSlot')
+  expect(await desktop.write(empty, request)).toEqual({ kind: 'deferred' })
+  await expect(desktop.inspect(empty.mode, signal, 'measure')).rejects.toThrow(/indexedDB/)
+  expect(assess).not.toHaveBeenCalled()
+  expect(capture).not.toHaveBeenCalled()
+  expect(desktop.stats().busy).toBe(false)
+  desktop.dispose()
+})
+
+it('reserves preservation copies at the desktop boundary and passes through refusal', async () => {
+  const desktop = createArchivePressure(archive, 'desktop')
+  const review = vi
+    .spyOn(archive, 'reviewSlot')
+    .mockResolvedValue({ kind: 'healthy', header: { ...empty, revision: 1, seed: 7, time: 100 } })
+  const limit = Math.floor((8 * 1024 * 1024 - archiveWeight(counts)) / 4)
+  const attempt = (bytes: number) =>
+    desktop.repair({ ...damaged, offer: { ...damaged.offer, bytes } }, open, request)
+  for (const bytes of [0, -10, NaN, 0.125, limit + 1])
+    expect(await attempt(bytes)).toEqual({ kind: 'deferred' })
+  expect(review).not.toHaveBeenCalled()
+  expect((await attempt(limit)).kind).toBe('healthy')
+  expect(capture).not.toHaveBeenCalled()
+  desktop.dispose()
+})
+
+it('releases a ticket on failed capture and removes page listeners', async () => {
+  const desktop = createArchivePressure(archive, 'desktop')
+  const dispose = vi.fn()
+  const replace = vi.fn()
+  vi.spyOn(archive, 'reviewSlot').mockResolvedValue({
+    kind: 'ready',
+    ticket: { dispose, replace, stats: () => ({}), offer: damaged.offer },
+  })
+  const on = vi.spyOn(document, 'addEventListener')
+  const off = vi.spyOn(document, 'removeEventListener')
+  await expect(desktop.repair(damaged, open, request)).rejects.toThrow('Unexpected capture')
+  expect(dispose).toHaveBeenCalledOnce()
+  expect(replace).not.toHaveBeenCalled()
+  expect(off).toHaveBeenCalledWith('visibilitychange', on.mock.calls[0]![1])
+  expect(desktop.stats().busy).toBe(false)
+  desktop.dispose()
+})
+
+it('single-flights modes and cancels a pending review on retirement', async () => {
+  const desktop = createArchivePressure(archive, 'desktop')
+  vi.spyOn(archive, 'reviewSlot').mockImplementation(
+    (_expected, _open, s) =>
+      new Promise((_, reject) => {
+        s.addEventListener('abort', () => reject(s.reason), { once: true })
+      }),
+  )
+  const pending = desktop.repair(damaged, open, request)
+  await expect(desktop.inspect('sol', signal)).rejects.toThrow('pending')
+  desktop.dispose()
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  await expect(desktop.repair(damaged, open, request)).rejects.toMatchObject({ name: 'AbortError' })
+  expect(desktop.stats()).toMatchObject({ busy: false, disposed: true })
+  expect(capture).not.toHaveBeenCalled()
+})

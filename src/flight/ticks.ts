@@ -1,12 +1,15 @@
+import { collect } from '../../tools/flight/return-forecast/prefix'
 import type {
   Forecast,
   Hold,
   OrbitStepper,
   Pilot,
   Propulsion,
+  ShieldState,
   Ship,
   StepResult,
 } from '../core/contracts'
+import { createEntry } from './entry'
 import { createPlanning } from './planning'
 import { createPresentation } from './presentation'
 import { copyTranslation, type Navigation, telemetry, translation, zeroControls } from './telemetry'
@@ -32,6 +35,7 @@ export function createTicks(
   pilot: Pilot,
   engine: number,
   begin?: Forecast['beginPrediction'],
+  thermal?: ShieldState,
 ) {
   if (
     dynamics === preview ||
@@ -50,11 +54,15 @@ export function createTicks(
   }
   const planning = createPlanning(ship, nav, dynamics, begin)
   const sim = telemetry(dynamics, nav, ship)
+  const entry = createEntry(ship, thermal)
   const visual = telemetry(dynamics.presentation, nav, ship)
   let time = epoch
   let rounding = 0
   let previousZero = false
+  let replayRails = false
   let contact = false
+  let destroyed = ship.integrity <= 0
+  nav.paused = destroyed
   const next = translation()
   const step = result()
   const part = result()
@@ -68,7 +76,7 @@ export function createTicks(
     (start, at, seconds, out) => {
       copyTranslation(out, start)
       preview.sample(at)
-      preview.advance(out, start.frameId, coast, at, seconds, step.rails, part)
+      preview.advance(out, start.frameId, coast, at, seconds, replayRails, part)
       if (Math.abs(part.seconds - seconds) > 1e-7)
         throw new Error('Unexpected boundary inside a committed interval')
       return part.frameId
@@ -79,7 +87,7 @@ export function createTicks(
     snapshots.reset(ship, time)
   }
   function pause(value: boolean) {
-    nav.paused = value || contact
+    nav.paused = value || contact || destroyed
     synchronize()
   }
   function select(id: string | null) {
@@ -98,86 +106,158 @@ export function createTicks(
   function pointing() {
     return ship.hold === 'target' || ship.hold === 'prograde' || ship.hold === 'retrograde'
   }
+  function inGas() {
+    if (entry.sample().bodyId !== null) return true
+    const body = sim.source(ship.frameId).body
+    if (!body.atmosphere) return false
+    const top = body.radius + body.atmosphere.top
+    const { x, y, z } = ship.position
+    return x * x + y * y + z * z <= top * top
+  }
+  function requiresRealTime() {
+    // C406 integrates damage strictly above 1500 K. Vacuum can only
+    // cool toward 300 K here. Use the committed temperature (also on
+    // restore), not last tick's dose or the saturated heat gauge.
+    return inGas() || entry.read().temperatureK > 1500
+  }
   function warp(value: number) {
-    if (value > 1 && (pointing() || planning.coastLeft(time) <= 0)) return false
-    if (!warpRates.some((x) => x === value) || contact) return false
+    if (value > 1 && (pointing() || requiresRealTime() || planning.coastLeft(time) <= 0))
+      return false
+    if (!warpRates.some((x) => x === value) || contact || destroyed) return false
     nav.warp = value
     return true
   }
 
+  function attempt(
+    profile: Propulsion,
+    requested: number,
+    canUseRails: boolean,
+    shieldLevel: number,
+  ) {
+    copyTranslation(next, ship)
+    dynamics.advance(next, ship.frameId, profile, time, requested, canUseRails, step, entry.trial)
+    const dt = step.seconds
+    const boundary =
+      step.reason === 'approach' || step.reason === 'atmosphere' || step.reason === 'surface'
+    if (
+      !(dt >= 0 && dt <= requested) ||
+      (dt === 0 && (!boundary || previousZero)) ||
+      (dt < requested && !boundary) ||
+      (step.rails && !canUseRails)
+    )
+      throw new RangeError('Invalid accepted flight interval')
+    sim.source(step.frameId)
+    const r = next.position
+    const v = next.velocity
+    if (
+      !Number.isFinite(r.x + r.y + r.z + v.x + v.y + v.z) ||
+      (r.x === 0 && r.y === 0 && r.z === 0)
+    )
+      throw new RangeError('Invalid integrated state')
+    return entry.prepare(dt, shieldLevel).integrity === 0
+  }
+
   /** The W1 scheduler supplies wall time. Only advance an accepted sim interval.
    * Stage translations away from the ship until every boundary check succeeds. */
-  function tick(seconds: number, level: number) {
+  function tick(seconds: number, level: number, shieldLevel = 0) {
     if (nav.paused) return
     if (!(seconds > 0 && Number.isFinite(seconds))) throw new RangeError('Invalid fixed step')
-    const trial = planning.prepare(time, seconds, level)
-    if (trial) Object.assign(nav.controls, trial.controls)
-    const profile = pilot.plan(
-      ship,
-      nav.controls,
-      trial?.target ?? sim.aim(ship),
-      level,
-      nav.nodes[0] ?? null,
-    )
-    // W6 reuses this profile. Its active flag is cleared at commit.
-    const powered = profile.active
-    const margin = planning.coastLeft(time)
-    const rate = powered || trial || margin <= 0 || pointing() ? 1 : nav.warp
-    const canUseRails = !powered && rate >= 1000
-    const braking = nav.warp > 1 && margin <= seconds * rate
-    const requested = trial?.seconds ?? (rate > 1 ? Math.min(margin, seconds * rate) : seconds)
-    copyTranslation(next, ship)
     let nextTime: number
     let nextRounding: number
+    let powered: boolean
+    let braking: boolean
+    let realTime: boolean
     try {
-      dynamics.advance(next, ship.frameId, profile, time, requested, canUseRails, step)
+      const trial = planning.prepare(time, seconds, level)
+      if (trial) Object.assign(nav.controls, trial.controls)
+      const profile = pilot.plan(
+        ship,
+        nav.controls,
+        trial?.target ?? sim.aim(ship),
+        level,
+        nav.nodes[0] ?? null,
+      )
+      // W6 reuses this profile. Its active flag is cleared at commit.
+      powered = profile.active
+      const margin = planning.coastLeft(time)
+      // A selected rate must be safe before the first solver request.
+      realTime = requiresRealTime()
+      const rate = powered || trial || margin <= 0 || pointing() || realTime ? 1 : nav.warp
+      const canUseRails = !powered && rate >= 1000
+      braking = nav.warp > 1 && margin <= seconds * rate
+      const interval = trial?.seconds ?? (rate > 1 ? Math.min(margin, seconds * rate) : seconds)
+      const requested = realTime ? Math.min(interval, 1 / 60) : interval
+      if (attempt(profile, requested, canUseRails, shieldLevel)) {
+        // A hot hull can fail within a single step, even in vacuum.
+        // Re-evaluate from the committed state. Only the first failing
+        // interval may charge the engine, clock and thermal state.
+        let lo = 0
+        let hi = step.seconds
+        for (let i = 0; i < 40 && hi - lo > 1e-8; i++) {
+          const mid = (lo + hi) / 2
+          if (attempt(profile, mid, canUseRails, shieldLevel)) hi = step.seconds
+          else lo = mid
+        }
+        if (!attempt(profile, hi, canUseRails, shieldLevel))
+          throw new RangeError('Unresolved hull failure')
+      }
       const dt = step.seconds
-      const boundary =
-        step.reason === 'approach' || step.reason === 'atmosphere' || step.reason === 'surface'
-      if (
-        !(dt >= 0 && dt <= requested) ||
-        (dt === 0 && (!boundary || previousZero)) ||
-        (dt < requested && !boundary) ||
-        (step.rails && !canUseRails)
-      )
-        throw new RangeError('Invalid accepted flight interval')
-      sim.source(step.frameId)
-      const r = next.position
-      const v = next.velocity
-      if (
-        !Number.isFinite(r.x + r.y + r.z + v.x + v.y + v.z) ||
-        (r.x === 0 && r.y === 0 && r.z === 0)
-      )
-        throw new RangeError('Invalid integrated state')
       const corrected = dt - rounding
       nextTime = time + corrected
       nextRounding = nextTime - time - corrected
       dynamics.sample(nextTime)
+      planning.accept(profile, dt)
     } catch (error) {
+      entry.cancel()
       planning.cancel('cancelled after invalid step')
       dynamics.sample(time)
       throw error
     }
     const changedFrame = ship.frameId !== step.frameId
-    planning.accept(profile, step.seconds)
     pilot.commit(ship, step.seconds)
+    if (entry.commit()) pilot.refresh(ship, level)
     copyTranslation(ship, next)
     ship.frameId = step.frameId
     previousZero = step.seconds === 0
+    replayRails = step.rails
     time = nextTime
     rounding = nextRounding
+    collect(
+      ship,
+      nav.controls,
+      stats.ticks,
+      level === 0 &&
+        shieldLevel === 0 &&
+        nav.warp === 1 &&
+        step.seconds === 1 / 60 &&
+        !step.rails &&
+        !nav.nodes.length &&
+        !nav.trajectory &&
+        (step.reason === 'normal' || step.reason === 'thrust'),
+    )
     stats.ticks++
     stats.accepted = step.seconds
     stats.reason = step.reason
     if (braking && step.reason === 'normal') stats.reason = 'approaching burn'
-    if (powered || braking || changedFrame || step.reason !== 'normal') {
+    destroyed = ship.integrity <= 0
+    if (destroyed) stats.reason = 'hull destroyed'
+    if (
+      powered ||
+      realTime ||
+      braking ||
+      changedFrame ||
+      destroyed ||
+      entry.sample().bodyId !== null ||
+      step.reason !== 'normal'
+    ) {
       if (nav.warp > 1) stats.warpDrops++
       nav.warp = 1
     }
     nav.rails = step.rails && nav.warp >= 1000
     contact = step.reason === 'surface'
+    if (destroyed) planning.cancel('hull destroyed')
     planning.advance(time, changedFrame, contact)
-    if (contact) pause(true)
+    if (contact || destroyed) pause(true)
     else snapshots.push(ship, time, !powered)
   }
   function present(alpha: number) {
@@ -188,6 +268,8 @@ export function createTicks(
     ship,
     nav,
     planning,
+    entry,
+    inGas,
     tick,
     pause,
     select,
@@ -201,11 +283,15 @@ export function createTicks(
     get contact() {
       return contact
     },
+    get destroyed() {
+      return destroyed
+    },
     dispose() {
       nav.paused = true
       planning.close()
       planning.cancel()
       pilot.dispose()
+      entry.dispose()
       preview.dispose()
       dynamics.dispose()
     },

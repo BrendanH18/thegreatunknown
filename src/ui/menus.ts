@@ -1,6 +1,13 @@
 import type { Dispatch } from '../core/contracts'
 
-export function menus(hud: HTMLElement, dispatch: Dispatch) {
+// Local HUD actions must not dispatch panel=flight and erase the flight log.
+export function focusFlight() {
+  const canvas = document.querySelector<HTMLCanvasElement>('#space')
+  if (canvas) canvas.focus({ preventScroll: true })
+  else if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
+}
+
+export function menus(hud: HTMLElement, dispatch: Dispatch, photo?: () => void) {
   const targets = new Map<string, string>()
   const shortcuts = { orbit: '', system: '', galaxy: '' }
   const dialog = document.createElement('dialog')
@@ -15,11 +22,9 @@ export function menus(hud: HTMLElement, dispatch: Dispatch) {
     if (!dialog.open) return
     dialog.close()
     if (dialog.contains(guidance)) hud.prepend(guidance)
+    list.replaceChildren()
     dialog.remove()
-    // This is a local disclosure. Dispatching panel=flight would erase the flight log.
-    const canvas = document.querySelector<HTMLCanvasElement>('#space')
-    if (canvas) canvas.focus({ preventScroll: true })
-    else if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
+    focusFlight()
   }
   dialog.querySelector('button')!.onclick = close
   dialog.oncancel = (event) => {
@@ -59,9 +64,9 @@ export function menus(hud: HTMLElement, dispatch: Dispatch) {
     buttons[next]!.focus()
   }
 
-  function show(current?: string) {
-    const label = current === undefined ? 'Maps' : 'Select target'
-    dialog.classList.toggle('charts', current === undefined)
+  function show(kind: 'charts' | 'flights' | 'targets', current: string) {
+    const label = { charts: 'Maps', flights: 'Flights', targets: 'Select target' }[kind]
+    dialog.classList.toggle('charts', kind !== 'targets')
     dialog.setAttribute('aria-label', label)
     title.textContent = label
     list.replaceChildren()
@@ -69,13 +74,19 @@ export function menus(hud: HTMLElement, dispatch: Dispatch) {
       const button = document.createElement('button')
       button.textContent = name
       button.onclick = () => {
+        if (!dialog.open || !list.contains(button)) return
         close()
         choose()
       }
       list.append(button)
       return button
     }
-    if (current === undefined) {
+    if (kind === 'flights') {
+      add('New & saved flights', () => dispatch({ type: 'panel', panel: 'menu' }))
+      add('Flight journal', () => dispatch({ type: 'panel', panel: 'codex' }))
+      add('Upgrades', () => dispatch({ type: 'panel', panel: 'upgrades' }))
+      if (photo) add('Photograph', photo).setAttribute('aria-haspopup', 'dialog')
+    } else if (kind === 'charts') {
       for (const panel of ['orbit', 'system', 'galaxy'] as const) {
         const name = panel[0]!.toUpperCase() + panel.slice(1)
         const button = add(name, () => dispatch({ type: 'panel', panel }))

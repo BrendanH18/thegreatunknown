@@ -1,7 +1,16 @@
-import type { JobPool, Random, Star, Universe, Vec3 } from '../core/contracts'
+import type { JobPool, Random, Star, Stats, Universe, Vec3 } from '../core/contracts'
 import { createCells } from './cells'
-import { decay } from './density'
-import { formSystem, formUnknownStart } from './formation'
+import { formSystem, formUnknownStart, UnsupportedPrimary } from './formation'
+import {
+  needsCatalogue,
+  observed,
+  rank,
+  readWindow,
+  skyDepth,
+  thin,
+  wait,
+  type Candidate,
+} from './skyDepth'
 import { solarSystem } from './sol'
 import { cellKey, sideMetres } from './starSchema'
 
@@ -15,30 +24,6 @@ function freeze<T>(value: T): T {
   }
   return value
 }
-
-// Stop waiting promptly even on a cold catalogue. Shared cell and catalogue
-// requests may finish for other consumers. Only disposal cancels those jobs.
-function wait<T>(task: Promise<T>, signal: AbortSignal) {
-  return new Promise<T>((resolve, reject) => {
-    const cancel = () => reject(signal.reason)
-    if (signal.aborted) cancel()
-    else signal.addEventListener('abort', cancel, { once: true })
-    task.then(resolve, reject).finally(() => signal.removeEventListener('abort', cancel))
-  })
-}
-
-function rank(star: Star, eye: Vec3) {
-  const x = star.position.x - eye.x
-  const y = star.position.y - eye.y
-  const z = star.position.z - eye.z
-  const square = x * x + y * y + z * z
-  // Inverse apparent V flux up to a common scale. Shift by six magnitudes
-  // to keep the exponent in the deterministic decay approximation's range.
-  const dimness = square / decay(0.9210340371976183 * (star.absoluteMagnitude + 6))
-  return { star, square, dimness }
-}
-
-type Candidate = ReturnType<typeof rank>
 
 function select(rows: Candidate[]) {
   const tie = (a: Candidate, b: Candidate) =>
@@ -62,13 +47,18 @@ export async function createNeighbourhood(
   startup?.throwIfAborted()
   const sol = freeze(solarSystem())
   const cells = createCells(random, jobs, sol.star)
+  // A Voyage always supplies its generation lifetime. Standalone C603
+  // previews without one keep the original local stencil and job budget.
+  const depth = startup && skyDepth(random.fork('sky/depth/1'), cells.sampleCell)
   const lifetime = new AbortController()
   const live = lifetime.signal
   let records = new WeakMap<Star, Star>()
   let home = sol.star
   let active: AbortController | undefined
+  let last: { eye: Vec3; primaryId: string; batch: readonly Star[] } | undefined
   let candidates = 0
   let selected = 0
+  let timing: Stats = {}
 
   // Never retain a history of visited cells. A borrowed seven-field star
   // authenticates its source only in the instance that issued it.
@@ -101,7 +91,7 @@ export async function createNeighbourhood(
     return Object.freeze(local.map(project))
   }
 
-  async function resolve(id: string, signal?: AbortSignal) {
+  async function lookup(id: string, signal?: AbortSignal) {
     const current = signal ? AbortSignal.any([signal, live]) : live
     current.throwIfAborted()
     const raw = id === 'sun' ? sol.star : await wait(cells.byId(id), current)
@@ -119,16 +109,21 @@ export async function createNeighbourhood(
       try {
         result = formation(star)
       } catch (error) {
-        if (!(error instanceof RangeError)) throw error
+        if (!(error instanceof UnsupportedPrimary)) throw error
       }
     }
-    return Object.freeze({
+    const destination = Object.freeze({
       star,
       label,
       available: star === sol.star || !!result,
       estimates: result?.estimates,
       startId: result?.startId ?? null,
     })
+    return { destination, system: star === sol.star ? sol : result?.system }
+  }
+
+  async function resolve(id: string, signal?: AbortSignal) {
+    return (await lookup(id, signal))?.destination
   }
 
   async function sample(observer: Readonly<Vec3>, primaryId: string, signal?: AbortSignal) {
@@ -146,46 +141,84 @@ export async function createNeighbourhood(
     const current = signal ? AbortSignal.any([request.signal, signal]) : request.signal
     const rows: Candidate[] = []
     function add(star: Star) {
-      if (star.id !== primaryId && star.temperature > 0) rows.push(rank(star, eye))
+      if (star.id === primaryId || star.temperature <= 0) return
+      const row = rank(star, eye)
+      if (!star.id.startsWith('hyg/') || observed(row)) rows.push(row)
     }
     try {
       // A burst of camera updates in one turn should start only the last
       // request, rather than filling the shared job queue with obsolete work.
       await Promise.resolve()
       current.throwIfAborted()
-      // Include the entire local catalogue on both sides of the 100 ly
-      // boundary. Beyond 200 ly even the nearest HYG row is over 100 ly away.
-      if (x * x + y * y + z * z <= 400 * sideMetres * sideMetres) {
+      if (
+        last &&
+        last.primaryId === primaryId &&
+        last.eye.x === x &&
+        last.eye.y === y &&
+        last.eye.z === z
+      )
+        return last.batch
+      const start = performance.now()
+      if (needsCatalogue(eye)) {
         const local = await wait(cells.observations(), current)
         current.throwIfAborted()
         for (const star of local) add(star)
       } else add(sol.star)
 
+      const local = performance.now()
       // A 5³ stencil fits in the 128-cell LRU. Clip signed edges, never wrap.
+      const stencil: [number, number, number][] = []
       for (let a = Math.max(-32768, i - 2); a <= Math.min(32767, i + 2); a++)
         for (let b = Math.max(-32768, j - 2); b <= Math.min(32767, j + 2); b++)
-          for (let c = Math.max(-32768, k - 2); c <= Math.min(32767, k + 2); c++) {
-            current.throwIfAborted()
-            const group = await wait(cells.cell(a, b, c), current)
-            current.throwIfAborted()
-            for (const star of group) if (star.id.startsWith('gen/')) add(star)
-          }
-      candidates = rows.length
-      const batch = select(rows).map(({ star }) => project(star))
+          for (let c = Math.max(-32768, k - 2); c <= Math.min(32767, k + 2); c++)
+            stencil.push([a, b, c])
+      // Rank dense groups incrementally between worker replies.
+      const width = depth ? 16 : 1
+      for (let n = 0; n < stencil.length; n += width) {
+        const groups = await readWindow(stencil.slice(n, n + width), current, (axes) =>
+          depth ? cells.sampleCell(...axes, current) : cells.cell(...axes),
+        )
+        current.throwIfAborted()
+        for (const group of groups)
+          for (const star of group) if (star.id.startsWith('gen/')) add(star)
+      }
+      const extended = performance.now()
+      // Keep the existing nearest and brightest guarantees in a dense
+      // core. Only sparse neighbourhoods need a deeper search.
+      const deeper = depth && rows.length < budget
+      const commit = deeper ? await wait(depth.extend(eye, current, add), current) : depth?.dispose
+      current.throwIfAborted()
+      const ranked = performance.now()
+      const count = rows.length
+      const batch = select(deeper ? thin(rows, eye) : rows).map(({ star }) => project(star))
+      commit?.()
+      timing = {
+        catalogueMs: local - start,
+        stencilMs: extended - local,
+        depthMs: ranked - extended,
+        selectMs: performance.now() - ranked,
+      }
+      candidates = count
       selected = batch.length
+      if (depth) last = { eye, primaryId, batch }
       return Object.freeze(batch)
     } finally {
+      request.abort()
       if (active === request) active = undefined
     }
   }
 
   function dispose() {
+    startup?.removeEventListener('abort', dispose)
     lifetime.abort()
     active?.abort()
     active = undefined
+    last = undefined
     cells.dispose()
+    depth?.dispose()
     records = new WeakMap()
     candidates = selected = 0
+    timing = {}
   }
 
   // Recompute the assisted home from the same seed on every Unknown load.
@@ -213,7 +246,8 @@ export async function createNeighbourhood(
   const universe: Universe = {
     sol,
     async cell(x, y, z) {
-      const group = await cells.cell(x, y, z)
+      live.throwIfAborted()
+      const group = await wait(cells.cell(x, y, z), live)
       live.throwIfAborted()
       return Object.freeze(group.map(project))
     },
@@ -221,8 +255,16 @@ export async function createNeighbourhood(
       live.throwIfAborted()
       return star === sol.star ? sol : formation(star).system
     },
-    stats: () => ({ ...cells.stats(), sampling: !!active, candidates, selected }),
+    stats: () => ({
+      ...cells.stats(),
+      ...depth?.stats(),
+      ...timing,
+      sampling: !!active,
+      candidates,
+      selected,
+    }),
     dispose,
   }
-  return { ...universe, home, resolve, sample, catalogue }
+  startup?.addEventListener('abort', dispose, { once: true })
+  return { ...universe, home, resolve, sample, catalogue, lookup, live }
 }

@@ -27,7 +27,17 @@ function failed(reason: unknown) {
   retry.focus({ preventScroll: true })
 }
 
-if (query.has('graphics')) {
+if (location.search === '?sound=check') {
+  document.body.replaceChildren(startup)
+  status.textContent = 'Loading sound check…'
+  void import('./audio/ownerCheck')
+    .then(({ openCheck }) => openCheck(__BUILD_SHA__))
+    .catch(() => {
+      status.textContent = 'Sound check unavailable. Check your connection and try again.'
+      retry.textContent = 'Retry sound check'
+      retry.hidden = false
+    })
+} else if (query.has('graphics')) {
   void import('./flight/graphics').catch(failed)
 } else {
   document.body.classList.add('flying')

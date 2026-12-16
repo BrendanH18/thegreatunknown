@@ -31,7 +31,7 @@ vi.mock('three/webgpu', async (load) => {
         dispose = mock.dispose
         backend = {
           dispose: mock.release,
-          device: { limits: { maxTextureDimension2D: mock.maxSize } },
+          device: { limits: { maxTextureDimension2D: mock.maxSize }, lost: new Promise(() => {}) },
         }
         xr = { enabled: false }
         setRenderTarget = vi.fn()
@@ -249,10 +249,22 @@ test('releases the partial backend and rejects with the initialization failure',
   expect(mock.render).not.toHaveBeenCalled()
 })
 
+test('an uncaptured error during init rejects and retires the initialized backend', async () => {
+  mock.init.mockImplementationOnce(function (this: Three.WebGPURenderer) {
+    this.onError('init failure')
+    return Promise.resolve()
+  })
+  await expect(createRenderer(canvas())).rejects.toThrow('Graphics backend error')
+  expect(mock.dispose).toHaveBeenCalledOnce()
+  expect(mock.render).not.toHaveBeenCalled()
+})
+
 test('delivers one loss reason for the root to handle', async () => {
   const renderer = await createRenderer(canvas())
   const gpu = vi.mocked(WebGPURenderer).mock.instances[0]!
   gpu.onError('backend failure')
+  renderer.resize(800, 600, 1)
+  expect(mock.render).not.toHaveBeenCalled()
   await expect(renderer.lost).resolves.toBe('Graphics backend error')
   renderer.dispose()
 })
@@ -266,4 +278,59 @@ test('stops the internal frame callback even if drawing fails', async () => {
   expect(mock.stop).toHaveBeenCalledOnce()
   renderer.dispose()
   expect(mock.dispose).toHaveBeenCalledOnce()
+})
+
+test('losing an optional renderer aborts every pending layer after retiring the borrower', async () => {
+  mock.maxSize = 8192
+  const signals: AbortSignal[] = []
+  const disposed = vi.fn()
+  const decoder = {
+    decode: vi.fn((_: string, signal: AbortSignal) => {
+      signals.push(signal)
+      return new Promise<never>((_, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason)),
+      )
+    }),
+    stats: () => ({}),
+    dispose: vi.fn(),
+  }
+  const factory = vi.fn(() => ({
+    root: new Group(),
+    stats: () => ({ status: 'loading' }),
+    update: vi.fn(),
+    dispose: () => {
+      expect(signals.every((s) => !s.aborted)).toBe(true)
+      disposed()
+    },
+  }))
+  const init = mock.init.mockImplementationOnce(function (this: { backend: { device: object } }) {
+    Object.assign(this.backend, {
+      isWebGPUBackend: true,
+      get: vi.fn(),
+    })
+    Object.assign(this.backend.device, {
+      lost: new Promise(() => {}),
+      queue: { writeTexture: vi.fn() },
+      pushErrorScope: vi.fn(),
+      popErrorScope: vi.fn(),
+    })
+    return Promise.resolve()
+  })
+  const renderer = await createRenderer(canvas(), factory, undefined, undefined, decoder)
+  const { session, pose } = sample(400000)
+  renderer.draw(
+    { ...session, flight: { ...session.flight, sources: session.flight.sources.slice(0, 2) } },
+    pose,
+    0,
+  )
+  await Promise.resolve()
+  expect(signals).toHaveLength(3)
+  const gpu = init.mock.contexts.at(-1) as Three.WebGPURenderer
+  gpu.onError('device error')
+  await renderer.lost
+  expect(disposed).toHaveBeenCalledOnce()
+  expect(signals.every((s) => s.aborted)).toBe(true)
+  expect(renderer.stats()).toMatchObject({ resourceBytes: 0, mapLayers: 0, mapDecodedBytes: 0 })
+  renderer.dispose()
+  expect(decoder.dispose).not.toHaveBeenCalled()
 })

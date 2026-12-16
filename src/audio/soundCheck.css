@@ -1,0 +1,134 @@
+.sound-check {
+  color-scheme: dark;
+  color: #f3f7ff;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+  box-sizing: border-box;
+  max-width: 34rem;
+  margin: auto;
+  padding: clamp(1rem, 5vw, 2rem);
+  background: radial-gradient(ellipse at 12% 0, #1b3449, transparent 60%), #091522;
+  border: 1px solid #344859;
+  border-radius: 1rem;
+}
+.sound-check header,
+.sound-check .buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.sound-check header,
+.sound-check h3 {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ffce84;
+}
+.sound-check .orbit {
+  width: 1.5rem;
+  height: 0.7rem;
+  border: 1px solid;
+  border-radius: 50%;
+  transform: rotate(-28deg);
+}
+.sound-check .orbit::before {
+  content: '';
+  display: block;
+  background: currentColor;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: -0.18rem 0 0 0.16rem;
+  border-radius: 50%;
+}
+.sound-check small {
+  margin-left: auto;
+  color: #c3d3df;
+  font-size: 0.72rem;
+}
+.sound-check h2 {
+  font-size: clamp(1.8rem, 8vw, 2.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  margin: 1.15rem 0 0.65rem;
+}
+.sound-check p {
+  color: #d7e3ec;
+  margin: 0.5rem 0 1rem;
+}
+.sound-check button,
+.sound-check a {
+  border: 1px solid #698399;
+  border-radius: 0.5rem;
+  background: #132637;
+  color: #f6f9ff;
+  font: inherit;
+  font-size: 0.93rem;
+  font-weight: 650;
+  padding: 0.6rem 0.85rem;
+  min-height: 46px;
+  cursor: pointer;
+}
+.sound-check button {
+  flex: auto;
+}
+.sound-check .play {
+  background: #ffce84;
+  color: #161d24;
+  border-color: transparent;
+}
+.sound-check button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sound-check :focus-visible {
+  outline: 3px solid #92e8fd;
+  outline-offset: 3px;
+}
+.sound-check strong {
+  display: block;
+  color: #87e4d5;
+  font-size: 0.97rem;
+  margin-top: 1rem;
+}
+.sound-check .hint,
+.sound-check footer {
+  font-size: 0.87rem;
+  color: #b3c8d8;
+}
+.sound-check footer,
+.sound-check .results {
+  border-top: 1px solid #344859;
+  padding-top: 0.9rem;
+  margin-top: 1rem;
+}
+.sound-check h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sound-check dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 0.5rem;
+  margin: 0.75rem 0;
+  font-size: 0.94rem;
+}
+.sound-check dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sound-check a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+@media (max-width: 480px) {
+  .sound-check .stop {
+    flex-basis: 100%;
+  }
+}

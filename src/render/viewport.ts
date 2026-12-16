@@ -6,15 +6,21 @@ import {
   PlaneGeometry,
   Quaternion,
   type Scene,
+  type Texture,
+  type WebGPURenderer,
   Vector3,
 } from 'three/webgpu'
 import { materialColor, materialOpacity, uniform, uv, vec3 } from 'three/tsl'
 import { bodyRotation, relativeState } from '../core'
-import { createAdmission, earthMaps } from './admission'
+import { createAdmission, earthBuffers, earthMaps } from './admission'
+import type { EarthStream } from './uploads/earth'
+import type { GraphicsTicket } from './reservations'
+import { previewEarth } from './preview'
 import { createBelt } from './belt'
 import { createCockpit } from './cockpit'
 import { createSky, daylight } from './sky'
 import { createVehicle } from './vehicle'
+import { createSurfacePass, type SurfacePass, type SurfaceVisit } from './surfacePass'
 import type {
   Belt,
   Body,
@@ -25,7 +31,7 @@ import type {
   SkyFeed,
   Star,
   Stats,
-  WorldFactory,
+  MappedWorldFactory,
   WorldVisual,
 } from '../core/contracts'
 
@@ -79,13 +85,23 @@ function disc({ color, radius, parentId }: Body) {
 }
 
 interface Detail {
+  preview?: boolean
+  owner?: SurfaceVisit
   visual: WorldVisual<Object3D>
   compact: boolean
   loading: boolean
+  lease?: ReturnType<EarthStream['acquire']> | undefined
+  buffers?: ReturnType<typeof earthBuffers>
 }
 
 interface Entry {
+  target: boolean
+  approach?: boolean
   id: string
+  offset: Vector3
+  pixels: number
+  behind: boolean
+  blend: number
   hiddenSince: number
   retryAt: number
   delay: number
@@ -97,8 +113,13 @@ interface Entry {
 const retentionMs = 5000
 
 function retire(detail: Detail) {
-  detail.visual.root.removeFromParent()
-  detail.visual.dispose()
+  if (detail.owner) detail.owner.release()
+  else {
+    detail.visual.root.removeFromParent()
+    detail.visual.dispose()
+  }
+  detail.buffers?.dispose()
+  detail.lease?.release()
 }
 
 function release(entry: Entry) {
@@ -110,12 +131,17 @@ function release(entry: Entry) {
 export function createViewport(
   scene: Scene,
   camera: PerspectiveCamera,
-  factory: WorldFactory<Object3D>,
+  factory: MappedWorldFactory<Object3D, Texture>,
   debris?: { belt: Belt; random: Random },
   feed?: SkyFeed,
+  gpu?: WebGPURenderer,
+  stream?: EarthStream,
+  pass?: SurfacePass,
+  ticket?: GraphicsTicket,
 ) {
   const entries: Entry[] = []
-  const budget = createAdmission(scene, camera)
+  const visit = pass && gpu && createSurfacePass(pass, scene, camera, gpu)
+  const budget = createAdmission(scene, camera, stream, visit, ticket)
   // Reserve one 140-byte quad in all trials. At or inside the sphere
   // there is no tangent cone for disc(). Approximate the local horizon
   // with a flat patch two metres below the eye, independent of radius.
@@ -125,7 +151,7 @@ export function createViewport(
   surface.scale.setScalar(10000)
   scene.add(surface)
   const forward = new Vector3()
-  const vehicle = createVehicle(scene)
+  const vehicle = pass?.vehicle ? createVehicle(scene, pass.vehicle) : createVehicle(scene)
   let cockpit: ReturnType<typeof createCockpit> | undefined
   const belt = debris && createBelt(scene, camera, debris.belt, debris.random)
   let sky = feed && createSky(scene, feed.random)
@@ -138,7 +164,12 @@ export function createViewport(
     position: new Vector3(),
     velocity: zero,
   }
-  const eye = { id: 'eye', parent: origin, position: new Vector3(), velocity: zero }
+  const eye = {
+    id: 'eye',
+    parent: origin,
+    position: new Vector3(),
+    velocity: visit?.velocity ?? zero,
+  }
   const offset = new Vector3()
   const sun = new Vector3()
   const relative = { position: offset, velocity: new Vector3() }
@@ -157,39 +188,107 @@ export function createViewport(
   let surfaceFallback = ''
   let surfaceFallbackFrames = 0
   let now = 0
+  let surfacePreset: Session['settings']['preset'] = 'low'
+
+  function admitSurface() {
+    return budget.admit(surfacePreset, false, relieve)
+  }
+
+  function resetRetries() {
+    for (const entry of entries) entry.retryAt = entry.delay = 0
+  }
+
+  function evict(entry: Entry) {
+    if (entry.next) {
+      retire(entry.next)
+      delete entry.next
+    }
+    if (entry.detail) {
+      retire(entry.detail)
+      delete entry.detail
+      evictions++
+    }
+    resetRetries()
+  }
+
+  function relieve() {
+    let oldest: Entry | undefined
+    for (const entry of entries) {
+      if (entry.hiddenSince < 0 || !(entry.detail || entry.next)) continue
+      if (!oldest || entry.hiddenSince < oldest.hiddenSince) oldest = entry
+    }
+    if (!oldest) return false
+    evict(oldest)
+    return true
+  }
 
   function prepare(entry: Entry, body: Body, settings: Session['settings'], pixels: number) {
+    // Never trade a complete cut for a different tessellation of the
+    // fallback globe during a preset change.
+    if (entry.detail?.owner) return
     const preset = settings.preset
     const earth = body.id === 'earth'
+    const preview = earth && !!ticket?.preview
     const small = preset === 'low' || preset === 'medium'
     // The 4096 map resolves roughly 652 px/radian at the equator.
     // Keep existing full detail through the fade. Don't promote a
     // returning compact globe until more texels would be visible.
     const threshold = entry.next?.compact === false ? 576 : 652
-    const coldReturn = tick > 1 && !entry.detail
+    const coldReturn = (!!stream || tick > 1) && !entry.detail
     const compact =
-      small || (earth && entry.detail?.compact !== false && (coldReturn || pixels < threshold))
-    if (entry.next && entry.next.compact !== compact) {
+      small ||
+      !!ticket?.preview ||
+      !!entry.detail?.preview ||
+      (earth &&
+        (stream?.fullSupported === false ||
+          (entry.detail?.compact !== false && (coldReturn || pixels < threshold))))
+    if (entry.next && (entry.next.compact !== compact || entry.next.preview !== preview)) {
       retire(entry.next)
       delete entry.next
+      resetRetries()
     }
-    if (entry.detail?.compact === compact || entry.detail?.loading || now < entry.retryAt) return
+    if (
+      (entry.detail?.compact === compact && !!entry.detail.preview === preview) ||
+      entry.detail?.loading ||
+      now < entry.retryAt
+    )
+      return
     if (!entry.next) {
-      const visual = factory(body, compact && !small ? { ...settings, preset: 'medium' } : settings)
+      const lease = earth ? stream?.acquire(compact, preview) : undefined
+      let visual
+      try {
+        visual =
+          preview && lease
+            ? previewEarth(body, lease.ready)
+            : factory(
+                body,
+                compact && !small ? { ...settings, preset: 'medium' } : settings,
+                lease?.ready,
+              )
+      } catch (error) {
+        lease?.release()
+        throw error
+      }
       const loading = visual.stats().status === 'loading'
-      if (loading && earth) budget.reserve(visual.root, earthMaps(compact))
+      if (loading && earth && !lease) budget.reserve(visual.root, earthMaps(compact))
+      const trial: Detail = { visual, compact, preview, loading, lease }
+      const hidden = entry.behind || entry.blend === 1
+      if (earth && gpu && (tick > 1 || hidden) && (stream || !loading)) {
+        trial.buffers = earthBuffers(visual.root, gpu)
+        visual.root.visible = false
+      }
       scene.add(visual.root)
-      // W5 map sets are indivisible. Account for their transfer separately
-      // from deferrable orbital meshes, including any missed upload limit.
-      const limit = small && entry.detail && !entry.detail.compact ? 'high' : preset
-      if (!budget.admit(limit, earth && loading)) {
-        retire({ visual, compact, loading })
+      // Keep the larger storage allowance during a downgrade. Only the
+      // legacy W5 loader can submit indivisible base levels.
+      const limit = small && entry.detail?.compact === false ? 'high' : preset
+      if (!budget.admit(limit, earth && loading && !lease, relieve)) {
+        retire(trial)
         lastDeniedBody = body.id
         entry.delay = Math.min(4000, entry.delay ? entry.delay * 2 : 125)
         entry.retryAt = now + entry.delay
         return
       }
-      entry.next = { visual, compact, loading }
+      entry.next = trial
     }
     if (entry.detail && entry.next.loading) {
       entry.next.visual.root.visible = false
@@ -198,13 +297,18 @@ export function createViewport(
       if (status !== 'ready') {
         retire(entry.next)
         delete entry.next
+        resetRetries()
         entry.retryAt = now + 2000
         return
       }
       entry.next.loading = false
       budget.loaded(entry.next.visual.root)
     }
-    if (entry.detail) retire(entry.detail)
+    if (entry.next.buffers && !entry.next.buffers.ready) return
+    if (entry.detail) {
+      retire(entry.detail)
+      resetRetries()
+    }
     entry.detail = entry.next
     entry.delay = entry.retryAt = 0
     delete entry.next
@@ -219,6 +323,11 @@ export function createViewport(
     wallMs = performance.now(),
   ) {
     const { sources, time } = session.flight
+    if (visit) {
+      budget.resetWrites()
+      if (!visit.begin(session, pose)) return false
+    }
+    surfacePreset = session.settings.preset
     if (camera.fov !== pose.fov) {
       camera.fov = pose.fov
       camera.updateProjectionMatrix()
@@ -243,6 +352,15 @@ export function createViewport(
     details = points = 0
     belt?.hide()
     try {
+      // A legal ship pose can put the longer portrait chase arm below
+      // terrain. Keep the previous presentation until the root moves it.
+      if (visit && pass && pass.body === session.flight.primary.body) {
+        relativeState(eye, session.flight.primary.frame, relative)
+        const range = offset.length()
+        bodyRotation(pass.body, time, spin)
+        local.copy(offset).applyQuaternion(inverse.copy(spin).invert()).normalize()
+        if (!range || !visit.checkEye(local, range)) return false
+      }
       vehicle.update(session, eye, focal)
       if (sky && feed) {
         const star = sources[0]
@@ -251,8 +369,14 @@ export function createViewport(
         else {
           const next = feed.sample()
           if (next !== batch) {
-            sky.setStars(next)
             batch = next
+            try {
+              sky.setStars(next)
+            } catch (error) {
+              // Remember rejected immutable publications too. Keep the last
+              // usable field moving and report the rejection in sky stats.
+              if (!(error instanceof RangeError)) throw error
+            }
           }
           const primary = session.flight.primary
           relativeState(star.frame, eye, lighting)
@@ -272,6 +396,7 @@ export function createViewport(
         cockpit.root.visible = true
         cockpit.update(session, camera, vehicle.down, cssHeight)
       } else if (cockpit) cockpit.root.visible = false
+      if (entries.length > sources.length) resetRetries()
       while (entries.length > sources.length) release(entries.pop()!)
       // A promise may have swapped a material since the last submission.
       // Remove its reservation before trialling any other new roots.
@@ -283,19 +408,42 @@ export function createViewport(
         if (next?.loading && next.visual.stats().status !== 'loading')
           budget.loaded(next.visual.root)
       }
+      // Establish visibility before any admission, including when the new
+      // foreground body precedes a now-hidden holder in source order.
       for (let i = 0; i < sources.length; i++) {
         const { body, frame } = sources[i]!
         let entry = entries[i]
-        if (entry?.id !== body.id) {
-          if (entry) release(entry)
-          entry = entries[i] = { id: body.id, hiddenSince: -1, retryAt: 0, delay: 0 }
+        // A different ephemeris can reuse an id. Never wrap a globe
+        // constructed for that other primary in this generation.
+        const target = body === pass?.body
+        if (entry?.id !== body.id || entry.target !== target) {
+          if (entry) {
+            release(entry)
+            resetRetries()
+          }
+          entry = entries[i] = {
+            target,
+            id: body.id,
+            hiddenSince: -1,
+            retryAt: 0,
+            delay: 0,
+            offset: new Vector3(),
+            pixels: 0,
+            behind: false,
+            blend: 0,
+          }
         }
         relativeState(frame, eye, relative)
+        entry.offset.copy(offset)
         if (belt && body.id === belt.parentId) {
           relativeState(sources[0]!.frame, frame, lighting)
           belt.place(offset, sun, body.mu, time, session.settings.preset, height)
         }
         const distance = offset.length()
+        if (visit) {
+          entry.approach = visit.match(session, body, frame, distance)
+          if (entry.detail?.owner && !entry.approach) evict(entry)
+        }
         const pixels =
           distance <= body.radius
             ? Infinity
@@ -306,7 +454,7 @@ export function createViewport(
           body.rings?.[1] ?? 0,
           body.radius * (body.kind === 'star' ? 2 : 1) + (body.atmosphere?.top ?? 0),
         )
-        const behind = forward.dot(offset) < -extent
+        const behind = !entry.approach && forward.dot(offset) < -extent
         // I105 waits for this factory call before issuing another draw,
         // even with a tiny initial drawing buffer.
         const opening =
@@ -316,8 +464,42 @@ export function createViewport(
           distance < 2 * body.radius
         let blend = 1 - smooth(3, 10, pixels)
         if (!entry.detail && pixels <= 4) blend = 1
+        if (entry.approach) blend = 0
+        entry.behind = behind
+        entry.blend = blend
+        entry.pixels = pixels
         if ((!behind && blend < 1) || opening) {
           entry.hiddenSince = -1
+        } else {
+          if (entry.hiddenSince < 0) {
+            entry.hiddenSince = now
+            // This holder is now evictable. A previous capacity refusal
+            // should not wait out its timer before trying the new space.
+            if (entry.detail || entry.next) resetRetries()
+          }
+          entry.delay = entry.retryAt = 0
+          if (entry.detail) entry.detail.visual.root.visible = false
+          const small = session.settings.preset === 'low' || session.settings.preset === 'medium'
+          if (
+            (entry.detail || entry.next) &&
+            (now - entry.hiddenSince >= retentionMs || (small && entry.detail?.compact === false))
+          )
+            evict(entry)
+          else if (entry.next && small && !entry.next.compact) {
+            retire(entry.next)
+            delete entry.next
+            resetRetries()
+          }
+        }
+      }
+      for (let i = 0; i < sources.length; i++) {
+        const { body, frame } = sources[i]!
+        const entry = entries[i]!
+        const { behind, pixels } = entry
+        let blend = entry.blend
+        offset.copy(entry.offset)
+        const distance = offset.length()
+        if (entry.hiddenSince < 0) {
           prepare(entry, body, session.settings, pixels)
           if (!entry.detail) {
             if (distance - body.radius <= camera.near) {
@@ -335,22 +517,9 @@ export function createViewport(
             }
             blend = 1
           }
-        } else {
-          if (entry.hiddenSince < 0) entry.hiddenSince = now
-          const downgrade =
-            session.settings.preset === 'low' || session.settings.preset === 'medium'
-          const expired = now - entry.hiddenSince >= retentionMs
-          if (entry.next && (expired || downgrade)) {
-            retire(entry.next)
-            delete entry.next
-          }
-          if (entry.detail && (expired || (downgrade && !entry.detail.compact))) {
-            retire(entry.detail)
-            delete entry.detail
-            evictions++
-          }
         }
-        if (entry.detail) entry.detail.visual.root.visible = !behind && blend < 1
+        if (entry.detail && !entry.detail.owner)
+          entry.detail.visual.root.visible = !behind && blend < 1
         if (behind) {
           if (entry.point) entry.point.mesh.visible = false
           continue
@@ -370,6 +539,18 @@ export function createViewport(
         }
         if (entry.point) entry.point.mesh.visible = blend > 0
         if (blend < 1 && entry.detail) {
+          details++
+          if (
+            visit &&
+            !entry.detail.preview &&
+            entry.approach &&
+            !entry.detail.loading &&
+            visit.attach(entry.detail.visual, admitSurface)
+          ) {
+            entry.detail.owner = visit
+            visit.prepare(eye, frame, sources[0]!.frame, time, height)
+            continue
+          }
           const { root } = entry.detail.visual
           root.position.copy(offset)
           bodyRotation(body, time, spin)
@@ -377,24 +558,39 @@ export function createViewport(
           inverse.copy(root.quaternion).invert()
           local.copy(offset).negate().applyQuaternion(inverse)
           entry.detail.visual.update(local, sun.applyQuaternion(inverse), time)
-          details++
         }
       }
       if (surface.visible) surfaceFallbackFrames++
       let overlap = 0
+      let buffers
       earthDetail = 'none'
       for (const entry of entries) {
-        if (entry.id !== 'earth' || !entry.detail) continue
-        earthDetail = entry.detail.compact ? 'compact' : 'full'
-        if (entry.next) overlap = earthMaps(true) + earthMaps(false)
+        if (entry.id !== 'earth') continue
+        buffers = entry.next?.buffers
+        if (!entry.detail) continue
+        earthDetail = entry.detail.preview ? 'preview' : entry.detail.compact ? 'compact' : 'full'
+        if (entry.next)
+          overlap = stream ? stream.resident + stream.reserved : earthMaps(true) + earthMaps(false)
       }
-      budget.finish(overlap)
+      return budget.finish(overlap, tick, buffers, visit?.update)
     } finally {
+      visit?.end()
       origin.parent = null
     }
   }
   return {
     update,
+    retainsPreview() {
+      return entries.some((e) => e.detail?.preview)
+    },
+    ready(primary: string) {
+      if (visit && !visit.stats().surfaceReady) return false
+      if (primary !== 'earth') return true
+      return entries.find((e) => e.id === 'earth')?.detail?.visual.stats().status === 'ready'
+    },
+    submitted() {
+      visit?.submitted()
+    },
     resize(height: number) {
       budget.resize(Math.round(height * camera.aspect), height)
       sky?.resize(camera, height)
@@ -410,8 +606,13 @@ export function createViewport(
       surfaceFallbackFrames,
       retryingDetails: entries.filter((entry) => entry.retryAt > now).length,
       earthDetail,
+      ...(stream && {
+        earthStatus:
+          entries.find((entry) => entry.id === 'earth')?.detail?.visual.stats().status ?? 'none',
+      }),
       retainedDetails: entries.filter((entry) => entry.detail).length,
       ...budget.stats(),
+      ...visit?.stats(),
       ...vehicle.stats(),
       cockpit: false,
       cockpitGeometryBytes: 0,
@@ -437,6 +638,7 @@ export function createViewport(
       points = details = 0
       earthDetail = 'none'
       while (entries.length) release(entries.pop()!)
+      visit?.dispose()
       budget.dispose()
     },
   }

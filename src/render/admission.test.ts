@@ -14,6 +14,8 @@ import {
   Quaternion,
   RenderTarget,
   Scene,
+  SphereGeometry,
+  type WebGPURenderer,
   Vector3,
 } from 'three/webgpu'
 import { createResidency, limits } from '../core/runtime/residency'
@@ -414,3 +416,117 @@ test.each([30, 60, 120])(
     view.dispose()
   },
 )
+
+test.each([true, false])(
+  'evicts hidden detail on the first pressured draw (holder first %s)',
+  (first) => {
+    const { session, pose } = sample(400000)
+    const [sun, earth, plate] = session.flight.sources
+    const low = { ...session, settings: { ...session.settings, preset: 'low' as const } }
+    const view = createViewport(new Scene(), new PerspectiveCamera(), () => {
+      // Invisible reservations exceed Low only in combination.
+      const map = new DataTexture(null, 4096, 3072)
+      const mesh = new Mesh(new BufferGeometry(), new MeshBasicNodeMaterial({ map }))
+      mesh.visible = false
+      return {
+        root: new Group().add(mesh),
+        stats: () => ({}),
+        update() {},
+        dispose() {
+          map.dispose()
+          mesh.material.dispose()
+          mesh.geometry.dispose()
+        },
+      }
+    })
+    const a = { ...earth!, body: { ...earth!.body, id: 'a' } }
+    const b = { ...plate!, body: { ...plate!.body, id: 'b' } }
+    function draw(visible: string, ms: number) {
+      const pair = (first ? [a, b] : [b, a]).map((source) => ({
+        ...source,
+        frame: {
+          ...source.frame,
+          parent: pose.frame,
+          position: new Vector3(
+            0,
+            0,
+            source.body.radius * (visible.includes(source.body.id) ? -3 : 3),
+          )
+            .applyQuaternion(pose.attitude)
+            .add(pose.position),
+        },
+      }))
+      view.update(
+        { ...low, flight: { ...low.flight, sources: [sun!, ...pair] } },
+        pose,
+        540,
+        540,
+        0,
+        ms,
+      )
+    }
+    draw('a', 0)
+    draw('b', 1)
+    expect(view.stats()).toMatchObject({
+      details: 1,
+      evictions: 1,
+      retryingDetails: 0,
+      admissionDenials: 0,
+    })
+    draw('a', 2)
+    expect(view.stats()).toMatchObject({ details: 1, evictions: 2 })
+    draw('ab', 3)
+    expect(view.stats().retryingDetails).toBe(1)
+    draw('b', 4)
+    expect(view.stats()).toMatchObject({ details: 1, evictions: 3, retryingDetails: 0 })
+    view.dispose()
+  },
+)
+
+test('stages an already-ready Low sphere without a permanent upload refusal', () => {
+  const { session, pose } = sample(400000)
+  const low = { ...session, settings: { ...session.settings, preset: 'low' as const } }
+  const writes: number[] = []
+  const gpu = {
+    _attributes: {
+      update(buffer: BufferAttribute) {
+        writes.push(buffer.array.byteLength)
+      },
+    },
+  }
+  const view = createViewport(
+    new Scene(),
+    new PerspectiveCamera(),
+    () => {
+      const geometry = new SphereGeometry(1, 256, 128)
+      return {
+        root: new Mesh(geometry),
+        stats: () => ({ status: 'ready' }),
+        update() {},
+        dispose() {
+          geometry.dispose()
+        },
+      }
+    },
+    undefined,
+    undefined,
+    gpu as unknown as WebGPURenderer,
+  )
+  view.update({ ...low, flight: { ...low.flight, sources: [] } }, pose, 540)
+  for (let i = 0; i < 5; i++) {
+    view.update(
+      { ...low, flight: { ...low.flight, sources: low.flight.sources.slice(0, 2) } },
+      pose,
+      540,
+    )
+    expect(view.stats().frameUploadBytes).toBeLessThanOrEqual(1048576)
+  }
+  expect(writes).toHaveLength(4)
+  expect(writes.reduce((a, b) => a + b, 0)).toBeGreaterThan(1048576)
+  expect(view.stats()).toMatchObject({
+    earthDetail: 'compact',
+    admissionDenials: 0,
+    uploadMisses: 0,
+  })
+  view.dispose()
+})

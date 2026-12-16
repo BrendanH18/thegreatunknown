@@ -13,7 +13,7 @@ import {
   Vector3,
 } from 'three/webgpu'
 import type { Body, Random, Star, Vec3 } from '../core/contracts'
-import { skyMaterials } from '../../shaders/render/sky'
+import { pointFluxLimit, pointGain, skyMaterials } from '../../shaders/render/sky'
 
 const pc = 3.085677581491367e16
 const invKpc = 1 / (1000 * pc)
@@ -64,9 +64,31 @@ function band(nm: number, kelvin: number) {
   return Math.expm1(t / 6600) / Math.expm1(t / kelvin)
 }
 
+function validBatch(batch: readonly Star[]) {
+  if (!Array.isArray(batch) || batch.length > capacity) return false
+  // Include holes. Bound extreme but finite inputs before conversion to f32.
+  for (let i = 0; i < batch.length; i++) {
+    const star: Star | undefined = batch[i]
+    const p = star?.position
+    if (
+      !p ||
+      !Number.isFinite(star.temperature) ||
+      star.temperature <= 0 ||
+      !Number.isFinite(star.absoluteMagnitude) ||
+      Math.abs(star.absoluteMagnitude) > 100 ||
+      !Number.isFinite(p.x) ||
+      !Number.isFinite(p.y) ||
+      !Number.isFinite(p.z) ||
+      Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) >= 1e30
+    )
+      return false
+  }
+  return true
+}
+
 export function createSky(scene: Scene, random: Random) {
   const dust = dustVolume(random)
-  const { field, points, eye, exposure, focal, pixel } = skyMaterials(axes, dust)
+  const { field, points, eye, exposure, focal, pixel, travel } = skyMaterials(axes, dust)
   const sky = new Mesh(new PlaneGeometry(2, 2), field)
   const geometry = new InstancedBufferGeometry()
   const quad = new PlaneGeometry(2, 2)
@@ -96,7 +118,10 @@ export function createSky(scene: Scene, random: Random) {
   scene.add(sky, stars)
   let count = 0
   let disposed = false
-  const previous = new Vector3()
+  const anchor = new Vector3()
+  let nearest = Infinity
+  let rayError = 0
+  let rejected = 0
   let changed = false
   let firstField = true
   let firstStars = true
@@ -106,10 +131,14 @@ export function createSky(scene: Scene, random: Random) {
    * Copy all inputs. Positions are Sol-relative J2000 ecliptic metres. */
   function setStars(batch: readonly Star[]) {
     if (disposed) return
-    if (batch.length > capacity) throw new RangeError('Sky batch exceeds 16384 stars')
+    // Validate the entire publication before touching either buffer. A failed
+    // replacement leaves the previous double precision sources usable.
+    if (!validBatch(batch)) {
+      rejected++
+      throw new RangeError('Invalid sky publication or more than 16384 stars')
+    }
     count = 0
     for (const { position, temperature, absoluteMagnitude } of batch) {
-      if (temperature <= 0) continue
       const k = Math.max(1500, Math.min(50000, temperature))
       const r = band(610, k),
         g = band(550, k),
@@ -159,8 +188,30 @@ export function createSky(scene: Scene, random: Random) {
     geometry.instanceCount = count
     sky.visible = true
     stars.visible = count > 0
-    if (!count || (!changed && previous.equals(observer))) return
-    previous.copy(observer)
+    rayError = 0
+    if (!count) return
+    // Translate all anchored rays with one uniform. For displacement D and
+    // minimum range R, float subtraction error relative to the new range
+    // is bounded by 4u (R+D)/(R-D), u=2^-24. Perspective magnifies angular
+    // error by at most f sec²(theta) at the corner. Reserve another factor
+    // of two for the perturbed ray. Re-anchor before cancellation or 0.01 px.
+    const delta = travel.value.subVectors(observer, anchor)
+    const d = delta.length()
+    if (!changed && !d) return
+    if (!changed && d < nearest / 32) {
+      const f = focal.value
+      const slope = (height * 0.5) / f
+      const scale = f * (1 + (1 + camera.aspect ** 2) * slope ** 2)
+      const error = scale * 2 ** -21 * ((nearest + d) / (nearest - d))
+      if (error <= 0.01) {
+        rayError = error
+        delta.multiplyScalar(invKpc)
+        return
+      }
+    }
+    delta.setScalar(0)
+    anchor.copy(observer)
+    nearest = Infinity
     // Never subtract galactic coordinates in float32. Only relative kpc vectors
     // and flux relative to a mag 0 star cross the rendering boundary.
     for (let i = 0; i < count; i++) {
@@ -169,9 +220,18 @@ export function createSky(scene: Scene, random: Random) {
       const y = sources[j + 1]! - observer.y
       const z = sources[j + 2]! - observer.z
       const square = x * x + y * y + z * z
+      nearest = Math.min(nearest, square)
       if (square === 0) rays.setXYZW(i, 0, 0, 1, 0)
-      else rays.setXYZW(i, x * invKpc, y * invKpc, z * invKpc, sources[j + 3]! / square)
+      else
+        rays.setXYZW(
+          i,
+          x * invKpc,
+          y * invKpc,
+          z * invKpc,
+          Math.min(1e24, sources[j + 3]! / square),
+        )
     }
+    nearest = Math.sqrt(nearest)
     if (changed) light.needsUpdate = true
     rays.needsUpdate = true
     upload += firstStars
@@ -187,6 +247,10 @@ export function createSky(scene: Scene, random: Random) {
     hide,
     stats: () => ({
       skyStars: count,
+      skyRejectedBatches: rejected,
+      skyPointGain: pointGain,
+      skyPointFluxLimit: pointFluxLimit,
+      skyTranslationErrorPx: rayError,
       skyDraws: Number(sky.visible) + Number(stars.visible),
       skyExposure: exposure.value,
       skyBufferBytes: disposed ? 0 : starBytes + fieldBytes,

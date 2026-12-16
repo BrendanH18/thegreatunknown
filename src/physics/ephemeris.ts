@@ -10,6 +10,7 @@ import type {
   Vec3,
 } from '../core/contracts'
 import { propagate } from './conics'
+import { createWeakField } from './compact'
 
 function positive(value: number): boolean {
   return Number.isFinite(value) && value > 0
@@ -57,12 +58,26 @@ interface Track {
  * Returned frames and their vectors are borrowed and updated in place.
  */
 export function createEphemeris(system: StarSystem): Ephemeris {
+  const tree = buildTree(system, false)
+  tree.sample(0)
+  return tree
+}
+
+// Private C1104 trial. Never expose the generic tree without its flight limits.
+export function createCompactEphemeris(system: StarSystem) {
+  const tree = buildTree(system, true)
+  const field = createWeakField(tree.sources)
+  tree.sample(0)
+  return { ...tree, field }
+}
+
+function buildTree(system: StarSystem, compact: boolean): Ephemeris {
   const { star, bodies, belt } = system
   const root = bodies[0]
   if (
     !root ||
     root.id !== star.id ||
-    root.kind !== 'star' ||
+    (!compact && root.kind !== 'star') ||
     root.parentId !== null ||
     root.orbit !== null ||
     root.mass !== star.mass ||
@@ -143,8 +158,6 @@ export function createEphemeris(system: StarSystem): Ephemeris {
     }
   }
 
-  // Also validates all remaining elements and combined GM through propagate.
-  sample(0)
   return { sources, frame, sample }
 }
 

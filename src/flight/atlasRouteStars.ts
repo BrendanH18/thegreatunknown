@@ -1,0 +1,48 @@
+import type { JobPool, Journal, Random, Star } from '../core/contracts'
+import { createVoyage } from '../universe'
+import { createAtlasCells } from '../universe/atlasCells'
+
+// Fill a sparse survey beyond the catalogue in six directions. Each cell
+// is a 10 ly cube, at signed distances 100–130 ly from Sol on one axis.
+// This preview does not present the whole disk as a complete star list.
+export async function survey(
+  { mode, seed }: Journal,
+  random: Random,
+  jobs: JobPool,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted()
+  const voyage = await createVoyage(mode, seed, random, jobs, signal)
+  try {
+    const stars: Star[] = [...(await voyage.catalogue(signal))]
+    const observed = stars.length
+    for (let i = 10; i < 13; i++) {
+      signal.throwIfAborted()
+      const far = -1 - i
+      const cells = await Promise.all([
+        voyage.cell(i, 0, 0),
+        voyage.cell(0, i, 0),
+        voyage.cell(0, 0, i),
+        voyage.cell(far, 0, 0),
+        voyage.cell(0, far, 0),
+        voyage.cell(0, 0, far),
+      ])
+      for (const rows of cells) stars.push(...rows)
+    }
+    signal.throwIfAborted()
+    const extra = mode === 'unknown' && !stars.some((star) => star.id === voyage.home.id)
+    const modelled = stars.length - observed
+    if (extra) stars.push(voyage.home)
+    return {
+      voyage,
+      open: (current: string, visited: readonly string[]) =>
+        createAtlasCells(voyage, current, visited),
+      stars,
+      description:
+        observed + ' local · ' + modelled + ' modelled in 18 cells' + (extra ? ' · plus home' : ''),
+    }
+  } catch (error) {
+    voyage.dispose()
+    throw error
+  }
+}

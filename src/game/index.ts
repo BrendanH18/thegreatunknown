@@ -1,21 +1,37 @@
 import { relativeState } from '../core'
 import type { Flight, Journal, Mode, Outcome, Progression } from '../core/contracts'
 import { complete, instruction, milestone } from './guide'
+import { eventFull, primaryFits, remainingEvents, trackCapacity } from './journalCapacity'
+import { fuelLabel, quoteJump as driveQuote } from './jump'
 import {
   dataAward,
   items,
+  journalLimit,
   nameKey,
   price,
   validateJournal,
   validId,
   validName,
-  validStar,
 } from './validation'
 
+export { createFlightArchive, createVerifiedArchive } from './archive'
+export { indexRecords } from './codex'
+export { createEventLog } from './eventLog'
+export { indexHistory } from './fieldGuide'
+export { advanceHistory, readHistory } from './history'
+export { loadRecords } from './records'
 export { createSaveStore } from './storage'
 
 const accept = (message: string): Outcome => ({ accepted: true, message })
 const reject = (message: string): Outcome => ({ accepted: false, message })
+
+export const quoteJump: typeof driveQuote = (star, journal, flight) => {
+  const quote = driveQuote(star, journal, flight)
+  // Even a return to a known star must append an arrival.
+  return quote.blocked === null && !remainingEvents(journal)
+    ? { ...quote, blocked: eventFull }
+    : quote
+}
 
 export function createProgression(mode: Mode, seed: number, saved?: Journal): Progression {
   const level = mode === 'sandbox' ? 3 : 0
@@ -39,15 +55,40 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
   let goal = milestone(j)
   j.objective = goal
   const visited = new Set(j.visited)
+  const budget = trackCapacity(j, saved)
   const offset = { position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 } }
   let scanning: string | null = null
   let progress = 0
   let disposed = false
 
-  function visit(id: string) {
-    if (visited.has(id) || !validId(id)) return
+  function addVisit(id: string) {
     visited.add(id)
     j.visited = [...visited]
+  }
+
+  function primary(f: Flight) {
+    const id = f.primary.body.id
+    const first = !visited.has(id)
+    if (!first && !f.ship.landed && !budget.omittedLanding) return
+    const fits = primaryFits(visited, id, f.ship.landed, budget.remaining)
+    budget.omittedLanding = f.ship.landed && !fits ? id : null
+    if (!first || !fits || !validId(id)) return
+    budget.remaining--
+    addVisit(id)
+  }
+
+  function journalProblem() {
+    if (!budget.remaining) return eventFull
+    if (visited.size === journalLimit) return 'Visit journal full'
+    if (budget.omittedLanding) return eventFull
+    return j.discoveries.length === journalLimit ? 'Discovery journal full' : ''
+  }
+
+  function scanProblem(f: Flight) {
+    if (j.discoveries.length === journalLimit) return 'Discovery journal full'
+    const first = !visited.has(f.primary.body.id) && visited.size < journalLimit
+    const landing = f.ship.landed && !budget.settled
+    return budget.remaining <= Number(first) + Number(landing) ? eventFull : ''
   }
 
   function cancel() {
@@ -68,10 +109,15 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
 
   function discover(f: Flight) {
     const b = f.target!.body
-    const used = (name: string) => j.discoveries.some((d) => nameKey(d.name) === nameKey(name))
+    // Generated systems reuse "World 1", etc. Even the entire fallback
+    // sequence can already belong to player aliases. Scan the ledger once.
+    const used = new Set<string>()
+    for (const d of j.discoveries) used.add(nameKey(d.name))
     let name = b.name.normalize('NFC')
-    for (let n = j.discoveries.length + 1; !validName(name) || used(name); n++) name = 'World ' + n
+    for (let n = j.discoveries.length + 1; !validName(name) || used.has(nameKey(name)); n++)
+      name = 'World ' + n
     const award = dataAward(b.id)
+    budget.remaining--
     j.discoveries = [...j.discoveries, { bodyId: b.id, time: f.time, name, first: true }]
     j.data += award
     cancel()
@@ -83,8 +129,15 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
     if (goal === complete) return
     if (changed) goal = milestone(j)
     const hint = mode === 'sol' ? instruction(goal, f, scanning !== null, scanRange()) : goal
+    if (hint === complete) {
+      if (!budget.remaining) {
+        j.objective = eventFull
+        return
+      }
+      budget.remaining--
+      goal = complete
+    }
     if (j.objective !== hint) j.objective = hint
-    if (hint === complete) goal = complete
   }
 
   return {
@@ -102,7 +155,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
         return
       }
       if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError('Invalid elapsed seconds')
-      visit(f.primary.body.id)
+      primary(f)
       if (j.cooldown > 0) {
         j.cooldown -= seconds
         if (j.cooldown < 1e-10) j.cooldown = 0
@@ -111,7 +164,13 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
         if (mode === 'sol') guide(f)
         return
       }
-      if (scanning !== f.target?.body.id || !Number.isFinite(f.time) || !near(f, scanRange())) {
+      // A frame switch or another event can consume the last row mid-scan.
+      if (
+        scanning !== f.target?.body.id ||
+        !Number.isFinite(f.time) ||
+        !near(f, scanRange()) ||
+        scanProblem(f)
+      ) {
         cancel()
         return guide(f)
       }
@@ -141,6 +200,8 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
           const known = j.discoveries.find((d) => d.bodyId === body.id)
           if (action.type === 'scan') {
             if (known) return reject(`${known.name} · ${body.composition} · already surveyed`)
+            const problem = scanProblem(f)
+            if (problem) return reject(problem)
             if (!near(f, scanRange()))
               return reject(`Approach within ${scanRange() / 1000} km of ${body.name}`)
             scanning = body.id
@@ -149,6 +210,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
           }
           if (scanning || !known) return reject(`Finish scanning ${body.name} first`)
           if (j.sampled.includes(body.id)) return reject(`${known.name} already sampled`)
+          if (j.sampled.length === journalLimit) return reject('Sample journal full')
           if (!near(f, 500_000)) return reject(`Approach within 500 km of ${known.name}`)
           j.sampled = [...j.sampled, body.id]
           j.resources += 2
@@ -181,36 +243,16 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
           return accept(`${item} level ${n} · spent ${cost}`)
         }
         case 'jump': {
-          const drive = j.upgrades.jump
-          if (!drive) return reject('Unlock the jump drive first')
-          if (j.cooldown) return reject(`Drive cooling · ${Math.ceil(j.cooldown)} s`)
-          const { ship, controls } = f
-          if (!validStar(action.star) || f.sources.some((s) => s.body.id === action.star.id))
-            return reject('Choose a different star')
-          if (
-            f.paused ||
-            ship.landed ||
-            f.density !== 0 ||
-            !Number.isFinite(f.time) ||
-            !Number.isFinite(f.altitude) ||
-            f.altitude <= 0 ||
-            !(ship.integrity > 0 && ship.integrity <= 1) ||
-            !(ship.heat >= 0 && ship.heat < 1) ||
-            Object.values(controls).some((axis) => axis !== 0) ||
-            f.warp !== 1 ||
-            f.rails
-          )
-            return reject('Coast at 1× in open space with a flightworthy ship')
-          const fuelKg = 500 / drive
-          if (!Number.isFinite(ship.fuel) || ship.fuel < fuelKg)
-            return reject(`Need ${fuelKg} kg of fuel`)
+          const { blocked, fuelKg, afterJumpSeconds } = quoteJump(action.star, j, f)
+          if (blocked !== null) return reject(blocked)
           cancel()
           j.objective = goal
-          j.cooldown = 60 / drive
-          visit(action.star.id)
+          j.cooldown = afterJumpSeconds
+          budget.remaining--
+          if (!visited.has(action.star.id)) addVisit(action.star.id)
           return {
             accepted: true,
-            message: `Jump to ${action.star.name} · ${fuelKg} kg`,
+            message: `Jump to ${action.star.name} · ${fuelLabel(fuelKg)}`,
             jump: { fuelKg, cooldownSeconds: j.cooldown },
           }
         }
@@ -224,6 +266,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
       progress,
       cooldown: j.cooldown,
       discoveries: j.discoveries.length,
+      journalProblem: journalProblem(),
     }),
     dispose() {
       disposed = true

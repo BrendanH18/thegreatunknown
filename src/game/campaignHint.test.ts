@@ -1,0 +1,316 @@
+import { expect, it, vi } from 'vitest'
+import type { Destination, Flight, Journal, Session } from '../core/contracts'
+import { telemetry, zeroControls } from '../flight/telemetry'
+import { createEphemeris } from '../physics'
+import { createShip } from '../ship'
+import { solarSystem } from '../universe'
+import { campaignHint } from './campaignHint'
+import { createProgression, quoteJump } from './index'
+import { journalLimit } from './validation'
+
+const system = solarSystem()
+const home = system.star
+const signals = { home, scanning: false, journalProblem: '' }
+function earth(altitude = 400_000) {
+  const tree = createEphemeris(system)
+  const b = tree.sources.find((s) => s.body.id === 'earth')!.body
+  const x = b.radius + altitude
+  const ship = createShip(b.id, {
+    position: { x, y: 0, z: 0 },
+    velocity: { x: 0, y: Math.sqrt(b.mu / x), z: 0 },
+  })
+  const nav = {
+    controls: zeroControls(),
+    target: 'earth',
+    warp: 1,
+    paused: false,
+    rails: false,
+    nodes: [],
+    trajectory: null,
+  }
+  return telemetry(tree, nav, ship).read(ship, 100)
+}
+
+function read(journal: Journal, flight = earth()) {
+  return { journal, flight, panel: 'flight' as const, scanProgress: 0 }
+}
+
+function funded() {
+  const f = earth()
+  const g = createProgression('sol', 1)
+  g.act({ type: 'scan' }, f)
+  g.advance(f, 4)
+  g.act({ type: 'collect' }, f)
+  return g
+}
+
+function ready() {
+  const g = funded()
+  for (const item of ['scanner', 'jump'] as const)
+    expect(g.act({ type: 'upgrade', item }, earth()).accepted).toBe(true)
+  return g
+}
+
+it('keeps two same-seed histories independent across commands, aliases, cancellations and modes', () => {
+  const first = createProgression('sol', 1),
+    second = createProgression('sol', 1)
+  const f = earth()
+  const next = () =>
+    campaignHint(read(first.journal, f), { ...signals, scanning: Boolean(first.stats().scanning) })
+  const start = next()
+  expect(start).toMatchObject({
+    title: 'Scan Earth',
+    targetId: 'earth',
+    unmet: ['Drive needs 2 more data', 'Drive needs 1 resource'],
+  })
+  first.act({ type: 'scan' }, f)
+  expect(first.scanProgress).toBe(0)
+  expect(next()?.title).toBe('Monitor the scan')
+  first.advance(f, 2)
+  expect(
+    campaignHint({ ...read(first.journal, f), scanProgress: first.scanProgress }, signals)?.title,
+  ).toBe('Monitor the scan')
+  first.act({ type: 'scan' }, f)
+  expect(next()).toEqual(start)
+  first.act({ type: 'scan' }, f)
+  first.advance(f, 4)
+  first.act({ type: 'rename', id: 'earth', name: 'Blue' }, f)
+  expect(next()?.reason).toContain('Blue')
+  expect(next()?.unmet).toEqual(['Drive needs 1 resource'])
+  first.act({ type: 'collect' }, f)
+  expect(next()).toMatchObject({
+    title: 'Review Jump drive 1',
+    reason: expect.stringContaining('2 data + 1 resource'),
+    unmet: [],
+  })
+  for (const mode of ['sandbox', 'unknown'] as const)
+    expect(campaignHint(read(createProgression(mode, 1).journal, f), signals)).toBeNull()
+  expect(campaignHint(read(second.journal, f), signals)).toEqual(start)
+  expect(second.journal.data).toBe(0)
+  expect(first.journal.data).toBe(4)
+})
+
+it.each([0, 1, 2, 3])(
+  'matches the actual scanner limit at level %i, and independent 500 km dust limit',
+  (level) => {
+    // Reach each level with distinct genuine surveys, no inventory edits.
+    const g = createProgression('sol', 1)
+    const f = earth()
+    for (let n = 0; n < level; n++) {
+      const name = 'survey' + n
+      const target = {
+        ...f.primary,
+        body: { ...f.primary.body, id: name, name },
+        frame: { ...f.primary.frame, id: name },
+      }
+      const sample = { ...f, target, sources: [...f.sources, target] }
+      g.act({ type: 'scan' }, sample)
+      g.advance(sample, 4)
+      expect(g.act({ type: 'upgrade', item: 'scanner' }, sample).accepted).toBe(true)
+    }
+    for (const extra of [1, 0]) {
+      const at = earth(1_000_000 * (level + 1) + extra)
+      const h = campaignHint(read(g.journal, at), signals)!
+      expect(h.title === 'Scan Earth').toBe(extra === 0)
+      expect(g.act({ type: 'scan' }, at).accepted).toBe(extra === 0)
+      if (!extra) g.advance(at, 4)
+    }
+    for (const extra of [1, 0]) {
+      const at = earth(500_000 + extra)
+      expect(campaignHint(read(g.journal, at), signals)?.title === 'Collect orbital dust').toBe(
+        extra === 0,
+      )
+      expect(g.act({ type: 'collect' }, at).accepted).toBe(extra === 0)
+    }
+  },
+)
+
+it('checks real frame distances, target membership, disconnected frames and invalid IDs', () => {
+  const j = createProgression('sol', 1).journal
+  const f = earth()
+  const moon = f.sources.find((s) => s.body.id === 'moon')!
+  for (const target of [
+    null,
+    moon,
+    earth().primary,
+    { ...moon, body: { ...moon.body, radius: 0 } },
+    { ...moon, body: { ...moon.body, id: 'galaxy' }, frame: { ...moon.frame, id: 'galaxy' } },
+    { ...moon, frame: { ...moon.frame, parent: null } },
+  ]) {
+    const sources = target ? [...f.sources, target] : f.sources
+    expect(campaignHint(read(j, { ...f, target, sources }), signals)).toMatchObject({
+      title: 'Select Earth',
+      targetId: 'earth',
+    })
+  }
+  const g = funded()
+  g.act({ type: 'upgrade', item: 'shield' }, f)
+  const h = campaignHint(read(g.journal, f), signals)
+  expect(h).toMatchObject({
+    title: 'Check range to Moon',
+    unmet: ['Drive needs 1 resource', 'Within 1000 km of Moon'],
+  })
+  expect(
+    campaignHint(read(g.journal, { ...f, ship: { ...f.ship, fuel: 0 } }), signals)?.targetId,
+  ).toBeUndefined()
+})
+
+it('distinguishes held decisions, loss, guidance, alignment, plans and actual fare', () => {
+  const s = read(ready().journal)
+  const f = s.flight,
+    ship = f.ship
+  const next = (flight: Flight) => campaignHint({ ...s, flight }, signals)!
+  for (const panel of ['menu', 'galaxy', 'upgrades', 'orbit'] as const)
+    expect(campaignHint({ ...s, panel }, signals)?.title).toBe('Review flight when ready')
+  expect(next({ ...f, paused: true }).title).toBe('Review flight when ready')
+  const planner: NonNullable<Session['planner']> = {
+    state: 'computing',
+    reason: '',
+    impulses: 0,
+    guidance: null,
+  }
+  expect(campaignHint({ ...s, planner }, signals)?.title).toBe('Review flight when ready')
+  for (const phase of ['waiting', 'aligning', 'burning'] as const) {
+    const guidance = {
+      phase,
+      requested: 0,
+      ignition: 0,
+      duration: 0,
+      mainKg: 0,
+      error: 0,
+      axial: 0,
+      pointing: 0,
+      spin: 0,
+    }
+    expect(
+      campaignHint({ ...s, planner: { ...planner, state: 'ready', guidance } }, signals)?.title,
+    ).toBe('Monitor burn guidance')
+  }
+  expect(next({ ...f, ship: { ...ship, hold: 'pilot' } }).title).toBe('Monitor burn guidance')
+  for (const fault of [{ landed: true }, { integrity: 0 }, { heat: 1 }, { frameId: 'moon' }])
+    expect(next({ ...f, ship: { ...ship, ...fault } }).title).toBe('Check ship status')
+  expect(next({ ...f, density: 1 }).title).toBe('Check ship status')
+  for (const change of [{ warp: 100 }, { rails: true }, { controls: { ...f.controls, yaw: 0.1 } }])
+    expect(next({ ...f, ...change }).title).toBe('Check the coast')
+  expect(
+    next({ ...f, nodes: [{ time: 400, prograde: 24, radial: 0, normal: 0 }] }).reason,
+  ).toContain('clears the plan')
+  expect(next({ ...f, ship: { ...ship, fuel: 499.999 } }).title).toBe('Check fuel reserves')
+  expect(next({ ...f, ship: { ...ship, fuel: 500, hold: 'damp' } }).title).toBe('Browse stars')
+})
+
+it('never publishes a stale selection as a target or quotes observation-only stars as available', () => {
+  const s = read(ready().journal)
+  const star = { ...home, id: 'hyg/987', name: 'Obsolete' }
+  const destination: Destination = {
+    star,
+    label: 'hidden',
+    available: true,
+    estimates: undefined,
+    startId: 'secret',
+  }
+  expect(quoteJump(star, s.journal, s.flight).blocked).toBeNull()
+  for (const selected of [
+    destination,
+    { ...destination, available: false },
+    { ...destination, star: home },
+  ]) {
+    const result = campaignHint(s, { ...signals, destination: selected })
+    expect(result?.title).toBe(
+      selected === destination ? 'Recheck the jump quote' : 'Recheck the star map',
+    )
+    expect(result?.targetId).toBeUndefined()
+    expect(JSON.stringify(result)).not.toMatch(/987|Obsolete|hidden|secret/)
+  }
+})
+
+it('ends claims at journal ceilings and keeps exhausted local samples exhausted', () => {
+  const s = read(funded().journal)
+  for (const journalProblem of [
+    'Voyage event log full',
+    'Visit journal full',
+    'Discovery journal full',
+    'Visit log unavailable',
+  ]) {
+    expect(campaignHint(s, { ...signals, journalProblem })).toEqual({
+      title: 'Check the journal',
+      reason: 'Further progress may be limited.',
+      unmet: [journalProblem],
+    })
+  }
+  for (const key of ['visited', 'discoveries', 'sampled'] as const)
+    expect(
+      campaignHint({ ...s, journal: { ...s.journal, [key]: new Array(journalLimit) } }, signals)
+        ?.title,
+    ).toBe('Check the journal')
+  const sampled = system.bodies
+    .filter((b) => b.id !== 'moon')
+    .slice(0, 12)
+    .map((b) => b.id)
+  const max = createProgression('sol', 1, {
+    ...s.journal,
+    discoveries: sampled.map((bodyId, time) => ({
+      bodyId,
+      time,
+      first: true,
+      name: 'Body ' + time,
+    })),
+    sampled,
+    data: 0,
+    resources: 0,
+    upgrades: { engine: 3, scanner: 3, shield: 3, jump: 3 },
+  })
+  const result = campaignHint(read(max.journal), signals)
+  expect(result?.title).toBe('Browse stars')
+  expect(result?.reason).toContain('166.67 kg')
+  expect(max.act({ type: 'collect' }, s.flight).accepted).toBe(false)
+  expect(max.act({ type: 'upgrade', item: 'jump' }, s.flight).accepted).toBe(false)
+  const full = createProgression('sol', 1, {
+    ...s.journal,
+    visited: Array.from({ length: journalLimit }, (_, i) => 'body' + i),
+  })
+  expect(full.stats().journalProblem).toBe('Visit journal full')
+  expect(campaignHint(read(full.journal), signals)?.title).toBe('Check the journal')
+})
+
+it('runs on frozen inputs without a clock, storage, worker, draw or catalogue access', () => {
+  function freeze(v: object) {
+    if (Object.isFrozen(v)) return
+    Object.freeze(v)
+    for (const child of Object.values(v)) if (child && typeof child === 'object') freeze(child)
+  }
+  const frames = [
+    read(createProgression('sol', 1).journal),
+    read(funded().journal),
+    read(ready().journal),
+  ]
+  freeze(frames)
+  freeze(signals)
+  const fail = () => {
+    throw Error('unexpected side effect')
+  }
+  const expected = frames.map((s) => campaignHint(s, signals))
+  const start = performance.now()
+  try {
+    vi.spyOn(Date, 'now').mockImplementation(fail)
+    vi.spyOn(performance, 'now').mockImplementation(fail)
+    for (const name of [
+      'indexedDB',
+      'localStorage',
+      'document',
+      'Worker',
+      'requestAnimationFrame',
+      'setTimeout',
+      'fetch',
+    ])
+      vi.stubGlobal(name, new Proxy(fail, { get: fail, construct: fail }))
+    for (let n = 0; n < 10000; n++)
+      for (const [i, s] of frames.entries())
+        if (campaignHint(s, signals)?.title !== expected[i]?.title) throw Error('unstable')
+  } finally {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+  console.log('30000 frozen reads, elapsed ms', performance.now() - start)
+  expect(frames.map((s) => campaignHint(s, signals))).toEqual(expected)
+})

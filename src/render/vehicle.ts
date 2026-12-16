@@ -28,7 +28,10 @@ const sunIntensity = 4.7
 // Display aid for the unlit silhouette, in linear irradiance units.
 const visibilityFloor = 0.048
 
-export function createVehicle(scene: Scene) {
+// Private presentation hook. The original materials stay owned here.
+type Display = (root: Group, body: Mesh, detail: Mesh, frame: Mesh) => () => void
+
+export function createVehicle(scene: Scene, display?: Display) {
   const root = new Group()
   root.name = 'survey craft'
   const key = new DirectionalLight(0xffedcf, sunIntensity)
@@ -77,6 +80,7 @@ export function createVehicle(scene: Scene) {
     jets.add(plume)
   }
   root.add(jets)
+  const detach = display?.(root, body, detail, frame)
   scene.add(root, key, fill)
   const craft = {
     id: 'craft',
@@ -182,6 +186,7 @@ export function createVehicle(scene: Scene) {
       vehicle: root.visible ? (detail.visible ? 'full' : 'distant') : 'hidden',
     }),
     dispose() {
+      detach?.()
       scene.remove(root, key, fill)
       body.geometry.dispose()
       detail.geometry.dispose()

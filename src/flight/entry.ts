@@ -1,0 +1,48 @@
+import type { AirReading, ShieldState, Ship, Stats } from '../core/contracts'
+import { createShield } from '../ship'
+
+function empty(): AirReading {
+  return { bodyId: null, density: 0, speed: 0, pressurePa: 0, dynamicPa: 0, dissipationW: 0 }
+}
+
+// The ship carries the ablator as dry mass. Its 24 kg is already counted
+// in the 6000 kg launch mass. C807 stores the exact temperature separately.
+export function createEntry(ship: Ship, initial?: ShieldState) {
+  const shield = createShield(initial)
+  const check = shield.read()
+  if (
+    ship.dryMass !== 5976 + check.shieldKg ||
+    ship.integrity !== check.integrity ||
+    ship.heat !== check.heat
+  )
+    throw new RangeError('Inconsistent thermal checkpoint')
+  const trial = empty()
+  const accepted = empty()
+  const read = shield.read
+  function commit() {
+    const before = read().shieldKg
+    shield.commit()
+    const state = read()
+    ship.heat = state.heat
+    ship.integrity = state.integrity
+    ship.dryMass = 5976 + state.shieldKg
+    Object.assign(accepted, trial)
+    return state.shieldKg !== before
+  }
+
+  return {
+    trial,
+    read,
+    sample: () => accepted as Readonly<AirReading>,
+    prepare(seconds: number, level: number) {
+      if (trial.bodyId !== null && (seconds > 1 / 60 || seconds === 0)) {
+        throw new RangeError('Invalid atmospheric interval')
+      }
+      return shield.trial(trial, seconds, level)
+    },
+    commit,
+    cancel: shield.cancel,
+    stats: (): Stats => ({ ...accepted, bodyId: accepted.bodyId ?? 'vacuum', ...read() }),
+    dispose: shield.dispose,
+  }
+}

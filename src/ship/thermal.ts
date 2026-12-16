@@ -1,4 +1,4 @@
-// Private M4 prototype. See tasks/w6/thermal/HANDOFF.md for sources and limits.
+// See tasks/w6/thermal/HANDOFF.md for sources and limits.
 // Dec & Braun (2006), eq. 1 in SI. Stefan–Boltzmann from CODATA 2022.
 const earth = 1.74153e-4
 const mars = 1.9027e-4
@@ -70,22 +70,27 @@ function flux({ gas, density, speed, sinkK }: ThermalSample) {
       (gas === 'vacuum' && density === 0))
   ))
     throw new RangeError('Invalid thermal sample')
-  return (gas === 'mars' ? mars : earth) * Math.sqrt(density / radius) * speed ** 3
+  const continuum = (gas === 'mars' ? mars : earth) * Math.sqrt(density / radius) * speed ** 3
+  // In rarefied gas the patch cannot absorb more than the incident kinetic flux.
+  return Math.min(continuum, 0.5 * density * speed ** 3)
 }
 
-/** One per ship. Copy the three state fields for persistence. All readings
- * are borrowed until the next accepted step. Never pass a trial duration. */
-export function createThermal(
-  initial: Readonly<ThermalState> = { temperatureK: 300, shieldKg: fullKg, integrity: 1 },
-) {
-  const { temperatureK, shieldKg, integrity } = initial
+function checkState({ temperatureK, shieldKg, integrity }: Readonly<ThermalState>) {
   if (!(
     inRange(temperatureK, shieldKg > 0 ? ablationK : 500_000) &&
     inRange(shieldKg, fullKg) &&
     inRange(integrity, 1)
   ))
     throw new RangeError('Invalid thermal state')
+}
 
+/** One reusable output buffer. Supply a separate committed start when
+ * replaying a trial, otherwise advance the current reading in place. */
+export function createThermal(
+  initial: Readonly<ThermalState> = { temperatureK: 300, shieldKg: fullKg, integrity: 1 },
+) {
+  checkState(initial)
+  const { temperatureK, shieldKg, integrity } = initial
   const reading = {
     temperatureK,
     shieldKg,
@@ -116,15 +121,21 @@ export function createThermal(
   }
   updateWarnings()
 
-  function advance(sample: Readonly<ThermalSample>, seconds: number, level: number) {
+  function advance(
+    sample: Readonly<ThermalSample>,
+    seconds: number,
+    level: number,
+    start: Readonly<ThermalState> = reading,
+  ) {
+    if (start !== reading) checkState(start)
     if (!(inRange(seconds, 86_400) && Number.isInteger(level) && inRange(level, 3)))
       throw new RangeError('Invalid thermal interval or shield level')
     const q = flux(sample)
     const incoming = q + radiation * sample.sinkK ** 4
     const equilibrium = Math.sqrt(Math.sqrt(incoming / radiation))
     const excess = incoming - radiation * ablationK ** 4
-    let t = reading.temperatureK
-    let kg = reading.shieldKg
+    let t = start.temperatureK
+    let kg = start.shieldKg
     let dose = 0
     let left = seconds
     while (left > 0) {
@@ -168,12 +179,12 @@ export function createThermal(
     reading.convectiveWm2 = q
     reading.radiativeWm2 = radiation * (t ** 4 - sample.sinkK ** 4)
     reading.proxy = sample.gas === 'earth-proxy'
-    reading.shieldKgS = seconds > 0 ? (reading.shieldKg - kg) / seconds : 0
-    reading.damage = Math.min(reading.integrity, dose / failureDose)
+    reading.shieldKgS = seconds > 0 ? (start.shieldKg - kg) / seconds : 0
+    reading.damage = Math.min(start.integrity, dose / failureDose)
     reading.damagePerSecond = seconds > 0 ? reading.damage / seconds : 0
     reading.temperatureK = t
     reading.shieldKg = kg
-    reading.integrity -= reading.damage
+    reading.integrity = start.integrity - reading.damage
     updateWarnings()
     return stats()
   }
