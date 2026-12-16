@@ -2,11 +2,17 @@ import { Quaternion, Vector3 } from 'three/webgpu'
 import { bodyRotation, relativeState } from '../core'
 import type { Destination, FlightRecord, Ship, StarSystem } from '../core/contracts'
 import { createEphemeris } from '../physics'
+import { flightGround, flightReliefBound } from '../planet/flightGround'
 import { arrivalTime, circularStart } from './arrival'
 import { translation } from './telemetry'
 
-// The live contact surface is still the mean sphere. Leave space for the
-// maximum relief of the terrain oracle too, even when loading an older save.
+// Live flight, presentation replay and both forecast paths share the same
+// seed and analytic surface. No renderer, terrain worker or mesh is needed.
+export function flightSurface(seed: number) {
+  return { ...flightGround(seed), reliefBound: flightReliefBound }
+}
+
+// Keep the existing open-space save envelope, including on older flights.
 export function checkOrbit(system: StarSystem, ship: Ship, time: number) {
   const tree = createEphemeris(system)
   tree.sample(time)

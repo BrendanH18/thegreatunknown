@@ -19,6 +19,10 @@ import type { TerrainQueue } from '../core/terrainQueue'
 import type { createVehicle } from './vehicle'
 import type { createTerrainView, terrainBudget, TerrainSample } from '../planet/ground/view'
 
+// A fixed visit can own its own vehicle. Game views instead select a pass
+// for the current primary and reuse the flight's queue across approaches.
+export type SurfaceSource = SurfacePass | ((body: Body) => SurfacePass | undefined)
+
 // The root binds one presentation generation and lends two exclusive
 // transfer lanes. A frozen incumbent still owns storage, but writes zero.
 export interface SurfacePass {
@@ -69,10 +73,12 @@ export function createSurfacePass(
   let visits = 0,
     refusals = 0
   let clearance = 0
+  let retryAt = 0
   function release() {
     view?.dispose()
     view = globe = sample = undefined
     reserved = submitted = false
+    retryAt = 0
     lastTime = NaN
   }
 
@@ -121,6 +127,7 @@ export function createSurfacePass(
     try {
       if (!admit()) {
         reason = 'capacity'
+        retryAt = performance.now() + 1000
         refusals++
         return false
       }
@@ -150,7 +157,9 @@ export function createSurfacePass(
   function update(bytes: number) {
     if (!view || !sample) return 0
     sample.allowance = allowance = Math.min(cost.upload, Math.max(0, bytes))
+    const failures = view.stats().failed
     view.update(sample)
+    if (view.stats().failed > failures) retryAt = performance.now() + 1000
     reason = 'visit'
     return view.stats().upload
   }
@@ -226,6 +235,9 @@ export function createSurfacePass(
       reason = 'eye'
       return false
     },
+    get eyeLift() {
+      return camera.near + 1 - clearance
+    },
     prewarm() {
       reason = 'prewarm'
     },
@@ -248,8 +260,16 @@ export function createSurfacePass(
     get incumbent() {
       return incumbent
     },
+    needsDraw() {
+      if (disposed || performance.now() < retryAt) return false
+      const q = queue.stats()
+      if (q.suspended || q.running) return false
+      const s = view?.stats()
+      return reason === 'capacity' || reason === 'pressure' || (!!s && !s.current)
+    },
     refused() {
       reason = 'pressure'
+      retryAt = performance.now() + 1000
       refusals++
     },
     submitted() {

@@ -7,7 +7,15 @@ import type {
   Surface,
   Vec3,
 } from '../core/contracts'
-import { createEncounterReader, inside, owns, snapshot, type Snapshot } from './encounter'
+import {
+  createEncounterReader,
+  inside,
+  owns,
+  snapshot,
+  terrainSpeed,
+  terrainStride,
+  type Snapshot,
+} from './encounter'
 import type { TrialTree } from './compact'
 import { createCompactEphemeris, createEphemeris, switchFrame } from './ephemeris'
 import { coast, createIntegrator, empty, length } from './integration'
@@ -106,6 +114,7 @@ export function createPropagation(
   let primary: Guard,
     rank = 0
   const probe = snapshot()
+  const turnSample = snapshot()
 
   function nearWarning(g: Guard) {
     return g.left.distance <= g.warning * (1 + 8 * Number.EPSILON) + g.left.uncertainty
@@ -198,6 +207,7 @@ export function createPropagation(
       const g = guards[i]!
       const { left, right, air, warning, source } = g
       let hi = end
+      let sample = right
       let hit = event(i, right)
       // Broad phase avoids resolving tiny oscillations of a circular orbit
       // far from any threshold. A stationary point requires radial reversal.
@@ -218,10 +228,27 @@ export function createPropagation(
         if (there !== 'normal') {
           hi = turning
           hit = there
+          sample = Object.assign(turnSample, probe)
+        }
+      }
+      let lo = elapsed
+      const speed = terrainSpeed(source.body, left, right, reach)
+      if (speed) {
+        for (let s = left; ; s = probe) {
+          const t = lo + terrainStride(s, speed)
+          if (!(t > lo && t < hi)) break
+          at(g, t)
+          const candidate = event(i, probe)
+          if (candidate !== 'normal') {
+            hi = t
+            hit = candidate
+            sample = probe
+            break
+          }
+          lo = t
         }
       }
       if (hit === 'normal') continue
-      let lo = elapsed
       // Keep Newton estimates inside the bracket. At a grazing gas crossing
       // distance can resolve the accepted side but not nanoseconds of travel.
       // Keep the extra time tolerance for the original approach search.
@@ -240,7 +267,6 @@ export function createPropagation(
           !(warningEntry && nearWarning(g)) &&
           descending === nowDescending &&
           (g === primary ? !descending && left.distance > air : descending && threshold > air))
-      let sample = hi === end ? right : probe
       let t = hi
       for (let j = 0; j < 56; j++) {
         // A compensated restamp can itself straddle an armed warning.

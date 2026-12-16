@@ -215,7 +215,7 @@ export function createAdmission(
   // Draws and accepted transfer-only wakes share one upload ledger.
   let transfer = 0
   // Leave room for uniforms, alignment and pass setup outside the graph.
-  const headroom = stream || visitSurface ? 64 * 1024 : 0
+  let headroom = stream || visitSurface ? 64 * 1024 : 0
   let externalTarget = 0
   let externalUpload = 0
 
@@ -384,6 +384,11 @@ export function createAdmission(
 
   return {
     begin,
+    setSurface(next?: SurfaceVisit) {
+      visitSurface = next
+      headroom = stream || next ? 64 * 1024 : 0
+      externalTarget = externalUpload = 0
+    },
     resetWrites() {
       upload = mapUpload = meshUpload = externalUpload = 0
     },

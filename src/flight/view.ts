@@ -4,8 +4,10 @@ import {
   submitted as submitOrbit,
 } from '../../tools/flight/orbit-transfer/index'
 import { createJobs, createLoop, createRandom, defaultSettings, readSettings } from '../core'
-import type { Loop, Renderer, Session, Settings, Subsystem } from '../core/contracts'
+import type { Body, Loop, Renderer, Session, Settings, Subsystem } from '../core/contracts'
 import { createWorldFactory } from '../planet'
+import { hasFlightGround } from '../planet/flightGround'
+import type { createFlightTerrain } from '../planet/flightTerrain'
 import { createRenderer, retentionDue } from '../render'
 import { solarSystem } from '../universe'
 import { advanceHiddenEarth, transferWake } from './earthStream'
@@ -103,6 +105,30 @@ export async function openView(
   let loop: Loop | undefined
   let player: Play | undefined
   let stopped = false
+  let terrain: ReturnType<typeof createFlightTerrain> | undefined
+  let requesting = false
+  let terrainChanged = false
+  let retryTerrain = 0
+  // Keep the terrain renderer out of the opening Sol download. The
+  // adopted orbit remains usable throughout a cold or failed import.
+  function surface(body: Body) {
+    if (stopped || !active || !hasFlightGround(body)) return
+    if (terrain) return terrain.pass(body)
+    if (requesting || performance.now() < retryTerrain) return
+    requesting = true
+    void import('../planet/flightTerrain')
+      .then(({ createFlightTerrain }) => {
+        if (stopped) return
+        terrain = createFlightTerrain(seed, random.fork('terrain'))
+        terrainChanged = true
+      })
+      .catch(() => {
+        retryTerrain = performance.now() + 2000
+      })
+      .finally(() => {
+        requesting = false
+      })
+  }
   let ready = false
   let resizeNeeded = true
   let scale = 0
@@ -128,7 +154,11 @@ export async function openView(
     player?.dispose()
     sky?.dispose()
     transfers?.dispose()
-    renderer?.dispose()
+    try {
+      renderer?.dispose()
+    } finally {
+      terrain?.dispose()
+    }
     if (decoder && renderer) {
       const { resourceBytes, mapLayers, mapReservedBytes, mapResidentBytes, skyCpuBytes } =
         renderer.stats()
@@ -168,7 +198,7 @@ export async function openView(
       belt ? { belt, random: random.fork('belt/' + system.star.id) } : undefined,
       sky,
       decoder,
-      undefined,
+      passage && route === 'game' ? surface : undefined,
       ticket,
     )
     if (stopped) {
@@ -212,6 +242,8 @@ export async function openView(
               if (
                 !active ||
                 stopped ||
+                requesting ||
+                terrainChanged ||
                 resizeNeeded ||
                 awaitingFrame ||
                 (ticket && !ticket.writable()) ||
@@ -278,11 +310,13 @@ export async function openView(
       if (loading && globe?.stats().status !== 'loading') loading = false
       const refresh =
         changed ||
+        terrainChanged ||
         waiting ||
         starsChanged ||
         (frame.flight.paused && retentionDue(gpu)) ||
         (active && transferRefresh(canvas, frame))
       if (backdrop.skip(frame, route === 'game', refresh, pose)) return
+      terrainChanged = false
       gpu.draw(frame, pose, seconds)
       if (awaitingFrame && !ticket?.preview) awaitingFrame = false
       if (preparing) {

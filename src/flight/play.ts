@@ -15,7 +15,7 @@ import { createProgression } from '../game'
 import type { Passage } from './journey'
 import { connectJourney } from './journeyPanels'
 import { createOrbitStepper, createForecast } from '../physics'
-import { surface } from '../planet'
+import { flightSurface } from './journeyOrbit'
 import { createPilot } from '../ship'
 import { createHud, type LessonAdapter } from '../ui'
 import { createActions } from './actions'
@@ -58,6 +58,7 @@ export function createPlay({
   const earth = system.bodies.find((b) => b.id === 'earth')
   if (!earth && !passage) throw new Error('Missing insertion body')
   const { time, ship } = passage ?? arrive(earth!, isolated)
+  const surface = flightSurface(seed)
   const { dynamics: sim, beginPrediction } = createForecast(system, surface)
   const record = passage?.record
   const snapshot = record?.voyage.snapshot

@@ -1,17 +1,17 @@
 import { bodyRotation } from '../core'
-import type { GravitySource, State, Surface } from '../core/contracts'
+import type { Body, GravitySource, State, Surface } from '../core/contracts'
 import { switchFrame } from './ephemeris'
 import { dot, empty, length } from './integration'
 
 export function snapshot() {
-  return { distance: 0, speed: 0, radial: 0, clearance: 0, uncertainty: 0 }
+  return { distance: 0, speed: 0, radial: 0, clearance: 0, uncertainty: 0, relief: 0 }
 }
 
 export type Snapshot = ReturnType<typeof snapshot>
 
 // Flight, batch prediction and incremental prediction must classify the
 // same state identically, including a clock restamp after an SOI switch.
-export function createEncounterReader(surface: Surface) {
+export function createEncounterReader(surface: Surface & { reliefBound?(body: Body): number }) {
   const relative = empty()
   const direction = empty().position
   const q = { x: 0, y: 0, z: 0, w: 1 }
@@ -40,6 +40,19 @@ export function createEncounterReader(surface: Surface) {
       const speed = Math.sqrt(x * x + y * y + z * z)
       out.uncertainty = Number.EPSILON * (8 * length(state.position) + 2 * Math.abs(time) * speed)
     } else out.uncertainty = 0
+    // A distant guard only needs a lower bound on clearance. Switch to
+    // actual heights a little before the envelope to avoid tiny strides
+    // on a grazing passage over the (usually very loose) upper bound.
+    // Unbounded providers still get the full body-fixed query.
+    const relief = surface.reliefBound?.(body)
+    out.relief = relief ?? 0
+    if (relief !== undefined) {
+      const minimum = d - body.radius - relief
+      if (relief === 0 || minimum > relief / 4) {
+        out.clearance = minimum
+        return
+      }
+    }
     // Inverse of W1's unit body-to-parent quaternion, applied to the ray.
     bodyRotation(body, time, q)
     const { x, y, z, w } = q
@@ -53,6 +66,21 @@ export function createEncounterReader(surface: Surface) {
     if (!(radius > 0 && Number.isFinite(radius))) throw new RangeError('Invalid surface')
     out.clearance = d - radius
   }
+}
+
+// Even a circular arc can hit and leave a ridge between clear endpoints.
+// Skip arcs outside the terrain envelope. Otherwise include both rotation
+// and translational motion when sampling in chronological order.
+export function terrainSpeed(body: Body, left: Snapshot, right: Snapshot, reach: number) {
+  if (!left.relief || left.distance - body.radius - left.relief > reach) return 0
+  return Math.max(left.speed, right.speed) + body.radius * Math.abs(body.spinRate)
+}
+
+// Reduce spacing with clearance down to ~4 m on a planet (proportionally
+// less on small moons), then bisect the first hit as usual. This samples
+// relief, not a guarantee against arbitrarily thin tangencies.
+export function terrainStride(s: Snapshot, speed: number) {
+  return Math.max(s.clearance / 2, s.relief / 4096) / speed
 }
 
 export function inside(s: Snapshot, radius: number, tangentInside = false, extra = 0) {

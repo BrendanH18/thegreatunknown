@@ -45,8 +45,11 @@ export function createLod(
   radius: number,
   seed: number,
   queue?: TerrainQueue,
+  maxSplits = splitLimit,
 ) {
   checkWorld(key, radius, seed)
+  if (!Number.isInteger(maxSplits) || maxSplits < 1 || maxSplits > splitLimit)
+    throw RangeError('Invalid terrain split limit')
   const kind = key
   // C305 worst case: 3.225 km base + 8.51 km shields + 1.44 km craters
   // + 1.2 km lava + 1.02 km erosion. Also covers the separate ocean model.
@@ -80,7 +83,7 @@ export function createLod(
     seed,
     stats,
     length: tileLength,
-    limit: 6 + 4 * splitLimit,
+    limit: 6 + 4 * maxSplits,
   })
   let epoch = 0,
     cursor = 0,
@@ -163,7 +166,7 @@ export function createLod(
   // parent if necessary. Its two siblings already have sufficient depth.
   // All prerequisites strictly decrease in level, even around cube corners.
   function split(t: Tile) {
-    if (t.split || splits.length === splitLimit) return
+    if (t.split || splits.length === maxSplits) return
     const p = t.parent
     if (p) {
       const n = 2 ** p.level
@@ -171,7 +174,7 @@ export function createLod(
       t.acrossV = tiles.get(neighbour(p.face, n, p.col, p.row, 0, t.row % 2 ? 1 : -1))!
       split(t.acrossU)
       split(t.acrossV)
-      if (splits.length === splitLimit) return
+      if (splits.length === maxSplits) return
     }
     t.split = true
     splits.push(t)
@@ -274,7 +277,7 @@ export function createLod(
     plan.length = splits.length = 0
     for (let face = 0; face < 6; face++) add(face, 0, 0, 0)
     stats.limited = false
-    while (candidates.length && splits.length < splitLimit) {
+    while (candidates.length && splits.length < maxSplits) {
       const best = candidates.pop()!
       split(best)
       if (!best.split) stats.limited = true

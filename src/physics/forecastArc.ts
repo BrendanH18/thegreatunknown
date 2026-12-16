@@ -1,5 +1,12 @@
 import type { Ephemeris, GravitySource, State, StepResult, Surface } from '../core/contracts'
-import { createEncounterReader, owns, snapshot, type Snapshot } from './encounter'
+import {
+  createEncounterReader,
+  owns,
+  snapshot,
+  terrainSpeed,
+  terrainStride,
+  type Snapshot,
+} from './encounter'
 import { switchFrame } from './ephemeris'
 import { coast, empty } from './integration'
 
@@ -137,8 +144,24 @@ export function createForecastArc(tree: Ephemeris, surface: Surface) {
           hit = there
         }
       }
-      if (hit === 'normal') continue
       let lo = 0
+      const speed = terrainSpeed(source.body, left, right, reach)
+      if (speed) {
+        for (let s = left; ; s = probe) {
+          const t = lo + terrainStride(s, speed)
+          if (!(t > lo && t < hi)) break
+          yield 'terrain'
+          at(g, t)
+          const candidate = event(i, rank, probe)
+          if (candidate !== 'normal') {
+            hi = t
+            hit = candidate
+            break
+          }
+          lo = t
+        }
+      }
+      if (hit === 'normal') continue
       for (let j = 0; j < 56; j++) {
         const mid = lo + (hi - lo) / 2
         if (mid === lo || mid === hi) break

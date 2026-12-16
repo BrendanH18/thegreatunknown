@@ -20,7 +20,7 @@ import { createBelt } from './belt'
 import { createCockpit } from './cockpit'
 import { createSky, daylight } from './sky'
 import { createVehicle } from './vehicle'
-import { createSurfacePass, type SurfacePass, type SurfaceVisit } from './surfacePass'
+import { createSurfacePass, type SurfaceSource, type SurfaceVisit } from './surfacePass'
 import type {
   Belt,
   Body,
@@ -136,11 +136,14 @@ export function createViewport(
   feed?: SkyFeed,
   gpu?: WebGPURenderer,
   stream?: EarthStream,
-  pass?: SurfacePass,
+  source?: SurfaceSource,
   ticket?: GraphicsTicket,
 ) {
   const entries: Entry[] = []
-  const visit = pass && gpu && createSurfacePass(pass, scene, camera, gpu)
+  const select = typeof source === 'function' ? source : undefined
+  let pass = typeof source === 'function' ? undefined : source
+  let visit = pass && gpu && createSurfacePass(pass, scene, camera, gpu)
+  let selected: Body | undefined
   const budget = createAdmission(scene, camera, stream, visit, ticket)
   // Reserve one 140-byte quad in all trials. At or inside the sphere
   // there is no tangent cone for disc(). Approximate the local horizon
@@ -210,6 +213,26 @@ export function createViewport(
       evictions++
     }
     resetRetries()
+  }
+
+  function approach(body: Body | undefined) {
+    if (!select || !gpu || selected === body) return
+    // Release the old cut before asking the common lane for another body.
+    // Detached writers remain charged to the queue until they finish.
+    if (visit) {
+      for (const entry of entries) {
+        if (entry.detail?.owner === visit) evict(entry)
+        entry.approach = false
+      }
+      visit.dispose()
+    }
+    pass = body && select(body)
+    selected = pass?.body
+    if (pass && (pass.body !== body || pass.incumbent || pass.vehicle))
+      throw Error('Invalid flight terrain owner')
+    visit = pass && createSurfacePass(pass, scene, camera, gpu)
+    eye.velocity = visit?.velocity ?? zero
+    budget.setSurface(visit)
   }
 
   function relieve() {
@@ -324,10 +347,6 @@ export function createViewport(
     wallMs = performance.now(),
   ) {
     const { sources, time } = session.flight
-    if (visit) {
-      budget.resetWrites()
-      if (!visit.begin(session, pose)) return false
-    }
     surfacePreset = session.settings.preset
     if (camera.fov !== pose.fov) {
       camera.fov = pose.fov
@@ -353,14 +372,35 @@ export function createViewport(
     details = points = 0
     belt?.hide()
     try {
-      // A legal ship pose can put the longer portrait chase arm below
-      // terrain. Keep the previous presentation until the root moves it.
+      if (select) {
+        const { body, frame } = session.flight.primary
+        // A replacement adopts the normal orbital image first. Its queue
+        // may start only when the full reservation belongs to this view.
+        const live = !ticket || (ticket.adopted && !ticket.preview)
+        if (live && body.id !== 'earth' && body.kind !== 'star') {
+          relativeState(eye, frame, relative)
+          approach(offset.lengthSq() <= 4 * body.radius ** 2 ? body : undefined)
+        } else approach(undefined)
+      }
+      if (visit) {
+        budget.resetWrites()
+        if (!visit.begin(session, pose)) return false
+      }
+      // A legal ship pose can put the portrait chase arm below terrain.
+      // Lift only the game eye along the radial. Fixed visits have their
+      // own camera owner and must still hold until that owner moves it.
       if (visit && pass && pass.body === session.flight.primary.body) {
         relativeState(eye, session.flight.primary.frame, relative)
         const range = offset.length()
         bodyRotation(pass.body, time, spin)
         local.copy(offset).applyQuaternion(inverse.copy(spin).invert()).normalize()
-        if (!range || !visit.checkEye(local, range)) return false
+        if (!range) return false
+        if (!visit.checkEye(local, range)) {
+          if (!select) return false
+          const lift = visit.eyeLift
+          eye.position.addScaledVector(offset, lift / range)
+          if (!visit.checkEye(local, range + lift)) return false
+        }
       }
       vehicle.update(session, eye, focal)
       if (sky && feed) {
@@ -416,7 +456,7 @@ export function createViewport(
         let entry = entries[i]
         // A different ephemeris can reuse an id. Never wrap a globe
         // constructed for that other primary in this generation.
-        const target = body === pass?.body
+        const target = !select && body === pass?.body
         if (entry?.id !== body.id || entry.target !== target) {
           if (entry) {
             release(entry)
@@ -584,7 +624,10 @@ export function createViewport(
     update,
     // Only a normal visibility pass can evict. Recheck the camera on wake.
     retentionDue() {
-      return hiddenPreviewSince >= 0 && performance.now() - hiddenPreviewSince >= retentionMs
+      return (
+        (hiddenPreviewSince >= 0 && performance.now() - hiddenPreviewSince >= retentionMs) ||
+        !!(select && visit?.needsDraw())
+      )
     },
     pumpHiddenEarth() {
       const earth = entries.find((entry) => entry.id === 'earth')

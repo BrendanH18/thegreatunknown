@@ -14,8 +14,8 @@ import {
 import { bodyRotation, relativeState } from '../../core'
 import type { Body, Frame, JobPool, Random, WorldVisual } from '../../core/contracts'
 import type { TerrainQueue } from '../../core/terrainQueue'
-import { createLod, splitLimit } from './lod'
-import { createGroundMaterial, detailBytes, litReservation, litSlotBytes } from './material'
+import { createLod } from './lod'
+import { createGroundMaterial, detailBytes, litSlotBytes } from './material'
 import { checkWorld, scale } from './relief'
 import { tileLength } from './tile'
 
@@ -31,12 +31,19 @@ export interface TerrainSample {
   allowance: number
 }
 
+// Reserve two complete cuts alongside the low-preset cockpit. Each split
+// replaces one leaf with four, retaining the parent only on the CPU.
+const flightSplits = 144
+const geometry = 2 * (6 + 3 * flightSplits) * litSlotBytes
+// A shared tile starts with two atomic words. Reserve the larger of
+// the shared and transferable layouts, also while old jobs drain.
+const reservedTileBytes = tileLength * 8 + 8
 export const terrainBudget = {
-  gpu: litReservation,
+  gpu: geometry + detailBytes,
   // Keep these reservations even during a cancelled writer's drain.
-  mirror: litReservation - detailBytes + 256 ** 2 * 4,
-  outstanding: 2 * tileLength * 8,
-  decoded: (6 + splitLimit * 4) * tileLength * 8,
+  mirror: geometry + 256 ** 2 * 4,
+  outstanding: 2 * reservedTileBytes,
+  decoded: (6 + flightSplits * 4) * reservedTileBytes,
   upload: 1048576,
 } as const
 
@@ -69,8 +76,8 @@ export function createTerrainPose(body: Body) {
   return { update, view, spin, sun: star.position }
 }
 
-/** Private W5 adapter. Transfer ownership of the already admitted orbital
- * visual. Borrow the single W1 lane and the renderer for the entire visit.
+/** Transfer ownership of the already admitted orbital visual.
+ * Borrow the terrain lanes and the renderer for the entire visit.
  * Add only this identity root to the scene. Acknowledge successful draws. */
 export function createTerrainView(
   body: Body,
@@ -160,7 +167,7 @@ export function createTerrainView(
 
     if (distance > 2 * radius) release()
     else {
-      lod ??= createLod(pool, kind, radius, seed, queue)
+      lod ??= createLod(pool, kind, radius, seed, queue, flightSplits)
       lod.update(view)
       if (!initialized && budget >= detailBytes) {
         renderer.initTexture(ground.detail)

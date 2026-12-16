@@ -21,7 +21,7 @@ import { backingSize, targetSamples } from './admission'
 import { createTargets, limits } from './targets'
 import { createViewport } from './viewport'
 import { earthStream } from './uploads/earth'
-import type { SurfacePass } from './surfacePass'
+import type { SurfaceSource } from './surfacePass'
 import type { GraphicsTicket } from './reservations'
 import { TerminalRelease } from './terminalRelease'
 
@@ -40,7 +40,7 @@ export async function createRenderer(
   debris?: { belt: Belt; random: Random },
   sky?: SkyFeed,
   decoder?: MapDecoder,
-  surface?: SurfacePass,
+  surface?: SurfaceSource,
   ticket?: GraphicsTicket,
 ): Promise<Renderer> {
   ticket?.bind()
@@ -50,7 +50,7 @@ export async function createRenderer(
   let monitor: ReturnType<typeof monitorGraphics> | undefined
   try {
     if (ticket) {
-      if (!worlds || !decoder || surface?.incumbent)
+      if (!worlds || !decoder || (typeof surface !== 'function' && surface?.incumbent))
         throw Error(
           'A graphics ticket requires streamed worlds and replaces the incumbent callback',
         )
@@ -130,7 +130,7 @@ function createView(
   debris?: { belt: Belt; random: Random },
   sky?: SkyFeed,
   decoder?: MapDecoder,
-  surface?: SurfacePass,
+  surface?: SurfaceSource,
   ticket?: GraphicsTicket,
   owner?: TerminalRelease,
 ): Renderer {

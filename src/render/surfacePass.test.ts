@@ -2,14 +2,17 @@ import { Group, PerspectiveCamera, Scene, Vector3, type WebGPURenderer } from 't
 import { expect, test, vi } from 'vitest'
 import { createRandom } from '../core'
 import type { Body, JobPool, Session } from '../core/contracts'
+import { limits } from '../core/runtime/residency'
 import { createTerrainQueue } from '../core/terrainQueue'
 import { detailBytes } from '../planet/ground/material'
 import { tileLength } from '../planet/ground/tile'
 import { createTerrainView, terrainBudget } from '../planet/ground/view'
 import { sample } from './precision/route'
+import { createReservations, type GraphicsTicket } from './reservations'
+import type { SurfacePass } from './surfacePass'
 import { createViewport } from './viewport'
 
-function setup() {
+function setup(ticket?: GraphicsTicket) {
   const { session, pose } = sample(10)
   const { flight } = session
   const earth = flight.primary
@@ -46,6 +49,28 @@ function setup() {
     return v
   }
   const speed = new Vector3()
+  const pass: SurfacePass = {
+    body,
+    seed: 1106,
+    generation: 8,
+    random: createRandom(1106),
+    pool,
+    queue,
+    terrainBudget,
+    detailBytes,
+    ground: { height: () => 0 },
+    createTerrainView(...args) {
+      const v = createTerrainView(...args)
+      return {
+        ...v,
+        update(s) {
+          speed.copy(s.observer.velocity)
+          v.update(s)
+        },
+      }
+    },
+  }
+  const select = vi.fn((candidate: Body) => ({ ...pass, body: candidate }))
   const renderer = createViewport(
     scene,
     new PerspectiveCamera(),
@@ -54,31 +79,11 @@ function setup() {
     undefined,
     gpu,
     undefined,
-    {
-      body,
-      seed: 1106,
-      generation: 8,
-      random: createRandom(1106),
-      pool,
-      queue,
-      terrainBudget,
-      detailBytes,
-      ground: { height: () => 0 },
-      incumbent: () => prior,
-      createTerrainView(...args) {
-        const v = createTerrainView(...args)
-        return {
-          ...v,
-          update(s) {
-            speed.copy(s.observer.velocity)
-            v.update(s)
-          },
-        }
-      },
-    },
+    ticket ? select : { ...pass, incumbent: () => prior },
+    ticket,
   )
   function draw(time = 0, current: Session['flight']['primary'] = primary, ack = true) {
-    const sources = [flight.sources[0]!, primary]
+    const sources = [flight.sources[0]!, ticket ? current : primary]
     const submit = renderer.update(
       { ...session, settings, flight: { ...flight, primary: current, ship, sources, time } },
       camera,
@@ -89,6 +94,7 @@ function setup() {
   }
   return {
     renderer,
+    select,
     draw,
     position,
     speed,
@@ -154,7 +160,8 @@ test('two writers drain after primary replacement, even with the same id and a c
 
 test('the incumbent and writes constrain admission and retries preserve the admitted globe', () => {
   const { draw, prior, renderer, globes, initTexture } = setup()
-  prior.geometryBytes = 18 * 1024 * 1024
+  const occupied = limits.low.geometry - (terrainBudget.gpu - detailBytes) + 1
+  prior.geometryBytes = occupied
   const refused = draw()
   expect(refused).toMatchObject({
     surfaceReason: 'capacity',
@@ -181,7 +188,7 @@ test('the incumbent and writes constrain admission and retries preserve the admi
     frameUploadBytes: detailBytes,
   })
   expect(accepted.geometryBytes + accepted.textureBytes).toBe(
-    refused.geometryBytes + refused.textureBytes - 18 * 1024 * 1024 + terrainBudget.gpu,
+    refused.geometryBytes + refused.textureBytes - occupied + terrainBudget.gpu,
   )
   prior.targetBytes = 48 * 1024 * 1024
   expect(draw()).toMatchObject({
@@ -193,4 +200,69 @@ test('the incumbent and writes constrain admission and retries preserve the admi
   expect(globes[0]!.dispose).not.toHaveBeenCalled()
   renderer.dispose()
   expect(globes[0]!.dispose).toHaveBeenCalledOnce()
+})
+
+test('flight admission waits for promotion and hands one queue between primary bodies', async () => {
+  const ledger = createReservations()
+  function reserve() {
+    const result = ledger.reserve('low')
+    if (!result.ok) throw Error(result.reason)
+    result.ticket.bind()
+    return result.ticket
+  }
+  const old = reserve()
+  old.presented(true)
+  expect(old.adopt().ok).toBe(true)
+  const ticket = reserve()
+  const { renderer, draw, select, globes, replies, queue, primary, position } = setup(ticket)
+  draw()
+  ticket.presented(renderer.ready(primary.body.id))
+  expect(ticket.adopt().ok).toBe(true)
+  draw()
+  expect(select).not.toHaveBeenCalled()
+  expect(queue.stats().submitted).toBe(0)
+  old.retire(Promise.resolve())
+  await old.done
+  expect(ticket.promote().ok).toBe(true)
+  expect(draw()).toMatchObject({ surfaceWorkers: 2, surfaceVisits: 1 })
+  expect(renderer.retentionDue()).toBe(false)
+  expect(draw()).toMatchObject({ surfaceVisits: 1 })
+  expect(select).toHaveBeenCalledOnce()
+  const second = { ...primary, body: { ...primary.body, id: 'ice', kind: 'ice' as const } }
+  const moved = { ...second, frame: { ...primary.frame, id: second.body.id } }
+  expect(draw(1, moved)).toMatchObject({ surfaceBody: 'ice', surfaceDetached: 2 })
+  expect(globes[0]!.dispose).toHaveBeenCalledOnce()
+  expect(queue.stats().submitted).toBe(2)
+  position.set(1e8, 0, 0)
+  expect(draw(2, moved)).not.toHaveProperty('surfaceBody')
+  for (const reply of replies) reply(new Float64Array(tileLength))
+  await Promise.resolve()
+  expect(queue.stats()).toMatchObject({ discarded: 2, running: 0, residentBytes: 0 })
+  expect(renderer.retentionDue()).toBe(false)
+  renderer.dispose()
+  ticket.retire(Promise.resolve())
+  await ticket.done
+  expect(ledger.stats().devices).toBe(0)
+})
+
+test('a clipped chase eye clears the relief without moving the supplied pose', () => {
+  const { renderer, draw, position } = setup()
+  position.set(-12, 0, -16)
+  expect(draw()).toMatchObject({ surfaceSubmitted: false, surfaceReason: 'eye' })
+  renderer.dispose()
+
+  const result = createReservations().reserve('low')
+  if (!result.ok) throw Error(result.reason)
+  const { ticket } = result
+  ticket.bind()
+  ticket.presented(true)
+  expect(ticket.adopt().ok).toBe(true)
+  const live = setup(ticket)
+  live.position.copy(position)
+  const frame = live.draw()
+  expect(frame.surfaceEyeClearance).toBeGreaterThan(0)
+  expect(frame.surfaceSubmitted).toBe(true)
+  expect(live.position).toEqual(position)
+  live.renderer.dispose()
+  ticket.retire(Promise.resolve())
 })
