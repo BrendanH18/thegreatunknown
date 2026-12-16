@@ -30,7 +30,7 @@ function visitWorker(name: string, bytes: Buffer, visit: (name: string) => void)
 
 // Trust the bundler's reachable outputs and selected public originals only.
 // Never generate an allowlist by scanning a potentially stale output directory.
-export const releaseManifest: Plugin = {
+export const manifestFor = (programs: readonly string[] = []): Plugin => ({
   name: 'release-manifest',
   apply: 'build',
   enforce: 'post',
@@ -59,6 +59,7 @@ export const releaseManifest: Plugin = {
       for (const dep of output.viteMetadata?.importedCss ?? []) visit(dep)
     }
     visit('index.html')
+    for (const file of programs) visit(file)
     for (const name of Object.keys(bundle)) {
       if (!files.has('/' + name)) throw new Error('Unreachable output ' + name)
     }
@@ -69,4 +70,6 @@ export const releaseManifest: Plugin = {
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, inventory(files))
   },
-}
+})
+
+export const releaseManifest = manifestFor()

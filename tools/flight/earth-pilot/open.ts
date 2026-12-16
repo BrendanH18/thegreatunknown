@@ -13,7 +13,7 @@ export function opener(
   const { setting, url } = binding
   if (
     !['standard', 'default', '2000'].includes(setting) ||
-    !/^\/contact\/[0-9a-f]{64}\/(?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)*\.m?js$/.test(url)
+    !/^\/assets\/contact-[0-9a-f]{64}\.js$/.test(url)
   )
     throw Error('Invalid contact binding')
   let spent = false

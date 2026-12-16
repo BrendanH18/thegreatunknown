@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { defineConfig, type Connect } from 'vite'
-import { releaseManifest } from './tools/host-manifest.ts'
+import { landingBuild } from './tools/landing-build.ts'
 import { checkStaticBuild, isolationHeaders, previewHeaders } from './tools/server-policy.ts'
 
 const notices: Connect.NextHandleFunction = (request, response, next) => {
@@ -32,7 +32,7 @@ export default defineConfig({
     headers: previewHeaders,
   },
   plugins: [
-    releaseManifest,
+    ...landingBuild(),
     {
       name: 'static-preview',
       configureServer(server) {

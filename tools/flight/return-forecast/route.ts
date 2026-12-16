@@ -1,17 +1,9 @@
 import { check, same } from '../earth-support/rig'
-import { eligible, type Live, type Publication } from '../flying-return'
+import { eligible, insertion, own, type Live, type Publication } from '../flying-return/owner'
 import type { Waypoints } from '../earth-link/waypoints'
 import { zeroControls } from '../../../src/flight/telemetry'
 import { axes, limit } from './prefix'
 
-// Exported only from the isolated forecast program. The original insertion
-// and C4206 claim run in a disposable world, with no live control objects.
-import * as source from '../flying-return'
-type PrivateFactory = typeof source & {
-  insertion: () => Live
-  connect: (live: Live) => ReturnType<typeof source.createOrbit>
-}
-const { insertion, connect } = source as PrivateFactory
 export type Request = { id: number; opening: Publication; inputs: Float64Array; mask: Uint8Array }
 type State = ReturnType<Waypoints['sample']>
 export type Answer = {
@@ -89,7 +81,7 @@ export async function run({ id, opening, inputs, mask }: Request): Promise<Answe
     'Bad request',
   )
   const other = insertion(),
-    root = connect(other)
+    root = own(other)
   try {
     replay(other, opening, inputs)
     const first = root.hold()

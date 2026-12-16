@@ -74,7 +74,7 @@ function solve(script: Blob, job: Request, signal: AbortSignal) {
     const stop = () => finish(() => reject(Error('Approach unavailable')))
     try {
       signal.throwIfAborted()
-      w = new Worker(url, { type: 'module', name: 'private-entry-forecast' })
+      w = new Worker(url, { type: 'module', name: 'earth-entry-forecast' })
       signal.addEventListener('abort', stop, { once: true })
       w.onmessageerror = stop
       w.onerror = stop

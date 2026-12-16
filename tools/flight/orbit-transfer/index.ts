@@ -9,6 +9,8 @@ import { listen, submitted as observe } from '../orbit-hold'
 import * as receiver from '../flying-return'
 import type { Live, Publication } from '../flying-return'
 
+declare const __FORECAST__: import('../return-forecast/check').Program
+
 type Root = ReturnType<typeof receiver.connect>
 type Ticket = Awaited<ReturnType<Root['prepare']>>
 type Transferred = ReturnType<Root['claim']>
@@ -286,18 +288,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       c.signal.throwIfAborted()
       if (pending !== attempt || owner.signal.aborted) return
       const path = AbortSignal.any([c.signal, owner.signal])
-      const gate = await evaluate(
-        owner.live,
-        publication,
-        bytes,
-        path,
-        {
-          url: '/approach-1881dae9921fcfe4b293f508bf2bd85b06ab1103ab7a650d09def7dd10933e3f.mjs',
-          size: 244593,
-          sha: '1881dae9921fcfe4b293f508bf2bd85b06ab1103ab7a650d09def7dd10933e3f',
-        },
-        bounded,
-      )
+      const gate = await evaluate(owner.live, publication, bytes, path, __FORECAST__, bounded)
       if (pending !== attempt || path.aborted) return
       if (!gate) {
         clear()
