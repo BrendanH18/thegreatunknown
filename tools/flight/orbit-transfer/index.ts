@@ -298,7 +298,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       'refused',
       reason instanceof TerrainError
         ? reason.message + '. Orbit retained.'
-        : 'Could not prepare the descent. Check your connection. Your orbit is paused.',
+        : 'Descent checks could not finish. Your orbit is paused. Retry or go back.',
       'Try again',
     )
   }

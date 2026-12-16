@@ -21,9 +21,9 @@ bind(
   new AbortController().signal,
 )
 
-export function offer(state, actions) {
+export function offer(state, actions, reason) {
   root.dataset.stage = state
-  deck.show({ picture: { phase: state } }, {})
+  deck.show({ picture: { phase: state, reason } }, {})
   deck.buttons(actions, true)
 }
 

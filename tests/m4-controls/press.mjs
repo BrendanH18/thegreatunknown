@@ -61,6 +61,15 @@ for (const engine of [chromium, webkit]) {
       ])
       console.log(engine.name(), width, height, 'touch, keyboard, revoked Land and hits passed')
     }
+    for (const [reason, heading] of [
+      ['Unstable landing', 'Landing stopped'],
+      ['Unseparated', 'Liftoff stopped'],
+      ['Internal diagnostic', 'Return interrupted'],
+    ]) {
+      await page.evaluate((value) => window.deck.offer('refused', ['close'], value), reason)
+      assert.equal(await page.getByRole('heading').innerText(), heading)
+      assert.doesNotMatch(await page.locator('.ri-brief').innerText(), /Internal diagnostic/)
+    }
     await page.evaluate(() => window.deck.finish())
     assert.equal(await button('restart').evaluate((b) => b === document.activeElement), true)
     assert.equal(await page.getByRole('link').getAttribute('href'), '/#flights')
