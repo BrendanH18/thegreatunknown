@@ -1,4 +1,4 @@
-import type { Star, Vec3, Voyage } from '../core/contracts'
+import type { AtlasInspection, Star, Vec3, Voyage } from '../core/contracts'
 import { address, cellKey, sideMetres } from './starSchema'
 
 type Cell = readonly [number, number, number]
@@ -10,7 +10,7 @@ type Query = (
 
 // Inverse of density.ts at Z=0, floored in ecliptic cells. At R=8200 pc
 // the four thin-disc crests are at 22.5° + n × 90° from centre → Sol.
-const regions: readonly [string, Cell][] = [
+export const regions: readonly [string, Cell][] = [
   ['Bulge', [-147, -2658, -259]],
   ['Arm 1', [494, -316, 862]],
   ['Arm 2', [1017, -3950, 1773]],
@@ -184,6 +184,22 @@ export function createAtlasCells(voyage: Voyage, currentId: string, visited: rea
 
   return {
     page,
+    // Keep a multi-cell survey in this same lane for its entire lifetime.
+    survey: (read: (signal: AbortSignal) => Promise<readonly Star[]>, caller: AbortSignal) =>
+      run(read, caller),
+    inspect(id: string, caller: AbortSignal): Promise<AtlasInspection> {
+      return run(async (signal) => {
+        // resolve may be sharing a physical load with a later reader.
+        // Drain it on cancellation, but never form a stale system.
+        const destination = await voyage.resolve(id)
+        signal.throwIfAborted()
+        if (destination?.star.id !== id) throw new RangeError('Unknown atlas address')
+        if (!destination.available) return { destination }
+        const system = voyage.system(destination.star)
+        if (system.star.id !== id) throw new RangeError('Inconsistent atlas address')
+        return { destination, system }
+      }, caller)
+    },
     select: (id: string, caller?: AbortSignal) => run(() => voyage.resolve(id), caller),
     stats: () => ({
       revision,

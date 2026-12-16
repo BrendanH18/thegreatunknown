@@ -31,6 +31,8 @@ export function createAtlasRoute(
   let atlas: Atlas | undefined
   let opening: AbortController | undefined
   let request: AbortController | undefined
+  let inspection: AbortController | undefined
+  let resumeInspection: (() => void) | undefined
   let snapshot: Survey | undefined
   let chart: Chart | undefined
   let visited: ReadonlySet<string> = new Set()
@@ -51,14 +53,44 @@ export function createAtlasRoute(
   }
 
   function supersede() {
+    inspection?.abort()
     request?.abort()
     request = undefined
     submitted = selected = ''
     quote = null
   }
 
+  async function readProfile(active: Chart, id: string, caller: AbortSignal) {
+    caller.throwIfAborted()
+    inspection?.abort()
+    const owner = (inspection = new AbortController())
+    const signal = AbortSignal.any([caller, owner.signal, AbortSignal.timeout(30000)])
+    try {
+      // A chart read supersedes its predecessor, so never start details
+      // over an unresolved fare. Keep only the latest waiting reader.
+      if (selected && !quote) {
+        await new Promise<void>((resolve) => {
+          function resume() {
+            signal.removeEventListener('abort', resume)
+            resumeInspection = undefined
+            resolve()
+          }
+          resumeInspection = resume
+          signal.addEventListener('abort', resume, { once: true })
+        })
+      }
+      signal.throwIfAborted()
+      const result = await active.inspect(id, signal)
+      signal.throwIfAborted()
+      return result
+    } finally {
+      if (inspection === owner) inspection = undefined
+    }
+  }
+
   function lookup(id: string) {
     if (selected === id) return quote
+    if (submitted) return null
     supersede()
     if (!chart) return null
     selected = id
@@ -74,11 +106,13 @@ export function createAtlasRoute(
           const value = quoteJump(destination.star, journal, preview())
           quote = { ...value, blocked: value.blocked ?? restriction() }
         }
+        resumeInspection?.()
         atlas?.refresh()
       },
       () => {
         if (signal.aborted) return
         quote = blocked('Lookup failed · close and reopen the atlas to retry')
+        resumeInspection?.()
         atlas?.refresh()
       },
     )
@@ -87,14 +121,27 @@ export function createAtlasRoute(
 
   function publish(description: string, stars: readonly Star[] | null, browse?: AtlasBrowse) {
     count = stars?.length ?? 0
+    const active = chart
+    const generation = ++revision
+    const live = () => chart === active && revision === generation && !!atlas
     atlas?.update({
-      revision: ++revision,
+      revision: generation,
+      seed: journal.seed,
+      time: preview().time,
       current,
       visited,
+      ...(active &&
+        stars && {
+          inspect(id: string, signal: AbortSignal) {
+            if (!live() || submitted)
+              return Promise.reject(new DOMException('Atlas changed', 'AbortError'))
+            return readProfile(active, id, signal)
+          },
+        }),
       ...(browse && { browse }),
       stars,
       description,
-      quote: lookup,
+      quote: (id) => (active && stars && live() ? lookup(id) : null),
     })
   }
 
@@ -167,6 +214,7 @@ export function createAtlasRoute(
         if (panel !== atlas) return
         if (action.type !== 'jump') return dispatch(action)
         if (submitted || action.star.id !== selected || quote?.blocked !== null) return
+        inspection?.abort()
         submitted = selected
         try {
           dispatch(action)
@@ -211,6 +259,7 @@ async function sample(
   description: string
   focusId?: string
 }> {
+  if (query.kind === 'binaries') return chart.binaries(signal)
   if (query.kind === 'exact') {
     const destination = await chart.select(query.id, signal)
     if (destination?.star.id !== query.id)

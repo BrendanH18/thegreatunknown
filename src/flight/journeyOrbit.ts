@@ -58,6 +58,7 @@ export function insertion(system: StarSystem, destination: Destination, time = a
   if (!host) throw new Error('Unknown host')
   for (const source of tree.sources) {
     const { body, soi } = source
+    if (body.kind === 'star') continue
     if (preferred ? body.id !== preferred : body.parentId !== system.star.id) continue
     const height = Math.max(400_000, (body.atmosphere?.top ?? 0) + 100_000)
     const r = body.radius + height
@@ -87,7 +88,7 @@ export function insertion(system: StarSystem, destination: Destination, time = a
     return ship
   }
   if (preferred) throw new RangeError('Home orbit unavailable')
-  const star = system.bodies[0]!
+  const star = host.body
   const radius = Math.min(
     100 * star.radius,
     ...tree.sources

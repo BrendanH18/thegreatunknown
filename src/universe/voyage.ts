@@ -65,6 +65,12 @@ export const createVoyage: CreateVoyage = async (mode, seed, random, jobs, signa
     // At most 30 characters for a v1 star and 12 for "/start/p8/m2".
     if (typeof id !== 'string' || id.length > 42) return
     if (local.has(id)) return 'sun'
+    if (id.endsWith('/binary/b')) {
+      const primary = id.slice(0, -'/binary/b'.length)
+      return primary.startsWith('gen/') && primary !== sky.home.id && canonical(primary)
+        ? primary
+        : undefined
+    }
     const suffix = /\/(disk|start)\/p[0-8](?:\/m[0-2])?$/.exec(id)
     const key = suffix ? id.slice(0, suffix.index) : id
     if (key === 'sun' || !canonical(key)) return

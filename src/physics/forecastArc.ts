@@ -9,6 +9,7 @@ import {
 } from './encounter'
 import { switchFrame } from './ephemeris'
 import { coast, empty } from './integration'
+import { terrainProbeLimit } from './stepper'
 
 function contact(s: Snapshot) {
   return s.clearance <= 8 * Number.EPSILON * s.distance
@@ -106,7 +107,7 @@ export function createForecastArc(tree: Ephemeris, surface: Surface) {
     function at(g: (typeof guards)[number], t: number) {
       if (++probes > 16384) throw new RangeError('Encounter search budget exhausted')
       coast(ship, mu, t, trial)
-      tree.sample(epoch + t)
+      if (g !== primary) tree.sample(epoch + t)
       read(from, g.source, trial, epoch + t, probe)
     }
 
@@ -159,6 +160,16 @@ export function createForecastArc(tree: Ephemeris, surface: Surface) {
             break
           }
           lo = t
+          if (probes >= terrainProbeLimit) {
+            // Match the synchronous forecast. Resume on the next arc at
+            // the last tested point, never at the speculative endpoint.
+            if (lo < first) {
+              first = lo
+              result.reason = 'normal'
+            }
+            hit = 'normal'
+            break
+          }
         }
       }
       if (hit === 'normal') continue
@@ -180,7 +191,7 @@ export function createForecastArc(tree: Ephemeris, surface: Surface) {
       }
     }
 
-    if (result.reason !== 'normal') {
+    if (result.reason !== 'normal' || first < end) {
       yield 'accepted'
       coast(ship, mu, first, endState)
       tree.sample(epoch + first)

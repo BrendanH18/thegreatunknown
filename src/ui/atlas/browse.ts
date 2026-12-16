@@ -2,10 +2,11 @@ import type { AtlasBrowse, AtlasQuery } from '../../core/contracts'
 import { address, cellQuery, exactQuery, validAxis } from './query'
 
 const choices = [
-  ['local', 'Local stars', 'Original sample'],
-  ['nearby', 'Nearby', 'Catalogue · 256 per page'],
-  ['regions', 'Regions', 'Sparse galaxy sample'],
-  ['visits', 'Visits', 'History · 16 per page'],
+  ['local', 'Local stars', 'Around Sol and beyond'],
+  ['nearby', 'Nearby', 'Within 100 ly of Sol'],
+  ['regions', 'Regions', 'Across the spiral arms'],
+  ['visits', 'Visits', 'Systems you’ve visited'],
+  ['binaries', 'Binary stars', 'Explore a pair in Star details'],
 ] as const
 
 export function browseStars(atlas: HTMLDialogElement, request: (query: AtlasQuery) => void) {
@@ -82,6 +83,7 @@ export function browseStars(atlas: HTMLDialogElement, request: (query: AtlasQuer
   }
   open.onclick = () => {
     if (modal.open || !modal.isConnected) return
+    open.focus({ preventScroll: true })
     modal.showModal()
     buttons.find((b) => b.ariaPressed === 'true')?.focus()
   }

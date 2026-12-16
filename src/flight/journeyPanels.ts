@@ -1,4 +1,12 @@
-import type { Action, Dispatch, Mode, Panel, Progression, SlotHeader } from '../core/contracts'
+import type {
+  Action,
+  Dispatch,
+  Mode,
+  Panel,
+  Progression,
+  SlotHeader,
+  Voyage,
+} from '../core/contracts'
 import { indexHistory, indexRecords, readHistory } from '../game'
 import type { Service } from '../game/sandbox'
 import { createFlightMenu, createJournal, type JournalSample } from '../ui'
@@ -13,6 +21,21 @@ import type { Ticks } from './ticks'
 
 const modes: Mode[] = ['sol', 'unknown', 'sandbox']
 type Request = Action | { type: 'service'; command: Service }
+
+export async function surveyDetails(voyage: Voyage, id: string, signal: AbortSignal) {
+  const body = await voyage.body(id, signal)
+  if (body?.id !== id) return null
+  if (body.kind !== 'star') return { body }
+  // A secondary has physical and spectral data but no travel address.
+  if (body.parentId !== null) {
+    const primary = await voyage.resolve(body.parentId, signal)
+    if (!primary?.available || primary.star.id !== body.parentId) return null
+    const star = voyage.system(primary.star).companions.find((child) => child.id === id)
+    return star ? { body, star } : null
+  }
+  const star = await voyage.authority.star(id, signal)
+  return star?.id === id ? { body, star } : null
+}
 
 function download(blob: Blob, mode: Mode, fingerprint?: string) {
   const suffix = fingerprint ? '-preserved-' + fingerprint : ''
@@ -91,11 +114,8 @@ export function connectJourney(
     if (book && records && (panel === 'codex' || panel === 'upgrades'))
       book.update({ records, ...(history && { history }), resolve, notice, busy, panel })
   }
-  async function resolve(id: string, signal: AbortSignal) {
-    const body = await voyage.body(id, signal)
-    if (!body) return null
-    const star = body.kind === 'star' ? await voyage.authority.star(id, signal) : null
-    return star ? { body, star } : { body }
+  function resolve(id: string, signal: AbortSignal) {
+    return surveyDetails(voyage, id, signal)
   }
 
   // A blocked database must not trap the player in a modal. Keep failed
@@ -135,6 +155,7 @@ export function connectJourney(
       const id = a.star.id
       if (!atlas.confirmed(id) || log.problem()) throw new Error('Stale selection')
       const record = log.snapshot()
+      const { snapshot } = record.voyage
       // Resolve again with the flight authority. The menu only supplies
       // an ID and cannot alter the system, insertion or fuel calculation.
       await passage.exchange(
@@ -143,14 +164,21 @@ export function connectJourney(
           id,
           record,
           departure() {
+            signal.throwIfAborted()
+            const flight = actions.preview()
             if (
+              disposed ||
               document.hidden ||
               actions.read().panel !== 'galaxy' ||
               !atlas.confirmed(id) ||
+              flight.time !== snapshot.time ||
+              flight.ship.fuel !== snapshot.ship.fuel ||
+              game.journal.upgrades.jump !== snapshot.journal.upgrades.jump ||
+              game.journal.cooldown !== snapshot.journal.cooldown ||
               log.problem()
             )
               throw new Error('Departure no longer confirmed')
-            return actions.preview()
+            return flight
           },
         },
         signal,
@@ -253,7 +281,11 @@ export function connectJourney(
           : rejection(signal.aborted ? signal.reason : error)
       if (a?.type === 'jump') {
         actions.dispatch({ type: 'panel', panel: 'flight' })
-        actions.note('Jump cancelled · ' + notice, 'alert')
+        const reason =
+          error instanceof SceneRefusal || signal.aborted
+            ? notice
+            : 'No fuel spent · review the route again'
+        actions.note('Jump cancelled · ' + reason, 'alert')
       } else if (
         a?.type === 'save' ||
         a?.type === 'resumeVoyage' ||

@@ -14,6 +14,7 @@ import {
 } from 'three/webgpu'
 import type { Body, Random, Star, Vec3 } from '../core/contracts'
 import { pointFluxLimit, pointGain, skyMaterials } from '../../shaders/render/sky'
+import { band } from './skyColour'
 
 const pc = 3.085677581491367e16
 const invKpc = 1 / (1000 * pc)
@@ -81,13 +82,6 @@ export function dustVolume(random: Random) {
   return volume
 }
 
-// Three narrow Planck samples, white balanced at 6600 K. The wavelength
-// prefactor cancels in the ratio. Normalize Y so tint doesn't change V.
-function band(nm: number, kelvin: number) {
-  const t = 14387769 / nm
-  return Math.expm1(t / 6600) / Math.expm1(t / kelvin)
-}
-
 function validBatch(batch: readonly Star[]) {
   if (!Array.isArray(batch) || batch.length > capacity) return false
   // Include holes. Bound extreme but finite inputs before conversion to f32.
@@ -153,7 +147,7 @@ export function createSky(scene: Scene, random: Random) {
 
   /** Replace on cell changes only. Omit system bodies rendered by the viewport.
    * Copy all inputs. Positions are Sol-relative J2000 ecliptic metres. */
-  function setStars(batch: readonly Star[]) {
+  function setStars(batch: readonly Star[], primary?: string, companion?: string) {
     if (disposed) return
     // Validate the entire publication before touching either buffer. A failed
     // replacement leaves the previous double precision sources usable.
@@ -162,7 +156,8 @@ export function createSky(scene: Scene, random: Random) {
       throw new RangeError('Invalid sky publication or more than 16384 stars')
     }
     count = 0
-    for (const { position, temperature, absoluteMagnitude } of batch) {
+    for (const { id, position, temperature, absoluteMagnitude } of batch) {
+      if (id === primary || id === companion) continue
       const k = Math.max(1500, Math.min(50000, temperature))
       const r = band(610, k),
         g = band(550, k),

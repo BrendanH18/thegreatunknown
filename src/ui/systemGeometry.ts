@@ -20,7 +20,7 @@ export class Projection {
 
   zoom(factor: number, dx = 0, dy = 0) {
     this.pan(-dx, -dy)
-    this.scale = Math.min(1, Math.max(1e-12, this.scale * factor))
+    this.scale = Math.min(1, Math.max(1e-16, this.scale * factor))
     this.pan(dx, dy)
   }
 

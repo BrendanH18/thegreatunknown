@@ -5,6 +5,8 @@ export class Marker {
   x = 0
   y = 0
   name = ''
+  search = ''
+  star = false
   index = 0
   radius = 0
   distance = ''
@@ -19,8 +21,9 @@ export class Marker {
   constructor(
     readonly id: string,
     readonly tint = 0,
+    display = tint,
   ) {
-    this.color = '#' + tint.toString(16).padStart(6, '0')
+    this.color = '#' + display.toString(16).padStart(6, '0')
   }
 }
 
@@ -28,7 +31,7 @@ export function plot(canvas: HTMLCanvasElement, view: Projection) {
   const g = canvas.getContext('2d')!
   const labels: Marker[] = []
   const ice = '#bdd5ed'
-  let gold = ''
+  let accent = ''
   function line(x: number, y: number, endX: number, endY: number) {
     g.beginPath()
     g.moveTo(x, y)
@@ -82,7 +85,7 @@ export function plot(canvas: HTMLCanvasElement, view: Projection) {
     if (canvas.height !== Math.round(height * dpr)) canvas.height = Math.round(height * dpr)
     g.setTransform(dpr, 0, 0, dpr, 0, 0)
     g.clearRect(0, 0, width, height)
-    gold = safe ? '#ffeb80' : '#ffc477'
+    accent = safe ? '#ffeb80' : '#87f3e3'
     const { bar, value } = grid()
     let limbs = false
     for (const m of markers) {
@@ -109,7 +112,7 @@ export function plot(canvas: HTMLCanvasElement, view: Projection) {
           m.path.a * scale > 4 * width
             ? '#58778f99'
             : m === target
-              ? gold
+              ? accent
               : safe
                 ? '#8bbbc9'
                 : '#58778f'
@@ -127,10 +130,10 @@ export function plot(canvas: HTMLCanvasElement, view: Projection) {
         m.y <= height &&
         (m === target || !m.path || m.path.a * scale >= 12)
       if (!m.visible) continue
-      const r = (m.parent ? (m.parent.parent ? 4 : 7) : 11) * (height < 215 ? 0.75 : 1)
+      const r = (m.star ? 11 : m.parent?.parent ? 4 : 7) * (height < 215 ? 0.75 : 1)
       circle(m.x, m.y, r)
       g.shadowColor = m.color
-      g.shadowBlur = m.parent ? 6 : 26
+      g.shadowBlur = m.star ? 26 : 6
       g.fillStyle = m.color
       g.fill()
       g.shadowBlur = 0
@@ -139,7 +142,7 @@ export function plot(canvas: HTMLCanvasElement, view: Projection) {
     }
     if (target?.visible) {
       const { x, y } = target
-      g.strokeStyle = gold
+      g.strokeStyle = accent
       g.lineWidth = 2
       for (const dx of [-1, 1])
         for (const dy of [-1, 1]) {
@@ -166,7 +169,7 @@ export function plot(canvas: HTMLCanvasElement, view: Projection) {
 
     function label(m: Marker, color: string) {
       if (!m.visible) return
-      const text = m.name.length > 18 ? m.name.slice(0, 17) + '…' : m.name
+      const text = m.name.length > 18 ? m.name.slice(0, 13) + '…' + m.name.slice(-4) : m.name
       const w = g.measureText(text).width + 10
       const side = m.parent && m.x < m.parent.x ? -1 : 1
       const up = m.parent && m.y > m.parent.y ? 24 : -24
@@ -199,7 +202,7 @@ export function plot(canvas: HTMLCanvasElement, view: Projection) {
         }
     }
     g.font = '600 14px system-ui'
-    if (target) label(target, gold)
+    if (target) label(target, accent)
     label(ship, '#ffffff')
     g.font = '500 14px system-ui'
     for (const m of markers) if (m !== target) label(m, '#dfedff')

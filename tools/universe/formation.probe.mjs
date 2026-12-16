@@ -47,15 +47,35 @@ async function probe(label) {
     if (reverse) records.reverse()
     for (const record of records)
       for (const key of Object.keys(totals)) totals[key] += record.stats[key]
+    async function hash(bytes) {
+      return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
+        b.toString(16).padStart(2, '0'),
+      ).join('')
+    }
     const bytes = new TextEncoder().encode(JSON.stringify(records))
-    const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
-      b.toString(16).padStart(2, '0'),
-    ).join('')
+    const sha = await hash(bytes)
+    // M4 6d33d803 changed exactly four surface fields on flexed moons.
+    // Independently recover the old digest without changing any live body.
+    let lava = 0
+    const prior = JSON.stringify(records, (_, value) => {
+      if (value?.kind !== 'lava') return value
+      if (!/\/m\d+$/.test(value.id)) throw Error('Unexpected lava body ' + value.id)
+      lava++
+      return {
+        ...value,
+        kind: 'rocky',
+        composition: 'Iron core and silicate mantle',
+        color: 0xb39b86,
+        features: ['Fictional companion'],
+      }
+    })
     const home = records.find((r) => r.startId)
     return {
       systems: records.length,
       bytes: bytes.length,
       sha,
+      lava,
+      prior: await hash(new TextEncoder().encode(prior)),
       ms,
       totals,
       example: {
@@ -98,8 +118,8 @@ async function probe(label) {
 const server = await createServer({ configFile: false, server: { host: '127.0.0.1', hmr: false } })
 await server.listen()
 try {
-  // C303 R2 trailing arms at 7b233a2, 1,602 systems in either visit order.
-  const expected = '37706b532ca510c63d6f94e320894b51f0c03a74e2e63b52dc5aa3a7247cd6b3'
+  const prior = '37706b532ca510c63d6f94e320894b51f0c03a74e2e63b52dc5aa3a7247cd6b3'
+  const expected = '8c2a020ec35fdf8d617a200767b3c23508c6b03072dcf01c188bc834b59e83d2'
   for (const engine of [chromium, firefox, webkit]) {
     const browser = await engine.launch()
     try {
@@ -117,7 +137,9 @@ try {
       const result = await page.evaluate(probe, label)
       log(label, JSON.stringify(result))
       assert.deepEqual(errors, [])
-      assert(result.forward.systems > 1000)
+      assert.equal(result.forward.systems, 1602)
+      assert(result.forward.lava > 0)
+      assert.equal(result.forward.prior, prior)
       assert.equal(result.forward.sha, expected)
       await page.screenshot({ path: 'artifacts/w3/formation/' + engine.name() + '.png' })
     } finally {

@@ -1,4 +1,6 @@
 import type { Star } from '../../core/contracts'
+import { regions } from '../../universe/atlasCells'
+import { sideMetres } from '../../universe/starSchema'
 import { Projection } from '../systemGeometry'
 
 export const ly = 9_460_730_472_580_800
@@ -7,6 +9,17 @@ export const limit = 20_000
 export const name = (star: Star) => (star.id === 'sun' ? 'Sol' : star.name)
 export const normalize = (s: string) =>
   s.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase()
+
+// The regional sampler searches up to two adjacent cells on each axis.
+// Its caption belongs to a real returned member, never the cell midpoint.
+function region(star: Star) {
+  if (!star.id.startsWith('gen/')) return
+  const x = Math.floor(star.position.x / sideMetres)
+  const y = Math.floor(star.position.y / sideMetres)
+  const z = Math.floor(star.position.z / sideMetres)
+  for (const [label, [i, j, k]] of regions)
+    if (Math.abs(x - i) <= 2 && Math.abs(y - j) <= 2 && Math.abs(z - k) <= 2) return label
+}
 
 // W3 density frame, but with +X from Sol towards l=0°, +Y towards l=90°.
 // Orthographic chart coordinates in light-years. Keep the SI records intact.
@@ -18,6 +31,7 @@ export function marker(star: Star, origin: Star, visited: ReadonlySet<string>) {
   const t = star.temperature
   return {
     star,
+    region: region(star),
     visited: visited.has(star.id),
     search: normalize(name(star) + ' ' + star.id),
     distance: Math.hypot(dx, dy, dz) / ly,
@@ -95,9 +109,15 @@ export class AtlasView extends Projection {
     this.scale = Math.min(1e6, Math.max(0.0001, this.scale * factor))
     this.pan(dx * (1 - this.scale / before), dy * (1 - this.scale / before))
   }
+  screenX(u: number) {
+    return this.width / 2 + (u - this.x) * this.scale
+  }
+  screenY(v: number) {
+    return this.height / 2 - (v - this.y) * this.scale
+  }
   project(m: Mark) {
-    m.x = this.width / 2 + (m.u - this.x) * this.scale
-    m.y = this.height / 2 - (m.v - this.y) * this.scale
+    m.x = this.screenX(m.u)
+    m.y = this.screenY(m.v)
     m.visible = m.x >= 0 && m.y >= 0 && m.x < this.width && m.y < this.height
   }
 }

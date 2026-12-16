@@ -46,7 +46,11 @@ export function trackFlight(
       if (!result.accepted || result.jump?.fuelKg !== departure.fuel)
         throw new Error(result.message)
       log.observe(systemId, t.current(), game.journal)
-      actions.note(result.message + ' · assisted orbit · plan cleared')
+      const { star } = system
+      const name = star.id === 'sun' ? 'Sol' : star.name
+      actions.note(
+        `Arrived at ${name} · assisted orbit · drive cooldown ${result.jump.cooldownSeconds} s`,
+      )
     }
     game.advance(t.current(), 0)
     log.observe(systemId, t.current(), game.journal)

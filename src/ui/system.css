@@ -1,5 +1,5 @@
 .tgu-system {
-  --gold: #ffc477;
+  --accent: #87f3e3;
   --ice: #c0d6ea;
   --rule: #c5e0ff33;
   --pad: clamp(12px, 1.8vw, 26px);
@@ -32,7 +32,7 @@
     background: #020915ac;
   }
   &.safe {
-    --gold: #ffeb80;
+    --accent: #ffeb80;
     --ice: #a5eaff;
     --rule: #a5eaff88;
   }
@@ -80,12 +80,12 @@
     width: 36px;
   }
   & .focus {
-    color: var(--gold);
+    color: var(--accent);
     border: 1px solid;
   }
   & header button {
     color: #141e2b;
-    background: var(--gold);
+    background: var(--accent);
     font-weight: 700;
   }
   & section {
@@ -119,14 +119,14 @@
     border-radius: 7px;
   }
   & nav [aria-pressed='true'] {
-    background: #3c3229;
-    color: var(--gold);
+    background: #19373e;
+    color: var(--accent);
     box-shadow: inset 0 0 0 1px;
   }
   & nav button:nth-last-child(-n + 2),
   & .clear {
     font-size: 23px;
-    color: var(--gold);
+    color: var(--accent);
   }
   & aside {
     min-height: 0;
@@ -161,7 +161,7 @@
   & strong {
     font-size: 24px;
     font-weight: 500;
-    color: var(--gold);
+    color: var(--accent);
   }
   & aside small {
     color: var(--ice);
@@ -206,6 +206,15 @@
     background: var(--body);
     margin: 0 12px 1px 4px;
   }
+  & strong.companion,
+  & .results .companion span:first-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  & strong.companion {
+    font-size: 16px;
+  }
   & .results .moon span:first-child::before {
     margin-left: 23px;
     width: 6px;
@@ -217,8 +226,8 @@
     flex: none;
   }
   & .results [aria-pressed='true'] {
-    background: #3c3229;
-    color: var(--gold);
+    background: #19373e;
+    color: var(--accent);
     box-shadow: inset 2px 0;
   }
   @media (hover: hover) {

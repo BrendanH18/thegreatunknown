@@ -22,6 +22,7 @@ export function quoteJump(star: Star, journal: Journal, f: Flight): JumpQuote {
   else if (cooldownSeconds > 0) blocked = `Drive cooling · ${Math.ceil(cooldownSeconds)} s`
   else if (!validStar(star) || f.sources.some((s) => s.body.id === star.id))
     blocked = 'Choose a different star'
+  else if (star.id.endsWith('/binary/b')) blocked = 'Choose the primary star'
   else if (journal.visited.length >= journalLimit && !journal.visited.includes(star.id))
     blocked = 'Visit journal full'
   else if (f.paused) blocked = 'Resume flight first'

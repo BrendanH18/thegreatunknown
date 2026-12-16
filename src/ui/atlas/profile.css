@@ -1,0 +1,277 @@
+.tgu-atlas.tgu-system dialog.starProfile {
+  --edge: clamp(14px, 3vw, 28px);
+  --sea: #97e0ca;
+  width: min(890px, 96%);
+  max-width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 8px);
+  max-height: calc(94dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  margin: auto;
+  padding: 0;
+  background: #080f1b;
+  color: #f3f7fd;
+  overflow: hidden;
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  & .starBar,
+  & dl div,
+  & .pairControls,
+  & .pairReadout,
+  & .orbitKey {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  & .starBar {
+    padding: 7px var(--edge);
+    border-bottom: 1px solid var(--rule);
+    background: #101d2e;
+  }
+  & button {
+    border: 1px solid #8aa0b9;
+    background: #182c43;
+    font-weight: 600;
+    padding: 0 12px;
+  }
+  & .starScroll {
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--edge);
+  }
+  & [role='status'] {
+    color: var(--ice);
+  }
+  & [role='status']:has(+ .starContent:not(:empty)) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  & .starLayout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: var(--edge);
+  }
+  & .starIntro {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    min-height: 86px;
+  }
+  & .photosphere {
+    width: 62px;
+    aspect-ratio: 1;
+    flex: none;
+    color: var(--tint);
+    border-radius: 50%;
+    background: radial-gradient(circle, currentColor 24%, #0004 88%), currentColor;
+    box-shadow:
+      0 0 10px color-mix(in srgb, currentColor 40%, transparent),
+      0 0 38px color-mix(in srgb, currentColor 23%, transparent);
+  }
+  & .starSource,
+  & .starAddress,
+  & .pairNote,
+  & .orbitKey,
+  & p {
+    font-size: 13px;
+    color: var(--ice);
+    line-height: 1.45;
+    margin: 0;
+  }
+  & .starSource {
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-size: 12px;
+  }
+  & h3 {
+    font-size: 26px;
+    line-height: 1.15;
+    margin: 4px 0;
+  }
+  & h4 {
+    margin: 0 0 4px;
+    font-size: 19px;
+    font-weight: 550;
+  }
+  & dl {
+    margin: 14px 0;
+    border-block: 1px solid var(--rule);
+    padding: 8px 0;
+  }
+  & dl div {
+    padding: 5px 0;
+  }
+  & dt {
+    color: var(--ice);
+  }
+  & dd {
+    margin: 0;
+    text-align: right;
+  }
+  & .swatch dd::before {
+    content: '';
+    display: inline-block;
+    background: var(--tint);
+    width: 1em;
+    height: 0.8em;
+    margin-right: 8px;
+    border-radius: 2px;
+  }
+  & .pairView + .starOrbits {
+    grid-column: 1/-1;
+    border-top: 1px solid var(--rule);
+    padding-top: var(--edge);
+  }
+  & .pairKey {
+    color: var(--ice);
+  }
+  & svg {
+    display: block;
+    width: 100%;
+    height: clamp(190px, 31dvh, 310px);
+    background: radial-gradient(ellipse, #111e32, #030812);
+    margin: 10px 0;
+    stroke: none;
+  }
+  & svg ellipse {
+    stroke-width: 1;
+    opacity: 0.7;
+  }
+  & svg text {
+    text-anchor: middle;
+    font-size: 17px;
+    fill: white;
+  }
+  & .pairControls {
+    margin-block: 10px;
+  }
+  & .pairControls button {
+    min-width: 72px;
+  }
+  & .pairControls input {
+    cursor: pointer;
+    accent-color: #b6d1f4;
+    padding: 0;
+    width: 100%;
+    touch-action: pan-y;
+  }
+  & .orbitGrid {
+    display: grid;
+    margin-block: 12px;
+    --columns: minmax(84px, 25%) 1fr 6em;
+  }
+  & summary,
+  & .orbitTicks {
+    display: grid;
+    grid-template-columns: var(--columns);
+    align-items: center;
+    column-gap: 8px;
+    min-height: 44px;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  & summary::-webkit-details-marker {
+    display: none;
+  }
+  & summary span:first-child::before {
+    display: inline-block;
+    content: '›';
+    width: 12px;
+    color: var(--ice);
+  }
+  & details[open] summary span:first-child::before {
+    transform: rotate(90deg);
+  }
+  & summary span:last-child {
+    text-align: right;
+  }
+  & summary:hover,
+  & details[open] {
+    background: #182637;
+  }
+  & details p {
+    padding: 0 12px 10px;
+  }
+  & .orbitTicks {
+    position: relative;
+    cursor: default;
+    min-height: 25px;
+    color: var(--ice);
+    font-size: 12px;
+  }
+  & .orbitTicks span {
+    position: absolute;
+    grid-column: 2/3;
+    transform: translateX(-50%);
+  }
+  & .orbitTrack {
+    position: relative;
+    align-self: stretch;
+    background:
+      linear-gradient(#68809a, #68809a) center/100% 1px no-repeat,
+      linear-gradient(to right, transparent var(--inner, 0%), #479f833d 0 var(--outer, 0%), transparent 0);
+  }
+  & .orbitTrack::before {
+    content: '';
+    position: absolute;
+    top: calc(50% - 2px);
+    left: var(--near);
+    right: calc(100% - var(--far));
+    height: 4px;
+    background: white;
+  }
+  & .orbitTrack::after {
+    content: '';
+    position: absolute;
+    left: var(--axis);
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 10px;
+    height: 10px;
+    border: 1px solid white;
+    border-radius: 50%;
+    background: var(--planet);
+  }
+  & .orbitTrack i {
+    position: absolute;
+    inset: 0 auto 0 var(--frost);
+    border-left: 1px dashed var(--ice);
+  }
+  & .orbitKey {
+    justify-content: flex-start;
+    gap: 18px;
+    margin-bottom: 8px;
+  }
+  & .orbitKey span::before {
+    content: '';
+    display: inline-block;
+    height: 12px;
+    margin-right: 7px;
+    vertical-align: middle;
+    border-left: 12px solid var(--sea);
+  }
+  & .orbitKey span:last-child::before {
+    border-left: 2px dashed var(--ice);
+  }
+  @media (max-width: 760px) {
+    & .starLayout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .starIntro {
+      min-height: 64px;
+    }
+    & dl div {
+      padding: 3px 0;
+    }
+  }
+  @media (max-width: 380px) {
+    & .orbitTicks span:not(:first-child, :last-child) {
+      display: none;
+    }
+  }
+}

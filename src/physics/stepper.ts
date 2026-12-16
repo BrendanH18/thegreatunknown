@@ -32,6 +32,10 @@ function same(a: Vec3, b: Vec3) {
 
 type Reason = StepResult['reason']
 
+// Leave room in the encounter budget for other guards and root refinement.
+// This bounds terrain work per advance without widening any sampling stride.
+export const terrainProbeLimit = 1024
+
 export function createOrbitStepper(system: StarSystem, surface: Surface): OrbitStepper {
   return stepper(createEphemeris(system), createEphemeris(system), surface)
 }
@@ -145,7 +149,10 @@ export function createPropagation(
 
   function at(g: Guard, t: number) {
     if (++probes > 16384) throw new RangeError('Encounter search budget exhausted')
-    trial(t, scratch)
+    // A primary-relative conic probe needs no other bodies. Rotation uses
+    // its own explicit epoch. The accepted endpoint still stamps the tree.
+    if (rails && g === primary) coast(start, g.source.body.mu, t - elapsed, scratch)
+    else trial(t, scratch)
     read(primary.source, g.source, scratch, epoch + t, probe)
   }
 
@@ -246,6 +253,18 @@ export function createPropagation(
             break
           }
           lo = t
+          if (probes >= terrainProbeLimit) {
+            // Only this prefix is clear. Discard the speculative end, keep
+            // testing the other bodies for earlier events and replay the
+            // winner. Live flight drops warp on the approach warning.
+            if (lo < first) {
+              first = lo
+              encounter = source.body.id
+              reason = planning ? 'normal' : 'approach'
+            }
+            hit = 'normal'
+            break
+          }
         }
       }
       if (hit === 'normal') continue

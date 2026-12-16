@@ -19,6 +19,7 @@ import { previewEarth } from './preview'
 import { createBelt } from './belt'
 import { createCockpit } from './cockpit'
 import { createSky, daylight } from './sky'
+import { bodyTint } from './skyColour'
 import { createVehicle } from './vehicle'
 import { createSurfacePass, type SurfaceSource, type SurfaceVisit } from './surfacePass'
 import type {
@@ -43,11 +44,13 @@ function smooth(low: number, high: number, value: number) {
 // Fade a shaded disc over the detailed visual. Its plane is perpendicular
 // to the sightline, so even off axis the tangent cone projects correctly.
 // Let the opaque interior cover the sphere before dropping the detail draw.
-function disc({ color, radius, parentId }: Body) {
+function disc(body: Body) {
+  const { radius, parentId } = body
+  const star = body.kind === 'star'
   const light = uniform(new Vector3())
   const phase = uniform(0)
   const material = new MeshBasicNodeMaterial({
-    color,
+    color: bodyTint(body),
     transparent: true,
     depthWrite: false,
   })
@@ -55,25 +58,28 @@ function disc({ color, radius, parentId }: Body) {
   const r = p.length()
   const normal = vec3(p, p.dot(p).oneMinus().max(0).sqrt())
   const shade = normal.dot(light).max(0).oneMinus().mul(phase).oneMinus()
-  material.colorNode = materialColor.mul(shade)
+  material.colorNode = star ? materialColor : materialColor.mul(shade)
   material.opacityNode = materialOpacity.mul(
     r.smoothstep(1, r.fwidth().mul(0.65).max(0.001).add(1)).oneMinus(),
   )
   const mesh = new Mesh(new PlaneGeometry(3, 3), material)
+  mesh.name = 'Disc ' + body.id
   const inverse = new Quaternion()
   return {
     mesh,
-    place(offset: Vector3, sun: Vector3, pixels: number, fade: number, focal: number) {
+    place(offset: Vector3, sun: Vector3, pixels: number, fade: number, focal: number, far: number) {
       const distance = offset.length()
-      const depth = distance - radius
+      // A wide companion can lie beyond the far plane. Only compress
+      // display depth, retaining the measured bearing and angular size.
+      const depth = star ? Math.min(distance - radius, far * 0.98) : distance - radius
       mesh.position.copy(offset).multiplyScalar(depth / distance)
       mesh.lookAt(0, 0, 0)
       light.value.copy(sun).applyQuaternion(inverse.copy(mesh.quaternion).invert())
       const resolved = smooth(0, 2.5, pixels)
       phase.value = parentId === null ? 0 : 0.96 * resolved
-      material.opacity = fade * (0.22 + 0.78 * resolved)
+      material.opacity = star ? fade : fade * (0.22 + 0.78 * resolved)
       // A visibility aid below ~2 px. Only the unresolved point is enlarged.
-      const size = pixels + 1.1 * Math.max(0, 1 - pixels / 2.2) ** 2
+      const size = pixels + (star ? 1.65 : 1.1) * Math.max(0, 1 - pixels / 2.2) ** 2
       mesh.scale.setScalar((depth * size) / focal)
     },
     dispose() {
@@ -159,6 +165,8 @@ export function createViewport(
   const belt = debris && createBelt(scene, camera, debris.belt, debris.random)
   let sky = feed && createSky(scene, feed.random)
   let batch: readonly Star[] | undefined
+  let skyPrimary: string | undefined
+  let skyCompanion: string | undefined
   let releasedSky: Stats | undefined
   const zero = new Vector3()
   const origin = {
@@ -409,10 +417,14 @@ export function createViewport(
         if (!star || galaxy?.id !== 'galaxy') sky.hide()
         else {
           const next = feed.sample()
-          if (next !== batch) {
+          const last = sources.at(-1)!
+          const companion = last !== star && last.body.kind === 'star' ? last : undefined
+          if (next !== batch || skyPrimary !== star.body.id || skyCompanion !== companion?.body.id) {
             batch = next
+            skyPrimary = star.body.id
+            skyCompanion = companion?.body.id
             try {
-              sky.setStars(next)
+              sky.setStars(next, skyPrimary, skyCompanion)
             } catch (error) {
               // Remember rejected immutable publications too. Keep the last
               // usable field moving and report the rejection in sky stats.
@@ -422,7 +434,13 @@ export function createViewport(
           const primary = session.flight.primary
           relativeState(star.frame, eye, lighting)
           relativeState(primary.frame, eye, relative)
-          const sunlight = daylight(star.body, sun, primary.body, offset)
+          let sunlight = daylight(star.body, sun, primary.body, offset)
+          // Both suns affect dark adaptation. World shading below keeps
+          // the primary-light approximation for a wide, detached pair.
+          if (companion) {
+            relativeState(companion.frame, eye, lighting)
+            sunlight += daylight(companion.body, sun, primary.body, offset)
+          }
           // Only the sky needs a Sol-relative position. Reuse scratch state
           // before the local body loop, including the residual since rebase.
           relativeState(eye, galaxy, relative)
@@ -564,7 +582,7 @@ export function createViewport(
           if (entry.point) entry.point.mesh.visible = false
           continue
         }
-        if (body.parentId === null) sun.set(0, 0, 1)
+        if (body.parentId === null || body.kind === 'star') sun.set(0, 0, 1)
         else {
           relativeState(sources[0]!.frame, frame, lighting)
           sun.normalize()
@@ -574,7 +592,7 @@ export function createViewport(
             entry.point = disc(body)
             scene.add(entry.point.mesh)
           }
-          entry.point.place(offset, sun, pixels, blend, focal)
+          entry.point.place(offset, sun, pixels, blend, focal, camera.far)
           points++
         }
         if (entry.point) entry.point.mesh.visible = blend > 0

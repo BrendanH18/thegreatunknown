@@ -1,11 +1,51 @@
 .tgu-system.tgu-atlas {
   pointer-events: auto;
+  --gold: #97e7d1;
+  --ice: #c1d4e6;
+  --selection: #10323a;
+  --rule: #b8d8f329;
+  background: #080f1b;
+  &.safe {
+    --gold: #bff4ff;
+    --ice: #e1f7ff;
+    --rule: #a5eaff88;
+  }
   &,
   & * {
     box-sizing: border-box;
   }
-  & section {
-    background: #050c17;
+  & > header {
+    padding-block: clamp(4px, 1.3vh, 12px);
+  }
+  & > section {
+    background: #040914;
+  }
+  & nav {
+    margin: 0 auto var(--pad);
+    padding: 3px;
+    gap: 2px;
+    background: #101d2e;
+    & .regions {
+      border-inline: 1px solid var(--rule);
+      border-radius: 0;
+      color: var(--ice);
+    }
+    & button:first-child {
+      color: var(--gold);
+      font-weight: 650;
+    }
+  }
+  & :is(nav, .results) [aria-pressed='true'] {
+    background: var(--selection);
+  }
+  & .actions .inspect {
+    border: 1px solid var(--gold);
+    background: none;
+    color: var(--gold);
+    font-weight: 650;
+  }
+  & .actions :is(.review, .inspect):disabled {
+    opacity: 0.65;
   }
   & canvas {
     min-height: 0;
@@ -19,6 +59,7 @@
   }
   & .epoch {
     gap: 10px;
+    padding-block: 7px;
   }
   & .epoch span:last-child {
     flex: none;
@@ -28,6 +69,7 @@
     overscroll-behavior: contain;
     padding-block: var(--pad);
     gap: 18px;
+    background: #0c1828;
   }
   & article {
     color: var(--ice);
@@ -49,11 +91,14 @@
   }
   & .identity small {
     text-transform: none;
+    letter-spacing: 0.03em;
+    font-size: 12px;
   }
   & .route {
     font-size: 18px;
     color: white;
     margin-top: 10px;
+    line-height: 1.35;
   }
   & .fuel {
     white-space: pre-line;
@@ -116,12 +161,18 @@
   & .results small {
     display: block;
     text-transform: none;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.02em;
     margin-left: 25px;
   }
   & .results span:first-child {
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+  & .results button {
+    gap: 8px;
+  }
+  & article .actions button {
+    padding-inline: 5px;
   }
   & dialog {
     width: min(360px, 94%);
@@ -153,6 +204,20 @@
   }
   & :is(.browse, .back) {
     display: none;
+  }
+  @media (max-width: 860px), (max-height: 540px) {
+    & nav {
+      margin-bottom: 4px;
+      padding: 0;
+      gap: 0;
+      & button {
+        font-size: 14px;
+        padding-inline: 6px;
+      }
+      & .regions span {
+        display: none;
+      }
+    }
   }
   @media (max-width: 640px) and (orientation: portrait), (max-height: 540px) {
     & aside {
@@ -192,7 +257,18 @@
   }
   @media (max-width: 640px) and (orientation: portrait) {
     &[open] {
-      grid-template-rows: auto minmax(240px, 1fr) clamp(237px, 32dvh, 260px);
+      grid-template-rows: auto minmax(205px, 1fr) clamp(194px, 32dvh, 258px);
+    }
+  }
+  @media (max-width: 600px) and (orientation: landscape), (max-width: 350px) {
+    & nav button {
+      font-size: 13px;
+      padding-inline: 3px;
+    }
+    & article .actions button {
+      padding-inline: 2px;
+      font-size: 13px;
+      line-height: 1.2;
     }
   }
 }
@@ -247,12 +323,15 @@
     }
     & .sourcesList {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
       margin-top: 12px;
       & button {
         text-align: left;
         padding-block: 10px;
+      }
+      & button:last-child {
+        grid-column: 1/-1;
       }
       & span {
         display: block;
@@ -260,7 +339,7 @@
         color: var(--ice);
       }
       & [aria-pressed='true'] {
-        background: #3c3229;
+        background: var(--selection);
         box-shadow: inset 0 0 0 1px;
         color: var(--gold);
       }

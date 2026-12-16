@@ -14,6 +14,7 @@ import {
   type Mark,
 } from './atlas/geometry'
 import { plot } from './atlas/plot'
+import { profile } from './atlas/profile'
 import { preview, properties, validStar } from './atlas/travel'
 import './system.css'
 import './atlas.css'
@@ -25,7 +26,8 @@ const markup = `
   <canvas tabindex="0" aria-label="Star map. Arrows pan, plus and minus zoom. Search to select by name or ID."></canvas>
   <small role="status">Loading catalogue…</small>
   <nav aria-label="Map view">
-    <button>Galaxy</button><button>Local</button><button>Sol</button>
+    <button title="View the whole galaxy">Galaxy</button><button title="Centre on your ship">Local</button><button>Sol</button>
+    <button class="regions" aria-label="Explore regions" title="Load stars across the galaxy" hidden><span>Explore </span>Regions</button>
     <button aria-label="Zoom out">−</button><button aria-label="Zoom in">+</button>
   </nav>
 </section>
@@ -34,7 +36,11 @@ const markup = `
     <div class="identity" aria-live="polite" aria-atomic="true"><small></small><strong></strong><button class="focus" disabled>Focus</button></div>
     <div class="route"></div><div class="bearing"></div><div class="type"></div>
     <div class="fuel"></div><div role="status"></div>
-    <div class="actions"><button class="browse">Find a star</button><button class="review" disabled>Review jump</button></div>
+    <div class="actions">
+      <button class="browse">Find a star</button>
+      <button class="inspect" aria-haspopup="dialog" disabled>Star details</button>
+      <button class="review" disabled>Review jump</button>
+    </div>
   </article>
   <div class="catalogue">
     <div class="actions"><input type="search" aria-label="Star name or ID" placeholder="Star name or ID" autocomplete="off"><button class="back">Back</button></div>
@@ -60,14 +66,16 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
   const confirm = dialog.querySelector('dialog')!
   const results = find('.results')
   const review = button('.review')
+  const inspect = button('.inspect')
+  const regions = button('.regions')
+  const profileView = profile(dialog)
   const status = find('article [role=status]')
   const fuel = find('.fuel')
   const focus = button('.focus')
   const previous = button('.pages button')
   const next = button('.pages button:last-child')
-  const nav = dialog.querySelectorAll<HTMLButtonElement>('nav button')
+  const nav = dialog.querySelectorAll<HTMLButtonElement>('nav button:not(.regions)')
   const view = new AtlasView()
-  const chart = plot(canvas, view)
   let sample: AtlasSample | undefined
   let selection = ''
   let catalogueState = 'Loading catalogue…'
@@ -87,6 +95,7 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
   const browse = button('.browse')
   let approved: JumpQuote | undefined
   const size = 8
+  const chart = plot(canvas, view, schedule)
 
   function schedule() {
     if (!frame && !disposed)
@@ -104,7 +113,7 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
         }
         nav[0]!.ariaPressed = String(preset === 'galaxy')
         nav[1]!.ariaPressed = String(preset === here)
-        chart.draw(points, here, selected, !!picker)
+        chart.draw(points, here, selected, !!picker, sample?.seed)
       })
   }
   const observer = new ResizeObserver(schedule)
@@ -122,6 +131,8 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
   }
   function controls() {
     catalogue.inert = browse.disabled = !!pending || loading()
+    regions.hidden = !sample?.browse
+    regions.disabled = catalogue.inert
     nav[2]!.disabled = !hasSol || catalogue.inert
     if (sample?.browse) {
       picker ??= browseStars(dialog, request)
@@ -133,12 +144,14 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
   }
   function request(query: AtlasQuery) {
     if (disposed || !sample?.browse || pending || confirm.open) return
+    profileView.close()
     waiting = query
     dialog.classList.remove('searching')
     find('aside').scrollTop = 0
     search.value = ''
     page = 0
-    picker?.open.focus()
+    if (document.activeElement === regions) canvas.focus()
+    else picker?.open.focus()
     controls()
     refresh()
     try {
@@ -165,6 +178,7 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
       pending = undefined
       controls()
     }
+    inspect.disabled = !sample.inspect || !selected || !!pending || loading()
     const message = pending
       ? 'Jump requested · ' + pending
       : loading()
@@ -193,7 +207,9 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
     return message ? null : q
   }
   function identity(m: Mark) {
-    return m.star.id + (m === here ? ' · Here' : m.visited ? ' · Visited' : ' · Unvisited')
+    const paired = sample?.browse?.query.kind === 'binaries' && (m !== here || includesOrigin)
+    const location = m === here ? 'Here' : m.visited ? 'Visited' : 'Unvisited'
+    return m.star.id + (paired ? ' · Binary' : '') + ' · ' + location
   }
   function details() {
     const m = selected
@@ -201,7 +217,7 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
     find('.epoch span:last-child').textContent =
       picker && m && m !== here ? 'To ' + name(m.star) : 'Galactic plane'
     find('.identity small').textContent = m ? identity(m) : selection
-    find('strong').textContent = m ? name(m.star) : 'Choose a star'
+    find('.identity strong').textContent = m ? name(m.star) : 'Choose a star'
     find('.route').textContent = m && here ? range(m.distance) + ' from ' + name(here.star) : ''
     find('.bearing').textContent = m && here && m !== here ? course(here, m) : ''
     find('.type').textContent = m ? properties(m.star) : ''
@@ -217,6 +233,7 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
       !points.includes(m)
     )
       return
+    profileView.close()
     selection = m.star.id
     selected = m
     dialog.classList.remove('searching')
@@ -314,6 +331,22 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
     dialog.classList.remove('searching')
     button('.browse').focus()
   }
+  regions.onclick = () => request({ kind: 'regions' })
+  inspect.onclick = () => {
+    if (
+      disposed ||
+      !sample?.inspect ||
+      !selected ||
+      pending ||
+      loading() ||
+      confirm.open ||
+      picker?.modal.open
+    )
+      return
+    // Touch and Safari clicks need an explicit return target for the child dialog.
+    inspect.focus({ preventScroll: true })
+    profileView.open(sample, selected.star.id)
+  }
   focus.onclick = () => {
     show(selected)
     canvas.focus()
@@ -343,6 +376,7 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
   review.onclick = () => {
     const quote = refresh()
     if (!selected || !quote || disposed || confirm.open) return
+    profileView.close()
     approved = { ...quote }
     find('dialog h3').textContent = 'Jump to ' + name(selected.star) + '?'
     find('dialog p').textContent =
@@ -362,6 +396,7 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
     cancel()
     pending = selected.star.id
     controls()
+    inspect.disabled = true
     review.disabled = true
     status.textContent = 'Jump requested · ' + pending
     canvas.focus()
@@ -413,12 +448,15 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
       // may replace just the sample, or arrive through refresh().
       if (sample && sample.revision === value.revision) {
         if (value.current?.id !== sample.current?.id) return
+        if (sample.inspect && !value.inspect) profileView.close()
+        if (sample.seed !== value.seed) schedule()
         if (sample.visited === value.visited && sample.description === value.description) {
           sample = value
           refresh()
           return
         }
       }
+      if (sample?.revision !== value.revision) profileView.close()
       const stars = value.browse?.busy ? null : value.stars
       const index = new Map<string, Mark>()
       const currentValid = validStar(value.current)
@@ -463,7 +501,10 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
       }
       if (target) selection = target.star.id
       selected = index.get(selection)
-      points = [...index.values()].sort((a, b) => a.distance - b.distance)
+      points = [...index.values()]
+      // Binary surveys are a small, stable sequence of primary addresses.
+      // Retain the route's order, including its initial selection.
+      if (value.browse?.query.kind !== 'binaries') points.sort((a, b) => a.distance - b.distance)
       nav[1]!.disabled = !here
       hasSol = index.has('sun')
       find('.epoch span').textContent = here ? 'From ' + name(here.star) : 'Position unavailable'
@@ -485,7 +526,7 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
       filter(true)
       const kind = value.browse?.query.kind
       if (target) show(target)
-      else if (requested && stars?.length && kind === 'regions') show('galaxy')
+      else if (requested && kind === 'regions') show('galaxy')
       else if (requested && stars?.length && value.browse && 'page' in value.browse.query)
         show('sample')
       else
@@ -529,6 +570,8 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
       results.replaceChildren()
       observer.disconnect()
       cancelAnimationFrame(frame)
+      profileView.dispose()
+      chart.dispose()
       cancel()
       picker?.dispose()
       dialog.close()

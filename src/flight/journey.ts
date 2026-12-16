@@ -174,7 +174,8 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
       const key =
         next.kind === 'jump' ? next.id : (record?.voyage.snapshot.system.id ?? voyage.home.id)
       const destination = await voyage.resolve(key, pending)
-      if (!destination?.available) throw new Error('Destination unavailable')
+      if (!destination?.available || destination.star.id !== key)
+        throw new Error('Destination unavailable')
       const system = voyage.system(destination.star)
       const time = record?.voyage.snapshot.time ?? arrivalTime
       const ship =
@@ -223,9 +224,11 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
       if (previous) conceal()
       pending.throwIfAborted()
       if (id !== serial || disposed || !loss.ready(candidate)) throw new Error('Flight changed')
-      if (next.kind === 'service') {
+      if (next.kind === 'service' || next.kind === 'jump') {
         if (!previous?.ready() || previous !== view || current !== origin)
           throw Error('Flight changed')
+      }
+      if (next.kind === 'service') {
         if (!record) throw Error('Missing service record')
         next.confirm(candidate.play.read(), system, record)
         if (next.source.view === 'cockpit')

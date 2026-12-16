@@ -11,6 +11,7 @@ import type {
 } from '../core/contracts'
 import { propagate } from './conics'
 import { createWeakField } from './compact'
+import { binaryOrbit } from './binaryOrbit'
 
 function positive(value: number): boolean {
   return Number.isFinite(value) && value > 0
@@ -54,7 +55,7 @@ interface Track {
 
 /**
  * Build one tree per consumer, initially stamped at J2000.
- * All positions are already in metres, including the fixed stellar offset.
+ * All positions are already in metres, including the fixed galaxy address.
  * Returned frames and their vectors are borrowed and updated in place.
  */
 export function createEphemeris(system: StarSystem): Ephemeris {
@@ -82,10 +83,11 @@ function buildTree(system: StarSystem, compact: boolean): Ephemeris {
     root.orbit !== null ||
     root.mass !== star.mass ||
     !finite(star.position) ||
-    system.companions.length !== 0
+    (compact && system.companions.length !== 0)
   )
-    throw new RangeError('Expected a single parentless star matching the system')
+    throw new RangeError('Expected a parentless star matching the system')
 
+  const binary = system.companions.length ? binaryOrbit(system, root) : undefined
   const galaxy: Frame = { id: 'galaxy', parent: null, ...zero() }
   const byId = new Map<string, GravitySource>()
   const tracks: Track[] = []
@@ -107,7 +109,9 @@ function buildTree(system: StarSystem, compact: boolean): Ephemeris {
     } else {
       // The parent-first contract rules out cycles without recursive traversal.
       const parent = byId.get(parentId)
-      if (!parent || body.kind === 'star') throw new RangeError(`Invalid hierarchy at ${id}`)
+      const companion = source === binary?.secondary
+      if (!parent || (body.kind === 'star' && !companion))
+        throw new RangeError(`Invalid hierarchy at ${id}`)
       if (
         !orbit ||
         !(orbit.periapsis > parent.body.radius + body.radius) ||
@@ -118,14 +122,22 @@ function buildTree(system: StarSystem, compact: boolean): Ephemeris {
       // Fixed Laplace SOI for patched conics. Use the mass ratio here and
       // the independently supplied gravitational parameters for propagation.
       const a = orbit.periapsis / (1 - orbit.eccentricity)
-      soi = a * (body.mass / parent.body.mass) ** (2 / 5)
+      soi = companion ? binary.soi : a * (body.mass / parent.body.mass) ** (2 / 5)
       if (!positive(soi)) throw new RangeError(`Invalid sphere of influence for ${id}`)
+      if (binary && !companion && parentId === root.id && a * (1 + orbit.eccentricity) + soi >= binary.limit)
+        throw new RangeError('Primary disk overlaps the companion approach zone')
       frame = { id, parent: parent.frame, ...zero() }
       // Capture GM once and share the pending timestamp. Passing both
       // through the inner loop boxed doubles per body on V8.
       const mu = parent.body.mu + body.mu
       const next = zero()
       tracks.push({ frame, next, solve: () => propagate(orbit, mu, pendingTime, next) })
+      if (companion) {
+        // Stage reflex motion after the relative conic and before publication.
+        // Local frame differences never subtract two galaxy-scale positions.
+        const reflex = zero()
+        tracks.push({ frame: parent.frame, next: reflex, solve: () => binary.reflex(next, reflex) })
+      }
     }
     const entry = { body, frame, soi }
     sources.push(entry)

@@ -1,4 +1,5 @@
 import type { Dispatch, Flight, Session } from '../core/contracts'
+import { bodyTint } from '../render/skyColour'
 import { horizon } from './glass'
 import { measure } from './readings'
 import { ellipse, Projection, range } from './systemGeometry'
@@ -11,7 +12,7 @@ const markup = `
 <section>
   <div class="epoch"><span></span><time></time></div>
   <canvas tabindex="0" aria-label="Ecliptic chart. Arrow keys pan, plus and minus zoom. Select targets in the list."></canvas>
-  <small>J2000 ecliptic · Schematic markers<span></span></small>
+  <small><span>J2000 ecliptic · Schematic markers</span><span></span></small>
   <nav aria-label="Chart view">
     <button>System</button><button>Inner</button><button>Ship</button>
     <button aria-label="Zoom out">−</button><button aria-label="Zoom in">+</button>
@@ -39,7 +40,8 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
   const canvas = dialog.querySelector('canvas')!
   const view = new Projection()
   const chart = plot(canvas, view)
-  const scaleNote = find('section small span')
+  const caption = find('section small span')
+  const scaleNote = find('section small span:last-child')
   const time = find('time')
   const origin = find('.epoch span')
   const results = find('.results')
@@ -70,7 +72,7 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
     next = 0
   }
   function choose(m: Marker) {
-    if (!m.visible) show(m)
+    if (!m.visible) show(m.star ? 'all' : m)
     dispatch({ type: 'target', id: m.id })
   }
 
@@ -79,8 +81,7 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
     let found = 0
     for (const m of markers) {
       const row = results.children[m.index] as HTMLButtonElement
-      row.hidden =
-        !m.name.toLowerCase().includes(term) && !m.parent?.name.toLowerCase().includes(term)
+      row.hidden = !m.search.includes(term)
       if (!row.hidden) found++
     }
     write(count, found ? found + (found === 1 ? ' body' : ' bodies') : 'No matches')
@@ -112,7 +113,8 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
     markers.length = 0
     results.replaceChildren()
     for (const { body } of sources) {
-      const m = new Marker(body.id, body.color)
+      const m = new Marker(body.id, body.color, bodyTint(body))
+      m.star = body.kind === 'star'
       m.index = markers.length
       m.radius = body.radius
       m.name = body.name
@@ -120,9 +122,13 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
         m.parent = byId.get(body.parentId)!
         m.path = ellipse(body.orbit, body.mu + sources[m.parent.index]!.body.mu)
       }
+      const role = m.star ? (m.parent ? 'companion' : 'primary') : ''
+      m.search = [m.name, m.parent?.name, role, m.id].join(' ').toLowerCase()
       markers.push(m)
       byId.set(body.id, m)
       const row = document.createElement('button')
+      row.title = m.name
+      if (m.star && m.parent) row.className = 'companion'
       if (m.parent?.parent) row.className = 'moon'
       const name = document.createElement('span')
       name.textContent = m.name
@@ -131,8 +137,15 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
       row.onclick = () => choose(m)
       results.append(row)
     }
+    const last = markers.at(-1)
+    write(
+      caption,
+      last?.star && last.parent
+        ? 'B orbit relative to primary · Primary light only'
+        : 'J2000 ecliptic · Schematic markers',
+    )
     filter()
-    show('inner')
+    show(last?.star && last.parent ? 'all' : 'inner')
   }
 
   function centre(flight: Flight, request: Preset) {
@@ -146,14 +159,19 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
     } else if (request === 'inner') {
       // Resolve the inner planets without assuming any particular object IDs.
       radius =
-        markers.reduce((r, m) => (m.parent === root ? Math.min(r, m.path!.extent) : r), Infinity) *
-        4
+        markers.reduce(
+          (r, m) => (m.parent === root && !m.star ? Math.min(r, m.path!.extent) : r),
+          Infinity,
+        ) * 4
       if (!Number.isFinite(radius)) radius = 3 * root.radius
     } else {
       for (const m of markers) if (m.parent === anchor) radius = Math.max(radius, m.path!.extent)
     }
     view.x = view.y = 0
-    view.scale = (Math.min(view.width, view.height) * 0.4) / radius
+    // Keep the wide orbit above the scale bar even in short landscapes.
+    const span = Math.min(view.width, view.height) * 0.4
+    view.scale =
+      (request === 'all' ? Math.min(span, Math.max(24, view.height / 2 - 56)) : span) / radius
   }
 
   return {
@@ -193,12 +211,14 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
         view.locate(source.frame, reference, m)
         const row = results.children[m.index]!
         if (row.ariaPressed !== String(m.id === id)) row.ariaPressed = String(m.id === id)
-        m.distance = measure(range(source.frame, primary.frame, craft.position))
+        const metres = range(source.frame, primary.frame, craft.position)
+        m.distance = metres >= 1e12 ? (metres / 149_597_870_700).toFixed(2) + ' AU' : measure(metres)
         write(row.lastElementChild!, m.distance)
       }
       const selected = byId.get(id)
       if (focus.disabled !== !selected) focus.disabled = clear.disabled = !selected
       write(heading, selected?.name ?? 'No target')
+      heading.classList.toggle('companion', !!selected?.star && !!selected.parent)
       write(
         details,
         selected
@@ -209,7 +229,9 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
       write(
         period,
         seconds && selected.parent
-          ? `Orbits ${selected.parent.name} every ${seconds < 86400 ? (seconds / 3600).toFixed(2) + ' h' : (seconds / 86400).toFixed(2) + ' d'}`
+          ? selected.star
+            ? `Binary period · ${(seconds / 31557600).toFixed(1)} yr`
+            : `Orbits ${selected.parent.name} every ${seconds < 86400 ? (seconds / 3600).toFixed(2) + ' h' : (seconds / 86400).toFixed(2) + ' d'}`
           : '',
       )
       write(origin, anchor.name + ' frame')

@@ -1,5 +1,6 @@
 import type { JobPool, Random, Star, Stats, Universe, Vec3 } from '../core/contracts'
 import { createCells } from './cells'
+import { flightBinary } from './flightBinary'
 import { formSystem, formUnknownStart, UnsupportedPrimary } from './formation'
 import {
   needsCatalogue,
@@ -76,7 +77,8 @@ export async function createNeighbourhood(
     live.throwIfAborted()
     const raw = records.get(star)
     if (!raw) throw new RangeError('Resolve this star in the current universe first')
-    const result = raw.id === home.id ? formUnknownStart(raw, random) : formSystem(raw, random)
+    const result =
+      raw.id === home.id ? formUnknownStart(raw, random) : flightBinary(formSystem(raw, random), random)
     records.set(result.system.star, raw)
     return result
   }

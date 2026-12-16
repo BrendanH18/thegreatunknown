@@ -8,6 +8,7 @@ import {
 } from 'three/webgpu'
 import { dot, float, mix, normalize, positionLocal, uniform, vec3 } from 'three/tsl'
 import type { Body, Elements, WorldVisual } from '../core/contracts'
+import { bodyTint } from '../render/skyColour'
 import { rock } from '../../shaders/planet/rock'
 import { rings } from '../../shaders/planet/rings'
 import { clouds, corona, coronaRadius, photosphere } from '../../shaders/planet/sky'
@@ -62,7 +63,7 @@ export function orbital(body: Body, compact: boolean): WorldVisual<Group> {
   const geometry = new SphereGeometry(1, segments, segments / 2)
   const mat = new MeshBasicNodeMaterial()
   if (star) {
-    mat.colorNode = photosphere(body, n, facing)
+    mat.colorNode = photosphere({ ...body, color: bodyTint(body) }, n, facing)
   } else if (gas) {
     const direct = mu
       .max(0)

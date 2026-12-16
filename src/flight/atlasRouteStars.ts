@@ -1,6 +1,7 @@
 import type { JobPool, Journal, Random, Star } from '../core/contracts'
 import { createVoyage } from '../universe'
 import { createAtlasCells } from '../universe/atlasCells'
+import { binarySurvey } from './binarySurvey'
 
 // Fill a sparse survey beyond the catalogue in six directions. Each cell
 // is a 10 ly cube, at signed distances 100–130 ly from Sol on one axis.
@@ -16,6 +17,7 @@ export async function survey(
   try {
     const stars: Star[] = [...(await voyage.catalogue(signal))]
     const observed = stars.length
+    const nearby: (readonly Star[])[] = []
     for (let i = 10; i < 13; i++) {
       signal.throwIfAborted()
       const far = -1 - i
@@ -27,6 +29,7 @@ export async function survey(
         voyage.cell(0, far, 0),
         voyage.cell(0, 0, far),
       ])
+      if (i === 10) nearby.push(...cells)
       for (const rows of cells) stars.push(...rows)
     }
     signal.throwIfAborted()
@@ -35,8 +38,22 @@ export async function survey(
     if (extra) stars.push(voyage.home)
     return {
       voyage,
-      open: (current: string, visited: readonly string[]) =>
-        createAtlasCells(voyage, current, visited),
+      open(current: string, visited: readonly string[]) {
+        const chart = createAtlasCells(voyage, current, visited)
+        return {
+          ...chart,
+          async binaries(caller: AbortSignal) {
+            const stars = await chart.survey((s) => binarySurvey(voyage, nearby, s), caller)
+            const focusId = stars.find((star) => star.id !== current)?.id
+            return {
+              stars,
+              pages: 1,
+              description: stars.length === 1 ? '1 generated pair' : stars.length + ' generated pairs',
+              ...(focusId && { focusId }),
+            }
+          },
+        }
+      },
       stars,
       description:
         observed + ' local · ' + modelled + ' modelled in 18 cells' + (extra ? ' · plus home' : ''),
