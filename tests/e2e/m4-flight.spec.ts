@@ -12,4 +12,8 @@ test('backing out of Earth Return leaves the original flight playable', async ({
   await expect(page.locator('.factor')).toHaveText('Paused')
   await page.keyboard.press('Escape')
   await expect(page.locator('.factor')).toHaveText('1×')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.factor')).toHaveText('Paused')
+  await expect(panel).toBeHidden()
+  await expect(page.locator('#return-transfer')).toBeHidden()
 })

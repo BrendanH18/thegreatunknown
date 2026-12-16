@@ -171,7 +171,6 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   let stage = 'off',
     dirty = false
   let explicit = false
-  let dismissed = false
   let paused = false
   let freshOrbit = location.hash === '#fresh-orbit'
   const flights = location.hash === '#flights'
@@ -182,7 +181,6 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     if (!canvas) return
     clear()
     explicit = true
-    dismissed = false
     dirty = true
     if (!(sources.get(canvas)?.live.t.nav.paused ?? paused)) dispatch({ type: 'pause' })
   }, events.signal)
@@ -229,7 +227,6 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     show('off', '', '')
   }
   function back() {
-    dismissed = true
     clear()
     document.querySelector<HTMLCanvasElement>('#space')?.focus({ preventScroll: true })
   }
@@ -492,8 +489,10 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         return
       }
     }
-    if (!paused) dismissed = false
-    if (!paused || frame.panel !== 'flight' || document.hidden || dismissed) return clear()
+    if (!paused || frame.panel !== 'flight' || document.hidden) return clear()
+    // A pause belongs to the pilot. Only Flights or the confirmed fresh
+    // insertion should open a descent offer over the ordinary controls.
+    if (!explicit && stage === 'off') return
     if (stage === 'restart' || stage === 'unavailable') return
     if (!stamp || !owner || owner.signal.aborted || owner.loaded) {
       if (explicit)
