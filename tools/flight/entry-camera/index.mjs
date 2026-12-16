@@ -24,7 +24,12 @@ function cabin({ main, renderer, frame, hdr }) {
   return {
     ...seat,
     update({ ship, up, throttle }) {
-      seat.update(ship.attitude, frame.camera, down.copy(ship.position).normalize().negate(), height)
+      seat.update(
+        ship.attitude,
+        frame.camera,
+        down.copy(ship.position).normalize().negate(),
+        height,
+      )
       face.update(up, throttle)
       const { pod } = seat
       const { aspect } = frame.camera
