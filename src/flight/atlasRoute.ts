@@ -39,6 +39,8 @@ export function createAtlasRoute(
   let count = 0
   let submitted = ''
   let selected = ''
+  let epoch = 0
+  let quotedStar: Star | undefined
   let quote: JumpQuote | null = null
   let revision = 0
 
@@ -57,7 +59,37 @@ export function createAtlasRoute(
     request?.abort()
     request = undefined
     submitted = selected = ''
+    quotedStar = undefined
     quote = null
+  }
+
+  function fare(star: Star) {
+    const flight = preview()
+    const value = quoteJump(star, journal, flight)
+    const blocked =
+      flight.time === epoch
+        ? (value.blocked ?? restriction())
+        : 'Flight changed · Reopen the atlas to review'
+    return Object.freeze({ ...value, blocked })
+  }
+
+  // Recheck at submission and departure, never during map animation.
+  // The journey still resolves the ID independently and owns the debit.
+  function unchanged(id: string) {
+    if (quotedStar?.id !== id || quote?.blocked !== null) return false
+    const fresh = fare(quotedStar)
+    if (
+      fresh.blocked === null &&
+      fresh.availableKg === quote.availableKg &&
+      fresh.fuelKg === quote.fuelKg &&
+      fresh.cooldownSeconds === quote.cooldownSeconds &&
+      fresh.afterJumpSeconds === quote.afterJumpSeconds
+    )
+      return true
+    submitted = ''
+    quote = { ...fresh, blocked: 'Flight changed · Reopen the atlas to review' }
+    atlas?.refresh()
+    return false
   }
 
   async function readProfile(active: Chart, id: string, caller: AbortSignal) {
@@ -103,8 +135,8 @@ export function createAtlasRoute(
         if (destination?.star.id !== id || !destination.available)
           quote = blocked('System unavailable · observation only')
         else {
-          const value = quoteJump(destination.star, journal, preview())
-          quote = { ...value, blocked: value.blocked ?? restriction() }
+          quotedStar = destination.star
+          quote = fare(quotedStar)
         }
         resumeInspection?.()
         atlas?.refresh()
@@ -127,7 +159,7 @@ export function createAtlasRoute(
     atlas?.update({
       revision: generation,
       seed: journal.seed,
-      time: preview().time,
+      time: epoch,
       current,
       visited,
       ...(active &&
@@ -138,7 +170,7 @@ export function createAtlasRoute(
             return readProfile(active, id, signal)
           },
         }),
-      ...(browse && { browse }),
+      ...(browse && { browse: { ...browse, request: (query) => live() && browse.request(query) } }),
       stars,
       description,
       quote: (id) => (active && stars && live() ? lookup(id) : null),
@@ -213,7 +245,7 @@ export function createAtlasRoute(
       const panel: Atlas = createAtlas(root, (action) => {
         if (panel !== atlas) return
         if (action.type !== 'jump') return dispatch(action)
-        if (submitted || action.star.id !== selected || quote?.blocked !== null) return
+        if (submitted || action.star.id !== selected || !unchanged(selected)) return
         inspection?.abort()
         submitted = selected
         try {
@@ -224,15 +256,14 @@ export function createAtlasRoute(
         }
       })
       atlas = panel
+      epoch = preview().time
       if (snapshot) return open(snapshot)
       opening = new AbortController()
       publish('Local stars and nearby regions', null)
       void load(opening.signal)
     },
     confirmed(id: string) {
-      return (
-        !!atlas && !!submitted && submitted === id && selected === id && quote?.blocked === null
-      )
+      return !!atlas && !!submitted && submitted === id && selected === id && unchanged(id)
     },
     stats: () => ({
       ...snapshot?.voyage.stats(),

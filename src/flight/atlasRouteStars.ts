@@ -48,7 +48,8 @@ export async function survey(
             return {
               stars,
               pages: 1,
-              description: stars.length === 1 ? '1 generated pair' : stars.length + ' generated pairs',
+              description:
+                stars.length === 1 ? '1 generated pair' : stars.length + ' generated pairs',
               ...(focusId && { focusId }),
             }
           },

@@ -11,12 +11,17 @@ function photometry(t: number) {
   const interpolate = (lo: number, hi: number, faint: number, bright: number) =>
     faint + ((t - lo) / (hi - lo)) * (bright - faint)
   const absoluteMagnitude =
-    t < 3200 ? interpolate(2400, 3200, 19, 13) :
-    t < 3900 ? interpolate(3200, 3900, 13, 8.6) :
-    t < 5300 ? interpolate(3900, 5300, 8.6, 5.8) :
-    t < 5772 ? interpolate(5300, 5772, 5.8, 4.83) :
-    t < 6050 ? interpolate(5772, 6050, 4.83, 4.3) :
-    interpolate(6050, 7400, 4.3, 2.5)
+    t < 3200
+      ? interpolate(2400, 3200, 19, 13)
+      : t < 3900
+        ? interpolate(3200, 3900, 13, 8.6)
+        : t < 5300
+          ? interpolate(3900, 5300, 8.6, 5.8)
+          : t < 5772
+            ? interpolate(5300, 5772, 5.8, 4.83)
+            : t < 6050
+              ? interpolate(5772, 6050, 4.83, 4.3)
+              : interpolate(6050, 7400, 4.3, 2.5)
   const spectralClass = t < 3900 ? 'M V' : t < 5300 ? 'K V' : t < 6050 ? 'G V' : 'F V'
   const color = t < 3900 ? 0xffb380 : t < 5300 ? 0xffd3a6 : t < 6050 ? 0xfff3dd : 0xf4f5ff
   return { absoluteMagnitude, spectralClass, color }
@@ -39,7 +44,7 @@ function extent({ bodies, belt }: StarSystem) {
 }
 
 /** Compose only after authenticated generation. The observation-only
- * proposal supplies the stars and phase, never the flight separation. */
+ * proposal supplies the stars, phase and a lower bound on separation. */
 export function flightBinary(disk: Disk, random: Random): Disk {
   const { system, estimates, startId } = disk
   const { star, bodies } = system
@@ -58,26 +63,39 @@ export function flightBinary(disk: Disk, random: Random): Disk {
   const a = q / (1 - e)
   const limit = stabilityLimits(pair.stats.massFraction, e)
   const scale = q / orbit.periapsis
-  const hill = (r: number) => (r / q) ** 3
-  if (!(
+  // Compare cubed distances to the pericentre Hill estimates. The lobe
+  // minima scale linearly with separation for the same stellar masses.
+  const insideHill = (r: number, mass: number, other: number) => (r / q) ** 3 < mass / (3 * other)
+  const detached =
     Number.isFinite(q) &&
     outer < 0.5 * limit.primary * a &&
-    hill(outer) < primary.mass / (3 * secondary.mass) &&
-    hill(secondary.radius) < secondary.mass / (3 * primary.mass) &&
+    insideHill(outer, primary.mass, secondary.mass) &&
+    insideHill(secondary.radius, secondary.mass, primary.mass) &&
     q > primary.roche + secondary.roche &&
     1.5 * outer < scale * lobeMinima.primary &&
     1.5 * secondary.radius < scale * lobeMinima.secondary
-  )) return disk
+  if (!detached) return disk
 
   const { id, mass, temperature, radius, mu } = secondary
   const name = star.name + ' B'
   const { color, ...light } = photometry(temperature)
   const companion: Star = Object.freeze({
-    id, name, position: star.position, mass, temperature, ...light,
+    id,
+    name,
+    position: star.position,
+    mass,
+    temperature,
+    ...light,
   })
   const body: Body = Object.freeze({
     ...bodies[0]!,
-    id, name, mass, temperature, radius, mu, color,
+    id,
+    name,
+    mass,
+    temperature,
+    radius,
+    mu,
+    color,
     parentId: star.id,
     orbit: Object.freeze({ ...orbit, inclination: 0, periapsis: q, eccentricity: e }),
     features: Object.freeze(['Generated wide companion', 'Estimated stellar properties']),

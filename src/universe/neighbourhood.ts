@@ -78,7 +78,9 @@ export async function createNeighbourhood(
     const raw = records.get(star)
     if (!raw) throw new RangeError('Resolve this star in the current universe first')
     const result =
-      raw.id === home.id ? formUnknownStart(raw, random) : flightBinary(formSystem(raw, random), random)
+      raw.id === home.id
+        ? formUnknownStart(raw, random)
+        : flightBinary(formSystem(raw, random), random)
     records.set(result.system.star, raw)
     return result
   }
