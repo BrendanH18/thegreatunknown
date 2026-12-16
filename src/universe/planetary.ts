@@ -16,6 +16,7 @@ function inside(a: number, q: number, ratio: number, extent: number) {
 
 const materials = {
   rocky: ['Iron core and silicate mantle', 0xb39b86, 0.18],
+  lava: ['Basalt crust with active lava fissures', 0x8e5844, 0.18],
   ocean: ['Silicate crust and surface water', 0x5089ab, 0.3],
   ice: ['Rock and water ice', 0xb1cbd6, 0.52],
   gas: ['Hydrogen and helium over a dense core', 0xd5b389, 0.4],
@@ -55,7 +56,7 @@ export function candidate(
   const cold = fluxDistance > 2.7
   const giant = !moon && cold && random.next() < 0.45
   const wet = starter || (!moon && fluxDistance >= 1 && fluxDistance < 1.09 && random.next() < 0.5)
-  const kind = giant ? 'gas' : cold ? 'ice' : wet ? 'ocean' : 'rocky'
+  const base = giant ? 'gas' : cold ? 'ice' : wet ? 'ocean' : 'rocky'
   const radius = moon
     ? parent.radius * (0.02 + random.next() * 0.055)
     : earth *
@@ -93,6 +94,11 @@ export function candidate(
 
   const mu = G * mass
   const period = turn * Math.sqrt(cube(a) / (parent.mu + mu))
+  // A dimensionless proxy for the changing tide relative to self-gravity.
+  // This selects local fissures on synthetic moons, without replacing the
+  // irradiation temperature with a fictional global magma temperature.
+  const flexed = moon && base === 'rocky' && e * cube(radius / a) >= 1e-5 * ratio
+  const kind = flexed ? 'lava' : base
   const [composition, color, albedo] = materials[kind]
   const equilibrium = 278.3 * Math.sqrt(Math.sqrt(1 - albedo) / fluxDistance)
   const temperature = equilibrium + (wet ? 33 : 0)
@@ -133,7 +139,13 @@ export function candidate(
     temperature,
     composition,
     color,
-    features: Object.freeze(starter ? ['Fictional Unknown start world'] : ['Fictional companion']),
+    features: Object.freeze(
+      starter
+        ? ['Fictional Unknown start world']
+        : flexed
+          ? ['Fictional companion', 'Tidal activity inferred from orbit']
+          : ['Fictional companion'],
+    ),
     ...(atmosphere && { atmosphere }),
     ...(ringed && { rings: Object.freeze([1.35 * radius, outer] as const) }),
   })
