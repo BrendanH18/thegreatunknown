@@ -71,7 +71,8 @@ it('reads terrain only near the surface and clears the reading when the ship cli
   const tree = createEphemeris(sol)
   tree.sample(f.time)
   let samples = 0
-  const { read } = telemetry(tree, f, f.ship, {
+  const nav = { ...f, target: moon.body.id }
+  const { read } = telemetry(tree, nav, f.ship, {
     reliefBound: () => 14000,
     height(_, direction) {
       samples++

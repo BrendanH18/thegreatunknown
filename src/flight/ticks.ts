@@ -12,7 +12,14 @@ import type {
 import { createEntry } from './entry'
 import { createPlanning } from './planning'
 import { createPresentation } from './presentation'
-import { copyTranslation, type Navigation, type Terrain, telemetry, translation, zeroControls } from './telemetry'
+import {
+  copyTranslation,
+  type Navigation,
+  type Terrain,
+  telemetry,
+  translation,
+  zeroControls,
+} from './telemetry'
 
 export const warpRates = [1, 2, 5, 10, 100, 1000, 10000, 100000] as const
 
