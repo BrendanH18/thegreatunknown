@@ -14,7 +14,7 @@ export default defineConfig({
   reporter: 'list',
   use: { baseURL, actionTimeout: 15000, screenshot: 'only-on-failure' },
   webServer: hosted
-    ? undefined
+    ? []
     : {
         cwd: process.cwd(),
         command: 'pnpm run preview --host 127.0.0.1 --port 4175',
