@@ -28,6 +28,8 @@ export function address(query: AtlasQuery) {
   switch (query.kind) {
     case 'local':
       return 'Local stars'
+    case 'binaries':
+      return 'Binary stars'
     case 'regions':
       return 'Regions'
     case 'nearby':

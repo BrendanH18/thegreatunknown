@@ -454,3 +454,35 @@ relief bound to flight and prediction. Near terrain both check intermediate
 points along the rotating surface. A finite sample can miss very thin
 tangencies. Retire the previous terrain visit before changing bodies.
 Stop the viewport before disposing the common terrain queue.
+
+## M5 · The playable galaxy
+
+- The atlas route owns its voyage and each live request. `AtlasSample.seed`
+  and `.time` are the paused voyage's seed and TDB seconds. Optional
+  `inspect(id, signal)` resolves a verified `AtlasInspection` with a
+  destination and a system when available. Replacing the atlas invalidates
+  requests. Inspecting never submits a jump. Travel always uses the real
+  quote and revalidates the destination.
+- `AtlasQuery` accepts `{kind:'binaries'}` for a bounded, lazy sample of
+  generated addresses with two stars. `profile(dialog)` in
+  `src/ui/atlas/profile.ts` returns `open(sample,id)`, `close()` and
+  `dispose()`. The nested detail view can preview orbits without advancing
+  the ship. Generated estimates remain distinct from measurements.
+- The galaxy texture is computed off the main thread from the same
+  population model as the sky. `galaxyChart(seed,signal)` in
+  `src/universe/galaxyChart.ts` resolves `{width,span,pixels}`. A square
+  of width pixels covers span light-years around the Galactic centre with
+  +u right, +v up, Sol left of centre, top row first and RGBA sRGB bytes.
+  `plot(canvas,view,schedule)` redraws on completion. Its methods are
+  `draw(points,here,selected,survey,seed)`, `hit` and `dispose`.
+  The texture represents diffuse light. Only real catalogue and generated
+  entries are selectable.
+- Some generated non-home systems have a widely separated companion.
+  `StarSystem.star` identifies the original address and barycentre.
+  `companions[0]` has suffix `/binary/b`. A matching star body is appended
+  with a primary-relative orbit under combined GM. Existing planets and
+  moons keep their original IDs, masses and orbits. The sky uses the
+  observer's actual position, stars move around the barycentre, and game
+  flight and forecasts share the same moving gravity sources. Primary
+  lighting is the approximation for widely separated systems. There is
+  no independent jump to the secondary or implicit change to the HYG data.

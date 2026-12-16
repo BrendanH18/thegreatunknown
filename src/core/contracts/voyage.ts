@@ -1,5 +1,5 @@
 import type { Dispatch, JobPool, Mode, Save } from './runtime'
-import type { Body, Random, Star, Subsystem, Universe, Vec3 } from './world'
+import type { Body, Random, Star, StarSystem, Subsystem, Universe, Vec3 } from './world'
 
 export interface StellarEstimate {
   readonly origin: 'HYG' | 'generated'
@@ -69,7 +69,7 @@ export interface JumpQuote {
 
 /** Explicit requests only. Cell axes are ecliptic, 10 ly, signed int16. */
 export type AtlasQuery =
-  | { readonly kind: 'local' | 'regions' }
+  | { readonly kind: 'local' | 'regions' | 'binaries' }
   | { readonly kind: 'visits' | 'nearby'; readonly page: number }
   | {
       readonly kind: 'cell'
@@ -87,7 +87,16 @@ export interface AtlasBrowse {
   request(query: AtlasQuery): void
 }
 
+export interface AtlasInspection {
+  readonly destination: Destination
+  readonly system?: StarSystem
+}
+
 export interface AtlasSample {
+  readonly seed?: number
+  readonly time?: number
+  /** Read-only. Never authorizes travel or changes the frozen departure. */
+  inspect?(id: string, signal: AbortSignal): Promise<AtlasInspection>
   readonly revision: number
   readonly current: Star
   readonly stars: readonly Star[] | null
