@@ -183,7 +183,11 @@ export interface Flight {
   readonly sources: Borrowed<readonly GravitySource[]>
   readonly target: Borrowed<GravitySource> | null
   readonly orbit: Readonly<Orbit>
+  /** Metres above the mean radius, used for atmosphere sampling. */
   readonly altitude: number
+  /** Signed body-fixed clearance inside the terrain envelope, in metres. */
+  readonly clearance?: number | undefined
+  readonly reliefBound?: number
   readonly density: number
   readonly nodes: readonly Readonly<Burn>[]
   readonly trajectory: Borrowed<Trajectory> | null

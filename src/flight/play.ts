@@ -81,6 +81,7 @@ export function createPlay({
       shieldKg: record.shieldKg,
       integrity: ship.integrity,
     },
+    surface,
   )
   if (passage?.departure) t.select(null)
   else if (snapshot) {

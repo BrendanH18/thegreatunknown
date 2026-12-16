@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import type { Flight, GravitySource, Progression, Trajectory } from '../core/contracts'
+import { telemetry } from '../flight/telemetry'
 import { describe, propagate } from '../physics'
+import { createEphemeris } from '../physics/ephemeris'
 import { solarSystem } from '../universe'
 import { createProgression } from './index'
 
@@ -54,6 +56,36 @@ function circular(primary = earth, altitude = 400_000) {
     nodes: [],
   } satisfies Flight
 }
+
+it('distinguishes ridge risk from actual contact in a lunar valley', () => {
+  const p = departure()
+  for (const altitude of [500, 1500, -250]) {
+    const f = { ...circular(moon, altitude), clearance: 180, reliefBound: 14000 }
+    expect(hint(p, f)).toContain('Terrain risk')
+    expect(hint(p, { ...f, clearance: 0 })).toContain('At surface')
+  }
+})
+
+it('reads terrain only near the surface and clears the reading when the ship climbs', () => {
+  const f = circular(moon, 500)
+  const tree = createEphemeris(sol)
+  tree.sample(f.time)
+  let samples = 0
+  const { read } = telemetry(tree, f, f.ship, {
+    reliefBound: () => 14000,
+    height(_, direction) {
+      samples++
+      expect(Math.hypot(direction.x, direction.y, direction.z)).toBeCloseTo(1, 10)
+      return -100
+    },
+  })
+  const near = read(f.ship, f.time)
+  expect(near.altitude).toBeCloseTo(500)
+  expect(near.clearance).toBeCloseTo(600)
+  expect(hint(departure(), near)).toContain('Terrain risk')
+  expect(read(circular(moon).ship, f.time).clearance).toBeUndefined()
+  expect(samples).toBe(1)
+})
 
 function predict(f: Flight, end = f.primary, distance?: number): Trajectory {
   const { time, ship } = f

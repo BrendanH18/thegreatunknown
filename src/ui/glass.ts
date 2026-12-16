@@ -60,7 +60,7 @@ export const glass = (journeys: boolean) => `
         <small>Throttle</small><b class="thrust"></b>
       </div>
       <div class="state"><small></small><small></small></div>
-      <div><small>Altitude</small><b class="alt"></b><span class="altUnit"></span></div>
+      <div><small class="altLabel">Altitude</small><b class="alt"></b><span class="altUnit"></span></div>
       <div><small>Speed</small><b class="speed"></b><span class="speedUnit"></span></div>
       <div class="fuel">Fuel  <span class="mass"></span></div><div class="reserve"></div>
     </div>

@@ -60,11 +60,18 @@ function hazard(f: Flight, height: number, inbound: boolean) {
   const { id, radius, atmosphere } = primary.body
   if (ship.frameId !== id || !Number.isFinite(time) || !Number.isFinite(height))
     return 'Check flight telemetry'
-  if (ship.landed || f.altitude <= 0 || height <= 0) return 'At surface · Check ship status'
+  const gap = f.clearance ?? Math.min(f.altitude, height)
+  if (!Number.isFinite(gap)) return 'Check flight telemetry'
+  if (ship.landed || gap <= 0) return 'At surface · Check ship status'
   const air = atmosphere?.top ?? 0
-  if (height <= air || f.density > 0) return 'In atmosphere · Check altitude'
+  if ((air > 0 && height <= air) || f.density > 0) return 'In atmosphere · Check altitude'
   // An outbound escape's periapsis is in the past. A bound orbit returns.
   if (orbit && (inbound || orbit.energy < 0)) {
+    // The future subpoint may be a valley or a ridge. The path forecast
+    // samples it, while this hint is a conservative warning.
+    const relief = f.reliefBound ?? 0
+    if (relief > 0 && orbit.periapsis <= radius + relief)
+      return 'Terrain risk · Check predicted path'
     if (orbit.periapsis <= radius) return 'Impact risk · Check periapsis'
     if (orbit.periapsis <= radius + air) return 'Air entry risk · Check periapsis'
   }

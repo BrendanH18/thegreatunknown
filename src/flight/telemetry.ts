@@ -1,5 +1,6 @@
 import { relativeState } from '../core'
 import type {
+  Body,
   Burn,
   Controls,
   Ephemeris,
@@ -8,10 +9,16 @@ import type {
   Orbit,
   Ship,
   State,
+  Surface,
   Trajectory,
   Vec3,
 } from '../core/contracts'
 import { describe } from '../physics'
+import { createEncounterReader, snapshot } from '../physics/encounter'
+
+export interface Terrain extends Surface {
+  reliefBound(body: Body): number
+}
 
 export function vector(): Vec3 {
   return { x: 0, y: 0, z: 0 }
@@ -62,7 +69,9 @@ export interface Navigation {
 }
 
 /** There is one of these per ephemeris, with no shared body references. */
-export function telemetry(tree: Ephemeris, nav: Navigation, initial: Ship) {
+export function telemetry(tree: Ephemeris, nav: Navigation, initial: Ship, surface?: Terrain) {
+  const sample = surface && createEncounterReader(surface)
+  const ground = snapshot()
   const sources = new Map<string, GravitySource>()
   for (const item of tree.sources) sources.set(item.frame.id, item)
   const orbit: Orbit = { periapsis: 0, apoapsis: null, period: null, eccentricity: 0, energy: 0 }
@@ -80,6 +89,8 @@ export function telemetry(tree: Ephemeris, nav: Navigation, initial: Ship) {
     target: null as GravitySource | null,
     orbit,
     altitude: 0,
+    clearance: undefined as number | undefined,
+    reliefBound: 0,
     density: 0,
     nodes: nav.nodes,
     trajectory: nav.trajectory,
@@ -99,6 +110,13 @@ export function telemetry(tree: Ephemeris, nav: Navigation, initial: Ship) {
     view.primary = primary
     view.target = nav.target === null ? null : source(nav.target)
     view.altitude = radius - primary.body.radius
+    view.reliefBound = surface?.reliefBound(primary.body) ?? 0
+    // Never substitute the distant collision bound for a measured height.
+    view.clearance = undefined
+    if (sample && view.reliefBound > 0 && view.altitude <= view.reliefBound) {
+      sample(primary, primary, ship, time, ground)
+      view.clearance = ground.clearance
+    }
     const air = primary.body.atmosphere
     view.density =
       air && view.altitude < air.top

@@ -343,7 +343,8 @@ export function createHud(
       '.state small:last-child',
       (ship.landed ? 'Landed' : ship.hold) + (rails ? ' · Rails' : ''),
     )
-    reading('.alt', measure(flight.altitude))
+    write('.altLabel', flight.clearance === undefined ? 'Altitude' : 'AGL')
+    reading('.alt', measure(flight.clearance ?? flight.altitude))
     reading('.speed', measure(Math.hypot(x, y, z), true))
     lastFuel = ship.fuel
     const fuel = lastFuel > 0 && lastFuel < 1 ? '<1' : Math.round(lastFuel)
