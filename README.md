@@ -1,7 +1,8 @@
 # The Great Unknown
 
 Start 400 km above Earth. Look around, try the cockpit, then use the
-orbit chart to plan a transfer to the Moon. This orbital flight build
+orbit chart to plan a transfer to the Moon. You can also fly a guided
+return through the atmosphere, land and take off again. The game
 requires WebGPU or WebGL2 with floating point colour targets. It runs in
 the browser. Reloading starts a new flight. Display preferences persist
 when local storage is available.
@@ -27,6 +28,30 @@ and fuel, then choose **Execute next burn**. Give guidance time to turn.
 Watch for **Burn complete** and compare the new high point with the old
 one. Steering or **Abort** cancels an armed burn. Thrust already delivered
 and propellant already used still count.
+
+## Return to Earth
+
+On a fresh flight, open **Flights → Earth Return** in the first minute.
+Leave time at 1×, with no burn queued. If you have already travelled too
+far, **Fresh orbit → Start fresh** replaces the current flight. Save any
+campaign progress you want to keep first.
+
+1. Choose **Prepare return**. Your ship waits in orbit while the game checks
+   the route and loads the surface. You can cancel here. **Transfer** takes
+   your ship, clock and remaining fuel into a one-way guided flight.
+2. Choose **Begin return**, then **Brake** and **Approach** as the prompts
+   appear. Watch pressure and shield temperature on the way down. Fast
+   assist advances several physics steps per picture. Switch to real time
+   for a slower look. Use **Pause** or Escape to stop.
+3. Choose **Descend**, **Lower**, then **Land**. Let the gear settle.
+   **View** cycles the exterior cameras and the pilot's seat. Open **Sunset**
+   to watch the light change at the landing site. This is a preview with
+   its own clock. **Back to ship** restores the same landing.
+4. Choose **Depart** to lift off. **Ascend** burns fuel for a second, then
+   offers **Hover** to climb until the pads clear the ground by 20 m.
+   **Coast** instead cuts thrust and ends the flight after a second.
+   The guided flight ends here. Use **Close**, then **Restart** or
+   **Return to menu** for another flight.
 
 ## Reach the Moon
 

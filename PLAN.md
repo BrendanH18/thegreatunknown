@@ -11,7 +11,7 @@ add a paid service without the owner's approval.
 Start with the architecture gate, then W1, W2, W4 and W10. W10 provides the
 first pinned install and CI. Use fixtures against reviewed interfaces to
 parallelize all ten streams as soon as dependencies allow. Limit each stream
-to one active implementation and three independent reviews across the team.
+to one active implementation and up to seven independent reviews across the team.
 Throttle on Pi memory pressure or sustained load above four. Investigate a
 stalled worker after 30 minutes, correct its card and restart if necessary.
 
@@ -50,16 +50,16 @@ each milestone. Keep reviews/QUEUE.md and reviews/LOG.md current.
   on Boat, strict TS/Vite and reviewed contracts. Check CSP and render a real empty scene
   in Chromium, Chrome and WebKit. Test a hosted production build over HTTPS,
   both isolation headers and SharedArrayBuffer. Verify cleanup and recovery.
-- [ ] **M1.** Fixed simulation ticks and render interpolation. Render from
+- [x] **M1.** Fixed simulation ticks and render interpolation. Render from
   10 m altitude out to 1 AU and back. Measure local precision at every
   reference transition, compare projected landmarks, inspect both backends
   for jitter, depth fighting and continuous angular LOD fades.
-- [ ] **M2.** Sun, eight planets, major moons, Pluto and instanced belt.
+- [x] **M2.** Sun, eight planets, major moons, Pluto and instanced belt.
   Validate J2000 orientation, mass, radii, spin, gravity and escape speed.
   Prove Earth period error <0.1% against 365.256 days, Moon <0.5%.
   Test 100 circular orbits at 1,000x with rails disabled and relative energy drift <0.01%.
   Validate 100,000x and return to numerical integration on thrust or approach.
-- [ ] **M3.** Newtonian translation and attitude, RCS, Tsiolkovsky fuel,
+- [x] **M3.** Newtonian translation and attitude, RCS, Tsiolkovsky fuel,
   prograde, retrograde, target hold, kill rotation and guidance. Plan and
   execute a manual lunar transfer. Check draggable nodes, patched conic
   projections, closest approach, SOI crossings and burn timing against flight.
@@ -106,19 +106,17 @@ Others keep browser probes beside the code or in Boat-only fixtures.
 Request dependencies through W10 with a reason, size and license before
 adoption. Split large cards into separately reviewed increments as needed.
 
-## I111 · First playable flight
+## Playable milestones
 
-Review one orbital build against the M1 precision excursion, M2 body and
-conic controls and M3 lunar flight. Each milestone still requires its own
-technical and visual verdict. Use the measurements for their stated route
-and hardware only. Keep landing, galaxy jumps, persistent progress and
-presentation experiments isolated until their dependencies are reviewed.
+M1–M3 passed independent architecture, gameplay and visual review in M103.
+The scope and evidence limits are recorded in [the log](reviews/LOG.md).
+The M4 candidate brings the Earth landing route into the ordinary build.
+Verify the complete flight, visual transitions and cancellation on the
+hosted build. Require explicit independent sign-off before marking M4
+complete. See [M4 verification](tasks/ops/m4-release.md).
 
-## I111 public orbit
-
-The M1–M3 implementation is available at b0bceae. Require separate
-full-repository architecture, visual and gameplay verdicts under M103.
-Resolve the main runner bootstrap failure without bypassing the firewall.
-Keep the native device and hardware budgets open. The next release needs
-reviewed star streaming and persistent journeys. Keep surface work private
-until the source and safety issues are resolved.
+Converge the already built galaxy, campaign and showcase features on this
+same playable flight. Review each milestone against its acceptance criteria.
+Use representative desktop and phone layouts and direct controls. Prioritize
+correct motion, understandable guidance, visual continuity, stable performance
+and recovery. Keep native hardware budgets open until measured on device.

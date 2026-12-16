@@ -86,4 +86,7 @@
 | C1205 | W5 polar discontinuity | APPROVE 9220bf2. WebGL2 cost remains open |
 | C1210 | W10 strict polar check | APPROVE 4594c57. Independent historical pixel splices rejected |
 | I111 | Orbital release assembly | APPROVE b0bceae. First orbital release on main, inherited profile interruptions disclosed |
-| M103 | Public orbit evidence and M1, M2, M3 reviews | Ready for full architecture, gameplay and visual assessment at b0bceae |
+| M103 | Orbit evidence, M1–M3 architecture, gameplay and visuals | APPROVE d378cd8 |
+| A050 | Independent reviewer selection | APPROVE e73ebfa |
+| A086, A084, I181 | CI and distribution | APPROVE ca3246a, 6740bf4 and 33bac4b6 |
+| M4 | Earth return, all ten streams and the hosted build | Pending independent architecture, gameplay, visual and integration reviews |

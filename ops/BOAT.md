@@ -23,7 +23,7 @@ boat rename "$id" "tgu-run-$stream"
 boat info "$id"
 boat extend "$id" --ttl 1200
 boat resume "$id" --ttl 1800
-boat exec "$id" --detach 'cd ~/tgu && pnpm run preview'
+boat exec "$id" --detach 'cd ~/tgu && bash ops/serve.sh'
 boat exec "$id" --status "$pid"
 boat host "$id" 4173 --public --title thegreatunknown
 boat desktop "$id"
