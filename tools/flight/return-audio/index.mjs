@@ -46,7 +46,9 @@ function cabin(ctx) {
 
 export function returnAudio(host, signal) {
   const events = new AbortController()
-  const options = { signal: events.signal }
+  function listen(target, name, handler) {
+    target.addEventListener(name, handler, { signal: events.signal })
+  }
   host.innerHTML = `<style>${sheet}</style>
     <button type="button" aria-expanded="false" aria-controls="return-sound">Sound</button>
     <div id="return-sound" hidden>
@@ -98,38 +100,33 @@ export function returnAudio(host, signal) {
     retire()
     host.replaceChildren()
   }
-  toggle.addEventListener('click', () => expand(panel.hidden), options)
-  host.addEventListener(
-    'keydown',
-    (e) => {
-      if (e.key === 'Escape' && !panel.hidden) {
-        e.preventDefault()
-        e.stopPropagation()
-        expand(false)
-        toggle.focus()
-      }
-      if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
-    },
-    options,
-  )
-  document.addEventListener('pointerdown', (e) => {
-    if (!host.contains(e.target)) expand(false)
-  }, options)
-  document.addEventListener('focusin', (e) => {
-    if (!host.contains(e.target)) expand(false)
-  }, options)
-  slider.addEventListener('input', () => {
+  listen(toggle, 'click', () => expand(panel.hidden))
+  listen(host, 'keydown', (e) => {
+    if (e.key === 'Escape' && !panel.hidden) {
+      e.preventDefault()
+      e.stopPropagation()
+      expand(false)
+      toggle.focus()
+    }
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
+  })
+  function outside(e) {
+    if (!panel.hidden && !host.contains(e.target)) expand(false)
+  }
+  listen(document, 'pointerdown', outside)
+  listen(document, 'focusin', outside)
+  listen(slider, 'input', () => {
     volume = slider.valueAsNumber / 100
     if (!volume) return retire('Volume is zero')
     if (!device) state('Sound off')
     if (mix) mix.level(volume, device.currentTime, 0.012)
-  }, options)
-  off.addEventListener('click', () => {
+  })
+  listen(off, 'click', () => {
     retire()
     expand(false)
     toggle.focus()
-  }, options)
-  enable.addEventListener('click', async (e) => {
+  })
+  listen(enable, 'click', async (e) => {
     if (!e.isTrusted || e.detail > 1 || panel.hidden || !volume || device || !foreground()) return
     let current
     try {
@@ -149,14 +146,14 @@ export function returnAudio(host, signal) {
     } catch {
       if (device === current) failed()
     }
-  }, options)
-  window.addEventListener('pagehide', background, options)
-  window.addEventListener('blur', background, options)
-  document.addEventListener('visibilitychange', () => {
+  })
+  listen(window, 'pagehide', background)
+  listen(window, 'blur', background)
+  listen(document, 'visibilitychange', () => {
     if (document.hidden) background()
-  }, options)
+  })
   if (signal.aborted) dispose()
-  else signal.addEventListener('abort', dispose, options)
+  else listen(signal, 'abort', dispose)
 
   function show(page) {
     if (events.signal.aborted) return
@@ -166,15 +163,15 @@ export function returnAudio(host, signal) {
     // unlock or an armed command cannot replay a touchdown or start a burn.
     const fresh = p.tick > tick
     const paid = fresh && p.fuel < fuel
-    const contact = !touched && p.contact?.stats.firstLoad >= 0
+    const pads = p.contact?.stats
+    const contact = !touched && !!pads && (pads.firstLoad >= 0 || pads.loadedPads > 0)
     touched ||= contact
     tick = p.tick
     fuel = p.fuel
     if (!mix) return
     if (!foreground() || device.state !== 'running') return background()
     try {
-      if (!advancing(page) || page.mode === 'arming' || page.mode === 'released')
-        mix.update(null)
+      if (!advancing(page) || page.mode === 'arming' || page.mode === 'released') mix.update(null)
       else if (fresh) mix.update(p, paid, contact, volume)
     } catch {
       failed()
