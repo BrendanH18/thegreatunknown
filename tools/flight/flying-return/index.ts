@@ -1,3 +1,5 @@
+import type { EarthLayer } from '../../../src/core/contracts'
+import { encodedMap } from '../../../src/core/images/encoded'
 import { coast } from '../return-coast/terrain'
 import { holdCatalogue } from '../../universe/return-catalogue/hold'
 import { pair } from '../orbital-descent/receiver.mjs'
@@ -10,24 +12,58 @@ export { createOrbit, eligible, type Live, type Publication } from './owner'
 // Forecasts run the same owner in isolation, with no display or network.
 export function connect(live: Live) {
   const stars = holdCatalogue()
+  const layers = ['day-8192', 'lights-8192', 'cloud'] as const
+  const maps = new Map<EarthLayer, Uint8Array<ArrayBuffer>>()
+  const lifetime = new AbortController()
+  function clearMaps() {
+    lifetime.abort()
+    maps.clear()
+  }
+  function loadMaps(layer: EarthLayer) {
+    const bytes = maps.get(layer)
+    if (!bytes) throw Error('Unavailable return map')
+    maps.delete(layer)
+    return bytes
+  }
   const terrain = coast()
   const root = own(live, () => {
+    clearMaps()
     terrain.dispose()
     stars.dispose()
   })
   type Ticket = Parameters<typeof root.claim>[0]
   return Object.freeze({
     ...root,
-    async checkStars(x: Publication, request: AbortSignal, owner: AbortSignal) {
-      check(root.current(x), 'Stale star request')
-      await stars.prepare(x, request, owner)
-      check(root.current(x), 'Changed star request')
+    async checkAssets(x: Publication, request: AbortSignal, owner: AbortSignal) {
+      check(root.current(x), 'Stale return request')
+      request.throwIfAborted()
+      request.addEventListener('abort', clearMaps, { once: true })
+      const timer = setTimeout(clearMaps, 20000)
+      const signal = AbortSignal.any([request, owner, lifetime.signal])
+      try {
+        await Promise.all([
+          stars.prepare(x, request, owner),
+          ...layers.map(async (layer) => {
+            const bytes = await encodedMap(layer, undefined, signal)
+            signal.throwIfAborted()
+            maps.set(layer, bytes)
+          }),
+        ])
+        signal.throwIfAborted()
+        check(root.current(x), 'Changed return request')
+      } catch (error) {
+        clearMaps()
+        throw error
+      } finally {
+        clearTimeout(timer)
+      }
     },
-    sealStars(ticket: Ticket, x: Publication, request: AbortSignal, owner: AbortSignal) {
+    sealAssets(ticket: Ticket, x: Publication, request: AbortSignal, owner: AbortSignal) {
       check(
         root.prepared(ticket) && ticket.publication === x && root.current(x),
         'Expired star offer',
       )
+      check(!lifetime.signal.aborted && maps.size === layers.length, 'Incomplete maps')
       stars.seal(x, request, owner)
     },
     terrain(x: Publication, attempt: AbortSignal, owner: AbortSignal) {
@@ -39,6 +75,7 @@ export function connect(live: Live) {
       try {
         const session = Object.freeze({
           ...grant,
+          loadMaps,
           loadCoast: terrain.claim(x),
           readStars: stars.claim(x),
         })

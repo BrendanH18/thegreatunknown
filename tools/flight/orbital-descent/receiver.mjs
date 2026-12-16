@@ -1,15 +1,24 @@
 import { visualEntry } from '../ready-receiver/entry'
 import { recovery } from '../orbit-transfer/recovery'
 let flightStyles
-const view = visualEntry(() => {
+const view = visualEntry(async () => {
   // Vite may install the destination's styles before resolving this import.
   flightStyles = document.head.querySelectorAll('link[rel=stylesheet],style')
-  return import('../earth-display/main.mjs')
+  // Validate the release library while a failed fetch can still leave the
+  // player in orbit. The pilot uses the same URL and only starts Rapier on Land.
+  const { url, setting } = __CONTACT__
+  const [display, library] = await Promise.all([
+    import('../earth-display/main.mjs'),
+    import(/* @vite-ignore */ url),
+  ])
+  if (library.contactSetting !== setting || typeof library.openEarthSequence !== 'function')
+    throw Error('Invalid landing library')
+  return display
 })
 export const checkDisplay = view.check
 export const displayFailed = view.failed
 import { reserve } from '../landing-owner/index.ts'
-/* global console,document,window,AbortController,setTimeout,clearTimeout */
+/* global __CONTACT__,console,document,window,AbortController,setTimeout,clearTimeout */
 const matched = new WeakMap()
 let opening
 // The controller already acquired this exact guide. Its underlying source
@@ -72,7 +81,7 @@ export function enter(session, bits, backend) {
   document.body.replaceChildren(status)
   status.tabIndex = -1
   status.focus({ preventScroll: true })
-  // Import only the visual receiver. Contact remains cold until Land.
+  // Both modules are ready. Only the display is activated here.
   try {
     if (opening !== ticket || document.hidden) return retire()
     view.start()

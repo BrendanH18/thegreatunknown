@@ -125,10 +125,23 @@ try {
           await press('Prepare return')
           await phase('refused')
           await shot('retry')
+          const day = '**/worlds/earth/day-8192.webp'
+          await page.route(day, (route) => route.fulfill({ status: 404, body: '' }))
+          await press('Try again')
+          await phase('refused')
+          await expect(canvas).toBeVisible()
+          await expect(page.locator('.fuel')).toHaveText(fuel)
+          await page.unroute(day)
           await press('Try again')
           await phase('prepared')
           await expect(page.locator('.fuel')).toHaveText(fuel)
           await shot('ready')
+          expect(requests.filter((p) => p.includes('contact-'))).toHaveLength(1)
+          const late = []
+          await page.route('http://127.0.0.1:4175/**', (route) => {
+            late.push(route.request().url())
+            return route.abort()
+          })
           await press('Transfer')
           await expect(canvas).toHaveCount(0)
           await expect(page.locator('main')).toHaveAttribute('data-stage', 'ready', {
@@ -137,8 +150,8 @@ try {
           const opening = await page.evaluate(() => window.readReturn().active.picture)
           expect(opening.fuel).toBeLessThan(18000)
           expect(fuel).toContain(String(Math.round(opening.fuel)))
-          expect(count).toBe(3)
-          expect(requests.filter((p) => p.includes('contact-'))).toEqual([])
+          expect(count).toBe(4)
+          expect(late).toEqual([])
           await shot('entry')
         }
         expect(errors).toEqual([])

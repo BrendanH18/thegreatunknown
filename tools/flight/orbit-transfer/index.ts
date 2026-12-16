@@ -343,8 +343,8 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         if (!displayFailed()) return failed()
         return unavailable('Descent view unavailable. Save in Flights before restarting.')
       }
-      info.textContent = 'Checking the star catalogue…'
-      await root.checkStars(publication, c.signal, owner.signal)
+      info.textContent = 'Checking maps and flight systems…'
+      await root.checkAssets(publication, c.signal, owner.signal)
       if (pending !== attempt || path.aborted) return
       if (document.hidden) return clear()
       const ticket = await root.prepare(publication, bytes, c.signal)
@@ -364,7 +364,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       return clear()
     const root = offer.root
     try {
-      root.sealStars(offer.ticket, offer.publication, offer.controller.signal, offer.owner.signal)
+      root.sealAssets(offer.ticket, offer.publication, offer.controller.signal, offer.owner.signal)
     } catch {
       return failed()
     }
