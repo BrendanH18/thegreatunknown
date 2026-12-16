@@ -82,3 +82,55 @@ Selected originals, reports, callback samples and logs are under
 commands remain on Boat `bx_b9demucm` under
 `/home/user/tgu/artifacts/w10/m4-release/proof/`. Verify from that
 directory with `sha256sum -c ../proof.sha256`.
+
+## R1 · Public credits and contact sources
+
+Checked detached `c7b1a49a7fc3c72d3ccc8ea8a015c3df29e832f7` on
+`19f6b24f7d34764bbf937c6e922ea76c951e87f2`. Both existing Rapier links
+serve [the original Apache text followed by the supplement](../../../public/licenses/rapier.txt).
+The direct arena and graph URLs supply editable files at the publication
+commit. Both matched the SHA-256 values in the notice. The source archive
+also includes their context and the TypeScript bindings. These are external
+downloads, with no fetch during play. No physics, package or host changes.
+
+The [offline check](../../../tools/notices/verify.ts) uses the npm audit
+at `dcffeb4c` and its [archive hashes](../../../tools/notices/archives.sha256).
+It checks the lock, package and wrapper maps, the full audited JS and Rust
+notice bodies, the 11 crate versions found in retained paths, and the published
+WASM bytes in the hash-named contact program. The release inventory and all
+public assets matched, including the Three.js license, HYG subset and both
+compressed and unpacked C905 mask hashes. The [credits](../../../CREDITS.md)
+cite C905's original JPEG. We compared the mask to the existing generation
+record, without regenerating it.
+
+On Boat, all commands below passed. Host tests passed 18/18. HTTP and
+notice checks passed 9/9 including Chromium, Chrome and WebKit.
+
+```sh
+sfw pnpm install --frozen-lockfile
+sfw pnpm exec prettier --check tools/notices tests/e2e/{notices,http}.spec.ts
+sfw pnpm exec eslint --max-warnings 0 tools/notices tests/e2e/{notices,http}.spec.ts
+pnpm run build
+node tools/notices/verify.ts
+sfw pnpm exec vitest run tests/host.test.ts
+unshare -Urn bash -ec 'ip link set lo up; exec "$@"' loop xvfb-run -a sfw pnpm exec playwright test tests/e2e/{notices,http}.spec.ts --workers=1
+```
+
+On the release handler in an isolated loopback namespace, Chromium opened
+Rapier from Pause in a new tab and the flight stayed paused. All four
+credit responses decoded to the public files with UTF-8 and no-store.
+Rapier was 41,484 bytes decoded. See `first.log`, `paused.mjs`, `paused.log`
+and `headers.log` on bx_b9demucm in
+`/home/user/tgu/artifacts/w10/m4-credits/proof/`. Direct GitHub and GitLab
+source reads via `sfw curl` are outside Socket Firewall package coverage.
+
+**Evidence limits.** The published package has a known repository revision.
+We lack the publisher's resolved Cargo workspace and full link map. Retained
+paths give a lower bound. The private C2010/C2510 builds have different
+bytes and cannot supply that graph. Exact arena and petgraph imports remain
+unknown. The arena notice preserves the generational-arena MPL terms without
+resolving the upstream adaptation history. The Quílez reference in Parry's
+capsule routine lacks verified terms and copying extent. GLU, Bullet contact
+and Barry/Eberly credits are precautionary where donor or compiled extent
+is unclear. The checks establish delivery of identified notices and sources,
+not a complete rights determination. Full integrated gates remain with the lead.

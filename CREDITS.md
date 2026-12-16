@@ -16,7 +16,16 @@ Courtesy of NASA Earth Observatory. We adapted Reto Stöckli's 2004 July
 Blue Marble, Joshua Stevens's 2016 Black Marble from VIIRS data by Miguel
 Román and the 2002 MODIS cloud layer by Reto Stöckli and Robert Simmon.
 See the [Earth source credits, processing and usage terms](public/worlds/earth/CREDITS.md).
-The guidance and terrain coast mask derives from the same July Blue Marble.
+
+The guidance and terrain coast mask in [approach.bin](public/approach.bin)
+derives directly from Reto Stöckli's [July 2004 Blue Marble Next Generation with topography, 21600 × 10800 JPEG](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/july/world.topo.200407.3x21600x10800.jpg),
+NASA Earth Observatory, Goddard Space Flight Center. Source SHA-256
+`40a42c4511ccfbcdc6928d026a50da190e718772c7e6141ebd4ee9dbe946eda8`.
+We box-filtered the original, repaired the Arctic seam, classified RGB
+at 8192 × 4096 and packed one bit per cell, north first, before gzip
+compression. Ice counts as solid. Shallows, shadows and small islands
+can be misclassified. Relief is synthetic.
+
 Earth imagery is historical. The night atlas represents artificial lighting
 rather than real-time conditions. No NASA endorsement is implied.
 
@@ -24,16 +33,23 @@ rather than real-time conditions. No NASA endorsement is implied.
 
 - [Three.js 0.187.0](https://github.com/mrdoob/three.js), [MIT](public/licenses/three.txt).
   Copyright © 2010–2026 three.js authors. Graphics runtime.
-- [Rapier 3D compat 0.21.0](https://github.com/dimforge/rapier.js),
-  [Apache-2.0](public/licenses/rapier.txt).
-  Local contacts. Load separately from the initial flight scene.
+- [Rapier 3D compat 0.21.0](https://registry.npmjs.org/@dimforge/rapier3d-compat/-/rapier3d-compat-0.21.0.tgz),
+  [Apache-2.0, embedded notices and source access](public/licenses/rapier.txt).
+  Earth Return's separate contact program bundles the JavaScript and the
+  unchanged published WASM. Copyright 2020 Dimforge EURL (bindings) and
+  Copyright 2020 Sébastien Crozet (Rapier 0.36.0, Parry and nalgebra).
+  The [publishing run](https://github.com/dimforge/rapier/actions/runs/36112107426/attempts/1)
+  identifies the [engine and bindings source](https://github.com/dimforge/rapier/tree/b716d375efc0201003f0cd9ef7168eee0b62c177).
+  The game's Rapier link also gives direct access to the adapted
+  [arena](https://raw.githubusercontent.com/dimforge/rapier/b716d375efc0201003f0cd9ef7168eee0b62c177/src/data/arena.rs)
+  and [graph](https://raw.githubusercontent.com/dimforge/rapier/b716d375efc0201003f0cd9ef7168eee0b62c177/src/data/graph.rs)
+  sources. Notices include base64-js 1.5.1 (MIT), tslib 2.4.1 (0BSD),
+  wasm-bindgen glue, identified Rust components and associated credits.
 - Development tools include Vite, Vitest, ESLint, typescript-eslint, Prettier,
   @types/node, @types/three and pnpm (MIT), TypeScript and Playwright
   (Apache-2.0). Versions are pinned in package.json and pnpm-lock.yaml.
 
 The horizon icon in public/horizon.svg is original project artwork.
-Rapier is Copyright 2020 Dimforge EURL. Check the embedded Rust dependency
-notices before introducing WASM in the flight runtime.
 
 ## Solar System
 

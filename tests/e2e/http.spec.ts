@@ -17,7 +17,16 @@ for (const [name, url] of [
       expect(response.status()).toBe(200)
       expect(response.headers()['content-type']).toMatch(/^text\/plain;\s*charset=utf-8$/i)
       const original = await readFile(`node_modules/${pkg}/LICENSE`)
-      expect((await response.body()).equals(original)).toBe(true)
+      const body = await response.body()
+      if (file === 'rapier') {
+        expect(body.equals(await readFile('public' + path))).toBe(true)
+        expect(body.subarray(0, original.length).equals(original)).toBe(true)
+        expect(body.subarray(original.length).toString()).toContain(
+          'Rapier 3D compat 0.21.0 — source code and supplemental notices',
+        )
+      } else {
+        expect(body.equals(original)).toBe(true)
+      }
     }
   })
 
