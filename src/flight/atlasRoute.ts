@@ -178,8 +178,8 @@ export function createAtlasRoute(
   }
 
   function open(result: Survey) {
-    visited = new Set(journal.visited)
     const active = (chart = result.open(current.id, journal.visited))
+    visited = new Set(active.visits())
     function browse(query: AtlasQuery) {
       if (chart !== active || !atlas || submitted) return
       supersede()

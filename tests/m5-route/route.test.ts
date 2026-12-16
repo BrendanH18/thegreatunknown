@@ -131,6 +131,19 @@ it('separates a pending fare from details, cancellation and the accepted departu
   }
 })
 
+it('shows the home star in badges and visits without changing the saved journal', async () => {
+  const { route, read, browse, journal } = await setup()
+  try {
+    const before = [...journal.visited]
+    expect(read().visited.has('sun')).toBe(true)
+    const visits = await browse({ kind: 'visits', page: 0 })
+    expect(visits.stars!.map((star) => star.id)).toEqual(['sun'])
+    expect(journal.visited).toEqual(before)
+  } finally {
+    route.dispose()
+  }
+})
+
 it('allows exact observation, switches regions and rejects changed departure conditions', async () => {
   const { route, read, browse, flight, journal, jump, dispatch } = await setup()
   try {
@@ -172,8 +185,10 @@ it('drains a held fallback before the next reader across close, even at Unknown 
   const journal = { ...sample(400_000).session.journal, seed: 0, mode: 'unknown' as const }
   const result = await survey(journal, createRandom(0), { ...jobs, submit }, signal)
   const home = result.voyage.home.id
-  const chart = result.open(home, [])
+  const chart = result.open(home, [home, home])
   try {
+    expect(chart.visits()).toEqual([home])
+    expect(home).not.toBe('sun')
     const started = () => submit.mock.calls.some(([job]) => job.key === '11,0,1')
     expect(started()).toBe(false)
     const pending = chart.binaries(signal)

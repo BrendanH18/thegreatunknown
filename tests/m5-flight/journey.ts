@@ -59,9 +59,7 @@ test('Sandbox seed 0 · Sol to a binary, save, reload and fly home', async ({ pa
     await choose('Browse stars')
     await page.getByRole('textbox', { name: 'Exact star ID' }).fill('sun')
     await choose('Look up')
-    // Earth is the initial primary in the journal. A visit to Earth's star
-    // is not guaranteed until a jump to Sol has actually completed.
-    await expect(id).toHaveText(/^sun · (Visited|Unvisited)$/, survey)
+    await expect(id).toHaveText('sun · Visited', survey)
     await expect(atlas.locator('.identity strong')).toHaveText('Sol')
     record('return address', await id.innerText())
     await expect(quote).toContainText('Cost ≈166.67 kg · Aboard ≈17833.33 kg')

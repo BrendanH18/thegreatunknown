@@ -78,7 +78,10 @@ function wake(lane: Lane) {
 /** Private. One chart per Voyage. Recreate on system or journal change. */
 export function createAtlasCells(voyage: Voyage, currentId: string, visited: readonly string[]) {
   if (visited.length > 65536) throw new RangeError('Too many visits')
-  let bookmarks = Object.freeze([...new Set(visited.filter(candidate))])
+  // Every voyage starts in its own home system. Older journals can name
+  // only the starting planet, even after the first jump away from home.
+  const systems = new Set([voyage.home.id, ...visited.filter(candidate)])
+  let bookmarks = Object.freeze([...systems])
   const lane: Lane = lanes.get(voyage) ?? { busy: false }
   lanes.set(voyage, lane)
   let own: AbortController | undefined
@@ -184,6 +187,7 @@ export function createAtlasCells(voyage: Voyage, currentId: string, visited: rea
 
   return {
     page,
+    visits: () => bookmarks,
     // Keep a multi-cell survey in this same lane for its entire lifetime.
     survey: (read: (signal: AbortSignal) => Promise<readonly Star[]>, caller: AbortSignal) =>
       run(read, caller),
