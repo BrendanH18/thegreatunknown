@@ -74,6 +74,7 @@
     margin: 0;
   }
   & svg {
+    --gold: var(--accent);
     fill: none;
     stroke: var(--ice);
     stroke-width: 1.6;

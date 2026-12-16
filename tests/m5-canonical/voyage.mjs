@@ -28,9 +28,9 @@ async function visit(reverse) {
   async function record(key, value) {
     const bytes = new TextEncoder().encode(JSON.stringify(value))
     const digest = await crypto.subtle.digest('SHA-256', bytes)
-    hashes[key] = Array.from(new Uint8Array(digest), (b) =>
-      b.toString(16).padStart(2, '0'),
-    ).join('')
+    hashes[key] = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join(
+      '',
+    )
   }
   try {
     const found = new Map()
@@ -52,7 +52,10 @@ async function visit(reverse) {
         if (!cellStar) throw Error('Missing cell star ' + id)
         const disk = formSystem(cellStar, createRandom(0)).system
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-        if (!same(system, voyage.system(cellStar)) || !same(system.bodies.slice(0, -1), disk.bodies))
+        if (
+          !same(system, voyage.system(cellStar)) ||
+          !same(system.bodies.slice(0, -1), disk.bodies)
+        )
           throw Error('Pair changed the original disk or differs by lookup path: ' + id)
         const child = id + '/binary/b'
         if (
@@ -128,11 +131,16 @@ try {
       const errors = []
       page.on('pageerror', (error) => errors.push(error.message))
       await page.route('**/canonical', (route) =>
-        route.fulfill({ contentType: 'text/html', headers: previewHeaders, body: '<!doctype html>' }),
+        route.fulfill({
+          contentType: 'text/html',
+          headers: previewHeaders,
+          body: '<!doctype html>',
+        }),
       )
       await page.route('**/stars.js', (route) =>
         route.fulfill({
           contentType: 'text/javascript',
+          headers: previewHeaders,
           body: "import {serveJobs} from '/src/core/jobs.worker.ts'; import {starsJob} from '/src/universe/stars.worker.ts'; serveJobs(starsJob)",
         }),
       )

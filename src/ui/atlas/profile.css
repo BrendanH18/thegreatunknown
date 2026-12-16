@@ -146,6 +146,9 @@
     text-anchor: middle;
     font-size: 17px;
     fill: white;
+    stroke: #080f1b;
+    stroke-width: 3px;
+    paint-order: stroke;
   }
   & .pairControls {
     margin-block: 10px;
@@ -207,6 +210,7 @@
   & .orbitTicks span {
     position: absolute;
     grid-column: 2/3;
+    white-space: nowrap;
     transform: translateX(-50%);
   }
   & .orbitTrack {
@@ -214,7 +218,12 @@
     align-self: stretch;
     background:
       linear-gradient(#68809a, #68809a) center/100% 1px no-repeat,
-      linear-gradient(to right, transparent var(--inner, 0%), #479f833d 0 var(--outer, 0%), transparent 0);
+      linear-gradient(
+        to right,
+        transparent var(--inner, 0%),
+        #479f833d 0 var(--outer, 0%),
+        transparent 0
+      );
   }
   & .orbitTrack::before {
     content: '';
@@ -267,6 +276,9 @@
     }
     & dl div {
       padding: 3px 0;
+    }
+    & svg {
+      height: clamp(192px, 24dvh, 250px);
     }
   }
   @media (max-width: 380px) {

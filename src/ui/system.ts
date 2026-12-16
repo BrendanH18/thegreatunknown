@@ -212,7 +212,8 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
         const row = results.children[m.index]!
         if (row.ariaPressed !== String(m.id === id)) row.ariaPressed = String(m.id === id)
         const metres = range(source.frame, primary.frame, craft.position)
-        m.distance = metres >= 1e12 ? (metres / 149_597_870_700).toFixed(2) + ' AU' : measure(metres)
+        m.distance =
+          metres >= 1e12 ? (metres / 149_597_870_700).toFixed(2) + ' AU' : measure(metres)
         write(row.lastElementChild!, m.distance)
       }
       const selected = byId.get(id)

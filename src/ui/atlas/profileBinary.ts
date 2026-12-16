@@ -12,8 +12,8 @@ export function previewPair(pair: Pair, live: boolean, signal: AbortSignal) {
       aria-label="Face-on orbits around the shared centre of mass, marked with a cross">
       <ellipse/><ellipse stroke-dasharray="3 4"/>
       <path d="M-5 0H5 M0 -5V5" stroke="white"/>
-      <g><circle r="8"/><text y="-13">A</text></g>
-      <g><circle r="6"/><text y="-13">B</text></g>
+      <g><circle r="12" opacity=".16"/><circle r="8"/><text y="-13">A</text></g>
+      <g><circle r="10" opacity=".16"/><circle r="6"/><text y="-13">B</text></g>
     </svg>
     <div class="pairReadout"><span></span><span></span></div>
     <div class="pairControls">
@@ -46,10 +46,12 @@ export function previewPair(pair: Pair, live: boolean, signal: AbortSignal) {
   pane.querySelector('.pairKey')!.textContent =
     'A · ' + mass(primary.mass) + '   /   B · ' + companion.spectralClass + ' · ' + mass(body.mass)
   const years = period / year
-  const duration = years >= 1 ? years.toPrecision(3) + ' yr' : (period / 86400).toPrecision(3) + ' d'
+  const duration =
+    years >= 1 ? Number(years.toPrecision(4)) + ' yr' : (period / 86400).toPrecision(3) + ' d'
+  const origin = live ? 'mission time' : 'orbit epoch'
   pane.querySelector('.pairNote')!.textContent =
-    'One orbit in ' + duration + '. Face-on at equal scale, stars enlarged. ' +
-    'Preview from ' + (live ? 'mission time' : 'orbit epoch') + ' · flight stays paused.'
+    `Period ${duration}. Face-on around the centre of mass (+). Stars enlarged. ` +
+    `24 s preview from ${origin} · flight stays paused.`
 
   let phase = 0
   let frame = 0
@@ -72,6 +74,7 @@ export function previewPair(pair: Pair, live: boolean, signal: AbortSignal) {
     play!.textContent = 'Play'
   }
   play!.onclick = () => {
+    if (signal.aborted) return
     if (frame) return pause()
     const start = performance.now() - phase * 24000
     function advance(now: number) {

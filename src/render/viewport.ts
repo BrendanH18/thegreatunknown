@@ -419,7 +419,11 @@ export function createViewport(
           const next = feed.sample()
           const last = sources.at(-1)!
           const companion = last !== star && last.body.kind === 'star' ? last : undefined
-          if (next !== batch || skyPrimary !== star.body.id || skyCompanion !== companion?.body.id) {
+          if (
+            next !== batch ||
+            skyPrimary !== star.body.id ||
+            skyCompanion !== companion?.body.id
+          ) {
             batch = next
             skyPrimary = star.body.id
             skyCompanion = companion?.body.id

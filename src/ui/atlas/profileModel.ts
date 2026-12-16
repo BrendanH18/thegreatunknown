@@ -29,11 +29,14 @@ export function blackbody(temperature: number) {
     return Math.expm1(t / 6600) / Math.expm1(t / k)
   })
   const peak = Math.max(...bands)
-  return '#' + bands.map((x) => {
+  function channel(x: number) {
     const v = x / peak
     const s = v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055
-    return Math.round(255 * s).toString(16).padStart(2, '0')
-  }).join('')
+    return Math.round(255 * s)
+      .toString(16)
+      .padStart(2, '0')
+  }
+  return '#' + bands.map(channel).join('')
 }
 
 function ellipse(body: Body, parent: Body) {
@@ -50,11 +53,13 @@ function ellipse(body: Body, parent: Body) {
 export function planets(system: StarSystem) {
   const star = system.bodies.find((b) => b.id === system.star.id)
   if (!star) return []
-  return system.bodies.flatMap((body) => {
-    if (body.kind === 'star') return []
-    const path = ellipse(body, star)
-    return path ? [path] : []
-  }).sort((a, b) => a.axis - b.axis)
+  return system.bodies
+    .flatMap((body) => {
+      if (body.kind === 'star') return []
+      const path = ellipse(body, star)
+      return path ? [path] : []
+    })
+    .sort((a, b) => a.axis - b.axis)
 }
 
 export function ruler(low: number, high: number) {

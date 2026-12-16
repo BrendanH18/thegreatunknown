@@ -15,7 +15,14 @@ it('backs off a 100,000× coast over Ganymede without consuming the unchecked in
   const ship = circularStart(ice, arrivalTime, 477, 0, 0, 90)
   const fuel = ship.fuel
   const live = createOrbitStepper(sol, surface)
-  const ticks = createTicks(ship, arrivalTime, live, createOrbitStepper(sol, surface), createPilot(), 0)
+  const ticks = createTicks(
+    ship,
+    arrivalTime,
+    live,
+    createOrbitStepper(sol, surface),
+    createPilot(),
+    0,
+  )
   try {
     expect(ticks.warp(100_000)).toBe(true)
     ticks.tick(1 / 60, 0)

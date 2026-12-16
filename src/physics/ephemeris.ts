@@ -124,7 +124,12 @@ function buildTree(system: StarSystem, compact: boolean): Ephemeris {
       const a = orbit.periapsis / (1 - orbit.eccentricity)
       soi = companion ? binary.soi : a * (body.mass / parent.body.mass) ** (2 / 5)
       if (!positive(soi)) throw new RangeError(`Invalid sphere of influence for ${id}`)
-      if (binary && !companion && parentId === root.id && a * (1 + orbit.eccentricity) + soi >= binary.limit)
+      if (
+        binary &&
+        !companion &&
+        parentId === root.id &&
+        a * (1 + orbit.eccentricity) + soi >= binary.limit
+      )
         throw new RangeError('Primary disk overlaps the companion approach zone')
       frame = { id, parent: parent.frame, ...zero() }
       // Capture GM once and share the pending timestamp. Passing both

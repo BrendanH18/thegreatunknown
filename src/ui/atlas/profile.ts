@@ -1,7 +1,17 @@
 import type { AtlasInspection, AtlasSample, Destination, StarSystem } from '../../core/contracts'
 import { name } from './geometry'
 import { previewPair } from './profileBinary'
-import { au, binary, blackbody, estimates, planets, ruler, solarLight, solarMass, year } from './profileModel'
+import {
+  au,
+  binary,
+  blackbody,
+  estimates,
+  planets,
+  ruler,
+  solarLight,
+  solarMass,
+  year,
+} from './profileModel'
 import './profile.css'
 
 function text(tag: string, value: string) {
@@ -31,9 +41,12 @@ function facts(destination: Destination, paired: boolean) {
   else box.querySelector('.photosphere')!.remove()
   box.querySelector('h3')!.textContent = name(star)
   box.querySelector('.starAddress')!.textContent = star.id
-  box.querySelector('.starSource')!.textContent = star.id === 'sun'
-    ? 'Solar reference'
-    : star.id.startsWith('hyg/') ? 'HYG catalogue' : 'Generated system'
+  box.querySelector('.starSource')!.textContent =
+    star.id === 'sun'
+      ? 'Solar reference'
+      : star.id.startsWith('hyg/')
+        ? 'HYG catalogue'
+        : 'Generated system'
   const list = box.querySelector('dl')!
   function row(key: string, value: string) {
     const item = document.createElement('div')
@@ -52,11 +65,12 @@ function facts(destination: Destination, paired: boolean) {
     row('Habitable zone', number(model.habitableInner / au) + '–' + distance(model.habitableOuter))
     row('Frost line', distance(model.frostLine))
   }
-  const provenance = star.id === 'sun'
-    ? 'Solar units for mass and luminosity. Lifetime and zones are estimates.'
-    : star.id.startsWith('hyg/')
-      ? 'Catalogue star. Mass and temperature are estimated. Any planets shown are simulated.'
-      : 'Simulated stars and planets. Stellar properties and zones are estimates.'
+  const provenance =
+    star.id === 'sun'
+      ? 'Solar units for mass and luminosity. Lifetime and zones are estimates.'
+      : star.id.startsWith('hyg/')
+        ? 'Mass, temperature and any further stellar values are estimates. Planets are simulated.'
+        : 'Simulated stars and planets. Stellar properties and zones are estimates.'
   box.append(text('p', provenance + (paired ? ' Values and climate zones use star A alone.' : '')))
   if (!model) box.append(text('p', 'No luminosity, lifetime or climate estimates for this star.'))
   return box
@@ -68,7 +82,10 @@ function chart(destination: Destination, system?: StarSystem) {
   box.append(text('h4', 'Planet orbits'))
   const paths = system ? planets(system) : []
   if (!paths.length) {
-    box.append(text('p', system ? 'No primary planet orbits in this model.' : 'No verified system available.'))
+    const empty = system
+      ? 'No primary planet orbits in this model.'
+      : 'No verified system available.'
+    box.append(text('p', empty))
     return box
   }
   const model = estimates(destination)
@@ -104,7 +121,8 @@ function chart(destination: Destination, system?: StarSystem) {
     track.style.setProperty('--planet', '#' + body.color.toString(16).padStart(6, '0'))
     title.append(text('span', body.name), track, text('span', distance(axis)))
     const duration = period >= year ? number(period / year) + ' yr' : number(period / 86400) + ' d'
-    item.append(title, text('p', body.kind + ' · ' + duration + ' per orbit · ' + distance(near) + ' to ' + distance(far)))
+    const span = distance(near) + ' to ' + distance(far)
+    item.append(title, text('p', body.kind + ' · ' + duration + ' per orbit · ' + span))
     grid.append(item)
   }
   box.append(grid)
@@ -118,7 +136,11 @@ function chart(destination: Destination, system?: StarSystem) {
   return box
 }
 
-function render({ destination, system }: AtlasInspection, time: number | undefined, signal: AbortSignal) {
+function render(
+  { destination, system }: AtlasInspection,
+  time: number | undefined,
+  signal: AbortSignal,
+) {
   const layout = document.createElement('div')
   layout.className = 'starLayout'
   const pair = system && binary(system, time)

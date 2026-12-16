@@ -7,7 +7,11 @@ export function plot(canvas: HTMLCanvasElement, view: AtlasView, schedule = () =
   const regions = new Map<string, Mark>()
   const galaxy = galaxyLayer(schedule)
   const stats = Object.assign(galaxy.stats, {
-    samples: 0, labels: 0, visible: 0, drawMs: 0, rgbaBytes: 0,
+    samples: 0,
+    labels: 0,
+    visible: 0,
+    drawMs: 0,
+    rgbaBytes: 0,
   })
   let disposed = false
   const selected = '#83f3cf',
@@ -42,7 +46,13 @@ export function plot(canvas: HTMLCanvasElement, view: AtlasView, schedule = () =
     ctx.beginPath()
     ctx.arc(x, y, r, 0, Math.PI * 2)
   }
-  function draw(points: Mark[], here: Mark, target: Mark | undefined, survey = false, seed?: number) {
+  function draw(
+    points: Mark[],
+    here: Mark,
+    target: Mark | undefined,
+    survey = false,
+    seed?: number,
+  ) {
     if (disposed || view.width < 1 || view.height < 1) return
     const start = performance.now()
     const { width: w, height: h, scale: s } = view
@@ -175,8 +185,14 @@ export function plot(canvas: HTMLCanvasElement, view: AtlasView, schedule = () =
         const top = m.y - 11 + (vertical ? (offset > 0 ? -30 : 30) : 0)
         const covers = (p: Mark) => {
           const pad = p === target ? 15 : p === here ? 11 : 5
-          return p !== m && p.visible && p.x >= left - pad && p.x <= right + pad &&
-            p.y >= top - pad && p.y <= top + 22 + pad
+          return (
+            p !== m &&
+            p.visible &&
+            p.x >= left - pad &&
+            p.x <= right + pad &&
+            p.y >= top - pad &&
+            p.y <= top + 22 + pad
+          )
         }
         if (
           left < 4 ||
@@ -188,7 +204,8 @@ export function plot(canvas: HTMLCanvasElement, view: AtlasView, schedule = () =
           anchors.some(covers) ||
           labels.some(covers) ||
           labels.some((l) => left < l.right + 5 && right > l.left - 5 && Math.abs(top - l.top) < 25)
-        ) continue
+        )
+          continue
         if (m !== target && m !== here) {
           ctx.strokeStyle = colour + 'b0'
           if (vertical) line(m.x, m.y - offset * 2, m.x, m.y - offset * 10)
@@ -234,10 +251,13 @@ export function plot(canvas: HTMLCanvasElement, view: AtlasView, schedule = () =
     for (const a of [18, 18 + gap]) line(a, h - 17, a, h - 10)
     if (showCompass) ctx.fillText(compass, compassStart + 7, h - 14)
     canvas.ariaDescription =
-      value + ' per ring, centred on ' + (galactic ? 'Galactic centre' : name(here.star)) +
+      value +
+      ' per ring, centred on ' +
+      (galactic ? 'Galactic centre' : name(here.star)) +
       '. Galactic north faces you. Longitude 90 degrees up, 0 degrees right.'
     stats.labels = labels.length
-    stats.rgbaBytes = (canvas.width * canvas.height + sprites.size * 48 * 48) * 4 + stats.galaxyBytes
+    stats.rgbaBytes =
+      (canvas.width * canvas.height + sprites.size * 48 * 48) * 4 + stats.galaxyBytes
     stats.samples++
     stats.drawMs = performance.now() - start
   }
