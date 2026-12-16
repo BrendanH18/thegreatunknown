@@ -74,6 +74,7 @@ it.each([
   { start: 1, input: 'coast' },
   { start: 60, input: 'burn' },
   { start: 1800, input: 'coast' },
+  { start: 1813, input: 'coast' },
   { start: 1098, input: 'coast' },
   { start: 840, input: 'coast' },
   { start: 1080, input: 'coast' },
