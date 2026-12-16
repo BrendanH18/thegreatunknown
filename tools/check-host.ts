@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
+import { gzipSync } from 'node:zlib'
 import {
   chromium,
   webkit,
@@ -11,6 +13,13 @@ import { mimeType, readBuild } from './host-build.ts'
 import { previewHeaders } from './server-policy.ts'
 
 const release = readBuild('dist')
+const validators = new Map<string, { gzip: string; identity: string }>()
+for (const path of ['/catalogue/hyg-4.4.bin', '/lens.bin', '/v1.r32f']) {
+  const bytes = release.get(path)
+  assert.ok(bytes, 'Missing release data ' + path)
+  const tag = (body: Buffer) => '"' + createHash('sha256').update(body).digest('hex') + '"'
+  validators.set(path, { identity: tag(bytes), gzip: tag(gzipSync(bytes, { level: 9 })) })
+}
 
 // The worker must actually see and update the page's shared memory.
 async function roundTrip() {
@@ -37,16 +46,68 @@ async function roundTrip() {
   }
 }
 
-function checkPolicy(headers: Record<string, string>, path: string) {
+function checkPolicy(headers: Record<string, string>, path: string, url: URL, status = 200) {
   for (const [name, expected] of Object.entries(previewHeaders)) {
     assert.equal(headers[name.toLowerCase()], expected, path + ' ' + name)
   }
-  assert.equal(headers['content-type'], mimeType(path), path)
+  if (status === 200) assert.equal(headers['content-type'], mimeType(path), path)
+  const tags = validators.get(path)
+  if (tags) {
+    assert.equal(headers['cache-control'], 'private, no-cache', path)
+    assert.match(headers.vary ?? '', /(?:^|,)\s*accept-encoding\s*(?:,|$)/i, path)
+    const encoding = headers['content-encoding'] ?? 'identity'
+    assert.ok(encoding === 'gzip' || encoding === 'identity', path)
+    // A proxy can decompress the upstream gzip body and weaken its validator.
+    // A 304 can omit Content-Encoding. Its tag is checked against the live 200.
+    if (url.hostname !== '127.0.0.1') {
+      if (status === 304) return
+      if (encoding === 'identity' && headers.etag === 'W/' + tags.gzip) return
+    }
+    assert.equal(headers.etag, tags[encoding], path)
+    return
+  }
+  assert.equal(headers.etag, undefined, path)
   assert.equal(
     headers['cache-control'],
     path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-store',
     path,
   )
+}
+
+async function checkValidators(url: URL, request: APIRequestContext) {
+  const results = []
+  for (const [path, tags] of validators) {
+    for (const encoding of ['identity', 'gzip'] as const) {
+      const local = url.hostname === '127.0.0.1'
+      const other = encoding === 'gzip' ? tags.identity : tags.gzip
+      let condition = local ? other : '"stale"'
+      for (const status of [200, 304]) {
+        const method = local && status === 200 ? 'HEAD' : 'GET'
+        const response = await request.fetch(new URL(path, url).href, {
+          method,
+          headers: { 'Accept-Encoding': encoding, 'If-None-Match': condition },
+          maxRedirects: 0,
+        })
+        try {
+          assert.equal(response.status(), status, path)
+          const headers = response.headers()
+          checkPolicy(headers, path, url, status)
+          if (local) assert.equal(headers.etag, tags[encoding], path)
+          const body = await response.body()
+          if (status === 200 && method === 'GET') {
+            assert.equal(headers['content-encoding'] ?? 'identity', encoding, path)
+            assert.ok(release.get(path)!.equals(body), 'Different release file at ' + path)
+          } else assert.equal(body.length, 0, path)
+          if (status === 304) assert.equal(headers.etag, condition, path)
+          results.push({ path, encoding, method, status, etag: headers.etag })
+          condition = headers.etag!
+        } finally {
+          await response.dispose()
+        }
+      }
+    }
+  }
+  return results
 }
 
 async function checkResponses(responses: Response[], url: URL, request: APIRequestContext) {
@@ -65,7 +126,7 @@ async function checkResponses(responses: Response[], url: URL, request: APIReque
     assert.ok(bytes.equals(await response.body()), 'Different build at ' + path)
 
     const headers = response.headers()
-    checkPolicy(headers, key)
+    checkPolicy(headers, key, url)
     const cache = headers['cache-control'] ?? ''
     const encoding = headers['content-encoding'] ?? ''
     assert.match(encoding, /^(gzip|br|zstd)$/)
@@ -83,7 +144,7 @@ async function checkResponses(responses: Response[], url: URL, request: APIReque
   for (const [path, bytes] of remaining) {
     const response = await request.get(new URL(path, url).href, { maxRedirects: 0 })
     assert.equal(response.status(), 200, path)
-    checkPolicy(response.headers(), path)
+    checkPolicy(response.headers(), path, url)
     assert.ok(bytes.equals(await response.body()), 'Different release file at ' + path)
     supplemental.push({ path, decoded: bytes.length })
     await response.dispose()
@@ -188,6 +249,7 @@ async function probe(browser: Browser, name: string, backend: string, url: URL, 
     )
   }
   const { transport, supplemental } = await checkResponses(responses, url, page.request)
+  const conditions = await checkValidators(url, page.request)
   const tls = (await documentResponse?.securityDetails())?.protocol ?? null
   if (url.protocol === 'https:') assert.ok(tls, 'No TLS protocol reported')
   assert.equal(await status.innerText(), 'Empty scene · ' + backend)
@@ -203,6 +265,7 @@ async function probe(browser: Browser, name: string, backend: string, url: URL, 
     coldBodyBytes: transport.reduce((sum, item) => sum + item.responseBodySize, 0),
     transport,
     supplemental,
+    conditions,
     ...result,
   }
   await writeFile(output + '/' + name + '.json', JSON.stringify(evidence, null, 2) + '\n')

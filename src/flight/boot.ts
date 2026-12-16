@@ -1,17 +1,7 @@
 import { mount } from '../../tools/flight/orbit-transfer/index'
 import type { DeviceAdapter, DeviceTest } from '../core/contracts'
-import { createDevice, navigation } from './device'
-import { openView } from './view'
+import { createDevice } from './device'
 import { openGame } from './journey'
-
-function resources() {
-  return performance
-    .getEntries()
-    .filter(
-      (entry): entry is PerformanceResourceTiming =>
-        entry.entryType === 'navigation' || entry.entryType === 'resource',
-    )
-}
 
 export async function start(sha: string, testing: boolean, fail: (reason: unknown) => void) {
   const startup = document.querySelector<HTMLElement>('#startup')!
@@ -27,11 +17,15 @@ export async function start(sha: string, testing: boolean, fail: (reason: unknow
   function changed() {
     interrupted = true
   }
+  function releaseOpening() {
+    idle?.dispose()
+    idle = undefined
+  }
   function stop() {
     lifetime.abort()
     adapter?.end()
     ui?.dispose()
-    idle?.dispose()
+    releaseOpening()
     delete document.body.dataset.flight
   }
   function failed(error: unknown) {
@@ -48,33 +42,30 @@ export async function start(sha: string, testing: boolean, fail: (reason: unknow
     { signal },
   )
   document.addEventListener('visibilitychange', changed, { signal })
+  if (testing) window.addEventListener('blur', changed, { signal })
   if (import.meta.hot) import.meta.hot.dispose(stop)
 
   try {
     status.textContent = 'Preparing Earth orbit…'
-    idle = testing ? await openView('standby', signal, failed) : await openGame(signal, failed)
+    const lab = testing ? (await import('./deviceScene')).deviceScenes(failed) : undefined
+    signal.throwIfAborted()
+    idle = lab ? await lab.prepare('standby', signal) : await openGame(signal, failed)
     signal.throwIfAborted()
     startup.hidden = true
-    performance.mark('flight-ready')
+    const mark = performance.mark('flight-ready')
     document.body.dataset.flight = testing ? 'lab' : 'active'
-    if (!testing) {
+    if (!lab) {
       mount(stop, signal)
       return
     }
 
-    // Keep the calibration interval unloaded. Begin each pass with a new
-    // physics tree and independent in-memory progress, including repeats.
-    const startupFacts = navigation(sha, performance.now(), interrupted, resources())
+    // The opening is controllable, with its own clock. End it before
+    // unloaded calibration, even when the first measured run is aborted.
+    const startupFacts = await lab.startup(sha, mark.startTime, interrupted)
+    signal.throwIfAborted()
     const { mountDeviceTest } = await import('../diagnostics')
     signal.throwIfAborted()
-    adapter = createDevice(startupFacts, async (mode, pass) => {
-      // Full automated passes require the real galactic sky. Do not report
-      // an easier workload as successful while that layer is under review.
-      if (mode !== 'native') throw new Error('Automated route unavailable')
-      idle?.dispose()
-      idle = undefined
-      return openView(mode, pass, failed)
-    })
+    adapter = createDevice(startupFacts, lab.prepare, releaseOpening)
     ui = mountDeviceTest(hud, adapter)
   } catch (error) {
     failed(error)

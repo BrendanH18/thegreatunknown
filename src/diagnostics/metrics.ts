@@ -1,7 +1,13 @@
 import type { FrameSample, Scenario } from '../core/contracts'
 
 export const frameLimit = 240_000
-export const maxLevels = 32
+export const runLimitMs = 1_200_000
+// W5's seed 1 lunar cover at 10 m. The globe has no quadtree level.
+export const lunarDepth = 18
+export const crossingLimit = 128
+// 192 steps each way, including the initial pose and two trailing frames.
+// Worker waits can increase this up to the terrainReplay safety limit.
+export const lunarFrames = (count: number) => count >= 387 && count <= 3600
 const rank = (count: number) => Math.ceil((count * 95) / 100)
 const time = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1e12
 
@@ -29,12 +35,20 @@ export const issues = [
   'dropped ticks',
   'frame limit',
   'task limit',
+  'crossing limit',
 ] as const
 type Issue = (typeof issues)[number]
 export type Crossing = {
+  frame: number
   level: number
   atMs: number
   intervals: number[]
+  syncMs: number
+  taskMs: number
+}
+type Traverse = {
+  finalIntervalMs: number
+  syncSamples: number
   syncMs: number
   taskMs: number
 }
@@ -60,16 +74,18 @@ export class Pass {
   private readonly gpu = new Float64Array(frameLimit)
   private readonly seen = new Uint8Array(frameLimit)
   private readonly sync = new Float64Array(frameLimit)
-  private readonly crossings = new Uint32Array(2 * maxLevels)
-  private readonly tasks = new Float64Array(2048)
-  private readonly peaks = new Float64Array(2 * maxLevels)
+  private readonly crossings = new Uint32Array(crossingLimit)
+  private readonly levels = new Int8Array(crossingLimit)
+  private tasks = new Float64Array(2048)
+  private readonly peaks = new Float64Array(crossingLimit)
+  private taskPeak = 0
   private overflow = false
   private readonly minima = new Float64Array(10).fill(Infinity)
   private taskCount = 0
   private heapCount = 0
   private changes = 0
-  private level = 0
-  private max = 0
+  private level = -1
+  private reachedDepth = false
   private gpuCount = 0
   private gpuInvalid = false
   private count = 0
@@ -86,7 +102,10 @@ export class Pass {
   private tick = 0
   private longest = 0
 
-  constructor(readonly scenario: Scenario) {}
+  readonly scenario: Scenario
+  constructor(scenario: Scenario) {
+    this.scenario = scenario
+  }
 
   get invalid() {
     return this.interruption !== null
@@ -96,16 +115,23 @@ export class Pass {
     this.interruption ??= reason
   }
 
-  // Fold bounded batches into the crossing windows already observed. Losing
-  // coverage for a future window prohibits a pass but cannot erase a miss.
-  private foldTasks() {
-    for (let i = 0; i < this.changes; i++) {
-      const j = this.crossings[i]!
-      const end = this.stamps[Math.min(j + 2, this.count - (this.endInterval ? 0 : 1))]!
-      for (let k = 0; k < this.taskCount; k += 2) {
-        const at = this.tasks[k]!,
-          ms = this.tasks[k + 1]!
-        if (at < end && at + ms > this.stamps[j - 1]!) this.peaks[i] = Math.max(this.peaks[i]!, ms)
+  // The first drain closes the last submitted frame. An interruption can
+  // bound observed tasks, but never stands in for an actual frame callback.
+  private foldTasks(stoppedAtMs = -1) {
+    if (!this.count) return
+    const end = this.endInterval
+      ? this.stamps[this.count]!
+      : Math.max(this.stamps[this.count - 1]!, stoppedAtMs)
+    for (let k = 0; k < this.taskCount; k += 2) {
+      const at = this.tasks[k]!,
+        ms = this.tasks[k + 1]!
+      if (at >= end || at + ms <= this.stamps[0]!) continue
+      this.taskPeak = Math.max(this.taskPeak, ms)
+      for (let i = 0; i < this.changes; i++) {
+        const j = this.crossings[i]!
+        const until = j + 2 < this.count ? this.stamps[j + 2]! : end
+        if (at < until && at + ms > this.stamps[j - 1]!)
+          this.peaks[i] = Math.max(this.peaks[i]!, ms)
       }
     }
   }
@@ -114,9 +140,18 @@ export class Pass {
   task(start: number, duration: number) {
     if (!time(start) || !time(duration) || duration < 50) return this.abort()
     if (this.taskCount >= this.tasks.length) {
-      this.foldTasks()
+      if (!this.overflow && !this.endInterval) {
+        // Coverage still fails at 1,025 tasks. Preserve pending entries
+        // until both time bounds are known, even when delivered ahead of
+        // the next frame. A main thread can run at most 20 long tasks/s.
+        const pending = new Float64Array(2 * (runLimitMs / 50 + 2))
+        pending.set(this.tasks)
+        this.tasks = pending
+      } else {
+        this.foldTasks()
+        this.taskCount = 0
+      }
       this.overflow = true
-      this.taskCount = 0
     }
     this.tasks[this.taskCount++] = start
     this.tasks[this.taskCount++] = duration
@@ -134,20 +169,22 @@ export class Pass {
       this.backend = f.backend
       this.start = t
     }
+    if (!Number.isSafeInteger(f.frame) || f.frame < 0 || !time(t) || t <= this.last)
+      return this.abort()
     if (
       (f.backend !== 'webgpu' && f.backend !== 'webgl2') ||
-      !Number.isSafeInteger(f.frame) ||
-      f.frame < 0 ||
-      !time(t) ||
-      t <= this.last ||
       (this.previous >= 0 && f.frame !== this.previous + 1) ||
       !dimensions(mode, f.width, f.height) ||
       f.width !== this.width ||
       f.height !== this.height ||
       f.backend !== this.backend ||
       typeof f.routeComplete !== 'boolean'
-    )
-      return this.abort()
+    ) {
+      this.abort()
+      // Keep the actual closing timestamp and work on an interrupted
+      // traverse, even if the buffer changed or a callback went missing.
+      if (mode !== 'terrain' || !n) return
+    }
     // The callback that invalidates replay may itself prove a hitch.
     if (mode !== 'native' && f.droppedSeconds !== 0)
       this.abort(
@@ -175,6 +212,8 @@ export class Pass {
       return this.timestamp(f)
     }
 
+    if (!timed && f.phase !== 'measure') return this.abort()
+    if (mode === 'terrain' && f.tickIndex !== 0) this.abort()
     if (f.phase === 'measure') {
       if (n >= frameLimit) {
         this.stamps[n] = t
@@ -237,11 +276,7 @@ export class Pass {
   private timestamp(f: FrameSample) {
     const id = f.gpuFrame - this.firstId
     if (f.gpuFrame < 0) return
-    if (
-      Number.isSafeInteger(f.gpuFrame) &&
-      (id < 0 || (this.complete && id >= this.count && f.gpuFrame <= f.frame))
-    )
-      return
+    if (Number.isSafeInteger(f.gpuFrame) && id < 0) return
     if (
       !Number.isSafeInteger(f.gpuFrame) ||
       id < 0 ||
@@ -257,35 +292,59 @@ export class Pass {
   }
 
   private terrain(f: FrameSample, n: number) {
-    if (!n) this.max = f.terrainMaxLevel
     const delta = f.terrainLevel - this.level
     if (
-      !Number.isInteger(this.max) ||
-      this.max < 1 ||
-      this.max > maxLevels ||
-      this.max !== f.terrainMaxLevel ||
+      f.terrainMaxLevel !== lunarDepth ||
+      !Number.isInteger(f.terrainLevel) ||
+      f.terrainLevel < -1 ||
+      f.terrainLevel > lunarDepth ||
+      (!n && delta !== 0) ||
       f.terrainCrossing !== (delta !== 0) ||
-      f.terrainDirection !== delta ||
-      (delta &&
-        (!n || delta !== (this.changes < this.max ? 1 : -1) || this.changes >= 2 * this.max))
+      f.terrainDirection !== Math.sign(delta)
     )
       return this.abort()
-    if (delta) this.crossings[this.changes++] = n
+    if (delta) {
+      if (this.changes >= crossingLimit) return this.abort('crossing limit')
+      this.levels[this.changes] = f.terrainLevel
+      this.crossings[this.changes++] = n
+    }
+    if (f.terrainLevel === lunarDepth) this.reachedDepth = true
     this.level = f.terrainLevel
   }
 
   /** Flush pending task entries before attesting continuous observer coverage. */
-  finish(tasksAvailable = false) {
+  finish(tasksAvailable = false, stoppedAtMs = -1) {
     const n = this.count
     let issue: Issue | null =
       this.interruption ?? (this.overflow ? 'task limit' : !this.complete ? 'incomplete' : null)
-    if (n < 2 || (issue && this.scenario === 'native'))
+    if (n < (this.scenario === 'terrain' ? 1 : 2) || (issue && this.scenario === 'native'))
       return this.invalid ? ('interrupted' as const) : ('incomplete' as const)
     const tasksCovered = this.scenario === 'terrain' && tasksAvailable === true && !this.overflow
     const terrain: Crossing[] = []
+    let traverse: Traverse | undefined
     if (this.scenario === 'terrain') {
-      if (this.changes !== 2 * this.max) issue ??= 'incomplete'
-      this.foldTasks()
+      this.foldTasks(stoppedAtMs)
+      traverse = {
+        finalIntervalMs: this.endInterval ? this.stamps[n]! - this.stamps[n - 1]! : -1,
+        syncSamples: 0,
+        syncMs: -1,
+        taskMs: this.taskPeak || (tasksCovered ? 0 : -1),
+      }
+      for (let i = 0; i < n; i++) {
+        const ms = this.sync[i]!
+        if (ms < 0) continue
+        traverse.syncSamples++
+        traverse.syncMs = Math.max(traverse.syncMs, ms)
+      }
+      if (
+        !this.endInterval ||
+        traverse.syncSamples !== n ||
+        !lunarFrames(n) ||
+        !this.reachedDepth ||
+        this.level !== -1 ||
+        this.crossings[this.changes - 1]! + 2 >= n
+      )
+        issue ??= 'incomplete'
       for (let i = 0; i < this.changes; i++) {
         const j = this.crossings[i]!
         const intervals = []
@@ -297,7 +356,8 @@ export class Pass {
           if (k < n) syncMs = Math.max(syncMs, this.sync[k]!)
         }
         terrain.push({
-          level: Math.min(i + 1, 2 * this.max - i - 1),
+          frame: j,
+          level: this.levels[i]!,
           atMs: this.stamps[j]! - this.stamps[0]!,
           intervals,
           syncMs,
@@ -315,15 +375,17 @@ export class Pass {
       frames: n,
       warmupMs: this.stamps[0]! - this.start,
       elapsedMs: this.stamps[n - 1]! - this.stamps[0]!,
-      longestMs: this.longest,
-      intervalP95: percentile(this.gaps, n - 1),
+      longestMs: n > 1 ? this.longest : -1,
+      intervalP95: n > 1 ? percentile(this.gaps, n - 1) : -1,
       simulationP95: this.sim.includes(-1) ? -1 : percentile(this.sim, n),
       submissionP95: this.draw.includes(-1) ? -1 : percentile(this.draw, n),
       gpuSamples: this.gpuCount,
       gpuInvalid: this.gpuInvalid,
       gpuP95: this.gpuInvalid ? -1 : percentile(this.gpu, n, this.gpuCount),
       minima: this.heapCount === 600 && !this.minima.includes(-1) ? Array.from(this.minima) : [],
+      terrainMaxLevel: this.scenario === 'terrain' ? lunarDepth : -1,
       terrain,
+      ...(traverse && { traverse }),
     }
   }
 }

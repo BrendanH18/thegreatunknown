@@ -15,7 +15,7 @@ function lane() {
 /** One owner per flight. The renderer releases its previous visit before
  * attaching another. Detached requests still occupy their original lanes
  * until they finish, even on an immediate return to the previous body. */
-export function createFlightTerrain(seed: number, random: Random) {
+export function createFlightTerrain(seed: number, random: Random, measureCover = false) {
   const pool = lane()
   const other = lane()
   const queue = createTerrainQueue([pool, other], {
@@ -39,6 +39,7 @@ export function createFlightTerrain(seed: number, random: Random) {
       random,
       pool,
       queue,
+      measureCover,
       createTerrainView,
       terrainBudget,
       detailBytes,

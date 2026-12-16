@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { expect, test } from 'vitest'
 
+const call = 'call: pnpm exec playwright install --with-deps chromium webkit chrome firefox msedge'
 const mirror = `Installing dependencies...
 Switching to root user to install dependencies...
 Get:1 file:/etc/apt/boat-mirrors.txt Mirrorlist [94 B]
@@ -48,6 +49,7 @@ function simulate(first: string, status: number, second = 0) {
 test('browser prerequisites succeed once without delay', () => {
   const { status, output } = simulate('done', 0)
   expect(status).toBe(0)
+  expect(output.split('\n')).toContain(call)
   expect(output).not.toContain('delay:')
 })
 
@@ -55,9 +57,7 @@ test.each([0, 1, 17])('one mirror retry propagates its exit code %i', (second) =
   const { status, output } = simulate(mirror, 1, second)
   expect(status).toBe(second)
   expect(output.match(/delay: 15/g)).toHaveLength(1)
-  expect(
-    output.match(/call: pnpm exec playwright install --with-deps chromium webkit chrome/g),
-  ).toHaveLength(2)
+  expect(output.split('\n').filter((line) => line === call)).toHaveLength(2)
 })
 
 test.each([

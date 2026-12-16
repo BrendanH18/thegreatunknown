@@ -22,6 +22,7 @@ import {
 } from 'three/tsl'
 import type { Vec3 } from '../../core/contracts'
 import { splitLimit } from './lod'
+import { address } from './neighbours'
 import { type Leaves, patterns, stitchMask } from './stitch'
 import { cells, header, stride } from './tile'
 
@@ -29,6 +30,45 @@ const components = (cells + 1) ** 2 * 3
 export const slotBytes = components * 3 * 4 + cells ** 2 * 6 * 2
 // Reserve both complete covers before first use, including mask replacements.
 export const reservation = 2 * (6 + 3 * splitLimit) * slotBytes
+
+/** Opt-in measurements at the radial ground point. Both covers contribute
+ * during a dithered transition, so report the finest one actually drawn. */
+export class DrawnCover {
+  painted = 0
+  level = -1
+  private face = 0
+  private u = 0
+  private v = 0
+
+  begin({ x, y, z }: Readonly<Vec3>) {
+    this.painted = 0
+    this.level = -1
+    // Invert the six outward cube frames used by tile.direction.
+    const r = Math.max(Math.abs(x), Math.abs(y), Math.abs(z))
+    if (Math.abs(x) === r) {
+      this.face = x > 0 ? 0 : 1
+      this.u = y / x
+      this.v = z / r
+    } else if (Math.abs(y) === r) {
+      this.face = y > 0 ? 2 : 3
+      this.u = -x / y
+      this.v = z / r
+    } else {
+      this.face = z > 0 ? 4 : 5
+      this.u = x / r
+      this.v = y / z
+    }
+  }
+
+  draw(key: number, level: number) {
+    this.painted++
+    if (level <= this.level) return
+    const n = 2 ** level
+    const col = Math.min(n - 1, Math.floor(((1 + this.u) * n) / 2))
+    const row = Math.min(n - 1, Math.floor(((1 + this.v) * n) / 2))
+    if (Math.floor(key / 16) === address(this.face, n, col, row)) this.level = level
+  }
+}
 
 class Slot {
   readonly anchor = new Vector3()
@@ -43,16 +83,18 @@ class Slot {
     .setIndex(this.index)
   readonly mesh: Mesh<BufferGeometry, MeshBasicNodeMaterial>
   key = -1
+  level = -1
   wanted = false
   live = false
   ready = false
   drawn = false
 
-  constructor(material: MeshBasicNodeMaterial) {
+  constructor(material: MeshBasicNodeMaterial, cover?: DrawnCover) {
     this.mesh = new Mesh(this.geometry, material)
     this.mesh.frustumCulled = false // low coordinates alone cannot bound this patch
     this.mesh.onAfterRender = () => {
       this.drawn = true
+      if (cover && this.mesh.material !== material) cover.draw(this.key, this.level)
     }
   }
 
@@ -85,6 +127,7 @@ class Slot {
 export interface TerrainFrame {
   rotation: Matrix3 // body to inertial, with the eye already subtracted
   show: boolean
+  cover?: DrawnCover | undefined
 }
 
 export function createMeshes(radius: number, frame?: TerrainFrame) {
@@ -233,10 +276,11 @@ export function createMeshes(radius: number, frame?: TerrainFrame) {
         if (free.length === 0) {
           stats.bytes += slotBytes
           stats.peakBytes = Math.max(stats.bytes, stats.peakBytes)
-          free.push(new Slot(staging))
+          free.push(new Slot(staging, frame?.cover))
         }
         slot = free.pop()!
         slot.key = key
+        slot.level = leaves[i]!.level
         slot.write(leaves[i]!.data!, key % 16, radius, quantum)
         slot.mesh.position.subVectors(slot.anchor, origin)
         slot.wanted = true

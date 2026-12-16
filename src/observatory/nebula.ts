@@ -108,7 +108,7 @@ export const open: OpenInstrument = async ({ renderer, target, proof, voyage, ch
   }
   signal.addEventListener('abort', dispose, { once: true })
   return {
-    caption: 'A hot B star lights the gas · Hα and Hβ in enhanced colour',
+    caption: 'B star · Modelled filaments · Hα and Hβ in enhanced colour',
     alternateLabel: 'Dust map',
     alternateCaption: 'V-band extinction · brighter dust blocks more starlight',
     dispose,

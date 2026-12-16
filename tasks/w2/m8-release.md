@@ -1,0 +1,15 @@
+# M8 · Measure submitted GPU work without blocking flight
+
+- **Branch** `feat/w2/m8-release` from `725f63f7c3dafdaba8b2f49cf81f1b0409d6786c` on feat/ops/m7-release. This is the real integrated Observatory with all three GPU outputs. The lead brings further M7 fixes into the release.
+- **Worktree** W2's own T3 checkout on pi5.
+- **Run on** bx_xssgn86s only. Confirm the finite lease. Every build, experiment, browser, test, profiling and other compute runs there, never on the Pi or the Mac. Run `sfw` in the VM for package operations, including `sfw pnpm install --frozen-lockfile` and `sfw pnpm exec`. Stop and report any firewall failure. No package changes.
+- **Owns** src/render/{index,frameTimer,terminalRelease}*.ts, src/render/timing/, tests/m8-timing/. Include tasks/w2/m8-release/HANDOFF.md. No edits to other worktrees, shared docs, other owners' paths or host services. Agree additional scope with the lead in advance.
+- **Interfaces** Read the M8 section of INTERFACES.md on the coordination branch and the candidate plan, device protocol, art direction and contracts.
+
+Implement the optional renderer GPU timer in the M8 contract so both WebGPU and WebGL2 can provide measured frame durations when supported. Use timestamp queries or EXT_disjoint_timer_query_webgl2, asynchronous bounded pools and the real source frame number. Cover the submitted flight frame including offscreen effects. Preserve the renderer owner and device release. Reuse the current device creation path. No per-frame garbage in the normal route. Reject unsupported, loss, overlap, stale, disjoint or exhausted samples explicitly without inventing milliseconds. Test well-formed, delayed and missing observations and a real renderer, reporting software vs hardware accurately. Coordinate exports with W1 immediately and share the usable API with W4 and W8. If coverage is impossible on a backend, report the exact reason and preserve the usable measurements.
+
+## Done
+
+Deliver a first usable integration revision promptly on your private branch. Provide measured, reproducible release evidence on pushed code, focused tests and regressions, strict types, scoped lint and formatting, a production build and original screenshots for visual work. Keep the first failure and its diagnostics. State where your logs and originals remain, including exact tested revisions, commands, durations, known issues and untested or unmeasurable cases. Keep the exercise proportional. No exhaustive private matrices. Never reduce the workload, invent pass values or take a software renderer as native evidence.
+
+Keep all originals on the assigned Boat unless the lead authorizes a single serial transfer after a quiet Pi minute. No one except the lead operates a GPU, paid service or hosting. No other agents. Stop this one assigned VM with `boat stop bx_xssgn86s --exact` when you finish, verify the completed snapshot and stopped state, and report the final revision, clean worktree and idle state. If the lease needs extension alert the lead early.

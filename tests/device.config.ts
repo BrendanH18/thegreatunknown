@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
-// Explicit hardware-independent matrix. CI only provisions the default three.
+// CI uses this matrix for the two engines outside the ordinary Playwright run.
 export default defineConfig({
   testDir: './e2e',
   testMatch: 'device*.spec.ts',

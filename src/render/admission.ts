@@ -25,6 +25,7 @@ import type { SurfaceVisit } from './surfacePass'
 import type { GraphicsTicket } from './reservations'
 
 type Preset = Settings['preset']
+type Dimensions = { width: number; height: number; depth?: number }
 
 function levels(w: number, h: number, d = 1) {
   let pixels = 0
@@ -218,6 +219,7 @@ export function createAdmission(
   let headroom = stream || visitSurface ? 64 * 1024 : 0
   let externalTarget = 0
   let externalUpload = 0
+  let trial: { map: Texture; image: Dimensions; version: number } | undefined
 
   let preload: Map<BufferAttribute, number> | undefined
   function charge(resource: { version: number }, bytes: number, visible: boolean, kind = 1) {
@@ -246,11 +248,12 @@ export function createAdmission(
     }
     for (const map of maps) {
       if (stream?.managed.has(map)) continue
-      const image = map.image as { width: number; height: number; depth?: number } | undefined
+      const candidate = trial?.map === map ? trial : undefined
+      const image = candidate?.image ?? (map.image as Dimensions | undefined)
       if (!image?.width || !image.height) continue
       const { width: w, height: h, depth: d = 1 } = image
       const base = w * h * d * texel(map)
-      if (!charge(map, base, visible)) continue
+      if (!charge(candidate ?? map, base, visible)) continue
       decoded += base
       const volume = map instanceof Data3DTexture
       texture += map.generateMipmaps
@@ -429,6 +432,18 @@ export function createAdmission(
       }
       record()
       return true
+    },
+    // Sample the prospective image everywhere this texture is referenced.
+    // Give it a separate scan identity so the live map, source and upload
+    // stamp are untouched, even when a trial is refused or throws.
+    admitTexture(budget: Preset, map: Texture, image: Dimensions): 'admit' | 'defer' | 'reject' {
+      trial = { map, image, version: map.version + 1 }
+      try {
+        if (this.admit(budget, false)) return 'admit'
+        return lastDenialReason === 'upload' ? 'defer' : 'reject'
+      } finally {
+        trial = undefined
+      }
     },
     pumpHiddenEarth() {
       if (

@@ -122,3 +122,38 @@ See [campaign reviews](LOG.md) for the palette, notice and identity
 corrections. M7 reviews the complete Observatory integration with seven
 independent reviewers. The requests and exact verdicts are recorded
 on the coordination branch for the next release.
+
+## December 16 · Observatory and performance build
+
+The seven M7 requests cover `1a9cccca02c969981b4e6d7525d6a39817026805`.
+
+- [M7-R1-1](requests/M7-R1-1.md) · Whole-game architecture, safety and readiness for main
+- [M7-R1-2](requests/M7-R1-2.md) · Hosted gameplay, visual direction and accessibility
+- [M7-R1-3](requests/M7-R1-3.md) · Black hole lensing, disc physics and stellar views
+- [M7-R1-4](requests/M7-R1-4.md) · Orbit, ground, spacecraft and the three GPU assets
+- [M7-R1-5](requests/M7-R1-5.md) · Seeded worlds, nebula and deterministic sky
+- [M7-R1-6](requests/M7-R1-6.md) · Sound, settings, PNG export, controls and lifecycle
+- [M7-R1-7](requests/M7-R1-7.md) · Delivery, release budget, licensing and CI
+
+The next review is for the complete M8 game and production lab.
+Track the exact object in the coordination queue. A main decision
+does not establish hardware performance.
+
+All seven M7 reviewers approved the exact integration. Main advanced
+to 1a9cccca on December 16. The release lab and the fixes described
+in the [M8 handoff](../tasks/ops/m8-release/HANDOFF.md) go to a new
+independent panel. Decisions attach to exact commits. See the
+[live queue](https://github.com/BrendanH18/thegreatunknown/blob/feat/ops/working-flight/reviews/QUEUE.md).
+
+### M8 · December 16 · Integration and acceptance
+
+The seven review requests for `f6f7ebf84336da31104d1f6eace2ebc7b92e814c`
+covered progress from M7. The first round did not authorize a push.
+In particular, the terrain windows could miss a main-thread hitch.
+Read the [signed findings](LOG.md), the corrective coverage in the
+[handoff](../tasks/ops/m8-release/HANDOFF.md) and the
+[device procedure](../tasks/w10/MEASUREMENTS.md). The integration
+review of the corrected build needs a fresh decision from each role.
+The ten physical-device checks are separate. See the
+[coordination queue](https://github.com/BrendanH18/thegreatunknown/blob/feat/ops/working-flight/reviews/QUEUE.md)
+for the exact candidate SHA and current status.

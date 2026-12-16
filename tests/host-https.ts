@@ -2,6 +2,7 @@
 // without publishing a port, persisting a key or changing the trust store.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { createHash, X509Certificate } from 'node:crypto'
 import { once } from 'node:events'
 import { request } from 'node:http'
 import { createServer } from 'node:https'
@@ -82,7 +83,17 @@ try {
   await once(proxy, 'listening')
   const address = proxy.address()
   if (!address || typeof address === 'string') throw new Error('No TLS address')
-  await checkHost(new URL('https://127.0.0.1:' + address.port), true)
+  const url = new URL('https://127.0.0.1:' + address.port)
+  if (process.argv.includes('--revisit')) {
+    assert.ok(local, 'Revisit requires --local for server-side wire measurements')
+    const { revisit } = await import('./m8-revisit/revisit.ts')
+    // Chromium bypasses its HTTP cache on certificate errors even with
+    // ignoreHTTPSErrors. Trust only this fixture's ephemeral public key.
+    const key = new X509Certificate(pem).publicKey.export({ type: 'spki', format: 'der' })
+    await revisit(url, local, createHash('sha256').update(key).digest('base64'))
+  } else {
+    await checkHost(url, true)
+  }
 } finally {
   if (proxy.listening) await proxy[Symbol.asyncDispose]()
   if (local?.listening) await local[Symbol.asyncDispose]()

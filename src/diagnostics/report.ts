@@ -1,5 +1,14 @@
 import type { DeviceAdapter, Scenario } from '../core/contracts'
-import { dimensions, frameLimit, issues, maxLevels, type Calibration, type Result } from './metrics'
+import {
+  dimensions,
+  frameLimit,
+  issues,
+  lunarDepth,
+  lunarFrames,
+  crossingLimit,
+  type Calibration,
+  type Result,
+} from './metrics.ts'
 
 type Build = Pick<DeviceAdapter, 'sha' | 'scenarioVersion'>
 type Owner = {
@@ -20,10 +29,13 @@ type Startup = Pick<DeviceAdapter, 'startupMs' | 'startupBytes' | 'cold'> & {
 export const interruptions = {
   owner: 'Stopped by owner',
   page: 'Page hidden, suspended or navigated away',
+  focus: 'Window lost focus. Keep this tab active for the whole run.',
+  power: 'Power or temperature changed. Let the device cool and retry on normal power.',
+  dimensions: 'Incorrect drawing buffer. Check device limits and use the required size.',
   resize: 'Size changed. Keep the same window size and orientation throughout the test.',
-  timeout: 'Clock or scene timeout',
+  timeout: 'Flight timed out or paused for more than a second. Close other tabs and retry.',
   scene: 'Scene unavailable on this build or browser',
-  frame: 'Invalid frame or replay gap',
+  frame: 'Invalid frame or replay gap. Check the scene loaded and keep this tab active.',
   preset: 'Unexpected graphics preset',
   calibration: 'Refresh calibration unavailable or unstable. Close other tabs and retry.',
   slow: 'Refresh below the required rate for this test',
@@ -55,12 +67,15 @@ const positive = (n: number) => number(n) && n > 0
 const integer = (n: number) => Number.isSafeInteger(n) && n > 0
 const flag = (b: boolean) => typeof b === 'boolean'
 const reading = (n: number) => n === -1 || number(n)
+const taskPeak = (ms: number, covered: boolean) =>
+  ms === (covered ? 0 : -1) || (number(ms) && ms >= 50)
 const status = (eligible: boolean, ok: boolean) => (!eligible ? 'unknown' : ok ? 'pass' : 'fail')
 
 function validate(mode: Scenario, r: Exclude<Result, string>) {
   fields(
     r,
-    'issue tasksCovered routeComplete width height backend frames warmupMs elapsedMs longestMs intervalP95 simulationP95 submissionP95 gpuSamples gpuInvalid gpuP95 minima terrain',
+    'issue tasksCovered routeComplete width height backend frames warmupMs elapsedMs longestMs intervalP95 simulationP95 submissionP95 gpuSamples gpuInvalid gpuP95 minima terrainMaxLevel terrain' +
+      (mode === 'terrain' ? ' traverse' : ''),
   )
   const partial = r.issue !== null
   check(flag(r.routeComplete) && (partial || r.routeComplete))
@@ -70,16 +85,24 @@ function validate(mode: Scenario, r: Exclude<Result, string>) {
   )
   check(integer(r.width) && integer(r.height) && dimensions(mode, r.width, r.height))
   check(r.backend === 'webgl2' || r.backend === 'webgpu')
-  check(integer(r.frames) && r.frames >= 2 && r.frames <= frameLimit)
-  check(
-    number(r.warmupMs) &&
+  check(integer(r.frames) && r.frames <= frameLimit && number(r.warmupMs))
+  if (r.frames === 1)
+    check(
+      mode === 'terrain' &&
+        partial &&
+        r.elapsedMs === 0 &&
+        r.intervalP95 === -1 &&
+        r.longestMs === -1,
+    )
+  else
+    check(
       positive(r.elapsedMs) &&
-      positive(r.intervalP95) &&
-      number(r.longestMs, partial ? 1e12 : 1000) &&
-      r.intervalP95 <= r.longestMs &&
-      r.longestMs <= r.elapsedMs &&
-      r.elapsedMs <= r.longestMs * (r.frames - 1) + 1e-6,
-  )
+        positive(r.intervalP95) &&
+        number(r.longestMs, partial ? 1e12 : 1000) &&
+        r.intervalP95 <= r.longestMs &&
+        r.longestMs <= r.elapsedMs &&
+        r.elapsedMs <= r.longestMs * (r.frames - 1) + 1e-6,
+    )
   check(reading(r.simulationP95) && reading(r.submissionP95) && reading(r.gpuP95))
   check(flag(r.gpuInvalid) && Number.isInteger(r.gpuSamples) && number(r.gpuSamples, r.frames))
   check((r.gpuP95 === -1) === (r.gpuInvalid || r.gpuSamples * 100 < r.frames * 95))
@@ -99,21 +122,42 @@ function validate(mode: Scenario, r: Exclude<Result, string>) {
     )
   }
   const events = r.terrain
-  check(Array.isArray(events) && events.length <= 2 * maxLevels && events.length < r.frames)
-  if (mode !== 'terrain') check(!events.length)
-  else if (!partial)
-    check(events.length > 0 && events.length % 2 === 0 && r.frames >= events.length + 2)
+  check(Array.isArray(events) && events.length <= crossingLimit && events.length < r.frames)
+  if (mode !== 'terrain') {
+    check(!events.length && r.terrainMaxLevel === -1)
+    return
+  }
+  check(r.terrainMaxLevel === lunarDepth && r.warmupMs === 0)
+  const t = r.traverse
+  check(t !== undefined)
+  fields(t, 'finalIntervalMs syncSamples syncMs taskMs')
+  check(
+    Number.isInteger(t.syncSamples) &&
+      number(t.syncSamples, r.frames) &&
+      (partial || t.syncSamples === r.frames) &&
+      (t.syncSamples ? number(t.syncMs) : t.syncMs === -1) &&
+      taskPeak(t.taskMs, r.tasksCovered),
+  )
+  check(
+    (partial && t.finalIntervalMs === -1) ||
+      (positive(t.finalIntervalMs) &&
+        (r.routeComplete || r.frames === frameLimit) &&
+        (partial || t.finalIntervalMs <= 1000)),
+  )
   let last = 0
-  let descending = true
-  let level = 0
+  let frame = 0
+  let level = -1
+  const windows = new Map<number, number>()
   events.forEach((e) => {
-    fields(e, 'level atMs intervals syncMs taskMs')
-    if (e.level === level - 1) descending = false
-    level += descending ? 1 : -1
+    fields(e, 'frame level atMs intervals syncMs taskMs')
     check(
-      e.level === level &&
-        level >= 0 &&
-        level <= maxLevels &&
+      Number.isInteger(e.level) &&
+        e.level !== level &&
+        e.level >= -1 &&
+        e.level <= lunarDepth &&
+        integer(e.frame) &&
+        e.frame > frame &&
+        e.frame < r.frames &&
         positive(e.atMs) &&
         e.atMs > last &&
         (partial ? e.atMs <= r.elapsedMs : e.atMs < r.elapsedMs),
@@ -123,15 +167,34 @@ function validate(mode: Scenario, r: Exclude<Result, string>) {
         e.intervals.length === 3 &&
         e.intervals.every((v) => (partial && v === -1) || (positive(v) && (partial || v <= 1000))),
     )
+    for (const [index, ms] of e.intervals.entries()) {
+      const start = e.frame + index - 1
+      if (start < r.frames - 1) check(ms > 0 && ms <= r.longestMs)
+      else check(ms === (start === r.frames - 1 ? t.finalIntervalMs : -1))
+      if (windows.has(start)) check(ms === windows.get(start))
+      windows.set(start, ms)
+    }
+    const from = e.atMs - e.intervals[0]!
+    check(from >= last - 1e-6 && (e.frame !== frame + 1 || Math.abs(from - last) <= 1e-6))
+    if (e.frame + 2 < r.frames)
+      check(e.atMs + e.intervals[1]! + e.intervals[2]! <= r.elapsedMs + 1e-6)
     check(
-      (partial ? reading(e.syncMs) : number(e.syncMs)) &&
-        reading(e.taskMs) &&
-        (e.taskMs <= 0 || e.taskMs >= 50),
+      (t.syncSamples < r.frames ? reading(e.syncMs) : number(e.syncMs)) &&
+        e.syncMs <= t.syncMs &&
+        taskPeak(e.taskMs, r.tasksCovered) &&
+        e.taskMs <= t.taskMs,
     )
-    check(!r.tasksCovered || e.taskMs >= 0)
     last = e.atMs
+    frame = e.frame
+    level = e.level
   })
-  if (!partial) check(level === 0)
+  if (!partial)
+    check(
+      lunarFrames(r.frames) &&
+        level === -1 &&
+        frame + 2 < r.frames &&
+        events.some((e) => e.level === lunarDepth),
+    )
 }
 
 function refresh(c: Calibration) {
@@ -155,12 +218,14 @@ function heap(minima: number[], eligible: boolean, valid: boolean) {
   const end = (minima[8]! + minima[9]!) / 2
   // Sum of squared distances from the mean minute index is 82.5.
   const slope = minima.reduce((sum, y, i) => sum + (i - 4.5) * y, 0) / 82.5
+  // Rounded or frozen browser counters can hide growth over all ten minutes.
+  const varied = minima.some((bytes) => bytes !== minima[0])
   const ok = end <= 1.02 * baseline && slope <= 0.002 * baseline
   return {
     baseline,
     end,
     slope,
-    trend: status(eligible && (!ok || valid), ok),
+    trend: status(eligible && varied && (!ok || valid), ok),
   }
 }
 
@@ -178,7 +243,7 @@ export function score(data: Evidence) {
     typeof data.sha === 'string' &&
       /^[0-9a-f]{40}$/.test(data.sha) &&
       !/^0+$/.test(data.sha) &&
-      data.scenarioVersion === 1,
+      data.scenarioVersion === 2,
   )
   fields(o, 'attested device os browser version normalPower')
   check(['m-series-mac', 'integrated', 'iphone', 'ipad', 'boat', 'other'].includes(o.device))
@@ -228,12 +293,15 @@ export function score(data: Evidence) {
         !data.manualConfirmed &&
         (typeof r === 'string' || r.issue !== null),
     )
-  if (r === 'incomplete' || r === 'interrupted') return { hz, workload: 'unknown' }
+  if (r === 'incomplete' || r === 'interrupted') {
+    check(!data.manualConfirmed)
+    return { hz, workload: 'unknown' }
+  }
   validate(mode, r)
   const n = r.frames - 1
-  const fps = (n * 1000) / r.elapsedMs
+  const fps = n ? (n * 1000) / r.elapsedMs : -1
   check(Number.isFinite(fps))
-  const missedSlots = hz < 0 ? -1 : Math.max(0, Math.floor((r.elapsedMs / 1000) * hz) - n)
+  const missedSlots = !n || hz < 0 ? -1 : Math.max(0, Math.floor((r.elapsedMs / 1000) * hz) - n)
   const raw = {
     hz,
     stable,
@@ -246,7 +314,9 @@ export function score(data: Evidence) {
   const calibrated = stable && hz >= 0.998 * target
   if (mode === 'heap') return { ...raw, ...heap(r.minima, chrome, calibrated && !r.issue) }
   if (mode === 'terrain') {
-    const ok = r.terrain.every((e) => Math.max(e.syncMs, e.taskMs, ...e.intervals) <= 50)
+    const t = r.traverse!
+    // Validation bounds every crossing by these full-route peaks.
+    const ok = Math.max(r.longestMs, t.finalIntervalMs, t.syncMs, t.taskMs) <= 50
     const slots = r.terrain.map((e) =>
       e.intervals.map((v) => (hz < 0 || v < 0 ? -1 : Math.round((v * hz) / 1000))),
     )
@@ -279,10 +349,12 @@ export function score(data: Evidence) {
   }
 }
 
-export const reportLimit = 32768
+export const reportLimit = 65536
+export const passLimit = 24
+export const packetLimit = (reportLimit + 1) * passLimit + 64
 
 export function exportReport(data: Evidence) {
-  const json = JSON.stringify({ schema: 1, data, results: score(data) })
+  const json = JSON.stringify({ schema: 2, data, results: score(data) })
   check(json.length <= reportLimit)
   return json
 }
@@ -295,4 +367,31 @@ export function importReport(json: string, build: Build): Evidence {
   check(data.sha === build.sha && data.scenarioVersion === build.scenarioVersion)
   check(exportReport(data) === json)
   return data
+}
+
+/** Preserve every attempt, even identical observations. Only the reviewer can
+ * establish distinct runs, fresh contexts and the required device coverage. */
+export function exportPacket(passes: Evidence[]) {
+  check(passes.length > 0 && passes.length <= passLimit)
+  const first = passes[0]!
+  const reports = passes.map((data) => {
+    const json = exportReport(data)
+    check(data.sha === first.sha)
+    for (const key of ['device', 'os', 'browser', 'version'] as const)
+      check(data.owner[key] === first.owner[key])
+    return json
+  })
+  return '{"schema":2,"reports":[' + reports.join(',') + ']}'
+}
+
+/** Import one local download (single pass or a packet), recomputing every score. */
+export function importPacket(json: string, build: Build): Evidence[] {
+  check(typeof json === 'string' && json.length <= packetLimit)
+  const file = JSON.parse(json)
+  if (!Array.isArray(file?.reports)) return [importReport(json, build)]
+  check(file.reports.length > 0 && file.reports.length <= passLimit)
+  const passes: Evidence[] = file.reports.map((r: { data: Evidence }) => r.data)
+  check(passes[0]!.sha === build.sha && passes[0]!.scenarioVersion === build.scenarioVersion)
+  check(exportPacket(passes) === json)
+  return passes
 }

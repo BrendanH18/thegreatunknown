@@ -200,7 +200,8 @@ export function createPlay({
       // Reading the committed tick here has no simulation or audio effects.
       hud.update({ ...actions.read(), flight: t.current() })
     }
-    if (!passage?.audio) {
+    // Lab inputs are for flying. They never grant permission to start sound.
+    if (!isolated && !passage?.audio) {
       const unlock = () => {
         void audio.unlock()
       }
@@ -225,7 +226,6 @@ export function createPlay({
       options,
     )
   }
-  if (!passage) activate()
   function update(alpha: number, seconds: number) {
     const session = actions.present(alpha, seconds)
     if (campaign?.live) journey?.update(session.panel)
@@ -272,6 +272,7 @@ export function createPlay({
         passage.serviceNotice === undefined,
     )
   return {
+    ship,
     settings,
     activate,
     dispatch: actions.dispatch,

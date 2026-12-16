@@ -1,8 +1,7 @@
 import { NoToneMapping, Vector3 } from 'three/webgpu'
-import { readExact } from '../core/images/encoded'
 import { createTelescope, slewLimits, type TelescopeView } from '../render/telescope'
 import { targets, type OpenInstrument, type View } from './contracts'
-import { discTransfer } from './holeTransfer'
+import { discTransfer, rayTransfer } from './holeTransfer'
 
 export function framing(lightTime: number) {
   const limits = { maxSpan: 0, aimRadius: 0 }
@@ -41,14 +40,7 @@ export const open: OpenInstrument = async ({ target, renderer, proof, voyage, si
   )
     throw RangeError('Expected a verified black hole station')
 
-  const response = await fetch('/v1.r32f', { signal, redirect: 'error', mode: 'same-origin' })
-  if (!response.ok || !response.body || signal.aborted) {
-    void response.body?.cancel().catch(() => {})
-    check()
-    throw Error('Missing deflection table')
-  }
-  check()
-  const bytes = await readExact(response.body, 2113536)
+  const rays = await rayTransfer(signal)
   check()
   // Orient the illustrative sheet relative to the verified equatorial eye.
   // Never move the observer to get the composition.
@@ -59,15 +51,7 @@ export const open: OpenInstrument = async ({ target, renderer, proof, voyage, si
     .normalize()
   const transfer = await discTransfer(signal)
   check()
-  const pass = createTelescope(
-    renderer,
-    voyage,
-    seed,
-    new Float32Array(bytes.buffer),
-    pole,
-    signal,
-    transfer,
-  )
+  const pass = createTelescope(renderer, voyage, seed, rays, pole, signal, transfer)
   try {
     const station = await pass.prepare(id, 0, 'compact', signal)
     check()
@@ -76,7 +60,7 @@ export const open: OpenInstrument = async ({ target, renderer, proof, voyage, si
     const frame = framing(station.route.profile.schwarzschildRadius / 299792458)
     return {
       caption: transfer
-        ? 'Model · Slow-motion disc with Doppler beaming · 1× gain'
+        ? 'Model · Slow disc · Doppler beaming · enhanced colour · 1× gain'
         : 'Model · Beamed disc with approximate colours · 1× gain',
       alternateLabel: 'Dark sky',
       alternateCaption: 'Unlit hole · Lensed starlight at 64× gain',

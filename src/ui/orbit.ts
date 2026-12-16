@@ -45,7 +45,7 @@ const markup = `
   <div class="budget"></div>
   <div class="validation" role="status"></div>
   <div class="actions"><button class="remove">Delete</button><button class="apply"></button>
-  <div class="model">Forecast uses ideal impulses. Execution uses finite thrust at 1×.</div>
+  <div class="model">Plan assumes instant burns. Thrust runs at 1×.</div>
   <button class="execute">Execute next burn</button></div>
   <button class="clearPlan" hidden>Clear all burns</button>
   <div class="message" role="status"></div>

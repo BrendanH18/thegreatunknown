@@ -1,22 +1,10 @@
-// Fixed east/north offsets in the C2505 chart, rounded to 100 m.
-// Never subtract the moving ship or the first observed gate. Each chart
-// has a distinct octave phase. Their 3.5 km eye supports do not intersect.
-const sites = [
-  [0, 0, 1],
-  [12600, -9000, 2.71],
-  [18900, -13600, 4.13],
-]
+// One Earth-fixed chart for the whole approach corridor. The ordinary
+// powered return reaches about (+36, -26) km in the original ENU frame.
+// Subtract once in doubles, before the camera-relative fragment offset.
+// Neither the first observed gate nor the moving eye sets the noise phase.
 export function locate(p, phase) {
-  for (let i = 0; i < sites.length; i++) {
-    const site = sites[i]
-    const x = p.x - site[0],
-      y = p.y - site[1]
-    const r = Math.hypot(x, y)
-    if (r >= 3500) continue
-    p.set(x, y)
-    phase.value = site[2]
-    const t = Math.max(0, (r - 2000) / 1500)
-    return 1 - t * t * (3 - 2 * t)
-  }
-  return 0
+  p.set(p.x - 36000, p.y + 26000)
+  phase.value = 1
+  const t = Math.max(0, Math.min(1, (p.length() - 90000) / 45000))
+  return 1 - t * t * (3 - 2 * t)
 }

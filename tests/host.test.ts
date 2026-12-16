@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request, type IncomingHttpHeaders, type Server } from 'node:http'
@@ -9,7 +10,9 @@ import { build, type InlineConfig } from 'vite'
 import { inventory, inventoryPath, publicFiles, readBuild } from '../tools/host-build.ts'
 import { releaseManifest } from '../tools/host-manifest.ts'
 import { createHost } from '../tools/host.ts'
+import { previewHeaders } from '../tools/server-policy.ts'
 
+const tables = ['/catalogue/hyg-4.4.bin', '/lens.bin', '/v1.r32f']
 const entry = '/assets/index-AbCd_0-1.js'
 const render = '/assets/render-1234ABcd.js'
 const html = '<script type="module" src="' + entry + '"></script>'
@@ -28,6 +31,7 @@ beforeEach(() => {
   root = join(mkdtempSync(join(tmpdir(), 'tgu-host-')), 'dist')
   const files = new Map([
     ['/index.html', Buffer.from(html)],
+    ['/v1.r32f', Buffer.from('deflection table')],
     [entry, Buffer.from('import("./render-1234ABcd.js")')],
     [render, Buffer.from(bundle)],
   ])
@@ -179,10 +183,17 @@ async function start() {
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('No bound address')
   const port = address.port
-  return (path: string, method = 'GET', host = 'localhost:4173', accept = 'identity') =>
+  return (
+    path: string,
+    method = 'GET',
+    host = 'localhost:4173',
+    accept = 'identity',
+    condition?: string,
+  ) =>
     new Promise<{ status: number; headers: IncomingHttpHeaders; body: Buffer }>(
       (resolve, reject) => {
-        const headers = { host, 'accept-encoding': accept }
+        const headers: IncomingHttpHeaders = { host, 'accept-encoding': accept }
+        if (condition !== undefined) headers['if-none-match'] = condition
         const req = request({ hostname: '127.0.0.1', port, path, method, headers }, (res) => {
           const chunks: Buffer[] = []
           res.on('data', (chunk: Buffer) => chunks.push(chunk))
@@ -270,4 +281,99 @@ test('isolates responses, negotiates gzip and never caches HTML or reopens disk'
   expect(plain.headers['content-encoding']).toBeUndefined()
   expect(plain.body.toString()).toBe(bundle)
   expect((await send('/', 'GET', 'localhost', 'identity;q=0, gzip;q=0')).status).toBe(406)
+})
+
+test.each(tables)('revalidates only the negotiated bytes of %s', async (path) => {
+  const send = await start()
+  const plain = await send(path)
+  const compressed = await send(path, 'GET', 'localhost', 'gzip')
+  expect(gunzipSync(compressed.body)).toEqual(plain.body)
+  expect(compressed.headers.etag).not.toBe(plain.headers.etag)
+  for (const [encoding, selected, other] of [
+    ['gzip', compressed, plain],
+    ['identity', plain, compressed],
+  ] as const) {
+    const tag = '"' + createHash('sha256').update(selected.body).digest('hex') + '"'
+    const get = (condition: string) => send(path, 'GET', 'localhost', encoding, condition)
+    const head = await send(path, 'HEAD', 'localhost', encoding)
+    const hit = await get(tag)
+    const headHit = await send(path, 'HEAD', 'localhost', encoding, tag)
+    for (const res of [selected, head, hit, headHit]) {
+      for (const [name, value] of Object.entries(previewHeaders)) {
+        expect(res.headers[name.toLowerCase()]).toBe(value)
+      }
+      expect(res.headers.etag).toBe(tag)
+      expect(res.headers['cache-control']).toBe('private, no-cache')
+      expect(res.headers.vary).toBe('Accept-Encoding')
+      expect(res.headers['content-encoding']).toBe(encoding === 'gzip' ? 'gzip' : undefined)
+    }
+    for (const res of [selected, head]) {
+      expect(res.status).toBe(200)
+      expect(res.headers['content-length']).toBe(String(selected.body.length))
+    }
+    expect(head.body).toHaveLength(0)
+    for (const res of [hit, headHit, await get('*'), await get('"a,b", W/' + tag + ', "c"')]) {
+      expect(res.status).toBe(304)
+      expect(res.headers['content-length']).toBeUndefined()
+      expect(res.body).toHaveLength(0)
+    }
+    for (const miss of [other.headers.etag!, tag.slice(1, -1), tag + 'x', '"broken, ' + tag]) {
+      const res = await get(miss)
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(selected.body)
+    }
+  }
+})
+
+test('retains validators across restarts and replaces them for same-length changes', async () => {
+  const path = '/v1.r32f'
+  const files = readBuild(root)
+  const original = await start()
+  const plain = await original(path)
+  const gzip = await original(path, 'GET', 'localhost', 'gzip')
+  const stable = await original('/lens.bin')
+  await server[Symbol.asyncDispose]()
+  const changed = files.get(path)!
+  changed[0] = changed[0]! ^ 1
+  writeFileSync(join(root, path), changed)
+  writeFileSync(inventoryPath(root), inventory(files))
+  const next = await start()
+  for (const [encoding, previous] of [
+    ['identity', plain],
+    ['gzip', gzip],
+  ] as const) {
+    const res = await next(path, 'GET', 'localhost', encoding, previous.headers.etag)
+    expect(res.status).toBe(200)
+    expect(res.headers.etag).not.toBe(previous.headers.etag)
+    expect(encoding === 'gzip' ? gunzipSync(res.body) : res.body).toEqual(changed)
+  }
+  const same = await next('/lens.bin', 'GET', 'localhost', 'identity', stable.headers.etag)
+  expect(same.status).toBe(304)
+  expect(same.headers.etag).toBe(stable.headers.etag)
+})
+
+test('limits validation to the three exact paths after access and encoding checks', async () => {
+  const send = await start()
+  for (const path of ['/', '/?selftest', ...readBuild(root).keys()]) {
+    if (tables.includes(path)) continue
+    const res = await send(path, 'GET', 'localhost', 'gzip', '*')
+    expect(res.status).toBe(200)
+    expect(res.headers.etag).toBeUndefined()
+    expect(res.headers['cache-control']).toBe(
+      path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-store',
+    )
+  }
+  for (const [path, method, host, encoding, status] of [
+    ['/lens.bin', 'GET', 'invalid.test', 'gzip', 403],
+    ['/lens.bin', 'POST', 'localhost', 'gzip', 405],
+    ['/lens.bin', 'GET', 'localhost', '*;q=0', 406],
+    ['/lens.bin/', 'GET', 'localhost', 'gzip', 404],
+    ['/catalogue/%68yg-4.4.bin', 'GET', 'localhost', 'gzip', 404],
+    ['/.git/HEAD', 'HEAD', 'localhost', 'identity', 404],
+  ] as const) {
+    const res = await send(path, method, host, encoding, '*')
+    expect(res.status).toBe(status)
+    expect(res.headers['cache-control']).toBe('no-store')
+    expect(res.headers.etag).toBeUndefined()
+  }
 })

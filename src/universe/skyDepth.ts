@@ -94,6 +94,16 @@ export function wait<T>(task: Promise<T>, signal: AbortSignal) {
 
 // Choose one canonical cell from each world-aligned block. Neighbouring
 // observers share the draws. Only the spherical inclusion test moves.
+// Fork keys are independent. If even the closest possible centre misses
+// the observer's sphere, or the farthest stays inside HYG, skip the hash.
+function closest(start: number, step: number, eye: number) {
+  return Math.max(0, start + 0.5 - eye, eye - (start + step - 0.5)) ** 2
+}
+
+function farthest(start: number, step: number) {
+  return Math.max(-start - 0.5, start + step - 0.5) ** 2
+}
+
 async function plan(eye: Vec3, random: Random, signal: AbortSignal) {
   const x = eye.x / side,
     y = eye.y / side,
@@ -115,6 +125,12 @@ async function plan(eye: Vec3, random: Random, signal: AbortSignal) {
             signal.throwIfAborted()
             slice = performance.now()
           }
+          if (
+            step > 1 &&
+            (closest(a, step, x) + closest(b, step, y) + closest(c, step, z) > radius * radius ||
+              farthest(a, step) + farthest(b, step) + farthest(c, step) <= 81)
+          )
+            continue
           const draw = step === 1 ? 0 : random.fork([step, a, b, c].join(',')).uint32()
           const i = a + (draw & (step - 1))
           const j = b + ((draw >>> 2) & (step - 1))

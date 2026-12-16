@@ -194,13 +194,22 @@ export function mountFlightSound(slot: HTMLElement, random: Random) {
         (enable.hidden ? silent : enable).focus({ preventScroll: true })
       else if (!expand) canvasFocus()
     }
-    // A touch can be implicitly captured and end over a different control.
-    // The second finger has no compatibility click. Keep steering focus.
+    // As in flightPress, commit a touch on release. WebKit can route its
+    // compatibility click to a held mouse capture, and a second finger
+    // may not generate one at all. Leave touchstart available for scrolling.
+    button.addEventListener('touchend', (e) => e.preventDefault(), { ...options, passive: false })
+    function matches(e: PointerEvent) {
+      return e.isTrusted && press?.id === e.pointerId && press.button === button
+    }
+    function inside(e: PointerEvent) {
+      return button.contains(document.elementFromPoint(e.clientX, e.clientY))
+    }
     button.addEventListener(
       'pointerdown',
       (e) => {
         if (!e.isTrusted || e.button) return
         e.preventDefault()
+        button.setPointerCapture(e.pointerId)
         press = { id: e.pointerId, button }
       },
       options,
@@ -208,15 +217,29 @@ export function mountFlightSound(slot: HTMLElement, random: Random) {
     button.addEventListener(
       'pointerup',
       (e) => {
-        if (!e.isTrusted || e.pointerId !== press?.id || press.button !== button) return
+        if (!matches(e)) return
         cancel()
-        if (!button.contains(document.elementFromPoint(e.clientX, e.clientY))) return
-        if (e.pointerType === 'touch' && !e.isPrimary) activate(false)
+        if (e.button !== 0 || !inside(e)) return
+        if (e.pointerType === 'touch') activate(false)
         else released = button
       },
       options,
     )
-    button.addEventListener('pointercancel', cancel, options)
+    button.addEventListener(
+      'pointermove',
+      (e) => {
+        if (matches(e) && !inside(e)) cancel()
+      },
+      options,
+    )
+    for (const type of ['pointercancel', 'lostpointercapture'] as const)
+      button.addEventListener(
+        type,
+        (e) => {
+          if (matches(e)) cancel()
+        },
+        options,
+      )
     button.addEventListener(
       'keydown',
       (e) => {
@@ -240,6 +263,7 @@ export function mountFlightSound(slot: HTMLElement, random: Random) {
     )
   }
   window.addEventListener('blur', cancel, options)
+  window.addEventListener('pagehide', cancel, options)
   document.addEventListener('visibilitychange', cancel, options)
   window.addEventListener('blur', owner.background, options)
   window.addEventListener('pagehide', owner.background, options)

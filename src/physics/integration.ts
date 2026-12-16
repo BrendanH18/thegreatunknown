@@ -1,4 +1,4 @@
-import { relativeState } from '../core'
+import { relativePosition } from '../core/frames'
 import type {
   AirReading,
   Ephemeris,
@@ -97,7 +97,7 @@ export function createIntegrator(tree: Ephemeris) {
   const coarse = { b: empty(), c: empty() },
     fine = { b: empty(), c: empty() }
   const d = empty()
-  const tides = tree.sources.map(() => ({ offset: empty(), indirect: 0 }))
+  const tides = tree.sources.map(() => ({ offset: { x: 0, y: 0, z: 0 }, indirect: 0 }))
   const thrust = empty().position
   const stage = empty(),
     relative = empty()
@@ -132,8 +132,8 @@ export function createIntegrator(tree: Ephemeris) {
       const other = tree.sources[i]!
       if (other === primary) continue
       const tide = tides[i]!
-      relativeState(other.frame, primary.frame, tide.offset)
-      const centre = length(tide.offset.position)
+      relativePosition(other.frame, primary.frame, tide.offset)
+      const centre = length(tide.offset)
       tide.indirect = other.body.mu / (centre * centre * centre)
     }
     stamped = elapsed
@@ -156,8 +156,7 @@ export function createIntegrator(tree: Ephemeris) {
     for (let i = 0; i < tree.sources.length; i++) {
       const other = tree.sources[i]!
       if (other === primary) continue
-      const { offset, indirect } = tides[i]!
-      const k = offset.position
+      const { offset: k, indirect } = tides[i]!
       const x = k.x - position.x,
         y = k.y - position.y,
         z = k.z - position.z

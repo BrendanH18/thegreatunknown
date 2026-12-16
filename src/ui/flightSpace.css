@@ -69,6 +69,14 @@
     background: #0d2835f5;
     color: var(--ice);
   }
+  /* The reserve sits beside Fuel, directly on the sunlit horizon.
+     Back only the reading, leaving the rest of the grid cell clear. */
+  & .flight .reserve {
+    justify-self: start;
+    background: #0d2835f5;
+    border-radius: 2px;
+    padding-inline: 4px;
+  }
   & .mass {
     font-weight: 700;
     color: #fff;
@@ -118,6 +126,38 @@
     overflow: visible;
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+}
+
+/* The cockpit frame crosses the lesson and the view and map labels.
+   Keep the shading on the instruments, clear of the gaps between them. */
+.tgu:where(.cockpit:not(.paused)) {
+  @media (width > 1080px) and (height > 510px) {
+    & :is(.cycleView, .maps) {
+      background: #071928d9;
+      border-radius: 4px;
+    }
+  }
+  @media (width >= 600px), (height > 350px) {
+    & .lesson[data-stage='offer'] .brief {
+      background: #071928d9;
+      border-radius: 3px;
+      box-shadow: 0 0 0 2px #071928d9;
+    }
+    & .lesson:is([data-stage='offer'], [data-stage='replay']) button:not(:active, :focus-visible) {
+      background: #071928d9;
+    }
+  }
+  /* On short phones a filled invitation would obscure too much of the
+     view. Paint a continuous dark edge behind the original glyphs. */
+  @media (width < 600px) and (height <= 350px) {
+    & .flight small,
+    & .lesson[data-stage='offer'] .brief,
+    & .lesson:is([data-stage='offer'], [data-stage='replay']) button:not(:active) {
+      -webkit-text-stroke: 2px var(--key);
+      paint-order: stroke fill;
+      text-shadow: none;
+    }
   }
 }
 
@@ -279,8 +319,11 @@
   .tgu.with-entry footer {
     bottom: 2px;
   }
-  /* Keep the invitation left of the physical panel in short landscape. */
-  .tgu.cockpit.with-entry:has(> section[hidden]) > .guidance[hidden] ~ .lesson[data-stage='offer'] {
+  /* In flight keep the invitation left of the physical panel. On pause
+     the credits take a row, so keep the invitation wide and shallow. */
+  .tgu.cockpit.with-entry:not(.paused):has(> section[hidden])
+    > .guidance[hidden]
+    ~ .lesson[data-stage='offer'] {
     display: grid;
     max-width: 41%;
     grid-template-columns: auto 1fr;
@@ -358,6 +401,45 @@
    the Scan and lesson outlines. Keep Flights and the Rates chevron legible. */
 @media (450px <= width < 600px) and (height <= 350px) {
   .tgu.with-entry:not(.paused):has(> section[hidden]) {
+    /* Keep Start and Skip anchored while the flight log takes over from
+       the invitation. The full brief stays in the accessibility tree. */
+    & > .guidance[hidden] ~ .lesson[data-stage='offer'] {
+      position: relative;
+      & .brief {
+        order: 1;
+        text-wrap: pretty;
+      }
+      & .brief b,
+      &:has(~ .mission.feedback) .brief {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      /* Keep the clipped live region in the gap above the buttons. */
+      &:has(~ .mission.feedback) .brief {
+        top: -2px;
+        left: 0;
+      }
+    }
+    /* These icons repeat the adjacent labels. Keep the full-size buttons,
+       contrast plates, progress bar and digits. */
+    & :is(.controls, .frameTarget, .scan, .mission) svg {
+      display: none;
+    }
+    & :is(.controls, .frameTarget) {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    @media (width < 530px) {
+      & .target .scan {
+        line-height: 1.1;
+      }
+      & .flight .fuel {
+        padding: 0 3px;
+      }
+    }
     & .mission.feedback .cancelReminder:not(:empty) {
       position: absolute;
       width: 1px;

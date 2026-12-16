@@ -2,7 +2,7 @@
 set -euo pipefail
 
 install_browsers() {
-  sfw pnpm exec playwright install --with-deps chromium webkit chrome
+  sfw pnpm exec playwright install --with-deps chromium webkit chrome firefox msedge
 }
 
 log=$(mktemp)

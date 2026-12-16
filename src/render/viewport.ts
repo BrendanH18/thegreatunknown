@@ -195,7 +195,7 @@ export function createViewport(
   let tick = 0
   let evictions = 0
   let earthDetail = 'none'
-  let hiddenPreviewSince = -1
+  let nextRetirement = Infinity
   let lastDeniedBody = ''
   let surfaceFallback = ''
   let surfaceFallbackFrames = 0
@@ -626,17 +626,22 @@ export function createViewport(
       let overlap = 0
       let buffers
       earthDetail = 'none'
-      hiddenPreviewSince = -1
+      // A paused backdrop may skip every subsequent draw. Remember the
+      // earliest hidden holder, including a staged replacement, so one
+      // visibility pass can retire it even when the camera stays still.
+      nextRetirement = Infinity
       for (const entry of entries) {
+        if (entry.hiddenSince >= 0 && (entry.detail || entry.next))
+          nextRetirement = Math.min(nextRetirement, entry.hiddenSince + retentionMs)
         if (entry.id !== 'earth') continue
         buffers = entry.next?.buffers
         if (!entry.detail) continue
-        if (entry.detail.preview) hiddenPreviewSince = entry.hiddenSince
         earthDetail = entry.detail.preview ? 'preview' : entry.detail.compact ? 'compact' : 'full'
         if (entry.next)
           overlap = stream ? stream.resident + stream.reserved : earthMaps(true) + earthMaps(false)
       }
-      if (vehicle.atlas?.due()) vehicle.atlas.apply(() => budget.admit(surfacePreset, false))
+      const atlas = vehicle.atlas
+      if (atlas?.due()) atlas.apply((image) => budget.admitTexture(surfacePreset, atlas.map, image))
       return budget.finish(overlap, tick, buffers, visit?.update)
     } finally {
       visit?.end()
@@ -649,7 +654,7 @@ export function createViewport(
     retentionDue() {
       return (
         !!vehicle.atlas?.due() ||
-        (hiddenPreviewSince >= 0 && performance.now() - hiddenPreviewSince >= retentionMs) ||
+        (nextRetirement !== Infinity && performance.now() >= nextRetirement) ||
         !!(select && visit?.needsDraw())
       )
     },
@@ -717,7 +722,7 @@ export function createViewport(
       surfaceFallback = ''
       points = details = 0
       earthDetail = 'none'
-      hiddenPreviewSince = -1
+      nextRetirement = Infinity
       while (entries.length) release(entries.pop()!)
       visit?.dispose()
       budget.dispose()

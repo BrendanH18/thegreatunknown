@@ -1,12 +1,19 @@
 import type { EarthLayer, MapDecoder, PackedImage } from '../contracts'
 import { allowed, maps } from './maps'
 
+export type MapTransfer = Pick<
+  PerformanceResourceTiming,
+  'startTime' | 'responseEnd' | 'transferSize' | 'encodedBodySize' | 'workerStart'
+> & { origin: number }
+type RecordTransfer = (timing?: MapTransfer) => void
+
 interface Task {
   layer: EarthLayer
   signal: AbortSignal
   resolve(image: PackedImage): void
   reject(error: unknown): void
   cancel(): void
+  report?: RecordTransfer
 }
 
 function aborted() {
@@ -36,7 +43,10 @@ interface MapInput {
   take(layer: EarthLayer): Uint8Array<ArrayBuffer>
 }
 
-export function createMapDecoder(input?: MapInput): MapDecoder {
+export function createMapDecoder(
+  input?: MapInput,
+  track?: (layer: EarthLayer) => RecordTransfer | undefined,
+): MapDecoder {
   const waiting: Task[] = []
   let active: Task | undefined
   let worker: Worker | undefined
@@ -50,8 +60,9 @@ export function createMapDecoder(input?: MapInput): MapDecoder {
     worker = undefined
   }
 
-  function finish(task: Task, error: unknown, image?: PackedImage) {
+  function finish(task: Task, error: unknown, image?: PackedImage, timing?: MapTransfer) {
     task.signal.removeEventListener('abort', task.cancel)
+    task.report?.(timing)
     if (task === active) active = undefined
     else waiting.splice(waiting.indexOf(task), 1)
     if (image) {
@@ -90,12 +101,16 @@ export function createMapDecoder(input?: MapInput): MapDecoder {
         if (data?.error) return fail(new Error(data.error))
         if (!packed(task.layer, data)) return fail(new Error('Invalid map worker result'))
         source.onmessage = source.onerror = source.onmessageerror = null
-        finish(task, null, data)
+        finish(task, null, data, data.timing)
       }
       if (input) {
         const bytes = input.take(task.layer)
         source.postMessage({ layer: task.layer, bytes }, [bytes.buffer])
-      } else source.postMessage(task.layer)
+      } else {
+        const report = track?.(task.layer)
+        if (report) task.report = report
+        source.postMessage(report ? { layer: task.layer, measure: true } : task.layer)
+      }
     } catch (error) {
       stop()
       finish(task, error)

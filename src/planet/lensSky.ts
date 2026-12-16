@@ -29,7 +29,12 @@ export async function lensSky(
   const step = pi / h
   const sigma = step
   const radius = 4 * sigma
-  const field = new Float32Array(w * h * 4)
+  // Accumulate only RGB. The final RGBA16F alpha stays zero. At four
+  // sigma the inclusive latitude interval covers at most nine rows,
+  // each potentially spanning every longitude near a pole.
+  const field = new Float32Array(w * h * 3)
+  const offsets = new Uint32Array(9 * w)
+  const weights = new Float64Array(offsets.length)
   const band = (nm: number, t: number) =>
     Math.expm1(14387769 / nm / 6600) / Math.expm1(14387769 / nm / t)
   let skipped = 0,
@@ -70,7 +75,7 @@ export async function lensSky(
     const lon = Math.abs(lat) + radius >= pi / 2 ? pi : Math.asin(Math.sin(radius) / Math.cos(lat))
     const start = Math.ceil(i - lon / step)
     const stop = Math.min(start + w - 1, Math.floor(i + lon / step))
-    const points: number[] = []
+    let count = 0
     let integral = 0
     for (
       let v = Math.max(0, Math.ceil(j - radius / step));
@@ -85,32 +90,37 @@ export async function lensSky(
         if (chord > 1 - Math.cos(radius)) continue
         const weight = Math.exp(-chord / (sigma * sigma))
         integral += area * weight
-        points.push(4 * (v * w + ((u + w) % w)), weight)
+        offsets[count] = 3 * (v * w + ((u + w) % w))
+        weights[count++] = weight
       }
     }
-    for (let k = 0; k < points.length; k += 2) {
-      const p = points[k]!
-      const q = (points[k + 1]! * power) / (integral * Y)
+    for (let k = 0; k < count; k++) {
+      const p = offsets[k]!
+      const q = (weights[k]! * power) / (integral * Y)
       field[p] = field[p]! + q * r
       field[p + 1] = field[p + 1]! + q * g
       field[p + 2] = field[p + 2]! + q * b
     }
   }
 
-  const pixels = new Uint16Array(field.length)
+  const pixels = new Uint16Array(w * h * 4)
   let underflow = 0,
-    storedFlux = 0,
-    area = 0
-  const weights = [0.2126, 0.7152, 0.0722, 0]
-  for (let p = 0; p < field.length; p++) {
-    if (!(p % (4 * w))) area = 2 * Math.sin(step / 2) * step * Math.sin((p / (4 * w) + 0.5) * step)
-    if (!(p % 262144) && performance.now() - slice > 6) await pause()
-    const value = field[p]!
-    if (!value) continue
-    if (value > 65504) throw RangeError('Stellar HDR overflow')
-    pixels[p] = DataUtils.toHalfFloat(value)
-    storedFlux += area * weights[p % 4]! * DataUtils.fromHalfFloat(pixels[p]!)
-    if (!pixels[p]) underflow++
+    storedFlux = 0
+  const luminance = [0.2126, 0.7152, 0.0722]
+  for (let v = 0; v < h; v++) {
+    const area = 2 * Math.sin(step / 2) * step * Math.sin((v + 0.5) * step)
+    if (!((v * w) % 65536) && performance.now() - slice > 6) await pause()
+    for (let i = v * w; i < (v + 1) * w; i++) {
+      for (let c = 0; c < 3; c++) {
+        const value = field[3 * i + c]!
+        if (!value) continue
+        if (value > 65504) throw RangeError('Stellar HDR overflow')
+        const half = DataUtils.toHalfFloat(value)
+        pixels[4 * i + c] = half
+        storedFlux += area * luminance[c]! * DataUtils.fromHalfFloat(half)
+        if (!half) underflow++
+      }
+    }
   }
   signal.throwIfAborted()
   const texture = new DataTexture(pixels, w, h, RGBAFormat, HalfFloatType)
@@ -132,7 +142,7 @@ export async function lensSky(
     height: h,
     bytes,
     decoded: pixels.byteLength,
-    scratch: field.byteLength,
+    scratch: field.byteLength + offsets.byteLength + weights.byteLength,
   })
   return { texture, proof }
 }

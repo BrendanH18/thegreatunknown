@@ -60,6 +60,7 @@ async function replay(hitch: boolean) {
     canvas: { width: 2560, height: 1440 },
     backend: 'webgpu',
     ready: () => true,
+    warmed: () => true,
     play: {
       ...player,
       update: player.present,
@@ -68,8 +69,9 @@ async function replay(hitch: boolean) {
         now += 1
       },
     },
-    draw() {
+    draw(_session, _seconds, sample) {
       now += 6
+      sample.submissionMs = 6
     },
     dispose: player.dispose,
   }))

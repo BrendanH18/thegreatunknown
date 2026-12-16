@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Body, Frame, Quaternion, State, Vec3 } from './contracts'
+import { relativePosition } from './frames'
 import { bodyRotation, relativeState } from './index'
 
 const au = 149_597_870_700
@@ -40,6 +41,29 @@ it('retains tiny residuals when large offsets on distinct paths cancel', () => {
   relativeState(child, b, out)
   expect(out.position.x).toBe(1e-6)
   expect(out.velocity.x).toBe(1e-13)
+})
+
+it('matches the full compensated displacement without reading velocities', () => {
+  const root = frame(null)
+  const a = frame(root, vector(au, -au, au))
+  const b = frame(root, vector(au, -au, au))
+  const moon = frame(a, vector(1e-6, 2, -3))
+  const reference = frame(null)
+  relativeState(moon, b, reference)
+  for (const node of [a, b, moon]) {
+    Object.defineProperty(node, 'velocity', {
+      get() {
+        throw Error('Unexpected velocity read')
+      },
+    })
+  }
+  const out = vector()
+  relativePosition(moon, b, out)
+  expect(out).toEqual(reference.position)
+  expect(() => relativePosition(moon, frame(null), out)).toThrow(/Disconnected/)
+  root.parent = a
+  expect(() => relativePosition(moon, moon, out)).toThrow(/Cyclic/)
+  expect(out).toEqual(reference.position)
 })
 
 it('keeps local detail from 10 m to 1 AU and back under a galactic offset', () => {

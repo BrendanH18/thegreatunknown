@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Offline flight result envelope v2",
+  "description": "Each summary belongs to exactly one run. Verified concerns hardware identity and activity only. Browser frame gaps are not GPU durations.",
+  "type": "object",
+  "required": ["schema", "mode", "result", "verified", "gpuDurationMs"],
+  "properties": {
+    "schema": { "const": 2 },
+    "sha": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+    "gpuDurationMs": {
+      "type": ["number", "null"],
+      "exclusiveMinimum": 0,
+      "description": "Observed p95 of available pass spans or GL elapsed queries. Never a release gate."
+    },
+    "failure": { "type": "string", "pattern": "^[a-z-]+$" },
+    "backend": { "enum": ["webgpu", "webgl2"] },
+    "completed": { "const": true },
+    "inputs": { "type": "array", "minItems": 4, "maxItems": 4 },
+    "stages": { "type": "object", "required": ["opening", "first", "coast", "second", "cut"] },
+    "activity": { "type": "array", "minItems": 2, "maxItems": 2 }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "verified": { "const": false },
+        "mode": { "const": "hardware" },
+        "result": { "const": "hardware-refused" }
+      },
+      "required": ["failure"]
+    },
+    {
+      "properties": {
+        "verified": { "const": false },
+        "mode": { "enum": ["rehearse", "rehearse-gl", "reject", "reject-gl"] },
+        "result": { "enum": ["cpu-incomplete", "cpu-rejected", "cpu-webgpu", "cpu-webgl2"] }
+      }
+    },
+    {
+      "properties": {
+        "mode": { "const": "hardware" },
+        "verified": { "const": true },
+        "activity": {
+          "items": {
+            "type": "object",
+            "required": ["verified"],
+            "properties": { "verified": { "const": true } }
+          }
+        },
+        "process": {
+          "type": "object",
+          "required": ["stable", "cpuAdvanced", "bound"],
+          "properties": {
+            "stable": { "const": true },
+            "cpuAdvanced": { "const": true },
+            "bound": { "const": true }
+          }
+        }
+      },
+      "required": [
+        "sha",
+        "backend",
+        "completed",
+        "stack",
+        "vulkan",
+        "attempts",
+        "graphics",
+        "finalGraphics",
+        "process",
+        "canvas",
+        "finalCanvas",
+        "samples",
+        "activity",
+        "inputs",
+        "stages",
+        "orbit",
+        "largeCopies",
+        "pixels",
+        "hole",
+        "timer"
+      ],
+      "not": { "required": ["failure"] },
+      "oneOf": [
+        {
+          "properties": {
+            "backend": { "const": "webgl2" },
+            "result": { "const": "hardware-webgl2" },
+            "process": { "required": ["bound"], "properties": { "bound": { "const": true } } }
+          }
+        },
+        {
+          "properties": {
+            "backend": { "const": "webgpu" },
+            "result": { "const": "hardware-webgpu" }
+          }
+        }
+      ]
+    }
+  ]
+}

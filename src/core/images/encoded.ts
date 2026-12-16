@@ -2,13 +2,24 @@ import type { EarthLayer } from '../contracts'
 import { maps } from './maps'
 
 // Consume to EOF even when the final pixel arrived, so gzip validates its trailer.
-export async function readExact(stream: ReadableStream<Uint8Array>, size: number) {
+export async function readExact(
+  stream: ReadableStream<Uint8Array>,
+  size: number,
+  signal?: AbortSignal,
+) {
   const output = new Uint8Array(size)
   const reader = stream.getReader()
+  const cancel = () => void reader.cancel(signal?.reason).catch(() => {})
   let offset = 0
   try {
+    if (signal?.aborted) {
+      cancel()
+      signal.throwIfAborted()
+    }
+    signal?.addEventListener('abort', cancel, { once: true })
     for (;;) {
       const { value, done } = await reader.read()
+      signal?.throwIfAborted()
       if (done) break
       if (offset + value.length > size) {
         void reader.cancel().catch(() => {})
@@ -20,6 +31,7 @@ export async function readExact(stream: ReadableStream<Uint8Array>, size: number
     if (offset !== size) throw new RangeError('Truncated map')
     return output
   } finally {
+    signal?.removeEventListener('abort', cancel)
     reader.releaseLock()
   }
 }

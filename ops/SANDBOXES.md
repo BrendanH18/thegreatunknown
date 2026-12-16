@@ -140,3 +140,50 @@ operation for M7 was the supervised G008 bake in [RUNPOD.md](RUNPOD.md).
 
 The review and validation machines use separate clean clones. See [verification](../tasks/ops/m7-release.md)
 for the public comparison and native hardware limitations.
+
+## December 16 · M8 production checks and rehearsal
+
+- bx_7tj4xc49 ran the green 345-case gate on `e6f5203b`, then stopped
+  at 20:14 UTC. Keep the earlier failed `622d1555` gate and its
+  diagnostics on bx_3dkm7mas.
+- bx_myeykjbm ran the phone pilot and local export test on `94e1307e`
+  and the HUD set with the earlier desktop timeout. Snapshot completed
+  at 20:17:49 UTC. W7's 28 final states passed on bx_9z8rkn32, stopped
+  with generation 2856 at 20:16:01 UTC.
+- bx_c6syq6tv ran the amended optics, both Observatory tours and five
+  cold delivery probes on `5a38dce1`. Five originals with checksums
+  total 2,096,139 bytes. The single copy followed a minute with no
+  swap-out and mean I/O wait 1.57%. Stopped at 20:18:05 UTC.
+- bx_hbqee8s3 runs the integrated atmospheric landing on `89d56d4c`
+  on its own lease through 21:05 UTC. Finish the physical return
+  independently of the lunar graphics pass.
+- M7-R1-3 on bx_98xztec5 finished with approval and stopped at
+  20:10:06 UTC. M7-R1-1 on bx_hd6389gq has until 21:41:48 UTC to
+  finish the original review and compare its slower suite with M6.
+- bx_3dkm7mas stopped at 20:23:42 UTC after the earlier build
+  passed 335 of 345. Three failures were the compact collision
+  and seven were Chrome timeouts. W6 finished on bx_b6jd96yv with
+  both heap limits missed and verified generation 84 at 20:23:07 UTC.
+
+## December 16 · Final flight and release checks
+
+All ten finishing assignments ran with finite leases and stopped
+exactly with verified snapshots. Each used feat/wN/m8-finish.
+The numbered assignments and their handoffs record evidence paths.
+
+| Worker | Boat | Final snapshot generation |
+| --- | --- | ---: |
+| W1 | bx_5zmzfgae | 121 |
+| W2 | bx_xssgn86s | 3002 |
+| W3 | bx_95c74j8b | 2855 |
+| W4 | bx_958myym6 | 105 |
+| W5 | bx_6j8bdc23 | 135 |
+| W6 | bx_b6jd96yv | 106 |
+| W7 | bx_9z8rkn32 | 2870 |
+| W8 | bx_7necnryg | 2960 |
+| W9 | bx_b4q2mtk9 | 101 |
+| W10 | bx_myeykjbm | 370 |
+
+The lead's continuous orbit and separate object diagnostic ran on
+bx_b9demucm, stopped at 21:19 UTC. Track current release, preview and
+review leases in the [live register](https://github.com/BrendanH18/thegreatunknown/blob/feat/ops/working-flight/ops/SANDBOXES.md).

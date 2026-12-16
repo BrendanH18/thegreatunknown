@@ -20,23 +20,24 @@ test('one UV layout per flat triangle with continuous tank wraps, preserving gla
     const geometry = mesh.geometry
     const uv = geometry.getAttribute('uv')
     const plate = geometry.getAttribute('craftPlate')
+    const index = geometry.getIndex()!
     expect(uv.count).toBe(geometry.getAttribute('position').count)
+    expect(index.count).toBeGreaterThan(uv.count)
     let collapsed = 0
     let largestFold = 0
-    for (let i = 0; i < uv.count; i += 3) {
-      const id = plate.getX(i)
+    for (let i = 0; i < index.count; i += 3) {
+      const a = index.getX(i),
+        b = index.getX(i + 1),
+        c = index.getX(i + 2)
+      const id = plate.getX(a)
       seen.add(id)
-      const u = uv.getX(i),
-        v = uv.getY(i)
-      const ux = uv.getX(i + 1) - u,
-        uy = uv.getY(i + 1) - v
-      const vx = uv.getX(i + 2) - u,
-        vy = uv.getY(i + 2) - v
-      if (
-        !(Math.abs(ux * vy - uy * vx) > 1e-10) ||
-        plate.getX(i + 1) !== id ||
-        plate.getX(i + 2) !== id
-      )
+      const u = uv.getX(a),
+        v = uv.getY(a)
+      const ux = uv.getX(b) - u,
+        uy = uv.getY(b) - v
+      const vx = uv.getX(c) - u,
+        vy = uv.getY(c) - v
+      if (!(Math.abs(ux * vy - uy * vx) > 1e-10) || plate.getX(b) !== id || plate.getX(c) !== id)
         collapsed++
       if (id === 2) largestFold = Math.max(largestFold, Math.abs(ux), Math.abs(vx))
     }

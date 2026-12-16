@@ -188,6 +188,7 @@ export const createDeck: CreateDeck = (host, canvas, send, settings) => {
         reset()
         break
       case 'h':
+      case 'H':
         if (!event.repeat) fold.click()
         break
       default:

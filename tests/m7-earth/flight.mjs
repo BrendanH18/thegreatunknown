@@ -13,6 +13,7 @@ await mkdir(out)
 const baseline = !!env.BASELINE
 const corrupt = !!env.CORRUPT
 const gpu = !!env.WEBGPU
+const surface = env.SURFACE === '1'
 const server = await preview({
   configFile: false,
   build: { outDir: env.BASELINE || env.DIST_PATH || 'dist' },
@@ -127,6 +128,7 @@ try {
         ]) {
           await command(action)
           await stage(next)
+          if (surface && ['offer', 'checkpoint', 'gate'].includes(next)) await shot(next)
         }
         const landed = (await shot('landed')).report.active.picture
         expect(landed.permitted).toBe(true)
@@ -139,7 +141,9 @@ try {
         for (const [name, dt] of [
           ['gold', -510],
           ['ridge', -90],
+          ...(surface ? [['crossing', 60]] : []),
           ['after', 90],
+          ...(surface ? [['hidden', 200]] : []),
           ['dusk', 620],
         ]) {
           await slider.fill(String(end - 1200 + dt))
@@ -154,6 +158,17 @@ try {
         await page.getByRole('button', { name: 'Back to ship' }).click()
         await stage('supported')
         expect(await page.evaluate(() => window.readReturn().active.picture)).toEqual(landed)
+        if (surface) {
+          expect(landed.streak).toBeGreaterThanOrEqual(120)
+          expect((await shot('back')).report.active.picture).toEqual(landed)
+          await command('depart')
+          await stage('choice')
+          const lifted = (await shot('departure')).report.active.picture
+          expect(lifted.generation).toBe(landed.generation)
+          expect(lifted.tick).toBeGreaterThan(landed.tick)
+          expect(lifted.fuel).toBeLessThan(landed.fuel)
+          expect(lifted.contact.stats.padClearance).toBeGreaterThanOrEqual(5)
+        }
       }
       expect(errors).toEqual([])
       expect(late).toEqual([])

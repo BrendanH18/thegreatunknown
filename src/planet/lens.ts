@@ -129,23 +129,29 @@ function atlas(random: Random) {
   const n = 512
   const bytes = new Uint8ClampedArray(n * n * 4)
   const field = new Float32Array(n * n)
+  // Reuse the largest octave's grid. Fill only the active prefix to keep
+  // the seeded draw order and Float32 rounding at every lattice vertex.
+  const values = new Float32Array(n * 256)
   for (let channel = 0; channel < 2; channel++) {
     field.fill(0)
     for (let f = 4; f <= 256; f *= 2) {
       const cols = f,
         rows = channel ? f : Math.min(n, 8 * f)
-      const values = Float32Array.from({ length: rows * cols }, () => random.next() - 0.5)
+      for (let k = 0; k < rows * cols; k++) values[k] = random.next() - 0.5
+      const amplitude = Math.pow(4 / f, 0.35)
       for (let y = 0; y < n; y++) {
         const j = Math.floor((y * rows) / n)
         const v = (y * rows) / n - j
+        const top = j * cols
+        const bottom = ((j + 1) % rows) * cols
         for (let x = 0; x < n; x++) {
           const i = Math.floor((x * cols) / n)
           const u = (x * cols) / n - i
-          const row = (k: number) =>
-            values[k * cols + i]! * (1 - u) + values[k * cols + ((i + 1) % cols)]! * u
+          const next = (i + 1) % cols
+          const a = values[top + i]! * (1 - u) + values[top + next]! * u
+          const b = values[bottom + i]! * (1 - u) + values[bottom + next]! * u
           const index = y * n + x
-          field[index] =
-            field[index]! + (row(j) * (1 - v) + row((j + 1) % rows) * v) * Math.pow(4 / f, 0.35)
+          field[index] = field[index]! + (a * (1 - v) + b * v) * amplitude
         }
       }
     }
@@ -161,6 +167,16 @@ function atlas(random: Random) {
   map.magFilter = LinearFilter
   return map
 }
+
+function discSpectrum(transfer: Float32Array) {
+  const pixels = new Uint16Array(transfer.length)
+  for (let i = 0; i < pixels.length; i++) pixels[i] = DataUtils.toHalfFloat(transfer[i]!)
+  const texture = new DataTexture(pixels, 512, 128, RGBAFormat, HalfFloatType)
+  texture.minFilter = texture.magFilter = LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
+
 const inputs = width * height * 4 + 512 * 512 * 4
 // Full mip chains for the RGBA8 atlas and RGBA16F target. The cloned
 // fullscreen triangle owns three xyz positions and three uv pairs.
@@ -204,19 +220,7 @@ export function createLens(
   }
   const pose = lensPose(rs)
   // Filterable on both backends without requiring float32-filterable.
-  const spectrum = transfer
-    ? new DataTexture(
-        Uint16Array.from(transfer, DataUtils.toHalfFloat),
-        512,
-        128,
-        RGBAFormat,
-        HalfFloatType,
-      )
-    : undefined
-  if (spectrum) {
-    spectrum.minFilter = spectrum.magFilter = LinearFilter
-    spectrum.needsUpdate = true
-  }
+  const spectrum = transfer ? discSpectrum(transfer) : undefined
   const lut = lensTable(table)
   const map = atlas(random.fork('lens/v1'))
   lut.needsUpdate = map.needsUpdate = true

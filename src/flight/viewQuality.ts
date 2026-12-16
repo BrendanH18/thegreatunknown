@@ -15,7 +15,7 @@ const high = [2560, 1440, 1] as const
 // captured frame, including the first one after a device change.
 export function requiredSize(route: Scenario | 'game' | 'standby') {
   if (route === 'low') return low
-  if (route === 'high' || route === 'heap') return high
+  if (route === 'high' || route === 'heap' || route === 'terrain') return high
   return undefined
 }
 

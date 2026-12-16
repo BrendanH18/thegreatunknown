@@ -59,7 +59,9 @@
     white-space: nowrap;
   }
   & [aria-pressed='true'] {
-    background: #433421;
+    background: #19373e;
+    box-shadow: inset 0 0 0 1px;
+    font-weight: 700;
   }
   & .geometry {
     color: white;
@@ -86,7 +88,7 @@
     font-size: 17px;
   }
   & aside {
-    padding-block: 18px;
+    padding-block: 12px;
   }
   & .editor {
     overflow: auto;
@@ -142,9 +144,9 @@
     width: 100%;
   }
   & .pick {
-    padding: 20px 0 12px;
+    padding: 10px 0 6px;
     border-top: 1px solid var(--rule);
-    margin-top: 16px;
+    margin-top: 8px;
   }
   & .pick select {
     flex: 1;
@@ -166,11 +168,10 @@
     padding: 0 6px;
     box-sizing: border-box;
   }
-  /* A suggested T+ can have a long fractional part. Keep its leading
-     digits visible without rounding the paused reference or the burn. */
-  & .lunar:not([hidden]) ~ .component input[name='time'] {
+  /* Leave room for the full fractional offset even when editing a saved burn. */
+  & input[name='time'] {
     flex: 1;
-    max-width: 20ch;
+    max-width: 25ch;
   }
   & .timeline {
     position: relative;
@@ -274,8 +275,18 @@
       gap: 8px;
       margin: 4px 0;
     }
-    & .lunar:not([hidden]) ~ .component:has(.timeline) {
-      grid-template-columns: minmax(0, 1fr) clamp(44px, 100% - 246px, 35%);
+    /* Wrap the timeline before it crowds the time field or loses its hit area. */
+    & .component:has(.timeline) {
+      display: flex;
+      flex-wrap: wrap;
+      row-gap: 0;
+      & label {
+        flex: 1 1 17rem;
+        min-width: 0;
+      }
+      & .timeline {
+        flex: 1 0 44px;
+      }
     }
     & input[type='number'] {
       width: 54%;
@@ -311,6 +322,7 @@
   display: contents;
 }
 .tgu-system.tgu-orbit:has(.lesson) {
+  --gold: #ffc477;
   & header {
     gap: 10px;
   }
@@ -357,7 +369,7 @@
     & header {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
-      border-left: 3px solid #8ae1dc;
+      border-left: 3px solid var(--accent);
       background: #091b2a;
       padding-inline: 8px;
     }

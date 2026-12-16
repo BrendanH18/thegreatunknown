@@ -33,7 +33,13 @@ export function exporter(canvas: HTMLCanvasElement, button: HTMLButtonElement, t
       message.textContent = 'Capture failed. Try again.'
       button.ariaBusy = 'false'
     }
-    timeout = window.setTimeout(failed, 15000)
+    // The first readback can queue behind the initial scene. Keep a slow
+    // capture cancellable and let the same encode finish before asking for a retry.
+    timeout = window.setTimeout(() => {
+      if (signal.aborted) return
+      message.textContent = 'Still preparing… Dismiss to cancel.'
+      timeout = window.setTimeout(failed, 30000)
+    }, 15000)
     // Snapshot the original drawing buffer synchronously before presentation.
     // A new target or capture retires the entire request, including late encodes.
     canvas.addEventListener(

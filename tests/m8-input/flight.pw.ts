@@ -1,0 +1,188 @@
+import { expect, test } from '@playwright/test'
+import { button, flight, listen, states } from '../m6-sound/listen'
+
+test.beforeEach(async ({ page }) => listen(page))
+
+test('a mouse can hold Thrust through touch consent, interruption, resume and mute', async ({
+  page,
+}, info) => {
+  const sound = await flight(page)
+  const thrust = page.getByRole('button', { name: /^Thrust/ })
+  const gauge = page.locator('.thrust')
+  await button(page, 'Controls').tap()
+  await thrust.hover()
+  await page.mouse.down()
+  await expect(gauge).toHaveText('100%')
+  await button(page, 'Enable sound').tap()
+  await expect(sound).toHaveAttribute('data-phase', 'enabled')
+  await expect(thrust).toHaveClass(/held/)
+  await expect(gauge).toHaveText('100%')
+  await page.screenshot({ path: info.outputPath('held.png') })
+  await page.evaluate(() => window.devices[0]!.suspend())
+  await expect(sound).toHaveAttribute('data-phase', 'interrupted')
+  await button(page, 'Resume sound').tap()
+  await expect(sound).toHaveAttribute('data-phase', 'enabled')
+  await button(page, 'Mute').tap()
+  await expect.poll(() => states(page)).toEqual(['closed'])
+  await expect(thrust).toHaveClass(/held/)
+  await expect(gauge).toHaveText('100%')
+  await page.mouse.up()
+  await expect(gauge).toHaveText('0%')
+})
+
+test('leave and return, lost capture and scripted presses cannot grant sound', async ({ page }) => {
+  const sound = await flight(page)
+  const enable = button(page, 'Enable sound')
+  await enable.evaluate((node: HTMLButtonElement) => {
+    for (const type of ['pointerdown', 'pointerup', 'click']) {
+      node.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', bubbles: true }))
+    }
+    node.click()
+  })
+  const box = (await enable.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x, y + box.height)
+  await page.mouse.move(x, y)
+  await page.mouse.up()
+  await expect(sound).toHaveAttribute('data-phase', 'fresh')
+  await enable.evaluate((node) => {
+    node.addEventListener(
+      'gotpointercapture',
+      (event) => node.releasePointerCapture((event as PointerEvent).pointerId),
+      { once: true },
+    )
+  })
+  await page.mouse.down()
+  await page.mouse.move(x + 1, y)
+  await page.mouse.move(x, y)
+  await page.mouse.up()
+  await expect(sound).toHaveAttribute('data-phase', 'fresh')
+  expect(await states(page)).toEqual([])
+  await enable.tap()
+  await expect(sound).toHaveAttribute('data-phase', 'enabled')
+  expect(await states(page)).toEqual(['running'])
+  // The second click can land on the new Enable in the old Mute position.
+  await button(page, 'Mute').dblclick()
+  await expect.poll(() => states(page)).toEqual(['closed'])
+  await expect(sound).toHaveAttribute('data-phase', 'silent')
+  await enable.press('Space')
+  await expect(sound).toHaveAttribute('data-phase', 'enabled')
+  await button(page, 'Mute').press('Enter')
+  await expect.poll(() => states(page)).toEqual(['closed', 'closed'])
+})
+
+test('touch keeps a real Space burn and cancellation retires pending permission', async ({
+  page,
+}) => {
+  const sound = await flight(page)
+  const gauge = page.locator('.thrust')
+  await page.keyboard.down('Space')
+  await expect(gauge).toHaveText('100%')
+  await button(page, 'Fly silent').tap()
+  await expect(sound).toHaveAttribute('data-phase', 'silent')
+  await expect(page.locator('#space')).toBeFocused()
+  expect(await states(page)).toEqual([])
+  await page.evaluate(() => {
+    window.holdResume = true
+  })
+  await button(page, 'Enable sound').tap()
+  await page.waitForFunction(() => !!window.finishResume)
+  await sound.getByRole('button', { name: 'Cancel' }).tap()
+  await page.evaluate(() => {
+    window.holdResume = false
+    window.finishResume!()
+  })
+  await expect.poll(() => states(page)).toEqual(['closed'])
+  await expect(sound).toHaveAttribute('data-phase', 'silent')
+  await expect(gauge).toHaveText('100%')
+  await expect(page.locator('.mass')).not.toHaveText('18000 kg')
+  await page.keyboard.up('Space')
+  await expect(gauge).toHaveText('0%')
+})
+
+test('a held pad must centre after reconnect and never releases a physical key', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const pad = {
+      connected: true,
+      id: 'standard fixture',
+      index: 0,
+      mapping: 'standard',
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })),
+    }
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
+  })
+  const trigger = (value: number) =>
+    page.evaluate((v) => {
+      Object.assign(navigator.getGamepads()[0]!.buttons[7]!, { value: v, pressed: v > 0.5 })
+    }, value)
+  const connect = (connected: boolean) =>
+    page.evaluate((connected) => {
+      const gamepad = navigator.getGamepads()[0]!
+      Object.assign(gamepad, { connected })
+      const type = connected ? 'gamepadconnected' : 'gamepaddisconnected'
+      window.dispatchEvent(Object.assign(new Event(type), { gamepad }))
+    }, connected)
+  await flight(page)
+  const stats = page.locator('pre.telemetry')
+  const gauge = page.locator('.thrust')
+  await page.keyboard.press('Backquote')
+  await expect(stats).toContainText('padStatus ready')
+  await trigger(1)
+  await expect(gauge).toHaveText('100%')
+  await page.keyboard.down('Space')
+  await connect(false)
+  await expect(stats).toContainText('padStatus no pad')
+  await expect(gauge).toHaveText('100%')
+  await connect(true)
+  await expect(stats).toContainText('0 release/centre button 7')
+  await page.keyboard.up('Space')
+  await expect(gauge).toHaveText('0%')
+  await trigger(0)
+  await expect(stats).toContainText('padStatus ready')
+  await trigger(1)
+  await expect(gauge).toHaveText('100%')
+  await connect(false)
+  await expect(gauge).toHaveText('0%')
+  expect(await states(page)).toEqual([])
+})
+
+test('a second touch can drag away and tap again without losing the first burn', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Multiple simultaneous contacts require Chromium CDP')
+  const sound = await flight(page)
+  await button(page, 'Controls').tap()
+  const thrust = page.getByRole('button', { name: /^Thrust/ })
+  const gauge = page.locator('.thrust')
+  const a = (await thrust.boundingBox())!
+  const b = (await button(page, 'Enable sound').boundingBox())!
+  const first = { id: 1, x: a.x + a.width / 2, y: a.y + a.height / 2 }
+  const second = { id: 2, x: b.x + b.width / 2, y: b.y + b.height / 2 }
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: (typeof first)[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  await touch('touchStart', first)
+  await expect(gauge).toHaveText('100%')
+  await touch('touchStart', first, second)
+  await touch('touchMove', first, { ...second, x: 20 })
+  await touch('touchMove', first, second)
+  await touch('touchEnd', second)
+  await expect(sound).toHaveAttribute('data-phase', 'fresh')
+  expect(await states(page)).toEqual([])
+  await touch('touchStart', first, second)
+  await touch('touchEnd', second)
+  await expect(sound).toHaveAttribute('data-phase', 'enabled')
+  expect(await states(page)).toEqual(['running'])
+  await expect(thrust).toHaveClass(/held/)
+  await expect(gauge).toHaveText('100%')
+  await touch('touchEnd', first)
+  await expect(gauge).toHaveText('0%')
+  await cdp.detach()
+})

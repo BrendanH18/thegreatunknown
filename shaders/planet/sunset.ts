@@ -9,6 +9,7 @@ import {
   vec3,
   vec4,
   positionGeometry,
+  output,
   screenUV,
   normalize,
   mix,
@@ -120,6 +121,11 @@ export function sunsetMaterial(
       .add(b.pow2().sub(btm).max(0).sqrt().mul(float(hit))),
   )
   const material = new MeshBasicNodeMaterial()
+  // The preview alone borrows the unused opaque alpha channel. Preserve
+  // the full linear RGB integral and keep every ordinary pass opaque.
+  const preview = uniform(0)
+  const covered = float(0).toVar()
+  if (depth) material.outputNode = vec4(output.rgb, covered.mul(preview).oneMinus())
   material.vertexNode = vec4(positionGeometry.xy, 0, 1)
   material.depthNode = Fn(() =>
     hit.select(
@@ -383,6 +389,7 @@ export function sunsetMaterial(
     const spread = smoothstep(0.6, 1.6, horizon.min(rim)).oneMinus().toVar()
     const count = spread.greaterThan(0).select(8, 1).toVar()
     const sum = vec3(0).toVar()
+    if (depth) covered.assign(0)
     Loop(count.toInt(), ({ i }) => {
       const u = float(i).add(0.5).div(count)
       const dir = normalize(
@@ -436,6 +443,7 @@ export function sunsetMaterial(
       const chord = dir.sub(sun).length()
       const aa = foot.mul(0.15)
       const open = smoothstep(aa.negate(), aa, chord.sub(angular))
+      if (depth) covered.addAssign(ground.select(0, open.oneMinus()).div(count))
       const disc = vec3(open.oneMinus().div(angular.pow2().mul(Math.PI)))
       const background = space ? disc.add(space.mul(open)) : disc
       sum.addAssign(air.add(through.mul(ground.select(surface, background))))
@@ -446,6 +454,7 @@ export function sunsetMaterial(
   })()
   return {
     material,
+    preview,
     composite,
     motion,
     clouds,

@@ -16,6 +16,7 @@ export function navigation(
   ms: number,
   interrupted: boolean,
   entries: readonly Timing[],
+  observedThrough = ms,
 ): Startup {
   let bytes = 0
   // Require a real document plus its module graph. Missing or cached
@@ -26,29 +27,33 @@ export function navigation(
     if (
       !Number.isSafeInteger(r.transferSize) ||
       r.transferSize <= 0 ||
-      !(r.responseEnd > 0 && r.responseEnd <= ms) ||
+      !(r.responseEnd > 0 && r.responseEnd <= observedThrough) ||
+      !Number.isSafeInteger(r.encodedBodySize) ||
+      !Number.isFinite(r.workerStart) ||
       r.encodedBodySize <= 0
     )
       partial = true
     if (r.workerStart > 0 || r.transferSize < r.encodedBodySize) cold = false
     bytes += r.transferSize
   }
+  if (!Number.isSafeInteger(bytes)) partial = true
   return { sha, startupMs: ms, startupBytes: partial ? -1 : bytes, cold: cold && !partial }
 }
 
-export type TestRoute = Exclude<Scenario, 'terrain'>
 export interface MeasuredFlight {
   play: Pick<Play, 'read' | 'dispatch' | 'step' | 'update'>
   canvas: Pick<HTMLCanvasElement, 'width' | 'height'>
   backend: FrameSample['backend']
-  draw(session: Session, seconds: number): void
+  draw(session: Session, seconds: number, sample: Sample): void
+  readTiming?(): Pick<FrameSample, 'gpuFrame' | 'gpuMs' | 'gpuDisjoint'> | undefined
   /** Reject a script if any warm textures or required scene features are missing. */
   ready(): boolean
+  warmed(): boolean
   dispose(): void
 }
-type Prepare = (route: TestRoute, signal: AbortSignal) => Promise<MeasuredFlight>
+type Prepare = (route: Scenario, signal: AbortSignal) => Promise<MeasuredFlight>
 
-type Sample = { -readonly [K in keyof FrameSample]: FrameSample[K] }
+export type Sample = { -readonly [K in keyof FrameSample]: FrameSample[K] }
 
 function empty(): Sample {
   return {
@@ -77,7 +82,11 @@ function empty(): Sample {
   }
 }
 
-export function createDevice(startup: Startup, prepare: Prepare): DeviceAdapter {
+export function createDevice(
+  startup: Startup,
+  prepare: Prepare,
+  releaseOpening?: () => void,
+): DeviceAdapter {
   let sample = empty()
   const listeners = new Set<(event: FrameSample) => void>()
   const publish = (callback: (event: FrameSample) => void) => callback(sample)
@@ -86,6 +95,7 @@ export function createDevice(startup: Startup, prepare: Prepare): DeviceAdapter 
   let view: MeasuredFlight | undefined
   const timing = performance as Performance & { memory?: { usedJSHeapSize: number } }
   function end() {
+    releaseOpening?.()
     const old = active
     active = undefined
     view = undefined
@@ -94,8 +104,15 @@ export function createDevice(startup: Startup, prepare: Prepare): DeviceAdapter 
   }
   async function begin(mode: Scenario) {
     if (active) throw new Error('A flight is already active')
-    if (mode !== 'high' && mode !== 'low' && mode !== 'heap' && mode !== 'native')
+    if (
+      mode !== 'high' &&
+      mode !== 'low' &&
+      mode !== 'heap' &&
+      mode !== 'native' &&
+      mode !== 'terrain'
+    )
       throw new Error('Route unavailable')
+    releaseOpening?.()
     const pending = new AbortController()
     const signal = pending.signal
     active = pending
@@ -116,36 +133,38 @@ export function createDevice(startup: Startup, prepare: Prepare): DeviceAdapter 
       const size = requiredSize(mode)
       const fits = () => !size || (canvas.width === size[0] && canvas.height === size[1])
       const { journal, flight: initial, settings } = play.read()
+      if (!fits()) throw new DOMException('Required display size unavailable', 'IndexSizeError')
       if (
         !flight.ready() ||
         journal.mode !== 'sandbox' ||
         journal.seed !== 1 ||
         initial.time !== 0 ||
         initial.primary.body.id !== 'earth' ||
-        Math.abs(initial.altitude - 400000) > 0.01 ||
-        (!manual &&
-          (settings.preset !== (mode === 'low' ? 'low' : 'high') ||
-            settings.scale !== 1 ||
-            !fits()))
+        !(Math.abs(initial.altitude - 400000) <= 0.01) ||
+        (!manual && (settings.preset !== (mode === 'low' ? 'low' : 'high') || settings.scale !== 1))
       )
         throw new Error('Flight not prepared')
-      const route = createReplay(mode, play.dispatch)
+      const route = mode === 'terrain' ? undefined : createReplay(mode, play.dispatch)
+      let warmed = manual
       let start = 0,
         request = 0
       const clock = createLoop({
         step(seconds) {
-          route.step()
+          route?.step()
           play.step(seconds)
         },
         render(alpha, seconds) {
+          if (!route) throw Error('Unexpected terrain tick')
           sample.simulationMs = performance.now() - start
           const session = play.update(alpha, seconds)
-          const before = performance.now()
-          flight.draw(session, seconds)
-          sample.submissionMs = performance.now() - before
+          flight.draw(session, seconds, sample)
           sample.phase = route.phase
           sample.loopIndex = route.loopIndex
           sample.valid = flight.ready() && fits() && route.check(session)
+          if (!warmed && sample.phase === 'measure') {
+            warmed = flight.warmed()
+            sample.valid &&= warmed
+          }
           sample.routeComplete = route.complete
           sample.heapBytes = mode === 'heap' ? (timing.memory?.usedJSHeapSize ?? -1) : -1
         },
@@ -156,15 +175,38 @@ export function createDevice(startup: Startup, prepare: Prepare): DeviceAdapter 
         sample.frame++
         sample.timestampMs = timestamp
         sample.backend = flight.backend
+        sample.gpuFrame = sample.gpuMs = sample.submissionMs = sample.simulationMs = -1
+        sample.gpuDisjoint = sample.terrainCrossing = false
+        sample.terrainDirection = 0
         try {
-          clock.tick(timestamp)
+          if (sample.routeComplete) {
+            // Drain asynchronous counters without submitting more commands.
+            sample.phase = 'drain'
+            sample.valid = flight.ready() && fits()
+          } else if (route) {
+            clock.tick(timestamp)
+            sample.tickIndex = route.ticks
+            sample.droppedSeconds = Number(clock.stats().droppedSeconds)
+            if (!manual && sample.droppedSeconds) sample.valid = false
+          } else {
+            // W5 moves the camera on each submitted frame at a fixed epoch.
+            sample.phase = 'measure'
+            sample.valid = false
+            flight.draw(play.update(0, 0), 0, sample)
+            sample.valid &&= flight.ready() && fits()
+          }
+          const observation = flight.readTiming?.()
+          if (observation) {
+            sample.gpuFrame = observation.gpuFrame
+            sample.gpuMs = observation.gpuMs
+            sample.gpuDisjoint = observation.gpuDisjoint
+          }
         } catch {
           sample.valid = false
         }
         sample.width = canvas.width
         sample.height = canvas.height
-        sample.tickIndex = route.ticks
-        sample.droppedSeconds = Number(clock.stats().droppedSeconds)
+        if (!sample.valid) sample.routeComplete = false
         sample.synchronousMs = performance.now() - start
         if (signal.aborted) return
         listeners.forEach(publish)
@@ -190,7 +232,7 @@ export function createDevice(startup: Startup, prepare: Prepare): DeviceAdapter 
   }
   return {
     ...startup,
-    scenarioVersion: 1,
+    scenarioVersion: 2,
     read() {
       if (!view) throw new Error('No test flight')
       return view.play.read()

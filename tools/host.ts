@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { gzipSync } from 'node:zlib'
 import { mimeType, readBuild } from './host-build.ts'
@@ -21,11 +22,38 @@ function encoding(header = '') {
   return 'identity'
 }
 
+const revalidate = new Set(['/catalogue/hyg-4.4.bin', '/lens.bin', '/v1.r32f'])
+
+function representation(body: Buffer, validate: boolean) {
+  const etag = validate ? '"' + createHash('sha256').update(body).digest('hex') + '"' : undefined
+  return { body, etag }
+}
+
+// GET and HEAD use weak comparison. Parse whole tags (commas may be quoted)
+// and fall back to a full response if the condition is malformed.
+function matches(header: string | undefined, etag: string) {
+  if (!header) return false
+  if (header === '*') return true
+  const item = /[ \t]*(?:(?:W\/)?("[!#-~\x80-\xff]*")[ \t]*)?(?:,|$)/y
+  let found = false
+  while (item.lastIndex < header.length) {
+    const match = item.exec(header)
+    if (!match) return false
+    if (match[1] === etag) found = true
+  }
+  return found
+}
+
 export function createHost(root: string) {
   // Snapshot a complete release. No request, including a cache miss, touches disk.
-  const files = new Map<string, { identity: Buffer; gzip: Buffer }>()
+  type Representation = ReturnType<typeof representation>
+  const files = new Map<string, Record<'identity' | 'gzip', Representation>>()
   for (const [path, identity] of readBuild(root)) {
-    files.set(path, { identity, gzip: gzipSync(identity, { level: 9 }) })
+    const validate = revalidate.has(path)
+    files.set(path, {
+      identity: representation(identity, validate),
+      gzip: representation(gzipSync(identity, { level: 9 }), validate),
+    })
   }
 
   return createServer((request, response) => {
@@ -50,14 +78,25 @@ export function createHost(root: string) {
     response.setHeader('Vary', 'Accept-Encoding')
     if (!variant) return reject(406)
     if (variant === 'gzip') response.setHeader('Content-Encoding', variant)
-    const hashed = path.startsWith('/assets/')
-    response.writeHead(200, {
-      ...previewHeaders,
-      'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-store',
-      'Content-Type': mimeType(document ? '/index.html' : path),
-      'Content-Length': file[variant].length,
-    })
-    response.end(request.method === 'HEAD' ? undefined : file[variant])
+    const { body, etag } = file[variant]
+    if (etag) {
+      response.setHeader('ETag', etag)
+      response.setHeader('Cache-Control', 'private, no-cache')
+      if (matches(request.headers['if-none-match'], etag)) {
+        response.writeHead(304, previewHeaders)
+        return response.end()
+      }
+    } else {
+      const hashed = path.startsWith('/assets/')
+      response.setHeader(
+        'Cache-Control',
+        hashed ? 'public, max-age=31536000, immutable' : 'no-store',
+      )
+    }
+    response.setHeader('Content-Type', mimeType(document ? '/index.html' : path))
+    response.setHeader('Content-Length', body.length)
+    response.writeHead(200, previewHeaders)
+    response.end(request.method === 'HEAD' ? undefined : body)
   })
 }
 

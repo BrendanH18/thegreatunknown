@@ -6,6 +6,9 @@ import {
 } from 'three/webgpu'
 
 const size = 524320
+// Count actual admission opportunities, including paused redraws. A
+// permanently busy view must eventually stop waking the frozen backdrop.
+const maxAttempts = 16
 const digest = '8dffaf7aa1e1450c0b5848882d203a4beaf8d62e627e27b359f8b5a01b863bbf'
 
 // Hash covers version, dimensions, channel layout and every texel. Bound
@@ -70,7 +73,8 @@ export function createCraftAtlas() {
   map.minFilter = LinearMipmapLinearFilter
   map.generateMipmaps = map.needsUpdate = true
   let state = 'primer'
-  let pending: Uint8Array | undefined
+  let pending: DataArrayTexture['image'] | undefined
+  let attempts = 0
   const lifetime = new AbortController()
   const { signal } = lifetime
   async function load() {
@@ -79,7 +83,7 @@ export function createCraftAtlas() {
     try {
       const pixels = await readCraft(signal)
       signal.throwIfAborted()
-      pending = pixels
+      pending = { data: pixels, width: 128, height: 128, depth: 8 }
       state = 'pending'
     } catch {
       if (state !== 'disposed') state = 'fallback'
@@ -93,20 +97,25 @@ export function createCraftAtlas() {
       if (state === 'primer') return load()
     },
     due: () => !!pending,
-    apply(admit: () => boolean) {
+    apply(admit: (image: DataArrayTexture['image']) => 'admit' | 'defer' | 'reject') {
       if (!pending) return
-      // The admission graph caches texture identity. Test the full charge
-      // on that exact object and release the small GPU allocation only
-      // after the replacement fits. No draw or await between these steps.
-      const old = map.image
-      map.image = { data: pending, width: 128, height: 128, depth: 8 }
-      map.needsUpdate = true
+      const image = pending
+      let decision
+      try {
+        decision = admit(image)
+      } catch {
+        decision = 'reject'
+      }
+      if (signal.aborted) return
+      if (decision === 'defer' && ++attempts < maxAttempts) return
       pending = undefined
-      if (!admit()) {
-        map.image = old
+      if (decision !== 'admit') {
         state = 'fallback'
         return
       }
+      // Only now dirty the same texture shared by the ship and cockpit.
+      map.image = image
+      map.needsUpdate = true
       map.dispose()
       state = 'baked'
     },

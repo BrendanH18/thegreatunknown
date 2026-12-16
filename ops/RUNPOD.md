@@ -248,3 +248,18 @@ The lead's first reconciliation retained the $0.26 hold. Compare matching
 GPU and storage bills after 21:10:32 UTC before any new launch. The
 first four jobs account for $0.053607748239301146 of prior spend.
 The local ledger is authoritative. Do not publish provider identifiers.
+
+## December 16 · Settlement and profiling status
+
+G008 settled at 21:10:34 UTC after two matching reads. Compute was
+$0.011157633736729622 and storage was zero. The five settled jobs cost
+$0.064765381976030768. The owner limited new work to $8.00 within
+the lifetime cap and reserved $1.50 of shared credit for another project.
+
+G009 was a separate request to profile the real NVIDIA flight. The
+[operation record](https://github.com/BrendanH18/thegreatunknown/blob/feat/ops/working-flight/tasks/ops/g009.md)
+and its reviewed controller stay on the coordination branch. The one
+request at 21:10:56 UTC returned HTTP 400 without a Pod ID. Repeated
+inventory checks found no corresponding Pod. No data was sent. Keep
+the $0.26 reservation pending reconciliation. There is no hardware
+timing result and no second G009 request is authorised.

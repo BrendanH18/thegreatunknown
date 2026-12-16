@@ -134,17 +134,22 @@ export function reliefLight(
       .add(grain(1750000).mul(0.25))
       .add(1)
       .max(0)
-    const surface = cover
-      .mul(textureGain)
-      .mul(direct.add(sky))
-      .mul(detail)
-      .add(
-        vec3(1, 0.39, 0.11)
-          .mul(lamps.pow2())
-          .mul(0.14)
-          .mul(smoothstep(-0.13, 0, mu).oneMinus())
-          .div(flux),
-      )
+    // Thin leaves transmit more of a grazing beam towards the observer.
+    // Restrict this broad forward lobe to the local canopy. It uses the
+    // same foreshortened, cloud- and terrain-shadowed beam as the soil.
+    const grazing = normal.dot(dir).negate().saturate().oneMinus()
+    const canopy = smoothstep(850, 3100, path)
+      .oneMinus()
+      .mul(smoothstep(1, 155, h))
+    const sheen = dir.dot(sun).max(0).pow(8).mul(grazing.pow2()).mul(canopy)
+    const reflectance = cover.mul(textureGain).mul(detail).min(0.85)
+    const surface = reflectance.mul(direct.mul(sheen.mul(1.6).add(1)).add(sky)).add(
+      vec3(1, 0.39, 0.11)
+        .mul(lamps.pow2())
+        .mul(0.14)
+        .mul(smoothstep(-0.13, 0, mu).oneMinus())
+        .div(flux),
+    )
     return haze(dir, path, surface)
   }
   function haze(dir: V, path: F, surface: V) {

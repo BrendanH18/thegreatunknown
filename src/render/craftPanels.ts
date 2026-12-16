@@ -1,4 +1,38 @@
-import { Float32BufferAttribute, type BufferGeometry } from 'three/webgpu'
+import { BufferAttribute, Float32BufferAttribute, type BufferGeometry } from 'three/webgpu'
+
+// Panels emit neighbouring triangles together. Share corners only after
+// flat normals and per-face UVs are final. A short lookback covers a box
+// face and its cap triangles without a string table or a tolerance weld.
+function indexPanels(geometry: BufferGeometry, count: number) {
+  const attributes = Object.entries(geometry.attributes)
+  const index = count < 65536 ? new Uint16Array(count) : new Uint32Array(count)
+  function equal(a: number, b: number) {
+    for (const [, { array, itemSize }] of attributes) {
+      for (let k = 0; k < itemSize; k++) {
+        if (array[a * itemSize + k] !== array[b * itemSize + k]) return false
+      }
+    }
+    return true
+  }
+  let used = 0
+  for (let i = 0; i < count; i++) {
+    let j = used - 1
+    const start = Math.max(0, used - 12)
+    while (j >= start && !equal(i, j)) j--
+    if (j < start) {
+      j = used++
+      // Compact into the already-read prefix. Unread corners stay intact.
+      if (j !== i) {
+        for (const [, { array, itemSize }] of attributes)
+          array.copyWithin(j * itemSize, i * itemSize, (i + 1) * itemSize)
+      }
+    }
+    index[i] = j
+  }
+  for (const [name, { array, itemSize }] of attributes)
+    geometry.setAttribute(name, new BufferAttribute(array.slice(0, used * itemSize), itemSize))
+  geometry.setIndex(new BufferAttribute(index, 1))
+}
 
 // The skiff batch is flat and unindexed. Project each face in local metres,
 // preserving continuity across coplanar triangles and around the two tanks.
@@ -45,4 +79,5 @@ export function dressPanels(geometry: BufferGeometry, cabin = false) {
   }
   geometry.setAttribute('uv', coords)
   geometry.setAttribute('craftPlate', plates)
+  indexPanels(geometry, p.count)
 }

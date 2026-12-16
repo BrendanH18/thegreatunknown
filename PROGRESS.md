@@ -540,3 +540,181 @@ The [release procedure](tasks/ops/m7-release.md) calls for the full
 suite, exact hosted comparison, fresh journeys and independent review.
 Owner visual inspection is requested for M7. The next milestone targets
 smooth flight, efficient delivery and native device evidence.
+
+## December 16, 19:58 UTC · M6 promoted
+
+M6 at `61f4349b8c2228fc31db8242ff590e150ddf2926` is the new
+main and the target of the signed-off `review/M6-R4-1` annotated tag.
+Both remote refs matched after one atomic fast-forward. The release
+introduces one commit above M5. Author, committer and tagger use the
+public noreply identity. Both final reviewers approved it for main.
+The 23 earlier development identities did not enter main. Historical
+addresses pre-dating this release still need attention before going public.
+
+On that exact commit the six lead gates, both additional TypeScript checks,
+39-file inventory, notices, graphics probe and local TLS all passed.
+There were 1,605 unit passes, one skipped and 339 browser passes in
+14.1 minutes. Both exact hosted campaigns passed in 5.0 and 3.3 minutes.
+Each receipt covered 30 steps with zero errors. Both draft checks passed.
+Independent builds matched all 39 hosted files. Main CI 49890978660
+passed. M5 CI 49865077468 passed.
+
+
+## December 16 · M7 release checks
+
+The [M7 preview](https://box-node-f1ac0c0907f3128c-4173.on.boat.dev/) at
+`1a9cccca02c969981b4e6d7525d6a39817026805` passed a clean
+build, lint, formatting, strict type checking, 1,642 unit tests with
+two skips and all 342 browser checks in 16.4 minutes. The 55-file
+inventory, third-party notices, graphics and local HTTPS passed. All
+hosted files matched. Both hosted desktop and touch tours completed
+35 steps with zero errors in 2.4 and 1.2 minutes. The lead inspected
+six frames from this exact build and requested owner visual inspection.
+The [M6 main run](https://github.com/BrendanH18/thegreatunknown/actions/runs/49890978660)
+passed on its first attempt.
+
+## December 16 · Testing the ship and the device
+
+[Phone flight](docs/evidence/m8-flight/manual-chase.png) ·
+[Cockpit](docs/evidence/m8-flight/manual-cockpit.png) ·
+[Compact survey](docs/evidence/m8-flight/short-scan.png) ·
+[Consent before ignition](docs/evidence/m8-flight/short-consent.png) ·
+[Local export](docs/evidence/m8-flight/packet.png)
+
+The isolated [Flight lab](tasks/w10/MEASUREMENTS.md) uses the same
+Sol renderer, physical ship, sky and controls as the game. The phone
+flight at `94e1307e` completed a real control sequence, left no workers
+running and downloaded a local report. The first software run missed
+the manual flight deadline. A clean run on another Boat passed in
+46.4 s without changing the test. A separate interruption test kept
+both attempts and verified the downloaded packet after re-import.
+
+Compact flight on `e6f5203b` met the 15% HUD budget in 28 measured
+states. The busiest states covered 14.588% at 480 × 320, 13.841% at
+568 × 320, 10.264% at 390 × 844 and 7.034% at 1280 × 800. This
+integration passed 1,672 unit tests with two skips and all 345 browser
+checks. The five cold starts on `622d1555` used at most 3,474,006 wire
+bytes and 3,440 ms on loopback. They include the image worker's traffic.
+
+These are software measurements. On the lunar traverse SwiftShader
+missed 50 ms at 32 of 33 transitions. The 10 m view showed continuous,
+soft, mottled regolith. Orbital relief and craters were distinct.
+The first complete ordinary ten-minute Mesa flight showed 7.64% growth
+in heap minima with stable scene counts. See the [release handoff](tasks/ops/m8-release/HANDOFF.md)
+for the repeat and outstanding checks. Real device acceptance is open.
+
+## December 16 · Engineering results before independent M8 review
+
+The [updated Observatory](docs/evidence/m8-flight/desktop-jupiter.png)
+draws the orbiting band only when it has projected area. The
+[disc caption](docs/evidence/m8-flight/phone-hole.png) now says when
+colour is enhanced. In both fresh Observatory flights on `5a38dce1`
+all eight targets and the return to the original ship passed. Five cold
+profiles ranged from 1.32 to 2.82 seconds, with a maximum of 3,474,021
+wire bytes. The two highest byte counts include the 8K Earth promotion.
+
+The additional ordinary memory control on `622d1555` kept all 600
+samples over ten minutes. It missed both thresholds with a 4.764%
+rise in heap minima and a 0.826% per minute trend. All 13 retired
+graphics contexts were reclaimed, and the two workers, element count
+and live scene allocation stayed flat. Compilation costs account for
+some growth in a separate diagnostic. The evidence cannot attribute
+each byte and the native measurements remain open. Preserve the
+failure with the earlier measurements. No thresholds changed.
+
+## December 16 · The release rehearsal
+
+M7 reached main at 21:14 UTC. All seven independent reviewers
+[approved the integration](reviews/LOG.md). Two full suites passed
+342 of 342. One slower run saw 11 timeouts. All affected paths passed
+in isolation. The main job is [49906504031](https://github.com/BrendanH18/thegreatunknown/actions/runs/49906504031).
+
+[Play the current preview](https://box-node-7310a8d814d71a7f-4173.on.boat.dev/) ·
+[Try the Flight lab](https://box-node-7310a8d814d71a7f-4173.on.boat.dev/?selftest)
+
+[Sunlit cockpit](docs/evidence/m8-flight/cockpit-day.png) ·
+[Planner](docs/evidence/m8-flight/planner.png) ·
+[Ringed world](docs/evidence/m8-flight/dusk-after.png) ·
+[Sunset](docs/evidence/m8-flight/sunset-crossing.png) ·
+[Departure](docs/evidence/m8-flight/departure.png)
+
+The first M8 preview at `2757a7192dc9fb8e348e4d1ec111c96c0f136a6f`
+passed all 345 browser tests and 1,673 unit tests with two skips.
+All 58 files matched. The desktop and touch pilots visited the eight
+targets and returned to the same flight. This URL follows the release
+build. Check the displayed revision before taking measurements.
+
+The next integration fixes trackpad magnification, image request
+timeouts, low-budget ship uploads, repeated downloads, terrain
+shading, cockpit contrast and planner clipping. On `b2c3e249`,
+1,706 unit tests passed with two skips. Five cold starts on Boat
+transferred at most 3,474,768 bytes, reaching flight in 1.37–2.52 s.
+All 12 planner checks passed. The compact survey, lesson and power
+masks plus sunlight and eclipse checks peaked at 14.704% in the
+separate HUD run. See the [originals and capture versions](docs/evidence/m8-flight/README.md).
+
+The ordinary ten-minute checks on Linux still exceed the heap limits.
+Growth was 4.94% with Observatory visits and 9.00% in a separate
+continuously active orbit. Collected graphics contexts, workers and
+retained-object measurements do not establish a leak. They also
+do not certify stable memory. The hardware profile request was
+refused before upload. All native results remain open.
+
+## December 16 · M8 production checks and first review
+
+[M7 CI](https://github.com/BrendanH18/thegreatunknown/actions/runs/49906504031)
+passed on main in 15 min 29 s. The hosted integration
+at `f6f7ebf84336da31104d1f6eace2ebc7b92e814c`
+passed the lead's six gates and both tours. All 58 deployed files
+matched a fresh build. The 345 browser cases ran in 15.8 min.
+The unit run passed 1,706 tests with two skips. Five cold starts
+used at most 3,474,754 bytes through the ready mark and took
+1.92–4.17 seconds on Boat. Both the lab and the game ran on software
+graphics. The opt-in lab kept its reports local.
+
+The ten-minute software flight still missed both heap limits. Its
+600 samples showed 3.62% growth and a 0.553% per-minute trend.
+Live scene counts stayed constant. This remains an unresolved
+measurement. No physical-device gate has been closed. The first
+NVIDIA profile request was refused and supplied no timings.
+
+The first review reproduced a gap in the terrain score. An interval
+over 50 ms between changes of detail could be missed. Retain the
+failure even when a later interruption ends the flight. The release
+needs fresh reports from the corrected build.
+
+[Dust map](docs/evidence/m8-flight/hosted-dust.png) ·
+[Ring shadow](docs/evidence/m8-flight/hosted-rings.png) ·
+[Eyeball world](docs/evidence/m8-flight/hosted-ocean.png) ·
+[Rogue planet](docs/evidence/m8-flight/hosted-rogue.png)
+
+The follow-up scripts distinguish the CPU rehearsal from hardware,
+give one 36,900-tick unit test a 15-second timeout and check a second
+software driver. See [the handoff](tasks/ops/m8-release/HANDOFF.md)
+for failed and successful attempts, and the [coordination log](https://github.com/BrendanH18/thegreatunknown/blob/feat/ops/working-flight/PROGRESS.md)
+for the exact deployment, further review and hardware status.
+
+## December 16 · Corrected release candidate
+
+[Fly](https://box-node-7310a8d814d71a7f-4173.on.boat.dev/) ·
+[Flight lab](https://box-node-7310a8d814d71a7f-4173.on.boat.dev/?selftest) ·
+[Owner checklist](tasks/w10/MEASUREMENTS.md)
+
+Check the build prefix against the current [deployment record](https://github.com/BrendanH18/thegreatunknown/blob/feat/ops/working-flight/PROGRESS.md).
+The URL follows the active Boat lease. The release review and
+hardware acceptance are tracked separately.
+
+The terrain report now checks every interval from descent through
+the return to orbit and the first drain callback. It includes the
+largest synchronous submission and overlapping long task even when
+the level under the camera stays the same. The manual test starts
+silently. Ten identical heap minima leave memory stability unknown.
+The lead measured +3.62% in ten minutes against 2%. A separate
+reviewer measured +4.57% across the first ten minutes. Both failures
+stand. Compiled code accounted for much of the retained growth in
+a separate diagnostic.
+
+The [first-round findings](reviews/LOG.md) and [correction evidence](tasks/ops/m8-release/HANDOFF.md)
+identify the affected revisions. The lead will post the exact
+deployment and new review results in the coordination log. No
+native performance or listening result is claimed.

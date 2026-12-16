@@ -1,5 +1,5 @@
 import type { DeviceAdapter, FrameSample, Scenario } from '../core/contracts'
-import { calibrate, Pass, type Calibration, type Result } from './metrics'
+import { calibrate, dimensions, Pass, runLimitMs, type Calibration, type Result } from './metrics'
 import type { Interruption } from './report'
 
 type Observation = {
@@ -31,6 +31,9 @@ export function measure(
       raf = 0,
       drain = 0,
       previous = -1
+    // Let the browser retire the previous canvas and present the empty
+    // viewport before starting the full unloaded calibration window.
+    let settling = 2
     let stage: 'calibrate' | 'ready' | 'begin' | 'flight' | 'drain' = 'calibrate'
     let phase: FrameSample['phase'] | undefined
     let loaded = false,
@@ -47,7 +50,7 @@ export function measure(
       const limit = stage === 'begin' ? 30000 : stage === 'ready' ? 120000 : 1500
       if (
         now - last > limit ||
-        now - started > 1200000 ||
+        now - started > runLimitMs ||
         Math.abs(Date.now() - wall - (now - started)) > 1000
       )
         finish('timeout')
@@ -60,6 +63,7 @@ export function measure(
 
     function finish(interruption?: Interruption) {
       if (events.signal.aborted) return
+      const stoppedAtMs = performance.now()
       events.abort()
       cancelAnimationFrame(raf)
       clearInterval(timer)
@@ -73,7 +77,7 @@ export function measure(
       const missing =
         interruption === 'scene' || interruption === 'calibration' || interruption === 'slow'
       if (interruption && !missing) pass.abort()
-      const result = missing ? 'incomplete' : pass.finish(covered)
+      const result = missing ? 'incomplete' : pass.finish(covered, stoppedAtMs)
       resolve({
         calibration,
         result,
@@ -89,7 +93,8 @@ export function measure(
       finish('page')
     }
     let width = 0,
-      height = 0
+      height = 0,
+      frameTime = -1
     function checkFrame(f: FrameSample) {
       if (events.signal.aborted) return
       if (stage === 'calibrate') loaded = true
@@ -99,19 +104,26 @@ export function measure(
       // associates delayed GPU results with measured frames during drain.
       pass.frame(confirmed ? { ...f, routeComplete: true } : f)
       if (document.hidden) return interrupt()
+      if (!dimensions(mode, f.width, f.height)) return finish('dimensions')
       if (devicePixelRatio !== scale || (width && (width !== f.width || height !== f.height)))
         return resize()
       width = f.width
       height = f.height
+      if (frameTime >= 0 && f.timestampMs - frameTime > 1000) return finish('timeout')
+      frameTime = f.timestampMs
       if (pass.invalid) return finish('frame')
       if (mode === 'native' && (f.phase !== 'measure' || f.routeComplete)) return finish('frame')
-      if (mode !== 'native' && adapter.read().settings.preset !== (mode === 'low' ? 'low' : 'high'))
+      if (
+        mode !== 'native' &&
+        (adapter.read().settings.preset !== (mode === 'low' ? 'low' : 'high') ||
+          adapter.read().settings.scale !== 1)
+      )
         return finish('preset')
       if (confirmed) return finish()
       if (stage === 'flight' && f.routeComplete) {
         stage = 'drain'
         // Allow queued long tasks and delayed GPU timestamps to arrive.
-        drain = window.setTimeout(() => finish(), 1000)
+        drain = window.setTimeout(() => finish(phase === 'drain' ? undefined : 'timeout'), 1000)
       }
       const seconds = Math.floor((last - started) / 1000)
       if (seconds !== previous || phase !== f.phase) {
@@ -147,7 +159,9 @@ export function measure(
       }
       try {
         await adapter.begin(mode)
-      } catch {
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'IndexSizeError')
+          return finish('dimensions')
         return finish('scene')
       }
       if (events.signal.aborted) return
@@ -163,6 +177,11 @@ export function measure(
     function sample(t: number) {
       if (events.signal.aborted) return
       last = performance.now()
+      if (settling > 0) {
+        settling--
+        raf = requestAnimationFrame(sample)
+        return
+      }
       times[count++] = t
       if (t - times[0]! < 5000 && count < times.length) {
         raf = requestAnimationFrame(sample)
@@ -180,13 +199,19 @@ export function measure(
       else void start()
     }
 
-    signal.addEventListener('abort', () => finish('owner'), options)
+    signal.addEventListener(
+      'abort',
+      () => finish(signal.reason === 'power' ? 'power' : 'owner'),
+      options,
+    )
+    window.addEventListener('blur', () => finish('focus'), options)
     window.addEventListener('resize', resize, options)
     for (const event of ['pagehide', 'popstate', 'hashchange'])
       window.addEventListener(event, interrupt, options)
     document.addEventListener('visibilitychange', interrupt, options)
     document.addEventListener('freeze', interrupt, options)
     if (signal.aborted || document.hidden) return interrupt()
+    if (!document.hasFocus()) return finish('focus')
     ui.progress('Measuring refresh · keep this tab open for 5 s')
     raf = requestAnimationFrame(sample)
   })

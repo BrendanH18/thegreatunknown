@@ -51,7 +51,7 @@ export const open: OpenInstrument = async (context) => {
   const tilt = Math.sin(beam.tilt)
   const pole = Math.cos(beam.tilt)
   const ms = ((1000 * turn) / body.spinRate).toFixed(1)
-  const speed = `Slow spin · ${ms} ms in ${period} s · arrival refused`
+  const speed = `${ms} ms per turn · shown in ${period} s · arrival refused`
   return instrument(
     context,
     {

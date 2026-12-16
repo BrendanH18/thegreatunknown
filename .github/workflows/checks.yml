@@ -41,13 +41,25 @@ jobs:
           python3 -IB tools/bake/craft/verify.py dist/craft.bin
           python3 -IB tools/bake/earth/verify.py dist/earth-detail.bin
           python3 -IB tools/bake/lens/verify.py dist/lens.bin
-      - name: Install test browsers
+      - name: Install all five test browsers
         run: bash tests/ci/install-browsers.sh
       - run: pnpm run test:e2e
       - name: Verify graphics pixels, idle work, cleanup, resume and context recovery
         run: node src/render/probe.mjs
       - name: Verify production release over loopback HTTPS
         run: node tests/host-https.ts --local
+      - name: Show outstanding native release evidence
+        run: node tools/perf/release/evidence.ts --coverage
+      - name: Check cold production delivery and controls in five browsers
+        run: xvfb-run -a node tools/perf/release/browser.ts
+      - name: Check device reporting in Firefox and Edge
+        run: xvfb-run -a sfw pnpm exec playwright test -c tests/device.config.ts --project=firefox --project=edge --workers=1
+      - name: Check returning to the Observatory with a warm cache
+        run: OUT=artifacts/w10/revisit xvfb-run -a node tests/host-https.ts --local --revisit
+      - name: Check interrupted controls and sound consent
+        run: xvfb-run -a sfw pnpm exec playwright test -c tests/m8-input/playwright.config.ts --workers=1
+      - name: Check the first burn editor on desktop and short screens
+        run: xvfb-run -a sfw pnpm exec playwright test -c tests/m8-planner/playwright.config.ts editor.pw.ts --workers=1
       - name: Preserve browser failure diagnostics
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -62,3 +74,7 @@ jobs:
             artifacts/w2/empty/*.png
             artifacts/w10/flight-host/tls/*.png
             artifacts/w10/flight-host/tls/*.json
+            artifacts/w10/m8-release/*.png
+            artifacts/w10/m8-release/*.json
+            artifacts/w10/revisit/*.json
+            artifacts/w10/revisit/*.png

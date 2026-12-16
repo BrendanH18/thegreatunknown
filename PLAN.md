@@ -77,7 +77,7 @@ each milestone. Keep reviews/QUEUE.md and reviews/LOG.md current.
 - [x] **M6.** Play Sol Campaign, a seeded Great Unknown start and Sandbox.
   Verify scan, discovery ownership, naming, codex facts, data, resources,
   upgrades, guided first burns, capture, collection, indexed saves and reloads.
-- [ ] **M7.** Inspect black hole lensing, beamed disk, pulsars, rogue and
+- [x] **M7.** Inspect black hole lensing, beamed disk, pulsars, rogue and
   eyeball planets, Roche rings, ringed super-Earths and nebula interiors.
   Check stellar granulation and corona, ambient music and cockpit/atmospheric
   audio, photo export, remapping, presets, scale, FOV, gamepad, subtitles for
@@ -132,3 +132,35 @@ the HUD and cockpit in flight. Preserve the physical Earth Return
 landing and check suspension, recovery and same-flight restoration.
 Run M8 deployment, performance and native browser checks on the
 combined release. Keep all unobserved hardware fields unknown.
+
+## December 16 · Flight lab and release
+
+Integrate the ten [M8 workstreams](tasks/ops/m8-release.md). Preserve
+the normal game, all eight Observatory targets, Earth Return and the
+three campaign modes. Recheck compact flight during actual input,
+not just at rest. Check five production browsers, all startup transfers,
+terrain crossings, timing and resource retirement against the exact
+release. Preserve failed and interrupted attempts. Use the isolated
+device test for native records, with results downloaded locally.
+Ship reviewed fixes independently of hardware certification. Keep
+the final release checklist open until its evidence is complete.
+
+### Terrain acceptance
+
+Evaluate hitches across the complete controlled descent and climb
+as well as the immediate quadtree handoffs. Work can begin several
+frames before a different level is drawn under the camera. Preserve
+the original crossing windows for diagnosis. The ordinary Earth
+Return route still requires physical support and powered departure.
+
+### M8 review and device results
+
+Keep M8 open after the integration review while the physical-device
+checks are outstanding. Verify startup transfer size and readiness
+in both desktop browsers, High orbit and the full lunar traverse,
+Low and ten-minute memory on integrated graphics, and the manual
+piloting route in Safari on iPhone and iPad. A refusal, incomplete
+measurement or unavailable clock leaves its corresponding check open.
+A desktop NVIDIA profile does not certify an Apple device.
+Use the [owner checklist](tasks/w10/MEASUREMENTS.md) on the build being
+reviewed. Preserve every raw attempt and the lowest observed margins.

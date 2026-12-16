@@ -28,8 +28,37 @@ try {
   await server.close()
 }
 
-async function pauseFrames(page) {
-  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)))
+// Hold only the next frame callbacks across the native inputs. Playwright's
+// installed clock still replaces the browser timers after resume, which
+// can stall later screenshots. Leave timestamps, timers and readback native.
+async function betweenFrames(page, inputs) {
+  const release = await page.evaluateHandle(async () => {
+    const { window } = globalThis
+    const request = window.requestAnimationFrame
+    const cancel = window.cancelAnimationFrame
+    const waiting = new Map()
+    let id = 0
+    window.requestAnimationFrame = (callback) => {
+      waiting.set(--id, callback)
+      return id
+    }
+    window.cancelAnimationFrame = (key) => {
+      if (!waiting.delete(key)) cancel.call(window, key)
+    }
+    // Drain the frame already submitted by the flight loop.
+    await new Promise((resolve) => request.call(window, resolve))
+    return () => {
+      window.requestAnimationFrame = request
+      window.cancelAnimationFrame = cancel
+      for (const callback of waiting.values()) window.requestAnimationFrame(callback)
+    }
+  })
+  try {
+    await inputs()
+  } finally {
+    await release.evaluate((resume) => resume())
+    await release.dispose()
+  }
 }
 
 async function reopen(browser) {
@@ -40,7 +69,6 @@ async function reopen(browser) {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   try {
-    await page.clock.install()
     await page.goto('http://127.0.0.1:4175/')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
     await key('g')
@@ -51,12 +79,12 @@ async function reopen(browser) {
       await button('Star details').click()
       await expect(atlas.locator('.starAddress')).toHaveText(/^gen\//)
       // Leave no flight frame between the two native cancels and the shortcut.
-      await pauseFrames(page)
-      await key('Escape')
-      await expect(button('Star details')).toBeFocused()
-      await key('Escape')
-      await key('g')
-      await page.clock.resume()
+      await betweenFrames(page, async () => {
+        await key('Escape')
+        await expect(button('Star details')).toBeFocused()
+        await key('Escape')
+        await key('g')
+      })
       await expect(atlas.locator('.identity small')).toHaveText('sun · Here')
       await expect(atlas.locator('canvas')).toBeFocused()
       await expect(button('Review jump')).toBeDisabled()
@@ -150,7 +178,6 @@ async function journey(browser, mode, seed, id, name) {
     await press('New & saved flights')
   }
   try {
-    if (!touch) await page.clock.install()
     await page.goto('http://127.0.0.1:4175/')
     await expect(page.locator('#space')).toHaveAttribute('data-backend', 'webgl2', ready)
     await menu()
@@ -203,13 +230,13 @@ async function journey(browser, mode, seed, id, name) {
       // letting the flight loop observe a panel change between Escape and G.
       const origin = await page.locator('#space').elementHandle()
       const staged = page.locator('body > canvas[inert]')
-      await pauseFrames(page)
-      await button('Confirm jump').press('Enter')
-      await expect(quote).toHaveText('Jump requested · ' + id)
-      await expect(staged).toHaveCount(1)
-      await key('Escape')
-      await key('g')
-      await page.clock.resume()
+      await betweenFrames(page, async () => {
+        await button('Confirm jump').press('Enter')
+        await expect(quote).toHaveText('Jump requested · ' + id)
+        await expect(staged).toHaveCount(1)
+        await key('Escape')
+        await key('g')
+      })
       await expect(identity).toHaveText('sun · Here', ready)
       await expect(staged).toHaveCount(0, ready)
       expect(await origin.evaluate((el) => el.isConnected && el.id === 'space')).toBe(true)
@@ -254,8 +281,11 @@ async function journey(browser, mode, seed, id, name) {
     receipt.journal = snapshot.journal
     expect(errors).toEqual([])
   } catch (error) {
-    receipt.failure = await page.locator('body').innerText()
-    await capture('failure')
+    receipt.failure = await page.locator('body').innerText().catch(String)
+    // A second readback failure must not replace the original error.
+    await capture('failure').catch((cause) => {
+      receipt.captureError = String(cause)
+    })
     throw error
   } finally {
     await writeFile(path('receipt.json'), JSON.stringify(receipt, null, 2))

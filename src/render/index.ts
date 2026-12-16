@@ -24,6 +24,7 @@ import { earthStream } from './uploads/earth'
 import type { SurfaceSource } from './surfacePass'
 import type { GraphicsTicket } from './reservations'
 import { TerminalRelease } from './terminalRelease'
+import { sources, type TimingSource } from './timing/source'
 
 export type { SurfacePass } from './surfacePass'
 
@@ -216,6 +217,8 @@ function createView(
     if (disposed) return
     disposed = true
     retention.delete(renderer)
+    sources.get(renderer)?.timer?.dispose()
+    sources.delete(renderer)
     monitor.retire()
     try {
       targets?.dispose()
@@ -363,5 +366,10 @@ function createView(
       renderer,
       () => !monitor.failure && !owner?.departed && ticket.writable() && viewport.retentionDue(),
     )
+  sources.set(renderer, {
+    backend: gpu.backend as unknown as TimingSource['backend'],
+    draws: () => draws,
+    live: () => !disposed && !monitor.failure && !owner?.departed,
+  })
   return renderer
 }

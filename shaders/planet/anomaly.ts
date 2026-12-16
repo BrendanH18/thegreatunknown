@@ -1,6 +1,7 @@
 import { MeshBasicNodeMaterial, Vector3, Vector4, type Node } from 'three/webgpu'
 import {
   Fn,
+  If,
   cross,
   float,
   mix,
@@ -21,9 +22,29 @@ type F = Node<'float'>
 const noise = (p: V, k: number) => mx_noise_float(p.mul(k))
 const edge = (d: F, w = d.fwidth().mul(0.5).max(0.000001)) => smoothstep(w.negate(), w, d)
 
+const warp = (n: V) => n.add(noise(n, 3).mul(0.061))
+const relief = (p: V) => noise(p, 5).add(noise(p, 14).mul(0.44)).add(noise(p, 31).mul(0.17))
+
+// Take two small tangent steps in body coordinates. Each is less than
+// 1/250 of the finest noise cell, independent of screen quads and zoom.
+function reliefGradient(n: V, terrain: F) {
+  const axis = n.z
+    .abs()
+    .lessThan(0.9)
+    .select(vec3(0, 0, 1), vec3(1, 0, 0))
+  const u = normalize(cross(axis, n)).toVar()
+  const v = cross(n, u)
+  const step = 1 / 8192
+  const change = (t: V) => relief(warp(normalize(n.add(t.mul(step))))).sub(terrain)
+  return u
+    .mul(change(u))
+    .add(v.mul(change(v)))
+    .div(step)
+}
+
 // Seamless body coordinates. Fade fine ridges before they undersample.
-function geology(n: V, f: Finding) {
-  const p = n.add(noise(n, 3).mul(0.061))
+function geology(n: V, f: Finding, hit: F) {
+  const p = warp(n).toVar()
   const band = (k: number) =>
     noise(p, k).mul(smoothstep(0.28, 1.3, p.fwidth().length().mul(k)).oneMinus())
   const plates = band(3.7).add(band(8.1).mul(0.55)).add(band(19).mul(0.27))
@@ -33,27 +54,37 @@ function geology(n: V, f: Finding) {
   // Sparse impact bowls distributed uniformly in solid angle. Their
   // height field is illustrative only and doesn't change the mean radius.
   const rng = createRandom(f.seed).fork(f.id + '/relief')
-  const terrain = noise(p, 5).add(noise(p, 14).mul(0.44)).add(noise(p, 31).mul(0.17))
-  let basins: F = float(0)
-  for (let i = 0; i < 24; i++) {
-    const z = 2 * rng.next() - 1,
-      a = rng.next() * Math.PI * 2,
-      r = Math.sqrt(1 - z * z)
-    const d = n
-      .sub(vec3(r * Math.cos(a), r * Math.sin(a), z))
-      .length()
-      .div(0.042 + 0.115 * rng.next() ** 2)
-      .add(terrain.mul(0.065))
-    const rim = d.sub(1).pow2().mul(-58).exp()
-    basins = basins.add(rim.mul(0.13)).sub(smoothstep(0.23, 0.96, d).oneMinus().mul(0.205))
-  }
+  const basins = float(0).toVar()
+  const normal = n.toVar()
+  If(hit.greaterThan(0), () => {
+    const terrain = relief(p)
+    const slope = reliefGradient(n, terrain)
+    const gradient = slope.mul(0.0015).toVar()
+    for (let i = 0; i < 24; i++) {
+      const z = 2 * rng.next() - 1,
+        a = rng.next() * Math.PI * 2,
+        r = Math.sqrt(1 - z * z)
+      const delta = n.sub(vec3(r * Math.cos(a), r * Math.sin(a), z))
+      const distance = delta.length()
+      const radius = 0.042 + 0.115 * rng.next() ** 2
+      const d = distance.div(radius).add(terrain.mul(0.065))
+      const rim = d.sub(1).pow2().mul(-58).exp().mul(0.13)
+      basins.addAssign(rim.sub(smoothstep(0.23, 0.96, d).oneMinus().mul(0.205)))
+
+      // Differentiate the Gaussian rim and smoothstep bowl analytically,
+      // including the same terrain distortion as the crater's colour.
+      const t = d.sub(0.23).div(0.73).saturate()
+      const bowlSlope = t.mul(t.oneMinus()).mul((6 * 0.205) / 0.73)
+      const profile = rim.mul(d.sub(1)).mul(-116).add(bowlSlope)
+      const radial = delta.div(distance.max(1e-7).mul(radius)).add(slope.mul(0.065))
+      gradient.addAssign(radial.mul(profile.mul(0.004)))
+    }
+    // For surface R(n)n the outward normal is Rn minus its tangent gradient.
+    const radius = terrain.mul(0.0015).add(basins.mul(0.004)).add(1)
+    normal.assign(normalize(n.mul(radius.add(gradient.dot(n))).sub(gradient)))
+  })
   const height = base.mul(0.64).add(ridge.mul(0.056)).add(basins)
-  // Take first derivatives only. The unfiltered field sets a tangent
-  // normal while the filtered field above modulates albedo.
-  const bumped = n.mul(terrain.mul(0.0015).add(basins.mul(0.004)).add(1))
-  const slope = cross(bumped.dFdx(), bumped.dFdy())
-  const outward = slope.mul(slope.dot(n).sign())
-  return { height, ridge, normal: normalize(outward.add(n.mul(1e-9))) }
+  return { height, ridge, normal }
 }
 
 export function anomalyMaterial(f: Finding, air?: Atmosphere) {
@@ -89,7 +120,7 @@ export function anomalyMaterial(f: Finding, air?: Atmosphere) {
     const n = normalize(nearest.sub(ray.mul(half))).toVar()
     const mu = n.dot(sun)
     const lit = mu.max(0)
-    const { height, ridge, normal } = geology(n, f)
+    const { height, ridge, normal } = geology(n, f, hit)
     const day = float(mu.greaterThan(0))
     let colour: V,
       alpha: F = hit,

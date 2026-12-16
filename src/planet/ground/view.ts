@@ -16,6 +16,7 @@ import type { Body, Frame, JobPool, Random, WorldVisual } from '../../core/contr
 import type { TerrainQueue } from '../../core/terrainQueue'
 import { createLod } from './lod'
 import { createGroundMaterial, detailBytes, litSlotBytes } from './material'
+import { DrawnCover } from './mesh'
 import { checkWorld, scale } from './relief'
 import { tileLength } from './tile'
 
@@ -87,12 +88,14 @@ export function createTerrainView(
   globe: WorldVisual<Object3D>,
   renderer: Pick<WebGPURenderer, 'initTexture'>,
   queue?: TerrainQueue,
+  measureCover = false,
 ) {
   const { kind, radius } = body
   checkWorld(kind, radius, seed)
   const root = new Group()
   const pose = createTerrainPose(body)
-  const frame = { body, rotation: new Matrix3(), show: false }
+  const cover = measureCover ? new DrawnCover() : undefined
+  const frame = { body, rotation: new Matrix3(), show: false, cover }
   const ground = createGroundMaterial(kind, radius, random, frame)
   const rotation = new Matrix4(),
     clip = new Matrix4()
@@ -111,6 +114,8 @@ export function createTerrainView(
     current: false,
     active: 0,
     drawn: 0,
+    painted: 0,
+    level: -1,
     staged: 0,
     pending: 0,
     fallback: 0,
@@ -156,6 +161,9 @@ export function createTerrainView(
     if (awaiting) stats.missedDraws++
     awaiting = false
     stats.upload = stats.drawn = stats.staged = 0
+    stats.painted = 0
+    stats.level = -1
+    cover?.begin(eye)
     rotation.makeRotationFromQuaternion(spin)
     frame.rotation.setFromMatrix4(rotation)
     // The orbital root lives in scene coordinates. Terrain bypasses the
@@ -236,6 +244,10 @@ export function createTerrainView(
   function submitted() {
     if (!awaiting) return
     awaiting = false
+    if (cover) {
+      stats.painted = cover.painted
+      stats.level = cover.level
+    }
     const expected = ground.stats().pending - stats.staged
     ground.submitted()
     if (ground.stats().pending > expected) stats.missedDraws++
@@ -250,6 +262,8 @@ export function createTerrainView(
     root.removeFromParent()
     root.clear()
     stats.terrain = stats.current = stats.hold = stats.limited = false
+    stats.painted = 0
+    stats.level = -1
     stats.cancelled = retiredCancellations
     stats.active =
       stats.drawn =

@@ -9,7 +9,11 @@ export function navigation(
   signal: AbortSignal,
 ) {
   const pointers = new Map<number, { x: number; y: number }>()
-  const cancel = () => pointers.clear()
+  let gestureScale = 0
+  const cancel = () => {
+    pointers.clear()
+    gestureScale = 0
+  }
   window.addEventListener('blur', cancel, { signal })
   // The glass only pans and pinches. Keep its drag out of native tap
   // recognition so a following tap can still activate a deck button.
@@ -57,11 +61,30 @@ export function navigation(
   )
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
     canvas.addEventListener(type, (e) => pointers.delete(e.pointerId), { signal })
+  // WebKit can report cumulative trackpad scale instead of Ctrl+wheel.
+  // Touch pointers already measure the same distance on a touchscreen.
+  function gesture(event: Event) {
+    event.preventDefault()
+    if (event.type === 'gestureend') {
+      gestureScale = 0
+      return
+    }
+    const { scale } = event as Event & { scale: number }
+    if (!(scale > 0 && Number.isFinite(scale))) return
+    if (event.type === 'gesturechange' && gestureScale && pointers.size < 2)
+      move(0, 0, scale / gestureScale)
+    gestureScale = scale
+  }
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
+    canvas.addEventListener(type, gesture, { signal, passive: false })
   canvas.addEventListener(
     'wheel',
     (e) => {
-      if (e.ctrlKey || e.metaKey) return
+      if (e.metaKey) return
       e.preventDefault()
+      if (gestureScale && e.ctrlKey) return
+      // Chromium encodes a pinch as -100 × the natural log of its scale.
+      if (e.ctrlKey && !e.deltaMode) return move(0, 0, Math.exp(-e.deltaY / 100))
       const delta = e.deltaMode ? Math.sign(e.deltaY) * 100 : e.deltaY
       move(0, 0, 2 ** (-Math.max(-200, Math.min(200, delta)) / 300))
     },

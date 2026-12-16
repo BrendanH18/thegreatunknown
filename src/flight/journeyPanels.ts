@@ -393,6 +393,13 @@ export function connectJourney(
   function handle(a: Action) {
     if (disposed) return true
     const visible = actions.read().panel
+    // Before the first panel frame, Escape still reaches the flight keys.
+    // Follow the usual exit path so the previous pause and focus survive.
+    // Once presented, the dialog owns Escape (including nested prompts).
+    if (a.type === 'pause' && panel === 'flight' && visible !== 'flight') {
+      dispatch({ type: 'panel', panel: 'flight' })
+      return true
+    }
     if (servicing && a.type === 'panel') {
       withdraw()
       return true

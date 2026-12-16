@@ -9,6 +9,7 @@ import sheet from './sunset.css?inline'
 // the original chase eye on exit. No mission, commands or clock are lent.
 export function openSunset({ host, scene, view, picture, onClose }) {
   const { life, frame, earth, cut, pass, renderer, hdr } = scene
+  const solar = pass.root.solar
   life.signal.throwIfAborted()
   const doc = host.ownerDocument
   const win = doc.defaultView
@@ -44,6 +45,7 @@ export function openSunset({ host, scene, view, picture, onClose }) {
     win.cancelAnimationFrame(request)
     ui.remove()
     display?.dispose()
+    solar.preview.value = 0
     ridge?.map.dispose()
     if (!life.signal.aborted) {
       view.cancel()
@@ -99,7 +101,8 @@ export function openSunset({ host, scene, view, picture, onClose }) {
         if (receipt?.tick !== picture.tick || receipt.time !== picture.time)
           throw Error('Stale station')
         ridge = ridgeTexture(site, scene.ground, frame.camera.aspect)
-        display = new RenderPipeline(renderer, previewOutput(hdr, frame.camera, ridge))
+        solar.preview.value = 1
+        display = new RenderPipeline(renderer, previewOutput(hdr, frame.camera, ridge, solar))
         display.outputColorTransform = false
         slider.min = String(Math.max(0, Math.floor(site.setting - 900)))
         slider.max = String(Math.ceil(site.setting + 1200))

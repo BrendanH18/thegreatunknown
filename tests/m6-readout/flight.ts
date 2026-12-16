@@ -1,6 +1,65 @@
 import { writeFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+declare global {
+  interface Window {
+    scanAction(cancel: boolean): Promise<void>
+  }
+}
+
+// Watch the actual button before starting Scan. The runner can otherwise
+// miss both the four-second action and the short confirmation on slow GPUs.
+// Call back for a real pointer press so pointer capture and hit testing run.
+function watchScan(button: HTMLElement, cancel: boolean) {
+  const label = button.querySelector('span')!
+  const bar = button.querySelector('.surveyProgress')!
+  const log = document.querySelector<HTMLElement>('.objective')!
+  const proof = {
+    action: '',
+    width: 0,
+    duration: '',
+    scanning: '',
+    reminder: '',
+    message: '',
+    done: false,
+    error: '',
+  }
+  function read() {
+    const rect = bar.getBoundingClientRect()
+    if (
+      !proof.action &&
+      /^Cancel · [1-9]\d?%$/.test(label.innerText) &&
+      bar.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+      rect.height > 0 &&
+      rect.width > 0
+    ) {
+      proof.action = label.innerText
+      proof.width = rect.width
+      proof.duration = getComputedStyle(bar).transitionDuration
+      proof.scanning = log.textContent ?? ''
+      proof.reminder = getComputedStyle(log.querySelector('.cancelReminder')!).clipPath
+      window.scanAction(cancel).then(
+        () => (proof.done = true),
+        (error) => (proof.error = String(error)),
+      )
+    }
+    if (
+      cancel &&
+      proof.action &&
+      label.innerText === 'Scan' &&
+      !bar.checkVisibility() &&
+      log.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+      log.innerText === 'Scan cancelled'
+    ) {
+      proof.message = log.innerText
+      return
+    }
+    if (!proof.error && (cancel || !proof.action)) requestAnimationFrame(read)
+  }
+  requestAnimationFrame(read)
+  return proof
+}
+
 // Include the speaker outside .tgu. A centre tap alone misses shared edges.
 async function hitAreas(page: Page) {
   const issues = await page.evaluate(() => {
@@ -102,15 +161,34 @@ test('a pilot can cancel, survey and collect once in the ordinary game', async (
   const x = rect.x + rect.width / 2
   const y = rect.y + rect.height / 2
   const activate = () => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
-  const started = () =>
-    page.waitForFunction(() =>
-      document.querySelector('.scan span')?.textContent?.startsWith('Cancel'),
-    )
-  await activate()
-  await started()
-  await activate()
+  await page.exposeFunction('scanAction', async (cancel: boolean) => {
+    if (cancel) return activate()
+    // Hold Cancel across completion. Releasing must never commit Collect.
+    if (!touch) await page.mouse.down()
+    await capture('scanning')
+  })
+  async function scanOnce(cancel: boolean) {
+    const proof = await scan.evaluateHandle(watchScan, cancel)
+    await activate()
+    try {
+      await page.waitForFunction(
+        ({ proof, cancel }) => proof.error || (proof.done && (!cancel || proof.message)),
+        { proof, cancel },
+        ready,
+      )
+    } finally {
+      const path = info.outputPath(cancel ? 'cancel.json' : 'progress.json')
+      await writeFile(path, JSON.stringify(await proof.jsonValue()))
+    }
+    const frame = await proof.jsonValue()
+    expect(frame.error).toBe('')
+    expect(frame.action).toMatch(/^Cancel · [1-9]\d?%$/)
+    expect(frame.width).toBeGreaterThan(0)
+    return frame
+  }
+  const cancellation = await scanOnce(true)
+  expect(cancellation.message).toBe('Scan cancelled')
   expect((await presses.jsonValue()).at(-2)).toMatch(/^pointerdown Cancel/)
-  await expect(log).toContainText('Scan cancelled')
   await expect(bar).toBeHidden()
   await expect(label).toHaveText('Scan')
   await expect(temperature).toBeEmpty()
@@ -122,20 +200,12 @@ test('a pilot can cancel, survey and collect once in the ordinary game', async (
     await press(button('Done'))
     await expect(page.locator('.tgu')).toHaveClass(/safe/)
   }
-  await activate()
-  await started()
-  if (!touch) {
-    // Hold Cancel across completion. Releasing must never commit Collect.
-    await page.mouse.down()
-  }
-  await expect(label).toHaveText(/^Cancel · [1-9]\d?%$/)
-  await expect(bar).toBeVisible()
+  const progress = await scanOnce(false)
   if (info.project.name === 'landscape') {
-    await expect(log).toHaveText('Scanning Earth · ocean · scan again to cancel')
-    await expect(log.locator('.cancelReminder')).toHaveCSS('clip-path', 'inset(50%)')
+    expect(progress.scanning).toBe('Scanning Earth · ocean · scan again to cancel')
+    expect(progress.reminder).toBe('inset(50%)')
   }
-  if (info.project.name === 'phone') await expect(bar).toHaveCSS('transition-duration', '0s')
-  await capture('scanning')
+  if (info.project.name === 'phone') expect(progress.duration).toBe('0s')
   await expect(label).toHaveText('Collect', ready)
   if (!touch) {
     await page.mouse.up()

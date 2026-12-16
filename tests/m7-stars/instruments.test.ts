@@ -116,7 +116,7 @@ it('uses the verified, refused selection only while its index still owns it', as
     expect(proof.route.observation).toBeNull()
     const model = await pulsar(context)
     const ms = (2000 * Math.PI) / proof.route.system.bodies[0]!.spinRate
-    expect(model.caption).toContain(ms.toFixed(1) + ' ms')
+    expect(model.caption).toContain(ms.toFixed(1) + ' ms per turn · shown in 16 s')
     expect(model.caption).toContain('arrival refused')
     await expect(pulsar({ ...context, proof: null })).rejects.toThrow()
     await expect(sol({ ...context, target: targets[7] })).rejects.toThrow()

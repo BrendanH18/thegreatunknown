@@ -1,7 +1,9 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { bodyRotation, relativeState } from '../core'
 import type { Body, Elements, StarSystem, State, Vec3 } from '../core/contracts'
+import * as conics from './conics'
 import { createEphemeris, switchFrame } from './ephemeris'
+import { createOrbitStepper } from './stepper'
 
 const epoch = 17
 const quarter = Math.PI / 2
@@ -227,9 +229,69 @@ it('preserves the whole previous stamp if any propagation fails', () => {
   for (const t of [NaN, Infinity, -Infinity, Number.MAX_VALUE]) {
     expect(() => tree.sample(t)).toThrow(RangeError)
     expect(tree.sources).toEqual(before)
+    tree.sample(123)
+    expect(tree.sources).toEqual(before)
   }
   const single = createEphemeris({ ...system, bodies: [sun] })
   expect(() => single.sample(NaN)).toThrow(RangeError)
+})
+
+it('reuses only the last exact stamp of each tree and republishes into the same vectors', () => {
+  const a = createEphemeris(system)
+  const b = createEphemeris(system)
+  const solve = vi.spyOn(conics, 'propagate')
+  try {
+    a.sample(epoch)
+    const p = a.frame('moon').position
+    const expected = { ...p }
+    p.x = NaN
+    b.sample(epoch + 1)
+    a.sample(epoch)
+    expect(solve).toHaveBeenCalledTimes(4)
+    expect(a.frame('moon').position).toBe(p)
+    expect(p).toEqual(expected)
+    expect(b.frame('moon').position).not.toEqual(p)
+    a.sample(epoch + 4e-15)
+    expect(solve).toHaveBeenCalledTimes(6)
+    a.sample(epoch)
+    expect(solve).toHaveBeenCalledTimes(8)
+    expect(p).toEqual(expected)
+  } finally {
+    solve.mockRestore()
+  }
+})
+
+it('keeps force and encounter scratch local when a second flight runs inside a burn', () => {
+  const surface = { height: () => 0 }
+  const run = (time: number, nested?: () => void) => {
+    const sim = createOrbitStepper(system, surface)
+    const state = { position: { x: 8, y: 1, z: 2 }, velocity: { x: 1, y: 10, z: 0 } }
+    const result = { frameId: '', seconds: 0, reason: 'normal' as const, rails: false }
+    const burn = {
+      active: true,
+      accelerationAt(dt: number, out: Vec3) {
+        if (dt > 0 && nested) {
+          nested()
+          nested = undefined
+        }
+        out.x = dt
+        out.y = 1
+        out.z = 0
+      },
+    }
+    sim.advance(state, 'earth', burn, time, 1 / 60, false, result)
+    sim.dispose()
+    return { state, result }
+  }
+  const outer = run(epoch)
+  const inner = run(epoch + 1)
+  expect(outer.state).not.toEqual(inner.state)
+  let other: ReturnType<typeof run> | undefined
+  const actual = run(epoch, () => {
+    other = run(epoch + 1)
+  })
+  expect(other).toEqual(inner)
+  expect(actual).toEqual(outer)
 })
 
 it('rejects ambiguous roots, reserved IDs, missing or late parents and cycles', () => {

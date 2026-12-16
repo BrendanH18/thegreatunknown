@@ -61,21 +61,25 @@ export function meadow(scene, refinement) {
       .add(wind)
       .toVar()
     const broad = grain(warp, 152).add(grain(p, 55).mul(0.44)).toVar()
-    const bush = grain(warp, 16).add(grain(p, 6.3).mul(0.5)).toVar()
+    const bush = grain(warp, 19).add(grain(p, 7.3).mul(0.62)).toVar()
     const tufts = grain(wind, 2.6)
-    const fleck = grain(p, 0.77)
+    // Clumps remain distinct when the chase footprint is already too wide
+    // for individual stems. Keep the filter tied to the shorter dimension.
+    const clump = grain(vec2(wind.x, wind.y.mul(0.36)), 0.62)
+    const fleck = grain(p, 1.07)
     const rock = grain(wind, 0.24)
     const grit = grain(p, 0.08)
     // Broken meadow, scrub and dry sediment at several resolved scales.
     // The narrow channels follow a distorted contour, never a screen grid.
     const field = broad
-      .add(bush.mul(0.44))
-      .add(tufts.mul(0.24))
-      .add(fleck.mul(0.16))
+      .add(bush.mul(0.62))
+      .add(tufts.mul(0.39))
+      .add(fleck.mul(0.24))
+      .add(clump.mul(0.19))
       .add(rock.mul(0.09))
       .toVar()
-    const dry = smoothstep(-0.06, 0.46, field)
-    const scrub = smoothstep(-0.5, -0.13, field).oneMinus()
+    const dry = smoothstep(0.02, 0.52, field)
+    const scrub = smoothstep(-0.56, -0.09, field).oneMinus()
     const contour = grain(warp, 34)
       .add(tufts.mul(0.071))
       .add(fleck.mul(0.043))
@@ -84,27 +88,26 @@ export function meadow(scene, refinement) {
     const seam = smoothstep(0.012, 0.085, contour)
       .oneMinus()
       .mul(band(2.5))
-      .mul(smoothstep(-0.32, 0.12, broad))
-    const pigment = mix(vec3(0.8, 1.06, 1.14), vec3(1.68, 1.28, 1.12), dry).mul(
-      mix(vec3(1), vec3(0.42, 0.56, 0.72), scrub),
+      .mul(smoothstep(-0.18, 0.26, field))
+    const pigment = mix(vec3(0.86, 1.34, 1.42), vec3(2.1, 1.37, 1.05), dry).mul(
+      mix(vec3(1), vec3(0.43, 0.59, 0.75), scrub),
     )
     const value = bush
-      .mul(0.21)
-      .add(tufts.mul(0.36))
-      .add(fleck.mul(0.52))
+      .mul(0.34)
+      .add(tufts.mul(0.49))
+      .add(fleck.mul(0.61))
+      .add(clump.mul(0.64))
       .add(rock.mul(0.53))
       .add(grit.mul(0.42))
       .add(1)
-      .clamp(0.28, 1.86)
+      .clamp(0.28, 2.05)
     const stone = smoothstep(0.4, 0.62, rock.add(fleck.mul(0.36)).add(grit.mul(0.31)))
       .mul(band(0.3))
       .mul(0.56)
     const gain = refinement
       ? refinement.colour({ grain, wind, footprint, pigment, seam, value, rock, fleck, grit })
       : mix(pigment, vec3(2.6, 2.19, 2.35), seam.mul(0.82).max(stone)).mul(value)
-    const fade = smoothstep(850, 3100, positionView.length())
-      .oneMinus()
-      .mul(smoothstep(3200, 4800, p.length()).oneMinus())
+    const fade = smoothstep(850, 3100, positionView.length()).oneMinus()
     return mix(vec3(1), gain, fade.mul(strength))
   })()
   function land(q) {

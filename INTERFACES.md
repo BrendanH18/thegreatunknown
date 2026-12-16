@@ -580,3 +580,146 @@ claim that the crew travelled there. Keep the admission rules intact.
 
 W8 requests a fresh frame for PNG export. W1 dispatches a synchronous
 `observatory-draw` event on the display canvas after a successful draw.
+
+## M8 · Production performance and release
+
+Start from `725f63f7c3dafdaba8b2f49cf81f1b0409d6786c` on feat/ops/m7-release.
+This includes the G008 shipping assets, the M6 R2 fixes and the ten
+integrated M7 product changes. The lead brings later M7 fixes and
+handoffs into integration. The ordinary root retains all game features.
+No device or synthetic harness is a substitute for the real flight.
+
+The hosted `/?selftest` remains opt-in and local. Keep the production
+`DeviceAdapter`, `Scenario` and `FrameSample` contracts. The version
+for the real workloads is **2**. W1 emits it. W8 owns the validator and
+the v2 protocol. The reader must refuse v1 as evidence for v2. Native
+device use needs no tools or installations. No identifiers, telemetry
+uploads or automatic submission. Measure only user-selected actions.
+Make the page useful even without all browser counters.
+
+- W1 owns `src/flight/{boot,view,device,deviceAllowed,viewQuality,replay,journey}`
+  and integrates the measured scene. Reuse the normal renderer, HUD,
+  jobs, settings and world layers including the galaxy. Prefer the same
+  startup path to opening a separate scene. Sharing initialization does
+  not authorize any access to saved game data by the lab. Keep the normal
+  page free of telemetry overhead. Manual checks are usable on touch.
+  W1 owns tests/perf/flight-bridge.test.ts. Tell W8 if a fixture changes.
+- W2 provides `src/render/frameTimer.ts`. Export
+  `frameTimer(renderer: Renderer): FrameTimer | undefined` using the
+  core Renderer contract, and type `FrameTimer` with synchronous
+  `begin(frame: number): void`, `end(): void`, `read(): Timing | undefined`
+  and `dispose(): void`. Timing has numeric `gpuFrame` and `gpuMs`
+  and boolean `gpuDisjoint`. Undefined means no sample available.
+  W1 calls begin immediately before flight submission, end immediately
+  after in finally, read at most once per frame including drain callbacks.
+  Dispose on release. Associate delayed measurements with their original
+  frame exactly once. Use -1 for unavailable frame and duration. Never
+  use wall time as GPU time. Keep the timer optional outside the lab.
+- W3 owns the sky and catalogue. W1 retains orchestration in view and
+  journey. W3 coordinates any new setup arguments with W1, otherwise
+  preserves the existing sky and voyage APIs. W6 owns allocation and
+  retention work outside those paths. W6 may suggest measured fixes
+  in a neighbour's file. Check ownership before landing one.
+- W5 owns `src/flight/terrainReplay.ts`, the terrain visit, depth signal
+  and renderer instrumentation in surfacePass and ground. W1 imports
+  and routes the opt-in visit. W1 and W5 agree the small opening
+  function and measurements before editing the call site. W5 supplies
+  `terrainLevel`, `terrainMaxLevel`, `terrainDirection`,
+  `terrainCrossing`, validity and completion from the actual submitted
+  cover. Crossings are about displayed geometry. Count changes in
+  either direction, including jumps. W8 checks the capture and long
+  tasks, including the adjacent frames. Do not invent intervening
+  frames or suppress a pause in order to pass a budget.
+- The original proposed Earth scene predates the split between Earth
+  Return's fixed registered ground and the live quadtree in ordinary
+  flight. Use a representative approach and climb on real supported
+  terrain for the quadtree measurement. Prefer a seeded lunar pass.
+  Describe any controlled camera path as such and keep it isolated
+  from gameplay and flight saves. Preserve Earth Return as a separate
+  real regression. Do not claim a physical landing from a camera pass.
+- W7 owns compact styling and onboarding copy. W9 owns flight sound
+  and physical input. W8 owns diagnostics and W10 consumes its
+  validated results. W4 packages the authorised hardware profile from
+  a release build using a dedicated Boat. No worker operates a paid
+  service. W10 owns the ordinary CI and cross-browser matrix.
+- W10 checks actual cold wire bytes and elapsed time. Use the existing
+  flight-ready mark. The 15,000,000-byte limit is from navigation through
+  the first playable frame including worker traffic. Count every asset
+  requested on the critical path. All later loads are still subject to
+  streaming and lifetime limits. A local software renderer can establish
+  delivery and detect regressions, but cannot certify the hardware targets.
+  A real budget overrun must fail the matching check. Unsupported or
+  incomplete counters remain visible and cannot give a green release.
+
+### M8 adjustments, December 16
+
+W1 holds the isolated device path in play, the two decoder files for
+worker byte evidence and the former standby assumption in the flight
+spec. W6 retains ticks, photos, scene budgets, viewport and vehicle.
+W8 holds tests/fixtures/device.ts and tools/manual-evidence/checks.ts
+for v2. The signed-off v1 runs remain historical. Their scene is
+different from the full product and cannot pass the v2 release gate.
+
+### M8 release corrections, December 16
+
+The lead approved the following changes to the finishing assignments.
+
+- W1 may pass an optional AbortSignal through readExact in
+  src/core/images/encoded.ts. Close, retarget and the real deadline
+  can cancel even a stalled reader. The existing callers keep the
+  previous behaviour. W2 owns the related texture allocation work.
+- W3 may change conditional request handling and the matching host
+  checks. Body integrity and release identity checks still apply.
+- W4 owns the display resolve in tools/worlds/surface-sunset/index.mjs,
+  the meadow coverage in gate-relief/chart.mjs and the filtered relief
+  in low-relief/index.mjs. The longer physical test uses SURFACE=1.
+  Terrain heights, collision, time and the solar angular radius agree
+  with the flight. The preview never advances the live ship.
+- W6 can reuse propagation staging on each private ephemeris and read
+  the same relative positions directly from src/core/frames.ts when
+  velocity is unused. No changes to force law or public coordinates.
+- W7 may substitute the atlas candidate during the read-only admission
+  scan and check the indexed corners in tests/m7-craft/atlas.test.ts.
+  Storage, upload limits and success stamps have the same meaning.
+- W10 owns the final cold-start collector in tools/perf/release/browser.ts
+  and its regression tests. It waits for both High promotion responses
+  and refreshes worker observations before judging completeness.
+  The flight-ready mark, byte limit and timing budget stay fixed.
+
+## M8 terrain reports · Full traversal
+
+The schema 2 report belongs to its exact game revision. A terrain
+result object includes `traverse` with `finalIntervalMs`, `syncSamples`,
+`syncMs` and `taskMs`. Other scenarios keep their existing format.
+`longestMs`, `elapsedMs` and `intervalP95` still describe the intervals
+between measured callbacks. `finalIntervalMs` runs from the last
+measured callback to the first drain callback. Later drain work
+falls outside the measured traversal.
+
+Record the count and maximum duration of synchronous submissions
+and the longest observed task overlapping the traversal. A zero
+task maximum requires continuous observation with no qualifying
+task. Use −1 for an unavailable duration. The `crossings` verdict
+covers the whole trip and each original three-frame window. Keep
+any measured miss over 50 ms even on an interrupted route. Missing
+coverage without a known miss yields unknown. The browser and the
+strict evidence reader must recompute this same verdict.
+
+## M8 terrain reports · Full traversal
+
+The schema 2 report belongs to its exact game revision. A terrain
+result object includes `traverse` with `finalIntervalMs`, `syncSamples`,
+`syncMs` and `taskMs`. Other scenarios keep their existing format.
+`longestMs`, `elapsedMs` and `intervalP95` still describe the intervals
+between measured callbacks. `finalIntervalMs` runs from the last
+measured callback to the first drain callback. Later drain work
+falls outside the measured traversal.
+
+Record the count and maximum duration of synchronous submissions
+and the longest observed task overlapping the traversal. A zero
+task maximum requires continuous observation with no qualifying
+task. Use −1 for an unavailable duration. The `crossings` verdict
+covers the whole trip and each original three-frame window. Keep
+any measured miss over 50 ms even on an interrupted route. Missing
+coverage without a known miss yields unknown. The browser and the
+strict evidence reader must recompute this same verdict.

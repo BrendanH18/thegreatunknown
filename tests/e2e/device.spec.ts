@@ -173,6 +173,54 @@ test('the last invalid callback still proves a crossing miss', async ({ page }, 
   await expect(page.locator('.checked')).toContainText('dropped ticks')
 })
 
+test('synthetic terrain shows off-crossing causes and rechecks the download', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, 'traverse')
+  // Fixture-only eligibility. These samples never enter a hardware packet.
+  await page.selectOption('.device', 'm-series-mac')
+  await page.selectOption('.browser', 'safari')
+  await page.selectOption('.mode', 'terrain')
+  await page.click('form button')
+  const runs = page.locator('.results article')
+  await expect(runs).toHaveCount(3, { timeout: 10000 })
+  await expect(runs.first()).toContainText('crossings · pass')
+  await expect(runs.nth(1)).toContainText(
+    'Longest interval between measured frames · 400 ms · over 50 ms',
+  )
+  await expect(runs.nth(1)).toContainText('crossings · fail')
+  await expect(runs.last()).toContainText('Last frame to first drain · 60 ms · over 50 ms')
+  await expect(runs.last()).toContainText('Peak synchronous work · 90 ms · over 50 ms')
+  await expect(runs.last()).toContainText('Longest overlapping task · 75 ms · over 50 ms')
+  await expect(runs.last()).toContainText('crossings · fail')
+  await expect(runs.last()).toContainText('15/15/15 ms')
+  const panel = page.locator('.flight-test section')
+  expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+  await runs.last().evaluate((el) => el.scrollIntoView())
+  await page.screenshot({ path: info.outputPath('synthetic-traverse.png') })
+  const buffer = await download(page, 1)
+  expect(JSON.parse(buffer.toString())).toMatchObject({
+    data: {
+      result: {
+        longestMs: 400,
+        traverse: { finalIntervalMs: 15, syncSamples: 387, syncMs: 4, taskMs: 50 },
+      },
+    },
+    results: { crossings: 'fail' },
+  })
+  await page.click('summary')
+  const file = { name: 'synthetic.json', mimeType: 'application/json', buffer }
+  await page.setInputFiles('[type=file]', file)
+  await expect(page.locator('.checked')).toContainText('400 ms · over 50 ms')
+  await expect(page.locator('.checked')).toContainText('crossings · fail')
+  await page.setInputFiles('[type=file]', {
+    ...file,
+    buffer: Buffer.from(buffer.toString().replace('"syncSamples":387', '"syncSamples":386')),
+  })
+  await expect(page.locator('.checked')).toContainText('Invalid report')
+})
+
 test('manual panel owns Escape and explains native resize', async ({ page }) => {
   await open(page)
   await page.click('form button')
@@ -211,7 +259,9 @@ test('sample actual callbacks without a scripted workload', async ({ page }, inf
   })
   await page.click('form button')
   await expect(page.locator('.results a')).toBeVisible({ timeout: 15000 })
-  const times = await trace.jsonValue()
+  // The first two callbacks retire the previous viewport. All subsequent
+  // callbacks must be accounted for, including a late or repeated timestamp.
+  const times = (await trace.jsonValue()).slice(2)
   const gaps = times.slice(1).map((t, i) => t - times[i]!)
   const ms = times.at(-1)! - times[0]!
   expect(ms).toBeGreaterThanOrEqual(5000)
@@ -239,3 +289,64 @@ for (const fixture of ['busy', 'unstable', 'slow'] as const)
     await expect(page.locator('article')).toContainText('workload · unknown')
     await expect(page.locator('body')).not.toHaveAttribute('data-begin', /.*/)
   })
+
+test('a local packet preserves prior stages, focus and reported power interruptions', async ({
+  page,
+}) => {
+  await open(page)
+  await page.selectOption('.mode', 'startup')
+  await page.locator('form button').press('Enter')
+  const first = await download(page)
+  await page.locator('.next').press('Enter')
+  await expect(page.locator('.mode option[value=startup]')).toBeDisabled()
+  await expect(page.locator('.device')).toBeDisabled()
+  await page.selectOption('.mode', 'heap')
+  await page.locator('form button').press('Enter')
+  await expect(page.locator('strong')).toContainText('Preparing')
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await expect(page.locator('strong')).toContainText('lost focus')
+  await page.click('.next')
+  await page.click('form button')
+  await expect(page.locator('strong')).toContainText('Preparing')
+  await page.click('.heat')
+  await expect(page.locator('strong')).toContainText('Power or temperature')
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('.packet a').click(),
+  ])
+  const { readFile } = await import('node:fs/promises')
+  const buffer = await readFile(await file.path())
+  const packet = JSON.parse(buffer.toString())
+  expect(packet.schema).toBe(2)
+  expect(packet.reports).toHaveLength(3)
+  expect(packet.reports[0]).toEqual(JSON.parse(first.toString()))
+  expect(packet.reports[1].data.interruption).toBe('focus')
+  expect(packet.reports[2].data.interruption).toBe('power')
+  await page.click('summary')
+  const input = page.locator('input[type=file]')
+  const item = { name: 'report.json', mimeType: 'application/json', buffer }
+  await input.setInputFiles(item)
+  await expect(page.locator('.checked article')).toHaveCount(3)
+  await input.setInputFiles([
+    { ...item, buffer: first },
+    { ...item, name: 'second.json', buffer: await download(page, 1) },
+  ])
+  await expect(page.locator('.checked a')).toHaveText('Download packet')
+  await input.setInputFiles({
+    ...item,
+    buffer: Buffer.from(
+      first
+        .toString()
+        .replace('"schema":2', '"schema":1')
+        .replace('"scenarioVersion":2', '"scenarioVersion":1'),
+    ),
+  })
+  await expect(page.locator('.checked')).toContainText('Archived v1')
+  await expect(page.locator('.checked')).toContainText('Unverified startup archive · 6100 ms')
+  await expect(page.locator('.checked a')).toHaveCount(0)
+  await input.setInputFiles({
+    ...item,
+    buffer: Buffer.from(first.toString().replace('a'.repeat(40), 'b'.repeat(40))),
+  })
+  await expect(page.locator('.checked')).toContainText('Invalid report for this build')
+})

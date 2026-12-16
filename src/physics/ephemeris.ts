@@ -93,6 +93,7 @@ function buildTree(system: StarSystem, compact: boolean): Ephemeris {
   const tracks: Track[] = []
   const sources: GravitySource[] = []
   let pendingTime = 0
+  let stagedTime = NaN
   for (const source of bodies) {
     validateBody(source)
     if (byId.has(source.id)) throw new RangeError(`Duplicate body ID ${source.id}`)
@@ -161,12 +162,20 @@ function buildTree(system: StarSystem, compact: boolean): Ephemeris {
     if (!Number.isFinite(time)) throw new RangeError('Invalid ephemeris time')
     // Stage a full epoch before publishing. A failed solve must never leave
     // a moon and its parent sampled at different times.
-    pendingTime = time
-    for (let i = 0; i < tracks.length; i++) {
-      const { solve, next } = tracks[i]!
-      solve()
-      if (!finite(next.position) || !finite(next.velocity))
-        throw new RangeError('Nonfinite ephemeris state')
+    // The accepted endpoint, next tick and first RK stage often coincide.
+    // Reuse only this tree's complete private stamp at the exact same time.
+    // A failed solve may have overwritten part of it. Always republish into
+    // the original borrowed vectors, even when we skip the conic solves.
+    if (!Object.is(time, stagedTime)) {
+      stagedTime = NaN
+      pendingTime = time
+      for (let i = 0; i < tracks.length; i++) {
+        const { solve, next } = tracks[i]!
+        solve()
+        if (!finite(next.position) || !finite(next.velocity))
+          throw new RangeError('Nonfinite ephemeris state')
+      }
+      stagedTime = time
     }
     for (let i = 0; i < tracks.length; i++) {
       const { frame, next } = tracks[i]!

@@ -4,7 +4,7 @@ import { createLoop } from '../../src/core/loop'
 import { calibrate, frameLimit, Pass } from '../../src/diagnostics/metrics'
 import { exportReport, importReport, score, type Evidence } from '../../src/diagnostics/report'
 
-const build = { sha: 'ab'.repeat(20), scenarioVersion: 1 }
+const build = { sha: 'ab'.repeat(20), scenarioVersion: 2 }
 const owner = {
   device: 'm-series-mac',
   os: 'macos',
@@ -166,7 +166,11 @@ it('counts missing GPU values above budget and keeps absent, duplicate or disjoi
 })
 
 it('measures all ten loops, first/last means and the independent regression bound', () => {
-  expect(score(run('heap'))).toMatchObject({ trend: 'pass', slope: 0 })
+  const steady = run('heap', 60, (f) => ({
+    heapBytes: f.loopIndex === 4 || f.loopIndex === 5 ? 100010 : 100000,
+  }))
+  expect(score(steady)).toMatchObject({ trend: 'pass', slope: 0 })
+  expect(score(run('heap'))).toMatchObject({ trend: 'unknown', slope: 0 })
   const growing = run('heap', 60, (f) => ({
     heapBytes: f.loopIndex >= 5 && f.loopIndex < 8 ? 120000 : 100000,
   }))
@@ -184,17 +188,24 @@ it('checks the complete traversal and includes adjacent frames and overlapping l
   function route(levels: number[], task = 50, sync = 50, gap = 50, available = true) {
     const p = new Pass('terrain')
     if (available) p.task(0, task)
+    levels = levels.concat(Array<number>(387 - levels.length).fill(levels.at(-1)!))
     levels.forEach((level, i) => {
-      const delta = level - (levels[i - 1] ?? 0)
+      const delta = level - (levels[i - 1] ?? -1)
       p.frame({
         ...sample(i, i === 0 ? 0 : gap + (i - 1) * 15),
+        tickIndex: 0,
         terrainLevel: level,
-        terrainMaxLevel: 2,
+        terrainMaxLevel: 18,
         terrainCrossing: delta !== 0,
         terrainDirection: Math.sign(delta) as -1 | 0 | 1,
         synchronousMs: i === 5 ? sync : 1,
         routeComplete: i === levels.length - 1,
       })
+    })
+    p.frame({
+      ...sample(levels.length, gap + (levels.length - 1) * 15),
+      phase: 'drain',
+      tickIndex: 0,
     })
     return {
       ...base,
@@ -204,7 +215,7 @@ it('checks the complete traversal and includes adjacent frames and overlapping l
       calibration: calibration(60),
     }
   }
-  const levels = [0, 1, 2, 1, 0, 0, 0]
+  const levels = [-1, 3, 18, 8, -1, -1, -1]
   const data = route(levels)
   expect(importReport(exportReport(data), build)).toEqual(data)
   expect(score(data)).toMatchObject({ crossings: 'pass' })
@@ -212,8 +223,22 @@ it('checks the complete traversal and includes adjacent frames and overlapping l
     expect(score(miss)).toMatchObject({ crossings: 'fail' })
   expect(score(route(levels, 50, 50, 50, false))).toMatchObject({ crossings: 'unknown' })
   expect(score(route(levels, 50, 80, 50, false))).toMatchObject({ crossings: 'fail' })
-  expect(score(route([0, 2, 1, 0]))).toMatchObject({ workload: 'unknown', crossings: 'unknown' })
-  expect(score(route([0, 1, 2, 1]))).toMatchObject({ workload: 'unknown', crossings: 'unknown' })
+  expect(score(route([-1, 2, 1, -1]))).toMatchObject({ workload: 'unknown', crossings: 'unknown' })
+  expect(score(route([-1, 1, 18, 1]))).toMatchObject({ workload: 'unknown', crossings: 'unknown' })
+  const reversals = route([-1, 3, 5, 3, 5, 18, 18, 3, -1])
+  expect(score(reversals)).toMatchObject({ crossings: 'pass' })
+  const r = reversals.result
+  if (typeof r === 'string') throw Error('expected terrain')
+  expect(r.terrain.map((e) => e.level)).toEqual([3, 5, 3, 5, 18, 3, -1])
+  expect(r.terrain.map((e) => e.frame)).toEqual([1, 2, 3, 4, 5, 7, 8])
+  for (const field of [
+    { terrainMaxLevel: 17 },
+    { frames: 386 },
+    { terrain: r.terrain.slice(0, -1) },
+  ])
+    expect(() => score({ ...reversals, result: { ...r, ...field } })).toThrow()
+  r.terrain[1]!.intervals[0] = 14
+  expect(() => score(reversals)).toThrow()
 })
 
 it('keeps desktop browser gates distinct from attested native and software observations', () => {
@@ -276,7 +301,7 @@ it('rejects foreign, truncated, ambiguous, extra, forged and oversized input', (
   expect(importReport(json, build)).toEqual(data)
   for (const bad of [
     json.slice(0, -1),
-    json.replace('"schema":1', '"schema":2'),
+    json.replace('"schema":2', '"schema":1'),
     json.replace('3601', '1'),
     json.replace('"frames":', '"frames":0,"frames":'),
     json.replace('150.0', 'personal information'),
@@ -284,7 +309,7 @@ it('rejects foreign, truncated, ambiguous, extra, forged and oversized input', (
     json.replace('"os":', '"__proto__":{},"os":'),
     json.replace('"minima":[]', '"minima":[1]'),
     json.replace('"elapsedMs":60000', '"elapsedMs":5'),
-    json.replace('"scenarioVersion":1', '"scenarioVersion":2'),
+    json.replace('"scenarioVersion":2', '"scenarioVersion":1'),
     '['.repeat(10000) + ']'.repeat(10000),
     ' '.repeat(40000) + json,
   ])
@@ -303,6 +328,162 @@ function verified(p: Pass, tasks = false) {
   return importReport(exportReport(data), build)
 }
 
+// Synthetic eligibility only. Frame 66 is four frames before the first
+// change, so none of its counters belong to a crossing window.
+function lunar(
+  patch: (f: FrameSample) => Partial<FrameSample> = () => ({}),
+  finalIntervalMs = 15,
+  p = new Pass('terrain'),
+) {
+  let stamp = 1000
+  for (let i = 0; i < 387; i++) {
+    const frame: FrameSample = {
+      ...sample(i, stamp),
+      tickIndex: 0,
+      terrainMaxLevel: 18,
+      terrainLevel: i >= 70 && i < 320 ? 18 : -1,
+      terrainDirection: i === 70 ? 1 : i === 320 ? -1 : 0,
+      terrainCrossing: i === 70 || i === 320,
+      routeComplete: i === 386,
+    }
+    Object.assign(frame, patch(frame))
+    p.frame(frame)
+    if (p.invalid) return p
+    stamp = frame.timestampMs + 15
+  }
+  if (finalIntervalMs !== -1) {
+    const t = stamp - 15 + finalIntervalMs
+    for (const i of [387, 388])
+      p.frame({
+        ...sample(i, t + (i - 387) * 950),
+        tickIndex: 0,
+        phase: 'drain',
+        synchronousMs: 900,
+      })
+  }
+  return p
+}
+
+it('keeps steady-level intervals and work through the first drain only', () => {
+  for (const gap of [50, 50.125, 60, 400, 950, 7824]) {
+    const p = lunar((f) => (f.frame === 67 ? { timestampMs: f.timestampMs + gap - 15 } : {}))
+    const data = verified(p, true)
+    expect(data.result).toMatchObject({ longestMs: gap, issue: gap > 1000 ? 'interrupted' : null })
+    expect(score(data)).toMatchObject({ crossings: gap > 50 ? 'fail' : 'pass' })
+    if (data.scenario !== 'terrain' || typeof data.result === 'string') throw Error()
+    for (const e of data.result.terrain) expect(e.intervals).toEqual([15, 15, 15])
+    expect(score({ ...data, owner: { ...owner, device: 'boat' } })).toMatchObject({
+      crossings: 'unknown',
+    })
+  }
+  for (const i of [0, 66, 386]) {
+    const p = lunar((f) => (f.frame === i ? { synchronousMs: 51 } : {}))
+    const data = verified(p, true)
+    expect(data.result).toMatchObject({ traverse: { syncMs: 51, syncSamples: 387 } })
+    expect(score(data)).toMatchObject({ crossings: 'fail' })
+  }
+  for (const end of [50, 51, 7824]) {
+    const data = verified(lunar(undefined, end), true)
+    expect(data.result).toMatchObject({
+      frames: 387,
+      elapsedMs: 386 * 15,
+      longestMs: 15,
+      traverse: { finalIntervalMs: end, syncMs: 10 },
+    })
+    expect(score(data)).toMatchObject({ crossings: end > 50 ? 'fail' : 'pass' })
+  }
+})
+
+it('requires full interval, sync and task coverage, preserving misses on interruption', () => {
+  const incomplete = lunar((f) => (f.frame === 66 ? { synchronousMs: -1 } : {}))
+  expect(verified(incomplete, true).result).toMatchObject({
+    issue: 'incomplete',
+    traverse: { syncSamples: 386, syncMs: 10 },
+  })
+  for (const p of [incomplete, lunar(undefined, -1)])
+    expect(score(verified(p, true))).toMatchObject({ crossings: 'unknown' })
+  expect(score(verified(lunar()))).toMatchObject({ crossings: 'unknown' })
+  for (const change of [{ valid: false }, { width: 1 }, { frame: 70 }]) {
+    const p = lunar((f) =>
+      f.frame === 66 ? { ...change, timestampMs: f.timestampMs + 60, synchronousMs: -1 } : {},
+    )
+    const data = verified(p)
+    expect(data.result).toMatchObject({ issue: 'interrupted', longestMs: 75 })
+    expect(score(data)).toMatchObject({ crossings: 'fail', workload: 'unknown' })
+  }
+  // There is no pair of callbacks from which to derive cadence.
+  const first = lunar(() => ({ synchronousMs: 60, valid: false }))
+  const data = verified(first)
+  expect(data.result).toMatchObject({ frames: 1, longestMs: -1, traverse: { syncMs: 60 } })
+  expect(score(data)).toMatchObject({ crossings: 'fail', fps: -1, missedSlots: -1 })
+})
+
+it('clips long tasks to the flight and retains peaks across observer gaps and overflow', () => {
+  const end = 1000 + 387 * 15
+  const p = lunar()
+  p.task(900, 100)
+  p.task(end, 600)
+  p.task(951, 50)
+  expect(verified(p, true).result).toMatchObject({ traverse: { taskMs: 50 } })
+  expect(score(verified(p, true))).toMatchObject({ crossings: 'pass' })
+  p.task(end - 1, 51)
+  const late = verified(p)
+  expect(late.result).toMatchObject({ tasksCovered: false, traverse: { taskMs: 51 } })
+  expect(score(late)).toMatchObject({ crossings: 'fail' })
+
+  for (const ahead of [true, false]) {
+    const q = ahead ? new Pass('terrain') : lunar()
+    q.task(1500, 95)
+    for (let i = 0; i < 1024; i++) q.task(end + i * 50, 50)
+    if (ahead) lunar(undefined, 15, q)
+    const data = verified(q, true)
+    expect(data.result).toMatchObject({
+      issue: 'task limit',
+      tasksCovered: false,
+      traverse: { taskMs: 95 },
+    })
+    expect(score(data)).toMatchObject({ crossings: 'fail' })
+  }
+
+  const stopped = lunar(() => ({ valid: false, synchronousMs: -1 }))
+  stopped.task(1001, 60)
+  const interrupted = {
+    ...base,
+    scenario: 'terrain' as const,
+    calibration: null,
+    manualConfirmed: false,
+    result: stopped.finish(false, 1070),
+  }
+  expect(interrupted.result).toMatchObject({ traverse: { taskMs: 60, finalIntervalMs: -1 } })
+  expect(score(importReport(exportReport(interrupted), build))).toMatchObject({ crossings: 'fail' })
+})
+
+it('rejects missing, impossible or contradictory full-traverse measurements on import', () => {
+  const p = lunar()
+  p.task(1000 + 70 * 15, 50)
+  const json = exportReport(verified(p, true))
+  const original = '"traverse":{"finalIntervalMs":15,"syncSamples":387,"syncMs":10,"taskMs":50}'
+  expect(json).toContain(original)
+  for (const bad of [
+    json.replace(',' + original, ''),
+    ...[
+      original.replace('15', '-1'),
+      original.replace('15', '0'),
+      original.replace('15', '1001'),
+      original.replace('387', '386'),
+      original.replace('387', '388'),
+      original.replace('387', '386.5'),
+      original.replace('10', '9'),
+      original.replace('50', '0'),
+      original.replace('50', '-1'),
+      original.replace('50', '49'),
+      original.replace('50', '51'),
+      original.replace('50', '50,"extra":1'),
+    ].map((s) => json.replace(original, s)),
+  ])
+    expect(() => importReport(bad, build)).toThrow()
+})
+
 it('matches W1 ticks and limits two-frame-lag GPU samples to measured IDs through 60 drains', () => {
   const p = new Pass('high')
   let tickIndex = 0
@@ -316,7 +497,7 @@ it('matches W1 ticks and limits two-frame-lag GPU samples to measured IDs throug
       droppedSeconds: Number(loop.stats().droppedSeconds),
       phase: i < 900 ? 'warmup' : i > 4500 ? 'drain' : 'measure',
       routeComplete: i === 4500,
-      gpuFrame: i === 900 ? -7 : i - 2,
+      gpuFrame: i > 4502 ? -1 : i === 900 ? -7 : i - 2,
       gpuMs: i < 902 || i > 4502 ? -1 : 10,
     })
   }
@@ -359,8 +540,9 @@ it('keeps the interval that drops a W1 tick even if the adapter marks that callb
         valid: droppedSeconds === 0,
         ...(scenario === 'terrain'
           ? ({
-              terrainLevel: i ? 1 : 0,
-              terrainMaxLevel: 1,
+              tickIndex: 0,
+              terrainLevel: i ? 18 : -1,
+              terrainMaxLevel: 18,
               terrainDirection: i === 1 ? 1 : 0,
               terrainCrossing: i === 1,
             } as const)
@@ -382,8 +564,9 @@ function traverse(p: Pass, sync = 10) {
   for (let i = 0; i < 5; i++)
     p.frame({
       ...sample(i, i * 15),
-      terrainLevel: i === 1 ? 1 : 0,
-      terrainMaxLevel: 1,
+      tickIndex: 0,
+      terrainLevel: i === 1 ? 18 : -1,
+      terrainMaxLevel: 18,
       terrainDirection: i === 1 ? 1 : i === 2 ? -1 : 0,
       terrainCrossing: i === 1 || i === 2,
       synchronousMs: i === 1 ? sync : i === 0 ? -1 : 10,
@@ -411,12 +594,12 @@ it('preserves proven crossing failures without complete task, calibration or syn
 
 it('caps measured frames, preserves earlier terrain misses and rejects truncated calibration', () => {
   const p = new Pass('terrain')
-  const f = { ...sample(0, 0), terrainLevel: 0, terrainMaxLevel: 1 }
+  const f = { ...sample(0, 0), tickIndex: 0, terrainLevel: -1, terrainMaxLevel: 18 }
   for (let i = 0; i <= frameLimit; i++) {
     f.frame = i
     f.timestampMs = i * 5
     f.terrainCrossing = i === 1
-    f.terrainLevel = i === 0 ? 0 : 1
+    f.terrainLevel = i === 0 ? -1 : 18
     f.terrainDirection = i === 1 ? 1 : 0
     f.synchronousMs = i === 1 ? 80 : 1
     p.frame(f)

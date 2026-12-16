@@ -122,6 +122,9 @@ export function giant(body: Body, compact: boolean, primary?: Body) {
         sun.value.lengthSq() > 0
       ))
         throw RangeError('Invalid presentation')
+      // An infinitesimally thin sheet has no projected area from its plane.
+      // Skip degenerate triangles that can flicker along the rolled equator.
+      if (ring) ring.visible = camera.z !== 0
       inertial.copy(sun.value).applyQuaternion(root.quaternion)
       flux = luminosity * (unit * (1 - e * inertial.dot(peri))) ** 2
       light.value = flux ** 0.09

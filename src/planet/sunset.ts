@@ -47,7 +47,9 @@ export function createSunset(
     if (!validEarthMaps(maps.earth, width)) throw Error('Incompatible Earth maps')
     const u = sunsetMaterial(p, maps, depth)
     compose?.(u, maps)
-    const root = new Mesh(new PlaneGeometry(2, 2), u.material)
+    const root = Object.assign(new Mesh(new PlaneGeometry(2, 2), u.material), {
+      solar: { preview: u.preview, angular: u.angular, right: u.right },
+    })
     root.frustumCulled = false
     root.visible = false
     let time = 0

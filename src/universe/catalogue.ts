@@ -69,25 +69,18 @@ function normalize(name: string) {
   return name.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase()
 }
 
-function index(rows: Row[], sun: Star) {
-  const byId = new Map<string, Observation>()
-  const names = new Map<string, Observation[]>()
-  const cells = new Map<string, Observation[]>()
-  let missingSpectra = 0
-  function append(map: Map<string, Observation[]>, key: string, star: Observation) {
-    const group = map.get(key)
-    if (!group) map.set(key, [star])
-    else if (group.at(-1) !== star) group.push(star)
-  }
+function append(map: Map<string, Observation[]>, key: string, star: Observation) {
+  const group = map.get(key)
+  if (!group) map.set(key, [star])
+  else if (group.at(-1) !== star) group.push(star)
+}
 
-  for (const row of rows) {
-    const star = observation(row, sun)
-    const { hip, hd, hr, gl, bf, proper, spectrum } = star.hyg
-    if (!spectrum) missingSpectra++
-    byId.set(star.id, star)
-    const { x, y, z } = star.position
-    const cell = [x, y, z].map((axis) => Math.floor(axis / (10 * ly)))
-    append(cells, cell.join(','), star)
+// Flight and the atlas read records by cell or ID. Build the normalised
+// alias lists only for consumers that actually perform a name lookup.
+function aliasesFor(stars: readonly Observation[]) {
+  const names = new Map<string, Observation[]>()
+  for (const star of stars) {
+    const { hip, hd, hr, gl, bf, proper } = star.hyg
     const aliases = [star.name, proper, gl, bf]
     if (hip) aliases.push('HIP ' + hip)
     if (hd) aliases.push('HD ' + hd)
@@ -97,13 +90,33 @@ function index(rows: Row[], sun: Star) {
     if (gl === 'Gl 244B') aliases.push('Sirius B')
     for (const name of aliases) if (name) append(names, normalize(name), star)
   }
-  for (const group of cells.values()) Object.freeze(group)
   for (const group of names.values()) Object.freeze(group)
+  return names
+}
+
+function index(rows: Row[], sun: Star) {
+  const byId = new Map<string, Observation>()
+  const cells = new Map<string, Observation[]>()
+  let missingSpectra = 0
+  const cell = (v: number) => Math.floor(v / (10 * ly))
+  for (const row of rows) {
+    const star = observation(row, sun)
+    if (!star.hyg.spectrum) missingSpectra++
+    byId.set(star.id, star)
+    const { x, y, z } = star.position
+    append(cells, [cell(x), cell(y), cell(z)].join(','), star)
+  }
+  for (const group of cells.values()) Object.freeze(group)
+  const all = Object.freeze([...byId.values()])
+  let names: ReturnType<typeof aliasesFor> | undefined
   return {
     stats: Object.freeze({ records: byId.size, cells: cells.size, missingSpectra }),
-    all: Object.freeze([...byId.values()]),
+    all,
     byId: (id: string) => byId.get(id),
-    byName: (name: string): readonly Observation[] => names.get(normalize(name)) ?? empty,
+    byName(name: string): readonly Observation[] {
+      names ??= aliasesFor(all)
+      return names.get(normalize(name)) ?? empty
+    },
     cell: (x: number, y: number, z: number): readonly Observation[] =>
       cells.get([x, y, z].join(',')) ?? empty,
   }

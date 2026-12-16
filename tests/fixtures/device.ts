@@ -25,7 +25,7 @@ export async function bundle() {
   )
 }
 
-type Fixture = 'normal' | 'real' | 'slow' | 'unstable' | 'busy' | 'hitch' | 'hold'
+type Fixture = 'normal' | 'real' | 'slow' | 'unstable' | 'busy' | 'hitch' | 'hold' | 'traverse'
 export async function open(page: Page, fixture: Fixture = 'normal') {
   await page.route('**/*', (route) => {
     const { origin, pathname } = new URL(route.request().url())
@@ -46,11 +46,29 @@ export async function open(page: Page, fixture: Fixture = 'normal') {
       path
     )
     let callback: ((sample: FrameSample) => void) | undefined
+    let active = false
     let timer = 0,
       ended = 0,
       paused = false,
       t = 0,
       frames = 0
+    let firstDrain = 0
+    // Test-only timings in the fixture clock. Deliver the records at
+    // disconnect so the real observer flush and half-open window are tested.
+    if (fixture === 'traverse')
+      Object.defineProperty(window, 'PerformanceObserver', {
+        value: class {
+          static supportedEntryTypes = ['longtask']
+          observe() {}
+          disconnect() {}
+          takeRecords() {
+            return [
+              { startTime: 1450, duration: ended === 2 ? 75 : 50 },
+              { startTime: firstDrain, duration: 700 },
+            ]
+          }
+        },
+      })
     const sample = (i: number): FrameSample => ({
       frame: i,
       timestampMs: (i * 1000) / 60,
@@ -89,7 +107,7 @@ export async function open(page: Page, fixture: Fixture = 'normal') {
     })
     const panel = mountDeviceTest(document.querySelector('main')!, {
       sha: 'a'.repeat(40),
-      scenarioVersion: 1,
+      scenarioVersion: 2,
       startupMs: 6100,
       startupBytes: 2000,
       cold: false,
@@ -105,8 +123,10 @@ export async function open(page: Page, fixture: Fixture = 'normal') {
         }
       },
       async begin(mode) {
+        active = true
         log.begin = mode
-        if (!callback || (mode === 'terrain' && fixture !== 'hitch')) throw Error('private')
+        if (!callback || (mode === 'terrain' && fixture !== 'hitch' && fixture !== 'traverse'))
+          throw Error('private')
         if (mode === 'heap') return new Promise<void>(() => {})
         let i = 0
         if (mode === 'native') {
@@ -117,13 +137,36 @@ export async function open(page: Page, fixture: Fixture = 'normal') {
           return
         }
         timer = window.setTimeout(() => {
+          if (mode === 'terrain' && fixture === 'traverse') {
+            let ms = 1000
+            for (; i <= 388; i++) {
+              if (i === 387) firstDrain = ms
+              callback?.({
+                ...sample(i),
+                timestampMs: ms,
+                phase: i < 387 ? 'measure' : 'drain',
+                tickIndex: 0,
+                terrainLevel: i >= 70 && i < 320 ? 18 : -1,
+                terrainMaxLevel: 18,
+                terrainDirection: i === 70 ? 1 : i === 320 ? -1 : 0,
+                terrainCrossing: i === 70 || i === 320,
+                routeComplete: i >= 386,
+                synchronousMs: i >= 387 ? 900 : i === 386 && ended === 2 ? 90 : 4,
+              })
+              if (i === 66 && ended === 1) ms += 400
+              else if (i === 386 && ended === 2) ms += 60
+              else ms += i === 387 ? 950 : 15
+            }
+            return
+          }
           if (mode === 'terrain') {
             for (const ms of [0, 15, 155]) {
               callback?.({
                 ...sample(i),
                 timestampMs: ms,
-                terrainLevel: i ? 1 : 0,
-                terrainMaxLevel: 1,
+                tickIndex: 0,
+                terrainLevel: i ? 18 : -1,
+                terrainMaxLevel: 18,
                 terrainDirection: i === 1 ? 1 : 0,
                 terrainCrossing: i === 1,
                 valid: i < 2,
@@ -140,8 +183,8 @@ export async function open(page: Page, fixture: Fixture = 'normal') {
               tickIndex: i,
               phase: i < 900 ? 'warmup' : i > 4500 ? 'drain' : 'measure',
               routeComplete: i === 4500,
-              gpuFrame: i - 2,
-              gpuMs: 8,
+              gpuFrame: i < 2 || i > 4502 ? -1 : i - 2,
+              gpuMs: i < 2 || i > 4502 ? -1 : 8,
             })
           }
           for (; i <= 4500; i++) {
@@ -162,6 +205,8 @@ export async function open(page: Page, fixture: Fixture = 'normal') {
         })
       },
       end() {
+        if (!active) return
+        active = false
         clearInterval(timer)
         if (log.drain) log.drainMs = String(performance.now() - Number(log.drain))
         log.ends = String(++ended)

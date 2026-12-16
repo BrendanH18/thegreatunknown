@@ -80,7 +80,7 @@ test('missing map leaves a readable retry and no live flight', async ({ page }) 
   await expect(page.locator('.tgu')).toHaveCount(0)
 })
 
-test('a late standby texture cannot revive a discarded document', async ({ page }) => {
+test('discarding a lab opening retires its live workers before reveal', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 580 })
   let unblock!: () => void
   const gate = new Promise<void>((resolve) => {
@@ -93,11 +93,13 @@ test('a late standby texture cannot revive a discarded document', async ({ page 
   const requested = page.waitForRequest('**/worlds/earth/cloud.webp')
   await page.goto('/?selftest', { waitUntil: 'domcontentloaded' })
   await requested
-  expect(page.workers()).toEqual([])
-  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
-  const loaded = page.waitForResponse('**/worlds/earth/cloud.webp')
-  unblock()
-  await (await loaded).finished()
+  try {
+    expect(page.workers().length).toBeGreaterThan(0)
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+    await expect.poll(() => page.workers().length).toBe(0)
+  } finally {
+    unblock()
+  }
   await page.evaluate(
     () =>
       new Promise<void>((resolve) =>

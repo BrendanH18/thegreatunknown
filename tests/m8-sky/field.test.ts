@@ -1,0 +1,131 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { afterEach, expect, it, vi } from 'vitest'
+import { createRandom, relativeState } from '../../src/core'
+import type { Job, JobPool, Vec3 } from '../../src/core/contracts'
+import { arrivalTime } from '../../src/flight/arrival'
+import { insertion } from '../../src/flight/journeyOrbit'
+import { createEphemeris } from '../../src/physics'
+import { createVoyage } from '../../src/universe'
+import { decodeCatalogue } from '../../src/universe/catalogue'
+import { solarSystem } from '../../src/universe/sol'
+import { sideMetres } from '../../src/universe/starSchema'
+import { starsJob } from '../../src/universe/stars.worker'
+
+const bytes = readFileSync('public/catalogue/hyg-4.4.bin')
+const jobs: JobPool = {
+  submit: async (job: Job) => starsJob(job),
+  stats: () => ({}),
+  dispose() {},
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+it('leaves aliases cold until the first search and shares the frozen index thereafter', async () => {
+  const sun = solarSystem().star
+  const normalize = vi.spyOn(String.prototype, 'normalize')
+  const catalogue = await decodeCatalogue(Uint8Array.from(bytes).buffer, sun)
+  const star = catalogue.byId('hyg/16496')!
+  expect(catalogue.all).toContain(star)
+  expect(catalogue.cell(0, 0, 0)).toContain(catalogue.byId('sun'))
+  expect(normalize).not.toHaveBeenCalled()
+  const group = catalogue.byName('  Alpha  Centauri ')
+  expect(group.map((s) => s.name)).toEqual(['Toliman', 'Rigil Kentaurus'])
+  expect(Object.isFrozen(group)).toBe(true)
+  normalize.mockClear()
+  expect(catalogue.byName('ALPHA CENTAURI')).toBe(group)
+  expect(normalize).toHaveBeenCalledOnce()
+})
+
+async function open(pool = jobs) {
+  vi.stubGlobal('fetch', async () => new Response(bytes))
+  const random = createRandom(1)
+  const depth = random.fork('sky/depth/1')
+  const fork = vi.spyOn(depth, 'fork')
+  const root = random.fork
+  random.fork = (key) => (key === 'sky/depth/1' ? depth : root(key))
+  const voyage = await createVoyage('sol', 1, random, pool, new AbortController().signal)
+  const ship = insertion(voyage.sol, (await voyage.resolve('sun'))!)
+  const tree = createEphemeris(voyage.sol)
+  tree.sample(arrivalTime)
+  const state = { position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 } }
+  relativeState(tree.frame(ship.frameId), tree.frame('sun').parent!, state)
+  const eye = state.position
+  eye.x += ship.position.x
+  eye.y += ship.position.y
+  eye.z += ship.position.z
+  return { voyage, eye, fork }
+}
+
+// SHA-256 over the complete ordered, projected records at 725f63f7.
+const opening = '34ae5336d8efb1ed6ef14f3ba1a18ca66dc5da4397847178096c2a9b4c957099'
+const digest = (field: unknown) => createHash('sha256').update(JSON.stringify(field)).digest('hex')
+
+it('preserves the exact flight sample at Sol and across signed block and catalogue boundaries', async () => {
+  const { voyage, eye, fork } = await open()
+  const sample = (point: Vec3) => voyage.sample(point, 'sun')
+  try {
+    const first = await sample(eye)
+    expect(digest(first)).toBe(opening)
+    expect(voyage.stats()).toMatchObject({
+      submitted: 1404,
+      depthCells: 1611,
+      selected: 7152,
+      pending: 0,
+    })
+    expect(fork.mock.calls.length).toBeLessThan(4941)
+    expect(await sample(eye)).toBe(first)
+    const edge = await sample({ x: -9.5 * sideMetres, y: sideMetres / 2, z: -sideMetres / 2 })
+    expect(digest(edge)).toBe('803a5e3804ea6512b476727dc27d86cd15c1dff258013ee06af81e14d484be94')
+    await sample({ x: 32767.25 * sideMetres, y: -32768 * sideMetres, z: 0 })
+    expect(voyage.stats().depthCells).toBe(896)
+    expect(digest(await sample(eye))).toBe(opening)
+  } finally {
+    voyage.dispose()
+  }
+})
+
+function barrier() {
+  let resolve!: () => void
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+it('withdraws four stalled sky reads and ignores late replies through retry and teardown', async () => {
+  const waiting = barrier()
+  const late = barrier()
+  const signals: AbortSignal[] = []
+  const { voyage, eye } = await open({
+    ...jobs,
+    async submit(job, signal) {
+      if (signals.length < 4) {
+        signals.push(signal!)
+        if (signals.length === 4) waiting.resolve()
+        await late.promise
+      }
+      return starsJob(job)
+    },
+  })
+  const controller = new AbortController()
+  try {
+    const pending = voyage.sample(eye, 'sun', controller.signal)
+    await waiting.promise
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    expect(signals.every((s) => s.aborted)).toBe(true)
+    expect(voyage.stats()).toMatchObject({ pending: 0, abandoned: 4, depthCells: 0, selected: 0 })
+    const first = await voyage.sample(eye, 'sun')
+    expect(digest(first)).toBe(opening)
+    late.resolve()
+    expect(await voyage.sample(eye, 'sun')).toBe(first)
+  } finally {
+    late.resolve()
+    voyage.dispose()
+  }
+  expect(voyage.stats()).toMatchObject({ disposed: true, depthCells: 0, cached: 0, pending: 0 })
+})

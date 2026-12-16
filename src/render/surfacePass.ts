@@ -37,6 +37,7 @@ export interface SurfacePass {
   readonly terrainBudget: typeof terrainBudget
   readonly detailBytes: number
   readonly ground: Surface
+  readonly measureCover?: boolean
   readonly incumbent?: () =>
     | {
         geometryBytes: number
@@ -131,7 +132,16 @@ export function createSurfacePass(
         refusals++
         return false
       }
-      view = input.createTerrainView(body, seed, pool, random.fork(body.id), visual, gpu, queue)
+      view = input.createTerrainView(
+        body,
+        seed,
+        pool,
+        random.fork(body.id),
+        visual,
+        gpu,
+        queue,
+        input.measureCover,
+      )
       scene.add(view.root)
       globe = visual.root
       visits++
@@ -191,6 +201,8 @@ export function createSurfacePass(
       surfaceCurrent: s?.current ?? false,
       surfaceActive: s?.active ?? 0,
       surfaceDrawn: s?.drawn ?? 0,
+      surfacePainted: submitted ? (s?.painted ?? 0) : 0,
+      surfaceLevel: submitted ? (s?.level ?? -1) : -1,
       surfaceStaged: s?.staged ?? 0,
       surfacePending: s?.pending ?? 0,
       surfaceLimited: s?.limited ?? false,

@@ -1,4 +1,4 @@
-"""Offline rehearsal on Boat. Needs the pinned M7 source objects, never a token."""
+"""Offline rehearsal on Boat. Recheck the sealed M7 sources without a token."""
 import importlib.util
 import io
 import json
@@ -73,7 +73,11 @@ class Rehearsal(unittest.TestCase):
                        previousTotal="0.012", revision=rev, archive=sha)
             p.bill(self.account, job)
             self.jobs.append(job)
-        self.data = b.sources()
+        # The release is a single commit above M6. Read its own Git objects
+        # even in a shallow clone, keeping both file and tar digests pinned.
+        # Restore the historical job ID for all subsequent ledger checks.
+        with patch.object(b, "REV", "HEAD"):
+            self.data = b.sources()
         b.history(self.jobs, b.digest(self.data))
 
     def start(self, work):

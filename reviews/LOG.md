@@ -361,6 +361,200 @@ identities, tracked text, legend, both stills and the hosted match of all
 history matter before any public transition. A scrolled status line
 can clip below the header. No hardware timing claim.
 
-[M6-R4-2](requests/M6-R4-2.md) independently checks both views and
-the same candidate. The coordination log holds the completed record
-and all subsequent decisions.
+[M6-R4-2](requests/M6-R4-2.md), independent Opus 5.5 High, APPROVE for
+gameplay, visuals and main at the same commit. Both palettes matched
+the supplied images. On bx_9a544dke build and all nine planner and
+transfer checks passed. All 39 hosted files matched. Checked both
+identities and confirmed bundle equivalence after accounting for the
+build ID. No new objection. Both reviewers require the six checks
+and both hosted journeys to pass before fast-forwarding.
+
+## December 16 · M7 release review
+
+Seven independent Claude Opus 5.5 High reviewers approved
+`1a9cccca02c969981b4e6d7525d6a39817026805` over M6.
+The [coordination branch](https://github.com/BrendanH18/thegreatunknown/blob/feat/ops/working-flight/reviews/LOG.md)
+also records the gate receipts and rollout.
+
+[M7-R1-3](requests/M7-R1-3.md) · Claude Opus 5.5 High · Black hole lensing, disc physics and stellar views
+
+APPROVE. Both local tours and 43 tests passed, 4 owner cases passed
+with 2 skips. Independent tracer found 0.114% false bright and 0.004%
+false dark pixels. Three baked files reproduced byte for byte. A
+nearly edge-on Jupiter ring flickers as 11–16 dots and the disc
+caption should disclose enhanced colour. Some cloud shear looks
+stylised. Reviewer briefly stored and deleted Pi scratch scripts and
+used installed ESLint without sfw. No package fetched.
+
+[M7-R1-1](requests/M7-R1-1.md) · Claude Opus 5.5 High · Whole-game architecture, safety and readiness for main
+
+APPROVE architecture and main on 1a9cccca with lead's exact 342/342
+gate. His 43.3 min run passed 331 with 11 Chromium and Chrome timeouts
+on bx_hd6389gq, all seven paths green in both when isolated. The
+comparable M6 paths were also slow. All static gates, 1,642 tests,
+asset identity, 24 retirements, four complete tours, keyboard, pause
+and recovery passed. Timing and CI margin, cockpit contrast and
+Observatory pacing remain follow-ups. Used unwrapped installed Vite on
+the M6 comparison only. Logs at ~/m7logs with first-results and
+e2e.log. Native and sound assessment open. Signed 21:14 UTC.
+
+[M7-R1-2](requests/M7-R1-2.md) · Claude Opus 5.5 High · Hosted gameplay, visual direction and accessibility
+
+APPROVE for play, visuals and main. Both hosted tours and post-return
+burns passed. At six sizes all eight views kept controls clear. Unit
+1642 passed, two skipped. Deck and pilot passed, owner four passed
+with two skips. Desktop pinch zoomed the page, a pixel pattern was
+visible at the ringed terminator, bright alloy weakened a few HUD
+readings and H failed under Caps Lock. Suggested clearer pulsar
+wording. Deleted brief Pi helper scripts. Software only.
+
+[M7-R1-4](requests/M7-R1-4.md) · Claude Opus 5.5 High · Orbit, ground, spacecraft and the three GPU assets
+
+APPROVE. Both full M4 flights, four WebGPU sunset times, forged
+fallback, 1,642 unit checks with two skips and exact reproduction of
+all three bakes passed. Unthrottled Low lost the optional craft finish
+in 3/6 visits after an upload denial and 8/8 paced openings missed the
+frame cap at 1,098,512 bytes. Investigate both before M8. Warm limb
+transition and cockpit contrast are visible. Used installed Vitest
+without sfw.
+
+[M7-R1-5](requests/M7-R1-5.md) · Claude Opus 5.5 High · Seeded worlds, nebula and deterministic sky
+
+APPROVE. 1,642 unit tests passed with two skips, both Observatory
+routes and four owner cases passed with two skips. Sensor records
+reproduced across voyages, ring radius, locking, 34.1 K rogue view and
+visible light checked. Disclose illustrative filaments and smooth the
+ringed terminator. WebGL2 desktop capture stalled twice, also
+reproduced on M6. One local server overlap was discarded and repeated
+alone. The lead took eight original frames for separate visual
+inspection.
+
+[M7-R1-6](requests/M7-R1-6.md) · Claude Opus 5.5 High · Sound, settings, PNG export, controls and lifecycle
+
+APPROVE. 1,642 unit cases passed with two skips, four release suites
+gave 16 passes and two skips. Two graphics paths produced native-size
+clean PNGs. Interruption, sound consent, controls and disposal were
+sound. A very early capture can time out on software graphics, a retry
+succeeded. Heap rose from 14.52 MB to 16.07 MB despite all 12 closed
+decks being collected. Caps Lock H fails. A first probe overlapped a
+stale server, all suites repeated cleanly. The older sound rerun was
+incomplete.
+
+[M7-R1-7](requests/M7-R1-7.md) · Claude Opus 5.5 High · Delivery, release budget, licensing and CI
+
+APPROVE. Full 342-case gate passed first try in 20.0 minutes. All 55
+files and three bakes matched. Both hosted journeys and 14 local
+checks passed. Eight cycles retired graphics and object URLs. The
+older G008 rehearsal needs an off-branch commit, fixed-name files
+re-fetch, the ray table needs a deadline and PROGRESS needs the URL.
+Measure peak memory of the second GPU device on phones. Some cockpit
+labels cross bright struts.
+
+M7 reached main at 21:14 UTC with tag review/M7-R1-1. The lead
+and review 7 each passed all 342 browser tests. Review 1 recorded
+11 timeouts, with every affected case passing on its own. Both
+hosted tours passed and the independently built files matched.
+The promotion did not certify native performance.
+
+## M8 first review · 16 December 2026
+
+The architecture review was still open at assembly. The
+[coordination log](https://github.com/BrendanH18/thegreatunknown/blob/feat/ops/working-flight/reviews/LOG.md)
+records further decisions as they arrive. These signed decision
+summaries cover
+f6f7ebf84336da31104d1f6eace2ebc7b92e814c
+over 1a9cccca02c969981b4e6d7525d6a39817026805. One request for changes prevents promotion.
+The [corrective handoff](../tasks/ops/m8-release/HANDOFF.md) records the
+updated checks. All ten hardware requirements remain open.
+
+[M8-R1-2](requests/M8-R1-2.md) · Claude Opus 5.5 High · Gameplay, accessibility and visual release
+
+APPROVE gameplay, visuals and integration subject to the six lead
+gates and exact hosted tours. No final hardware acceptance. All 1706
+units with two skips, setup and static checks, 11 mixed input cases
+(one skip), 12 planner, 2 telescope, phone manual and tour, 2 contrast
+and 2 compact HUD checks passed. Peak was 14.704% at 480×320. Five
+profiles passed blur, repeat telescope, draft and layout checks. Soft
+lunar surface and ring-like craters, blocky Slow ship and dark shadow,
+busy short view, long T+ decimals and loss of unsaved burns on reload.
+Software heap and terrain failures remain on record. Two draft probe
+mistakes corrected. Partial host comparison. Logs on bx_9a544dke in
+~/m8r1-2-out. Signed Claude Opus 5.5 High at 22:04 UTC.
+
+[M8-R1-3](requests/M8-R1-3.md) · Claude Opus 5.5 High · Timing, workload and score integrity
+
+REQUEST_CHANGES for main. No device acceptance. The 405-frame WebGL2
+route had 33 LOD changes. Frame 66 after the near material replacement
+blocked 7824 ms at L6, outside the three-frame windows. Inserting 60,
+400 or 950 ms there gave false passes even in the release reader.
+Include every measured interval, submission and observed long task.
+Update the protocol and add a regression. All 1706 units passed with
+two skips. Build, format, lint, notices, desktop and touch labs,
+hosted tours and delayed WebGPU and WebGL2 observations passed.
+Missing timings, mismatched reports and interruptions were rejected.
+Check for coarse heap minima and inspect the worst intervals on
+high-refresh displays. Software heap failures remain open. Logs on
+bx_98xztec5 in ~/m8r1-3-out. Signed Claude Opus 5.5 High at 22:02 UTC.
+
+[M8-R1-4](requests/M8-R1-4.md) · Claude Opus 5.5 High · Terrain, rendering, sky and memory
+
+APPROVE integration. Final M8 acceptance open. After the interruption
+a fresh reviewer checked the first logs including the initial PATH
+failure and the 1,706 passes, two skips. 406 valid lunar frames
+reached level 18, 10 m, complete draw coverage with zero retirement
+counts. Earth Return held 120 ticks and climbed to 5.005 m after
+sunset. Approximately 269,000 flight steps and 96 sky plans agreed
+with M7. Both hosted tours passed and all 58 files matched. Software
+timing missed at 32/33 crossings including 4.17 s at frame 27 and also
+stalled 6.52 s at frame 67 away from a crossing. Unscored memory
+snapshots show substantial compiled code growth, no identified
+game-object leak and about 170 KB unexplained in the second interval.
+Watch the 15 s ray deadline on slow links, soft near ground and
+shadow. No full e2e or native pass. Logs on bx_mpxzr7yd in
+~/m8r1-4-out and ~/m8r1-4b-out. Signed Claude Opus 5.5 High at 22:16
+UTC.
+
+[M8-R1-5](requests/M8-R1-5.md) · Claude Opus 5.5 High · Reports, browser self-test and privacy
+
+APPROVE for main only. All ten native checks open. Types, lint,
+format, build, notices, 1706 units and two skips, 55 browser fixtures,
+two lab flights, two hosted tours and 58 file comparisons passed. No
+automatic uploads, storage or off-origin requests. Re-imported 1200
+simulated sessions and refused 13 invalid inputs. Software WebKit
+stalls on manual first use of standalone flight audio (about 1.85 s),
+timing out the lab. Disabling audio completed the checklist. Keep it
+silent. Interrupted reports stay unresolved even alongside good
+passes. Watch exact 60 Hz classification and duplicate packet imports.
+Software heap and terrain misses stand. Logs on bx_pdh3zfwq in
+~/m8r1-5-logs. Signed Claude Opus 5.5 High, 21:57 UTC.
+
+[M8-R1-6](requests/M8-R1-6.md) · Claude Opus 5.5 High · Flight safety, controls, audio and endurance
+
+APPROVE integration subject to lead gates. Withhold native acceptance.
+1,706 unit tests, 2 skips, 11 controls, one skip and 3 sound checks.
+58 hosted files match. Held thrust, rapid Escape, touch cancel and
+silent pause worked. Five flight routes matched M7 over 54,000 steps.
+A 1,200-sample diagnostic following three visits and 90 s of warm-up
+failed its first ten minutes (+4.57%, +0.642%/min). The next ten
+(-0.40%, -0.102%/min) cannot substitute. In separate unscored forced
+snapshots from visits 3 to 13, compiled code increased 1,407,216 bytes
+and other non-native heap rose 27,620 bytes. 43 of 44 contexts
+retired. Check iPhone sound manually and keep the warm-up risk
+explicit. Two unfocused mouse probes invalid. Software only. Logs on
+bx_dj3pbwp5 in ~/m8r1-6-out. Signed Claude Opus 5.5 High at 22:13 UTC.
+
+[M8-R1-7](requests/M8-R1-7.md) · Claude Opus 5.5 High · Delivery, CI, licensing and regression
+
+APPROVE for main. Withhold final native acceptance. All six gates
+passed including 345 browser cases without retries in 15.3 min and
+1,706 units with two skips. Confirmed 58 hosted files, both tours, 22
+Firefox and Edge lab cases and all five cold wire totals
+independently, at most 3,474,754 B and 3.14 s. HTTPS, notices, bakes
+and sealed software controls passed. The lab sent only GET requests
+with no storage. Missing OUT stopped the first revisit test, the
+corrected invocation passed. New CI browser installation still needs a
+real runner. Add selected regression coverage. Busy but legible short
+cockpit and soft ground. Software heap growth unresolved. All ten
+device results open. Reviewer used a temporary text log in Pi shared
+memory and removed it. Evidence in ~/m8r1-7-logs on bx_v9qxbafs.
+Signed 21:55 UTC.

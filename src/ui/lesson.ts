@@ -149,7 +149,7 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
     reason.textContent = hint?.reason ?? invitation
     if (name === 'consent') {
       reason.textContent =
-        'Arming resumes flight. This burn uses fuel and changes your orbit. Return to decline.'
+        'Arming resumes flight. This burn uses fuel and changes your orbit. The guided Moon course needs a fresh flight. Return to decline.'
     } else if (name === 'done') {
       title.textContent = 'Practice changed your orbit'
       reason.textContent =

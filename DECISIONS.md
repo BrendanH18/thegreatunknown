@@ -246,3 +246,109 @@ with the public noreply identity. Compare file content, check both new
 identities and the tagger, and review the exact object before release.
 Historical addresses must be addressed separately before the owner
 makes any repository public. The repository remains private.
+
+## December 16 · Separating device evidence from flight saves
+
+Keep the opt-in test on the release origin. Each pass owns one new
+Sandbox flight and cannot access the pilot's save archive. Retire workers,
+input and graphics on interruption. Measure calibration before the scene
+starts. Align manual activation with the display callback after setup.
+Keep every measured frame, including dropped or duplicate intervals.
+
+Count decoder traffic by request start in the document clock. An 8192
+promotion that starts before the reveal counts in full. CI also compares
+the measured response lengths and actual bytes written on a fresh
+HTTP/1.1 connection. Separate observations on software from physical
+device evidence. Never assign a passing value to a missing GPU counter,
+unconfirmed network, interrupted route or unsupported device.
+
+A ring in the current model is an infinitesimally thin sheet. When the
+viewer lies in the sheet it projects no area. Skip just that degenerate
+draw so the rolled equator does not produce flickering dots. Keep its
+shadow and restore the draw when seen from either side. The black hole
+caption now identifies the enhanced spectral colour.
+
+### December 16 · Revisiting the sky and caring for the ship
+
+Revalidate the catalogue, ray table and colour data on every use.
+Strong validators distinguish the transmitted encodings. Unchanged
+bytes may be reused after confirmation. Updates at the same path must
+still take effect. The device lab needs a fresh navigation for startup,
+so a revalidated transfer cannot certify a cold load.
+
+Defer ship material adoption when the Low upload budget is full.
+The admission trial sees a separate candidate. A denial cannot dirty
+the live primer. Reuse matching projected panel corners and count the
+index. The same plates, normals and UVs fit without raising the cap.
+
+Keep the reported ten-minute failures. Stable renderer objects and
+a separate diagnostic showing compiled code growth do not turn a
+failed heap series into a pass. The diagnostic changes collection
+timing, so it cannot offset even one byte of the scored series.
+
+## 16 December · M8 verification on slow software renderers
+
+Keep the ordinary unit gate deterministic by allowing 15 s for the
+single 36,900-tick test. Preserve its full simulation and assertions.
+Record the optional Mesa path with the actual Chrome browser, require
+the llvmpipe identity and keep the normal SwiftShader path available.
+Both remain descriptive. Allow the eight-draw CPU rehearsal 30 seconds.
+A hardware run still needs 60 optical draws in ten seconds. Allow the
+idle sensor up to five seconds to supply four readings within the same
+175-second overall deadline. The flight and report thresholds stand.
+
+## December 16 · Measure terrain stalls outside level changes
+
+M8-R1-3 retained the real production crossing positions and showed
+that a 60, 400 or 950 ms interval between them could be labelled a
+pass. Uploads can occur several frames before a cover change. Include
+every measured submission, the interval to the first drain callback
+and all overlapping long tasks. Keep the more detailed crossing records,
+the 50 ms threshold and the same flight. A report from another build
+cannot certify these checks.
+
+## December 16 · Silent device flights
+
+Only an explicit sound choice in ordinary flight grants consent.
+Do not open a sound device on the first key or tap in an isolated
+test. The WebKit review measured a delay longer than the interval
+limit even in an empty audio graph. Keep the original timeout and
+observe real audio construction in the manual route test.
+
+## December 16 · Release browser checks in CI
+
+Use the existing guarded installation for Chromium, Chrome, WebKit,
+Firefox and Edge together. Only a verified mirror index mismatch
+before installation can repeat the command. A firewall error stops
+the job. Assert the full command on the first attempt and on retry.
+After the cold profiles, verify a cached Observatory return and the
+lab's rejection of a warm start. Exercise mixed input, cancellation
+and the first burn editor in Chromium and WebKit. Retain the original
+ordinary-flight suite, independent device coverage and native evidence
+requirements. The long software and physical-device runs stay separate.
+
+## December 16 · Constant heap reports
+
+Ten identical minute minima cannot distinguish a stable live heap
+from a rounded or frozen counter. Keep the numbers and slope visible
+and the verdict unknown. A varying zero-slope series can still pass.
+Do not change either growth limit or remove any failed measurements.
+Inspect individual timing gaps alongside high-refresh averages.
+
+### December 16 · Heap resolution in ordinary flight
+
+Keep the independent ordinary-flight arithmetic and its two unchanged
+limits. Require a second check that the ten observed minute minima
+are not all identical. The lab and the control must both leave an
+unresolved counter open. No change to driving, sampling, the V8
+configuration or earlier results.
+
+### December 16 · Observatory cache proof
+
+The local HTTPS cache journey reached Nebula with a catalogue 304
+and no page errors. Reading the image on a software renderer exceeded
+Playwright's 30-second screenshot timeout at `3821e522`.
+Keep all four native-sized captures and record their durations. Allow
+up to two minutes for each readback after the ready check. Retain the
+60-second target deadline, the exact file and HTTP checks, the actual
+controls and the unverified cold-load verdict for a warm session.

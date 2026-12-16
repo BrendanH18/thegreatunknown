@@ -1,0 +1,15 @@
+# M8 · Keep short flight controls legible and within the HUD limit
+
+- **Branch** `feat/w7/m8-release` from `725f63f7c3dafdaba8b2f49cf81f1b0409d6786c` on feat/ops/m7-release. This is the real integrated Observatory with all three GPU outputs. The lead brings further M7 fixes into the release.
+- **Worktree** W7's own T3 checkout on pi5.
+- **Run on** bx_9z8rkn32 only. Confirm the finite lease. Every build, experiment, browser, test, profiling and other compute runs there, never on the Pi or the Mac. Run `sfw` in the VM for package operations, including `sfw pnpm install --frozen-lockfile` and `sfw pnpm exec`. Stop and report any firewall failure. No package changes.
+- **Owns** src/ui/{hud.css,flightSpace.css,glass.ts,lesson.ts,orbit.css}, tests/m6-readout/, tests/m6-destinations/, tests/m8-hud/. Include tasks/w7/m8-release/HANDOFF.md. No edits to other worktrees, shared docs, other owners' paths or host services. Agree additional scope with the lead in advance.
+- **Interfaces** Read the M8 section of INTERFACES.md on the coordination branch and the candidate plan, device protocol, art direction and contracts.
+
+Close the observed short-landscape misses without changing authoritative state or weakening the accessible readout. M6-R1-6 saw 16.64% HUD coverage scanning at 480×320 and M6-R2-2 saw 15.13% at 568×320 with a full invitation. Check these, 390×844 and one desktop. Meet the 15% opening budget through the brief scan while keeping 44 px targets, contrast, long aliases and full feedback. Let a player know before committing a lesson burn that the guided Moon course requires a fresh flight. Keep digits exact and orbit controls clear. Fix the slow desktop cancellation test race via a real in-page action/observation and the optional destination screenshot timeout without changing game clocks or weakening the checks. Cover ordinary entry, sound, powered flight, pause/credits and both palettes. Share the controls with W9. No broad layout matrix.
+
+## Done
+
+Deliver a first usable integration revision promptly on your private branch. Provide measured, reproducible release evidence on pushed code, focused tests and regressions, strict types, scoped lint and formatting, a production build and original screenshots for visual work. Keep the first failure and its diagnostics. State where your logs and originals remain, including exact tested revisions, commands, durations, known issues and untested or unmeasurable cases. Keep the exercise proportional. No exhaustive private matrices. Never reduce the workload, invent pass values or take a software renderer as native evidence.
+
+Keep all originals on the assigned Boat unless the lead authorizes a single serial transfer after a quiet Pi minute. No one except the lead operates a GPU, paid service or hosting. No other agents. Stop this one assigned VM with `boat stop bx_9z8rkn32 --exact` when you finish, verify the completed snapshot and stopped state, and report the final revision, clean worktree and idle state. If the lease needs extension alert the lead early.

@@ -9,6 +9,9 @@ export function permitted(method: string, address: string, origin: string) {
     url.pathname + url.search === '/?selftest' ||
     (!url.search &&
       (url.pathname === '/horizon.svg' ||
+        url.pathname === '/catalogue/hyg-4.4.bin' ||
+        url.pathname === '/earth-detail.bin' ||
+        url.pathname === '/craft.bin' ||
         /^\/(assets\/[\w-]+\.(js|css)|worlds\/earth\/[\w.-]+)$/.test(url.pathname)))
   )
 }
@@ -19,7 +22,7 @@ export function nativeReport(
   json: string,
   expected: { sha: string; browser: string; version: string; backend: string | null },
 ) {
-  const data = importReport(json, { sha: expected.sha, scenarioVersion: 1 })
+  const data = importReport(json, { sha: expected.sha, scenarioVersion: 2 })
   assert.equal(data.scenario, 'native')
   assert.deepEqual(data.owner, {
     device: 'boat',
@@ -47,8 +50,7 @@ export function nativeReport(
   assert.equal(r.height, size.height)
   assert.equal(r.backend, expected.backend)
   assert.ok(r.simulationP95 >= 0 && r.submissionP95 >= 0 && r.longestMs >= r.intervalP95)
-  assert.equal(r.gpuP95, -1)
-  assert.equal(r.gpuSamples, 0)
+  assert.ok(r.gpuP95 === -1 || (r.gpuP95 >= 0 && r.gpuSamples * 100 >= r.frames * 95))
   assert.ok('descriptive' in verdict && verdict.descriptive && !('workload' in verdict))
   return data
 }

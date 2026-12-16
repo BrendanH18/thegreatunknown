@@ -83,6 +83,23 @@ function check(system: StarSystem, b: Body) {
 for (const id of ['jupiter', 'saturn', 'uranus', 'neptune'])
   it(id + ' preserves pose, flux, reversibility, LOD and ownership', () => check(sol, gas(id)))
 
+it('culls only the edge-on sheet and restores it on either side of the ring plane', () => {
+  const body = gas('jupiter')
+  const model = giant(body, false)
+  const [globe, ring] = model.root.children
+  const camera = new Vector3(1000 * body.radius, 0, 0)
+  try {
+    for (const z of [0, body.radius, 0, -body.radius, 0]) {
+      camera.z = z
+      model.update(camera, axis, 0, 540)
+      expect(globe!.visible).toBe(true)
+      expect(ring!.visible).toBe(z !== 0)
+    }
+  } finally {
+    model.dispose()
+  }
+})
+
 it('keeps the retrograde pole convention and adds only the relative drift', () => {
   const b = gas('uranus'),
     p = circulation(b)

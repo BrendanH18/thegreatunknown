@@ -211,10 +211,29 @@ burn calls for a new trajectory. The diagram unfolds orbital planes and
 shows distances from each primary. At high warp the game may use a
 two-body approximation. Surface contact ends this flight.
 
+## Check this device
+
+To try a flight without touching your saved games, open `/?selftest`
+on the same site. Choose your actual device and browser, keep the tab
+in front and use **Manual flight**. Steering, scanning, the cockpit
+and the map work here. Start a normal game to travel or keep a discovery.
+
+The optional measurements use the real flight scene. High and Terrain
+use a 2560 × 1440 drawing buffer. The terrain test moves the camera
+toward the Moon and back. It doesn't land your ship. If a browser
+can't measure a stage, the report says so. You can stop at any point,
+including if your device feels hot.
+
+Results stay in the tab until you choose **Download JSON** or
+**Download packet**. There is no automatic upload. To compare runs,
+open **Check or combine saved reports** on the same build. See the
+[device checklist](tasks/w10/MEASUREMENTS.md) for the full procedure.
+
+## Project information
+
 See [build status](PROGRESS.md), [credits](CREDITS.md) and the
 [engineering plan](PLAN.md). The [Boat guide](ops/BOAT.md) covers the
-isolated development environment. For optional device measurements open
-`?selftest` on the hosted site. Exporting saves results locally.
+isolated development environment.
 
 ## License
 

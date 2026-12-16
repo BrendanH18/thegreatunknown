@@ -57,6 +57,13 @@ function difference(from: Frame, to: Frame, ancestor: Frame, field: keyof State,
   out.z = z + cz
 }
 
+// Tidal acceleration needs only the displacement. Use the same compensated
+// path and ancestry checks without evaluating or storing relative velocity.
+export function relativePosition(from: Frame, to: Frame, out: Vec3): void {
+  const ancestor = commonAncestor(from, to, depth(from) - depth(to))
+  difference(from, to, ancestor, 'position', out)
+}
+
 export function relativeState(from: Frame, to: Frame, out: State): void {
   const ancestor = commonAncestor(from, to, depth(from) - depth(to))
   difference(from, to, ancestor, 'position', out.position)

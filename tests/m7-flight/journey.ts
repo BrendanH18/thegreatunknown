@@ -7,8 +7,8 @@ import { evidence } from './receipt'
 
 const ready = { timeout: 60000 }
 const captions: Record<Key, RegExp> = {
-  hole: /Doppler/i,
-  nebula: /Hα and Hβ in enhanced colour/i,
+  hole: /Doppler beaming.*enhanced colour/i,
+  nebula: /modelled filaments.*Hα and Hβ in enhanced colour/i,
   pulsar: /arrival refused/i,
   ocean: /ice|melt/i,
   ring: /Roche/i,
