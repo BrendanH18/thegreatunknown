@@ -1,12 +1,33 @@
 # W6 · M4 Earth landing and departure
 
+## Release repair · diagonal support
+
+Source `940479f62ff9c0d0b122ac1ca52d2bb0bccee496` on `19f6b24f7d34764bbf937c6e922ea76c951e87f2`.
+
+The old three-force rule timed out on stable diagonal stands. The existing contact pass now publishes separate masks for positive force events and pad proximity to the mesh. Opposite loaded corners qualify only when both and at least one other pad are within 1 mm. This applies at the offer and throughout the rolling support test. The two-second weight, motion, drift and hull checks, solver, signed distances and charges are unchanged.
+
+All seven live runs held, accepted explicit Depart, paid 88 launch ticks and passed the 5 m handoff and first airborne burn. Coasts at 840 and 1080 loaded mask 9. Coasts at 1098 and 1800 loaded mask 6. These four had all pads nearby and held after 120 idle ticks. The tick 700 run with +1 roll on ticks 20–24 and eight-tick guide slices also held after 120. Quiet +1 and spent +60 held after 120 and 121 respectively. One pad, adjacent pairs, isolated diagonals, excess drift and unsafe motion still refused.
+
+Boat `bx_mxp8n42m` kept `/home/user/tgu/artifacts/w6/m4-stand/{install,940479f6}.log`. The four focused files passed 29 tests in 68.98 s. Formatting, ESLint and strict types passed. The scoped config extends tsconfig.node.json with node and vite/client types, the test files and contact.ts. No browser or full-suite rerun. Tick 1813 was reported separately and was outside these focused reproductions.
+
+```sh
+sfw pnpm install --frozen-lockfile
+sfw pnpm exec vitest run tests/m4-landing src/ship/departure.test.ts src/ship/descent.test.ts --reporter=verbose
+files=$(git diff --name-only 19f6b24f HEAD -- '*.ts')
+sfw pnpm exec prettier --check $files
+sfw pnpm exec eslint $files
+sfw pnpm exec tsc -p artifacts/m4-stand-types.json
+```
+
+## Original release work
+
 Source `2bf701ffddf2a5b6e76245fa5254d5b8c8318539` on `82554ad19375bf977a9ef3e90d730f6e84acf800`.
 
 - Earth waits for two seconds of slow, unpowered support. Mean upward impulse must match weight within 10%, with three or more loaded pads at least half the time and at the offer. Unstable landings time out after ten seconds. The signed gap, actual fuel, contact impulses and lunar rules are preserved.
 - The clock holds at the offer until explicit Depart. A first reaction is accepted only on the opening solve with seven subsequent unloaded solves, positive clearance and rise. Later contact, lost authority, unsafe speed, hull strikes and missing debits still block departure.
 - Use `reserve(session)` with `createRelease(prepareAir)`. Transfer the exact away picture once. The optional airborne hold goes through the existing commitment check.
 
-## Verification
+### Original verification
 
 Boat `bx_mxp8n42m` retained `/home/user/tgu/artifacts/w6/m4-release/{install,initial,early-types,0fd95710,2bf701ff,scoped}.log`. The frozen install reused all 141 packages. No new sources. The first command timed out during typecheck. The completed checks on the detached source used the following commands.
 
