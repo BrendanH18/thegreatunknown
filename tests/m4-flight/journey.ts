@@ -81,7 +81,6 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
   await expect(mass).toHaveText(fuel)
   await prepare()
   await select('Transfer')
-  await expect(page.locator('#space')).toHaveCount(0)
 
   async function arrive(stage: string, next: string) {
     await page.waitForFunction(
@@ -103,6 +102,8 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
   }
 
   await arrive('ready', 'begin')
+  await expect(page.locator('#space')).toHaveCount(0)
+  if (touch) expect(await page.evaluate(() => window.readReturn().mapWidth)).toBe(4096)
   await expect(command('abort')).toBeEnabled()
   await expect(command('speed')).toHaveAttribute('aria-pressed', 'true')
   // Native callback intervals include browser scheduling and screenshots.

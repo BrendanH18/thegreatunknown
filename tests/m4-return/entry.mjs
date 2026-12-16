@@ -153,16 +153,21 @@ try {
             return route.abort()
           })
           await press('Transfer')
-          await expect(canvas).toHaveCount(0)
           await expect(page.locator('main')).toHaveAttribute('data-stage', 'ready', {
             timeout: 60000,
           })
+          await expect(canvas).toHaveCount(0)
           const opening = await page.evaluate(() => window.readReturn().active.picture)
           expect(opening.fuel).toBeLessThan(18000)
           expect(fuel).toContain(String(Math.round(opening.fuel)))
           expect(count).toBe(4)
           expect(late).toEqual([])
           await shot('entry')
+          await page.locator('button[data-command="abort"]').click()
+          await expect(page.locator('main')).toHaveAttribute('data-stage', 'closed')
+          const ledger = await page.evaluate(() => window.readReturn().requests)
+          expect(ledger).toEqual([{ action: 'abort', tick: opening.tick, time: opening.time }])
+          await expect(button('Restart')).toBeEnabled()
         }
         expect(errors).toEqual([])
       } catch (error) {

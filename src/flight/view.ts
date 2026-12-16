@@ -183,7 +183,7 @@ export async function openView(
         : gpu.backend === 'webgl2'
           ? textureLimit(canvas)
           : undefined
-    const mapWidth = returnMapWidth(verifiedLimit)
+    const mapWidth = returnMapWidth(verifiedLimit, compact)
     const maxTextureSize = verifiedLimit ?? 8192
     const quality = createQuality(settings, compact, maxTextureSize)
     if ((route === 'high' || route === 'heap') && quality.active() !== settings.preset)

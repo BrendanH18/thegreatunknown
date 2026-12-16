@@ -9,6 +9,8 @@ test('only certified Earth map tiers are eligible for transfer', () => {
   expect(returnMapWidth(8191)).toBe(4096)
   expect(returnMapWidth(8192)).toBe(8192)
   expect(returnMapWidth(16384)).toBe(8192)
+  expect(returnMapWidth(16384, true)).toBe(4096)
+  expect(returnMapWidth(4095, true)).toBeUndefined()
 })
 
 test('return reservations follow the paired day and lights chains', () => {
