@@ -1,5 +1,5 @@
 import { returnPixels } from '../return-view/pace'
-import { earthLoanCost } from '../../../src/render/uploads/earthLoansBudget'
+import { earthLoanCost, type Width } from '../../../src/render/uploads/earthLoansBudget'
 import { reservation } from '../../../src/planet/ground/mesh'
 import { maskBytes } from '../../../src/planet/ground/earth'
 import { splitLimit } from '../../../src/planet/ground/lod'
@@ -17,7 +17,7 @@ export function terrainGrant(bytes: number) {
     throw RangeError('Invalid terrain grant')
   return Math.min(bytes, grant - drawReserve)
 }
-export function budget(w: number, h: number) {
+export function budget(w: number, h: number, mapWidth: Width) {
   if (
     !Number.isSafeInteger(w) ||
     !Number.isSafeInteger(h) ||
@@ -27,7 +27,7 @@ export function budget(w: number, h: number) {
     w * h > returnPixels.ultra
   )
     throw RangeError('Invalid return drawing size')
-  const cost = earthLoanCost(8192)
+  const cost = earthLoanCost(mapWidth)
   // HDR and smooth with depth, sky without depth, up to four bytes
   // of backend depth, one canvas colour buffer and 2x2 staging.
   const targets = 40 * w * h + 48

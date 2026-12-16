@@ -36,7 +36,7 @@ function turn(signal) {
   })
 }
 
-// C1102 defaults to 1x for the shared 2K cloud. C2205 High uses 4x.
+// Compact requires 1x for the shared 2K cloud. High uses 4x.
 // Select it at allocation, before GL sets parameters or WebGPU caches a sampler.
 // No change to a prototype or any other renderer.
 async function stream(renderer, loans, loan, signal, observe) {
@@ -48,7 +48,7 @@ async function stream(renderer, loans, loan, signal, observe) {
       map.format === T.RGBAFormat &&
       !map.source.dataReady
     )
-      map.anisotropy = 4
+      map.anisotropy = loan.width === 8192 ? 4 : 1
     return init.call(this, map)
   }
   try {
@@ -111,9 +111,10 @@ export async function returnOptics({
   createDisplay = createApproachRelief,
   readStars,
   loadMaps,
+  mapWidth,
   loadCoast = (request) => fetch('/land.bin', { signal: request }),
 }) {
-  const bytes = budget(width, height)
+  const bytes = budget(width, height, mapWidth)
   if (!['gpu', 'gl'].includes(id)) throw RangeError('Return backend')
   signal.throwIfAborted()
   const life = new AbortController()
@@ -216,16 +217,17 @@ export async function returnOptics({
       mapInput: { take: loadMaps, start: () => new Decode() },
       loadCoast,
     })
-    const loan = loans.prepare(earth, 8192)
+    const loan = loans.prepare(earth, mapWidth)
     await stream(renderer, loans, loan, life.signal, observe)
     check()
     const maps = await loan.input.earth,
       coast = await loan.input.coast,
       tables = await loan.input.tables
-    if (maps.cloud.anisotropy !== 4) throw Error('Missing High cloud sampler')
+    if (maps.cloud.anisotropy !== (mapWidth === 8192 ? 4 : 1))
+      throw Error('Invalid return cloud sampler')
     observe?.('loaded', loans.stats())
     check()
-    pass = createAtmospherePass(earth, 8192, loan.input, life.signal, sky, { cloudDepth: true })
+    pass = createAtmospherePass(earth, mapWidth, loan.input, life.signal, sky, { cloudDepth: true })
     await pass.ready
     check()
     const ground = earthGround(coast.bits.image.data.slice(), 596)

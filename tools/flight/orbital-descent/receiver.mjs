@@ -129,6 +129,7 @@ export function receive(shell, sheet) {
   return {
     quality: ticket.quality,
     scale: ticket.scale,
+    mapWidth: session.mapWidth,
     loadCoast: session.loadCoast,
     readStars: session.readStars,
     loadMaps: session.loadMaps,

@@ -1,4 +1,5 @@
 import type { EarthLayer } from '../../../src/core/contracts'
+import type { Width } from '../../../src/render/uploads/earthLoansBudget'
 import { encodedMap } from '../../../src/core/images/encoded'
 import { coast } from '../return-coast/terrain'
 import { holdCatalogue } from '../../universe/return-catalogue/hold'
@@ -10,9 +11,10 @@ export { createOrbit, eligible, type Live, type Publication } from './owner'
 
 // Resource requests belong to the paused orbit until a successful handoff.
 // Forecasts run the same owner in isolation, with no display or network.
-export function connect(live: Live) {
+export function connect(live: Live, mapWidth: Width) {
+  check(mapWidth === 4096 || mapWidth === 8192, 'Unsupported return maps')
   const stars = holdCatalogue()
-  const layers = ['day-8192', 'lights-8192', 'cloud'] as const
+  const layers = [`day-${mapWidth}`, `lights-${mapWidth}`, 'cloud'] as const
   const maps = new Map<EarthLayer, Uint8Array<ArrayBuffer>>()
   const lifetime = new AbortController()
   function clearMaps() {
@@ -34,6 +36,9 @@ export function connect(live: Live) {
   type Ticket = Parameters<typeof root.claim>[0]
   return Object.freeze({
     ...root,
+    // Only this root can seal and claim its ticket. Keep the width fixed
+    // through preflight and hand the same value to the one-use session.
+    mapWidth,
     async checkAssets(x: Publication, request: AbortSignal, owner: AbortSignal) {
       check(root.current(x), 'Stale return request')
       request.throwIfAborted()
@@ -63,7 +68,7 @@ export function connect(live: Live) {
         root.prepared(ticket) && ticket.publication === x && root.current(x),
         'Expired star offer',
       )
-      check(!lifetime.signal.aborted && maps.size === layers.length, 'Incomplete maps')
+      check(!lifetime.signal.aborted && layers.every((layer) => maps.has(layer)), 'Incomplete maps')
       stars.seal(x, request, owner)
     },
     terrain(x: Publication, attempt: AbortSignal, owner: AbortSignal) {
@@ -75,6 +80,7 @@ export function connect(live: Live) {
       try {
         const session = Object.freeze({
           ...grant,
+          mapWidth,
           loadMaps,
           loadCoast: terrain.claim(x),
           readStars: stars.claim(x),

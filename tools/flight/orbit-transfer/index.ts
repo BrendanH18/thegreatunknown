@@ -5,6 +5,7 @@ import { evaluate, register, type Program } from '../return-forecast/check'
 import './transfer.css'
 import '../orbit-notice/notice.css'
 import type { Session } from '../../../src/core/contracts'
+import type { Width } from '../../../src/render/uploads/earthLoansBudget'
 import { listen, submitted as observe } from '../orbit-hold'
 import * as receiver from '../flying-return'
 import type { Live, Publication } from '../flying-return'
@@ -27,7 +28,7 @@ type Offer = {
   bytes?: Uint8Array
 }
 type Source = { live: Live; signal: AbortSignal; loaded: boolean; slow: number }
-const { connect } = receiver as typeof receiver & { connect?: (live: Live) => Root }
+const { connect } = receiver
 const sources = new WeakMap<HTMLCanvasElement, Source>()
 let controller: ReturnType<typeof install> | undefined
 let release:
@@ -92,6 +93,7 @@ export function submitted(
   frame: Session,
   current: () => boolean,
   seconds: number,
+  mapWidth: Width | undefined,
 ) {
   if (!controller || canvas.id !== 'space') return
   const source = sources.get(canvas)
@@ -111,7 +113,7 @@ export function submitted(
       unlisten()
     }
   }
-  controller.update(stamp, source, frame)
+  controller.update(stamp, source, frame, mapWidth)
 }
 
 export function mount(stop: () => void, signal: AbortSignal) {
@@ -307,11 +309,13 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     pending = undefined
     show('unavailable', reason, 'Fresh orbit')
   }
-  async function prepare(original: Stamp, owner: Source) {
+  async function prepare(original: Stamp, owner: Source, mapWidth: Width | undefined) {
     if (!connect || !owner.live.t.nav.paused || owner.signal.aborted) return failed()
+    if (!mapWidth)
+      return show('unsupported', 'Earth maps need 4096 px textures. Your orbit is paused.', '')
     let attempt: Offer | undefined
     try {
-      const root = connect(owner.live)
+      const root = connect(owner.live, mapWidth)
       const publication = root.hold()
       register(owner.live, publication)
       if (
@@ -477,7 +481,12 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     options,
   )
 
-  function update(stamp: Stamp | undefined, owner: Source | undefined, frame: Session) {
+  function update(
+    stamp: Stamp | undefined,
+    owner: Source | undefined,
+    frame: Session,
+    mapWidth: Width | undefined,
+  ) {
     if (closed || transferring || session) return
     dirty = false
     paused = frame.flight.paused
@@ -528,9 +537,13 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       )
     const action = requested
     requested = undefined
-    if (action === 'prepare' && !pending) void prepare(stamp, owner)
+    if (action === 'prepare' && !pending) void prepare(stamp, owner, mapWidth)
     const offer = pending
-    if (offer && (!same(stamp, offer.original) || owner !== offer.owner)) return clear()
+    if (
+      offer &&
+      (offer.root.mapWidth !== mapWidth || !same(stamp, offer.original) || owner !== offer.owner)
+    )
+      return clear()
     if (!offer?.ticket) return
     if (action === 'claim' && stage === 'prepared') cross(offer, frame.settings)
     else

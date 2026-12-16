@@ -1,4 +1,12 @@
 import type { Scenario, Session, Settings, Stats } from '../core/contracts'
+import type { Width } from '../render/uploads/earthLoansBudget'
+
+// A preset can be lowered for speed or screen size. Only the active
+// renderer's verified texture limit determines which return maps fit.
+export function returnMapWidth(limit: number | undefined): Width | undefined {
+  if (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 4096) return
+  return limit >= 8192 ? 8192 : 4096
+}
 
 const low = [1920, 1080, 1] as const
 const high = [2560, 1440, 1] as const

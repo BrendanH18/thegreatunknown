@@ -14,7 +14,7 @@ import type { Passage } from './journey'
 import { createPlay, type Play } from './play'
 import { previewNotice, requireScene, sceneMark, sceneStats, type SceneLease } from './sceneBudget'
 import { flightSky } from './sky'
-import { createQuality, requiredSize } from './viewQuality'
+import { createQuality, requiredSize, returnMapWidth } from './viewQuality'
 import { createBackdrop, plumePreview } from './warm'
 
 type Route = TestRoute | 'game' | 'standby'
@@ -177,8 +177,14 @@ export async function openView(
     }
     renderer = gpu
     const limit = gpu.stats().maxTextureSize
-    const maxTextureSize =
-      typeof limit === 'number' ? limit : gpu.backend === 'webgl2' ? textureLimit(canvas) : 8192
+    const verifiedLimit =
+      typeof limit === 'number'
+        ? limit
+        : gpu.backend === 'webgl2'
+          ? textureLimit(canvas)
+          : undefined
+    const mapWidth = returnMapWidth(verifiedLimit)
+    const maxTextureSize = verifiedLimit ?? 8192
     const quality = createQuality(settings, compact, maxTextureSize)
     if ((route === 'high' || route === 'heap') && quality.active() !== settings.preset)
       throw new Error('High textures unavailable')
@@ -312,6 +318,7 @@ export async function openView(
             !gpu.stats().temporaryPreview &&
             earthStatus() === 'ready',
           seconds,
+          mapWidth,
         )
     }
     observer.observe(canvas)

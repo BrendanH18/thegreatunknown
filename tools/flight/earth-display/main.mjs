@@ -27,6 +27,7 @@ export function mountReturn() {
   const now = () => performance.now()
   const report = {
     backend,
+    mapWidth: accepted.mapWidth,
     quality: accepted.quality,
     fast: true,
     size,
@@ -319,6 +320,7 @@ export function mountReturn() {
     if (flight.read().picture !== accepted.first) throw Error('Return picture changed')
     audio = returnAudio(root.querySelector('.ri-audio'), signal)
     await returnOptics({
+      mapWidth: accepted.mapWidth,
       loadMaps: accepted.loadMaps,
       readStars: accepted.readStars,
       id: backend,
