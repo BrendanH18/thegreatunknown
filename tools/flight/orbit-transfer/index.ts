@@ -1,7 +1,7 @@
 import { TerrainError } from '../return-coast/terrain'
 import { arrivalTime } from '../../../src/flight/arrival'
 import { watch } from '../return-forecast/prefix'
-import { evaluate, register } from '../return-forecast/check'
+import { evaluate, register, type Program } from '../return-forecast/check'
 import './transfer.css'
 import '../orbit-notice/notice.css'
 import type { Session } from '../../../src/core/contracts'
@@ -9,7 +9,7 @@ import { listen, submitted as observe } from '../orbit-hold'
 import * as receiver from '../flying-return'
 import type { Live, Publication } from '../flying-return'
 
-declare const __FORECAST__: import('../return-forecast/check').Program
+declare const __FORECAST__: Program
 
 type Root = ReturnType<typeof receiver.connect>
 type Ticket = Awaited<ReturnType<Root['prepare']>>

@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { createRandom, defaultSettings } from '../../src/core'
+import { createJobs, createRandom, defaultSettings } from '../../src/core'
 import { createPlay } from '../../src/flight/play'
 import { solarSystem } from '../../src/universe'
 import { capture, epoch } from '../../src/physics/lunar.fixture'
@@ -7,7 +7,15 @@ import { capture, epoch } from '../../src/physics/lunar.fixture'
 // Hold flight at the campaign insertion. Use the actual player, menu,
 // paused forecast and action handling without the renderer or any test hook
 // in the shipped game. The probe enters the W4 burns through the editor.
+const jobs = createJobs((domain) =>
+  domain === 'stars'
+    ? new Worker(new URL('../../src/workers/stars.worker.ts', import.meta.url), { type: 'module' })
+    : new Worker(new URL('../../src/workers/terrain.worker.ts', import.meta.url), {
+        type: 'module',
+      }),
+)
 const play = createPlay({
+  jobs,
   canvas: document.querySelector('canvas')!,
   root: document.querySelector('main')!,
   settings: defaultSettings(),
@@ -28,5 +36,8 @@ function draw() {
   requestAnimationFrame(draw)
 }
 Object.assign(window, { review: { capture, epoch, timings, read: play.read } })
-addEventListener('pagehide', () => play.dispose())
+addEventListener('pagehide', () => {
+  play.dispose()
+  jobs.dispose()
+})
 draw()

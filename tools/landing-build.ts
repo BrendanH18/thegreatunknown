@@ -20,7 +20,12 @@ async function bundle(name: 'forecast' | 'contact', entry: string) {
     'output' in part ? part.output : [],
   )
   const file = outputs[0]
-  if (outputs.length !== 1 || file?.type !== 'chunk' || file.imports.length || file.dynamicImports.length)
+  if (
+    outputs.length !== 1 ||
+    file?.type !== 'chunk' ||
+    file.imports.length ||
+    file.dynamicImports.length
+  )
     throw Error('Expected a standalone ' + name + ' program')
   const source = Buffer.from(file.code)
   const sha = createHash('sha256').update(source).digest('hex')

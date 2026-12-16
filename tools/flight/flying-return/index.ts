@@ -24,7 +24,10 @@ export function connect(live: Live) {
       check(root.current(x), 'Changed star request')
     },
     sealStars(ticket: Ticket, x: Publication, request: AbortSignal, owner: AbortSignal) {
-      check(root.prepared(ticket) && ticket.publication === x && root.current(x), 'Expired star offer')
+      check(
+        root.prepared(ticket) && ticket.publication === x && root.current(x),
+        'Expired star offer',
+      )
       stars.seal(x, request, owner)
     },
     terrain(x: Publication, attempt: AbortSignal, owner: AbortSignal) {

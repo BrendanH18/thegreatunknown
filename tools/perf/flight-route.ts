@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test'
 
 export const viewport = { width: 390, height: 650 }
 
-export async function launch(page: Page, browser: string, version: string) {
+export async function configureLab(page: Page, browser: string, version: string) {
   await page.goto('/?selftest')
   const lab = page.locator('.flight-test')
   await expect(lab).toBeVisible({ timeout: 30000 })
@@ -12,10 +12,6 @@ export async function launch(page: Page, browser: string, version: string) {
   await lab.locator('.version').fill(version)
   await lab.locator('.mode').selectOption('native')
   await lab.locator('.attest').check()
-  await lab.locator('form button').click()
-  await lab.locator('.launch').click({ timeout: 15000 })
-  await expect(lab.locator('.toggle')).toBeVisible({ timeout: 30000 })
-  await page.locator('#space').focus()
   return lab
 }
 

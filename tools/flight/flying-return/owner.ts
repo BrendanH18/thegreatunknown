@@ -307,7 +307,13 @@ export function own(live: Live, releaseDisplay?: () => void) {
       claimedSignal = stop
       stop.addEventListener('abort', retire, { once: true })
       check(!stop.aborted && same(guide.sample(), initial), 'Stale opening')
-      return Object.freeze({ source: flight, owner: flight.owner, guide, telemetry, dispose: retire })
+      return Object.freeze({
+        source: flight,
+        owner: flight.owner,
+        guide,
+        telemetry,
+        dispose: retire,
+      })
     } catch (error) {
       retire()
       throw error
