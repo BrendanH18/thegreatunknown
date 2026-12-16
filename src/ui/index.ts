@@ -12,6 +12,7 @@ import type { createOrbit } from './orbit'
 import type { createSystem } from './system'
 import './hud.css'
 import './compact.css'
+import './flightSpace.css'
 
 export { createAtlas } from './atlas'
 export { createFlightMenu } from './flightMenu'
@@ -331,6 +332,7 @@ export function createHud(
     disable(slower, paused || warp <= 1)
     disable(faster, !!burn || paused || warp >= 100000)
     write('.cycleView span', view)
+    hud.classList.toggle('cockpit', view === 'cockpit')
     write('.mission small', message ? 'Flight log' : journal.objective ? 'Objective' : '')
     write('.objective', message || journal.objective)
     const empty = !message && (!!burn || !journal.objective)

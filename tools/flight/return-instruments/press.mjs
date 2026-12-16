@@ -37,6 +37,9 @@ export function bind(root, view, send, signal) {
       if (!b || e.button !== 0) return
       e.preventDefault()
       if (!allowed(b)) return
+      // Removing a revoked command can send pointerup to the canvas without
+      // a lostpointercapture event on this bar. Don't eat the next gesture.
+      if (press && !allowed(press.b)) reset()
       // A second press may interrupt an assist but cannot start another one.
       const interrupt = b.dataset.command === 'abort' || b.dataset.command === 'pause'
       if (press && (!interrupt || press.b.dataset.command === 'abort')) {

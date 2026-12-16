@@ -482,7 +482,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     if (!paused) dismissed = false
     if (!paused || frame.panel !== 'flight' || document.hidden || dismissed) return clear()
     if (stage === 'restart' || stage === 'unavailable') return
-    if (!stamp || !owner || owner.signal.aborted) {
+    if (!stamp || !owner || owner.signal.aborted || owner.loaded) {
       if (explicit)
         return unavailable(
           owner?.loaded
@@ -495,7 +495,6 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     bound = owner
     shown = stamp
     if (
-      owner.loaded ||
       stamp.epoch !== arrivalTime ||
       stamp.tick > limit ||
       stamp.hold !== 'manual' ||

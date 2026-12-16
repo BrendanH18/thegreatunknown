@@ -1,4 +1,4 @@
-import type { Flight, Random, Session } from '../core/contracts'
+import type { Controls, Flight, Random, Session } from '../core/contracts'
 
 // The atmosphere co-rotates with the primary. Ship state is inertial and
 // parent-relative, so subtract omega cross r before computing q in Pa.
@@ -103,7 +103,7 @@ export function createFlightSound(ctx: BaseAudioContext, random: Random, output:
   noise.start()
 
   const stats = { pressurePa: 0, throttle: 0, rcs: 0 }
-  return {
+  const sound = {
     stats,
     mute(now: number) {
       stats.pressurePa = stats.throttle = stats.rcs = 0
@@ -116,18 +116,36 @@ export function createFlightSound(ctx: BaseAudioContext, random: Random, output:
       valve.gain.setValueAtTime(0, now + 0.04)
     },
     update({ flight, view }: Session, now: number) {
-      const inside = view === 'cockpit'
+      sound.drive(
+        flight.controls,
+        pressure(flight),
+        view === 'cockpit',
+        flight.ship.fuel > 0,
+        flight.paused,
+        now,
+      )
+    },
+    // A return picture already carries the solver's air-relative load.
+    // Share the physical voices without manufacturing a live Session.
+    drive(
+      controls: Readonly<Controls>,
+      pressurePa: number,
+      inside: boolean,
+      powered: boolean,
+      paused: boolean,
+      now: number,
+    ) {
       cabin(inside ? 1 : 0, now, 0.006)
-      const { throttle, strafe, lift, surge, yaw, pitch, roll } = flight.controls
+      const { throttle, strafe, lift, surge, yaw, pitch, roll } = controls
       // A003 exposes commands, not individual valve duty cycles.
-      const active = inside && flight.ship.fuel > 0
+      const active = inside && powered
       stats.throttle = active ? unit(throttle) : 0
       const power = Math.sqrt(stats.throttle)
       rumble(57 + power * 19, now, 0.09)
       speed(21 + power * 14, now, 0.15)
       thrust(power, now, power ? 0.042 : 0.085)
       const rcs = active ? unit(Math.hypot(strafe, lift, surge, yaw, pitch, roll)) : 0
-      if (rcs > 0 && !stats.rcs && !flight.paused) {
+      if (rcs > 0 && !stats.rcs && !paused) {
         const gain = valve.gain
         gain.cancelScheduledValues(now)
         gain.setValueAtTime(gain.value, now)
@@ -138,7 +156,7 @@ export function createFlightSound(ctx: BaseAudioContext, random: Random, output:
       stats.rcs = rcs
       if (rcs) pan(unit(0.5 + 0.34 * (strafe - yaw - roll)) * 2 - 1, now, 0.009)
       hiss(Math.sqrt(rcs), now, 0.017)
-      stats.pressurePa = pressure(flight)
+      stats.pressurePa = pressurePa
       const air = Math.sqrt(unit(stats.pressurePa / (stats.pressurePa + 8000)))
       buffeting(165 + air * (inside ? 180 : 800), now, 0.1)
       rush(air * (inside ? 0.63 : 1), now, air ? 0.08 : 0.006)
@@ -152,4 +170,5 @@ export function createFlightSound(ctx: BaseAudioContext, random: Random, output:
       wind.disconnect()
     },
   }
+  return sound
 }

@@ -1,104 +1,179 @@
-import { height, phase, vertical } from '../pilot-release/mission'
+import { phase } from '../pilot-release/mission'
 
-// A temporary instrument strip for the private pilot. Keep the ship and sky
-// in the scene. The optional trace is never a source of decisions.
-const titles = {
-  brake: 'Entry window · brake now',
-  approach: 'Final approach · take guidance',
-  offer: 'Approach stable · decide descent',
-  checkpoint: 'Hover established · lower or climb',
-  gate: '16 m hold · land or climb',
-  loading: 'Holding position · preparing landing',
-  descent: 'Descending to the surface',
-  settling: 'Engines off · checking support',
-  supported: 'Supported · ready for departure',
-  departing: 'Powered departure',
-  choice: 'Clear of pads · choose one second',
-  arming: 'Holding · preparing flight',
-  released: 'Ready · one second of flight',
-  ascent: 'Climbing',
-  coast: 'Coasting',
-  stopped: 'Flight stopped · last accepted position',
-  finished: 'One second complete · holding',
-  ready: 'Earth return',
-  paused: 'Flight paused',
+export const shell = `
+  <main data-stage="opening">
+    <section class="ri-view" aria-label="Earth return view" tabindex="-1"></section>
+    <div class="ri-console">
+      <div class="ri-brief" role="status" aria-atomic="true">
+        <h1>Earth return</h1>
+        <p>Preparing the view from orbit…</p>
+      </div>
+      <div class="ri-audio"></div>
+      <div class="ri-actions">
+        <div class="ri-tools" role="group" aria-label="Flight controls"></div>
+        <div class="ri-deck">
+          <div class="ri-decisions" role="group" aria-label="Pilot decisions"></div>
+          <div class="ri-gauges"></div>
+        </div>
+      </div>
+      <button class="ri-cancel" type="button">Cancel</button>
+      <pre hidden></pre>
+    </div>
+  </main>`
+
+const advice = {
+  ready: ['Earth return', 'Begin a 300 m/s deorbit burn. Guidance stops for your decisions.'],
+  planning: ['Planning the burn', 'Calculating a path into the atmosphere.'],
+  deorbit: ['Leaving orbit', 'Burning against your direction of travel.'],
+  coast: ['1,000× orbital coast', 'Time warp to the edge of the atmosphere.'],
+  entry: ['Entering the atmosphere', 'Stand by for the braking window.'],
+  brake: ['Brake for entry', 'Flight held. Fire the engine to slow down.'],
+  aim: ['Turning retrograde', 'Pointing the engine into the flight path.'],
+  braking: ['Braking', 'Shedding speed under power.'],
+  fall: ['Free fall', 'Stand by for approach guidance.'],
+  approach: ['Arm approach', 'Flight held. Engage guidance for powered descent.'],
+  armed: ['Approach armed', 'Guidance takes over at 8 km.'],
+  tracking: ['Powered approach', 'Guidance is steadying your descent.'],
+  offer: ['Approach stable', 'Descend to 54 m, climb away or wait under power.'],
+  deferred: ['Still descending', 'Choose Descend or Climb before 830 m.'],
+  descending: ['Descending', 'Guidance will hold at 54 m.'],
+  hover: ['Holding under power', 'Stabilising for ten seconds.'],
+  checkpoint: ['Hover established', 'Lower to 16 m or climb away.'],
+  lowering: ['Lowering', 'Approaching the landing point.'],
+  gate: ['Ready to land', 'Set down on the pads or climb away.'],
+  loading: ['Preparing to land', 'Holding while the landing area loads.'],
+  descent: ['Final descent', 'Slowing for touchdown.'],
+  settling: ['Touchdown', 'Engines off. Checking the landing gear.'],
+  supported: ['Landed on Earth', 'Depart to lift off or watch the sunset.'],
+  departing: ['Liftoff', 'Rising clear of the surface.'],
+  choice: ['Clear of the ground', 'Ascend under power or cut thrust and coast for one second.'],
+  arming: ['Preparing departure', 'Pause or change view to cancel.'],
+  released: ['In flight', 'Clear of the landing gear.'],
+  ascent: ['Powered ascent', 'Climbing to the hover decision.'],
+  hold: ['Ascent held', 'Choose Hover to climb to 20 m and hold under power.'],
+  continuing: ['Hover armed', 'Pause or change view to cancel.'],
+  target: ['Powered hover', 'Guidance is targeting 20 m above the surface.'],
+  complete: ['Return complete', 'Landed, lifted off and held under power. Close to fly again.'],
+  finished: ['Coast complete', 'Thrust cut. Flight ended in the air.'],
+  away: ['Climb complete', 'You climbed away from the landing area.'],
+  stopped: ['Ascent stopped', 'Guidance could not continue safely. Close to try again.'],
+  refused: ['Return interrupted', 'Guidance could not keep a safe path. Close to try again.'],
+  paused: ['Flight paused', 'Resume to continue from here.'],
 }
 const labels = {
   begin: 'Begin return',
-  lower: 'Lower to gate',
-  land: 'Land',
-  depart: 'Depart',
+  defer: 'Wait',
+  ascent: 'Ascend',
   reverse: 'View',
-  close: 'End trial',
 }
+const tools = ['speed', 'reverse', 'pause', 'resume', 'abort']
+const persistent = ['pause', 'abort', 'speed', 'reverse']
+
+export function canWatch(page) {
+  return (
+    !page.done && !page.paused && page.picture.phase === 'supported' && !!page.picture.ship.landed
+  )
+}
+
 export function instruments(root) {
+  const doc = root.ownerDocument
   const get = (s) => root.querySelector(s)
-  const bar = get('.ri-actions')
   const trace = get('pre')
-  const tag = get('#study')
+  const heading = get('h1')
+  const hint = get('.ri-brief p')
+  const buttonsByName = new Map()
   let layout, record
   function details() {
     if (!trace.hidden) trace.textContent = JSON.stringify(record, null, 2)
   }
-  function buttons(list) {
-    if (layout === list.join(' ')) return
-    layout = list.join(' ')
-    const keep = root.ownerDocument.activeElement
-    const previous = [...bar.children]
+  function describe([title, text]) {
+    if (heading.textContent !== title) heading.textContent = title
+    if (hint.textContent !== text) hint.textContent = text
+  }
+  function speed(fast) {
+    const button = buttonsByName.get('speed')
+    if (!button) return
+    button.textContent = fast ? 'Fast assist' : 'Real time'
+    button.setAttribute('aria-pressed', String(fast))
+    button.title = fast ? 'Switch to real time' : 'Switch to fast assist'
+  }
+  function buttons(list, fast) {
+    const key = list.join(' ')
+    if (layout === key) return
+    layout = key
+    // Preserve live interrupts under a held finger. Revoke one-shot
+    // commands when the offered decisions change, including during staging.
+    for (const [name, b] of buttonsByName) {
+      if (persistent.includes(name) && list.includes(name)) continue
+      if (doc.activeElement === b) get('.ri-view').focus({ preventScroll: true })
+      b.remove()
+      buttonsByName.delete(name)
+    }
     for (const name of list) {
-      // An interrupt remains actionable across draws. A new permission
-      // receives its own node, invalidating held presses on older views.
-      const reuse = previous.find((b) => b.dataset.command === name)
-      if (reuse && (name === 'pause' || name === 'abort')) continue
-      const b = root.ownerDocument.createElement('button')
+      if (buttonsByName.has(name)) continue
+      const b = doc.createElement('button')
       b.type = 'button'
       b.dataset.command = name
       b.textContent = labels[name] ?? name[0].toUpperCase() + name.slice(1)
-      if (name === 'reverse') b.setAttribute('aria-label', 'Switch chase view')
-      bar.append(b)
+      if (name === 'reverse') b.title = 'Cycle chase, close-up and cockpit views'
+      if (name === 'pause' || name === 'resume') b.setAttribute('aria-keyshortcuts', 'Escape P')
+      if (tools.includes(name)) {
+        const bar = get('.ri-tools')
+        const next = [...bar.children].find(
+          (child) => tools.indexOf(child.dataset.command) > tools.indexOf(name),
+        )
+        bar.insertBefore(b, next ?? null)
+      } else get('.ri-decisions').append(b)
+      buttonsByName.set(name, b)
     }
-    for (const b of previous) {
-      const name = b.dataset.command
-      if ((name === 'pause' || name === 'abort') && list.includes(name)) continue
-      if (keep === b) get('section').focus({ preventScroll: true })
-      b.remove()
-    }
+    speed(fast)
   }
   return {
-    label(backend, rehearsal, setting) {
-      const mode = setting === '2000' ? '2 mm trial' : 'Stock contact'
-      tag.textContent = ['Earth', backend, mode, rehearsal && 'Accelerated']
-        .filter(Boolean)
-        .join(' · ')
-    },
     buttons,
+    speed,
     show(page, report) {
-      const s = page.picture
       const status = phase(page)
-      const heading = s.reason
-        ? 'Landing refused · ' + s.reason
-        : titles[status] || s.notice || status
-      if (get('h1').textContent !== heading) get('h1').textContent = heading
-      get('#reading').textContent = [
-        height(s.clearance, s.padGap ?? s.contact?.stats.padClearance),
-        vertical(s.up),
-        Math.round(s.temperature) + ' K',
-        Math.round(s.fuel) + ' kg',
-      ].join(' · ')
-      record = { ...report, tick: s.tick, phase: s.phase }
+      if (status === 'coast' && page.policy === 'coast')
+        describe(['Coasting', 'Thrust cut. Watching the unpowered trajectory.'])
+      else describe(advice[status] ?? ['Earth return', 'Follow the guidance to continue.'])
+      record = { ...report, tick: page.picture.tick, phase: status }
       details()
     },
     toggle() {
       trace.hidden = !trace.hidden
       details()
     },
-    finish(error) {
+    finish(error, completed) {
       buttons([])
-      root.dataset.stage = error ? 'error' : 'closed'
-      get('h1').textContent = 'Earth return'
-      get('#reading').textContent = 'Reload to start a new flight'
-      get('output').textContent = error?.message ?? 'Flight ended'
       trace.hidden = true
+      root.dataset.stage = error ? 'error' : 'closed'
+      if (error)
+        describe(['Return interrupted', 'The flight could not continue. Start again from orbit.'])
+      else
+        describe([
+          advice[completed]?.[0] ?? 'Flight ended',
+          'Start again from orbit or choose another flight.',
+        ])
+      const restart = doc.createElement('button')
+      restart.type = 'button'
+      restart.dataset.command = 'restart'
+      restart.textContent = 'Restart'
+      const menu = doc.createElement('a')
+      menu.href = '/#flights'
+      menu.textContent = 'Return to menu'
+      function navigate(hash) {
+        const win = doc.defaultView
+        win.history.replaceState(null, '', '/' + hash)
+        win.location.reload()
+      }
+      restart.onclick = () => navigate('')
+      menu.onclick = (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        navigate('#flights')
+      }
+      get('.ri-decisions').replaceChildren(restart, menu)
+      restart.focus({ preventScroll: true })
     },
   }
 }

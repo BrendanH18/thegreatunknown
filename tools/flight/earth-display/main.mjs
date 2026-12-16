@@ -1,5 +1,5 @@
-/* global __CONTACT__,document,window,location,performance,requestAnimationFrame,cancelAnimationFrame,AbortController,structuredClone,ResizeObserver */
-import { createMission } from '../pilot-release/mission'
+/* global __CONTACT__,document,window,performance,requestAnimationFrame,cancelAnimationFrame,AbortController,structuredClone */
+import { advancing, choices, createMission, phase } from '../pilot-release/mission'
 import { opener } from '../earth-pilot/open'
 import { receive } from '../orbital-descent/receiver.mjs'
 
@@ -7,28 +7,27 @@ import { bind } from '../return-instruments/press.mjs'
 import { returnOptics } from '../return-optics/index.mjs'
 import { pace, resolution } from '../return-view/pace'
 import { createDisplay, skiffEye } from '../entry-camera/index.mjs'
-import { advancing, choices, phase } from '../pilot-release/mission'
-import { instruments } from './instruments.mjs'
+import { mountCockpit } from '../return-cockpit/index.mjs'
+import { returnAudio } from '../return-audio/index.mjs'
+import { openSunset } from '../../worlds/surface-sunset/index.mjs'
+import { canWatch, instruments, shell } from './instruments.mjs'
+import sheet from './deck.css?inline'
 
 export function mountReturn() {
-  const accepted = receive(
-    '<main data-stage="opening">\n      <section aria-label="Flight view" tabindex="-1"></section>\n      <div id="study"></div>\n      <div class="ri-console">\n        <h1>Preparing Earth</h1>\n        <p id="reading"></p>\n        <div class="ri-actions" role="group" aria-label="Flight decisions"></div>\n      </div>\n      <output aria-live="polite"></output>\n      <pre hidden></pre>\n    </main>',
-    "* {\n  box-sizing: border-box;\n}\nbody {\n  margin: 0;\n  background: #020306;\n  color: #f7f7ed;\n  font:\n    14px/1.4 system-ui,\n    sans-serif;\n  font-variant-numeric: tabular-nums;\n}\nmain,\nsection {\n  position: absolute;\n  inset: 0;\n}\ncanvas {\n  display: block;\n  width: 100%;\n  height: 100%;\n}\n.ri-console,\n#study,\noutput,\npre {\n  position: absolute;\n  left: max(12px, env(safe-area-inset-left));\n  max-width: calc(100% - 24px);\n  text-shadow:\n    0 1px 2px #05080c,\n    0 0 4px #05080c;\n}\n#study {\n  top: max(12px, env(safe-area-inset-top));\n  max-width: calc(100% - 172px);\n  font-size: 11px;\n  letter-spacing: 0.12em;\n  text-transform: uppercase;\n}\nh1,\np {\n  width: fit-content;\n  margin: 0;\n  background: #071116b8;\n  padding: 2px 7px;\n  border-radius: 3px;\n}\nh1 {\n  font-size: 15px;\n  font-weight: 620;\n}\np {\n  font:\n    13px/1.35 ui-monospace,\n    monospace;\n}\n.ri-console {\n  bottom: max(8px, env(safe-area-inset-bottom));\n}\n.ri-actions {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 5px;\n}\nbutton {\n  color: inherit;\n  font: inherit;\n  font-weight: 600;\n  background: #0b121bd9;\n  border: 1px solid #fbfcfa75;\n  border-radius: 6px;\n  padding: 5px 10px;\n  min-width: 44px;\n  min-height: 44px;\n  margin-top: 5px;\n  touch-action: manipulation;\n}\nbutton[data-command='pause'],\nbutton[data-command='resume'],\nbutton[data-command='abort'] {\n  position: fixed;\n  top: max(8px, env(safe-area-inset-top));\n  margin: 0;\n}\nbutton[data-command='pause'],\nbutton[data-command='resume'] {\n  right: calc(max(12px, env(safe-area-inset-right)) + 72px);\n}\nbutton[data-command='abort'] {\n  right: max(12px, env(safe-area-inset-right));\n}\nbutton[data-command='reverse'] {\n  order: 2;\n}\nbutton:hover,\nbutton:focus-visible,\nbutton[data-command='begin'],\nbutton[data-command='brake'],\nbutton[data-command='approach'],\nbutton[data-command='lower'],\nbutton[data-command='depart'] {\n  color: #041019;\n  background: #f7f7ed;\n}\n@media (max-width: 400px) {\n  .ri-actions {\n    gap: 4px;\n  }\n  button {\n    padding-inline: 7px;\n    font-size: 13px;\n  }\n  p {\n    font-size: 12px;\n  }\n}\nbutton:focus-visible {\n  outline: 3px double #111;\n  outline-offset: -5px;\n}\noutput {\n  top: 42%;\n  max-width: min(33em, 85%);\n  background: #090e15ec;\n  overflow-wrap: anywhere;\n}\noutput:not(:empty),\npre {\n  padding: 10px;\n}\npre {\n  top: 36px;\n  max-height: 42vh;\n  overflow: auto;\n  background: #0a0f18ed;\n}\n",
-  )
+  const accepted = receive(shell, sheet)
   const root = document.querySelector('main')
   const host = root.querySelector('section')
   const panel = instruments(root)
-  const draft = location.search === '?rehearsal'
-  const rehearsal = draft || location.search === '?accelerated'
+  const deck = root.querySelector('.ri-console')
   const backend = accepted.backend
-  const clock = pace(rehearsal)
-  const size = resolution(host.clientWidth, host.clientHeight, draft)
+  const size = resolution(host.clientWidth, host.clientHeight, backend === 'gl')
+  let clock = pace(true)
   const owner = new AbortController()
   const { signal } = owner
   const now = () => performance.now()
   const report = {
     backend,
-    rehearsal,
+    fast: true,
     size,
     frames: 0,
     held: 0,
@@ -41,16 +40,31 @@ export function mountReturn() {
     history: [],
   }
   let flight, view, active, wake, frame, eye, stagingSince, failure
+  let scene, cockpit, audio, watch, completed
   let pending = false
   let side = 1
   const reset = bind(root, host, (b) => request(b.dataset.command), signal)
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.key !== 'Escape' || event.repeat || event.isComposing || event.defaultPrevented)
+      if (
+        watch ||
+        event.repeat ||
+        event.isComposing ||
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey
+      )
         return
+      if (event.key === 'Escape' && !view) return end()
+      if (!view || (event.key !== 'Escape' && event.key.toLowerCase() !== 'p')) return
+      const page = flight.read()
+      const key = page.paused ? 'resume' : 'pause'
+      if (!choices(page, pending).includes(key)) return
+      event.preventDefault()
       reset()
-      request('pause')
+      request(key)
     },
     { signal },
   )
@@ -66,13 +80,22 @@ export function mountReturn() {
       view: !signal.aborted ? view?.stats() : undefined,
     })
 
+  function leavePreview() {
+    if (!watch) return
+    watch.dispose()
+    watch = undefined
+    deck.hidden = false
+  }
   function end(error) {
     if (signal.aborted) return
     failure = error
+    leavePreview()
     stopOpening.abort()
     cold.remove()
     cancelAnimationFrame(frame)
     owner.abort()
+    audio?.dispose()
+    cockpit?.dispose()
     panel.buttons([])
     wake?.()
   }
@@ -84,24 +107,49 @@ export function mountReturn() {
     view?.cancel()
   }
   function stage() {
-    if (signal.aborted || document.hidden) return
+    if (signal.aborted || document.hidden || watch) return
     pending = true
     const page = flight.read()
-    panel.buttons(choices(page, true))
+    panel.buttons(choices(page, true), report.fast)
     if (page.opening) panel.show(page, report)
     root.dataset.stage = page.opening ? 'loading' : 'staging'
     if (!page.opening) frame = requestAnimationFrame(draw)
   }
 
   function request(key) {
-    if (signal.aborted || document.hidden || !flight) return
+    if (signal.aborted || document.hidden || watch || !view) return
     try {
       const page = flight.read()
       if (!pending && page !== active) return
+      if (!pending && key === 'speed' && !page.done) {
+        report.fast = !report.fast
+        clock = pace(report.fast)
+        return panel.speed(report.fast)
+      }
+      if (!pending && key === 'sunset' && canWatch(page)) {
+        if (!flight.withdraw(page)) return
+        stopWork()
+        deck.hidden = true
+        root.dataset.stage = 'sunset'
+        watch = openSunset({
+          host,
+          scene,
+          view,
+          picture: page.picture,
+          onClose() {
+            watch = undefined
+            deck.hidden = false
+            host.focus({ preventScroll: true })
+            stage()
+          },
+        })
+        return
+      }
       if (!pending && key === 'reverse') {
         if (!flight.withdraw(page)) return
-        side *= -1
+        side = side === 1 ? -1 : side === -1 ? 2 : 1
       } else if (!pending && key === 'close' && page.done) {
+        completed = phase(page)
         return end()
       } else {
         if (!choices(page, pending).includes(key)) return
@@ -117,7 +165,8 @@ export function mountReturn() {
           }, end)
           return stage()
         }
-        if (!flight.send(key, page)) throw Error('Rejected command ' + key)
+        if (!flight.send(key, page) && flight.read() === page)
+          throw Error('Rejected command ' + key)
         if (key === 'abort') return end()
       }
       stopWork()
@@ -140,8 +189,9 @@ export function mountReturn() {
     report.frames++
     const p = page.picture
     if (p.phase === 'airborne' && report.air.at(-1)?.sample.tick !== p.tick) {
-      if (report.air.length >= 60 || p.steps !== report.air.length + 1)
-        throw Error('Unshown airborne interval')
+      // Keep only recent displayed endpoints. The pilot validates each
+      // intervening 60 Hz tick, including batches that stop at a decision.
+      if (report.air.length === 64) report.air.shift()
       report.air.push({ sample: p.accepted, radial: p.clearance, eye: receipt.clearance, side })
     }
     const last = report.history.at(-1)
@@ -161,14 +211,17 @@ export function mountReturn() {
     }
     root.dataset.stage = phase(page)
     panel.show(page, report)
-    const list = choices(page, false)
-    panel.buttons(page.done ? ['reverse', 'close'] : [...list, 'reverse'])
+    cockpit.show(page, side)
+    audio.show(page)
+    const list = page.done ? ['reverse', 'close'] : ['speed', 'reverse', ...choices(page, false)]
+    if (canWatch(page)) list.push('sunset')
+    panel.buttons(list, report.fast)
     if (advancing(page)) frame = requestAnimationFrame(draw)
   }
 
   function draw(time) {
     frame = undefined
-    if (signal.aborted || document.hidden) return
+    if (signal.aborted || document.hidden || watch) return
     try {
       if (!pending) {
         const limit = clock.grant(time)
@@ -177,7 +230,9 @@ export function mountReturn() {
           return
         }
         const start = now()
-        const count = flight.step(limit, rehearsal ? 8 : 3)
+        const count = flight.step(limit, report.fast ? 8 : 3)
+        if (!Number.isInteger(count) || count < 0 || count > limit)
+          throw Error('Invalid flight slice')
         const duration = now() - start
         if (active.mode === 'arming') report.handoverMs = duration
         report.maxStep = Math.max(report.maxStep, duration)
@@ -199,22 +254,19 @@ export function mountReturn() {
     }
   }
 
-  async function visit(scene, display) {
+  async function visit(world, display) {
+    scene = world
     view = display
     stopOpening.abort()
     cold.remove()
     const canvas = scene.renderer.domElement
     canvas.setAttribute('aria-label', 'Earth return over procedural terrain')
     scene.life.signal.addEventListener('abort', () => end(Error('Display lost')), { signal })
-    const rect = [host.clientWidth, host.clientHeight]
-    const resize = new ResizeObserver(() => {
-      if (rect[0] !== host.clientWidth || rect[1] !== host.clientHeight)
-        end(Error('Viewport changed'))
-    })
-    resize.observe(host)
+    cockpit = mountCockpit(root.querySelector('.ri-gauges'))
     document.addEventListener(
       'visibilitychange',
       () => {
+        leavePreview()
         stopWork()
         pending = true
         flight.setHidden(document.hidden)
@@ -227,21 +279,17 @@ export function mountReturn() {
     try {
       publish(flight.read())
       host.prepend(canvas)
+      host.focus({ preventScroll: true })
       await new Promise((resolve) => {
         wake = resolve
       })
     } finally {
-      resize.disconnect()
       canvas.remove()
     }
   }
 
   const stopOpening = new AbortController()
-  const cold = document.createElement('button')
-  cold.textContent = 'End trial'
-  cold.type = 'button'
-  cold.style.cssText = 'position:fixed;bottom:12px;right:12px'
-  root.append(cold)
+  const cold = root.querySelector('.ri-cancel')
   cold.addEventListener('click', () => end(), { signal })
   document.addEventListener('visibilitychange', () => end(Error('Opening interrupted')), {
     signal: stopOpening.signal,
@@ -252,7 +300,7 @@ export function mountReturn() {
       'keydown',
       (e) => {
         if (e.repeat || e.isComposing) return
-        if (e.key === '`') panel.toggle()
+        if (!watch && e.key === '`') panel.toggle()
       },
       { signal },
     )
@@ -268,8 +316,9 @@ export function mountReturn() {
       signal,
     )
     if (flight.read().picture !== accepted.first) throw Error('Return picture changed')
-    panel.label(backend, rehearsal, __CONTACT__.setting)
+    audio = returnAudio(root.querySelector('.ri-audio'), signal)
     await returnOptics({
+      loadMaps: accepted.loadMaps,
       readStars: accepted.readStars,
       id: backend,
       ...size,
@@ -291,7 +340,8 @@ export function mountReturn() {
     })
     .finally(() => {
       end()
-      flight = view = wake = undefined
-      panel.finish(failure)
+      flight = view = wake = scene = audio = cockpit = undefined
+      deck.hidden = false
+      panel.finish(failure, completed)
     })
 }

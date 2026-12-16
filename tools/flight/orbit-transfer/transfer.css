@@ -45,6 +45,11 @@
   color: #edf4fb;
   border-color: #667d8f;
 }
+/* Confirm a fresh insertion away from the tap that requested it. */
+#return-transfer[data-phase='restart'] button:first-of-type {
+  float: right;
+  margin: 0;
+}
 #return-transfer button:focus-visible,
 #return-ended button:focus-visible {
   outline: 2px solid white;

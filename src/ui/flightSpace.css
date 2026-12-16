@@ -1,0 +1,977 @@
+/* Replace the orbital HUD's full-screen edge fades with individual
+   instruments. Keep the opaque pause, menu and warning surfaces. */
+.tgu:not(.paused) {
+  background: none;
+  & :is(.flight, .target, .mission, .controls, .warp)::before {
+    content: none;
+  }
+  &.with-entry footer :is(.flight, .target) {
+    box-shadow: none;
+    background: none;
+  }
+}
+
+/* A dark keyline follows the type across both the limb and the night side.
+   Keep transparent space between controls available to the flight canvas. */
+.tgu {
+  --ice: #d3e5f3;
+  --signal: #a6e8ed;
+  --key: #020914;
+  &.safe {
+    --signal: #bcf2ff;
+  }
+  & :is(header, footer, .mission, .lesson[data-stage='offer'], .lesson[data-stage='replay']) {
+    --gold: var(--signal);
+    text-shadow:
+      1px 0 var(--key),
+      -1px 0 var(--key),
+      0 1px var(--key),
+      0 -1px var(--key);
+    & svg {
+      filter: drop-shadow(1px 0 var(--key)) drop-shadow(-1px 0 var(--key))
+        drop-shadow(0 1px var(--key)) drop-shadow(0 -1px var(--key));
+    }
+    & button {
+      text-shadow: inherit;
+    }
+    & :is(b, button, small, span) {
+      font-variant-numeric: tabular-nums;
+    }
+    & button:focus-visible {
+      background: #0a2135;
+      box-shadow: 0 0 0 5px var(--key);
+    }
+    & button:enabled:active:where(:not(.entry)) {
+      color: #061424;
+      text-shadow: none;
+      background: var(--signal);
+    }
+  }
+  /* The entry button is a live instrument even during a sustained press.
+     A light inner ring acknowledges it without inverting the readings. */
+  &.with-entry .entry:enabled:active {
+    color: var(--ice);
+    box-shadow: inset 0 0 0 2px var(--ice);
+    &:focus-visible {
+      box-shadow:
+        inset 0 0 0 2px var(--ice),
+        0 0 0 5px var(--key);
+    }
+    &:has(strong:empty) {
+      background: #0a2135;
+      text-shadow: none;
+    }
+  }
+  & .flight b {
+    font-weight: 550;
+  }
+  & .flight .fuel {
+    background: #0d2835f5;
+    color: var(--ice);
+  }
+  & .mass {
+    font-weight: 700;
+    color: #fff;
+  }
+  /* Keep each label together, including the world number or Rails suffix.
+     Long custom names may still wrap inside their own line. */
+  & .flight .state {
+    flex-wrap: wrap;
+    & small {
+      letter-spacing: 0.06em;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+  }
+  & :is(.lesson, .mission) {
+    text-wrap: balance;
+  }
+  & :is(.frameTarget, .controls, .flights) {
+    color: var(--signal);
+  }
+  & .guidance {
+    --gold: var(--signal);
+  }
+  & .scan {
+    border-radius: 5px;
+  }
+  &.with-entry footer .entry:has(strong:not(:empty)) {
+    --gold: #ffca83;
+    background: #2a2118;
+    text-shadow: none;
+  }
+  & .lesson:is([data-stage='offer'], [data-stage='replay']) {
+    background: none;
+    border: none;
+    padding: 0;
+    & button {
+      color: var(--signal);
+      background: none;
+      border: 1px solid;
+    }
+    & .lessonSkip {
+      color: var(--ice);
+      border-color: transparent;
+    }
+  }
+  & :is(.state small, .name) {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep throttle visible when the full dial no longer fits. */
+@media (max-width: 1080px), (max-height: 510px) {
+  .tgu .flight {
+    & .dial {
+      display: flex;
+      gap: 4px;
+      align-items: baseline;
+      grid-area: 1/1/2/-1;
+      width: auto;
+      justify-self: end;
+      & svg {
+        display: none;
+      }
+      & b {
+        font-size: 13px;
+        margin: 0;
+      }
+    }
+    & .state {
+      grid-row: 1;
+      padding-right: 104px;
+      gap: 1px 5px;
+      & small:last-child {
+        flex-shrink: 1;
+        padding-left: 5px;
+      }
+    }
+  }
+}
+@media (max-width: 529px), (max-width: 580px) and (min-height: 511px) {
+  .tgu .flight {
+    & .dial {
+      grid-row: 4;
+      justify-self: stretch;
+      justify-content: space-between;
+    }
+    & .state {
+      padding-right: 0;
+    }
+    & div:has(> .alt, > .speed) {
+      display: flex;
+      align-items: baseline;
+      white-space: nowrap;
+      & b {
+        margin-left: auto;
+      }
+    }
+  }
+}
+@media (min-width: 471px) and (max-width: 529px) {
+  .tgu.with-entry footer {
+    grid-template-columns: 144px minmax(0, 1fr) auto;
+    & .flight {
+      width: 144px;
+      padding-inline: 4px;
+    }
+    & .flight .fuel {
+      margin-inline: -4px;
+    }
+  }
+}
+
+/* The offer and replay are ordinary flight, with the tray and guidance shut.
+   Leave the full instructions and abort layout to their dedicated states. */
+.tgu:has(> section[hidden]) > .guidance[hidden] {
+  & ~ .lesson:is([data-stage='offer'], [data-stage='replay']) {
+    margin: 8px 0 0;
+    gap: 6px;
+    line-height: 1.25;
+    & button {
+      padding: 0 6px;
+    }
+  }
+  & ~ .lesson[data-stage='offer'] {
+    display: flex;
+    max-width: 450px;
+  }
+  & ~ .lesson[data-stage='replay'] ~ .mission {
+    margin-top: 6px;
+  }
+}
+@media (max-width: 470px) {
+  .tgu.paused:has(> section[hidden])
+    > .guidance[hidden]
+    ~ .lesson:is([data-stage='offer'], [data-stage='replay']) {
+    margin-top: 74px;
+  }
+  .tgu:not(.paused):has(> section[hidden]):has(> .guidance[hidden]) {
+    padding-top: 4px;
+    --edge: 8px;
+    & .warp {
+      top: 49px;
+    }
+    & .lesson:is([data-stage='offer'], [data-stage='replay']) {
+      margin-top: 48px;
+    }
+    & .lesson[data-stage='offer'] .lessonStart {
+      max-width: 64px;
+    }
+    & .mission {
+      margin-top: 52px;
+    }
+    & .lesson:is([data-stage='offer'], [data-stage='replay']) ~ .mission {
+      position: static;
+      margin-top: 6px;
+      max-width: none;
+      font-size: 13px;
+      & small {
+        display: none;
+      }
+    }
+    @media (min-width: 388px) {
+      & .brand {
+        visibility: hidden;
+      }
+      & .warp {
+        left: var(--edge);
+        top: 4px;
+        transform: none;
+      }
+      & .warp div {
+        min-width: 48px;
+        & small {
+          letter-spacing: 0;
+          max-width: 48px;
+          line-height: 1;
+        }
+      }
+      /* Leave two full 44px warp targets beside the navigation row
+         even when the multiplier gains its fifth and sixth digits. */
+      @media (max-width: 409px) {
+        & header {
+          margin-right: -4px;
+        }
+        & .warp {
+          left: 4px;
+          & b {
+            font-size: 13px;
+          }
+        }
+      }
+      & .lesson:is([data-stage='offer'], [data-stage='replay']),
+      & .mission {
+        margin-top: 6px;
+      }
+    }
+  }
+}
+
+@media (min-width: 471px) and (max-height: 510px), (min-width: 450px) and (max-height: 350px) {
+  .tgu.with-entry:has(> section[hidden]) > .guidance[hidden] ~ .lesson[data-stage='offer'] {
+    display: flex;
+    margin-top: 4px;
+    line-height: 1.15;
+  }
+  .tgu.with-entry footer {
+    bottom: 2px;
+  }
+  /* Keep the invitation left of the physical panel in short landscape. */
+  .tgu.cockpit.with-entry:has(> section[hidden]) > .guidance[hidden] ~ .lesson[data-stage='offer'] {
+    display: grid;
+    max-width: 41%;
+    grid-template-columns: auto 1fr;
+    gap: 2px;
+    & .brief {
+      grid-column: 1/-1;
+    }
+    & .lessonSkip {
+      justify-self: start;
+    }
+  }
+}
+@media (max-width: 387px) and (max-height: 580px) {
+  /* In a narrow cockpit the usable gap is below the sight. */
+  .tgu.cockpit:not(.paused):has(> section[hidden]):has(> .guidance[hidden]) {
+    & .warp {
+      top: calc(50% + 15px);
+    }
+    & .warp div {
+      min-width: 40px;
+      & small {
+        max-width: 40px;
+        line-height: 1;
+      }
+    }
+    & .lesson:is([data-stage='offer'], [data-stage='replay']) {
+      margin-top: 4px;
+    }
+  }
+}
+
+@media (max-width: 370px), (max-height: 340px) {
+  .tgu {
+    & .brand {
+      visibility: hidden;
+    }
+    & .warp,
+    .flight .state {
+      border-bottom: 0;
+    }
+  }
+}
+
+/* At this width even a single hold with Rails can exceed the space
+   beside throttle. Give the number and its caption their own row. */
+@media (min-width: 530px) and (max-width: 599px) and (max-height: 510px) {
+  .tgu.with-entry .flight {
+    & .state {
+      padding: 0;
+    }
+    & .dial {
+      grid-row: 2;
+      justify-self: stretch;
+      justify-content: space-between;
+    }
+  }
+}
+
+/* The camera uses the entire viewport in flight. On pause the credits
+   and optional sound strip move the lesson down. Anchor the temporary
+   badge to that same scrollable area, clear of the lesson and sight. */
+#hud > div:has(> .tgu.paused) > [data-scene-quality='temporary'] {
+  position: absolute !important;
+}
+
+/* Keep the whole fuel reading on one contrast plate over the limb.
+   Size it to the text rather than painting the entire column. */
+@media (max-width: 387px), (max-width: 529px) and (max-height: 350px) {
+  .tgu.with-entry footer {
+    & .flight .fuel {
+      justify-self: end;
+      border: 0;
+      border-radius: 3px;
+      margin: 0;
+      padding: 1px 4px;
+      gap: 6px;
+    }
+    & .mass {
+      line-height: 1.1;
+    }
+    & .entry:has(strong:empty) {
+      border-color: transparent;
+    }
+  }
+}
+@media (max-width: 387px), (max-width: 600px) and (max-height: 350px) {
+  .tgu.safe .scan:enabled:not(:focus-visible, :active, :hover) {
+    background: none;
+  }
+}
+
+/* On very short phones the speaker is level with Controls in chase and
+   the target in cockpit. Give Controls the outer lane below the speaker. */
+@media (min-width: 450px) and (max-width: 470px) and (max-height: 350px) {
+  .tgu.with-entry:not(.paused) footer {
+    bottom: 2px;
+    grid-template-columns: 144px minmax(0, 1fr) 128px 52px;
+    column-gap: 4px;
+    & .flight {
+      padding-inline: 4px;
+    }
+    & .entryBlock {
+      display: contents;
+    }
+    & .entry {
+      grid-area: 1/2;
+      padding-inline: 3px;
+      & b {
+        margin-right: 38px;
+      }
+      & em {
+        right: 3px;
+      }
+    }
+    & .target {
+      width: 128px;
+      grid-area: 1/3;
+      & .range {
+        grid-column: 1;
+        align-self: center;
+      }
+      & .scan {
+        grid-column: 2;
+        flex-direction: column;
+        gap: 1px;
+        font-size: 12px;
+      }
+    }
+    & .controls {
+      grid-area: 1/4;
+      font-size: 12px;
+      padding: 0;
+      gap: 2px;
+      flex-direction: column;
+    }
+  }
+}
+@media (min-width: 600px) and (min-height: 440px) {
+  .tgu {
+    & .lesson .brief {
+      padding-left: 10px;
+      border-left: 2px solid var(--signal);
+    }
+    & .lesson .lessonStart,
+    .scan:enabled {
+      background: #071928cc;
+    }
+    & .entry:has(strong:empty),
+    .frameTarget:enabled,
+    .controls {
+      background: #071928c7;
+      border-radius: 5px;
+    }
+    & .flight .fuel {
+      padding: 2px 5px;
+      border-left: 2px solid var(--signal);
+      border-radius: 2px;
+    }
+    & .mass {
+      font-size: 15px;
+    }
+  }
+}
+
+/* When an armed burn and a lesson invitation coincide, Abort needs a
+   full target below navigation, outside the sound disclosure. Keep the
+   four figures in one row and leave the centre for the flight sight. */
+@media (max-width: 960px), (max-height: 510px) {
+  .tgu.with-entry:not(.paused):has(> section[hidden]):has(
+      > .lesson:is([data-stage='offer'], [data-stage='replay'])
+    ) {
+    & > .guidance:not([hidden]) {
+      top: 54px;
+      display: grid;
+      grid-template-columns: repeat(4, auto) max-content;
+      width: min(420px, 100% - 2 * var(--edge));
+      padding: 0;
+      gap: 1px 2px;
+      background: #061120ed;
+      border: 0;
+      font-size: 12px;
+      line-height: 1.2;
+      & .phase {
+        grid-area: 1/1/2/5;
+      }
+      & div {
+        grid-row: 2;
+      }
+      & small {
+        letter-spacing: normal;
+        line-height: 1.2;
+      }
+      & .abort {
+        grid-area: 1/5/3;
+        width: auto;
+        font-size: 13px;
+        padding: 0 4px;
+      }
+      & ~ .lesson {
+        display: flex;
+        margin: 50px 0 0;
+        gap: 4px;
+        padding: 0;
+        width: fit-content;
+        max-width: 390px;
+        min-height: 0;
+        font-size: 12px;
+        line-height: 1.2;
+        & button {
+          padding: 0 4px;
+        }
+      }
+    }
+    @media (max-width: 470px) {
+      & > .guidance:not([hidden]) {
+        left: 8px;
+        width: calc(100% - 16px);
+        & .abort {
+          width: 50px;
+          padding: 0;
+        }
+        & ~ .lesson .lessonStart {
+          max-width: 60px;
+        }
+      }
+    }
+    @media (min-width: 450px) and (max-height: 510px) {
+      & > .guidance:not([hidden]) {
+        & ~ .lesson {
+          max-width: min(410px, 100% - 190px);
+          @media (max-width: 529px) and (max-height: 350px) {
+            max-width: calc(100% - 56px);
+          }
+        }
+        & ~ .mission {
+          position: absolute;
+          top: calc(50% + 14px);
+          margin: 0;
+          max-width: 40%;
+        }
+      }
+    }
+    @media (min-width: 761px) and (min-height: 511px) {
+      & > .guidance:not([hidden]) {
+        top: calc(3vh + 52px);
+        & ~ .lesson {
+          margin-top: 60px;
+        }
+      }
+    }
+  }
+}
+
+/* Keep the sight centred when the expanded choice reaches its right
+   wing. Preserve stroke weight on the shorter marks. */
+@media (min-width: 450px) and (max-width: 470px) and (max-height: 350px) {
+  #hud:has(> .flight-sound .soundOptions[aria-expanded='true']) .tgu .bore {
+    width: clamp(32px, 100% - 420px, 52px);
+    stroke-width: 2.5;
+  }
+}
+/* Keep lesson actions to the left of the expanded choice buttons. */
+@media (min-width: 471px) and (max-width: 529px) and (max-height: 350px) {
+  #hud:has(> .flight-sound .soundOptions[aria-expanded='true'])
+    .tgu.with-entry
+    > .guidance:not([hidden])
+    ~ .lesson:is([data-stage='offer'], [data-stage='replay']) {
+    max-width: calc(100% - 208px);
+    gap: 2px;
+    & button {
+      padding: 0;
+    }
+    & .lessonStart {
+      max-width: 46px;
+    }
+    & .brief {
+      font-size: 11px;
+      line-height: 1.1;
+      text-wrap: wrap;
+      & b {
+        margin-right: 0;
+        font-size: 12px;
+      }
+    }
+  }
+}
+/* The sound owner is a sibling of the live flight. Keep the paused strip,
+   dialogs and the no-sound HUD on their original layout. */
+#hud:has(> div:not([hidden]) > .tgu.with-entry:not(.paused, [hidden])):has(
+    > .flight-sound:not([hidden])
+  ):not(:has(dialog[open])) {
+  /* Guidance takes the left side on desktop. Leave the right-hand
+     lesson (including a refusal) its full width above the choice. */
+  @media (min-width: 961px) and (min-height: 511px) {
+    &:has(.tgu > .guidance:not([hidden]) ~ .lesson) > .flight-sound {
+      top: calc(env(safe-area-inset-top) + min(3vh, 34px) + clamp(14px, 4vh, 50px) + 144px);
+    }
+  }
+  @media (min-width: 471px) and (max-width: 620px) and (min-height: 511px),
+    (max-width: 470px) and (min-height: 601px) {
+    &:has(.tgu > section[hidden]):has(
+        .guidance:not([hidden]) ~ .lesson:is([data-stage='offer'], [data-stage='replay'])
+      )
+      > .flight-sound {
+      top: calc(env(safe-area-inset-top) + max(200px, 25%));
+    }
+  }
+
+  /* With the stick open, keep the whole sound row above the keys.
+     Label and actions share the row even when the speaker expands. */
+  @media (min-width: 388px) and (max-height: 510px),
+    (max-width: 470px) and (min-height: 480px) and (max-height: 665px) {
+    &:has(.tgu > section:not([hidden])) {
+      & > .flight-sound:not([hidden]) {
+        top: calc(env(safe-area-inset-top) + 53px);
+        left: auto;
+        right: calc(8px + env(safe-area-inset-right));
+        width: max-content;
+        flex-wrap: nowrap;
+        padding-block: 0;
+        & span {
+          width: auto;
+          max-width: 82px;
+          @media (max-width: 529px) and (max-height: 350px) {
+            max-width: 58px;
+          }
+        }
+        & .soundOptions {
+          position: static;
+        }
+      }
+      & .tgu > .guidance {
+        width: min(420px, 100% - clamp(248px, 16rem, 286px));
+        row-gap: 1px;
+        & small {
+          letter-spacing: normal;
+        }
+      }
+      @media (388px <= width <= 470px) and (height < 480px) {
+        & > .flight-sound:not([hidden]) {
+          right: calc(4px + env(safe-area-inset-right));
+          max-width: calc(100% - 160px - env(safe-area-inset-left) - env(safe-area-inset-right));
+        }
+        /* Put the last figure just above the sight when all four
+           readings cannot fit alongside the disclosure. */
+        & .tgu > .guidance {
+          width: min(100% - 240px, 168px);
+          grid-template-columns: auto auto 1fr;
+          & div:has(.remaining) {
+            position: absolute;
+            grid-area: auto;
+            top: 91px;
+            left: 142px;
+
+            width: min(
+              70px,
+              100vw - 340px - env(safe-area-inset-left) - env(safe-area-inset-right)
+            );
+            & small {
+              white-space: nowrap;
+            }
+          }
+        }
+      }
+      @media (471px <= width <= 529px) and (height <= 350px) {
+        & .tgu > .guidance {
+          width: calc(100% - 252px);
+        }
+      }
+    }
+  }
+  @media (min-width: 471px) and (max-height: 510px) {
+    & .tgu.with-entry > section:not([hidden]) {
+      bottom: calc(4vh + 116px);
+      @media (min-width: 471px) and (max-width: 529px) and (min-height: 351px) {
+        bottom: calc(4vh + 110px);
+      }
+    }
+    & .tgu:has(> section:not([hidden])) > .guidance .phase {
+      position: absolute;
+      left: 92px;
+      top: 50%;
+      transform: translateY(-50%);
+      grid-area: 1/1/2/-1;
+    }
+    & .tgu:has(> section:not([hidden])) > .guidance div {
+      line-height: 1.12;
+    }
+  }
+  @media (max-width: 470px) and (min-height: 480px) and (max-height: 665px) {
+    &:has(.tgu > section:not([hidden])) {
+      & > .flight-sound:not([hidden]) {
+        top: calc(env(safe-area-inset-top) + 97px);
+      }
+      & .tgu {
+        & .warp {
+          top: 52px;
+        }
+        & > .guidance {
+          width: auto;
+          row-gap: 0;
+        }
+        & section {
+          bottom: min(100% - 360px, 4vh + 174px);
+        }
+        @media (max-height: 535px) {
+          & section {
+            bottom: min(100% - 324px, 174px);
+          }
+          & footer {
+            bottom: 0;
+          }
+        }
+      }
+    }
+  }
+  @media (min-width: 471px) and (max-width: 760px) and (min-height: 511px) {
+    & .tgu:has(> section:not([hidden])) > .guidance:not([hidden]),
+    & .tgu:has(> .lesson[data-stage='busy']) > .guidance:not([hidden]) {
+      width: min(420px, 100% - 220px);
+      & ~ .mission {
+        margin-top: 122px;
+      }
+    }
+    @media (max-width: 509px) and (max-height: 550px) {
+      & .tgu.with-entry section {
+        bottom: calc(4vh + 140px);
+      }
+    }
+    &:has(.tgu > section[hidden]) .guidance:not([hidden]) ~ .lesson[data-stage='busy'] {
+      margin-top: 128px;
+      & ~ .mission {
+        margin-top: 4px;
+        @media (max-height: 560px) and (max-width: 510px) {
+          max-width: 40%;
+        }
+      }
+    }
+    &:has(.tgu > section:not([hidden]), .tgu > .lesson[data-stage='busy']) > .flight-sound {
+      top: calc(72px + env(safe-area-inset-top));
+    }
+  }
+  @media (min-width: 761px) and (max-width: 960px) and (min-height: 511px) {
+    &:has(.tgu > section:not([hidden])) > .flight-sound {
+      top: calc(160px + env(safe-area-inset-top));
+    }
+  }
+  @media (min-width: 471px) and (max-height: 510px) {
+    & .tgu > .guidance:not([hidden]) ~ .lesson[data-stage='busy'] {
+      margin-top: 4px;
+      min-height: 0;
+      padding-block: 4px;
+      @media (min-height: 381px) {
+        & ~ .mission {
+          position: absolute;
+          top: 166px;
+          margin: 0;
+          max-width: 40%;
+        }
+      }
+    }
+    &:has(.tgu > section[hidden]):has(.guidance:not([hidden]) ~ .lesson[data-stage='busy'])
+      > .flight-sound {
+      top: calc(144px + env(safe-area-inset-top));
+      @media (max-height: 380px) {
+        top: calc(124px + env(safe-area-inset-top));
+      }
+    }
+  }
+  @media (max-width: 470px) and (min-height: 480px) {
+    &:has(.tgu > section[hidden]):has(.guidance:not([hidden]) ~ .lesson[data-stage='busy']) {
+      & > .flight-sound:not([hidden]) {
+        top: calc(180px + env(safe-area-inset-top));
+        left: auto;
+        width: max-content;
+        flex-wrap: nowrap;
+        padding-block: 0;
+        & span {
+          width: auto;
+        }
+        & .soundOptions {
+          position: static;
+        }
+      }
+      @media (min-height: 561px) and (max-height: 680px) {
+        & .tgu > .guidance:not([hidden]) ~ .lesson {
+          margin-top: 126px;
+        }
+        & > .flight-sound:not([hidden]) {
+          top: calc(50% + 40px + env(safe-area-inset-top));
+        }
+      }
+      @media (min-height: 681px) {
+        & .tgu > .guidance:not([hidden]) ~ .lesson {
+          margin-top: 178px;
+        }
+      }
+    }
+  }
+
+  @media (max-width: 470px) and (min-height: 666px) {
+    &:has(.tgu > section:not([hidden])) > .flight-sound {
+      top: calc(158px + env(safe-area-inset-top));
+      @media (min-height: 741px) {
+        top: calc(245px + env(safe-area-inset-top));
+      }
+      @media (min-height: 781px) {
+        top: calc(314px + env(safe-area-inset-top));
+        flex-wrap: nowrap;
+        width: max-content;
+      }
+    }
+  }
+  @media (min-width: 388px) and (max-width: 470px) and (max-height: 535px) and (min-height: 480px) {
+    &:has(.tgu.cockpit > section[hidden]) > .flight-sound {
+      top: calc(100% - 230px);
+    }
+  }
+  @media (min-width: 371px) and (max-width: 387px) and (max-height: 600px) {
+    & .tgu .brand {
+      margin-left: 48px;
+    }
+  }
+  @media (max-width: 387px) and (min-height: 480px) {
+    &:has(.tgu > section[hidden]):has(.guidance[hidden] ~ .lesson ~ .mission.feedback)
+      > .flight-sound:has([aria-expanded='true']) {
+      top: calc(172px + env(safe-area-inset-top));
+      flex-wrap: nowrap;
+      width: max-content;
+      padding-block: 0;
+      & span {
+        width: auto;
+      }
+    }
+    @media (min-height: 601px) {
+      &:has(.tgu > section[hidden]):has(.guidance[hidden] ~ .lesson ~ .mission.feedback)
+        > .flight-sound {
+        top: calc(180px + env(safe-area-inset-top));
+      }
+    }
+  }
+  @media (min-width: 450px) and (max-width: 470px) and (max-height: 350px) {
+    & > .flight-sound:not([hidden]) {
+      top: calc(158px + env(safe-area-inset-top));
+    }
+    & .tgu > .guidance:not([hidden]) ~ .lesson[data-stage='busy'] {
+      max-width: 42%;
+      & ~ .mission {
+        top: 216px;
+        left: 156px;
+        max-width: 104px;
+      }
+    }
+    &:has(.tgu > section[hidden]):has(.guidance:not([hidden]) ~ .lesson[data-stage='busy'])
+      > .flight-sound {
+      top: calc(110px + env(safe-area-inset-top));
+    }
+  }
+
+  @media (min-width: 471px) and (max-width: 510px) and (min-height: 511px) {
+    &:has(.tgu > section[hidden]):has(.guidance[hidden] ~ .lesson ~ .mission.feedback)
+      > .flight-sound {
+      top: calc(158px + env(safe-area-inset-top));
+    }
+  }
+
+  /* The fuel panel extends 2px into Entry's column at 500px. Keep
+     both panels at full size with room for the instrument outline. */
+  @media (min-width: 471px) and (max-width: 509px) and (min-height: 511px) and (max-height: 760px) {
+    & .tgu footer .flight {
+      left: -4px;
+    }
+  }
+}
+
+/* Use the same three instrument groups as the next landscape width.
+   Controls sits over Entry while the two banks of jets are exposed. */
+@media (388px <= width <= 470px) and (height < 480px) {
+  .tgu.with-entry:not(.paused):has(> section:not([hidden])) footer {
+    bottom: 2px;
+    grid-template-columns: 144px minmax(0, 1fr) 128px;
+    column-gap: 4px;
+    & .flight {
+      padding-inline: 4px;
+    }
+    & .entryBlock {
+      display: grid;
+      grid-area: 1/2;
+      grid-template-columns: 1fr;
+      gap: 2px;
+      justify-items: end;
+    }
+    & .entry {
+      grid-area: 2/1;
+      padding-inline: 3px;
+      & b {
+        margin-right: 38px;
+      }
+      & em {
+        right: 3px;
+      }
+    }
+    & .controls {
+      grid-area: 1/1;
+      flex-direction: column;
+      font-size: 12px;
+      gap: 1px;
+      padding: 0 2px;
+    }
+    & .target {
+      grid-area: 1/3;
+      width: 128px;
+    }
+  }
+}
+
+/* Keep Abort with the countdown. The upper left is already occupied by
+   the speaker when the lesson declines to replace an existing burn. */
+@media (350px <= width < 388px) and (400px <= height < 480px),
+  (320px <= width < 350px) and (430px <= height < 480px) {
+  .tgu.with-entry:not(.paused):is(:has(> section:not([hidden])), :has(> .lesson[data-stage='busy']))
+    > .guidance:not([hidden]) {
+    top: 50px;
+    left: 4px;
+    width: calc(100% - 8px);
+    grid-template-columns: repeat(4, auto) 54px;
+    gap: 0 1px;
+    background: #061120ed;
+    line-height: 1.2;
+    & div {
+      grid-row: 2;
+    }
+    & small {
+      letter-spacing: normal;
+      line-height: 1.2;
+    }
+    & .phase {
+      grid-area: 1/1/2/5;
+    }
+    & .abort {
+      grid-area: 1/5/3;
+      width: 54px;
+      padding: 0;
+    }
+    & ~ .lesson[data-stage='busy'] {
+      margin-top: 46px;
+      line-height: 1.14;
+      padding: 0 2px;
+    }
+  }
+  .tgu.with-entry:not(.paused):is(
+      :has(> section:not([hidden])),
+      :has(> .lesson[data-stage='busy'])
+    ) {
+    padding-top: 4px;
+  }
+}
+#hud:has(> div:not([hidden]) > .tgu.with-entry:not(.paused, [hidden])):has(
+    > .flight-sound:not([hidden])
+  ):not(:has(dialog[open])) {
+  @media (350px <= width < 388px) and (400px <= height < 480px),
+    (320px <= width < 350px) and (430px <= height < 480px) {
+    & > .flight-sound:not([hidden]):has(.soundOptions[aria-expanded='true']) {
+      top: calc(env(safe-area-inset-top) + 154px);
+      inset-inline: calc(env(safe-area-inset-left) + 6px) calc(env(safe-area-inset-right) + 6px);
+      width: auto;
+      flex-wrap: nowrap;
+      justify-content: flex-end;
+      background: none;
+      padding: 0;
+      & .soundOptions {
+        position: fixed;
+        top: calc(env(safe-area-inset-top) + 4px);
+        left: calc(env(safe-area-inset-left) + 8px);
+      }
+      & span {
+        margin-right: auto;
+        max-width: calc(50% - 28px);
+        width: auto;
+      }
+      & :is(span, button:not(.soundOptions)) {
+        background: #09192a;
+      }
+    }
+    &:has(.tgu > section:not([hidden]))
+      > .flight-sound:not([hidden]):has(.soundOptions[aria-expanded='true']) {
+      top: calc(env(safe-area-inset-top) + 96px);
+      left: auto;
+      & span {
+        max-width: 84px;
+      }
+    }
+  }
+}
