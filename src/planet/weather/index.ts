@@ -25,16 +25,12 @@ import {
   width,
 } from '../scattering/tables'
 import { weatherMaterial } from '../../../shaders/planet/weather'
+import { wind } from './wind'
+
+export { wind, windSpeed } from './wind'
 
 export const base = 1250,
   ceiling = 8250
-export const windSpeed = 12 // equator, m/s relative to the ground
-
-export function wind(seconds: number, radius: number, out: Vector2) {
-  // Pull back the sampling frame. Positive time moves features east.
-  const a = ((seconds * windSpeed) / radius) % (2 * Math.PI)
-  return out.set(Math.cos(a), -Math.sin(a))
-}
 
 export function detail(random: Random) {
   const stream = random.fork('earth/weather')

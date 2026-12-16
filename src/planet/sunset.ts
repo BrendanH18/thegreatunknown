@@ -76,6 +76,7 @@ export function createSunset(
         throw RangeError('Invalid sunset pose')
       const scale = Math.tan((verticalFov * Math.PI) / 360)
       time = frame.time
+      if (depth) u.motion.update(time)
       u.rolling.value.set(
         (position.x / 64) % 4096,
         (position.y / 64) % 4096,

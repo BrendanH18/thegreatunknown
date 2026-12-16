@@ -95,13 +95,10 @@ export function createVehicle(scene: Scene, display?: Display) {
   return {
     material,
     down: down.value,
-    update({ flight, view, settings }: Session, eye: Frame, focal: number) {
+    update({ flight, view, settings }: Session, eye: Frame, focal: number, pressurePa: number) {
       const { ship, sources, primary } = flight
-      // Isothermal approximation using the presentation density and
-      // reference pressure. 18 kPa is the visual half-confinement pressure.
-      const gas = primary.body.atmosphere
-      const pa = gas && gas.density > 0 ? (flight.density * gas.pressure) / gas.density : 0
-      jet.pressure.value = pa / (pa + 18000)
+      // Committed ambient pressure. 18 kPa is the visual half-confinement pressure.
+      jet.pressure.value = pressurePa / (pressurePa + 18000)
       jet.phase.value = settings.reducedMotion ? 0 : (flight.time * 28) % (2 * Math.PI)
       jet.power.value = ship.fuel > 0 ? Math.sqrt(flight.controls.throttle) : 0
       jets.visible = jet.power.value > 0

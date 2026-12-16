@@ -26,6 +26,7 @@ import {
   vec2,
   vec3,
 } from 'three/tsl'
+import { cloudMotion } from './cloudMotion'
 
 type Direction = Node<'vec3'>
 type Scalar = Node<'float'>
@@ -108,6 +109,7 @@ export function earth(
   day: Texture,
   lights: Texture,
   cloud: Texture,
+  motion = cloudMotion(radius),
 ) {
   const n = normalize(positionLocal)
   const v = normalize(eye.sub(n))
@@ -139,8 +141,9 @@ export function earth(
   const ground = mix(albedo.mul(1.23), ocean, sea).mul(fine.mul(0.31).add(1))
 
   const height = 5200 / radius
-  const cover = deck(n, v, height)
-  const shadow = cloudCover(cloud, deck(n, sun, height))
+  const column = deck(n, v, height)
+  const cover = motion.sample(column)
+  const shadow = cloudCover(cloud, motion.sample(deck(n, sun, height)))
   const diffuse = ground.mul(irradiance).mul(tint).mul(shadow.mul(0.84).oneMinus())
   const dark = mix(albedo.mul(0.022).add(vec3(0.003, 0.005, 0.009)), vec3(0.001, 0.003, 0.008), sea)
   const power = sample(lights, n).r
@@ -152,7 +155,7 @@ export function earth(
   const terrain = diffuse.add(dark).add(emission)
 
   // MODIS establishes the weather. Break up the cloud edges at kilometre
-  // scales with band-limited detail fixed to the same body directions.
+  // scales with band-limited detail moving with the same weather.
   const base = cloudCover(cloud, cover)
   const octave = (scale: number) =>
     mx_noise_float(cover.mul(scale)).mul(
@@ -161,7 +164,7 @@ export function earth(
   const detail = octave(190).add(octave(530).mul(0.66)).add(octave(1700).mul(0.39))
   const thickness = base.mul(detail.mul(0.7).add(1))
   const opacity = smoothstep(0.02, 0.85, thickness)
-  const light = smoothstep(-0.065, 0.09, dot(cover, sun)).mul(sqrt(mu.max(0).add(0.08)))
+  const light = smoothstep(-0.065, 0.09, dot(column, sun)).mul(sqrt(mu.max(0).add(0.08)))
   const clouds = tint
     .mul(light)
     .mul(thickness.mul(0.74).add(0.52))

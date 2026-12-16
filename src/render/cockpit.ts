@@ -4,6 +4,7 @@ import {
   MeshBasicNodeMaterial,
   PlaneGeometry,
   Quaternion,
+  type Vector3,
   type MeshStandardNodeMaterial,
   type PerspectiveCamera,
 } from 'three/webgpu'
@@ -123,13 +124,32 @@ function surround() {
 }
 
 export function createCockpit(material: MeshStandardNodeMaterial) {
+  const display = instruments()
+  const seat = cockpitFrame(material, display)
+  return {
+    ...seat,
+    update(session: Session, camera: PerspectiveCamera, down: Readonly<Vec3>, cssHeight: number) {
+      seat.update(session.flight.ship.attitude, camera, down, cssHeight)
+      display.update(session)
+    },
+    stats: () => ({
+      ...seat.stats(),
+      cockpitTextureBytes: 1_398_108, // 1024 × 256 RGBA8, 11 mips through 1 × 1
+      ...display.stats(),
+    }),
+  }
+}
+
+export function cockpitFrame(
+  material: MeshStandardNodeMaterial,
+  display: { mesh: Mesh; up: Vector3; dispose(): void },
+) {
   const root = new Group()
   root.name = 'pilot seat'
   root.visible = false
   const pod = new Group()
   const frame = surround().mesh(material)
   const housing = binnacle().mesh(material)
-  const display = instruments()
   display.mesh.position.z = -4
   pod.rotation.x = 0.17
   pod.add(housing, display.mesh)
@@ -158,10 +178,17 @@ export function createCockpit(material: MeshStandardNodeMaterial) {
   const inverse = new Quaternion()
   return {
     root,
-    update(session: Session, camera: PerspectiveCamera, down: Readonly<Vec3>, cssHeight: number) {
+    pod,
+    housing,
+    update(
+      attitude: Session['flight']['ship']['attitude'],
+      camera: PerspectiveCamera,
+      down: Readonly<Vec3>,
+      cssHeight: number,
+    ) {
       const { aspect, fov } = camera
       const scale = Math.tan((fov * Math.PI) / 360) / Math.tan((51 * Math.PI) / 360)
-      root.quaternion.copy(session.flight.ship.attitude)
+      root.quaternion.copy(attitude)
       root.scale.set(scale * 0.001, scale * 0.001, 0.001)
       // Maintain text size independently of render scale. Slide clear of
       // the mission on short landscape screens and below it on tablets.
@@ -172,16 +199,13 @@ export function createCockpit(material: MeshStandardNodeMaterial) {
       const size = compact ? Math.min(1.48, aspect * 0.68) : Math.min(1, aspect * 1.52)
       pod.scale.set(size, size, 1)
       display.up.copy(down).negate().applyQuaternion(inverse.copy(root.quaternion).invert())
-      display.update(session)
     },
     stats: () => ({
       cockpit: root.visible,
       cockpitGeometryBytes: geometryBytes,
-      cockpitTextureBytes: 1_398_108, // 1024 × 256 RGBA8, 11 mips through 1 × 1
       cockpitUpX: display.up.x,
       cockpitUpY: display.up.y,
       cockpitUpZ: display.up.z,
-      ...display.stats(),
     }),
     dispose() {
       root.removeFromParent()

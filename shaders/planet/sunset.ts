@@ -25,6 +25,7 @@ import {
   viewZToLogarithmicDepth,
 } from 'three/tsl'
 import { cloudVolume } from './cloudVolume'
+import { cloudMotion } from './cloudMotion'
 import { coastMask, waterFresnel } from './coastMask'
 import type { SunsetMaps } from '../../src/planet/sunset'
 import {
@@ -173,7 +174,10 @@ export function sunsetMaterial(p: Profile, { earth, coast, tables }: SunsetMaps,
     return smoothstep(0.095, 1.12, base.mul(detail.mul(0.57).add(1)).add(detail.mul(0.105)))
   }
 
-  const volume = depth ? cloudVolume(R, earth.cloud, sun, clouds, weather) : undefined
+  const motion = cloudMotion(R)
+  const volume = depth
+    ? cloudVolume(R, earth.cloud, sun, clouds, weather, motion.sample)
+    : undefined
   let field: Texture | undefined
   const composite = volume
     ? (background: Texture) => {
@@ -439,6 +443,7 @@ export function sunsetMaterial(p: Profile, { earth, coast, tables }: SunsetMaps,
   return {
     material,
     composite,
+    motion,
     clouds,
     rolling,
     origin,

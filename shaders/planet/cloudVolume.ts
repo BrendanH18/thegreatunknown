@@ -25,11 +25,18 @@ const base = 250,
   top = 9600
 const extinction = 2.45 / ((top - base) / 2)
 
-export function cloudVolume(R: number, map: Texture, sun: V, clouds: F, weather: (n: V) => F) {
+export function cloudVolume(
+  R: number,
+  map: Texture,
+  sun: V,
+  clouds: F,
+  weather: (n: V) => F,
+  advect: (n: V) => V,
+) {
   function coverage(p: V, local: F, wide: F) {
     // A019 south-first map. Explicit level on divergent rays. Longitude
     // wraps through the texture sampler and the pole tends to a single value.
-    const n = normalize(p)
+    const n = advect(normalize(p))
     const r = n.xy.length()
     const uv = vec2(
       atan(n.y, r.equal(0).select(1, n.x)).div(2 * Math.PI),
@@ -57,7 +64,7 @@ export function cloudVolume(R: number, map: Texture, sun: V, clouds: F, weather:
       .add(top * (2 * R + top))
       .sqrt()
       .sub(b)
-    const local = weather(normalize(p.add(d.mul(span.mul(0.5))))).toVar()
+    const local = weather(advect(normalize(p.add(d.mul(span.mul(0.5)))))).toVar()
     const sum = float(0).toVar()
     If(hit.and(sun.dot(n).greaterThan(-0.01)).and(clouds.greaterThan(0)), () => {
       const ds = span.div(16)
@@ -111,7 +118,7 @@ export function cloudVolume(R: number, map: Texture, sun: V, clouds: F, weather:
   }
   function detail(eye: V, dir: V, b: F, h: F, end: F) {
     const { x, y } = limits(b, h, end)
-    return weather(normalize(eye.add(dir.mul(x.add(y).mul(0.5))))).toVar()
+    return weather(advect(normalize(eye.add(dir.mul(x.add(y).mul(0.5)))))).toVar()
   }
   function column(eye: V, dir: V, b: F, h: F, end: F, local: F) {
     const { x, y } = limits(b, h, end)

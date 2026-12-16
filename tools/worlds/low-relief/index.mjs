@@ -114,7 +114,9 @@ export function meadow(scene, refinement) {
     if (!material) {
       material = m
       base = m.colorNode
-      m.colorNode = base.mul(detail)
+      // Modulate reflected light only. Meadow grain must never darken
+      // the air between the camera and a distant ridge, or city lights.
+      m.colorNode = scene.cut.withDetail(detail)
       m.needsUpdate = true
     }
     offset.value.set(east.dot(q.normal), north.dot(q.normal)).multiplyScalar(earthRadius + q.h)

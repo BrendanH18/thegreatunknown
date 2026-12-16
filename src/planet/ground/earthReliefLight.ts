@@ -17,6 +17,7 @@ import {
 } from 'three/tsl'
 import { coastMask } from '../../../shaders/planet/coastMask'
 import { cloudVolume } from '../../../shaders/planet/cloudVolume'
+import { cloudMotion } from '../../../shaders/planet/cloudMotion'
 import type { Body } from '../../core/contracts'
 import { diffuseRows, diffuseWidth, profile, rows, width } from '../scattering/tables'
 import type { SunsetMaps } from '../sunset'
@@ -93,10 +94,16 @@ export function reliefLight(
   }
   // Use mapped coverage for local cloud columns. No high-frequency
   // weather perturbation or remote terrain shadow in this approximation.
-  const volume = cloudVolume(R, earth.cloud, sun, float(1), (n) =>
-    smoothstep(0.095, 1.12, texture(earth.cloud, uv(n)).level(float(0)).r),
+  const motion = cloudMotion(R)
+  const volume = cloudVolume(
+    R,
+    earth.cloud,
+    sun,
+    float(1),
+    (n) => smoothstep(0.095, 1.12, texture(earth.cloud, uv(n)).level(float(0)).r),
+    motion.sample,
   )
-  const colour = Fn(() => {
+  function shade(detail: V) {
     const dir = normalize(point)
     const path = point.length()
     const normal = normalize(normalLocal)
@@ -129,6 +136,7 @@ export function reliefLight(
     const surface = cover
       .mul(textureGain)
       .mul(direct.add(sky))
+      .mul(detail)
       .add(
         vec3(1, 0.39, 0.11)
           .mul(lamps.pow2())
@@ -137,7 +145,7 @@ export function reliefLight(
           .div(flux),
       )
     return haze(dir, path, surface)
-  })()
+  }
   function haze(dir: V, path: F, surface: V) {
     const b = eye.dot(dir)
     const local = volume.detail(eye, dir, b, altitude, path)
@@ -190,11 +198,13 @@ export function reliefLight(
   })
   return {
     land,
-    colour,
+    colour: Fn(() => shade(vec3(1)))(),
+    withDetail: (detail: V) => Fn(() => shade(detail))(),
     solar,
     shadow,
     receiver,
-    update(position: Vector3, light: Vector3, distance: number) {
+    update(position: Vector3, light: Vector3, distance: number, time: number) {
+      motion.update(time)
       axis.value.copy(position).normalize()
       altitude.value = position.length() - R
       sun.value.copy(light)

@@ -48,6 +48,7 @@ export function createSkiffDisplay(scene, relief = createLowRelief) {
       { flight, settings, view: 'chase' },
       observer,
       (hdr.height * camera.projectionMatrix.elements[5]) / 2,
+      s.air.pressurePa,
     )
   }
   function stage(s, eye, allowance = grant) {
@@ -64,6 +65,8 @@ export function createSkiffDisplay(scene, relief = createLowRelief) {
       if (!(
         Number.isFinite(air.density) &&
         air.density >= 0 &&
+        Number.isFinite(air.pressurePa) &&
+        air.pressurePa >= 0 &&
         Math.abs(air.pressurePa - (air.density * gas.pressure) / gas.density) < 1e-6 &&
         (air.density === 0 || air.bodyId === 'earth') &&
         Number.isFinite(ship.fuel) &&

@@ -17,6 +17,7 @@ import {
 import { color, dot, mix, normalize, positionLocal, uniform } from 'three/tsl'
 import type { EarthMaps, JobPool, MappedWorldFactory, Random, Surface } from '../core/contracts'
 import { earth, limb } from '../../shaders/planet/earth'
+import { cloudMotion } from '../../shaders/planet/cloudMotion'
 import { validEarthMaps } from './earthMaps'
 import { orbital } from './orbital'
 
@@ -61,6 +62,7 @@ const createWorld: MappedWorldFactory<Object3D, Texture> = (body, settings, supp
   const geometry = new SphereGeometry(1, segments, segments / 2)
   const eye = uniform(new Vector3(2, 0, 0))
   const sun = uniform(new Vector3(1, 0, 0))
+  const motion = cloudMotion(radius)
   const plain = new MeshBasicNodeMaterial()
   const baseColor = color(body.color)
   const lambert = dot(normalize(positionLocal), sun).max(0)
@@ -109,7 +111,7 @@ const createWorld: MappedWorldFactory<Object3D, Texture> = (body, settings, supp
       if (signal.aborted) return
       if (borrow && !validEarthMaps(maps, width)) throw new Error('Invalid Earth maps')
       const { day, lights, cloud } = maps
-      globe.material = earth(eye, sun, radius, day, lights, cloud)
+      globe.material = earth(eye, sun, radius, day, lights, cloud, motion)
       plain.dispose()
       status = 'ready'
     })
@@ -120,7 +122,8 @@ const createWorld: MappedWorldFactory<Object3D, Texture> = (body, settings, supp
     })
   return {
     root,
-    update(camera, direction) {
+    update(camera, direction, time) {
+      motion.update(time)
       eye.value.copy(camera).multiplyScalar(1 / radius)
       sun.value.copy(direction).normalize()
     },

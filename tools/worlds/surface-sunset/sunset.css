@@ -1,0 +1,53 @@
+.sunset-watch {
+  position: absolute;
+  inset: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  z-index: 2;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  color: #faf9ef;
+  font:
+    600 13px/1.4 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.sunset-watch > div {
+  background: #081017db;
+  padding: 5px 10px;
+  border-radius: 7px;
+}
+.sunset-watch [role='group'] {
+  pointer-events: auto;
+  display: flex;
+  width: min(100%, 440px);
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  box-sizing: border-box;
+}
+.sunset-watch input {
+  flex: 1;
+  min-width: 44px;
+  height: 44px;
+  margin: 0;
+  accent-color: #faf9ef;
+  touch-action: none;
+}
+.sunset-watch button {
+  min-height: 44px;
+  margin: 0;
+  border: 1px solid #faf9ef80;
+  background: transparent;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font: inherit;
+  color: inherit;
+}
+.sunset-watch button:hover,
+.sunset-watch button:focus-visible {
+  background: #faf9ef;
+  color: #081017;
+}

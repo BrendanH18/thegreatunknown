@@ -215,7 +215,7 @@ export async function createEarthRelief(
       return span
     }
     frame.rotation.setFromMatrix4(rotation.makeRotationFromQuaternion(spin))
-    lighting.update(eye, sun, distance)
+    lighting.update(eye, sun, distance, sample.time)
     // Use extra angular resolution for the silhouette. C405 uses generic
     // ocean height only for prioritization. All actual data comes from C905.
     view.pixelHeight = Math.max(1000, view.pixelHeight)
@@ -302,6 +302,7 @@ export async function createEarthRelief(
   return {
     root,
     solar: lighting.solar,
+    withDetail: lighting.withDetail,
     update,
     submitted,
     dispose,
