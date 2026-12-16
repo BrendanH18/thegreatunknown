@@ -38,3 +38,15 @@
     width: min(347px, calc(100vw - 154px - env(safe-area-inset-left) - env(safe-area-inset-right)));
   }
 }
+/* Keep the chase view and the return instructions visible together.
+   The first-flight prompt resumes when the player backs out of Return. */
+@media (orientation: portrait) and (max-width: 720px) {
+  body:has(#return-transfer:not([hidden])) .tgu > .lesson[data-stage='offer'] {
+    display: none;
+  }
+  #return-transfer:not([data-transferred]) {
+    inset: calc(164px + env(safe-area-inset-top)) auto auto 50%;
+    transform: translateX(-50%);
+    max-height: calc(100dvh - 185px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}

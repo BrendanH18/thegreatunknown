@@ -34,7 +34,11 @@ export async function encodedMap(
   let data = input
   if (!data) {
     const path = '/worlds/earth/' + layer + (format === 'r8' ? '.bin' : '.webp')
-    const response = await fetch(path, { redirect: 'error', mode: 'same-origin', signal: signal ?? null })
+    const response = await fetch(path, {
+      redirect: 'error',
+      mode: 'same-origin',
+      signal: signal ?? null,
+    })
     if (!response.ok || !response.body) {
       void response.body?.cancel().catch(() => {})
       throw new Error(path + ' HTTP ' + response.status)

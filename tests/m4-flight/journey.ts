@@ -27,6 +27,12 @@ type Report = {
   requests: { action: string; tick: number; time: number }[]
 }
 
+declare global {
+  interface Window {
+    readReturn(): Report
+  }
+}
+
 function continuity(a: Picture, b: Picture) {
   expect(b.tick).toBeGreaterThan(a.tick)
   expect(b.time - a.time).toBeCloseTo((b.tick - a.tick) / 60, 2)
@@ -49,8 +55,7 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
   const panel = page.locator('#return-transfer')
   const select = (name: string) => press(panel.getByRole('button', { name, exact: true }), touch)
   const command = (name: string) => page.locator(`main button[data-command="${name}"]`)
-  const read = () =>
-    page.evaluate(() => (window as Window & { readReturn(): Report }).readReturn())
+  const read = () => page.evaluate(() => window.readReturn())
 
   async function prepare() {
     await openReturn(page, touch)

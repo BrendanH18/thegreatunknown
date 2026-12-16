@@ -126,8 +126,14 @@ try {
           await phase('refused')
           await shot('retry')
           const day = '**/worlds/earth/day-8192.webp'
-          await page.route(day, (route) => route.fulfill({ status: 404, body: '' }))
+          let withheld = 0
+          await page.route(day, (route) => {
+            withheld++
+            return route.fulfill({ status: 404, body: '' })
+          })
           await press('Try again')
+          // Do not mistake the earlier terrain refusal for this attempt.
+          await expect.poll(() => withheld, { timeout: 60000 }).toBe(1)
           await phase('refused')
           await expect(canvas).toBeVisible()
           await expect(page.locator('.fuel')).toHaveText(fuel)
