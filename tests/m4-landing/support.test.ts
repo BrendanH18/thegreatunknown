@@ -26,6 +26,8 @@ function stand() {
   const a = {
     kg,
     loadedPads: 4,
+    loadedPadMask: 0b1111,
+    nearPadMask: 0b1111,
     firstLoad: dt / 8,
     hull: false,
     contactSeconds: 0,
@@ -45,6 +47,7 @@ function stand() {
   }
   for (let i = 0; i < earthStand.ticks; i++) {
     a.loadedPads = i % 4 ? 3 : 2
+    a.loadedPadMask = i % 4 ? 0b0111 : 0b0011
     state.position.x += 0.0002
     advance()
     if (i < earthStand.ticks - 1) expect(ship.landed).toBe(false)
@@ -74,13 +77,44 @@ it('rechecks current safety after a stable stand with pad flicker and centimetre
   }
 })
 
-it('loses support when two-pad balance persists or the window lacks weight', () => {
+it('accepts opposite loaded corners with a third nearby, but rejects a tip or lost pad', () => {
+  for (const mask of [0b1001, 0b0110]) {
+    const f = stand()
+    f.a.loadedPads = 2
+    f.a.loadedPadMask = mask
+    f.a.nearPadMask = mask | 0b0011
+    for (let i = 0; i < earthStand.ticks; i++) f.advance()
+    expect(f.support.permits(f.ship, f.ground)).toBe(true)
+    f.a.nearPadMask = mask
+    expect(f.support.permits(f.ship, f.ground)).toBe(false)
+    f.a.nearPadMask = 0b1111
+    f.a.loadedPadMask = 0b1100
+    expect(f.support.permits(f.ship, f.ground)).toBe(false)
+    f.a.loadedPadMask = 0b0100
+    f.a.loadedPads = 1
+    expect(f.support.permits(f.ship, f.ground)).toBe(false)
+  }
+})
+
+it('rejects excess drift even with weight on a level diagonal', () => {
+  const f = stand()
+  f.a.loadedPads = 2
+  f.a.loadedPadMask = 0b1001
+  f.state.position.x += earthStand.drift
+  f.advance()
+  expect(f.ship.landed).toBe(false)
+})
+
+it('loses support when only adjacent pads bear load or the window lacks weight', () => {
   for (const weak of ['pads', 'force']) {
     const f = stand()
-    if (weak === 'pads') f.a.loadedPads = 2
-    else f.a.upNs *= 0.5
+    if (weak === 'pads') {
+      f.a.loadedPads = 2
+      f.a.loadedPadMask = 0b0011
+    } else f.a.upNs *= 0.5
     for (let i = 0; i < earthStand.ticks; i++) f.advance()
     f.a.loadedPads = 4
+    f.a.loadedPadMask = 0b1111
     f.a.upNs = f.a.kg * f.ground.gravity * dt
     f.advance()
     expect(f.ship.landed).toBe(false)

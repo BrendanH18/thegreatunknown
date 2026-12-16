@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { expect, it } from 'vitest'
 import { earthStand } from '../../src/ship/departure'
-import { createOrbit } from '../../tools/flight/flying-return'
+import { insertion, own } from '../../tools/flight/flying-return/owner'
 import { reserve } from '../../tools/flight/landing-owner'
 import { createRelease } from '../../tools/flight/earth-transfer'
 import { prepareAir } from '../../tools/physics/air-resume'
@@ -58,6 +58,8 @@ function landAndLaunch(world: ReleaseSequence) {
   expect(exit.ship.landed).toBe(false)
   console.info('Earth departure', {
     idleTicks: hold.offTicks,
+    loaded: hold.contact.stats.loadedPadMask,
+    nearby: hold.contact.stats.nearPadMask,
     drift: hold.driftMetres,
     depth: hold.peakDepth,
     firstUpNs: first.contact.stats.upNs,
@@ -68,25 +70,35 @@ function landAndLaunch(world: ReleaseSequence) {
   return exit
 }
 
-it.each([false, true])(
-  'lands, holds and lifts from the actual orbit (spent fuel %s)',
-  async (spent) => {
-    const root = createOrbit()
+it.each([
+  { start: 1, input: 'coast' },
+  { start: 60, input: 'burn' },
+  { start: 1800, input: 'coast' },
+  { start: 1098, input: 'coast' },
+  { start: 840, input: 'coast' },
+  { start: 1080, input: 'coast' },
+  { start: 700, input: 'roll' },
+])(
+  'lands, holds and lifts from the actual orbit at tick $start ($input)',
+  async ({ start, input }) => {
+    const live = insertion()
+    const root = own(live)
     const life = new AbortController()
     try {
-      const start = spent ? 60 : 1
       for (let i = 0; i < start; i++) {
-        const burn = spent && i < 6
+        const burn = input === 'burn' && i < 6
+        live.t.nav.controls.roll = input === 'roll' && i >= 20 && i < 25 ? 1 : 0
         check(root.advance(burn ? 1 : 0, burn ? 0.08 : 0), 'Orbit')
       }
       const held = root.hold()
-      expect(held.ship.fuel < 18000).toBe(spent)
+      expect(held.ticks).toBe(start)
+      expect(held.ship.fuel < 18000).toBe(input !== 'coast')
       const session = root.claim(await root.prepare(held, bits, life.signal), held)
       const { guide, owner } = session
       const land = reserve(session)(bits, open, life.signal)
       check(guide.send('begin', guide.sample()), 'Begin')
       for (let i = 0; i < 50000; i++) {
-        guide.step(64, 8)
+        guide.step(input === 'roll' ? 8 : 64, 8)
         const x = guide.sample()
         if (x.phase === 'gate' || x.phase === 'refused') break
         const action =

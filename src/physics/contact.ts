@@ -161,6 +161,8 @@ function construct(
       slipMps: 0,
       penetration: 0,
       loadedPads: 0,
+      loadedPadMask: 0,
+      nearPadMask: 0,
       contactSeconds: 0,
       separationSeconds: 0,
       substeps: 0,
@@ -181,10 +183,13 @@ function construct(
     function clearance() {
       stats.centreClearance = distance(p)
       stats.padClearance = Infinity
+      stats.nearPadMask = 0
       for (let i = 0; i < 4; i++) {
         parts[i]!.translation(point)
         const gap = distance(point) - 0.25
         gaps[i] = gap
+        // Proximity is geometry only. Keep it independent of force events.
+        if (Math.abs(gap) <= 0.001) stats.nearPadMask |= 1 << i
         stats.padClearance = Math.min(stats.padClearance, gap)
         const n = normals[i]!,
           b = projection.point
@@ -212,16 +217,15 @@ function construct(
     }
     if (stats.penetration > 0.001 || stats.centreClearance <= 0 || stats.padClearance < -0.001)
       throw new RangeError('Embedded contact trial')
-    let contact = false,
-      padMask = 0
+    let contact = false
     function read(event: TempContactForceEvent) {
       const handle = event.collider1() === ground.handle ? event.collider2() : event.collider1()
       const part = hits.get(handle)!
       if (!(event.totalForceMagnitude() > 0)) return
       contact = true
       if (part < 4) {
-        if (!(padMask & (1 << part))) stats.loadedPads++
-        padMask |= 1 << part
+        if (!(stats.loadedPadMask & (1 << part))) stats.loadedPads++
+        stats.loadedPadMask |= 1 << part
       } else stats.hull = true
       // Estimate incoming slip and closure at the nearest point after
       // resolution, using pre-step translation and angular velocity.
@@ -347,7 +351,7 @@ function construct(
         return
       }
       stats.loadedPads = 0
-      padMask = 0
+      stats.loadedPadMask = 0
       contact = false
       events.drainContactForceEvents(read)
       const x = v.x,
@@ -542,6 +546,7 @@ export async function createContact(initial: Borrowed<Initial>, surface?: Patch,
       candidate.stats.contactSeconds = active.stats.contactSeconds
       candidate.stats.separationSeconds = active.stats.separationSeconds
       candidate.stats.loadedPads = active.stats.loadedPads
+      candidate.stats.loadedPadMask = active.stats.loadedPadMask
     } catch (error) {
       candidate.dispose()
       throw error

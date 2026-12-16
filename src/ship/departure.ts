@@ -7,6 +7,8 @@ interface Contact {
   state: Borrowed<{ position: Vec3; velocity: Vec3; spin: Vec3 }>
   stats(): Readonly<{
     loadedPads: number
+    loadedPadMask?: number
+    nearPadMask?: number
     firstLoad: number
     hull: boolean
     contactSeconds: number
@@ -35,6 +37,21 @@ export const earthStand = Object.freeze({
   drift: 0.1,
   depth: 0.002,
 })
+
+// In the rig's (-x,-y), (-x,+y), (+x,-y), (+x,+y) order, only the
+// diagonals span the centre of mass. Require both loaded pads and at
+// least one other pad within a millimetre of the actual terrain.
+function distributedLoad(a: ReturnType<Contact['stats']>) {
+  if (a.loadedPads >= 3) return true
+  const { loadedPadMask: load, nearPadMask: near } = a
+  return (
+    a.loadedPads === 2 &&
+    (load === 0b1001 || load === 0b0110) &&
+    near !== undefined &&
+    (near & load) === load &&
+    (near & (0b1111 ^ load)) !== 0
+  )
+}
 
 // The first powered solve may still carry the resting pad reaction. The
 // final separation clock proves that every subsequent solve was unloaded.
@@ -129,7 +146,7 @@ export function createDepartureSupport(
       stats.drift < earthStand.drift &&
       supported >= earthStand.ticks / 2 &&
       Math.abs(sum / earthStand.ticks - 1) <= 0.1 &&
-      a.loadedPads >= 3 &&
+      distributedLoad(a) &&
       a.firstLoad > 0 &&
       a.firstLoad <= dt &&
       a.upNs > 0 &&
@@ -164,7 +181,7 @@ export function createDepartureSupport(
         supported -= distributed[i]!
       }
       reactions[i] = a.upNs / (a.kg * gravity * dt)
-      distributed[i] = Number(a.loadedPads >= 3 && a.upNs > 0 && a.separationSeconds === 0)
+      distributed[i] = Number(distributedLoad(a) && a.upNs > 0 && a.separationSeconds === 0)
       sum += reactions[i]!
       supported += distributed[i]!
     }
