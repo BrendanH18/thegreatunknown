@@ -20,6 +20,8 @@ for (const [name, url] of [
       const body = await response.body()
       if (file === 'rapier') {
         expect(body.equals(await readFile('public' + path))).toBe(true)
+        expect(body.toString()).toContain('bincode 1.3.3')
+        expect(body.toString()).toContain('ordered-float 5.3.0')
         expect(body.subarray(0, original.length).equals(original)).toBe(true)
         expect(body.subarray(original.length).toString()).toContain(
           'Rapier 3D compat 0.21.0 — source code and supplemental notices',

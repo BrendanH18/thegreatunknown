@@ -49,6 +49,18 @@ rather than real-time conditions. No NASA endorsement is implied.
   @types/node, @types/three and pnpm (MIT), TypeScript and Playwright
   (Apache-2.0). Versions are pinned in package.json and pnpm-lock.yaml.
 
+The [serialization pipeline](https://github.com/dimforge/rapier/blob/b716d375efc0201003f0cd9ef7168eee0b62c177/bindings/typescript/src/pipeline/serialization_pipeline.rs)
+uses bincode. The supplemental notices include bincode 1.3.3 (Ty Overby,
+MIT), ordered-float 5.3.0 (Jonathan Reem, MIT) and other Rust credits.
+To cover libraries whose paths may be stripped, we compared the shipped
+module with a reference Cargo resolution for wasm32-unknown-unknown.
+It starts from the packaged rapier3d 0.36.0 lock, the publisher's
+[binding template](https://github.com/dimforge/rapier/blob/b716d375efc0201003f0cd9ef7168eee0b62c177/bindings/typescript/builds/prepare_builds/templates/Cargo.toml.tera)
+and versions identified in the binary. The [archive checksums](tools/notices/archives.sha256)
+include precautionary entries for build tools and possible dependencies.
+The exact publisher workspace lock and link map remain unavailable.
+This comparison did not rebuild or change the runtime module.
+
 The horizon icon in public/horizon.svg is original project artwork.
 
 ## Solar System

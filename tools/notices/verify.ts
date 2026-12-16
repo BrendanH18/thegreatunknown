@@ -15,7 +15,7 @@ const pins = {
   'public/catalogue/hyg-4.4.bin':
     '584af917ceb8254416339b56aa56efc2cec0171f434dc4c4e42bd6601823b06d',
   'tools/notices/archives.sha256':
-    '15fc99525ef8f2a86d7aaaa052feb885cbcd63a693d33db7ca3c545dc16962d3',
+    '2fdf08155692fd2d2c829dc926e5b4a9a177e02bd0d5cff53359f5b75772a19a',
   [pkg + 'LICENSE']: '4c05555705e3efde601fb1252ae48f1d63992af8a8fb8947745b7fa834e8f519',
   [pkg + 'package.json']: '5abcda69edc27faac2516ab958bf3bb8b1f912ee1e47df4d2b9aea67535a20b3',
   [pkg + 'dist/rapier_wasm3d_bg.wasm']:
@@ -57,7 +57,7 @@ function verify() {
   // Preserve the complete audited JS and Rust notices, including conditional terms.
   assert.equal(
     digest(text.slice(text.indexOf('Bundled JavaScript'))),
-    '70f20d72d98e2c7cc889a14a5ab6986fd58b74052a4896945ee6a8a60cb24b01',
+    'c276b0d213a2ad2a586f4e75a67ce5104b00c05d4208e3abbe09e4a099eaf724',
   )
   const archives = checked('tools/notices/archives.sha256').toString()
   const wasm = checked(pkg + 'dist/rapier_wasm3d_bg.wasm')
@@ -97,6 +97,20 @@ function verify() {
     observed.add(id)
   }
   assert.equal(observed.size, 11)
+  // A release build can erase paths. Also check the binding and reference graph.
+  for (const id of [
+    'bincode 1.3.3',
+    'byteorder 1.5.0',
+    'foldhash 0.2.0',
+    'libm 0.2.16',
+    'ordered-float 5.3.0',
+    'phf 0.13.1',
+    'phf_shared 0.13.1',
+    'slab 0.4.12',
+  ]) {
+    assert(text.includes(id), id)
+    assert(archives.includes('  ' + id.replace(' ', '-') + '.crate\n'), id)
+  }
   console.log({
     contact: contacts[0],
     wasm: digest(wasm),
