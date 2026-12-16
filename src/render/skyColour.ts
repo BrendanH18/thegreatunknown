@@ -11,7 +11,11 @@ export function band(nm: number, kelvin: number) {
 // brightest linear channel instead. Preserve the authored solar palette.
 export function bodyTint(body: Body) {
   if (body.kind !== 'star' || body.id === 'sun' || !(body.temperature > 0)) return body.color
-  const k = Math.max(1500, Math.min(50000, body.temperature))
+  return starTint(body.temperature)
+}
+
+export function starTint(temperature: number) {
+  const k = Math.max(1500, Math.min(50000, temperature))
   const r = band(610, k)
   const g = band(550, k)
   const b = band(465, k)

@@ -11,9 +11,9 @@ import { journalLimit } from './validation'
 const system = solarSystem()
 const home = system.star
 const signals = { home, scanning: false, journalProblem: '' }
-function earth(altitude = 400_000) {
+function orbit(id: string, altitude = 400_000) {
   const tree = createEphemeris(system)
-  const b = tree.sources.find((s) => s.body.id === 'earth')!.body
+  const b = tree.sources.find((s) => s.body.id === id)!.body
   const x = b.radius + altitude
   const ship = createShip(b.id, {
     position: { x, y: 0, z: 0 },
@@ -21,7 +21,7 @@ function earth(altitude = 400_000) {
   })
   const nav = {
     controls: zeroControls(),
-    target: 'earth',
+    target: id,
     warp: 1,
     paused: false,
     rails: false,
@@ -29,6 +29,10 @@ function earth(altitude = 400_000) {
     trajectory: null,
   }
   return telemetry(tree, nav, ship).read(ship, 100)
+}
+
+function earth(altitude?: number) {
+  return orbit('earth', altitude)
 }
 
 function read(journal: Journal, flight = earth()) {
@@ -271,6 +275,63 @@ it('ends claims at journal ceilings and keeps exhausted local samples exhausted'
   })
   expect(full.stats().journalProblem).toBe('Visit journal full')
   expect(campaignHint(read(full.journal), signals)?.title).toBe('Check the journal')
+})
+
+it('withholds purchases on an inconsistent ledger without changing the original', () => {
+  const s = read(funded().journal)
+  const j = s.journal
+  for (const patch of [
+    { data: j.data + 1 },
+    { resources: -1 },
+    { sampled: [...j.sampled, 'earth'] },
+    { seed: -1 },
+    { cooldown: Infinity },
+    { upgrades: { ...j.upgrades, jump: 1 } },
+  ]) {
+    const value = campaignHint({ ...s, journal: { ...j, ...patch } }, signals)
+    expect(value?.title).toBe('Check the journal')
+    expect(value?.targetId).toBeUndefined()
+  }
+  expect(campaignHint(s, signals)?.title).toBe('Review Jump drive 1')
+})
+
+it('keeps an in-range lunar survey available after a drive purchase', () => {
+  const g = funded()
+  expect(g.act({ type: 'upgrade', item: 'jump' }, earth()).accepted).toBe(true)
+  const f = orbit('moon')
+  const session = read(g.journal, f)
+  const next = () => campaignHint(session, signals)
+  expect(next()).toMatchObject({
+    title: 'Scan Moon',
+    reason: expect.stringContaining('6 data'),
+    targetId: 'moon',
+  })
+  expect(g.act({ type: 'scan' }, f).accepted).toBe(true)
+  g.advance(f, 4)
+  expect(next()?.title).toBe('Collect orbital dust')
+  expect(g.act({ type: 'collect' }, f).accepted).toBe(true)
+  expect(g.journal).toMatchObject({ data: 8, resources: 3, objective: 'Target Earth' })
+  expect(next()?.title).toBe('Review Scanner 1')
+})
+
+it.each([
+  ['scanner', 2, 2, 'Review Jump drive 1', undefined],
+  ['engine', 1, 1, 'Check range to Moon', 'Drive needs 1 more data'],
+  ['shield', 3, 0, 'Check range to Moon', 'Drive needs 1 resource'],
+] as const)('accounts for %s first', (item, data, resources, title, need) => {
+  const g = funded()
+  const s = read(g.journal)
+  expect(g.act({ type: 'upgrade', item }, s.flight).accepted).toBe(true)
+  const next = campaignHint(s, signals)!
+  expect(next.title).toBe(title)
+  expect(next.unmet[0]).toBe(need)
+  if (item === 'engine') expect(next.reason).not.toContain('course')
+  if (item === 'shield') expect(next.reason).toContain('Moon → Orbit')
+  expect(g.act({ type: 'scan' }, s.flight).accepted).toBe(false)
+  expect(g.act({ type: 'collect' }, s.flight).accepted).toBe(false)
+  expect(g.journal).toMatchObject({ data, resources })
+  expect(g.act({ type: 'upgrade', item: 'jump' }, s.flight).accepted).toBe(!need)
+  if (need) expect(g.journal).toMatchObject({ data, resources })
 })
 
 it('runs on frozen inputs without a clock, storage, worker, draw or catalogue access', () => {

@@ -30,6 +30,8 @@ export function address(query: AtlasQuery) {
       return 'Local stars'
     case 'binaries':
       return 'Binary stars'
+    case 'surveys':
+      return 'Survey targets'
     case 'regions':
       return 'Regions'
     case 'nearby':

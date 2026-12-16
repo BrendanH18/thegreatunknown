@@ -69,7 +69,7 @@ export interface JumpQuote {
 
 /** Explicit requests only. Cell axes are ecliptic, 10 ly, signed int16. */
 export type AtlasQuery =
-  | { readonly kind: 'local' | 'regions' | 'binaries' }
+  | { readonly kind: 'local' | 'regions' | 'binaries' | 'surveys' }
   | { readonly kind: 'visits' | 'nearby'; readonly page: number }
   | {
       readonly kind: 'cell'

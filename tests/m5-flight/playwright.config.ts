@@ -10,7 +10,7 @@ export default defineConfig({
   testMatch: 'journey.ts',
   workers: 1,
   retries: 0,
-  timeout: 240_000,
+  timeout: 480_000,
   reporter: 'list',
   use: { baseURL, actionTimeout: 15000, screenshot: 'only-on-failure' },
   webServer: hosted

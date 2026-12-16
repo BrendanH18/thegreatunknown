@@ -66,6 +66,12 @@ it('distinguishes ridge risk from actual contact in a lunar valley', () => {
   }
 })
 
+it('warns of impact below every possible valley floor', () => {
+  const f = circular(moon, 500)
+  f.orbit.periapsis = moon.body.radius - 15_000
+  expect(hint(departure(), { ...f, clearance: 100, reliefBound: 14_000 })).toContain('Impact risk')
+})
+
 it('reads terrain only near the surface and clears the reading when the ship climbs', () => {
   const f = circular(moon, 500)
   const tree = createEphemeris(sol)

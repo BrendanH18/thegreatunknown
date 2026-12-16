@@ -1,5 +1,5 @@
 import type { Star } from '../../core/contracts'
-import { regions } from '../../universe/atlasCells'
+import { regions } from '../../universe/atlasRegions'
 import { sideMetres } from '../../universe/starSchema'
 import { Projection } from '../systemGeometry'
 

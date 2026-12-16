@@ -1,0 +1,77 @@
+.flight-journal .field-plate {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 3vw, 32px);
+  margin: 16px 0 0;
+  padding: 12px clamp(8px, 2vw, 20px);
+  border-block: 1px solid #405b76;
+  background: #0e2034;
+  & svg {
+    width: 31%;
+    max-width: 148px;
+    flex: none;
+    color: #e8f6ff;
+  }
+  & .ticks {
+    stroke: var(--rule);
+  }
+  & .model > circle:first-child {
+    fill: #213e59;
+  }
+  & .graticule {
+    stroke: #87adc8;
+    stroke-width: 0.8;
+  }
+  & .reference {
+    stroke: var(--gold);
+  }
+  & figcaption {
+    flex: 1;
+    min-width: 0;
+  }
+  & strong {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  & dl {
+    grid-template-columns: 1fr auto;
+    gap: 3px 8px;
+  }
+  & dd {
+    font-weight: 700;
+  }
+  & .scale-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin-top: 6px;
+    color: var(--ice);
+    font-size: 13px;
+    & span::before {
+      content: '';
+      display: inline-block;
+      vertical-align: middle;
+      width: 18px;
+      margin-right: 5px;
+      border-top: 2px solid #e8f6ff;
+    }
+    & span + span::before {
+      border-top: 2px dashed var(--gold);
+    }
+  }
+  @media (max-width: 700px) {
+    margin-top: 12px;
+    & strong {
+      font-size: 15px;
+    }
+  }
+  @media (max-width: 360px) {
+    gap: 8px;
+    & svg {
+      width: 28%;
+    }
+  }
+}

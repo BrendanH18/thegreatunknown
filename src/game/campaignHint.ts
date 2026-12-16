@@ -1,7 +1,7 @@
 import { relativeState } from '../core'
 import type { Destination, Flight, Journal, Session, Star } from '../core/contracts'
 import { fuelLabel, quoteJump } from './jump'
-import { journalLimit, price, validId } from './validation'
+import { dataAward, journalLimit, price, validateJournal, validId, validStar } from './validation'
 
 export interface CampaignHint {
   readonly title: string
@@ -72,8 +72,15 @@ function survey(f: Flight, j: Journal, needs: string[], atHome: boolean) {
   // Prefer an achievable action over a distant selection. Only suggest a
   // longer excursion for a locked drive, using bodies on the current map.
   let approach: CampaignHint | undefined
-  const moon = atHome && sources.find((s) => s.body.id === 'moon')
-  for (const source of [target, primary, moon]) {
+  const alternative =
+    atHome &&
+    !j.upgrades.jump &&
+    sources.find(({ body }) =>
+      j.mode === 'sol'
+        ? body.id === 'moon'
+        : body.kind !== 'star' && body.id !== primary.body.id && !j.sampled.includes(body.id),
+    )
+  for (const source of [target, primary, alternative]) {
     if (!source || !sources.includes(source)) continue
     const { id, radius, name } = source.body
     if (!validId(id) || source.frame.id !== id || !(radius > 0) || j.sampled.includes(id)) continue
@@ -88,7 +95,9 @@ function survey(f: Flight, j: Journal, needs: string[], atHome: boolean) {
       if (!j.upgrades.jump && !approach && f.ship.fuel > 0 && f.ship.deltaV > 0)
         approach = hint(
           'Check range to ' + label,
-          (known ? 'Collection' : 'Scanning') + ' requires a close pass. Review the orbit first.',
+          id === 'moon' && primary.body.id === 'earth' && !j.upgrades.engine
+            ? 'Target → Moon → Orbit. Review the course and fuel before a close pass.'
+            : 'Review the orbit and fuel before a close pass.',
           [...needs, requirement],
           id,
         )
@@ -97,18 +106,23 @@ function survey(f: Flight, j: Journal, needs: string[], atHome: boolean) {
     if (target !== source)
       return hint(
         'Select ' + label,
-        action + ' needs this target in range.',
+        'Open Target and choose ' + name + ' to ' + (known ? 'collect dust.' : 'scan.'),
         [...needs, 'Select target'],
         id,
       )
     if (known)
       return hint(
         action,
-        'One sample per surveyed body · within 500 km of ' + label + '.',
+        'Within 500 km of ' + label + ' · 2 resources once per surveyed body.',
         needs,
         id,
       )
-    return hint(action, 'Stay within ' + range / 1000 + ' km until the survey finishes.', needs, id)
+    return hint(
+      action,
+      `Stay within ${range / 1000} km for ${dataAward(id)} data. Then collect dust within 500 km.`,
+      needs,
+      id,
+    )
   }
   return approach
 }
@@ -130,19 +144,21 @@ function travel(f: Flight, j: Journal, o: Observations, atHome: boolean) {
     return hint('Check fuel reserves', cost + 'This tank cannot pay the fare.', [
       fare + ' required',
     ])
-  if (
-    destination &&
-    (!destination.available || quote.blocked || (!atHome && destination.star.id !== home.id))
-  )
+  if (destination && (!destination.available || quote.blocked))
     return hint('Recheck the star map', cost + 'Check the selection against a fresh atlas quote.', [
       'Available destination',
     ])
   const note = f.nodes.length ? 'A jump clears the plan.' : 'Check the quote and return fuel first.'
-  if (!atHome)
-    return hint('Review a return to Sol', cost + 'Browse stars for home. ' + note, [], home.id)
+  if (!atHome && (!destination || destination.star.id === home.id))
+    return hint(
+      j.mode === 'sol' ? 'Review a return to Sol' : 'Review a return home',
+      cost + 'Browse stars for ' + (j.mode === 'sol' ? 'Sol' : home.name) + '. ' + note,
+      [],
+      home.id,
+    )
   return hint(
     destination ? 'Recheck the jump quote' : 'Browse stars',
-    cost + 'Open the Galaxy map. ' + note,
+    cost + 'Galaxy → Browse stars → Survey targets. ' + note,
     destination ? [] : ['Choose a destination'],
   )
 }
@@ -158,7 +174,12 @@ export function campaignHint(
   }: Pick<Session, 'flight' | 'journal' | 'planner' | 'panel' | 'scanProgress'>,
   o: Observations,
 ): CampaignHint | null {
-  if (j.mode !== 'sol' || o.home.id !== 'sun') return null
+  // The caller authenticates voyage.home and the journal seed against the
+  // same authority. Never derive a home from the first visit or the target.
+  if (j.mode === 'sandbox' || !validStar(o.home)) return null
+  const home = o.home.id
+  const atHome = f.sources.some((source) => source.body.id === home)
+  if (j.mode === 'sol' ? home !== 'sun' : !home.startsWith('gen/1/')) return null
   const { ship, primary } = f
   if (
     ship.landed ||
@@ -183,24 +204,37 @@ export function campaignHint(
       'Keep your current decision. Check again in active flight.',
       ['Active flight'],
     )
+  // A full record already forbids the offer. Avoid walking a capped journal
+  // twice as the player opens the menu.
   if (
     o.journalProblem ||
-    j.discoveries.length >= journalLimit ||
-    j.visited.length >= journalLimit ||
-    j.sampled.length >= journalLimit
+    j.discoveries?.length >= journalLimit ||
+    j.visited?.length >= journalLimit ||
+    j.sampled?.length >= journalLimit
   )
     return hint('Check the journal', 'Further progress may be limited.', [
       o.journalProblem || 'Journal full',
     ])
+  try {
+    validateJournal(j, f.time)
+  } catch {
+    return hint('Check the journal', 'Cannot verify survey earnings or upgrade costs.', [
+      'Valid survey record',
+    ])
+  }
+  if (!atHome && !j.upgrades.jump) return null
+  if (j.mode === 'unknown') {
+    const otherStart = (id: string) => id.includes('/start/') && !id.startsWith(home + '/start/')
+    if (j.visited.some(otherStart) || f.sources.some((s) => otherStart(s.body.id))) return null
+  }
   if (o.scanning || scanProgress > 0)
     return hint('Monitor the scan', 'Keep the target in range. Pausing cancels the scan.', [
       'Finish scanning',
     ])
 
-  const atHome = f.sources.some((source) => source.body.id === o.home.id)
   const drive = j.upgrades.jump
   if (!drive) {
-    const next = offer(j, 'jump', 'Unlocks paid travel.')
+    const next = offer(j, 'jump', 'Reserve this amount for paid travel before buying other gear.')
     if (!next.unmet.length) return next.review
     return (
       survey(f, j, next.unmet, atHome) ??
@@ -211,12 +245,17 @@ export function campaignHint(
       )
     )
   }
+  // An available local survey still matters at home, e.g. a lunar pass
+  // after buying a drive. A resolved jump selection always gets its recheck.
+  if (o.destination) return travel(f, j, o, atHome)
+  const localSurvey = survey(f, j, [], atHome)
+  if (localSurvey) return localSurvey
   if (atHome) {
     // A visit to the Sun alone need not be a return from another star.
     const local = new Set(f.sources.map((s) => s.body.id))
     if (j.visited.some((id) => !local.has(id)))
       return hint('Review the journal', 'Compare your surveys and choose your next goal.')
-    if (!j.upgrades.scanner && !o.destination) {
+    if (!j.upgrades.scanner) {
       const scanner = offer(
         j,
         'scanner',
@@ -224,13 +263,9 @@ export function campaignHint(
       )
       if (!scanner.unmet.length) return scanner.review
     }
-  } else {
-    const local = survey(f, j, [], false)
-    if (local && !o.destination) return local
-    if (drive === 1 && !o.destination) {
-      const next = offer(j, 'jump', 'Optional · lowers the fare without resetting cooldown.')
-      if (!next.unmet.length) return next.review
-    }
+  } else if (drive === 1) {
+    const next = offer(j, 'jump', 'Optional · lowers the fare without resetting cooldown.')
+    if (!next.unmet.length) return next.review
   }
   return travel(f, j, o, atHome)
 }

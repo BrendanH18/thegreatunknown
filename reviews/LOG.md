@@ -219,3 +219,37 @@ candidate requires its own review before promotion.
   release matched an independent build. The full desktop journey passed.
   Fast-forwarded main from 33bac4b6, tagged review/M4-R3-1 and confirmed
   the remote object. Independent reviewers used Opus 5.5 High.
+
+## December 16, 2026 · M5-R1 · Cleared for main
+
+Branch `feat/ops/m5-release`, one round. All seven independent Claude Opus 5.5 High reviewers signed off on
+`4cc0372a387503c111174bea3b03befe1a33c7eb` over `7fd98c9bdff176f416e1890d1fb777dc6838c9ea`.
+Full signed responses are retained with the review sessions. The findings below
+include the first failed attempts. The reviewers worked from distinct detached
+clones on the sandboxes listed in the requests.
+
+- [M5-R1-1 · Architecture and readiness for main](requests/M5-R1-1.md) APPROVE overall architecture and main. 330 e2e, 1,567 unit + 1 skipped, 39 files same hosted, navigation, voyage, formation, renderer and notices. 85 paid destinations safe, fast terrain replay and companion coast checked. Minor impact message order, shared colour and region definitions. Probe expected wrong block after arrival.
+- [M5-R1-2 · Gameplay and visual milestone](requests/M5-R1-2.md) APPROVE gameplay, visuals and main conditional on six gates (passed). Hosted desktop 2.6m and phone 2.2m, four navigation and 29 focus specs, 10 layouts, 14 stills. Thirteen harness failures inside user namespace only, all pass native shell. Clarify mixed AU/Tm, destination framing, region list and Galaxy emphasis in M7. Five Pi scratch scripts removed, Pi Node one-liners formatted Boat output against brief. No product code ran locally.
+- [M5-R1-3 · Catalogue, generation and determinism](requests/M5-R1-3.md) APPROVE. Rebuilt 4,049 HYG records byte-for-byte and checked coordinates. Canonical probes in three engines and 1,777 arrivals passed. Slow desktop missed cooldown twice, phone and separate drive checks passed. Lead's full desktop tests passed locally and hosted. Neighbourhood probe requires extra 7b233a2d fixture, unclear wording on unavailable stars. Empty Pi scratch file removed. HYG/Git network reads outside registry coverage.
+- [M5-R1-4 · Binary flight and orbital mechanics](requests/M5-R1-4.md) APPROVE. 18 pairs among 51 systems, four seeds and epochs, orbital accuracy, A→B→A and restore, six terrain objects, 382 focused and desktop player trip. No blocker. High warp may drop to 1× near low terrain. Long companion approaches can exceed a one-year forecast. Warp omits far tides at ≥1000×. Three plain pnpm exec vitest invocations used installed binaries after frozen sfw install. VM logs ~/r4-*.log.
+- [M5-R1-5 · Jump, cost, saves and discovery](requests/M5-R1-5.md) APPROVE travel, save, debit, discovery. 544 generated systems including 121 pairs. 204 focused tests plus local and hosted desktop and phone pass. A real paid M4 save loaded, visited and overwritten as Rev 2. Minor vague jump failure reason and journey timeout margin. Once used plain pnpm exec on installed Vitest after sfw install.
+- [M5-R1-6 · Controls, rendering and resource use](requests/M5-R1-6.md) APPROVE. Uninterrupted and cancelled atlas, 24 open/close cycles with worker counts recovered, 11 sizes, 175 unit, 12 Chromium and four navigation passes. Immediate Esc Esc G before paint can leave a closed native dialog in flight. G restores. Correction assigned for M6. 320×568 action controls scroll. WebKit probes on 4190 timed out then passed on 4173.
+- [M5-R1-7 · Release, CI, hosting and regression](requests/M5-R1-7.md) APPROVE distribution and integration. Six checks including all 330 e2e, TLS, graphics, credit verification, navigation, four canonical probes after retrieving the historical comparison. All 39 hosted files identical, release 10.82 MB uncompressed. Recommend raising 20 min CI limit. Read stage headers, run status and two receipts from Pi outside assigned scope.
+
+I checked the workflow on the reviewed commit. The overall CI timeout is
+already 50 minutes. Only firewall startup has a separate three-minute limit.
+The 20-minute figure in R1-7 does not apply. Catalogue comparisons will
+include the historical sources in M6, and I moved the drive check before
+the first full-frame readback to preserve the advertised real-time window.
+
+The lead ran the frozen install, format, lint, unit tests (1,567 passed and
+one skipped), production build, 330 end-to-end checks (13.4 minutes),
+type checks, notices, graphics, local HTTPS, navigation, canonical and
+complete local and hosted desktop and touch journeys. Each mandatory
+gate passed. All 39 public files matched the separate build. See
+`~/m5-gates1-4cc0372a-logs` on bx_mpxzr7yd and
+`~/m5-public-check1-4cc0372a-logs` on bx_myeykjbm. Receipts and eight
+original images are in ignored `artifacts/ops/m5-live-4cc0372a`. All eight
+were inspected. No native device performance conclusion follows from
+software rendering. The main ref and review/M5-R1-1 tag both resolved
+to the reviewed object after the atomic update.

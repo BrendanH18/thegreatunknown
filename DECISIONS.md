@@ -206,3 +206,18 @@ and the main tag keep the same identity. Keep the desktop and phone
 journeys as release checks. Keep the server separate from the review
 and build machines. Continue to track the missing Rust publisher link
 map, the small step at sunset and native device performance.
+
+### Preserving a paid route · 16 December
+
+The charge belongs to the arrival. Aborting staging releases that request,
+including when the atlas reopens within a single frame. Cover that interaction
+with an actual paid retry. W3 owns the galaxy exit in journeyPanels.ts for
+this change. W1 keeps the general menu owner. Keep the old comparison sources
+verbatim with the probe so the canonical tests also run in shallow clones.
+A long companion orbit is observable but can exceed the prediction horizon.
+
+The Moon course fills one editable draft. Subsequent burns use the new
+forecast and actual time. The tutorial changes the path, and an engine
+upgrade changes the burn duration, so teach the stock course on a fresh
+Sol flight. Record the difference between a suggested ideal impulse and
+finite thrust. The pilot still chooses the node, warp and execution.

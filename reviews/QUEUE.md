@@ -101,3 +101,17 @@ controller outage. R3-7b completed those checks and approved. R3-1 approved
 architecture, gameplay, visuals and merge. The lead verified all conditions
 and advanced main to 7fd98c9b, with tag review/M4-R3-1 at 17:16 UTC.
 See [the review log](LOG.md#m4-review-closure--16-december-2026).
+
+### M5 review for main · 16 December 2026
+
+4cc0372a387503c111174bea3b03befe1a33c7eb on 7fd98c9bdff176f416e1890d1fb777dc6838c9ea.
+Independent Opus 5.5 High, separate T3 worktrees, exact detached Boat builds.
+[Public stage](https://box-node-3b3788b945426520-4173.on.boat.dev/). All seven approved. Merged at 17:54 UTC.
+
+- M5-R1-1 · Architecture and readiness for main · bx_hd6389gq
+- M5-R1-2 · Gameplay and visual milestone · bx_9a544dke
+- M5-R1-3 · Catalogue, generation and determinism · bx_98xztec5
+- M5-R1-4 · Binary flight and orbital mechanics · bx_c6syq6tv
+- M5-R1-5 · Jump, cost, saves and discovery · bx_pdh3zfwq
+- M5-R1-6 · Controls, rendering and resource use · bx_dj3pbwp5
+- M5-R1-7 · Release, CI, hosting and regression · bx_v9qxbafs

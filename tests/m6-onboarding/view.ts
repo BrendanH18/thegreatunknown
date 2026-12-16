@@ -1,0 +1,67 @@
+import { writeFile } from 'node:fs/promises'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+export function snap(page: Page, name: string) {
+  return page.screenshot({ path: test.info().outputPath(name + '.png') })
+}
+
+export async function reachable(control: Locator) {
+  await expect(control).toBeInViewport({ ratio: 0.99 })
+  const hit = await control.evaluate((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect()
+    const clear = (u: number, v: number) => node.contains(document.elementFromPoint(x + u, y + v))
+    return (
+      width >= 44 &&
+      height >= 44 &&
+      clear(width / 2, height / 2) &&
+      [4, width - 4].every((u) => [4, height - 4].every((v) => clear(u, v)))
+    )
+  })
+  expect(hit, String(control)).toBe(true)
+}
+
+// Keep the same scheduled presentation in both shots. The sound owner lives
+// outside the HUD's flight subtree and counts even when its menu is closed.
+export async function opening(page: Page, name: string, touch: boolean) {
+  const scene = await page.evaluate(() => ({
+    build: document.documentElement.dataset.build,
+    backend: document.querySelector<HTMLCanvasElement>('#space')!.dataset.backend,
+    preset: (
+      performance.getEntriesByName('scene-budget').at(-1) as PerformanceMark
+    ).detail.views.at(-1).preset,
+    viewport: [innerWidth, innerHeight],
+    dpr: devicePixelRatio,
+    sound: document.querySelector<HTMLElement>('.flight-sound')!.dataset.phase,
+    camera: document.querySelector('.cycleView span')!.textContent,
+    throttle: document.querySelector('.thrust')!.textContent,
+    palette: document.querySelector('.tgu.safe') ? 'safe' : 'standard',
+    font: getComputedStyle(document.querySelector('.tgu')!).fontSize,
+    ticks: window.lunarClock.snapshot().ticks,
+  }))
+  // WebKit can report zero maxTouchPoints even when the test uses real taps.
+  const frame = { ...scene, input: touch ? 'touch' : 'pointer' }
+  await snap(page, name)
+  const mask = await page.screenshot({
+    path: test.info().outputPath(name + '-mask.png'),
+    omitBackground: true,
+    style: 'html,body {background:transparent!important} #space {visibility:hidden!important}',
+  })
+  const count = await page.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0))
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const canvas = document.createElement('canvas')
+    const width = (canvas.width = bmp.width)
+    const height = (canvas.height = bmp.height)
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(bmp, 0, 0)
+    bmp.close()
+    const rgba = ctx.getImageData(0, 0, width, height).data
+    let occupied = 0
+    for (let i = 3; i < rgba.length; i += 4) if (rgba[i]) occupied++
+    return { width, height, occupied, ticks: window.lunarClock.snapshot().ticks }
+  }, mask.toString('base64'))
+  await writeFile(test.info().outputPath(name + '.json'), JSON.stringify({ frame, count }))
+  expect(count.ticks).toBe(frame.ticks)
+  expect(count.occupied).toBeGreaterThan(0)
+  expect.soft(100 * count.occupied, name).toBeLessThanOrEqual(15 * count.width * count.height)
+}

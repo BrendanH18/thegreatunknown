@@ -1,5 +1,4 @@
 import type {
-  Atlas,
   AtlasBrowse,
   AtlasQuery,
   Dispatch,
@@ -16,6 +15,7 @@ import type { survey } from './atlasRouteStars'
 
 type Survey = Awaited<ReturnType<typeof survey>>
 type Chart = ReturnType<Survey['open']>
+type Panel = ReturnType<typeof createAtlas>
 const local = { kind: 'local' } as const
 
 export function createAtlasRoute(
@@ -28,7 +28,7 @@ export function createAtlasRoute(
   preview: () => Flight,
   restriction: () => string | null,
 ) {
-  let atlas: Atlas | undefined
+  let atlas: Panel | undefined
   let opening: AbortController | undefined
   let request: AbortController | undefined
   let inspection: AbortController | undefined
@@ -43,6 +43,10 @@ export function createAtlasRoute(
   let quotedStar: Star | undefined
   let quote: JumpQuote | null = null
   let revision = 0
+
+  function isOpen() {
+    return !!atlas && !atlas.closed
+  }
 
   function blocked(message: string): JumpQuote {
     return {
@@ -155,7 +159,7 @@ export function createAtlasRoute(
     count = stars?.length ?? 0
     const active = chart
     const generation = ++revision
-    const live = () => chart === active && revision === generation && !!atlas
+    const live = () => chart === active && revision === generation && isOpen()
     atlas?.update({
       revision: generation,
       seed: journal.seed,
@@ -190,7 +194,7 @@ export function createAtlasRoute(
       }
       const { signal } = (request = new AbortController())
       publish('', null, { ...state, busy: true })
-      void sample(active, query, AbortSignal.any([signal, AbortSignal.timeout(30000)])).then(
+      void sample(active, query, epoch, AbortSignal.any([signal, AbortSignal.timeout(30000)])).then(
         (rows) => {
           if (signal.aborted || chart !== active) return
           publish(rows.description, rows.stars, {
@@ -238,14 +242,20 @@ export function createAtlasRoute(
 
   return {
     visible(show: boolean) {
+      // The browser can dismiss a dialog between two galaxy frames. Never
+      // reuse its chart, selection or pending fare on an immediate reopen.
+      if (show && atlas?.closed) close()
       if (show === !!atlas) return
       if (!show) return close()
       // The quote is for display. Only a confirmation emitted by the
       // current panel can start the independent journey transaction.
-      const panel: Atlas = createAtlas(root, (action) => {
+      const panel: Panel = createAtlas(root, (action) => {
         if (panel !== atlas) return
+        // Release modal focus now so a flight shortcut before the next
+        // frame reaches the canvas, even when native dismissal was prevented.
+        if (action.type === 'panel' && action.panel === 'flight') close()
         if (action.type !== 'jump') return dispatch(action)
-        if (submitted || action.star.id !== selected || !unchanged(selected)) return
+        if (panel.closed || submitted || action.star.id !== selected || !unchanged(selected)) return
         inspection?.abort()
         submitted = selected
         try {
@@ -263,12 +273,12 @@ export function createAtlasRoute(
       void load(opening.signal)
     },
     confirmed(id: string) {
-      return !!atlas && !!submitted && submitted === id && selected === id && unchanged(id)
+      return isOpen() && !!submitted && submitted === id && selected === id && unchanged(id)
     },
     stats: () => ({
       ...snapshot?.voyage.stats(),
       ...atlas?.stats(),
-      open: !!atlas,
+      open: isOpen(),
       count,
       revision,
     }),
@@ -283,6 +293,7 @@ export function createAtlasRoute(
 async function sample(
   chart: Chart,
   query: AtlasQuery,
+  time: number,
   signal: AbortSignal,
 ): Promise<{
   stars: readonly Star[]
@@ -291,6 +302,7 @@ async function sample(
   focusId?: string
 }> {
   if (query.kind === 'binaries') return chart.binaries(signal)
+  if (query.kind === 'surveys') return chart.surveys(time, signal)
   if (query.kind === 'exact') {
     const destination = await chart.select(query.id, signal)
     if (destination?.star.id !== query.id)

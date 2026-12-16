@@ -24,6 +24,7 @@ export { createSaveStore } from './storage'
 
 const accept = (message: string): Outcome => ({ accepted: true, message })
 const reject = (message: string): Outcome => ({ accepted: false, message })
+const isEarth = (source: Flight['primary']) => source.body.id === 'earth'
 
 export const quoteJump: typeof driveQuote = (star, journal, flight) => {
   const quote = driveQuote(star, journal, flight)
@@ -125,10 +126,42 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
   }
 
   const scanRange = () => 1_000_000 * (1 + j.upgrades.scanner)
+  // Cache only the ledger facts for the current ID. The target and its
+  // distance are borrowed from each committed flight and may change at once.
+  let lastId: string | undefined
+  let surveyed = false
+  let sampled = false
+  function fieldObjective(f: Flight, changed: boolean) {
+    const id = f.target?.body.id ?? f.primary.body.id
+    if (changed || lastId !== id) {
+      lastId = id
+      surveyed = j.discoveries.some((d) => d.bodyId === id)
+      sampled = j.sampled.includes(id)
+    }
+    if (sampled) {
+      if (j.cooldown > 0) return 'Drive cooling · Wait in flight'
+      return mode === 'sol' ? 'Galaxy · Review a return to Sol' : goal
+    }
+    if (!f.target) return 'Select a survey target'
+    if (surveyed) return near(f, 500_000) ? 'Collect orbital dust' : 'Check dust range · 500 km'
+    if (!near(f, scanRange())) return 'Check scanner range'
+    return mode === 'unknown' && !j.discoveries.length && f.target === f.primary
+      ? goal
+      : 'Scan the selected target'
+  }
+
   function guide(f: Flight, changed = false) {
     if (goal === complete) return
     if (changed) goal = milestone(j)
-    const hint = mode === 'sol' ? instruction(goal, f, scanning !== null, scanRange()) : goal
+    if (mode === 'sandbox') return
+    const field = mode === 'unknown' || !f.sources.some(isEarth)
+    const hint = instruction(
+      goal,
+      f,
+      scanning !== null,
+      scanRange(),
+      field ? fieldObjective(f, changed) : undefined,
+    )
     if (hint === complete) {
       if (!budget.remaining) {
         j.objective = eventFull
@@ -161,7 +194,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
         if (j.cooldown < 1e-10) j.cooldown = 0
       }
       if (!scanning) {
-        if (mode === 'sol') guide(f)
+        guide(f)
         return
       }
       // A frame switch or another event can consume the last row mid-scan.

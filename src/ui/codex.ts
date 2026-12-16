@@ -1,5 +1,6 @@
 import type { Body, Star } from '../core/contracts'
 import type { indexHistory, indexRecords } from '../game'
+import { fieldPlate } from './fieldPlate'
 
 export interface JournalSample {
   readonly records: ReturnType<typeof indexRecords>
@@ -72,10 +73,11 @@ export function evidence(host: HTMLElement, entry: Entry, history: JournalSample
 }
 
 // All model and catalogue values come from the selected canonical W7 entry.
-export function physical(host: HTMLElement, { id, discovery }: Entry) {
+export function physical(host: HTMLElement, plate: HTMLElement, { id, discovery }: Entry) {
   const body = discovery?.body
   const star = discovery?.star
   if (!body) return false
+  plate.replaceChildren(fieldPlate(body, id === 'earth'))
   host.replaceChildren()
   if (star) {
     const c = star.catalogue

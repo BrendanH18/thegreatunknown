@@ -152,13 +152,17 @@ test('Sandbox seed 0 · Sol to a binary, save, reload and fly home', async ({ pa
     await expect(quote).toHaveText(terms)
     await expect(atlas.locator('.route')).toContainText('from Sol')
     await confirm(primary)
-    await checkFlight(primary, 17833, 'arrival')
+    // Freeze the cooldown before a software readback can spend the full 20 s.
+    await expect(atlas).toBeHidden(ready)
+    await expect(page.locator('#space')).toBeFocused(ready)
+    await expect(fuel).toHaveText('17833 kg', ready)
     await galaxy(primary)
     await sol()
     await expect(atlas.locator('article [role=status]')).toContainText('Drive cooling')
     await expect(review).toBeDisabled()
     await capture('cooling', await quote.innerText())
     await choose('Return to flight')
+    await checkFlight(primary, 17833, 'arrival')
     await menuOpen()
     await choose('Save flight')
     await expect(menu.locator('.notice')).toContainText(

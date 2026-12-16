@@ -69,7 +69,7 @@ each milestone. Keep reviews/QUEUE.md and reviews/LOG.md current.
   thermal load. Inspect spectral scattering, ozone, sunsets, glint, coasts,
   cloud parallax, moving storms, pressure-dependent exhaust and working
   cockpit gauges from orbit and on the ground.
-- [ ] **M5.** Credit and stream the real 100 ly catalogue, lazy deterministic
+- [x] **M5.** Credit and stream the real 100 ly catalogue, lazy deterministic
   barred spiral with dust, bulge and halo, stellar populations and binary
   systems. Validate stable canonical bytes across browsers and visit order.
   Verify searchable system and galaxy views, zoom, actual-position sky,

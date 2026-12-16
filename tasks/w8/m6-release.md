@@ -1,0 +1,16 @@
+# M6 · Welcome a first pilot and make the next survey step easy to find
+
+- **Branch** `feat/w8/m6-release` from `4cc0372a387503c111174bea3b03befe1a33c7eb` on feat/ops/m5-release. This is the integrated M5 review candidate. The lead will carry any M5 corrections before M6 review.
+- **Worktree** W8's separate T3 checkout on pi5.
+- **Run on** bx_7necnryg with a finite lease for W8 alone. Confirm identity, uptime and remaining time before work. Use Boat for all installs, tests and other project execution. Use sfw inside the VM and the frozen lock.
+- **Owns** src/ui/surveyGuidance/, src/ui/{flightMenu.ts,flightMenu.css,lesson.ts}, tests/m6-onboarding. Include tasks/w8/m6-release/HANDOFF.md.
+- **Do not touch** other owners' paths, shared docs, other working copies, main, hosting or paid services. Request additional paths or contract changes from the lead.
+- **Interfaces** Follow the M6 section of INTERFACES.md on the coordination branch, the release contracts and the art and UX direction in docs/ART_DIRECTION.md. Read the release plan, progress and decisions. Ship through the ordinary game entry.
+
+Bring the optional Survey guide from 9a9172cd into Flights for Sol and Unknown (W1 binds) and make the first lesson welcoming and discoverable. Keep createSurveyGuidance(host: HTMLElement, returnTo: HTMLElement) with update(hint | null,note?) and dispose() as on I205. Keep .flight-menu, .notice and .back. Emphasise one next step and clear requirements, no tutorial walls. Avoid crowding saves or contact with held pointers. Respect focus, Escape and the pilot's choice to dismiss. Clarify the three modes including seed and reroll, free Sandbox service and consequences of switching. Keep the existing explicit new flight confirmation, lesson entry/replay/skip and accessibility hooks, including the ship in view. Show how to find the Moon course via Target → Moon → Orbit when relevant. Do not auto-arm, submit, purchase or start a new mode or alter user preferences. W9 enables the speaker offer. Verify desktop, portrait and compact landscape including Skip, active and dismissed guide and normal saves. Test actual first lesson through a paid teaching burn using I205 tests/journey/lesson.pw.ts and committed progress. Send early source pin and labels to W1/W10.
+
+## Done
+
+Publish a first usable private source revision promptly for integration. Prove the real player action or state transition and an important failure or cancellation path. Add focused regression coverage, check types, lint and formatting. Supply native-size screenshots for UI work and measured evidence for performance work. Record exact changes, commands, verification, the first failures and remaining gaps in the handoff. Use representative screens and focused runs. Leave the release suites, public host and independent Opus 5.5 High review to the lead.
+
+Use a fresh detached Boat checkout or a clean existing checkout without discarding any earlier evidence. Preserve outputs under the home directory. Transfer no files except a selected packet explicitly cleared by the lead after a quiet minute. Stop your assigned VM exactly when done and check the final snapshot. Notify the lead of a problem promptly and include a final private revision and idle state.

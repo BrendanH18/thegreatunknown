@@ -69,7 +69,9 @@ function facts(destination: Destination, paired: boolean) {
     star.id === 'sun'
       ? 'Solar units for mass and luminosity. Lifetime and zones are estimates.'
       : star.id.startsWith('hyg/')
-        ? 'Mass, temperature and any further stellar values are estimates. Planets are simulated.'
+        ? destination.available
+          ? 'Mass, temperature and other stellar values are estimates. Planets are simulated.'
+          : 'Observation only. Stellar properties are estimates. No planetary model is available.'
         : 'Simulated stars and planets. Stellar properties and zones are estimates.'
   box.append(text('p', provenance + (paired ? ' Values and climate zones use star A alone.' : '')))
   if (!model) box.append(text('p', 'No luminosity, lifetime or climate estimates for this star.'))

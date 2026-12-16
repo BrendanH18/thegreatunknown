@@ -17,6 +17,7 @@ import { trackFlight } from './journeyRecord'
 import { journeyRecovery, ReviewChanged } from './journeyRecovery'
 import { serviceFlight } from './journeyService'
 import { SceneRefusal } from './sceneBudget'
+import { mountSurvey, readSurvey } from './surveyGuide'
 import type { Ticks } from './ticks'
 
 const modes: Mode[] = ['sol', 'unknown', 'sandbox']
@@ -80,12 +81,15 @@ export function connectJourney(
   atlas: ReturnType<typeof createAtlasRoute>,
   dispatch: Dispatch,
 ) {
-  const { archive, voyage } = passage
+  const { archive, voyage, generation } = passage
   const { mode, seed } = voyage.authority
   const log = trackFlight(passage, game, t, actions)
   const recovery = journeyRecovery(passage, log.snapshot)
   let panel: Panel = 'flight'
   let menu: ReturnType<typeof createFlightMenu> | undefined
+  let opening: { reading: ReturnType<typeof readSurvey> } | undefined
+  let request: ReturnType<typeof readSurvey>
+  let guide: ReturnType<typeof mountSurvey>
   let book: ReturnType<typeof createJournal> | undefined
   let slots: SlotHeader[] = []
   let records: JournalSample['records'] | undefined
@@ -99,8 +103,20 @@ export function connectJourney(
   let adopted = false
   let manualPause = true
 
+  function active() {
+    return (
+      adopted &&
+      !disposed &&
+      passage.generation === generation &&
+      passage.voyage === voyage &&
+      !document.hidden &&
+      !root.hidden &&
+      root.isConnected
+    )
+  }
+
   function paint() {
-    if (menu)
+    if (menu) {
       menu.update({
         slots,
         mode,
@@ -111,6 +127,13 @@ export function connectJourney(
         busy,
         notice,
       })
+      if (request && !busy && active()) {
+        const reading = readSurvey(t, game, actions.read(), voyage, log.problem, request)
+        if (reading) guide ??= mountSurvey(root)
+        else request = undefined
+        guide?.update(reading)
+      } else guide?.update()
+    }
     if (book && records && (panel === 'codex' || panel === 'upgrades'))
       book.update({ records, ...(history && { history }), resolve, notice, busy, panel })
   }
@@ -282,7 +305,9 @@ export function connectJourney(
       if (a?.type === 'jump') {
         actions.dispatch({ type: 'panel', panel: 'flight' })
         const reason =
-          error instanceof SceneRefusal || signal.aborted
+          error instanceof SceneRefusal ||
+          signal.aborted ||
+          (error instanceof RangeError && error.message === 'No safe parking orbit')
             ? notice
             : 'No fuel spent · review the route again'
         actions.note('Jump cancelled · ' + reason, 'alert')
@@ -347,6 +372,10 @@ export function connectJourney(
     recovery.clear()
     slots = []
     document.removeEventListener('visibilitychange', visibility)
+    guide?.dispose()
+    guide = undefined
+    request = undefined
+    opening = undefined
     menu?.dispose()
     menu = undefined
     book?.dispose()
@@ -370,6 +399,21 @@ export function connectJourney(
     }
     // Opening the first panel masks the pilot's own pause until return.
     if (visible === 'flight' && a.type === 'panel') manualPause = t.nav.paused
+    // Choosing Flights pauses the ship, clears input and cancels any scan.
+    // Capture the committed decision before dispatch makes those changes.
+    if (a.type === 'panel' && a.panel !== visible) {
+      opening = undefined
+      if (a.panel === 'menu') {
+        const eligible = visible === 'flight' && mode !== 'sandbox' && active()
+        opening = {
+          reading: eligible ? readSurvey(t, game, actions.read(), voyage, log.problem) : undefined,
+        }
+      }
+      if (visible === 'menu') {
+        request = undefined
+        guide?.update()
+      }
+    }
     if (visible === 'flight' && a.type === 'collect') {
       // The next event can change target or pause before the next frame.
       // Attribute the sample while the accepted action is still current.
@@ -383,7 +427,10 @@ export function connectJourney(
       return true
     }
     if (a.type === 'panel' && visible !== a.panel && (visible === 'galaxy' || visible === 'menu')) {
-      pending?.abort()
+      // Escape and G can return to galaxy before update sees flight.
+      // Release the cancelled jump now. A retry still waits for it to drain.
+      if (visible === 'galaxy') withdraw()
+      else pending?.abort()
       recovery.clear()
     }
     if (
@@ -420,11 +467,16 @@ export function connectJourney(
     return false
   }
   function update(next: Panel) {
+    if (disposed) return
     log.observe()
-    if (panel === next) return
+    // A close and a new request may both arrive before the next render.
+    // Retire the first menu, including its pending archive inspection.
+    if (panel === next && !opening) return
+    const incoming = opening
     close()
     panel = next
     if (panel === 'menu') {
+      request = incoming?.reading
       menu = createFlightMenu(root, dispatch, mode === 'sandbox' ? requestService : undefined)
       document.addEventListener('visibilitychange', visibility)
       void run()

@@ -23,10 +23,12 @@ const services = [
 type Choice = Action | { type: 'service'; command: Service }
 const names = { sol: 'Sol Campaign', unknown: 'The Great Unknown', sandbox: 'Sandbox' }
 const descriptions = {
-  sol: 'Survey the Solar System and earn upgrades.',
-  unknown: 'Begin around a distant star chosen by your seed.',
-  sandbox: 'Explore from Sol with all upgrades unlocked.',
+  sol: 'Start at Earth. Try the first lesson or chart a Moon course. Earn upgrades by surveying.',
+  unknown: 'Your seed picks a distant home. Survey worlds and collect dust to unlock jumps.',
+  sandbox: 'Start at Earth with all upgrades and free service. Flying still uses fuel.',
 }
+const seedHelp =
+  'Reuse a seed for the same galaxy. Reroll picks a new seed without starting a flight.'
 
 function slotFor(sample: MenuSample, mode: Mode) {
   const matches = sample.slots.filter((s) => s.mode === mode)
@@ -88,9 +90,10 @@ const template = `
     .join('')}
   <p>One save per mode on this device. Export a local copy for recovery.</p>
 </section>
-<section aria-label="Start a new flight" hidden>
+<section class="newFlight" aria-label="Start a new flight" hidden>
   <div class="line"><label>Seed <input inputmode="numeric" autocomplete="off" spellcheck="false"></label>
     <button class="reroll" aria-label="Reroll seed">Reroll</button></div>
+  <p class="seedHelp">${seedHelp}</p>
   <div class="validation" role="status"></div>
   ${modes
     .map(
@@ -99,7 +102,7 @@ const template = `
     <span aria-hidden="true">›</span></button>`,
     )
     .join('')}
-  <p>Starting a new flight leaves your saved flights intact.</p>
+  <p>Save first to keep this flight. Starting over discards unsaved progress and keeps your saves.</p>
 </section>
 <dialog role="alertdialog">
   <h3></h3><p></p>
@@ -164,7 +167,8 @@ export function createFlightMenu(
     const valid = /^[0-9]{1,10}$/.test(seed.value) && Number(seed.value) <= 0xffffffff
     const hint = valid ? '' : 'Use 1–10 digits, from 0 to 4294967295.'
     seed.ariaInvalid = String(!valid)
-    seed.ariaDescription = find('.validation').textContent = hint
+    find('.validation').textContent = hint
+    seed.ariaDescription = hint || seedHelp
     for (const { launch } of rows) launch.disabled = !valid || sample.busy
     return valid
   }

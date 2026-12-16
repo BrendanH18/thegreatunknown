@@ -492,3 +492,25 @@ Stop the viewport before disposing the common terrain queue.
   arrival event. The drive quotes and rechecks fuel, level, eligibility,
   departure time and cooldown before the new flight takes ownership.
   Cooldown counts unpaused real seconds, independent of warp.
+
+## M6 · Guided campaigns and a pilot-controlled Moon course
+
+- W1 reads the committed session for W7's existing campaignHint immediately
+  before entering Flights and checks it again on display. The argument home
+  is voyage.home. Sol and The Great Unknown can offer advice. Sandbox keeps
+  its free services. The W8 export createSurveyGuidance(host, returnTo) in
+  src/ui/surveyGuidance retains I205's update(hint | null, note?) and dispose().
+  A suggestion cannot spend, navigate, mutate a journal or resume a flight.
+- W3 extends the AtlasQuery discriminant with surveys, using the same
+  browse result and ownership contract as binaries. It suggests primaries
+  by checking their actual insertion and the current survey record. Only
+  the unchanged fresh quote and confirmed jump can authorize travel.
+- W4 exports lunarPlan(session: Session) from src/physics/lunarPlan.ts.
+  The optional result is { title: string, detail: string, burn?: Burn } or
+  null. Burn.time is absolute TDB seconds. W6 presents the suggestion on
+  demand inside Orbit and may populate a clean draft at the pilot's request.
+  Forecast, burn commitment, arming and propellant debit stay separate.
+- W2 reads the active target and journal in the existing HUD. W5 renders
+  the selected verified entry. W9 retains the existing opt-in sound ticket
+  through scene replacements. No extra save fields, duplicate authorities,
+  new control dispatch types or changes to physics, prices or generation.

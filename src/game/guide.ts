@@ -70,14 +70,20 @@ function hazard(f: Flight, height: number, inbound: boolean) {
     // The future subpoint may be a valley or a ridge. The path forecast
     // samples it, while this hint is a conservative warning.
     const relief = f.reliefBound ?? 0
+    if (orbit.periapsis <= radius - relief) return 'Impact risk · Check periapsis'
     if (relief > 0 && orbit.periapsis <= radius + relief)
       return 'Terrain risk · Check predicted path'
-    if (orbit.periapsis <= radius) return 'Impact risk · Check periapsis'
     if (orbit.periapsis <= radius + air) return 'Air entry risk · Check periapsis'
   }
 }
 
-export function instruction(goal: string, f: Flight, scanning: boolean, range: number) {
+export function instruction(
+  goal: string,
+  f: Flight,
+  scanning: boolean,
+  range: number,
+  survey?: string,
+) {
   const { primary, target, ship, orbit, trajectory, time } = f
   const id = primary.body.id
   const radius = primary.body.radius
@@ -114,6 +120,8 @@ export function instruction(goal: string, f: Flight, scanning: boolean, range: n
       return 'Air entry forecast · Check approach'
   }
   if (scanning) return 'Keep the scan target in range'
+  // Keep flight hazards above survey advice, even away from the Sol course.
+  if (survey) return survey
   const opening = goal === earthScan || goal === earthDust
   const destination = opening || goal === home ? 'earth' : 'moon'
   const local = id === destination

@@ -1,4 +1,3 @@
-import { relativeState } from '../core'
 import type { BurnPhase, Dispatch, Hud, Session } from '../core/contracts'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
@@ -7,12 +6,14 @@ import { lessonView, closedEditor, type LessonAdapter, type LessonEditor } from 
 import { focusFlight, menus } from './menus'
 import { key, measure } from './readings'
 import { createSettings } from './settings'
+import { surveyReadout } from './surveyReadout'
 import { flightPress } from './touch'
 import type { createOrbit } from './orbit'
 import type { createSystem } from './system'
 import './hud.css'
 import './compact.css'
 import './flightSpace.css'
+import './surveyReadout.css'
 
 export { createAtlas } from './atlas'
 export { createFlightMenu } from './flightMenu'
@@ -20,6 +21,8 @@ export { createJournal } from './journal'
 export { createPhotoPanel, type PhotoSample } from './photo'
 export type { JournalSample } from './codex'
 export type { LessonAdapter, LessonDisplay, LessonEdge, LessonEditor } from './lesson'
+
+const cancelReminder = ' · scan again to cancel'
 
 export function createHud(
   root: HTMLElement,
@@ -73,10 +76,10 @@ export function createHud(
   )
   let targetId: string | undefined
   const scan = find<HTMLButtonElement>('.scan')
+  const readSurvey = surveyReadout(scan, write)
   const slower = find<HTMLButtonElement>('.slower')
   const faster = find<HTMLButtonElement>('.faster')
   const power = find<SVGElement>('.power')
-  const offset = { position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 } }
   const names = new Map<string, string>()
   let next = 0
   let samples = 0
@@ -334,11 +337,20 @@ export function createHud(
     write('.cycleView span', view)
     hud.classList.toggle('cockpit', view === 'cockpit')
     write('.mission small', message ? 'Flight log' : journal.objective ? 'Objective' : '')
-    write('.objective', message || journal.objective)
+    // Keep the complete status announcement even when the compact Cancel
+    // button already gives the pilot the same instruction.
+    const reminder = scanProgress > 0 && message.endsWith(cancelReminder)
+    write(
+      '.objectiveText',
+      reminder ? message.slice(0, -cancelReminder.length) : message || journal.objective,
+    )
+    write('.cancelReminder', reminder ? cancelReminder : '')
     const empty = !message && (!!burn || !journal.objective)
     mission.classList.toggle('feedback', !!message)
     if (mission.hidden !== empty) mission.hidden = empty
-    write('.state small', primary.body.name)
+    names.clear()
+    for (const d of journal.discoveries) names.set(d.bodyId, d.name)
+    write('.state small', names.get(primary.body.id) ?? primary.body.name)
     write(
       '.state small:last-child',
       (ship.landed ? 'Landed' : ship.hold) + (rails ? ' · Rails' : ''),
@@ -354,8 +366,6 @@ export function createHud(
     const arc = throttle + ' 100'
     if (power.getAttribute('stroke-dasharray') !== arc) power.setAttribute('stroke-dasharray', arc)
 
-    names.clear()
-    for (const d of journal.discoveries) names.set(d.bodyId, d.name)
     picker.targets.clear()
     picker.targets.set('', 'No target')
     for (const { body } of sources) picker.targets.set(body.id, names.get(body.id) ?? body.name)
@@ -368,17 +378,6 @@ export function createHud(
     const labelForCamera = target ? 'Frame target · ' + name : 'Frame target'
     if (frame.ariaLabel !== labelForCamera) frame.ariaLabel = labelForCamera
     disable(frame, !target)
-    let range = 'No target'
-    if (target) {
-      relativeState(target.frame, primary.frame, offset)
-      const p = ship.position,
-        q = offset.position
-      const distance = measure(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z))
-      range = names.has(id)
-        ? distance + ' · ' + Math.round(target.body.temperature) + ' K'
-        : 'To centre · ' + distance
-    }
-    write('.range', range)
     disable(scan, !target || paused)
     const known = names.has(id)
     const active = scanProgress > 0
@@ -391,10 +390,7 @@ export function createHud(
     discoveries = journal.discoveries.length
     collected = journal.sampled.length
     const label = survey === 'collect' ? 'Collect' : known ? 'Inspect' : 'Scan'
-    write(
-      '.scan span',
-      scanProgress > 0 ? 'Cancel · ' + Math.floor(scanProgress * 100) + '%' : label,
-    )
+    readSurvey(session, label)
     write('.scan kbd', key(bindings, survey, survey === 'collect' ? 'C' : 'F'))
     picker.shortcuts.orbit = key(bindings, 'orbit', 'M')
     picker.shortcuts.system = key(bindings, 'system', 'N')

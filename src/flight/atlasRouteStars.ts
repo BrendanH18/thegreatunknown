@@ -2,17 +2,14 @@ import type { JobPool, Journal, Random, Star } from '../core/contracts'
 import { createVoyage } from '../universe'
 import { createAtlasCells } from '../universe/atlasCells'
 import { binarySurvey } from './binarySurvey'
+import { surveyDestinations } from './surveyDestinations'
 
 // Fill a sparse survey beyond the catalogue in six directions. Each cell
 // is a 10 ly cube, at signed distances 100–130 ly from Sol on one axis.
 // This preview does not present the whole disk as a complete star list.
-export async function survey(
-  { mode, seed }: Journal,
-  random: Random,
-  jobs: JobPool,
-  signal: AbortSignal,
-) {
+export async function survey(journal: Journal, random: Random, jobs: JobPool, signal: AbortSignal) {
   signal.throwIfAborted()
+  const { mode, seed } = journal
   const voyage = await createVoyage(mode, seed, random, jobs, signal)
   try {
     const stars: Star[] = [...(await voyage.catalogue(signal))]
@@ -42,6 +39,23 @@ export async function survey(
         const chart = createAtlasCells(voyage, current, visited)
         return {
           ...chart,
+          async surveys(time: number, caller: AbortSignal) {
+            // Re-read the live journal on each request, even on a cached atlas reopen.
+            const pool = stars.slice(observed, observed + 32)
+            const rows = await chart.survey(
+              (s) => surveyDestinations(voyage, pool, current, journal, time, s),
+              caller,
+            )
+            const focusId = rows[0]?.id
+            return {
+              stars: rows,
+              pages: 1,
+              description: focusId
+                ? 'Unscanned planet in scan and dust range on arrival'
+                : 'No new targets in this sample',
+              ...(focusId && { focusId }),
+            }
+          },
           async binaries(caller: AbortSignal) {
             const stars = await chart.survey((s) => binarySurvey(voyage, nearby, s), caller)
             const focusId = stars.find((star) => star.id !== current)?.id

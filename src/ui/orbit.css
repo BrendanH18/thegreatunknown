@@ -10,7 +10,7 @@
     font-size: 18px;
   }
   & .forecast {
-    color: var(--gold);
+    color: var(--accent);
     overflow-wrap: anywhere;
     margin-bottom: 6px;
     flex: none;
@@ -54,7 +54,7 @@
     max-width: 65%;
   }
   & :is(.legs, .pick) button {
-    color: var(--gold);
+    color: var(--accent);
     border: 1px solid;
     white-space: nowrap;
   }
@@ -76,7 +76,7 @@
   }
   & .legend span,
   & .budget {
-    color: var(--gold);
+    color: var(--accent);
   }
   & .approach {
     color: white;
@@ -91,6 +91,55 @@
   & .editor {
     overflow: auto;
     overscroll-behavior: contain;
+  }
+  & .lunar {
+    margin-top: 6px;
+    border-left: 2px solid var(--accent);
+    background: #122437;
+    border-radius: 4px;
+    overflow-wrap: anywhere;
+  }
+  & .course {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+    padding: 4px 10px;
+    color: var(--accent);
+    text-align: left;
+    font-weight: 700;
+  }
+  & .course span {
+    margin-left: auto;
+    color: var(--ice);
+    text-align: right;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  & .course::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    flex: none;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  & .course[aria-expanded='true']::after {
+    transform: rotate(225deg);
+  }
+  & .courseBody {
+    padding: 0 10px 10px;
+  }
+  & .courseBody .courseEpoch {
+    color: white;
+    margin: 8px 0;
+  }
+  & .fillDraft {
+    color: var(--accent);
+    border: 1px solid;
+    margin-top: 4px;
+    width: 100%;
   }
   & .pick {
     padding: 20px 0 12px;
@@ -117,6 +166,12 @@
     padding: 0 6px;
     box-sizing: border-box;
   }
+  /* A suggested T+ can have a long fractional part. Keep its leading
+     digits visible without rounding the paused reference or the burn. */
+  & .lunar:not([hidden]) ~ .component input[name='time'] {
+    flex: 1;
+    max-width: 20ch;
+  }
   & .timeline {
     position: relative;
     min-width: 0;
@@ -129,7 +184,7 @@
       position: absolute;
       height: 100%;
       width: 2px;
-      background: var(--gold);
+      background: var(--accent);
     }
   }
   & input[type='range'] {
@@ -148,10 +203,10 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: var(--gold);
+    background: var(--accent);
   }
   & input[type='range']::-moz-range-thumb {
-    background: var(--gold);
+    background: var(--accent);
     border: 0;
     width: 18px;
     height: 18px;
@@ -175,7 +230,7 @@
   }
   & .apply {
     color: #141e2b;
-    background: var(--gold);
+    background: var(--accent);
     font-weight: 700;
     flex: 1;
   }
@@ -185,7 +240,7 @@
   & .execute {
     width: 100%;
     border: 1px solid;
-    color: var(--gold);
+    color: var(--accent);
     margin: 2px 0;
   }
   & .clearPlan {
@@ -218,6 +273,9 @@
       grid-template-columns: minmax(0, 1fr) clamp(44px, 100% - 183px, 35%);
       gap: 8px;
       margin: 4px 0;
+    }
+    & .lunar:not([hidden]) ~ .component:has(.timeline) {
+      grid-template-columns: minmax(0, 1fr) clamp(44px, 100% - 246px, 35%);
     }
     & input[type='number'] {
       width: 54%;

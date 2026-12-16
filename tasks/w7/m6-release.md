@@ -1,0 +1,16 @@
+# M6 · Connect progression advice to real Sol and Unknown budgets
+
+- **Branch** `feat/w7/m6-release` from `4cc0372a387503c111174bea3b03befe1a33c7eb` on feat/ops/m5-release. This is the integrated M5 review candidate. The lead will carry any M5 corrections before M6 review.
+- **Worktree** W7's separate T3 checkout on pi5.
+- **Run on** bx_9z8rkn32 with a finite lease for W7 alone. Confirm identity, uptime and remaining time before work. Use Boat for all installs, tests and other project execution. Use sfw inside the VM and the frozen lock.
+- **Owns** src/game/{campaignHint,guide,index}.ts and their unit tests, src/ui/upgrades.ts, tests/m6-progress. Include tasks/w7/m6-release/HANDOFF.md.
+- **Do not touch** other owners' paths, shared docs, other working copies, main, hosting or paid services. Request additional paths or contract changes from the lead.
+- **Interfaces** Follow the M6 section of INTERFACES.md on the coordination branch, the release contracts and the art and UX direction in docs/ART_DIRECTION.md. Read the release plan, progress and decisions. Ship through the ordinary game entry.
+
+Turn the current campaignHint into useful live guidance for both Sol and The Great Unknown. Keep the function signature and CampaignHint shape. W1 calls with the authenticated voyage.home as home, at the committed flight and on menu refresh, including a pre-pause snapshot. Retain Sandbox exclusion and consistency checks on home ID and seed. Review the displayed flight objective and the progression loop so a first survey and dust can unlock the drive, and a player who spends first is informed of the consequences. Preserve freedom to spend, exact prices, engine and shield semantics, first discovery, visit and sampling uniqueness and return-to-Sol mission. No fake rewards or new save fields. Clarify upgrade effects, including what changes on the next flight tick. Ensure an Unknown start, real resolved target and paid journey never show Earth-only instructions. Check pause, fuel, cooldown and bad journal cases. Test buying and applying scanner, jump drive, engine, shield, denial and persistence through current archive. Reference I205, C2407 and existing journey tests without reverting M5 changes. Send first source to W1 and lead early.
+
+## Done
+
+Publish a first usable private source revision promptly for integration. Prove the real player action or state transition and an important failure or cancellation path. Add focused regression coverage, check types, lint and formatting. Supply native-size screenshots for UI work and measured evidence for performance work. Record exact changes, commands, verification, the first failures and remaining gaps in the handoff. Use representative screens and focused runs. Leave the release suites, public host and independent Opus 5.5 High review to the lead.
+
+Use a fresh detached Boat checkout or a clean existing checkout without discarding any earlier evidence. Preserve outputs under the home directory. Transfer no files except a selected packet explicitly cleared by the lead after a quiet minute. Stop your assigned VM exactly when done and check the final snapshot. Notify the lead of a problem promptly and include a final private revision and idle state.

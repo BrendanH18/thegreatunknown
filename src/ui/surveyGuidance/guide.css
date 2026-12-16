@@ -1,0 +1,103 @@
+.survey-guide {
+  --hint: #a6e8ed;
+  --hint-text: var(--ice, #ccddf0);
+  color: #f4f9ff;
+  background: #102536;
+  border-inline-start: 2px solid var(--hint);
+  margin: 8px var(--pad, 14px);
+  padding: 0 6px;
+  font-size: max(14px, 0.875rem);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  &[hidden],
+  & [hidden],
+  & .sg-bar button[hidden] {
+    display: none;
+  }
+  & .sg-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  & .sg-bar button {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px;
+    font: inherit;
+    color: var(--hint);
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  & [data-guide='toggle'] {
+    display: grid;
+    flex: 1;
+    grid-template-columns: auto 1fr;
+    column-gap: 12px;
+    text-align: start;
+  }
+  & [data-guide='toggle'] span {
+    font-weight: 600;
+  }
+  & button[aria-expanded]::before {
+    content: '';
+    grid-row: span 2;
+    align-self: center;
+    width: 0.45em;
+    height: 0.45em;
+    border-inline-end: 2px solid;
+    border-block-end: 2px solid;
+    transform: rotate(-45deg);
+  }
+  & button[aria-expanded='true']::before {
+    transform: rotate(45deg) translate(-2px, -2px);
+  }
+  & .sg-bar [data-guide='dismiss'] {
+    flex: none;
+    color: var(--hint-text);
+  }
+  & .sg-bar button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: -2px;
+  }
+  & .sg-bar button:enabled:is(:hover, :active) {
+    background: #1a4252;
+  }
+  & [dir='auto'] {
+    white-space: pre-wrap;
+  }
+  & [data-guide='title'] {
+    color: #f4f9ff;
+    font-size: 1.15em;
+  }
+  & [data-guide='note'] {
+    color: var(--gold, #ffcb8b);
+    padding: 8px 6px;
+  }
+  & .sg-body {
+    color: var(--hint-text);
+    padding: 2px 6px 12px 26px;
+  }
+  & .sg-needs {
+    border-block-start: 1px solid #395965;
+    padding-top: 0.55em;
+    margin-top: 0.55em;
+    color: var(--hint);
+  }
+  & ul {
+    margin: 0.2em 0 0;
+    padding: 0;
+    list-style-position: inside;
+    color: #f4f9ff;
+  }
+  & .sg-id {
+    margin-top: 0.5em;
+    font-size: 0.95em;
+  }
+  & bdi {
+    font-family: ui-monospace, monospace;
+  }
+}

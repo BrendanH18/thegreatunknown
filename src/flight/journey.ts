@@ -72,10 +72,9 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
   // Calibration opens a view directly, outside this lifetime.
   const budget = createSceneBudget()
   const decoder = earthDecoder()
-  const sound =
-    new URLSearchParams(location.search).get('sound') === 'choice'
-      ? mountFlightSound(document.querySelector<HTMLElement>('#hud')!, createRandom(1))
-      : undefined
+  // The explicit choice belongs to the journey, including ?sound=choice.
+  // Every passage gets a ticket so ordinary flight input cannot unlock audio.
+  const sound = mountFlightSound(document.querySelector<HTMLElement>('#hud')!, createRandom(1))
   let current: Selection | undefined
   let view: Awaited<ReturnType<typeof openView>> | undefined
   let serial = 0
@@ -85,7 +84,7 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
     disposed = true
     serial++
     try {
-      sound?.dispose()
+      sound.dispose()
     } catch (error) {
       refuseTransfer(error)
     }
@@ -216,10 +215,8 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
       if (previous) conceal()
       pending.throwIfAborted()
       lease = budget.reserve(display)
-      if (sound) {
-        audioTicket = sound.prepare()
-        passage.audio = audioTicket.audio
-      }
+      audioTicket = sound.prepare()
+      passage.audio = audioTicket.audio
       candidate = await openView('game', pending, loss.report, passage, display, lease)
       if (previous) conceal()
       pending.throwIfAborted()
@@ -242,7 +239,7 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
       candidate.activate()
       // Only a successful synchronous reveal may transfer the mixer.
       // A rejected ticket remains silent and cannot roll back graphics.
-      audioTicket?.commit(candidate.canvas)
+      audioTicket.commit(candidate.canvas)
       current = opened
       view = candidate
       previous?.dispose()

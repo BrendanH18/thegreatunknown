@@ -34,6 +34,10 @@ export function flightLesson(
 
   const render: LessonAdapter = (editor, edge) => {
     if (disposed || !campaign.live || session.journal.objective === complete) return null
+    // Only invite in the committed Earth frame. An accepted lesson still
+    // owns its warnings and result, even while the HUD shows another frame.
+    const atEarth = t.ship.frameId === 'earth'
+    if (!atEarth && mode !== 'active') return null
     if (mode === undefined) {
       mode = 'offer'
       try {
@@ -50,12 +54,12 @@ export function flightLesson(
       } catch {
         // Dismissal still applies for this session.
       }
-    } else if (edge === 'replay') {
+    } else if (edge === 'replay' && atEarth) {
       mode = 'active'
       tutorial.replay()
       signals.scanning = Boolean(game.stats().scanning)
     }
-    if (mode !== 'active') return mode
+    if (mode !== 'active') return atEarth ? mode : null
     signals.draft = editor.draft
     signals.canExecute = editor.canExecute
     return sample(edge === 'compared' ? 'compared' : undefined)

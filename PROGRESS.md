@@ -399,3 +399,63 @@ the generated records in both visit orders. Both stars move around their
 common centre. Planet lighting uses the primary. The brightest spiral arms
 look regular at the widest zoom. Some labels yield to higher priority
 ones when crowded. The next gate is independent integration review.
+
+## December 16 · M5 is on main
+
+[Play the galaxy preview](https://box-node-3b3788b945426520-4173.on.boat.dev/) at
+`4cc0372a`. In **Sandbox**, choose seed **0**. Press **G** and choose
+**Browse stars → Binary stars**. Inspect the pair in **Star details**,
+then review the fare. Press **N** after arrival to see the companion
+on the system chart. The same build also has Earth Return.
+
+[Galaxy](docs/evidence/m5-live/desktop-galaxy.png) ·
+[Ran](docs/evidence/m5-live/phone-ran.png) ·
+[Binary orbit](docs/evidence/m5-live/phone-pair.png) ·
+[Arrival](docs/evidence/m5-live/phone-arrival.png) ·
+[Companion](docs/evidence/m5-live/desktop-companion.png)
+
+Both hosted trips preserved the fare on Cancel, debited about 166.67 kg
+each way, kept the save through reload and ended at Sol with the visit
+recorded. The flight renderer submitted 7,171 stars at home and 8,407
+after arrival and reload. Desktop took 3.1 minutes and touch portrait
+took 2.1 minutes with software graphics. The full release is 10.82 MB
+uncompressed. Native timing and Apple devices remain open.
+
+[Seven reviewers approved](reviews/LOG.md) the exact build, including
+architecture, gameplay and visuals. All six gates passed, including
+1,567 unit tests with one skipped and 330 end-to-end checks. The second
+attempt at M4 CI run 49856841204 also passed after an initial firewall
+download error stopped the first attempt before package installation.
+
+Lighting still uses the primary. Some long companion approaches go beyond
+a year's forecast. At maximum warp the game steps down near terrain.
+An immediate double Escape and G can hide the HUD until G is pressed again.
+The fix is in the M6 candidate together with a clearer jump map.
+
+Next up are a paid trip to lunar orbit, naming discoveries, purchasing
+upgrades and testing save and reload across all three modes.
+
+## December 16 · M6 flight evidence before release review
+
+The Moon course took the starting ship into lunar orbit with four
+player-approved burns. The measured periapsis was 297.16 km above the
+reference radius. At 750 km the scanner worked and the collector refused.
+At 375 km the pilot earned two resources and saved with 2,194.43 kg left.
+
+[Ignition](docs/evidence/m6-flight/departure-ignition.png) ·
+[Phone draft](docs/evidence/m6-flight/phone-draft.png) ·
+[Low pass](docs/evidence/m6-flight/low.png) ·
+[Survey journal](docs/evidence/m6-flight/phone-unknown.png) ·
+[Jump consent](docs/evidence/m6-flight/unknown-review.png)
+
+These are unscaled captures from the combined lunar trip at `04a73ba5`,
+the journal at `b43ce369` and the survey selector at `5201b302`.
+The visible journal and jump belong to separate flights. Linux WebKit
+finished the lunar route in 8.7 minutes with software rendering. On
+the 900 × 600 display, the planner scrolls and the whole time offset
+is visible. The ship looks soft on Low. Native device testing is open.
+
+[M5 CI](https://github.com/BrendanH18/thegreatunknown/actions/runs/49865077468)
+passed on the first attempt. The [M6 handoff](tasks/ops/m6-release/HANDOFF.md)
+covers player routes, earlier failures and the first fixes. Independent
+approval and the public verification must cover the final release SHA.

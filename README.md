@@ -1,10 +1,13 @@
 # The Great Unknown
 
 Start 400 km above Earth. Look around, try the cockpit, then use the
-orbit chart to plan a transfer to the Moon. You can also fly a guided
-return through the atmosphere, land and take off again. The game
-requires WebGPU or WebGL2 with floating point colour targets. It runs in
-the browser. Reloading starts a new flight. Display preferences persist
+orbit chart to plan a transfer to the Moon. Give each discovery a name,
+compare it with Earth and use the survey rewards to improve your ship.
+You can also fly a guided return through the atmosphere, land and take
+off again.
+
+The game requires WebGPU or WebGL2 with floating point colour targets.
+It runs in the browser. Reloading starts a new flight. Display preferences persist
 when local storage is available.
 
 ## Fly
@@ -29,6 +32,48 @@ Watch for **Burn complete** and compare the new high point with the old
 one. Steering or **Abort** cancels an armed burn. Thrust already delivered
 and propellant already used still count.
 
+## Make your first discovery
+
+**Start lesson** puts a real burn on the clock. Watch your orbit change,
+then compare the new apoapsis with the forecast. The lesson uses fuel.
+For the suggested Moon trip, keep a fresh Sol flight with its original
+engine and full tank. You can save one campaign and start another mode
+from **Flights → New & saved flights**.
+
+1. Choose **Select target → Earth**. Scan, wait for the reading, then
+   collect a sample. On a new flight that earns 4 data and 2 resources.
+   The target panel gives altitude above the body's reference radius and
+   range to its centre. For survey or sampling, check the altitude limit.
+2. Open **Flights → Flight journal**. Pick Earth, give it a name and
+   compare it with the reference globe. The name belongs to your log.
+   Original measurements and discovery time stay with the record.
+3. **Flights → Upgrades** lets you compare the price and effect before
+   committing. For instance, a first engine upgrade costs 3 data and
+   1 resource. You'll have 1 of each left. Upgrading the engine changes
+   the timing of the Moon course. Manual planning remains available.
+4. Use **Save flight** in **New & saved flights**. A replacement asks
+   first. Saves are local to this browser and site. Use **Export** to
+   keep a copy before changing devices, site addresses or browser storage.
+   **Survey guide** in Flights suggests a next step in either campaign.
+
+## Explore an unknown system
+
+1. Save any flight you want to keep. Under **New & saved flights → New
+   flight**, enter seed `42`, select **The Great Unknown** and start.
+2. Scan and collect from the ocean world. Buy **Jump drive** in Upgrades.
+   Use **G → Browse stars → Survey targets**. The first suggestion on
+   this seed is `gen/1/0,10,0/0`. Review the fare. Cancel once to check
+   the tank, then review again and choose **Confirm jump**.
+3. The drive spends 500 kg to put you into an assisted orbit. It needs
+   60 seconds of unpaused play to cool. The first planet is rocky.
+   Select it, scan and collect. The journal assigns a unique name when a
+   generated label repeats. Rename the discovery, save, then load it
+   and check for 17,500 kg of fuel, 6 data and 3 resources.
+
+For experiments, **Sandbox** starts with all upgrades. Under **Flights →
+New & saved flights → Service**, choose a free service such as **Refuel**.
+Review the change and confirm it. The drive still charges fuel on every jump.
+
 ## Visit a binary star
 
 1. Open **Flights → New & saved flights → New flight**. Enter seed
@@ -50,7 +95,9 @@ and propellant already used still count.
 6. Press **N** for the system chart. Search for `gen/1/0,10,0/1/binary/b`
    to see the companion. **Inner** takes you back to the planetary orbits.
    Both stars move around their common centre. The primary lights the
-   planets in this wide pair.
+   planets in this wide pair. A companion may lie beyond the one-year
+   forecast for an unbound stellar trajectory. Expect a long journey
+   even at high warp.
 7. To return, open the atlas, choose **Browse stars → Visits** and
    select **Sol**. You can also look up the exact star ID `sun`.
    Coast at 1× with the drive ready, then review and confirm the fare.
@@ -81,10 +128,35 @@ campaign progress you want to keep first.
 
 ## Reach the Moon
 
-Start a fresh flight. Select Moon and open **Orbit**. The planner pauses
-flight. Read T₀ under **Flight model and units**. For each burn subtract
-the whole seconds of the current T₀ from the desired epoch and enter the
-difference in **T+ (s)**. Plan one burn at a time.
+Start a fresh **Sol Campaign** with the stock engine. You can scan Earth
+and collect dust before leaving. Skip the practice burn for this trip.
+
+1. Select **Moon** as the target, then open **Orbit**. Once the forecast is
+   ready, open **Moon course → Fill draft**. Check the values, choose
+   **Add burn** and wait for the new forecast. Filling a draft never fires
+   the engine.
+2. **Return to flight** and speed up time. When the alert drops you back
+   to 1×, reopen Orbit promptly, within about ten seconds, and choose
+   **Execute next burn**. Leave the controls alone through the burn.
+3. After departure repeat the process for **Correct approach**. Coast
+   past the approach alert until Moon becomes primary. Repeat for
+   **Brake at Moon**, then **Lower periapsis**. The last burn targets
+   about 300 km above the reference surface. Watch the minimum altitude
+   on the next pass.
+4. Scan within 1,000 km and collect within 500 km. In the stock course
+   you should have about 2,200 kg left and remain in lunar orbit. Save
+   before trying a different course.
+
+A missed opportunity, changed starting orbit or different engine may
+leave no suggested burn. Restore a suitable save, start again or plan
+your own transfer.
+
+### Enter the burns by hand
+
+Select Moon and open **Orbit**. The planner pauses flight. Read T₀ under
+**Flight model and units**. Subtract the full current T₀, including its
+fractional seconds, from the desired epoch. Enter the difference in
+**T+ (s)**. Plan one burn at a time.
 
 | Burn | Epoch in seconds since J2000 TDB | Prograde (m/s) | Normal (m/s) | Radial (m/s) |
 | --- | ---: | ---: | ---: | ---: |

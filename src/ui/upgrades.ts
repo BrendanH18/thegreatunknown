@@ -26,6 +26,36 @@ function effect(item: Upgrade, level: number) {
   }
 }
 
+function purchase(records: Records, item: Upgrade, cost: { data: number; resources: number }) {
+  const remaining = {
+    data: records.data - cost.data,
+    resources: records.resources - cost.resources,
+  }
+  const lines = [
+    'Spend ' + balance(cost),
+    'Remaining · ' + balance(remaining),
+    {
+      engine: 'Delta-v updates now. From the next tick, the same thrust uses less fuel.',
+      shield: 'From the next flight tick, each kg absorbs more heat. No refill or repair.',
+      scanner: 'Scan faster and farther. Collect dust within 500 km as before.',
+      jump: 'Applies to the next jump. Any current cooldown continues.',
+    }[item],
+  ]
+  if (item === 'engine' && records.mode === 'sol')
+    lines.push('The guided Moon course assumes the stock engine. Manual burns still work.')
+  const drive = records.upgrades.find((row) => row.item === 'jump')
+  if (item !== 'jump' && drive?.level === 0 && drive.next) {
+    const data = drive.next.cost.data - remaining.data
+    const resources = drive.next.cost.resources - remaining.resources
+    const missing = []
+    if (data > 0) missing.push(data + ' data')
+    if (resources > 0) missing.push(resources + (resources === 1 ? ' resource' : ' resources'))
+    if (missing.length)
+      lines.push('Short of Jump drive 1 by ' + missing.join(' and ') + '. Each body pays once.')
+  }
+  return lines.join('\n')
+}
+
 export function upgrades(
   host: HTMLElement,
   records: Records,
@@ -54,12 +84,7 @@ export function upgrades(
         button.className = 'primary'
         button.textContent = 'Review ' + name.toLowerCase()
         button.onclick = () =>
-          ask(
-            button,
-            item,
-            title,
-            `${target}\n\nSpend ${balance(next.cost)}\nRemaining · ${balance({ data: records.data - next.cost.data, resources: records.resources - next.cost.resources })}`,
-          )
+          ask(button, item, title, target + '\n\n' + purchase(records, item, next.cost))
       } else {
         const { data, resources } = next.missing
         button.textContent =

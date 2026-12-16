@@ -1,17 +1,18 @@
-// Boat only. Requires the dispatched base commit for the estimate-only comparison.
+// Boat only. The original estimator is bundled so shallow checkouts can run this comparison.
 /* global Worker, crypto, document, performance, TextEncoder, sessionStorage, AbortController, window */
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { log } from 'node:console'
+import { URL } from 'node:url'
 import { stripTypeScriptTypes } from 'node:module'
 import { chromium, firefox, webkit } from '@playwright/test'
 import { createServer } from 'vite'
 
-const base = '7b233a2d210090e80986571b2c7a10b0f36b1f43'
-const before = (name) =>
-  stripTypeScriptTypes(
-    execFileSync('git', ['show', base + ':src/universe/' + name + '.ts'], { encoding: 'utf8' }),
-  )
+// Verbatim project sources at 7b233a2d210090e80986571b2c7a10b0f36b1f43.
+const before = (name) => {
+  const path = new URL('../../tests/m5-canonical/fixtures/' + name + '.ts.txt', import.meta.url)
+  return stripTypeScriptTypes(readFileSync(path, 'utf8'))
+}
 
 async function probe(label) {
   const { createRandom, createJobs } = await import('/src/core/index.ts')

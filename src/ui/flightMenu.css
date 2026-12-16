@@ -188,6 +188,13 @@
   & section > .line {
     margin-top: 16px;
   }
+  & .seedHelp {
+    margin-top: 6px;
+  }
+  /* Advice belongs to the current flight. Give the start choices their own space. */
+  &:has(> .newFlight:not([hidden])) .survey-guide {
+    display: none;
+  }
   & .validation:not(:empty) {
     margin-top: 6px;
   }

@@ -1,4 +1,4 @@
-import type { AtlasQuery, AtlasSample, CreateAtlas, JumpQuote } from '../core/contracts'
+import type { Atlas, AtlasQuery, AtlasSample, Dispatch, JumpQuote } from '../core/contracts'
 import { browseStars } from './atlas/browse'
 import { horizon } from './glass'
 import { navigate } from './systemInput'
@@ -53,7 +53,10 @@ const markup = `
   <div class="actions"><button autofocus>Cancel</button><button class="confirm">Confirm jump</button></div>
 </dialog>`
 
-export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
+// Only the browser host can lose its native modal between flight frames.
+type AtlasPanel = Atlas & { readonly closed?: boolean }
+
+export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel => {
   const dialog = document.createElement('dialog')
   dialog.className = 'tgu-system tgu-atlas'
   dialog.ariaLabel = 'Galaxy atlas'
@@ -82,7 +85,7 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
   let points: Mark[] = []
   let matches: Mark[] = []
   let here: Mark | undefined, selected: Mark | undefined
-  let preset: Mark | 'galaxy' | 'sample' | undefined
+  let preset: Mark | 'galaxy' | 'sample' | 'route' | undefined
   let page = 0,
     frame = 0,
     disposed = false
@@ -105,6 +108,7 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
         view.height = canvas.clientHeight
         if (!here || !view.width || !view.height) return
         if (preset === 'sample') view.fit(points, includesOrigin ? undefined : here)
+        else if (preset === 'route') view.fit(selected ? [here, selected] : [here])
         else if (preset) {
           const galaxy = preset === 'galaxy'
           view.x = preset === 'galaxy' ? centre : preset.u
@@ -251,7 +255,8 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
       const row = document.createElement('button')
       const star = document.createElement('span'),
         distance = document.createElement('span')
-      star.textContent = name(m.star)
+      const group = sample?.browse?.query.kind === 'regions' && m.region
+      star.textContent = group ? group + ' · ' + name(m.star) : name(m.star)
       star.style.setProperty('--body', m.tint)
       const id = document.createElement('small')
       id.textContent = identity(m)
@@ -434,6 +439,9 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
   dialog.showModal()
   canvas.focus()
   return {
+    get closed() {
+      return !dialog.open || !dialog.isConnected
+    },
     update(value) {
       if (
         disposed ||
@@ -502,9 +510,9 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
       if (target) selection = target.star.id
       selected = index.get(selection)
       points = [...index.values()]
-      // Binary surveys are a small, stable sequence of primary addresses.
-      // Retain the route's order, including its initial selection.
-      if (value.browse?.query.kind !== 'binaries') points.sort((a, b) => a.distance - b.distance)
+      // Retain the route's order and first selection for curated primary lists.
+      const kind = value.browse?.query.kind
+      if (kind !== 'binaries' && kind !== 'surveys') points.sort((a, b) => a.distance - b.distance)
       nav[1]!.disabled = !here
       hasSol = index.has('sun')
       find('.epoch span').textContent = here ? 'From ' + name(here.star) : 'Position unavailable'
@@ -524,8 +532,7 @@ export const createAtlas: CreateAtlas<HTMLElement> = (root, dispatch) => {
           .join(' · ')
       details()
       filter(true)
-      const kind = value.browse?.query.kind
-      if (target) show(target)
+      if (target) show(target === here ? here : 'route')
       else if (requested && kind === 'regions') show('galaxy')
       else if (requested && stars?.length && value.browse && 'page' in value.browse.query)
         show('sample')

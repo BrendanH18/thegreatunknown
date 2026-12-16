@@ -1,5 +1,6 @@
 import type { Burn, Dispatch, PlanningDisplay, Session } from '../core/contracts'
 import { horizon } from './glass'
+import { lunarDraft } from './lunarDraft'
 import { assess, cost, delay, edit, problem } from './orbitPlan'
 import { plot, timeAt, type Track } from './orbitPlot'
 import { measure } from './readings'
@@ -29,6 +30,7 @@ const markup = `
   <div class="editor">
   <div class="live"></div>
   <div class="apsides"></div>
+  <div class="lunar" hidden></div>
   <div class="pick"><select aria-label="Planned burn"></select><button>+ New</button></div>
   <div class="clock"></div>
   ${fields
@@ -111,6 +113,9 @@ export function createOrbit(
   let follow = false
   let requested: number | undefined
   let snapshot: LessonEditor | undefined
+  const moon = lunarDraft(find('.lunar'), () => {
+    next = 0
+  })
 
   const controls = fields.map((key) => {
     const number = find<HTMLInputElement>(`[name="${key}"]`)
@@ -140,10 +145,7 @@ export function createOrbit(
     burn.time += reference
     return burn
   }
-  function select(index: number) {
-    selected = index
-    reference = now
-    const node = plan[index]
+  function populate(node?: Burn) {
     const absolute = node?.time ?? (plan.at(-1)?.time ?? now) + 60
     const offset = absolute - reference
     // Keep decimal T+ concise only when the precise scheduled epoch survives.
@@ -154,6 +156,12 @@ export function createOrbit(
       )
       slider.value = number.value
     }
+  }
+  function select(index: number) {
+    selected = index
+    reference = now
+    const node = plan[index]
+    populate(node)
     pick.selectedIndex = node ? index : plan.length
     write(apply, node ? 'Update burn' : 'Add burn')
     dirty = false
@@ -163,6 +171,7 @@ export function createOrbit(
   }
   function validate() {
     snapshot = undefined
+    moon.lock(dirty)
     const node = draft()
     const edited = edit(plan, selected, node)
     const end = forecast?.end ?? now
@@ -283,6 +292,7 @@ export function createOrbit(
   }
   function submit(nodes: Burn[], focusTime?: number) {
     // Invalidate synchronously, including the gap before the next HUD sample.
+    moon.invalidate()
     ready = false
     execute.disabled = true
     snapshot = undefined
@@ -327,7 +337,8 @@ export function createOrbit(
       }))
     },
     samples: 0,
-    update({ flight, settings, message, planner }: Session, stamp: number) {
+    update(session: Session, stamp: number) {
+      const { flight, settings, message, planner } = session
       const { ship, trajectory, nodes, primary, orbit, controls: axes } = flight
       const changed = !samePlan(nodes, plan)
       if (
@@ -343,6 +354,8 @@ export function createOrbit(
         editable === (!!planner && !ship.landed)
       )
         return
+      if (changed || now !== flight.time || frame !== primary.body.id || budget !== ship.deltaV)
+        moon.invalidate()
       state = planner?.state
       impulses = planner?.impulses
       guiding = !!planner?.guidance
@@ -394,6 +407,13 @@ export function createOrbit(
         )
         requested = undefined
       }
+      const suggestion = moon.update(session, ready)
+      if (suggestion && !dirty && !plan.length && reference === now) {
+        populate(suggestion)
+        dirty = follow = true
+        pick.focus({ preventScroll: true })
+        showSelection()
+      }
       const timeline = controls[0]!.slider
       const duration = Math.max(
         1,
@@ -415,6 +435,7 @@ export function createOrbit(
         slider.value = number.value
       }
       validate()
+      if (suggestion) edited?.()
       if (changed && document.activeElement === pick) showSelection()
       const time = draft().time
       const route = find('.route')

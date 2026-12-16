@@ -324,6 +324,62 @@
   }
 }
 
+/* Keep the 44px targets over the limb. In normal compact flight the same
+   dark keyline as the instruments follows each label and icon. Warnings,
+   focused buttons and held inputs keep their filled contrast surfaces. */
+@media (width < 600px), (height < 440px) {
+  .tgu.with-entry:not(.paused):has(> section[hidden]) {
+    & :is(.flights, .controls, .entry:has(strong:empty)):not(:active, :hover, :focus-visible) {
+      background: none;
+      box-shadow: none;
+    }
+  }
+}
+
+/* A journal alias can be 48 characters. In a short viewport it must not
+   grow the selector into the sound controls or push the pilot mode aside.
+   The selector description, list and journal retain the full text. */
+@media (max-height: 510px), (max-width: 470px) and (max-height: 680px) {
+  .tgu {
+    & .target .name,
+    & .flight .state small:first-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .flight .state small:first-child {
+      max-width: min(100%, 12ch);
+    }
+  }
+}
+
+/* Short phones need space for thrust, the known temperature and the
+   longer Collect objective together. Keep the full fuel backplate and
+   the Scan and lesson outlines. Keep Flights and the Rates chevron legible. */
+@media (450px <= width < 600px) and (height <= 350px) {
+  .tgu.with-entry:not(.paused):has(> section[hidden]) {
+    & .mission.feedback .cancelReminder:not(:empty) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    & :is(.flights, .frameTarget, .entry:has(strong:empty)):not(:active, :hover, :focus-visible) {
+      border-color: transparent;
+    }
+    & .flight .fuel {
+      box-shadow: none;
+      @media (width >= 530px) {
+        margin-inline: -2px;
+        padding-inline: 2px;
+        border-radius: 2px;
+      }
+    }
+  }
+}
+
 /* At this width even a single hold with Rails can exceed the space
    beside throttle. Give the number and its caption their own row. */
 @media (min-width: 530px) and (max-width: 599px) and (max-height: 510px) {

@@ -2,6 +2,7 @@ import type { Action, Dispatch } from '../core/contracts'
 import { evidence, physical, type JournalSample } from './codex'
 import { upgrades } from './upgrades'
 import styles from './journal.css?inline'
+import plateStyles from './fieldPlate.css?inline'
 
 const modes = { sol: 'Sol Campaign', unknown: 'The Great Unknown', sandbox: 'Sandbox' }
 const template = `
@@ -25,9 +26,13 @@ const template = `
     <footer class="line"><button aria-label="Previous page">‹</button><span role="status"></span><button aria-label="Next page">›</button></footer>
   </aside>
   <article aria-label="Record details" tabindex="0">
-    <button class="list">‹ Back to list</button>
-    <div class="line"><div><small></small><h3></h3></div><button class="rename">Rename</button></div>
+    <div class="identity">
+      <button class="list">‹ Back to list</button>
+      <div><small></small><h3></h3></div>
+      <button class="rename">Rename</button>
+    </div>
     <code></code>
+    <div class="comparison"></div>
     <div class="facts"></div>
     <div class="lookup" role="status"></div>
     <button class="retry">Retry lookup</button>
@@ -52,7 +57,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
   menu.ariaLabel = 'Flight journal'
   menu.innerHTML = template
   const style = document.createElement('style')
-  style.textContent = styles
+  style.textContent = styles + plateStyles
   menu.prepend(style)
   const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
     menu.querySelector<T>(selector)!
@@ -69,6 +74,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
   const rename = button('.rename')
   const retry = button('.retry')
   const lookup = find('.lookup')
+  const plate = find('.comparison')
   const facts = find('.facts')
   const review = find<HTMLDialogElement>('dialog')
   const alias = find<HTMLInputElement>('label input')
@@ -137,6 +143,8 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
     reading = undefined
     selected = ''
     article.hidden = true
+    plate.replaceChildren()
+    facts.replaceChildren()
     menu.classList.remove('detail')
     results.querySelector('[aria-current]')?.removeAttribute('aria-current')
   }
@@ -151,12 +159,15 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
     article.hidden = false
     menu.classList.toggle('detail', open)
     article.scrollTop = 0
-    find('article small').textContent = d ? 'Journal alias' : 'Visited · no survey'
+    find('article small').textContent = d
+      ? d.first
+        ? 'Journal alias · First survey'
+        : 'Journal alias · Surveyed'
+      : 'Visited · no survey'
     find('article h3').textContent = d?.name ?? id
     find('article code').textContent = d ? 'ID · ' + id : ''
     rename.hidden = !d
     retry.hidden = true
-    facts.replaceChildren()
     evidence(find('.log'), entry, sample.history)
     lookup.textContent = d ? 'Looking up model…' : 'Scan this object to record physical details.'
     if (open) article.focus()
@@ -171,7 +182,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
         resolved &&
         resolved.body.id === id &&
         (resolved.body.kind === 'star' ? resolved.star?.id === id : !resolved.star) &&
-        physical(facts, sample.records.entry(id, resolved)!)
+        physical(facts, plate, sample.records.entry(id, resolved)!)
       ) {
         lookup.textContent = ''
         return

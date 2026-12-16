@@ -222,6 +222,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  & .cancelReminder:empty {
+    display: none;
+  }
   & .objective {
     display: -webkit-box;
     -webkit-line-clamp: 2;

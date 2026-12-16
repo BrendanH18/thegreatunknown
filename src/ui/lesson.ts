@@ -2,6 +2,7 @@ import type { Binding, Bindings } from '../core/contracts'
 import type { createTutorial, LessonSignals } from '../game/tutorial'
 import { focusFlight } from './menus'
 import { key } from './readings'
+import { flightPress } from './touch'
 
 export type LessonEditor = Readonly<Pick<LessonSignals, 'draft' | 'canExecute'>>
 export type LessonEdge = 'compared' | 'replay' | 'dismiss'
@@ -24,6 +25,9 @@ const fields: Partial<Record<Hint['stage'], string>> = {
   add: '.apply',
   consent: '.execute',
 }
+const invitation = 'Scan Earth and try a short burn, or fly on your own.'
+const moonCourse =
+  'Fly on, or save first if you want to keep this flight. The guided course needs a fresh start with the stock engine and a full tank. New flight → Sol Campaign → Select target → Moon → Orbit → Moon course.'
 
 export function control(hint: Pick<Hint, 'action' | 'stage'>, bindings: Bindings) {
   switch (hint.action) {
@@ -63,35 +67,8 @@ export function apsides({ before, predicted, actual }: Hint['values']) {
   return 'Ap (km from centre) · Before ' + km(before) + ' · Preview ' + km(predicted) + result
 }
 
-// Preserve a held axis and keyboard focus. A second finger can end without
-// a compatibility click. Commit it once, on release inside the same button.
-function activate(button: HTMLButtonElement, run: () => void) {
-  let secondary: number | undefined
-  let suppress = false
-  button.onpointerdown = (event) => {
-    if (event.button) return
-    event.preventDefault()
-    suppress = event.pointerType === 'touch' && !event.isPrimary
-    if (suppress) {
-      secondary = event.pointerId
-      button.setPointerCapture(secondary)
-    }
-  }
-  button.onlostpointercapture = button.onpointercancel = (e) => {
-    if (secondary === e.pointerId) secondary = undefined
-  }
-  button.onpointerup = (e) => {
-    if (secondary !== e.pointerId) return
-    secondary = undefined
-    if (button.contains(document.elementFromPoint(e.clientX, e.clientY))) run()
-  }
-  button.onclick = (e) => {
-    e.stopPropagation()
-    if (!suppress || !e.detail) run()
-  }
-}
-
 export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () => LessonEditor) {
+  const lifetime = new AbortController()
   const box = document.createElement('div')
   box.className = 'lesson'
   box.setAttribute('role', 'group')
@@ -105,6 +82,7 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
   const reading = brief.querySelector('div')!
   const start = box.querySelector<HTMLButtonElement>('.lessonStart')!
   const skip = box.querySelector<HTMLButtonElement>('.lessonSkip')!
+  skip.ariaDescription = 'Fly freely. You can replay the lesson later.'
   const find = box.querySelector<HTMLButtonElement>('.lessonFind')!
   let destination: HTMLElement | null = null
   find.onclick = () => {
@@ -130,6 +108,7 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
   let changes = 0
   function render(value: LessonDisplay) {
     if (!host || !value) {
+      if (stage) cancelPresses()
       destination = null
       box.remove()
       stage = ''
@@ -155,6 +134,8 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
       actual === (values?.actual ?? 0)
     )
       return
+    // A held press belongs only to the step and forecast the pilot saw.
+    cancelPresses()
     changes++
     binding = currentKey
     stage = name
@@ -164,9 +145,16 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
     box.dataset.stage = stage
     const replay = value === 'replay'
     brief.hidden = replay
-    title.textContent = hint?.title ?? 'First flight lesson'
-    reason.textContent =
-      hint?.reason ?? 'Survey Earth and try a small orbit change. You fly every step.'
+    title.textContent = hint?.title ?? 'Welcome to orbit'
+    reason.textContent = hint?.reason ?? invitation
+    if (name === 'consent') {
+      reason.textContent =
+        'Arming resumes flight. This burn uses fuel and changes your orbit. Return to decline.'
+    } else if (name === 'done') {
+      title.textContent = 'Practice changed your orbit'
+      reason.textContent =
+        host === hud ? 'Keep flying or open Orbit for the Moon course steps.' : moonCourse
+    }
     cue.textContent = hint
       ? host !== hud && action === 'abortBurn'
         ? 'Return to flight → Abort burn'
@@ -203,20 +191,30 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
     render(observe(state, edge))
   }
   function send(button: HTMLButtonElement, edge: LessonEdge) {
-    activate(button, () => {
-      if (!host || button.hidden || !box.isConnected || box.closest('[hidden]')) return
-      const focused = document.activeElement === button
-      update(edge)
-      if (focused) {
-        if (host === hud) focusFlight()
-        else if (box.isConnected && !brief.hidden) brief.focus({ preventScroll: true })
-        else host.querySelector('button')?.focus({ preventScroll: true })
-      }
-    })
+    // A tap's compatibility click can follow a held mouse axis in WebKit.
+    return flightPress(
+      button,
+      lifetime.signal,
+      () => !!host && !button.hidden && box.isConnected && !box.closest('[hidden]'),
+      () => {
+        const focused = document.activeElement === button
+        update(edge)
+        if (focused) {
+          if (host === hud) focusFlight()
+          else if (box.isConnected && !brief.hidden) brief.focus({ preventScroll: true })
+          else host?.querySelector('button')?.focus({ preventScroll: true })
+        }
+      },
+    )
   }
-  send(compare, 'compared')
-  send(start, 'replay')
-  send(skip, 'dismiss')
+  const cancelCompare = send(compare, 'compared')
+  const cancelStart = send(start, 'replay')
+  const cancelSkip = send(skip, 'dismiss')
+  function cancelPresses() {
+    cancelCompare()
+    cancelStart()
+    cancelSkip()
+  }
   return {
     refresh: () => update(),
     display(bindings: Bindings, parent?: HTMLElement) {
@@ -227,6 +225,7 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
     },
     stats: () => ({ lesson: stage, lessonChanges: changes }),
     dispose() {
+      lifetime.abort()
       host = undefined
       box.remove()
     },

@@ -1,5 +1,6 @@
 import type { Body, Destination, StarSystem } from '../../core/contracts'
 import { propagate } from '../../physics/conics'
+import { starTint } from '../../render/skyColour'
 
 export const au = 149_597_870_700
 export const year = 31_557_600
@@ -23,20 +24,7 @@ export function estimates({ star, estimates }: Destination) {
 // the brightest channel and encode sRGB for a swatch independent of flux.
 export function blackbody(temperature: number) {
   if (!(temperature > 0 && Number.isFinite(temperature))) return
-  const k = Math.min(50000, Math.max(1500, temperature))
-  const bands = [610, 550, 465].map((nm) => {
-    const t = 14387769 / nm
-    return Math.expm1(t / 6600) / Math.expm1(t / k)
-  })
-  const peak = Math.max(...bands)
-  function channel(x: number) {
-    const v = x / peak
-    const s = v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055
-    return Math.round(255 * s)
-      .toString(16)
-      .padStart(2, '0')
-  }
-  return '#' + bands.map(channel).join('')
+  return '#' + starTint(temperature).toString(16).padStart(6, '0')
 }
 
 function ellipse(body: Body, parent: Body) {

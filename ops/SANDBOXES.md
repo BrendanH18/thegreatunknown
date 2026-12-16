@@ -102,3 +102,30 @@ and bx_myeykjbm, with bx_vxakbg6e assigned to isolated HTTPS staging.
 All use finite leases. Reviewers use separate VMs. The latest leases
 and independent review assignments are in this file on the
 `feat/ops/working-flight` coordination branch.
+
+### M6 worker reservations · 16 December 17:31 UTC
+
+- bx_5zmzfgae · W1 · feat/w1/m6-release · Give the pilot a reliable survey guide at their current flight
+- bx_xssgn86s · W2 · feat/w2/m6-release · Make scanning and collecting clear in the live cockpit and chase view
+- bx_95c74j8b · W3 · feat/w3/m6-release · Find unvisited survey destinations with real sample opportunities
+- bx_958myym6 · W4 · feat/w4/m6-release · Calculate reviewable lunar manoeuvres from the current Sol flight
+- bx_6j8bdc23 · W5 · feat/w5/m6-release · Turn the codex into a readable field journal for discovered worlds
+- bx_mxp8n42m · W6 · feat/w6/m6-release · Let a pilot use a reviewed Moon burn suggestion in Orbit
+- bx_9z8rkn32 · W7 · feat/w7/m6-release · Connect progression advice to real Sol and Unknown budgets
+- bx_7necnryg · W8 · feat/w8/m6-release · Welcome a first pilot and make the next survey step easy to find
+- bx_b4q2mtk9 · W9 · feat/w9/m6-release · Enable the ordinary opt-in flight sound and survey feedback
+- bx_b9demucm · W10 · feat/w10/m6-release · Verify an actual playable campaign and a paid Unknown expedition
+
+All are stopped M5 worker snapshots. Resume in small groups with finite
+leases for M6, using only the VM named in each card. Close and verify
+the snapshot after the assigned work. Superseding assignments are logged
+here if a VM cannot resume.
+
+### M5 closure · 16 December
+
+All seven reviewer machines stopped with completed snapshots. The M4
+host bx_5fh776fr stopped with its completed snapshot after main advanced.
+The [M5 preview](https://box-node-3b3788b945426520-4173.on.boat.dev/) on bx_997xtjn8 replaces it.
+The lead resumed bx_myeykjbm for the lunar trip and retained bx_mpxzr7yd
+for M6 integration. Both use finite leases. The M5 checks and public test
+receipts are in the [review log](../reviews/LOG.md).

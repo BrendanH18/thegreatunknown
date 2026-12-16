@@ -1,6 +1,7 @@
 import type { CockpitAudio, Random } from '../core/contracts'
 import { createGate, type Phase } from './gate'
 import { createAudio } from './index'
+import styles from './flightSound.css?inline'
 
 // One gate per application. Only the active generation forwards borrowed
 // frames and cues. The owner never stores a Session, Play or Passage.
@@ -107,39 +108,34 @@ export function mountFlightSound(slot: HTMLElement, random: Random) {
   bar.hidden = true
   bar.setAttribute('role', 'group')
   bar.setAttribute('aria-label', 'Flight sound')
-  bar.innerHTML = `<style>
-  /* Both views need the same size during handover. The staging canvas
-     uses inline full-screen dimensions until it replaces #space. */
-  body.flying { --sound-inset:calc(60px + env(safe-area-inset-top,0px)) }
-  body.flying #space, body.flying > canvas[inert] {
-    position:absolute; top:var(--sound-inset) !important;
-    height:calc(100dvh - var(--sound-inset)) !important;
-  }
-  body.flying #hud {top:var(--sound-inset)}
-  .flight-sound:not([hidden]) {
-    position:absolute; inset:calc(-1 * var(--sound-inset)) 0 auto; min-height:44px;
-    display:flex; align-items:center; justify-content:center; gap:8px;
-    padding:8px; background:#0a1522; color:#eff7ff; pointer-events:auto;
-    padding-top:calc(8px + env(safe-area-inset-top,0px));
-    user-select:none; -webkit-user-select:none;
-    font:600 14px/1.2 system-ui,sans-serif;
-  }
-  .flight-sound button {
-    border:1px solid #537089; border-radius:6px; background:#172638;
-    font:inherit; color:inherit; padding:0 12px; min-height:44px;
-    touch-action:manipulation; cursor:pointer;
-  }
-  .flight-sound button:first-of-type {background:#ffc477; color:#101824; border-color:transparent}
-  .flight-sound button:focus-visible {outline:3px solid white; outline-offset:2px}
-  .flight-sound span {margin-inline-end:6px}
-  .flight-sound[data-phase=enabled] span {color:#82ead6}
-  @media(max-width:380px){.flight-sound button{padding:0 8px}.flight-sound span{margin:0}}
-  </style><span role="status"></span><button type="button"></button><button type="button"></button>`
+  bar.innerHTML = `<style>${styles}</style>
+  <span role="status" aria-atomic="true"></span>
+  <button type="button"></button><button type="button"></button>
+  <button type="button" class="soundOptions" aria-expanded="false">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20">
+      <path d="M2 8H5L10 4V16L5 12H2Z"/>
+      <path class="off" d="M13 8L18 13M18 8L13 13"/>
+      <path class="on" d="M13 7Q16 10 13 13M16 4Q21 10 16 16"/>
+    </svg>
+  </button>`
   const status = bar.querySelector('span')!
   const enable = bar.querySelector('button')!
   const silent = bar.querySelectorAll('button')[1]!
+  const toggle = bar.querySelector<HTMLButtonElement>('.soundOptions')!
   const events = new AbortController()
   const options = { signal: events.signal }
+  function close() {
+    toggle.setAttribute('aria-expanded', 'false')
+  }
+  function canvasFocus() {
+    document.getElementById('space')?.focus({ preventScroll: true })
+  }
+  let press: { id: number; button: HTMLButtonElement } | undefined
+  let released: HTMLButtonElement | undefined
+  function cancel() {
+    press = undefined
+    released = undefined
+  }
   const owner = createFlightSoundOwner(
     () => createAudio(random.fork('sound')),
     () => !document.hidden && document.hasFocus(),
@@ -150,9 +146,13 @@ export function mountFlightSound(slot: HTMLElement, random: Random) {
         return
       }
       const [text, on, off] = labels[state]
+      cancel()
+      if (!ready || state !== 'starting') close()
       bar.hidden = !ready
       bar.dataset.phase = state
       status.textContent = paused && state === 'enabled' ? 'Flight paused' : text
+      toggle.title = status.textContent + ' · Sound options'
+      toggle.setAttribute('aria-label', toggle.title)
       enable.textContent = on
       enable.setAttribute('aria-label', on + ' sound')
       enable.hidden = !on
@@ -160,9 +160,63 @@ export function mountFlightSound(slot: HTMLElement, random: Random) {
       silent.hidden = !off
     },
   )
-  for (const button of [enable, silent]) {
-    // Keep pointer input on the canvas so W1 does not release held axes.
-    button.addEventListener('pointerdown', (e) => e.preventDefault(), options)
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      cancel()
+      if (!bar.contains(e.target as Node)) close()
+    },
+    { ...options, capture: true },
+  )
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (
+        e.key !== 'Escape' ||
+        (!bar.contains(e.target as Node) &&
+          (toggle.getAttribute('aria-expanded') !== 'true' || !toggle.offsetWidth))
+      )
+        return
+      e.preventDefault()
+      e.stopPropagation()
+      close()
+      canvasFocus()
+    },
+    options,
+  )
+  for (const button of [enable, silent, toggle]) {
+    function activate(keyboard: boolean) {
+      if (!button.offsetWidth || document.hidden || !document.hasFocus()) return
+      if (button !== toggle) return owner.choose(button === enable)
+      const expand = toggle.getAttribute('aria-expanded') !== 'true'
+      toggle.setAttribute('aria-expanded', String(expand))
+      if (keyboard && expand && (!enable.hidden || !silent.hidden))
+        (enable.hidden ? silent : enable).focus({ preventScroll: true })
+      else if (!expand) canvasFocus()
+    }
+    // A touch can be implicitly captured and end over a different control.
+    // The second finger has no compatibility click. Keep steering focus.
+    button.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!e.isTrusted || e.button) return
+        e.preventDefault()
+        press = { id: e.pointerId, button }
+      },
+      options,
+    )
+    button.addEventListener(
+      'pointerup',
+      (e) => {
+        if (!e.isTrusted || e.pointerId !== press?.id || press.button !== button) return
+        cancel()
+        if (!button.contains(document.elementFromPoint(e.clientX, e.clientY))) return
+        if (e.pointerType === 'touch' && !e.isPrimary) activate(false)
+        else released = button
+      },
+      options,
+    )
+    button.addEventListener('pointercancel', cancel, options)
     button.addEventListener(
       'keydown',
       (e) => {
@@ -173,11 +227,20 @@ export function mountFlightSound(slot: HTMLElement, random: Random) {
     button.addEventListener(
       'click',
       (e) => {
-        if (e.isTrusted && e.detail <= 1 && !button.hidden) owner.choose(button === enable)
+        // Cancel and Mute can replace Enable under the same fingertip.
+        // Accept a matched repeat to stop, never to unlock or retry.
+        if (!e.isTrusted) return
+        const stop =
+          button === silent && (bar.dataset.phase === 'starting' || bar.dataset.phase === 'enabled')
+        const matched = released === button && (e.detail === 1 || button === toggle || stop)
+        if (!e.detail || matched) activate(!e.detail)
+        cancel()
       },
       options,
     )
   }
+  window.addEventListener('blur', cancel, options)
+  document.addEventListener('visibilitychange', cancel, options)
   window.addEventListener('blur', owner.background, options)
   window.addEventListener('pagehide', owner.background, options)
   let deferred: (() => void) | undefined

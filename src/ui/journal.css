@@ -62,7 +62,7 @@
     background: linear-gradient(115deg, #193652, #0b1b2f);
     padding: 16px var(--pad);
     & svg {
-      color: var(--gold);
+      color: var(--ice);
       flex: none;
     }
     & .funds {
@@ -87,7 +87,7 @@
   }
   & small,
   & h4 {
-    color: var(--gold);
+    color: var(--ice);
     text-transform: uppercase;
     font-size: 12px;
     letter-spacing: 0.12em;
@@ -139,16 +139,16 @@
     border-color: #43566e;
   }
   & button.primary:enabled {
-    background: var(--gold);
+    background: #e1edfa;
     color: #081422;
     border-color: transparent;
   }
   & button:enabled:not(.primary):is(:hover, :active) {
-    border-color: var(--gold);
-    color: var(--gold);
+    border-color: #ebf6ff;
+    color: white;
   }
   & button.primary:enabled:is(:hover, :active) {
-    background: #fff1cb;
+    background: white;
   }
   & :focus-visible {
     outline: 2px solid white;
@@ -168,7 +168,8 @@
     min-height: 50px;
   }
   & nav [aria-pressed='true'] {
-    color: var(--gold);
+    color: #f4f9ff;
+    font-weight: 750;
     box-shadow: inset 0 -3px;
   }
   & .notice:not(:empty) {
@@ -228,8 +229,8 @@
       font-size: 21px;
     }
     &[aria-current] {
-      box-shadow: inset 3px 0 var(--gold);
-      color: var(--gold);
+      box-shadow: inset 3px 0 #e1edfa;
+      color: #f4f9ff;
       background: #1b3550;
     }
   }
@@ -247,10 +248,18 @@
   }
   & .list {
     display: none;
-    margin-bottom: 12px;
   }
-  & .rename {
-    flex: none;
+  & .identity {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    & button {
+      justify-self: end;
+    }
+  }
+  & article > code:empty {
+    display: none;
   }
   & h4 {
     margin-top: 18px;
@@ -370,6 +379,11 @@
     }
     & article .list {
       display: block;
+      justify-self: start;
+    }
+    & .identity > div {
+      grid-column: 1 / -1;
+      grid-row: 2;
     }
     & aside {
       border: none;
