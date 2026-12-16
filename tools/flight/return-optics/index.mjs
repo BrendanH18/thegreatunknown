@@ -1,5 +1,8 @@
 import { localSky } from '../../universe/return-catalogue/hold'
-/* global AbortController,Worker,URL,fetch,requestAnimationFrame,cancelAnimationFrame,document,performance */
+import Decode from '../../../src/core/images/decode.worker?worker&inline'
+import Stars from '../../../src/workers/stars.worker?worker&inline'
+import Relief from '../../../src/planet/ground/earthRelief.worker?worker&inline'
+/* global AbortController,fetch,requestAnimationFrame,cancelAnimationFrame,document,performance */
 import * as T from 'three/webgpu'
 import { texture } from 'three/tsl'
 import { createJobs, createRandom } from '../../../src/core'
@@ -107,6 +110,7 @@ export async function returnOptics({
   observe,
   createDisplay = createApproachRelief,
   readStars,
+  loadMaps,
   loadCoast = (request) => fetch('/land.bin', { signal: request }),
 }) {
   const bytes = budget(width, height)
@@ -181,12 +185,7 @@ export async function returnOptics({
         renderer.setRenderTarget(null)
       }
     }
-    jobs = createJobs(
-      () =>
-        new Worker(new URL('../../../src/workers/stars.worker.ts', import.meta.url), {
-          type: 'module',
-        }),
-    )
+    jobs = createJobs(() => new Stars())
     if (typeof readStars !== 'function') throw Error('Missing return catalogue')
     Object.defineProperty(jobs, localSky, { value: readStars })
     voyage = await createVoyage('sandbox', 0, createRandom(0), jobs, life.signal)
@@ -214,6 +213,7 @@ export async function returnOptics({
       textureBytes: bytes.cost.textureBytes,
       uploadBytes: grant,
       coastTransfer: 'rows',
+      mapInput: { take: loadMaps, start: () => new Decode() },
       loadCoast,
     })
     const loan = loans.prepare(earth, 8192)
@@ -229,10 +229,7 @@ export async function returnOptics({
     await pass.ready
     check()
     const ground = earthGround(coast.bits.image.data.slice(), 596)
-    const worker = () =>
-      new Worker(new URL('../../../src/planet/ground/earthRelief.worker.ts', import.meta.url), {
-        type: 'module',
-      })
+    const worker = () => new Relief()
     cut = await createEarthRelief(
       earth,
       596,

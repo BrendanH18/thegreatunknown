@@ -1,28 +1,8 @@
 import type { PackedImage } from '../contracts'
 import { allowed, maps } from './maps'
+import { encodedMap, readExact } from './encoded'
 
-// Consume to EOF even when the final pixel arrived, so gzip validates its trailer.
-export async function readExact(stream: ReadableStream<Uint8Array>, size: number) {
-  const output = new Uint8Array(size)
-  const reader = stream.getReader()
-  let offset = 0
-  try {
-    for (;;) {
-      const { value, done } = await reader.read()
-      if (done) break
-      if (offset + value.length > size) {
-        void reader.cancel().catch(() => {})
-        throw new RangeError('Oversized map')
-      }
-      output.set(value, offset)
-      offset += value.length
-    }
-    if (offset !== size) throw new RangeError('Truncated map')
-    return output
-  } finally {
-    reader.releaseLock()
-  }
-}
+export { readExact }
 
 export function flipRows(bytes: Uint8Array, stride: number) {
   const row = new Uint8Array(stride)
@@ -161,19 +141,15 @@ export function mipChain(
   return levels
 }
 
-export async function decodeMap(layer: unknown): Promise<PackedImage> {
+export async function decodeMap(
+  layer: unknown,
+  input?: Uint8Array<ArrayBuffer>,
+): Promise<PackedImage> {
   if (!allowed(layer)) throw new TypeError('Unknown Earth layer')
-  if (!globalThis.crypto?.subtle) throw new Error('Secure context required for map integrity')
-  const { width, format, bytes, sha256 } = maps[layer]
+  const { width, format } = maps[layer]
   const height = width / 2
   const red = format === 'r8'
-  const path = '/worlds/earth/' + layer + (red ? '.bin' : '.webp')
-  const response = await fetch(path, { redirect: 'error', mode: 'same-origin' })
-  if (!response.ok || !response.body) throw new Error(path + ' HTTP ' + response.status)
-  const data = await readExact(response.body, bytes)
-  const digest = await crypto.subtle.digest('SHA-256', data)
-  const hash = Array.from(new Uint8Array(digest), (v) => v.toString(16).padStart(2, '0')).join('')
-  if (hash !== sha256) throw new Error('Map integrity failure')
+  const data = await encodedMap(layer, input)
   const blob = new Blob([data], { type: red ? 'application/gzip' : 'image/webp' })
   if (red && typeof DecompressionStream === 'undefined') throw new Error('gzip unavailable')
   const base = red

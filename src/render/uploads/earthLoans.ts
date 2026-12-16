@@ -14,6 +14,7 @@ import { coastTransfer } from './coastTransfer'
 import { checkEarth, earthLoanCost, type Width } from './earthLoansBudget'
 
 interface Options {
+  mapInput?: Parameters<typeof createMapDecoder>[0]
   loadCoast: Parameters<typeof coastLease>[0]
   cpuBytes: number
   textureBytes: number
@@ -63,7 +64,7 @@ export function createEarthLoans(renderer: WebGPURenderer, options: Options) {
   const backend = renderer.backend as Backend
   const { device, gl } = backend
   const max = device?.limits.maxTextureDimension2D ?? Number(gl?.getParameter(gl.MAX_TEXTURE_SIZE))
-  const decoder = createMapDecoder()
+  const decoder = createMapDecoder(options.mapInput)
   const stream = earthStream(renderer, decoder, max, () => {
     lost = true
     void dispose()

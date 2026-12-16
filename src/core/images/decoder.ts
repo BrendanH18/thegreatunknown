@@ -31,7 +31,12 @@ function packed(layer: EarthLayer, image: PackedImage) {
   return true
 }
 
-export function createMapDecoder(): MapDecoder {
+interface MapInput {
+  start(): Worker
+  take(layer: EarthLayer): Uint8Array<ArrayBuffer>
+}
+
+export function createMapDecoder(input?: MapInput): MapDecoder {
   const waiting: Task[] = []
   let active: Task | undefined
   let worker: Worker | undefined
@@ -67,9 +72,9 @@ export function createMapDecoder(): MapDecoder {
     if (task.signal.aborted) return finish(task, aborted())
     try {
       if (typeof Worker === 'undefined') throw new Error('Module workers unavailable')
-      const source = (worker ??= new Worker(new URL('./decode.worker.ts', import.meta.url), {
-        type: 'module',
-      }))
+      const source = (worker ??= input
+        ? input.start()
+        : new Worker(new URL('./decode.worker.ts', import.meta.url), { type: 'module' }))
       function fail(error: unknown) {
         if (active !== task) return
         stop()
@@ -87,7 +92,10 @@ export function createMapDecoder(): MapDecoder {
         source.onmessage = source.onerror = source.onmessageerror = null
         finish(task, null, data)
       }
-      source.postMessage(task.layer)
+      if (input) {
+        const bytes = input.take(task.layer)
+        source.postMessage({ layer: task.layer, bytes }, [bytes.buffer])
+      } else source.postMessage(task.layer)
     } catch (error) {
       stop()
       finish(task, error)

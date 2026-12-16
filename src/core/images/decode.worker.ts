@@ -6,7 +6,10 @@ scope.onmessageerror = () => {
 }
 scope.onmessage = async ({ data }) => {
   try {
-    const image = await decodeMap(data)
+    if (typeof data !== 'string' && !(data?.bytes instanceof Uint8Array))
+      throw new TypeError('Invalid encoded map')
+    const image =
+      typeof data === 'string' ? await decodeMap(data) : await decodeMap(data.layer, data.bytes)
     scope.postMessage(
       image,
       image.levels.map((level) => level.buffer),
