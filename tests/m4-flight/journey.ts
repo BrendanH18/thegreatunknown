@@ -20,6 +20,7 @@ type Picture = {
 type Report = {
   status: string
   backend: string
+  side: number
   frames: number
   maxWait: number
   maxStep: number
@@ -132,6 +133,36 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
     expect(ground.permitted).toBe(true)
     expect(ground.streak).toBeGreaterThanOrEqual(120)
     expect(ground.generation).toBeDefined()
+
+    // Switch cameras and leave the mission clock parked while the pilot
+    // looks ahead to sunset. Each return must publish the same landing.
+    async function sameLanding(side: number) {
+      await expect(page.locator('main')).toHaveAttribute('data-stage', 'supported', {
+        timeout: 60000,
+      })
+      const restored = await read()
+      expect(restored.side).toBe(side)
+      expect(restored.active.picture).toEqual(ground)
+      await expect(command('depart')).toBeEnabled()
+    }
+    for (const side of [-1, 2]) {
+      await press(command('reverse'), touch)
+      await sameLanding(side)
+    }
+    await shot('cockpit')
+    await press(command('sunset'), touch)
+    const sunset = page.getByRole('group', { name: 'Sunset preview' })
+    const slider = sunset.getByRole('slider')
+    await expect(slider).toBeEnabled({ timeout: 45000 })
+    await expect(slider).toHaveAttribute('aria-valuetext', /from landing/)
+    await shot('sunset')
+    await slider.press('End')
+    await expect(sunset.getByRole('button', { name: 'Replay' })).toBeEnabled()
+    await shot('twilight')
+    await press(sunset.getByRole('button', { name: 'Back to ship' }), touch)
+    await sameLanding(2)
+    await press(command('reverse'), touch)
+    await sameLanding(1)
     const exit = await fly('depart', 'choice', 'ascent')
     continuity(ground, exit)
     expect(exit.contact?.stats.padClearance).toBeGreaterThanOrEqual(5)
