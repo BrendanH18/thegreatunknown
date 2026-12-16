@@ -133,3 +133,89 @@ reviewed change so that recording a verdict cannot alter the approved tree.
 | A084 | feat/ops/github-public-prep | REQUEST_CHANGES | 1 | e4fd77ad5f0da7150a14308a6e8a12460603c485 on 2e57c499. Opus 5.5 high. All six gates passed, 578 unit with one skip, 90 browser. Three majors covering Dependabot activation, availability of reporting and scope of MIT licensing. Check headers, install and browser setup, template and formatting. This version predates A086. Its push policy no longer describes main. Reviewer used no lead evidence. Lead log exists in artifacts/ops/github-public-prep/e4fd77a/ and a separate report in artifacts/ops/opus-view-resume/e4fd77a-A084-verdict.md. No change to visibility. |
 | A084 | feat/ops/github-public-prep | APPROVE | 2 | 6740bf434db4b7e42c72b0fd3b9bbe56d1c66492 over ca3246a0. Opus 5.5 high. Cleared all three majors. Six gates 578 unit, one skip, 90 browser. Strict, graphics, local HTTPS, three isolated browser checks, matching host and reversed SHA comparisons, 43 faults. Introduce sfw for browser setup and format the note before public cutover. Owner advised separately of pre-existing repository settings and historical attribution. No change to visibility. artifacts/ops/opus-community/a084/VERDICT.md. |
 | I181 | feat/ops/ci-boundary | APPROVE | 1 | 33bac4b672471f18b6b04cfd3f64b5ff38821f76 on 6740bf4. Opus 5.5 high selected. Zero findings. All 6, strict, graphics and loopback HTTPS. 11 exact, joined workflow, two notes. 257 shell cases offline, 24 altered inventories and 22 faults rejected plus 35 independent launcher cases. 9 transfers. Late driver distinguished, hidden, covered and absent input caught. Exact reciprocal build and 15 host negatives. Debug masking, short secret tails and narrow WebKit fuel remain limited. No claim on ca3246a job 152226924141. See artifacts/ops/opus-community/i181/VERDICT.md. |
+
+### M4 R1 · whole release at 19f6b24f, base 33bac4b6
+
+Independent Claude Opus 5.5 High, round one, feat/ops/m4-release. [Candidate](requests/M4-R1-1.md) and [playable stage](https://box-node-ddfc86e7aee22940-4173.on.boat.dev/).
+
+- [M4-R1-6](requests/M4-R1-6.md) **REQUEST_CHANGES**. The guide refused stable contact at 14, 18 and 30 seconds of coasting, and after a five-tick roll at tick 20 before a hold at 700. All 600 quiet ticks passed in the coasting cases. The last solver sample overstated the number of loaded pads needed. Reviewed rotation, drag, heat, fuel, branches, instruments and controls. Install, build, format, lint, 1,500 unit passes with one skip, focused panel, audio and return entry tests passed. No full live landing by this reviewer. Check integrated captures, retry guidance and required sound gesture. W6 owns the correction and regressions.
+- [M4-R1-2](requests/M4-R1-2.md) **APPROVE** for gameplay and visuals. Passed build, 1,500 unit tests plus one skip and 28 Chromium checks. Reviewed integrated hosted phone through cockpit, sunset, hover and restart. Reviewer’s desktop run timed out in Land at 15 minutes. Lead's 30-minute cap let it finish at 17 minutes. Update component images, cloud credit, initial exit and Rapier notices. Check the phone log and horizon.
+- [M4-R1-4](requests/M4-R1-4.md) **APPROVE** with scope gap. Desktop journeys on both WebGL2 and WebGPU passed. Joined terrain passes six material checks yet is only used on Earth in play. Connect the existing terrain to other bodies before closing the milestone. Keep phone HUD footprint, dark horizon and real-device sharpness on record.
+- [M4-R1-5](requests/M4-R1-5.md) **REQUEST_CHANGES**. A 4,096 px texture limit permits preparing and consuming the orbit but cannot load the 8,192 px maps. Desktop and phone completed on unrestricted software WebGL2. Cancellation, loss and retirement passed. Require a supported map path and regression. Handle asynchronous loan cleanup and include embedded notices.
+- [M4-R1-7](requests/M4-R1-7.md) **APPROVE** for delivery and regressions. 327 E2E passed. Probe of 63a1f8fa against the identical hosted build passed. Full journeys passed on desktop and touch. Delivery reviewer also recommends compact maps, provenance and clearer forecast timeouts. No native performance claim.
+
+### M4 round one completion • 19f6b24f • 16 December 2026
+
+- M4-R1-1, independent Opus 5.5 High. Architecture APPROVE, main REQUEST_CHANGES.
+  Three of 37 sampled openings refused stable support after coasting 180, 1620 or 1800 ticks.
+  Verified the 4096 device issue too. Desktop and phone completion and six gates passed.
+  Follow up on JS checking, guidance duplication, notices, earlier abort and terrain coverage.
+- M4-R1-3, independent Opus 5.5 High. REQUEST_CHANGES. Refusals at 1098 and 1813
+  of 24 starts plus the separate 1800 control. Water and grade protection held.
+  Build, 1500 unit passes with one skip, lint and format passed. Both desktop runs
+  exceeded the 15 minute total limit, the second after a successful hover.
+  Reviewer disclosed sending five small scripts to Boat and returning one screenshot
+  outside the transfer brief. No product changes. Review box stopped.
+- Combined outcome on feat/ops/m4-release was three approvals and four requests for changes.
+  The landing and device failures block this first revision. No approval was carried to the next pin.
+
+## M4 round two · 16 December · e61516a09ca088b3a913c5ca609ca57fa19d98d7
+
+Independent Opus 5.5 High verdicts received by 07:56 UTC.
+
+- M4-R2-1 · APPROVE. Architecture and main. Both R1 defects closed including 16 more real starts, 4096 and 8192. 1532 unit and 327 browser passes, full phone flight passed. Extreme warp backoff and terrain readout follow in M5. Stopped recursive search reported.
+- M4-R2-5 · APPROVE. R1 compact transfer and asynchronous loan cleanup closed. Both allocations capped and offered widths worked, no stale or repeated claim, public phone flight through restart and 30 hosted hashes. Software WebGL2. Disclosed Pi fetch with no head, working tree or index change, two scratch checks via command text.
+- M4-R2-6 · APPROVE. 33/33 real landings, including ten on diagonal support. All launched. 32/32 predicted impacts on 119 low passes. Follow mean-radius guide and extreme-rail limit on a few low icy orbits. Fixed a reviewer lookup mistake. No copies back.
+- M4-R2-7 · APPROVE. All six gates 1532 unit and 327 browser, local/public HTTPS in Chromium WebGPU, Chrome and WebKit, map tiers and graphics. Found missing bincode notice requiring correction before promotion. Disclosed unwrapped curl for source archives and discarded crate, no install.
+
+M4-R2-7 found a confirmed missing credit. Revision 7fd98c9b
+retains the runtime and adds the bincode and precautionary Rust notices,
+CI verification, HTTP assertions and reference archive hashes. The new
+candidate requires its own review before promotion.
+
+- M4-R2-2 · APPROVE gameplay, visuals and main on e61516a0. All 39 hosted files
+  matched. Desktop reached powered hover in 18.2 minutes. Both map sizes
+  passed. Follow up on relief clearance, warp cost, HUD area and the horizon.
+  The review included a Pi fetch without a change of branch or files.
+- M4-R2-4 · APPROVE in terrain scope on e61516a0. The reviewer measured 28
+  successful flights and lava in 99 of 600 systems. The local phone run
+  passed. A preview lock stopped the initial concurrent tests. Desktop
+  completion was unknown after expiry. Three stills were cropped on the Pi
+  in the review scratchpad outside the execution brief.
+- M4-R3-7 · BLOCK on 7fd98c9b for missing independent execution evidence.
+  The exact checked tree closed the bincode finding in source. The session
+  stalled after install and the VM stopped on schedule. Resume returned
+  machine_not_running to the reviewer. No defect or code change requested.
+  The reviewer ran one text comparison in a Pi scratch directory.
+  M4-R3-7b repeats the missing checks under a new finite assignment.
+
+### M4 review closure · 16 December 2026
+
+- M4-R2-3 · APPROVE on e61516a0. The delayed contact review confirmed
+  12/12 successful flights including the three reported coast failures,
+  powered departure in 88 ticks, a phone run and refusals on unsafe ground.
+  The first desktop run timed out. Its retry outlived the lease. This
+  completed seven independent round-two approvals, with a missing bincode
+  credit to fix before promotion.
+- M4-R3-7b · APPROVE on 7fd98c9bdff176f416e1890d1fb777dc6838c9ea.
+  Independent replacement closed the execution block in M4-R3-7.
+  Fresh build, format, lint, type check, notice verifier, 1,532 unit
+  passes and one skip, six HTTP and 15 credit checks plus three-engine
+  local HTTPS passed. The served MIT text names bincode and Ty Overby.
+  All 84 archives appear in the notice. This does not reconstruct the
+  publisher's missing lockfile or determine every linked crate.
+- M4-R3-1 · APPROVE for architecture, gameplay, visual quality and main
+  on the same SHA, conditional on the lead's six checks and hosted match.
+  Only the licence differed in two builds after accounting for embedded
+  revision and derived asset names. The phone flight passed in 6.4 minutes.
+  Build, notices, format, lint, 1,532 unit passes and one skip, 6 HTTP,
+  30 focused browser checks and local HTTPS passed. The initial session
+  was interrupted, the lease expired and the lead resumed it. The reviewer
+  used scratch files on the Pi and sent one Boat script as command text.
+  The sunset ledge and softness of the software tier remain visible.
+- Lead · all six passed on this clean release on bx_myeykjbm, including
+  327/327 end-to-end. Both strict TypeScript checks, HTTPS, release files,
+  graphics, controls, sound, maps and notices passed. The public HTTPS
+  release matched an independent build. The full desktop journey passed.
+  Fast-forwarded main from 33bac4b6, tagged review/M4-R3-1 and confirmed
+  the remote object. Independent reviewers used Opus 5.5 High.

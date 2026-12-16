@@ -197,3 +197,12 @@ that separate from the actual game checks and fix it before release.
 - At extreme warp near a ridge, accept only the checked part of a coast
   and drop warp before running out of terrain probes. Use local clearance
   near terrain and distinguish the mean-radius altitude.
+
+### 16 December · M4 release
+
+Ship the reviewed game unchanged at 7fd98c9b. Preserve evidence and record
+the final release in the following reviewed update so the tested revision
+and the main tag keep the same identity. Keep the desktop and phone
+journeys as release checks. Keep the server separate from the review
+and build machines. Continue to track the missing Rust publisher link
+map, the small step at sunset and native device performance.

@@ -43,8 +43,8 @@ and propellant already used still count.
 4. Choose **Browse stars → Binary stars**. The first selected system
    should be `gen/1/0,10,0/1`. Open **Star details** and play or scrub the
    orbit of the pair. Flight stays paused during the preview.
-5. Go back. Choose **Review jump**, check the fuel cost, then **Confirm
-   jump**. The drive places you in an assisted orbit. Each jump at this
+5. Go back. Choose **Review jump**, check the fuel cost, then
+   **Confirm jump**. The drive places you in an assisted orbit. Each jump at this
    level costs about 166.67 kg. Cooldown takes 20 seconds of unpaused
    play, even at high warp.
 6. Press **N** for the system chart. Search for `gen/1/0,10,0/1/binary/b`

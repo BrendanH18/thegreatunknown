@@ -324,5 +324,78 @@ capture of that particular moon yet. Distant shores can look angular.
 Moving cloud patterns on Earth drift without a weather evolution model.
 Earth Return remains the guided landing and takeoff route.
 
-Next, check the integrated release, obtain fresh milestone reviews and
-advance to the galaxy and jump route in M5.
+
+## M4 shipped · Earth Return · December 16, 2026
+
+[Play M4](https://box-node-ddfc86e7aee22940-4173.on.boat.dev/) and choose **Flights → Earth Return**.
+After landing try **View** twice, **Sunset**, then **Back to ship**,
+**Depart**, **Ascend** and **Hover**. Please inspect the Earth limb,
+the cockpit and the sunset on your own screen. The optional
+[Apple device check](https://box-node-ddfc86e7aee22940-4173.on.boat.dev/?selftest) exports results
+only on request. The URL is a temporary Boat preview.
+
+**Main now contains 7fd98c9bdff176f416e1890d1fb777dc6838c9ea**, tagged
+`review/M4-R3-1`. The first review found that a quiet lander could be
+rejected on unevenly loaded pads and that a 4096 texture limit could
+end the sortie. Both are fixed, with regression flights. Seven round-two
+reviewers approved the game. The final notice and CI update passed
+independent architecture, gameplay, visual and distribution checks.
+The first distribution recheck was interrupted. A replacement reviewer
+completed it. See [review outcomes](reviews/LOG.md).
+
+The release passed format, lint, 1,532 unit tests with one skip, build,
+327 browser tests, type checks, notices, graphics recovery, TLS,
+both texture sizes, controls and audio. All 39 served files matched
+an independent build. The first [main CI run](https://github.com/BrendanH18/thegreatunknown/actions/runs/49856841204)
+failed because Socket Firewall could not obtain its latest executable.
+No project packages were installed on that attempt. A fresh protected
+attempt got through startup. Browser and OS downloads are outside
+Socket's registry coverage.
+
+### What the hosted flight looked like
+
+[Landing](docs/evidence/m4-live/supported.png) ·
+[Cockpit](docs/evidence/m4-live/cockpit.png) ·
+[Sunset](docs/evidence/m4-live/sunset.png) ·
+[Powered hover](docs/evidence/m4-live/complete.png)
+
+The desktop journey took 7.8 minutes at 1280×720 using software WebGL2.
+The lander rested under its own weight for 120 ticks. Fuel fell from
+4,784.50 kg to 4,737.92 kg over the 88-tick launch and to 4,057.89 kg
+by the end of the powered hover. The pads were 20.023 m up and speed was
+0.04 m/s. Restart succeeded. With captures, the median and 95th percentile
+frame intervals were 444 and 811 ms on the reduced software tier.
+
+The low-resolution ground looks soft, the sunset has a small straight
+step near the horizon and distant coastlines can look angular. Clouds
+move without evolving weather. Only Earth has the guided landing.
+Other suitable solid worlds stream relief during orbital flight.
+Physical Apple devices and native GPU performance are still open.
+Next, fly the M5 galaxy route, verify the fuel ledger and return to Sol.
+
+## M5 review build · The galaxy · December 16, 2026
+
+[Try a binary round trip](README.md#visit-a-binary-star) in Sandbox,
+seed 0. Try **G → Browse stars → Binary stars**, or **Explore regions**
+for six samples across the Galaxy. Local catalogue entries distinguish
+measured quantities from estimates. The background shows the larger
+stellar distribution and has no invisible jump targets.
+
+[Galaxy](docs/evidence/m5/desktop-galaxy.png) ·
+[Ran](docs/evidence/m5/phone-ran.png) ·
+[Binary preview](docs/evidence/m5/phone-pair.png) ·
+[Arrival](docs/evidence/m5/phone-arrival.png) ·
+[Companion](docs/evidence/m5/desktop-companion.png)
+
+These are unscaled Chromium captures of ca3c650a, on Boat's software
+GPU. The local journeys took 175 and 114 seconds at desktop and phone
+size. Cancelling preserved 18,000 kg. The round trip left about 17,667 kg
+with the fully upgraded drive. Loading the save preserved the visit,
+fuel and cooldown. The initial system now appears in Visits even after
+leaving. Star details keeps the orbit ruler on one line on a narrow screen.
+
+The chart uses a lazy 4 MiB light field. Three browser engines reproduced
+the generated records in both visit orders. Both stars move around their
+common centre. Planet lighting uses the primary. The brightest spiral arms
+look regular at the widest zoom. Some labels yield to higher priority
+ones when crowded. The next gate is independent integration review.

@@ -89,4 +89,15 @@
 | M103 | Orbit evidence, M1–M3 architecture, gameplay and visuals | APPROVE d378cd8 |
 | A050 | Independent reviewer selection | APPROVE e73ebfa |
 | A086, A084, I181 | CI and distribution | APPROVE ca3246a, 6740bf4 and 33bac4b6 |
-| M4 | Earth return, all ten streams and the hosted build | Pending independent architecture, gameplay, visual and integration reviews |
+| M4 | Earth Return | APPROVE after three rounds. Released at 7fd98c9b after M4-R3-1 and M4-R3-7b. |
+| M5 | The galaxy, binary systems and interstellar travel | Pending independent architecture, gameplay, visual and release checks. |
+
+### 16 December · M4 closed
+
+R1 produced four change requests and three approvals. R2 approved
+the updated game in all seven scopes. Fixing the missing bincode notice
+required a final recheck. R3-7 stopped when its lease expired during a
+controller outage. R3-7b completed those checks and approved. R3-1 approved
+architecture, gameplay, visuals and merge. The lead verified all conditions
+and advanced main to 7fd98c9b, with tag review/M4-R3-1 at 17:16 UTC.
+See [the review log](LOG.md#m4-review-closure--16-december-2026).

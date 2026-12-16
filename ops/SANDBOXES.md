@@ -93,3 +93,12 @@ under an unprivileged account. Verification runs separately on
 bx_myeykjbm and bx_mpxzr7yd. All ten M4 implementation VMs have stopped
 with verified final snapshots. Keep the golden base stopped. The operational
 log records the current finite leases and the active review forks.
+
+## M5 integration, 16 December 2026
+
+All ten M5 implementation boxes stopped with snapshots. The M4
+site on bx_5fh776fr stays up while the lead verifies M5 from bx_mpxzr7yd
+and bx_myeykjbm, with bx_vxakbg6e assigned to isolated HTTPS staging.
+All use finite leases. Reviewers use separate VMs. The latest leases
+and independent review assignments are in this file on the
+`feat/ops/working-flight` coordination branch.

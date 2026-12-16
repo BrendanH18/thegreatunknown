@@ -63,7 +63,7 @@ each milestone. Keep reviews/QUEUE.md and reviews/LOG.md current.
   prograde, retrograde, target hold, kill rotation and guidance. Plan and
   execute a manual lunar transfer. Check draggable nodes, patched conic
   projections, closest approach, SOI crossings and burn timing against flight.
-- [ ] **M4.** Crack-free worker cube-sphere terrain with warped noise,
+- [x] **M4.** Crack-free worker cube-sphere terrain with warped noise,
   craters, ridges and erosion across six rocky/ice/ocean/volcanic biomes.
   Verify Rapier local contacts, landing and launch, exponential drag and
   thermal load. Inspect spectral scattering, ozone, sunsets, glint, coasts,
@@ -110,10 +110,11 @@ adoption. Split large cards into separately reviewed increments as needed.
 
 M1–M3 passed independent architecture, gameplay and visual review in M103.
 The scope and evidence limits are recorded in [the log](reviews/LOG.md).
-The M4 candidate brings the Earth landing route into the ordinary build.
-Verify the complete flight, visual transitions and cancellation on the
-hosted build. Require explicit independent sign-off before marking M4
-complete. See [M4 verification](tasks/ops/m4-release.md).
+M4 passed independent architecture, gameplay, visual and distribution
+review at 7fd98c9b. See [M4 verification](tasks/ops/m4-release.md).
+Keep the landing, map size and paid departure regressions in the release
+checks. M5 addresses terrain search at extreme warp and connects the
+galaxy to flight. See [the M5 checks](tasks/ops/m5-release.md).
 
 Converge the already built galaxy, campaign and showcase features on this
 same playable flight. Review each milestone against its acceptance criteria.
