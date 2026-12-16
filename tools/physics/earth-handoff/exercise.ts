@@ -1,3 +1,4 @@
+import { earthStand, openingReaction } from '../../../src/ship/departure'
 import { openEarthSequence } from '../../flight/earth-sequence'
 import type { EarthFrame } from '../../flight/earth-link'
 import { approach, type Profile } from '../../flight/earth-support/flight'
@@ -39,10 +40,14 @@ export function paid(previous: EarthFrame, x: EarthFrame, gate: EarthFrame) {
     a.padClearance > 0 &&
     !a.hull &&
     !a.loadedPads &&
-    a.firstLoad < 0 &&
-    !a.eastNs &&
-    !a.northNs &&
-    !a.upNs
+    a.contactSeconds === 0 &&
+    x.contact.local.velocity.z > 0 &&
+    ((a.firstLoad < 0 && !a.eastNs && !a.northNs && !a.upNs) ||
+      (previous.phase === 'departing' &&
+        previous.ship.landed &&
+        previous.permitted &&
+        previous.contact.ticks === previous.firstPermit &&
+        openingReaction(a)))
   )
 }
 
@@ -85,7 +90,10 @@ export async function exercise(bits: Uint8Array, id: Profile) {
       }
       const hold = x
       check(
-        hold.offTicks === 10800 && history.touch && !sequence.step() && sequence.sample() === hold,
+        hold.offTicks >= earthStand.ticks &&
+          history.touch &&
+          !sequence.step() &&
+          sequence.sample() === hold,
         'Incomplete observation',
       )
       const timings = { openMs, heldMs: performance.now() - start, departMs: 0, auditMs: 0 }
@@ -132,7 +140,10 @@ export async function exercise(bits: Uint8Array, id: Profile) {
       }
       timings.departMs = performance.now() - begin
       check(
-        x.phase === 'away' && frames.length === 89 && !sequence.step() && sequence.sample() === x,
+        x.phase === 'away' &&
+          frames.length === x.tick - hold.tick + 1 &&
+          !sequence.step() &&
+          sequence.sample() === x,
         'Missing terminal',
       )
       const exit = x

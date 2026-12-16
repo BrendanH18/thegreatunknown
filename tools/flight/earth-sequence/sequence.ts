@@ -1,5 +1,5 @@
 import type { ShieldState } from '../../../src/core/contracts'
-import { createDepartureSupport } from '../../../src/ship/departure'
+import { createDepartureSupport, earthStand, openingReaction } from '../../../src/ship/departure'
 import { createDescent } from '../../../src/ship/descent'
 import type { EarthFrame, EarthSequence, OpenEarthSequence } from '../earth-link'
 import { frames, idle, stageTick, zero } from '../earth-support/forces'
@@ -111,12 +111,12 @@ function bind(
   function eligible() {
     return (
       cut > 0 &&
-      offTicks === 10800 &&
+      offTicks >= earthStand.ticks &&
+      offTicks <= earthStand.timeout &&
       clock.ticks === cut + offTicks &&
       clock.debits === cut &&
       Number.isSafeInteger(firstPermit) &&
-      firstPermit >= cut + 3600 &&
-      firstPermit <= clock.ticks &&
+      firstPermit === clock.ticks &&
       !permitLosses &&
       permitted &&
       !!support?.permits(ship, ground())
@@ -158,7 +158,7 @@ function bind(
       check(!disposed && !signal.aborted, 'Retired')
       check(x.ticks === clock.ticks + 1 && x.time === gate.time + x.ticks / 60, 'Clock')
       const a = x.stats
-      check(!a.hull && a.penetration < 0.002 && a.closingMps < 0.5, 'Unsafe')
+      check(!a.hull && a.penetration < earthStand.depth && a.closingMps < 0.5, 'Unsafe')
       if (paid)
         check(
           a.firstLoad < 0 && !a.loadedPads && !a.upNs && a.padClearance > 0 && a.penetration === 0,
@@ -192,8 +192,9 @@ function bind(
       paid++
       permitted = ship.landed = false
       endpoint = picture(last, shield, result.air, result.command.controls)
-      if (!support?.separated(ground()) || a.padClearance <= 0 || a.upNs !== 0)
-        refuse('Unseparated')
+      const opening = paid === 1 && openingReaction(a)
+      const unloaded = a.upNs === 0 && a.eastNs === 0 && a.northNs === 0
+      if (!support?.separated(ground()) || (!opening && !unloaded)) refuse('Unseparated')
       else if (a.padClearance >= 5) {
         if (local.velocity.z > 4 && a.separationSeconds > 1) publish('away')
         else refuse('Short climb')
@@ -218,20 +219,9 @@ function bind(
       }
     }
     endpoint = picture(last, shield, result.air, result.command.controls)
-    if (offTicks === 10800) {
-      const w = support?.stats()
-      if (eligible()) publish('supported')
-      else
-        refuse(
-          permitLosses
-            ? 'Lost support'
-            : !w || w.streak < 3600
-              ? 'No minute'
-              : w.drift >= 0.01
-                ? 'Drift'
-                : 'Overlap',
-        )
-    } else if (clock.ticks >= 12000) refuse('Descent timeout')
+    if (eligible()) publish('supported')
+    else if (offTicks >= earthStand.timeout) refuse('Unstable landing')
+    else if (clock.ticks >= 12000) refuse('Descent timeout')
     else publish(cut ? 'settling' : 'descent')
     return true
   }

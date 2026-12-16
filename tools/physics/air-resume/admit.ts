@@ -3,7 +3,7 @@ import { arrivalTime } from '../../../src/flight/arrival'
 import { digest, partLimit } from '../../../src/game/chunkedDigest'
 import { airSample, evaluateAir, publishAir } from '../../../src/physics/air'
 import { maskBytes } from '../../../src/planet/ground/earth'
-import { overlapLimit } from '../../../src/ship/departure'
+import { earthStand } from '../../../src/ship/departure'
 import type { PrepareAir } from '../../flight/air-link'
 import type { EarthFrame } from '../../flight/earth-link'
 import { idle } from '../../flight/earth-support/forces'
@@ -56,15 +56,21 @@ export function admit(x: EarthFrame, anchor: Parameters<PrepareAir>[2], terrain:
     x.phase === 'away' &&
       x.departure === false &&
       x.permitted === false &&
-      x.offTicks === 10800 &&
-      x.streak >= 3600 &&
-      x.firstPermit > 0 &&
+      Number.isSafeInteger(x.offTicks) &&
+      x.offTicks >= earthStand.ticks &&
+      x.offTicks <= earthStand.timeout &&
+      Number.isSafeInteger(x.streak) &&
+      x.streak >= earthStand.ticks &&
+      x.streak <= x.offTicks &&
+      Number.isSafeInteger(x.firstPermit) &&
+      x.firstPermit > x.offTicks &&
       x.firstPermit < c.ticks &&
+      c.ticks - x.firstPermit <= 240 &&
       x.permitLosses === 0 &&
       x.driftMetres >= 0 &&
-      x.driftMetres < 0.01 &&
+      x.driftMetres < earthStand.drift &&
       x.peakDepth >= 0 &&
-      x.peakDepth <= overlapLimit &&
+      x.peakDepth <= earthStand.depth &&
       Number.isSafeInteger(x.generation) &&
       x.generation > 0 &&
       Number.isSafeInteger(x.tick + 60) &&

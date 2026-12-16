@@ -1,4 +1,11 @@
-import type { AirFrame, AirFlight, AirPolicy, ReleaseSequence } from '../air-link'
+import {
+  decisionStep,
+  hoverEnd,
+  type AirFrame,
+  type AirFlight,
+  type AirPolicy,
+  type ReleaseSequence,
+} from '../air-link'
 import type { EarthFrame, OpenEarthSequence } from '../earth-link'
 import { createMission as descent, type Display } from '../earth-pilot/mission'
 import * as original from '../earth-display/control'
@@ -6,7 +13,16 @@ import { verifyPicture } from '../low-flight/publication'
 import { airPictures, type FlightPicture } from './picture'
 
 export { height, vertical } from '../earth-display/control'
-type Hold = 'choice' | 'arming' | 'released' | 'underway' | 'finished' | 'stopped'
+type Hold =
+  | 'choice'
+  | 'arming'
+  | 'released'
+  | 'underway'
+  | 'hold'
+  | 'continuing'
+  | 'complete'
+  | 'finished'
+  | 'stopped'
 type Extension = Readonly<{
   picture: EarthFrame | FlightPicture
   paused: boolean
@@ -22,17 +38,20 @@ type Eye = Parameters<typeof verifyPicture>[2]
 export function phase(p: Page) {
   if (!('mode' in p)) return original.phase(p)
   if (p.paused && !p.done) return 'paused'
+  if (p.mode === 'underway' && p.picture.phase === 'airborne' && p.picture.steps > decisionStep)
+    return 'target'
   return p.mode === 'underway' ? p.policy! : p.mode
 }
 export function advancing(p: Page) {
   if (!('mode' in p)) return original.advancing(p)
-  return !p.paused && !p.done && p.mode !== 'choice'
+  return !p.paused && !p.done && p.mode !== 'choice' && p.mode !== 'hold'
 }
 export function choices(p: Page, pending: boolean): readonly string[] {
   if (!('mode' in p)) return original.choices(p, pending)
   if (p.done) return []
   if (p.paused) return pending ? ['abort'] : ['resume', 'abort']
   if (p.mode === 'choice') return pending ? ['abort'] : ['ascent', 'coast', 'abort']
+  if (p.mode === 'hold') return pending ? ['abort'] : ['hover', 'abort']
   return ['pause', 'abort']
 }
 
@@ -41,7 +60,7 @@ function release(sequence: Awaited<ReturnType<OpenEarthSequence>>): sequence is 
 }
 
 // One mission, one on-demand import. The original pilot still owns landing,
-// support and all 88 departure ticks. Retain its signal until the air owner
+// support and all departure ticks. Retain its signal until the air owner
 // retires. Neither an earlier Depart nor an exit alone authorizes a policy.
 export function createMission(...[bits, source, guide, open, signal]: Parameters<typeof descent>) {
   let sequence: ReleaseSequence | undefined
@@ -83,7 +102,7 @@ export function createMission(...[bits, source, guide, open, signal]: Parameters
       paused,
       opening: false,
       waiting: null,
-      done: mode === 'finished' || mode === 'stopped',
+      done: mode === 'finished' || mode === 'complete' || mode === 'stopped',
     })
   }
   function read(): Page {
@@ -119,8 +138,8 @@ export function createMission(...[bits, source, guide, open, signal]: Parameters
   }
   function freeze(p: Extension, paused: boolean) {
     // A camera change or a pause before the grant cancels a pending choice.
-    const cancel = p.mode === 'arming'
-    replace(p.picture, cancel ? 'choice' : p.mode, cancel ? null : p.policy, paused)
+    if (p.mode === 'arming') replace(p.picture, 'choice', null, paused)
+    else replace(p.picture, p.mode === 'continuing' ? 'hold' : p.mode, p.policy, paused)
   }
   function withdraw(p: Page) {
     if (!current(p)) return false
@@ -146,16 +165,18 @@ export function createMission(...[bits, source, guide, open, signal]: Parameters
     else if (action === 'pause' || action === 'resume') freeze(p, action === 'pause')
     else if ((action === 'ascent' || action === 'coast') && p.mode === 'choice' && ready) {
       replace(p.picture, 'arming', action)
+    } else if (action === 'hover' && p.mode === 'hold' && ready && p.policy === 'ascent') {
+      replace(p.picture, 'continuing', p.policy)
     } else return false
     return true
   }
-  function admissible(prev: Extension['picture'], s: AirFrame, policy: AirPolicy) {
+  function admissible(prev: EarthFrame | AirFrame, s: AirFrame, policy: AirPolicy) {
     if (
       !exit ||
       s.policy !== policy ||
       s.generation !== exit.generation ||
       s.steps < 1 ||
-      s.steps > 60 ||
+      s.steps > (policy === 'ascent' ? hoverEnd : decisionStep) ||
       s.tick !== prev.tick + 1 ||
       s.tick !== exit.tick + s.steps ||
       !Number.isSafeInteger(s.tick) ||
@@ -166,7 +187,7 @@ export function createMission(...[bits, source, guide, open, signal]: Parameters
       s.ship.fuel < 1000
     )
       return false
-    return policy === 'ascent' ? s.ship.fuel < prev.fuel : s.ship.fuel === prev.fuel
+    return policy === 'ascent' ? s.ship.fuel < prev.ship.fuel : s.ship.fuel === prev.ship.fuel
   }
   function handover(p: Extension, policy: AirPolicy) {
     if (p.picture !== exit || !exit || !sequence || sequence.sample() !== exit) return
@@ -216,18 +237,40 @@ export function createMission(...[bits, source, guide, open, signal]: Parameters
         if (!handover(p, policy)) replace(p.picture, 'stopped', policy)
         return 0
       }
-      // Present every accepted airborne step, even during rehearsal.
-      if (pilot && render && pilot.step()) {
-        const accepted = pilot.sample()
-        if (!disposed && accepted && admissible(p.picture, accepted, policy)) {
-          const picture = render(accepted)
-          replace(picture, accepted.steps === 60 ? 'finished' : 'underway', policy)
-          return 1
+      // Advance the same fixed ticks at either display pace. Never spend
+      // a spare tick across a decision or replay an earlier permission.
+      if (!pilot || !render) throw Error('Missing airborne owner')
+      const start = performance.now()
+      const previous = p.picture.phase === 'airborne' ? p.picture.accepted : p.picture
+      let accepted: AirFrame | undefined
+      let mode: Hold = 'underway'
+      let count = 0
+      while (count < limit) {
+        const moved =
+          count === 0 && p.mode === 'continuing'
+            ? p.picture.phase === 'airborne' && pilot.step(p.picture.accepted)
+            : pilot.step()
+        const next = moved && pilot.sample()
+        if (disposed) return count
+        if (!next || !admissible(accepted ?? previous, next, policy)) {
+          pilot.dispose()
+          mode = 'stopped'
+          break
         }
+        accepted = next
+        count++
+        if (next.steps === decisionStep) {
+          mode = policy === 'ascent' ? 'hold' : 'finished'
+          break
+        }
+        if (next.steps === hoverEnd) {
+          mode = 'complete'
+          break
+        }
+        if (performance.now() - start >= ms) break
       }
-      pilot?.dispose()
-      replace(p.picture, 'stopped', policy)
-      return 0
+      replace(accepted ? render(accepted) : p.picture, mode, policy)
+      return count
     } finally {
       busy = false
     }

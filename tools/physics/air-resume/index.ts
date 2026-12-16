@@ -5,7 +5,13 @@ import { surface } from '../../../src/planet'
 import { createPilot } from '../../../src/ship'
 import { createDescent } from '../../../src/ship/descent'
 import { solarSystem } from '../../../src/universe/sol'
-import type { AirFrame, AirPolicy, PrepareAir } from '../../flight/air-link'
+import {
+  decisionStep,
+  hoverEnd,
+  type AirFrame,
+  type AirPolicy,
+  type PrepareAir,
+} from '../../flight/air-link'
 import type { EarthFrame } from '../../flight/earth-link'
 import { freeze } from '../../flight/earth-sequence/picture'
 import { idle } from '../../flight/earth-support/forces'
@@ -156,9 +162,10 @@ function stage(exit: EarthFrame, policy: AirPolicy, initial: ReturnType<typeof a
   }
 }
 
-// The spent trial can never publish again. The only state observable
+// The retired receiver can never publish again. The only state observable
 // outside it is the last deeply frozen, fully authorized endpoint.
 export const prepareAir: PrepareAir = (exit, policy, anchor, terrain, signal, committed) => {
+  const last = policy === 'ascent' ? hoverEnd : decisionStep
   let trial: ReturnType<typeof stage> | undefined
   let busy = false,
     retired = false
@@ -174,19 +181,23 @@ export const prepareAir: PrepareAir = (exit, policy, anchor, terrain, signal, co
   function permitted() {
     return !retired && active(signal) && committed() === true && !retired && active(signal)
   }
-  function step() {
+  function step(hold?: AirFrame) {
     if (busy) {
       retired = true
       return false
     }
     if (!trial || retired) return false
+    // The first second is all the original request buys. Never advance
+    // from the held frame on a bare step, or accept its copy or replay.
+    const waiting = policy === 'ascent' && shown?.steps === decisionStep
+    if (waiting ? hold !== shown : hold !== undefined) return false
     busy = true
     try {
       check(permitted(), 'No grant')
       const next = trial.propose((shown?.steps ?? 0) + 1)
       check(permitted(), 'Revoked')
       shown = next
-      if (next.steps === 60) dispose()
+      if (next.steps === last) dispose()
       return true
     } catch {
       dispose()
@@ -198,6 +209,7 @@ export const prepareAir: PrepareAir = (exit, policy, anchor, terrain, signal, co
   try {
     check(
       (policy === 'ascent' || policy === 'coast') &&
+        Number.isSafeInteger(exit.tick + last) &&
         active(signal) &&
         typeof committed === 'function' &&
         committed() === false,

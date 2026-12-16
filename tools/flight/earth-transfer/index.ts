@@ -1,6 +1,7 @@
+import { earthStand } from '../../../src/ship/departure'
 import { openEarthRig, type EarthRig } from '../../physics/earth-contact'
 import { paid } from '../../physics/earth-handoff/exercise'
-import type { AirFlight, AirPolicy, OpenRelease, PrepareAir } from '../air-link'
+import type { AirFlight, AirFrame, AirPolicy, OpenRelease, PrepareAir } from '../air-link'
 import type { EarthFrame, EarthSequence } from '../earth-link'
 import { freeze } from '../earth-sequence/picture'
 import { sequence } from '../earth-sequence/sequence'
@@ -51,13 +52,13 @@ function attempt(signal: AbortSignal) {
       granted = true
     },
     receiver(candidate: AirFlight, exit: EarthFrame, policy: AirPolicy): AirFlight {
-      const step = candidate.step.bind(candidate),
+      const step: (hold?: AirFrame) => boolean = candidate.step.bind(candidate),
         sample = candidate.sample.bind(candidate)
       return Object.freeze({
         exit,
         policy,
         sample,
-        step: () => committed() && step(),
+        step: (hold?: AirFrame) => committed() && step(hold),
         dispose() {
           if (!granted) return
           granted = false
@@ -141,11 +142,13 @@ function bind(
       held.permitted &&
       held.departure &&
       held.phase === 'supported' &&
-      held.streak >= 3600 &&
+      held.streak >= earthStand.ticks &&
       !held.permitLosses &&
-      idle === 10800 &&
+      idle === held.offTicks &&
+      idle >= earthStand.ticks &&
+      idle <= earthStand.timeout &&
       cut > 0 &&
-      permit >= cut + 3600 &&
+      permit === held.contact.ticks &&
       permit === held.firstPermit &&
       held.contact.ticks === cut + idle &&
       debits > 0 &&

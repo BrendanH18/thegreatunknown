@@ -39,18 +39,17 @@ type Phase =
 type Decision = 'brake' | 'approach'
 const expiry = { brake: 108000, approach: 6500 }
 const advice: Record<Phase, string> = {
-  checkpoint:
-    '54 m hold complete · Frozen airborne. Climb 100 m, or choose lower to stop near 16 m before a separate climb.',
+  checkpoint: '54 m hover complete · Lower to 16 m or climb 100 m',
   lowering: 'Lowering toward 16 m · Climb available immediately',
-  gate: 'Frozen airborne at the split · Choose climb to rise 100 m. No contact.',
+  gate: 'Paused at 16 m · Choose landing or climb 100 m',
   offer:
     '600 intervals complete · Frozen airborne. Descend to 54 m, hold 10 s and climb, or defer under power to 830 m clearance.',
   deferred: 'Descending at 1.5 m/s · Choose descent and automatic climb before 830 m clearance.',
   descending: 'Target 54 m clearance · Climb available immediately',
   hover: 'Holding under power · Automatic climb after ten steady seconds',
   climbing: 'Climbing away under power',
-  away: 'Climb confirmed · Trial frozen airborne. Earth contact unsupported.',
-  ready: 'Stock Earth pass · Begin authorizes a finite −300 m/s burn and a 1000× coast to air.',
+  away: 'Climb complete · Flight paused above the landing site',
+  ready: 'Earth return · Burn −300 m/s, then coast at 1000× to the atmosphere',
   planning: 'Computing burn from orbit',
   deorbit: 'Executing the deorbit burn',
   coast: 'Coasting to the air boundary',
@@ -59,15 +58,13 @@ const advice: Record<Phase, string> = {
   braking: 'Retrograde burn to 9000 kg fuel',
   fall: 'Choose approach before 6.5 km. Steering begins at 8 km or on late selection.',
   armed: 'Approach armed · Waiting for 8 km',
-  tracking: 'Powered descent assist · No Earth contact',
-  airborne:
-    'Airborne under power · Trial frozen after 10 s of stable descent. Earth contact unsupported.',
+  tracking: 'Powered descent · Stabilizing the approach',
+  airborne: 'Flight paused after 10 s of stable descent',
   aborted: 'Flight stopped by pilot · No contact',
   refused: 'Outside the tested envelope',
 }
 const lowerAdvice: Partial<Record<Phase, string>> = {
-  offer:
-    'Frozen airborne · Descend to 54 m, hold ten seconds and decide before climbing 100 m, or defer to 830 m clearance.',
+  offer: 'Paused · Descend to a 54 m hover, defer to 830 m or climb 100 m',
   deferred: 'Choose the 54 m hold before 830 m clearance. Climb 100 m on request.',
   hover: 'Holding under power · Decision after ten seconds. Climb available now.',
 }
@@ -211,7 +208,7 @@ function createReturn(
         terrain >= 0 &&
         terrain < 360 &&
         clearance > 0,
-      'Earth contact unsupported',
+      'Outside safe approach clearance',
     )
   }
   measure()
@@ -371,7 +368,7 @@ function createReturn(
       t.pause(false)
     } else if (action === 'descend' || action === 'climb' || action === 'defer') {
       if (ship.fuel - reserve < (action === 'climb' ? 1500 : 5000)) {
-        finish('refused', 'Insufficient flight reserve · Trial frozen airborne')
+        finish('refused', 'Insufficient fuel reserve for this maneuver')
         return false
       }
       if (action === 'climb') climb()
@@ -463,11 +460,11 @@ function createReturn(
         }
       }
     } else if (f.altitude <= 650 || clearance <= 300)
-      finish('refused', 'Airborne safety limit · Earth contact unsupported')
+      finish('refused', 'Too low to continue the approach safely')
     else {
       const choice = decision()
       if (choice && f.altitude <= expiry[choice])
-        finish('refused', 'Missed ' + choice + ' window · Airborne trial stopped')
+        finish('refused', 'Missed ' + choice + ' window · Flight stopped')
       else if (phase === 'tracking') {
         const steady =
           controls.throttle > 0 &&
@@ -641,7 +638,7 @@ function continueReturn(
         terrain >= 0 &&
         terrain < 360 &&
         clearance > 0,
-      'Earth contact unsupported',
+      'Outside safe approach clearance',
     )
   }
   measure()
@@ -799,7 +796,7 @@ function continueReturn(
       t.pause(false)
     } else if (action === 'descend' || action === 'climb' || action === 'defer') {
       if (ship.fuel - reserve < (action === 'climb' ? 1500 : 5000)) {
-        finish('refused', 'Insufficient flight reserve · Trial frozen airborne')
+        finish('refused', 'Insufficient fuel reserve for this maneuver')
         return false
       }
       if (action === 'climb') climb()
@@ -891,11 +888,11 @@ function continueReturn(
         }
       }
     } else if (f.altitude <= 650 || clearance <= 300)
-      finish('refused', 'Airborne safety limit · Earth contact unsupported')
+      finish('refused', 'Too low to continue the approach safely')
     else {
       const choice = decision()
       if (choice && f.altitude <= expiry[choice])
-        finish('refused', 'Missed ' + choice + ' window · Airborne trial stopped')
+        finish('refused', 'Missed ' + choice + ' window · Flight stopped')
       else if (phase === 'tracking') {
         const steady =
           controls.throttle > 0 &&

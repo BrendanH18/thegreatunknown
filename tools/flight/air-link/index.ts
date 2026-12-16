@@ -1,9 +1,12 @@
 import type { Borrowed } from '../../../src/core/contracts'
 import type { EarthFrame, EarthSequence, OpenEarthSequence } from '../earth-link'
 
-// Private one-second comparison. Both policies require an explicit choice.
+// Both policies require an explicit choice. A second request at the visible
+// one-second ascent hold may authorize a bounded powered continuation.
 // The last launch command belongs to the old endpoint, never the next step.
 export type AirPolicy = 'ascent' | 'coast'
+export const decisionStep = 60
+export const hoverEnd = 30 * decisionStep
 
 export type AirFrame = Borrowed<
   Pick<EarthFrame, 'generation' | 'time' | 'tick' | 'ship' | 'controls' | 'shield' | 'air'> & {
@@ -20,8 +23,9 @@ export interface AirFlight {
   readonly policy: AirPolicy
   /** Keep presenting exit until the first accepted airborne step. */
   sample(): AirFrame | undefined
-  /** At most one 1/60 second interval. False retains the previous endpoint. */
-  step(): boolean
+  /** At most one 1/60 second interval. False retains the previous endpoint.
+   * Only interval 61 of ascent requires the identical accepted frame at 60. */
+  step(hold?: AirFrame): boolean
   dispose(): void
 }
 
