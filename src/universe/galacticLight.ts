@@ -1,4 +1,5 @@
 import type { Vec3 } from '../core/contracts'
+import GalacticWorker from './galacticLight.worker?worker&inline'
 import { near, far, pc, rotate, galactic, integrate, type SkyRequest } from './galacticLightField'
 import { cellKey, sideMetres } from './starSchema'
 
@@ -85,7 +86,9 @@ export function createGalacticLight() {
       cancel?.()
       const id = ++revision
       const height = width / 2
+      let timer: ReturnType<typeof setTimeout> | undefined
       function release() {
+        clearTimeout(timer)
         signal?.removeEventListener('abort', abort)
         cancel = pending = undefined
         if (worker) worker.onmessage = worker.onerror = worker.onmessageerror = null
@@ -109,10 +112,8 @@ export function createGalacticLight() {
       signal?.addEventListener('abort', abort)
       pending = () => {
         try {
-          const task = (worker ??= new Worker(
-            new URL('./galacticLight.worker.ts', import.meta.url),
-            { type: 'module' },
-          ))
+          const task = (worker ??= new GalacticWorker())
+          timer = setTimeout(() => fail(new Error('Galactic light timed out')), 30_000)
           task.onmessage = ({ data }: MessageEvent<unknown>) => {
             if (cancel !== abort) return
             if (!(data instanceof Float32Array) || data.length !== width * height * 4)

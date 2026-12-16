@@ -20,6 +20,30 @@ const invKpc = 1 / (1000 * pc)
 const capacity = 16384
 const au = 149_597_870_700
 
+function smooth(x: number) {
+  const t = Math.min(1, Math.max(0, x))
+  return t * t * (3 - 2 * t)
+}
+
+// Blend out dark adaptation in daylight. Earth and the eye are in their
+// respective parent frames (Sun and Earth), in parallel inertial axes.
+// Keep the observer height local even at astronomical distances.
+export function atmosphericDaylight(earth: Body, primary: Readonly<Vec3>, eye: Readonly<Vec3>) {
+  const air = earth.atmosphere
+  if (!air) return 0
+  const range = Math.hypot(eye.x, eye.y, eye.z)
+  const altitude = range - earth.radius
+  if (altitude >= air.top || !range) return 0
+  const dot = primary.x * eye.x + primary.y * eye.y + primary.z * eye.z
+  if (dot >= 0) return 0
+  const distance = Math.hypot(primary.x, primary.y, primary.z)
+  const elevation = Math.asin(Math.min(1, -dot / (range * distance)))
+  // Sunrise spans the horizon dip at one density scale height. Above
+  // that height, recover the space exposure smoothly up to the air cap.
+  const dip = Math.acos(earth.radius / (earth.radius + air.scaleHeight))
+  return smooth(elevation / dip) * smooth((air.top - altitude) / (air.top - air.scaleHeight))
+}
+
 // Direct irradiance relative to daylight at 1 AU. Use local eye-relative
 // vectors even for a remote system. As for the vehicle, approximate the
 // primary's limb as a straight edge crossing the stellar disc.

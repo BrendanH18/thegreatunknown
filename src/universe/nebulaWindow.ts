@@ -1,4 +1,5 @@
 import type { Vec3, Voyage } from '../core/contracts'
+import NebulaWorker from './nebulaWindow.worker?worker&inline'
 import { nebulaCell, type Complex } from './nebulae'
 import { width, height, sphere, clip, depth, type Field } from './nebulaWindowField'
 import { sideMetres as range, cellKey } from './starSchema'
@@ -105,14 +106,18 @@ export function createNebulaWindow(voyage: Voyage) {
   }
   function render(field: Field, signal: AbortSignal) {
     return new Promise<Float32Array>((resolve, reject) => {
-      const task = (worker ??= new Worker(new URL('./nebulaWindow.worker.ts', import.meta.url), {
-        type: 'module',
-      }))
+      signal.throwIfAborted()
+      const task = (worker ??= new NebulaWorker())
+      const timer = setTimeout(() => fail(new Error('Nebula field timed out')), 30_000)
+      let settled = false
       function clear() {
+        settled = true
+        clearTimeout(timer)
         signal.removeEventListener('abort', abort)
         task.onmessage = task.onerror = task.onmessageerror = null
       }
       function fail(error: unknown) {
+        if (settled) return
         clear()
         stop()
         reject(error)
@@ -122,6 +127,7 @@ export function createNebulaWindow(voyage: Voyage) {
       }
       signal.addEventListener('abort', abort)
       task.onmessage = ({ data }: MessageEvent<unknown>) => {
+        if (settled) return
         if (!(data instanceof Float32Array) || data.length !== width * height * 4)
           return fail(new Error('Incomplete nebula field'))
         clear()

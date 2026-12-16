@@ -30,6 +30,9 @@ import { pointGain, pointFluxLimit } from './sky'
 // Hold surface brightness fixed on zoom.
 export const diffuseGain = pointGain / (0.003168 * 450 ** 2)
 
+// Solar V flux at 1 au in zero-magnitude star units (absolute V = 4.83).
+const solarV = 10 ** (-0.4 * 4.83) * ((10 * 3.085677581491367e16) / 149597870700) ** 2
+
 export function deepMaterials(maps: readonly DataTexture[]) {
   const travel = uniform(new Vector3())
   const exposure = uniform(1)
@@ -79,7 +82,13 @@ export function deepMaterials(maps: readonly DataTexture[]) {
   const ratio = source.xyz.length().div(distance)
   const apparent = source.w.mul(ratio.mul(ratio))
   const clip = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(direction, 0)))
-  const flux = apparent.mul(exposure).min(pointFluxLimit)
+  // In daylight match the atmosphere's solar scale. A pixel covers
+  // z³/f² steradians and the integrated point profile includes pointGain.
+  // Leave the rays, interstellar columns and atmospheric path untouched.
+  const daylightWeight = uniform(0)
+  const solarScale = focal.mul(focal).div(clip.w.max(0.01).pow(3)).div(pointGain * solarV)
+  const scale = exposure.mul(daylightWeight.oneMinus()).add(solarScale.mul(daylightWeight))
+  const flux = apparent.mul(scale).min(pointFluxLimit)
   const size = light.w.mul(apparent.sqrt()).mul(focal).div(clip.w.max(0.01))
   const variance = size.mul(size).add(0.44).add(flux.pow(0.75).mul(3.25)).min(16)
   const corner = uv().mul(2).sub(1).mul(pixel).mul(variance.sqrt().mul(4)).mul(clip.w)
@@ -94,5 +103,5 @@ export function deepMaterials(maps: readonly DataTexture[]) {
       .mul(varying(float(-0.5).div(variance)))
       .exp(),
   )
-  return { field, points, travel, exposure, gain, focal, pixel }
+  return { field, points, travel, exposure, gain, focal, pixel, daylightWeight }
 }

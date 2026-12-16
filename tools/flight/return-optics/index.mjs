@@ -11,7 +11,7 @@ import { createAtmospherePass } from '../../../src/planet/atmospherePass'
 import { earthGround } from '../../../src/planet/ground/earth'
 import { createEarthRelief } from '../../../src/planet/ground/earthRelief'
 import { createDeepSky } from '../../../src/render/deepSky'
-import { daylight } from '../../../src/render/sky'
+import { atmosphericDaylight, daylight } from '../../../src/render/sky'
 import { monitorGraphics } from '../../../src/render/monitorGraphics'
 import { createEarthLoans } from '../../../src/render/uploads/earthLoans'
 import { createApproachRelief } from '../../worlds/approach-relief/adapter.mjs'
@@ -199,6 +199,8 @@ export async function returnOptics({
         cam,
         height,
         daylight(sun, eye.clone().negate(), earth, observer.position.clone().negate()),
+        false,
+        atmosphericDaylight(earth, primary.position, observer.position),
       )
     // Overlap CPU sky integration with map preparation. Do not stage sky
     // textures until the last map interval is over. C2405 validates first.

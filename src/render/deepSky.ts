@@ -23,8 +23,8 @@ function radius(set: Pick<PreparedLight, 'nearest'>) {
   return Math.min(tolerance, set.nearest / 32)
 }
 
-/** Private replacement for createSky. Borrow the Voyage and its exclusive
- * sample slot. Abort lifetime on renderer loss, before retiring the Voyage. */
+/** Borrow the Voyage and its exclusive sample slot. Abort lifetime on
+ * renderer loss, before retiring the Voyage. */
 export function createDeepSky(
   scene: Scene,
   voyage: Voyage,
@@ -143,6 +143,7 @@ export function createDeepSky(
     height: number,
     sunlight: number,
     darkAdapted = false,
+    daylightWeight = 0,
   ) {
     if (disposed) return
     if (extend && !(Number.isFinite(eye.x) && Number.isFinite(eye.y) && Number.isFinite(eye.z))) {
@@ -185,7 +186,7 @@ export function createDeepSky(
         bytes = active.geometryBytes - 140
       } else bytes = stripBytes + (staging.submitted === 0 ? 140 : 0)
     }
-    active?.draw(latest, camera, height, sunlight, adapted)
+    active?.draw(latest, camera, height, sunlight, adapted, daylightWeight)
     if (
       !pending &&
       !staging &&

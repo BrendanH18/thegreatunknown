@@ -135,7 +135,7 @@ export function mountLight(scene: Scene, data: PreparedLight) {
     map.needsUpdate = true
     return map
   })
-  const { field, points, travel, pixel, focal, gain, exposure } = deepMaterials(maps)
+  const { field, points, travel, pixel, focal, gain, exposure, daylightWeight } = deepMaterials(maps)
   const plane = new PlaneGeometry(2, 2)
   const sky = new Mesh(plane, field)
   const geometry = new InstancedBufferGeometry()
@@ -204,7 +204,9 @@ export function mountLight(scene: Scene, data: PreparedLight) {
       height: number,
       sunlight: number,
       adapted: boolean,
+      daylight = 0,
     ) {
+      daylightWeight.value = daylight
       travel.value.subVectors(eye, anchor).multiplyScalar(1 / kpc)
       exposure.value = 1 / (1 + 15 * Math.max(0, Math.min(1, sunlight)))
       gain.value = diffuseGain * (adapted ? 8 : 1)

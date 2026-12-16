@@ -260,7 +260,11 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       event.preventDefault()
       return
     }
-    if (event instanceof KeyboardEvent && event.key === 'Escape' && panel.contains(event.target as Node)) {
+    if (
+      event instanceof KeyboardEvent &&
+      event.key === 'Escape' &&
+      panel.contains(event.target as Node)
+    ) {
       event.preventDefault()
       return back()
     }
@@ -309,7 +313,9 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         publication.ship.fuel !== original.fuel ||
         !same(publication.ship.position, owner.live.ship.position)
       )
-        return unavailable('This orbit is outside the landing window. Start from a fresh Earth orbit.')
+        return unavailable(
+          'This orbit is outside the landing window. Start from a fresh Earth orbit.',
+        )
       try {
         prefix(owner.live, publication)
       } catch {
@@ -445,7 +451,11 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         return
       if (session) return
       if (stage === 'unavailable') {
-        show('restart', 'Leave this unsaved flight for a new Earth orbit? Saved flights stay on this device.', 'Start fresh')
+        show(
+          'restart',
+          'Leave this unsaved flight for a new Earth orbit? Saved flights stay on this device.',
+          'Start fresh',
+        )
         return
       }
       if (stage === 'restart') return restart('#fresh-orbit')
@@ -473,19 +483,38 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     if (!paused || frame.panel !== 'flight' || document.hidden || dismissed) return clear()
     if (stage === 'restart' || stage === 'unavailable') return
     if (!stamp || !owner || owner.signal.aborted) {
-      if (explicit) return unavailable(owner?.loaded
-        ? 'Loaded flights have no launch history. Start a fresh orbit to land on Earth.'
-        : 'Start in Sol, seed 1. Pause within the first minute of manual flight at 1×, with Earth targeted and no burn plan.')
+      if (explicit)
+        return unavailable(
+          owner?.loaded
+            ? 'Loaded flights have no launch history. Start a fresh orbit to land on Earth.'
+            : 'Start in Sol, seed 1. Pause within the first minute of manual flight at 1×, with Earth targeted and no burn plan.',
+        )
       return clear()
     }
     if (bound && (bound !== owner || !same(shown, stamp))) clear()
     bound = owner
     shown = stamp
-    if (owner.loaded || stamp.epoch !== arrivalTime || stamp.tick > limit || stamp.hold !== 'manual' || owner.live.t.nav.target !== 'earth') {
-      if (explicit) return unavailable('Pause in the first minute of manual flight at 1× with Earth targeted. Or start a fresh orbit.')
+    if (
+      owner.loaded ||
+      stamp.epoch !== arrivalTime ||
+      stamp.tick > limit ||
+      stamp.hold !== 'manual' ||
+      owner.live.t.nav.target !== 'earth'
+    ) {
+      if (explicit)
+        return unavailable(
+          'Pause in the first minute of manual flight at 1× with Earth targeted. Or start a fresh orbit.',
+        )
       return clear()
     }
-    if (stage === 'off') show('offer', 'Plan a guided descent to the landing pad. You choose when to brake and land.', 'Prepare return')
+    if (owner.live.t.stats().reason === 'thrust')
+      return unavailable('Resume, coast briefly at zero thrust, then pause again for Earth Return.')
+    if (stage === 'off')
+      show(
+        'offer',
+        'Plan a guided descent to the landing pad. You choose when to brake and land.',
+        'Prepare return',
+      )
     const action = requested
     requested = undefined
     if (action === 'prepare' && !pending) void prepare(stamp, owner)

@@ -3,7 +3,7 @@ import { texture } from 'three/tsl'
 import { grant, terrainGrant } from '../../flight/return-optics/budget'
 import { shoulder } from './shoulder.mjs'
 import { station } from './station.mjs'
-import './sunset.css'
+import sheet from './sunset.css?inline'
 
 // The caller withdraws the displayed picture before entry and re-stages
 // the original chase eye on exit. No mission, commands or clock are lent.
@@ -15,7 +15,7 @@ export function openSunset({ host, scene, view, picture, onClose }) {
   const ui = doc.createElement('div')
   ui.className = 'sunset-watch'
   ui.innerHTML = `
-    <div role="status">Preparing sunset preview…</div>
+    <div role="timer">Preparing sunset preview…</div>
     <div role="group" aria-label="Sunset preview">
       <button type="button" disabled>Play</button>
       <input type="range" aria-label="Time in sunset preview" disabled>
@@ -24,6 +24,11 @@ export function openSunset({ host, scene, view, picture, onClose }) {
   const label = ui.firstElementChild
   const [play, back] = ui.querySelectorAll('button')
   const slider = ui.querySelector('input')
+  // The orbit receiver removes the old page's styles at handover.
+  // Attach these scoped rules only while the preview owns the view.
+  const style = doc.createElement('style')
+  style.textContent = sheet
+  ui.append(style)
   host.append(ui)
   const start = win.performance.now()
   let site, display, request, last

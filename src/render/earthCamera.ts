@@ -17,6 +17,7 @@ import { earthBuffers } from './admission'
 import { createDeepSky } from './deepSky'
 import { checkSystem, earthPose, type EarthFrame } from './earthCameraPose'
 import { monitorGraphics } from './monitorGraphics'
+import { atmosphericDaylight } from './sky'
 import { limits } from './targets'
 import { createEarthLoans } from './uploads/earthLoans'
 import { earthLoanCost } from './uploads/earthLoansBudget'
@@ -232,7 +233,15 @@ export async function openEarthCamera(canvas: HTMLCanvasElement, options: EarthC
       if (shown && pose.unchanged()) return ''
       // A strip, a row batch or a full indivisible coast upload gets an
       // exclusive display interval. Never combine these with the warm draw.
-      stars.update(eye, 'sun', camera, height, sunlight)
+      stars.update(
+        eye,
+        'sun',
+        camera,
+        height,
+        sunlight,
+        false,
+        atmosphericDaylight(earth, sample.primary.position, sample.observer.position),
+      )
       const field = stars.stats()
       const resident = geometry + 140 + cost.textureBytes + field.textureBytes + field.geometryBytes
       peakBytes = Math.max(peakBytes, resident + targets(), resident + 32 * width * height)

@@ -1,3 +1,5 @@
+/* global document, window */
+import { URL } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 import { preview } from 'vite'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -34,7 +36,8 @@ try {
       const button = (name) => page.getByRole('button', { name, exact: true })
       const press = (name) => (mobile ? button(name).tap() : button(name).click())
       const panel = page.locator('#return-transfer')
-      const phase = (value) => expect(panel).toHaveAttribute('data-phase', value, { timeout: 60000 })
+      const phase = (value) =>
+        expect(panel).toHaveAttribute('data-phase', value, { timeout: 60000 })
       async function shot(name) {
         const path = join(out, label + '-' + name)
         await page.screenshot({ path: path + '.png' })
@@ -93,14 +96,18 @@ try {
           await page.keyboard.press('Escape')
           await expect(page.locator('.factor')).toHaveText('1×')
           await page.keyboard.down('Space')
-          await page.waitForTimeout(140)
+          await expect(page.locator('.thrust')).toHaveText('100%')
+          await expect(page.locator('.mass')).not.toHaveText('18000 kg')
           await page.keyboard.up('Space')
+          await expect(page.locator('.thrust')).toHaveText('0%')
           await page.keyboard.press('Escape')
           await phase('offer')
           const fuel = await page.locator('.fuel').innerText()
           await shot('paid')
           let release
-          const hold = new Promise((resolve) => { release = resolve })
+          const hold = new Promise((resolve) => {
+            release = resolve
+          })
           let count = 0
           await page.route('**/approach.bin', async (route) => {
             count++
@@ -124,7 +131,9 @@ try {
           await shot('ready')
           await press('Transfer')
           await expect(canvas).toHaveCount(0)
-          await expect(page.locator('main')).toHaveAttribute('data-stage', 'ready', { timeout: 60000 })
+          await expect(page.locator('main')).toHaveAttribute('data-stage', 'ready', {
+            timeout: 60000,
+          })
           const opening = await page.evaluate(() => window.readReturn().active.picture)
           expect(opening.fuel).toBeLessThan(18000)
           expect(fuel).toContain(String(Math.round(opening.fuel)))
