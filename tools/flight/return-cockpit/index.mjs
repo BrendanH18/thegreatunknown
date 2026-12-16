@@ -75,7 +75,7 @@ export function mountCockpit(host) {
   function show({ picture: s }, side) {
     const view = side === 2 ? 'cockpit' : side === -1 ? 'reverse' : 'chase'
     if (root.dataset.view !== view) root.dataset.view = view
-    const gap = s.contact?.stats.padClearance
+    const gap = s.contact?.stats.padClearance ?? s.padGap
     const pa = s.air.pressurePa
     const hull = s.shield.hullWarning
     const status = s.shield.shieldWarning

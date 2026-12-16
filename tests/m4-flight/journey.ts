@@ -175,6 +175,8 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
     expect(hover.tick - exit.tick).toBe(1800)
     expect(Math.abs(hover.padGap! - 20)).toBeLessThan(1)
     expect(hover.relativeSpeed).toBeLessThan(0.5)
+    const pads = page.locator('.return-gauges dl div').filter({ hasText: 'Pads m' })
+    await expect(pads.locator('dd')).toHaveText(hover.padGap!.toFixed(1))
     const { requests } = await read()
     for (const [action, held] of [
       ['land', gate],
