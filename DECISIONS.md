@@ -352,3 +352,17 @@ Keep all four native-sized captures and record their durations. Allow
 up to two minutes for each readback after the ready check. Retain the
 60-second target deadline, the exact file and HTTP checks, the actual
 controls and the unverified cold-load verdict for a warm session.
+
+### December 16 · Black hole playback
+
+The NVIDIA profile on `041a7193` showed roughly 20 draws per second.
+Waiting 1/24 s after the last draw discards two out of three callbacks
+on a 60 Hz display. Target 60 Hz for the illuminated disc when playing
+on High or Ultra. Carry fractional deadlines on faster displays and
+discard missed deadlines after a slow frame. Advance model time by
+elapsed playback time. Preserve the lower presets, reduced motion,
+Dark sky, the other instruments and the full optical pipeline.
+
+Keep the first-input silence check in the existing automated suite.
+The manual Flight lab must leave sound off. Ordinary players choose
+whether to enable it. Neither change alters a physical-device limit.

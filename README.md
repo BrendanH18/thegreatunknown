@@ -40,13 +40,16 @@ through the telescope costs no fuel and earns no survey credit.
 
 - Start with **Black hole**. Follow the far side of the disc up and
   around the shadow. Compare the two sides, then choose **Dark sky**
-  to look for repeated images of the background stars.
+  to look for repeated images of the background stars. On High and Ultra,
+  the moving disc targets 60 updates per second when the display and GPU
+  can keep up. Choose **Pause motion** to study the inner ring.
 - Open **Nebula** for hydrogen emission among the stars. Try **Pulsar**
   with **Field lines**, then **Sun** with **Corona**. Motion can be
   paused. The speed in the telescope can differ from flight time.
 - Compare the bright ocean and frozen night side of **Eyeball world**.
   Follow the shadow on **Ringed world**. Switch **Rogue planet** from
-  relief to **Visible light**, then try **Jupiter → Track storm**.
+  its simulated altimeter to **Visible light**, then try **Jupiter →
+  Track storm**.
 
 Drag or use the arrow keys to pan. Use **+** and **−** to zoom, **0**
 to return to the centre and **H** to hide or restore the controls.

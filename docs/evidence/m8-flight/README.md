@@ -76,9 +76,9 @@ These unscaled images come from the desktop and touch journeys on
 HTTPS preview. The software WebGPU tour supplied the [dust map](hosted-dust.png)
 and [ring shadow](hosted-rings.png). The WebGL2 phone tour supplied
 the [tidally locked ocean](hosted-ocean.png) and
-[wandering planet](hosted-rogue.png). The phone planet is shown with
-relief illumination. Switch to **Visible light** in the Observatory
-to see what can be distinguished without that enhancement.
+[wandering planet](hosted-rogue.png). The phone view shows a simulated
+altimeter. Blue marks low ground and gold marks peaks. Choose
+**Visible light** to see how little light reaches this planet.
 
 The full captures and saved flight comparisons are preserved on
 bx_myeykjbm in the `m8-host2-f6f7ebf8-logs` directory. Each journey

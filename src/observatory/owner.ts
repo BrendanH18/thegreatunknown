@@ -14,6 +14,9 @@ import {
 import { optics } from './renderer'
 import { resolveTarget, SelectionError } from './session'
 
+const discInterval = 1000 / 60
+const roundingMs = 1
+
 export function createOwner(
   host: HTMLElement,
   settings: Preferences,
@@ -37,17 +40,20 @@ export function createOwner(
   let instrument: Instrument | undefined
   let opening: Promise<void> = Promise.resolve()
   let failed = false
-  let frame = 0,
-    draws = 0,
-    last = 0
+  const smoothDisc = settings.preset === 'high' || settings.preset === 'ultra'
+  let frame: number | undefined
+  let lastDraw: number | undefined
+  let lastCallback = 0
+  let nextDiscDraw = 0
+  let draws = 0
   let playing = false,
     dirty = false,
     resized = true
   const view: View = { x: 0, y: 0, zoom: 1, alternate: false, seconds: 0 }
 
   function stop() {
-    cancelAnimationFrame(frame)
-    frame = last = 0
+    if (frame !== undefined) cancelAnimationFrame(frame)
+    frame = lastDraw = undefined
   }
   function retire() {
     stop()
@@ -75,18 +81,25 @@ export function createOwner(
     deck.update({ phase, key, legend: instrument!, playing })
   }
   function schedule() {
-    if (!frame && instrument && !document.hidden) frame = requestAnimationFrame(draw)
+    if (frame === undefined && instrument && !document.hidden) frame = requestAnimationFrame(draw)
   }
   function draw(now: number) {
-    frame = 0
+    frame = undefined
     if (!instrument || document.hidden) return
-    if (!dirty && last && now - last < 1000 / 24) return schedule()
+    if (smoothDisc && playing && key === 'hole' && !view.alternate) {
+      // Carry the deadline across fast callbacks so 90/144 Hz displays don't
+      // lose the fractional interval. A full display gap drops any backlog.
+      if (dirty || now - lastCallback >= discInterval - roundingMs) nextDiscDraw = now
+      lastCallback = now
+      if (now + roundingMs < nextDiscDraw) return schedule()
+      nextDiscDraw += discInterval
+    } else if (!dirty && lastDraw !== undefined && now - lastDraw < 1000 / 24) return schedule()
     try {
       graphics.check()
       if (resized) graphics.resize()
       resized = dirty = false
-      if (playing && last) view.seconds += (now - last) / 1000
-      last = now
+      if (playing && lastDraw !== undefined) view.seconds += (now - lastDraw) / 1000
+      lastDraw = now
       instrument.draw(view)
       graphics.check()
       draws++
@@ -169,7 +182,7 @@ export function createOwner(
     if (command.type === 'aim') Object.assign(view, command.aim)
     else if (instrument.moving) {
       playing = command.playing
-      last = 0
+      lastDraw = undefined
       ready()
     }
     dirty = true
@@ -187,7 +200,7 @@ export function createOwner(
     () => {
       if (reduced.matches && playing) {
         playing = false
-        last = 0
+        if (!dirty) stop()
         if (phase === 'ready') ready()
       }
     },

@@ -704,22 +704,3 @@ covers the whole trip and each original three-frame window. Keep
 any measured miss over 50 ms even on an interrupted route. Missing
 coverage without a known miss yields unknown. The browser and the
 strict evidence reader must recompute this same verdict.
-
-## M8 terrain reports · Full traversal
-
-The schema 2 report belongs to its exact game revision. A terrain
-result object includes `traverse` with `finalIntervalMs`, `syncSamples`,
-`syncMs` and `taskMs`. Other scenarios keep their existing format.
-`longestMs`, `elapsedMs` and `intervalP95` still describe the intervals
-between measured callbacks. `finalIntervalMs` runs from the last
-measured callback to the first drain callback. Later drain work
-falls outside the measured traversal.
-
-Record the count and maximum duration of synchronous submissions
-and the longest observed task overlapping the traversal. A zero
-task maximum requires continuous observation with no qualifying
-task. Use −1 for an unavailable duration. The `crossings` verdict
-covers the whole trip and each original three-frame window. Keep
-any measured miss over 50 ms even on an interrupted route. Missing
-coverage without a known miss yields unknown. The browser and the
-strict evidence reader must recompute this same verdict.

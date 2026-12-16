@@ -629,7 +629,7 @@ M7 reached main at 21:14 UTC. All seven independent reviewers
 342 of 342. One slower run saw 11 timeouts. All affected paths passed
 in isolation. The main job is [49906504031](https://github.com/BrendanH18/thegreatunknown/actions/runs/49906504031).
 
-[Play the current preview](https://box-node-7310a8d814d71a7f-4173.on.boat.dev/) ·
+[Play the earlier preview](https://box-node-7310a8d814d71a7f-4173.on.boat.dev/) ·
 [Try the Flight lab](https://box-node-7310a8d814d71a7f-4173.on.boat.dev/?selftest)
 
 [Sunlit cockpit](docs/evidence/m8-flight/cockpit-day.png) ·
@@ -718,3 +718,40 @@ The [first-round findings](reviews/LOG.md) and [correction evidence](tasks/ops/m
 identify the affected revisions. The lead will post the exact
 deployment and new review results in the coordination log. No
 native performance or listening result is claimed.
+
+## December 16 · Black hole motion and the silent Flight lab
+
+[Play this build](https://box-node-f1ac0c0907f3128c-4173.on.boat.dev/) ·
+[Open the Flight lab](https://box-node-f1ac0c0907f3128c-4173.on.boat.dev/?selftest) ·
+[Device instructions](tasks/w10/MEASUREMENTS.md)
+
+All seven independent reviewers approved `041a7193` for main.
+[Release checks](https://github.com/BrendanH18/thegreatunknown/actions/runs/49922146279)
+and the [main run](https://github.com/BrendanH18/thegreatunknown/actions/runs/49930843928)
+passed. Main recorded 1,712 unit passes with two skips and 348 browser
+passes. The first public M8 build remains on its
+[original site](https://box-node-7310a8d814d71a7f-4173.on.boat.dev/) during its lease. Use
+**Flights → New & saved flights → Export** there before switching
+sites. Saves stay with the site. Keep device reports from each build
+separate. Check exact revisions and lease times in the
+[deployment record](https://github.com/BrendanH18/thegreatunknown/blob/feat/ops/working-flight/PROGRESS.md).
+
+The [RTX 4090 profile](https://github.com/BrendanH18/thegreatunknown/blob/f8a5361b3196e45f0c8ea3f4a2c7340a9d99f969/docs/evidence/m8-gpu/README.md)
+of `041a7193` recorded two burns and a visible WebGL2 Black hole.
+WebGPU did not present a usable view. The ship reached flight in
+2.392 s on the local server. The first burn's GPU p95 was 15.21 ms.
+The lit disc drew 60 times over 2.945 s from first to last.
+[Orbit](https://github.com/BrendanH18/thegreatunknown/blob/f8a5361b3196e45f0c8ea3f4a2c7340a9d99f969/docs/evidence/m8-gpu/orbit.png) ·
+[Burn](https://github.com/BrendanH18/thegreatunknown/blob/f8a5361b3196e45f0c8ea3f4a2c7340a9d99f969/docs/evidence/m8-gpu/burn.png) ·
+[Disc](https://github.com/BrendanH18/thegreatunknown/blob/f8a5361b3196e45f0c8ea3f4a2c7340a9d99f969/docs/evidence/m8-gpu/hole.png)
+
+Open **Flights → Observatory → Black hole** on High or Ultra. The
+moving disc can now use each 60 Hz callback. With an identical
+one-second sequence of 61 simulated callbacks including both ends,
+the Observatory drew 61 frames, up from 21. This checks scheduling
+only. The NVIDIA run predates the change. The separate manual Flight
+lab stays silent on first input. Check sound in ordinary flight.
+
+Native acceptance remains open. The timed software heap and terrain
+misses above still stand. Next, collect matching reports on the
+Mac, integrated graphics, iPhone and iPad.
