@@ -59,7 +59,8 @@ async function download(signal: AbortSignal) {
   // Fetch exposes decoded bytes. A gzip or Brotli Content-Length counts
   // the encoded representation. Check the actual stream and digest below.
   const encoding = response.headers.get('content-encoding')
-  const length = !encoding || encoding === 'identity' ? response.headers.get('content-length') : null
+  const length =
+    !encoding || encoding === 'identity' ? response.headers.get('content-length') : null
   if (
     response.status !== 200 ||
     response.url !== url.href ||
