@@ -103,6 +103,7 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
   }
 
   await arrive('ready', 'begin')
+  await expect(command('abort')).toBeEnabled()
   await expect(command('speed')).toHaveAttribute('aria-pressed', 'true')
   // Native callback intervals include browser scheduling and screenshots.
   // Display counters in each report separately identify published pictures.

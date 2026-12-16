@@ -316,12 +316,15 @@ export async function returnOptics({
     display?.dispose()
     hdr?.dispose()
     sky?.dispose()
-    await loans?.dispose()
     try {
-      await finish()
+      await loans?.dispose()
     } finally {
-      // The renderer owns its device and destroys it during disposal.
-      if (renderer.hasInitialized()) await renderer.dispose()
+      try {
+        await finish()
+      } finally {
+        // The renderer owns its device and destroys it during disposal.
+        if (renderer.hasInitialized()) await renderer.dispose()
+      }
     }
     observe?.('closed', {
       ms: performance.now() - start,

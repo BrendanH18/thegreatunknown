@@ -150,7 +150,7 @@ function matches(x: Publication, s: ReturnSample) {
     same(s.air, x.air) &&
     same(s.controls, x.controls) &&
     s.warp === x.warp &&
-    same(s.actions, ['begin'])
+    same(s.actions, ['begin', 'abort'])
   )
 }
 type Ticket = Readonly<{ publication: Publication }>

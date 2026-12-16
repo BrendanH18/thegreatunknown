@@ -20,4 +20,5 @@ on their NASA source pages. No NASA endorsement is implied.
 - [Blue Marble cloud composite](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/),
   2002 release. MODIS imagery by Reto Stöckli with enhancements by Robert
   Simmon, NASA Earth Observatory. Converted to WebP, shaded with synthetic
-  detail and parallax. The cloud field is static.
+  detail and parallax. The cloud field and its shadows drift eastward
+  at 12 m/s at the equator. Storm patterns do not evolve.

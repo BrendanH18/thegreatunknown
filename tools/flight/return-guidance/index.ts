@@ -241,7 +241,7 @@ function createReturn(
   function actions() {
     if (disposed) return []
     if (done()) return ['restart']
-    if (phase === 'ready') return ['begin']
+    if (phase === 'ready') return ['begin', 'abort']
     if (paused) return ['resume', 'abort']
     if (phase === 'checkpoint') return ['lower', 'climb', 'pause', 'abort']
     if (phase === 'lowering' || phase === 'gate') return ['climb', 'pause', 'abort']
@@ -671,7 +671,7 @@ function continueReturn(
   function actions() {
     if (disposed) return []
     if (done()) return ['restart']
-    if (phase === 'ready') return ['begin']
+    if (phase === 'ready') return ['begin', 'abort']
     if (paused) return ['resume', 'abort']
     if (phase === 'checkpoint') return ['lower', 'climb', 'pause', 'abort']
     if (phase === 'lowering' || phase === 'gate') return ['climb', 'pause', 'abort']

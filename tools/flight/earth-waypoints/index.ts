@@ -43,7 +43,7 @@ export const guideReturn: GuideReturn = (source) => {
       !shown.ship.landed &&
       shown.ship.fuel === 18000 &&
       shown.fuel === shown.ship.fuel &&
-      same(shown.actions, ['begin']) &&
+      same(shown.actions, ['begin', 'abort']) &&
       same(shown, sample()),
     'Expected the opening picture',
   )
@@ -206,7 +206,7 @@ export const guideHeld = (
       shown.ship.frameId === 'earth' &&
       !shown.ship.landed &&
       shown.fuel === shown.ship.fuel &&
-      same(shown.actions, ['begin']) &&
+      same(shown.actions, ['begin', 'abort']) &&
       same(shown, sample()),
     'Expected the opening picture',
   )
