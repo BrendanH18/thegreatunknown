@@ -443,3 +443,14 @@ time and real gear reaction through the 5 m air handoff. The subsequent
 ascent stops for input at 60 ticks. Hover ends after 1,800 ticks total.
 The unpowered alternative ends at 60. The sunset view withdraws the
 publication and re-stages the same ship on exit. Only its preview clock moves.
+
+### Ordinary flight near a surface
+
+The frozen orbit claim selects a 4096 or 8192 map set. Acquisition, texture
+loans and rendering use that same width throughout the return. Outside
+Earth Return, flightGround(seed) supplies body-fixed heights for both the
+renderer and flightSurface(seed). The latter supplies a conservative
+relief bound to flight and prediction. Near terrain both check intermediate
+points along the rotating surface. A finite sample can miss very thin
+tangencies. Retire the previous terrain visit before changing bodies.
+Stop the viewport before disposing the common terrain queue.

@@ -56,3 +56,58 @@ I207 uses a timer during initial preparation. Charges are per transfer
 opportunity. Two wakes can fall in one browser frame. This work makes no
 physical frame cap or hardware timing claim. Integrated gates and
 independent review remain with the release lead.
+
+## R1 · Terrain in ordinary flight
+
+W1 source `f2faea5464a964341c32e719de8a060101bbf4cf` from `1efbc024`
+requires W5's flight terrain module. The active game loads it on approach
+to a supported non-Earth primary within two radii. The adopted, promoted
+view owns one two-lane queue across visits. The viewport releases the old
+terrain before selecting its successor and disposes before the queue.
+The chase eye can rise above relief without moving the simulated ship.
+Hidden candidates and Earth opening do not wait for terrain.
+
+Clean detached Boat integration `bc24aee91f80e7a54dbe6ce64ee45c38bbe6b3bd`
+combined W1 with W5 `54c9df7971a62fef02d2947c40b15624d94a5315` and W4
+`84560d92cc9abf914c36b22c0107ef40c9f5cb56`. All checks below passed.
+The first Vitest run covered 522 tests in 59 files including eight physics
+terrain cases. The separate W5 run covered nine tests at the actual path,
+including all six solid kinds. Vite warned about chunk size.
+
+```sh
+sfw pnpm install --frozen-lockfile
+pnpm run typecheck
+sfw pnpm exec vite build
+files=$(git diff --name-only 1efbc024 f2faea54 -- '*.ts')
+sfw pnpm exec prettier --check $files
+sfw pnpm exec eslint $files --max-warnings 0
+sfw pnpm exec vitest run src/render src/flight src/physics src/planet/ground src/planet/flightTerrain.test.ts --maxWorkers=1
+sfw pnpm exec vitest run tests/m4-worlds/flightTerrain.test.ts --maxWorkers=1
+```
+
+The built gameplay captures used `619f1d4768c06e630fb62401a16bd0d0f7929416`
+(W1 `8441f9d5`, W5 `258fe2f8`, W4 `13ceddd4`) before W4's later orbital
+relief search and W1's tests and formatting. Open Flights, New & saved
+flights, New flight, seed 1, The Great Unknown. At 400 km above the
+daylit ocean of `gen/1/10,-1,1/0/start/p0`, seed 4288394966, both Chromium
+software runs recorded 78 jobs, 60 active tiles, zero admission denials,
+failed tiles and upload misses. Desktop WebGPU 1024×660 drew 24 chase
+and 21 cockpit tiles. Touch WebGL2 390×844 drew 14 and 15 respectively,
+with 15,773,972 geometry bytes. Save, reload and pause preserved 18,000 kg.
+New Sol returned to one device, no retiring devices and no terrain workers.
+
+Inspected original chase and Sol captures at both sizes and the phone
+cockpit. The ocean coast looks angular at this height. The forward cockpit
+shows mostly sky with the limb below the instruments. No Moon flight,
+physical device performance or touchdown claim. Earlier W5 geometry
+exceeded the Low ticket by 65,044 bytes and timed out without starting
+workers. The revised 144-split cover passed with unchanged tickets.
+
+Pi packet `artifacts/w1/m4-terrain/8441f9d5/` includes screenshots, readings,
+drivers and checks.log. From the built tree run each driver as
+`node artifacts/m4/mobile.mjs "$out" mobile` or
+`node artifacts/m4/desktop.mjs "$out" desktop` with separate fresh output
+directories. Boat `~/captures/m4-terrain/` retains the original compact
+miss under `25b987ff/terrain2`, both corrected runs under `8441f9d5`,
+the earlier formatting failure under `c02cf88c` and final focused results
+under `f2faea54/checks.log`.

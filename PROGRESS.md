@@ -279,31 +279,50 @@ Return is a choice in Flights.
 
 ### Flight and images
 
-The two ordinary desktop and emulated phone flights on 14352310 and
-2581b464 respectively completed on Boat Chromium WebGL2. Cancellation
-kept the orbit. Landing held for 120 support ticks. The same ship used
-about 46.6 kg to rise 5.001 m over 88 ticks. The powered path reached
-20.023 m of pad clearance at 0.040 m/s. Both restarts worked.
+These original frames are from the same public stage at 63a1f8fa, the
+game code reviewed in round one. Both the 1280×720 desktop and 390×844
+touch runs were on Boat Chromium with software WebGL2. Each kept the ship
+on Cancel, settled for 120 ticks, rose 5.001 m over 88 charged ticks and
+completed under power with 20.023 m of pad clearance at 0.040 m/s.
+The pilot's seat and sunset views returned to the same landing.
+Close and Restart returned the player to a working orbit.
 
 - [Approach on a phone](docs/evidence/m4/approach.png)
 - [Touchdown on desktop](docs/evidence/m4/landed.png)
-- [Lift under power](docs/evidence/m4/ascent.png)
-- [Seat and panel, cockpit component](docs/evidence/m4/seat.png)
-- [Surface sunset, preview component](docs/evidence/m4/sunset.png)
-
-The first three are unscaled walkthrough captures. The cockpit and sunset
-use the component checks at 0725fa88 and 6c53f06b. See the
-[flight log](tasks/w10/m4-release/HANDOFF.md) for the exact conditions.
-Later edits adjusted resolution selection, the pad label, preflight and
-tests. The two component images do not depict the combined HUD.
+- [Lifting off on a phone](docs/evidence/m4/ascent.png)
+- [The pilot's seat on desktop](docs/evidence/m4/seat.png)
+- [Sunset at the landing site](docs/evidence/m4/sunset.png)
 
 ### Performance and review
 
-With automated captures, median frame callback intervals were 408 ms on
-desktop and 393 ms on phone. The 95th percentiles were 740 and 670 ms.
+The hosted phone flight took 5.5 minutes. The desktop run exceeded its
+original 15 minute limit, then finished in 17 minutes with a 30 minute
+limit. With captures, median callback intervals were 685 ms on desktop
+and 365 ms on phone. The 95th percentiles were 1,211 and 720 ms.
 Drawing buffers were 446×250 and 227×492. Software rendering is slow,
-with soft ground and visible edge aliasing at this scale. Native GPU
-frame time and Safari hardware budgets remain unverified. Review M4 covers
-the entire game and these limits. No milestone approval is claimed here.
-Next, verify the public flight and all release gates, close independent
-review and move on to the galaxy and jump route in M5.
+with soft ground and visible edge aliasing. Native GPU frame time,
+phone memory and Safari performance remain open.
+
+At 19f6b24f the six gates passed, with 1,500 unit tests, one skip and
+327 browser tests. Three Opus 5.5 High reviewers approved their scopes.
+Four requested changes. Some stable landings were refused, and a
+4096-pixel texture limit could cost the player a whole flight.
+The new support test checks an actual loaded diagonal and a nearby
+third pad under sustained weight. Both map sets now have real transfer
+checks. Compact views take the smaller set. New regression cases include
+the reported coast openings and roll input. Updated dependency notices
+record the available evidence and limits in [CREDITS.md](CREDITS.md).
+
+The second candidate also brings relief into ordinary flight around solid
+worlds, with the same terrain in the arc forecast and collision checks.
+Try **New flight → The Great Unknown**, seed 1, to see the ocean planet.
+On entry to the region near a world the renderer replaces the globe with
+worker tiles. Rocky, ice, ocean, desert, volcanic and lava materials share
+the path. The terrain team rendered six examples including a lava fixture.
+A generation test covers a real synthetic lava moon. We have no flight
+capture of that particular moon yet. Distant shores can look angular.
+Moving cloud patterns on Earth drift without a weather evolution model.
+Earth Return remains the guided landing and takeoff route.
+
+Next, check the integrated release, obtain fresh milestone reviews and
+advance to the galaxy and jump route in M5.

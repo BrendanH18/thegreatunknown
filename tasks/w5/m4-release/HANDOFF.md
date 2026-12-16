@@ -49,3 +49,54 @@ from RGB 1/0/0 to 37/21/14 and warm portrait from 9/2/0 to 55/42/26. Two sky
 bands were unchanged. See artifacts/w5/m4-shadow-6c53f06b/centre.png and
 warm.png. The foreground now shows muted brown and olive texture. The site
 remains flat with a dark distant strip and a slight step in the silhouette.
+
+## R1 · Ordinary flight terrain
+
+From 19f6b24f, production source 258fe2f80ce0c3650ba1e67db4e28509fcbc55fd,
+tests 54c9df7971a62fef02d2947c40b15624d94a5315. W1 creates one
+`createFlightTerrain(seed, random.fork('terrain'))` per session. Release
+the previous view before attaching `pass(body)` and dispose the owner on exit.
+Two lazy worker lanes share one queue across visits. W4 uses
+`flightGround(seed)` and `flightReliefBound(body)` in metres. For the six
+supported solids the absolute bound is `16000 * min(1, radius / 2000000)`.
+Earth and unsupported bodies have no pass and zero procedural height.
+
+The old 17,031,648-byte reservation prevented compact admission. Flight now
+stops at 144 splits, up to 438 leaves per cover. Two covers reserve 12,817,632
+geometry bytes. With W1's 2,956,340-byte scene, 4,148,972 bytes remain in
+the 19,922,944-byte ticket. Detail adds 349,524 texture bytes. CPU tile
+reservations include shared headers. Upload limits and the default 192-split
+selector outside this view are unchanged. Extreme views may stay coarser.
+
+On bx_6j8bdc23 in ~/tgu with frozen dependencies, `bash ~/captures/m4-terrain/check.sh cap`
+passed changed-file Prettier and ESLint, browser, worker and Node TypeScript,
+and `sfw pnpm exec vitest run tests/m4-worlds src/planet/ground src/render/surfacePass.test.ts`
+(66 tests). See ~/captures/m4-terrain/cap.log for commands. Checks include
+worker versus flight heights for all kinds, compact selection under pressure,
+interrupted shared and transferable writers, mixed LOD edges and teardown.
+
+Chromium SwiftShader captures use the game renderer, chase camera, ephemeris,
+normal body profiles and worker tiles. In ~/captures/m4-terrain, draw.sh ran
+`bounded gl unknown mars io europa mercury fixture` and `compact gpu unknown`
+from ~/tgu. The bounded and compact directories include the scratch drivers.
+All seven views reached current terrain with 13–19 drawn patches, zero
+missed draws or failed tiles. Renderer bytes and resident tiles returned to
+zero after each view. Both queues closed with zero outstanding bytes.
+
+See artifacts/w5/m4-terrain-258fe2f8 on the Pi. GL at 816×460 supplied
+`unknown.png` (seed 1, Unknown insertion at 400 km above ocean world
+`gen/1/10,-1,1/0/start/p0`), `mars.png` (desert), `io.png` (volcanic),
+`europa.png` (ice), `mercury.png` (rocky) and `lava-fixture.png` (Mercury
+with kind explicitly changed to lava). The latter five use sunlit circular
+starts. WebGPU at 390×844 supplied `unknown-phone.png` at the same Unknown
+insertion. See gl.log and gpu.log. This verifies materials and rendering.
+The later lava generator, HUD, integrated ticket and player navigation
+belong to the combined build. Near terrain retains the existing approximate
+sky fill on ocean and desert. Earth's optical path is separate.
+
+The ship reads clearly against the blue ocean in both views. Distant
+shorelines look angular, especially at left on desktop. Mercury and Europa
+show repeated fine texture. The lava fixture has bright red patches and a
+short dark band near the lower right limb. Check this in motion on the
+generated moon before attributing it to terrain coverage. No star catalogue
+or HUD was supplied to these renderer captures.

@@ -56,7 +56,10 @@ it.each(kinds)('hits the rotating %s tile at the accepted epoch', (kind) => {
       const seconds = impact(body, ship, rails)
       expect(seconds).toBeGreaterThan(0.9)
       expect(seconds).toBeLessThan(1.1)
-      const fixed = ship.position.clone().normalize().applyQuaternion(rotation(body, epoch + seconds).invert())
+      const fixed = ship.position
+        .clone()
+        .normalize()
+        .applyQuaternion(rotation(body, epoch + seconds).invert())
       expect(ship.position.length() - moon.radius).toBeCloseTo(height(kind, fixed), 4)
     }
   }
@@ -74,7 +77,9 @@ it('finds a lunar ridge between clear endpoints in live and both forecast paths'
   const q = rotation(moon, epoch)
   const ship = {
     position: ray(angle).applyQuaternion(q).multiplyScalar(radius),
-    velocity: ray(angle + Math.PI / 2).applyQuaternion(q).multiplyScalar(speed),
+    velocity: ray(angle + Math.PI / 2)
+      .applyQuaternion(q)
+      .multiplyScalar(speed),
   }
   const { dynamics, beginPrediction } = createForecast(sol, flightSurface(seed))
   const path = dynamics.predict(ship, moon.id, epoch, null, [])
@@ -87,7 +92,7 @@ it('finds a lunar ridge between clear endpoints in live and both forecast paths'
   expect(t).toBeGreaterThan(0)
   expect(t).toBeLessThan(dt / 2)
   expect(path.points.at(-1)!.time).toEqual(epoch + t)
-  expect(height('rocky', ray(angle + span * t / dt))).toBeCloseTo(400, 4)
+  expect(height('rocky', ray(angle + (span * t) / dt))).toBeCloseTo(400, 4)
   dynamics.dispose()
 })
 
@@ -110,7 +115,10 @@ it('avoids noise for Earth, the lunar transfer and high warp above terrain', () 
     position: { x: radius, y: 0, z: 0 },
     velocity: { x: 0, y: Math.sqrt(moon.mu / radius), z: 0 },
   }
-  for (const [start, id] of [[departure, 'earth'], [orbit, moon.id]] as const) {
+  for (const [start, id] of [
+    [departure, 'earth'],
+    [orbit, moon.id],
+  ] as const) {
     const ship = structuredClone(start)
     const control = structuredClone(start)
     const out = result()

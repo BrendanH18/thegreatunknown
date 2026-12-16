@@ -173,3 +173,12 @@ that separate from the actual game checks and fix it before release.
 - Give priority to the complete release journey and visible defects at
   ordinary screen sizes. Keep measurements of software graphics separate
   from native device results.
+- Trust the measured support window, even if a final solver substep
+  leaves weight on a diagonal pair. Require a third foot close to the
+  ground, keep all motion and impact checks and require a pilot command.
+- Choose the compact map set before Transfer when the texture limit or
+  viewport calls for it. Keep the same budget for ordinary terrain and
+  limit the flight quadtree to 144 splits so both covers fit a phone.
+- Generated moons can carry a lava surface inferred from high tidal
+  forcing. This is a terrain classification. It does not add power to
+  the host star or change the calculated equilibrium temperature.

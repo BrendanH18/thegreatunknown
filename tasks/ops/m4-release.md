@@ -30,6 +30,8 @@ pnpm run build
 pnpm run test:e2e
 pnpm run typecheck
 node tests/host-https.ts --local
+node tools/notices/verify.ts
+OUT="$HOME/m4-map-checks" node tests/m4-return/maps.mjs
 node tools/check-host.ts https://box-node-ddfc86e7aee22940-4173.on.boat.dev/
 M4_PREVIEW=https://box-node-ddfc86e7aee22940-4173.on.boat.dev/ sfw pnpm exec playwright test -c tests/m4-flight/playwright.config.ts
 ```
