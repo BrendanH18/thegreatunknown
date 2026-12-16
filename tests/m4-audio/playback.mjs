@@ -3,6 +3,7 @@
 /* global window, document, AudioContext, AudioNode, AbortController, localStorage */
 import assert from 'node:assert/strict'
 import { log } from 'node:console'
+import { URL } from 'node:url'
 import { chromium } from '@playwright/test'
 import { build } from 'vite'
 
@@ -17,7 +18,11 @@ const result = await build({
 const chunks = (Array.isArray(result) ? result[0] : result).output
 const browser = await chromium.launch({ headless: false })
 try {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+  })
+  const page = await context.newPage()
   page.setDefaultTimeout(10000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -33,7 +38,7 @@ try {
     return route.fulfill({ contentType: 'application/javascript', body: chunk.code })
   })
   await page.goto('https://audio.test/')
-  await page.evaluate(async (entry) => {
+  async function mount(entry) {
     const { returnAudio } = await import('/' + entry)
     localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify({ volume: 0.4 }))
     window.devices = []
@@ -63,10 +68,8 @@ try {
     }
     window.owner = new AbortController()
     window.audio = returnAudio(document.querySelector('.ri-audio'), window.owner.signal)
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) window.hiddenOnce = true
-    })
-  }, chunks.find((c) => c.isEntry).fileName)
+  }
+  await page.evaluate(mount, chunks.find((c) => c.isEntry).fileName)
   const states = () => page.evaluate(() => window.devices.map((ctx) => ctx.state))
   const button = (name) => page.getByRole('button', { name, exact: true })
   const open = () => button('Sound').tap()
@@ -150,9 +153,17 @@ try {
   await button('Enable sound').press('Enter')
   await button('Mute').waitFor()
   await show(7, 498, { throttle: 1 })
-  const other = await page.context().newPage()
+  // Playwright emulates focus and may report both tabs visible. Require
+  // actual loss of focus and closure without injecting a visibility event.
+  const protocol = await context.newCDPSession(page)
+  await protocol.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+  const other = await context.newPage()
   await other.bringToFront()
-  await page.waitForFunction(() => window.hiddenOnce && window.devices.at(-1).state === 'closed')
+  await page.waitForFunction(
+    () => !document.hasFocus() && window.devices.at(-1).state === 'closed',
+    null,
+    { polling: 100 },
+  )
   await other.close()
   await page.bringToFront()
   await show(8, 497, { throttle: 1 })
@@ -163,7 +174,7 @@ try {
   assert.equal(await page.getByRole('button').count(), 0)
   assert.deepEqual(await states(), Array(5).fill('closed'))
   assert.deepEqual(errors, [])
-  log(browser.version(), 'cancel, mute, zero, hide and end', await states())
+  log(browser.version(), 'cancel, mute, zero, tab blur and end', await states())
 } finally {
   await browser.close()
 }

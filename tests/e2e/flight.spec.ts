@@ -17,7 +17,9 @@ test('real orbit, controlled burn, chart selection and recovery', async ({ page 
   await expect(page.locator('.alt')).toHaveText('400.0')
   await expect(page.locator('.speed')).toHaveText('7.673')
   expect(requests.filter((url) => url.includes('/worlds/earth/'))).toHaveLength(3)
-  expect(requests.some((url) => /diagnostics-|\/catalogue\//.test(url))).toBe(false)
+  expect(requests.some((url) => url.includes('diagnostics-'))).toBe(false)
+  const catalogue = requests.filter((url) => url.includes('/catalogue/'))
+  expect(catalogue).toEqual([new URL('/catalogue/hyg-4.4.bin', page.url()).href])
   await page.keyboard.down('Space')
   await expect(page.locator('.thrust')).toHaveText('100%', { timeout: 10000 })
   await expect(page.locator('.fuel')).not.toHaveText(/18000/)
@@ -78,7 +80,7 @@ test('missing map leaves a readable retry and no live flight', async ({ page }) 
   await expect(page.locator('.tgu')).toHaveCount(0)
 })
 
-test('a late texture cannot revive a discarded document', async ({ page }) => {
+test('a late standby texture cannot revive a discarded document', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 580 })
   let unblock!: () => void
   const gate = new Promise<void>((resolve) => {
@@ -89,8 +91,9 @@ test('a late texture cannot revive a discarded document', async ({ page }) => {
     await route.continue()
   })
   const requested = page.waitForRequest('**/worlds/earth/cloud.webp')
-  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await page.goto('/?selftest', { waitUntil: 'domcontentloaded' })
   await requested
+  expect(page.workers()).toEqual([])
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
   const loaded = page.waitForResponse('**/worlds/earth/cloud.webp')
   unblock()
@@ -101,6 +104,47 @@ test('a late texture cannot revive a discarded document', async ({ page }) => {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   )
+  await expect(page.locator('body')).not.toHaveAttribute('data-flight', /.+/)
+  await expect(page.locator('.tgu')).toHaveCount(0)
+  await expect(page.locator('#retry')).toBeHidden()
+})
+
+test('discard retires the live image worker even with a held layer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 580 })
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const cloud = '**/worlds/earth/cloud.webp'
+  await page.route(cloud, async (route) => {
+    await gate
+    await route.continue()
+  })
+  try {
+    const requested = page.waitForRequest(cloud)
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await requested
+    expect(page.workers().length).toBeGreaterThan(0)
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+    await expect.poll(() => page.workers().length).toBe(0)
+  } finally {
+    release()
+  }
+  const retired = await page.evaluate(async () => {
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    )
+    const [mark] = performance.getEntriesByName('scene-retired') as PerformanceMark[]
+    return { ...mark?.detail, reveals: performance.getEntriesByName('flight-ready').length }
+  })
+  expect(retired).toEqual({
+    resourceBytes: 0,
+    mapLayers: 0,
+    mapReservedBytes: 0,
+    mapResidentBytes: 0,
+    skyCpuBytes: 0,
+    reveals: 0,
+  })
   await expect(page.locator('body')).not.toHaveAttribute('data-flight', /.+/)
   await expect(page.locator('.tgu')).toHaveCount(0)
   await expect(page.locator('#retry')).toBeHidden()

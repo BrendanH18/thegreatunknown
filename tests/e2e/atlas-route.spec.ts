@@ -45,7 +45,8 @@ test('real atlas loads once, honours pause and distinguishes travel restrictions
   })
   await page.setViewportSize({ width: 920, height: 560 })
   await launch(page)
-  expect(requests).toBe(0)
+  // The flight sky and atlas each load once and own their own catalogue.
+  expect(requests).toBe(1)
   await page.keyboard.press('Escape')
   await expect(page.locator('.factor')).toHaveText('Paused')
   const fuel = await page.locator('.fuel').textContent()
@@ -55,7 +56,8 @@ test('real atlas loads once, honours pause and distinguishes travel restrictions
   const cost = await page.evaluate((start) => {
     const asset = performance
       .getEntriesByType('resource')
-      .find((row) => row.name.includes('/catalogue/')) as PerformanceResourceTiming
+      .filter((row) => row.name.includes('/catalogue/'))
+      .at(-1) as PerformanceResourceTiming
     return { readyMs: performance.now() - start, decoded: asset.decodedBodySize }
   }, opened)
   console.log(info.project.name, 'atlas', cost)
@@ -102,7 +104,7 @@ test('real atlas loads once, honours pause and distinguishes travel restrictions
   await page.keyboard.press('v')
   await expect(page.locator('.cycleView span')).toHaveText('cockpit')
   await expect(page.locator('.factor')).toHaveText('Paused')
-  expect(requests).toBe(1)
+  expect(requests).toBe(2)
   expect(failures).toEqual([])
 })
 
@@ -115,13 +117,13 @@ test('closing or hiding while loading rejects late arrivals and allows retry', a
   const barrier = new Promise<void>((resolve) => {
     release = resolve
   })
+  await launch(page)
   await page.route(binary, async (route) => {
     const attempt = ++count
     if (attempt < 3) await barrier
     if (attempt === 3) await route.fulfill({ status: 503 })
     else await route.continue()
   })
-  await launch(page)
   await page.keyboard.press('g')
   await expect.poll(() => count).toBe(1)
   await page.keyboard.press('Escape')
