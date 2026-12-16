@@ -1,3 +1,4 @@
+import { returnPixels } from '../return-view/pace'
 import { earthLoanCost } from '../../../src/render/uploads/earthLoansBudget'
 import { reservation } from '../../../src/planet/ground/mesh'
 import { maskBytes } from '../../../src/planet/ground/earth'
@@ -23,7 +24,7 @@ export function budget(w: number, h: number) {
     w < 1 ||
     h < 1 ||
     Math.max(w, h) > 1440 ||
-    w * h > 480000
+    w * h > returnPixels.ultra
   )
     throw RangeError('Invalid return drawing size')
   const cost = earthLoanCost(8192)

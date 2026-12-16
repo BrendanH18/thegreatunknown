@@ -30,7 +30,7 @@ export function pair(source, session) {
   return session
 }
 
-export function enter(session, bits, backend) {
+export function enter(session, bits, backend, quality, scale) {
   const { source, bind } = matched.get(session) ?? {}
   matched.delete(session)
   if (
@@ -56,7 +56,7 @@ export function enter(session, bits, backend) {
   cancel.type = 'button'
   cancel.textContent = 'Cancel entry'
   status.append(' ', cancel)
-  const ticket = { bind, session, bits, source, first, backend, prep }
+  const ticket = { bind, session, bits, source, first, backend, prep, quality, scale }
   opening = ticket
   const timer = setTimeout(() => retire('Return view timed out'), 25000)
   prep.signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
@@ -127,6 +127,8 @@ export function receive(shell, sheet) {
     return session.guide
   }
   return {
+    quality: ticket.quality,
+    scale: ticket.scale,
     loadCoast: session.loadCoast,
     readStars: session.readStars,
     loadMaps: session.loadMaps,

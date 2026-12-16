@@ -20,13 +20,14 @@ export function mountReturn() {
   const panel = instruments(root)
   const deck = root.querySelector('.ri-console')
   const backend = accepted.backend
-  const size = resolution(host.clientWidth, host.clientHeight, backend === 'gl')
+  const size = resolution(host.clientWidth, host.clientHeight, accepted.quality, accepted.scale)
   let clock = pace(true)
   const owner = new AbortController()
   const { signal } = owner
   const now = () => performance.now()
   const report = {
     backend,
+    quality: accepted.quality,
     fast: true,
     size,
     frames: 0,

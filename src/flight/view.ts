@@ -311,6 +311,7 @@ export async function openView(
             (!ticket || ticket.writable()) &&
             !gpu.stats().temporaryPreview &&
             earthStatus() === 'ready',
+          seconds,
         )
     }
     observer.observe(canvas)

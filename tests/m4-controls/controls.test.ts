@@ -22,19 +22,26 @@ describe('Earth return controls', () => {
     expect(() => clock.grant(Infinity)).toThrow(RangeError)
   })
 
-  it('fits both framebuffer budgets without distorting the camera', () => {
+  it('fits the framebuffer budgets without distorting the camera', () => {
     for (const [w, h] of [
       [390, 844],
       [1280, 720],
       [4096, 2160],
     ] as const) {
-      for (const reduced of [true, false]) {
-        const { width, height } = resolution(w, h, reduced)
-        expect(width * height).toBeLessThanOrEqual(reduced ? 112000 : 480000)
+      for (const quality of ['slow', 'low', 'medium', 'high'] as const) {
+        const { width, height } = resolution(w, h, quality)
+        expect(width * height).toBeLessThanOrEqual(quality === 'slow' ? 112000 : 921600)
         expect(Math.max(width, height)).toBeLessThanOrEqual(1440)
         expect(Math.abs(width / w - height / h)).toBeLessThan(1 / Math.min(w, h))
       }
     }
+  })
+
+  it('preserves desktop and phone detail without ignoring a lower player scale', () => {
+    expect(resolution(1280, 720, 'high')).toEqual({ width: 1280, height: 720 })
+    expect(resolution(390, 844, 'low')).toEqual({ width: 390, height: 844 })
+    expect(resolution(1280, 720, 'high', 0.5)).toEqual({ width: 640, height: 360 })
+    expect(() => resolution(0, 720, 'medium')).toThrow()
   })
 
   it('offers sunset only on confirmed ground support', () => {

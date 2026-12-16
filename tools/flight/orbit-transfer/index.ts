@@ -26,7 +26,7 @@ type Offer = {
   ticket?: Ticket
   bytes?: Uint8Array
 }
-type Source = { live: Live; signal: AbortSignal; loaded: boolean }
+type Source = { live: Live; signal: AbortSignal; loaded: boolean; slow: number }
 const { connect } = receiver as typeof receiver & { connect?: (live: Live) => Root }
 const sources = new WeakMap<HTMLCanvasElement, Source>()
 let controller: ReturnType<typeof install> | undefined
@@ -47,7 +47,7 @@ export function supply(
   loaded: boolean,
 ) {
   if (sources.has(canvas) || signal.aborted) throw Error('Invalid source')
-  const source = { live, signal, loaded }
+  const source = { live, signal, loaded, slow: 0 }
   watch(live, signal)
   sources.set(canvas, source)
   signal.addEventListener(
@@ -87,8 +87,19 @@ export function refresh(canvas: HTMLCanvasElement, frame: Session) {
   return !!controller && canvas.id === 'space' && controller.fresh(frame)
 }
 
-export function submitted(canvas: HTMLCanvasElement, frame: Session, current: () => boolean) {
+export function submitted(
+  canvas: HTMLCanvasElement,
+  frame: Session,
+  current: () => boolean,
+  seconds: number,
+) {
   if (!controller || canvas.id !== 'space') return
+  const source = sources.get(canvas)
+  // A backend name says nothing about its speed. Use actual moving frames,
+  // ignoring menus, a single long gap and frames frozen during preparation.
+  if (source && frame.panel === 'flight' && !frame.flight.paused && seconds > 0) {
+    source.slow = Math.max(0, Math.min(6, source.slow + (seconds > 0.1 ? 1 : -1)))
+  }
   let stamp: Stamp | undefined
   if (frame.flight.paused) {
     const unlisten = listen((take) => {
@@ -100,7 +111,7 @@ export function submitted(canvas: HTMLCanvasElement, frame: Session, current: ()
       unlisten()
     }
   }
-  controller.update(stamp, sources.get(canvas), frame)
+  controller.update(stamp, source, frame)
 }
 
 export function mount(stop: () => void, signal: AbortSignal) {
@@ -359,7 +370,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         failed(error)
     }
   }
-  function cross(offer: Offer) {
+  function cross(offer: Offer, settings: Session['settings']) {
     if (!offer.ticket || offer.controller.signal.aborted || offer.owner.signal.aborted)
       return clear()
     const root = offer.root
@@ -387,6 +398,8 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         !(['webgl2', 'webgpu'] as readonly (typeof view)[]).includes(view)
       )
         throw Error('Retired source')
+      const quality = offer.owner.slow >= 3 ? 'slow' : settings.preset
+      const scale = settings.scale
       stop()
       stop = undefined
       if (
@@ -409,7 +422,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       )
         throw Error('Unexpected opening')
       const acquired = session
-      enter(acquired, offer.bytes, view === 'webgl2' ? 'gl' : 'gpu')
+      enter(acquired, offer.bytes, view === 'webgl2' ? 'gl' : 'gpu', quality, scale)
       session = undefined
       close()
     } catch (error) {
@@ -520,7 +533,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     const offer = pending
     if (offer && (!same(stamp, offer.original) || owner !== offer.owner)) return clear()
     if (!offer?.ticket) return
-    if (action === 'claim' && stage === 'prepared') cross(offer)
+    if (action === 'claim' && stage === 'prepared') cross(offer, frame.settings)
     else
       show(
         'prepared',
