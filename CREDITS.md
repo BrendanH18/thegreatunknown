@@ -29,6 +29,48 @@ can be misclassified. Relief is synthetic.
 Earth imagery is historical. The night atlas represents artificial lighting
 rather than real-time conditions. No NASA endorsement is implied.
 
+## Generated materials and optics
+
+The following assets are original works for The Great Unknown, copyright
+2026 Brendan Hallas, distributed under the [project MIT license](LICENSE).
+They were generated from the formulas in [tools/bake](tools/bake) without
+external textures or captured imagery. The Earth photographs credited
+above remain separate layers with their own terms.
+
+On 16 December 2026 one supervised RunPod RTX 4090 job (G008) ran
+each program with `nvcc -O3 -std=c++17 bake.cu -o bake` and
+`./bake output.bin`. The six program and verification files at
+`7086fd592fbd8da09adb810b16ce03bd6c6b2404` formed an uncompressed
+30,720-byte source archive. SHA-256
+`edaa7292cdd4dd506e59bef5d6aebad429d8fe4196c1bc9e54c8c447e33f8f53`.
+Each file passed its independent verifier and matched the corresponding
+Boat CPU reference byte for byte. Reproduction commands are in the
+[bake notes](tools/bake/README.md).
+
+- [craft.bin](public/craft.bin), 524,320 bytes, from
+  [skiff07-v1](tools/bake/craft/bake.cu). Four original finishes combine
+  panel slopes, horizon occlusion, tint, roughness, metallic fraction
+  and local relief. Cockpit and exterior use different physical scales.
+  SHA-256 `8dffaf7aa1e1450c0b5848882d203a4beaf8d62e627e27b359f8b5a01b863bbf`.
+- [earth-detail.bin](public/earth-detail.bin), 426,008 bytes, from
+  [tgu-earth-transport-v1](tools/bake/earth/bake.cu). Direct and diffuse
+  sunlight use an Earth density profile with molecular and aerosol
+  scattering and ozone absorption. Four synthetic cloud layers integrate
+  depth along sheared noise columns. The clouds depict synthetic weather.
+  SHA-256 `7f44a5a06992d66742b0afec9a8112dbfefa039fe250c2232530e912a5b74de7`.
+- [lens.bin](public/lens.bin), 1,048,576 bytes, from
+  [the accretion disc calculation](tools/bake/lens/bake.cu). Blackbody
+  radiance is integrated through three idealised spectral bands as a
+  function of disc radius and observed frequency shift. The display
+  temperature and turbulence are illustrative.
+  SHA-256 `4bc093405fc8890534472aeda126db0f90f9d1632c71de1b5e2c09776109434e`.
+
+The separate `v1.r32f` ray table is also original. Vite runs the
+[Schwarzschild integrator](src/universe/deflection.ts) on the build host
+and checks all 2,113,536 bytes before distribution. The table stores
+capture and escape geometry on either side of the critical curve.
+SHA-256 `2f1cf0d4d407360a6c8bd87a7e74a248ef3864650ee25777967d37cc93abe0d6`.
+
 ## Software
 
 - [Three.js 0.187.0](https://github.com/mrdoob/three.js), [MIT](public/licenses/three.txt).

@@ -5,6 +5,7 @@ import { positive } from '../../core/runtime/resource'
 import { limits } from '../../core/runtime/residency'
 import { coastLease } from '../../planet/coast'
 import { validEarthMaps } from '../../planet/earthMaps'
+import type { EarthBake } from '../../planet/earthBake'
 import { maskBytes } from '../../planet/ground/earth'
 import { createSkyQueue } from '../../planet/scattering/queue'
 import { width as directWidth, rows as directRows } from '../../planet/scattering/tables'
@@ -96,7 +97,12 @@ export function createEarthLoans(renderer: WebGPURenderer, options: Options) {
       throw Error('Invalid Earth device')
   }
 
-  function stage(body: Body, width: Width, cost: ReturnType<typeof earthLoanCost>) {
+  function stage(
+    body: Body,
+    width: Width,
+    cost: ReturnType<typeof earthLoanCost>,
+    detail?: EarthBake,
+  ) {
     const id = ++generation
     const life = new AbortController()
     const { signal } = life
@@ -166,7 +172,7 @@ export function createEarthLoans(renderer: WebGPURenderer, options: Options) {
 
     const extra = Promise.all([
       mask.ready,
-      queue.replace(body, undefined, async () => {}, signal),
+      queue.replace(body, undefined, async () => {}, signal, detail),
     ]).then(([, sky]) => {
       check()
       const coast = mask.maps()!
@@ -271,7 +277,7 @@ export function createEarthLoans(renderer: WebGPURenderer, options: Options) {
     }
   }
 
-  function prepare(body: Body, width: Width) {
+  function prepare(body: Body, width: Width, detail?: EarthBake) {
     checkDevice()
     checkEarth(body)
     if (closing || hidden || pending || draining.size) throw Error('Earth loans unavailable')
@@ -289,7 +295,7 @@ export function createEarthLoans(renderer: WebGPURenderer, options: Options) {
     }
     peakCpu = Math.max(peakCpu, cost.cpuBytes)
     peakTextures = Math.max(peakTextures, cost.textureBytes)
-    pending = stage(body, width, cost)
+    pending = stage(body, width, cost, detail)
     return pending.loan
   }
 

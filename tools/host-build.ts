@@ -7,6 +7,9 @@ const text = 'text/plain; charset=utf-8'
 const binary = 'application/octet-stream'
 export const publicFiles = new Map([
   ['/approach.bin', binary],
+  ['/craft.bin', binary],
+  ['/earth-detail.bin', binary],
+  ['/lens.bin', binary],
   ['/horizon.svg', 'image/svg+xml'],
   ['/licenses/three.txt', text],
   ['/licenses/rapier.txt', text],
@@ -22,6 +25,7 @@ export const publicFiles = new Map([
 ])
 
 export function mimeType(path: string) {
+  if (path === '/v1.r32f') return binary
   if (path === '/index.html') return 'text/html; charset=utf-8'
   if (/^\/assets\/(?:forecast|contact)-[a-f0-9]{64}\.js$/.test(path))
     return 'text/javascript; charset=utf-8'

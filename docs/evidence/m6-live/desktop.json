@@ -1,0 +1,593 @@
+{
+  "steps": [
+    {
+      "stage": "build",
+      "elapsedMs": 654,
+      "data": {
+        "root": "https://box-node-f08f2fbba55a80b2-4173.on.boat.dev/",
+        "build": "f4e51e6707ff4cd54efaa1cf8fccbed67b16926b",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "touch": false
+      }
+    },
+    {
+      "stage": "opening",
+      "elapsedMs": 10788,
+      "data": {
+        "system": "sun",
+        "preset": "high",
+        "backend": "webgl2",
+        "dpr": 1,
+        "width": 1280,
+        "height": 720,
+        "temporary": false,
+        "kg": 18000,
+        "primary": "Earth"
+      }
+    },
+    {
+      "stage": "sample Earth",
+      "elapsedMs": 40526,
+      "data": {
+        "scanMs": 8447,
+        "id": "earth",
+        "target": "TARGET\nEarth"
+      }
+    },
+    {
+      "stage": "named-earth",
+      "elapsedMs": 54190,
+      "data": {
+        "id": "earth",
+        "name": "Blue Harbour",
+        "rows": {
+          "Model label": "Earth",
+          "Type": "ocean",
+          "Composition": "Iron and nickel core, silicates, water oceans",
+          "Mean radius": "6,371,000 m",
+          "Gravity at radius": "9.8202 m/s²",
+          "Escape at radius": "11,186 m/s",
+          "Atmosphere": "N₂, O₂, Ar",
+          "Base pressure": "101,330 Pa",
+          "Mass estimate": "5.9722e+24 kg",
+          "Temperature estimate": "288 K",
+          "First survey in journal": "21,074,227.867 s",
+          "Survey award": "+4 data",
+          "Orbital dust": "Collected · +2 resources",
+          "First visit": "primary · 21,074,220 s",
+          "Arrivals logged": "0",
+          "First logged landing": "Unknown"
+        }
+      }
+    },
+    {
+      "stage": "save sol",
+      "elapsedMs": 67408,
+      "data": {
+        "header": {
+          "mode": "sol",
+          "revision": 1,
+          "seed": 1,
+          "time": 21074234.683333334
+        },
+        "fuel": 18000,
+        "journal": {
+          "mode": "sol",
+          "seed": 1,
+          "discoveries": [
+            {
+              "bodyId": "earth",
+              "time": 21074227.866666667,
+              "name": "Blue Harbour",
+              "first": true
+            }
+          ],
+          "visited": [
+            "earth"
+          ],
+          "sampled": [
+            "earth"
+          ],
+          "data": 4,
+          "resources": 2,
+          "cooldown": 0,
+          "objective": "Target the Moon",
+          "upgrades": {
+            "engine": 0,
+            "scanner": 0,
+            "shield": 0,
+            "jump": 0
+          }
+        },
+        "events": [
+          {
+            "sequence": 1,
+            "time": 21074220,
+            "kind": "primary",
+            "systemId": "sun",
+            "bodyId": "earth"
+          },
+          {
+            "sequence": 2,
+            "time": 21074227.866666667,
+            "kind": "discovery",
+            "systemId": "sun",
+            "bodyId": "earth"
+          }
+        ]
+      }
+    },
+    {
+      "stage": "engine-paid",
+      "elapsedMs": 80575,
+      "data": {
+        "terms": "Main engine · Level 1\n\n465 s specific impulse\n\nSpend 3 data · 1 resource\nRemaining · 1 data · 1 resource\nDelta-v updates now. From the next tick, the same thrust uses less fuel.\nThe guided Moon course assumes the stock engine. Manual burns still work.\nShort of Jump drive 1 by 1 data. Each body pays once.\n\nCancel\nBuy upgrade",
+        "balance": "1 data · 1 resource",
+        "item": "Main engine"
+      }
+    },
+    {
+      "stage": "save sol",
+      "elapsedMs": 93004,
+      "data": {
+        "header": {
+          "mode": "sol",
+          "revision": 2,
+          "seed": 1,
+          "time": 21074239.916666668
+        },
+        "fuel": 18000,
+        "journal": {
+          "mode": "sol",
+          "seed": 1,
+          "discoveries": [
+            {
+              "bodyId": "earth",
+              "time": 21074227.866666667,
+              "name": "Blue Harbour",
+              "first": true
+            }
+          ],
+          "visited": [
+            "earth"
+          ],
+          "sampled": [
+            "earth"
+          ],
+          "data": 1,
+          "resources": 1,
+          "cooldown": 0,
+          "objective": "Target the Moon",
+          "upgrades": {
+            "engine": 1,
+            "scanner": 0,
+            "shield": 0,
+            "jump": 0
+          }
+        },
+        "events": [
+          {
+            "sequence": 1,
+            "time": 21074220,
+            "kind": "primary",
+            "systemId": "sun",
+            "bodyId": "earth"
+          },
+          {
+            "sequence": 2,
+            "time": 21074227.866666667,
+            "kind": "discovery",
+            "systemId": "sun",
+            "bodyId": "earth"
+          }
+        ]
+      }
+    },
+    {
+      "stage": "unknown",
+      "elapsedMs": 99494,
+      "data": {
+        "system": "gen/1/10,-1,1/0",
+        "preset": "high",
+        "backend": "webgl2",
+        "dpr": 1,
+        "width": 1280,
+        "height": 720,
+        "temporary": false,
+        "kg": 18000,
+        "primary": "World 1"
+      }
+    },
+    {
+      "stage": "sample World 1",
+      "elapsedMs": 124618,
+      "data": {
+        "scanMs": 8314,
+        "id": "gen/1/10,-1,1/0/start/p0",
+        "target": "TARGET\nWorld 1"
+      }
+    },
+    {
+      "stage": "home-ocean",
+      "elapsedMs": 131930,
+      "data": {
+        "id": "gen/1/10,-1,1/0/start/p0",
+        "name": "World 1",
+        "rows": {
+          "Model label": "World 1",
+          "Type": "ocean",
+          "Composition": "Silicate crust and surface water",
+          "Mean radius": "6,090,700 m",
+          "Gravity at radius": "9.1951 m/s²",
+          "Escape at radius": "10,583 m/s",
+          "Atmosphere": "Nitrogen and oxygen",
+          "Base pressure": "100,000 Pa",
+          "Mass estimate": "5.1108e+24 kg",
+          "Temperature estimate": "283.82 K",
+          "First survey in journal": "21,074,228.133 s",
+          "Survey award": "+4 data",
+          "Orbital dust": "Collected · +2 resources",
+          "First visit": "primary · 21,074,220 s",
+          "Arrivals logged": "0",
+          "First logged landing": "Unknown"
+        }
+      }
+    },
+    {
+      "stage": "drive-paid",
+      "elapsedMs": 132308,
+      "data": {
+        "terms": "Jump drive · Level 1\n\n500 kg per jump · 60 s cooldown\n\nSpend 2 data · 1 resource\nRemaining · 2 data · 1 resource\nApplies to the next jump. Any current cooldown continues.\n\nCancel\nBuy upgrade",
+        "balance": "2 data · 1 resource",
+        "item": "Jump drive"
+      }
+    },
+    {
+      "stage": "survey-route",
+      "elapsedMs": 139051,
+      "data": "gen/1/0,10,0/0 · Unvisited\nTGU 0,10,0 0\nFocus\n153 ly from TGU 10,-1,1 0\nLon 214.9° · Lat 35.0°\nModel · M V · Est. 3742 K · 9.73e+29 kg\nCost 500 kg · Aboard 18000 kg\nCooldown 0 s now · 60 s after jump\nEligible for jump\nStar details\nReview jump"
+    },
+    {
+      "stage": "jump-review",
+      "elapsedMs": 139166,
+      "data": "JUMP REQUEST\nJump to TGU 0,10,0 0?\n\ngen/1/0,10,0/0 · 153 ly\nCost 500 kg · Aboard 18000 kg\nCooldown 0 s now · 60 s after jump\n\nCancel\nConfirm jump"
+    },
+    {
+      "stage": "departure",
+      "elapsedMs": 139325,
+      "data": "JUMP REQUEST\nJump to TGU 0,10,0 0?\n\ngen/1/0,10,0/0 · 153 ly\nCost 500 kg · Aboard 18000 kg\nCooldown 0 s now · 60 s after jump\n\nCancel\nConfirm jump"
+    },
+    {
+      "stage": "arrival",
+      "elapsedMs": 146160,
+      "data": {
+        "system": "gen/1/0,10,0/0",
+        "preset": "high",
+        "backend": "webgl2",
+        "dpr": 1,
+        "width": 1280,
+        "height": 720,
+        "temporary": false,
+        "kg": 17500,
+        "primary": "World 1"
+      }
+    },
+    {
+      "stage": "cooling",
+      "elapsedMs": 159839,
+      "data": "Cost 500 kg · Aboard 17500 kg\nCooldown 43 s now · 60 s after jump"
+    },
+    {
+      "stage": "sample World 1",
+      "elapsedMs": 179944,
+      "data": {
+        "scanMs": 7284,
+        "id": "gen/1/0,10,0/0/disk/p0",
+        "target": "TARGET\nWorld 2"
+      }
+    },
+    {
+      "stage": "named-arrival",
+      "elapsedMs": 191763,
+      "data": {
+        "id": "gen/1/0,10,0/0/disk/p0",
+        "name": "Basalt Reach",
+        "rows": {
+          "Model label": "World 1",
+          "Type": "rocky",
+          "Composition": "Iron core and silicate mantle",
+          "Mean radius": "8,501,100 m",
+          "Gravity at radius": "13.85 m/s²",
+          "Escape at radius": "15,345 m/s",
+          "Atmosphere": "None modelled",
+          "Mass estimate": "1.4997e+25 kg",
+          "Temperature estimate": "401.65 K",
+          "First survey in journal": "21,074,245.633 s",
+          "Survey award": "+4 data",
+          "Orbital dust": "Collected · +2 resources",
+          "First visit": "primary · 21,074,235.083 s",
+          "Arrivals logged": "0",
+          "First logged landing": "Unknown"
+        }
+      }
+    },
+    {
+      "stage": "save unknown",
+      "elapsedMs": 201534,
+      "data": {
+        "header": {
+          "mode": "unknown",
+          "revision": 1,
+          "seed": 42,
+          "time": 21074252.583333332
+        },
+        "fuel": 17500,
+        "journal": {
+          "mode": "unknown",
+          "seed": 42,
+          "discoveries": [
+            {
+              "bodyId": "gen/1/10,-1,1/0/start/p0",
+              "time": 21074228.133333333,
+              "name": "World 1",
+              "first": true
+            },
+            {
+              "bodyId": "gen/1/0,10,0/0/disk/p0",
+              "time": 21074245.633333333,
+              "name": "Basalt Reach",
+              "first": true
+            }
+          ],
+          "visited": [
+            "gen/1/10,-1,1/0/start/p0",
+            "gen/1/0,10,0/0",
+            "gen/1/0,10,0/0/disk/p0"
+          ],
+          "sampled": [
+            "gen/1/10,-1,1/0/start/p0",
+            "gen/1/0,10,0/0/disk/p0"
+          ],
+          "data": 6,
+          "resources": 3,
+          "cooldown": 3.3856049999999924,
+          "objective": "Drive cooling · Wait in flight",
+          "upgrades": {
+            "engine": 0,
+            "scanner": 0,
+            "shield": 0,
+            "jump": 1
+          }
+        },
+        "events": [
+          {
+            "sequence": 1,
+            "time": 21074220,
+            "kind": "primary",
+            "systemId": "gen/1/10,-1,1/0",
+            "bodyId": "gen/1/10,-1,1/0/start/p0"
+          },
+          {
+            "sequence": 2,
+            "time": 21074228.133333333,
+            "kind": "discovery",
+            "systemId": "gen/1/10,-1,1/0",
+            "bodyId": "gen/1/10,-1,1/0/start/p0"
+          },
+          {
+            "sequence": 3,
+            "time": 21074235.083333332,
+            "kind": "arrival",
+            "systemId": "gen/1/0,10,0/0",
+            "bodyId": "gen/1/0,10,0/0"
+          },
+          {
+            "sequence": 4,
+            "time": 21074235.083333332,
+            "kind": "primary",
+            "systemId": "gen/1/0,10,0/0",
+            "bodyId": "gen/1/0,10,0/0/disk/p0"
+          },
+          {
+            "sequence": 5,
+            "time": 21074245.633333333,
+            "kind": "discovery",
+            "systemId": "gen/1/0,10,0/0",
+            "bodyId": "gen/1/0,10,0/0/disk/p0"
+          }
+        ]
+      }
+    },
+    {
+      "stage": "restored",
+      "elapsedMs": 239486,
+      "data": {
+        "system": "gen/1/0,10,0/0",
+        "preset": "high",
+        "backend": "webgl2",
+        "dpr": 1,
+        "width": 1280,
+        "height": 720,
+        "temporary": false,
+        "kg": 17500,
+        "primary": "Basalt Reach"
+      }
+    },
+    {
+      "stage": "save unknown",
+      "elapsedMs": 256004,
+      "data": {
+        "header": {
+          "mode": "unknown",
+          "revision": 2,
+          "seed": 42,
+          "time": 21074258.183333334
+        },
+        "fuel": 17500,
+        "journal": {
+          "mode": "unknown",
+          "seed": 42,
+          "discoveries": [
+            {
+              "bodyId": "gen/1/10,-1,1/0/start/p0",
+              "time": 21074228.133333333,
+              "name": "World 1",
+              "first": true
+            },
+            {
+              "bodyId": "gen/1/0,10,0/0/disk/p0",
+              "time": 21074245.633333333,
+              "name": "Basalt Reach",
+              "first": true
+            }
+          ],
+          "visited": [
+            "gen/1/10,-1,1/0/start/p0",
+            "gen/1/0,10,0/0",
+            "gen/1/0,10,0/0/disk/p0"
+          ],
+          "sampled": [
+            "gen/1/10,-1,1/0/start/p0",
+            "gen/1/0,10,0/0/disk/p0"
+          ],
+          "data": 6,
+          "resources": 3,
+          "cooldown": 0,
+          "objective": "Chart another world",
+          "upgrades": {
+            "engine": 0,
+            "scanner": 0,
+            "shield": 0,
+            "jump": 1
+          }
+        },
+        "events": [
+          {
+            "sequence": 1,
+            "time": 21074220,
+            "kind": "primary",
+            "systemId": "gen/1/10,-1,1/0",
+            "bodyId": "gen/1/10,-1,1/0/start/p0"
+          },
+          {
+            "sequence": 2,
+            "time": 21074228.133333333,
+            "kind": "discovery",
+            "systemId": "gen/1/10,-1,1/0",
+            "bodyId": "gen/1/10,-1,1/0/start/p0"
+          },
+          {
+            "sequence": 3,
+            "time": 21074235.083333332,
+            "kind": "arrival",
+            "systemId": "gen/1/0,10,0/0",
+            "bodyId": "gen/1/0,10,0/0"
+          },
+          {
+            "sequence": 4,
+            "time": 21074235.083333332,
+            "kind": "primary",
+            "systemId": "gen/1/0,10,0/0",
+            "bodyId": "gen/1/0,10,0/0/disk/p0"
+          },
+          {
+            "sequence": 5,
+            "time": 21074245.633333333,
+            "kind": "discovery",
+            "systemId": "gen/1/0,10,0/0",
+            "bodyId": "gen/1/0,10,0/0/disk/p0"
+          }
+        ]
+      }
+    },
+    {
+      "stage": "recharged",
+      "elapsedMs": 273456,
+      "data": "Cost 500 kg · Aboard 17500 kg\nCooldown 0 s now · 60 s after jump"
+    },
+    {
+      "stage": "sandbox",
+      "elapsedMs": 291042,
+      "data": {
+        "system": "sun",
+        "preset": "high",
+        "backend": "webgl2",
+        "dpr": 1,
+        "width": 1280,
+        "height": 720,
+        "temporary": true,
+        "kg": 18000,
+        "primary": "Earth"
+      }
+    },
+    {
+      "stage": "all-upgrades",
+      "elapsedMs": 308338,
+      "data": "Surveys earn data. Collect orbital dust within 500 km after a scan for 2 resources.\n\nMain engine\nLevel 3 / 3\n\n495 s specific impulse\n\nMaximum level\nScanner\nLevel 3 / 3\n\n4000 km range · 1 s per scan\n\nMaximum level\nHeat shield\nLevel 3 / 3\n\n50 MJ/kg ablation in the thermal model · no refill\n\nMaximum level\nJump drive\nLevel 3 / 3\n\n166.67 kg per jump · 20 s cooldown\n\nMaximum level"
+    },
+    {
+      "stage": "departure",
+      "elapsedMs": 329032,
+      "data": "JUMP REQUEST\nJump to TGU 10,0,0 0?\n\ngen/1/10,0,0/0 · 106 ly\nCost ≈166.67 kg · Aboard 18000 kg\nCooldown 0 s now · 20 s after jump\n\nCancel\nConfirm jump"
+    },
+    {
+      "stage": "sandbox-arrival",
+      "elapsedMs": 338467,
+      "data": {
+        "system": "gen/1/10,0,0/0",
+        "preset": "high",
+        "backend": "webgl2",
+        "dpr": 1,
+        "width": 1280,
+        "height": 720,
+        "temporary": false,
+        "kg": 17833,
+        "primary": "World 1"
+      }
+    },
+    {
+      "stage": "service-review",
+      "elapsedMs": 366036,
+      "data": "Refuel?\n\nSandbox · Seed 0\n\nFill the tank to 18,000 kg.\n\nFree service. Your orbit and saved flights stay unchanged.\n\nCancel\nConfirm service"
+    },
+    {
+      "stage": "refuelled",
+      "elapsedMs": 374345,
+      "data": {
+        "system": "gen/1/10,0,0/0",
+        "preset": "high",
+        "backend": "webgl2",
+        "dpr": 1,
+        "width": 1280,
+        "height": 720,
+        "temporary": false,
+        "kg": 18000,
+        "primary": "World 1"
+      }
+    },
+    {
+      "stage": "restored-sol",
+      "elapsedMs": 391373,
+      "data": {
+        "system": "sun",
+        "preset": "high",
+        "backend": "webgl2",
+        "dpr": 1,
+        "width": 1280,
+        "height": 720,
+        "temporary": true,
+        "kg": 18000,
+        "primary": "Blue Harbour"
+      }
+    },
+    {
+      "stage": "complete",
+      "elapsedMs": 406821,
+      "data": "18000 kg"
+    }
+  ],
+  "errors": []
+}

@@ -1,4 +1,5 @@
 import type { Node, Texture } from 'three/webgpu'
+import { cloudLayer } from './earthBake'
 import {
   If,
   Loop,
@@ -32,6 +33,7 @@ export function cloudVolume(
   clouds: F,
   weather: (n: V) => F,
   advect: (n: V) => V,
+  strata?: Texture,
 ) {
   function coverage(p: V, local: F, wide: F) {
     // A019 south-first map. Explicit level on divergent rays. Longitude
@@ -46,7 +48,8 @@ export function cloudVolume(
     const pole = texture(map, vec2(0.5, n.z.greaterThan(0).select(1, 0))).level(float(0)).r
     const value = mix(pole, pixel, smoothstep(0, Math.sin(Math.PI / map.width), r))
     const macro = smoothstep(0.095, 1.12, mix(value, 0.43, smoothstep(0.997, 0.99998, n.z)))
-    return mix(local.pow2(), macro.pow2(), wide).mul(extinction).mul(clouds)
+    const water = mix(local.pow2(), macro.pow2(), wide).mul(extinction).mul(clouds)
+    return strata ? water.mul(cloudLayer(strata, n, p.length().sub(R))) : water
   }
   function profile(p: V) {
     const h = p.length().sub(R)

@@ -8,7 +8,12 @@ export function focusFlight() {
   else if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
 }
 
-export function menus(hud: HTMLElement, dispatch: Dispatch, photo?: () => void) {
+export function menus(
+  hud: HTMLElement,
+  dispatch: Dispatch,
+  photo?: () => void,
+  observatory?: () => void,
+) {
   const targets = new Map<string, string>()
   const shortcuts = { orbit: '', system: '', galaxy: '' }
   const dialog = document.createElement('dialog')
@@ -87,6 +92,7 @@ export function menus(hud: HTMLElement, dispatch: Dispatch, photo?: () => void) 
       add('Flight journal', () => dispatch({ type: 'panel', panel: 'codex' }))
       add('Upgrades', () => dispatch({ type: 'panel', panel: 'upgrades' }))
       if (photo) add('Photograph', photo).setAttribute('aria-haspopup', 'dialog')
+      if (observatory) add('Observatory', observatory).setAttribute('aria-haspopup', 'dialog')
       if (earthReturn) {
         const entry = add('Earth Return', () => earthReturn?.(dispatch))
         entry.id = 'earth-return'

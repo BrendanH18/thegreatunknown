@@ -1,0 +1,14 @@
+# M7 · Explore the inside of a real emission nebula
+
+- **Branch** `feat/w3/m7-release` from `a8f292ed23bba73a61055a9c9ce838753baadb15` on feat/ops/m7-release. This is the binding on the first reviewed M6 build. The lead will carry all later M6 corrections before M7 review.
+- **Worktree** W3's separate T3 checkout on pi5.
+- **Run on** bx_95c74j8b with a finite lease for W3 alone. Confirm identity, uptime and remaining time. Use Boat for every install, build, rehearsal, test and other project command. Run sfw inside the VM for package commands, frozen lock.
+- **Owns** src/observatory/nebula*.ts, src/universe/nebulaWindow.ts, shaders/planet/nebula*.ts, tests/m7-nebula/. Include tasks/w3/m7-release/HANDOFF.md.
+- **Do not touch** other owners' paths, shared docs, other working copies, main, hosting or paid services. Contact the lead for additional paths or contract changes.
+- **Interfaces** Read the M7 section of INTERFACES.md on the coordination branch, the release contracts and docs/ART_DIRECTION.md. Read the release plan, progress and decisions. Ship through the ordinary game entry.
+
+Deliver the live nebula observation on the exact seed-0 star-powered cloud. Use the real authenticated source, physical packet from nebulaWindow and seeded light, transmitted stars, absorption, extinction and Hα/Hβ energy. Build a beautiful full-bleed sky with luminous filament structure, depth variation, dark dust lanes and detailed stars at native desktop and mobile. No square packet border, obvious periodic tiling or neon wash. Aim magnifies or pans the field within measured bounds. Provide a meaningful comparison such as visible versus a labelled spectral treatment. Preserve gas and field identity through cancellation. If there is motion, make it real observer motion or a labelled model, handle reduced motion. Verify lazy loading, cleanup, mock-free ordinary rendering and actual evidence. Keep shared physics and catalogue contracts stable. Work with W1 on cold start and compact time.
+
+## Done
+
+Publish a first usable private source revision promptly so the lead can integrate it. Supply meaningful tests, strict types, scoped lint and formatting, native screenshots for visual work and measured evidence where relevant. Exercise the real player action or view and a significant failure or cancellation path. Make this a production contribution with practical verification. Keep the first failure and record exact revisions, commands, outcome, evidence location, uncovered cases and caveats in the handoff. No speculative research branch, sprawling measurement suite, package changes, direct hosting or rental. Keep evidence on your assigned Boat unless the lead grants a single serial transfer after a quiet Pi minute. Stop your assigned VM exactly as soon as finished and verify its final snapshot. Report the final private revision and idle state.

@@ -190,16 +190,35 @@ function sky(map: Texture, d: V) {
   return light
 }
 
-// False-colour ramp driven by Doppler-shifted effective temperature.
-function emission({ u, g, weight, rim }: Ray['hits'][number]) {
-  const heat = u.mul(3).pow(0.75).mul(g)
-  const amber = mix(vec3(1, 0.059, 0.012), vec3(1, 0.34, 0.058), smoothstep(0.26, 0.58, heat))
-  const hot = mix(amber, vec3(1, 0.84, 0.58), smoothstep(0.52, 0.91, heat))
-  const colour = mix(hot, vec3(0.37, 0.66, 1), smoothstep(0.85, 1.2, heat))
+// Use the actual frequency shift at each image order, including subpixel
+// rays. The LUT integrates the shifted spectrum and already includes g^4.
+function emission({ u, g, hit, rim }: Ray['hits'][number], spectrum?: Texture) {
+  const q = u.mul(3).clamp(0.25, 1)
+  const shift = g.clamp(0.4, 1.5)
+  let light: V
+  if (spectrum) {
+    const st = vec2(q.sub(0.25).div(0.75), shift.sub(0.4).div(1.1))
+    const uv = st.mul(vec2(511, 127)).add(0.5).div(vec2(512, 128))
+    const hdr = texture(spectrum, uv).level(float(0))
+    // Colour contrast for display, keeping the brightest band at its
+    // bolometric value. Avoid desaturating the dim receding filaments.
+    light = hdr.rgb.mul(hdr.rgb).div(hdr.a.max(1e-6))
+  } else {
+    // Same zero-torque emissivity. Approximate the colour with three stops.
+    const flux = q
+      .pow(3)
+      .mul(q.sqrt().oneMinus())
+      .mul(823543 / 46656)
+    const power = flux.mul(shift.pow(4))
+    const heat = power.sqrt().sqrt()
+    const amber = mix(vec3(1, 0.045, 0.006), vec3(1, 0.42, 0.12), smoothstep(0.32, 0.87, heat))
+    const colour = mix(amber, vec3(0.72, 0.91, 1), smoothstep(0.83, 1.42, heat))
+    light = colour.mul(power)
+  }
   const taper = smoothstep(0.0003, 0.0018, rim).mul(
-    smoothstep(9, 12, u.max(1 / 14).reciprocal()).oneMinus(),
+    smoothstep(7, 12, q.reciprocal().mul(3)).oneMinus(),
   )
-  return colour.mul(weight).mul(taper)
+  return light.mul(taper).mul(float(hit))
 }
 
 export function radiance(
@@ -212,9 +231,12 @@ export function radiance(
   mode: S,
   pixel: S,
   stellarField?: Texture,
+  spectrum?: Texture,
+  analyticSubpixels = false,
 ) {
-  // A uniform loop bound avoids fully unrolling the ray solver in GL.
-  const steps = uniform(12, 'int')
+  // Runtime bounds avoid fully unrolling the ray solver in GL.
+  const rimSteps = uniform(12, 'int')
+  const curveSteps = uniform(24, 'int')
   return Fn(() => {
     const { caught, delta, resolved, hits } = ray
     const background = stellarField ? catalogue(stellarField, d) : sky(map, d)
@@ -268,7 +290,7 @@ export function radiance(
       const textureGain = grain.sub(0.5).mul(7.1).add(warp.mul(2)).add(filaments).exp()
       const gain = mix(textureGain, float(1), smoothstep(0.015, 0.065, u.fwidth())).toVar()
       gains.push(gain)
-      light = light.add(emission(hit).mul(gain))
+      light = light.add(emission(hit, spectrum).mul(gain))
     }
     // The rim exclusion is per crossing. An unresolved secondary image
     // must never cut a dark line through an independently resolved sheet.
@@ -288,19 +310,35 @@ export function radiance(
     const mixRing = radial.max(rimCoverage).max(float(strip))
     If(mode.equal(0).and(mixRing.greaterThan(0)).and(ray.poleSafe.or(strip)), () => {
       const sum = vec3(0).toVar()
+      // Pin the radial grid to the first solved escape ray. A higher image
+      // can be narrower than a single substep. A sliding box would drop it
+      // in and out as the viewer pans. Tent weights sum to N/2 at any phase.
+      const steps = radial.greaterThan(0).select(curveSteps, rimSteps)
+      const edge = ray.R.reciprocal()
+        .oneMinus()
+        .sqrt()
+        .mul(critical * (1 + guard))
+      const phase = edge.sub(ray.xy.length()).div(pixel).mul(float(steps)).mul(0.5).add(0.5).fract()
+      const blend = strip.select(0, radial)
       Loop(steps, ({ i }) => {
         // The inner disc rim can be oblique. Use a rank-one lattice
         // away from B, where the steepest gradient need not be radial.
         const f = float(i).add(0.5).div(float(steps))
         const square = vec2(f, f.mul(5).fract()).sub(0.5)
-        const widened = mix(square, ray.t.mul(f.sub(0.5)), radial).mul(1.4)
-        const offset = strip.select(square, widened).mul(pixel)
+        const s = float(i).add(phase).mul(2).div(float(steps)).sub(1)
+        const weight = mix(float(1), s.abs().oneMinus().mul(2), blend)
+        const lattice = strip.select(square, square.mul(1.4))
+        const offset = mix(lattice, ray.t.mul(s), blend).mul(pixel)
         const sub = trace(ray.table, ray.xy.add(offset), ray.R, ray.k)
         let value: V = vec3(0)
         sub.hits.forEach((hit, j) => {
-          value = value.add(emission(hit).mul(gains[j]!))
+          // ANGLE can spend tens of seconds compiling a nested texture
+          // lookup here. Keep the same g^4 flux and use the colour fit
+          // only for these extra antialiasing samples on WebGL2.
+          const bands = analyticSubpixels ? undefined : spectrum
+          value = value.add(emission(hit, bands).mul(gains[j]!))
         })
-        sum.addAssign(value.mul(float(sub.resolved.and(sub.poleSafe))))
+        sum.addAssign(value.mul(float(sub.resolved.and(sub.poleSafe))).mul(weight))
       })
       output.assign(
         mix(output, sum.div(float(steps)).add(resolved.select(backdrop, vec3(0))), mixRing),

@@ -31,6 +31,7 @@ export function createHud(
   lesson?: LessonAdapter,
   photo?: () => void,
   entry?: EntrySource,
+  observatory?: () => void,
 ): Hud & { lessonEditor(): LessonEditor } {
   const hud = document.createElement('div')
   hud.className = 'tgu'
@@ -73,6 +74,7 @@ export function createHud(
       dispatch(action)
     },
     journeys ? photo : undefined,
+    journeys ? observatory : undefined,
   )
   let targetId: string | undefined
   const scan = find<HTMLButtonElement>('.scan')
@@ -192,6 +194,7 @@ export function createHud(
   const maps = find<HTMLButtonElement>('.maps')
   const flights = hud.querySelector<HTMLButtonElement>('.flights')
   if (flights && photo) flights.title = 'New and saved flights, journal, upgrades and photography'
+  if (flights && observatory) flights.title += ' · Observatory'
   // A primary button tap that becomes a multi-touch gesture is no longer
   // a click, even if the other finger (possibly on the canvas) lifts first.
   let primaryTap: number | undefined

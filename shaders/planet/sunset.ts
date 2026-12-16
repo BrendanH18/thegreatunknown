@@ -86,7 +86,11 @@ function noise(n: V, k: number, periodic = false, footprint = n) {
   )
 }
 
-export function sunsetMaterial(p: Profile, { earth, coast, tables }: SunsetMaps, depth = false) {
+export function sunsetMaterial(
+  p: Profile,
+  { earth, coast, tables, strata }: SunsetMaps,
+  depth = false,
+) {
   const clouds = uniform(1)
   const rolling = uniform(new Vector3()),
     origin = uniform(new Vector3())
@@ -176,7 +180,7 @@ export function sunsetMaterial(p: Profile, { earth, coast, tables }: SunsetMaps,
 
   const motion = cloudMotion(R)
   const volume = depth
-    ? cloudVolume(R, earth.cloud, sun, clouds, weather, motion.sample)
+    ? cloudVolume(R, earth.cloud, sun, clouds, weather, motion.sample, strata)
     : undefined
   let field: Texture | undefined
   const composite = volume

@@ -514,3 +514,69 @@ Stop the viewport before disposing the common terrain queue.
   the selected verified entry. W9 retains the existing opt-in sound ticket
   through scene replacements. No extra save fields, duplicate authorities,
   new control dispatch types or changes to physics, prices or generation.
+
+## M7 · Observatory and polish
+
+The production reference is `src/observatory/contracts.ts` on
+`feat/ops/m7-release`. The eight keys in order are hole, nebula, pulsar,
+ocean, ring, rogue, jupiter and sun. Flights → Observatory opens a
+separate, labelled remote science view with the current flight paused.
+The title of the native dialog is Observatory. It defaults to Black hole.
+No new flight action, panel ID, entitlement, jump exception, persistent
+profile or gameplay event. Sun and Jupiter come from a separate Sol
+system in Sandbox 0. Other entries are exact addresses in the fixed
+Sandbox expeditions identified by the contracts. Show the seed and the
+distinction between observation, model and flight. A model is never a
+claim that the crew travelled there. Keep the admission rules intact.
+
+- W1 supplies `src/observatory/index.ts` and the lazy integration.
+  Pass an optional `observatory?: () => void` as the last parameter
+  of createHud and menus. Install the Flights item under the same
+  conditions as Photograph. Cancel held input and stop live simulation.
+  Restore manual pause, focus and the original flight on exit. Preserve
+  all previous controls. W1 owns rendering, scheduling, one optional
+  renderer, job and voyage lifetimes, diagnostics and visibility loss.
+  W1 passes a display canvas to W8. Size it to its parent and manage
+  the buffer separately. After mount W1 selects hole, sends loading,
+  then ready or error. Selection invalidates older work immediately.
+  Dispose the previous instrument before installing another. Use the
+  existing createObservationIndex, page exact and select at TDB 0.
+  Require current identity and the exact address. Pass null proof only
+  for Jupiter and Sun. For the pulsar, allow only a remote beam diagram
+  derived from the profile, including when the arrival is refused.
+  No station, travel, resource or landing claim for that illustration.
+- W8 exports `createDeck: CreateDeck` from `src/ui/observatory/index.ts`.
+  Mount one native modal. Never send requests during construction.
+  Update on selection, optical readiness or explicit errors. W8 handles
+  aim, alternate mode, play/pause and the keyboard and pointer bindings.
+  The initial aim is x=0, y=0, zoom=1, alternate=false. Reset it on
+  selection and on Reset view. Motion starts if the instrument supports
+  it and reduced motion is off. The owner schedules draws only as needed.
+  The accessible name of the view buttons is the exact target name.
+  Close observatory and Escape send close. Use Zoom in, Zoom out, Reset
+  view, Pause motion and Play motion where available. Reflect the choice
+  with aria-pressed. Preserve keyboard focus during loading and selection.
+- Each instrument exports `open: OpenInstrument` with the same interface.
+  W2 owns `src/observatory/hole.ts`, W3 `nebula.ts`, W6 `pulsar.ts`, W5
+  `worlds.ts` for ocean, ring and rogue, W6 `sol.ts` for Sun and Jupiter.
+  W1 imports these modules lazily. Each receives the exclusive renderer,
+  draws directly to its canvas with the current aspect on every call,
+  and sets its own tone mapping and exposure. Restore any changed clear,
+  viewport or output state. Call check after awaits. Dispose abandoned
+  resources on error and abort. The owner supplies elapsed model seconds
+  and the current aim by reference. No DOM, external assets, animation
+  loops, index mutation or transactions in an instrument. Keep a clean
+  centre and room at the edges for labels. Reply with a concise caption
+  and only real optical options. The lead builds and verifies the
+  2,113,536 byte optical table served at `/v1.r32f` for W2.
+- W7 owns the spacecraft surfaces. W9 owns photo, settings, audio and score.
+  Neither changes the HUD menu contract. W10 verifies from the normal
+  production root. Launch using Flights → Observatory and select by
+  exact target button name. W8 sets data-target and data-phase on the
+  dialog using the Reading key and phase, and uses a single display
+  canvas. A ready phase requires a successful first draw. W10 uses
+  `OUT` for native screenshots and receipts, `M7_PREVIEW` for a public
+  origin and a local production preview by default.
+
+W8 requests a fresh frame for PNG export. W1 dispatches a synchronous
+`observatory-draw` event on the display canvas after a successful draw.

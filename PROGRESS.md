@@ -443,10 +443,14 @@ reference radius. At 750 km the scanner worked and the collector refused.
 At 375 km the pilot earned two resources and saved with 2,194.43 kg left.
 
 [Ignition](docs/evidence/m6-flight/departure-ignition.png) ·
-[Phone draft](docs/evidence/m6-flight/phone-draft.png) ·
-[Low pass](docs/evidence/m6-flight/low.png) ·
+[Before R2 · phone draft](docs/evidence/m6-flight/phone-draft.png) ·
+[Before R2 · low pass](docs/evidence/m6-flight/low.png) ·
 [Survey journal](docs/evidence/m6-flight/phone-unknown.png) ·
 [Jump consent](docs/evidence/m6-flight/unknown-review.png)
+
+The draft and low pass show a former palette defect. R2 restored
+the grips and Add burn button. Compare the [revised desktop planner](docs/evidence/m6-live/standard.png)
+and [revised colour-safe planner](docs/evidence/m6-live/colour-safe.png).
 
 These are unscaled captures from the combined lunar trip at `04a73ba5`,
 the journal at `b43ce369` and the survey selector at `5201b302`.
@@ -459,3 +463,80 @@ is visible. The ship looks soft on Low. Native device testing is open.
 passed on the first attempt. The [M6 handoff](tasks/ops/m6-release/HANDOFF.md)
 covers player routes, earlier failures and the first fixes. Independent
 approval and the public verification must cover the final release SHA.
+
+## December 16 · Campaign release checks
+
+[Play the campaign](https://box-node-e516991aa3bd3f5f-4173.on.boat.dev/) at
+`61f4349b`. Save your flight first if you want to return to it.
+For the Moon, start a fresh Sol flight with the stock engine and full
+tank. Skip the practice burn. Survey Earth, collect dust, select the
+Moon, and open **Orbit → Moon course** after the forecast is ready.
+Use **Fill draft** and **Add burn** to review and commit each manoeuvre.
+Return to flight and warp to the alert. Reopen Orbit promptly, within
+ten seconds, then execute. The engine burns fuel throughout. Sample
+lunar dust below 500 km. The game includes the originating Sol flight,
+The Great Unknown and Sandbox. Saves live in this browser and site.
+Export a copy before moving between previews.
+
+[Earth survey](docs/evidence/m6-live/desktop-earth.png) ·
+[Standard planner](docs/evidence/m6-live/standard.png) ·
+[Colour-safe planner](docs/evidence/m6-live/colour-safe.png) ·
+[Jump](docs/evidence/m6-live/phone-jump.png) ·
+[New discovery](docs/evidence/m6-live/phone-unknown.png)
+
+[Round one and the rechecks](reviews/LOG.md) found and cleared two
+blockers. The Orbit planner colours work again in both palettes. Hiding
+the empty reminder fixes a zero-width text rectangle in the arming
+observation. The strict check remains intact. The six integration
+gates passed, including 1,605 unit tests with one skipped and all 339
+browser checks. The independent delivery review repeated all 339 without
+retries. Hosted desktop and emulated phone journeys passed on `f4e51e67`
+in 6.8 and 4.7 minutes, after the first desktop run timed out on
+a Flight journal click. Both receipts have 30 steps and no browser
+errors. The 39-file build was approximately 10.86 MB uncompressed.
+WebKit completed the four-burn route in 8.7 minutes on the first
+candidate. It reached a bound lunar orbit with periapsis at 297.16 km
+and 2,194.43 kg of fuel remaining. Round two changed two stylesheets
+and added a regression test. Later changes clarified the captures
+and the release metadata. The playable source is identical. The earlier Moon planner images under
+`docs/evidence/m6-flight` predate that correction.
+
+Small landscape screens still go over 15% HUD coverage briefly while
+scanning with the lesson offered. Reviewers measured 15.13% at 568 × 320
+and up to 16.64% at 480 × 320. A mixed mouse and touch gesture could miss
+the sound button in WebKit. M8 will address both. These runs used software
+rendering. Apple hardware and native frame rates remain open.
+
+Next is M7, with eight interactive Observatory targets and the GPU-baked
+ship finishes, Earth optical detail and black hole disc.
+
+## December 16 · Eight views from the pilot's seat
+
+From **Flights → Observatory**, pan, zoom, press H for a clear view
+and use **Capture PNG** to download the instrument image. Start with
+the black hole, compare Dark sky and change the zoom. Select the nebula,
+compare the rogue's relief with visible light, track the Jovian storm,
+and try Corona. Return to the same paused or flying ship. In the cockpit
+look at the panel details and toggle sound, then compare a burn in chase.
+
+[Black hole](docs/evidence/m7-flight/desktop-hole.png) ·
+[Nebula](docs/evidence/m7-flight/phone-nebula.png) ·
+[Sun](docs/evidence/m7-flight/phone-sun.png) ·
+[Flight](docs/evidence/m7-flight/orbit.png) ·
+[Landed sunset](docs/evidence/m7-flight/ridge.png)
+
+Both complete tours of the packaged build at `188b9b95` finished with
+unchanged saved flights and no browser errors. The desktop took 72.05 s
+and the touch layout 44.82 s. The `725f63f7` integration passed all
+342 end-to-end checks, 1,642 unit tests with two skipped, type checking,
+lint, formatting, build, notices, the graphics probe and local HTTPS.
+The release has 55 files including on-demand downloads. M8 measures
+the opening request set independently.
+
+The [handoff](tasks/ops/m7-release/HANDOFF.md) identifies all capture
+revisions. The coarse solar disc on the slowest sunset tier, native
+frame times and physical keyboard, touch and audio quality remain open.
+The [release procedure](tasks/ops/m7-release.md) calls for the full
+suite, exact hosted comparison, fresh journeys and independent review.
+Owner visual inspection is requested for M7. The next milestone targets
+smooth flight, efficient delivery and native device evidence.

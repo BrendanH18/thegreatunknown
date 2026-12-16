@@ -1,5 +1,6 @@
 import {
   DataTexture,
+  DataUtils,
   FloatType,
   HalfFloatType,
   LinearMipMapLinearFilter,
@@ -10,6 +11,7 @@ import {
   RedFormat,
   RenderTarget,
   RepeatWrapping,
+  RGBAFormat,
   Vector2,
   Vector3,
   type WebGPURenderer,
@@ -190,6 +192,7 @@ export function createLens(
   random: Random,
   tier: 'detail' | 'compact',
   stellarField?: Texture, // Borrowed linear HDR. Caller accounts for and releases it.
+  transfer?: Float32Array,
 ) {
   if ('isWebGLBackend' in renderer.backend) {
     const gl = renderer.getContext() as WebGL2RenderingContext
@@ -200,6 +203,20 @@ export function createLens(
       throw Error('Lens requires floating-point colour targets')
   }
   const pose = lensPose(rs)
+  // Filterable on both backends without requiring float32-filterable.
+  const spectrum = transfer
+    ? new DataTexture(
+        Uint16Array.from(transfer, DataUtils.toHalfFloat),
+        512,
+        128,
+        RGBAFormat,
+        HalfFloatType,
+      )
+    : undefined
+  if (spectrum) {
+    spectrum.minFilter = spectrum.magFilter = LinearFilter
+    spectrum.needsUpdate = true
+  }
   const lut = lensTable(table)
   const map = atlas(random.fork('lens/v1'))
   lut.needsUpdate = map.needsUpdate = true
@@ -218,7 +235,19 @@ export function createLens(
   const ray = trace(lut, vec2(xy), pose.R, pose.pole)
   const d = pose.basis.mul(ray.direction)
   raw.fragmentNode = vec4(
-    radiance(ray, map, d, pose.discX, pose.discY, pose.clock, pose.mode, pose.pixel, stellarField),
+    radiance(
+      ray,
+      map,
+      d,
+      pose.discX,
+      pose.discY,
+      pose.clock,
+      pose.mode,
+      pose.pixel,
+      stellarField,
+      spectrum,
+      'isWebGLBackend' in renderer.backend,
+    ),
     1,
   )
   film.fragmentNode = vec4(develop(hdr.texture, pose.exposure, pose.mode, stellarField), 1)
@@ -235,7 +264,7 @@ export function createLens(
     frames: 0,
     bytes: 0,
     peakBytes: 0,
-    decoded: inputs,
+    decoded: inputs + (transfer ? transfer.byteLength * 1.5 : 0),
     width: 0,
     height: 0,
     disposed: false,
@@ -246,7 +275,7 @@ export function createLens(
     const factor = tier === 'detail' ? 2 : 1
     const w = size.x * factor,
       h = size.y * factor
-    const bytes = lensBytes(w, h)
+    const bytes = lensBytes(w, h) + (transfer ? transfer.byteLength / 2 : 0)
     pose.update(camera, w, h)
     hdr.setSize(w, h)
     stats.width = w
@@ -268,6 +297,7 @@ export function createLens(
     if (stats.disposed) return
     stats.disposed = true
     stats.decoded = stats.bytes = 0
+    spectrum?.dispose()
     for (const resource of [quad.geometry, raw, film, hdr, map, lut]) resource.dispose()
   }
   return { render, dispose, stats: (): Readonly<typeof stats> => stats }

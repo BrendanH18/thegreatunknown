@@ -11,6 +11,7 @@ import {
 import { uv, vec3 } from 'three/tsl'
 import type { Session, Vec3 } from '../core/contracts'
 import { instruments } from './instruments'
+import { dressPanels } from './craftPanels'
 import { Panels, finish, type Point } from './skiff'
 
 const graphite = finish(0x242e39, 0.28, 0.34, 0.11)
@@ -123,9 +124,9 @@ function surround() {
   return frame
 }
 
-export function createCockpit(material: MeshStandardNodeMaterial) {
+export function createCockpit(material: MeshStandardNodeMaterial, detailed = false) {
   const display = instruments()
-  const seat = cockpitFrame(material, display)
+  const seat = cockpitFrame(material, display, detailed)
   return {
     ...seat,
     update(session: Session, camera: PerspectiveCamera, down: Readonly<Vec3>, cssHeight: number) {
@@ -143,6 +144,7 @@ export function createCockpit(material: MeshStandardNodeMaterial) {
 export function cockpitFrame(
   material: MeshStandardNodeMaterial,
   display: { mesh: Mesh; up: Vector3; dispose(): void },
+  detailed = false,
 ) {
   const root = new Group()
   root.name = 'pilot seat'
@@ -150,6 +152,10 @@ export function cockpitFrame(
   const pod = new Group()
   const frame = surround().mesh(material)
   const housing = binnacle().mesh(material)
+  if (detailed) {
+    dressPanels(frame.geometry, true)
+    dressPanels(housing.geometry, true)
+  }
   display.mesh.position.z = -4
   pod.rotation.x = 0.17
   pod.add(housing, display.mesh)

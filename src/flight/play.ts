@@ -21,6 +21,7 @@ import { createHud, type LessonAdapter } from '../ui'
 import { createActions } from './actions'
 import { arrive, createCamera } from './arrival'
 import { createAtlasRoute } from './atlasRoute'
+import { flightObservatory } from './observatory'
 import { flightPhotos, type PhotoView } from './photos'
 import { createTicks } from './ticks'
 
@@ -31,6 +32,7 @@ interface PlayOptions {
   qualityNotice: () => string
   passage?: Passage
   photoView?: PhotoView
+  resetClock?: () => void
   isolated: boolean
   automated: boolean
   seed: number
@@ -47,6 +49,7 @@ export function createPlay({
   qualityNotice,
   passage,
   photoView,
+  resetClock,
   isolated,
   automated,
   system,
@@ -105,7 +108,7 @@ export function createPlay({
   const campaign = passage && { live: false }
   let physical: Input | undefined
   const human: Dispatch = (a) => {
-    if (automated || photos?.visible() || (campaign && !campaign.live)) return
+    if (automated || covered() || (campaign && !campaign.live)) return
     if (!journey?.handle(a)) actions.dispatch(a)
   }
   const input: Input = {
@@ -144,6 +147,7 @@ export function createPlay({
       atlas: atlas?.stats() ?? {},
       journey: journey?.stats() ?? {},
       ...(photos && { photograph: photos.stats() }),
+      ...(observatory && { observatory: observatory.stats() }),
       physics: sim.stats(),
       pilot: pilot.stats(),
     }),
@@ -152,6 +156,12 @@ export function createPlay({
     passage && !isolated && photoView
       ? flightPhotos(photoView, canvas, root, t, actions)
       : undefined
+  const observatory: ReturnType<typeof flightObservatory> | undefined = photos
+    ? flightObservatory(canvas, root, t, actions, jobs, resetClock)
+    : undefined
+  function covered() {
+    return photos?.visible() || observatory?.visible()
+  }
   // The observer still records the real session. Hide its invitation and
   // planner instructions while entry or the terminal message needs the room.
   const lesson = actions.lesson
@@ -170,6 +180,7 @@ export function createPlay({
     visibleLesson,
     photos?.open,
     entryInstrument,
+    observatory?.open,
   )
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
     ? null
@@ -249,7 +260,7 @@ export function createPlay({
       journal: game.journal,
       read: actions.read,
       lifetime: events.signal,
-      live: () => campaign.live && !!physical && !photos?.visible() && !root.hidden,
+      live: () => campaign.live && !!physical && !covered() && !root.hidden,
     })
   if (earth && passage && campaign && !isolated && !automated && system.star.id === 'sun')
     supply(
@@ -266,7 +277,7 @@ export function createPlay({
     dispatch: actions.dispatch,
     photos,
     step(dt: number) {
-      if (photos?.visible()) return
+      if (covered()) return
       actions.step(dt)
       if (campaign?.live) journey?.switched()
     },
@@ -287,6 +298,7 @@ export function createPlay({
     },
     dispose() {
       events.abort()
+      observatory?.dispose()
       photos?.dispose()
       journey?.dispose()
       atlas?.dispose()

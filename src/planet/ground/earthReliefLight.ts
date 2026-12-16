@@ -32,7 +32,7 @@ type V = Node<'vec3'>
 // linear through the shared opaque target, including the low Sun penumbra.
 export function reliefLight(
   body: Body,
-  { earth, tables, coast }: SunsetMaps,
+  { earth, tables, coast, strata }: SunsetMaps,
   point: V,
   oracle: ReturnType<typeof earthGround>,
 ) {
@@ -102,6 +102,7 @@ export function reliefLight(
     float(1),
     (n) => smoothstep(0.095, 1.12, texture(earth.cloud, uv(n)).level(float(0)).r),
     motion.sample,
+    strata,
   )
   function shade(detail: V) {
     const dir = normalize(point)

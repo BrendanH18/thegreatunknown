@@ -30,6 +30,8 @@ export function flightPhotos(
   let downloads = 0
   let sequence = 0
   let bytes = 0
+  let shownWidth = 0
+  let shownHeight = 0
 
   function forget() {
     if (url) URL.revokeObjectURL(url)
@@ -37,10 +39,12 @@ export function flightPhotos(
     bytes = 0
   }
   function show(phase: PhotoSample['phase'], notice: string) {
+    shownWidth = canvas.width
+    shownHeight = canvas.height
     panel?.update({
       phase,
-      width: canvas.width,
-      height: canvas.height,
+      width: shownWidth,
+      height: shownHeight,
       notice,
       ...(url && phase === 'preview' && { url }),
     })
@@ -140,6 +144,7 @@ export function flightPhotos(
     try {
       file.click()
       downloads++
+      show('preview', 'Download requested')
     } finally {
       file.remove()
     }
@@ -169,6 +174,10 @@ export function flightPhotos(
     visible: () => !!panel,
     capturing: () => !!shot && !ready,
     presented() {
+      // Resize notifications arrive before the renderer sets the new
+      // backing size. Update the quoted PNG dimensions after that draw.
+      if (panel && !shot && (canvas.width !== shownWidth || canvas.height !== shownHeight))
+        invalidate()
       if (ready && eligible()) ready()
     },
     stats: () => ({ ...camera.stats(), visible: !!panel, bytes, downloads }),

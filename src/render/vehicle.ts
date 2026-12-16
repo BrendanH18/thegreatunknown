@@ -22,6 +22,9 @@ import {
 import { relativeState } from '../core'
 import type { Frame, Session } from '../core/contracts'
 import { exhaust } from '../../shaders/render/exhaust'
+import { finishPanels } from '../../shaders/vehicle/finish'
+import { createCraftAtlas } from './craftAtlas'
+import { dressPanels } from './craftPanels'
 import { bells, skiff } from './skiff'
 
 const sunIntensity = 4.7
@@ -31,7 +34,7 @@ const visibilityFloor = 0.048
 // Private presentation hook. The original materials stay owned here.
 type Display = (root: Group, body: Mesh, detail: Mesh, frame: Mesh) => () => void
 
-export function createVehicle(scene: Scene, display?: Display) {
+export function createVehicle(scene: Scene, display?: Display, live = false) {
   const root = new Group()
   root.name = 'survey craft'
   const key = new DirectionalLight(0xffedcf, sunIntensity)
@@ -54,16 +57,23 @@ export function createVehicle(scene: Scene, display?: Display) {
   material.colorNode = vec3(bevel.add(grain))
   material.metalnessNode = finish.x
   material.roughnessNode = finish.y
+  const atlas = live ? createCraftAtlas() : undefined
+  const relief = atlas && finishPanels(material, atlas.map, bevel)
   // Approximate the broad reflection of the primary on the metal and glass.
   const ray = reflect(positionWorld.normalize(), normalWorld)
   const disc = ray.dot(down).sub(horizon).smoothstep(-0.12, 0.12)
   const bounce = disc.mul(0.26).add(0.1).mul(shine)
   // Negative light coefficients mark the ceramic liner heated by the jet.
   const liner = finish.z.negate().max(0).mul(jet.power)
+  const reflection = finish.z.max(0).add(finish.x.mul(bounce))
   material.emissiveNode = vertexColor()
-    .rgb.mul(finish.z.max(0).add(finish.x.mul(bounce)))
+    .rgb.mul(relief ? reflection.mul(relief) : reflection)
     .add(vec3(0.17, 0.48, 0.91).mul(liner))
   const { body, detail, frame } = skiff(material)
+  if (atlas) {
+    dressPanels(body.geometry)
+    dressPanels(detail.geometry)
+  }
   root.add(body, detail, frame)
   key.target = root
   key.castShadow = true
@@ -93,6 +103,7 @@ export function createVehicle(scene: Scene, display?: Display) {
   const nadir = { position: fill.position, velocity: new Vector3() }
   root.visible = false
   return {
+    atlas,
     material,
     down: down.value,
     update({ flight, view, settings }: Session, eye: Frame, focal: number) {
@@ -177,6 +188,7 @@ export function createVehicle(scene: Scene, display?: Display) {
       frame.visible = span > 12
     },
     stats: () => ({
+      ...atlas?.stats(),
       sunlight: key.intensity / sunIntensity,
       planetshine: 0.2126 * shine.value.r + 0.7152 * shine.value.g + 0.0722 * shine.value.b,
       visibilityFloor,
@@ -190,6 +202,7 @@ export function createVehicle(scene: Scene, display?: Display) {
       scene.remove(root, key, fill)
       body.geometry.dispose()
       detail.geometry.dispose()
+      atlas?.dispose()
       material.dispose()
       jet.geometry.dispose()
       jet.material.dispose()

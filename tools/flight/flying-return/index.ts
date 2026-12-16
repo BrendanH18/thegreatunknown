@@ -1,6 +1,7 @@
 import type { EarthLayer } from '../../../src/core/contracts'
 import type { Width } from '../../../src/render/uploads/earthLoansBudget'
 import { encodedMap } from '../../../src/core/images/encoded'
+import { preparedEarth, type EarthBake } from '../../../src/planet/earthBake'
 import { coast } from '../return-coast/terrain'
 import { holdCatalogue } from '../../universe/return-catalogue/hold'
 import { pair } from '../orbital-descent/receiver.mjs'
@@ -17,16 +18,25 @@ export function connect(live: Live, mapWidth: Width) {
   const layers = [`day-${mapWidth}`, `lights-${mapWidth}`, 'cloud'] as const
   const maps = new Map<EarthLayer, Uint8Array<ArrayBuffer>>()
   const lifetime = new AbortController()
+  let detail: EarthBake | undefined
   function clearMaps() {
     lifetime.abort()
     maps.clear()
+    detail = undefined
   }
-  function loadMaps(layer: EarthLayer) {
+  function takeMap(layer: EarthLayer) {
     const bytes = maps.get(layer)
     if (!bytes) throw Error('Unavailable return map')
     maps.delete(layer)
     return bytes
   }
+  const loadMaps = Object.assign(takeMap, {
+    takeDetail() {
+      const packet = detail
+      detail = undefined
+      return packet
+    },
+  })
   const terrain = coast()
   const root = own(live, () => {
     clearMaps()
@@ -70,6 +80,7 @@ export function connect(live: Live, mapWidth: Width) {
       )
       check(!lifetime.signal.aborted && layers.every((layer) => maps.has(layer)), 'Incomplete maps')
       stars.seal(x, request, owner)
+      detail = preparedEarth(live.ship)
     },
     terrain(x: Publication, attempt: AbortSignal, owner: AbortSignal) {
       check(root.current(x), 'Unavailable terrain hold')

@@ -115,3 +115,10 @@ Independent Opus 5.5 High, separate T3 worktrees, exact detached Boat builds.
 - M5-R1-5 · Jump, cost, saves and discovery · bx_pdh3zfwq
 - M5-R1-6 · Controls, rendering and resource use · bx_dj3pbwp5
 - M5-R1-7 · Release, CI, hosting and regression · bx_v9qxbafs
+
+## December 16 · Campaign and Observatory
+
+See [campaign reviews](LOG.md) for the palette, notice and identity
+corrections. M7 reviews the complete Observatory integration with seven
+independent reviewers. The requests and exact verdicts are recorded
+on the coordination branch for the next release.

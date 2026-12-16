@@ -253,3 +253,114 @@ original images are in ignored `artifacts/ops/m5-live-4cc0372a`. All eight
 were inspected. No native device performance conclusion follows from
 software rendering. The main ref and review/M5-R1-1 tag both resolved
 to the reviewed object after the atomic update.
+
+## M7-G008-1 · Bake controller
+
+Claude Opus 5.5 High REQUEST_CHANGES before use at c6ba24a2.
+The seven isolated tests passed on bx_c6syq6tv. Budget and deletion
+probes were sound, including a lost creation reply. One ad hoc probe
+misclassified a late recovery. A non-interactive SSH shell might not
+find nvcc and the rehearsal substituted the compiler command itself.
+The lead now sets the toolkit path on every shell, verifies discovery in
+staging and exercises an actual executable in a stand-in toolkit on
+Boat. The three CUDA sources, verifiers, reservation and ledger are
+unchanged. No paid action taken during this review.
+
+## December 16, 2026 · M7-G008-2 · APPROVE
+
+[Compiler discovery and export recheck](requests/M7-G008-2.md).
+Independent Claude Opus 5.5 High approved `bf99aff0f5be09d11d6bb03c7878ae725e189cab`
+on `feat/ops/working-flight` for one supervised offline job. G008-1's
+compiler objection closed. This approval covers the reviewed controller
+only. The old controller failed with the new fixture. All seven isolated
+checks passed on bx_c6syq6tv. Both shells found a versioned toolkit.
+Missing compiler, wrong device, truncated data and changed bytes failed
+closed. No live operation by the reviewer. Exact stop verified at 19:08 UTC.
+
+The lead used the pinned input on one RTX 4090. Live checks returned
+$9.7146922888 of prepaid credit, $0.89/hour and no active Pod before
+creation. Temporary 20 GB container, no external volume, automatic stop
+19:21:43 UTC, restarts disabled. Creation at 19:09:43 UTC, deletion verified
+at 19:10:32 UTC, empty active list afterwards. A $0.26 reservation stays
+open pending matching bills. Private `188b9b95` carries the three original
+outputs with the provenance and inventory entries. Boat then verified all
+three files independently and compared them to newly compiled CPU output.
+No hardware browser performance is inferred from the bake.
+
+## December 16 · M6 campaign and lunar orbit
+
+All reviewers used Claude Opus 5.5 High. Round one examined
+`139fb73cf9cb7cb5aa0b61d281780d2840681b6e` over the M5 release `4cc0372a`.
+
+- [M6-R1-1 · Whole-game architecture and readiness for main](requests/M6-R1-1.md) REQUEST_CHANGES · architecture approved. 330/333 e2e, invisible empty reminder rect rejected the armed witness across all engines. Isolated CSS fix passed three browsers and landscape. Full local Moon and both campaign journeys passed. Immediate Escape can precede menu paint. Two additional diagnostic servers and Pi formatting of Boat JSON disclosed.
+- [M6-R1-2 · Gameplay and visual release](requests/M6-R1-2.md) APPROVE · two hosted journeys, cancelled jumps, HUD and controls, 335 tests pass. Sandbox screenshot exceeded 30s twice in optional route. Did not see invisible Add burn before arming. Tight 10s window, long digits and Low avatar quality.
+- [M6-R1-3 · Moon flight and orbital dynamics](requests/M6-R1-3.md) REQUEST_CHANGES · Orbit Add burn near 1.05:1 and missing grips. Paid four-burn WebKit course passed in 8.8 min, 297.16 km periapsis, 14 valid variants plus the correct late refusal and 664 focused checks.
+- [M6-R1-4 · Campaign, ownership and saves](requests/M6-R1-4.md) APPROVE · cancellation, immediate retry, fare and purchases, M5 migration and corrupted save recovery passed. One slow standalone capture, full-precision T+ and a single missed G before focus. Pi scratch remained, one unwrapped invocation of installed Vitest, read 100 encoded screenshot characters and stopped.
+- [M6-R1-5 · Teaching, journal and controls](requests/M6-R1-5.md) APPROVE · 4 guide, 4 field journal, 10 lesson, WebKit held and all 15 6.85–9.02% opening masks passed. Consider earlier course wording, small T+ field and disclosure of unmeasured transient scan. Broad five-line ps then narrow filters. No credential exposure.
+- [M6-R1-6 · Sound, compact HUD and lifecycle](requests/M6-R1-6.md) APPROVE · safe controls, consent and recovery. Desktop timing flake at ~2 fps, hybrid mouse/touch sound tap can be lost, 568×320 scan 15.25%, 480×320 entry 15.28% and scan 16.64%, precise T+. Direct installed Playwright with no package acquisition.
+- [M6-R1-7 · Delivery, host and regressions](requests/M6-R1-7.md) REQUEST_CHANGES · unreadable enabled Add burn and missing slider handles, failed all three transfers witnesses. All 39 hosted assets, cross-browser canonical checks, both hosted routes and all three lunar projects passed. One ECONNRESET then two successful host checks, Pi header and CI status.
+
+The lead withheld this revision. The normal CSS theme had moved from
+`--gold` to `--accent`, leaving text on a transparent button. The HUD also
+added an empty inline element. This produced the observer failure in
+all three browsers while the actual burn remained functional.
+
+### Round two · `f4e51e6707ff4cd54efaa1cf8fccbed67b16926b`
+
+The correction changes only two stylesheets and a new regression test.
+Reviewers checked this exact revision. Round-one approvals are recorded
+only against the original revision.
+
+- [M6-R2-1 · Whole-game architecture and readiness for main](requests/M6-R2-1.md) APPROVE architecture and main. Both R1 objections closed. 9 colour and transfer, 2 drafts and 3 readout cases passed. Optional destination captures stalled twice only with Playwright clock. Four variants, one arrival and correct fare and resources in all. Preserve first screenshot error and return to real time.
+- [M6-R2-2 · Gameplay and visual release](requests/M6-R2-2.md) APPROVE gameplay, visual and integration. Hosted phone in 3.6m, both reminder states, 9 palette and witness, 2 compact readouts, one draft and 1,605 unit checks passed. 568×320 temporary scan 15.13%, old stills and brown Close-up. Separate typecheck exit unavailable.
+- [M6-R2-3 · Moon flight and orbital dynamics](requests/M6-R2-3.md) APPROVE · both old failures reproduced vs R1. R2 9/9 controls and 2/2 drafts, 6 lunar and 1605 unit passed. Contrast at least 7.90 and 8.44, committed 10 m/s and separately aborted 12 m/s. Caption pre-R2 stills, readable lesson em colour.
+- [M6-R2-6 · Sound, compact HUD and lifecycle](requests/M6-R2-6.md) APPROVE. 9 palette and transfer cases, all 3 readout profiles, 8 compact and paused, 3 flight sound, scan and cancel at three sizes passed. Guidance hit a reviewer cap after four layouts, including the last Enable and Abort steps left untested. Lesson accent is readable, short views and hybrid sound to address.
+- [M6-R2-7 · Delivery, host and regressions](requests/M6-R2-7.md) APPROVE main. 339/339 without retries in 14.9m, 9 focused, both draft journeys, 1,605 unit, catalogue depth one, all hosted files match. Earlier launcher lacked sfw PATH, stopped before executing and restored environment. Stale evidence and minor colour/scroll notes.
+
+The lead repeated format, lint, type checking, build, the unit suite
+(1,605 passed and one skipped) and all 339 browser cases in 13.8 min,
+plus notices, the graphics check and local HTTPS. The separate public
+check compared the release against the new build. The hosted phone
+journey passed on the first attempt. A Flight journal click exceeded
+15 seconds on desktop. The unchanged retry passed, as did the follow-up
+cancellation and field journal tests. Selected exact-build public receipts
+and frames, including both planner palettes, accompany M7. All
+rendering measurements in these reviews used software graphics.
+
+## December 16 · M6 R3
+
+[Architecture](requests/M6-R3-1.md) and [gameplay and visual](requests/M6-R3-2.md)
+independently approved the content of `74a1efb2` and withheld permission
+to push that history to main. Both Claude Opus 5.5 High reviewers confirmed
+the 39 release files, passed all nine colour and transfer cases and found
+the old private identities in 23 commits after M5. A corrected tip alone
+would bring those identities to main. The standard still cuts off part of
+a scrolled status line. The wording in the evidence legend overstated
+the browser and contrast assertions.
+
+The lead abandoned that promotion. Existing private refs remain unchanged.
+The new candidate `61f4349b8c2228fc31db8242ff590e150ddf2926` has exactly
+one commit above M5 with public noreply identities. It retains the R3 tree
+except for the clarified evidence legend. No account setting was changed.
+No rewrite or force push is needed. The private working branches and the
+pre-existing records in main still need attention before a public cutover.
+
+## December 16 · M6 R4
+
+After GH007 the candidate became a single direct descendant of M5.
+The earlier feature commits remain private and outside the release.
+The new author and committer use a public noreply address. The only
+file changed from R3 is the [legend](../docs/evidence/m6-live/README.md).
+The application and tests are identical to approved R2.
+
+[M6-R4-1](requests/M6-R4-1.md), independent Opus 5.5 High, APPROVE for
+architecture and main on passing final gates at
+`61f4349b8c2228fc31db8242ff590e150ddf2926`. Confirmed ancestry, both
+identities, tracked text, legend, both stills and the hosted match of all
+39 files on bx_hd6389gq. Older addresses already on main remain a private
+history matter before any public transition. A scrolled status line
+can clip below the header. No hardware timing claim.
+
+[M6-R4-2](requests/M6-R4-2.md) independently checks both views and
+the same candidate. The coordination log holds the completed record
+and all subsequent decisions.

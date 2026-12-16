@@ -1,0 +1,14 @@
+# M7 · A release journey through all eight optical views
+
+- **Branch** `feat/w10/m7-release` from `a8f292ed23bba73a61055a9c9ce838753baadb15` on feat/ops/m7-release. This is the binding on the first reviewed M6 build. The lead will carry all later M6 corrections before M7 review.
+- **Worktree** W10's separate T3 checkout on pi5.
+- **Run on** bx_b9demucm with a finite lease for W10 alone. Confirm identity, uptime and remaining time. Use Boat for every install, build, rehearsal, test and other project command. Run sfw inside the VM for package commands, frozen lock.
+- **Owns** tests/m7-flight/, tests/e2e/m7-flight.spec.ts. Include tasks/w10/m7-release/HANDOFF.md.
+- **Do not touch** other owners' paths, shared docs, other working copies, main, hosting or paid services. Contact the lead for additional paths or contract changes.
+- **Interfaces** Read the M7 section of INTERFACES.md on the coordination branch, the release contracts and docs/ART_DIRECTION.md. Read the release plan, progress and decisions. Ship through the ordinary game entry.
+
+Own a real stand-alone production Playwright journey at tests/m7-flight/playwright.config.ts. Use ordinary Flights → Observatory. Exercise each of eight targets and close to the same flight from desktop and touch, deliberate interruption, real aim and optical alternate, cancellation, accuracy of model labels, unchanged fuel, held pause and live controls restored. Record build, adapter, timings, bytes requested, errors, native originals and receipts in a fresh OUT. Use M7_PREVIEW plus a loopback-only default as in M6. Keep a short three-engine smoke in the ordinary CI suite. Make a real WebGPU and fallback path visible. Ensure no telescope/table/disc/sky requests for an unopened view. Exercise reduced motion and keyboard, and check a clean picture and sound consent in the overall journey. No hidden test hooks, cheats or mocked rendering. Start with contracts and send the command and interface early. Preserve first failures and classify driver versus product errors. W1 and W8 provide the integrated owner.
+
+## Done
+
+Publish a first usable private source revision promptly so the lead can integrate it. Supply meaningful tests, strict types, scoped lint and formatting, native screenshots for visual work and measured evidence where relevant. Exercise the real player action or view and a significant failure or cancellation path. Make this a production contribution with practical verification. Keep the first failure and record exact revisions, commands, outcome, evidence location, uncovered cases and caveats in the handoff. No speculative research branch, sprawling measurement suite, package changes, direct hosting or rental. Keep evidence on your assigned Boat unless the lead grants a single serial transfer after a quiet Pi minute. Stop your assigned VM exactly as soon as finished and verify its final snapshot. Report the final private revision and idle state.

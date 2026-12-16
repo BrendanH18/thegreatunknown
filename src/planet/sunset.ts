@@ -11,9 +11,11 @@ import { sunsetMaterial } from '../../shaders/planet/sunset'
 
 export interface SunsetOptions {
   cloudDepth?: boolean
+  strata?: Texture
 }
 
 export interface SunsetMaps {
+  strata?: Texture
   earth: EarthMaps<Texture>
   coast: CoastMaps
   tables: Pick<ReturnType<typeof preparedScattering>, 'direct' | 'diffuse'>
@@ -24,13 +26,14 @@ export interface SunsetMaps {
 export function createSunset(
   body: Body,
   width: 4096 | 8192,
-  input: { [K in keyof SunsetMaps]: Promise<SunsetMaps[K]> },
+  input: { [K in keyof Omit<SunsetMaps, 'strata'>]: Promise<SunsetMaps[K]> },
   lifetime: AbortSignal,
   // The default remains the self-contained C1905 black-space control.
   compose?: (shader: ReturnType<typeof sunsetMaterial>, maps: SunsetMaps) => void,
   options?: SunsetOptions,
 ) {
   const depth = options?.cloudDepth === true
+  const strata = options?.strata
   const p = profile(body)
   if (body.id !== 'earth' || !(Math.abs(p.radius - earthRadius) < 1e-7))
     throw RangeError('Earth only')
@@ -108,7 +111,7 @@ export function createSunset(
         flux: u.flux.value,
         elevation: Math.asin(Math.min(1, Math.max(-1, u.axis.value.dot(u.sun.value)))),
         visible: root.visible,
-        borrowed: signal.aborted ? 0 : 7,
+        borrowed: signal.aborted ? 0 : strata ? 8 : 7,
         geometryBytes: signal.aborted ? 0 : 140,
       }),
     }
@@ -135,7 +138,7 @@ export function createSunset(
   const ready = Promise.race([aborted, Promise.all([input.earth, input.coast, input.tables])])
     .then(([earth, coast, tables]) => {
       signal.throwIfAborted()
-      live = build({ earth, coast, tables })
+      live = build({ earth, coast, tables, ...(strata && { strata }) })
     })
     .catch((error: unknown) => {
       dispose()

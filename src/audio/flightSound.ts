@@ -137,7 +137,7 @@ export function mountFlightSound(slot: HTMLElement, random: Random) {
     released = undefined
   }
   const owner = createFlightSoundOwner(
-    () => createAudio(random.fork('sound')),
+    () => createAudio(random.fork('sound'), 'gesture'),
     () => !document.hidden && document.hasFocus(),
     (state, paused, ready) => {
       if (state === 'disposed') {

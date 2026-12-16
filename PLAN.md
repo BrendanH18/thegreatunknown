@@ -74,7 +74,7 @@ each milestone. Keep reviews/QUEUE.md and reviews/LOG.md current.
   systems. Validate stable canonical bytes across browsers and visit order.
   Verify searchable system and galaxy views, zoom, actual-position sky,
   jump fuel and cooldown. Check mass, colours, lifetime, frost and habitable zones.
-- [ ] **M6.** Play Sol Campaign, a seeded Great Unknown start and Sandbox.
+- [x] **M6.** Play Sol Campaign, a seeded Great Unknown start and Sandbox.
   Verify scan, discovery ownership, naming, codex facts, data, resources,
   upgrades, guided first burns, capture, collection, indexed saves and reloads.
 - [ ] **M7.** Inspect black hole lensing, beamed disk, pulsars, rogue and
@@ -121,3 +121,14 @@ same playable flight. Review each milestone against its acceptance criteria.
 Use representative desktop and phone layouts and direct controls. Prioritize
 correct motion, understandable guidance, visual continuity, stable performance
 and recovery. Keep native hardware budgets open until measured on device.
+
+## December 16 · Observatory release checks
+
+Exercise M6 and M7 from an ordinary entry with no privileged route.
+The six campaign gates include the unchanged burn witness and new
+painted grip regression. The M7 candidate maintains the pre-existing
+stationary and manual flight paths. Inspect the eight instruments and
+the HUD and cockpit in flight. Preserve the physical Earth Return
+landing and check suspension, recovery and same-flight restoration.
+Run M8 deployment, performance and native browser checks on the
+combined release. Keep all unobserved hardware fields unknown.

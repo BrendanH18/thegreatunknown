@@ -236,6 +236,13 @@ export async function openView(
       ...(passage && { passage }),
       ...(passage &&
         route === 'game' && {
+          resetClock() {
+            // A long optical draw can straddle Close. Discard its entire
+            // interval before the first unpaused simulation step.
+            if (!loop?.stats().running || stopped) return
+            loop.stop()
+            loop.start()
+          },
           photoView: {
             gpu,
             available: () => {
@@ -457,6 +464,7 @@ export async function openView(
           },
         })
         loop.start()
+        if (passage && system.star.id === 'sun') worlds.interactive(passage.ship, events.signal)
         document.addEventListener(
           'visibilitychange',
           () => {

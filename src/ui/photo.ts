@@ -28,6 +28,10 @@ export function createPhotoPanel(host: HTMLElement, dispatch: (command: Command)
     </footer>`
   const close = dialog.querySelector('button')!
   const frame = dialog.querySelector<HTMLElement>('.frame')!
+  const scale = document.createElement('button')
+  scale.textContent = '1:1'
+  scale.ariaLabel = 'Actual size'
+  scale.title = 'Actual size'
   const status = dialog.querySelector<HTMLElement>('[role=status]')!
   const label = status.querySelector('strong')!
   const note = status.querySelector('div')!
@@ -96,7 +100,17 @@ export function createPhotoPanel(host: HTMLElement, dispatch: (command: Command)
     return control
   }
 
+  function fit() {
+    scale.setAttribute('aria-pressed', 'false')
+    frame.classList.remove('actual')
+    frame.removeAttribute('tabindex')
+    frame.removeAttribute('aria-label')
+    frame.removeAttribute('role')
+  }
   function drop() {
+    fit()
+    scale.remove()
+    scale.onclick = null
     if (image) {
       image.onload = image.onerror = null
       image.removeAttribute('src')
@@ -119,8 +133,7 @@ export function createPhotoPanel(host: HTMLElement, dispatch: (command: Command)
       url === current.url
     )
       return
-    const focus =
-      !dialog.open || actions.contains(document.activeElement) || document.activeElement === status
+    const focus = !dialog.open || document.activeElement !== close
     drop()
     current = { ...sample }
     const preview = phase === 'preview'
@@ -167,8 +180,8 @@ export function createPhotoPanel(host: HTMLElement, dispatch: (command: Command)
             <path d="M61 23a25 25 0 0 1 22 44M32 29h8m-4-4v8m75 18h6m-3-3v6"/>
             <path d="M94 28c58-12-7 30-53 31-9 0-6-6 9-13"/></g>
         </svg>
-        <b>Capture the current view</b>Review the PNG before downloading.
-        Cockpit instruments appear in cockpit view. Flight controls stay out of the picture.</div>`
+        <b>Capture the current view</b>Flight controls stay out of the picture.
+        Cockpit instruments appear in cockpit view. For more detail, raise render scale in Settings.</div>`
       label.textContent = busy
         ? 'Capturing photograph…'
         : phase === 'error'
@@ -202,6 +215,23 @@ export function createPhotoPanel(host: HTMLElement, dispatch: (command: Command)
       frame.replaceChildren(photo)
       frame.ariaBusy = 'false'
       label.textContent = size + ' · Fit to view'
+      // Inspect the decoded original directly. Never resample or replace
+      // the download when the pilot pans around a high resolution image.
+      close.before(scale)
+      scale.onclick = () => {
+        if (frame.classList.contains('actual')) {
+          label.textContent = size + ' · Fit to view'
+          return fit()
+        }
+        scale.setAttribute('aria-pressed', 'true')
+        label.textContent = size + ' · Actual size'
+        frame.classList.add('actual')
+        frame.tabIndex = 0
+        frame.setAttribute('role', 'region')
+        frame.ariaLabel = 'Photograph at actual size. Scroll to inspect.'
+        frame.scrollLeft = (frame.scrollWidth - frame.clientWidth) / 2
+        frame.scrollTop = (frame.scrollHeight - frame.clientHeight) / 2
+      }
       previews++
       download.disabled = false
     }

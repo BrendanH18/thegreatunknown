@@ -1,0 +1,677 @@
+{
+  "steps": [
+    {
+      "stage": "build",
+      "elapsedMs": 2473,
+      "data": {
+        "root": "http://127.0.0.1:4176/",
+        "build": "188b9b956c01515a0969167f854db2eaa40f733a",
+        "view": {
+          "backend": "webgl2",
+          "preset": "low",
+          "dpr": 1,
+          "width": 390,
+          "height": 844
+        },
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "touch": true,
+        "browser": "160.0.8195.19",
+        "devices": [
+          {
+            "vendorId": 65535,
+            "deviceId": 65535,
+            "vendorString": "Google Inc. (Google)",
+            "deviceString": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+            "driverVendor": "SwANGLE",
+            "driverVersion": "5.0.0"
+          }
+        ],
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)"
+      }
+    },
+    {
+      "stage": "opening",
+      "elapsedMs": 10238,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 1,
+        "high": 255,
+        "centre": "b6f42f313c71fa9da1bc5fe6301e1b497fc639b58e5d01962472986cc28015de"
+      }
+    },
+    {
+      "stage": "photograph",
+      "elapsedMs": 14195,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 1,
+        "high": 255,
+        "centre": "1131e26559321c17bb079de7ce8fd918b4352823edbf2a2a1dba4372a0c1ddb0",
+        "bytes": 308978
+      }
+    },
+    {
+      "stage": "before opening",
+      "elapsedMs": 14384,
+      "data": {
+        "opticalRequests": 0
+      }
+    },
+    {
+      "stage": "cancelled",
+      "elapsedMs": 17121,
+      "data": {
+        "errorText": "net::ERR_ABORTED"
+      }
+    },
+    {
+      "stage": "sound",
+      "elapsedMs": 17319,
+      "data": "off until consent, enabled, muted"
+    },
+    {
+      "stage": "export",
+      "elapsedMs": 17781,
+      "data": {
+        "header": {
+          "mode": "sol",
+          "revision": 1,
+          "seed": 1,
+          "time": 21074222.766666666
+        },
+        "kg": 18000
+      }
+    },
+    {
+      "stage": "select hole",
+      "elapsedMs": 18893,
+      "data": {
+        "status": "REMOTE MODEL · SANDBOX SEED 0\nBlack hole\nModel · Slow-motion disc with Doppler beaming · 1× gain",
+        "ms": 1026,
+        "backend": "webgl2"
+      }
+    },
+    {
+      "stage": "hole",
+      "elapsedMs": 25334,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 0,
+        "high": 238,
+        "centre": "e8a13ceaa3506e4322ac3e9204bc4b96f29379eb858d40a47a59a7cefb9592bf"
+      }
+    },
+    {
+      "stage": "hole-clean",
+      "elapsedMs": 25880,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 0,
+        "high": 238,
+        "centre": "e8a13ceaa3506e4322ac3e9204bc4b96f29379eb858d40a47a59a7cefb9592bf",
+        "bytes": 278912
+      }
+    },
+    {
+      "stage": "pan",
+      "elapsedMs": 26923,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 0,
+        "high": 246,
+        "centre": "d82bef5ffbfa834297b808ad127a7c1a47746f5d999a2a51acd7425d5ab92cda"
+      }
+    },
+    {
+      "stage": "dark-sky",
+      "elapsedMs": 27850,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 0,
+        "high": 248,
+        "centre": "a02b68880eb799bd912d44c5c04c9b89b51e07f1cd9e916fd9342fb5673f11d5"
+      }
+    },
+    {
+      "stage": "dark-sky-folded",
+      "elapsedMs": 27957,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 0,
+        "high": 248,
+        "centre": "a02b68880eb799bd912d44c5c04c9b89b51e07f1cd9e916fd9342fb5673f11d5"
+      }
+    },
+    {
+      "stage": "select nebula",
+      "elapsedMs": 28356,
+      "data": {
+        "status": "REMOTE MODEL · SANDBOX SEED 0\nNebula\nA hot B star lights the gas · Hα and Hβ in enhanced colour",
+        "ms": 342,
+        "backend": "webgl2"
+      }
+    },
+    {
+      "stage": "nebula",
+      "elapsedMs": 28686,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 5,
+        "high": 255,
+        "centre": "6d05a64d5a703d20c66fc220a9ad8bc07dde498853a7f02cc736ed2c265f2228"
+      }
+    },
+    {
+      "stage": "nebula-alternate",
+      "elapsedMs": 28878,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 29,
+        "high": 248,
+        "centre": "bf37639a875a2721e216bb2038d71b323fc23d7f35068d58b2e6be334386bdf8"
+      }
+    },
+    {
+      "stage": "select pulsar",
+      "elapsedMs": 28975,
+      "data": {
+        "status": "REMOTE MODEL · SANDBOX SEED 0\nPulsar\n12.4 km radius · Slow spin · 397.6 ms in 16 s · arrival refused",
+        "ms": 92,
+        "backend": "webgl2"
+      }
+    },
+    {
+      "stage": "pulsar",
+      "elapsedMs": 29308,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 0,
+        "high": 250,
+        "centre": "644a0c86bd002f2530e8523113f9752b3cb73ea8b6427edd4e1164b64970dcc4"
+      }
+    },
+    {
+      "stage": "pulsar-alternate",
+      "elapsedMs": 29497,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 0,
+        "high": 250,
+        "centre": "f59ecf4c8ac3baa43d7eb0e0104bbb0edb41ced3abbe5bc55c487028cd29abd0"
+      }
+    },
+    {
+      "stage": "select ocean",
+      "elapsedMs": 29746,
+      "data": {
+        "status": "REMOTE MODEL · SANDBOX SEED 0\nEyeball world\nTidal lock keeps the ocean sunward. Ice forms near 273 K · 3,600× time",
+        "ms": 246,
+        "backend": "webgl2"
+      }
+    },
+    {
+      "stage": "ocean",
+      "elapsedMs": 30816,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 0,
+        "high": 241,
+        "centre": "2084d179a4b73842fdd3bb9745345d86412896c2f96d00e903b13acbdd5e1667"
+      }
+    },
+    {
+      "stage": "select ring",
+      "elapsedMs": 31049,
+      "data": {
+        "status": "REMOTE MODEL · SANDBOX SEED 1\nRinged world\nProposed rings end at 90% of the Roche limit. A 3.5 Earth-mass planet casts the shadow · 1,200× time",
+        "ms": 231,
+        "backend": "webgl2"
+      }
+    },
+    {
+      "stage": "ring",
+      "elapsedMs": 32000,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 0,
+        "high": 244,
+        "centre": "b54382b7c46b6ce0c6288fca943e835a80d6fd32a134172a09bac73099d669b1"
+      }
+    },
+    {
+      "stage": "select rogue",
+      "elapsedMs": 32230,
+      "data": {
+        "status": "REMOTE MODEL · SANDBOX SEED 0\nRogue planet\nDetached analogue at J2000 · Simulated altimeter, blue lows to gold peaks",
+        "ms": 229,
+        "backend": "webgl2"
+      }
+    },
+    {
+      "stage": "rogue",
+      "elapsedMs": 33136,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 11,
+        "high": 244,
+        "centre": "fbba8092559cfa80bd6356157716d6681d7037c85a474d0b0ff29a4dd020c4cd"
+      }
+    },
+    {
+      "stage": "rogue-alternate",
+      "elapsedMs": 33403,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 0,
+        "high": 21,
+        "centre": "5f75faf01f8b534f9a405cfd23600f9e348355650cb0d970ae4f4c7eece4af46"
+      }
+    },
+    {
+      "stage": "select jupiter",
+      "elapsedMs": 35362,
+      "data": {
+        "status": "REMOTE MODEL · SOL · SANDBOX SEED 0\nJupiter\n11.0 Earth diameters · 9.92 h rotation · 10 min/s",
+        "ms": 1956,
+        "backend": "webgl2"
+      }
+    },
+    {
+      "stage": "jupiter",
+      "elapsedMs": 36069,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 0,
+        "high": 227,
+        "centre": "8804de2ecc90f5b7a8721a7203ccb3bcbd292ed2911e4eb0a997af99fd49044e"
+      }
+    },
+    {
+      "stage": "jupiter-alternate",
+      "elapsedMs": 36512,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 74,
+        "high": 226,
+        "centre": "425aab606792070e5e901462d36c96529a98333f35df1e91d2445c2767bb3035"
+      }
+    },
+    {
+      "stage": "select sun",
+      "elapsedMs": 36610,
+      "data": {
+        "status": "REMOTE MODEL · SOL · SANDBOX SEED 0\nSun\nFiltered light · 5772 K · 109.2 Earth diameters · 1 h/s",
+        "ms": 96,
+        "backend": "webgl2"
+      }
+    },
+    {
+      "stage": "sun",
+      "elapsedMs": 38001,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 0,
+        "high": 255,
+        "centre": "cb3fcc0e59b480c1a8ad660fb5dec202dc37bd077758d0ecf62f85bf356bcb09"
+      }
+    },
+    {
+      "stage": "sun-alternate",
+      "elapsedMs": 38284,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 0,
+        "high": 252,
+        "centre": "f2fc8c3701fd607d521e15419de4991d17b0afad87f9ee3c08f4037260b1fbe8"
+      }
+    },
+    {
+      "stage": "export",
+      "elapsedMs": 38763,
+      "data": {
+        "header": {
+          "mode": "sol",
+          "revision": 2,
+          "seed": 1,
+          "time": 21074222.766666666
+        },
+        "kg": 18000
+      }
+    },
+    {
+      "stage": "returned",
+      "elapsedMs": 44809,
+      "data": {
+        "width": 390,
+        "height": 844,
+        "low": 0,
+        "high": 255,
+        "centre": "fe57ef4c8364da4f0e0ed13614df0b41a42a04854bf37c2e25fe8ff55e6a33f3"
+      }
+    },
+    {
+      "stage": "complete",
+      "elapsedMs": 44818,
+      "data": "18000 kg"
+    }
+  ],
+  "errors": [],
+  "network": [
+    {
+      "path": "/",
+      "atMs": 6,
+      "status": 200,
+      "endMs": 43,
+      "bodyBytes": 1887
+    },
+    {
+      "path": "/assets/index-k5VYaIzT.js",
+      "atMs": 35,
+      "status": 200,
+      "endMs": 45,
+      "bodyBytes": 2089
+    },
+    {
+      "path": "/assets/boot-DmukSuKQ.js",
+      "atMs": 46,
+      "status": 200,
+      "endMs": 84,
+      "bodyBytes": 167946
+    },
+    {
+      "path": "/assets/rolldown-runtime-P3Pd_6ND.js",
+      "atMs": 46,
+      "status": 200,
+      "endMs": 51,
+      "bodyBytes": 220
+    },
+    {
+      "path": "/assets/render-BySSy5m1.js",
+      "atMs": 46,
+      "status": 200,
+      "endMs": 98,
+      "bodyBytes": 255166
+    },
+    {
+      "path": "/assets/core-R9pPrlHA.js",
+      "atMs": 46,
+      "status": 200,
+      "endMs": 78,
+      "bodyBytes": 5066
+    },
+    {
+      "path": "/assets/mix-CmMfQ6yo.js",
+      "atMs": 46,
+      "status": 200,
+      "endMs": 69,
+      "bodyBytes": 5255
+    },
+    {
+      "path": "/assets/boot-CUpB791L.css",
+      "atMs": 46,
+      "status": 200,
+      "endMs": 66,
+      "bodyBytes": 15898
+    },
+    {
+      "path": "/horizon.svg",
+      "atMs": 47,
+      "status": 200,
+      "endMs": 52,
+      "bodyBytes": 333
+    },
+    {
+      "path": "/assets/decode.worker-mj6pwb25.js",
+      "atMs": 275,
+      "status": 200,
+      "endMs": 286,
+      "bodyBytes": 0
+    },
+    {
+      "path": "/assets/catalogue-xA2G-yLL.js",
+      "atMs": 277,
+      "status": 200,
+      "endMs": 280,
+      "bodyBytes": 2125
+    },
+    {
+      "path": "/catalogue/hyg-4.4.bin",
+      "atMs": 280,
+      "status": 200,
+      "endMs": 285,
+      "bodyBytes": 146332
+    },
+    {
+      "path": "/worlds/earth/day-4096.webp",
+      "atMs": 291,
+      "status": 200,
+      "endMs": 291,
+      "bodyBytes": 446838
+    },
+    {
+      "path": "/assets/stars.worker-CQoOc5RA.js",
+      "atMs": 326,
+      "status": 200,
+      "endMs": 331,
+      "bodyBytes": 0
+    },
+    {
+      "path": "/worlds/earth/lights-4096.bin",
+      "atMs": 459,
+      "status": 200,
+      "endMs": 463,
+      "bodyBytes": 295929
+    },
+    {
+      "path": "/worlds/earth/cloud.webp",
+      "atMs": 498,
+      "status": 200,
+      "endMs": 503,
+      "bodyBytes": 379556
+    },
+    {
+      "path": "/craft.bin",
+      "atMs": 1970,
+      "status": 200,
+      "endMs": 1983,
+      "bodyBytes": 524320
+    },
+    {
+      "path": "/earth-detail.bin",
+      "atMs": 1983,
+      "status": 200,
+      "endMs": 1998,
+      "bodyBytes": 426008
+    },
+    {
+      "path": "/assets/observatory-D_8YxMiF.js",
+      "atMs": 14431,
+      "status": 200,
+      "endMs": 14448,
+      "bodyBytes": 16765
+    },
+    {
+      "path": "/assets/atlasCells-DMzt7CAa.js",
+      "atMs": 14431,
+      "status": 200,
+      "endMs": 14448,
+      "bodyBytes": 1537
+    },
+    {
+      "path": "/assets/nebulae-BFDM7gXK.js",
+      "atMs": 14431,
+      "status": 200,
+      "endMs": 14448,
+      "bodyBytes": 1145
+    },
+    {
+      "path": "/assets/observatory-CqqTKz9B.css",
+      "atMs": 14431,
+      "status": 200,
+      "endMs": 14446,
+      "bodyBytes": 2093
+    },
+    {
+      "path": "/assets/hole-D9p-QCkx.js",
+      "atMs": 14458,
+      "status": 200,
+      "endMs": 14463,
+      "bodyBytes": 8295
+    },
+    {
+      "path": "/v1.r32f",
+      "atMs": 14507,
+      "failure": "net::ERR_ABORTED",
+      "endMs": 17081
+    },
+    {
+      "path": "/v1.r32f",
+      "atMs": 18026,
+      "status": 200,
+      "endMs": 18047,
+      "bodyBytes": 2113536
+    },
+    {
+      "path": "/lens.bin",
+      "atMs": 18049,
+      "status": 200,
+      "endMs": 18061,
+      "bodyBytes": 1048576
+    },
+    {
+      "path": "/catalogue/hyg-4.4.bin",
+      "atMs": 18062,
+      "status": 200,
+      "endMs": 18065,
+      "bodyBytes": 0
+    },
+    {
+      "path": "/assets/skyBatch.worker-ClPHAuK4.js",
+      "atMs": 18097,
+      "status": 200,
+      "endMs": 18106,
+      "bodyBytes": 0
+    },
+    {
+      "path": "/assets/nebula-5XlaqKPm.js",
+      "atMs": 28075,
+      "status": 200,
+      "endMs": 28079,
+      "bodyBytes": 2978
+    },
+    {
+      "path": "/assets/skyBoundary-DTBWfYQU.js",
+      "atMs": 28075,
+      "status": 200,
+      "endMs": 28080,
+      "bodyBytes": 6775
+    },
+    {
+      "path": "/catalogue/hyg-4.4.bin",
+      "atMs": 28143,
+      "status": 200,
+      "endMs": 28144,
+      "bodyBytes": 0
+    },
+    {
+      "path": "/assets/skyBatch.worker-ClPHAuK4.js",
+      "atMs": 28167,
+      "status": 200,
+      "endMs": 28171,
+      "bodyBytes": 0
+    },
+    {
+      "path": "/assets/pulsar-NJOexRHs.js",
+      "atMs": 28940,
+      "status": 200,
+      "endMs": 28944,
+      "bodyBytes": 1519
+    },
+    {
+      "path": "/assets/stellar-DUVsDRlD.js",
+      "atMs": 28940,
+      "status": 200,
+      "endMs": 28943,
+      "bodyBytes": 979
+    },
+    {
+      "path": "/assets/worlds-CiGN61C_.js",
+      "atMs": 29564,
+      "status": 200,
+      "endMs": 29567,
+      "bodyBytes": 4972
+    },
+    {
+      "path": "/catalogue/hyg-4.4.bin",
+      "atMs": 29568,
+      "status": 200,
+      "endMs": 29570,
+      "bodyBytes": 0
+    },
+    {
+      "path": "/assets/skyBatch.worker-ClPHAuK4.js",
+      "atMs": 29584,
+      "status": 200,
+      "endMs": 29589,
+      "bodyBytes": 0
+    },
+    {
+      "path": "/catalogue/hyg-4.4.bin",
+      "atMs": 30874,
+      "status": 200,
+      "endMs": 30876,
+      "bodyBytes": 0
+    },
+    {
+      "path": "/assets/skyBatch.worker-ClPHAuK4.js",
+      "atMs": 30888,
+      "status": 200,
+      "endMs": 30893,
+      "bodyBytes": 0
+    },
+    {
+      "path": "/catalogue/hyg-4.4.bin",
+      "atMs": 32058,
+      "status": 200,
+      "endMs": 32060,
+      "bodyBytes": 0
+    },
+    {
+      "path": "/assets/skyBatch.worker-ClPHAuK4.js",
+      "atMs": 32071,
+      "status": 200,
+      "endMs": 32076,
+      "bodyBytes": 0
+    },
+    {
+      "path": "/assets/sol---wnA_1Z.js",
+      "atMs": 33462,
+      "status": 200,
+      "endMs": 33473,
+      "bodyBytes": 4401
+    }
+  ],
+  "responseBodyBytes": 5888539
+}

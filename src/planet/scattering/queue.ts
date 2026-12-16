@@ -1,4 +1,5 @@
 import type { Body } from '../../core/contracts'
+import type { EarthBake } from '../earthBake'
 import SkyWorker from './sky.worker?worker&inline'
 import type { Maps } from '../../../shaders/planet/scattering'
 import { preparedScattering, type Packed } from './index'
@@ -75,7 +76,13 @@ export function createSkyQueue(start = launch) {
     staged = false,
     working = false
   const bytes = () => ((current ? 1 : 0) + (staged ? 1 : 0)) * tableBytes
-  async function replace(body: Body, maps: Maps | undefined, warm: Warm, external?: AbortSignal) {
+  async function replace(
+    body: Body,
+    maps: Maps | undefined,
+    warm: Warm,
+    external?: AbortSignal,
+    bake?: EarthBake,
+  ) {
     if (closed) throw Error('Sky queue closed')
     external?.throwIfAborted()
     const p = profile(body)
@@ -110,7 +117,9 @@ export function createSkyQueue(start = launch) {
         })
       check()
       working = true
-      const data = await build(p, signal, start)
+      // Only the registered Earth loan passes an authenticated TGUE packet.
+      // The two packed planes have the worker's exact format and byte cost.
+      const data = bake ? bake.tables() : await build(p, signal, start)
       check()
       working = false
       candidate = preparedScattering(p, data, maps)

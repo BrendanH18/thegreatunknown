@@ -1,4 +1,4 @@
-import { MeshBasicNodeMaterial, Vector3, type Node } from 'three/webgpu'
+import { MeshBasicNodeMaterial, Vector3, Vector4, type Node } from 'three/webgpu'
 import {
   Fn,
   cross,
@@ -64,6 +64,7 @@ export function anomalyMaterial(f: Finding, air?: Atmosphere) {
   const sun = uniform(new Vector3()),
     beam = uniform(new Vector3())
   const melt = uniform(0),
+    gain = uniform(1),
     angular = uniform(0),
     instrument = uniform(0),
     mask = uniform(0),
@@ -73,11 +74,13 @@ export function anomalyMaterial(f: Finding, air?: Atmosphere) {
     depthTest: false,
     depthWrite: false,
   })
-  material.vertexNode = vec4(positionGeometry.xy, 0, 1)
+  // Restrict the costly relief pass to the projected subject. Other callers
+  // can still supply an arbitrary camera and use the whole screen.
+  const bounds = uniform(new Vector4(1, 1, 0, 0))
+  const ndc = positionGeometry.xy.mul(bounds.xy).add(bounds.zw)
+  material.vertexNode = vec4(ndc, 0, 1)
   material.colorNode = Fn(() => {
-    const ray = normalize(
-      forward.add(right.mul(positionGeometry.x)).add(up.mul(positionGeometry.y)),
-    ).toVar()
+    const ray = normalize(forward.add(right.mul(ndc.x)).add(up.mul(ndc.y))).toVar()
     const along = eye.dot(ray).negate()
     const nearest = eye.add(ray.mul(along))
     const impact = nearest.length()
@@ -110,9 +113,19 @@ export function anomalyMaterial(f: Finding, air?: Atmosphere) {
         .clamp(0.28, 1.2)
       colour = high.mul(relief).add(ink.mul(0.015)).mul(instrument)
     } else if (f.kind === 'ocean') {
-      const ice = edge(melt.sub(mu))
-      feature = ice
-      const frost = vec3(0.68, 0.79, 0.85).mul(height.mul(0.32).add(0.86).sub(ridge.mul(0.43)))
+      const boundary = melt.sub(mu)
+      feature = edge(boundary)
+      // Broken sea ice near the 273.15 K isotherm. Keep the diagnostic
+      // boundary exact. Vary only the visible fraction within a narrow belt.
+      const floes = noise(n.add(height.mul(0.09)), 78)
+        .mul(0.028)
+        .add(height.mul(0.042))
+      const ice = smoothstep(-0.016, 0.016, boundary.add(floes.clamp(-0.029, 0.029)))
+      const frost = mix(
+        vec3(0.16, 0.49, 0.73),
+        vec3(0.59, 0.8, 0.92),
+        smoothstep(0, 0.07, boundary),
+      ).mul(height.mul(0.35).add(0.86).sub(ridge.mul(0.43)))
       const shelf = smoothstep(0, 0.16, mu.sub(melt)).oneMinus()
       const sea = mix(vec3(0.009, 0.062, 0.16), vec3(0.03, 0.25, 0.34), shelf)
       const bisector = sun.sub(ray)
@@ -173,9 +186,10 @@ export function anomalyMaterial(f: Finding, air?: Atmosphere) {
           .add(band(265).mul(0.18))
           .add(band(599).mul(0.11))
         const gap = edge(x.sub(0.607).abs().sub(0.027), w).mul(0.98).add(0.02)
-        const density = mix(0.31, 1, edge(x.sub(0.23), w)).mul(mix(1, 0.46, edge(x.sub(0.81), w)))
+        const division = edge(x.sub(0.79).abs().sub(0.009), w).mul(0.95).add(0.05)
+        const density = mix(0.18, 1, edge(x.sub(0.23), w)).mul(mix(1, 0.3, edge(x.sub(0.81), w)))
         return {
-          tau: tau.mul(gap).mul(density),
+          tau: tau.mul(gap).mul(division).mul(density),
           cover: edge(x, w)
             .sub(edge(x.sub(1), w))
             .max(0),
@@ -204,10 +218,10 @@ export function anomalyMaterial(f: Finding, air?: Atmosphere) {
       const point = eye.add(ray.mul(t))
       const behind = point.dot(sun).min(0)
       const miss = point.sub(sun.mul(behind)).length().sub(1)
-      const sunlight = edge(
-        miss,
-        miss.fwidth().mul(0.5).max(behind.abs().mul(angular)).max(0.00001),
-      )
+      // Convolve the finite stellar disc with the optical footprint. The
+      // airless body's umbra still receives no direct illumination.
+      const penumbra = behind.abs().mul(angular)
+      const sunlight = edge(miss, penumbra.add(miss.fwidth().mul(1.15)).max(0.00001))
       visible = mix(sunlight, day.mul(blocked.oneMinus()), hit)
       const strata = height.mul(14).sin().mul(0.08).add(height).add(0.48).saturate()
       const rock = mix(vec3(0.083, 0.063, 0.057), vec3(0.53, 0.385, 0.25), strata)
@@ -233,7 +247,14 @@ export function anomalyMaterial(f: Finding, air?: Atmosphere) {
         .mul(y)
         .mul(delta.lessThan(0.001).select(1, delta.negate().exp().oneMinus().div(delta.max(0.001))))
       const source = eye.z.mul(sun.z).greaterThan(0).select(reflected, transmitted)
-      const scatter = vec3(0.82, 0.73, 0.62)
+      // A mix of darker fines and brighter silicate debris. Use the same
+      // filtered optical depth for the material bands and the shadow.
+      const grains = mix(
+        vec3(0.43, 0.31, 0.25),
+        vec3(0.94, 0.86, 0.75),
+        smoothstep(0.08, 0.78, ring.tau),
+      )
+      const scatter = grains
         .mul(0.25)
         .mul(source)
         .mul(cover)
@@ -246,7 +267,22 @@ export function anomalyMaterial(f: Finding, air?: Atmosphere) {
         .mul(beam)
         .div(alpha.max(0.00001))
     }
-    return mix(vec4(colour, alpha), vec4(hit, feature, visible, 1), mask)
+    return mix(vec4(colour.mul(gain), alpha), vec4(hit, feature, visible, 1), mask)
   })()
-  return { material, eye, forward, right, up, sun, beam, melt, angular, instrument, mask, shadows }
+  return {
+    material,
+    eye,
+    forward,
+    right,
+    up,
+    sun,
+    beam,
+    gain,
+    bounds,
+    melt,
+    angular,
+    instrument,
+    mask,
+    shadows,
+  }
 }

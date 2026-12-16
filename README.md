@@ -32,6 +32,34 @@ Watch for **Burn complete** and compare the new high point with the old
 one. Steering or **Abort** cancels an armed burn. Thrust already delivered
 and propellant already used still count.
 
+## Open the Observatory
+
+Choose **Flights → Observatory**. Flight pauses while the telescope is
+open. The eight remote models use labelled systems and seeds. Looking
+through the telescope costs no fuel and earns no survey credit.
+
+- Start with **Black hole**. Follow the far side of the disc up and
+  around the shadow. Compare the two sides, then choose **Dark sky**
+  to look for repeated images of the background stars.
+- Open **Nebula** for hydrogen emission among the stars. Try **Pulsar**
+  with **Field lines**, then **Sun** with **Corona**. Motion can be
+  paused. The speed in the telescope can differ from flight time.
+- Compare the bright ocean and frozen night side of **Eyeball world**.
+  Follow the shadow on **Ringed world**. Switch **Rogue planet** from
+  relief to **Visible light**, then try **Jupiter → Track storm**.
+
+Drag or use the arrow keys to pan. Use **+** and **−** to zoom, **0**
+to return to the centre and **H** to hide or restore the controls.
+Choose **Capture PNG → Download PNG** for a clean frame at the
+telescope's rendering resolution. Press **Escape** to leave the
+Observatory. A flight you paused yourself stays paused.
+
+For a picture of your own ship, choose **Flights → Photograph → Capture**
+and **Download PNG**. Switch between the cockpit and the chase camera
+with **V** before opening the camera. Sound starts only if you choose
+**Enable sound**. If the device interrupts playback, use **Resume**.
+Flight cues are readable without sound and there is no voice track.
+
 ## Make your first discovery
 
 **Start lesson** puts a real burn on the clock. Watch your orbit change,

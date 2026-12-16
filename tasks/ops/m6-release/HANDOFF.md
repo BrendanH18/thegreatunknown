@@ -80,7 +80,9 @@ zero. The 568 × 320 readout test passed on that build too. The early
 four-second scan announcement with the lesson open used 15.71% of the
 screen at that size. We removed a duplicate visual reminder while
 retaining the complete spoken announcement and the Cancel control.
-We have not remeasured that combined transient state.
+The R2 gameplay reviewer then measured 15.13% for the combined
+transient state at 568 × 320, and 14.1% at idle. R1-6 measured up to
+16.64% at 480 × 320. The short landscape case remains open for M8.
 
 These numbers describe the exercised profiles only. Real audio quality,
 hardware frame times and native Safari still need device evidence.

@@ -2,6 +2,7 @@ import { RenderPipeline } from 'three/webgpu'
 import { grant, terrainGrant } from '../../flight/return-optics/budget'
 import { previewOutput } from './shoulder.mjs'
 import { station } from './station.mjs'
+import { ridgeTexture } from '../../../src/planet/earthBakeHorizon'
 import sheet from './sunset.css?inline'
 
 // The caller withdraws the displayed picture before entry and re-stages
@@ -30,7 +31,7 @@ export function openSunset({ host, scene, view, picture, onClose }) {
   ui.append(style)
   host.append(ui)
   const start = win.performance.now()
-  let site, display, request, last
+  let site, display, request, last, ridge
   let disposed = false
   let playing = !win.matchMedia('(prefers-reduced-motion: reduce)').matches
   let offset = 0
@@ -43,6 +44,7 @@ export function openSunset({ host, scene, view, picture, onClose }) {
     win.cancelAnimationFrame(request)
     ui.remove()
     display?.dispose()
+    ridge?.map.dispose()
     if (!life.signal.aborted) {
       view.cancel()
       frame.time = picture.time
@@ -96,7 +98,8 @@ export function openSunset({ host, scene, view, picture, onClose }) {
         const receipt = view.present()
         if (receipt?.tick !== picture.tick || receipt.time !== picture.time)
           throw Error('Stale station')
-        display = new RenderPipeline(renderer, previewOutput(hdr, frame.camera))
+        ridge = ridgeTexture(site, scene.ground, frame.camera.aspect)
+        display = new RenderPipeline(renderer, previewOutput(hdr, frame.camera, ridge))
         display.outputColorTransform = false
         slider.min = String(Math.max(0, Math.floor(site.setting - 900)))
         slider.max = String(Math.ceil(site.setting + 1200))

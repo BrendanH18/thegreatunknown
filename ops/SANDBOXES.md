@@ -129,3 +129,14 @@ The [M5 preview](https://box-node-3b3788b945426520-4173.on.boat.dev/) on bx_997x
 The lead resumed bx_myeykjbm for the lunar trip and retained bx_mpxzr7yd
 for M6 integration. Both use finite leases. The M5 checks and public test
 receipts are in the [review log](../reviews/LOG.md).
+
+## December 16 · M6 and M7
+
+The M6 release at 61f4349b uses bx_67zsqr3b. The M7 integration uses
+bx_xxrr7yx9 for public staging. Use the current PROGRESS.md link. URLs
+expire with their finite leases. Export a save before changing origin.
+The ten M7 worker leases ended in verified snapshots. The only paid
+operation for M7 was the supervised G008 bake in [RUNPOD.md](RUNPOD.md).
+
+The review and validation machines use separate clean clones. See [verification](../tasks/ops/m7-release.md)
+for the public comparison and native hardware limitations.

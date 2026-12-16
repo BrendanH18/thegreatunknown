@@ -123,6 +123,7 @@
     padding: 0 22px;
   }
   & .preferences,
+  & .gamepad,
   & section {
     overflow: auto;
     overscroll-behavior: contain;
@@ -130,11 +131,45 @@
     display: grid;
     grid-auto-rows: max-content;
   }
-  & .preferences > * {
+  & .preferences > :where(label, .quality) {
     min-height: 58px;
     justify-content: space-between;
     display: flex;
     align-items: center;
+  }
+  & .preferences small,
+  & p {
+    font-size: 14px;
+    color: var(--ice);
+  }
+  & .preferences small {
+    display: block;
+    font-size: 13px;
+  }
+  & p {
+    margin: 6px 0;
+    grid-column: 1/-1;
+  }
+  & .gamepad {
+    overflow-wrap: anywhere;
+    & strong {
+      color: var(--gold);
+    }
+    & dl {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      margin: 8px 0;
+    }
+    & dt,
+    & dd {
+      border-top: 1px solid var(--rule);
+      padding: 7px 0;
+      margin: 0;
+    }
+    & dt {
+      color: var(--ice);
+      padding-right: 10px;
+    }
   }
   & .quality div {
     display: flex;
@@ -298,6 +333,10 @@
     & nav {
       gap: 4px;
       font-size: 14px;
+      & button {
+        padding: 0 2px;
+        white-space: normal;
+      }
     }
     & button {
       padding: 0 8px;
@@ -367,7 +406,8 @@
       margin: 0 auto;
       gap: 6px;
       & button {
-        padding: 0 6px;
+        white-space: normal;
+        padding: 0 2px;
       }
     }
     & .preferences {
@@ -375,7 +415,7 @@
       gap: 0 24px;
       padding-block: 6px;
     }
-    & .preferences > * {
+    & .preferences > :where(label, .quality) {
       min-height: 48px;
     }
     & .quality {

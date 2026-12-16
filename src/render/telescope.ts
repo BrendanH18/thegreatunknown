@@ -9,9 +9,9 @@ const digest = '2f1cf0d4d407360a6c8bd87a7e74a248ef3864650ee25777967d37cc93abe0d6
 const labels = {
   dark: 'Predicted stellar light · unlit hole',
   deep: 'Predicted stellar light · 64× display gain · unlit hole',
-  illustration: 'Illustration · synthetic emitting disc · 6× display gain',
+  illustration: 'Illustration · synthetic emitting disc · 1× display gain',
 }
-type View = {
+export type TelescopeView = {
   span: number // vertical extent and tangent-plane aim in Schwarzschild radii
   x: number
   y: number
@@ -20,10 +20,12 @@ type View = {
 }
 
 // Conservative rectangle inside C1303's b <= 32 cut. No clipped corner rays.
-export function slewLimits(aspect: number, span: number) {
+export function slewLimits(aspect: number, span: number, out = { maxSpan: 0, aimRadius: 0 }) {
   const maxSpan = 62 / Math.hypot(aspect, 1)
   if (!(aspect > 0 && span >= 0.1 && span <= maxSpan)) throw RangeError('Invalid telescope zoom')
-  return { maxSpan, aimRadius: 31.9 - span * 0.5 * Math.hypot(aspect, 1) }
+  out.maxSpan = maxSpan
+  out.aimRadius = 31.9 - span * 0.5 * Math.hypot(aspect, 1)
+  return out
 }
 
 // One isolated, initialized renderer and Voyage per panel. Root aborts
@@ -35,6 +37,7 @@ export function createTelescope(
   v1: Float32Array,
   pole: Readonly<Vec3>,
   lifetime: AbortSignal,
+  transfer?: Float32Array,
 ) {
   lifetime.throwIfAborted()
   const axis = new Vector3().copy(pole)
@@ -78,7 +81,7 @@ export function createTelescope(
       time: 0,
       mode: 'unlit',
     }
-    const lens = createLens(renderer, rs, table, createRandom(seed), tier, field.texture)
+    const lens = createLens(renderer, rs, table, createRandom(seed), tier, field.texture, transfer)
     const proof = Object.freeze({
       revision,
       route,
@@ -164,7 +167,8 @@ export function createTelescope(
       if (request === pending) pending = undefined
     }
   }
-  function draw(proof: ReturnType<typeof stage>['proof'], view: View) {
+  const limits = { maxSpan: 0, aimRadius: 0 }
+  function draw(proof: ReturnType<typeof stage>['proof'], view: TelescopeView) {
     if (!active || active.proof !== proof) throw Error('Stale telescope view')
     const { lens, camera, distance } = active
     const { width, height } = renderer.domElement
@@ -173,7 +177,7 @@ export function createTelescope(
     if (proof.tier === 'compact' && width * height > 1600 * 900)
       throw RangeError('Reduce the compact canvas to 1,440,000 pixels or less')
     const { span, x, y, grade = 'dark', seconds = 0 } = view
-    const { aimRadius } = slewLimits(width / height, span)
+    const { aimRadius } = slewLimits(width / height, span, limits)
     if (!(Math.hypot(x, y) <= aimRadius && Object.hasOwn(labels, grade)))
       throw RangeError('Invalid aim or grade')
     camera.aimX = Math.atan(x / distance)
@@ -181,7 +185,7 @@ export function createTelescope(
     camera.verticalFov = (360 / Math.PI) * Math.atan((span * 0.5) / distance)
     camera.mode = grade === 'illustration' ? 'disc' : 'unlit'
     camera.time = grade === 'illustration' ? seconds : 0
-    camera.exposure = grade === 'illustration' ? 6 : grade === 'deep' ? 64 : 1
+    camera.exposure = grade === 'deep' ? 64 : 1
     lens.render(camera)
     peak = Math.max(peak, lens.stats().bytes + proof.source.bytes)
     return labels[grade]

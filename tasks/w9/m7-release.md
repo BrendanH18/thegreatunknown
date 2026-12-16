@@ -1,0 +1,14 @@
+# M7 · Complete the opt-in score, photo mode and accessible flight controls
+
+- **Branch** `feat/w9/m7-release` from `a8f292ed23bba73a61055a9c9ce838753baadb15` on feat/ops/m7-release. This is the binding on the first reviewed M6 build. The lead will carry all later M6 corrections before M7 review.
+- **Worktree** W9's separate T3 checkout on pi5.
+- **Run on** bx_b4q2mtk9 with a finite lease for W9 alone. Confirm identity, uptime and remaining time. Use Boat for every install, build, rehearsal, test and other project command. Run sfw inside the VM for package commands, frozen lock.
+- **Owns** src/audio/, src/flight/photos.ts, src/ui/{photo,settings}.{ts,css}, src/core/{settings,input,input-pads}.ts, src/render/photograph*.ts, tests/m7-pilot/. Include tasks/w9/m7-release/HANDOFF.md.
+- **Do not touch** other owners' paths, shared docs, other working copies, main, hosting or paid services. Contact the lead for additional paths or contract changes.
+- **Interfaces** Read the M7 section of INTERFACES.md on the coordination branch, the release contracts and docs/ART_DIRECTION.md. Read the release plan, progress and decisions. Ship through the ordinary game entry.
+
+Finish the sound and pilot experience. Inspect existing adaptive music, cockpit/atmosphere/vacuum bus and settings. Polish audible transitions, musical dynamics, real gesture unlocking, opt-out and mute on interruptions. Preserve explicit consent and silence outside the cabin in vacuum. No new voice or copyrighted material. Audit and improve ordinary photo mode output quality, clean capture and download, gamepad support, remapping, preset, FOV, resolution, colour safety, reduced motion and subtitles for any speech. Keep all actual controls reachable and useful. Use a focused journey with real settings changes, picture export, keyboard, simulated gamepad and audible graph or PCM verification. Test returning from pause and the Observatory. Retain native originals and report any real limits. W1 owns the launch path.
+
+## Done
+
+Publish a first usable private source revision promptly so the lead can integrate it. Supply meaningful tests, strict types, scoped lint and formatting, native screenshots for visual work and measured evidence where relevant. Exercise the real player action or view and a significant failure or cancellation path. Make this a production contribution with practical verification. Keep the first failure and record exact revisions, commands, outcome, evidence location, uncovered cases and caveats in the handoff. No speculative research branch, sprawling measurement suite, package changes, direct hosting or rental. Keep evidence on your assigned Boat unless the lead grants a single serial transfer after a quiet Pi minute. Stop your assigned VM exactly as soon as finished and verify its final snapshot. Report the final private revision and idle state.

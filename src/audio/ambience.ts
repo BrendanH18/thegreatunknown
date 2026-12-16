@@ -22,6 +22,19 @@ const colours = {
 }
 type Scene = keyof typeof colours
 
+// Shape new notes, leaving the previous harmony free to decay underneath.
+// Reserve the full quartet for close encounters and discoveries.
+const dynamics: Record<Scene, number> = {
+  orbit: 0.8,
+  escape: 0.38,
+  low: 0.65,
+  approach: 1,
+  scan: 0.86,
+  landed: 0.5,
+  discovery: 1,
+  jump: 0.75,
+}
+
 function passage({ primary, ship, sources, altitude, orbit }: Flight, offset: State): Scene {
   // Approaching a smaller sphere (including untargeted encounters), or
   // nearing the outbound edge of this one. Distances are centre to centre.
@@ -137,7 +150,7 @@ export function createAmbience(ctx: BaseAudioContext, random: Random, output: Au
     const first = (phrases++ % 2) * 4
     if (change) {
       const previous = 4 - first
-      for (let i = previous; i < previous + 4; i++) voices[i]!.release(now, 1.2)
+      for (let i = previous; i < previous + 4; i++) voices[i]!.release(now, 3)
     }
     const [bass, middle, high, answer] = orbit[bar % orbit.length]!
     const root = key + colours[scene]
@@ -145,23 +158,25 @@ export function createAmbience(ctx: BaseAudioContext, random: Random, output: Au
     const bright = scene === 'scan' || scene === 'discovery'
     const quick = bright || scene === 'approach'
     const settle = scene === 'landed'
-    const rise = quick ? 1 : settle ? 3 : 2
-    voices[first]!.play(now, root + bass, 0, 0.023, rise, 10)
-    voices[first + 1]!.play(now, root + middle, 0.36, 0.015, rise, 9)
-    voices[first + 2]!.play(now, root + high, quick ? 0.7 : 1.1, 0.012, rise * 0.6, 8)
+    const quiet = settle || scene === 'escape'
+    const rise = quick ? 1.5 : quiet ? 3 : 2
+    const gain = dynamics[scene]
+    voices[first]!.play(now, root + bass, 0, 0.023 * gain, rise, 10)
+    voices[first + 1]!.play(now, root + middle, 0.36, 0.015 * gain, rise, 9)
+    voices[first + 2]!.play(now, root + high, quick ? 0.7 : 1.1, 0.012 * gain, rise * 0.6, 8)
     const last = voices[first + 3]!
-    if (settle) last.release(now, 1)
+    if (quiet) last.release(now, 1)
     else
       last.play(
         now,
         root + (lift ? answer : middle + 12),
         bright ? 1.15 : 2.4 + lift,
-        0.009,
+        0.009 * gain,
         bright ? 0.28 : 0.74,
         6,
       )
     bar++
-    next = now + (quick ? 6 : settle ? 11 : 8) + lift * 0.5
+    next = now + (quick ? 6 : quiet ? 11 : 8) + lift * 0.5
     hold = now + (scene === 'jump' || scene === 'discovery' ? 4 : 1)
   }
 

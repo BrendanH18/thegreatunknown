@@ -1,0 +1,14 @@
+# M7 · Open a live remote Observatory from any flight
+
+- **Branch** `feat/w1/m7-release` from `a8f292ed23bba73a61055a9c9ce838753baadb15` on feat/ops/m7-release. This is the binding on the first reviewed M6 build. The lead will carry all later M6 corrections before M7 review.
+- **Worktree** W1's separate T3 checkout on pi5.
+- **Run on** bx_5zmzfgae with a finite lease for W1 alone. Confirm identity, uptime and remaining time. Use Boat for every install, build, rehearsal, test and other project command. Run sfw inside the VM for package commands, frozen lock.
+- **Owns** src/flight/{play,view,observatory}.ts, src/ui/{index,menus}.ts, src/observatory/{index,owner,session,renderer}*.ts, tests/m7-owner/. Include tasks/w1/m7-release/HANDOFF.md.
+- **Do not touch** other owners' paths, shared docs, other working copies, main, hosting or paid services. Contact the lead for additional paths or contract changes.
+- **Interfaces** Read the M7 section of INTERFACES.md on the coordination branch, the release contracts and docs/ART_DIRECTION.md. Read the release plan, progress and decisions. Ship through the ordinary game entry.
+
+Wire Flights → Observatory to the real pilot. Own the session, authenticated observation index and render owner under the M7 interface. Read the earlier integration e247e854 tools/flight/observatory in Git for design experience. Keep code strict, compact and lazily loaded. One fresh renderer and at most one selection with a live job per dialog. Account for the live paused viewport, context loss, tab hides, interrupted loading, disposal and clean retry. No background pilot actions, inflating a paused clock or closing the flight. Wire W8 and the five instrument modules using the exact shared contract. Preserve manual pause, live audio governance, settings, photo and the Earth Return. Provide first binding ASAP even before other source arrives. Exercise retarget, rapid Escape, rejection, pause and reopen from the ordinary game on Boat.
+
+## Done
+
+Publish a first usable private source revision promptly so the lead can integrate it. Supply meaningful tests, strict types, scoped lint and formatting, native screenshots for visual work and measured evidence where relevant. Exercise the real player action or view and a significant failure or cancellation path. Make this a production contribution with practical verification. Keep the first failure and record exact revisions, commands, outcome, evidence location, uncovered cases and caveats in the handoff. No speculative research branch, sprawling measurement suite, package changes, direct hosting or rental. Keep evidence on your assigned Boat unless the lead grants a single serial transfer after a quiet Pi minute. Stop your assigned VM exactly as soon as finished and verify its final snapshot. Report the final private revision and idle state.

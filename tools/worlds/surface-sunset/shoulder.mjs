@@ -8,9 +8,12 @@ import {
   Fn,
   float,
   logarithmicDepthToViewZ,
+  mix,
   renderOutput,
+  screenUV,
   smoothstep,
   texture,
+  vec2,
   vec4,
 } from 'three/tsl'
 
@@ -37,12 +40,31 @@ export const shoulder = Fn(([sample]) => {
 // foreground a softer toe at display time, bounded by 0.00864 per channel.
 // True zero remains zero. Fade out over the meadow's visible range so
 // neither the distant silhouette nor the warm sky changes exposure.
-export function previewOutput(hdr, camera) {
+export function previewOutput(hdr, camera, ridge) {
   const sample = texture(hdr.texture)
   const z = texture(hdr.depthTexture).r
   const distance = logarithmicDepthToViewZ(z, float(camera.near), float(camera.far)).negate()
   const near = smoothstep(650, 3400, distance).oneMinus()
   const rgb = sample.rgb.max(0)
   const toe = rgb.mul(0.00864).div(rgb.add(0.00024))
-  return shoulder(vec4(rgb.add(toe.mul(near)), sample.a))
+  const original = rgb.add(toe.mul(near))
+  if (!ridge) return shoulder(vec4(original, sample.a))
+
+  // The opaque terrain mesh covers whole sample centres. At the slow
+  // resolution its shallow crest otherwise jumps a full display row.
+  // Resolve fractional area only on adjacent sky/ground depth pairs.
+  const w = ridge.map.width
+  const u = screenUV.x
+    .mul(w - 1)
+    .add(0.5)
+    .div(w)
+  const crest = texture(ridge.map, vec2(u, 0.5)).r.add(ridge.origin)
+  const ground = z.lessThan(1)
+  const fraction = screenUV.y.sub(crest).mul(hdr.height).add(0.5).saturate()
+  const offset = ground.select(-1 / hdr.height, 1 / hdr.height)
+  const next = screenUV.add(vec2(0, offset))
+  const opposite = texture(hdr.depthTexture, next).r.lessThan(1).notEqual(ground)
+  const blend = ground.select(fraction.oneMinus(), fraction)
+  const across = texture(hdr.texture, next).rgb
+  return shoulder(vec4(mix(original, across, opposite.select(blend, 0)), sample.a))
 }

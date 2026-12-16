@@ -88,6 +88,25 @@ export function createFlightSound(ctx: BaseAudioContext, random: Random, output:
   const buffeting = band(165, 0.8, 0.56, wind)
   band(1450, 0.95, 0.1, wind)
 
+  // Two narrow panel modes flex under rising load. The pressure knee is
+  // a mixing choice shared with the wind, not a structural limit.
+  const flex = ctx.createGain()
+  flex.gain.value = 0
+  flex.connect(hull)
+  band(217, 26, 1.25, flex)
+  band(363, 19, 0.78, flex)
+  let unloaded = false
+  let until = 0
+  let next = 0
+  function relax(now: number) {
+    unloaded = false
+    if (now >= until) return
+    flex.gain.cancelScheduledValues(now)
+    flex.gain.setTargetAtTime(0, now, 0.004)
+    flex.gain.setValueAtTime(0, now + 0.04)
+    until = 0
+  }
+
   const jet = ctx.createStereoPanner()
   jet.connect(hull)
   const pan = smooth(jet.pan)
@@ -102,7 +121,7 @@ export function createFlightSound(ctx: BaseAudioContext, random: Random, output:
   band(2190, 1.4, 0.2, valve)
   noise.start()
 
-  const stats = { pressurePa: 0, throttle: 0, rcs: 0 }
+  const stats = { pressurePa: 0, throttle: 0, rcs: 0, creaks: 0 }
   const sound = {
     stats,
     mute(now: number) {
@@ -111,6 +130,7 @@ export function createFlightSound(ctx: BaseAudioContext, random: Random, output:
       thrust(0, now, 0.006)
       hiss(0, now, 0.006)
       rush(0, now, 0.006)
+      relax(now)
       valve.gain.cancelScheduledValues(now)
       valve.gain.setTargetAtTime(0, now, 0.004)
       valve.gain.setValueAtTime(0, now + 0.04)
@@ -160,6 +180,25 @@ export function createFlightSound(ctx: BaseAudioContext, random: Random, output:
       const air = Math.sqrt(unit(stats.pressurePa / (stats.pressurePa + 8000)))
       buffeting(165 + air * (inside ? 180 : 800), now, 0.1)
       rush(air * (inside ? 0.63 : 1), now, air ? 0.08 : 0.006)
+      // Require a lighter load in this cabin first. Opening the cockpit
+      // or resuming on descent must never replay the sound.
+      if (!inside || paused) return relax(now)
+      if (!air) relax(now)
+      if (pressurePa < 4000) unloaded = true
+      if (!unloaded || pressurePa < 8000) return
+      unloaded = false
+      if (now < next) return
+      next = now + 3
+      stats.creaks++
+      until = now + 0.54
+      const gain = flex.gain
+      gain.cancelScheduledValues(now)
+      gain.setValueAtTime(0, now)
+      gain.setTargetAtTime(1, now, 0.028)
+      gain.setTargetAtTime(0.08, now + 0.1, 0.025)
+      gain.setTargetAtTime(0.6, now + 0.16, 0.014)
+      gain.setTargetAtTime(0, now + 0.21, 0.04)
+      gain.setValueAtTime(0, until)
     },
     dispose() {
       noise.stop()

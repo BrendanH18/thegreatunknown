@@ -19,7 +19,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function fixture() {
+function fixture(recovery?: 'gesture') {
   const doc = Object.assign(new EventTarget(), { hidden: false })
   const context = Object.assign(new EventTarget(), {
     state: 'suspended',
@@ -38,11 +38,33 @@ function fixture() {
       }
     },
   )
-  const audio = createAudio(createRandom(309))
+  const audio = createAudio(createRandom(309), recovery)
   const frame = () => audio.update({} as Session, 1 / 60)
   const graph = () => vi.mocked(createMix).mock.results.at(-1)!.value
   return { audio, doc, context, graph, frame }
 }
+
+it('keeps opt-in flight silent through a suspension and recovery between frames', async () => {
+  const { audio, context, frame, graph } = fixture('gesture')
+  await audio.unlock()
+  frame()
+  const first = graph()
+  for (const state of ['suspended', 'running']) {
+    context.state = state
+    context.dispatchEvent(new Event('statechange'))
+  }
+  frame()
+  audio.cue('jump')
+  expect(audio.stats().state).toBe('interrupted')
+  expect(first.dispose).toHaveBeenCalledOnce()
+  expect(first.cue).not.toHaveBeenCalled()
+  expect(createMix).toHaveBeenCalledOnce()
+  await audio.unlock()
+  frame()
+  expect(audio.stats().state).toBe('running')
+  expect(createMix).toHaveBeenCalledTimes(2)
+  audio.dispose()
+})
 
 it('ignores late denial of an earlier gesture and disposes a single graph once', async () => {
   const { audio, context, graph, frame } = fixture()

@@ -7,8 +7,9 @@ import { log } from 'node:console'
 import { mkdir } from 'node:fs/promises'
 import { Buffer } from 'node:buffer'
 import { execFileSync } from 'node:child_process'
+import { env } from 'node:process'
 
-const dir = 'artifacts/w9/adaptive'
+const dir = env.OUT ?? 'artifacts/w9/adaptive'
 await mkdir(dir, { recursive: true })
 
 // Run on initial navigation. Playwright evaluate itself may activate a page.
@@ -150,6 +151,35 @@ async function measure(capture) {
   result.idle = await physical('cockpit', 0, 0, 0)
   result.burn = await physical('cockpit', 0, 1, 0)
   result.jet = await physical('cockpit', 0, 0, 1)
+  // The same wind in both recordings. The pilot already inside should
+  // hear one creak. Changing view under load must not retrigger it.
+  async function descent(inside) {
+    const ctx = new OfflineAudioContext(2, rate, rate)
+    const sound = createFlightSound(ctx, createRandom(402).fork('audio/hull'), ctx.destination)
+    const drive = (time, q, cabin) => sound.drive(controls, q, cabin, false, false, time)
+    drive(0, 0, inside)
+    drive(0.1, 9000, true)
+    drive(0.2, 12000, true)
+    drive(0.3, 0, false)
+    drive(0.4, 12000, true)
+    sound.mute(0.6)
+    const data = await ctx.startRendering()
+    sound.dispose()
+    return { data, count: sound.stats.creaks }
+  }
+  const entry = await descent(true)
+  const switched = await descent(false)
+  for (let c = 0; c < 2; c++) {
+    const samples = entry.data.getChannelData(c)
+    const baseline = switched.data.getChannelData(c)
+    for (let i = 0; i < samples.length; i++) samples[i] -= baseline[i]
+  }
+  result.flex = {
+    count: entry.count,
+    switched: switched.count,
+    pulse: levels(entry.data, 0.1, 0.3),
+    cancelled: levels(entry.data, 0.38),
+  }
   ship.fuel = 0
   result.empty = await physical('cockpit', 0, 1, 1)
   ship.fuel = 10
@@ -218,6 +248,16 @@ async function measure(capture) {
   result.quiet = await render(402, 0.5)
   // 408 shares the first Earth chord with 402. 209 has a different key.
   result.other = await render(209, 1, null, 1, true)
+  // Same seed, volume and silent hull. Isolate a coast and an outbound
+  // approach to the sphere boundary from UI and physical sounds.
+  flight.orbit.energy = 1
+  result.escape = await render(402, 1)
+  ship.position.x = 910
+  ship.velocity.x = 1
+  result.approach = await render(402, 1)
+  ship.position.x = 10
+  ship.velocity.x = 0
+  flight.orbit.energy = -1
   result.muted = await render(402, 0)
   session.settings.volume = 1
   const events = new OfflineAudioContext(2, rate, rate)
@@ -267,8 +307,8 @@ async function measure(capture) {
     [6, () => (session.view = 'chase')],
     [7, () => mix.cue('scan')],
     [9, () => (flight.density = 0.06)],
-    [10, () => (flight.density = 0.55)],
-    [11, () => (session.view = 'cockpit')],
+    [10, () => (session.view = 'cockpit')],
+    [11, () => (flight.density = 0.55)],
     [11.25, () => (controls.strafe = 1)],
     [11.5, () => (controls.strafe = 0)],
     [12, () => (controls.throttle = 0)],
@@ -361,9 +401,15 @@ async function check(engine, url) {
     assert.equal(r.loadedMute.peak, 0)
     assert.ok(r.loaded.peak <= 0.72 && r.loaded.rms > 0.01)
     assert.ok(r.wind.rms > r.thin.rms && r.thin.rms > 0)
+    assert.equal(r.flex.count, 1)
+    assert.equal(r.flex.switched, 0)
+    assert.ok(r.flex.pulse.rms > 0.001 && r.flex.pulse.peak < 0.15)
+    assert.equal(r.flex.cancelled.peak, 0)
     assert.ok(r.burn.rms > 0 && r.jet.rms > 0 && r.score.rms > 0)
     assert.ok(r.repeat.difference < 1e-6)
     assert.ok(r.other.difference > 0.1 * r.score.rms)
+    assert.ok(r.escape.rms > 0 && r.escape.rms < 0.6 * r.score.rms)
+    assert.ok(r.approach.rms > r.score.rms && r.approach.step < 0.005)
     assert.equal(r.vacuum.peak, 0)
     assert.equal(r.coRotating.peak, 0)
     assert.ok(r.alert.peak > 0.01)

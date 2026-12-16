@@ -36,6 +36,11 @@ jobs:
       - run: pnpm run build
       - name: Verify third-party notices against the built game
         run: node tools/notices/verify.ts
+      - name: Check packaged material, atmosphere and spectral tables
+        run: |
+          python3 -IB tools/bake/craft/verify.py dist/craft.bin
+          python3 -IB tools/bake/earth/verify.py dist/earth-detail.bin
+          python3 -IB tools/bake/lens/verify.py dist/lens.bin
       - name: Install test browsers
         run: bash tests/ci/install-browsers.sh
       - run: pnpm run test:e2e

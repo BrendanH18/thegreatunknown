@@ -160,7 +160,7 @@ export function createViewport(
   surface.scale.setScalar(10000)
   scene.add(surface)
   const forward = new Vector3()
-  const vehicle = pass?.vehicle ? createVehicle(scene, pass.vehicle) : createVehicle(scene)
+  const vehicle = createVehicle(scene, pass?.vehicle, !!ticket && !!gpu)
   let cockpit: ReturnType<typeof createCockpit> | undefined
   const belt = debris && createBelt(scene, camera, debris.belt, debris.random)
   let sky = feed && createSky(scene, feed.random)
@@ -453,7 +453,7 @@ export function createViewport(
       }
       if (session.view === 'cockpit' && sources.length) {
         if (!cockpit) {
-          cockpit = createCockpit(vehicle.material)
+          cockpit = createCockpit(vehicle.material, !!vehicle.atlas)
           scene.add(cockpit.root)
         }
         cockpit.root.visible = true
@@ -636,6 +636,7 @@ export function createViewport(
         if (entry.next)
           overlap = stream ? stream.resident + stream.reserved : earthMaps(true) + earthMaps(false)
       }
+      if (vehicle.atlas?.due()) vehicle.atlas.apply(() => budget.admit(surfacePreset, false))
       return budget.finish(overlap, tick, buffers, visit?.update)
     } finally {
       visit?.end()
@@ -647,6 +648,7 @@ export function createViewport(
     // Only a normal visibility pass can evict. Recheck the camera on wake.
     retentionDue() {
       return (
+        !!vehicle.atlas?.due() ||
         (hiddenPreviewSince >= 0 && performance.now() - hiddenPreviewSince >= retentionMs) ||
         !!(select && visit?.needsDraw())
       )
@@ -667,6 +669,7 @@ export function createViewport(
     },
     submitted() {
       visit?.submitted()
+      if (ticket?.adopted && !ticket.preview && vehicle.atlas) void vehicle.atlas.request()
     },
     resize(height: number) {
       budget.resize(Math.round(height * camera.aspect), height)

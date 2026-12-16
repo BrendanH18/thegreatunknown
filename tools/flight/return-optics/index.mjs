@@ -114,7 +114,8 @@ export async function returnOptics({
   mapWidth,
   loadCoast = (request) => fetch('/land.bin', { signal: request }),
 }) {
-  const bytes = budget(width, height, mapWidth)
+  let detail = loadMaps?.takeDetail?.()
+  const bytes = budget(width, height, mapWidth, !!detail)
   if (!['gpu', 'gl'].includes(id)) throw RangeError('Return backend')
   signal.throwIfAborted()
   const life = new AbortController()
@@ -141,7 +142,7 @@ export async function returnOptics({
   signal.addEventListener('abort', stop, { once: true })
   document.addEventListener('visibilitychange', hide)
   canvas.addEventListener('webglcontextlost', lost)
-  let jobs, voyage, loans, pass, cut, view, hdr, sky, display, device, gl
+  let jobs, voyage, loans, pass, cut, view, hdr, sky, display, device, gl, strata
   function check() {
     life.signal.throwIfAborted()
     if (monitor.failure || gl?.isContextLost() || gl?.getError())
@@ -220,7 +221,7 @@ export async function returnOptics({
       mapInput: { take: loadMaps, start: () => new Decode() },
       loadCoast,
     })
-    const loan = loans.prepare(earth, mapWidth)
+    const loan = loans.prepare(earth, mapWidth, detail)
     await stream(renderer, loans, loan, life.signal, observe)
     check()
     const maps = await loan.input.earth,
@@ -230,7 +231,22 @@ export async function returnOptics({
       throw Error('Invalid return cloud sampler')
     observe?.('loaded', loans.stats())
     check()
-    pass = createAtmospherePass(earth, mapWidth, loan.input, life.signal, sky, { cloudDepth: true })
+    if (detail) {
+      // A separate interval after the final loan write. Never overlap
+      // the cloud upload with a terrain or sky strip.
+      await turn(life.signal)
+      check()
+      strata = detail.clouds()
+      detail = undefined
+      renderer.initTexture(strata)
+      observe?.('maps', { bytes: bytes.strata })
+      await finish()
+      check()
+    }
+    pass = createAtmospherePass(earth, mapWidth, loan.input, life.signal, sky, {
+      cloudDepth: true,
+      strata,
+    })
     await pass.ready
     check()
     const ground = earthGround(coast.bits.image.data.slice(), 596)
@@ -238,7 +254,7 @@ export async function returnOptics({
     cut = await createEarthRelief(
       earth,
       596,
-      { earth: maps, coast, tables },
+      { earth: maps, coast, tables, strata },
       worker,
       life.signal,
       renderer,
@@ -304,7 +320,7 @@ export async function returnOptics({
     await turn(life.signal)
     check()
     opened = true
-    observe?.('committed', { bytes, loan: loans.stats(), sky: live.stats() })
+    observe?.('committed', { bytes, loan: loans.stats(), sky: live.stats(), detail: !!strata })
     check()
     await visit(scene, bounded)
   } finally {
@@ -314,6 +330,7 @@ export async function returnOptics({
     canvas.removeEventListener('webglcontextlost', lost)
     monitor.retire()
     life.abort()
+    strata?.dispose()
     jobs?.dispose()
     voyage?.dispose()
     display?.dispose()

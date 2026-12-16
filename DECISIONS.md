@@ -221,3 +221,28 @@ forecast and actual time. The tutorial changes the path, and an engine
 upgrade changes the burn duration, so teach the stock course on a fresh
 Sol flight. Record the difference between a suggested ideal impulse and
 finite thrust. The pilot still chooses the node, warp and execution.
+
+## December 16 · Keeping observation separate from travel
+
+Use the existing flight and record authority to open a temporary remote
+view. An observation cannot move the ship, populate the journal, purchase
+an upgrade or bypass a refused destination. Load one instrument at a time.
+Cancel requests and retire the old graphics context before continuing.
+After device loss, start a new view on the requested subject. Use a
+successful display draw to produce a PNG without page controls.
+
+The ship, atmosphere and spectrum are original procedural assets. Keep
+the exact offline recipes and reference checks with the game. Ship the
+outputs from the supervised CUDA job and defer them beyond activation
+or until their instrument is requested. The ray integrator remains in
+double precision on the build server. The shader receives a single
+precision representation of its result. Flight, orbit and journal
+authority never use the display buffers.
+
+GitHub protected the owner's address during the M6 promotion. Retain
+private audit records and existing main history. New milestone releases
+use a single descendant of the approved base carrying the product files
+with the public noreply identity. Compare file content, check both new
+identities and the tagger, and review the exact object before release.
+Historical addresses must be addressed separately before the owner
+makes any repository public. The repository remains private.

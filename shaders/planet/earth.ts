@@ -27,6 +27,7 @@ import {
   vec3,
 } from 'three/tsl'
 import { cloudMotion } from './cloudMotion'
+import { columnLight, columnSource, orbitWeather, type OrbitTables } from './earthBake'
 
 type Direction = Node<'vec3'>
 type Scalar = Node<'float'>
@@ -78,7 +79,22 @@ function scatter(mu: Scalar, forward: Scalar, density: Scalar) {
   return blue.mul(forward.mul(0.7).add(1)).add(glow).add(aureole)
 }
 
-export function limb(eye: Direction, sun: Direction, radius: number, top: number) {
+// The transport tables contain solar radiance only. Keep the orbital
+// display's low-light adaptation floor in shadow, scaled by the path's
+// actual extinction so the shell still fades into black space.
+function airLight(tables: OrbitTables, h: Scalar, mu: Scalar, cos: Scalar) {
+  const night = smoothstep(-0.08, 0.02, mu).oneMinus()
+  const fill = vec3(0.003, 0.01, 0.032).mul(night)
+  return columnSource(tables, h, mu, cos).mul(5.6).add(fill)
+}
+
+export function limb(
+  eye: Direction,
+  sun: Direction,
+  radius: number,
+  top: number,
+  tables?: OrbitTables,
+) {
   // Render the far shell, occluded by opaque terrain. Measure closest
   // approach to the actual ray, including at oblique viewing angles.
   const p = positionLocal.mul(1 + top / radius)
@@ -95,6 +111,13 @@ export function limb(eye: Direction, sun: Direction, radius: number, top: number
   mat.colorNode = scatter(mu, forward, density)
     .mul(opacity)
     .mul(mix(vec3(0.19, 0.52, 1), vec3(1), density))
+  if (tables) {
+    // Two symmetric tangent columns through the spherical atmosphere.
+    const z = h.min(top)
+    const loss = columnLight(tables, z, float(0)).through.pow2().oneMinus()
+    const source = airLight(tables, z, mu, dot(v.negate(), sun).clamp(-1, 1))
+    mat.colorNode = mix(mat.colorNode, loss.mul(source), tables.amount)
+  }
   mat.side = BackSide
   mat.transparent = true
   mat.depthWrite = false
@@ -110,6 +133,7 @@ export function earth(
   lights: Texture,
   cloud: Texture,
   motion = cloudMotion(radius),
+  tables?: OrbitTables,
 ) {
   const n = normalize(positionLocal)
   const v = normalize(eye.sub(n))
@@ -143,7 +167,8 @@ export function earth(
   const height = 5200 / radius
   const column = deck(n, v, height)
   const cover = motion.sample(column)
-  const shadow = cloudCover(cloud, motion.sample(deck(n, sun, height)))
+  const shadowPoint = motion.sample(deck(n, sun, height))
+  const shadow = cloudCover(cloud, shadowPoint)
   const diffuse = ground.mul(irradiance).mul(tint).mul(shadow.mul(0.84).oneMinus())
   const dark = mix(albedo.mul(0.022).add(vec3(0.003, 0.005, 0.009)), vec3(0.001, 0.003, 0.008), sea)
   const power = sample(lights, n).r
@@ -175,5 +200,35 @@ export function earth(
   const haze = scatter(mu, forward, exp(facing.mul(-15)))
   const mat = new MeshBasicNodeMaterial()
   mat.colorNode = mix(surface, haze, exp(path.negate()).oneMinus())
+  if (tables) {
+    const bottom = columnLight(tables, float(0), mu)
+    const light = columnLight(tables, float(5200), dot(column, sun))
+    const depth = orbitWeather(tables.strata, cover)
+    const blocker = orbitWeather(tables.strata, shadowPoint)
+    const slant = (angle: Scalar) => angle.max(0).pow2().add(0.006).sqrt()
+    const sunlight = shadow.pow2().mul(blocker.density).mul(-2.45).div(slant(mu)).exp()
+    const lit = bottom.beam.mul(sunlight).mul(irradiance).add(bottom.sky.mul(Math.PI))
+    const floor = ground.mul(lit).add(dark).add(emission)
+    const tau = thickness.max(0).pow2().mul(depth.density).mul(2.45)
+    const transmittance = tau.div(slant(facing)).negate().exp()
+    const edge = forward.mul(tau.negate().exp()).mul(0.36)
+    const direct = depth.top.mul(0.62).add(0.61).mul(mu.max(0).sqrt()).add(edge)
+    // Retain the same dark-adapted cloud colours as the fallback. Let
+    // the upper layers catch more light while denser columns hide cities.
+    const deckFill = vec3(0.013, 0.025, 0.051).mul(depth.top.mul(0.7).add(0.52))
+    const deckLight = light.beam.mul(direct).add(light.sky.mul(3.6)).add(deckFill)
+    const cloud = mix(deckLight, floor, transmittance)
+    const air = columnLight(tables, float(0), facing).through
+    const above = columnLight(tables, float(5200), dot(column, v)).through
+    const through = mix(above, air, transmittance)
+    const source = airLight(
+      tables,
+      float(5200),
+      dot(column, sun),
+      dot(v.negate(), sun).clamp(-1, 1),
+    )
+    const observed = cloud.mul(through).add(source.mul(through.oneMinus()))
+    mat.colorNode = mix(mat.colorNode, observed, tables.amount)
+  }
   return mat
 }

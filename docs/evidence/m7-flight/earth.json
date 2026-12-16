@@ -1,0 +1,66 @@
+{
+  "base": "e16c427eb62e64e6c6598337a9a8f2eff207c67e",
+  "overlay": "7029b365..71da6df42869a401299a5716caa039471b78424a",
+  "script": "224f72c32f54b37a82b2f98e7ec5e10aab72987b",
+  "cpuFileSha256": "7f44a5a06992d66742b0afec9a8112dbfefa039fe250c2232530e912a5b74de7",
+  "browser": "Chromium SwiftShader, production root on Boat",
+  "receipt": {
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "shots": [
+      "orbit",
+      "return",
+      "landed",
+      "gold",
+      "ridge",
+      "after",
+      "dusk"
+    ],
+    "errors": [],
+    "late": [],
+    "packets": [
+      "http://127.0.0.1:4176/earth-detail.bin"
+    ]
+  },
+  "orbit": {
+    "build": "e16c427eb62e64e6c6598337a9a8f2eff207c67e",
+    "backend": "webgl2",
+    "detail": [
+      "baked"
+    ],
+    "interactive": 1987.9550000000745,
+    "request": 2025.8149999999441
+  },
+  "return": {
+    "backend": "gl",
+    "mapWidth": 8192,
+    "quality": "slow",
+    "size": {
+      "width": 446,
+      "height": 250
+    },
+    "mapPeak": 1048576
+  },
+  "detail": true,
+  "denied": 0,
+  "timer": "Sunset preview \u00b7 +06:48:41 \u00b7 36 m",
+  "landing": {
+    "tick": 29000,
+    "time": 21075642.074324917,
+    "permitted": true,
+    "streak": 120
+  },
+  "log": "orbit [ 'baked' ]\nready 1\nreturn ready\nbrake 193\napproach 600\noffer 705\ncheckpoint 817\ngate 852\nsupported 958\nlanded supported\ngold Sunset preview \u00b7 +06:41:41 \u00b7 36 m\nridge Sunset preview \u00b7 +06:48:41 \u00b7 36 m\nafter Sunset preview \u00b7 +06:51:41 \u00b7 36 m\ndusk Sunset preview \u00b7 +07:00:31 \u00b7 36 m\nsupported 959\n",
+  "files": {
+    "orbit.png": {
+      "bytes": 452538,
+      "sha256": "946044b2ef6d6c27eeddc624ce92d5e577dc2ab9634fbf45cb6090765f4bdd1d"
+    },
+    "ridge.png": {
+      "bytes": 124772,
+      "sha256": "310e3fdce699616c64d2d9b2b787a862a436fde7658b1943ddc4f41bc434f310"
+    }
+  }
+}

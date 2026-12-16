@@ -93,6 +93,10 @@ Chromium two-finger input and WebKit mouse plus touch kept thrust active
 through Skip and cut thrust on release. The final tests at `98ccf2a5`
 passed type checks, ESLint and Prettier. They record the configured input
 profile because WebKit reported pointer input during the touch test.
+All 10 final WebKit cases passed in 5.3 minutes, including the 17,944 kg
+result, −0.20 m preview difference, abort, manual powered flight, reload,
+Space and Enter after the held-input gesture, three menu sizes and seed 42.
+All 15 final WebKit open-view masks were within the 15% limit.
 
 ```sh
 sfw pnpm exec playwright test --config tests/m6-onboarding/playwright.config.ts --project=chromium flights.pw.ts --output "$OUT/flights-1"
@@ -106,7 +110,8 @@ sfw pnpm exec playwright test --config tests/m6-onboarding/playwright.config.ts 
 
 ## Native captures on Boat
 
-Use `~/w8-m6-proof/review/`. The captures are Chromium software WebGL2
+Use `~/w8-m6-proof/review/` for Chromium and `~/w8-m6-proof/webkit-2/`
+for the final WebKit run. The captures use software WebGL2
 with DPR 1, keyboard and pointer at 1280×720, emulated touch at 390×844
 and 844×390. Fresh profiles use the stock settings and keep the initial
 sound choice open. The game requests High on desktop and reserves Low
@@ -136,6 +141,18 @@ the 15% test independently. The figures below give occupied pixels.
 | 390×844 | 329,160 | 29,334 (8.912%) | 26,682 (8.106%) |
 | 844×390 | 329,160 | 29,262 (8.890%) | 26,468 (8.041%) |
 
+The `webkit-2/` manual-flight cases use the real view and thrust keys with
+the drawers closed. Each live frame, transparent mask and JSON pair has
+the same tick. See `first-cockpit-powered` at tick 24 with the offer,
+`return-chase-powered` at tick 16 after reload and
+`return-cockpit-coast` at tick 32 after cutting thrust.
+
+| Viewport | First cockpit 100% | Return chase 100% | Return cockpit 0% |
+| --- | ---: | ---: | ---: |
+| 1280×720 | 65,853 | 63,481 | 63,323 |
+| 390×844 | 29,244 | 26,541 | 26,402 |
+| 844×390 | 29,261 | 26,428 | 26,289 |
+
 ## First failures
 
 The initial build on `95c80583` rejected the DOM’s boolean-or-string
@@ -162,6 +179,3 @@ image masks and the player actions are automated evidence. No visual
 sign-off, native Apple device check, hardware performance result or
 public release is claimed. The lead owns the combined release suites,
 independent review and hosting.
-
-The release includes the handoff at the start of review. The final
-WebKit rerun is pending. Preserve that result in the release log.

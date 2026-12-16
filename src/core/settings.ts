@@ -81,8 +81,9 @@ function limit(value: unknown, min: number, max: number, fallback: number) {
     : fallback
 }
 
-function validate(value: unknown) {
+function validate(value: unknown, reduceMotion = false) {
   const result = defaultSettings()
+  result.reducedMotion = reduceMotion
   if (!record(value)) return result
   const { preset, palette, reducedMotion, subtitles } = value
   if (preset === 'low' || preset === 'medium' || preset === 'high' || preset === 'ultra')
@@ -98,13 +99,16 @@ function validate(value: unknown) {
 }
 
 export function readSettings(): Settings {
+  // Use the platform choice on first flight and with older profiles.
+  // An explicit pilot choice, including false, always takes precedence.
+  const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
   try {
     const raw = localStorage.getItem(storageKey)
-    if (raw && raw.length <= 4096) return validate(JSON.parse(raw))
+    if (raw && raw.length <= 4096) return validate(JSON.parse(raw), reduce)
   } catch {
     // Optional storage may be blocked, unavailable or malformed.
   }
-  return defaultSettings()
+  return validate(null, reduce)
 }
 
 export function writeSettings(settings: Settings): boolean {

@@ -27,9 +27,12 @@ settings or store knowledge in agent memory.
   Never log secrets.
 * The owner approved RunPod for offline GPU rendering, asset generation and
   hardware profiling only. Only the lead holds the key or operates paid
-  jobs, including stopping and terminating them. Use one US$9.57
-  lifetime project cap, including storage and failed jobs. Use existing prepaid
-  credits only, with no top-ups or postpaid charges. Follow ops/RUNPOD.md.
+  jobs, including stopping and terminating them. For the M7 and M8 run,
+  keep all new charges at or below US$8.00 combined and leave US$1.50
+  for the other project. Keep within the US$9.57 lifetime project cap,
+  including storage and failed jobs. Verify the live balance. Use existing
+  prepaid credits only, with no top-ups or postpaid charges. Leave other
+  projects' resources alone and follow ops/RUNPOD.md.
   Prepare jobs on Boat, set automatic stop at creation and terminate promptly
   after retrieving results. Keep CI, builds and hosting on Boat.
 * Before installing anything on the Mac, tell the owner what you want to

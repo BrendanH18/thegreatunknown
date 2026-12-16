@@ -1,4 +1,5 @@
 import type { Dispatch, Session, Settings } from '../core/contracts'
+import { createPads } from '../core/input-pads'
 import { editor } from './bindings'
 import { horizon } from './glass'
 import './settings.css'
@@ -22,6 +23,7 @@ const markup = `
     <nav aria-label="Settings sections">
       <button aria-pressed="true" autofocus>Preferences</button>
       <button aria-pressed="false">Key bindings</button>
+      <button aria-pressed="false">Gamepad</button>
     </nav>
     <button class="done">Done</button>
   </header>
@@ -33,7 +35,8 @@ const markup = `
     ${ranges
       .map(
         ([field, label, min, max, step]) => `<label class="${field}">
-      ${label}<input name="${field}" type="range" min="${min}" max="${max}" step="${step}">
+      <span>${label}${field === 'scale' ? '<small id="flight-resolution"></small>' : ''}</span>
+      <input name="${field}" type="range" min="${min}" max="${max}" step="${step}">
       <b aria-hidden="true"></b></label>`,
       )
       .join('')}
@@ -43,12 +46,30 @@ const markup = `
       ${label}<input name="${field}" type="checkbox" role="switch"><i aria-hidden="true"></i></label>`,
       )
       .join('')}
+    <p>Enable sound in flight to hear music and instruments. This flight has no speech.</p>
   </div>
   <div class="bindings" hidden>
     <div><span role="status" tabindex="-1"></span>
       <button>Reset keys</button><button hidden>Cancel</button><button hidden></button>
     </div>
     <section aria-label="Flight keys"></section>
+  </div>
+  <div class="gamepad" hidden tabindex="0" role="region" aria-label="Standard gamepad">
+    <strong role="status"></strong>
+    <p>Press a button to connect. Release all buttons and centre the sticks before returning to flight.</p>
+    <dl>
+      <dt>Left stick</dt><dd>Yaw and pitch</dd>
+      <dt>Right stick</dt><dd>Slide and lift</dd>
+      <dt>Shoulder buttons</dt><dd>Roll left and right</dd>
+      <dt>D-pad up / down</dt><dd>Forward / backward</dd>
+      <dt>Right trigger</dt><dd>Main thrust</dd>
+      <dt>East button</dt><dd>Cut thrust</dd>
+      <dt>South button</dt><dd>Scan</dd>
+      <dt>West button</dt><dd>Change view</dd>
+      <dt>North button</dt><dd>Orbit map</dd>
+      <dt>Start / Menu</dt><dd>Pause / resume</dd>
+    </dl>
+    <p>Use touch, a mouse or the keyboard for menus.</p>
   </div>
   <aside role="status"></aside>
 `
@@ -65,19 +86,54 @@ export function createSettings(root: HTMLElement, dispatch: Dispatch) {
   const bindings = find('.bindings')
   const keys = editor(bindings, dispatch)
   const status = find('aside')
-  const general = find('nav button')
-  const keyboard = find('nav button:last-child')
-
-  function showKeys(show: boolean) {
-    keys.clear()
-    preferences.hidden = show
-    bindings.hidden = !show
-    keyboard.setAttribute('aria-pressed', String(show))
-    general.setAttribute('aria-pressed', String(!show))
+  const resolution = find('#flight-resolution')
+  input('scale').setAttribute('aria-label', 'Render scale')
+  input('scale').setAttribute('aria-describedby', resolution.id)
+  const canvas = document.querySelector<HTMLCanvasElement>('#space')
+  let width = 0
+  let height = 0
+  const gamepad = find('.gamepad')
+  const connected = find('.gamepad strong')
+  const pads = createPads()
+  let timer: number | undefined
+  // Sample independently while flight input is disarmed. A held trigger
+  // must never count as a fresh press or arm the flight on exit.
+  function inspect() {
+    pads.reset()
+    pads.poll()
+    const state = pads.stats.padStatus
+    const message =
+      state === 'ready'
+        ? 'Standard gamepad ready'
+        : state === 'blocked'
+          ? 'Pad ' + pads.stats.padBlocked
+          : state === 'no pad'
+            ? 'Waiting for a gamepad'
+            : 'Gamepad ' + state
+    if (connected.textContent !== message) connected.textContent = message
   }
-  general.onclick = () => showKeys(false)
-  keyboard.onclick = () => showKeys(true)
-  const done = () => dispatch({ type: 'panel', panel: 'flight' })
+  const sections = [preferences, bindings, gamepad]
+  const buttons = dialog.querySelectorAll('nav button')
+  buttons.forEach((button, index) => {
+    button.addEventListener('click', () => {
+      keys.clear()
+      sections.forEach((section, i) => {
+        section.hidden = i !== index
+        buttons[i]!.setAttribute('aria-pressed', String(i === index))
+      })
+      window.clearInterval(timer)
+      if (!gamepad.hidden) {
+        inspect()
+        timer = window.setInterval(inspect, 300)
+      }
+    })
+  })
+  let returning = false
+  function done() {
+    if (returning) return
+    returning = true
+    dispatch({ type: 'panel', panel: 'flight' })
+  }
   function escape() {
     if (!keys.cancel()) done()
   }
@@ -141,6 +197,11 @@ export function createSettings(root: HTMLElement, dispatch: Dispatch) {
 
   return {
     update({ settings, message }: Session) {
+      if (canvas && (width !== canvas.width || height !== canvas.height)) {
+        width = canvas.width
+        height = canvas.height
+        resolution.textContent = `${width} × ${height} px`
+      }
       dialog.classList.toggle('still', settings.reducedMotion)
       dialog.classList.toggle('safe', settings.palette === 'colorblind')
       if (status.textContent !== message) status.textContent = message
@@ -149,8 +210,13 @@ export function createSettings(root: HTMLElement, dispatch: Dispatch) {
       if (!dialog.open) dialog.showModal()
     },
     dispose() {
+      window.clearInterval(timer)
       dialog.close()
       dialog.remove()
+      // Until close(), the native modal makes the canvas inert. A touch
+      // opener may be a HUD button that is now hidden.
+      if (returning && !document.hidden && canvas?.isConnected)
+        canvas.focus({ preventScroll: true })
     },
   }
 }

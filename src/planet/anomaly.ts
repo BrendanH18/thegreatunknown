@@ -82,7 +82,7 @@ export async function observe(v: Voyage, kind: Finding['kind'], signal: AbortSig
 }
 
 // One private screen pass after the background. Borrow the scene, catalogue
-// and camera. The caller supplies a centred perspective and inertial offsets.
+// and camera. The caller supplies a perspective and inertial offsets.
 export function createAnomaly(model: Awaited<ReturnType<typeof observe>>, signal: AbortSignal) {
   signal.throwIfAborted()
   const { f, body, system } = model
@@ -117,7 +117,8 @@ export function createAnomaly(model: Awaited<ReturnType<typeof observe>>, signal
     if (!(range > 1 && Number.isFinite(range))) throw RangeError('Invalid orbital eye')
     inverse.multiply(camera.quaternion)
     const m = camera.projectionMatrix.elements
-    u.forward.value.set(0, 0, -1).applyQuaternion(inverse)
+    // Include an off-axis principal point, matching the catalogue projection.
+    u.forward.value.set(m[8] / m[0], m[9] / m[5], -1).applyQuaternion(inverse)
     u.right.value.set(1 / m[0], 0, 0).applyQuaternion(inverse)
     u.up.value.set(0, 1 / m[5], 0).applyQuaternion(inverse)
     u.sun.value.copy(s.sun)
@@ -127,9 +128,12 @@ export function createAnomaly(model: Awaited<ReturnType<typeof observe>>, signal
     u.mask.value = Number(mode === 'mask')
     u.instrument.value = Number(mode === 'altimeter')
     u.shadows.value = Number(mode !== 'clear')
+    return s.centre
   }
   return {
     root,
+    gain: u.gain,
+    bounds: u.bounds,
     update,
     dispose,
     stats: () => ({

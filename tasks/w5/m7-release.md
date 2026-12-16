@@ -1,0 +1,14 @@
+# M7 · Three extraordinary worlds with honest light and structure
+
+- **Branch** `feat/w5/m7-release` from `a8f292ed23bba73a61055a9c9ce838753baadb15` on feat/ops/m7-release. This is the binding on the first reviewed M6 build. The lead will carry all later M6 corrections before M7 review.
+- **Worktree** W5's separate T3 checkout on pi5.
+- **Run on** bx_6j8bdc23 with a finite lease for W5 alone. Confirm identity, uptime and remaining time. Use Boat for every install, build, rehearsal, test and other project command. Run sfw inside the VM for package commands, frozen lock.
+- **Owns** src/observatory/worlds*.ts, src/planet/anomaly*.ts, shaders/planet/anomaly*.ts, tests/m7-worlds/. Include tasks/w5/m7-release/HANDOFF.md.
+- **Do not touch** other owners' paths, shared docs, other working copies, main, hosting or paid services. Contact the lead for additional paths or contract changes.
+- **Interfaces** Read the M7 section of INTERFACES.md on the coordination branch, the release contracts and docs/ART_DIRECTION.md. Read the release plan, progress and decisions. Ship through the ordinary game entry.
+
+Open ocean, ring and rogue on their actual seeded finding in the shared Observatory. Use the authenticated observation and the existing observe(v,kind,signal) optics. Let the player examine a synchronously heated ocean and ice boundary, a physically credible Roche-limited ring around the super-Earth with visible ring shadows and separated bands, and the genuinely dark detached object. The rogue may default to a clearly labelled altimeter relief scan with a dark visible-light comparison. Explain proposed ring and detached analogues truthfully, measured scales where useful, never affect travel. Aim, zoom, occultation, physical animation and pause must work. Compose all three for desktop and compact, no blank default or clipped rim, give them visibly different relief and colour. Verify the generated identity, real production draws, retarget and disposal.
+
+## Done
+
+Publish a first usable private source revision promptly so the lead can integrate it. Supply meaningful tests, strict types, scoped lint and formatting, native screenshots for visual work and measured evidence where relevant. Exercise the real player action or view and a significant failure or cancellation path. Make this a production contribution with practical verification. Keep the first failure and record exact revisions, commands, outcome, evidence location, uncovered cases and caveats in the handoff. No speculative research branch, sprawling measurement suite, package changes, direct hosting or rental. Keep evidence on your assigned Boat unless the lead grants a single serial transfer after a quiet Pi minute. Stop your assigned VM exactly as soon as finished and verify its final snapshot. Report the final private revision and idle state.

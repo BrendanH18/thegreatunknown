@@ -1,6 +1,7 @@
 import {
   DataTexture,
   Group,
+  HalfFloatType,
   LinearFilter,
   LinearMipMapLinearFilter,
   Mesh,
@@ -8,6 +9,7 @@ import {
   type Object3D,
   RedFormat,
   RepeatWrapping,
+  RGBAFormat,
   SphereGeometry,
   SRGBColorSpace,
   type Texture,
@@ -19,6 +21,7 @@ import type { EarthMaps, JobPool, MappedWorldFactory, Random, Surface } from '..
 import { earth, limb } from '../../shaders/planet/earth'
 import { cloudMotion } from '../../shaders/planet/cloudMotion'
 import { validEarthMaps } from './earthMaps'
+import { orbitDetail } from './earthBake'
 import { orbital } from './orbital'
 
 // M2 uses the same mean sphere for rendering and surface events.
@@ -43,12 +46,20 @@ async function night(width: number, signal: AbortSignal) {
   return map
 }
 
+type Factory = MappedWorldFactory<Object3D, Texture>
 export const createWorldFactory: (
   jobs: JobPool,
   random: Random,
-) => MappedWorldFactory<Object3D, Texture> = () => createWorld
+) => Factory & Pick<ReturnType<typeof orbitDetail>, 'interactive'> = () => {
+  const detail = orbitDetail()
+  const make: Factory = (body, settings, maps) => createWorld(detail, body, settings, maps)
+  return Object.assign(make, { interactive: detail.interactive })
+}
 
-const createWorld: MappedWorldFactory<Object3D, Texture> = (body, settings, supplied) => {
+function createWorld(
+  detail: ReturnType<typeof orbitDetail>,
+  ...[body, settings, supplied]: Parameters<Factory>
+): ReturnType<Factory> {
   const radius = body.radius
   const compact = settings.preset === 'low' || settings.preset === 'medium'
   if (body.id !== 'earth') {
@@ -81,7 +92,7 @@ const createWorld: MappedWorldFactory<Object3D, Texture> = (body, settings, supp
   }
 
   const top = body.atmosphere?.top ?? 90000
-  const atmosphere = limb(eye, sun, radius, top)
+  let atmosphere = limb(eye, sun, radius, top)
   const sky = new Mesh(geometry, atmosphere)
   sky.scale.setScalar(radius + top)
   root.add(sky)
@@ -106,12 +117,42 @@ const createWorld: MappedWorldFactory<Object3D, Texture> = (body, settings, supp
     return { day, lights, cloud }
   }
   const borrow = supplied !== undefined
+  let refine: (() => void) | undefined
+  const amount = uniform(0)
+  let started: number | undefined
   void (borrow ? supplied : loadOwned())
     .then((maps) => {
       if (signal.aborted) return
       if (borrow && !validEarthMaps(maps, width)) throw new Error('Invalid Earth maps')
       const { day, lights, cloud } = maps
       globe.material = earth(eye, sun, radius, day, lights, cloud, motion)
+      if (borrow)
+        refine = () => {
+          const bake = detail.current()
+          if (!bake) return
+          refine = undefined
+          const packed = bake.tables()
+          function lut(values: Uint16Array<ArrayBuffer>, width: number) {
+            const map = new DataTexture(values, width, width / 2, RGBAFormat, HalfFloatType)
+            map.minFilter = map.magFilter = LinearFilter
+            map.needsUpdate = true
+            return map
+          }
+          const direct = lut(packed.direct, 192)
+          const diffuse = lut(packed.diffuse, 64)
+          const strata = bake.clouds()
+          owned.push(direct, diffuse, strata)
+          const tables = { direct, diffuse, strata, amount }
+          // New materials expose every texture to the normal admission walk.
+          // A transition across consecutive draws preserves the underlying maps.
+          const next = earth(eye, sun, radius, day, lights, cloud, motion, tables)
+          const shell = limb(eye, sun, radius, top, tables)
+          globe.material.dispose()
+          atmosphere.dispose()
+          globe.material = next
+          sky.material = atmosphere = shell
+          started = performance.now()
+        }
       plain.dispose()
       status = 'ready'
     })
@@ -123,19 +164,29 @@ const createWorld: MappedWorldFactory<Object3D, Texture> = (body, settings, supp
   return {
     root,
     update(camera, direction, time) {
+      refine?.()
+      if (started !== undefined && amount.value < 1) {
+        amount.value = Math.min(1, (performance.now() - started) / 850)
+        if (amount.value === 1) {
+          performance.clearMarks('earth-detail')
+          performance.mark('earth-detail', { detail: 'baked' })
+        }
+      }
       motion.update(time)
       eye.value.copy(camera).multiplyScalar(1 / radius)
       sun.value.copy(direction).normalize()
     },
     stats: () => ({
       status,
-      maps: status === 'ready' ? 3 : owned.length,
+      detail: amount.value,
+      maps: status === 'ready' ? (started === undefined ? 3 : 6) : owned.length,
       segments,
       altitude: (eye.value.length() - 1) * radius,
     }),
     dispose() {
       if (status === 'disposed') return
       status = 'disposed'
+      refine = undefined
       root.removeFromParent()
       atmosphere.dispose()
       globe.material.dispose()

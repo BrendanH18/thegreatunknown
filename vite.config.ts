@@ -3,7 +3,8 @@ import { defineConfig, type Connect } from 'vite'
 import { landingBuild } from './tools/landing-build.ts'
 import { checkStaticBuild, isolationHeaders, previewHeaders } from './tools/server-policy.ts'
 
-const notices: Connect.NextHandleFunction = (request, response, next) => {
+const contentTypes: Connect.NextHandleFunction = (request, response, next) => {
+  if (request.url === '/v1.r32f') response.setHeader('Content-Type', 'application/octet-stream')
   if (/^\/licenses\/(?:three|rapier)\.txt(?:\?|$)/.test(request.url ?? '')) {
     response.setHeader('Content-Type', 'text/plain; charset=utf-8')
   }
@@ -37,7 +38,7 @@ export default defineConfig({
     {
       name: 'static-preview',
       configureServer(server) {
-        server.middlewares.use(notices)
+        server.middlewares.use(contentTypes)
       },
       configurePreviewServer(server) {
         checkStaticBuild('dist')
@@ -48,7 +49,7 @@ export default defineConfig({
             response.setHeader(name, value)
           next()
         })
-        server.middlewares.use(notices)
+        server.middlewares.use(contentTypes)
       },
     },
   ],
