@@ -18,7 +18,10 @@ try {
   const browser = await chromium.launch({
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-webgpu'],
   })
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  const page = await browser.newPage({
+    viewport: { width: 1024, height: 640 },
+    deviceScaleFactor: 0.75,
+  })
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   const button = (name) => page.getByRole('button', { name, exact: true })
@@ -33,7 +36,6 @@ try {
     await press('New & saved flights')
   }
   async function select(id) {
-    await page.keyboard.press('g')
     await press('Browse stars')
     await page.getByLabel('Exact star ID').fill(id)
     await press('Look up')
@@ -51,6 +53,7 @@ try {
     await expect(page.locator('.flight-menu')).toHaveCount(0, timeout)
     await expect(canvas).toBeFocused()
     const origin = await canvas.elementHandle()
+    await page.keyboard.press('g')
     await select(address)
     await press('Review jump')
     await expect(atlas.locator('dialog p').filter({ hasText: address })).toContainText('166.67')
@@ -65,18 +68,17 @@ try {
     expect(await origin.evaluate((el) => el.isConnected && el.id === 'space')).toBe(true)
     await expect(mass).toHaveText('18000 kg')
     await shot('retained')
+    await page.keyboard.press('g')
     await select(address)
     await press('Review jump')
     const name = await atlas.locator('.identity strong').innerText()
     await press('Confirm jump')
-    await expect(atlas).toHaveCount(0, timeout)
-    // Hold as soon as the replacement takes focus. Even taking a screenshot
-    // on the software GPU can consume the entire real-time cooldown.
-    await expect(canvas).toBeFocused()
+    // Read the transient notice before pausing. It expires even on pause.
+    const arrival = 'Arrived at ' + name + ' · assisted orbit · drive cooldown 20 s'
+    await expect(page.locator('.objective:visible')).toHaveText(arrival, timeout)
     await page.keyboard.press('Escape')
-    await expect(page.locator('.objective')).toHaveText(
-      'Arrived at ' + name + ' · assisted orbit · drive cooldown 20 s',
-    )
+    await expect(page.locator('.factor')).toHaveText('Paused')
+    await expect(atlas).toHaveCount(0)
     await expect(mass).toHaveText('17833 kg')
     expect(await origin.evaluate((el) => el.isConnected)).toBe(false)
     await shot('arrived')
@@ -102,7 +104,10 @@ try {
     await expect(canvas).toHaveAttribute('data-backend', 'webgl2', timeout)
     await menu()
     await press('Load Sandbox')
+    const beforeLoad = await canvas.elementHandle()
     await press('Load flight')
+    await page.waitForFunction((el) => !el.isConnected, beforeLoad, { ...timeout, polling: 20 })
+    await page.keyboard.press('g')
     await expect(page.locator('.flight-menu')).toHaveCount(0, timeout)
     await expect(mass).toHaveText('17833 kg')
     await select('hyg/16496')
