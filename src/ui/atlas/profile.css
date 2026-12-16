@@ -181,6 +181,9 @@
   & summary::-webkit-details-marker {
     display: none;
   }
+  & summary:focus-visible {
+    outline-offset: 1px;
+  }
   & summary span:first-child::before {
     display: inline-block;
     content: '›';
@@ -205,11 +208,12 @@
     cursor: default;
     min-height: 25px;
     color: var(--ice);
-    font-size: 12px;
   }
   & .orbitTicks span {
     position: absolute;
     grid-column: 2/3;
+    /* Keep the grid's em columns identical to the planet rows. */
+    font-size: 12px;
     white-space: nowrap;
     transform: translateX(-50%);
   }
@@ -273,6 +277,10 @@
     }
     & .starIntro {
       min-height: 64px;
+    }
+    & dl {
+      margin: 7px 0;
+      padding: 5px 0;
     }
     & dl div {
       padding: 3px 0;

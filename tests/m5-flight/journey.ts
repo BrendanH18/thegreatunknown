@@ -59,7 +59,11 @@ test('Sandbox seed 0 · Sol to a binary, save, reload and fly home', async ({ pa
     await choose('Browse stars')
     await page.getByRole('textbox', { name: 'Exact star ID' }).fill('sun')
     await choose('Look up')
-    await expect(id).toHaveText('sun · Visited', survey)
+    // Earth is the initial primary in the journal. A visit to Earth's star
+    // is not guaranteed until a jump to Sol has actually completed.
+    await expect(id).toHaveText(/^sun · (Visited|Unvisited)$/, survey)
+    await expect(atlas.locator('.identity strong')).toHaveText('Sol')
+    record('return address', await id.innerText())
     await expect(quote).toContainText('Cost ≈166.67 kg · Aboard ≈17833.33 kg')
   }
   async function confirm(target: string) {
@@ -128,7 +132,9 @@ test('Sandbox seed 0 · Sol to a binary, save, reload and fly home', async ({ pa
     await choose('Reset')
     await expect(phase).toHaveValue('0')
     await choose('Back to atlas')
-    await expect(quote).toHaveText('Cost ≈166.67 kg · Aboard 18000 kg Cooldown 0 s now · 20 s after jump')
+    await expect(quote).toHaveText(
+      'Cost ≈166.67 kg · Aboard 18000 kg Cooldown 0 s now · 20 s after jump',
+    )
     const terms = await quote.innerText()
     await choose('Review jump')
     await capture('review', await page.getByRole('dialog', { name: /^Jump to / }).innerText())
@@ -146,7 +152,10 @@ test('Sandbox seed 0 · Sol to a binary, save, reload and fly home', async ({ pa
     await choose('Return to flight')
     await menuOpen()
     await choose('Save flight')
-    await expect(menu.locator('.notice')).toContainText('Flight saved on this device · Rev 1', survey)
+    await expect(menu.locator('.notice')).toContainText(
+      'Flight saved on this device · Rev 1',
+      survey,
+    )
     await page.reload()
     await menuOpen()
     await choose('Load Sandbox')
@@ -163,22 +172,28 @@ test('Sandbox seed 0 · Sol to a binary, save, reload and fly home', async ({ pa
     await capture('companion', await system.locator('.selection').innerText())
     await choose('Return to flight')
 
-    // Run the game clock. The binding decision is the fresh quote, not wall time.
-    for (const factor of [2, 5, 10, 100]) {
-      await press(page.locator('.faster'))
-      await expect(speed).toHaveText(factor + '×')
-    }
-    await page.waitForTimeout(1500)
-    for (const factor of [10, 5, 2, 1]) {
-      await press(page.locator('.slower'))
-      await expect(speed).toHaveText(factor + '×')
-    }
+    // Progression spends unpaused real seconds even under warp. Coast through
+    // the full advertised interval and check the live fare before committing.
+    await expect(speed).toHaveText('1×')
+    record('coast', await fuel.innerText())
+    await page.waitForTimeout(21000)
     await galaxy(primary)
     await sol()
     await expect(quote).toContainText('Cooldown 0 s now')
     await expect(review).toBeEnabled()
     await confirm('sun')
     await checkFlight('sun', 17667, 'returned')
+    await galaxy('sun')
+    await choose('Browse stars')
+    await choose('Visits')
+    await expect(atlas.locator('.sampleBar span')).toContainText('verified visits', survey)
+    if (!(await filter.isVisible())) await choose('Filter list')
+    await filter.fill(primary)
+    await press(atlas.locator('.results button[data-id="' + primary + '"]'))
+    await expect(id).toHaveText(primary + ' · Visited')
+    await capture('visited', await id.innerText())
+    await choose('Return to flight')
+    await expect(page.locator('#space')).toBeFocused()
     expect(errors).toEqual([])
   } finally {
     await writeFile(info.outputPath('receipt.json'), JSON.stringify({ steps, errors }, null, 2))
