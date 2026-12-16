@@ -182,3 +182,18 @@ that separate from the actual game checks and fix it before release.
 - Generated moons can carry a lava surface inferred from high tidal
   forcing. This is a terrain classification. It does not add power to
   the host star or change the calculated equilibrium temperature.
+
+### 16 December · Navigating the galaxy
+
+- Use one seeded density model for background light and cell generation.
+  Plot samples where stars can actually be inspected. Keep the address
+  lookup available when markers would overlap.
+- Keep the original system ID at the barycentre. A wide binary adds a
+  companion at the end of the body list. It can be targeted in flight
+  without becoming another jump address. Preserve earlier planet records.
+- Count the starting system as visited in the atlas, even for old saves
+  whose first recorded visit is only a planet. This changes neither the
+  flight log nor the rewards.
+- At extreme warp near a ridge, accept only the checked part of a coast
+  and drop warp before running out of terrain probes. Use local clearance
+  near terrain and distinguish the mean-radius altitude.

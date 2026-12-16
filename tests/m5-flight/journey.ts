@@ -91,6 +91,17 @@ test('Sandbox seed 0 · Sol to a binary, save, reload and fly home', async ({ pa
     await choose('Star details')
     await expect(profile.locator('.starAddress')).toHaveText('hyg/16496')
     await expect(profile.locator('dl')).toContainText('K2V')
+    const labels = profile.locator('.orbitTicks span')
+    await expect(labels.last()).toBeVisible()
+    // A narrow grid used to stack the digits of the outermost label.
+    const onOneLine = await labels.evaluateAll((marks) =>
+      marks.every((mark) => {
+        const range = document.createRange()
+        range.selectNodeContents(mark)
+        return range.getClientRects().length <= 1
+      }),
+    )
+    expect(onOneLine).toBe(true)
     await capture('ran', await profile.locator('dl').innerText())
     await choose('Back to atlas')
 

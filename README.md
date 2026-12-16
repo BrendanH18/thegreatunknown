@@ -18,7 +18,7 @@ when local storage is available.
 | Main engine, cut | Space, X |
 | Manual attitude, damp rotation | H, Z |
 | Hold prograde, retrograde, target | P, R, T |
-| Orbit planner, system chart | M, N |
+| Orbit planner, system chart, galaxy atlas | M, N, G |
 | Slow or accelerate time | [ and ] |
 | Pause, preferences, diagnostics | Escape, comma, backtick |
 
@@ -28,6 +28,32 @@ and fuel, then choose **Execute next burn**. Give guidance time to turn.
 Watch for **Burn complete** and compare the new high point with the old
 one. Steering or **Abort** cancels an armed burn. Thrust already delivered
 and propellant already used still count.
+
+## Visit a binary star
+
+1. Open **Flights → New & saved flights → New flight**. Enter seed
+   `0`, choose **Sandbox** and start. This mode gives you a fully upgraded
+   jump drive. You still spend propellant and time.
+2. Press **G** or choose **Open map → Galaxy**. Filter the local list
+   for **Ran** and open **Star details**. On a phone use **Filter list**
+   first. The HYG entry describes the real star. Its planets are simulated.
+3. Use **Back to atlas → Galaxy → Explore regions** to see six samples
+   across the Milky Way. Zoom in or drag the chart. The spiral arms are
+   a map of starlight. Pick a labelled point or list entry to visit a star.
+4. Choose **Browse stars → Binary stars**. The first selected system
+   should be `gen/1/0,10,0/1`. Open **Star details** and play or scrub the
+   orbit of the pair. Flight stays paused during the preview.
+5. Go back. Choose **Review jump**, check the fuel cost, then **Confirm
+   jump**. The drive places you in an assisted orbit. Each jump at this
+   level costs about 166.67 kg. Cooldown takes 20 seconds of unpaused
+   play, even at high warp.
+6. Press **N** for the system chart. Search for `gen/1/0,10,0/1/binary/b`
+   to see the companion. **Inner** takes you back to the planetary orbits.
+   Both stars move around their common centre. The primary lights the
+   planets in this wide pair.
+7. To return, open the atlas, choose **Browse stars → Visits** and
+   select **Sol**. You can also look up the exact star ID `sun`.
+   Coast at 1× with the drive ready, then review and confirm the fare.
 
 ## Return to Earth
 

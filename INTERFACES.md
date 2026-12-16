@@ -486,3 +486,9 @@ Stop the viewport before disposing the common terrain queue.
   flight and forecasts share the same moving gravity sources. Primary
   lighting is the approximation for widely separated systems. There is
   no independent jump to the secondary or implicit change to the HYG data.
+- The atlas merges the authenticated voyage home with visited system
+  addresses. This is a read-only view, including for old saves that
+  recorded only the starting planet. The initial system gets no separate
+  arrival event. The drive quotes and rechecks fuel, level, eligibility,
+  departure time and cooldown before the new flight takes ownership.
+  Cooldown counts unpaused real seconds, independent of warp.
