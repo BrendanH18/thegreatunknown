@@ -10,7 +10,9 @@ export default defineConfig({
   testMatch: 'journey.ts',
   workers: 1,
   retries: 0,
-  timeout: 15 * 60_000,
+  // Software rendering can take over 15 minutes for the full desktop flight.
+  // Keep each command, stage and recovery deadline in journey.ts unchanged.
+  timeout: 30 * 60_000,
   reporter: 'list',
   use: { baseURL, actionTimeout: 15000, screenshot: 'only-on-failure' },
   webServer: hosted
