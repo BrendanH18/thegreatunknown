@@ -154,3 +154,22 @@ a long gap. Keep that rule and disclose the failed runs. The exact release
 is served while M103 records, images and full milestone reviews follow.
 The branch CI passed, but main CI failed during firewall startup. Keep
 that separate from the actual game checks and fix it before release.
+
+## December 16, 2026 · Earth return
+
+- Use the same departure state and the ordinary Rapier settings. Verify
+  weight-bearing contacts over two seconds, a quiet body and safe gear
+  motion. A transient first ground reaction is possible while the pads
+  rise. Require separation before handing the paid result to the air model.
+  No repositioning or origin selection. Preserve actual abort costs.
+- The player explicitly accepts a one-way guided sortie from Flights.
+  The forecast uses an isolated worker while orbit is still available.
+  Load the immutable programs and authenticate the required map bytes
+  before Transfer. Fetch may decompress the body. The HYG digest and
+  length check apply to the decoded payload.
+- The sunset control studies a different time of day at the same landing
+  site. Its clock cannot advance the ship. For ascent, show the clearance
+  under the pads. The centre of mass is several metres higher.
+- Give priority to the complete release journey and visible defects at
+  ordinary screen sizes. Keep measurements of software graphics separate
+  from native device results.

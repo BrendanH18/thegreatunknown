@@ -84,3 +84,12 @@ bx_yk6yz9mx, verified stopped at 51f91f7. The integration VM bx_vxakbg6e
 serves the read-only b0bceae build on 4173. The reviewer fork bx_phavd88p
 stopped after approval. The lead used bx_qj4kxuaw for the clean controls
 and bx_vxakbg6e for public probes. All active forks have finite leases.
+
+## M4 integration, December 16, 2026
+
+The M3 environment bx_vxakbg6e remains separate while M4 is under review.
+The release host bx_5fh776fr runs the staged allowlisted build on 4173
+under an unprivileged account. Verification runs separately on
+bx_myeykjbm and bx_mpxzr7yd. All ten M4 implementation VMs have stopped
+with verified final snapshots. Keep the golden base stopped. The operational
+log records the current finite leases and the active review forks.

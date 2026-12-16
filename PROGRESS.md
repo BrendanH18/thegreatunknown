@@ -260,3 +260,50 @@ neither fetch the latest release nor use a valid cache. Keep the gate
 closed until the runner can start the firewall. Next investigate the
 bootstrap, review the milestones and connect verified star and journey
 work. The private contact runtime stays out of the hosted build.
+
+## M4 candidate · Earth Return · December 16, 2026
+
+[Play the hosted candidate](https://box-node-ddfc86e7aee22940-4173.on.boat.dev/) and try
+[the Earth Return route](README.md#return-to-earth). **Owner visual check
+requested** for the Earth limb, cloud depth, readability of the cockpit,
+landing and sunset. This is a temporary Boat URL. Inspect on your device
+in the browser. The optional [self-test](https://box-node-ddfc86e7aee22940-4173.on.boat.dev/?selftest) exports locally.
+
+All ten production streams are present in one build. The public HTTPS
+check caught a compressed catalogue response whose encoded length differed
+from the decoded bytes. The fix authenticates the actual data and handles
+content encoding. The retry reached the first return picture on the public
+host. Initial browser tests exposed regressions in Atlas and pause UI.
+The integrated build preserves the original intentional pause. Earth
+Return is a choice in Flights.
+
+### Flight and images
+
+The two ordinary desktop and emulated phone flights on 14352310 and
+2581b464 respectively completed on Boat Chromium WebGL2. Cancellation
+kept the orbit. Landing held for 120 support ticks. The same ship used
+about 46.6 kg to rise 5.001 m over 88 ticks. The powered path reached
+20.023 m of pad clearance at 0.040 m/s. Both restarts worked.
+
+- [Approach on a phone](docs/evidence/m4/approach.png)
+- [Touchdown on desktop](docs/evidence/m4/landed.png)
+- [Lift under power](docs/evidence/m4/ascent.png)
+- [Seat and panel, cockpit component](docs/evidence/m4/seat.png)
+- [Surface sunset, preview component](docs/evidence/m4/sunset.png)
+
+The first three are unscaled walkthrough captures. The cockpit and sunset
+use the component checks at 0725fa88 and 6c53f06b. See the
+[flight log](tasks/w10/m4-release/HANDOFF.md) for the exact conditions.
+Later edits adjusted resolution selection, the pad label, preflight and
+tests. The two component images do not depict the combined HUD.
+
+### Performance and review
+
+With automated captures, median frame callback intervals were 408 ms on
+desktop and 393 ms on phone. The 95th percentiles were 740 and 670 ms.
+Drawing buffers were 446×250 and 227×492. Software rendering is slow,
+with soft ground and visible edge aliasing at this scale. Native GPU
+frame time and Safari hardware budgets remain unverified. Review M4 covers
+the entire game and these limits. No milestone approval is claimed here.
+Next, verify the public flight and all release gates, close independent
+review and move on to the galaxy and jump route in M5.

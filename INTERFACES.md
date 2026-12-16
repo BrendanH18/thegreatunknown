@@ -424,3 +424,22 @@ embedded build ID. The graphics probe additionally compares every released
 file. Neither an available Galaxy key binding nor a stars worker file
 establishes a live star feed. The assembly uses C109 audio and no archive,
 contact runtime or galaxy action. The release record adds no runtime API.
+
+## Earth return in the game
+
+Flights asks the live source for a paused publication. Preparation is
+cancellable. The ticket is valid once, for the same source, root and
+publication. Reject stale claims before leaving orbit. The verified map,
+coast and star payloads travel with that claim. The receiving display owns
+its dedicated workers and retires them with the flight. The orbital renderer
+supports an optional `pumpHiddenEarth()` for staged uploads.
+
+The flight keeps SI state and 60 Hz ticks. Fast assist batches bounded ticks
+and stops at each pilot decision. Each published picture supplies the camera,
+instruments, sound and `window.readReturn()`. The last visible page can lag
+the committed guide during a draw. Never infer the final bill from a stale
+picture. Land switches to local contact. Depart preserves body state, mass,
+time and real gear reaction through the 5 m air handoff. The subsequent
+ascent stops for input at 60 ticks. Hover ends after 1,800 ticks total.
+The unpowered alternative ends at 60. The sunset view withdraws the
+publication and re-stages the same ship on exit. Only its preview clock moves.
