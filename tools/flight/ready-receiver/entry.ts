@@ -42,5 +42,5 @@ export function visualEntry(load: () => Promise<Entry>) {
     if (state !== 'ready' || !mount) throw Error('Display not ready')
     mount()
   }
-  return Object.freeze({ check, start })
+  return Object.freeze({ check, start, failed: () => state === 'failed' })
 }

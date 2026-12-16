@@ -1,6 +1,6 @@
 import { TerrainError } from '../return-coast/terrain'
 import { arrivalTime } from '../../../src/flight/arrival'
-import { watch } from '../return-forecast/prefix'
+import { limit, prefix, watch } from '../return-forecast/prefix'
 import { evaluate, register, type Program } from '../return-forecast/check'
 import './transfer.css'
 import '../orbit-notice/notice.css'
@@ -8,6 +8,8 @@ import type { Session } from '../../../src/core/contracts'
 import { listen, submitted as observe } from '../orbit-hold'
 import * as receiver from '../flying-return'
 import type { Live, Publication } from '../flying-return'
+import { installReturn } from '../../../src/ui/menuReturn'
+import { recovery, restart } from './recovery'
 
 declare const __FORECAST__: Program
 
@@ -82,11 +84,11 @@ export function refuseTransfer(error: unknown) {
 }
 
 export function refresh(canvas: HTMLCanvasElement, frame: Session) {
-  return !!controller && sources.has(canvas) && controller.fresh(frame)
+  return !!controller && canvas.id === 'space' && controller.fresh(frame)
 }
 
 export function submitted(canvas: HTMLCanvasElement, frame: Session, current: () => boolean) {
-  if (!controller) return
+  if (!controller || canvas.id !== 'space') return
   let stamp: Stamp | undefined
   if (frame.flight.paused) {
     const unlisten = listen((take) => {
@@ -98,7 +100,7 @@ export function submitted(canvas: HTMLCanvasElement, frame: Session, current: ()
       unlisten()
     }
   }
-  controller.update(stamp, sources.get(canvas))
+  controller.update(stamp, sources.get(canvas), frame)
 }
 
 export function mount(stop: () => void, signal: AbortSignal) {
@@ -134,8 +136,10 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   if (!stop) throw Error('Missing source owner')
   const panel = document.createElement('section')
   panel.id = 'return-transfer'
-  panel.setAttribute('aria-label', 'Return from orbit')
+  panel.setAttribute('aria-label', 'Earth Return')
   panel.hidden = true
+  const title = document.createElement('strong')
+  title.textContent = 'Earth Return'
   const info = document.createElement('p')
   info.setAttribute('role', 'status')
   info.tabIndex = -1
@@ -143,7 +147,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   const cancel = document.createElement('button')
   command.type = cancel.type = 'button'
   cancel.textContent = 'Cancel'
-  panel.append(info, command, cancel)
+  panel.append(title, info, command, cancel)
   document.body.append(panel)
   const events = new AbortController()
   const options = { signal: events.signal }
@@ -153,12 +157,28 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   let transferring = false,
     closed = false
   let session: Transferred | undefined
-  const frame = 0
   let stage = 'off',
     dirty = false
+  let explicit = false
+  let dismissed = false
+  let paused = false
+  let freshOrbit = location.hash === '#fresh-orbit'
+  const flights = location.hash === '#flights'
+  if (freshOrbit || flights) history.replaceState(null, '', location.pathname + location.search)
+  installReturn((dispatch) => {
+    if (closed || transferring || document.hidden) return
+    const canvas = document.querySelector<HTMLCanvasElement>('#space')
+    if (!canvas) return
+    clear()
+    explicit = true
+    dismissed = false
+    dirty = true
+    if (!(sources.get(canvas)?.live.t.nav.paused ?? paused)) dispatch({ type: 'pause' })
+  }, events.signal)
+  if (flights) document.querySelector<HTMLButtonElement>('#hud .flights')?.click()
   function fresh(frame: Session) {
     if (!frame.flight.paused || frame.panel !== 'flight' || document.hidden) {
-      if (bound || pending) clear()
+      if (stage !== 'off') clear()
       return false
     }
     return dirty
@@ -166,7 +186,8 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
 
   function show(key: string, description: string, text: string) {
     if (stage === key) return
-    if (key === 'off') dirty = true
+    const focus = panel.contains(document.activeElement) || explicit
+    explicit = false
     stage = key
     panel.dataset.phase = key
     panel.hidden = key === 'off'
@@ -179,14 +200,16 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     command = next
     command.textContent = text
     command.hidden = !text
-    cancel.hidden = !['preparing', 'prepared', 'ready', 'planning', 'advanced'].includes(key)
-    cancel.textContent = session ? 'End trial' : 'Cancel'
+    cancel.hidden = key === 'off'
+    cancel.textContent = key === 'preparing' || key === 'prepared' ? 'Cancel' : 'Back'
+    if (focus && key !== 'off') (text ? command : cancel).focus({ preventScroll: true })
   }
   function revoke(owner: Source) {
     if (!transferring && bound === owner) clear()
   }
   function clear() {
     requested = undefined
+    explicit = false
     const old = pending
     pending = undefined
     old?.controller.abort()
@@ -194,10 +217,14 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     bound = undefined
     show('off', '', '')
   }
+  function back() {
+    dismissed = true
+    clear()
+    document.querySelector<HTMLCanvasElement>('#space')?.focus({ preventScroll: true })
+  }
   function close(reason?: string) {
     if (closed) return
     closed = true
-    cancelAnimationFrame(frame)
     events.abort()
     clear()
     session?.dispose()
@@ -205,17 +232,14 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     stop = undefined
     controller = undefined
     panel.remove()
-    if (reason) {
-      const status = document.createElement('p')
-      status.id = 'return-ended'
-      status.setAttribute('role', 'status')
-      status.textContent = reason
-      document.body.append(status)
-    }
+    if (reason) recovery(reason)
   }
   function lost() {
-    if (transferring || session) close('Transfer interrupted. Return trial ended.')
-    else clear()
+    if (transferring || session) close('Transfer interrupted')
+    else {
+      clear()
+      dirty = true
+    }
   }
   signal.addEventListener(
     'abort',
@@ -236,8 +260,10 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       event.preventDefault()
       return
     }
-    if (session && event instanceof KeyboardEvent && event.key === 'Escape' && event.isTrusted)
-      close('Return trial ended.')
+    if (event instanceof KeyboardEvent && event.key === 'Escape' && panel.contains(event.target as Node)) {
+      event.preventDefault()
+      return back()
+    }
     if (closed || transferring || session || panel.contains(event.target as Node)) return
     if (event instanceof KeyboardEvent && event.key === 'Tab') return
     clear()
@@ -248,21 +274,26 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     'click',
     (event) => {
       if (!event.isTrusted || transferring || closed) return
-      if (session) close('Return trial ended.')
-      else clear()
+      back()
     },
     options,
   )
 
   function failed(reason?: unknown) {
-    clear()
+    pending?.controller.abort()
+    pending = undefined
     show(
       'refused',
       reason instanceof TerrainError
         ? reason.message + '. Orbit retained.'
-        : 'Preparation refused. Orbit retained.',
+        : 'Could not prepare the descent. Check your connection. Your orbit is paused.',
       'Try again',
     )
+  }
+  function unavailable(reason: string) {
+    pending?.controller.abort()
+    pending = undefined
+    show('unavailable', reason, 'Fresh orbit')
   }
   async function prepare(original: Stamp, owner: Source) {
     if (!connect || !owner.live.t.nav.paused || owner.signal.aborted) return failed()
@@ -278,7 +309,12 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         publication.ship.fuel !== original.fuel ||
         !same(publication.ship.position, owner.live.ship.position)
       )
-        throw Error('Ineligible orbit')
+        return unavailable('This orbit is outside the landing window. Start from a fresh Earth orbit.')
+      try {
+        prefix(owner.live, publication)
+      } catch {
+        return unavailable('Return needs an uninterrupted manual flight at 1× from Earth orbit.')
+      }
       const c = new AbortController()
       attempt = { original, owner, root, publication, controller: c }
       pending = attempt
@@ -291,22 +327,15 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       const gate = await evaluate(owner.live, publication, bytes, path, __FORECAST__, bounded)
       if (pending !== attempt || path.aborted) return
       if (!gate) {
-        clear()
-        show('refused', 'Approach refused. Orbit retained.', 'Try again')
-        return
+        return unavailable('No landing approach found from this orbit. Try a fresh insertion.')
       }
       info.textContent = 'Loading the return view…'
       const ready = await checkDisplay(path)
       if (pending !== attempt || path.aborted) return
       if (document.hidden) return clear()
       if (!ready) {
-        clear()
-        show(
-          'unavailable',
-          'Return view unavailable. Orbit retained. Resume or save in Flights before reloading.',
-          '',
-        )
-        return
+        if (!displayFailed()) return failed()
+        return unavailable('Descent view unavailable. Save in Flights before restarting.')
       }
       info.textContent = 'Checking the star catalogue…'
       await root.checkStars(publication, c.signal, owner.signal)
@@ -395,7 +424,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       }
       if (!session) root.dispose()
       offer.controller.abort()
-      close('Transfer failed. Return trial ended.')
+      close('Transfer failed')
     } finally {
       release = undefined
       transferring = false
@@ -415,6 +444,11 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       )
         return
       if (session) return
+      if (stage === 'unavailable') {
+        show('restart', 'Leave this unsaved flight for a new Earth orbit? Saved flights stay on this device.', 'Start fresh')
+        return
+      }
+      if (stage === 'restart') return restart('#fresh-orbit')
       if (!shown || !bound || bound.signal.aborted) return
       if (stage === 'prepared') requested = 'claim'
       if (stage === 'offer' || stage === 'refused') requested = 'prepare'
@@ -423,21 +457,35 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     options,
   )
 
-  function update(stamp: Stamp | undefined, owner: Source | undefined) {
+  function update(stamp: Stamp | undefined, owner: Source | undefined, frame: Session) {
     if (closed || transferring || session) return
     dirty = false
-    if (!stamp || !owner || owner.signal.aborted || document.hidden) return clear()
-    if (bound && (bound !== owner || !same(shown, stamp))) clear()
-    if (owner.loaded && stamp.epoch !== arrivalTime) {
-      if (pending || requested) clear()
-      bound = owner
-      shown = stamp
-      show('loaded', 'Loaded flight · Return trial unavailable. Resume to keep flying.', '')
-      return
+    paused = frame.flight.paused
+    if (freshOrbit && owner && owner.live.t.stats().ticks > 0 && !document.hidden) {
+      freshOrbit = false
+      if (!paused && frame.panel === 'flight') {
+        document.querySelector<HTMLButtonElement>('#hud .pause')?.click()
+        dirty = explicit = true
+        return
+      }
     }
+    if (!paused) dismissed = false
+    if (!paused || frame.panel !== 'flight' || document.hidden || dismissed) return clear()
+    if (stage === 'restart' || stage === 'unavailable') return
+    if (!stamp || !owner || owner.signal.aborted) {
+      if (explicit) return unavailable(owner?.loaded
+        ? 'Loaded flights have no launch history. Start a fresh orbit to land on Earth.'
+        : 'Start in Sol, seed 1. Pause within the first minute of manual flight at 1×, with Earth targeted and no burn plan.')
+      return clear()
+    }
+    if (bound && (bound !== owner || !same(shown, stamp))) clear()
     bound = owner
     shown = stamp
-    if (stage === 'off') show('offer', 'Earth · private trial', 'Prepare return')
+    if (owner.loaded || stamp.epoch !== arrivalTime || stamp.tick > limit || stamp.hold !== 'manual' || owner.live.t.nav.target !== 'earth') {
+      if (explicit) return unavailable('Pause in the first minute of manual flight at 1× with Earth targeted. Or start a fresh orbit.')
+      return clear()
+    }
+    if (stage === 'off') show('offer', 'Plan a guided descent to the landing pad. You choose when to brake and land.', 'Prepare return')
     const action = requested
     requested = undefined
     if (action === 'prepare' && !pending) void prepare(stamp, owner)
@@ -448,11 +496,11 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     else
       show(
         'prepared',
-        'Transfer ends this orbit. Cancel to save in Flights. Load restores flight only.',
+        'Transfer ends this orbit and starts guided descent. Cancel to save in Flights first.',
         'Transfer',
       )
   }
   return { update, fresh, revoke }
 }
 
-import { enter, checkDisplay } from '../orbital-descent/receiver.mjs'
+import { enter, checkDisplay, displayFailed } from '../orbital-descent/receiver.mjs'

@@ -1,4 +1,5 @@
 import type { Dispatch } from '../core/contracts'
+import { earthReturn } from './menuReturn'
 
 // Local HUD actions must not dispatch panel=flight and erase the flight log.
 export function focusFlight() {
@@ -86,6 +87,11 @@ export function menus(hud: HTMLElement, dispatch: Dispatch, photo?: () => void) 
       add('Flight journal', () => dispatch({ type: 'panel', panel: 'codex' }))
       add('Upgrades', () => dispatch({ type: 'panel', panel: 'upgrades' }))
       if (photo) add('Photograph', photo).setAttribute('aria-haspopup', 'dialog')
+      if (earthReturn) {
+        const entry = add('Earth Return', () => earthReturn?.(dispatch))
+        entry.id = 'earth-return'
+        entry.setAttribute('aria-controls', 'return-transfer')
+      }
     } else if (kind === 'charts') {
       for (const panel of ['orbit', 'system', 'galaxy'] as const) {
         const name = panel[0]!.toUpperCase() + panel.slice(1)

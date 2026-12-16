@@ -1,6 +1,13 @@
 import { visualEntry } from '../ready-receiver/entry'
-const view = visualEntry(() => import('../earth-display/main.mjs'))
+import { recovery } from '../orbit-transfer/recovery'
+let flightStyles
+const view = visualEntry(() => {
+  // Vite may install the destination's styles before resolving this import.
+  flightStyles = document.head.querySelectorAll('link[rel=stylesheet],style')
+  return import('../earth-display/main.mjs')
+})
 export const checkDisplay = view.check
+export const displayFailed = view.failed
 import { reserve } from '../landing-owner/index.ts'
 /* global console,document,window,AbortController,setTimeout,clearTimeout */
 const matched = new WeakMap()
@@ -35,10 +42,10 @@ export function enter(session, bits, backend) {
   const status = document.createElement('p')
   status.id = 'return-ended'
   status.setAttribute('role', 'status')
-  status.textContent = 'Holding orbit · preparing the return view'
+  status.textContent = 'Earth Return · Opening the descent view…'
   const cancel = document.createElement('button')
   cancel.type = 'button'
-  cancel.textContent = 'End trial'
+  cancel.textContent = 'Cancel entry'
   status.append(' ', cancel)
   const ticket = { bind, session, bits, source, first, backend, prep }
   opening = ticket
@@ -50,7 +57,7 @@ export function enter(session, bits, backend) {
     opening = undefined
     prep.abort()
     session.dispose()
-    status.textContent = message + ' · reload to start a new flight'
+    recovery(message)
   }
   window.addEventListener('pagehide', () => retire(), listening)
   document.addEventListener('visibilitychange', () => retire(), listening)
@@ -74,8 +81,7 @@ export function enter(session, bits, backend) {
     if (opening === ticket) retire('Return view unavailable')
     else if (!ticket.stopped) {
       session.dispose()
-      status.textContent = 'Return view unavailable · reload to start a new flight'
-      document.body.replaceChildren(status)
+      recovery('Return view unavailable')
     }
   }
 }
@@ -95,7 +101,8 @@ export function receive(shell, sheet) {
   template.innerHTML = shell
   const root = template.content.querySelector('main')
   if (!root || template.content.children.length !== 1) throw Error('Invalid return shell')
-  for (const el of document.querySelectorAll('link[rel=stylesheet],style')) el.remove()
+  for (const el of flightStyles) el.remove()
+  flightStyles = undefined
   const style = document.createElement('style')
   style.textContent = sheet
   document.head.append(style)
@@ -113,6 +120,7 @@ export function receive(shell, sheet) {
   return {
     loadCoast: session.loadCoast,
     readStars: session.readStars,
+    loadMaps: session.loadMaps,
     bind: ticket.bind,
     source,
     guide,

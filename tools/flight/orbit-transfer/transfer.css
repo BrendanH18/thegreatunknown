@@ -1,54 +1,59 @@
-#return-transfer {
-  position: fixed;
-  z-index: 100;
-  inset: auto 12px 24% auto;
-  background: #08101df7;
-  color: #e4edf8;
-  padding: 10px 12px;
-  max-width: min(300px, 90vw);
-  font:
-    14px/1.35 system-ui,
-    sans-serif;
-  box-shadow: 0 1px 6px #0009;
-  border: 1px solid #69839c;
-  border-radius: 8px;
-}
-#return-transfer p {
-  margin: 0 0 6px;
-}
-#return-transfer button {
-  min-height: 44px;
-  padding: 0 10px;
-  font: inherit;
-  background: #243e58;
-  color: white;
-  border: 1px solid #486481;
-  border-radius: 4px;
-}
-#return-transfer button + button {
-  margin-left: 6px;
-}
-#return-transfer button:focus-visible {
-  outline: 2px solid white;
-}
-#return-transfer[data-transferred] {
-  top: 45%;
-  left: 50%;
-  width: max-content;
-  bottom: auto;
-  right: auto;
-  transform: translate(-50%, -50%);
-}
-
+#return-transfer,
 #return-ended {
   position: fixed;
-  inset: 45% 5% auto;
-  color: #e4edf8;
-  text-align: center;
+  z-index: 100;
+  box-sizing: border-box;
+  background: #07111df7;
+  color: #f1f5f8;
+  padding: 12px 14px;
   font:
-    16px/1.5 system-ui,
+    14px/1.4 system-ui,
     sans-serif;
+  box-shadow: 0 4px 20px #0006;
+  border: 1px solid #63798b;
+  border-radius: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
-#return-transfer p:focus {
-  outline: none;
+#return-transfer strong {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 2px;
+}
+#return-transfer p,
+#return-ended p {
+  color: #dce8ef;
+  margin: 0 0 8px;
+}
+#return-transfer button,
+#return-ended button {
+  min-height: 44px;
+  margin: 0 6px 0 0;
+  padding: 0 12px;
+  font: inherit;
+  font-weight: 600;
+  background: #ebf3f6;
+  color: #0b1b25;
+  border: 1px solid #a6becd;
+  border-radius: 5px;
+  touch-action: manipulation;
+}
+#return-transfer button:last-child,
+#return-ended button:last-child {
+  margin: 0;
+  background: #172837;
+  color: #edf4fb;
+  border-color: #667d8f;
+}
+#return-transfer button:focus-visible,
+#return-ended button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+#return-ended {
+  inset: 50% auto auto 50%;
+  width: min(390px, 90vw);
+  transform: translate(-50%, -50%);
+  text-align: center;
+  max-height: 90dvh;
 }
