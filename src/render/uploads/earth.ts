@@ -71,6 +71,8 @@ export function earthStream(
     const layer = {
       ready,
       reject,
+      bytes,
+      remaining: bytes,
       refs: 0,
       pending: false,
       resident: false,
@@ -146,18 +148,25 @@ export function earthStream(
     return { ready, release }
   }
 
-  function pump(frame: number, preset: Settings['preset'], allowance: number) {
+  function pump(frame: number, preset: Settings['preset'], allowance: number, hidden = false) {
     if (!decoded || allowance <= 0 || jobs.stats().busy) return 0
-    ledger.beginFrame(frame)
-    // C601 holds the larger storage class during a downgrade. The upload
-    // allowance always comes from the requested (possibly lower) preset.
-    ledger.configure(preset === 'ultra' ? 'ultra' : layers.has('day-8192') ? 'high' : preset, 1, 1)
     const slot = jobs.pendingSlot()
     if (!slot) return 0
     const layer = layers.get(slot)!
+    // Keep the last 1x1 mip (one or four bytes) for a separate wake.
+    // Even counted together with presentation, it fits inside headroom.
+    // The writer only accepts whole rows, so withholding one byte suffices.
+    if (hidden && reserved === layer.bytes && layer.remaining > 4)
+      allowance = Math.min(allowance, layer.remaining - 1)
+    if (!ledger.beginFrame(frame)) throw Error('Stale Earth upload opportunity')
+    // C601 holds the larger storage class during a downgrade. The upload
+    // allowance always comes from the requested (possibly lower) preset.
+    ledger.configure(preset === 'ultra' ? 'ultra' : layers.has('day-8192') ? 'high' : preset, 1, 1)
     settled = jobs.flush(allowance).then(layer.publish, layer.reject)
     const bytes = ledger.stats().frameUpload
+    layer.remaining -= bytes
     written += bytes
+    if (hidden && !bytes) throw Error('Hidden Earth transfer failed')
     return bytes
   }
 

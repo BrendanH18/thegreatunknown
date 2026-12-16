@@ -1,12 +1,19 @@
 import { expect, test, vi } from 'vitest'
 import {
+  BufferAttribute,
+  BufferGeometry,
+  Mesh,
+  PerspectiveCamera,
   RedFormat,
   RepeatWrapping,
+  Scene,
   SRGBColorSpace,
   type DataTexture,
   type WebGPURenderer,
 } from 'three/webgpu'
 import type { EarthLayer, MapDecoder, PackedImage } from '../../core/contracts'
+import { createAdmission } from '../admission'
+import { createReservations } from '../reservations'
 import { earthStream } from './earth'
 
 function setup(decode: MapDecoder['decode'], max = 8192) {
@@ -57,6 +64,121 @@ async function source(name: EarthLayer): Promise<PackedImage> {
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+test.each(['low', 'medium', 'high', 'ultra'] as const)(
+  '%s shares a single upload sequence without submitting a dirty mesh or presenting Earth',
+  async (preset) => {
+    const { stream, device } = setup(source)
+    const lease = stream.acquire(true)
+    const owner = createReservations()
+    const result = owner.reserve(preset)
+    if (!result.ok) throw Error(result.reason)
+    const { ticket } = result
+    ticket.bind()
+    const scene = new Scene()
+    const position = new BufferAttribute(new Float32Array(9), 3)
+    scene.add(new Mesh(new BufferGeometry().setAttribute('position', position)))
+    const budget = createAdmission(scene, new PerspectiveCamera(), stream, undefined, ticket)
+    budget.begin(preset, 400, 300)
+    expect(budget.pumpHiddenEarth()).toBe(false)
+    budget.finish(0)
+    expect(budget.pumpHiddenEarth()).toBe(false)
+    expect(budget.stats().mapTransferId).toBe(1)
+    await settle()
+    position.needsUpdate = true
+    const allowance = ticket.upload - 65536
+    expect(budget.pumpHiddenEarth()).toBe(true)
+    expect(budget.stats()).toMatchObject({ frameUploadBytes: allowance, mapTransferId: 2 })
+    expect(budget.pumpHiddenEarth()).toBe(false)
+    expect(device.pushErrorScope).toHaveBeenCalledTimes(3)
+    expect(device.popErrorScope).toHaveBeenCalledTimes(3)
+    await stream.settled
+    budget.finish(0)
+    expect(budget.stats()).toMatchObject({
+      frameUploadBytes: Number(budget.stats().mapUploadBytes) + position.array.byteLength,
+      mapTransferId: 3,
+    })
+    await stream.settled
+    let id = 3
+    while (stream.reserved) {
+      expect(budget.pumpHiddenEarth()).toBe(true)
+      expect(budget.stats().mapTransferId).toBe(++id)
+      expect(budget.stats().frameUploadBytes).toBeLessThanOrEqual(allowance)
+      await stream.settled
+    }
+    await lease.ready
+    expect(budget.stats().frameUploadBytes).toBeLessThanOrEqual(4)
+    expect(stream.stats().mapWrittenBytes).toBe(67108867)
+    expect(budget.pumpHiddenEarth()).toBe(false)
+    expect(budget.stats().mapTransferId).toBe(id)
+    expect(ticket.adopt().ok).toBe(false)
+    lease.release()
+    budget.dispose()
+    ticket.retire(Promise.resolve())
+    await ticket.done
+    expect(owner.stats().devices).toBe(0)
+  },
+)
+
+test('a rejected partial write or a cancelled validation cannot publish to a successor', async () => {
+  const { stream, device } = setup(source)
+  const failed = stream.acquire(true)
+  await settle()
+  device.queue.writeTexture.mockImplementationOnce(() => {
+    throw Error('dropped day')
+  })
+  expect(stream.pump(1, 'low', 900000, true)).toBeGreaterThan(0)
+  await expect(failed.ready).rejects.toThrow('dropped day')
+  expect(stream.stats()).toMatchObject({ mapFailures: 1, mapLayers: 0 })
+  const old = stream.acquire(true)
+  await settle()
+  let release!: () => void
+  device.popErrorScope.mockReturnValueOnce(new Promise<void>((resolve) => (release = resolve)))
+  stream.pump(2, 'low', 900000, true)
+  old.release()
+  const next = stream.acquire(true)
+  await settle()
+  expect(stream.pump(3, 'low', 900000, true)).toBe(0)
+  release()
+  await stream.settled
+  expect(stream.resident).toBe(0)
+  expect(stream.pump(3, 'low', 900000, true)).toBeGreaterThan(0)
+  await stream.settled
+  next.release()
+  stream.dispose()
+})
+
+test('a temporary ticket and its retiring owner cannot take an opening allowance', async () => {
+  const owner = createReservations()
+  const previous = owner.reserve('low')
+  if (!previous.ok) throw Error(previous.reason)
+  previous.ticket.bind()
+  previous.ticket.presented(true)
+  expect(previous.ticket.adopt().ok).toBe(true)
+  const result = owner.reserve('low')
+  if (!result.ok) throw Error(result.reason)
+  const { ticket } = result
+  ticket.bind()
+  expect(ticket.preview).toBe(true)
+  const { stream, device } = setup(source)
+  const lease = stream.acquire(true, true)
+  const budget = createAdmission(new Scene(), new PerspectiveCamera(), stream, undefined, ticket)
+  budget.begin('low', 200, 100)
+  budget.finish(0)
+  await settle()
+  expect(stream.stats().mapDecodedBytes).toBeGreaterThan(0)
+  expect(budget.pumpHiddenEarth()).toBe(false)
+  ticket.retire(Promise.resolve())
+  expect(budget.pumpHiddenEarth()).toBe(false)
+  await ticket.done
+  expect(budget.pumpHiddenEarth()).toBe(false)
+  expect(budget.stats().mapTransferId).toBe(1)
+  expect(device.queue.writeTexture).not.toHaveBeenCalled()
+  lease.release()
+  budget.dispose()
+  previous.ticket.retire(Promise.resolve())
+  await previous.ticket.done
+})
 
 test('shares cloud and texture chains, accounts each row and frees the final borrower only', async () => {
   const decode = vi.fn(source)
@@ -113,4 +235,47 @@ test('rejects failed and unsupported sets and drains late decodes and scoped err
   await settle()
   expect(stream.stats()).toMatchObject({ mapLayers: 0, mapDecodedBytes: 0, mapReservedBytes: 0 })
   stream.dispose()
+})
+
+test('hidden Earth fails synchronously when a positive allowance cannot write a single row', async () => {
+  const { stream, device, disposed } = setup(source)
+  const lease = stream.acquire(true)
+  await settle()
+  try {
+    expect(stream.stats().mapDecodedBytes).toBeGreaterThan(0)
+    expect(stream.pump(1, 'low', 0, true)).toBe(0)
+    // One byte is legal as an allowance but cannot carry the first row.
+    // Unlike a blocked opportunity, this opens and settles a real job.
+    expect(() => stream.pump(1, 'low', 1, true)).toThrowError(/^Hidden Earth transfer failed$/)
+    expect(stream.stats()).toMatchObject({
+      mapWrittenBytes: 0,
+      mapResidentBytes: 0,
+      mapTransferBusy: true,
+    })
+    expect(device.queue.writeTexture).not.toHaveBeenCalled()
+    await stream.settled
+    expect(stream.stats()).toMatchObject({ mapFailures: 0, mapTransferBusy: false })
+    // The throw alone neither cancels the lease nor retires the owner.
+    // A normal draw may yield zero and the next valid wake writes one day row.
+    expect(stream.pump(2, 'low', 1)).toBe(0)
+    await stream.settled
+    const stride = 4096 * 4
+    expect(stream.pump(3, 'low', stride, true)).toBe(stride)
+    await stream.settled
+    expect(device.queue.writeTexture).toHaveBeenCalledOnce()
+    expect(device.queue.writeTexture.mock.calls[0]![1]).toHaveLength(stride)
+    expect(stream.stats()).toMatchObject({ mapWrittenBytes: stride, mapResidentBytes: 0 })
+  } finally {
+    lease.release()
+    await stream.settled
+    stream.dispose()
+  }
+  await expect(lease.ready).rejects.toMatchObject({ name: 'AbortError' })
+  expect(disposed).toHaveBeenCalledOnce()
+  expect(stream.stats()).toMatchObject({
+    mapLayers: 0,
+    mapDecodedBytes: 0,
+    mapReservedBytes: 0,
+    mapResidentBytes: 0,
+  })
 })

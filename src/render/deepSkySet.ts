@@ -135,7 +135,8 @@ export function mountLight(scene: Scene, data: PreparedLight) {
     map.needsUpdate = true
     return map
   })
-  const { field, points, travel, pixel, focal, gain, exposure, daylightWeight } = deepMaterials(maps)
+  const { field, points, travel, pixel, focal, gain, exposure, daylightWeight } =
+    deepMaterials(maps)
   const plane = new PlaneGeometry(2, 2)
   const sky = new Mesh(plane, field)
   const geometry = new InstancedBufferGeometry()

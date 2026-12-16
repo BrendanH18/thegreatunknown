@@ -181,7 +181,12 @@ export function createPlay({
     if (automated) return
     physical = createInput(canvas, human, settings)
     journey?.adopt()
-    if (campaign) campaign.live = true
+    if (campaign) {
+      campaign.live = true
+      // A newly adopted journey must show its own paid state immediately.
+      // Reading the committed tick here has no simulation or audio effects.
+      hud.update({ ...actions.read(), flight: t.current() })
+    }
     if (!passage?.audio) {
       const unlock = () => {
         void audio.unlock()
@@ -211,7 +216,8 @@ export function createPlay({
   function update(alpha: number, seconds: number) {
     const session = actions.present(alpha, seconds)
     if (campaign?.live) journey?.update(session.panel)
-    hud.update(session)
+    // Hidden preparation draws must not prime the HUD sample interval.
+    if (!campaign || campaign.live) hud.update(session)
     atlas?.visible(session.panel === 'galaxy' && !document.hidden)
     if (displayed !== session.debug) {
       displayed = session.debug

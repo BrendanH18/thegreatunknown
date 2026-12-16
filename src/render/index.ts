@@ -23,8 +23,16 @@ import { createViewport } from './viewport'
 import { earthStream } from './uploads/earth'
 import type { SurfacePass } from './surfacePass'
 import type { GraphicsTicket } from './reservations'
+import { TerminalRelease } from './terminalRelease'
 
 export type { SurfacePass } from './surfacePass'
+
+// Paused views can skip every draw after a hidden preview starts ageing.
+// Keep the wake tied to this renderer without a timer or a stats snapshot.
+const retention = new WeakMap<Renderer, () => boolean>()
+export function retentionDue(renderer: Renderer) {
+  return retention.get(renderer)?.() ?? false
+}
 
 export async function createRenderer(
   canvas: HTMLCanvasElement,
@@ -37,6 +45,7 @@ export async function createRenderer(
 ): Promise<Renderer> {
   ticket?.bind()
   let gpu: WebGPURenderer | undefined
+  let owner: TerminalRelease | undefined
   let initialized = false
   let monitor: ReturnType<typeof monitorGraphics> | undefined
   try {
@@ -47,12 +56,16 @@ export async function createRenderer(
         )
       canvas.width = canvas.height = 1
     }
+    if (navigator.gpu) owner = new TerminalRelease(canvas)
+    const device = owner && (await owner.request(navigator.gpu))
+    owner?.check()
     gpu = new WebGPURenderer({
       canvas,
       alpha: false,
       depth: !worlds,
       logarithmicDepthBuffer: true,
-      forceWebGL: !navigator.gpu,
+      device,
+      forceWebGL: !device,
     })
     monitor = monitorGraphics(gpu, ticket)
     if (worlds) gpu.shadowMap.enabled = true
@@ -60,9 +73,14 @@ export async function createRenderer(
     gpu.setClearColor(worlds ? 0x080f1c : 0x142442, 1)
     await gpu.init()
     initialized = true
+    owner?.check()
     if (monitor.failure) throw Error(monitor.failure)
     if (gpu.coordinateSystem === WebGPUCoordinateSystem) monitor.watchDevice()
-    return createView(gpu, monitor, canvas, worlds, debris, sky, decoder, surface, ticket)
+    else {
+      owner?.release()
+      owner = undefined
+    }
+    return createView(gpu, monitor, canvas, worlds, debris, sky, decoder, surface, ticket, owner)
   } catch (error) {
     monitor?.retire()
     // r187 dispose() re-awaits the rejected init. Release the partial backend
@@ -70,13 +88,12 @@ export async function createRenderer(
     const cleanup = async () => {
       if (!gpu) return
       const partial = gpu.backend as typeof gpu.backend & { dispose(): Promise<void> }
-      if (initialized && ticket)
-        await shutdown(gpu, canvas, gpu.coordinateSystem === WebGPUCoordinateSystem)
+      if (initialized && ticket) await shutdown(gpu, canvas, owner)
       else if (initialized) await gpu.dispose()
       else await partial.dispose()
       if (ticket) canvas.width = canvas.height = 0
     }
-    const pending = cleanup()
+    const pending = cleanup().finally(owner?.release)
     ticket?.retire(pending)
     await pending
     throw error
@@ -85,7 +102,7 @@ export async function createRenderer(
 
 // Three's r187 dispose waits for its own backend but does not fence the
 // caller's presentation or lose a supplied canvas's GL context.
-async function shutdown(gpu: WebGPURenderer, canvas: HTMLCanvasElement, webgpu: boolean) {
+async function shutdown(gpu: WebGPURenderer, canvas: HTMLCanvasElement, owner?: TerminalRelease) {
   const { device, gl } = gpu.backend as unknown as {
     device?: GPUDevice
     gl?: WebGL2RenderingContext
@@ -93,8 +110,8 @@ async function shutdown(gpu: WebGPURenderer, canvas: HTMLCanvasElement, webgpu: 
   if (device)
     await Promise.race([device.queue.onSubmittedWorkDone().catch(() => device.lost), device.lost])
   if (gl && !gl.isContextLost()) gl.finish()
-  if (webgpu) (gpu.getContext() as GPUCanvasContext).unconfigure()
-  canvas.width = canvas.height = 0
+  if (owner) owner.unconfigure()
+  else canvas.width = canvas.height = 0
   await gpu.dispose()
   const extension = gl && !gl.isContextLost() ? gl.getExtension('WEBGL_lose_context') : null
   if (extension) {
@@ -115,6 +132,7 @@ function createView(
   decoder?: MapDecoder,
   surface?: SurfacePass,
   ticket?: GraphicsTicket,
+  owner?: TerminalRelease,
 ): Renderer {
   const backend = gpu.coordinateSystem === WebGPUCoordinateSystem ? 'webgpu' : 'webgl2'
   const { maxTextureSize, maxTargetSize, halfFloat, msaa } = limits(gpu)
@@ -154,6 +172,7 @@ function createView(
   let preset: Settings['preset'] | undefined
   let sized = false
   let draws = 0
+  let openingEarth = false
   let submitMs = 0
   let samples = 0
   let temporary = ticket?.preview
@@ -196,6 +215,7 @@ function createView(
   function dispose() {
     if (disposed) return
     disposed = true
+    retention.delete(renderer)
     monitor.retire()
     try {
       targets?.dispose()
@@ -204,18 +224,20 @@ function createView(
       if (ticket) {
         const pending = Promise.all([
           stream?.settled,
-          shutdown(gpu, canvas, backend === 'webgpu'),
+          shutdown(gpu, canvas, owner).finally(owner?.release),
         ]).then(() => {})
         ticket.retire(pending)
         void pending.catch((error: unknown) => console.error('Renderer cleanup failed', error))
       } else {
-        if (backend === 'webgpu' && (draws || targets)) {
+        if (owner) owner.unconfigure()
+        else if (backend === 'webgpu' && (draws || targets)) {
           const context = gpu.getContext() as GPUCanvasContext
           context.unconfigure()
         }
-        if (targets) canvas.width = canvas.height = 0
+        if (targets && !owner) canvas.width = canvas.height = 0
         void gpu
           .dispose()
+          .finally(owner?.release)
           .catch((error: unknown) => console.error('Renderer cleanup failed', error))
       }
     }
@@ -239,11 +261,30 @@ function createView(
     draws++
   }
 
-  return {
+  const renderer: Renderer = {
     backend,
     lost,
+    pumpHiddenEarth() {
+      if (
+        !openingEarth ||
+        disposed ||
+        owner?.departed ||
+        !ticket?.writable() ||
+        ticket.preview ||
+        ticket.adopted ||
+        !canvas.isConnected ||
+        !canvas.inert ||
+        canvas.style.visibility !== 'hidden'
+      )
+        return false
+      if (monitor.failure) throw Error('Graphics interrupted during Earth preparation')
+      if (backend === 'webgl2' && (gpu.getContext() as WebGL2RenderingContext).isContextLost())
+        throw Error('WebGL context lost during Earth preparation')
+      return viewport?.pumpHiddenEarth() ?? false
+    },
     draw(session, pose) {
-      if (disposed || monitor.failure) return
+      openingEarth = false
+      if (disposed || monitor.failure || owner?.departed) return
       if (ticket && !ticket.writable()) return
       ticket?.presented(false)
       const start = performance.now()
@@ -267,12 +308,18 @@ function createView(
       }
       submit(start)
       viewport?.submitted()
-      if (ticket && !ticket.adopted && viewport && !monitor.failure)
-        ticket.presented(viewport.ready(session.flight.primary.body.id))
+      if (ticket && !ticket.adopted && viewport && !monitor.failure) {
+        const primary = session.flight.primary.body.id
+        const ready = viewport.ready(primary)
+        ticket.presented(ready)
+        openingEarth = primary === 'earth' && !ready
+      }
     },
     resize(width, height, pixelRatio) {
+      openingEarth = false
       if (ticket && !ticket.writable()) return
-      if (disposed || monitor.failure || !Number.isFinite(width) || !Number.isFinite(height)) return
+      if (disposed || monitor.failure || owner?.departed) return
+      if (!Number.isFinite(width) || !Number.isFinite(height)) return
       if (width <= 0 || height <= 0) return
       cssWidth = width
       cssHeight = height
@@ -311,4 +358,10 @@ function createView(
     }),
     dispose,
   }
+  if (viewport && ticket)
+    retention.set(
+      renderer,
+      () => !monitor.failure && !owner?.departed && ticket.writable() && viewport.retentionDue(),
+    )
+  return renderer
 }

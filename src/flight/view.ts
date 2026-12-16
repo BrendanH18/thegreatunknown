@@ -6,9 +6,9 @@ import {
 import { createJobs, createLoop, createRandom, defaultSettings, readSettings } from '../core'
 import type { Loop, Renderer, Session, Settings, Subsystem } from '../core/contracts'
 import { createWorldFactory } from '../planet'
-import { createRenderer } from '../render'
+import { createRenderer, retentionDue } from '../render'
 import { solarSystem } from '../universe'
-import { transferWake } from './earthStream'
+import { advanceHiddenEarth, transferWake } from './earthStream'
 import type { TestRoute } from './device'
 import type { Passage } from './journey'
 import { createPlay, type Play } from './play'
@@ -88,6 +88,7 @@ export async function openView(
   const belt = system.belt
   const decoder = passage?.decoder
   const sky = passage && decoder ? flightSky(passage.voyage, random.fork('sky')) : undefined
+  let firstField = true
   let preparing = !!decoder
   let warmFrames = 0
   let globe: Subsystem | undefined
@@ -264,26 +265,31 @@ export async function openView(
       }
       const pose = play.pose(canvas.width / canvas.height)
       const frame = forRenderer(session)
-      // Keep submitting through the first ready frame. A higher-resolution
-      // world may replace the current one during this very draw.
-      if (active) sky?.observe(frame.flight)
+      // Prepare the candidate's own field while its Earth maps stream.
+      sky?.observe(frame.flight)
       const starsChanged = sky?.changed() ?? false
       const waiting = loading || (transfers?.needsDraw(frame.flight.paused) ?? false)
       if (loading && globe?.stats().status !== 'loading') loading = false
-      if (
-        backdrop.skip(
-          frame,
-          route === 'game',
-          changed || waiting || starsChanged || transferRefresh(canvas, frame),
-          pose,
-        )
-      )
-        return
+      const refresh =
+        changed ||
+        waiting ||
+        starsChanged ||
+        (frame.flight.paused && retentionDue(gpu)) ||
+        (active && transferRefresh(canvas, frame))
+      if (backdrop.skip(frame, route === 'game', refresh, pose)) return
       gpu.draw(frame, pose, seconds)
       if (awaitingFrame && !ticket?.preview) awaitingFrame = false
       if (preparing) {
         warmFrames++
         return
+      }
+      if (firstField && sky) {
+        const count = sky.sample().length
+        if (count && gpu.stats().skyStars === count) {
+          firstField = false
+          performance.clearMarks('sky-submitted')
+          performance.mark('sky-submitted', { detail: { count, ready, system: system.star.id } })
+        }
       }
       if (changed || appliedPreset !== frame.settings.preset) {
         if (fixed && (canvas.width !== fixed[0] || canvas.height !== fixed[1]))
@@ -291,7 +297,7 @@ export async function openView(
         appliedPreset = frame.settings.preset
         quality.applied(gpu.stats())
       }
-      if (route === 'game' && passage)
+      if (active && route === 'game' && passage)
         submitOrbit(
           canvas,
           frame,
@@ -313,9 +319,10 @@ export async function openView(
     draw(plumePreview(play.update(0, 0)), 0)
     const start = performance.now()
     // A lease is ready only once the maps have reached their GPU textures.
-    // The renderer pumps on draw. A promotion may already have replaced
-    // the last factory handle while the current visual is still compact.
+    // A promotion may have replaced the last factory handle while the
+    // current visual is still compact.
     const earthStatus = () => (decoder ? gpu.stats().earthStatus : globe?.stats().status)
+    const drawLoadingView = () => draw(play.read(), 0)
     while (
       !stopped &&
       play.read().flight.primary.body.id === 'earth' &&
@@ -331,9 +338,24 @@ export async function openView(
       if (decoder && !stopped) {
         // Drawing through a pending WebGPU error scope queues scene
         // submissions faster than the driver can validate earlier writes.
-        const status = gpu.stats()
-        if (!status.mapTransferBusy && status.mapDecodedBytes) draw(play.read(), 0)
+        const opening =
+          route === 'game' &&
+          passage?.initial === true &&
+          !resizeNeeded &&
+          scale === window.devicePixelRatio * settings.scale &&
+          !!ticket &&
+          !ticket.preview &&
+          ticket.writable()
+        advanceHiddenEarth(gpu, opening, drawLoadingView)
       }
+    }
+    // Keep a playable first orbit on catalogue failure. A replacement
+    // still has a live source and must supply its own field before adoption.
+    while (!stopped && sky && !sky.stats().generation) {
+      if (sky.stats().failures && passage?.initial) break
+      if (sky.stats().failures || performance.now() - start > 25000)
+        throw new Error('Stellar field unavailable')
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 16))
     }
     if (stopped) throw signal.reason ?? new Error('Flight interrupted')
     if (preparing) {
@@ -345,6 +367,7 @@ export async function openView(
     draw(play.update(0, 0), 0)
     play.dispatch({ type: 'view', view: 'chase' })
     draw(play.update(0, 0), 0)
+    if (sky && sky.sample().length && firstField) throw new Error('Stellar field not submitted')
     signal.throwIfAborted()
     play.release()
     ready = true

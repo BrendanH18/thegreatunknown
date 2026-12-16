@@ -212,6 +212,8 @@ export function createAdmission(
   let lastDenialReason = 'none'
   let mapUpload = 0,
     meshUpload = 0
+  // Draws and accepted transfer-only wakes share one upload ledger.
+  let transfer = 0
   // Leave room for uniforms, alignment and pass setup outside the graph.
   const headroom = stream || visitSurface ? 64 * 1024 : 0
   let externalTarget = 0
@@ -423,6 +425,27 @@ export function createAdmission(
       record()
       return true
     },
+    pumpHiddenEarth() {
+      if (
+        !stream ||
+        !ticket ||
+        visitSurface ||
+        startup ||
+        ticket.preset !== preset ||
+        ticket.preview ||
+        ticket.adopted ||
+        !ticket.writable()
+      )
+        return false
+      const bytes = stream.pump(transfer + 1, preset, ticket.upload - headroom, true)
+      if (!bytes) return false
+      transfer++
+      // Do not mark scene buffers as submitted on a transfer-only wake.
+      meshUpload = 0
+      upload = mapUpload = bytes
+      peakUpload = Math.max(peakUpload, bytes)
+      return true
+    },
     finish(
       switching: number,
       frame = 0,
@@ -463,7 +486,8 @@ export function createAdmission(
       }
       measure(true)
       if (buffers && !buffers.ready) buffers.stage(available - upload, staged)
-      mapUpload = stream?.pump(frame, preset, available - upload) ?? 0
+      transfer = Math.max(frame, transfer + 1)
+      mapUpload = stream?.pump(transfer, preset, available - upload) ?? 0
       upload += mapUpload
       if (stage) upload += stage(available - upload)
       overlap = switching
@@ -507,7 +531,7 @@ export function createAdmission(
         peakOverlapBytes: peakOverlap,
         frameUploadBytes: upload,
         stagedMeshBytes: meshUpload,
-        ...(stream && { mapUploadBytes: mapUpload, ...stream.stats() }),
+        ...(stream && { mapTransferId: transfer, mapUploadBytes: mapUpload, ...stream.stats() }),
         peakUploadBytes: peakUpload,
         startupUploadBytes: startupUpload,
         uploadMisses: misses,

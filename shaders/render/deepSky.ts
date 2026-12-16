@@ -86,7 +86,10 @@ export function deepMaterials(maps: readonly DataTexture[]) {
   // z³/f² steradians and the integrated point profile includes pointGain.
   // Leave the rays, interstellar columns and atmospheric path untouched.
   const daylightWeight = uniform(0)
-  const solarScale = focal.mul(focal).div(clip.w.max(0.01).pow(3)).div(pointGain * solarV)
+  const solarScale = focal
+    .mul(focal)
+    .div(clip.w.max(0.01).pow(3))
+    .div(pointGain * solarV)
   const scale = exposure.mul(daylightWeight.oneMinus()).add(solarScale.mul(daylightWeight))
   const flux = apparent.mul(scale).min(pointFluxLimit)
   const size = light.w.mul(apparent.sqrt()).mul(focal).div(clip.w.max(0.01))

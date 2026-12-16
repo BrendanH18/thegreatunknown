@@ -43,6 +43,7 @@ export interface Departure {
 }
 
 export interface Passage extends Selection {
+  readonly initial: boolean
   readonly generation: number
   audio?: CockpitAudio
   system: StarSystem
@@ -67,13 +68,12 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
   document.querySelector<HTMLCanvasElement>('#space')!.style.visibility = 'hidden'
   const jobs = createJobs(taskWorker)
   const archive = createVerifiedArchive()
-  // Keep the calibrated routes and the unstreamed comparison flight intact.
-  const query = new URLSearchParams(location.search)
-  const scene = query.get('scene')
-  const budget = scene === 'bounded' ? createSceneBudget() : undefined
-  const decoder = budget || scene === 'stream' ? earthDecoder() : undefined
+  // Journey replacements share the decoder and one graphics budget.
+  // Calibration opens a view directly, outside this lifetime.
+  const budget = createSceneBudget()
+  const decoder = earthDecoder()
   const sound =
-    query.get('sound') === 'choice'
+    new URLSearchParams(location.search).get('sound') === 'choice'
       ? mountFlightSound(document.querySelector<HTMLElement>('#hud')!, createRandom(1))
       : undefined
   let current: Selection | undefined
@@ -92,7 +92,7 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
     view?.dispose()
     current?.voyage.dispose()
     archive.dispose()
-    decoder?.dispose()
+    decoder.dispose()
     jobs.dispose()
     signal.removeEventListener('abort', dispose)
     finishJourney(signal)
@@ -149,7 +149,7 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
     const conceal = () => {
       if (document.hidden) lifetime.abort(new DOMException('Hidden flight', 'AbortError'))
     }
-    if ((budget || sound) && previous) document.addEventListener('visibilitychange', conceal)
+    if (previous) document.addEventListener('visibilitychange', conceal)
     caller.addEventListener('abort', relay, { once: true })
     const pending = AbortSignal.any([signal, lifetime.signal])
     let opened: Selection | undefined
@@ -194,12 +194,13 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
       }
       const passage: Passage = {
         ...opened,
+        initial: !previous,
         generation: id,
         system,
         ship,
         time,
         archive,
-        ...(decoder && { decoder }),
+        decoder,
         jobs,
         exchange,
         verifyPrevious,
@@ -211,15 +212,15 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
       pending.throwIfAborted()
       const loss = watchLoss()
       const display = flightDisplay('game', previous?.play.settings)
-      if ((budget || sound) && previous) conceal()
+      if (previous) conceal()
       pending.throwIfAborted()
-      lease = budget?.reserve(display)
+      lease = budget.reserve(display)
       if (sound) {
         audioTicket = sound.prepare()
         passage.audio = audioTicket.audio
       }
       candidate = await openView('game', pending, loss.report, passage, display, lease)
-      if (sound && previous) conceal()
+      if (previous) conceal()
       pending.throwIfAborted()
       if (id !== serial || disposed || !loss.ready(candidate)) throw new Error('Flight changed')
       if (next.kind === 'service') {

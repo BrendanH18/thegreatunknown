@@ -233,6 +233,13 @@ export interface Renderer extends Subsystem {
   resize(width: number, height: number, pixelRatio: number): void
   /** All positions and orientations refer to session.flight.time, the render timestamp. */
   draw(session: Session, camera: CameraPose, realSeconds: number): void
+  /**
+   * Initial hidden Earth only, between the first scene draw and the two
+   * presentation draws. True consumes one paced upload opportunity without
+   * presenting. False leaves it wholly unused for a normal draw instead.
+   * Neither outcome certifies readiness. Failures propagate to the owner.
+   */
+  pumpHiddenEarth?(): boolean
 }
 
 export interface Input extends Subsystem {

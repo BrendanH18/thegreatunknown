@@ -1,7 +1,6 @@
 import { RenderPipeline } from 'three/webgpu'
-import { texture } from 'three/tsl'
 import { grant, terrainGrant } from '../../flight/return-optics/budget'
-import { shoulder } from './shoulder.mjs'
+import { previewOutput } from './shoulder.mjs'
 import { station } from './station.mjs'
 import sheet from './sunset.css?inline'
 
@@ -97,7 +96,7 @@ export function openSunset({ host, scene, view, picture, onClose }) {
         const receipt = view.present()
         if (receipt?.tick !== picture.tick || receipt.time !== picture.time)
           throw Error('Stale station')
-        display = new RenderPipeline(renderer, shoulder(texture(hdr.texture)))
+        display = new RenderPipeline(renderer, previewOutput(hdr, frame.camera))
         display.outputColorTransform = false
         slider.min = String(Math.max(0, Math.floor(site.setting - 900)))
         slider.max = String(Math.ceil(site.setting + 1200))

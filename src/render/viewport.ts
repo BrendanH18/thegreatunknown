@@ -184,6 +184,7 @@ export function createViewport(
   let tick = 0
   let evictions = 0
   let earthDetail = 'none'
+  let hiddenPreviewSince = -1
   let lastDeniedBody = ''
   let surfaceFallback = ''
   let surfaceFallbackFrames = 0
@@ -455,13 +456,12 @@ export function createViewport(
           body.radius * (body.kind === 'star' ? 2 : 1) + (body.atmosphere?.top ?? 0),
         )
         const behind = !entry.approach && forward.dot(offset) < -extent
-        // I105 waits for this factory call before issuing another draw,
-        // even with a tiny initial drawing buffer.
+        // Adoption requires ready maps even for a point or a rearward
+        // Earth. Unticketed near-Earth starts still need the first call.
         const opening =
-          tick === 1 &&
           body.id === 'earth' &&
           session.flight.primary.body.id === body.id &&
-          distance < 2 * body.radius
+          ((ticket && !ticket.adopted) || (tick === 1 && distance < 2 * body.radius))
         let blend = 1 - smooth(3, 10, pixels)
         if (!entry.detail && pixels <= 4) blend = 1
         if (entry.approach) blend = 0
@@ -564,10 +564,12 @@ export function createViewport(
       let overlap = 0
       let buffers
       earthDetail = 'none'
+      hiddenPreviewSince = -1
       for (const entry of entries) {
         if (entry.id !== 'earth') continue
         buffers = entry.next?.buffers
         if (!entry.detail) continue
+        if (entry.detail.preview) hiddenPreviewSince = entry.hiddenSince
         earthDetail = entry.detail.preview ? 'preview' : entry.detail.compact ? 'compact' : 'full'
         if (entry.next)
           overlap = stream ? stream.resident + stream.reserved : earthMaps(true) + earthMaps(false)
@@ -580,6 +582,16 @@ export function createViewport(
   }
   return {
     update,
+    // Only a normal visibility pass can evict. Recheck the camera on wake.
+    retentionDue() {
+      return hiddenPreviewSince >= 0 && performance.now() - hiddenPreviewSince >= retentionMs
+    },
+    pumpHiddenEarth() {
+      const earth = entries.find((entry) => entry.id === 'earth')
+      const detail = earth?.detail
+      if (!detail?.lease || detail.preview || earth?.next || !detail.loading) return false
+      return detail.visual.stats().status === 'loading' && budget.pumpHiddenEarth()
+    },
     retainsPreview() {
       return entries.some((e) => e.detail?.preview)
     },
@@ -637,6 +649,7 @@ export function createViewport(
       surfaceFallback = ''
       points = details = 0
       earthDetail = 'none'
+      hiddenPreviewSince = -1
       while (entries.length) release(entries.pop()!)
       visit?.dispose()
       budget.dispose()

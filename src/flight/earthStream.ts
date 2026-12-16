@@ -1,5 +1,18 @@
 import { createMapDecoder } from '../core'
-import type { MapDecoder } from '../core/contracts'
+import type { MapDecoder, Renderer } from '../core/contracts'
+
+// One transfer opportunity per timer wake. A renderer declining the
+// opportunity must leave the entire upload allowance for the draw.
+export function advanceHiddenEarth(
+  gpu: Pick<Renderer, 'stats' | 'pumpHiddenEarth'>,
+  opening: boolean,
+  draw: () => void,
+) {
+  const status = gpu.stats()
+  if (status.mapTransferBusy || !status.mapDecodedBytes) return
+  if (opening && gpu.pumpHiddenEarth?.()) return
+  draw()
+}
 
 // Reuse the worker across view swaps. A layer's deadline also bounds time
 // spent waiting behind a previous view, including background promotion.
