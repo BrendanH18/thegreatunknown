@@ -50,3 +50,43 @@ and 0% throttle. Fine divisions of the dim throttle scale partly merge at
 this resolution. `gpu-4.png` shows a distinct hull, braced legs, blue
 exhaust and ground shadow at 39% command. Terrain detail softens toward
 the horizon. Both numeric strips were readable, including shield caution.
+
+## R1-5 · Return maps on 4096 WebGL2
+
+Built on 19f6b24f. The verified orbit texture ceiling selects 4096 or
+8192 independently of the quality preset. An unknown or inadequate limit
+leaves the paused pilot with Back before any preparation or withdrawal.
+The frozen ticket owner binds the tier and rechecks it on submission.
+The one-use session takes the same authenticated day, lights and cloud
+bytes into the decoder, budget, loan and atmosphere. Compact uses 1×
+cloud anisotropy and full uses 4×.
+
+The original unrestricted control sometimes opened an error screen.
+A diagnostic recorded 11.4 s between loan preparation and browser worker
+events, a 10 s sky worker timeout and zero map uploads. The unmodified
+base also had a successful full opening. The candidate yields one
+cancellable GL animation turn before starting the worker and loan.
+The wait limits and simulation are unchanged. This does not guarantee
+latency on an overloaded device.
+
+Evidence stays on bx_xssgn86s under `~/tgu/artifacts/w2/m4-compact/proof/`.
+`maps.log`, `control.log`, `control2.log`, `maps2.log`, `full*.log` and
+`timing.log` retain the first errors, including the 5 s canvas check
+and a count that mixed pending orbital worker traffic with Prepare.
+`baseline.log` and `boundary.log` are separate full controls.
+`tests/m4-return/maps.mjs` counts the window's Prepare requests, blocks
+all loopback HTTP after preparation and checks the old canvas is gone
+at the actual first picture. Run against the built app with a fresh
+`OUT` directory in the isolated loopback namespace.
+
+Clean detached 5df8d4b38d6e7e7d60958b07363fd15ec8606ccf passed focused
+Prettier, ESLint, 18 Vitest cases, typecheck, production build (existing
+chunk size warning) and both Chromium SwiftShader WebGL2 openings.
+The capped 4096 run presented tick 30 with 1,122,323 encoded bytes and
+67,108,867 resident map bytes. Unmodified 8192 presented tick 23 with
+3,073,391 and 234,881,027 respectively. Each had three expected map
+requests, no late HTTP, no page errors, no denied loans and 18,000 kg.
+See `final.log`, `paired/{4096,8192}.png` and verified `final.sha256`.
+The compact case changes reported MAX_TEXTURE_SIZE on real software GL
+contexts. Native hardware, visual inspection and full journey checks
+are outside this focused regression.

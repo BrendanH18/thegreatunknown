@@ -66,13 +66,13 @@ try {
           return route.abort()
         })
         await panel.getByRole('button', { name: 'Transfer' }).click()
-        await expect(canvas).toHaveCount(0)
         await expect(page.locator('main')).toHaveAttribute('data-stage', /ready|error|closed/, {
           timeout: 60000,
         })
         const report = await page.evaluate(() => window.readReturn())
         if (report.status !== 'ready') console.log({ errors, late, report })
         expect(report.status).toBe('ready')
+        await expect(canvas).toHaveCount(0)
         const { loan, bytes } = report.committed
         const { tick, fuel } = report.active.picture
         console.log({

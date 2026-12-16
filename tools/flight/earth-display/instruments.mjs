@@ -134,7 +134,10 @@ export function instruments(root) {
     show(page, report) {
       const status = phase(page)
       if (status === 'refused' && page.picture.reason === 'Unstable landing')
-        describe(['Landing stopped', 'Stable ground support was not confirmed. Close to try again.'])
+        describe([
+          'Landing stopped',
+          'Stable ground support was not confirmed. Close to try again.',
+        ])
       else if (status === 'refused' && page.picture.reason === 'Unseparated')
         describe(['Liftoff stopped', 'The gear did not clear the ground. Close to try again.'])
       else if (status === 'coast' && page.policy === 'coast')

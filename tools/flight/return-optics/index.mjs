@@ -208,6 +208,9 @@ export async function returnOptics({
     light(first.time)
     observer.position.copy(start.position)
     eye.copy(primary.position).add(observer.position)
+    // Let the browser retire the orbital GL surface before starting
+    // the loan's timed sky worker alongside the map decoder.
+    if (gl) await turn(life.signal)
     refresh()
     loans = createEarthLoans(renderer, {
       cpuBytes: bytes.cost.cpuBytes,
