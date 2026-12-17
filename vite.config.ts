@@ -11,12 +11,24 @@ const contentTypes: Connect.NextHandleFunction = (request, response, next) => {
   next()
 }
 
+function resolveBuildSha(): string {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+  } catch {
+    const envSha = (
+      process.env.RAILWAY_GIT_COMMIT_SHA ??
+      process.env.GITHUB_SHA ??
+      process.env.VERCEL_GIT_COMMIT_SHA ??
+      ''
+    ).trim()
+    return /^[0-9a-f]{40}$/i.test(envSha) ? envSha.toLowerCase() : '0'.repeat(40)
+  }
+}
+
 export default defineConfig({
   appType: 'mpa',
   define: {
-    __BUILD_SHA__: JSON.stringify(
-      execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-    ),
+    __BUILD_SHA__: JSON.stringify(resolveBuildSha()),
   },
   build: { outDir: 'dist' },
   worker: { format: 'es' },
