@@ -1,248 +1,190 @@
+<div align="center">
+
 # The Great Unknown
 
-**[Play now in your browser →](https://thegreatunknown-production.up.railway.app)**
+**A physics-first 3D space exploration game that runs right in your browser.**
 
-Start 400 km above Earth. Look around, try the cockpit, then use the
-orbit chart to plan a transfer to the Moon. Give each discovery a name,
-compare it with Earth and use the survey rewards to improve your ship.
-You can also fly a guided return through the atmosphere, land and take
-off again.
+[![Play Now](https://img.shields.io/badge/▶_PLAY_NOW-Launch_in_Browser-ffc477?style=for-the-badge&logoColor=101824)](https://thegreatunknown-production.up.railway.app)
+[![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge)](LICENSE)
+[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/BrendanH18)
 
-The game requires WebGPU or WebGL2 with floating point colour targets.
-It runs in the browser. Reloading starts a new flight. Display preferences persist
-when local storage is available.
+*Start 400 km above Earth. Plan real orbital transfers, descend through the atmosphere to land, jump across the Milky Way to binary star systems, and study a relativistic black hole — no install required.*
 
-## Fly
+<br />
 
-| Action | Default keys |
-| --- | --- |
-| Scan target, collect | F, C |
-| Switch between chase and cockpit | V |
-| Pitch, yaw and roll | W / S, A / D, Q / E |
-| Translate sideways, vertically and along the ship | J / L, I / K, U / O |
-| Main engine, cut | Space, X |
-| Manual attitude, damp rotation | H, Z |
-| Hold prograde, retrograde, target | P, R, T |
-| Orbit planner, system chart, galaxy atlas | M, N, G |
-| Slow or accelerate time | [ and ] |
-| Pause, preferences, diagnostics | Escape, comma, backtick |
+<a href="https://thegreatunknown-production.up.railway.app">
+  <img src="docs/evidence/m7-flight/orbit.png" alt="The Great Unknown — Spacecraft in 400 km low Earth orbit over city lights and golden atmospheric limb" width="100%" />
+</a>
 
-For a first manoeuvre, open **Orbit**, leave the burn time at 60 seconds
-and enter 10 m/s prograde. Choose **Add burn**. Check the projected orbit
-and fuel, then choose **Execute next burn**. Give guidance time to turn.
-Watch for **Burn complete** and compare the new high point with the old
-one. Steering or **Abort** cancels an armed burn. Thrust already delivered
-and propellant already used still count.
+</div>
 
-## Open the Observatory
+---
 
-Choose **Flights → Observatory**. Flight pauses while the telescope is
-open. The eight remote models use labelled systems and seeds. Looking
-through the telescope costs no fuel and earns no survey credit.
+## Highlights
 
-- Start with **Black hole**. Follow the far side of the disc up and
-  around the shadow. Compare the two sides, then choose **Dark sky**
-  to look for repeated images of the background stars. On High and Ultra,
-  the moving disc targets 60 updates per second when the display and GPU
-  can keep up. Choose **Pause motion** to study the inner ring.
-- Open **Nebula** for hydrogen emission among the stars. Try **Pulsar**
-  with **Field lines**, then **Sun** with **Corona**. Motion can be
-  paused. The speed in the telescope can differ from flight time.
-- Compare the bright ocean and frozen night side of **Eyeball world**.
-  Follow the shadow on **Ringed world**. Switch **Rogue planet** from
-  its simulated altimeter to **Visible light**, then try **Jupiter →
-  Track storm**.
+- **Real Orbital Mechanics** — Double-precision SI physics, finite-time burns, interactive orbit planner, time warp, and manual or guided transfers from low Earth orbit to the Moon.
+- **Atmospheric Reentry, Landing & Liftoff** — Fly a guided descent through Earth's atmosphere with heat-shield temperature and pressure telemetry, touch down on Rapier WASM contact physics, watch the sunset, and lift off again.
+- **The Milky Way & Binary Stars** — Chart real nearby stars from the **HYG 4.4** catalogue alongside procedural systems across six galactic regions, inspect orbiting binary pairs, and fire your jump drive to visit them.
+- **8-Target Observatory** — Pause flight anytime to study a relativistic **Black Hole** (Doppler-beamed accretion disc & photon ring), **Nebula**, **Pulsar**, **Eyeball World**, **Ringed World**, **Rogue Planet**, **Jupiter**, and the **Sun** — complete with clean PNG photo capture.
+- **Campaigns, Discovery Journal & Upgrades** — Play **Sol Campaign**, **The Great Unknown** (seeded procedural start), or **Sandbox**; scan and sample worlds, name your discoveries, upgrade your engine and jump drive, and export local save backups.
+- **Zero Install · WebGPU + WebGL2** — Built with **Three.js WebGPURenderer & TSL** with automatic **WebGL2** fallback, adaptive procedural audio (opt-in), keyboard + touch controls, and a built-in `/?selftest` device benchmark.
 
-Drag or use the arrow keys to pan. Use **+** and **−** to zoom, **0**
-to return to the centre and **H** to hide or restore the controls.
-Choose **Capture PNG → Download PNG** for a clean frame at the
-telescope's rendering resolution. Press **Escape** to leave the
-Observatory. A flight you paused yourself stays paused.
+---
 
-For a picture of your own ship, choose **Flights → Photograph → Capture**
-and **Download PNG**. Switch between the cockpit and the chase camera
-with **V** before opening the camera. Sound starts only if you choose
-**Enable sound**. If the device interrupts playback, use **Resume**.
-Flight cues are readable without sound and there is no voice track.
+## Screenshots
 
-## Make your first discovery
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/evidence/m7-flight/desktop-hole.png" alt="Black Hole Observatory — Relativistic Doppler-beamed accretion disc and photon ring" />
+      <br /><sub><b>Observatory · Black Hole</b> — Doppler-beamed accretion disc &amp; photon ring</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/evidence/m8-flight/cockpit-day.png" alt="Cockpit view with live attitude indicator, altitude, fuel, and throttle HUD" />
+      <br /><sub><b>Cockpit View</b> — Live attitude ball, orbital telemetry &amp; throttle</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/evidence/m5-live/desktop-galaxy.png" alt="Galaxy Atlas showing Milky Way spiral arms and star catalogue" />
+      <br /><sub><b>Galaxy Atlas</b> — Milky Way spiral arms, HYG 4.4 real stars &amp; jump planner</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/evidence/m8-flight/hosted-rings.png" alt="Ringed World in the Observatory with planetary shadow across the rings" />
+      <br /><sub><b>Observatory · Ringed World</b> — Procedural worlds &amp; planetary ring shadows</sub>
+    </td>
+  </tr>
+</table>
 
-**Start lesson** puts a real burn on the clock. Watch your orbit change,
-then compare the new apoapsis with the forecast. The lesson uses fuel.
-For the suggested Moon trip, keep a fresh Sol flight with its original
-engine and full tank. You can save one campaign and start another mode
-from **Flights → New & saved flights**.
+---
 
-1. Choose **Select target → Earth**. Scan, wait for the reading, then
-   collect a sample. On a new flight that earns 4 data and 2 resources.
-   The target panel gives altitude above the body's reference radius and
-   range to its centre. For survey or sampling, check the altitude limit.
-2. Open **Flights → Flight journal**. Pick Earth, give it a name and
-   compare it with the reference globe. The name belongs to your log.
-   Original measurements and discovery time stay with the record.
-3. **Flights → Upgrades** lets you compare the price and effect before
-   committing. For instance, a first engine upgrade costs 3 data and
-   1 resource. You'll have 1 of each left. Upgrading the engine changes
-   the timing of the Moon course. Manual planning remains available.
-4. Use **Save flight** in **New & saved flights**. A replacement asks
-   first. Saves are local to this browser and site. Use **Export** to
-   keep a copy before changing devices, site addresses or browser storage.
-   **Survey guide** in Flights suggests a next step in either campaign.
+## Controls
 
-## Explore an unknown system
+| Action | Default Keys |
+| :--- | :--- |
+| **Pitch / Yaw / Roll** | `W` `S` / `A` `D` / `Q` `E` |
+| **RCS Translate** (lateral / vertical / fore-aft) | `J` `L` / `I` `K` / `U` `O` |
+| **Main Engine / Cut Throttle** | `Space` / `X` |
+| **Manual Attitude / Damp Rotation** | `H` / `Z` |
+| **Hold Prograde / Retrograde / Target** | `P` / `R` / `T` |
+| **Scan Target / Collect Sample** | `F` / `C` |
+| **Chase ↔ Cockpit Camera** | `V` |
+| **Orbit Planner / System Chart / Galaxy Atlas** | `M` / `N` / `G` |
+| **Time Warp** (slower / faster) | `[` / `]` |
+| **Pause / Preferences / Diagnostics** | `Escape` / `,` / `` ` `` |
 
-1. Save any flight you want to keep. Under **New & saved flights → New
-   flight**, enter seed `42`, select **The Great Unknown** and start.
-2. Scan and collect from the ocean world. Buy **Jump drive** in Upgrades.
-   Use **G → Browse stars → Survey targets**. The first suggestion on
-   this seed is `gen/1/0,10,0/0`. Review the fare. Cancel once to check
-   the tank, then review again and choose **Confirm jump**.
-3. The drive spends 500 kg to put you into an assisted orbit. It needs
-   60 seconds of unpaused play to cool. The first planet is rocky.
-   Select it, scan and collect. The journal assigns a unique name when a
-   generated label repeats. Rename the discovery, save, then load it
-   and check for 17,500 kg of fuel, 6 data and 3 resources.
+> **Requirements:** A modern desktop or mobile browser with **WebGPU** or **WebGL2** (floating-point colour targets). Sound stays silent until you click **Enable sound**, and flight cues remain readable without audio.
 
-For experiments, **Sandbox** starts with all upgrades. Under **Flights →
-New & saved flights → Service**, choose a free service such as **Refuel**.
-Review the change and confirm it. The drive still charges fuel on every jump.
+---
 
-## Visit a binary star
+## Flight Guides
 
-1. Open **Flights → New & saved flights → New flight**. Enter seed
-   `0`, choose **Sandbox** and start. This mode gives you a fully upgraded
-   jump drive. You still spend propellant and time.
-2. Press **G** or choose **Open map → Galaxy**. Filter the local list
-   for **Ran** and open **Star details**. On a phone use **Filter list**
-   first. The HYG entry describes the real star. Its planets are simulated.
-3. Use **Back to atlas → Galaxy → Explore regions** to see six samples
-   across the Milky Way. Zoom in or drag the chart. The spiral arms are
-   a map of starlight. Pick a labelled point or list entry to visit a star.
-4. Choose **Browse stars → Binary stars**. The first selected system
-   should be `gen/1/0,10,0/1`. Open **Star details** and play or scrub the
-   orbit of the pair. Flight stays paused during the preview.
-5. Go back. Choose **Review jump**, check the fuel cost, then
-   **Confirm jump**. The drive places you in an assisted orbit. Each jump at this
-   level costs about 166.67 kg. Cooldown takes 20 seconds of unpaused
-   play, even at high warp.
-6. Press **N** for the system chart. Search for `gen/1/0,10,0/1/binary/b`
-   to see the companion. **Inner** takes you back to the planetary orbits.
-   Both stars move around their common centre. The primary lights the
-   planets in this wide pair. A companion may lie beyond the one-year
-   forecast for an unbound stellar trajectory. Expect a long journey
-   even at high warp.
-7. To return, open the atlas, choose **Browse stars → Visits** and
-   select **Sol**. You can also look up the exact star ID `sun`.
-   Coast at 1× with the drive ready, then review and confirm the fare.
+<details>
+<summary><b>Your First Manoeuvre &amp; Transfer to the Moon</b></summary>
 
-## Return to Earth
+<br />
 
-On a fresh flight, open **Flights → Earth Return** in the first minute.
-Leave time at 1×, with no burn queued. If you have already travelled too
-far, **Fresh orbit → Start fresh** replaces the current flight. Save any
-campaign progress you want to keep first.
+**Quick first burn:**
+Open **Orbit** (`M`), leave the burn time at `60 s`, enter `10 m/s` prograde, and click **Add burn**. Check the projected orbit and fuel, then choose **Execute next burn**. Steering or **Abort** cancels an armed burn (propellant already spent still counts).
 
-1. Choose **Prepare return**. Your ship waits in orbit while the game checks
-   the route and loads the surface. You can cancel here. **Transfer** takes
-   your ship, clock and remaining fuel into a one-way guided flight.
-2. Choose **Begin return**, then **Brake** and **Approach** as the prompts
-   appear. Watch pressure and shield temperature on the way down. Fast
-   assist advances several physics steps per picture. Switch to real time
-   for a slower look. Use **Pause** or Escape to stop.
-3. Choose **Descend**, **Lower**, then **Land**. Let the gear settle.
-   **View** cycles the exterior cameras and the pilot's seat. Open **Sunset**
-   to watch the light change at the landing site. This is a preview with
-   its own clock. **Back to ship** restores the same landing.
-4. Choose **Depart** to lift off. **Ascend** burns fuel for a second, then
-   offers **Hover** to climb until the pads clear the ground by 20 m.
-   **Coast** instead cuts thrust and ends the flight after a second.
-   The guided flight ends here. Use **Close**, then **Restart** or
-   **Return to menu** for another flight.
+**Reach the Moon (stock Sol Campaign):**
+1. Start a fresh **Sol Campaign** with the stock engine (skip the practice burn).
+2. Select **Moon** as your target and open **Orbit** (`M`). Once the forecast is ready, choose **Moon course → Fill draft**, then **Add burn**.
+3. Return to flight and accelerate time (`]`). When the alert drops you back to `1×`, reopen Orbit within ~10 seconds and choose **Execute next burn**.
+4. Repeat for **Correct approach**, coast until the Moon becomes primary, then repeat for **Brake at Moon** and **Lower periapsis** (targets ~300 km altitude).
+5. Scan within `1,000 km` and collect a sample within `500 km`.
 
-## Reach the Moon
+**Manual lunar burns (optional):**
+Subtract the current `T₀` (under *Flight model and units*) from the target J2000 TDB epoch to enter `T+ (s)`, planning one burn at a time:
 
-Start a fresh **Sol Campaign** with the stock engine. You can scan Earth
-and collect dust before leaving. Skip the practice burn for this trip.
+| Burn | Epoch (s since J2000 TDB) | Prograde (m/s) | Normal (m/s) | Radial (m/s) |
+| :--- | ---: | ---: | ---: | ---: |
+| Depart Earth | `21,079,830` | `3,128` | `0` | `0` |
+| Correct approach | `21,133,820` | `−223` | `721` | `85` |
+| Brake at Moon | Closest approach (rounded to 60 s) | `−600` | `0` | `0` |
 
-1. Select **Moon** as the target, then open **Orbit**. Once the forecast is
-   ready, open **Moon course → Fill draft**. Check the values, choose
-   **Add burn** and wait for the new forecast. Filling a draft never fires
-   the engine.
-2. **Return to flight** and speed up time. When the alert drops you back
-   to 1×, reopen Orbit promptly, within about ten seconds, and choose
-   **Execute next burn**. Leave the controls alone through the burn.
-3. After departure repeat the process for **Correct approach**. Coast
-   past the approach alert until Moon becomes primary. Repeat for
-   **Brake at Moon**, then **Lower periapsis**. The last burn targets
-   about 300 km above the reference surface. Watch the minimum altitude
-   on the next pass.
-4. Scan within 1,000 km and collect within 500 km. In the stock course
-   you should have about 2,200 kg left and remain in lunar orbit. Save
-   before trying a different course.
+</details>
 
-A missed opportunity, changed starting orbit or different engine may
-leave no suggested burn. Restore a suitable save, start again or plan
-your own transfer.
+<details>
+<summary><b>Open the Observatory (8 Remote Targets)</b></summary>
 
-### Enter the burns by hand
+<br />
 
-Select Moon and open **Orbit**. The planner pauses flight. Read T₀ under
-**Flight model and units**. Subtract the full current T₀, including its
-fractional seconds, from the desired epoch. Enter the difference in
-**T+ (s)**. Plan one burn at a time.
+Choose **Flights → Observatory** (flight pauses automatically; using the telescope costs no fuel).
 
-| Burn | Epoch in seconds since J2000 TDB | Prograde (m/s) | Normal (m/s) | Radial (m/s) |
-| --- | ---: | ---: | ---: | ---: |
-| Depart Earth | 21,079,830 | 3,128 | 0 | 0 |
-| Correct the approach | 21,133,820 | −223 | 721 | 85 |
-| Brake at the Moon | Closest approach, rounded to a minute | −600 | 0 | 0 |
+- **Black hole** — Follow the far side of the accretion disc over the shadow, compare Doppler beaming, and toggle **Dark sky** to see lensed background stars. On High/Ultra, the moving disc targets `60 Hz`.
+- **Nebula, Pulsar &amp; Sun** — Toggle **Field lines** on the Pulsar and **Corona** on the Sun.
+- **Eyeball world, Ringed world, Rogue planet &amp; Jupiter** — Compare day/night hemispheres, switch Rogue planet to **Visible light**, or try **Jupiter → Track storm**.
 
-1. Add the burn and check the forecast. Leave the planner and increase
-   time warp. When warp drops before ignition, press M promptly and
-   choose **Execute next burn**. Aim to reopen the chart within ten
-   seconds of the drop. The ship needs time to align.
-2. Wait for completion, then plan the second burn. After it completes,
-   coast toward the Moon. The approach warning slows the clock. Advance
-   again until the Moon is the primary.
-3. Read the new **Closest** delay and convert it to seconds. Add that
-   delay to T₀ and round the sum to the nearest 60 seconds to get the
-   braking epoch. Use the same add, coast and execute sequence.
-4. Look for a finite apoapsis and a periapsis above the lunar surface.
-   Coast for another orbit to check the result.
+Drag or use arrow keys to pan, `+`/`−` to zoom, `0` to recenter, `H` to hide UI, and **Capture PNG → Download PNG** for a clean full-resolution frame. Press `Escape` to return to flight.
 
-This route is sensitive to starting conditions. The forecast uses
-ideal impulses, while the engine burns over time. A missed or partial
-burn calls for a new trajectory. The diagram unfolds orbital planes and
-shows distances from each primary. At high warp the game may use a
-two-body approximation. Surface contact ends this flight.
+</details>
 
-## Check this device
+<details>
+<summary><b>Return to Earth, Land &amp; Take Off Again</b></summary>
 
-To try a flight without touching your saved games, open `/?selftest`
-on the same site. Choose your actual device and browser, keep the tab
-in front and use **Manual flight**. Steering, scanning, the cockpit
-and the map work here. Start a normal game to travel or keep a discovery.
+<br />
 
-The optional measurements use the real flight scene. High and Terrain
-use a 2560 × 1440 drawing buffer. The terrain test moves the camera
-toward the Moon and back. It doesn't land your ship. If a browser
-can't measure a stage, the report says so. You can stop at any point,
-including if your device feels hot.
+On a fresh flight (within the first minute, `1×` warp, no burn queued), open **Flights → Earth Return**:
 
-Results stay in the tab until you choose **Download JSON** or
-**Download packet**. There is no automatic upload. To compare runs,
-open **Check or combine saved reports** on the same build. See the
-[device checklist](tasks/w10/MEASUREMENTS.md) for the full procedure.
+1. Choose **Prepare return** while your ship waits in orbit, then **Transfer** to begin the guided return.
+2. Follow **Begin return → Brake → Approach** while monitoring atmospheric pressure and heat-shield temperature. Switch between fast assist and real time anytime.
+3. Choose **Descend → Lower → Land** and let the landing gear settle. Cycle exterior and cockpit cameras with **View**, or open **Sunset** to scrub the lighting at your landing site.
+4. Choose **Depart → Ascend → Hover** to climb 20 m clear of the ground (or **Coast** to cut thrust).
 
-## Project information
+</details>
 
-See [build status](PROGRESS.md), [credits](CREDITS.md) and the
-[engineering plan](PLAN.md). The [Boat guide](ops/BOAT.md) covers the
-isolated development environment.
+<details>
+<summary><b>Discoveries, Upgrades, Unknown Systems &amp; Binary Stars</b></summary>
+
+<br />
+
+- **Scan, name &amp; upgrade:** Select Earth, scan (`F`), and collect a sample (`C`). Open **Flights → Flight journal** to name your discovery and compare it to Earth, then spend survey data and resources in **Flights → Upgrades**. Save or export local backups under **Flights → New &amp; saved flights**.
+- **Explore an unknown system:** Start a new flight with **The Great Unknown** mode (try seed `42`), buy the **Jump drive**, and open **Galaxy Atlas** (`G`) → **Browse stars → Survey targets**.
+- **Visit a binary star:** Start **Sandbox** (seed `0`, all upgrades unlocked), press `G`, explore **Explore regions** across the Milky Way, or choose **Browse stars → Binary stars** (`gen/1/0,10,0/1`), preview the orbital pair, and jump. Return to Sol anytime via **Browse stars → Visits → Sol**.
+
+</details>
+
+<details>
+<summary><b>Built-In Device Self-Test (<code>/?selftest</code>)</b></summary>
+
+<br />
+
+Open [`https://thegreatunknown-production.up.railway.app/?selftest`](https://thegreatunknown-production.up.railway.app/?selftest) to test flight controls or run optional performance scenarios (`startup`, `high`, `low`, `terrain`, `heap`) without touching your saved campaigns. All results stay local in your browser tab — nothing is uploaded automatically — and can be exported as JSON on request.
+
+</details>
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **Rendering** | Three.js `WebGPURenderer` &amp; TSL (`three@0.187`), automatic WebGL2 fallback |
+| **Physics** | Custom SI double-precision orbital mechanics + Rapier WASM (`@dimforge/rapier3d-compat`) for local contact |
+| **Language &amp; Build** | Strict TypeScript 6, Vite 8, pnpm 10, ESLint 10, Prettier 3 |
+| **Astronomical Data** | NASA Earth Observatory (Blue Marble / Black Marble / MODIS), NASA/JPL ephemeris fits, HYG 4.4 stellar catalogue |
+| **Testing** | Vitest (`1,700+` unit tests) &amp; Playwright (`340+` end-to-end browser tests across Chromium, Firefox, WebKit &amp; Edge) |
+
+---
+
+## Local Development
+
+Requires **Node.js 24** and **pnpm 10**.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm dev          # Start local dev server
+pnpm build        # Typecheck and build production bundle to dist/
+pnpm preview      # Preview the production build locally
+pnpm test         # Run unit tests
+pnpm lint         # Run ESLint (zero warnings)
+```
+
+For architecture notes, milestone history, and asset provenance, see [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md), [CREDITS.md](CREDITS.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
+
+---
 
 ## License
 
-Original project code is licensed under the [MIT License](LICENSE). Third-party
-dependencies, planetary imagery, and stellar catalogue data (including HYG 4.4
-under CC BY-SA 4.0) remain under their respective licenses and terms as
-documented in [CREDITS.md](CREDITS.md).
+Original project code is licensed under the [MIT License](LICENSE). Third-party dependencies, NASA planetary imagery, and stellar catalogue data (including HYG 4.4 under CC BY-SA 4.0) remain under their respective licenses as documented in [CREDITS.md](CREDITS.md).
