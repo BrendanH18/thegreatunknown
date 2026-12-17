@@ -162,9 +162,9 @@ function trial(
   }
 }
 
-it('keeps the Boat gate, read-only checkout and ordinary success dependencies', () => {
+it('keeps the standard public runner, read-only checkout and ordinary success dependencies', () => {
   expect(workflow).toContain('permissions:\n  contents: read\n')
-  expect(workflow).toContain('runs-on: boat')
+  expect(workflow).toContain('runs-on: ubuntu-24.04')
   expect(workflow).toContain('persist-credentials: false')
   expect(workflow).not.toMatch(/continue-on-error|always\(\)|SFW_SKIP_UPDATE_CHECK/)
   expect(setup).not.toMatch(/\bif:|\bshell:/)
