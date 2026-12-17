@@ -1,5 +1,7 @@
 # The Great Unknown
 
+**[Play now in your browser →](https://thegreatunknown-production.up.railway.app)**
+
 Start 400 km above Earth. Look around, try the cockpit, then use the
 orbit chart to plan a transfer to the Moon. Give each discovery a name,
 compare it with Earth and use the survey rewards to improve your ship.
