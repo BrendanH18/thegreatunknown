@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
-test.describe.configure({ timeout: 120_000 })
+// The mouse and touch sequences can each pass 100 s on a slow CI runner.
+test.describe.configure({ timeout: 180_000 })
 
 test.beforeEach(async ({ page }) => {
   // Keep the full HUD and real-time flight. Only the 3D scene needs fewer
@@ -79,8 +80,6 @@ test.describe('flight menus', () => {
 })
 
 test.describe('touch menus', () => {
-  // The continuous rotation and mixed-pointer sequence exceeded 120 s under load.
-  test.describe.configure({ timeout: 180_000 })
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   test('phone choices and landscape cancellation restore flight', async ({ page }, info) => {
