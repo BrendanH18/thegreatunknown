@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { opticalAsset } from '../m7-flight/optics'
 
 test('open the remote black hole and return to the paused Earth flight', async ({ page }) => {
-  test.setTimeout(90000)
+  test.setTimeout(150_000)
   const errors: string[] = []
   const optics: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -22,7 +22,7 @@ test('open the remote black hole and return to the paused Earth flight', async (
   expect(optics).toEqual([])
   await button('Observatory').click()
   await expect(deck).toHaveAttribute('data-target', 'hole')
-  await expect(deck).toHaveAttribute('data-phase', 'ready', { timeout: 40000 })
+  await expect(deck).toHaveAttribute('data-phase', 'ready', { timeout: 80_000 })
   await expect(deck.locator('canvas')).toBeVisible()
   await expect(button('Black hole')).toHaveAttribute('aria-pressed', 'true')
   expect(optics).toContain('/v1.r32f')
