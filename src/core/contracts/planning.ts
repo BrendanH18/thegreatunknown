@@ -87,4 +87,6 @@ export interface PlanningDisplay {
   readonly reason: string
   readonly impulses: number
   readonly guidance: BurnStatus | null
+  /** The pilot's own plan while the autopilot flies a burn in front of it. */
+  readonly own?: readonly Burn[] | null
 }

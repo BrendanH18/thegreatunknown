@@ -1,18 +1,21 @@
-import type { BurnPhase, Dispatch, Hud, Session } from '../core/contracts'
+import type { AutopilotDisplay, BurnPhase, Dispatch, Hud, Session } from '../core/contracts'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
+import { engaged, guidanceBox } from './guidance'
 import { lessonView, closedEditor, type LessonAdapter, type LessonEditor } from './lesson'
 import { focusFlight, menus } from './menus'
 import { key, measure } from './readings'
 import { createSettings } from './settings'
 import { surveyReadout } from './surveyReadout'
 import { flightPress } from './touch'
+import type { createAutopilot } from './autopilot'
 import type { createOrbit } from './orbit'
 import type { createSystem } from './system'
 import './hud.css'
 import './compact.css'
 import './flightSpace.css'
+import './guidance.css'
 import './surveyReadout.css'
 
 export { createAtlas } from './atlas'
@@ -22,6 +25,12 @@ export { createPhotoPanel, type PhotoSample } from './photo'
 export type { JournalSample } from './codex'
 export type { LessonAdapter, LessonDisplay, LessonEdge, LessonEditor } from './lesson'
 
+type ChartPanel = 'orbit' | 'system' | 'autopilot'
+const charts = {
+  orbit: ['Orbit planner', 'Chart'],
+  system: ['System chart', 'Chart'],
+  autopilot: ['Autopilot', 'Autopilot'],
+} as const
 const cancelReminder = ' · scan again to cancel'
 
 export function createHud(
@@ -58,7 +67,11 @@ export function createHud(
   const instruments = entry && entryInstruments(hud, toggle, entry, lifetime.signal)
   const mission = find('.mission')
   const guidance = find('.guidance')
+  const readGuidance = guidanceBox(guidance)
   let phase: BurnPhase | undefined
+  let stage: AutopilotDisplay['phase'] | undefined
+  let leg: string | undefined
+  let command: 'abortBurn' | 'disengage' | undefined
   const pilot = controls(find('.axes'), dispatch, lifetime.signal)
   const choose = find<HTMLButtonElement>('.choose')
   const frame = find<HTMLButtonElement>('.frameTarget')
@@ -89,8 +102,9 @@ export function createHud(
   let paused = false
   let settings: ReturnType<typeof createSettings> | undefined
   let chart: HTMLDialogElement | undefined
-  let activeChart: 'orbit' | 'system' | undefined
-  let panelView: ReturnType<typeof createSystem | typeof createOrbit> | undefined
+  let activeChart: ChartPanel | undefined
+  let panelView:
+    ReturnType<typeof createSystem | typeof createOrbit | typeof createAutopilot> | undefined
   let survey: 'scan' | 'collect' = 'scan'
   let scanning = false
   let discoveries = 0
@@ -98,19 +112,23 @@ export function createHud(
   function lessonEditor() {
     return panelView && 'lessonEditor' in panelView ? panelView.lessonEditor() : closedEditor
   }
+  function chartSamples() {
+    return panelView && 'samples' in panelView ? panelView.samples : 0
+  }
   const guide = lesson && lessonView(hud, lesson, lessonEditor)
 
   function disable(button: HTMLButtonElement, value: boolean) {
     if (button.disabled !== value) button.disabled = value
   }
-  function openChart(panel: 'orbit' | 'system') {
+  function openChart(panel: ChartPanel) {
     activeChart = panel
+    const [label, name] = charts[panel]
     const dialog = document.createElement('dialog')
     chart = dialog
-    dialog.setAttribute('aria-label', panel === 'orbit' ? 'Orbit planner' : 'System chart')
+    dialog.setAttribute('aria-label', label)
     dialog.style.pointerEvents = 'auto'
     const back = document.createElement('button')
-    back.textContent = 'Loading chart… Return to flight'
+    back.textContent = `Loading ${name.toLowerCase()}… Return to flight`
     const close = () => dispatch({ type: 'panel', panel: 'flight' })
     back.onclick = close
     dialog.oncancel = (e) => {
@@ -129,17 +147,20 @@ export function createHud(
     const loader =
       panel === 'orbit'
         ? import('./orbit').then((m) => m.createOrbit)
-        : import('./system').then((m) => m.createSystem)
+        : panel === 'system'
+          ? import('./system').then((m) => m.createSystem)
+          : import('./autopilot').then((m) => m.createAutopilot)
     void loader.then(
       (create) => {
         if (chart === dialog) panelView = create(dialog, dispatch, close, guide?.refresh)
       },
       () => {
-        back.textContent = 'Chart unavailable · Return to flight'
+        back.textContent = name + ' unavailable · Return to flight'
       },
     )
   }
   function closeChart() {
+    if (panelView && 'dispose' in panelView) panelView.dispose()
     chart?.close()
     chart?.remove()
     chart = panelView = activeChart = undefined
@@ -290,11 +311,12 @@ export function createHud(
       })
   }
   find('.settings').onclick = () => dispatch({ type: 'panel', panel: 'settings' })
+  find('.openAutopilot').onclick = () => dispatch({ type: 'panel', panel: 'autopilot' })
   const cancelAbort = flightPress(
     find<HTMLButtonElement>('.abort'),
     lifetime.signal,
     () => !hud.hidden && !guidance.hidden,
-    () => dispatch({ type: 'abortBurn' }),
+    () => command && dispatch({ type: command }),
   )
   const cancelSurvey = flightPress(
     scan,
@@ -319,24 +341,22 @@ export function createHud(
     const throttle = Math.round(100 * controls.throttle)
     samples++
     const burn = session.planner?.guidance
-    if (phase && !burn) {
-      cancelAbort()
-      picker.close()
-    }
+    const auto = engaged(session.autopilot)
+    const offered = auto ? 'disengage' : burn ? 'abortBurn' : undefined
+    // A held press belongs only to the command the pilot saw.
+    if (command && command !== offered) cancelAbort()
+    if (command && !offered) picker.close()
+    command = offered
     phase = burn?.phase
-    if (guidance.hidden === !!burn) guidance.hidden = !burn
-    if (burn) {
-      // Announce phase changes only. The four readings are available on demand.
-      write('.phase', 'Guidance · ' + burn.phase + (paused ? ' · Paused' : ''))
-      const until = Math.max(0, burn.ignition - flight.time)
-      write('.ignition', burn.phase === 'burning' ? 'Firing' : until.toFixed(1) + ' s')
-      write('.duration', burn.duration.toFixed(1) + ' s')
-      write('.pointing', ((burn.pointing * 180) / Math.PI).toFixed(2) + '°')
-      write('.remaining', burn.error.toFixed(2) + ' m/s')
-    }
+    stage = auto?.phase
+    leg = auto?.label
+    readGuidance(session)
     write('.factor', paused ? 'Paused' : warp + '×')
-    disable(slower, paused || warp <= 1)
-    disable(faster, !!burn || paused || warp >= 100000)
+    const capped = auto && auto.cap < 100000
+    write('.warp small', capped ? 'Max ' + auto.cap + '×' : 'Time warp')
+    // With the autopilot engaged they set its cap, also while it holds 1×.
+    disable(slower, paused || (auto?.cap ?? warp) <= 1)
+    disable(faster, paused || (auto ? auto.cap : burn ? Infinity : warp) >= 100000)
     write('.cycleView span', view)
     hud.classList.toggle('cockpit', view === 'cockpit')
     write('.mission small', message ? 'Flight log' : journal.objective ? 'Objective' : '')
@@ -348,7 +368,7 @@ export function createHud(
       reminder ? message.slice(0, -cancelReminder.length) : message || journal.objective,
     )
     write('.cancelReminder', reminder ? cancelReminder : '')
-    const empty = !message && (!!burn || !journal.objective)
+    const empty = !message && (!!offered || !journal.objective)
     mission.classList.toggle('feedback', !!message)
     if (mission.hidden !== empty) mission.hidden = empty
     names.clear()
@@ -398,9 +418,11 @@ export function createHud(
     picker.shortcuts.orbit = key(bindings, 'orbit', 'M')
     picker.shortcuts.system = key(bindings, 'system', 'N')
     picker.shortcuts.galaxy = key(bindings, 'galaxy', 'G')
+    picker.shortcuts.autopilot = key(bindings, 'autopilot', 'Y')
     for (const [selector, title, shortcut] of [
       ['.pause', paused ? 'Resume' : 'Pause', key(bindings, 'pause', 'Escape')],
       ['.cycleView', 'Change view · ' + view, key(bindings, 'view', 'V')],
+      ['.openAutopilot', 'Autopilot', picker.shortcuts.autopilot],
       ['.settings', 'Settings', key(bindings, 'settings', 'Comma')],
       ['.slower', 'Decrease time warp', key(bindings, 'slower', 'BracketLeft')],
       ['.faster', 'Increase time warp', key(bindings, 'faster', 'BracketRight')],
@@ -442,7 +464,11 @@ export function createHud(
           settings ??= createSettings(root, dispatch)
           settings.update(session)
         }
-        if (session.panel === 'system' || session.panel === 'orbit') {
+        if (
+          session.panel === 'system' ||
+          session.panel === 'orbit' ||
+          session.panel === 'autopilot'
+        ) {
           if (!chart) openChart(session.panel)
           panelView?.update(session, now)
         }
@@ -465,7 +491,9 @@ export function createHud(
         (!paused || lastFuel === session.flight.ship.fuel) &&
         targetId === session.flight.target?.body.id &&
         paused === session.flight.paused &&
-        phase === session.planner?.guidance?.phase
+        phase === session.planner?.guidance?.phase &&
+        stage === engaged(session.autopilot)?.phase &&
+        leg === engaged(session.autopilot)?.label
       )
         return
       if (hud.hidden) hud.hidden = false
@@ -478,8 +506,8 @@ export function createHud(
     },
     stats: () => ({
       samples,
-      chartSamples: activeChart === 'system' ? (panelView?.samples ?? 0) : 0,
-      orbitSamples: activeChart === 'orbit' ? (panelView?.samples ?? 0) : 0,
+      chartSamples: activeChart === 'system' ? chartSamples() : 0,
+      orbitSamples: activeChart === 'orbit' ? chartSamples() : 0,
       ...guide?.stats(),
       ...instruments?.stats(),
     }),

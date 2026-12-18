@@ -1,0 +1,99 @@
+import { relativeState } from '../core/frames'
+import type { Body, Ephemeris, GravitySource, Situation, State } from '../core/contracts'
+import { empty } from '../physics/integration'
+
+// One place for the orbits the autopilot is willing to fly. Departure, arrival
+// and the local programs must agree on them.
+
+export function sourceOf(tree: Ephemeris, id: string): GravitySource {
+  const source = tree.sources.find((item) => item.body.id === id)
+  if (!source) throw new RangeError('Unknown body ' + id)
+  return source
+}
+
+/** Owned state of one body relative to another at a time. Restamps the tree. */
+export function bodyState(tree: Ephemeris, id: string, relativeTo: string, time: number): State {
+  tree.sample(time)
+  const out = empty()
+  relativeState(tree.frame(id), tree.frame(relativeTo), out)
+  return out
+}
+
+function relief(body: Body, terrain: Situation['terrain']) {
+  return terrain?.reliefBound(body) ?? 0
+}
+
+/** Top of the air or the highest ground. Even a coast must stay above it. */
+export function hazardRadius(body: Body, terrain: Situation['terrain']) {
+  return body.radius + Math.max(body.atmosphere?.top ?? 0, relief(body, terrain))
+}
+
+/** Lowest radius from the centre that an autopilot orbit may ever reach. */
+export function floorRadius(body: Body, terrain: Situation['terrain']) {
+  // Keep well clear of a photosphere, as the parking orbit after a jump does.
+  if (body.kind === 'star') return 3 * body.radius
+  const air = body.atmosphere ? body.atmosphere.top + 20_000 : 0
+  return body.radius + Math.max(air, 1.25 * relief(body, terrain), 20_000)
+}
+
+/** Why a path that never comes back has to end in an orbit first, and how. */
+export function escaping(source: GravitySource, floor: number) {
+  const { body } = source
+  if (body.kind === 'star') return `Path leaves ${body.name} · slow down first`
+  if (ceilingRadius(source) <= floor) return 'No stable orbit here'
+  return `Path leaves ${body.name} · use Fly to ${body.name} first`
+}
+
+/** Highest radius that stays comfortably bound to this body. Rings are drawn
+ * only. Their particles have no mass and never collide, so orbits may cross them. */
+export function ceilingRadius(source: GravitySource) {
+  return 0.5 * source.soi
+}
+
+/** Highest apoapsis from which to go down to the ground. The way back ends at
+ * the parking radius. */
+export function descentRadius(source: GravitySource, parking: number) {
+  const { radius } = source.body
+  return Math.min(ceilingRadius(source), radius + 3 * (parking - radius))
+}
+
+/** Highest apoapsis to settle for. Below any moon that could carry a ship off,
+ * or an arrival from the Moon would count as captured before it had braked. */
+export function farSide({ sources }: Pick<Ephemeris, 'sources'>, source: GravitySource) {
+  let radius = ceilingRadius(source)
+  for (const { body, soi } of sources) {
+    if (body.parentId !== source.body.id) continue
+    const near = body.orbit!.periapsis
+    if (soi > 0.1 * near) radius = Math.min(radius, 0.95 * (near - soi))
+  }
+  return radius
+}
+
+/** Whether an orbit goes too far out to stay in, or never comes back. */
+export function strays(
+  tree: Pick<Ephemeris, 'sources'>,
+  source: GravitySource,
+  apoapsis: number | null,
+) {
+  return (apoapsis ?? Infinity) > 1.02 * farSide(tree, source)
+}
+
+/** Radius of the usual low circular orbit, or null where none is stable. */
+export function parkingRadius(source: GravitySource, terrain: Situation['terrain']): number | null {
+  const { body } = source
+  if (body.kind === 'star') return null
+  const { radius, atmosphere } = body
+  const clear = Math.max(
+    0.06 * radius,
+    atmosphere ? atmosphere.top + 80_000 : 0,
+    1.5 * relief(body, terrain),
+    30_000,
+  )
+  const r = radius + clear
+  return r <= ceilingRadius(source) ? r : null
+}
+
+/** Speed at radius r on a path with this excess speed at infinity. */
+export function excessSpeed(mu: number, r: number, excess: number) {
+  return Math.sqrt(excess * excess + (2 * mu) / r)
+}

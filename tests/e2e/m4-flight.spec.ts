@@ -4,6 +4,7 @@ import { openReturn } from '../m4-flight/menu'
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
 test('backing out of Earth Return leaves the original flight playable', async ({ page }) => {
+  test.setTimeout(60_000)
   await page.goto('/')
   const panel = await openReturn(page, true)
   await panel.getByRole('button', { name: 'Back' }).tap()

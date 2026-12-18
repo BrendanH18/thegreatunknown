@@ -91,6 +91,8 @@
 | A086, A084, I181 | CI and distribution | APPROVE ca3246a, 6740bf4 and 33bac4b6 |
 | M4 | Earth Return | APPROVE after three rounds. Released at 7fd98c9b after M4-R3-1 and M4-R3-7b. |
 | M5 | The galaxy, binary systems and interstellar travel | Pending independent architecture, gameplay, visual and release checks. |
+| AP-R1 | Autopilot, first candidate over 0f23f8e1 | APPROVE. Two polish findings fixed by the lead |
+| AP council | Autopilot, later candidates over 0f23f8e1 | 13 rounds. Neon 9.6, Fable 9.5, Astra 9.2. Last findings fixed by the lead, not scored again |
 
 ### 16 December · M4 closed
 

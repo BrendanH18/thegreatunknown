@@ -558,3 +558,62 @@ cockpit and soft ground. Software heap growth unresolved. All ten
 device results open. Reviewer used a temporary text log in Pi shared
 memory and removed it. Evidence in ~/m8r1-7-logs on bx_v9qxbafs.
 Signed 21:55 UTC.
+
+[AP-R1](requests/AP-R1.md) · Claude Opus 5.5 High · Autopilot
+
+APPROVE. Typecheck, lint, format and build passed. Vitest 221 files,
+2,093 passed with two skips. Chromium autopilot, autopilot HUD and
+flight-access specs 12/12 in 3.5 min. Five own probes passed: low fuel,
+25 seeded engage and takeover rounds, orbit chart mid-burn, Moon hover
+with the dialog and heavy quotes during braking (lowest 250.004 m, no
+contact), and a two-burn plan. No warp past a burn and no per-tick
+allocation in steering. Polish: refusal Δv differs from the totals row;
+the chart shows the computer's burn as the plan. Evidence ~/rv on
+bx_4b8hrrcp. Signed 00:52 UTC.
+
+Lead follow-up: the refusal now says "available after margins", and
+Execute in the chart explains that the autopilot is flying that burn.
+
+AP council · Gemini 4 Neon High, Claude Fable 5.2 High, GPT 6.3 Astra High · Autopilot
+
+The owner asked for a council until each gives 9.5 out of 10. Each round was
+three fresh, independent, read-only reviews of one frozen snapshot, each with its own
+worktree and Boat sandbox. Findings were fixed before the next round, or listed as
+limits in the [handoff](../tasks/ops/autopilot/HANDOFF.md). The owner ended it with
+round 13. Neon and Fable had reached 9.5 by then, Astra had not.
+
+| Round | Neon | Fable | Astra | Main findings |
+| --- | --- | --- | --- | --- |
+| 1 | 8.6 | 9.0 | 8.0 | Browsing targets cancelled a running program, hover fuel and climb, quotes over budget |
+| 2 | 9.0 | 9.0 | 8.8 | Highest ground ignored, reserve missing from a plan's total |
+| 3 | 9.5 | 9.3 | 8.9 | Short steering taps missed, impact check stopped early |
+| 4 | 9.0 | 9.5 | 8.7 | Burn plan checked as impulses, not looked at again in each new sphere |
+| 5 | 9.2 | 9.4 | 8.9 | Burns unchecked between ignition and cutoff, direction of the plane match |
+| 6 | 9.5 | 9.4 | 9.0 | Climb insertion fuel, capture quotes |
+| 7 | 9.0 | 9.2 | 9.3 | Descent aborted at Tethys, partial burn edits, rescue past apoapsis |
+| 8 | no score | 9.6 | 8.5 | Departure arc could meet the ground, switched departure. Neon ran out of quota |
+| 9 | 9.0 | 9.4 | 8.9 | Arrivals on receding paths, obstructed waits |
+| 10 | 9.2 | 9.0 | 8.7 | Tides during coasts with warp capped |
+| 11 | 8.8 | 9.3 | 9.1 | Slow escapes, tidal waits, arrivals with warp capped |
+| 12 | 9.5 | 9.4 | 9.3 | Hover quote, escape advice, Moon's pull just outside its sphere |
+| 13 | 9.6 | 9.5 | 9.2 | Io to Europa on the least fuel could not capture, return to a moon just left |
+
+Round 13's findings were fixed afterwards and checked by the lead, not scored
+again. Quotes now count the pull of the target, and of a moon just left, as far
+out as the flight feels it. Io to Europa with 2,010 m/s is refused up front.
+Between moons 140 m/s is set aside for corrections instead of 120.
+
+On the final code: typecheck, lint, format and build passed. Vitest 220 files,
+2,118 passed with two skips. Full Chromium suite 120/120. Probes through the real
+flight, none of which touched the ground:
+
+- 400 flights on 20 routes from the least fuel a quote accepts, whole or taken up
+  again beside the body just left: 263 ended as quoted, 137 refused.
+- 128 flights between moons over eight dates: all in orbit, within 10 km of the
+  quoted height.
+- 1,323 older starts (leaving moons, slow escapes, resumed, solar and capped
+  flights), flown or refused. Off their quote: two that met Callisto on the way
+  down, and six with nearly empty tanks and warp held at 100×. One of those six
+  used 40 m/s more than its quote. Four passed their moon again on the way and
+  still ended within 1% of the quoted orbit.
+  Twelve that drift in to a planet arrived early, as "in up to" says.

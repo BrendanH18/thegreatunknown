@@ -169,9 +169,10 @@ export function campaignHint(
     flight: f,
     journal: j,
     planner,
+    autopilot,
     panel,
     scanProgress,
-  }: Pick<Session, 'flight' | 'journal' | 'planner' | 'panel' | 'scanProgress'>,
+  }: Pick<Session, 'flight' | 'journal' | 'planner' | 'autopilot' | 'panel' | 'scanProgress'>,
   o: Observations,
 ): CampaignHint | null {
   // The caller authenticates voyage.home and the journal seed against the
@@ -194,7 +195,7 @@ export function campaignHint(
     return hint('Check ship status', 'Campaign guidance needs flight in open space.', [
       'Flightworthy ship',
     ])
-  if (planner?.guidance || ship.hold === 'pilot')
+  if (planner?.guidance || autopilot?.phase === 'steering' || ship.hold === 'pilot')
     return hint('Monitor burn guidance', 'Finish or abort guidance before reviewing a jump.', [
       'Idle guidance',
     ])

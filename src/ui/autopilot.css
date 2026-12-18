@@ -1,0 +1,453 @@
+.tgu-system.tgu-autopilot {
+  --gold: #ffc477;
+  --chosen: #19373e;
+  &.safe {
+    --gold: #ffeb80;
+  }
+  &[open] {
+    grid-template-columns: minmax(0, 1fr) clamp(290px, 38%, 400px);
+  }
+  & [hidden] {
+    display: none !important;
+  }
+  & :is(p, h3) {
+    margin: 0;
+  }
+  & b {
+    font-weight: 650;
+  }
+  & :is(.note, .orbitNow, .range, .places p, details, .hint) {
+    color: var(--ice);
+    font-size: 13px;
+  }
+  & .tag {
+    display: block;
+    color: var(--ice);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  & section {
+    display: block;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 14px var(--pad) 18px;
+  }
+  & .orbitNow {
+    padding: 0 12px 10px;
+  }
+  & .program {
+    border-top: 1px solid var(--rule);
+    scroll-margin: 8px;
+    &.selected {
+      background: #101f31;
+      box-shadow: inset 3px 0 var(--accent);
+    }
+    & > label {
+      display: grid;
+      grid-template-columns: auto minmax(0, 11rem) minmax(0, 1fr);
+      align-items: center;
+      gap: 2px 12px;
+      min-height: 50px;
+      padding: 4px 12px;
+      box-sizing: border-box;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    & > label b {
+      font-size: 16px;
+      font-weight: 500;
+    }
+    &.selected > label b {
+      color: var(--accent);
+      font-weight: 650;
+    }
+    & > label:has(:disabled) {
+      cursor: default;
+      color: #8fa3b8;
+      & .note {
+        color: #a9bccf;
+      }
+    }
+    & > label:has(:focus-visible) {
+      outline: 2px solid white;
+      outline-offset: -2px;
+    }
+    & > label input {
+      appearance: none;
+      box-sizing: border-box;
+      width: 18px;
+      height: 18px;
+      min-width: 0;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      border: 2px solid var(--ice);
+      border-radius: 50%;
+      background: none;
+      cursor: inherit;
+      outline: none;
+      &:checked {
+        border: 6px solid var(--accent);
+      }
+      &:disabled {
+        border-color: #597087;
+        border-style: dashed;
+      }
+    }
+  }
+  & .options {
+    display: grid;
+    gap: 10px;
+    padding: 8px 12px 14px 42px;
+  }
+  & .hop {
+    color: var(--gold);
+    font-size: 14px;
+  }
+  & .places {
+    display: grid;
+    gap: 12px;
+    & .chips {
+      margin: 6px 0 0;
+    }
+    & p {
+      margin-top: 6px;
+    }
+  }
+  & .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  & .chip {
+    position: relative;
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 0 14px;
+    box-sizing: border-box;
+    background: #16263b;
+    border-radius: 7px;
+    box-shadow: inset 0 0 0 1px var(--rule);
+    touch-action: manipulation;
+    & span {
+      overflow-wrap: anywhere;
+    }
+    &.body span::before {
+      content: '';
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      margin: 0 9px 1px 0;
+      border-radius: 50%;
+      background: var(--body);
+    }
+    & input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      min-width: 0;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    &:has(:checked) {
+      color: var(--accent);
+      background: var(--chosen);
+      box-shadow: inset 0 0 0 2px;
+    }
+    &:has(:disabled) {
+      color: #8fa3b8;
+      box-shadow: none;
+    }
+    &:has(:focus-visible) {
+      outline: 2px solid white;
+      outline-offset: 2px;
+    }
+  }
+  & .amount {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    & input {
+      width: 8.5em;
+      box-sizing: border-box;
+      text-align: right;
+    }
+    & input[aria-invalid='true'] {
+      border-color: var(--gold);
+    }
+  }
+  & details {
+    margin-top: 10px;
+    border-top: 1px solid var(--rule);
+    padding: 0 12px;
+    & p {
+      margin-bottom: 8px;
+      max-width: 62ch;
+    }
+  }
+  & summary {
+    cursor: pointer;
+    line-height: 44px;
+  }
+  & aside {
+    padding: 14px var(--pad) 16px;
+    gap: 12px;
+  }
+  & .running {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 8px 8px 12px;
+    background: #122437;
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    & div {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    & b {
+      display: block;
+    }
+    & .leg {
+      color: var(--ice);
+      font-size: 13px;
+    }
+  }
+  & .disengage {
+    flex: none;
+    color: var(--accent);
+    border: 1px solid;
+  }
+  & .quote {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    & h3 {
+      font-size: 20px;
+      font-weight: 500;
+      line-height: 1.25;
+    }
+  }
+  & .verdict {
+    margin-top: 6px;
+    color: var(--ice);
+  }
+  & [data-state='refused'] .verdict {
+    color: var(--gold);
+    border-left: 3px solid;
+    padding-left: 10px;
+  }
+  & [data-state='computing'] .verdict::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin: 0 9px 1px 1px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: tgu-autopilot-search 1.8s ease-in-out infinite;
+  }
+  &.still .verdict::before {
+    animation: none;
+  }
+  & table {
+    width: 100%;
+    margin-top: 14px;
+    border-collapse: collapse;
+  }
+  & th {
+    color: var(--ice);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-align: left;
+    padding-bottom: 5px;
+  }
+  & td {
+    border-top: 1px solid var(--rule);
+    padding: 8px 0;
+    vertical-align: baseline;
+  }
+  & :is(th, td) + :is(th, td) {
+    padding-left: 12px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  & .foot {
+    flex: none;
+    border-top: 1px solid var(--rule);
+    padding-top: 12px;
+  }
+  & .totals {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    & span:first-child {
+      color: var(--ice);
+    }
+    & span:last-child {
+      text-align: right;
+    }
+  }
+  & .bar {
+    height: 3px;
+    margin: 6px 0 8px;
+    background: #2a3d54;
+    border-radius: 2px;
+    overflow: hidden;
+    & i {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+      transform: scaleX(0);
+      transform-origin: left;
+    }
+  }
+  & .sums {
+    margin-bottom: 12px;
+  }
+  & .engage {
+    width: 100%;
+    min-height: 52px;
+    font-size: 17px;
+    font-weight: 700;
+    color: #141e2b;
+    background: var(--accent);
+    &:disabled {
+      opacity: 1;
+      color: #b8cadf;
+      background: #1d2c40;
+    }
+    &:focus-visible {
+      outline-offset: 2px;
+    }
+  }
+  & .hint {
+    margin-top: 6px;
+    text-align: center;
+  }
+  & .message {
+    color: var(--gold);
+    font-size: 13px;
+    text-align: center;
+  }
+  @media (hover: hover) {
+    & .program:not(.selected) > label:hover:not(:has(:disabled)),
+    & .chip:hover:not(:has(:disabled), :has(:checked)) {
+      background: #1b2f45;
+    }
+    & .engage:enabled:hover {
+      color: #07111f;
+      background: white;
+    }
+  }
+  @media (min-width: 761px) and (min-height: 541px) {
+    width: min(1060px, 96%);
+    height: min(800px, 94dvh);
+  }
+  @media (max-width: 900px), (max-height: 540px) {
+    & .program > label {
+      grid-template-columns: auto minmax(0, 1fr);
+      min-height: 48px;
+      & input {
+        grid-row: 1/3;
+      }
+      & .note {
+        grid-column: 2;
+      }
+    }
+  }
+  @media (max-width: 760px), (max-height: 540px) {
+    & section {
+      padding: 8px 10px 12px;
+    }
+    & .orbitNow {
+      padding-bottom: 6px;
+    }
+    & aside {
+      padding: 8px 10px;
+      gap: 8px;
+    }
+    & .quote h3 {
+      font-size: 17px;
+    }
+    & .verdict {
+      margin-top: 2px;
+    }
+    & table {
+      margin-top: 6px;
+    }
+    & td {
+      padding: 5px 0;
+    }
+    & .foot {
+      padding-top: 6px;
+    }
+    & .bar {
+      margin: 3px 0 4px;
+    }
+    & .sums {
+      margin-bottom: 6px;
+    }
+    & .engage {
+      min-height: 46px;
+    }
+    & .hint {
+      margin-top: 2px;
+      font-size: 12px;
+    }
+  }
+  @media (max-width: 640px) and (orientation: portrait) {
+    &[open] {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) clamp(262px, 46dvh, 400px);
+    }
+    &[open]:has(.running:not([hidden])) {
+      grid-template-rows: auto minmax(0, 1fr) clamp(306px, 50dvh, 440px);
+    }
+  }
+  /* Too short for the running program, the quote and Engage together.
+     Scroll them as one rather than squeeze the quote shut. */
+  @media (max-height: 420px) {
+    & aside {
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    & .quote {
+      flex: none;
+      overflow: visible;
+    }
+  }
+  /* The units name the columns. Spend the height on the legs instead. */
+  @media (max-height: 640px) {
+    & thead {
+      position: absolute;
+      clip-path: inset(50%);
+      height: 1px;
+      overflow: hidden;
+    }
+    & .running .tag {
+      display: none;
+    }
+  }
+}
+@keyframes tgu-autopilot-search {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tgu-system.tgu-autopilot .verdict::before {
+    animation: none !important;
+  }
+}

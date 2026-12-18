@@ -85,6 +85,7 @@ export function createPlay({
       integrity: ship.integrity,
     },
     surface,
+    system,
   )
   if (passage?.departure) t.select(null)
   else if (snapshot) {
@@ -185,7 +186,11 @@ export function createPlay({
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
     ? null
     : createAtlasRoute(root, human, system.star, game.journal, random, jobs, actions.preview, () =>
-        t.planning.display.guidance ? 'Abort the active burn first' : null,
+        t.autopilot?.busy
+          ? 'Disengage the autopilot first'
+          : t.planning.display.guidance
+            ? 'Abort the active burn first'
+            : null,
       )
   const journey: ReturnType<typeof connectJourney> | undefined =
     passage && connectJourney(root, passage, game, t, actions, atlas!, human)

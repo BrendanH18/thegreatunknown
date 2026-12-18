@@ -1,0 +1,590 @@
+import { createProgram } from '../autopilot'
+import { troubleAhead } from '../autopilot/flightPlan'
+import { hazardRadius, sourceOf } from '../autopilot/orbits'
+import type {
+  AutopilotDisplay,
+  AutopilotDraft,
+  AutopilotLeg,
+  AutopilotProgram,
+  AutopilotQuote,
+  AutopilotRequest,
+  Borrowed,
+  BurnStatus,
+  BurnTrial,
+  Ephemeris,
+  QuoteResult,
+  Ship,
+  Situation,
+  StarSystem,
+  State,
+  Steering,
+} from '../core/contracts'
+import { createEphemeris } from '../physics'
+import { conic, kepler, nextPeriapsis, radial } from '../physics/kepler'
+import { norm, sub } from '../physics/vectors'
+import type { createPlanning } from './planning'
+import type { Navigation, Terrain } from './telemetry'
+
+/** Search time per tick in flight, and per frame in the dialog, which pauses the flight. */
+const flying = 2 // ms
+const paused = 8
+/** Simulated seconds a program may think about one leg at 1×. */
+const patience = 600
+/** Simulated seconds between looks at the low point of a coast off the rails. */
+const watch = 60
+/** Seconds after a coast in which the burn that follows may still be centred on its low point. */
+const grace = 1200
+/** A low point further away than this many seconds can still move, and is cheap to raise later. */
+const soon = 6 * 3600
+/** Legs in a row that each end within a second. */
+const restless = 8
+
+type Writable<T> = { -readonly [K in keyof T]: T[K] }
+type Tone = 'select' | 'alert'
+
+interface Draft {
+  readonly view: Writable<AutopilotDraft>
+  readonly time: number
+  readonly nodes: Navigation['nodes']
+  program: AutopilotProgram | null
+  work: Generator<void, QuoteResult, void> | null
+}
+
+interface Cockpit {
+  ship: Ship
+  nav: Navigation
+  planning: ReturnType<typeof createPlanning>
+  system: StarSystem
+  terrain: Terrain | null
+  rates: readonly number[]
+  /** Why no computer may fly now. Empty when it may. */
+  refusal(): string
+  create?: typeof createProgram
+  now?: () => number
+}
+
+function same(a: AutopilotRequest, b: AutopilotRequest) {
+  const x = Object.entries(a)
+  const y = new Map<string, unknown>(Object.entries(b))
+  return x.length === y.size && x.every(([key, value]) => Object.is(y.get(key), value))
+}
+
+function finite({ position: p, velocity: v }: Borrowed<State>) {
+  return Number.isFinite(p.x + p.y + p.z + v.x + v.y + v.z)
+}
+
+function sound({ deltaV, arrival, legs }: AutopilotQuote) {
+  return (
+    deltaV >= 0 &&
+    Number.isFinite(deltaV + arrival) &&
+    legs.every((leg) => Number.isFinite(leg.deltaV + (leg.time ?? 0)))
+  )
+}
+
+// Called every tick. The pilot module throws on anything outside these limits.
+function flyable({ controls: c, target: v, seconds }: BurnTrial, longest: number) {
+  return (
+    seconds > 0 &&
+    seconds <= longest &&
+    c.throttle >= 0 &&
+    Math.max(
+      c.throttle,
+      Math.abs(c.pitch),
+      Math.abs(c.yaw),
+      Math.abs(c.roll),
+      Math.abs(c.strafe),
+      Math.abs(c.lift),
+      Math.abs(c.surge),
+    ) <= 1 &&
+    Number.isFinite(v.x + v.y + v.z)
+  )
+}
+
+function reason(error: unknown) {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/** The flight computer. It asks one program for one leg at a time, always
+ * from the state actually reached, and flies it through the same pilot,
+ * guidance and clock as everyone else. It owns no physics. */
+export function createAutopilot({
+  ship,
+  nav,
+  planning,
+  system,
+  terrain,
+  rates,
+  refusal,
+  create = createProgram,
+  now = () => performance.now(),
+}: Cockpit) {
+  const fastest = rates[rates.length - 1]!
+  const display: Writable<AutopilotDisplay> = {
+    engaged: false,
+    request: null,
+    title: '',
+    phase: 'idle',
+    label: '',
+    until: null,
+    steering: null,
+    cap: fastest,
+    draft: null,
+  }
+  const stats = {
+    programs: 0,
+    legs: 0,
+    burns: 0,
+    slices: 0,
+    lastMs: 0,
+    worstMs: 0,
+    disengagements: 0,
+  }
+  let tree: Ephemeris | null = null
+  let program: AutopilotProgram | null = null
+  let work: Generator<void, AutopilotLeg, void> | null = null
+  let draft: Draft | null = null
+  let steering: Steering | null = null
+  let burn: BurnStatus | null = null
+  let asked = 0
+  let frame = ''
+  let until = 0
+  let since = 0
+  let brief = 0
+  /** A coast that will pass lower than this is planned again. */
+  let alarm = 0
+  let look = 0
+  let rate = 1
+  let notice = ''
+  let tone: Tone = 'alert'
+
+  function say(text: string, cue: Tone) {
+    notice = text
+    tone = cue
+  }
+
+  /** The pilot's own burns. Any other program's burn on the map is ours. */
+  function planned() {
+    return program && display.request?.program !== 'plan' ? [] : nav.nodes
+  }
+
+  function situation(time: number, level: number): Situation {
+    // Built on first use. Most flights never open the dialog.
+    tree ??= createEphemeris(system)
+    return {
+      time,
+      ship: structuredClone(ship),
+      level,
+      nodes: planned().map((node) => ({ ...node })),
+      tree,
+      terrain,
+    }
+  }
+
+  /** One bounded slice of a search. At least one step, whatever the clock says. */
+  function slice<T>(job: Generator<void, T, void>, budget: number): IteratorReturnResult<T> | null {
+    const started = now()
+    stats.slices++
+    try {
+      for (let i = 0; i < 4096; i++) {
+        const step = job.next()
+        if (step.done) return step
+        if (now() - started >= budget) break
+      }
+      return null
+    } finally {
+      stats.lastMs = now() - started
+      stats.worstMs = Math.max(stats.worstMs, stats.lastMs)
+    }
+  }
+
+  function still() {
+    const { x, y, z } = ship.angularVelocity
+    return x * x + y * y + z * z <= 1e-18
+  }
+
+  function idle() {
+    const c = nav.controls
+    c.throttle = c.pitch = c.yaw = c.roll = c.strafe = c.lift = c.surge = 0
+  }
+
+  function reset() {
+    program = work = steering = burn = null
+    rate = 1
+    display.engaged = false
+    display.request = display.until = display.steering = null
+    display.title = display.label = ''
+    display.phase = 'idle'
+  }
+
+  /** Forget the program and leave the ship exactly as it is. Only after the
+   * pilot has armed a burn of their own. */
+  function drop() {
+    if (!program) return
+    reset()
+    stats.disengagements++
+  }
+
+  /** What the pilot takes over when the path comes down by itself. A steering
+   * leg may have been all that held the ship up. Empty on a path that stays up. */
+  function outlook() {
+    const trouble = troubleAhead({ ship, tree: (tree ??= createEphemeris(system)), terrain })
+    if (!trouble) return ''
+    if (!display.steering) return ' · the path ' + trouble
+    const { clearance, vertical } = display.steering
+    const height =
+      clearance < 1000 ? clearance.toFixed(0) + ' m' : (clearance / 1000).toFixed(1) + ' km'
+    return vertical > 1 ? ` · not in orbit yet, ${height} up` : ` · falling from ${height}`
+  }
+
+  /** Hand the ship back, engine off and steady, at 1×. A program that reached
+   * its goal says so too when the path from there comes down. */
+  function disengage(text = 'Autopilot off · you have control', cue: Tone = 'alert') {
+    if (!program) return
+    let warning = ''
+    try {
+      if (text) warning = outlook()
+    } catch {
+      // A fault may leave no path to judge. The ship is handed back all the same.
+    }
+    // While engaged, an active burn can only be our own.
+    planning.cancel()
+    drop()
+    // The pilot's own steering of this very tick stays.
+    nav.controls.throttle = 0
+    nav.warp = 1
+    nav.rails = false
+    ship.hold = still() ? 'manual' : 'damp'
+    say(text + warning, warning ? 'alert' : cue)
+  }
+
+  function fault(error: unknown) {
+    disengage('Autopilot fault · ' + reason(error))
+  }
+
+  /** Wait for the next leg, coasting steadily at 1×. */
+  function ponder() {
+    work = steering = burn = null
+    rate = 1
+    display.phase = 'planning'
+    display.label = ''
+    display.until = display.steering = null
+    ship.hold = 'damp'
+    nav.warp = 1
+    idle()
+  }
+
+  function next(time: number) {
+    // A program that keeps asking for the same empty leg would hang here at
+    // 1× for ever, without an error anywhere.
+    brief = time - since < 1 ? brief + 1 : 0
+    if (brief > restless) fault('no progress')
+    else ponder()
+  }
+
+  function burned(time: number, moved: boolean) {
+    const { phase, error, requested } = burn!
+    if (phase === 'complete' || phase === 'residual') {
+      stats.burns++
+      say(
+        display.label +
+          ' · ' +
+          (phase === 'complete' ? 'burn complete' : error.toFixed(3) + ' m/s left'),
+        'select',
+      )
+      next(time)
+    } else if (phase === 'cancelled' && moved) {
+      // A program replans from the new primary. The pilot's burn has left the
+      // map once started, so stop rather than report the plan complete.
+      if (display.request?.program !== 'plan' || !(error < requested - 1e-6)) next(time)
+      else {
+        const name = sourceOf(tree!, ship.frameId).body.name
+        disengage(
+          `Autopilot off · ${display.label} cut short near ${name} · ${error.toFixed(3)} m/s left`,
+        )
+      }
+    } else if (phase === 'fuel')
+      disengage(
+        'Autopilot off · ' +
+          (error < requested
+            ? 'Out of fuel ' + error.toFixed(0) + ' m/s short'
+            : 'Not enough fuel for this burn'),
+      )
+    else if (phase === 'late') disengage('Autopilot off · Too late to align for the burn')
+    else if (phase === 'drift') disengage('Autopilot off · Lost alignment during the burn')
+    else disengage('Autopilot off · Burn interrupted')
+  }
+
+  /** Lowest radius that the ship passes soon, up to shortly after the coast. */
+  function lowPoint(time: number) {
+    if (radial(ship)) return Infinity
+    const orbit = conic(ship, sourceOf(tree!, ship.frameId).body.mu)
+    const wait = nextPeriapsis(orbit)
+    const near = Math.min(until - time + grace, soon)
+    return wait !== null && wait < near ? orbit.periapsis : Infinity
+  }
+
+  /** Below 1,000× other bodies pull on a coast, and can bring its low point down
+   * to the ground. Notice while a quarter of the height above that is left. */
+  function sinks(time: number) {
+    if (nav.rails || time < look) return false
+    look = time + watch
+    return lowPoint(time) < alarm
+  }
+
+  function enter(leg: AutopilotLeg, time: number, level: number) {
+    if (leg.kind === 'done') return disengage(leg.message, 'select')
+    if (leg.kind === 'stop') return disengage('Autopilot off · ' + leg.reason)
+    stats.legs++
+    since = time
+    if (leg.kind === 'coast') {
+      if (!(leg.until > asked && Number.isFinite(leg.until))) throw Error('invalid coast')
+      until = display.until = leg.until
+      display.phase = 'coasting'
+      const hazard = hazardRadius(sourceOf(tree!, ship.frameId).body, terrain)
+      const low = lowPoint(time)
+      // A program that coasts lower than that has measured the ground itself.
+      alarm = low < hazard ? 0 : low < Infinity ? (3 * hazard + low) / 4 : hazard
+      look = time + watch
+    } else if (leg.kind === 'burn') {
+      const { node, before, limit } = leg
+      if (!finite(before) || !(node.time > asked) || !(limit > 0 && limit <= 1))
+        throw Error('invalid burn')
+      // The state belongs to this primary or the burn points anywhere.
+      const { mu } = sourceOf(tree!, frame).body
+      const expected = kepler(ship, mu, node.time - time).position
+      if (norm(sub(expected, before.position)) > 0.05 * norm(expected))
+        throw Error('burn from a different state')
+      const issue = planning.fly(time, node, before, level, limit)
+      if (issue) return disengage('Autopilot off · ' + issue)
+      burn = planning.display.guidance!
+      display.until = burn.ignition
+      display.phase = 'burning'
+    } else if (leg.kind === 'steer') {
+      steering = leg.steering
+      display.steering = steering.status()
+      display.phase = 'steering'
+      ship.hold = 'target'
+    } else throw Error('unknown leg')
+    display.label = leg.label
+  }
+
+  function compute(time: number, level: number) {
+    // The answer is for one primary. Ask again if we left it meanwhile.
+    if (!work || ship.frameId !== frame) {
+      frame = ship.frameId
+      asked = time
+      work = program!.next(situation(time, level))
+    }
+    const result = slice(work, flying)
+    if (result) {
+      work = null
+      enter(result.value, time, level)
+    } else if (time - asked > patience) throw Error('no answer')
+  }
+
+  // Step down as the event comes near, and prefer exact Kepler rates to the
+  // numerical 100×. Ticks clips the last interval, so none of this can overshoot.
+  function coast(time: number, realTime: boolean) {
+    if (ship.hold === 'damp' && (still() || !(ship.fuel > 0))) ship.hold = 'manual'
+    rate = 1
+    if (!realTime && ship.hold === 'manual') {
+      const left = until - time
+      for (let i = 0; i < rates.length; i++) {
+        const value = rates[i]!
+        if (value <= display.cap && left >= value * (value > 1000 ? 0.5 : 0.1)) rate = value
+      }
+    }
+    nav.warp = rate
+  }
+
+  /** Before each tick. Finishes, finds and starts legs, and selects the rate. */
+  function update(time: number, level: number, realTime: boolean) {
+    if (!program) return
+    try {
+      const moved = ship.frameId !== frame
+      const { phase } = display
+      if (phase === 'burning') {
+        if (!planning.display.guidance) burned(time, moved)
+        else display.until = burn!.ignition + (burn!.phase === 'burning' ? burn!.duration : 0)
+      } else if (
+        phase === 'coasting' ? moved || time >= until || sinks(time) : phase === 'steering' && moved
+      )
+        next(time)
+      if (display.phase === 'planning') compute(time, level)
+      if (display.phase === 'coasting') coast(time, realTime)
+    } catch (error) {
+      fault(error)
+    }
+  }
+
+  /** Controls for this tick from a steering leg, in the form burns use. */
+  function prepare(time: number, seconds: number, level: number): BurnTrial | null {
+    if (!steering) return null
+    try {
+      const trial = steering.plan(ship, time, seconds, level)
+      if (trial) {
+        if (!flyable(trial, seconds)) throw Error('invalid steering')
+        display.steering = steering.status()
+        return trial
+      }
+      idle()
+      const { outcome, message } = steering
+      if (outcome === 'done') {
+        if (message) say(message, 'select')
+        next(time)
+      } else if (outcome === 'failed') disengage('Autopilot off · ' + message)
+      else throw Error('no steering')
+    } catch (error) {
+      idle()
+      fault(error)
+    }
+    return null
+  }
+
+  function refuse(view: Writable<AutopilotDraft>, text: string) {
+    view.state = 'refused'
+    view.reason = text
+  }
+
+  /** Start an estimate from the paused flight. Null closes the dialog's draft. */
+  function quote(request: AutopilotRequest | null, time: number, level: number) {
+    if (
+      request &&
+      draft?.time === time &&
+      draft.nodes === nav.nodes &&
+      same(draft.view.request, request)
+    )
+      return
+    draft = display.draft = null
+    if (!request) return
+    const view: Writable<AutopilotDraft> = {
+      request: { ...request },
+      state: 'computing',
+      quote: null,
+      reason: '',
+    }
+    draft = { view, time, nodes: nav.nodes, program: null, work: null }
+    display.draft = view
+    const issue = refusal()
+    if (issue) return refuse(view, issue)
+    try {
+      draft.program = create(view.request, system.bodies)
+      draft.work = draft.program.quote(situation(time, level))
+    } catch (error) {
+      refuse(view, 'Autopilot fault · ' + reason(error))
+    }
+  }
+
+  /** Once per frame while the dialog is open. */
+  function estimate() {
+    if (!draft?.work) return
+    const { view } = draft
+    try {
+      const result = slice(draft.work, paused)
+      if (!result) return
+      if (!result.value.ok) refuse(view, result.value.reason)
+      else {
+        if (!sound(result.value.quote)) throw Error('invalid estimate')
+        view.quote = result.value.quote
+        view.state = 'ready'
+      }
+    } catch (error) {
+      refuse(view, 'Autopilot fault · ' + reason(error))
+    }
+    draft.work = null
+  }
+
+  /** A selection only outdates an estimate for some other body. */
+  function retarget(id: string | null) {
+    const request = draft?.view.request
+    if (request && 'targetId' in request && request.targetId !== null && request.targetId !== id)
+      draft = display.draft = null
+  }
+
+  /** Returns why not, or an empty string and a message. */
+  function engage(request: AutopilotRequest, time: number) {
+    const ready = draft && same(draft.view.request, request) ? draft : null
+    if (ready?.view.state === 'refused') return ready.view.reason
+    const issue = refusal()
+    if (issue) return issue
+    if (request.program === 'plan' && !planned().length) return 'Add a burn first'
+    let chosen: AutopilotProgram
+    try {
+      // The same instance still knows what it searched for the estimate.
+      chosen = ready?.program ?? create(request, system.bodies)
+    } catch (error) {
+      return 'Autopilot unavailable · ' + reason(error)
+    }
+    // Takes over from a burn of the pilot's, or from the previous program.
+    planning.cancel()
+    planning.message()
+    const cleared = request.program !== 'plan' && nav.nodes.length > 0
+    if (cleared) planning.clear()
+    reset()
+    draft = display.draft = null
+    program = chosen
+    display.cap = fastest
+    brief = 0
+    since = time
+    stats.programs++
+    display.engaged = true
+    display.request = { ...request }
+    display.title = chosen.title
+    ponder()
+    say(
+      'Autopilot engaged' + (cleared ? ' · burn plan cleared' : '') + ' · steer to take over',
+      'select',
+    )
+    return ''
+  }
+
+  /** The pilot's warp keys set a ceiling instead of fighting over the rate. */
+  function limit(change: 'slower' | 'faster' | number) {
+    const from = change === 'slower' && rate > 1 ? rate : display.cap
+    const value =
+      typeof change === 'number'
+        ? change
+        : (rates[rates.indexOf(from) + (change === 'faster' ? 1 : -1)] ?? from)
+    if (!rates.includes(value)) return null
+    display.cap = value
+    nav.warp = rate = Math.min(rate, value)
+    return value
+  }
+
+  return {
+    display: display as AutopilotDisplay,
+    stats,
+    get engaged() {
+      return program !== null
+    },
+    /** A burn or steering leg is under way. Coasting allows what it always did. */
+    get busy() {
+      return display.phase === 'burning' || display.phase === 'steering'
+    },
+    get cue() {
+      return tone
+    },
+    quote,
+    estimate,
+    retarget,
+    engage,
+    disengage,
+    drop,
+    fault,
+    update,
+    prepare,
+    limit,
+    /** Never warp past the end of a coast. */
+    coastLeft: (time: number) => (display.phase === 'coasting' ? until - time : Infinity),
+    message() {
+      const text = notice
+      notice = ''
+      return text
+    },
+    dispose() {
+      reset()
+      draft = display.draft = null
+      tree = null
+    },
+  }
+}

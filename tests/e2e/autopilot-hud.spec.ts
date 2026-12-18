@@ -1,0 +1,164 @@
+import { expect, test, type Page } from '@playwright/test'
+import type { AutopilotHud } from '../../tools/autopilot-hud/fixture'
+
+declare global {
+  interface Window {
+    autopilotHud: AutopilotHud
+  }
+}
+
+const url = 'http://127.0.0.1:5173/tools/autopilot-hud/'
+const fixture = (page: Page) => page.evaluate(() => window.autopilotHud.actions.splice(0))
+const disengage = { type: 'disengage' }
+const abort = { type: 'abortBurn' }
+
+async function open(page: Page) {
+  await page.goto(url)
+  await page.waitForFunction(() => window.autopilotHud)
+}
+
+test.describe('desktop', () => {
+  test.use({ viewport: { width: 1366, height: 768 } })
+
+  test('the HUD and the Maps menu both open the autopilot', async ({ page }) => {
+    await open(page)
+    const button = page.locator('.openAutopilot')
+    await expect(button).toHaveAccessibleName('Autopilot')
+    await expect(button).toHaveAttribute('title', 'Autopilot (Y)')
+    await expect(button).toHaveAttribute('aria-haspopup', 'dialog')
+    await button.click()
+    await page.getByRole('button', { name: 'Open map' }).press('Enter')
+    const choices = page.locator('.choices button')
+    await expect(choices).toHaveText(['OrbitM', 'SystemN', 'GalaxyG', 'AutopilotY'])
+    await page.keyboard.press('a')
+    await expect(choices.nth(3)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(await fixture(page)).toEqual([
+      { type: 'panel', panel: 'autopilot' },
+      { type: 'panel', panel: 'autopilot' },
+    ])
+    // Too narrow for the button beside warp. The menu still has it.
+    for (const width of [1199, 1100]) {
+      await page.setViewportSize({ width, height: 768 })
+      await expect(button).toBeHidden()
+    }
+    await page.setViewportSize({ width: 1280, height: 768 })
+    await expect(button).toBeVisible()
+    await expect(button.locator('span')).toBeHidden()
+  })
+
+  test('the engaged program fills the guidance box and only its heading is live', async ({
+    page,
+  }) => {
+    await open(page)
+    const box = page.getByRole('group', { name: 'Autopilot' })
+    const status = page.locator('.guidance [role=status]')
+    await expect(page.locator('.guidance')).toBeHidden()
+    await page.evaluate(() => window.autopilotHud.engage('planning'))
+    await expect(box).toBeVisible()
+    await expect(status).toHaveText('Fly to Moon · Capture at Moon · planning')
+    await expect(box.locator('div:visible')).toHaveText(['Next eventPlanning…', 'Warp1×'])
+    // Still at 1×, the pilot can already cap the coast to come.
+    await expect(page.locator('.slower')).toBeEnabled()
+    await page.evaluate(() =>
+      window.autopilotHud.engage('coasting', 'Capture at Moon', 1000 + 2 * 86400 + 3725),
+    )
+    await page.evaluate(() => window.autopilotHud.advance(0, 10000))
+    await expect(box.locator('div:visible')).toHaveText(['Next eventT− 2 d 01:02:05', 'Warp10000×'])
+    await expect(box.locator('[aria-live], [role=status]')).toHaveCount(1)
+    // A ticking countdown rewrites its own figure and nothing else.
+    const changed = await page.evaluate(async () => {
+      const box = document.querySelector('.guidance')!
+      const seen = new Set<string>()
+      const watch = new MutationObserver((records) => {
+        for (const { target } of records) {
+          const node = target instanceof Element ? target : target.parentElement!
+          seen.add(node.closest('.phase') ? 'phase' : node.closest('.abort') ? 'abort' : 'cell')
+        }
+      })
+      watch.observe(box, { subtree: true, childList: true, characterData: true, attributes: true })
+      for (let i = 0; i < 5; i++) {
+        window.autopilotHud.advance(1)
+        await new Promise((done) => setTimeout(done, 120))
+      }
+      for (let i = 0; i < 5; i++) {
+        window.autopilotHud.advance(0)
+        await new Promise((done) => setTimeout(done, 120))
+      }
+      await new Promise((done) => setTimeout(done))
+      watch.disconnect()
+      return [...seen]
+    })
+    expect(changed).toEqual(['cell'])
+    await page.evaluate(() => window.autopilotHud.engage('burning'))
+    await page.evaluate(() => window.autopilotHud.burn('aligning'))
+    await expect(status).toHaveText('Fly to Moon · Capture at Moon · aligning')
+    await expect(box.locator('div:visible small')).toHaveText([
+      'Ignition',
+      'Duration',
+      'Off axis',
+      'Δv left',
+    ])
+    await page.evaluate(() => {
+      window.autopilotHud.burn(null)
+      window.autopilotHud.engage('steering', 'Descend to 50 m')
+    })
+    await expect(status).toHaveText('Fly to Moon · Descend to 50 m · Braking')
+    await expect(box.locator('div:visible')).toHaveText([
+      'Clearance15.2 km',
+      'Vertical-142.7 m/s',
+      'Lateral1.634 km/s',
+    ])
+    await page.evaluate(() => window.autopilotHud.disengage())
+    await expect(page.locator('.guidance')).toBeHidden()
+  })
+})
+
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('Disengage and Abort burn each send their own command once', async ({ page }) => {
+    await open(page)
+    const command = page.locator('.guidance .abort')
+    await page.evaluate(() => window.autopilotHud.engage('coasting', 'Capture at Moon', 5000))
+    await expect(page.getByRole('button', { name: 'Disengage', exact: true })).toBeVisible()
+    await expect(page.locator('.openAutopilot')).toBeHidden()
+    for (const key of ['Enter', 'Space']) await command.press(key)
+    await command.click()
+    await command.tap()
+    expect(await fixture(page)).toEqual([disengage, disengage, disengage, disengage])
+    await expect(page.locator('#space')).toBeFocused()
+    // A press held across a change of command commits neither.
+    await command.focus()
+    await page.keyboard.down('Space')
+    await page.evaluate(() => {
+      window.autopilotHud.disengage()
+      window.autopilotHud.burn('waiting')
+    })
+    await expect(page.getByRole('button', { name: 'Abort burn', exact: true })).toBeVisible()
+    await page.keyboard.up('Space')
+    expect(await fixture(page)).toEqual([])
+    await command.tap()
+    expect(await fixture(page)).toEqual([abort])
+    // Engaging over a manual burn takes the button over.
+    await page.evaluate(() => window.autopilotHud.engage('burning'))
+    await expect(page.locator('.guidance .phase')).toHaveText(
+      'Fly to Moon · Capture at Moon · waiting',
+    )
+    await page.getByRole('button', { name: 'Open map' }).tap()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Disengage', exact: true }).tap()
+    expect(await fixture(page)).toEqual([disengage])
+    // The burn ends and the program goes on: the box and the menu stay.
+    await page.evaluate(() => {
+      window.autopilotHud.burn(null)
+      window.autopilotHud.engage('coasting', 'Arrive at Moon', 9000)
+    })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.locator('.phase')).toHaveText('Fly to Moon · Arrive at Moon · coasting')
+    await page.evaluate(() => window.autopilotHud.disengage())
+    await expect(dialog).toHaveCount(0)
+    await expect(page.locator('#space')).toBeFocused()
+  })
+})

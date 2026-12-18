@@ -23,6 +23,7 @@
 ## Highlights
 
 - **Real Orbital Mechanics** — Double-precision SI physics, finite-time burns, interactive orbit planner, time warp, and manual or guided transfers from low Earth orbit to the Moon.
+- **Autopilot** — Eight programs: fly to a moon, planet or neighbouring world and brake into orbit, circularize, change altitude, match a plane, coast to an apsis, fly your own burn plan, descend to a hover over airless ground, and climb back to orbit. It quotes Δv and time first, warps the coasts for you and hands control back the moment you steer.
 - **Atmospheric Reentry, Landing & Liftoff** — Fly a guided descent through Earth's atmosphere with heat-shield temperature and pressure telemetry, touch down on Rapier WASM contact physics, watch the sunset, and lift off again.
 - **The Milky Way & Binary Stars** — Chart real nearby stars from the **HYG 4.4** catalogue alongside procedural systems across six galactic regions, inspect orbiting binary pairs, and fire your jump drive to visit them.
 - **8-Target Observatory** — Pause flight anytime to study a relativistic **Black Hole** (Doppler-beamed accretion disc & photon ring), **Nebula**, **Pulsar**, **Eyeball World**, **Ringed World**, **Rogue Planet**, **Jupiter**, and the **Sun** — complete with clean PNG photo capture.
@@ -70,6 +71,7 @@
 | **Scan Target / Collect Sample** | `F` / `C` |
 | **Chase ↔ Cockpit Camera** | `V` |
 | **Orbit Planner / System Chart / Galaxy Atlas** | `M` / `N` / `G` |
+| **Autopilot** | `Y` |
 | **Time Warp** (slower / faster) | `[` / `]` |
 | **Pause / Preferences / Diagnostics** | `Escape` / `,` / `` ` `` |
 
@@ -102,6 +104,28 @@ Subtract the current `T₀` (under *Flight model and units*) from the target J20
 | Depart Earth | `21,079,830` | `3,128` | `0` | `0` |
 | Correct approach | `21,133,820` | `−223` | `721` | `85` |
 | Brake at Moon | Closest approach (rounded to 60 s) | `−600` | `0` | `0` |
+
+</details>
+
+<details>
+<summary><b>Fly with the Autopilot</b></summary>
+
+<br />
+
+Press `Y`, or choose **Autopilot** in the HUD or under **Maps**. Flight pauses while you choose.
+
+1. Pick a program. **Fly to…** offers only worlds one hop away: the moons of the body you orbit, its parent planet and its neighbours. For anything further it names the first stop.
+2. Wait for the quote. It lists each burn with its Δv and time, the total against the Δv you have, and the orbit you will end in. A program that can't work says why, for example `Needs 7,200 m/s · 6,062 available after margins`. Margins keep a small reserve and an allowance for corrections.
+3. Choose **Engage**. The guidance box shows the program, the current step and a countdown. Time warp rises and falls on its own. `[` and `]`, or the warp buttons, set the fastest rate it may use. On a narrow portrait phone the guidance box takes the warp row, so the computer picks the rate until you take over.
+4. Steer, cut the engine (`X`), change the attitude hold, or press **Disengage** at any time to take over.
+
+**Fly the burn plan** flies the burns you set in the orbit planner. Its quote keeps 25 m/s for steering and refuses a burn that comes after the path drops into the air or may meet high ground. Where another body may bend the path first it cannot tell, and the quote says so. A burn cut short by a change of sphere of influence stops the plan and reports what is left.
+
+**From the opening orbit:** Fly to the Moon (about 3.9 km/s, 9–10 days to the window, then 5 days), Mars or Venus (all the stock fuel, ending in an elliptical orbit), or change altitude in a few minutes of play.
+
+**How it flies:** The autopilot plans with patched conics and finite burns, then corrects on the way from the state it actually reached. Burns always run at `1×`, after about a minute to turn and settle. **Descend and hover** never touches the ground. It checks the fuel again before it brakes, and stays in orbit if too little is left to hover and return. Ordinary flight still ends on contact, so landing stays in **Earth Return**. Taking over in a hover cuts the engine, and the ship falls until you throttle up. Whenever the autopilot hands back on a path that comes down by itself, its message says so. Left alone, a hover lasts until only the fuel for the climb back is left (about 25 minutes at the Moon with a full tank), and the autopilot then climbs to orbit by itself. The quote shows how long that is, and what each minute costs. A save keeps the flight but not its autopilot, so engage it again after loading.
+
+**Falling back from orbit?** **Circularize** at apoapsis and **Change altitude** burn at once when the next pass would dip into air or ground, as long as you are still high enough. From a hover or a low arc over airless ground, use **Climb to orbit**.
 
 </details>
 

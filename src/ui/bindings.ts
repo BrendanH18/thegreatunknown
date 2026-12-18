@@ -28,6 +28,7 @@ const labels: Record<Binding, string> = {
   orbit: 'Orbit map',
   system: 'System map',
   galaxy: 'Galaxy map',
+  autopilot: 'Autopilot',
   view: 'Change view',
   slower: 'Slower',
   faster: 'Faster',
@@ -105,7 +106,7 @@ export function editor(container: HTMLElement, dispatch: Dispatch) {
     prompt.textContent = 'Pick an action to swap keys.'
     if (restore) source.focus()
   }
-  reset.onclick = () => edit('Restore all 32 default keys?', { ...defaults })
+  reset.onclick = () => edit(`Restore all ${actions.length} default keys?`, { ...defaults })
   cancel.onclick = () => clear(true)
   confirm.onclick = () => {
     const bindings = pending!

@@ -1,5 +1,5 @@
 import type { Flight, PathPoint, Vec3 } from '../core/contracts'
-import { cross, norm, type Leg } from './orbitPlan'
+import { burnName, cross, norm, type Leg } from './orbitPlan'
 import { measure } from './readings'
 
 function dot(a: Vec3, b: Vec3) {
@@ -72,6 +72,8 @@ export function plot(
   detail: boolean,
   cursor: number,
   safe: boolean,
+  /** The first burn is the autopilot's. */
+  automatic: boolean,
 ) {
   const g = canvas.getContext('2d')!
   const w = canvas.clientWidth,
@@ -178,7 +180,7 @@ export function plot(
     if (i > first && p.time === points[i - 1]!.time) {
       const index = flight.nodes.findIndex((n) => n.time === p.time)
       v.burn = index
-      mark(i, index < 0 ? 'Impulse' : 'Burn ' + (index + 1), gold)
+      mark(i, index < 0 ? 'Impulse' : burnName(index, automatic), gold)
       previous = 0
     }
     // Sampled apsides only. Never infer a turning point across a velocity jump.

@@ -263,3 +263,22 @@ request at 21:10:56 UTC returned HTTP 400 without a Pod ID. Repeated
 inventory checks found no corresponding Pod. No data was sent. Keep
 the $0.26 reservation pending reconciliation. There is no hardware
 timing result and no second G009 request is authorised.
+
+## G011 · Autopilot profile, December 18, 2026
+
+The owner allowed a few runs for the autopilot within US$4.00, inside the
+lifetime cap. One job ran. It reused the G010 rules: one RTX 4090, 20 GB of
+temporary disk, no mounts, a 720 s provider stop, a $0.26 hold and a single
+attempt. An Opus 5.5 review first asked for changes to the profiler, then
+approved the pinned bytes. The audit before launch matched all prior bills.
+The published disk rate was $0.10 per GB per month. The API does not report
+Auto-Pay. The flag rests on the owner's confirmation of December 16.
+
+The launch at 08:39:51 UTC passed the device, transfer and export checks.
+The Pod's deletion was verified at 08:42:09 UTC. Its results are in the
+[autopilot handoff](../tasks/ops/autopilot/HANDOFF.md). The controller,
+reviews and raw evidence stay beside the private ledger.
+
+Two matching bills, at 10:42 and 11:06 UTC, settled it at
+$0.03312167746480554 for 133 s. Seven paid jobs have now cost
+$0.120734100928530095 in all.

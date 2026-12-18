@@ -1,0 +1,500 @@
+import type {
+  Apsis,
+  AutopilotDraft,
+  AutopilotProgramId,
+  AutopilotRequest,
+  Dispatch,
+  Session,
+} from '../core/contracts'
+import {
+  altitudeRange,
+  apsisIssue,
+  blocked,
+  clearances,
+  compose,
+  count,
+  describe,
+  destinations,
+  duration,
+  firstHop,
+  initialChoice,
+  ownBurns,
+  planes,
+  progress,
+  sameRequest,
+  searching,
+  span,
+  speed,
+  titleOf,
+  type Choice,
+  type Local,
+} from './autopilotPrograms'
+import { horizon } from './glass'
+import { measure } from './readings'
+import './system.css'
+import './autopilot.css'
+
+const programs: readonly (readonly [id: AutopilotProgramId, name: string, options: string])[] = [
+  ['transfer', 'Fly to…', '<p class="hop" hidden></p><div class="places"></div>'],
+  ['circularize', 'Circularize', '<div class="chips apses"></div>'],
+  ['altitude', 'Change altitude', field('altitude', 'Altitude', 'km')],
+  ['plane', 'Match plane', '<div class="chips planes"></div>'],
+  ['coast', 'Coast to', '<div class="chips apses"></div>'],
+  ['plan', 'Fly burn plan', ''],
+  ['descend', 'Descend and hover', field('clearance', 'Height above the ground', 'm')],
+  ['ascend', 'Climb to orbit', field('ascend', 'Altitude', 'km')],
+]
+
+function field(name: string, label: string, unit: string) {
+  return `<label class="amount"><span>${label}</span>
+    <input type="number" name="${name}" inputmode="decimal" step="any" aria-describedby="autopilot-${name}-range">
+    <span>${unit}</span></label><p class="range" id="autopilot-${name}-range"></p>`
+}
+
+const markup = `
+<header><h2>${horizon}Autopilot</h2><button>Return to flight</button></header>
+<section aria-label="Programs">
+  <p class="orbitNow"></p>
+  <div role="group" aria-label="Program">
+  ${programs
+    .map(
+      ([id, name, options]) => `<div class="program" data-program="${id}">
+      <label><input type="radio" name="autopilot-program" value="${id}"
+        aria-labelledby="autopilot-${id}" aria-describedby="autopilot-${id}-note">
+        <b id="autopilot-${id}">${name}</b><span class="note" id="autopilot-${id}-note"></span></label>
+      ${options && `<div class="options" role="group" aria-labelledby="autopilot-${id}" hidden>${options}</div>`}
+    </div>`,
+    )
+    .join('')}
+  </div>
+  <details><summary>How it flies</summary>
+    <p>Plans use patched conics, with one body pulling at a time. So do most coasts at 1,000× and
+    faster. Slower flight feels every body. The computer plans again after every leg and corrects
+    on the way. Close to the moons of a giant planet, slower warp can change the time and Δv of a
+    flight.</p>
+    <p>Burns and the hover run at 1×, burns after about a minute to align. Coasts use time warp:
+    the warp keys set the fastest rate. On a narrow portrait screen the status box takes the warp
+    row, so the computer picks the rate until you take over.</p>
+    <p>The hover never touches down. Left alone it lasts until only the fuel for the climb back is
+    left, and then returns to orbit. The Δv in its plan covers one minute.
+    Taking over cuts the engine, so the ship falls until you throttle up.
+    Landing is part of Earth Return only.</p>
+    <p>A save keeps the flight but not its autopilot. Engage again after loading.</p>
+  </details>
+</section>
+<aside aria-label="Flight plan">
+  <div class="running" hidden>
+    <div><span class="tag">Flying now</span><b></b><span class="leg" role="status"></span></div>
+    <button class="disengage">Disengage</button>
+  </div>
+  <div class="quote">
+    <h3></h3>
+    <p class="verdict" role="status"></p>
+    <table hidden>
+      <thead><tr><th scope="col">Leg</th><th scope="col">Δv</th><th scope="col">From now</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="foot">
+    <div class="sums">
+      <div class="totals"><span>Δv with margins</span><span class="needed"></span></div>
+      <div class="bar" aria-hidden="true"><i></i></div>
+      <div class="totals"><span>Arrival</span><span class="arrival"></span></div>
+    </div>
+    <button class="engage" disabled>Engage</button>
+    <p class="hint">Steer at any time to take over</p>
+    <p class="message" role="status"></p>
+  </div>
+</aside>`
+
+function write(node: Element, text: string) {
+  if (node.textContent !== text) node.textContent = text
+}
+
+function hide(node: HTMLElement, value: boolean) {
+  if (node.hidden !== value) node.hidden = value
+}
+
+/** A radio that looks like a chip. Text goes through textContent only. */
+function chip(group: string, value: string, name: string, color?: number) {
+  const label = document.createElement('label')
+  label.className = 'chip'
+  const input = document.createElement('input')
+  input.type = 'radio'
+  input.name = 'autopilot-' + group
+  input.value = value
+  const text = document.createElement('span')
+  text.textContent = name
+  if (color !== undefined) {
+    label.classList.add('body')
+    label.style.setProperty('--body', '#' + color.toString(16).padStart(6, '0'))
+  }
+  label.append(input, text)
+  return label
+}
+
+const typing = 350
+const absent = { request: null, prompt: 'No flight computer here' }
+
+export function createAutopilot(dialog: HTMLDialogElement, dispatch: Dispatch, close: () => void) {
+  dialog.className = 'tgu-system tgu-autopilot'
+  dialog.innerHTML = markup
+  const find = <T extends HTMLElement = HTMLElement>(s: string) => dialog.querySelector<T>(s)!
+  const quote = find('.quote')
+  const title = find('h3')
+  const verdict = find('.verdict')
+  const table = find<HTMLTableElement>('table')
+  const rows = table.tBodies[0]!
+  const sums = find('.sums')
+  const needed = find('.needed')
+  const bar = find('.bar i')
+  const arrival = find('.arrival')
+  const engage = find<HTMLButtonElement>('.engage')
+  const running = find('.running')
+  const places = find('.places')
+  const planeChips = find('.planes')
+  const hop = find('.hop')
+  const inputs = { altitude: 'km', ascend: 'km', clearance: 'm' } as const
+  const cards = programs.map(([id]) => {
+    const card = find(`[data-program="${id}"]`)
+    return {
+      id,
+      card,
+      radio: card.querySelector<HTMLInputElement>(':scope > label input')!,
+      note: card.querySelector('.note')!,
+      options: card.querySelector<HTMLElement>('.options'),
+    }
+  })
+  let choice: Choice | undefined
+  let hopId: string | undefined
+  let offered = ''
+  let basis = ''
+  let sent: AutopilotRequest | null = null
+  let armed: AutopilotRequest | null = null
+  let askAt = 0
+  let askedAt = -Infinity
+  let next = 0
+  let reveal = false
+
+  for (const name of ['circularize', 'coast'] as const)
+    for (const at of ['periapsis', 'apoapsis'] as const)
+      find(`[data-program="${name}"] .apses`).append(
+        chip(name, at, at === 'periapsis' ? 'Periapsis' : 'Apoapsis'),
+      )
+
+  /** The next frame reads the new choice. Never engage the old one meanwhile. */
+  function changed(wait = 0) {
+    armed = null
+    engage.disabled = true
+    askAt = wait && performance.now() + wait
+    next = 0
+  }
+
+  // One listener for every radio, including bodies that appear later.
+  dialog.addEventListener('change', (event) => {
+    const input = event.target
+    if (!choice || !(input instanceof HTMLInputElement) || input.type !== 'radio') return
+    const { value } = input
+    changed()
+    switch (input.name) {
+      case 'autopilot-program':
+        choice.program = value as AutopilotProgramId
+        reveal = true
+        break
+      case 'autopilot-transfer':
+        // Browsing must not retarget: that would cancel a burn or a scan.
+        choice.destination = value
+        break
+      case 'autopilot-plane':
+        choice.plane = value || null
+        break
+      case 'autopilot-circularize':
+        choice.circularize = value as Apsis
+        break
+      case 'autopilot-coast':
+        choice.coast = value as Apsis
+    }
+  })
+  for (const name of Object.keys(inputs) as (keyof typeof inputs)[]) {
+    const input = find<HTMLInputElement>(`[name="${name}"]`)
+    input.oninput = () => {
+      if (!choice) return
+      choice[name] = input.valueAsNumber
+      changed(typing)
+    }
+    input.onchange = () => {
+      askAt = next = 0
+    }
+  }
+  find('header button').onclick = close
+  find('.disengage').onclick = () => {
+    dispatch({ type: 'disengage' })
+    next = 0
+  }
+  function start() {
+    const request = armed
+    if (!request) {
+      askAt = 0
+      return
+    }
+    changed()
+    // Target the destination once engaged, but keep a farther target while
+    // flying the first hop towards it.
+    const target = 'targetId' in request && request.program === 'transfer' ? request.targetId : null
+    dispatch({ type: 'engage', request, ...(target && target !== hopId && { target }) })
+  }
+  engage.onclick = start
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return
+    if (event.repeat) event.preventDefault()
+    // Buttons and the disclosure keep their own Enter.
+    if (event.repeat || event.isComposing || !(event.target instanceof HTMLInputElement)) return
+    event.preventDefault()
+    start()
+  })
+
+  function pick(name: string, value: string | null) {
+    for (const input of dialog.querySelectorAll<HTMLInputElement>(`[name="autopilot-${name}"]`))
+      if (input.checked !== (input.value === value)) input.checked = input.value === value
+  }
+
+  function enter() {
+    const usable = cards.filter(({ radio }) => !radio.disabled)
+    const start = usable.find(({ radio }) => radio.checked) ?? usable[0]
+    ;(start?.radio ?? find('header button')).focus({ preventScroll: true })
+  }
+
+  /** Bodies only change with the primary, a burn or a jump. */
+  function offer(flight: Local) {
+    const groups = destinations(flight)
+    const key = JSON.stringify(groups.map((g) => [g.title, g.bodies.map((b) => b.id)]))
+    if (key === offered) return
+    offered = key
+    // Replacing a focused radio would drop keyboard focus out of the dialog.
+    const focused = document.activeElement
+    const held = focused instanceof HTMLInputElement ? [focused.name, focused.value] : null
+    places.replaceChildren(
+      ...groups.map(({ title, bodies, tooSmall }) => {
+        const group = document.createElement('div')
+        group.role = 'group'
+        group.ariaLabel = title
+        const heading = document.createElement('span')
+        heading.className = 'tag'
+        heading.textContent = title
+        const list = document.createElement('div')
+        list.className = 'chips'
+        list.append(...bodies.map((b) => chip('transfer', b.id, b.name, b.color)))
+        group.append(heading, list)
+        if (tooSmall.length) {
+          const note = document.createElement('p')
+          note.textContent = 'No stable orbit: ' + tooSmall.join(', ')
+          group.append(note)
+        }
+        return group
+      }),
+    )
+    planeChips.replaceChildren(
+      chip('plane', '', flight.primary.body.name + ' equator'),
+      ...planes(flight).map((b) => chip('plane', b.id, b.name, b.color)),
+    )
+    if (held && !dialog.contains(focused))
+      for (const input of dialog.querySelectorAll('input'))
+        if (input.name === held[0] && input.value === held[1]) input.focus({ preventScroll: true })
+  }
+
+  function showHop(flight: Local) {
+    const { target } = flight
+    const first = firstHop(flight)
+    hopId = first?.body.id
+    let text = ''
+    if (first && target && first.body.id !== target.body.id)
+      text = `${target.body.name} · fly to ${first.body.name} first`
+    else if (target?.body.kind === 'star') text = target.body.name + ' · stars are no destination'
+    else if (first && !places.querySelector(`[value="${CSS.escape(first.body.id)}"]`))
+      text = first.body.name + ' · no stable orbit there'
+    write(hop, text)
+    hide(hop, !text)
+  }
+
+  function showApses(flight: Local) {
+    const { orbit, primary } = flight
+    for (const name of ['circularize', 'coast'] as const)
+      for (const label of dialog.querySelectorAll(`[data-program="${name}"] .chip`)) {
+        const input = label.querySelector('input')!
+        const at = input.value as Apsis
+        const issue = apsisIssue(at, name, flight)
+        if (input.disabled !== !!issue) input.disabled = !!issue
+        const radius = orbit[at]
+        const height = radius === null ? '' : ' · ' + measure(radius - primary.body.radius)
+        write(
+          label.querySelector('span')!,
+          (at === 'periapsis' ? 'Periapsis' : 'Apoapsis') + height,
+        )
+      }
+  }
+
+  function showAmounts(current: Choice, flight: Local) {
+    const range = altitudeRange(flight)
+    for (const name of Object.keys(inputs) as (keyof typeof inputs)[]) {
+      const limits = name === 'clearance' ? clearances : range
+      const input = find<HTMLInputElement>(`[name="${name}"]`)
+      const value = current[name]
+      const text = Number.isFinite(value) ? String(value) : ''
+      if (document.activeElement !== input && input.value !== text) input.value = text
+      write(find(`#autopilot-${name}-range`), limits ? span(limits, inputs[name]) : '')
+      if (limits && input.min !== String(limits.min)) input.min = String(limits.min)
+      const most = limits && Number.isFinite(limits.max) ? String(limits.max) : ''
+      if (input.max !== most) input.max = most
+      const wrong = String(!limits || !(value >= limits.min && value <= limits.max))
+      if (input.ariaInvalid !== wrong) input.ariaInvalid = wrong
+    }
+  }
+
+  function showQuote(
+    request: AutopilotRequest | null,
+    prompt: string,
+    draft: AutopilotDraft | null,
+    flight: Local,
+  ) {
+    const current = request && draft && sameRequest(draft.request, request) ? draft : null
+    const ready = current?.state === 'ready' ? current.quote : null
+    const state = !request
+      ? 'idle'
+      : ready
+        ? 'ready'
+        : current?.state === 'refused'
+          ? 'refused'
+          : 'computing'
+    if (quote.dataset.state !== state) quote.dataset.state = state
+    write(title, request ? titleOf(request, flight.sources) : 'Flight plan')
+    write(
+      verdict,
+      !request
+        ? prompt
+        : ready
+          ? ready.summary
+          : state === 'refused'
+            ? 'Unavailable · ' + (current!.reason || 'No plan found')
+            : searching[request.program],
+    )
+    hide(table, !ready?.legs.length)
+    const legs = ready?.legs ?? []
+    while (rows.rows.length > legs.length) rows.deleteRow(-1)
+    legs.forEach((leg, i) => {
+      let row = rows.rows[i]
+      if (!row) {
+        row = rows.insertRow()
+        for (let cell = 0; cell < 3; cell++) row.insertCell()
+      }
+      write(row.cells[0]!, leg.label)
+      write(row.cells[1]!, leg.deltaV > 0 ? speed(leg.deltaV) : '—')
+      write(
+        row.cells[2]!,
+        leg.time === null ? 'if needed' : 'T+ ' + duration(leg.time - flight.time),
+      )
+    })
+    hide(sums, !request)
+    const { deltaV } = flight.ship
+    write(needed, `${ready ? count(ready.deltaV) : '—'} of ${speed(deltaV)}`)
+    const share = ready && deltaV > 0 ? Math.min(1, ready.deltaV / deltaV) : 0
+    const scale = `scaleX(${Math.round(share * 1000) / 1000})`
+    if (bar.style.transform !== scale) bar.style.transform = scale
+    write(arrival, ready ? 'T+ ' + duration(ready.arrival - flight.time) : '—')
+    armed = ready && request
+    if (engage.disabled !== !ready) engage.disabled = !ready
+  }
+
+  return {
+    samples: 0,
+    update(session: Session, stamp: number) {
+      if (stamp < next) return
+      const { settings, autopilot } = session
+      const flight: Local = {
+        ...session.flight,
+        nodes: ownBurns(session.flight.nodes, autopilot),
+      }
+      const first = !choice
+      choice ??= initialChoice(flight, !!autopilot?.engaged)
+      dialog.classList.toggle('safe', settings.palette === 'colorblind')
+      dialog.classList.toggle('still', settings.reducedMotion)
+
+      offer(flight)
+      const { request, prompt } = autopilot ? compose(choice, flight) : absent
+      const { primary, orbit, ship, nodes } = flight
+      const height = (radius: number) => measure(radius - primary.body.radius)
+      const { x, y, z } = ship.position
+      write(
+        find('.orbitNow'),
+        orbit.periapsis < primary.body.radius
+          ? `Suborbital over ${primary.body.name} · ${height(Math.hypot(x, y, z))} up`
+          : orbit.apoapsis === null
+            ? `Passing ${primary.body.name} · Pe ${height(orbit.periapsis)}`
+            : `${primary.body.name} orbit · Pe ${height(orbit.periapsis)} · Ap ${height(orbit.apoapsis)}`,
+      )
+      for (const { id, card, radio, note, options } of cards) {
+        const reason = autopilot ? blocked(id, flight) : absent.prompt
+        const selected = choice.program === id
+        if (radio.disabled !== !!reason) radio.disabled = !!reason
+        if (radio.checked !== selected) radio.checked = selected
+        card.classList.toggle('selected', selected)
+        write(note, reason || describe(id, flight))
+        if (options) hide(options, !selected || !!reason)
+      }
+      pick('transfer', choice.destination)
+      pick('plane', choice.plane ?? '')
+      pick('circularize', choice.circularize)
+      pick('coast', choice.coast)
+      showHop(flight)
+      showApses(flight)
+      showAmounts(choice, flight)
+
+      // A change on board makes an older estimate worthless.
+      const state = [
+        primary.body.id,
+        ship.deltaV,
+        autopilot?.engaged,
+        nodes.map((n) => n.time),
+      ].join()
+      // The flight may also drop an estimate by itself. Ask again, at leisure.
+      const lost = !!sent && !autopilot?.draft && stamp > askedAt + 1000
+      if (autopilot && stamp >= askAt && (lost || state !== basis || !sameRequest(request, sent))) {
+        if (request || sent) {
+          sent = request
+          askedAt = stamp
+          dispatch({ type: 'quote', request })
+        }
+        basis = state
+      }
+      const settled = autopilot && stamp >= askAt ? autopilot.draft : null
+      showQuote(request, prompt, settled, flight)
+      const engaged = !!autopilot?.engaged
+      // Disengage disappears with its box. Keep the keyboard in the dialog.
+      const leaving = !engaged && running.contains(document.activeElement)
+      hide(running, !engaged)
+      if (leaving) enter()
+      if (engaged) {
+        write(running.querySelector('b')!, autopilot.title)
+        write(
+          running.querySelector('.leg')!,
+          progress(autopilot, flight.time, session.planner?.guidance),
+        )
+      }
+      write(engage, engaged ? 'Engage instead' : 'Engage')
+      const clears = nodes.length && request && request.program !== 'plan'
+      write(
+        find('.hint'),
+        (clears ? 'Clears the burn plan · s' : 'S') + 'teer at any time to take over',
+      )
+      write(find('.message'), session.message)
+      if (first) enter()
+      if (reveal) find('.selected').scrollIntoView({ block: 'nearest' })
+      reveal = false
+      next = stamp + 100
+      this.samples++
+    },
+    /** Listeners and nodes leave with the dialog. Drop only the armed request. */
+    dispose() {
+      armed = null
+    },
+  }
+}

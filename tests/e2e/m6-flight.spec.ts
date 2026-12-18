@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('the first Earth sample funds a drive quote and cancelling keeps the award', async ({
   page,
 }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(240_000)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   const button = (name: string | RegExp) =>

@@ -1,0 +1,702 @@
+import type {
+  AutopilotLeg,
+  AutopilotProgram,
+  AutopilotRequest,
+  Body,
+  GravitySource,
+  QuoteLeg,
+  QuoteResult,
+  Situation,
+  State,
+} from '../core/contracts'
+import { apsisSpeed, conic, kepler, nextApoapsis, nextPeriapsis } from '../physics/kepler'
+import { add, inner, norm, sub } from '../physics/vectors'
+import { burnVector } from '../ship/burn'
+import {
+  available,
+  capture,
+  captureEstimate,
+  captureFloor,
+  correction,
+  duration,
+  findCorrection,
+  orbitSize,
+  reserve,
+  shortfall,
+  type Correction,
+} from './arrival'
+import {
+  arriving,
+  climbTime,
+  excessOf,
+  fall,
+  lowest,
+  passage,
+  recede,
+  release,
+  surplus,
+} from './arrivalPath'
+import { refineDeparture, searchDeparture } from './departure'
+import { plot } from './departureCourse'
+import { flyBurn } from './finiteBurn'
+import { approach, engineOf, ignitionOf, lead, towards } from './legs'
+import { noOrbit } from './orbital'
+import {
+  bodyState,
+  escaping,
+  floorRadius,
+  hazardRadius,
+  parkingRadius,
+  sourceOf,
+  strays,
+} from './orbits'
+import { hopBetween, type RoutePlan } from './route'
+
+export type TransferRequest = Extract<AutopilotRequest, { program: 'transfer' }>
+
+/** Set aside for pushes on the way, and for a capture dearer than planned.
+ * Real ones cost a few m/s to the Moon and up to 43 to Venus. Between moons the
+ * other large moons bend the path more: corrections and capture together ran up
+ * to 124 m/s over the plan from Io to Europa. */
+const allowances = { planets: 50, moons: 140 }
+/** Spheres of influence from the body just left before its pull stops bending
+ * the path. The flight integrates it numerically until well past the edge. */
+const wake = 2
+/** A longer coast to the capture is looked at again halfway. Below 1,000× other
+ * bodies pull on it, and the moon that the ship left always does. */
+const glance = 7200
+const day = 86_400
+const stop = (reason: string): AutopilotLeg => ({ kind: 'stop', reason })
+/** A ship in a solar orbit does not leave the star. */
+const leave = ({ body }: { body: { kind: string; name: string } }, to: string) =>
+  body.kind === 'star' ? 'Depart for ' + to : 'Leave ' + body.name
+const refuse = (reason: string): QuoteResult => ({ ok: false, reason })
+
+/** The neighbour to visit first when the target is more than one hop away. */
+export function firstHop(
+  sources: readonly GravitySource[],
+  from: GravitySource,
+  to: GravitySource,
+): GravitySource | null {
+  const parentOf = ({ body }: GravitySource) =>
+    sources.find((source) => source.body.id === body.parentId) ?? null
+  // Climb from the target until beside or just below the present primary.
+  for (let step: GravitySource | null = to; step; step = parentOf(step)) {
+    const hop = hopBetween(from, step)
+    if (hop === 'child' || hop === 'sibling') return step
+  }
+  return parentOf(from)
+}
+
+/** Whether a coast of this length stays above the lowest safe radius. */
+function clears(state: State, { body }: GravitySource, seconds: number, floor: number) {
+  if (lowest(state, body.mu) >= floor) return true
+  const low = nextPeriapsis(conic(state, body.mu))
+  return low === null || low > seconds
+}
+
+/** Seconds to the way out of a sphere of influence. Null when there is none. */
+function wayOut(state: State, source: GravitySource, floor: number) {
+  if (source.body.parentId === null) return null
+  const wait = climbTime(state, source.body.mu, source.soi)
+  return wait !== null && clears(state, source, wait, floor) ? wait : null
+}
+
+export interface Approach {
+  readonly plan: RoutePlan
+  /** Whether it meets the target without any help. */
+  readonly enters: boolean
+  /** Where the path joins the frame in which the target moves, or the target's own. */
+  readonly ahead: Situation
+}
+
+/** A path that already leads to the target, or close by. Lets a flight that was
+ * interrupted on the way be taken up again without a new departure. */
+export function underway(situation: Situation, target: GravitySource): Approach | null {
+  const { ship, tree, terrain, time: now } = situation
+  const start = sourceOf(tree, ship.frameId)
+  // A moon that the ship has just left still bends the start of its path.
+  const first = letGo(situation)
+  if (first?.ship.frameId !== ship.frameId) return null
+  let here = start
+  const route = (arrival: number, free: number, enters: boolean): Approach => ({
+    enters,
+    plan: {
+      hop: hopBetween(start, target) ?? 'sibling',
+      fromId: ship.frameId,
+      targetId: target.body.id,
+      departure: now,
+      deltaV: { x: 0, y: 0, z: 0 },
+      arrival,
+      excess: excessOf(free),
+    },
+    ahead: { ...situation, time, ship: { ...ship, ...state, frameId: here.body.id } },
+  })
+  let state: State = {
+    position: { ...first.ship.position },
+    velocity: { ...first.ship.velocity },
+  }
+  let { time } = first
+  while (here.body.id !== target.body.parentId) {
+    const { body } = here
+    const wait = wayOut(state, here, floorRadius(body, terrain))
+    if (wait === null || body.parentId === null) return null
+    const edge = kepler(state, body.mu, wait)
+    time += wait
+    const frame = bodyState(tree, body.id, body.parentId, time)
+    state = {
+      position: add(edge.position, frame.position),
+      velocity: add(edge.velocity, frame.velocity),
+    }
+    const left = here
+    here = sourceOf(tree, body.parentId)
+    const free = release(state, time, here, left, wake * left.soi)
+    if (!free || free.caught) return null
+    ;({ state, time } = free)
+    // Every way out of a moon leads around its planet.
+    if (here === target)
+      return route(time + fall(state, here.body.mu), surplus(state, here.body.mu), true)
+  }
+  const { mu } = here.body
+  const { periapsis, eccentricity } = target.body.orbit!
+  const year = 2 * Math.PI * Math.sqrt((periapsis / (1 - eccentricity)) ** 3 / mu)
+  const until = time + Math.min(conic(state, mu).period ?? year, year)
+  const path = passage(state, time, here, target, until)
+  // That moon may have bent it off a course that was good.
+  const bent = here !== start || first !== situation
+  const near = Math.min((bent ? 12 : 4) * target.soi, 0.5 * periapsis)
+  // A ship that only draws away from here on needs a new departure.
+  if (!path.entered && (path.time <= time || norm(path.state.position) > near)) return null
+  if (!clears(state, here, path.time - time, floorRadius(here.body, terrain))) return null
+  const arrival = path.time + (path.entered ? fall(path.state, target.body.mu) : 0)
+  return route(arrival, arriving(path.state, target), path.entered)
+}
+
+/** Arrival at the target once a correction has been made. The push may turn an
+ * earlier pass into the encounter. */
+function corrected({ plan, ahead }: Approach, target: GravitySource, { time, deltaV }: Correction) {
+  const { ship, tree } = ahead
+  const here = sourceOf(tree, ship.frameId)
+  const { position, velocity } = kepler(ship, here.body.mu, time - ahead.time)
+  const state = { position, velocity: add(velocity, deltaV) }
+  const { mu } = target.body
+  const until = plan.arrival + 0.3 * (plan.arrival - plan.departure) + 3600
+  const met = passage(state, time, here, target, until)
+  return { arrival: met.time + fall(met.state, mu), excess: excessOf(arriving(met.state, target)) }
+}
+
+/** Burns flown on paper, and where they lead. */
+interface Flown {
+  readonly legs: QuoteLeg[]
+  readonly end: Situation
+}
+
+/** A flight that can be taken up again. */
+interface Resumed {
+  readonly plan: RoutePlan
+  /** Δv of its next correction. */
+  readonly push: number
+  readonly arrival: number
+  /** The whole way down from a moon, where the planet's pull is all that counts. */
+  readonly flown: Flown | null
+}
+
+/** The way down to a planet for a ship that is leaving one of its moons, or why
+ * its path does not lead there. */
+function* fallHome(
+  situation: Situation,
+  target: GravitySource,
+  { plan, ahead }: Approach,
+  program: AutopilotProgram,
+): Generator<void, Resumed | string, void> {
+  const { ship, terrain, tree } = situation
+  const { body } = target
+  const flown = yield* rehearse(program, ahead)
+  if (typeof flown === 'string') return flown
+  const parking = parkingRadius(target, terrain)!
+  const floor = floorRadius(body, terrain)
+  if (!flown || conic(flown.end.ship, body.mu).periapsis > 1.1 * parking) {
+    const from = sourceOf(tree, ship.frameId)
+    return escaping(from, floorRadius(from.body, terrain))
+  }
+  const { legs, end } = flown
+  const [push] = legs
+  if (!push) return `Path already leads into orbit around ${body.name}`
+  // A push that the path cannot do without may turn out dearer. The tank has to
+  // cover that.
+  const low = lowest(ahead.ship, body.mu)
+  const aimed = low >= floor && low <= 1.1 * parking
+  const most = push.deltaV + allowances.moons
+  if (!aimed && most > available(situation) - reserve)
+    return `Reaching ${body.name} ${shortfall(situation, most)}`
+  return { plan, push: 0, arrival: end.time, flown }
+}
+
+/** The rest of an interrupted flight with the delta-v of its next correction,
+ * null when there is none to take up, or why it cannot be completed. */
+function* takeUp(
+  situation: Situation,
+  target: GravitySource,
+  /** Δv to set aside for later corrections. */
+  allowance: number,
+  /** The program that would fly the rest of it. */
+  resume: (plan: RoutePlan) => AutopilotProgram,
+): Generator<void, Resumed | string | null, void> {
+  const path = underway(situation, target)
+  yield
+  if (!path) return null
+  if (path.ahead.ship.frameId === target.body.id)
+    return yield* fallHome(situation, target, path, resume(path.plan))
+  const found = yield* findCorrection(path.ahead, path.plan)
+  if (!found) return { plan: path.plan, push: 0, arrival: path.plan.arrival, flown: null }
+  // An orbit that merely passes by can wait for a better departure, as long as
+  // the search accepts it as a parking orbit to start from.
+  const { ship, tree } = situation
+  const { id, parentId } = target.body
+  const { body } = sourceOf(tree, ship.frameId)
+  const free = letGo(situation)
+  // Around a star a flight that does get there is the one to complete.
+  const waits =
+    body.id === parentId &&
+    (body.parentId !== null || !path.enters) &&
+    free !== null &&
+    typeof plot(free, id) !== 'string'
+  if (typeof found === 'string') return waits ? null : found
+  const { arrival, excess } = corrected(path, target, found)
+  const least = found.cost + allowance + captureFloor(situation, id, excess)
+  if (waits && (found.cost > 400 || least > available(situation) - reserve)) return null
+  return { plan: { ...path.plan, excess }, push: found.cost, arrival, flown: null }
+}
+
+/** Already at the target, with only the capture left to do. Fresh from one of its
+ * moons the ship still climbs, and the way down can be aimed early. */
+function inbound(situation: Situation, target: GravitySource): RoutePlan {
+  const { ship, time } = situation
+  const { id, mu } = target.body
+  const moon = leftBehind(situation)
+  return {
+    hop: moon ? 'parent' : 'child',
+    fromId: moon ? moon.body.id : id,
+    targetId: id,
+    departure: time,
+    deltaV: { x: 0, y: 0, z: 0 },
+    arrival: time + fall(ship, mu),
+    excess: excessOf(surplus(ship, mu)),
+  }
+}
+
+/** Far side of an orbit after a braking burn at periapsis this much smaller. */
+function farther(mu: number, periapsis: number, apoapsis: number, deltaV: number) {
+  const speed = apsisSpeed(mu, periapsis, apoapsis) + deltaV
+  const energy = (speed * speed) / 2 - mu / periapsis
+  return energy < 0 ? -mu / energy - periapsis : Infinity
+}
+
+/** In an orbit that this program would be content to end in. */
+function settled({ ship, terrain, tree }: Situation, source: GravitySource) {
+  const { periapsis, apoapsis } = conic(ship, source.body.mu)
+  return !strays(tree, source, apoapsis) && periapsis >= floorRadius(source.body, terrain)
+}
+
+/** A moon that still bends the path on the way out from it. A flight taken up
+ * again there starts in the planet's frame and knows nothing of the moon. */
+function leftBehind({ ship, tree, time }: Situation) {
+  return tree.sources.find(({ body, soi }) => {
+    if (body.parentId !== ship.frameId) return false
+    const moon = bodyState(tree, body.id, ship.frameId, time)
+    const apart = sub(ship.position, moon.position)
+    const leaving = inner(apart, sub(ship.velocity, moon.velocity)) > 0
+    return leaving && norm(apart) < wake * soi
+  })
+}
+
+/** The same flight once the moon behind it has let go, or back in the frame of
+ * that moon when it pulls the ship back. */
+function letGo(situation: Situation): Situation | null {
+  const { ship, tree, time } = situation
+  const moon = leftBehind(situation)
+  if (!moon) return situation
+  const here = sourceOf(tree, ship.frameId)
+  const free = release(ship, time, here, moon, wake * moon.soi)
+  if (!free) return null
+  const frameId = free.caught ? moon.body.id : ship.frameId
+  return { ...situation, time: free.time, ship: { ...ship, ...free.state, frameId } }
+}
+
+/** Fly the legs of a fresh program on paper, from inside the target's sphere,
+ * where only its pull matters. Returns the burns and the end, or why not. Null
+ * for a path that goes too far out to come back as planned. */
+function* rehearse(
+  program: AutopilotProgram,
+  situation: Situation,
+): Generator<void, Flown | string | null, void> {
+  const legs: QuoteLeg[] = []
+  let end = situation
+  for (;;) {
+    const leg = yield* program.next(end)
+    if (leg.kind === 'stop') return leg.reason
+    if (leg.kind === 'done' || leg.kind === 'steer') return { legs, end }
+    const { ship, time } = end
+    const { body, soi } = sourceOf(end.tree, ship.frameId)
+    const { mu } = body
+    if (leg.kind === 'coast') {
+      const state = kepler(ship, mu, leg.until - time)
+      const turns = (nextApoapsis(conic(ship, mu)) ?? Infinity) < leg.until - time
+      const far = turns ? conic(ship, mu).apoapsis! : norm(state.position)
+      // So far out the star takes over.
+      if (far > 0.9 * soi) return null
+      end = { ...end, time: leg.until, ship: { ...ship, ...state } }
+    } else {
+      const { label, node, before } = leg
+      const deltaV = burnVector(node, before)
+      const cutoff = flyBurn(ship, time, mu, node.time, deltaV, engineOf(end))
+      legs.push({ label, deltaV: norm(deltaV), time: node.time })
+      const fuel = Math.max(0, cutoff.mass - ship.dryMass)
+      end = { ...end, time: cutoff.time, ship: { ...ship, ...cutoff.state, fuel } }
+    }
+  }
+}
+
+export function createTransfer(
+  request: TransferRequest,
+  bodies: readonly Body[],
+  /** A flight already on its way. */
+  resumed: RoutePlan | null = null,
+): AutopilotProgram {
+  const { targetId } = request
+  const name = bodies.find((body) => body.id === targetId)?.name ?? targetId
+  const already = `Already orbiting ${name} · choose an orbit change instead`
+
+  /** The chosen route, and the orbit that it was planned from. */
+  let plan = resumed
+  let origin: { state: State; time: number; frameId: string } | null = null
+  let departed = resumed !== null
+  /** Clear of the pull of the body left behind, or no longer waiting for it. */
+  let cleared = false
+  /** A capture burn has begun. Approach corrections are over. */
+  let braked = false
+  // Every loop is finite. Give up honestly rather than go round for ever.
+  const left = { legs: 120, searches: 3, pushes: 4, approaches: 6, brakes: 6 }
+
+  const resume = (route: RoutePlan) => createTransfer(request, bodies, route)
+
+  /** Δv set aside for corrections from where the ship is now. */
+  function allowanceOf(situation: Situation) {
+    const { ship, tree } = situation
+    const here = sourceOf(tree, ship.frameId)
+    const parent = here.body.parentId === null ? null : sourceOf(tree, here.body.parentId)
+    const target = sourceOf(tree, targetId)
+    const moons = hopBetween(here, target) === 'sibling' && parent?.body.kind !== 'star'
+    const trailing = here.body.kind !== 'star' && leftBehind(situation) !== undefined
+    return moons || trailing ? allowances.moons : allowances.planets
+  }
+
+  function refusal(situation: Situation): string | null {
+    const { ship, tree, terrain } = situation
+    const target = tree.sources.find(({ body }) => body.id === targetId)
+    if (!target) return 'Unknown destination'
+    if (target.body.kind === 'star') return name + ' is not a destination'
+    if (ship.landed) return 'Take off first'
+    const here = sourceOf(tree, ship.frameId)
+    if (here !== target && !hopBetween(here, target))
+      return `Fly to ${firstHop(tree.sources, here, target)?.body.name ?? 'its parent'} first`
+    if (parkingRadius(target, terrain) === null) return 'No stable orbit at ' + name
+    const lost = noOrbit(situation)
+    if (lost) return lost
+    const behind = leftBehind(situation)
+    const next = behind && letGo(situation)?.ship.frameId
+    if (behind && next !== ship.frameId && next !== targetId) {
+      const { body } = behind
+      const { id, kind } = body
+      const stays = kind !== 'star' && id !== targetId && parkingRadius(behind, terrain) !== null
+      const how = stays ? 'use Fly to ' + body.name : 'burn clear'
+      return `Path falls back to ${body.name} · ${how} first`
+    }
+    return here === target && settled(situation, target) ? already : null
+  }
+
+  function keep({ ship, time }: Situation, next: RoutePlan) {
+    plan = next
+    origin = {
+      state: { position: { ...ship.position }, velocity: { ...ship.velocity } },
+      time,
+      frameId: ship.frameId,
+    }
+    return next
+  }
+
+  /** Seconds until a planned departure burn starts. */
+  const until = (situation: Situation, { departure, deltaV }: RoutePlan) =>
+    ignitionOf(situation, departure, norm(deltaV)).ignition - situation.time
+
+  /** Whether the plan still starts from the orbit that the ship is in, and
+   * leaves time to turn for it. A tide may bring that orbit down meanwhile. */
+  function current(situation: Situation, old: RoutePlan, tolerance = 0.02) {
+    const { ship, tree, time, terrain } = situation
+    if (!origin || origin.frameId !== ship.frameId || time < origin.time) return false
+    const { body } = sourceOf(tree, ship.frameId)
+    const { mu } = body
+    if (conic(ship, mu).periapsis < hazardRadius(body, terrain)) return false
+    const { position, velocity } = kepler(origin.state, mu, time - origin.time)
+    return (
+      until(situation, old) > lead &&
+      norm(sub(position, ship.position)) < tolerance * norm(ship.position) &&
+      norm(sub(velocity, ship.velocity)) < tolerance * norm(ship.velocity)
+    )
+  }
+
+  function* quote(situation: Situation): Generator<void, QuoteResult, void> {
+    const problem = refusal(situation)
+    yield
+    if (problem) return refuse(problem)
+    const { ship, tree } = situation
+    const target = sourceOf(tree, targetId)
+    const total = available(situation)
+    const allowance = allowanceOf(situation)
+    const { radius, mu } = target.body
+    const result = (
+      legs: QuoteLeg[],
+      margin: number,
+      arrival: number,
+      orbit: { periapsis: number; apoapsis: number; nearest?: number | undefined },
+      timing: string,
+      drained: boolean,
+    ): QuoteResult => {
+      const size = orbitSize(radius, orbit.periapsis, orbit.apoapsis, orbit.nearest)
+      if (margin >= 0.5) legs.push({ label: 'Corrections', deltaV: margin, time: null })
+      legs.push({ label: 'Steering reserve', deltaV: reserve, time: null })
+      const deltaV = legs.reduce((sum, leg) => sum + leg.deltaV, 0)
+      const summary =
+        `Orbit ${size.includes('×') ? '' : 'at '}about ${size} · ${timing}` +
+        // The reserve covers guidance errors only, so say plainly that nothing is left.
+        (drained ? ' · uses all fuel' : '')
+      return { ok: true, quote: { deltaV, arrival, legs, summary } }
+    }
+    // The moon that the ship has just left may be the target and take it back.
+    const free = letGo(situation)!
+    const inside = free.ship.frameId === targetId
+    const path = inside ? null : yield* takeUp(situation, target, allowance, resume)
+    if (typeof path === 'string') return refuse(path)
+    const flown = inside
+      ? ((yield* rehearse(
+          resume(inbound(ship.frameId === targetId ? situation : free, target)),
+          free,
+        )) ?? `Path leaves ${name} · slow down first`)
+      : (path?.flown ?? null)
+    if (typeof flown === 'string') return refuse(flown)
+    if (flown) {
+      const { legs, end } = flown
+      if (!legs.length) return refuse(already)
+      const spare = total - reserve - legs.reduce((sum, leg) => sum + leg.deltaV, 0)
+      // The moon that it leaves still bends a path down to the planet.
+      const wanted = inside ? allowance : allowances.moons
+      const margin = Math.min(wanted, spare)
+      const timing = 'in ' + duration(end.time - situation.time)
+      const { periapsis, apoapsis } = conic(end.ship, mu)
+      const nearest = apoapsis!
+      const drained = spare < wanted
+      // What those pulls cost over the margin comes out of the capture.
+      const bent = path ?? leftBehind(situation)
+      const far = bent && drained ? farther(mu, periapsis, nearest, wanted - margin) : nearest
+      const orbit = {
+        periapsis,
+        apoapsis: Math.min(far, Math.max(nearest, target.soi / 2)),
+        nearest,
+      }
+      return result(legs, margin, end.time, orbit, timing, drained)
+    }
+    let route: RoutePlan
+    if (path) route = path.plan
+    else if (plan && !departed && current(situation, plan)) route = plan
+    else {
+      const found = yield* searchDeparture(free, targetId, total - reserve - allowance)
+      if (!found.ok) return refuse(found.reason)
+      route = keep(free, found.plan)
+    }
+    // A planet pulls in a ship that drifts beside it, sooner and less neatly
+    // than a conic about the star shows.
+    const drifting = path !== null && route.excess < 0
+    const aside = (drifting ? allowances.moons : allowance) + (path?.push ?? 0)
+    const spent = norm(route.deltaV)
+    const fixed = spent + aside
+    const { excess } = route
+    const end = captureEstimate(situation, targetId, excess, total - reserve - fixed)
+    if (!end)
+      return refuse(
+        'This ' + shortfall(situation, fixed + captureFloor(situation, targetId, excess)),
+      )
+    const { departure } = route
+    const arrival = path?.arrival ?? route.arrival
+    const flight = arrival - departure
+    // Leaving a moon for its planet, the ship is bound before it arrives.
+    const home = sourceOf(tree, route.fromId).body.parentId === targetId
+    const legs: QuoteLeg[] = [
+      {
+        label: (home ? 'Lower the orbit at ' : 'Capture at ') + name,
+        deltaV: end.deltaV,
+        time: arrival,
+      },
+    ]
+    if (!path) {
+      const label = leave(sourceOf(tree, route.fromId), name)
+      legs.unshift({ label, deltaV: spent, time: departure })
+    }
+    // The capture takes what the tank holds when a circle is out of reach. What
+    // the corrections leave over then brings the far side down.
+    const drained = end.deltaV >= total - reserve - fixed - 1
+    const most = total - reserve - spent - (path?.push ?? 0)
+    const nearest = drained
+      ? captureEstimate(situation, targetId, excess, most)?.apoapsis
+      : undefined
+    const timing = path
+      ? (drifting ? 'in up to ' : 'in ') + duration(flight)
+      : duration(flight) + ' after departure'
+    return result(legs, aside, arrival, { ...end, nearest }, timing, drained)
+  }
+
+  /** Coast to the departure and burn. */
+  function* depart(situation: Situation): Generator<void, AutopilotLeg, void> {
+    // The orbit to depart from only holds once the moon just left lets go.
+    const free = letGo(situation)
+    if (free && free.time > situation.time) {
+      const label = 'Coast away from ' + leftBehind(situation)!.body.name
+      return { kind: 'coast', label, until: free.time }
+    }
+    while (left.searches > 0) {
+      if (!plan || !current(situation, plan)) {
+        left.searches--
+        const budget = available(situation) - reserve - allowanceOf(situation)
+        const found = yield* searchDeparture(situation, targetId, budget)
+        if (!found.ok) return stop(found.reason)
+        keep(situation, found.plan)
+      }
+      let chosen = plan!
+      if (until(situation, chosen) <= 2 * approach) {
+        const refined = yield* refineDeparture(situation, chosen)
+        const ready = refined !== null && until(situation, refined) <= 2 * approach
+        // After an undisturbed coast the plan itself still holds. Never put it
+        // off for a cheaper one, or the ship may drift into a chance encounter.
+        const fits = current(situation, chosen, 1e-3)
+        if (refined && (ready || !fits)) chosen = refined
+        if ((!refined && !fits) || until(situation, chosen) < lead) {
+          plan = null
+          continue
+        }
+        keep(situation, chosen)
+      }
+      const label = leave(sourceOf(situation.tree, chosen.fromId), name)
+      const leg = towards(situation, label, chosen.departure, chosen.deltaV)
+      if (leg.kind === 'stop') {
+        // From the orbit as it is now, the burn would sink too low.
+        plan = null
+        continue
+      }
+      departed = leg.kind === 'burn'
+      cleared = false
+      return leg
+    }
+    return stop('No usable departure for ' + name)
+  }
+
+  function* arrive(situation: Situation, route: RoutePlan): Generator<void, AutopilotLeg, void> {
+    if (left.approaches > 0 && !braked) {
+      const leg = yield* correction(situation, route)
+      if (leg?.kind === 'burn') left.approaches--
+      if (leg) return leg
+    }
+    const leg = yield* capture(situation, targetId)
+    if (leg.kind === 'coast' && !braked) {
+      const wait = leg.until - situation.time
+      return wait > glance ? { ...leg, until: leg.until - wait / 2 } : leg
+    }
+    braked ||= leg.kind === 'burn'
+    if (leg.kind !== 'burn' || left.brakes-- > 0) return leg
+    const target = sourceOf(situation.tree, targetId)
+    return settled(situation, target)
+      ? { kind: 'done', message: 'In orbit at ' + name }
+      : stop('Could not settle into orbit at ' + name)
+  }
+
+  /** Coast on until the body just left no longer bends the path, so that the
+   * first correction is worked out from a path that will hold. Once only. */
+  function pullAway(situation: Situation, here: GravitySource): AutopilotLeg | null {
+    const { ship, tree, time } = situation
+    if (cleared || !plan) return null
+    const from = plan.fromId === here.body.id ? leftBehind(situation) : sourceOf(tree, plan.fromId)
+    if (!from) return null
+    cleared = true
+    if (from.body.parentId !== here.body.id) return null
+    // Leave time to correct. A path that never comes down has no arrival.
+    const latest = plan.arrival > time ? time + 0.4 * (plan.arrival - time) : Infinity
+    const seconds = recede(ship, time, here, from, wake * from.soi, latest) ?? latest - time
+    if (!(seconds > 60 && seconds < Infinity)) return null
+    return { kind: 'coast', label: 'Coast away from ' + from.body.name, until: time + seconds }
+  }
+
+  function* next(situation: Situation): Generator<void, AutopilotLeg, void> {
+    yield
+    if (left.legs-- <= 0) return stop('Could not reach ' + name)
+    const { ship, tree, time, terrain } = situation
+    if (!departed) {
+      const problem = refusal(situation)
+      if (problem) return stop(problem)
+      const target = sourceOf(tree, targetId)
+      const free = ship.frameId === targetId ? null : letGo(situation)
+      if (free?.ship.frameId === targetId) {
+        const until = free.time + 60 + 1e-3 * (free.time - time)
+        return { kind: 'coast', label: 'Fall back to ' + name, until }
+      }
+      // Keep a departure that still holds, whatever passes by on the way to it.
+      const held = ship.frameId === targetId || (plan !== null && current(situation, plan))
+      const path = held ? null : yield* takeUp(situation, target, allowanceOf(situation), resume)
+      if (typeof path === 'string') return stop(path)
+      if (path) {
+        plan = path.plan
+        departed = true
+      } else if (ship.frameId !== targetId) return yield* depart(situation)
+    }
+    const target = sourceOf(tree, targetId)
+    const here = sourceOf(tree, ship.frameId)
+    const floor = floorRadius(here.body, terrain)
+    if (here === target) {
+      departed = true
+      plan ??= inbound(situation, target)
+      return pullAway(situation, here) ?? (yield* arrive(situation, plan))
+    }
+    if (here.body.id === target.body.parentId) {
+      const away = pullAway(situation, here)
+      if (away) return away
+      if (left.pushes > 0) {
+        const leg = yield* correction(situation, plan!)
+        if (leg?.kind === 'burn') left.pushes--
+        if (leg) return leg
+      }
+      const until = Math.max(plan!.arrival, time) + 0.5 * (plan!.arrival - plan!.departure) + day
+      const path = passage(ship, time, here, target, until)
+      if (!path.entered) return stop('Missed ' + name)
+      if (!clears(ship, here, path.time - time, floor))
+        return stop(`The way to ${name} runs into ${here.body.name}`)
+      // A change of primary ends the coast. Leave room for a slightly late one.
+      const margin = 60 + 1e-3 * (path.time - time)
+      return { kind: 'coast', label: 'Coast to ' + name, until: path.time + margin }
+    }
+    // Still around the body that we left, or passing another one on the way.
+    const wait = wayOut(ship, here, floor)
+    if (wait === null) {
+      if (here.body.id !== plan!.fromId || climbTime(ship, here.body.mu, here.soi) !== null)
+        return stop('No safe way on from ' + here.body.name)
+      // The burn fell short. Start again from the orbit that it left us in.
+      departed = false
+      plan = null
+      return yield* depart(situation)
+    }
+    const margin = 60 + 1e-3 * wait
+    return {
+      kind: 'coast',
+      label: 'Coast away from ' + here.body.name,
+      until: time + wait + margin,
+    }
+  }
+
+  return { title: 'Fly to ' + name, quote, next }
+}

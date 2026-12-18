@@ -1,14 +1,14 @@
 import type { Burn, Dispatch, PlanningDisplay, Session } from '../core/contracts'
+import { burnKeys as fields, pilotPlan } from '../core/burns'
 import { horizon } from './glass'
 import { lunarDraft } from './lunarDraft'
-import { assess, cost, delay, edit, problem } from './orbitPlan'
+import { assess, burnName, cost, delay, edit, problem } from './orbitPlan'
 import { plot, timeAt, type Track } from './orbitPlot'
 import { measure } from './readings'
 import type { LessonEditor } from './lesson'
 import './system.css'
 import './orbit.css'
 
-const fields = ['time', 'prograde', 'normal', 'radial'] as const
 const markup = `
 <header><h2>${horizon}Orbit planner</h2><button>Return to flight</button></header>
 <section>
@@ -110,6 +110,10 @@ export function createOrbit(
   let impulses: number | undefined
   let frame = ''
   let guiding = false
+  /** The pilot's plan behind a burn of the autopilot's, else null. */
+  let own: readonly Burn[] | null = null
+  /** What comes back when the computer stops. Not a burn that it has started. */
+  let behind: readonly Burn[] | null = null
   let follow = false
   let requested: number | undefined
   let snapshot: LessonEditor | undefined
@@ -150,10 +154,12 @@ export function createOrbit(
     const offset = absolute - reference
     // Keep decimal T+ concise only when the precise scheduled epoch survives.
     const rounded = Number(offset.toFixed(6))
+    const kept = rounded + reference === absolute ? rounded : offset
+    const computed = !node || (own !== null && node === plan[0])
     for (const { key, number, slider } of controls) {
-      number.value = String(
-        key === 'time' ? (rounded + reference === absolute ? rounded : offset) : (node?.[key] ?? 0),
-      )
+      const value = key === 'time' ? kept : (node?.[key] ?? 0)
+      // Nobody typed the decimals of a fresh burn or of the autopilot's.
+      number.value = String(computed ? Number(value.toFixed(1)) : value)
       slider.value = number.value
     }
   }
@@ -174,13 +180,17 @@ export function createOrbit(
     moon.lock(dirty)
     const node = draft()
     const edited = edit(plan, selected, node)
+    // What applying it would leave. The autopilot's burn is not the pilot's to pay.
+    const kept = pilotPlan(edited, plan, behind, now)
     const end = forecast?.end ?? now
     // Earlier edits can restore coverage of later nodes. Only execution
     // depends on the current projection's horizon.
-    const error = problem(edited, now, Infinity, budget)
+    const error = problem(kept, now, Infinity, budget)
     write(reset, dirty ? 'Reset' : '+ New')
-    write(status, dirty ? error || 'Unsaved changes' : '')
-    const sum = cost(edited)
+    const which = selected === 0 ? 'this' : 'the first'
+    const computer = own ? `The autopilot is flying ${which} burn · any change takes over` : ''
+    write(status, dirty ? error || 'Unsaved changes' : computer)
+    const sum = cost(dirty ? kept : edited)
     write(
       find('.budget'),
       `Δv  ${Number.isFinite(sum) ? sum.toFixed(1) : '—'} / ${budget.toFixed(1)} m/s`,
@@ -191,7 +201,7 @@ export function createOrbit(
     const reading = timeline.value + ' seconds from now'
     if (timeline.ariaValueText !== reading) timeline.ariaValueText = reading
     apply.disabled = !editable || !!error || !dirty || samePlan(edited, plan)
-    const rest = edit(plan, selected)
+    const rest = pilotPlan(edit(plan, selected), plan, behind, now)
     remove.disabled = !editable || !plan[selected] || !!problem(rest, now, Infinity, budget)
     clear.hidden = !state || !plan.length
     reset.disabled = !editable
@@ -340,7 +350,7 @@ export function createOrbit(
     update(session: Session, stamp: number) {
       const { flight, settings, message, planner } = session
       const { ship, trajectory, nodes, primary, orbit, controls: axes } = flight
-      const changed = !samePlan(nodes, plan)
+      const changed = !samePlan(nodes, plan) || !own !== !planner?.own
       if (
         stamp < next &&
         !changed &&
@@ -359,6 +369,8 @@ export function createOrbit(
       state = planner?.state
       impulses = planner?.impulses
       guiding = !!planner?.guidance
+      own = planner?.own ?? null
+      behind = own && planner?.guidance?.phase === 'burning' ? [] : own
       frame = primary.body.id
       editable = !!planner && !ship.landed
       now = flight.time
@@ -397,7 +409,7 @@ export function createOrbit(
         drag = undefined
         plan = nodes.map((n) => ({ ...n }))
         pick.length = 0
-        plan.forEach((n, i) => option(pick, i, `Burn ${i + 1} · ${delay(n.time - now)}`))
+        plan.forEach((n, i) => option(pick, i, `${burnName(i, !!own)} · ${delay(n.time - now)}`))
         option(pick, plan.length, 'New burn')
         select(
           Math.max(
@@ -467,7 +479,7 @@ export function createOrbit(
             .filter(Boolean)
             .join(' · '),
         )
-        const view = plot(canvas, flight, leg, detail, time, safe)
+        const view = plot(canvas, flight, leg, detail, time, safe, !!own)
         track = view?.track ?? []
         write(geometry, view?.readout ?? '')
         write(dragHint, track.some((v) => v.burn >= 0) ? '■ Drag burn' : 'Patched conics')

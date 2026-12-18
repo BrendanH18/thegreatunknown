@@ -33,6 +33,7 @@ const layout: Record<Binding, string> = {
   execute: 'Enter',
   collect: 'KeyC',
   capture: 'KeyB',
+  autopilot: 'KeyY',
 }
 
 const actions = Object.keys(layout) as Binding[]

@@ -32,6 +32,8 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
     }
     function start(id: number) {
       if (!value) {
+        // Cut takes over from the autopilot. A released button sends 0 too.
+        dispatch({ type: 'disengage' })
         for (const [contact, i] of held) if (axes[i]![0] === axis) stop(contact)
       } else {
         held.set(id, index)

@@ -133,7 +133,7 @@
    Keep the shading on the instruments, clear of the gaps between them. */
 .tgu:where(.cockpit:not(.paused)) {
   @media (width > 1080px) and (height > 510px) {
-    & :is(.cycleView, .maps) {
+    & :is(.cycleView, .openAutopilot, .maps) {
       background: #071928d9;
       border-radius: 4px;
     }
@@ -597,7 +597,7 @@
       width: min(420px, 100% - 2 * var(--edge));
       padding: 0;
       gap: 1px 2px;
-      background: #061120ed;
+      background: var(--plate);
       border: 0;
       font-size: 12px;
       line-height: 1.2;
@@ -639,6 +639,12 @@
         & .abort {
           width: 50px;
           padding: 0;
+        }
+        @media (min-width: 371px) {
+          &[data-auto] .abort {
+            width: auto;
+            padding: 0 4px;
+          }
         }
         & ~ .lesson .lessonStart {
           max-width: 60px;
@@ -767,7 +773,8 @@
         & .tgu > .guidance {
           width: min(100% - 240px, 168px);
           grid-template-columns: auto auto 1fr;
-          & div:has(.remaining) {
+          &:not([data-auto='steering']) div:has(.remaining),
+          &[data-auto='steering'] div:has(.pointing) {
             position: absolute;
             grid-area: auto;
             top: 91px;

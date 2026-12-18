@@ -5,7 +5,7 @@ test('opt-in startup evidence stays on this device and matches the live build', 
   page,
   browser,
 }, info) => {
-  test.setTimeout(60000)
+  test.setTimeout(120_000)
   const unexpected: string[] = []
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))

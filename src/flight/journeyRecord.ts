@@ -60,6 +60,7 @@ export function trackFlight(
   }
   function problem() {
     if (broken) return 'Visit log unavailable'
+    if (t.autopilot?.busy) return 'Disengage the autopilot first'
     if (t.planning.display.guidance || t.ship.hold === 'pilot')
       return 'Finish or abort the burn first'
     if (t.contact || t.destroyed || t.ship.landed) return 'Free flight has ended'

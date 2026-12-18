@@ -1,3 +1,4 @@
+import type { AutopilotDisplay, AutopilotRequest } from './autopilot'
 import type { PlanningDisplay } from './planning'
 import type {
   Body,
@@ -33,7 +34,15 @@ export type Mode = 'sol' | 'unknown' | 'sandbox'
 export type Hold = 'manual' | 'damp' | 'prograde' | 'retrograde' | 'target' | 'pilot'
 export type View = 'chase' | 'cockpit' | 'photo'
 export type Panel =
-  'flight' | 'orbit' | 'system' | 'galaxy' | 'codex' | 'upgrades' | 'settings' | 'menu'
+  | 'flight'
+  | 'orbit'
+  | 'system'
+  | 'galaxy'
+  | 'codex'
+  | 'upgrades'
+  | 'settings'
+  | 'menu'
+  | 'autopilot'
 export type Upgrade = 'engine' | 'scanner' | 'shield' | 'jump'
 
 export type Binding =
@@ -69,6 +78,7 @@ export type Binding =
   | 'execute'
   | 'collect'
   | 'capture'
+  | 'autopilot'
 
 /** Absent keys use the default layout. */
 export type Bindings = Partial<Record<Binding, string>>
@@ -156,6 +166,10 @@ export type Action =
   | { type: 'warp'; factor: number }
   | { type: 'burn'; nodes: readonly Burn[] }
   | { type: 'abortBurn' }
+  /** Estimate a program while its dialog is open. Null clears the draft. */
+  | { type: 'quote'; request: AutopilotRequest | null }
+  | { type: 'engage'; request: AutopilotRequest; target?: string }
+  | { type: 'disengage' }
   | { type: 'settings'; patch: Partial<Settings> }
   | { type: 'control'; axis: keyof Controls; value: number }
   | { type: 'new'; mode: Mode; seed: number }
@@ -196,6 +210,8 @@ export interface Flight {
 export interface Session {
   readonly flight: Flight
   readonly planner?: PlanningDisplay
+  /** Absent in fixtures without a flight computer. */
+  readonly autopilot?: AutopilotDisplay
   readonly view: View
   readonly panel: Panel
   readonly settings: Borrowed<Settings>
