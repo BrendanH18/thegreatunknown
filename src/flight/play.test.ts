@@ -40,7 +40,7 @@ beforeEach(() => {
   vi.stubGlobal('AudioContext', vi.fn(AudioDevice))
 })
 
-it.each(['keydown', 'pointerdown'])('manual lab flight stays silent on first %s', (type) => {
+function lab() {
   const canvas = document.createElement('canvas')
   const jobs = createJobs(() => {
     throw Error('Unexpected worker')
@@ -58,6 +58,31 @@ it.each(['keydown', 'pointerdown'])('manual lab flight stays silent on first %s'
     diagnostics: () => ({}),
     jobs,
   })
+  return { canvas, play, jobs }
+}
+
+it('gives ordinary flight an autopilot with the same star system', () => {
+  const { play, jobs } = lab()
+  try {
+    play.activate()
+    window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyY' }))
+    expect(play.read()).toMatchObject({
+      panel: 'autopilot',
+      autopilot: { engaged: false, draft: null },
+    })
+    play.dispatch({ type: 'engage', request: { program: 'altitude', altitude: 800_000 } })
+    expect(play.read()).toMatchObject({ panel: 'flight', autopilot: { engaged: true } })
+    play.step(1 / 60)
+    play.dispatch({ type: 'disengage' })
+    expect(play.read().autopilot?.engaged).toBe(false)
+  } finally {
+    play.dispose()
+    jobs.dispose()
+  }
+})
+
+it.each(['keydown', 'pointerdown'])('manual lab flight stays silent on first %s', (type) => {
+  const { canvas, play, jobs } = lab()
   try {
     play.activate()
     if (type === 'keydown') {

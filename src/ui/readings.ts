@@ -16,6 +16,17 @@ export function key(bindings: Bindings, action: Binding, fallback: string) {
   }
 }
 
+/** Time to the next event. Past 100 days the hours alone show it running. */
+export function countdown(seconds: number) {
+  if (!Number.isFinite(seconds)) return '—'
+  const whole = Math.max(0, Math.ceil(seconds))
+  const two = (n: number) => String(Math.floor(n)).padStart(2, '0')
+  const days = Math.floor(whole / 86400)
+  const hours = two((whole / 3600) % 24)
+  if (days >= 100) return `T− ${days} d ${hours} h`
+  return `T− ${days ? days + ' d ' : ''}${hours}:${two((whole / 60) % 60)}:${two(whole % 60)}`
+}
+
 export function measure(value: number, rate = false) {
   if (!Number.isFinite(value)) return '—'
   const n = Math.abs(value)

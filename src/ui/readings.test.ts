@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { key, measure } from './readings'
+import { countdown, key, measure } from './readings'
 
 it('uses SI units across ground, orbital and interplanetary regimes', () => {
   expect(measure(-3.25)).toBe('-3.25 m')
@@ -17,4 +17,17 @@ it('uses applied physical bindings including punctuation and absent defaults', (
   expect(key({ scan: 'KeyQ' }, 'scan', 'F')).toBe('Q')
   expect(key({ scan: 'BracketRight' }, 'scan', 'F')).toBe(']')
   expect(key({ pause: 'Space' }, 'pause', 'Escape')).toBe('Space')
+})
+
+it('counts whole seconds to zero and drops to hours beyond a hundred days', () => {
+  expect(countdown(59.2)).toBe('T− 00:01:00')
+  expect(countdown(0.01)).toBe('T− 00:00:01')
+  expect(countdown(0)).toBe('T− 00:00:00')
+  expect(countdown(-5)).toBe('T− 00:00:00')
+  expect(countdown(86399)).toBe('T− 23:59:59')
+  expect(countdown(86399.5)).toBe('T− 1 d 00:00:00')
+  expect(countdown(100 * 86400 - 1)).toBe('T− 99 d 23:59:59')
+  expect(countdown(11178 * 86400 + 7.9 * 3600)).toBe('T− 11178 d 07 h')
+  expect(countdown(NaN)).toBe('—')
+  expect(countdown(Infinity)).toBe('—')
 })

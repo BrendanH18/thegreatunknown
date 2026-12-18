@@ -122,6 +122,27 @@ it('pairs a single alert with lost guidance and never guesses from a throttle cu
   expect(cues.stats()).toMatchObject({ cues: 3, last: 'confirm' })
 })
 
+it('treats an engaged autopilot like guidance, from its first coast to its last burn', () => {
+  const { state, cues, frame, ctx } = fixture()
+  const session = Object.assign(state, { autopilot: { engaged: true } })
+  frame()
+  cues.cue('alert')
+  frame()
+  expect(cues.stats().last).toBe('invalid')
+  ctx.currentTime++
+  session.planner.guidance = {}
+  frame()
+  session.planner.guidance = null
+  cues.cue('alert')
+  frame()
+  expect(cues.stats().last).toBe('invalid')
+  ctx.currentTime++
+  cues.cue('alert')
+  session.autopilot.engaged = false
+  frame()
+  expect(cues.stats()).toMatchObject({ cues: 3, last: 'abort' })
+})
+
 it('preserves cooldowns across rebuild and discards pending alerts on hide', () => {
   const { state, cues, build, frame, ctx, duck } = fixture()
   state.planner.guidance = {}

@@ -2,6 +2,7 @@ import { retiring } from '../../tools/flight/orbit-transfer/index'
 import { defaultSettings } from '../core'
 import type {
   Action,
+  AutopilotRequest,
   Binding,
   CockpitAudio,
   Controls,
@@ -82,6 +83,7 @@ export function createActions(t: Ticks, io: IO) {
   const session = {
     flight: t.present(0),
     planner: t.planning.display,
+    ...(t.autopilot && { autopilot: t.autopilot.display }),
     view: 'chase' as View,
     panel: 'flight' as Panel,
     settings,
@@ -102,6 +104,8 @@ export function createActions(t: Ticks, io: IO) {
   let thermalIn = 0
   let status = ''
   let warning = ''
+  /** A touch control was pressed since the last tick, if only for a moment. */
+  let pressed = false
   function stopped() {
     if (t.destroyed) return 'Hull destroyed by heating · flight ended'
     return t.contact ? 'Surface contact · free flight ended' : ''
@@ -109,6 +113,7 @@ export function createActions(t: Ticks, io: IO) {
 
   function release() {
     for (const axis of axes) extra[axis] = keyboard[axis] = controls[axis] = 0
+    pressed = false
     input.rebind(settings.bindings)
   }
   function note(text: string, cue: Parameters<CockpitAudio['cue']>[0] = 'select') {
@@ -132,11 +137,13 @@ export function createActions(t: Ticks, io: IO) {
       name !== 'system' &&
       name !== 'orbit' &&
       !(name === 'galaxy' && !isolated) &&
+      !(name === 'autopilot' && t.autopilot) &&
       !(io.campaign && (name === 'menu' || name === 'codex' || name === 'upgrades'))
     )
       return note('This chart is unavailable in this build', 'alert')
     session.message = ''
     if (session.panel === 'orbit') t.planning.close()
+    if (session.panel === 'autopilot') quote(null)
     if (name === 'flight') {
       if (session.panel !== 'flight') pause(restorePause)
       io.focus()
@@ -147,6 +154,29 @@ export function createActions(t: Ticks, io: IO) {
     session.panel = name
     if (name === 'orbit') t.planning.project(t.current().time)
     audio.cue('select')
+  }
+  function quote(request: AutopilotRequest | null) {
+    t.autopilot?.quote(request, t.current().time, game.journal.upgrades.engine)
+  }
+  function engage(request: AutopilotRequest, target?: string) {
+    const { autopilot } = t
+    if (!autopilot || (session.panel !== 'flight' && session.panel !== 'autopilot'))
+      return note('Use the autopilot panel in free flight', 'alert')
+    const issue = autopilot.engage(request, t.current().time)
+    if (issue) return note(issue, 'alert')
+    if (
+      target !== undefined &&
+      target !== t.nav.target &&
+      t.current().sources.some((b) => b.frame.id === target)
+    ) {
+      t.select(target)
+      game.act({ type: 'target', id: target }, t.current())
+    }
+    if (session.panel === 'autopilot') {
+      restorePause = false
+      panel('flight')
+    } else release() // A key still held down is not a wish to take over.
+    note(autopilot.message())
   }
   function view(mode: View) {
     if (mode === 'photo') return note('Photo mode is unavailable in this build', 'alert')
@@ -161,11 +191,18 @@ export function createActions(t: Ticks, io: IO) {
     if (isolated && !deviceAllowed(a))
       return note('New flights, saves and jumps are disabled during this test', 'alert')
     const planning = t.planning
-    if (a.type === 'abortBurn') {
-      if (planning.display.guidance) {
-        planning.cancel()
+    if (a.type === 'quote') {
+      if (session.panel === 'autopilot') quote(a.request)
+      return
+    }
+    if (a.type === 'engage') return engage(a.request, a.target)
+    if (a.type === 'abortBurn' || a.type === 'disengage') {
+      const engaged = t.autopilot?.engaged
+      if (engaged || (planning.display.guidance && a.type === 'abortBurn')) {
+        if (engaged) t.autopilot!.disengage()
+        else planning.cancel()
         if (session.panel === 'orbit') planning.project(t.current().time)
-        note(planning.message(), 'alert')
+        note(engaged ? t.autopilot!.message() : planning.message(), 'alert')
         // The disappearing Abort button must not retain keyboard or pad focus.
         if (lesson && session.panel === 'flight' && io.campaign?.live) io.focus()
       }
@@ -177,14 +214,22 @@ export function createActions(t: Ticks, io: IO) {
         return note('Use the orbit planner in free flight', 'alert')
       if (a.type === 'burn') {
         const first = !t.nav.nodes.length && a.nodes.length === 1
+        const plan = t.nav.nodes
         const issue = planning.edit(a.nodes, t.current().time)
-        const stopped = planning.message()
-        if (issue || stopped) return note(issue || stopped, 'alert')
+        // Any accepted edit replaces the list, and takes the ship back.
+        const aborted = issue || planning.message()
+        if (t.nav.nodes !== plan) t.autopilot?.disengage(issue || undefined)
+        const stopped = t.autopilot?.message() || aborted
+        if (stopped) return note(stopped, 'alert')
         if (first) lesson?.changed('added')
         return note(a.nodes.length ? 'Plan updated · no burn armed' : 'Plan cleared')
       }
+      // The chart shows the computer's own burn while it flies it.
+      if (t.autopilot?.busy && planning.display.guidance)
+        return note('The autopilot is flying this burn · Disengage to plan your own', 'alert')
       const issue = planning.arm(t.current().time, game.journal.upgrades.engine)
       if (issue) return note(issue, 'alert')
+      t.autopilot?.drop()
       restorePause = false
       panel('flight')
       lesson?.changed('armed')
@@ -204,13 +249,20 @@ export function createActions(t: Ticks, io: IO) {
         (session.panel === 'codex' || session.panel === 'upgrades') &&
         (a.type === 'upgrade' || a.type === 'rename')
       ) &&
-      !((session.panel === 'system' || session.panel === 'orbit') && a.type === 'target')
+      !(
+        (session.panel === 'system' ||
+          session.panel === 'orbit' ||
+          session.panel === 'autopilot') &&
+        a.type === 'target'
+      )
     )
       return
     switch (a.type) {
       case 'control': {
-        if (!t.nav.paused && axes.includes(a.axis) && Number.isFinite(a.value))
+        if (!t.nav.paused && axes.includes(a.axis) && Number.isFinite(a.value)) {
           extra[a.axis] = Math.max(a.axis === 'throttle' ? 0 : -1, Math.min(1, a.value))
+          if (extra[a.axis]) pressed = true
+        }
         return
       }
       case 'pause':
@@ -246,6 +298,11 @@ export function createActions(t: Ticks, io: IO) {
       case 'warp': {
         const i = warpRates.findIndex((x) => x === t.nav.warp)
         const rate = a.type === 'warp' ? a.factor : warpRates[i + (a.type === 'faster' ? 1 : -1)]
+        if (t.autopilot?.engaged && !t.nav.paused) {
+          const cap = t.autopilot.limit(a.type === 'warp' ? a.factor : a.type)
+          if (cap === null) return
+          return note(cap > 1 ? 'Autopilot · warp up to ' + cap + '×' : 'Autopilot · stays at 1×')
+        }
         if (rate === undefined) return
         if (rate > 1 && t.inGas()) return note('Atmosphere · time warp locked at 1×', 'alert')
         if (
@@ -278,9 +335,12 @@ export function createActions(t: Ticks, io: IO) {
         audio.cue('select')
         return
       }
-      case 'hold':
+      case 'hold': {
         if (!t.hold(a.hold)) return note('Attitude hold unavailable', 'alert')
-        return note(planning.message() || 'Attitude · ' + a.hold)
+        const aborted = planning.message()
+        const stopped = t.autopilot?.message() || aborted
+        return stopped ? note(stopped, 'alert') : note('Attitude · ' + a.hold)
+      }
       case 'scan':
       case 'collect':
       case 'rename':
@@ -306,22 +366,26 @@ export function createActions(t: Ticks, io: IO) {
     // read() may itself dispatch a gamepad pause or open a panel.
     input.read(keyboard)
     if (t.nav.paused) return
-    let override = false
+    let override = pressed
+    pressed = false
     for (const axis of axes) {
       const value = extra[axis] + keyboard[axis]
       if (extra[axis] || keyboard[axis]) override = true
       controls[axis] = Math.max(axis === 'throttle' ? 0 : -1, Math.min(1, value))
     }
-    if (override && t.planning.display.guidance) {
+    if (override && (t.autopilot?.engaged || t.planning.display.guidance)) {
       const throttle = controls.throttle
-      t.planning.cancel('aborted by pilot')
+      if (t.autopilot?.engaged) t.autopilot.disengage()
+      else t.planning.cancel('aborted by pilot')
       controls.throttle = throttle
     }
+    const automatic = t.autopilot?.engaged
     const guiding = t.planning.display.guidance !== null
     const drops = t.stats().warpDrops
     t.tick(dt, game.journal.upgrades.engine, game.journal.upgrades.shield)
     if (guiding) lesson?.guidance()
     const message = t.planning.message()
+    const report = t.autopilot?.message()
     const thermal = t.entry.read()
     const previousWarning = warning
     warning = thermal.hullWarning === 'damaging' ? 'Hull damage' : thermal.shieldWarning
@@ -329,14 +393,17 @@ export function createActions(t: Ticks, io: IO) {
       release()
       note(stopped(), 'alert')
     } else if (message) note(message, message.startsWith('Burn complete') ? 'select' : 'alert')
+    else if (report) note(report, t.autopilot!.cue)
     else if (warning && warning !== previousWarning) {
       thermalIn = 0
       note(warning === 'Hull damage' ? warning : 'Heat shield · ' + warning, 'alert')
-    } else if (t.stats().warpDrops !== drops) note('Back to 1× · ' + t.stats().reason)
+    } else if (t.stats().warpDrops !== drops && (!automatic || t.stats().reason === 'atmosphere'))
+      note('Back to 1× · ' + t.stats().reason)
   }
 
   function present(alpha: number, seconds: number): Session {
     if (session.panel === 'orbit') t.planning.slice(game.journal.upgrades.engine)
+    if (session.panel === 'autopilot') t.autopilot?.estimate()
     const count = game.journal.discoveries.length
     const previousData = game.journal.data
     const progress = game.scanProgress
@@ -386,6 +453,7 @@ export function createActions(t: Ticks, io: IO) {
         ticks: t.stats(),
         air: t.entry.stats(),
         forecast: t.planning.stats,
+        ...(t.autopilot && { autopilot: t.autopilot.stats }),
         input: input.stats(),
         audio: audio.stats(),
         game: game.stats(),
@@ -415,6 +483,8 @@ export function createActions(t: Ticks, io: IO) {
       if (disposed) return
       disposed = true
       lesson?.dispose()
+      // Another owner may keep these ticks. Never leave them flying themselves.
+      t.autopilot?.disengage()
       release()
       input.dispose()
       audio.dispose()

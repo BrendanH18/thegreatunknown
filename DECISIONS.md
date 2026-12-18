@@ -366,3 +366,37 @@ Dark sky, the other instruments and the full optical pipeline.
 Keep the first-input silence check in the existing automated suite.
 The manual Flight lab must leave sound off. Ordinary players choose
 whether to enable it. Neither change alters a physical-device limit.
+
+## December 17 · Autopilot
+
+The owner asked for a complete autopilot. It flies the existing physics
+rather than replacing any of it. A program sees only an owned copy of
+the flight and returns one leg at a time. The computer then flies that
+leg through the same clock, pilot, burn guidance, terrain and n-body
+stepper as a human pilot. After every leg the program plans again from
+the state the flight actually reached. Planning uses patched conics and
+finite burns. Mid-course corrections take up the n-body difference,
+including the pull of a moon the ship has just left.
+
+- Burns always run at 1×, as manual burns do. The computer hands each
+  one to guidance 90 s ahead after a coast, or up to 180 s when it is
+  already near, so the turn can settle to the guidance tolerance. That wait is the largest part of a short program
+  in real time. Warping the wait would need a different attitude model.
+- Ordinary flight ends on contact, so the computer never lands. Descend
+  and hover keeps a measured clearance over airless ground and climbs
+  back at the fuel reserve. Landing stays in Earth Return.
+- Transfers go one hop at a time: to a moon of the primary, to its
+  planet, or to a neighbour around the same parent. A star is never a
+  destination. The dialog names the first stop for anything further.
+- Quotes include a 25 m/s reserve, a correction allowance and trims. The
+  allowance is 50 m/s, or 140 m/s between moons of a planet, where
+  measured corrections and capture overrun reached 124 m/s (Io to
+  Europa). A capture that cannot afford a low circle ends in the lowest
+  affordable ellipse and says so. A climb from a hover keeps the 25 m/s too.
+- Rings are drawn only. Autopilot orbits may cross them. The parking
+  orbit after a jump keeps its earlier rule.
+- The programs add about 64 kB of minified JavaScript (25 kB gzip) to the
+  boot chunk. That is small against the 15 MB startup budget. A static
+  import keeps the headless flight tests synchronous.
+- Engaging any program other than the burn plan clears the pilot's plan
+  and says so. A steering input is the universal takeover.

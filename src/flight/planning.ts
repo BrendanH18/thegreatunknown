@@ -1,4 +1,5 @@
 import type {
+  Borrowed,
   Burn,
   BurnGuidance,
   BurnStatus,
@@ -10,6 +11,7 @@ import type {
   Ship,
   State,
 } from '../core/contracts'
+import { pilotPlan } from '../core/burns'
 import { createBurnGuidance } from '../ship'
 import type { Navigation } from './telemetry'
 
@@ -31,7 +33,8 @@ function problem(input: readonly Burn[], now: number, budget: number) {
 }
 
 // Forecasts belong to a single paused chart session. The stepper owns a
-// separate tree. The only path from a projection to thrust is arm().
+// separate tree. The only path from a projection to thrust is arm(). The
+// flight computer predicts its own burns and hands them to fly().
 export function createPlanning(
   ship: Ship,
   nav: Navigation,
@@ -43,6 +46,7 @@ export function createPlanning(
     reason: '',
     impulses: 0,
     guidance: null as BurnStatus | null,
+    own: null as readonly Burn[] | null,
   }
   const stats = { projections: 0, slices: 0, lastMs: 0, worstMs: 0, cancellations: 0 }
   let request: PredictionRequest | null = null
@@ -154,8 +158,17 @@ export function createPlanning(
     if (!active) return
     const result = active.stats()
     outcome = !reason && result.phase === 'complete' ? 'complete' : 'stopped'
-    if (spent || result.phase === 'complete') remaining(nav.nodes.slice(1))
-    notice = 'Burn ' + (reason || result.phase) + ' · ' + result.error.toFixed(3) + ' m/s remaining'
+    const delivered = spent || result.phase === 'complete'
+    if (display.own) {
+      // The computer reports its own burns. Its node leaves the map either
+      // way, and a burn of the pilot's only once it has started.
+      remaining(delivered ? display.own.slice(1) : display.own)
+      display.own = null
+    } else {
+      if (delivered) remaining(nav.nodes.slice(1))
+      notice =
+        'Burn ' + (reason || result.phase) + ' · ' + result.error.toFixed(3) + ' m/s remaining'
+    }
     ship.hold = 'manual'
     active = null
     display.guidance = null
@@ -168,19 +181,22 @@ export function createPlanning(
     finish(reason)
   }
 
-  function edit(nodes: readonly Burn[], now: number) {
+  function edit(list: readonly Burn[], now: number) {
+    const delivered = spent
+    // A burn that has started leaves the plan. What the pilot put behind it stays.
+    const nodes = pilotPlan(list, nav.nodes, delivered ? [] : display.own, now)
     const invalid = problem(nodes, now, ship.deltaV)
     if (invalid) return invalid
-    const delivered = spent
+    // Without it the editor changed that burn, which still holds the original
+    // impulse. Discard it before allowing the pilot to enter a replacement.
+    const stale = delivered && nodes.length > 0 && nodes.length === list.length
     cancel('aborted by edit')
-    // An editor opened during thrust still contains the original impulse.
-    // Discard it before allowing the pilot to enter a replacement.
-    if (!delivered || !nodes.length)
+    if (!stale)
       remaining(
         nodes.map(({ time, prograde, normal, radial }) => ({ time, prograde, normal, radial })),
       )
     project(now)
-    return delivered && nodes.length ? 'Partial burn removed · replan from here' : ''
+    return stale ? 'Partial burn removed · replan from here' : ''
   }
 
   function arm(now: number, level: number) {
@@ -218,6 +234,40 @@ export function createPlanning(
     } catch {
       return 'No valid burn direction'
     }
+  }
+
+  /** Fly one burn for the flight computer, from its own prediction in the
+   * current frame. No chart or pause. Later burns of the pilot stay behind it. */
+  function fly(
+    now: number,
+    node: Readonly<Burn>,
+    initial: Borrowed<State>,
+    level: number,
+    limit: number,
+  ) {
+    if (active) return 'Burn already armed'
+    try {
+      const next = createBurnGuidance(ship, node, initial, level, limit)
+      if (!(next.stats().ignition > now)) {
+        next.cancel()
+        return 'Too late to align for the burn'
+      }
+      active = next
+    } catch {
+      return 'No valid burn direction'
+    }
+    display.guidance = active.stats()
+    spent = false
+    display.own = nav.nodes
+    nav.nodes = [{ ...node }, ...display.own.slice(1)]
+    ship.hold = 'target'
+    nav.warp = 1
+    nav.rails = false
+    return ''
+  }
+
+  function clear() {
+    if (nav.nodes.length) remaining([])
   }
 
   function prepare(time: number, seconds: number, level: number) {
@@ -258,6 +308,8 @@ export function createPlanning(
     edit,
     validate: (now: number) => problem(nav.nodes, now, ship.deltaV),
     arm,
+    fly,
+    clear,
     prepare,
     accept,
     cancel,

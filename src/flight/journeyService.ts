@@ -73,7 +73,7 @@ export async function serviceFlight(
       isolated: false,
       pending: !!t.nav.trajectory || t.planning.display.state === 'computing',
       scanning: Boolean(game.stats().scanning),
-      guidance: !!t.planning.display.guidance,
+      guidance: !!t.planning.display.guidance || !!t.autopilot?.busy,
     }
   }
   const initial = boundary()

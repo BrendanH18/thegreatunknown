@@ -224,7 +224,8 @@ export function connectJourney(
         const written = await archive.write(expected, record, voyage.authority, signal)
         signal.throwIfAborted()
         slots = slots.map((s) => (s === expected ? written : s))
-        return 'Flight saved on this device · Rev ' + written.revision
+        const left = t.autopilot?.display.engaged ? ' · autopilot not saved' : ''
+        return 'Flight saved on this device · Rev ' + written.revision + left
       }
     }
     return ''
@@ -460,7 +461,9 @@ export function connectJourney(
       book &&
       (a.type === 'rename' || a.type === 'upgrade')
     ) {
-      if (a.type === 'upgrade' && t.planning.display.guidance)
+      if (a.type === 'upgrade' && t.autopilot?.busy)
+        notice = 'Disengage the autopilot before upgrading'
+      else if (a.type === 'upgrade' && t.planning.display.guidance)
         notice = 'Finish or abort the burn before upgrading'
       else {
         actions.dispatch(a)

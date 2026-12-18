@@ -107,6 +107,11 @@ export function assess(
   }
 }
 
+/** The flight computer only ever shows one burn of its own, the next. */
+export function burnName(index: number, automatic: boolean) {
+  return automatic && !index ? 'Autopilot burn' : 'Burn ' + (index + 1)
+}
+
 export function delay(seconds: number) {
   const t = Math.round(seconds)
   if (!Number.isFinite(t)) return '—'

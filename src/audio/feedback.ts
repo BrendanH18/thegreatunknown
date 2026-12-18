@@ -56,7 +56,7 @@ export function createFeedback(
       bank.update(mode)
       travel.mute(ctx.currentTime)
     },
-    update({ flight, settings, view, planner }: Session) {
+    update({ flight, settings, view, planner, autopilot }: Session) {
       const baseline = mode.muted
       mode.muted = false
       mode.cockpit = view === 'cockpit'
@@ -65,7 +65,7 @@ export function createFeedback(
       bank.update(mode)
       const { ship, controls, altitude } = flight
       const thrust = ship.fuel > 0 && controls.throttle > 0
-      const active = !!planner?.guidance
+      const active = !!planner?.guidance || !!autopilot?.engaged
       // Dispatch precedes presentation. Only a generic alert paired with
       // guidance ending can mean an abort. Never parse translated log text.
       if (pending) signal(!active && mode.cockpit ? 'abort' : 'invalid')

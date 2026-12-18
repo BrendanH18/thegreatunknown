@@ -16,7 +16,7 @@ export const horizon = `<svg aria-hidden="true" width="44" height="40" viewBox="
 
 export const glass = (journeys: boolean) => `
   <div class="guidance" role="group" aria-label="Burn guidance" hidden>
-    <b class="phase" role="status"></b>
+    <b class="phase" role="status"><span class="program"></span><span class="dot"> · </span><span class="step"></span></b>
     <div><small>Ignition</small><span class="ignition"></span></div>
     <div><small>Duration</small><span class="duration"></span></div>
     <div><small>Off axis</small><span class="pointing"></span></div>
@@ -35,7 +35,8 @@ export const glass = (journeys: boolean) => `
     </div>
     <nav aria-label="Flight tools">
       <button class="cycleView">${icon('M2 12Q12-3 22 12 12 27 2 12ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0')}<span></span></button>
-      <button class="maps" aria-haspopup="dialog" aria-label="Open map">${icon('M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M5 13C-6 24 7 19 17 12S21 4 16 6')}<span>Maps</span></button>
+      <button class="openAutopilot" aria-haspopup="dialog">${icon('M7 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0h4c8 0 0-12 8-12m-3-3 3 3-3 3')}<span>Autopilot</span></button>
+      <button class="maps" aria-haspopup="dialog" aria-label="Open map" title="Orbit, System and Galaxy charts · Autopilot">${icon('M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M5 13C-6 24 7 19 17 12S21 4 16 6')}<span>Maps</span></button>
       ${journeys ? `<button class="flights" aria-haspopup="dialog" title="New and saved flights, journal and upgrades">Flights${icon('m5 9 7 7 7-7', 16)}</button>` : ''}
       <button class="settings">${icon('M3 6h4m4 0h10M3 12h11m4 0h3M3 18h5m4 0h9M7 4h4v4H7zM14 10h4v4h-4zM8 16h4v4H8z')}</button>
       <button class="pause">${icon('M9 5v14M15 5v14')}${icon('M7 4v16l12-8Z')}</button>

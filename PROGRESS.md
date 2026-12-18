@@ -755,3 +755,42 @@ lab stays silent on first input. Check sound in ordinary flight.
 Native acceptance remains open. The timed software heap and terrain
 misses above still stand. Next, collect matching reports on the
 Mac, integrated graphics, iPhone and iPad.
+
+## December 17 · Autopilot candidate
+
+The owner asked for a complete autopilot. Press `Y`, or choose
+Autopilot in the HUD or the Maps menu. Pick one of eight programs,
+read the quote, and engage. Steer or press Disengage to take over.
+
+The lead wrote the contracts and shared helpers first. Seven builders
+then worked in parallel on separate files, each on its own Boat sandbox
+with a finite lease. Two agents proved the programs in headless real
+flight. One drove the real game in Chromium and WebKit. AP-R1 approved.
+
+Real flights through the game's own actions, clock, pilot, guidance and
+n-body stepper, from the opening orbit unless stated:
+
+| Journey | Wait, flight | Δv quoted → used | Ends in |
+| --- | --- | --- | --- |
+| Earth → Moon | 9.5 d, 5.1 d | 3,952 → 3,904 | 107 km orbit |
+| Moon → Earth, full tank | 5.7 d, 4.9 d | 3,940 → 3,897 | 384 km circle |
+| Earth → Mars | 230 d, 192 d | 6,118 → 6,094 | 210 × 1,854 km |
+| Earth → Venus | 117 d, 137 d | 6,118 → 6,094 | 386 × 7,341 km |
+| Ganymede → Callisto | 12.4 d, 5.4 d | 1,993 → 1,990 | 146 km |
+| Titan → Saturn | 11.5 d, 3.2 d | 6,118 → 6,092 | 3,496 × 153,221 km |
+| Altitude 400 → 2,000 km | minutes | 780 → 771 | circular |
+| Moon descent, hover, climb | about an hour | 3,809 quoted | 250 m ± 0.3 m |
+
+Checks at that point: typecheck, lint, format and build passed.
+Vitest 221 files, 2,093 passed, two skips (main 205 files, 1,729 passed,
+two skips). The full Chromium Playwright suite passed 120 of 120. The
+autopilot specs passed on Chromium and WebKit. Burns stay at 1× and take
+up to 90 s to align. Hover never lands. See the
+[handoff](tasks/ops/autopilot/HANDOFF.md).
+
+On December 18 a council of three models reviewed it in 13 rounds, with
+fixes after each. The last scores were 9.6, 9.5 and 9.2 out of 10. The fixes
+for round 13 were checked by the lead and not scored again. The candidate now
+has 220 test files with 2,118 passed and two skips, and 120 of 120 in the full
+Chromium suite. One
+supervised GPU profile on RunPod cost $0.033.

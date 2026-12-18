@@ -191,6 +191,8 @@ it('distinguishes held decisions, loss, guidance, alignment, plans and actual fa
     ).toBe('Monitor burn guidance')
   }
   expect(next({ ...f, ship: { ...ship, hold: 'pilot' } }).title).toBe('Monitor burn guidance')
+  const autopilot = { phase: 'steering' } as NonNullable<Session['autopilot']>
+  expect(campaignHint({ ...s, autopilot }, signals)?.title).toBe('Monitor burn guidance')
   for (const fault of [{ landed: true }, { integrity: 0 }, { heat: 1 }, { frameId: 'moon' }])
     expect(next({ ...f, ship: { ...ship, ...fault } }).title).toBe('Check ship status')
   expect(next({ ...f, density: 1 }).title).toBe('Check ship status')

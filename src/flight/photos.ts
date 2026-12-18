@@ -152,6 +152,8 @@ export function flightPhotos(
   function open() {
     if (panel || events.signal.aborted || document.hidden || actions.read().panel !== 'flight')
       return
+    if (ticks.autopilot?.busy)
+      return actions.note('Disengage the autopilot before taking a photograph', 'alert')
     if (ticks.planning.display.guidance)
       return actions.note('Abort the active burn before taking a photograph', 'alert')
     if (ticks.destroyed || ticks.contact) return actions.note('Flight ended', 'alert')

@@ -203,9 +203,11 @@ on cycleView and applies slower/faster through [1, 2, 5, 10, 100, 1000,
 10000, 100000], clamping at the ends. Bind view to cycleView. Absolute view
 and warp actions remain available to the HUD. Single letters denote codes
 KeyW etc. Use holdManual KeyH, execute Enter, collect KeyC and capture KeyB.
-Cut dispatches control throttle 0 and releases momentary thrust. A hold
-binding dispatches its named hold. The look action pans the chase or photo
-camera by inertial view offsets in radians, independent of ship attitude.
+Cut dispatches disengage, then control throttle 0, and releases momentary
+thrust, so it takes over from the autopilot. A steering key tapped between
+two reads still counts in the next one. A hold binding dispatches its named
+hold. The look action pans the chase or photo camera by inertial view
+offsets in radians, independent of ship attitude.
 
 JobPool.submit sends a Job and receives {id, result: Float64Array} or
 {id, error: string} from one handler per Worker. W1 exports
@@ -704,3 +706,161 @@ covers the whole trip and each original three-frame window. Keep
 any measured miss over 50 ms even on an interrupted route. Missing
 coverage without a known miss yields unknown. The browser and the
 strict evidence reader must recompute this same verdict.
+
+## Autopilot
+
+The contracts are in src/core/contracts/autopilot.ts. `AutopilotRequest`
+names one of eight programs: `transfer`, `circularize`, `altitude`,
+`plane`, `coast`, `plan`, `descend` and `ascend`. Altitudes are metres
+above the mean radius of the current primary. `createProgram(request,
+bodies)` in src/autopilot returns one `AutopilotProgram` per request. Its
+`quote()` and `next()` generators yield between small steps, hold no
+resources, can be abandoned at any yield and give the same answer however
+they are sliced. The computer aims at 2 ms a slice in flight and 8 ms in
+the dialog, which pauses the flight. It can overrun by a few, most on
+first use. The debug row shows `worstMs`. The instance may
+remember its own search, so an engage that matches the dialog's draft
+reuses that instance.
+
+A `Situation` is an owned copy: time, ship, engine level, the pilot's
+nodes, the computer's private ephemeris tree and the flight terrain.
+`next()` returns one leg from the state actually reached:
+
+- `coast` ends at `until`, or earlier on any change of primary. Below
+  1,000× other bodies pull on it. Once a minute the computer looks at a low
+  point that is less than 6 hours away. Once only a quarter of its height
+  above the highest ground is left, the coast ends early and the program
+  plans again.
+- `burn` carries a node and the predicted state at its time in the
+  ship's frame. A burn is handed over at least `lead` (60 s) before
+  ignition. Coasts towards it end `approach` (90 s) before, so the
+  program can refine the burn from the real state. A burn less than twice
+  that away is handed over at once. Local programs and the burn plan use
+  `brisk` notice instead, 40 s and 55 s.
+- `steer` supplies a `Steering` whose `plan()` returns the same
+  borrowed `BurnTrial` as burn guidance, every tick, at 1×.
+- `done` and `stop` end the program with a message. Whenever the computer
+  hands back on a path that comes down by itself, it adds that to the message
+  and uses the alert tone: "the path meets Moon", or after a steering leg the
+  height that the ship falls from.
+
+`createTicks(…, surface, system?)` gains a trailing `StarSystem`. With it,
+`t.autopilot` is the flight computer from src/flight/autopilot.ts.
+Without it, `t.autopilot` is null and fixtures behave as before. Each
+tick the computer finishes, requests and starts legs before
+`planning.prepare`. A steering trial is used only when no burn guidance
+is active. The computer's coast margin replaces the planner's while
+engaged, so a warped interval ends exactly at the event. It chooses the
+largest rate in `warpRates` that is at or below the pilot's cap and still
+leaves 0.5 s of real time at 10,000× and above, or 0.1 s below that. One
+encounter tick runs at 1× before it warps on. Burns go through
+`planning.fly(now, node, before, level, limit)`, the existing burn
+guidance and HUD. It needs no chart or pause. The pilot's later nodes
+stay behind the computer's own node. The chart names that node "Autopilot
+burn" and shows its numbers to one decimal. A `burn` action that returns it
+unchanged does not adopt it: the pilot's own next burn takes its place, if
+there is one. A changed one is the pilot's. `PlanningDisplay.own` holds the
+pilot's plan behind it, and `pilotPlan` in src/core/burns.ts is the one rule
+for what an edit leaves. The chart uses it too, so a draft is only charged
+for burns that would stay. `planning.clear()` drops a plan.
+
+Actions: `{type:'quote', request|null}` only while the `autopilot` panel
+is open, `{type:'engage', request, target?}` from that panel or flight,
+and `{type:'disengage'}`. `target` is selected only once the program
+engages, so browsing destinations leaves the target and a burn alone.
+Opening the dialog pauses the flight, which ends a scan as any pause does.
+`abortBurn` also disengages. Any steering axis, Cut, a hold change, a
+plan edit or arming, contact, destruction or disposal disengages at once.
+The pilot's input on that tick still applies.
+Target changes, other panels, pause, scans and view changes do not.
+`[` and `]` set a warp cap while engaged. `Session.autopilot` is the
+reused `AutopilotDisplay`. The debug overlay has an `autopilot` row with
+programs, legs, burns, slices, lastMs, worstMs and disengagements.
+
+Autopilot state is not saved, and the notice of a save made while it coasts
+says so. While a burn or steering leg is active,
+saves, jumps, upgrades, photos, the Observatory and the atlas ask the
+pilot to disengage first. Coasting allows what coasting allowed before.
+Any tick flown by the computer makes the flight ineligible for Earth
+Return. The binding `autopilot` is `KeyY`, giving 33 bindings. Older
+stored layouts gain it, and a stored layout that already uses Y keeps
+it and moves the autopilot to the freed key.
+
+Shared limits live in src/autopilot/orbits.ts. `floorRadius` clears the
+atmosphere by 20 km, 1.25 times the relief bound, and 20 km in any case,
+or 3 stellar radii. `ceilingRadius` is half the sphere of influence.
+`strays` tells whether an orbit goes too far out to stay in: past that, or
+near enough to a large moon to be carried off. The dialog and the transfer
+share it, so a ship falling home from the Moon can still be captured.
+Ring particles have no mass, so orbits may cross rings. `parkingRadius` is
+the usual low circular orbit, or null where none fits. `descentRadius` is the
+highest apoapsis to descend from. It only applies before the descent begins. Transfers and the climb to orbit keep a
+25 m/s reserve for guidance errors, listed as its own leg. Margins come
+after the burns with a null `QuoteLeg.time`, shown as "if needed". Quotes say "uses
+all fuel" when a capture spends the rest, and give the far side as a range
+when corrections that go unused would bring it down. A climb left with too
+little for its goal raises periapsis as far as it can, and stops if that does
+not clear the ground. `RoutePlan.excess` is signed,
+negative on a path already bound to the target, and counted as `arriving` does. Inside the target's sphere
+the quote flies the program's own legs on paper instead of estimating. So it
+does for a planet from a path that is leaving one of its moons. That paper
+flight starts where the moon lets go (`release`), 1.25 spheres out, with both
+pulls counted up to there. A ship that has just left the moon's sphere is still
+on its way out, so its approach is aimed while it climbs. A path that does not
+come down to the usual orbit there is refused, with the program that helps. So
+is one that only gets there with a push, unless the tank covers 140 m/s more
+than that push costs on paper. So is an escape so slow that the body's own pull
+brings the ship back before it is two spheres away. Every other flight that
+starts beside a moon just left is planned from `release` too. If the target is
+that moon and it takes the ship back, the quote and the flight are the fall
+back, approach and capture.
+The speed of an arrival counts the target's pull from 1.25 spheres out
+(`arriving`), as the flight feels it. Quotes set aside 50 m/s for
+corrections, and 140 between moons, for a ship leaving a moon or one that
+drifts in. With less than that to spare a quote says "uses all fuel". Inside the target's sphere the approach is
+corrected to end up as quoted while the tank still holds the whole capture.
+Otherwise only when the push costs less than the same change of a circle would
+later, or when the pass is too low or above every orbit that holds.
+
+A coast to a capture that is longer than two hours is looked at again
+halfway, and the approach corrected, because other bodies pull on it below
+1,000×.
+
+`hazardRadius` is the top of the air or the highest ground. No program
+waits on an orbit that dips below it, and `towards` in legs.ts hands over no
+burn whose own arc does. A departure keeps a quarter of the way from there to
+the floor in hand. A chosen departure is kept as long as its orbit holds and
+stays above `hazardRadius`.
+Past the top of a path that comes down, `circularize` at apoapsis and
+`altitude` burn as soon as the ship can turn. On a path that leaves the body,
+`escaping` names Fly to that body, which works on the way in and out.
+
+A pass within `nearby` (1.25 spheres of influence) bends a path in ways that
+a conic does not show. A departure does not count when the target passes that
+near before the arrival, or any body does during the wait. If none is left, the quote
+says which body is in the way. A ship already on a path to its target, or
+past it within reach of a push, is taken up without a departure. `passage`
+returns the first pass that near, so the push aims at that one. It never
+takes the way out from a body for an arrival. The quote sets aside the push
+and the usual allowance for corrections, more when the ship drifts in slower
+than the planet's escape speed. Then it also says "in up to".
+
+After a burn or a long coast has changed the way in, a descent flies the
+rest on paper again from the real state, once, 15 s before it turns to brake.
+If the fuel no longer covers half a minute of hover and the climb back, it
+returns to orbit and stops there. A hover left alone lasts until only the climb
+back is covered. Its quote counts one minute, shows that as the Δv of each
+minute, and gives the time until the climb. A climb that coasts to its last
+burn makes it on time, even when the tide has moved the top of the orbit, and does not refine an orbit
+again that the tide has spoiled once.
+
+Fly the burn plan keeps the same 25 m/s for steering and counts it in the
+total. It follows each arc as a conic about the current primary up to the
+lowest moon's sphere, or the edge of its own, with every burn flown at its
+real length between them. A path that drops below `hazardRadius` before
+then refuses every later burn, and so does a burn that dips below it. After the last burn the summary warns
+instead. The program checks again from the real state before each leg, around
+each new primary and on falling back within reach. Past that height the check ends and the summary
+says from which burn on. Its arrival is the end of the last burn. A pilot
+burn cut short by a change of primary stops the plan with the Δv left, and
+later burns stay on the map.

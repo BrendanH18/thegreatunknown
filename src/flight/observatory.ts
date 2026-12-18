@@ -32,6 +32,8 @@ export function flightObservatory(
 
   function open() {
     if (disposed || panel || document.hidden || actions.read().panel !== 'flight') return
+    if (ticks.autopilot?.busy)
+      return actions.note('Disengage the autopilot before opening the Observatory', 'alert')
     if (ticks.planning.display.guidance)
       return actions.note('Abort the active burn before opening the Observatory', 'alert')
     if (ticks.destroyed || ticks.contact) return actions.note('Flight ended', 'alert')

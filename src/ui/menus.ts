@@ -15,7 +15,7 @@ export function menus(
   observatory?: () => void,
 ) {
   const targets = new Map<string, string>()
-  const shortcuts = { orbit: '', system: '', galaxy: '' }
+  const shortcuts = { orbit: '', system: '', galaxy: '', autopilot: '' }
   const dialog = document.createElement('dialog')
   dialog.className = 'picker'
   dialog.innerHTML =
@@ -99,7 +99,7 @@ export function menus(
         entry.setAttribute('aria-controls', 'return-transfer')
       }
     } else if (kind === 'charts') {
-      for (const panel of ['orbit', 'system', 'galaxy'] as const) {
+      for (const panel of ['orbit', 'system', 'galaxy', 'autopilot'] as const) {
         const name = panel[0]!.toUpperCase() + panel.slice(1)
         const button = add(name, () => dispatch({ type: 'panel', panel }))
         const cap = document.createElement('kbd')

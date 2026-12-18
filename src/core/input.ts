@@ -22,6 +22,7 @@ const commands: Partial<Record<Binding, Action>> = {
   execute: { type: 'execute' },
   collect: { type: 'collect' },
   capture: { type: 'capture' },
+  autopilot: { type: 'panel', panel: 'autopilot' },
 }
 
 const padCommands: [number, Binding][] = [
@@ -47,6 +48,8 @@ export function createInput(
 ): Input {
   let keys = keyMap(resolveBindings(settings.bindings))
   const held = new Set<Binding>()
+  /** Pressed since the last read, so that a tap between two ticks still counts. */
+  const fresh = new Set<Binding>()
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   const capture = { ...options, capture: true }
@@ -71,6 +74,7 @@ export function createInput(
 
   function reset() {
     held.clear()
+    fresh.clear()
     endDrag()
     pads.reset()
     stats.keys = 0
@@ -120,7 +124,7 @@ export function createInput(
   function active(event?: Event) {
     // Drain same-task changes before input can escape. An idle read with no
     // armed pad can only observe neutral, so skip allocating a record list.
-    if (event || held.size || pads.stats.armed || modal) {
+    if (event || held.size || fresh.size || pads.stats.armed || modal) {
       const pending = observer.takeRecords()
       if (pending.length) mutations(pending)
     }
@@ -144,7 +148,10 @@ export function createInput(
     if (!action) return
     if (binding === 'cut') {
       held.delete('thrust')
+      fresh.delete('thrust')
       cut = true
+      // Throttle 0 alone looks like a released key. Cut is a takeover.
+      dispatch({ type: 'disengage' })
     }
     if (action.type === 'panel' || action.type === 'pause') reset()
     dispatch({ ...action })
@@ -172,6 +179,7 @@ export function createInput(
     event.preventDefault()
     if (event.repeat || held.has(binding)) return
     held.add(binding)
+    fresh.add(binding)
     command(binding)
   }
 
@@ -282,8 +290,12 @@ export function createInput(
     out.surge = clamp(out.surge + button(pad, 12) - button(pad, 13))
   }
 
+  function on(binding: Binding) {
+    return Number(held.has(binding) || fresh.has(binding))
+  }
+
   function pair(positive: Binding, negative: Binding) {
-    return Number(held.has(positive)) - Number(held.has(negative))
+    return on(positive) - on(negative)
   }
 
   function keyboard(out: Controls) {
@@ -293,7 +305,7 @@ export function createInput(
     out.strafe = pair('strafeRight', 'strafeLeft')
     out.lift = pair('liftUp', 'liftDown')
     out.surge = pair('forward', 'backward')
-    out.throttle = Number(held.has('thrust'))
+    out.throttle = on('thrust')
   }
 
   return {
@@ -301,6 +313,7 @@ export function createInput(
       const enabled = active()
       keyboard(out)
       if (enabled) poll(out)
+      fresh.clear()
     },
     rebind(bindings) {
       reset()

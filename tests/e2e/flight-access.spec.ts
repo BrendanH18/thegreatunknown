@@ -36,8 +36,8 @@ test('two arguments and explicit false keep journeys absent and preserve remappe
     await expect(page.locator('.flights')).toHaveCount(0)
     await capture(page, query)
     await button(page, 'Open map').press('Enter')
-    await expect(page.locator('.choices kbd')).toHaveText(['N', 'M', 'G'])
-    await expect(page.locator('.choices button')).toHaveCount(3)
+    await expect(page.locator('.choices kbd')).toHaveText(['N', 'M', 'G', 'Y'])
+    await expect(page.locator('.choices button')).toHaveCount(4)
     await page.keyboard.press('s')
     await expect(page.locator('.choices button').nth(1)).toBeFocused()
     await page.keyboard.press('Escape')
@@ -106,8 +106,13 @@ test('Flights has visible focus, a separate choice order and no new key bindings
   await page.keyboard.press('Escape')
   await returned(page)
   await button(page, 'Open map').press('Enter')
-  await expect(page.locator('.choices kbd')).toHaveText(['N', 'M', 'G'])
+  await expect(page.locator('.choices kbd')).toHaveText(['N', 'M', 'G', 'Y'])
   await page.keyboard.press('End')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  await button(page, 'Open map').press('Enter')
+  await page.keyboard.press('a')
+  await expect(page.locator('.choices button:focus')).toHaveText('AutopilotY')
   await page.keyboard.press('Enter')
   expect(await actions(page)).toEqual([
     { type: 'cycleView' },
@@ -117,6 +122,7 @@ test('Flights has visible focus, a separate choice order and no new key bindings
     { type: 'upgrade', item: 'engine' },
     panel('flight'),
     panel('galaxy'),
+    panel('autopilot'),
   ])
 })
 

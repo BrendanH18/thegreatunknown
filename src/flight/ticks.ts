@@ -7,8 +7,10 @@ import type {
   Propulsion,
   ShieldState,
   Ship,
+  StarSystem,
   StepResult,
 } from '../core/contracts'
+import { createAutopilot } from './autopilot'
 import { createEntry } from './entry'
 import { createPlanning } from './planning'
 import { createPresentation } from './presentation'
@@ -44,6 +46,8 @@ export function createTicks(
   begin?: Forecast['beginPrediction'],
   thermal?: ShieldState,
   surface?: Terrain,
+  /** Only ordinary flight passes this. Without it there is no autopilot. */
+  system?: StarSystem,
 ) {
   if (
     dynamics === preview ||
@@ -75,6 +79,17 @@ export function createTicks(
   const step = result()
   const part = result()
   const stats = { ticks: 0, accepted: 0, reason: 'normal', warpDrops: 0 }
+  const autopilot = system
+    ? createAutopilot({
+        ship,
+        nav,
+        planning,
+        system,
+        terrain: surface ?? null,
+        rates: warpRates,
+        refusal,
+      })
+    : null
   pilot.refresh(ship, engine)
   dynamics.sample(time)
   const snapshots = createPresentation(
@@ -98,14 +113,27 @@ export function createTicks(
     nav.paused = value || contact || destroyed
     synchronize()
   }
+  /** Why a computer may not take the ship now. */
+  function refusal() {
+    if (destroyed) return 'Hull destroyed · flight ended'
+    if (contact || ship.landed) return 'Free flight has ended'
+    if (ship.hold === 'pilot') return 'Another pilot has control'
+    if (inGas()) return 'Leave the atmosphere first'
+    return requiresRealTime() ? 'Let the hull cool first' : ''
+  }
   function select(id: string | null) {
     if (id !== null) sim.source(id)
-    if (nav.target !== id) planning.cancel('cancelled by target change')
+    // The autopilot flies its own directions, whatever the pilot looks at.
+    if (!autopilot?.engaged) {
+      if (nav.target !== id) planning.cancel('cancelled by target change')
+      if (id === null && ship.hold === 'target') ship.hold = 'manual'
+    }
+    autopilot?.retarget(id)
     nav.target = id
-    if (id === null && ship.hold === 'target') ship.hold = 'manual'
   }
   function hold(value: Hold) {
     if (value === 'pilot' || (value === 'target' && nav.target === null)) return false
+    autopilot?.disengage()
     planning.cancel('cancelled by manual hold')
     ship.hold = value
     if (pointing()) nav.warp = 1
@@ -175,8 +203,12 @@ export function createTicks(
     let powered: boolean
     let braking: boolean
     let realTime: boolean
+    const computer = autopilot?.engaged ? autopilot : null
+    // Pass an encounter at 1× before the computer warps on, as a pilot would.
+    computer?.update(time, level, requiresRealTime() || step.reason === 'approach')
     try {
-      const trial = planning.prepare(time, seconds, level)
+      const trial =
+        planning.prepare(time, seconds, level) ?? computer?.prepare(time, seconds, level) ?? null
       if (trial) Object.assign(nav.controls, trial.controls)
       const profile = pilot.plan(
         ship,
@@ -187,7 +219,7 @@ export function createTicks(
       )
       // W6 reuses this profile. Its active flag is cleared at commit.
       powered = profile.active
-      const margin = planning.coastLeft(time)
+      const margin = computer?.engaged ? computer.coastLeft(time) : planning.coastLeft(time)
       // A selected rate must be safe before the first solver request.
       realTime = requiresRealTime()
       const rate = powered || trial || margin <= 0 || pointing() || realTime ? 1 : nav.warp
@@ -218,6 +250,7 @@ export function createTicks(
     } catch (error) {
       entry.cancel()
       planning.cancel('cancelled after invalid step')
+      computer?.fault('invalid step')
       dynamics.sample(time)
       throw error
     }
@@ -234,7 +267,8 @@ export function createTicks(
       ship,
       nav.controls,
       stats.ticks,
-      level === 0 &&
+      !computer &&
+        level === 0 &&
         shieldLevel === 0 &&
         nav.warp === 1 &&
         step.seconds === 1 / 60 &&
@@ -246,7 +280,7 @@ export function createTicks(
     stats.ticks++
     stats.accepted = step.seconds
     stats.reason = step.reason
-    if (braking && step.reason === 'normal') stats.reason = 'approaching burn'
+    if (braking && step.reason === 'normal' && !computer) stats.reason = 'approaching burn'
     destroyed = ship.integrity <= 0
     if (destroyed) stats.reason = 'hull destroyed'
     if (
@@ -265,8 +299,10 @@ export function createTicks(
     contact = step.reason === 'surface'
     if (destroyed) planning.cancel('hull destroyed')
     planning.advance(time, changedFrame, contact)
-    if (contact || destroyed) pause(true)
-    else snapshots.push(ship, time, !powered)
+    if (contact || destroyed) {
+      computer?.disengage('')
+      pause(true)
+    } else snapshots.push(ship, time, !powered)
   }
   function present(alpha: number) {
     const pose = snapshots.sample(alpha)
@@ -276,6 +312,7 @@ export function createTicks(
     ship,
     nav,
     planning,
+    autopilot,
     entry,
     inGas,
     tick,
@@ -296,6 +333,7 @@ export function createTicks(
     },
     dispose() {
       nav.paused = true
+      autopilot?.dispose()
       planning.close()
       planning.cancel()
       pilot.dispose()
