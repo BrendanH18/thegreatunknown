@@ -1,0 +1,91 @@
+test,host,setting,source,start_utc,end_utc,revision,browser,decision
+holds,bx_m75gj968,gpu-high,last1,16:11:33,16:11:49,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gpu-high,orig1,16:11:49,16:12:06,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gpu-low,last1,16:12:06,16:12:22,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gpu-low,orig1,16:12:22,16:12:39,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gl-high,last1,16:12:39,16:12:54,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gl-high,orig1,16:12:54,16:13:15,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gl-low,last1,16:13:15,16:13:31,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gl-low,orig1,16:13:31,16:13:50,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,webkit-low,last1,16:13:50,16:14:09,c9b0e49254a99924245ca04e599e3af657da6a94,27.2,pre-cap comparison
+holds,bx_m75gj968,webkit-low,orig1,16:14:09,16:14:26,1d4c80302094dbb777f11f4a331d0afe69cdf2db,27.2,pre-cap comparison
+holds,bx_m75gj968,gpu-high,now1,16:15:27,16:15:41,15aaad0677d4809d8fa89409688a70217829e0a1,160.0.8195.19,pre-cap runtime
+holds,bx_m75gj968,gpu-high,now2,16:15:41,16:15:56,15aaad0677d4809d8fa89409688a70217829e0a1,160.0.8195.19,pre-cap runtime
+holds,bx_m75gj968,gpu-high,last2,16:15:56,16:16:12,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gpu-high,orig2,16:16:12,16:16:28,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gpu-high,orig3,16:16:28,16:16:44,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gpu-high,now3,16:16:44,16:16:58,15aaad0677d4809d8fa89409688a70217829e0a1,160.0.8195.19,pre-cap runtime
+holds,bx_m75gj968,gpu-high,last3,16:16:58,16:17:15,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gpu-low,now1,16:17:15,16:17:29,15aaad0677d4809d8fa89409688a70217829e0a1,160.0.8195.19,pre-cap runtime
+holds,bx_m75gj968,gpu-low,now2,16:17:29,16:17:43,15aaad0677d4809d8fa89409688a70217829e0a1,160.0.8195.19,pre-cap runtime
+holds,bx_m75gj968,gpu-low,last2,16:17:43,16:17:59,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gpu-low,orig2,16:17:59,16:18:16,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gpu-low,orig3,16:18:16,16:18:33,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gpu-low,now3,16:18:33,16:18:47,15aaad0677d4809d8fa89409688a70217829e0a1,160.0.8195.19,pre-cap runtime
+holds,bx_m75gj968,gpu-low,last3,16:18:47,16:19:03,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gl-high,now1,16:19:03,16:19:18,15aaad0677d4809d8fa89409688a70217829e0a1,160.0.8195.19,pre-cap runtime
+holds,bx_m75gj968,gl-high,now2,16:19:18,16:19:33,15aaad0677d4809d8fa89409688a70217829e0a1,160.0.8195.19,pre-cap runtime
+holds,bx_m75gj968,gl-high,last2,16:19:33,16:19:48,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gl-high,orig2,16:19:48,16:20:10,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gl-high,orig3,16:20:10,16:20:31,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gl-high,now3,16:20:31,16:20:45,15aaad0677d4809d8fa89409688a70217829e0a1,160.0.8195.19,pre-cap runtime
+holds,bx_m75gj968,gl-high,last3,16:20:45,16:21:00,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gl-low,now1,16:21:00,16:21:15,15aaad0677d4809d8fa89409688a70217829e0a1,160.0.8195.19,pre-cap runtime
+holds,bx_m75gj968,gl-low,now2,16:21:15,16:21:29,15aaad0677d4809d8fa89409688a70217829e0a1,160.0.8195.19,pre-cap runtime
+holds,bx_m75gj968,gl-low,last2,16:21:29,16:21:45,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gl-low,orig2,16:21:45,16:22:04,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gl-low,orig3,16:22:04,16:22:23,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,gl-low,now3,16:22:23,16:22:38,15aaad0677d4809d8fa89409688a70217829e0a1,160.0.8195.19,pre-cap runtime
+holds,bx_m75gj968,gl-low,last3,16:22:38,16:22:54,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,pre-cap comparison
+holds,bx_m75gj968,webkit-low,now1,16:22:54,16:23:09,15aaad0677d4809d8fa89409688a70217829e0a1,27.2,pre-cap runtime
+holds,bx_m75gj968,webkit-low,now2,16:23:09,16:23:23,15aaad0677d4809d8fa89409688a70217829e0a1,27.2,pre-cap runtime
+holds,bx_m75gj968,webkit-low,last2,16:23:23,16:23:39,c9b0e49254a99924245ca04e599e3af657da6a94,27.2,pre-cap comparison
+holds,bx_m75gj968,webkit-low,orig2,16:23:39,16:23:55,1d4c80302094dbb777f11f4a331d0afe69cdf2db,27.2,pre-cap comparison
+holds,bx_m75gj968,webkit-low,orig3,16:23:55,16:24:11,1d4c80302094dbb777f11f4a331d0afe69cdf2db,27.2,pre-cap comparison
+holds,bx_m75gj968,webkit-low,now3,16:24:11,16:24:26,15aaad0677d4809d8fa89409688a70217829e0a1,27.2,pre-cap runtime
+holds,bx_m75gj968,webkit-low,last3,16:24:26,16:24:42,c9b0e49254a99924245ca04e599e3af657da6a94,27.2,pre-cap comparison
+holds,bx_m75gj968,gpu-high,orig4,16:24:50,16:25:06,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+holds,bx_m75gj968,gpu-high,last4,16:25:06,16:25:22,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+holds,bx_m75gj968,gpu-high,now4,16:25:22,16:25:37,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+holds,bx_m75gj968,gpu-low,orig4,16:25:37,16:25:53,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+holds,bx_m75gj968,gpu-low,last4,16:25:53,16:26:10,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+holds,bx_m75gj968,gpu-low,now4,16:26:10,16:26:24,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+holds,bx_m75gj968,gl-high,orig4,16:26:24,16:26:47,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+holds,bx_m75gj968,gl-high,last4,16:26:47,16:27:02,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+holds,bx_m75gj968,gl-high,now4,16:27:02,16:27:16,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+holds,bx_m75gj968,gl-low,orig4,16:27:16,16:27:36,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+holds,bx_m75gj968,gl-low,last4,16:27:36,16:27:52,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+holds,bx_m75gj968,gl-low,now4,16:27:52,16:28:07,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+holds,bx_m75gj968,webkit-low,orig4,16:28:07,16:28:23,1d4c80302094dbb777f11f4a331d0afe69cdf2db,27.2,included
+holds,bx_m75gj968,webkit-low,last4,16:28:23,16:28:39,c9b0e49254a99924245ca04e599e3af657da6a94,27.2,included
+holds,bx_m75gj968,webkit-low,now4,16:28:39,16:28:54,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,27.2,included
+holds,bx_m75gj968,gpu-high,last5,16:28:54,16:29:10,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+holds,bx_m75gj968,gpu-high,now5,16:29:10,16:29:25,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+holds,bx_m75gj968,gpu-high,orig5,16:29:25,16:29:42,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+holds,bx_m75gj968,gpu-low,last5,16:29:42,16:29:58,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+holds,bx_m75gj968,gpu-low,now5,16:29:58,16:30:12,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+holds,bx_m75gj968,gpu-low,orig5,16:30:12,16:30:29,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+holds,bx_m75gj968,gl-high,last5,16:30:29,16:30:44,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+holds,bx_m75gj968,gl-high,now5,16:30:44,16:30:59,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+holds,bx_m75gj968,gl-high,orig5,16:30:59,16:31:23,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+holds,bx_m75gj968,gl-low,last5,16:31:23,16:31:38,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+holds,bx_m75gj968,gl-low,now5,16:31:38,16:31:53,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+holds,bx_m75gj968,gl-low,orig5,16:31:53,16:32:12,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+holds,bx_m75gj968,webkit-low,last5,16:32:12,16:32:29,c9b0e49254a99924245ca04e599e3af657da6a94,27.2,included
+holds,bx_m75gj968,webkit-low,now5,16:32:29,16:32:44,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,27.2,included
+holds,bx_m75gj968,webkit-low,orig5,16:32:44,16:33:00,1d4c80302094dbb777f11f4a331d0afe69cdf2db,27.2,included
+holds,bx_m75gj968,gpu-high,now6,16:33:00,16:33:15,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+holds,bx_m75gj968,gpu-high,orig6,16:33:15,16:33:32,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+holds,bx_m75gj968,gpu-high,last6,16:33:32,16:33:48,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+holds,bx_m75gj968,gpu-low,now6,16:33:48,16:34:02,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+holds,bx_m75gj968,gpu-low,orig6,16:34:02,16:34:20,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+holds,bx_m75gj968,gpu-low,last6,16:34:20,16:34:36,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+holds,bx_m75gj968,gl-high,now6,16:34:36,16:34:51,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+holds,bx_m75gj968,gl-high,orig6,16:34:51,16:35:13,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+holds,bx_m75gj968,gl-high,last6,16:35:13,16:35:28,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+holds,bx_m75gj968,gl-low,now6,16:35:28,16:35:43,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+holds,bx_m75gj968,gl-low,orig6,16:35:43,16:36:02,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+holds,bx_m75gj968,gl-low,last6,16:36:02,16:36:18,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+holds,bx_m75gj968,webkit-low,now6,16:36:18,16:36:33,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,27.2,included
+holds,bx_m75gj968,webkit-low,orig6,16:36:33,16:36:49,1d4c80302094dbb777f11f4a331d0afe69cdf2db,27.2,included
+holds,bx_m75gj968,webkit-low,last6,16:36:49,16:37:05,c9b0e49254a99924245ca04e599e3af657da6a94,27.2,included
