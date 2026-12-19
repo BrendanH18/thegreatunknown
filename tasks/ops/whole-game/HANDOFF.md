@@ -250,8 +250,12 @@ seconds dropped. All pre-limit integration runs remain separate.
 The stamped desktop and phone comparison used `c9b0e492` and `2af85fdd`.
 Ten sets of HUD readings, ten masks, eight full flight screenshots and all
 twelve Observatory screenshots matched exactly. Two High coast pixels
-and one Low coast pixel differed by one 8-bit level. The visuals and
-probe sources are under `artifacts/whole/stamped` in the lead checkout.
+and one Low coast pixel differed by one 8-bit level. The
+[desktop burn](../../../docs/evidence/flight-performance/desktop-burn.png)
+and [emulated phone cockpit](../../../docs/evidence/flight-performance/phone-cockpit.png)
+show the updated build. Both matched the earlier capture byte for byte.
+The full set and probe sources are under `artifacts/whole/stamped` in the
+lead checkout.
 
 ### Memory check failed
 
