@@ -78,7 +78,7 @@ export function arrive(earth: Body, device: boolean) {
 }
 
 /** Stable output is borrowed for one draw. Positive yaw turns left about local +Y. */
-export function createCamera(tree: Ephemeris, initial: Borrowed<Ship>) {
+export function createCamera(tree: Ephemeris, initial: Borrowed<Ship>, openingBody?: Body) {
   const reference = new Quaternion().copy(initial.attitude)
   const attitude = new Quaternion()
   const shift = new Vector3()
@@ -90,6 +90,16 @@ export function createCamera(tree: Ephemeris, initial: Borrowed<Ship>) {
   const zero = new Vector3()
   const offset = translation()
   const basis = new Matrix4()
+  // A new Sandbox orbit can look back at its primary while the pilot
+  // faces along the orbit. Fix the reference in inertial space just like
+  // the ordinary chase view. Never follow a moving target or steer.
+  const opening =
+    openingBody &&
+    new Quaternion()
+      .setFromRotationMatrix(
+        basis.lookAt(position.copy(initial.position), zero, up.copy(openingBody.pole)),
+      )
+      .multiply(turn(z, openingBody.rings ? 13 : -9))
   let revision = -1
   let centered = false
   const pose: CameraPose = { frame: tree.frame(initial.frameId), position, attitude, fov: 51 }
@@ -116,7 +126,16 @@ export function createCamera(tree: Ephemeris, initial: Borrowed<Ship>) {
     // Blend over tablet widths so rotating a tablet doesn't snap the rig.
     const blend = Math.min(1, Math.max(0, (1.1 - aspect) / 0.57))
     if (exterior) {
-      attitude.multiply(delta.slerpQuaternions(horizon, narrow, blend))
+      if (opening) {
+        // Allow the whole disc to sit to one side of the ship on desktop.
+        // Narrow views need all the horizontal room for the subject.
+        const size = Math.tan(pose.fov * rad * 0.5)
+        const side = size * Math.min(0.46, Math.max(0, aspect - 1.03) * 0.88)
+        attitude
+          .copy(opening)
+          .multiply(delta.setFromAxisAngle(y, Math.atan(side)))
+          .multiply(delta.setFromAxisAngle(x, -Math.atan(size * (0.12 + 0.04 * blend))))
+      } else attitude.multiply(delta.slerpQuaternions(horizon, narrow, blend))
       const zoom = Math.tan(25.5 * rad) / Math.tan((pose.fov * rad) / 2)
       // Keep the tips and exhaust clear of the panels. In portrait the
       // longer arm still needs to reveal the hull and working nozzles.

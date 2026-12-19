@@ -33,6 +33,8 @@ export interface LoopCallbacks {
 }
 
 export type Mode = 'sol' | 'unknown' | 'sandbox'
+/** Optional starting orbits for a new Sandbox flight. Omit for the original Earth dawn. */
+export type SandboxOrbit = 'moon' | 'mars' | 'jupiter' | 'saturn'
 export type Hold = 'manual' | 'damp' | 'prograde' | 'retrograde' | 'target' | 'pilot'
 export type View = 'chase' | 'cockpit' | 'photo'
 export type Panel =
@@ -174,7 +176,7 @@ export type Action =
   | { type: 'disengage' }
   | { type: 'settings'; patch: Partial<Settings> }
   | { type: 'control'; axis: keyof Controls; value: number }
-  | { type: 'new'; mode: Mode; seed: number }
+  | { type: 'new'; mode: Mode; seed: number; orbit?: SandboxOrbit }
   | { type: 'resumeVoyage' | 'backupVoyage'; mode: Mode }
   | { type: 'prepareRecovery'; mode: Mode }
   | { type: 'recoverVoyage'; mode: Mode; fingerprint: string }

@@ -173,7 +173,15 @@ export function connectJourney(
     }
     recovery.retire()
     if (a.type === 'new')
-      await passage.exchange({ kind: 'new', mode: a.mode, seed: a.seed }, signal)
+      await passage.exchange(
+        {
+          kind: 'new',
+          mode: a.mode,
+          seed: a.seed,
+          ...(a.orbit !== undefined && { orbit: a.orbit }),
+        },
+        signal,
+      )
     else if (a.type === 'jump') {
       const id = a.star.id
       if (!atlas.confirmed(id) || log.problem()) throw new Error('Stale selection')

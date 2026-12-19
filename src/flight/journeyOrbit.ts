@@ -1,6 +1,13 @@
 import { Quaternion, Vector3 } from 'three/webgpu'
 import { bodyRotation, relativeState } from '../core'
-import type { Destination, FlightRecord, Ship, StarSystem } from '../core/contracts'
+import type {
+  Destination,
+  FlightRecord,
+  Mode,
+  SandboxOrbit,
+  Ship,
+  StarSystem,
+} from '../core/contracts'
 import { createEphemeris } from '../physics'
 import { flightGround, flightReliefBound } from '../planet/flightGround'
 import { arrivalTime, circularStart } from './arrival'
@@ -97,6 +104,41 @@ export function insertion(system: StarSystem, destination: Destination, time = a
   )
   if (!(radius >= 3 * star.radius)) throw new RangeError('No safe parking orbit')
   const ship = circularStart(star, time, radius - star.radius, 0, 0, 90)
+  checkOrbit(system, ship, time)
+  return ship
+}
+
+// Radius in body radii, planetocentric latitude and longitude relative
+// to local noon in degrees. Park outside the rings and away from the
+// moons' orbital bands. These are starting states, never jump arrivals.
+const overlooks = {
+  moon: { radii: 3.52, latitude: 8, longitude: 63, heading: 38 },
+  mars: { radii: 3.57, latitude: 12, longitude: 47, heading: 56 },
+  jupiter: { radii: 3.52, latitude: -9, longitude: 42, heading: 42 },
+  saturn: { radii: 5.98, latitude: 26, longitude: 46, heading: 35 },
+} satisfies Record<
+  SandboxOrbit,
+  { radii: number; latitude: number; longitude: number; heading: number }
+>
+
+export function sandboxStart(system: StarSystem, mode: Mode, id: SandboxOrbit, time: number) {
+  if (mode !== 'sandbox' || system.star.id !== 'sun' || !Object.hasOwn(overlooks, id))
+    throw new RangeError('Invalid Sandbox orbit')
+  const body = system.bodies.find((body) => body.id === id)
+  if (!body) throw new RangeError('Starting body unavailable')
+  const tree = createEphemeris(system)
+  tree.sample(time)
+  const light = translation()
+  relativeState(tree.frame('sun'), tree.frame(id), light)
+  const rotation = new Quaternion()
+  bodyRotation(body, time, rotation)
+  const sun = new Vector3().copy(light.position).applyQuaternion(rotation.invert())
+  const noon = (Math.atan2(sun.y, sun.x) * 180) / Math.PI
+  const { radii, latitude, longitude, heading } = overlooks[id]
+  const lon = ((noon + longitude + 540) % 360) - 180
+  // View Saturn from the illuminated side of the rings.
+  const lat = body.rings && sun.z < 0 ? -Math.abs(latitude) : latitude
+  const ship = circularStart(body, time, body.radius * (radii - 1), lat, lon, heading)
   checkOrbit(system, ship, time)
   return ship
 }

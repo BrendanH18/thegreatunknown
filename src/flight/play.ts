@@ -100,7 +100,11 @@ export function createPlay({
       t.planning.close()
     }
   }
-  const camera = createCamera(sim.presentation, ship)
+  const camera = createCamera(
+    sim.presentation,
+    ship,
+    passage?.framePrimary ? t.current().primary.body : undefined,
+  )
   const audio = passage?.audio ?? createAudio(random.fork('sound'))
   const events = new AbortController()
   const options = { signal: events.signal }

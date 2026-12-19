@@ -1,4 +1,12 @@
-import type { Action, Dispatch, FlightMenu, MenuSample, Mode, SlotHeader } from '../core/contracts'
+import type {
+  Action,
+  Dispatch,
+  FlightMenu,
+  MenuSample,
+  Mode,
+  SandboxOrbit,
+  SlotHeader,
+} from '../core/contracts'
 import type { Service } from '../game/sandbox'
 import styles from './flightMenu.css?inline'
 import { preservedDialog } from './flightMenuPreserved'
@@ -11,6 +19,23 @@ import {
 } from './flightMenuRecovery'
 
 const modes = ['sol', 'unknown', 'sandbox'] as const
+const orbits = {
+  earth: 'Earth',
+  moon: 'Moon',
+  mars: 'Mars',
+  jupiter: 'Jupiter',
+  saturn: 'Saturn',
+} satisfies Record<'earth' | SandboxOrbit, string>
+const orbitChoices = `<fieldset class="orbits">
+  <legend>Sandbox starting orbit</legend>
+  <div>${Object.entries(orbits)
+    .map(
+      ([id, name]) => `
+    <label><input type="radio" name="orbit" value="${id}" ${id === 'earth' ? 'checked' : ''}>
+      <span class="${id}" aria-hidden="true"></span>${name}</label>`,
+    )
+    .join('')}</div>
+</fieldset>`
 const services = [
   ['refuel', 'Refuel', 'Fill the tank to 18,000 kg.'],
   [
@@ -25,7 +50,7 @@ const names = { sol: 'Sol Campaign', unknown: 'The Great Unknown', sandbox: 'San
 const descriptions = {
   sol: 'Start at Earth. Try the first lesson or chart a Moon course. Earn upgrades by surveying.',
   unknown: 'Your seed picks a distant home. Survey worlds and collect dust to unlock jumps.',
-  sandbox: 'Start at Earth with all upgrades and free service. Flying still uses fuel.',
+  sandbox: 'All upgrades and free service. Flying still uses fuel.',
 }
 const seedHelp =
   'Reuse a seed for the same galaxy. Reroll picks a new seed without starting a flight.'
@@ -97,7 +122,9 @@ const template = `
   <div class="validation" role="status"></div>
   ${modes
     .map(
-      (mode) => `<button class="launch" data-mode="${mode}">
+      (
+        mode,
+      ) => `${mode === 'sandbox' ? orbitChoices : ''}<button class="launch" data-mode="${mode}">
     <span><strong>${names[mode]}</strong><span>${descriptions[mode]}</span></span>
     <span aria-hidden="true">›</span></button>`,
     )
@@ -127,6 +154,15 @@ export function createFlightMenu(
   const save = button('.save')
   const atlas = button('.atlas')
   const seed = menu.querySelector('input')!
+  const field = menu.querySelector('fieldset')!
+  const orbitTitle = find('[data-mode=sandbox] strong')
+  function selection() {
+    const value = field.querySelector<HTMLInputElement>(':checked')?.value
+    return (Object.keys(orbits) as (keyof typeof orbits)[]).find((id) => id === value) ?? 'earth'
+  }
+  function labelOrbit() {
+    orbitTitle.textContent = 'Sandbox · ' + orbits[selection()]
+  }
   const notice = find('.notice')
   const review = menu.querySelector('dialog')!
   const cancel = review.querySelector('button')!
@@ -345,15 +381,25 @@ export function createFlightMenu(
     })
     click(launch, () => {
       if (!validate()) return
+      const orbit = mode === 'sandbox' ? selection() : 'earth'
+      const title = mode === 'sandbox' ? 'Sandbox · ' + orbits[orbit] : names[mode]
       ask(
         launch,
-        { type: 'new', mode, seed: Number(seed.value) },
-        `Start ${names[mode]}?`,
+        { type: 'new', mode, seed: Number(seed.value), ...(orbit !== 'earth' && { orbit }) },
+        `Start ${title}?`,
         `Seed ${Number(seed.value)}\n\nYou will lose unsaved progress in ${active()}. Saved flights stay on this device.`,
         'Start flight',
       )
     })
   }
+  field.addEventListener(
+    'change',
+    () => {
+      if (pending?.action.type === 'new') dismiss()
+      labelOrbit()
+    },
+    { signal },
+  )
   menu.querySelectorAll<HTMLButtonElement>('nav button').forEach((tab, index, tabs) =>
     click(tab, () => {
       menu.querySelectorAll('section').forEach((section, i) => {
@@ -409,7 +455,9 @@ export function createFlightMenu(
         // Also cycle on browsers that skip buttons in the system tab order.
         const layer = collection?.dialog ?? recovery?.dialog ?? (review.open ? review : menu)
         const controls = Array.from(
-          layer.querySelectorAll<HTMLElement>('button:enabled,input:enabled'),
+          layer.querySelectorAll<HTMLElement>(
+            'button:enabled,input:enabled:not([type=radio]),input:enabled:checked',
+          ),
         ).filter((node) => node.getClientRects().length)
         const index = controls.indexOf(document.activeElement as HTMLElement)
         e.preventDefault()
@@ -460,12 +508,17 @@ export function createFlightMenu(
         }
       }
       updates++
-      if (changed) seed.value = String(value.seed)
+      if (changed) {
+        seed.value = String(value.seed)
+        field.querySelector<HTMLInputElement>('[value=earth]')!.checked = true
+        labelOrbit()
+      }
       find('h2').textContent = names[value.mode]
       find('.current').textContent = 'Active flight · Seed ' + value.seed
       const current = slotFor(value, value.mode)
       const busy = value.busy
       seed.disabled = busy
+      field.disabled = busy
       for (const control of menu.querySelectorAll('button')) {
         if (!collection?.dialog.contains(control)) control.disabled = busy
       }

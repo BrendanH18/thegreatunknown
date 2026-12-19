@@ -11,6 +11,7 @@ import type {
   MapDecoder,
   Mode,
   Random,
+  SandboxOrbit,
   Ship,
   SlotHeader,
   StarSystem,
@@ -20,7 +21,7 @@ import { createVerifiedArchive, quoteJump } from '../game'
 import { createVoyage } from '../universe'
 import { earthDecoder } from './earthStream'
 import { arrivalTime } from './arrival'
-import { insertion, restoredShip } from './journeyOrbit'
+import { insertion, restoredShip, sandboxStart } from './journeyOrbit'
 import { verifiedService, type ServiceTransfer } from './journeyService'
 import { createSceneBudget, retired, type SceneLease } from './sceneBudget'
 import { flightDisplay, openView, taskWorker } from './view'
@@ -32,7 +33,7 @@ interface Selection {
 
 type Transfer =
   | ServiceTransfer
-  | { kind: 'new'; mode: Mode; seed: number }
+  | { kind: 'new'; mode: Mode; seed: number; orbit?: SandboxOrbit }
   | { kind: 'load'; header: SlotHeader }
   | { kind: 'jump'; id: string; record: FlightRecord; departure: () => Flight }
 
@@ -45,6 +46,7 @@ export interface Departure {
 export interface Passage extends Selection {
   readonly initial: boolean
   readonly generation: number
+  readonly framePrimary?: boolean
   audio?: CockpitAudio
   system: StarSystem
   ship: Ship
@@ -177,10 +179,13 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
         throw new Error('Destination unavailable')
       const system = voyage.system(destination.star)
       const time = record?.voyage.snapshot.time ?? arrivalTime
+      const orbit = next.kind === 'new' ? next.orbit : undefined
       const ship =
-        next.kind !== 'jump' && record
-          ? restoredShip(system, record)
-          : insertion(system, destination, time)
+        orbit !== undefined
+          ? sandboxStart(system, voyage.authority.mode, orbit, time)
+          : next.kind !== 'jump' && record
+            ? restoredShip(system, record)
+            : insertion(system, destination, time)
       let departure: Departure | undefined
       if (next.kind === 'jump') {
         const from = next.record.voyage.snapshot
@@ -196,6 +201,7 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
         ...opened,
         initial: !previous,
         generation: id,
+        ...(orbit !== undefined && { framePrimary: true }),
         system,
         ship,
         time,
