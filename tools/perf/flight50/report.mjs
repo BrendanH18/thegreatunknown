@@ -1,12 +1,13 @@
 // npm dependencies are already installed in the prepared Boat checkout.
-// node tools/perf/flight50/report.mjs <directory> <candidate SHA> [pairs] [edits directory]
+// node tools/perf/flight50/report.mjs <directory> <candidate SHA> [pairs] [edits directory] [baseline SHA]
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { argv, stdout } from 'node:process'
 
-const [, , root, after, count = '3', edits] = argv
-const before = '1d4c80302094dbb777f11f4a331d0afe69cdf2db'
+const [, , root, after, count = '3', edits, before = '1d4c80302094dbb777f11f4a331d0afe69cdf2db'] =
+  argv
+assert(/^[a-f0-9]{40}$/.test(before))
 const metrics = [
   'readyMs',
   'fps',

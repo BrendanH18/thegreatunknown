@@ -110,7 +110,7 @@ const options = view
       logLevel: 'error',
       build: { outDir: 'artifacts/perf/scene', rolldownOptions: { input } },
     }
-  : {}
+  : { build: { outDir: env.DIST ?? 'dist' } }
 if (view) await build(options)
 const server = await preview({ ...options, preview: { host: '127.0.0.1' } })
 let browser
@@ -127,6 +127,13 @@ try {
   await page.goto(server.resolvedUrls.local[0] + (view ? input + '?gl' : ''))
   if (view) await page.waitForFunction(() => window.fixture?.world.stats().status === 'ready')
   else await page.waitForFunction(() => document.body.dataset.flight === 'active')
+  const cockpit = !view && env.COCKPIT === '1'
+  if (cockpit) {
+    await page.keyboard.press('v')
+    await page.waitForFunction(
+      () => document.querySelector('.cycleView span')?.textContent === 'cockpit',
+    )
+  }
   await page.evaluate(instrument, config)
   if (view)
     await page.evaluate(
@@ -150,7 +157,14 @@ try {
     program.p95Ms = values[Math.ceil(0.95 * values.length) - 1]
   }
   result.programs.sort((a, b) => b.medianMs - a.medianMs)
-  log(JSON.stringify({ view: view ?? 'flight', ...config, version: browser.version(), ...result }))
+  log(
+    JSON.stringify({
+      view: view ?? (cockpit ? 'cockpit' : 'flight'),
+      ...config,
+      version: browser.version(),
+      ...result,
+    }),
+  )
 } finally {
   await browser?.close()
   await server.close()

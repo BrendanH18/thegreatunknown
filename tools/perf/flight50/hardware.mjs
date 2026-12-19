@@ -4,9 +4,17 @@ import assert from 'node:assert/strict'
 import { argv, stdout } from 'node:process'
 import { readResults, verify } from '../preflight/results.mjs'
 
-const [, , baseline, candidate, sha, mode = 'hardware'] = argv
+const [
+  ,
+  ,
+  baseline,
+  candidate,
+  sha,
+  mode = 'hardware',
+  original = '1d4c80302094dbb777f11f4a331d0afe69cdf2db',
+] = argv
 assert(['hardware', 'rehearse', 'rehearse-gl'].includes(mode))
-const original = '1d4c80302094dbb777f11f4a331d0afe69cdf2db'
+assert(/^[0-9a-f]{40}$/.test(original))
 assert(/^[0-9a-f]{40}$/.test(sha) && sha !== original)
 
 function times(values) {
