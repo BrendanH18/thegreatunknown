@@ -6,6 +6,7 @@ import type { Star } from '../core/contracts'
 import { au, sample } from './precision/route'
 import { createRenderer } from './index'
 import { sampled } from './admission'
+import { createReservations } from './reservations'
 import { limits } from './targets'
 
 const mock = vi.hoisted(() => ({
@@ -154,6 +155,85 @@ test('intersects exact GL colour and depth sample counts and all backing limits'
   })
   gl.getInternalformatParameter = (_, format) => new Int32Array(format === 4 ? [4] : [2])
   expect(limits(gpu).msaa).toBe(0)
+})
+
+function streamingDevice(samples = 4) {
+  return mock.init.mockImplementationOnce(function (this: { backend: { device: object } }) {
+    Object.assign(this.backend, {
+      isWebGPUBackend: true,
+      compatibilityMode: samples === 0,
+      get: vi.fn(),
+    })
+    Object.assign(this.backend.device, {
+      lost: new Promise(() => {}),
+      queue: { writeTexture: vi.fn(), onSubmittedWorkDone: async () => {} },
+      pushErrorScope: vi.fn(),
+      popErrorScope: vi.fn(),
+    })
+    return Promise.resolve()
+  })
+}
+
+test.each([0, 4])('only the hidden cockpit uses a clipped scene with %i samples', async (samples) => {
+  mock.maxSize = 8192
+  const init = streamingDevice(samples)
+  const slot = createReservations().reserve('high')
+  if (!slot.ok) throw Error(slot.reason)
+  const { ticket } = slot
+  const view = Object.assign(canvas(), {
+    inert: true,
+    isConnected: true,
+    style: { visibility: 'hidden' },
+  })
+  const renderer = await createRenderer(
+    view,
+    () => ({ root: new Group(), update() {}, dispose() {}, stats: () => ({}) }),
+    undefined,
+    undefined,
+    { decode: vi.fn(), stats: () => ({}), dispose() {} },
+    undefined,
+    ticket,
+  )
+  renderer.resize(960, 600, 1)
+  const { session, pose } = sample(400000)
+  const flight = { ...session.flight, sources: [], primary: session.flight.sources[0]! }
+  const draw = (view: 'cockpit' | 'chase') => renderer.draw({ ...session, view, flight }, pose, 0)
+  const gpu = init.mock.contexts.at(-1) as Three.WebGPURenderer
+  const bindings = vi.mocked(gpu.setRenderTarget)
+  const current = () => bindings.mock.calls.at(-1)?.[0]
+  const checkWarm = () => {
+    expect(current()).toMatchObject({
+      width: 960,
+      height: 600,
+      samples,
+      resolveDepthBuffer: false,
+      storeMultisampledDepthBuffer: false,
+      storeMultisampledColorBuffer: false,
+      scissorTest: true,
+    })
+    expect(current()?.scissor.toArray()).toEqual([0, 0, 8, 8])
+  }
+  mock.render.mockImplementationOnce(() => {
+    checkWarm()
+    throw Error('interrupted')
+  })
+  expect(() => draw('cockpit')).toThrow('interrupted')
+  expect(current()).toBeNull()
+  const checkFull = () => {
+    expect(current()?.scissorTest).toBe(false)
+    expect(current()?.scissor.toArray()).toEqual([0, 0, 960, 600])
+  }
+  mock.render.mockImplementationOnce(checkWarm)
+  draw('cockpit')
+  expect(ticket.adopt().ok).toBe(false)
+  mock.render.mockImplementationOnce(checkFull)
+  draw('chase')
+  expect(ticket.adopt().ok).toBe(true)
+  mock.render.mockImplementationOnce(checkFull)
+  draw('cockpit')
+  expect(current()).toBeNull()
+  renderer.dispose()
+  await ticket.done
 })
 
 test('retains the original request across device limits, DPR and preset-only changes', async () => {
@@ -307,19 +387,7 @@ test('losing an optional renderer aborts every pending layer after retiring the 
       disposed()
     },
   }))
-  const init = mock.init.mockImplementationOnce(function (this: { backend: { device: object } }) {
-    Object.assign(this.backend, {
-      isWebGPUBackend: true,
-      get: vi.fn(),
-    })
-    Object.assign(this.backend.device, {
-      lost: new Promise(() => {}),
-      queue: { writeTexture: vi.fn() },
-      pushErrorScope: vi.fn(),
-      popErrorScope: vi.fn(),
-    })
-    return Promise.resolve()
-  })
+  const init = streamingDevice()
   const renderer = await createRenderer(canvas(), factory, undefined, undefined, decoder)
   const { session, pose } = sample(400000)
   renderer.draw(

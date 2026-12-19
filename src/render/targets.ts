@@ -57,9 +57,15 @@ export function limits(gpu: WebGPURenderer) {
 // Explicit linear HDR scene and depth. RenderPipeline fuses edge smoothing,
 // ACES and sRGB into the single-sample, depthless canvas. No scratch target.
 export function createTargets(gpu: WebGPURenderer) {
-  // The output passes sample only colour. Keep full multisample depth
-  // during the scene, but avoid copying it again at the GL resolve.
-  const sceneTarget = new RenderTarget(1, 1, { type: HalfFloatType, resolveDepthBuffer: false })
+  // One complete pass per scene. Presentation reads the resolved colour
+  // only. Allow the device to discard the per-sample attachments after
+  // resolve instead of writing them back for a later pass.
+  const sceneTarget = new RenderTarget(1, 1, {
+    type: HalfFloatType,
+    resolveDepthBuffer: false,
+    storeMultisampledColorBuffer: false,
+    storeMultisampledDepthBuffer: false,
+  })
   const output = new RenderPipeline(gpu, smoothEdges(sceneTarget.texture))
   const resolved = new RenderPipeline(gpu, texture(sceneTarget.texture))
   return {
@@ -73,11 +79,23 @@ export function createTargets(gpu: WebGPURenderer) {
       // before resizing the canvas or submitting a replacement.
       sceneTarget.setSize(w, h)
     },
-    render(scene: Scene, camera: PerspectiveCamera) {
-      gpu.setRenderTarget(sceneTarget)
+    render(scene: Scene, camera: PerspectiveCamera, warmCockpit = false) {
+      // The hidden cockpit must exercise the real programs, geometry,
+      // upload allowance and target before chase takes over. Only the
+      // chase can be presented, so rasterize a small tile for this pass.
+      if (warmCockpit) {
+        const { width, height } = sceneTarget
+        sceneTarget.scissor.set(0, 0, Math.min(8, width), Math.min(8, height))
+        sceneTarget.scissorTest = true
+      }
       try {
+        gpu.setRenderTarget(sceneTarget)
         gpu.render(scene, camera)
       } finally {
+        if (warmCockpit) {
+          sceneTarget.scissorTest = false
+          sceneTarget.scissor.set(0, 0, sceneTarget.width, sceneTarget.height)
+        }
         gpu.setRenderTarget(null)
       }
       if (sceneTarget.samples) resolved.render()

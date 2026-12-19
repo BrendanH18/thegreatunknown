@@ -1,5 +1,5 @@
 import type { AutopilotDisplay, BurnStatus, Session } from '../core/contracts'
-import { countdown, measure } from './readings'
+import { countdown, measure, writeReading } from './readings'
 
 export type Reading = readonly [label: string, value: string]
 export interface GuidanceReadout {
@@ -97,7 +97,7 @@ export function guidanceBox(box: HTMLElement) {
       if (row.hidden === !!reading) row.hidden = !reading
       if (!reading) return
       write(label, reading[0])
-      write(value, reading[1])
+      writeReading(value, reading[1])
     })
   }
 }

@@ -47,28 +47,34 @@ export function earthStream(
       resolve = yes
       reject = no
     })
-    // Defer even the worker request until synchronous scene admission.
-    void Promise.resolve()
-      .then(async () => {
-        signal.throwIfAborted()
-        const source = await decoder.decode(name, signal)
-        signal.throwIfAborted()
-        if (
-          source.width !== sourceWidth ||
-          source.height !== sourceWidth / 2 ||
-          source.format !== format
-        )
-          throw new Error('Unexpected Earth layer')
-        const chain = skip
-          ? { width, height: width / 2, format: source.format, levels: source.levels.slice(skip) }
-          : source
-        if (!jobs.request(key, [chain])) throw new Error('Earth storage refused')
-        decoded += bytes
-        peakDecoded = Math.max(peakDecoded, decoded)
-        layer.pending = true
-      })
-      .catch(reject)
+    async function decode() {
+      const source = await decoder.decode(name, signal)
+      signal.throwIfAborted()
+      if (
+        source.width !== sourceWidth ||
+        source.height !== sourceWidth / 2 ||
+        source.format !== format
+      )
+        throw new Error('Unexpected Earth layer')
+      const chain = skip
+        ? { width, height: width / 2, format: source.format, levels: source.levels.slice(skip) }
+        : source
+      if (!jobs.request(key, [chain])) throw new Error('Earth storage refused')
+      decoded += bytes
+      peakDecoded = Math.max(peakDecoded, decoded)
+      layer.pending = true
+    }
+    // Normally wait for synchronous scene admission. An explicitly
+    // admitted opening may start the worker ahead of shader compilation.
+    let started = false
+    function start() {
+      if (started || signal.aborted) return
+      started = true
+      void decode().catch(reject)
+    }
+    queueMicrotask(start)
     const layer = {
+      start,
       ready,
       reject,
       bytes,
@@ -145,7 +151,7 @@ export function earthStream(
       reason = String(error)
       release()
     })
-    return { ready, release }
+    return { ready, release, startDay: set[0]!.start }
   }
 
   function pump(frame: number, preset: Settings['preset'], allowance: number, hidden = false) {

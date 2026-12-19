@@ -27,6 +27,7 @@ export function presentationQueue(renderer: Renderer) {
   let consecutive = 0
   let blockedAt = 0
   let previousStall = false
+  let lastSubmission = -Infinity
   let limit = depth
   let enabled = true
 
@@ -57,8 +58,14 @@ export function presentationQueue(renderer: Renderer) {
       }
       const slow = consecutive >= stalled && performance.now() - blockedAt >= stalledMs
       if (previousStall && slow) limit = 1
+      // WebGPU can withhold the animation callback itself while a
+      // presentation is outstanding. A single callback can then arrive
+      // after the entire stall threshold. Don't queue another stale view.
+      if (queue && pending && performance.now() - lastSubmission >= stalledMs) limit = 1
       if (pending < limit) {
-        if (!previousStall || !slow) limit = depth
+        // A slow opening already has a one-frame limit. Keep it until a
+        // short wait instead of immediately filling the queue on release.
+        if (!slow) limit = depth
         previousStall = slow
         consecutive = 0
         return true
@@ -77,6 +84,7 @@ export function presentationQueue(renderer: Renderer) {
       if (queue) {
         try {
           void queue.onSubmittedWorkDone().then(complete, dispose)
+          lastSubmission = performance.now()
         } catch {
           return dispose()
         }

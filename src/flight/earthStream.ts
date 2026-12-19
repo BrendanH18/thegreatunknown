@@ -1,7 +1,7 @@
 import { createMapDecoder } from '../core'
 import type { MapDecoder, Renderer } from '../core/contracts'
 
-// One transfer opportunity per timer wake. A renderer declining the
+// One transfer opportunity per task. A renderer declining the
 // opportunity must leave the entire upload allowance for the draw.
 export function advanceHiddenEarth(
   gpu: Pick<Renderer, 'stats' | 'pumpHiddenEarth'>,
@@ -9,9 +9,43 @@ export function advanceHiddenEarth(
   draw: () => void,
 ) {
   const status = gpu.stats()
-  if (status.mapTransferBusy || !status.mapDecodedBytes) return
-  if (opening && gpu.pumpHiddenEarth?.()) return
+  if (status.mapTransferBusy || !status.mapDecodedBytes) return false
+  const transfer = opening && gpu.pumpHiddenEarth?.()
+  if (transfer) return transfer
   draw()
+  return false
+}
+
+// A transfer-only wake does not present. After a successful slice, yield
+// the main thread for input before offering the next capped slice. Keep
+// the ordinary polling interval for a draw, an empty queue or a busy GPU.
+export async function nextEarthWake(transferred: boolean | Promise<void>) {
+  if (!transferred) return new Promise<void>((resolve) => setTimeout(resolve, 16))
+  if (transferred !== true) {
+    // A stalled WebGPU scope must never mask loss, cancellation or the
+    // outer deadline. The owner checks busy again before the next write.
+    let timeout: ReturnType<typeof setTimeout> | undefined
+    const poll = new Promise<void>((resolve) => {
+      timeout = setTimeout(resolve, 16)
+    })
+    try {
+      await Promise.race([transferred, poll])
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+  if (typeof globalThis.scheduler?.yield === 'function') return scheduler.yield()
+  // WebKit clamps nested timers. A message still gives input and
+  // rendering a task boundary without adding a fixed delay per chunk.
+  return new Promise<void>((resolve) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      port1.close()
+      port2.close()
+      resolve()
+    }
+    port2.postMessage(0)
+  })
 }
 
 // Reuse the worker across view swaps. A layer's deadline also bounds time

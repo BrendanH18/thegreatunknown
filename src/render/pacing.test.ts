@@ -174,6 +174,49 @@ it('prefers fresh frames during repeated long waits and restores overlap once ca
   q.dispose()
 })
 
+it('keeps the opening limit until the first short wait on a slow display', () => {
+  let now = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  const gl = context()
+  const q = observe({ gl: gl as unknown as WebGL2RenderingContext }, 2)
+  q.submitted()
+  for (let i = 0; i < 8; i++) {
+    now += 17
+    expect(q.ready()).toBe(false)
+  }
+  gl.clientWaitSync.mockReturnValueOnce(37146)
+  expect(q.ready()).toBe(true)
+  q.submitted()
+  expect(q.ready()).toBe(false)
+  now += 17
+  gl.clientWaitSync.mockReturnValueOnce(37146)
+  expect(q.ready()).toBe(true)
+  expect(q.stats().limit).toBe(3)
+  q.dispose()
+})
+
+it('does not add WebGPU work behind a frame that outlasted the stall threshold', async () => {
+  let now = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  let resolve!: () => void
+  const promise = new Promise<void>((finish) => (resolve = finish))
+  const queue = { onSubmittedWorkDone: () => promise }
+  const q = observe({ device: { queue } as unknown as GPUDevice })
+  q.submitted()
+  now = 99
+  expect(q.ready()).toBe(true)
+  q.submitted()
+  now = 100
+  expect(q.ready()).toBe(true)
+  now = 199
+  expect(q.ready()).toBe(false)
+  resolve()
+  await promise
+  expect(q.ready()).toBe(true)
+  expect(q.stats()).toMatchObject({ limit: 3, pending: 0, deferred: 1 })
+  q.dispose()
+})
+
 it('falls back if a retiring device can no longer issue a completion promise', () => {
   const done = vi.fn(() => {
     throw Error('lost')

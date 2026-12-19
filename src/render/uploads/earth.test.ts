@@ -66,6 +66,34 @@ async function source(name: EarthLayer): Promise<PackedImage> {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
+test('starts only the admitted day layer early, once, and aborts it on retirement', async () => {
+  const decode = vi.fn(
+    (_layer: EarthLayer, signal: AbortSignal) =>
+      new Promise<PackedImage>((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      }),
+  )
+  const { stream } = setup(decode)
+  const refused = stream.acquire(true)
+  refused.release()
+  await expect(refused.ready).rejects.toMatchObject({ name: 'AbortError' })
+  const first = stream.acquire(true)
+  expect(decode).not.toHaveBeenCalled()
+  first.startDay?.()
+  first.startDay?.()
+  expect(decode).toHaveBeenCalledTimes(1)
+  const [key, signal] = decode.mock.calls[0]!
+  expect(key).toBe('day-4096')
+  expect(signal.aborted).toBe(false)
+  first.release()
+  expect(signal.aborted).toBe(true)
+  await expect(first.ready).rejects.toMatchObject({ name: 'AbortError' })
+  await settle()
+  expect(decode).toHaveBeenCalledTimes(1)
+  expect(stream.stats()).toMatchObject({ mapLayers: 0, mapDecodedBytes: 0, mapReservedBytes: 0 })
+  stream.dispose()
+})
+
 test('a late catalogue and first cockpit draw stay together when the Low ticket fits', () => {
   const { stream } = setup(source)
   const result = createReservations().reserve('low')

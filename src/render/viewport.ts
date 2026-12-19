@@ -330,6 +330,9 @@ export function createViewport(
         return
       }
       entry.next = trial
+      // The first layer can decode in parallel with the first hidden
+      // submission. The other layers still queue on the same worker.
+      if (tick === 1 && ticket && !ticket.preview) lease?.startDay?.()
     }
     if (entry.detail && entry.next.loading) {
       entry.next.visual.root.visible = false

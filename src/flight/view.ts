@@ -19,7 +19,7 @@ import type { createFlightTerrain } from '../planet/flightTerrain'
 import { createRenderer, retentionDue } from '../render'
 import { presentationQueue } from '../render/pacing'
 import type { FrameTimer } from '../render/frameTimer'
-import { advanceHiddenEarth, transferWake } from './earthStream'
+import { advanceHiddenEarth, nextEarthWake, transferWake } from './earthStream'
 import type { Sample } from './device'
 import type { terrainReplay } from './terrainReplay'
 import type { Passage } from './journey'
@@ -395,6 +395,7 @@ export async function openView(
     // current visual is still compact.
     const earthStatus = () => (decoder ? gpu.stats().earthStatus : globe?.stats().status)
     const drawLoadingView = () => draw(play.read(), 0)
+    let transferred: boolean | Promise<void> = false
     while (
       !stopped &&
       play.read().flight.primary.body.id === 'earth' &&
@@ -406,7 +407,7 @@ export async function openView(
         performance.now() - start > 25000
       )
         throw new Error('Earth textures unavailable')
-      await new Promise<void>((resolve) => window.setTimeout(resolve, 16))
+      await nextEarthWake(transferred)
       if (decoder && !stopped) {
         // Drawing through a pending WebGPU error scope queues scene
         // submissions faster than the driver can validate earlier writes.
@@ -416,7 +417,7 @@ export async function openView(
           scale === window.devicePixelRatio * settings.scale &&
           !ticket.preview &&
           ticket.writable()
-        advanceHiddenEarth(gpu, opening, drawLoadingView)
+        transferred = advanceHiddenEarth(gpu, opening, drawLoadingView)
       }
     }
     // Keep a playable first orbit on catalogue failure. A replacement
@@ -492,6 +493,16 @@ export async function openView(
       if (route === 'game' || route === 'standby') {
         let sinceDraw = 0
         loop = createLoop({
+          ...(route === 'game' && {
+            betweenFrames(alpha: number, seconds: number) {
+              try {
+                play.update(alpha, seconds)
+                sinceDraw += seconds
+              } catch (error) {
+                interrupted(error)
+              }
+            },
+          }),
           step(seconds) {
             try {
               play.step(seconds)
