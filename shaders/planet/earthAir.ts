@@ -28,6 +28,8 @@ import { columnLight, columnSource, type OrbitTables } from './earthBake'
 
 type Direction = Node<'vec3'>
 type Scalar = Node<'float'>
+const glowBottom = 85000
+const glowTop = 105000
 
 // Metres spanned by a pixel at the horizon. This is independent of
 // surface depth and remains finite on both sides of the silhouette.
@@ -85,17 +87,35 @@ export function dawnLight(mu: Scalar, cos: Scalar, altitude: Scalar, pixel: Scal
     .select(gold.add(amber).mul(sunset), vec3(0))
 }
 
-// Use the same two scattering altitudes on both sides of the silhouette.
-// A grazing ray has two high segments and, if it dips below 9 km, a
-// denser middle one. Their weights add up to the total extinction.
-function limbLight(tables: OrbitTables, radius: number, h: Scalar, mu: Scalar, cos: Scalar) {
+// A grazing ray has two high segments and can cross a denser middle
+// one. Clip these at the observer inside the atmosphere.
+function limbLight(
+  tables: OrbitTables,
+  radius: number,
+  top: number,
+  h: Scalar,
+  mu: Scalar,
+  cos: Scalar,
+  altitude: Scalar,
+  ahead: Scalar,
+) {
   const scale = h.div(radius).add(1)
   const rise = scale.pow2().sub(1)
-  const chord = (z: Scalar) => z.div(radius).add(1).pow2().sub(1).sub(rise).max(0).sqrt()
-  const split = h.max(9000)
+  const outward = ahead.negate().max(0)
+  const chord = (z: Scalar) =>
+    z.div(radius).add(1).pow2().sub(1).sub(rise).max(0).add(outward.pow2()).sqrt()
+  // Keep a finite middle segment near a low camera. A shell tangent
+  // exactly at 9 km would collapse it in just a few screen rows.
+  const local = smoothstep(22000, 58000, altitude).oneMinus()
+  const split = h.add(local.mul(3100)).max(9000)
   const low = h.add(1300).max(5200)
-  const high = h.add(7000).max(16000)
-  const mu0 = mu.mul(scale)
+  // Looking up near twilight, more of the remaining sunlight comes
+  // from a further scale height above the darkening lower air.
+  const high = h
+    .add(7000)
+    .max(16000)
+    .add(local.mul(9400).mul(smoothstep(-0.015, 0.2, outward)))
+  const mu0 = mu.mul(scale).sub(outward.mul(cos))
   const sunAt = (z: Scalar, sign: number) =>
     mu0.add(chord(z).mul(cos).mul(sign)).div(z.div(radius).add(1))
   // Keep cross sections tied to the tangent layer as the ray grazes
@@ -104,16 +124,34 @@ function limbLight(tables: OrbitTables, radius: number, h: Scalar, mu: Scalar, c
   const gas = h.max(16000)
   const upper = (mu: Scalar) => airLight(tables, gas, mu, cos, columnLight(tables, high, mu))
   const toward = upper(sunAt(high, -1))
-  const middle = airLight(tables, low, sunAt(low, -1), cos)
+  // When the near sample falls behind the viewer, move it into the
+  // remaining low segment. Signed chord distance increases along the ray.
+  const d = chord(low)
+    .negate()
+    .max(chord(split).mul(0.35).sub(ahead.mul(0.65)))
+  const r = scale.pow2().add(d.pow2()).sub(outward.pow2()).max(1).sqrt()
+  const middle = airLight(tables, r.sub(1).mul(radius), mu0.add(d.mul(cos)).div(r), cos)
   const away = upper(sunAt(high, 1))
-  const through = columnLight(tables, h, float(0)).through.pow2()
+  // Divide the full chord's transmission by the segment behind the
+  // observer. For an outward ray only one half starts at the observer.
+  const half = columnLight(tables, h, outward.div(scale)).through
+  const behind = columnLight(tables, altitude, ahead.div(altitude.div(radius).add(1))).through
+  const prefix = altitude
+    .lessThan(top)
+    .select(ahead.greaterThan(0).select(behind, half), vec3(1))
+    .max(1e-6)
+  const through = half.pow2().div(prefix).min(1)
   const cut = columnLight(tables, split, chord(split).div(split.div(radius).add(1))).through
-  const far = through.div(cut.max(1e-5)).min(cut)
+  const near = cut.div(prefix).min(1).max(through)
+  const far = through.div(cut.max(1e-6)).min(near)
   const rgb = toward
-    .mul(cut.oneMinus())
-    .add(middle.mul(cut.sub(far)))
+    .mul(near.oneMinus())
+    .add(split.greaterThan(h).select(middle.mul(near.sub(far)), vec3(0)))
     .add(away.mul(far.sub(through)))
-  return vec4(rgb, through.g.oneMinus())
+  // Above the optically thin edge all three half-float channels reach
+  // unit transmission. The chromatic source then contributes nothing.
+  const visible = half.r.min(half.g).min(half.b).lessThan(1)
+  return visible.select(vec4(rgb, through.g.oneMinus()), vec4(0))
 }
 
 // A quiet, synthetic auroral oval around the tilted geomagnetic pole.
@@ -194,8 +232,8 @@ export function nightGlow(
   facing: Scalar,
   limbOpacity?: Scalar,
 ) {
-  const inner = 85000 / radius
-  const outer = 105000 / radius
+  const inner = glowBottom / radius
+  const outer = glowTop / radius
   const delta = limbOpacity ? float(1).sub(n.dot(n)) : facing.pow2()
   const q = delta.add(inner * (inner + 2))
   const a = sqrt(q.add(q.pow2().add(5e-7).sqrt()).mul(0.5).max(0))
@@ -241,12 +279,23 @@ export function limb(
   // approach to the actual ray, including at oblique viewing angles.
   const p = positionLocal.mul(1 + top / radius)
   const v = normalize(eye.sub(p))
-  const tangent = p.sub(v.mul(dot(p, v)))
-  const h = max(length(tangent).sub(1).mul(radius), 0)
+  // A tangent behind an observer inside the shell cannot occlude the
+  // sky. In that case the eye is the nearest point on the visible ray.
+  const ahead = dot(eye, v)
+  const line = p.sub(v.mul(dot(p, v)))
+  const closest = ahead.greaterThan(0).select(line, eye)
+  const altitude = eye.length().sub(1).mul(radius).max(0)
+  const h = max(length(closest).sub(1).mul(radius), 0)
   const density = exp(h.div(-8400))
-  const mu = dot(normalize(tangent), sun)
+  const mu = dot(normalize(closest), sun)
   const forward = pow(dot(v.negate(), sun).max(0), 12)
-  const opacity = exp(density.mul(-4))
+  const outward = ahead.negate().max(0)
+  // Without the packet the horizontal view from inside the shell sees
+  // half a grazing column, tapering to a shorter path toward the zenith.
+  const path = smoothstep(0, 0.09, ahead)
+    .mul(0.5)
+    .add(float(0.5).div(outward.mul(17).add(1)))
+  const opacity = exp(density.mul(-4).mul(path))
     .oneMinus()
     .mul(smoothstep(top * 0.75, top, h).oneMinus())
   const mat = new MeshBasicNodeMaterial()
@@ -259,16 +308,23 @@ export function limb(
     const fit = tables.amount.lessThan(1).select(color, vec4(0))
     const detail = tables.amount
       .greaterThan(0)
-      .select(limbLight(tables, radius, h.min(top), mu, cos), vec4(0))
+      .select(limbLight(tables, radius, top, h.min(top), mu, cos, altitude, ahead), vec4(0))
     color = mix(fit, detail, tables.amount)
   }
   const pixel = limbFootprint(eye, radius)
-  const glow = nightGlow(tangent, v, sun, radius, eye, pixel, float(0), color.a).add(
-    dawnLight(mu, cos, h, pixel),
-  )
+  // Continue the aerosol profile above horizontal with the rise of
+  // the outgoing ray. Otherwise all upward rays share the eye altitude.
+  const bandHeight = h.add(outward.pow2().mul(radius * 0.5))
+  const night = nightGlow(closest, v, sun, radius, eye, pixel, float(0), color.a)
+  const glow = h
+    .lessThan(glowTop)
+    .and(altitude.greaterThan(glowBottom))
+    .and(ahead.greaterThan(0))
+    .select(night.mul(smoothstep(0, 0.04, ahead)), vec3(0))
+    .add(dawnLight(mu, cos, bandHeight, pixel))
   // Logarithmic depth can defer the hardware depth test. Suppress the
   // far-side air over the solid disc, leaving a generous MSAA margin.
-  const rim = tangent.length().add(tangent.fwidth().length()).greaterThan(0.9995)
+  const rim = line.length().add(line.fwidth().length()).greaterThan(0.9995).or(ahead.lessThan(0))
   mat.colorNode = rim.select(vec4(color.rgb.add(glow), color.a), vec4(0))
   mat.side = BackSide
   mat.transparent = true

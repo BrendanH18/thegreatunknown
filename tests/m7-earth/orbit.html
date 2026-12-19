@@ -54,12 +54,17 @@
     sky.scale.setScalar(radius + 120000)
     scene.add(globe, sky)
     const rad = Math.PI / 180
-    async function view(latitude, azimuth, elevation, background = 0, time = 0) {
+    async function view(
+      latitude,
+      azimuth,
+      elevation,
+      { background = 0, time = 0, altitude = 400000, pitch = -20 } = {},
+    ) {
       const lon = -100 * rad
       const east = new Vector3(-Math.sin(lon), Math.cos(lon), 0)
       const up = new Vector3(Math.cos(lon), Math.sin(lon), 0).applyAxisAngle(east, -latitude * rad)
       const north = up.clone().cross(east)
-      eye.value.copy(up).multiplyScalar(1 + 400000 / radius)
+      eye.value.copy(up).multiplyScalar(1 + altitude / radius)
       sun.value
         .copy(north)
         .applyAxisAngle(up, azimuth * rad)
@@ -67,7 +72,7 @@
         .addScaledVector(up, Math.sin(elevation * rad))
       camera.up.copy(up)
       camera.lookAt(north)
-      camera.rotateX(-20 * rad)
+      camera.rotateX(pitch * rad)
       globe.position.copy(eye.value).multiplyScalar(-radius)
       sky.position.copy(globe.position)
       scene.background = new Color(background, background, background)
@@ -81,9 +86,15 @@
         sumX = 0,
         blue = 0,
         partial = 0,
-        change = 0
+        change = 0,
+        sumRed = 0,
+        sumBlue = 0,
+        cool = 0
       for (let i = 0; i < data.length; i += 4) {
         const [r, g, b] = [data[i], data[i + 1], data[i + 2]]
+        sumRed += r
+        sumBlue += b
+        if (b > r && b >= 3) cool++
         if (g > 18 && g > 1.5 * r && g > 1.2 * b) green++
         if (r > 200 && g > 120 && r >= b) {
           gold++
@@ -94,9 +105,24 @@
         if (delta > 15 && delta < 230) partial++
         if (delta > 20) change++
       }
-      return { green, gold, x: gold ? sumX / gold : 0, blue, partial, change }
+      const pixels = width * height
+      const sky = { red: sumRed / pixels, blue: sumBlue / pixels, cool: cool / pixels }
+      return { green, gold, x: gold ? sumX / gold : 0, blue, partial, change, sky }
+    }
+    async function descent() {
+      const sample = async (altitude, pitch, elevation = 48) =>
+        measure(await view(0, 20, elevation, { altitude, pitch })).sky
+      const level = await sample(10000, 0)
+      const up = await sample(10000, 45)
+      const dusk = await sample(10000, 45, 0)
+      const low = await sample(600, 45, 0)
+      const high = await sample(35000, 45)
+      const outside = await view(0, 20, -7, { altitude: 120100, pitch: -11 })
+      const inside = await view(0, 20, -7, { altitude: 119900, pitch: -11 })
+      return { level, up, dusk, low, high, seam: measure(inside, outside).change }
     }
     const fallback = measure(await view(0, 20, -11))
+    const fitted = await descent()
     optics.fill(await EarthBake.load(new AbortController().signal))
     tables.amount.value = 0.5
     const blend = measure(await view(0, 20, -11))
@@ -104,10 +130,11 @@
     const west = measure(await view(0, 20, -11))
     const east = measure(await view(0, -20, -11))
     const night = await view(0, 0, -80)
-    const screen = measure(await view(0, 0, -80, 1), night)
+    const screen = measure(await view(0, 0, -80, { background: 1 }), night)
     const polar = measure(await view(49, 0, -80))
     const day = await view(49, 0, 48)
-    const cloud = measure(await view(49, 0, 48, 0, 3600), day)
+    const cloud = measure(await view(49, 0, 48, { time: 3600 }), day)
+    const baked = await descent()
     // Suppress the lower and upper pairs independently, keeping camera,
     // direct lighting, map and wind phase identical to the reference.
     const map = tables.strata
@@ -119,7 +146,7 @@
     }
     const decks = [await suppress(0), await suppress(1)]
     const backend = gpu.coordinateSystem === WebGPUCoordinateSystem ? 'gpu' : 'gl'
-    return { backend, fallback, blend, west, east, screen, polar, cloud, decks }
+    return { backend, fallback, blend, west, east, screen, polar, cloud, decks, fitted, baked }
   }
   window.result = probe()
 </script>

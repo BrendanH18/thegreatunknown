@@ -62,10 +62,18 @@ export function rock(
   // Three channels carry unresolved rock normals, the fourth its colour.
   // Sample them in the body frame rather than differentiating height over
   // a changing pixel quad. This remains stationary under one-pixel pans.
+  // The rows (6, 3, −2) / 7 and their cyclic permutations are orthonormal.
+  // Rotate alternate lunar bands without stretching fine grain into streaks.
+  const lunarFrame = p
+    .mul(6 / 7)
+    .add(p.yzx.mul(3 / 7))
+    .sub(p.zxy.mul(2 / 7))
   const band = (k: number) => {
     const opacity = fade(k)
     const cell = k > 64 ? fine : q
-    const plane = k > 100 ? cell.add(cell.yzx.mul(0.34)).sub(cell.zxy.mul(0.32)) : cell
+    let plane = cell
+    if (moon && k >= 19) plane = k === 46 || k === 323 ? lunarFrame : p
+    else if (k > 100) plane = cell.add(cell.yzx.mul(0.34)).sub(cell.zxy.mul(0.32))
     return opacity.greaterThan(0).select(field.noise(plane.mul(k)).mul(opacity), vec4(0))
   }
   const mediumBand = band(19),
@@ -76,7 +84,9 @@ export function rock(
     ridges = ridgeBand.w,
     grains = grainBand.w,
     grit = gritBand.w
-  const rough = ridges.mul(0.64).add(grains.mul(0.66)).add(grit.mul(0.63))
+  const rough = moon
+    ? ridges.mul(0.49).add(grains.mul(0.48)).add(grit.mul(0.51)).add(band(683).w.mul(0.31))
+    : ridges.mul(0.64).add(grains.mul(0.66)).add(grit.mul(0.63))
   const soil = band(3.6).w.add(band(9).w.mul(0.62)).add(medium.mul(0.39)).add(rough.mul(0.25))
   const gritTilt = mediumBand.xyz
     .mul(0.029)
@@ -115,7 +125,7 @@ export function rock(
     const high = smoothstep(-0.085, 0.066, d.add(soil.mul(0.101)).add(rough.mul(0.026)))
     strength = high.mul(0.78).add(0.22)
     albedo = mix(vec3(0.146, 0.148, 0.151), base.mul(vec3(0.945, 0.942, 0.937)), high).mul(
-      soil.mul(0.26).add(rough.mul(0.31)).add(0.91),
+      soil.mul(0.268).add(rough.mul(0.24)).add(0.863),
     )
     function rays(origin: Direction, radius: number, size: number) {
       const offset = n.sub(normalize(origin))
@@ -244,17 +254,34 @@ export function rock(
   }
 
   if (cratered) {
-    const centre = p.add(warp.mul(0.028)).add(n.yzx.mul(0.072)).sub(n.zxy.mul(0.067))
+    const centre = p
+      .add(warp.mul(moon ? 0.006 : 0.028))
+      .add(n.yzx.mul(0.072))
+      .sub(n.zxy.mul(0.067))
     for (const scale of [4.5, 6.3, 8.4, 11.8, 15.6, 22.3, 31, 47, 84, 151])
       bowls = bowls.add(strikes(field, centre, n, scale, pixel))
   }
-  const tilt = bowls.xyz.add(gritTilt).mul(strength).add(relief)
+  // Let lit lunar crater walls affect both incidence and projected area.
+  // Fade the extra slope at the terminator and keep the limb denominator
+  // stable where an individual wall can turn away from the camera.
+  const highSun = smoothstep(0.08, 0.71, mu)
+  const reliefTilt = moon
+    ? bowls.xyz.mul(highSun.mul(0.54).add(1)).add(gritTilt.mul(0.71))
+    : bowls.xyz.add(gritTilt)
+  const tilt = reliefTilt.mul(strength).add(relief)
   const surface = normalize(n.add(tilt))
   const normalLight = dot(surface, sun)
   const incidence = normalLight.add(normalLight.pow2().add(0.00049).sqrt()).mul(0.5)
   // A Lommel–Seeliger term keeps a full airless disc luminous to its
   // edge, while opposing walls still emerge in raking light.
-  const lunar = incidence.mul(2).div(facing.add(incidence).max(0.18)).min(1.19)
+  const projected = moon
+    ? mix(
+        facing,
+        dot(surface, view).saturate(),
+        highSun.mul(smoothstep(0.12, 0.53, facing)).mul(0.64),
+      )
+    : facing
+  const lunar = incidence.mul(2).div(projected.add(incidence).max(0.18)).min(1.19)
   const reflectance = mix(incidence, lunar, float(moon ? 0.83 : mars ? 0.22 : 0.45))
   const daylight = reflectance.mul(smoothstep(-0.033, 0.08, mu))
   if (ice || body.kind === 'ocean') {
@@ -267,5 +294,11 @@ export function rock(
         .mul(smoothstep(0, 0.18, mu)),
     )
   }
-  return albedo.mul(bowls.w.mul(strength).add(1)).mul(daylight.add(0.004)).add(emission)
+  const ejecta = moon
+    ? bowls.w
+        .mul(1.46)
+        .add(bowls.w.max(0).mul(rough.mul(0.58).add(0.76)))
+        .max(-0.64)
+    : bowls.w
+  return albedo.mul(ejecta.mul(strength).add(1)).mul(daylight.add(0.004)).add(emission)
 }
