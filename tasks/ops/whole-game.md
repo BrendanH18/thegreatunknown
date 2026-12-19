@@ -23,6 +23,9 @@ start, active game actions, completed frame throughput and full routes.
 | Lead | bx_ua4v3ndd | Full WebKit gameplay regression suite |
 | Lead | bx_hgfrv8ka | Full Chrome gameplay regression suite |
 | Lead | bx_73h4szk4 | Display-hang fix, application and browser checks on the corrected revision |
+| Lead | bx_sabsz975 | Coordinate GPU agent’s stamped production comparison for HUD and Observatory |
+| W50-F · Opus 5.5 High | bx_sp22xb5a | Check whole-route measurements, benchmark integrity and limits |
+| W50-B2 · Opus 5.5 High | bx_hzwbbmbp | Recheck frozen-display recovery, replay and interim time accounting |
 | W50-E · Opus 5.5 High | bx_aqmmddgt | Review Earth shaders, pixel equivalence, camera scissor and render targets |
 | W50-D · Opus 5.5 High | bx_7kzuu9mh | Review hidden loading, upload completion, resource bounds and admission |
 | W50-C · Opus 5.5 High | bx_r4x7jkxw | Review Observatory visit reuse, lifecycle, imagery and return to flight |
