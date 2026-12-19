@@ -88,6 +88,16 @@ test('one atomic material change after a delayed owner transfer', async () => {
   const reserved = sampled(globe.material).filter((map) => !borrowed.has(map))
   expect(reserved).toHaveLength(3)
   expect(world.stats().reservedMaps).toBe(3)
+  // Both shells now integrate two altitude ranges. They must share
+  // exactly the two optical tables and retain a single cloud packet.
+  const air = world.root.children[1] as Mesh
+  if (Array.isArray(air.material)) throw new Error('Expected a single limb material')
+  const atmosphere = sampled(air.material)
+  expect(atmosphere).toHaveLength(2)
+  for (const table of atmosphere) expect(reserved).toContain(table)
+  expect(reserved.filter((table) => !atmosphere.includes(table))).toMatchObject([
+    { image: { width: 256, height: 256 } },
+  ])
   for (const map of reserved) {
     expect(map.source.dataReady).toBe(false)
     expect(map).toMatchObject({ image: { data: null } })
@@ -135,21 +145,23 @@ test.each([true, false])(
     builder.camera = new PerspectiveCamera()
     builder.build()
 
-    // Day and night share one projection. The moving clouds and their
-    // shadows each use another. Only the explicit reads can diverge.
+    // Day and night share one projection. The advected clouds and their
+    // shadows each use another. Compute these derivatives on full quads
+    // and use explicit levels even for the conditional night/solar reads.
     const derivatives = []
-    const samples = []
+    const bindings = new Set<string>()
     let depth = 0
-    const tokens = /[{}]|(?:dF|dp)d[xy]\s*\(|texture(?:Sample)?Grad\s*\(/g
-    for (const [token] of builder.fragmentShader.matchAll(tokens)) {
+    const tokens = /[{}]|(?:dF|dp)d[xy]\s*\(|texture(\w*)\s*\(\s*(\w+)/g
+    for (const [token, operation, binding] of builder.fragmentShader.matchAll(tokens)) {
       if (token === '{') depth++
       else if (token === '}') depth--
-      else if (token.startsWith('texture')) samples.push(depth)
-      else derivatives.push(depth)
+      else if (binding) {
+        expect(operation).toBe(forceWebGL ? 'Lod' : 'SampleLevel')
+        bindings.add(binding)
+      } else derivatives.push(depth)
     }
     expect(derivatives).toEqual([1, 1, 1, 1, 1, 1])
-    expect(samples).toHaveLength(4)
-    expect(samples.filter((level) => level > 1)).toHaveLength(2)
+    expect(bindings.size).toBe(textures.length)
     world.dispose()
   },
 )

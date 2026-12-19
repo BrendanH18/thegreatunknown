@@ -1,0 +1,125 @@
+<!doctype html>
+<title>Orbital light probe</title>
+<canvas></canvas>
+<script type="module">
+  import {
+    Color,
+    DataTexture,
+    Mesh,
+    PerspectiveCamera,
+    RenderTarget,
+    Scene,
+    SphereGeometry,
+    Vector3,
+    WebGPUCoordinateSystem,
+    WebGPURenderer,
+  } from 'three/webgpu'
+  import { uniform } from 'three/tsl'
+  import { earth, limb } from '../../shaders/planet/earth'
+  import { cloudMotion } from '../../shaders/planet/cloudMotion'
+  import { EarthBake, orbitTextures } from '../../src/planet/earthBake'
+
+  // Uniform maps isolate the effects of the orbital materials and the
+  // actual optical packet from terrain, city lights, stars and exposure.
+  const width = 512,
+    height = 320,
+    radius = 6371008.4
+  const gpu = new WebGPURenderer({
+    canvas: document.querySelector('canvas'),
+    forceWebGL: location.search === '?gl',
+  })
+  async function probe() {
+    await gpu.init()
+    const target = new RenderTarget(width, height)
+    gpu.setRenderTarget(target)
+    const scene = new Scene(),
+      camera = new PerspectiveCamera(51, width / height, 1000, 2e7)
+    const eye = uniform(new Vector3()),
+      sun = uniform(new Vector3())
+    const weather = cloudMotion(radius)
+    const optics = orbitTextures()
+    const tables = { ...optics.tables, amount: uniform(0) }
+    const solid = (level) => {
+      const map = new DataTexture(new Uint8Array([level, level, level, 255]), 1, 1)
+      map.needsUpdate = true
+      return map
+    }
+    const geometry = new SphereGeometry(1, 256, 128)
+    const globe = new Mesh(
+      geometry,
+      earth(eye, sun, radius, solid(0), solid(0), solid(140), weather, tables),
+    )
+    const sky = new Mesh(geometry, limb(eye, sun, radius, 120000, tables))
+    globe.scale.setScalar(radius)
+    sky.scale.setScalar(radius + 120000)
+    scene.add(globe, sky)
+    const rad = Math.PI / 180
+    async function view(latitude, azimuth, elevation, background = 0, time = 0) {
+      const lon = -100 * rad
+      const east = new Vector3(-Math.sin(lon), Math.cos(lon), 0)
+      const up = new Vector3(Math.cos(lon), Math.sin(lon), 0).applyAxisAngle(east, -latitude * rad)
+      const north = up.clone().cross(east)
+      eye.value.copy(up).multiplyScalar(1 + 400000 / radius)
+      sun.value
+        .copy(north)
+        .applyAxisAngle(up, azimuth * rad)
+        .multiplyScalar(Math.cos(elevation * rad))
+        .addScaledVector(up, Math.sin(elevation * rad))
+      camera.up.copy(up)
+      camera.lookAt(north)
+      camera.rotateX(-20 * rad)
+      globe.position.copy(eye.value).multiplyScalar(-radius)
+      sky.position.copy(globe.position)
+      scene.background = new Color(background, background, background)
+      weather.update(time)
+      gpu.render(scene, camera)
+      return gpu.readRenderTargetPixelsAsync(target, 0, 0, width, height)
+    }
+    function measure(data, reference = data) {
+      let green = 0,
+        gold = 0,
+        sumX = 0,
+        blue = 0,
+        partial = 0,
+        change = 0
+      for (let i = 0; i < data.length; i += 4) {
+        const [r, g, b] = [data[i], data[i + 1], data[i + 2]]
+        if (g > 18 && g > 1.5 * r && g > 1.2 * b) green++
+        if (r > 200 && g > 120 && r >= b) {
+          gold++
+          sumX += (i / 4) % width
+        }
+        if (b > 60 && b > 1.6 * r) blue++
+        const delta = Math.abs(g - reference[i + 1])
+        if (delta > 15 && delta < 230) partial++
+        if (delta > 20) change++
+      }
+      return { green, gold, x: gold ? sumX / gold : 0, blue, partial, change }
+    }
+    const fallback = measure(await view(0, 20, -11))
+    optics.fill(await EarthBake.load(new AbortController().signal))
+    tables.amount.value = 0.5
+    const blend = measure(await view(0, 20, -11))
+    tables.amount.value = 1
+    const west = measure(await view(0, 20, -11))
+    const east = measure(await view(0, -20, -11))
+    const night = await view(0, 0, -80)
+    const screen = measure(await view(0, 0, -80, 1), night)
+    const polar = measure(await view(49, 0, -80))
+    const day = await view(49, 0, 48)
+    const cloud = measure(await view(49, 0, 48, 0, 3600), day)
+    // Suppress the lower and upper pairs independently, keeping camera,
+    // direct lighting, map and wind phase identical to the reference.
+    const map = tables.strata
+    const data = map.image.data
+    async function suppress(pair) {
+      map.image.data = data.map((value, i) => (((i >> 1) & 1) === pair ? 0 : value))
+      map.needsUpdate = true
+      return measure(await view(49, 0, 48), day).change
+    }
+    const decks = [await suppress(0), await suppress(1)]
+    const backend = gpu.coordinateSystem === WebGPUCoordinateSystem ? 'gpu' : 'gl'
+    return { backend, fallback, blend, west, east, screen, polar, cloud, decks }
+  }
+  window.result = probe()
+</script>
