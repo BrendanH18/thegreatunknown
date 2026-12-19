@@ -17,7 +17,7 @@ import {
   type Snapshot,
 } from './encounter'
 import type { TrialTree } from './compact'
-import { createCompactEphemeris, createEphemeris, switchFrame } from './ephemeris'
+import { createCompactEphemeris, createFlightTrees, switchFrame } from './ephemeris'
 import { coast, createIntegrator, empty, length } from './integration'
 import { localCoasts } from './localCoast'
 
@@ -38,7 +38,8 @@ type Reason = StepResult['reason']
 export const terrainProbeLimit = 1024
 
 export function createOrbitStepper(system: StarSystem, surface: Surface): OrbitStepper {
-  return stepper(createEphemeris(system), createEphemeris(system), surface)
+  const { tree, presentation } = createFlightTrees(system)
+  return stepper(tree, presentation, surface)
 }
 
 export function createCompactStepper(system: StarSystem, surface: Surface): OrbitStepper {
@@ -400,6 +401,37 @@ export function createPropagation(
       suggested = h * 4
     }
     tree.sample(epoch + seconds)
+    acceptLocal(ship, count, seconds)
+    return true
+  }
+
+  // Even at 1× tracing every atmospheric and SOI boundary twice each
+  // tick can cost more than the force sum. Certify a single whole
+  // numerical step, retaining all RK stages and their original order.
+  // A cutoff, retry or uncertain endpoint goes through the full sweep
+  // from the untouched start. As on a retry, propulsion is read-only.
+  function tryNumeric(seconds: number, cutoff: number, force: Propulsion) {
+    if (seconds > 2 || seconds > cutoff) return
+    const clear = isolated?.(primary.source)
+    if (!clear) return
+    const r = length(start.position)
+    const v = length(start.velocity)
+    if (!clear.eligible(r, v, epoch, seconds)) return
+    let thrust = 0
+    if (force.active) {
+      tree.sample(epoch)
+      force.accelerationAt(0, direction)
+      thrust = length(direction)
+    }
+    if (!clear.numericLimit(r, v, seconds, thrust)) return
+    numeric.begin(primary.source, force, epoch, cutoff)
+    if (!(numeric.trial(start, 0, seconds, next) <= 1)) return
+    if (!clear.numericEnd(r, v, seconds, next)) return
+    acceptLocal(next, 1, seconds)
+    return true
+  }
+
+  function acceptLocal(ship: State, count: number, seconds: number) {
     for (let i = 0; i < guards.length; i++) {
       const g = guards[i]!
       // Only warning and gas sides carry across calls. Every certified
@@ -411,7 +443,6 @@ export function createPropagation(
     copy(start.velocity, ship.velocity)
     steps = count
     elapsed = seconds
-    return true
   }
 
   // A cutoff, retry or early event can move the accepted midpoint into
@@ -490,7 +521,7 @@ export function createPropagation(
     copy(start.position, state.position)
     copy(start.velocity, state.velocity)
     let gas: Guard | undefined
-    const local = rails && tryLocal(seconds, cutoff)
+    const local = rails ? tryLocal(seconds, cutoff) : tryNumeric(seconds, cutoff, force)
     if (!local) tree.sample(epoch)
     field?.check(start, primary.source)
     for (let i = 0; !local && i < guards.length; i++) {
@@ -527,7 +558,7 @@ export function createPropagation(
       if (owner !== primary) encounter = owner.source.body.id
     }
     const profile = field?.propulsion(force) ?? force
-    numeric.begin(primary.source, profile, time, cutoff, gas?.source)
+    if (!local || rails) numeric.begin(primary.source, profile, time, cutoff, gas?.source)
     let suggested = seconds
     let saved = 0
     while (elapsed < seconds && !encounter) {

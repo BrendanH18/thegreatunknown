@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Body, Frame, Quaternion, State, Vec3 } from './contracts'
-import { relativePosition } from './frames'
+import { positionReader, relativePosition } from './frames'
 import { bodyRotation, relativeState } from './index'
 
 const au = 149_597_870_700
@@ -85,10 +85,18 @@ it('matches the full compensated displacement without reading velocities', () =>
   const out = vector()
   relativePosition(moon, b, out)
   expect(out).toEqual(reference.position)
+  const read = positionReader(moon, b)
+  read(out)
+  expect(out).toEqual(reference.position)
+  moon.position.x = -2e-6
+  read(out)
+  expect(out.x).toBe(-2e-6)
+  expect(() => positionReader(moon, frame(null))).toThrow(/Disconnected/)
   expect(() => relativePosition(moon, frame(null), out)).toThrow(/Disconnected/)
   root.parent = a
+  expect(() => positionReader(moon, moon)).toThrow(/Cyclic/)
   expect(() => relativePosition(moon, moon, out)).toThrow(/Cyclic/)
-  expect(out).toEqual(reference.position)
+  expect(out).toEqual({ ...reference.position, x: -2e-6 })
 })
 
 it('keeps local detail from 10 m to 1 AU and back under a galactic offset', () => {

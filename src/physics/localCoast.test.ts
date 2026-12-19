@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import type { Dynamics, State, StepResult } from '../core/contracts'
+import type { Dynamics, Propulsion, State, StepResult } from '../core/contracts'
 import { flightSurface } from '../flight/journeyOrbit'
 import { solarSystem } from '../universe'
 import * as conics from './conics'
@@ -109,6 +109,11 @@ it('reuses only coefficients of the prepared elements and the matching GM', () =
   const fixed = conics.fixedOrbit(orbit, mu)
   const input = structuredClone(orbit)
   orbit.inclination += 1
+  const inherited: typeof fixed = Object.create(fixed)
+  Object.defineProperty(inherited, 'inclination', { value: NaN })
+  expect(() => conics.propagate(inherited, mu, epoch, structuredClone(departure))).toThrow(
+    RangeError,
+  )
   for (const gm of [mu, mu / 2]) {
     for (const t of [-epoch, 0, epoch, 1e12]) {
       const expected = structuredClone(departure)
@@ -120,6 +125,83 @@ it('reuses only coefficients of the prepared elements and the matching GM', () =
       expect(actual).not.toStrictEqual(expected)
     }
   }
+})
+
+it.each(['earth', 'mars', 'moon'])(
+  'preserves every numerical force stage and end stamp in a powered %s orbit',
+  (id) => {
+    const body = sol.bodies.find((b) => b.id === id)!
+    const r = body.radius + 400_000
+    const initial = {
+      position: { x: r, y: 0, z: 0 },
+      velocity: { x: 0, y: Math.sqrt(body.mu / r), z: 0 },
+    }
+    const bound = vi.fn(surface.reliefBound)
+    const measured = { ...surface, reliefBound: bound }
+    const fast = createOrbitStepper(sol, measured)
+    const control = createOrbitStepper(sol, full)
+    const a = structuredClone(initial)
+    const b = structuredClone(initial)
+    const dt = 1 / 60
+    function advance(stepper: typeof fast, ship: State, i: number) {
+      const stages: number[] = []
+      const force: Propulsion = {
+        active: i % 3 !== 0,
+        cutoffSeconds: i === 17 ? dt / 2 : Infinity,
+        massAt: () => 24000,
+        accelerationAt(t, out) {
+          stages.push(t)
+          out.x = -0.5
+          out.y = 25 + t
+          out.z = 1
+        },
+      }
+      const air = {
+        bodyId: null,
+        density: 1,
+        speed: 1,
+        pressurePa: 1,
+        dynamicPa: 1,
+        dissipationW: 1,
+      }
+      const result: StepResult = { frameId: '', reason: 'normal', seconds: 0, rails: false }
+      stepper.advance(ship, id, force, epoch + i * dt, dt, false, result, air)
+      return { result, air, stages, ship, stats: stepper.stats() }
+    }
+    for (let i = 0; i < 32; i++) {
+      bound.mockClear()
+      const expected = advance(control, a, i)
+      const actual = advance(fast, b, i)
+      expect(actual).toStrictEqual(expected)
+      if (i === 17) {
+        expect(actual.stats.steps).toBe(2)
+        expect(bound).toHaveBeenCalled()
+      } else if (i > 0) {
+        expect(actual.stats.evaluations).toBe(11)
+        expect(bound).not.toHaveBeenCalled()
+      }
+    }
+    expect(fast.sources).toStrictEqual(control.sources)
+    control.dispose()
+    fast.dispose()
+  },
+)
+
+it('rejects a speculative numerical endpoint that crossed the atmospheric guard', () => {
+  const r = earth.radius + 400_000
+  function plunge(terrain: typeof full | typeof surface) {
+    const stepper = createOrbitStepper(sol, terrain)
+    const ship = { position: { x: r, y: 0, z: 0 }, velocity: { x: -180_000, y: 1, z: 0 } }
+    const result: StepResult = { frameId: '', reason: 'normal', seconds: 0, rails: false }
+    stepper.advance(ship, 'earth', idle, epoch, 2, false, result)
+    const stats = stepper.stats()
+    stepper.dispose()
+    return { ship, result, stats }
+  }
+  const actual = plunge(surface)
+  expect(actual.result.reason).toBe('atmosphere')
+  expect(actual.result.seconds).toBeLessThan(2)
+  expect(actual).toStrictEqual(plunge(full))
 })
 
 it('keeps the original substeps, exact end stamps and fuel cutoffs during rail coasts', () => {

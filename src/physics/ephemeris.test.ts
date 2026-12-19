@@ -261,6 +261,41 @@ it('reuses only the last exact stamp of each tree and republishes into the same 
   }
 })
 
+it('presents an exact live stamp privately and ignores partial or other flight solves', () => {
+  const ancient = { ...moon, orbit: { ...moon.orbit!, epoch: -Number.MAX_VALUE } }
+  const catalogue = { ...system, bodies: [sun, earth, ancient] }
+  const flight = createOrbitStepper(catalogue, { height: () => 0 })
+  const second = createOrbitStepper(catalogue, { height: () => 0 })
+  const view = flight.presentation
+  const solve = vi.spyOn(conics, 'propagate')
+  try {
+    flight.sample(epoch)
+    const expected = structuredClone(flight.sources)
+    const borrowed = flight.frame('moon').position
+    borrowed.x = NaN
+    view.sample(epoch)
+    expect(solve).toHaveBeenCalledTimes(2)
+    expect(view.sources).toStrictEqual(expected)
+    expect(view.frame('moon').position).not.toBe(borrowed)
+    expect(borrowed.x).toBeNaN()
+    second.presentation.sample(epoch)
+    expect(solve).toHaveBeenCalledTimes(4)
+    view.sample(epoch + 4e-15)
+    expect(solve).toHaveBeenCalledTimes(6)
+    expect(() => flight.sample(Number.MAX_VALUE)).toThrow(RangeError)
+    solve.mockClear()
+    view.sample(epoch)
+    expect(solve).toHaveBeenCalledTimes(2)
+    expect(view.sources).toStrictEqual(expected)
+    flight.sample(epoch + 10)
+    expect(view.sources).toStrictEqual(expected)
+  } finally {
+    solve.mockRestore()
+    flight.dispose()
+    second.dispose()
+  }
+})
+
 it('keeps force and encounter scratch local when a second flight runs inside a burn', () => {
   const surface = { height: () => 0 }
   const run = (time: number, nested?: () => void) => {

@@ -76,6 +76,13 @@ export function relativePosition(from: Frame, to: Frame, out: Vec3): void {
   difference(from, to, ancestor, 'position', out)
 }
 
+// In a fixed ephemeris the parent links are immutable. Resolve them
+// once for this tidal source, still reading fresh coordinates per stage.
+export function positionReader(from: Frame, to: Frame) {
+  const ancestor = commonAncestor(from, to, depth(from) - depth(to))
+  return (out: Vec3) => difference(from, to, ancestor, 'position', out)
+}
+
 export function relativeState(from: Frame, to: Frame, out: State): void {
   const ancestor = commonAncestor(from, to, depth(from) - depth(to))
   difference(from, to, ancestor, 'position', out.position)

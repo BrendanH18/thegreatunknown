@@ -53,6 +53,11 @@ interface Track {
   next: State
 }
 
+interface Stage {
+  time: number
+  tracks: Track[]
+}
+
 /**
  * Build one tree per consumer, initially stamped at J2000.
  * All positions are already in metres, including the fixed galaxy address.
@@ -64,6 +69,18 @@ export function createEphemeris(system: StarSystem): Ephemeris {
   return tree
 }
 
+// The two trees own all their storage. A presentation right at a tick
+// boundary may read the matching, completed private solve, never the
+// borrowed frames that callers can overwrite. No sharing between flights.
+export function createFlightTrees(system: StarSystem) {
+  const stage: Stage = { time: NaN, tracks: [] }
+  const tree = buildTree(system, false, stage)
+  const presentation = buildTree(system, false, undefined, stage)
+  tree.sample(0)
+  presentation.sample(0)
+  return { tree, presentation }
+}
+
 // Private C1104 trial. Never expose the generic tree without its flight limits.
 export function createCompactEphemeris(system: StarSystem) {
   const tree = buildTree(system, true)
@@ -72,7 +89,12 @@ export function createCompactEphemeris(system: StarSystem) {
   return { ...tree, field }
 }
 
-function buildTree(system: StarSystem, compact: boolean): Ephemeris {
+function buildTree(
+  system: StarSystem,
+  compact: boolean,
+  stage: Stage = { time: NaN, tracks: [] },
+  live?: Stage,
+): Ephemeris {
   const { star, bodies, belt } = system
   const root = bodies[0]
   if (
@@ -90,10 +112,9 @@ function buildTree(system: StarSystem, compact: boolean): Ephemeris {
   const binary = system.companions.length ? binaryOrbit(system, root) : undefined
   const galaxy: Frame = { id: 'galaxy', parent: null, ...zero() }
   const byId = new Map<string, GravitySource>()
-  const tracks: Track[] = []
+  const { tracks } = stage
   const sources: GravitySource[] = []
   let pendingTime = 0
-  let stagedTime = NaN
   for (const source of bodies) {
     validateBody(source)
     if (byId.has(source.id)) throw new RangeError(`Duplicate body ID ${source.id}`)
@@ -164,19 +185,28 @@ function buildTree(system: StarSystem, compact: boolean): Ephemeris {
     // Stage a full epoch before publishing. A failed solve must never leave
     // a moon and its parent sampled at different times.
     // The accepted endpoint, next tick and first RK stage often coincide.
-    // Reuse only this tree's complete private stamp at the exact same time.
+    // Reuse only a complete private stamp at the exact same time.
     // A failed solve may have overwritten part of it. Always republish into
     // the original borrowed vectors, even when we skip the conic solves.
-    if (!Object.is(time, stagedTime)) {
-      stagedTime = NaN
+    if (!Object.is(time, stage.time)) {
+      stage.time = NaN
       pendingTime = time
-      for (let i = 0; i < tracks.length; i++) {
-        const { solve, next } = tracks[i]!
-        solve()
-        if (!finite(next.position) || !finite(next.velocity))
-          throw new RangeError('Nonfinite ephemeris state')
+      if (live && Object.is(time, live.time)) {
+        for (let i = 0; i < tracks.length; i++) {
+          const solved = live.tracks[i]!.next
+          const staged = tracks[i]!.next
+          copy(solved.position, staged.position)
+          copy(solved.velocity, staged.velocity)
+        }
+      } else {
+        for (let i = 0; i < tracks.length; i++) {
+          const { solve, next } = tracks[i]!
+          solve()
+          if (!finite(next.position) || !finite(next.velocity))
+            throw new RangeError('Nonfinite ephemeris state')
+        }
       }
-      stagedTime = time
+      stage.time = time
     }
     for (let i = 0; i < tracks.length; i++) {
       const { frame, next } = tracks[i]!

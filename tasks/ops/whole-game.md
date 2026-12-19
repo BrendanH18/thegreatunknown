@@ -1,0 +1,24 @@
+# Whole game speed · December 19
+
+The owner wants 50× for the whole game. Compare ordinary, unchanged
+production play to 1d4c8030 and the previous c9b0e492. Preserve all
+visual quality, physics, gameplay, evidence and budgets. Separate cold
+start, active game actions, completed frame throughput and full routes.
+
+| Assignment | Boat | Scope |
+| --- | --- | --- |
+| Lead | bx_fktndsn7 | Flight scheduling and integration, whole routes, verification |
+| GPU | bx_jdcb69sk | Renderer and shaders/render, sustained completed frame cost |
+| Sim | bx_uccnaew4 | Physics and core frames, full game ticks and transfers |
+| Startup | bx_jxebgx9s | Game entry, loading and delivery, Vite and HTML, startup overlap |
+| Earth | bx_ft5vvpx4 | Orbital Earth and atmosphere in src/planet and shaders/planet |
+| HUD | bx_c7vpwjp7 | Per-frame UI, cockpit and flight instruments in src/ui |
+| Observatory | bx_uqns3jws | Observatory transitions, loading, instruments and lifecycle |
+| Lead | bx_8rpaegbf | Profile and replay flight, compare both baselines and verify combined changes |
+| Lead | bx_vcwa433h | Check game clock, interaction and integration with slow drivers |
+| Lead | bx_ut2g3vey | Unmodified pilot journey and screenshot comparisons on three builds |
+| Lead | bx_m75gj968 | Measure fixed steps in a sustained powered flight and verify graphics work |
+| W50-A · Opus 5.5 High | bx_m3h5cybq | Review local propagation bounds, ephemeris, staged publication and frame arithmetic |
+
+Keep task handoffs and supporting notes in whole-game/<assignment>/HANDOFF.md.
+Coordinate shared edits with the lead before changing interfaces.

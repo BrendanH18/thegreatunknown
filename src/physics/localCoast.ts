@@ -91,6 +91,7 @@ function localCoast(
   let margin = Infinity
   let rate = 0
   let curvature = 0
+  let otherGravity = 0
   let targetGuard = 0
   let targetAcceleration = 0
   const base = acceleration(sources, body)
@@ -115,25 +116,54 @@ function localCoast(
       targetAcceleration = a
       continue
     }
-    const distance = (separation - guard) / 4
+    // Split the unused separation equally between a local orbital
+    // radius and the three margins protecting the other centre. This
+    // leaves room to orbit Mars even with Phobos nearby.
+    const distance = (separation - guard) / 6
     if (!(distance > 0)) return null
     margin = Math.min(margin, distance)
     rate = Math.max(rate, speed / distance)
     curvature = Math.max(curvature, a / distance)
+    otherGravity += source.body.mu / distance ** 2
   }
   // Stay above both the terrain and the 2% near-surface step limit.
   const floor = 1.03 * body.radius + Math.max(2 * relief, body.atmosphere?.top ?? 0)
-  const ceiling = Math.min(margin, 0.99 * soi)
+  const ceiling = Math.min(3 * margin, 0.99 * soi)
   if (!(floor < ceiling)) return null
   const spinLimit = 0.1 / Math.abs(body.spinRate)
 
-  // With r < margin every untracked guard lies at least 3 of its own
+  // With r < 3 * margin every untracked guard lies at least 3 of its own
   // margins away. Rate and curvature bound the motion per such margin.
   // The bounds below put the full step strictly inside both terms of
   // the 0.35 travel/curvature limit for other bodies. The caller applies
   // the primary's limit. Pad the reach by a full second for the clock
   // uncertainty (under 1 ms at 1e12 s) and check both ends for reversals.
   return {
+    // A short numerical trial need not inspect every boundary when its
+    // entire requested step fits the usual curvature and speed caps.
+    // All other centres are at least three of their own margins away.
+    // Bounding their direct gravity at one margin also covers roundoff.
+    numericLimit(r: number, v: number, h: number, thrust: number) {
+      const a = body.mu / (r * r) + otherGravity + thrust
+      return (
+        target === primary &&
+        h * v < 0.3 * r &&
+        h * h * a < 0.1 * r &&
+        h * h * (a / margin + curvature) < 1 / 3
+      )
+    },
+    // The full numerical sweep uses the larger endpoint speed for
+    // testing possible range reversals, including terrain and gas.
+    numericEnd(r: number, v: number, h: number, out: State) {
+      const end = length(out.position)
+      const speed = Math.max(v, length(out.velocity))
+      return (
+        end > floor &&
+        end < ceiling &&
+        h * speed < Math.min(r - floor, ceiling - r) &&
+        (h + 1) * (speed / margin + rate) < 1
+      )
+    },
     eligible(r: number, v: number, time: number, h: number) {
       return (
         r > floor &&
