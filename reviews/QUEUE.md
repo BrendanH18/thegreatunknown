@@ -159,3 +159,15 @@ review of the corrected build needs a fresh decision from each role.
 The ten physical-device checks are separate. See the
 [coordination queue](https://github.com/BrendanH18/thegreatunknown/blob/feat/ops/working-flight/reviews/QUEUE.md)
 for the exact candidate SHA and current status.
+
+## Flight performance
+
+Opus 5.5 High, separate read-only worktrees. See the
+[task assignments](../tasks/ops/perf50.md).
+
+| ID | Scope | State |
+| --- | --- | --- |
+| P50-1 | Dynamics, transfers and automatic flight | Reviewing 04c408be |
+| P50-2 | Rendering, Earth and presentation | Changes requested on 04c408be |
+| P50-3 | Terrain, stars and navigation | Reviewing 04c408be |
+| G012 | One supervised comparison with 1d4c8030 | Approved the pinned 04c408be pair only |

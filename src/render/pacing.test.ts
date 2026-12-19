@@ -5,8 +5,17 @@ import { sources, type TimingSource } from './timing/source'
 
 function observe(backend: TimingSource['backend']) {
   const renderer = { backend: backend.gl ? 'webgl2' : 'webgpu' } as Renderer
-  sources.set(renderer, { backend, draws: () => 1, live: () => true })
-  return presentationQueue(renderer)!
+  let draws = 3 // hidden preparation before the flight opens
+  sources.set(renderer, { backend, draws: () => draws, live: () => true })
+  const queue = presentationQueue(renderer)!
+  return {
+    ...queue,
+    refused: queue.submitted,
+    submitted() {
+      draws++
+      queue.submitted()
+    },
+  }
 }
 
 function context() {
@@ -16,6 +25,7 @@ function context() {
     WAIT_FAILED: 37149,
     fenceSync: vi.fn((): object | null => ({})),
     deleteSync: vi.fn(),
+    flush: vi.fn(),
     clientWaitSync: vi.fn(() => 37147),
   }
 }
@@ -40,6 +50,60 @@ it('never waits for GL, bounds the queue and releases finished and pending fence
   expect(gl.deleteSync).toHaveBeenCalledTimes(3)
   expect(q.stats().pending).toBe(0)
 })
+
+it('does not fence declined draws and submits each real fence to the driver', () => {
+  const gl = context()
+  const q = observe({ gl: gl as unknown as WebGL2RenderingContext })
+  q.refused()
+  q.refused()
+  expect(q.ready()).toBe(true)
+  expect(q.stats().pending).toBe(0)
+  expect(gl.fenceSync).not.toHaveBeenCalled()
+  q.submitted()
+  q.refused()
+  expect(q.ready()).toBe(true)
+  expect(gl.flush).toHaveBeenCalledOnce()
+  expect(gl.flush.mock.invocationCallOrder[0]).toBeGreaterThan(
+    gl.fenceSync.mock.invocationCallOrder[0]!,
+  )
+  q.dispose()
+})
+
+it.each([
+  [60, 5, 12],
+  [60, 8, 10],
+  [60, 4, 20],
+  [120, 3, 6],
+])(
+  'restores overlap at %i Hz after one hitch with %i ms CPU and %i ms GPU work',
+  (hz, cpu, gpu) => {
+    let now = 0,
+      end = 0
+    const gl = context()
+    gl.fenceSync.mockImplementation(() => {
+      end = Math.max(end, now + cpu) + gpu
+      return { end }
+    })
+    gl.clientWaitSync.mockImplementation((fence?: { end: number }) =>
+      fence!.end <= now ? 37146 : gl.TIMEOUT_EXPIRED,
+    )
+    const q = observe({ gl: gl as unknown as WebGL2RenderingContext })
+    const counts = [0, 0, 0]
+    for (let i = 0; i < 3 * hz; i++) {
+      now = (i * 1000) / hz
+      if (i === hz) end += 80
+      if (!q.ready()) continue
+      const second = Math.floor(i / hz)
+      counts[second] = counts[second]! + 1
+      q.submitted()
+    }
+    expect(counts[0]).toBeGreaterThanOrEqual(Math.min(hz, 1000 / gpu) - 1)
+    expect(counts[1]).toBeLessThan(counts[0]!)
+    expect(counts[2]).toBeGreaterThanOrEqual(counts[0]! - 1)
+    expect(q.stats().limit).toBe(2)
+    q.dispose()
+  },
+)
 
 it('prefers fresh frames during a long stall and restores overlap once caught up', () => {
   const gl = context()

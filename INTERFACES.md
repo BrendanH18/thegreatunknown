@@ -871,7 +871,8 @@ Ordinary play may defer drawing when the driver is busy. The debug
 `presentation` row reports current pending draws, the queue limit,
 deferred callbacks and whether completion tracking is active. Normal
 capacity is two. After three consecutive full callbacks it waits for
-an empty queue. Finishing within one callback restores capacity. Each
+an empty queue. Fewer than three missed callbacks on the next draw
+restore capacity. Refused draws consume no slots. Each
 draw receives the elapsed time since the last submission opportunity.
 The HUD, sound and fixed-step clock continue independently. Laboratory
 and standby views keep their previous schedules.

@@ -5,7 +5,8 @@ import { sources } from './timing/source'
 // before the next draw blocks the main thread. Normally allow a frame in
 // progress and one queued. When several display opportunities pass without
 // any space, favour the latest state and stop queuing a second frame. A
-// completion within one display interval restores the usual overlap.
+// completion in fewer than three missed callbacks restores overlap. A
+// driver that needs two intervals per frame can still fill the pipeline.
 export function presentationQueue(renderer: Renderer) {
   const source = sources.get(renderer)
   if (!source) return
@@ -14,6 +15,7 @@ export function presentationQueue(renderer: Renderer) {
   const queue = renderer.backend === 'webgpu' ? device?.queue : undefined
   if (!gl?.fenceSync && !queue?.onSubmittedWorkDone) return
   const fences: WebGLSync[] = []
+  let recorded = source.draws()
   let pending = 0
   let deferred = 0
   let consecutive = 0
@@ -46,7 +48,7 @@ export function presentationQueue(renderer: Renderer) {
         }
       }
       if (pending < limit) {
-        if (consecutive === 0) limit = 2
+        if (consecutive < 3) limit = 2
         consecutive = 0
         return true
       }
@@ -56,6 +58,11 @@ export function presentationQueue(renderer: Renderer) {
     },
     submitted() {
       if (!enabled || !source.live()) return
+      // A staged upload or a refused surface can return from draw()
+      // without submitting a frame. It must not occupy a queue slot.
+      const drawn = source.draws()
+      if (drawn === recorded) return
+      recorded = drawn
       if (queue) {
         try {
           void queue.onSubmittedWorkDone().then(complete, dispose)
@@ -66,6 +73,7 @@ export function presentationQueue(renderer: Renderer) {
         const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
         if (!fence) return dispose()
         fences.push(fence)
+        gl.flush()
       }
       pending++
     },

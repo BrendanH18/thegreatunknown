@@ -211,7 +211,6 @@ export async function openView(
       throw signal.reason
     }
     renderer = gpu
-    if (route === 'game') queue = presentationQueue(gpu)
     const limit = gpu.stats().maxTextureSize
     const verifiedLimit =
       typeof limit === 'number'
@@ -483,6 +482,7 @@ export async function openView(
       canvas.inert = false
       canvas.id = 'space'
       active = true
+      if (route === 'game') queue = presentationQueue(gpu)
       canvas.style.visibility = 'visible'
       root.hidden = false
       if (route === 'game' || route === 'standby') {

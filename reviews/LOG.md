@@ -617,3 +617,19 @@ flight, none of which touched the ground:
   used 40 m/s more than its quote. Four passed their moon again on the way and
   still ended within 1% of the quoted orbit.
   Twelve that drift in to a planet arrived early, as "in up to" says.
+
+## Flight performance · 19 December 2026
+
+- **G012 · APPROVE, round 1.** Opus 5.5 High verified the sealed pair
+  `2ef2c835`, manifest `9fc30b34` and controller `086855a4` on
+  `bx_er5rrj44`. Both clean rebuilds matched and all twelve offline
+  controller tests passed. The shorter outer timeout can lose diagnostic
+  evidence in a hang. The job still fails closed. Check the live price,
+  match drivers and backends, count only intervals with work, verify
+  the Observatory separately and reconcile the full bill.
+- **P50-2 · REQUEST_CHANGES, round 1.** On `04c408be`, one long GPU
+  stall could permanently halve presentation throughput at 60 or
+  120 Hz. Declined draws could also fill the queue without a guaranteed
+  GL flush. The reviewer reproduced both in simulations on `bx_eshz6v5f`.
+  No material issue with the shell cull, weather, stars, belt, depth
+  resolve or metered uploads.

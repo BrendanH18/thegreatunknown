@@ -74,6 +74,18 @@ used the same terrain sources on Boat.
   PNGs matched their controls byte for byte across WebGPU and WebGL2.
   The 640 km view needed 27 terrain draws instead of 36. The 13.95 km
   view needed 29 instead of 43. All 62 draws remained at 10 m.
+- Both production WebGL2 runs passed the interruption, complete traverse
+  and scene retirement checks. Each measured 415 frames over the same
+  385 clearances, reached level 18 at 10 m and peaked at 6,392,540 terrain
+  GPU bytes. Terrain draws fell from 14,940 to 12,688 (15.1%). The four
+  2560 × 1440 PNGs were byte-identical. The control frames were 0, 30,
+  213 and 410. The candidate frames were 0, 33, 216 and 410 because
+  asynchronous delivery shifted some waits.
+
+The software WebGL2 captures took 1,060.1 s and 1,004.6 s respectively,
+including stalls for PNG readback. Other jobs shared the sandbox during
+parts of each visual run. The captures check drawing and cleanup only.
+Native GPU frame time and device-specific performance remain unmeasured.
 
 ## How to reproduce on Boat
 
@@ -92,6 +104,11 @@ Use a fresh output directory for each visual run. For an archive without
 Git metadata set `RAILWAY_GIT_COMMIT_SHA` to the full control commit before
 building. This is a local comparison only. The uncommitted candidate build
 reports its base commit.
+
+The local evidence includes `before/` and `after/` for the production runs,
+`fixed-before/` and `fixed-after/` for the backend probes, and
+`summary-cpu.txt` and `visual-comparison.log` for the results. The terrain
+runtime diff used for the candidate is identified by `production-patch.sha256`.
 
 The isolated script uses five measured batches after one warmup batch per
 operation. Tile generation uses the actual terrain handler in one local
