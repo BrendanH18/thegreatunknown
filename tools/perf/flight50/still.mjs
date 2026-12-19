@@ -70,8 +70,11 @@ try {
     await page.waitForFunction(
       () => globalThis.performance.getEntriesByName('earth-detail').at(-1)?.detail === 'baked',
     )
+    // At 1440p a software driver can take longer than the polling
+    // interval to draw one frame. Still require every full-detail map.
+    const attempts = shots === '1440p' ? 200 : 80
     let telemetry
-    for (let attempt = 0; attempt < 80; attempt++) {
+    for (let attempt = 0; attempt < attempts; attempt++) {
       await page.keyboard.press('Backquote')
       await report.waitFor({ state: 'visible' })
       telemetry = await report.textContent()

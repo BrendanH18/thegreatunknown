@@ -253,6 +253,11 @@ export function createLightMeter() {
   }
   return {
     update,
-    stats: () => ({ sunInFrame: sunlight, brightSurface: bright, skylight, skyAdaptation: adapted }),
+    stats: () => ({
+      sunInFrame: sunlight,
+      brightSurface: bright,
+      skylight,
+      skyAdaptation: adapted,
+    }),
   }
 }
