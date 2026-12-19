@@ -1,8 +1,17 @@
+/* This sheet lives inside the modal. The flight canvas stays mounted at its
+   own resolution behind the clear viewfinder, with all HUD layers removed. */
+#hud > div:has(> .tgu-photo[open]) > :not(.tgu-photo) {
+  display: none;
+}
+#space:has(~ #hud .tgu-photo.live[open]) {
+  box-shadow: 0 0 0 1px #bedcff44;
+}
 .tgu-photo {
   --accent: #ffc477;
   --ink: #c0d6ea;
-  --line: #415972;
-  --pad: clamp(12px, 2vw, 26px);
+  --line: #abc9e84d;
+  --pad: clamp(12px, 2.4vw, 40px);
+  --gap: clamp(12px, 3vw, 56px);
   .tgu.safe ~ &,
   .safe & {
     --accent: #ffeb80;
@@ -11,20 +20,22 @@
   }
   &[open] {
     display: grid;
-    grid-template-rows: auto minmax(130px, 1fr) auto;
+    grid-template-rows: auto minmax(80px, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
   }
   pointer-events: auto;
   box-sizing: border-box;
-  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
-  margin: auto;
+  position: fixed;
+  inset: 0;
+  margin: 0;
   width: 100%;
-  height: 100%;
-  max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
-  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  padding: 0;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
   border: 0;
-  background: #0b192a;
+  background: #040914;
   color: #f3f9ff;
   font:
     500 15px/1.4 'Avenir Next',
@@ -35,13 +46,12 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
   &::backdrop {
-    background: #030913;
+    background: transparent;
   }
-  & header,
-  & footer,
-  & h2,
-  & .actions {
+  & :is(header, footer, .identity, .tools, .actions, .ranges, button) {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -49,17 +59,48 @@
   & header,
   & footer {
     justify-content: space-between;
-    padding: 8px var(--pad);
+    padding: 10px var(--pad);
+    background: #0b1624;
+  }
+  & header {
+    container-type: inline-size;
+    border-bottom: 1px solid var(--line);
+  }
+  & .identity {
+    column-gap: 13px;
+    margin-right: auto;
+    white-space: nowrap;
   }
   & h2 {
     margin: 0;
-    margin-right: auto;
     font-size: 18px;
+    letter-spacing: -0.015em;
   }
   & svg {
     fill: none;
-    stroke: var(--accent);
-    stroke-width: 1.6;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.65;
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
+  & .identity svg {
+    color: var(--accent);
+    width: 32px;
+    height: 32px;
+  }
+  & .hint {
+    color: var(--ink);
+    font-size: 14px;
+  }
+  & .tools {
+    gap: 6px;
+  }
+  & .tools[inert],
+  & .ranges[inert] {
+    opacity: 0.55;
   }
   & .frame {
     min-width: 0;
@@ -69,27 +110,12 @@
     display: grid;
     place-items: center;
     grid-template: 100% / 100%;
-    background: #030913;
-    box-shadow:
-      0 -1px var(--line),
-      0 1px var(--line);
     color: var(--ink);
     text-align: center;
+    outline-offset: -3px;
     & div {
       max-width: min(40ch, 94%);
       text-wrap: balance;
-    }
-    & svg {
-      margin-bottom: 16px;
-      @media (max-height: 460px) {
-        display: none;
-      }
-    }
-    & b {
-      display: block;
-      color: white;
-      font-size: 20px;
-      margin-bottom: 8px;
     }
     & img {
       width: 100%;
@@ -100,7 +126,6 @@
     }
     &.actual {
       place-items: safe center;
-      outline-offset: -3px;
       & img {
         width: auto;
         height: auto;
@@ -108,27 +133,116 @@
       }
     }
   }
+  &.live:not([data-phase='preview']) {
+    background: transparent;
+    & .frame {
+      touch-action: none;
+      cursor: grab;
+      &:active {
+        cursor: grabbing;
+      }
+      &[aria-busy='true'] {
+        cursor: progress;
+      }
+    }
+  }
+  &[data-phase='preview'] :is(.tools, .hint, .ranges) {
+    display: none;
+  }
+  & footer {
+    gap: var(--gap);
+    border-top: 1px solid var(--line);
+  }
   & [role='status'] {
     color: var(--ink);
+    min-width: 148px;
     max-height: 25dvh;
     overflow: auto;
+    font-size: 14px;
   }
   & strong {
-    color: var(--accent);
+    color: #f3f9ff;
+    font-weight: 650;
+  }
+  & .ranges {
+    flex: 1;
+    gap: var(--gap);
+    max-width: 680px;
+  }
+  & label {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 2px;
+    font-size: 14px;
+    color: var(--ink);
+    cursor: pointer;
+    & b {
+      color: #fff;
+      font-weight: 650;
+    }
+  }
+  & input {
+    cursor: pointer;
+    touch-action: none;
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    margin: -8px 0 -6px;
+    accent-color: var(--accent);
+    @media (forced-colors: none) {
+      appearance: none;
+      background: linear-gradient(to right, var(--accent) var(--value), #607995 var(--value))
+        center / 100% 3px no-repeat;
+      &::-webkit-slider-thumb {
+        appearance: none;
+        width: 17px;
+        height: 17px;
+        border-radius: 50%;
+        background: #fff2da;
+        box-shadow: 0 0 0 2px #0b1624;
+      }
+      &::-moz-range-thumb {
+        width: 17px;
+        height: 17px;
+        border-radius: 50%;
+        background: #fff2da;
+        border: 2px solid #0b1624;
+      }
+    }
   }
   & button {
+    justify-content: center;
     color: inherit;
     font: inherit;
     font-weight: 650;
     background: transparent;
     border: 1px solid var(--line);
-    padding: 6px 14px;
-    border-radius: 5px;
+    padding: 6px 13px;
+    border-radius: 7px;
     min-height: 44px;
     min-width: 44px;
     white-space: nowrap;
     cursor: pointer;
     touch-action: manipulation;
+    gap: 7px;
+  }
+  & .subject {
+    min-width: 123px;
+  }
+  & .fold {
+    padding: 0;
+  }
+  & .actions {
+    flex: none;
+  }
+  & .actions button:first-child {
+    width: 120px;
+  }
+  & .actions button:last-child {
+    width: 148px;
   }
   & .actions button:last-child:enabled,
   & .actions:has(:last-child:disabled) button:first-child:enabled {
@@ -147,21 +261,191 @@
     opacity: 0.6;
     cursor: default;
   }
-  & :focus-visible {
+  & :focus-visible:not(input),
+  & label:has(:focus-visible) {
     outline: 2px solid white;
     outline-offset: 2px;
   }
-  @media (max-width: 540px) {
-    & header button {
-      padding-inline: 7px;
+  & input:focus-visible {
+    outline: none;
+  }
+  & .frame:focus-visible {
+    outline-offset: -3px;
+  }
+  @media (max-width: 1010px) {
+    --gap: 14px;
+    & button {
+      padding-inline: 9px;
+    }
+    & .actions {
+      gap: 6px;
+      & button:first-child {
+        width: 108px;
+      }
+      & button:last-child {
+        width: 132px;
+      }
+    }
+  }
+  @media (max-width: 800px) {
+    --pad: 10px;
+    & header,
+    & footer {
+      padding-block: 6px;
+    }
+    & header {
+      gap: 6px;
     }
     & footer {
-      align-items: stretch;
-      flex-direction: column;
+      flex-wrap: wrap;
+      gap: 6px;
     }
-    & .actions button {
+    & .ranges {
+      order: -1;
+      flex: 1 0 100%;
+      max-width: none;
+    }
+    & [role='status'] {
       flex: 1;
-      padding-inline: 6px;
+    }
+  }
+  /* The phone's safe area and landscape dock both take space away from
+     the title strip. Size its tools to what is actually left. */
+  @container (max-width: 790px) {
+    & :is(.reset, .exit) {
+      padding: 0;
+      & span {
+        display: none;
+      }
+    }
+    & .hint span:first-child {
+      display: none;
+    }
+  }
+  @container (max-width: 600px) {
+    & .tools {
+      gap: 3px;
+    }
+    & header button {
+      border-color: transparent;
+    }
+    & .identity {
+      column-gap: 8px;
+    }
+    & h2 {
+      font-size: 16px;
+    }
+    & .hint {
+      font-size: 13px;
+    }
+    & .hint span {
+      display: none;
+    }
+    & .subject {
+      min-width: 44px;
+      padding-inline: 4px;
+      font-size: 14px;
+    }
+  }
+  @container (max-width: 430px) {
+    & .identity svg {
+      display: none;
+    }
+  }
+  @container (max-width: 355px) {
+    & .subject span {
+      display: none;
+    }
+  }
+  @media (max-width: 530px), (max-height: 510px) and (max-width: 760px) {
+    & header {
+      gap: 3px;
+    }
+    & label,
+    & [role='status'] {
+      font-size: 13px;
+    }
+    & .actions {
+      gap: 5px;
+      & button {
+        font-size: 14px;
+        padding-inline: 4px;
+      }
+      & button:first-child {
+        width: 90px;
+      }
+      & button:last-child {
+        width: 112px;
+      }
+    }
+    & [role='status'] {
+      min-width: 132px;
+    }
+  }
+  @media (max-width: 380px) {
+    --pad: 6px;
+    & [role='status'] {
+      display: flex;
+      flex: 1 0 100%;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    & .actions {
+      width: 100%;
+      & button {
+        flex: 1;
+      }
+    }
+  }
+  @media (max-height: 510px) and (min-width: 470px) and (max-width: 960px) {
+    &.live:not(.clear) {
+      --pad: 8px;
+      grid-template: auto minmax(80px, 1fr) / minmax(0, 1fr) clamp(164px, 28vw, 224px);
+      & header {
+        padding-block: 4px;
+      }
+      & footer {
+        grid-area: 1 / 2 / 3;
+        flex-flow: column;
+        align-items: stretch;
+        border-left: 1px solid var(--line);
+        border-top: 0;
+        overflow: auto;
+      }
+      & .ranges,
+      & .actions {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+      & .ranges,
+      & [role='status'] {
+        order: 0;
+        flex: none;
+      }
+      & .actions button {
+        width: auto;
+      }
+    }
+  }
+  &.clear {
+    padding: 0;
+    grid-template-rows: 1fr;
+    & :is(.identity, .exit, .subject, .reset, footer) {
+      display: none;
+    }
+    & header {
+      container-type: normal;
+      position: absolute;
+      top: max(8px, env(safe-area-inset-top));
+      right: max(8px, env(safe-area-inset-right));
+      border: none;
+      padding: 0;
+      background: none;
+    }
+    & .fold {
+      background: #050d18ba;
+      border-color: var(--line);
     }
   }
 }

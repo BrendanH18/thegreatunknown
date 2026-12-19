@@ -6,6 +6,7 @@ import { createOrbitStepper } from '../physics'
 import { createPilot } from '../ship'
 import { solarSystem } from '../universe'
 import { arrive } from './arrival'
+import { photoRig } from './photoPose'
 import { createTicks } from './ticks'
 import { createBackdrop, plumePreview } from './warm'
 
@@ -87,4 +88,37 @@ it('reuses only an unchanged paused orbit background in ordinary play', () => {
   // Recheck every interrupted and first-ready frame, including late map arrivals.
   for (let i = 0; i < 4; i++) expect(hold.skip(retarget, true, true, pose)).toBe(false)
   expect(hold.skip(retarget, true, false, pose)).toBe(true)
+})
+
+it('redraws a paused photograph once per change, including the return to flight', () => {
+  const source = opening()
+  const session = { ...source, flight: { ...source.flight, paused: true } }
+  const hold = createBackdrop()
+  const rig = photoRig(51)
+  const base = {
+    frame: session.flight.primary.frame,
+    position: { ...session.flight.ship.position },
+    attitude: { ...session.flight.ship.attitude },
+    fov: 51,
+  }
+  const photo = () => rig.compose(base, session.flight.ship.position)
+  const skipped = (pose = photo()) => hold.skip(session, true, false, pose)
+  function changed() {
+    expect(hold.matches(session, photo())).toBe(false)
+    expect(skipped()).toBe(false)
+    expect(hold.matches(session, photo())).toBe(true)
+    expect(skipped()).toBe(true)
+  }
+  changed()
+  rig.lens.exposureEV = -2
+  changed()
+  rig.lens.hideVehicle = true
+  changed()
+  base.position.x++
+  changed()
+  rig.lens.fov = 24
+  changed()
+  expect(hold.matches(session, base)).toBe(false)
+  expect(skipped(base)).toBe(false)
+  expect(skipped(base)).toBe(true)
 })

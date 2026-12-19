@@ -4,16 +4,9 @@ import {
   submitted as submitOrbit,
 } from '../../tools/flight/orbit-transfer/index'
 import { createLoop, defaultSettings, readSettings } from '../core'
-import type {
-  Body,
-  Loop,
-  Renderer,
-  Scenario,
-  Session,
-  Settings,
-  Subsystem,
-} from '../core/contracts'
+import type { Body, Loop, Renderer, Scenario, Session, Settings } from '../core/contracts'
 import { createWorldFactory } from '../planet'
+import { preparedEarth } from '../planet/earthBake'
 import { hasFlightGround } from '../planet/flightGround'
 import type { createFlightTerrain } from '../planet/flightTerrain'
 import { createRenderer, retentionDue } from '../render'
@@ -94,7 +87,8 @@ export async function openView(
   let firstField = true
   let preparing = !!decoder
   let warmFrames = 0
-  let globe: Subsystem | undefined
+  let globe: ReturnType<typeof worlds> | undefined
+  let fadeUntil: number | undefined
   let loading = false
   let renderer: Renderer | undefined
   let queue: ReturnType<typeof presentationQueue>
@@ -195,6 +189,7 @@ export async function openView(
         const world = worlds(body, prefs, maps)
         if (body.id === 'earth') {
           globe = world
+          fadeUntil = undefined
           if (maps) transfers?.watch(maps)
           else loading = true
         }
@@ -250,6 +245,7 @@ export async function openView(
           },
           photoView: {
             gpu,
+            refining,
             available: () => {
               if (
                 !active ||
@@ -263,14 +259,19 @@ export async function openView(
                 !play.read().flight.paused
               )
                 return false
+              // Capture may follow an edit before the next animation frame.
+              // Let the preview present that pose first, so the shutter's
+              // one required redraw can keep using the same paused backdrop.
+              const session = forRenderer(play.read())
+              if (!backdrop.matches(session, camera(session))) return false
               const stars = sky.stats()
               if (globe && !decoder && globe.stats().status === 'loading') return false
               return stars.generation > 0 || (!stars.scheduled && !stars.retrying)
             },
-            frame: () => ({
-              session: forRenderer(play.read()),
-              pose: play.pose(canvas.width / canvas.height),
-            }),
+            frame: () => {
+              const session = forRenderer(play.read())
+              return { session, pose: camera(session) }
+            },
           },
         }),
       system,
@@ -298,6 +299,25 @@ export async function openView(
     // Promotion changes the ticket before the full-size image is submitted.
     let awaitingFrame = ticket.preview
     let appliedPreset: Session['settings']['preset'] | undefined
+    // Earth mixes in its verified optical tables over 850 ms of wall time.
+    // A held preview can otherwise stop mid-fade until the shutter draws.
+    // Only follow an actual bake, once per visible map set, with a hard end
+    // even if that visual fails to advance. Fallback flights never wait.
+    function refining() {
+      if (!decoder || fadeUntil === 0 || !globe?.root.visible || !preparedEarth(play.ship))
+        return false
+      const { status, detail } = globe.stats()
+      if (status !== 'ready') return false
+      fadeUntil ??= performance.now() + 1200
+      if (typeof detail === 'number' && detail < 1 && performance.now() < fadeUntil) return true
+      fadeUntil = 0
+      return false
+    }
+    function camera(session: Session) {
+      const base = play.pose(canvas.width / canvas.height)
+      if (!session.flight.paused) return base
+      return play.photos?.rig?.compose(base, session.flight.ship.position) ?? base
+    }
     function draw(session: Session, seconds: number, sample?: Sample) {
       if (stopped) throw new Error('Inactive graphics device')
       if (!ticket.writable()) {
@@ -318,11 +338,11 @@ export async function openView(
         const pumpRatio = Math.min(pixelRatio, 400 / Math.max(1, width, height))
         gpu.resize(width, height, preparing ? pumpRatio : pixelRatio)
       }
-      const pose = play.pose(canvas.width / canvas.height)
+      const pose = camera(session)
       const frame = forRenderer(session)
       // Prepare the candidate's own field while its Earth maps stream.
       sky.observe(frame.flight)
-      if (active) sky.extend()
+      if (active && !play.photos?.visible()) sky.extend()
       const starsChanged = sky.changed()
       const waiting = loading || (transfers?.needsDraw(frame.flight.paused) ?? false)
       if (loading && globe?.stats().status !== 'loading') loading = false
@@ -331,7 +351,7 @@ export async function openView(
         terrainChanged ||
         waiting ||
         starsChanged ||
-        (frame.flight.paused && retentionDue(gpu)) ||
+        (frame.flight.paused && (retentionDue(gpu) || (play.photos?.visible() && refining()))) ||
         (active && transferRefresh(canvas, frame))
       if (backdrop.skip(frame, route === 'game', refresh, pose)) return
       terrainChanged = false

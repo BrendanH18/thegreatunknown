@@ -18,8 +18,10 @@ test('real orbit, controlled burn, chart selection and recovery', async ({ page 
   await expect(page.locator('.speed')).toHaveText('7.673')
   expect(requests.filter((url) => url.includes('/worlds/earth/'))).toHaveLength(3)
   expect(requests.some((url) => url.includes('diagnostics-'))).toBe(false)
-  const catalogue = requests.filter((url) => url.includes('/catalogue/'))
-  expect(catalogue).toEqual([new URL('/catalogue/hyg-4.4.bin', page.url()).href])
+  const catalogue = () => requests.filter((url) => url.includes('/catalogue/'))
+  const base = new URL('/catalogue/hyg-4.4.bin', page.url()).href
+  const extension = new URL('/catalogue/bright-4.4.bin', page.url()).href
+  expect(catalogue()[0]).toBe(base)
   await page.keyboard.down('Space')
   await expect(page.locator('.thrust')).toHaveText('100%', { timeout: 10000 })
   await expect(page.locator('.fuel')).not.toHaveText(/18000/)
@@ -27,6 +29,7 @@ test('real orbit, controlled burn, chart selection and recovery', async ({ page 
   await expect(page.locator('.thrust')).toHaveText('0%', { timeout: 10000 })
   await page.keyboard.press('v')
   await expect(page.locator('.cycleView span')).toHaveText('cockpit')
+  await expect.poll(catalogue).toEqual([base, extension])
   await page.keyboard.press('n')
   const chart = page.getByRole('dialog', { name: 'System chart' })
   await chart.getByRole('searchbox').fill('Moon')

@@ -16,6 +16,7 @@ export function flightSky(voyage: Pick<Voyage, 'sample'>, random: Random) {
   let generation = 0
   let solar = false
   let extension: AbortController | undefined
+  let incoming: Float32Array | undefined
   let distant: Float32Array | undefined
   let unavailable = false
   let dirty = false
@@ -59,13 +60,18 @@ export function flightSky(voyage: Pick<Voyage, 'sample'>, random: Random) {
     // The adopted view can fill spare star slots after the local field
     // has arrived. This optional request never delays a flight or jump.
     extend() {
+      // Commit at an eligible draw, never from a fetch callback. Photograph
+      // can hold the exact same sky between framing, capture and retake.
+      if (incoming) {
+        distant = incoming
+        incoming = undefined
+        dirty = true
+      }
       if (extension || !solar || !batch.length || disposed) return
       extension = new AbortController()
       void distantStars(extension.signal).then(
         (table) => {
-          if (disposed) return
-          distant = table
-          dirty = true
+          if (!disposed) incoming = table
         },
         () => {
           if (!disposed) unavailable = true
@@ -98,7 +104,7 @@ export function flightSky(voyage: Pick<Voyage, 'sample'>, random: Random) {
       generation,
       scheduled: !!pending,
       count: batch.length,
-      distantBytes: distant?.byteLength ?? 0,
+      distantBytes: (distant ?? incoming)?.byteLength ?? 0,
       distantUnavailable: unavailable,
       failures,
       retrying: !disposed && consecutive > 0,
@@ -106,6 +112,7 @@ export function flightSky(voyage: Pick<Voyage, 'sample'>, random: Random) {
     dispose() {
       disposed = true
       extension?.abort()
+      incoming = undefined
       distant = undefined
       pending?.abort()
       batch = []

@@ -40,8 +40,10 @@ test('real atlas loads once, honours pause and distinguishes travel restrictions
   const failures: string[] = []
   page.on('pageerror', (error) => failures.push(error.message))
   let requests = 0
+  let background = 0
   page.on('request', (req) => {
-    if (req.url().includes('/catalogue/')) requests++
+    if (req.url().endsWith('/catalogue/hyg-4.4.bin')) requests++
+    if (req.url().endsWith('/catalogue/bright-4.4.bin')) background++
   })
   await page.setViewportSize({ width: 920, height: 560 })
   await launch(page)
@@ -56,7 +58,7 @@ test('real atlas loads once, honours pause and distinguishes travel restrictions
   const cost = await page.evaluate((start) => {
     const asset = performance
       .getEntriesByType('resource')
-      .filter((row) => row.name.includes('/catalogue/'))
+      .filter((row) => row.name.endsWith('/catalogue/hyg-4.4.bin'))
       .at(-1) as PerformanceResourceTiming
     return { readyMs: performance.now() - start, decoded: asset.decodedBodySize }
   }, opened)
@@ -105,6 +107,8 @@ test('real atlas loads once, honours pause and distinguishes travel restrictions
   await expect(page.locator('.cycleView span')).toHaveText('cockpit')
   await expect(page.locator('.factor')).toHaveText('Paused')
   expect(requests).toBe(2)
+  // The distant field is optical only. Reopening the atlas never loads it.
+  expect(background).toBe(1)
   expect(failures).toEqual([])
 })
 
