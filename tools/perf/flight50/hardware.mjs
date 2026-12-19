@@ -30,6 +30,14 @@ function load(dir, revision) {
   const bytes = readResults(dir)
   const report = JSON.parse(bytes['summary.json'])
   const trace = JSON.parse(bytes['flight.json'])
+  // Retain compatibility with the archived reports from earlier runs.
+  const hdr = trace.targets?.filter(
+    (t) => t.width === report.viewport.width && t.height === report.viewport.height,
+  )
+  if (hdr) {
+    assert(hdr.length && hdr.every((t) => ['rgba16float', 'rg11b10ufloat'].includes(t.format)))
+    assert(hdr.every((t) => t.format === hdr[0].format && [1, 2, 4].includes(t.samples)))
+  }
   const frames = trace.times
   const stages = {}
   for (const stage of ['first', 'second', 'cut']) {
@@ -63,6 +71,8 @@ function load(dir, revision) {
       timer: report.timer.source,
     },
     revision,
+    hdr: hdr ? { format: hdr[0].format, samples: Math.max(...hdr.map((t) => t.samples)) } : null,
+    requestedBrightStars: report.requested.includes('/catalogue/bright-4.4.bin'),
     verified: result.verified,
     holeVerified: report.hole.verified,
     readyMs: report.startup.ready,

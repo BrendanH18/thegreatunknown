@@ -9,6 +9,7 @@ export function observe() {
     times: [],
     adapters: [],
     uploads: [],
+    targets: [],
     pipelines: [],
     inputs: [],
     hidden: false,
@@ -41,6 +42,26 @@ export function observe() {
     if (gl && gl !== context) mixed = true
     gl = context
   }
+  // High can choose different antialiasing paths at the same viewport.
+  // Record the actual allocation calls without adding a readback or
+  // retaining the textures. Only the scene allocates full-size HDR.
+  hook('GPUDevice', 'createTexture', (_, [d]) => {
+    if (d.format !== 'rgba16float' && d.format !== 'rg11b10ufloat') return
+    if (!(d.usage & w.GPUTextureUsage.RENDER_ATTACHMENT)) return
+    push(trace.targets, {
+      width: d.size.width ?? d.size[0],
+      height: d.size.height ?? d.size[1],
+      format: d.format,
+      samples: d.sampleCount ?? 1,
+    })
+  })
+  for (const method of ['texStorage2D', 'renderbufferStorageMultisample'])
+    hook('WebGL2RenderingContext', method, (context, [, count, type, width, height]) => {
+      if (type !== context.RGBA16F && type !== context.R11F_G11F_B10F) return
+      const format = type === context.RGBA16F ? 'rgba16float' : 'rg11b10ufloat'
+      const samples = method === 'texStorage2D' ? 1 : count
+      push(trace.targets, { width, height, format, samples })
+    })
   for (const name of [
     'drawArrays',
     'drawElements',

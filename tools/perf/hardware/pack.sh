@@ -2,6 +2,9 @@
 # Boat, clean checkout, after the release build and a frozen install.
 set -euo pipefail
 unset LD_PRELOAD LD_LIBRARY_PATH
+# Run the same observer on both sides of a comparison. The working
+# directory still supplies its own clean release, revision and route policy.
+observer=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 test -z "$(git status --porcelain)"
 test "$(uname -m)" = x86_64
 rev=$(git rev-parse HEAD)
@@ -34,10 +37,9 @@ import {readFileSync} from 'node:fs'
 const version = name => JSON.parse(readFileSync('node_modules/'+name+'/package.json')).version
 console.log(JSON.stringify({node:process.versions.node,playwright:version('@playwright/test'),three:version('three')}))
 NODE
-cp tools/perf/hardware/{trace,profile,driver,browser,proof,hole,timing}.mjs "$out/"
-cp tools/perf/hardware/summary.schema.json "$out/"
-/usr/bin/cc -std=c11 -Wall -Wextra -Werror -O2 -s tools/perf/preflight/vulkan.c -ldl -o "$out/vkcheck"
-cp tools/perf/hardware/run.sh "$out/"
+cp "$observer"/{trace,profile,driver,browser,proof,hole,timing}.mjs "$out/"
+cp "$observer"/{summary.schema.json,run.sh} "$out/"
+/usr/bin/cc -std=c11 -Wall -Wextra -Werror -O2 -s "$observer/../preflight/vulkan.c" -ldl -o "$out/vkcheck"
 nodebin=$(command -v node)
 chrome=$(node -p "require('@playwright/test').chromium.executablePath()")
 src=$(dirname "$chrome")
