@@ -9,6 +9,7 @@ import {
   Vector3,
 } from 'three/webgpu'
 import { createRandom } from '../core'
+import { solarSystem } from '../universe/sol'
 import { au, sample } from './precision/route'
 import { sampled } from './admission'
 import { createSky, daylight, dustVolume } from './sky'
@@ -278,11 +279,8 @@ test('invalid replacements preserve both buffers, even across a subsequent rebas
   sky.dispose()
 })
 
-test('a bad immutable feed publication is rejected once and the next one is drawn', () => {
-  const { session, pose } = sample(400000)
-  const source = star(new Vector3(0, 0, -pc))
-  let batch = [source]
-  const view = createViewport(
+function flightSky(field: () => ReturnType<typeof star>[]) {
+  return createViewport(
     new Scene(),
     camera.clone(),
     () => ({
@@ -292,8 +290,56 @@ test('a bad immutable feed publication is rejected once and the next one is draw
       stats: () => ({}),
     }),
     undefined,
-    { random: createRandom(17), sample: () => batch },
+    { random: createRandom(17), sample: field },
   )
+}
+
+test.each([
+  ['earth', 10000, 1, 0.00005],
+  ['venus', 5000, 0.72, 0.00002],
+  ['mars', 5000, 1.52, 0.00006],
+  ['moon', 5000, 1, 1],
+] as const)(
+  'meters the sunlit sky over %s even when looking away from the ground and Sun',
+  (id, h, distance, limit) => {
+    const { session: base, pose } = sample(h)
+    const body = solarSystem().bodies.find((b) => b.id === id)!
+    const [starFrame, source] = base.flight.sources
+    const position = new Vector3(-1, 0, -1).setLength(au * distance)
+    const primary = { ...source!, body, frame: { ...source!.frame, id, position } }
+    const ship = { ...base.flight.ship, frameId: id }
+    const flight = { ...base.flight, ship, sources: [starFrame!, primary], primary }
+    const session = { ...base, flight }
+    pose.frame = primary.frame
+    pose.hideVehicle = true
+    // The Sun is 45 degrees above the horizon behind the camera. The
+    // view is pitched up 45 degrees. Neither disc enters the frame.
+    pose.position = new Vector3(0, 0, body.radius + h)
+    pose.attitude = { x: 0, y: Math.sin((3 * Math.PI) / 8), z: 0, w: Math.cos((3 * Math.PI) / 8) }
+    const view = flightSky(() => [])
+    view.update(session, pose, 600)
+    expect(view.stats()).toMatchObject({ sunInFrame: 0, brightSurface: 0 })
+    const stats = view.stats()
+    const exposure = 'skyExposure' in stats ? stats.skyExposure : undefined
+    expect(exposure).toBeGreaterThan(0)
+    expect(exposure).toBeLessThanOrEqual(limit)
+    if (id === 'moon') expect(exposure).toBe(1)
+    position.z *= -1
+    view.update(session, pose, 600)
+    expect(view.stats()).toMatchObject({ skyExposure: 1 })
+    position.z *= -1
+    pose.position.z = body.radius + 400000
+    view.update(session, pose, 600)
+    expect(view.stats()).toMatchObject({ skyExposure: 1 })
+    view.dispose()
+  },
+)
+
+test('a bad immutable feed publication is rejected once and the next one is drawn', () => {
+  const { session, pose } = sample(400000)
+  const source = star(new Vector3(0, 0, -pc))
+  let batch = [source]
+  const view = flightSky(() => batch)
   view.update(session, pose, 900)
   batch = Array<typeof source>(16385).fill(source)
   for (let i = 0; i < 3; i++) {

@@ -66,7 +66,7 @@ test('fills only unused slots, fades without per-frame uploads and disappears aw
   sky.update(observer, camera, 600, 0)
   const before = sky.stats()
   sky.setStars(local, 'sun', undefined, rows)
-  sky.update(observer, camera, 600, 0, 1, 0.2)
+  sky.updateMetered(observer, camera, 600, 1, 0.2)
   expect(sky.stats()).toMatchObject({
     skyDistantStars: 2,
     skyStars: 16382,
@@ -75,7 +75,7 @@ test('fills only unused slots, fades without per-frame uploads and disappears aw
     skyTextureBytes: before.skyTextureBytes,
     skyCpuBytes: before.skyCpuBytes,
   })
-  sky.update(observer, camera, 600, 0, 1, 1)
+  sky.updateMetered(observer, camera, 600, 1, 1)
   expect(sky.stats()).toMatchObject({ skyDistantFade: 1, skyUploadBytes: 0 })
   sky.setStars([star], 'remote', undefined, rows)
   expect(sky.stats()).toMatchObject({ skyDistantStars: 0, skyStars: 1 })

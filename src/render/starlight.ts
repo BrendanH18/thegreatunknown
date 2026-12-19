@@ -24,6 +24,11 @@ function smooth(x: number) {
   return u * u * (3 - 2 * u)
 }
 
+function angularStrength(star: Body, radiusRatio: number) {
+  const temperature = star.temperature > 0 ? star.temperature : 5772
+  return radiusRatio * (149597870700 / 695700000) * (temperature / 5772) ** 2
+}
+
 /** Visible area of the luminous disc for an occultation. The tangent
  * plane uses angular radii in radians. A transit by a distant moon must
  * never black out a much larger sun. */
@@ -124,8 +129,7 @@ export function createStarlight(star: Body) {
     }
 
     const transmission = visible * Math.exp(-4 * extinction)
-    const temperature = star.temperature > 0 ? star.temperature : 5772
-    const strength = ratio * (149597870700 / 695700000) * (temperature / 5772) ** 2
+    const strength = angularStrength(star, ratio)
     // Once resolved at close range, let the photosphere and its own
     // corona carry the detail. The lens never fills the whole viewport.
     glare = transmission * Math.min(1.25, strength) * smooth((0.07 - radius) / 0.055)
@@ -138,7 +142,9 @@ export function createStarlight(star: Body) {
       tint.value.b *= Math.exp(-9 * extinction)
       mesh.visible = true
     }
-    return sensitivity * transmission * Math.min(1, strength)
+    // Nearby resolved photospheres still drive the meter even when
+    // their own corona has taken over from the optical glare sprite.
+    return sensitivity * transmission * Math.min(4, strength)
   }
   return {
     mesh,
@@ -166,6 +172,7 @@ export function createLightMeter() {
   let adapted = 0
   let bright = 0
   let sunlight = 0
+  let skylight = 0
   const inverse = new Quaternion()
   const light = new Vector3()
   const centre = new Vector3()
@@ -178,7 +185,7 @@ export function createLightMeter() {
     seconds: number,
     photograph = false,
   ) {
-    bright = sunlight = 0
+    bright = sunlight = skylight = 0
     const m = camera.projectionMatrix.elements
     const dx = 1 / (7 * m[0])
     const dy = 1 / (5 * m[5])
@@ -191,7 +198,28 @@ export function createLightMeter() {
         sunlight += glare.update(offset, camera, sources, lines)
         continue
       }
-      if (body.radius ** 2 < width ** 2 * offset.lengthSq()) continue
+      const range2 = offset.lengthSq()
+      const air = body.atmosphere
+      if (air && range2 > 0 && range2 < (body.radius + air.top) ** 2) {
+        // The Sun can be behind the camera while the whole sky is lit.
+        // Approximate the column above the eye in density scale heights.
+        // The display response spans about 17 stops from local noon to
+        // night, with a broad twilight shoulder below the horizon.
+        const range = Math.sqrt(range2)
+        const h = Math.max(0, range - body.radius)
+        const column = Math.exp(-h / air.scaleHeight) * smooth((air.top - h) / air.scaleHeight)
+        for (let j = 0; j < sources.length; j++) {
+          if (!lines[j]!.glare) continue
+          const star = sources[j]!.body
+          const sun = lines[j]!.offset
+          const distance = Math.max(star.radius, sun.length())
+          const elevation = -sun.dot(offset) / (range * distance)
+          const day = smooth((elevation + 0.22) / 0.6) ** 4
+          const flux = angularStrength(star, star.radius / distance) ** 2
+          skylight += 125000 * column * day * Math.min(4, flux)
+        }
+      }
+      if (body.radius ** 2 < width ** 2 * range2) continue
       centre.copy(offset).applyQuaternion(inverse).divideScalar(body.radius)
       if (centre.z > 1) continue
       light.subVectors(lines[0]!.offset, offset).applyQuaternion(inverse).normalize()
@@ -212,7 +240,7 @@ export function createLightMeter() {
       }
     }
     bright = Math.min(1, bright / 35)
-    const target = 1 / (1 + 4.2 * sunlight + 16 * bright)
+    const target = 1 / (1 + 4.2 * sunlight + 16 * bright + skylight)
     if (photograph) return target
     // Adapt in stops. A camera cut, paused shot or the first submission
     // needs a settled image even if we never draw a second frame.
@@ -225,6 +253,6 @@ export function createLightMeter() {
   }
   return {
     update,
-    stats: () => ({ sunInFrame: sunlight, brightSurface: bright, skyAdaptation: adapted }),
+    stats: () => ({ sunInFrame: sunlight, brightSurface: bright, skylight, skyAdaptation: adapted }),
   }
 }

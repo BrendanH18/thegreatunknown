@@ -18,7 +18,7 @@ import type { GraphicsTicket } from './reservations'
 import { previewEarth } from './preview'
 import { createBelt } from './belt'
 import { createCockpit } from './cockpit'
-import { createSky, daylight } from './sky'
+import { createSky } from './sky'
 import { bodyTint } from './skyColour'
 import { createLightMeter, createStarlight } from './starlight'
 import { createVehicle } from './vehicle'
@@ -580,20 +580,10 @@ export function createViewport(
               if (!(error instanceof RangeError)) throw error
             }
           }
-          const primary = session.flight.primary
-          sun.copy(entries[0]!.offset)
-          relativeState(primary.frame, eye, relative)
-          let sunlight = daylight(star.body, sun, primary.body, offset)
-          // Both suns affect dark adaptation. World shading below keeps
-          // the primary-light approximation for a wide, detached pair.
-          if (companion) {
-            sun.copy(entries[entries.length - 1]!.offset)
-            sunlight += daylight(companion.body, sun, primary.body, offset)
-          }
           // Only the sky needs a Sol-relative position. Reuse scratch state
           // before preparing the visible globes, including the residual since rebase.
           relativeState(eye, galaxy, relative)
-          sky.update(offset, camera, height, sunlight, adapted, elapsed)
+          sky.updateMetered(offset, camera, height, adapted, elapsed)
         }
       }
       for (let i = 0; i < sources.length; i++) {

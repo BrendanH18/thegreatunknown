@@ -203,7 +203,6 @@ export function createSky(scene: Scene, random: Random) {
   let rejected = 0
   let changed = false
   let firstField = true
-  let direct = 1
   let upload = 0
 
   function append(x: number, y: number, z: number, absoluteMagnitude: number, temperature: number) {
@@ -276,14 +275,21 @@ export function createSky(scene: Scene, random: Random) {
     camera: PerspectiveCamera,
     height: number,
     sunlight: number,
-    adapted?: number,
+  ) {
+    updateMetered(observer, camera, height, 1 / (1 + 15 * Math.max(0, Math.min(1, sunlight))))
+  }
+
+  function updateMetered(
+    observer: Readonly<Vec3>,
+    camera: PerspectiveCamera,
+    height: number,
+    adapted: number,
     seconds = 0,
   ) {
     if (disposed) return
     eye.value.copy(observer).multiplyScalar(invKpc).applyMatrix3(axes)
     eye.value.x += 8.2
-    direct = 1 / (1 + 15 * Math.max(0, Math.min(1, sunlight)))
-    exposure.value = adapted ?? direct
+    exposure.value = adapted
     distantFade.value = seconds > 0 ? Math.min(1, distantFade.value + seconds / 0.8) : 1
     resize(camera, height)
     upload = firstField ? dustBytes + fieldBytes : 0
@@ -344,6 +350,7 @@ export function createSky(scene: Scene, random: Random) {
   return {
     setStars,
     update,
+    updateMetered,
     resize,
     hide,
     stats: () => ({
@@ -356,7 +363,7 @@ export function createSky(scene: Scene, random: Random) {
       skyPointFluxLimit: pointFluxLimit,
       skyTranslationErrorPx: rayError,
       skyDraws: Number(sky.visible) + Number(stars.visible),
-      skyExposure: direct,
+      skyExposure: exposure.value,
       skyBufferBytes: disposed ? 0 : fieldBytes,
       skyTextureBytes: disposed ? 0 : textureBytes,
       skySourceBytes: disposed ? 0 : sources.byteLength,
