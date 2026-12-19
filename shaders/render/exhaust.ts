@@ -85,12 +85,12 @@ export function exhaust() {
 
     const confined = pressure.greaterThan(0.001)
     const steps = confined.select(24, 12)
-    const step = hi.sub(lo).div(steps)
+    const step = hi.sub(lo).div(steps).toVar()
     const flux = vec4(0).toVar()
     Loop(steps.toInt(), ({ i }) => {
       const u = lo.add(step.mul(float(i).add(0.5)))
-      const q = a.add(b.mul(u))
-      const z = q.z.div(q.w).max(0)
+      const q = a.add(b.mul(u)).toVar()
+      const z = q.z.div(q.w).max(0).toVar()
       const t = z.div(length).clamp()
       const compression = float(1).toVar()
       If(confined, () => {

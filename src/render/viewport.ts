@@ -446,7 +446,7 @@ export function createViewport(
       vehicle.update(session, eye, focal, pose.hideVehicle)
       if (session.view === 'cockpit' && !pose.hideVehicle && sources.length) {
         if (!cockpit) {
-          cockpit = createCockpit(vehicle.material, !!vehicle.atlas)
+          cockpit = createCockpit(vehicle.material, vehicle.cabin)
           scene.add(cockpit.root)
         }
         cockpit.root.visible = true

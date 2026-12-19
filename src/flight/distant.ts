@@ -6,7 +6,9 @@ const bytes = 8114 * 5 * Float32Array.BYTES_PER_ELEMENT
 const digest = 'be43cf502a432c2be048fd7581d152e26b59419b9f87755ca4c61abbd18c4924'
 
 export async function distantStars(owner: AbortSignal) {
-  const signal = AbortSignal.any([owner, AbortSignal.timeout(12000)])
+  // Can queue behind full-resolution Earth and vehicle upgrades without
+  // blocking a draw. Cancel immediately if the view goes away.
+  const signal = AbortSignal.any([owner, AbortSignal.timeout(30_000)])
   const response = await fetch('/catalogue/bright-4.4.bin', {
     mode: 'same-origin',
     credentials: 'omit',

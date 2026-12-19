@@ -102,7 +102,7 @@ export function createSurfaceNight(patch: Site) {
       adapted.has(m.colorNode)
     )
       return
-    // W5 ground and lunarApproach both supply RGB, including masked swaps.
+    // W5 ground and orbitalApproach both supply RGB, including masked swaps.
     const colour = mix(m.colorNode as Node<'vec3'>, grid.sensor, grid.enabled)
     adapted.add(colour)
     m.colorNode = colour

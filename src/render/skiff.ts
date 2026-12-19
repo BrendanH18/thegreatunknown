@@ -10,6 +10,7 @@ import {
   Quaternion,
   Uint16BufferAttribute,
   Vector3,
+  type Material,
   type MeshStandardNodeMaterial,
 } from 'three/webgpu'
 
@@ -118,7 +119,7 @@ export class Panels {
     this.solid(paint, face(z - d), face(z + d))
   }
 
-  mesh(material: MeshStandardNodeMaterial) {
+  mesh<M extends Material>(material: M) {
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3))
     geometry.setAttribute('color', new Uint16BufferAttribute(this.colors, 4, true))

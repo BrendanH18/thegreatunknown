@@ -120,6 +120,7 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
   root.visible = false
   return {
     atlas,
+    cabin: atlas && { map: atlas.map, sun, sunlight, down, shine },
     material,
     down: down.value,
     update({ flight, view, settings }: Session, eye: Frame, focal: number, hideVehicle = false) {

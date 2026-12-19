@@ -22,7 +22,7 @@ function paint(canvas: HTMLCanvasElement, primary: string, target: string, unit:
   ctx.clearRect(0, 0, 512, 128)
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'left'
-  ctx.font = 'bold 16px system-ui'
+  ctx.font = '600 17px system-ui'
   for (const [x, labels] of [
     [10, ['REF', 'TGT', 'Pe']],
     [312, ['FUEL', 'HEAT', 'THR']],
@@ -32,7 +32,7 @@ function paint(canvas: HTMLCanvasElement, primary: string, target: string, unit:
   ctx.fillText('kg', 447, 19)
   ctx.fillText('%', 447, 50)
   ctx.fillText('%', 447, 81)
-  ctx.font = '600 21px system-ui'
+  ctx.font = '600 22px system-ui'
   // Leave enough room for the eleven-character Sol names. Elide longer
   // discovery names at a code point boundary instead of crushing the glyphs.
   function label(name: string) {
@@ -107,9 +107,12 @@ export function instruments() {
   const p = positionLocal.xy.div(42)
   const radius = p.length()
   const level = vec3(p, p.dot(p).oneMinus().max(0).sqrt().negate()).dot(up)
-  const sky = level.smoothstep(-0.025, 0.025)
-  const horizon = level.abs().smoothstep(0.005, 0.045).oneMinus()
-  const pitch = level.abs().sub(0.5).abs().smoothstep(0.005, 0.04).oneMinus()
+  // Filter in screen space, including near the foreshortened edge of
+  // the ball. Keep one crisp horizon at every orientation and scale.
+  const width = level.fwidth().clamp(0.012, 0.075)
+  const sky = level.smoothstep(width.negate(), width)
+  const horizon = level.abs().smoothstep(0.009, width.add(0.022)).oneMinus()
+  const pitch = level.abs().sub(0.5).abs().smoothstep(0.002, width.add(0.016)).oneMinus()
   const along = p.dot(vec2(up.y, up.x.negate())).abs()
   const marks = horizon.add(pitch.mul(along.smoothstep(0.19, 0.2).oneMinus()).mul(0.65))
   const ball = mix(vec3(0.16, 0.066, 0.032), vec3(0.015, 0.19, 0.39), sky)
@@ -127,8 +130,11 @@ export function instruments() {
   const targetLabel = nameColumn.and(positionLocal.y.abs().lessThan(15))
   const value = nameColumn.and(positionLocal.y.greaterThan(15)).or(positionLocal.z.greaterThan(0))
   const ink = value.select(color(0xf4fbff), targetLabel.select(color(0xffc073), color(0x99b9cd)))
-  const text = mix(color(0x081520), ink, materialColor.r)
-  const readouts = mix(text.mul(1.85), bar, line)
+  // The atlas stores coverage. Refine its stroke transitions after
+  // minification so ACES does not lift the fringe of every bright digit.
+  const coverage = materialColor.r.smoothstep(0.09, 0.89)
+  const text = mix(color(0x0c1e2c), ink.mul(1.65), coverage)
+  const readouts = mix(text, bar, line)
   material.colorNode = mix(face, readouts, radius.smoothstep(0.98, 1))
   const mesh = new Mesh(geometry, material)
   mesh.name = 'instruments'

@@ -31,6 +31,40 @@ async function record(page: Page, key: string) {
   }
   return data.errors.map((e) => key + ' ' + e)
 }
+test('paused cockpit keeps the lesson clear of the canopy display and flight controls', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 600 })
+  await open(page)
+  await page.keyboard.press('v')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.tgu.cockpit.paused')).toBeVisible()
+  for (const [width, height] of [
+    [960, 600],
+    [844, 390],
+    [568, 320],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    const layout = await page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+      return {
+        top: box('.lesson').top,
+        bottom: box('.lesson').bottom,
+        right: box('.lesson').right,
+        header: box('header').bottom,
+        deck: box('.flight').top,
+      }
+    })
+    // From the forward projection of the seat display, with a small
+    // allowance for the housing. Short screens move it to the right.
+    const edge = height > 510 ? width / 2 - 0.29 * height : width * 0.45
+    expect(layout.right).toBeLessThan(edge)
+    expect(layout.top).toBeGreaterThanOrEqual(layout.header)
+    expect(layout.bottom).toBeLessThan(layout.deck)
+    expect(await record(page, 'seat-' + width)).toEqual([])
+  }
+})
+
 test('credits, lesson, sight and touch tray stay separate across rotation', async ({ page }) => {
   await open(page)
   const credits = page.locator('#credits')
