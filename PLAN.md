@@ -188,3 +188,14 @@ controls, measure the advancing simulation during powered flight, and
 check return visits, full transfers, resource lifetime and visual parity.
 Keep screen refresh, simulation time and the time to complete a sequence
 separate. See the [results](tasks/ops/whole-game/HANDOFF.md).
+
+### Orbital light
+
+The [graphics update](tasks/ops/orbital-light.md) starts with the
+first view from orbit. Carry the lighting through ignition, eclipse,
+cockpit and descent. Let pilots start a Sandbox flight at four more
+worlds and take a photograph from the live camera. Verify actual
+burns and saves, compare matched production captures and completed
+frames, and record the stock 1440p sample counts with the GPU timings.
+Keep the [results](tasks/ops/orbital-light/HANDOFF.md) separate from
+the open M8 endurance and native-device requirements.

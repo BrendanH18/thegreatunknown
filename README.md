@@ -13,7 +13,7 @@
 <br />
 
 <a href="https://thegreatunknown-production.up.railway.app">
-  <img src="docs/evidence/m7-flight/orbit.png" alt="The Great Unknown — Spacecraft in 400 km low Earth orbit over city lights and golden atmospheric limb" width="100%" />
+  <img src="docs/evidence/orbital-light/burn.png" alt="Three engines firing over the night side of Earth, with city lights below and the Sun rising to starboard" width="100%" />
 </a>
 
 </div>
@@ -26,6 +26,8 @@
 - **Autopilot** — Eight programs: fly to a moon, planet or neighbouring world and brake into orbit, circularize, change altitude, match a plane, coast to an apsis, fly your own burn plan, descend to a hover over airless ground, and climb back to orbit. It quotes Δv and time first, warps the coasts for you and hands control back the moment you steer.
 - **Atmospheric Reentry, Landing & Liftoff** — Fly a guided descent through Earth's atmosphere with heat-shield temperature and pressure telemetry, touch down on Rapier WASM contact physics, watch the sunset, and lift off again.
 - **The Milky Way & Binary Stars** — Chart real nearby stars from the **HYG 4.4** catalogue alongside procedural systems across six galactic regions, inspect orbiting binary pairs, and fire your jump drive to visit them.
+- **Orbital photography** — Frame a sunrise from the cockpit, orbit the ship or hide it for a landscape. Adjust the field of view and exposure, then download a full-resolution PNG. Up to 8,114 additional catalogue stars light up the sky in Sol after launch.
+- **Sandbox starting orbits** — Fly over the Moon, Mars, Jupiter or Saturn right away. Earth remains the default. Each start puts a fully fuelled ship into a circular orbit with the normal flight controls.
 - **8-Target Observatory** — Pause flight anytime to study a relativistic **Black Hole** (Doppler-beamed accretion disc & photon ring), **Nebula**, **Pulsar**, **Eyeball World**, **Ringed World**, **Rogue Planet**, **Jupiter**, and the **Sun** — complete with clean PNG photo capture.
 - **Campaigns, Discovery Journal & Upgrades** — Play **Sol Campaign**, **The Great Unknown** (seeded procedural start), or **Sandbox**; scan and sample worlds, name your discoveries, upgrade your engine and jump drive, and export local save backups.
 - **Zero Install · WebGPU + WebGL2** — Built with **Three.js WebGPURenderer & TSL** with automatic **WebGL2** fallback, adaptive procedural audio (opt-in), keyboard + touch controls, and a built-in `/?selftest` device benchmark.
@@ -41,7 +43,7 @@
       <br /><sub><b>Observatory · Black Hole</b> — Doppler-beamed accretion disc &amp; photon ring</sub>
     </td>
     <td width="50%">
-      <img src="docs/evidence/m8-flight/cockpit-day.png" alt="Cockpit view with live attitude indicator, altitude, fuel, and throttle HUD" />
+      <img src="docs/evidence/orbital-light/cockpit.png" alt="Cockpit view with live attitude indicator, altitude, fuel, and throttle HUD" />
       <br /><sub><b>Cockpit View</b> — Live attitude ball, orbital telemetry &amp; throttle</sub>
     </td>
   </tr>
@@ -53,6 +55,16 @@
     <td width="50%">
       <img src="docs/evidence/m8-flight/hosted-rings.png" alt="Ringed World in the Observatory with planetary shadow across the rings" />
       <br /><sub><b>Observatory · Ringed World</b> — Procedural worlds &amp; planetary ring shadows</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/evidence/orbital-light/jupiter.png" alt="The ship over Jupiter's bands and red storm" />
+      <br /><sub><b>Jupiter</b> · A new Sandbox flight above the cloud belts</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/evidence/orbital-light/saturn.png" alt="Saturn casting a shadow across the far side of its rings" />
+      <br /><sub><b>Saturn</b> · A photograph with the ship hidden</sub>
     </td>
   </tr>
 </table>
@@ -80,6 +92,21 @@
 ---
 
 ## Flight Guides
+
+<details>
+<summary><b>Photograph Saturn's rings</b></summary>
+
+1. Save your current flight if you want to come back to it. Open **Flights → New &amp; saved flights → New flight**.
+2. Under **Sandbox starting orbit**, choose **Saturn**. Select **Sandbox · Saturn** and confirm **Start flight**. Starting a new flight discards unsaved progress.
+3. Open **Flights → Photograph**. The simulation pauses. Drag or use the arrow keys to compose the shot. Pinch, scroll or use `+` and `−` to zoom. On a narrow phone, widen the field of view to fit both ends of the rings.
+4. Select **Hide ship** and adjust **Exposure**. Press `H` to fold the controls away or `0` to reset. **Capture** previews the image. Use **Retake** to adjust it or **Download PNG** to save it locally.
+5. Close the camera to return to the original view and pause state. The camera never steers the ship.
+
+<img src="docs/evidence/orbital-light/start.png" alt="Sandbox orbit choices on a phone" width="32%" />
+<img src="docs/evidence/orbital-light/photo.png" alt="Phone camera controls with Saturn in the viewfinder" width="32%" />
+<img src="docs/evidence/orbital-light/mars.png" alt="Mars in a phone-sized flight view" width="32%" />
+
+</details>
 
 <details>
 <summary><b>Your First Manoeuvre &amp; Transfer to the Moon</b></summary>

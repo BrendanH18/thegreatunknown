@@ -960,3 +960,35 @@ and frame parent links are fixed for the flight. Uncertain trials and
 cutoffs inside a step use the full sweep from the original state.
 Presentation can copy the live tree's complete private solve at the
 identical time. It still owns its own published and staged vectors.
+
+## Orbital light · 19 December 2026
+
+- The optional `orbit` on a `new` action accepts `moon`, `mars`,
+  `jupiter` or `saturn` only for a new solar Sandbox. Omission keeps
+  the original insertion path in every mode. The initial exterior
+  reference is inertial. The cockpit uses the live ship attitude.
+  Loads, jumps, service, save format and travel costs are unchanged.
+- A photographic `CameraPose` can supply `exposureEV` in stops
+  (−2 through +2) and `hideVehicle`. A 12–120° vertical field of view
+  is local to the composition. A paused frame must match its position,
+  rotation, field of view, exposure and subject visibility before the
+  shutter can use it. Closing discards these overrides.
+- `SkyFeed.distant()` publishes a verified, immutable optical table.
+  See the [binary schema](public/catalogue/README.md). A renderer can
+  append points up to 16,384 total after local stars, in Sol only.
+  The flight delays publication while composing a photograph.
+  `skyStars` counts local points and `skyDistantStars` counts the
+  supplement. `skySubmittedStars` counts both after view culling.
+- The optional fourth argument `'mip-tail'` to `MappedWorldFactory`
+  requires borrowed compact Earth maps at 1024, 1024 and 512 pixels
+  wide including every mip. The stream retains ownership. The
+  128-segment globe uses the fitted atmosphere without optional optics
+  textures. `earthDetail` distinguishes `preview` during handover
+  from `distant` for a secondary Earth of at most 64 px radius. A
+  pending promotion survives a return to 48–64 px. The primary always
+  upgrades out of preview. Normal compact and full sets keep their
+  existing validation and optics.
+- Read `hdrFormat` together with `sampleCount` and `targetBytes`.
+  A packed target stores RGB with four bytes per sample. The shader
+  still outputs four components. A stalled presentation queue needs a
+  timely completion before it can return to three outstanding frames.

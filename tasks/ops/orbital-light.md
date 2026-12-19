@@ -18,6 +18,22 @@ backend and preset. Retain failures and separate software and hardware.
 | Opus 5.5 High · design | bx_3bcvbqk2 | Independent assessment of the opening and priorities |
 | Gemini Neon High · design | bx_zsh6kww8 | Review frame costs and lighting risks independently |
 | Opus 5.5 High · first flight | bx_krz3b3dx | Assess the first integrated images and planetary studies |
+| Gemini Neon High · first flight | bx_xx93j2rc | Quota prevented the review, no verdict |
+| Lead · integration | bx_7xktr4d6, bx_bp6rdgt5 | CI, visual probes and release checks |
+| Lead · flight checks | bx_qwy9xy6b, bx_ahc59dpa, bx_yuccbhu9 | Launch, release and descent investigations |
+| Lead · profiling | bx_cxgzum9n, bx_8wxv7gj2 | Paired gameplay, sealed observer, memory and hardware rehearsal |
+| Lead · visual evidence | bx_j6fubz5p | Live production tour and offline GPU result verification |
+| Opus 5.5 High · flight recheck | bx_hub28hh6, bx_qsznuta7 | Integrated rendering, controls and fixes to the sky and lunar surface |
+| Opus 5.5 High · G014 | bx_mey65m3g, bx_r23shxtg | Independent offline checks of the controller and each paired archive |
+| Opus 5.5 High · G014 results | bx_8ps5gwj2 | Recompute the sealed pair and check the public hardware report |
+| Worlds · follow-up | bx_3ajuh3jg | Saved Sandbox journeys through the new starting orbits, browser tests and evidence |
+| Lead · final production | bx_v3f5rr7j, bx_xtpa2uac, bx_mu4avpjc | Clean build, full browser suite, release probes and repeated profiles |
+
+Let players try the four new views directly in Sandbox. The lead owns the
+menu, physical orbits and composition. Start a fresh, regular flight subject
+to the existing confirmation. Keep the previous Earth default, both campaigns,
+travel costs and the save format. The worlds follow-up owns only the new
+`tests/e2e/sandbox-orbits.spec.ts` and its own handoff.
 
 Each checkout in Boat starts at `~/tgu` with pinned dependencies and
 the original production build in `~/light-original`. Keep every fork

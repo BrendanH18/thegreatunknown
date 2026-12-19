@@ -1,0 +1,265 @@
+{
+  "mode": "hardware",
+  "before": {
+    "setup": {
+      "browser": "160.0.8195.19",
+      "backend": "webgl2",
+      "card": "NVIDIA GeForce RTX 4090",
+      "driver": "595.112.07",
+      "viewport": {
+        "width": 2560,
+        "height": 1440
+      },
+      "stack": {
+        "node": "24.22.1",
+        "playwright": "1.66.0",
+        "three": "0.187.0"
+      },
+      "choice": "angle-gl",
+      "timer": "EXT_disjoint_timer_query_webgl2"
+    },
+    "revision": "5b9eecbee6cffcd2b6bdf605ea593a2de19c698c",
+    "hdr": {
+      "format": "rgba16float",
+      "samples": 2
+    },
+    "requestedBrightStars": false,
+    "verified": true,
+    "holeVerified": true,
+    "readyMs": 2657.8449997901917,
+    "stages": {
+      "first": {
+        "intervals": 120,
+        "intervalsWithWork": 120,
+        "skipped": 0,
+        "gapsMs": {
+          "count": 119,
+          "median": 16.664999999999964,
+          "p95": 33.335000000000036,
+          "max": 283.3199999999997
+        },
+        "observedGpuMs": {
+          "count": 121,
+          "median": 2.138112,
+          "p95": 19.977472,
+          "max": 318.615552
+        },
+        "callbacks": {
+          "count": 121,
+          "first": 16.664999999999964,
+          "median": 16.664999999999964,
+          "p95": 33.32999999999993,
+          "max": 283.3199999999997,
+          "over50": 2,
+          "submits": 3759,
+          "pipelines": 1
+        }
+      },
+      "second": {
+        "intervals": 120,
+        "intervalsWithWork": 120,
+        "skipped": 0,
+        "gapsMs": {
+          "count": 119,
+          "median": 16.665000000000873,
+          "p95": 16.670000000000073,
+          "max": 16.670000000000073
+        },
+        "observedGpuMs": {
+          "count": 121,
+          "median": 0.594944,
+          "p95": 2.160416,
+          "max": 7.491584
+        },
+        "callbacks": {
+          "count": 121,
+          "first": 16.659999999999854,
+          "median": 16.665000000000873,
+          "p95": 16.670000000000073,
+          "max": 16.670000000000073,
+          "over50": 0,
+          "submits": 4111,
+          "pipelines": 0
+        }
+      },
+      "cut": {
+        "intervals": 90,
+        "intervalsWithWork": 90,
+        "skipped": 0,
+        "gapsMs": {
+          "count": 89,
+          "median": 16.665000000000873,
+          "p95": 16.670000000000073,
+          "max": 16.670000000000073
+        },
+        "observedGpuMs": {
+          "count": 89,
+          "median": 2.12992,
+          "p95": 2.215936,
+          "max": 16.575488
+        },
+        "callbacks": {
+          "count": 91,
+          "first": 16.669999999998254,
+          "median": 16.665000000000873,
+          "p95": 16.670000000000073,
+          "max": 16.670000000000073,
+          "over50": 0,
+          "submits": 2824,
+          "pipelines": 0
+        }
+      }
+    },
+    "query": {
+      "source": "EXT_disjoint_timer_query_webgl2",
+      "attempts": 446,
+      "missing": 2,
+      "disjoint": false,
+      "reason": "end",
+      "count": 444,
+      "observedP95Ms": 16.291104
+    },
+    "readings": [
+      18000,
+      17861,
+      17752
+    ],
+    "inputToHudMs": [
+      20.59499979019165,
+      14.699999809265137,
+      15.029999732971191,
+      14.25
+    ]
+  },
+  "after": {
+    "setup": {
+      "browser": "160.0.8195.19",
+      "backend": "webgl2",
+      "card": "NVIDIA GeForce RTX 4090",
+      "driver": "595.112.07",
+      "viewport": {
+        "width": 2560,
+        "height": 1440
+      },
+      "stack": {
+        "node": "24.22.1",
+        "playwright": "1.66.0",
+        "three": "0.187.0"
+      },
+      "choice": "angle-gl",
+      "timer": "EXT_disjoint_timer_query_webgl2"
+    },
+    "revision": "f92ccd5cbcf8ab9c01c3db183b096037aa428322",
+    "hdr": {
+      "format": "rg11b10ufloat",
+      "samples": 4
+    },
+    "requestedBrightStars": true,
+    "verified": true,
+    "holeVerified": true,
+    "readyMs": 2623.8049998283386,
+    "stages": {
+      "first": {
+        "intervals": 120,
+        "intervalsWithWork": 120,
+        "skipped": 0,
+        "gapsMs": {
+          "count": 119,
+          "median": 16.664999999999964,
+          "p95": 33.32999999999993,
+          "max": 66.66499999999996
+        },
+        "observedGpuMs": {
+          "count": 121,
+          "median": 1.963008,
+          "p95": 17.984512,
+          "max": 79.96112
+        },
+        "callbacks": {
+          "count": 121,
+          "first": 16.670000000000073,
+          "median": 16.664999999999964,
+          "p95": 16.670000000000073,
+          "max": 66.66499999999996,
+          "over50": 3,
+          "submits": 3517,
+          "pipelines": 0
+        }
+      },
+      "second": {
+        "intervals": 120,
+        "intervalsWithWork": 120,
+        "skipped": 0,
+        "gapsMs": {
+          "count": 119,
+          "median": 16.664999999999964,
+          "p95": 16.670000000000073,
+          "max": 50
+        },
+        "observedGpuMs": {
+          "count": 121,
+          "median": 1.501184,
+          "p95": 2.162688,
+          "max": 15.337472
+        },
+        "callbacks": {
+          "count": 121,
+          "first": 16.664999999999964,
+          "median": 16.664999999999964,
+          "p95": 16.670000000000073,
+          "max": 50,
+          "over50": 0,
+          "submits": 3869,
+          "pipelines": 0
+        }
+      },
+      "cut": {
+        "intervals": 90,
+        "intervalsWithWork": 90,
+        "skipped": 0,
+        "gapsMs": {
+          "count": 89,
+          "median": 16.665000000000873,
+          "p95": 16.670000000000073,
+          "max": 16.670000000000073
+        },
+        "observedGpuMs": {
+          "count": 89,
+          "median": 1.426432,
+          "p95": 2.14016,
+          "max": 16.544768
+        },
+        "callbacks": {
+          "count": 91,
+          "first": 16.670000000000073,
+          "median": 16.665000000000873,
+          "p95": 16.670000000000073,
+          "max": 16.670000000000073,
+          "over50": 0,
+          "submits": 2642,
+          "pipelines": 0
+        }
+      }
+    },
+    "query": {
+      "source": "EXT_disjoint_timer_query_webgl2",
+      "attempts": 445,
+      "missing": 2,
+      "disjoint": false,
+      "reason": "end",
+      "count": 443,
+      "observedP95Ms": 15.39584
+    },
+    "readings": [
+      18000,
+      17880,
+      17769
+    ],
+    "inputToHudMs": [
+      23.55500030517578,
+      14.105000019073486,
+      15.269999980926514,
+      14.869999885559082
+    ]
+  }
+}
