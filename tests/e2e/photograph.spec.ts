@@ -16,6 +16,47 @@ async function start(page: Page) {
   }
 }
 
+test('a running flight returns from either camera without uncovering the pause tray', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'thegreatunknown.settings.v1',
+      JSON.stringify({ preset: 'low', scale: 0.5 }),
+    )
+  })
+  const check = await start(page)
+  await button(page, 'Fly silent').click()
+  const view = page.locator('.cycleView')
+  const initial = await view.boundingBox()
+  await page.keyboard.press('v')
+  await expect(view.locator('span')).toHaveText('cockpit')
+  expect(await view.boundingBox()).toEqual(initial)
+  await page.keyboard.press('v')
+  await expect(view.locator('span')).toHaveText('chase')
+
+  for (const name of ['Photograph', 'Observatory']) {
+    await button(page, 'Flights').click()
+    await button(page, name).click()
+    const exit = button(page, name === 'Photograph' ? 'Close' : 'Close observatory')
+    await expect(exit).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('.factor')).toHaveText('Paused')
+    // Inspect the return before a later frame can correct the layout.
+    // Focus and the credits strip must agree with the restored time warp.
+    const state = await exit.evaluate((button: HTMLButtonElement) => {
+      button.click()
+      return {
+        flight: document.activeElement === document.querySelector('#space'),
+        rate: document.querySelector('.factor')?.textContent,
+        credits: document.querySelector('#credits')?.getBoundingClientRect().height,
+      }
+    })
+    expect(state).toEqual({ flight: true, rate: '1×', credits: 0 })
+  }
+  check()
+})
+
 test('a paused flight lends its real frame to the camera and gets the same view back', async ({
   page,
 }) => {

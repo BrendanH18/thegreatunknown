@@ -14,6 +14,7 @@ export function flightObservatory(
   ticks: Ticks,
   actions: ReturnType<typeof createActions>,
   jobs: JobPool,
+  restoreFlight: (paused: boolean) => void,
   resetClock?: () => void,
 ) {
   const sky: StationSky = {}
@@ -24,11 +25,11 @@ export function flightObservatory(
   function close() {
     if (!panel) return
     const previous = panel
+    if (!disposed) restoreFlight(paused)
     panel = undefined
     previous.dispose()
     if (disposed) return
     resetClock?.()
-    actions.pause(paused)
     if (!document.hidden && canvas.isConnected) canvas.focus({ preventScroll: true })
   }
 

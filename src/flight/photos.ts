@@ -20,6 +20,7 @@ export function flightPhotos(
   root: HTMLElement,
   ticks: Ticks,
   actions: ReturnType<typeof createActions>,
+  restoreFlight: (paused: boolean) => void,
 ) {
   const camera = createPhotographer(canvas, view.gpu)
   const events = new AbortController()
@@ -61,11 +62,11 @@ export function flightPhotos(
   function close() {
     if (!panel) return
     cancel()
+    restoreFlight(wasPaused)
     panel.dispose()
     panel = undefined
     rig = undefined
     forget()
-    actions.pause(wasPaused)
     if (!document.hidden && canvas.isConnected) canvas.focus({ preventScroll: true })
   }
   function invalidate() {

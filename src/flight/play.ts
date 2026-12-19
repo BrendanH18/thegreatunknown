@@ -171,12 +171,19 @@ export function createPlay({
       pilot: pilot.stats(),
     }),
   })
+  function restoreFlight(paused: boolean) {
+    actions.pause(paused)
+    // Restore the instruments under the modal. Otherwise closing it can
+    // briefly expose the pause tray and move the controls before the next
+    // presentation, even though the pilot already has input focus.
+    hud.update({ ...actions.read(), flight: t.current() })
+  }
   const photos: ReturnType<typeof flightPhotos> | undefined =
     passage && !isolated && photoView
-      ? flightPhotos(photoView, canvas, root, t, actions)
+      ? flightPhotos(photoView, canvas, root, t, actions, restoreFlight)
       : undefined
   const observatory: ReturnType<typeof flightObservatory> | undefined = photos
-    ? flightObservatory(canvas, root, t, actions, jobs, resetClock)
+    ? flightObservatory(canvas, root, t, actions, jobs, restoreFlight, resetClock)
     : undefined
   function covered() {
     return photos?.visible() || observatory?.visible()
