@@ -633,3 +633,16 @@ flight, none of which touched the ground:
   GL flush. The reviewer reproduced both in simulations on `bx_eshz6v5f`.
   No material issue with the shell cull, weather, stars, belt, depth
   resolve or metered uploads.
+- **P50-1 · APPROVE, round 1.** On `bx_g4w7khmr` the independent reviewer
+  matched `04c408be` to the baseline across 48,980 forecasts, 225,031
+  solver advances, 2,104 transfer quotes, six journeys and 268 action
+  sessions. All 743 targeted tests and the app type check passed. High
+  eccentricity can still require the general solver. Keep the fixed orbit
+  and terrain assumptions in mind if the model changes.
+- **P50-3 · APPROVE, round 1.** On `bx_c9tdrg2w` all 490 focused tests
+  and three type checks passed. Eight 700-step terrain sequences,
+  240,000 heights, about three million density evaluations, two galaxy
+  charts and 432 ordered fields matched the baseline. Two rejections in
+  the reviewer's first harness disappeared after it observed all of its
+  own promises. The verdict covers correctness, excluding art direction
+  and speed claims.

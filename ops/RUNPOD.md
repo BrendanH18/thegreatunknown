@@ -290,3 +290,13 @@ starting from `1d4c8030`. Keep the existing prepaid limits and the other
 project's reserve. Only the lead may operate the provider. Compare the
 same production routes and graphics settings on one GPU if the billing,
 lifecycle, rehearsal and audit checks above can be met.
+
+### G012 · Opening and burn comparison
+
+The lead ran one sealed pair on December 19, 2026. The reviewed package
+`2ef2c835` paired `1d4c8030` with `04c408be` on one RTX 4090 at
+2560 × 1440. Creation was at 07:14:22 UTC with automatic stop at
+07:26:22. Both profiles passed independent result verification,
+including the Observatory stage. Deletion was verified at 07:16:43.
+Retain the reservation until settlement. A revised queue requires
+another independently reviewed pair and a fresh live audit.

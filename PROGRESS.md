@@ -805,4 +805,15 @@ at normal speed improved 1.19×. On the first integration, 24 focused
 Chromium journeys passed. With the clock held, five pairs of production
 flight images matched exactly in Chromium WebGL2 and WebGPU on desktop
 and phone sizes and in WebKit at phone size. These are software runs.
-Integration checks, hardware comparison and independent reviews follow.
+
+On `04c408be` the three-pair software bench measured 2.07 to 3.41
+submitted frames/s on High and 4.64 to 7.52 on Low. The median time
+from submission to observing the GPU fence fell by factors of 42.8
+and 41.7 respectively. One baseline planner run timed out. Both sides
+of that Low pair were repeated. Five desktop engines passed cold-load
+delivery checks. Chromium, Chrome and WebKit each passed 121 tests.
+Opus approved the physics, navigation, terrain and streaming scopes.
+The renderer review found two queue defects. The first RTX 4090 pair
+also showed missed draws during fast flight. The new candidate revises
+the queue, reuses Earth programs and starts work on edits within the
+human input handler. Rechecks and a new hardware comparison follow.

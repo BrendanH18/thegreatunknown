@@ -1,7 +1,6 @@
 import {
   DataTexture,
   Group,
-  HalfFloatType,
   LinearFilter,
   LinearMipMapLinearFilter,
   Mesh,
@@ -9,7 +8,6 @@ import {
   type Object3D,
   RedFormat,
   RepeatWrapping,
-  RGBAFormat,
   SphereGeometry,
   SRGBColorSpace,
   type Texture,
@@ -21,7 +19,7 @@ import type { EarthMaps, JobPool, MappedWorldFactory, Random, Surface } from '..
 import { earth, limb } from '../../shaders/planet/earth'
 import { cloudMotion } from '../../shaders/planet/cloudMotion'
 import { validEarthMaps } from './earthMaps'
-import { orbitDetail } from './earthBake'
+import { orbitDetail, orbitTextures } from './earthBake'
 import { earthVisibility } from './earthVisibility'
 import { orbital } from './orbital'
 
@@ -131,34 +129,21 @@ function createWorld(
       if (signal.aborted) return
       if (borrow && !validEarthMaps(maps, width)) throw new Error('Invalid Earth maps')
       const { day, lights, cloud } = maps
-      globe.material = land[0] = earth(eye, sun, radius, day, lights, cloud, motion)
-      if (borrow)
+      const optics = borrow ? orbitTextures() : undefined
+      const tables = optics ? { ...optics.tables, amount } : undefined
+      if (optics) {
+        owned.push(...optics.maps)
+        air[0].dispose()
+        sky.material = air[0] = limb(eye, sun, radius, top, tables)
         refine = () => {
           const bake = detail.current()
           if (!bake) return
+          optics.fill(bake)
           refine = undefined
-          const packed = bake.tables()
-          function lut(values: Uint16Array<ArrayBuffer>, width: number) {
-            const map = new DataTexture(values, width, width / 2, RGBAFormat, HalfFloatType)
-            map.minFilter = map.magFilter = LinearFilter
-            map.needsUpdate = true
-            return map
-          }
-          const direct = lut(packed.direct, 192)
-          const diffuse = lut(packed.diffuse, 64)
-          const strata = bake.clouds()
-          owned.push(direct, diffuse, strata)
-          const tables = { direct, diffuse, strata, amount }
-          // New materials expose every texture to the normal admission walk.
-          // A transition across consecutive draws preserves the underlying maps.
-          const next = earth(eye, sun, radius, day, lights, cloud, motion, tables)
-          const shell = limb(eye, sun, radius, top, tables)
-          land[0].dispose()
-          air[0].dispose()
-          globe.material = land[0] = next
-          sky.material = air[0] = shell
           started = performance.now()
         }
+      }
+      globe.material = land[0] = earth(eye, sun, radius, day, lights, cloud, motion, tables)
       plain.dispose()
       status = 'ready'
     })
@@ -194,6 +179,7 @@ function createWorld(
       status,
       detail: amount.value,
       maps: status === 'ready' ? (started === undefined ? 3 : 6) : owned.length,
+      reservedMaps: refine ? 3 : 0,
       segments,
       altitude: (eye.value.length() - 1) * radius,
     }),

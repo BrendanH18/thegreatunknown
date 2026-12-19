@@ -185,7 +185,15 @@ try {
   const chart = page.locator('.tgu-orbit')
   await chart.locator('input[name=time]').fill('20000')
   await chart.locator('input[name=prograde]').fill('20')
-  summary.burnPlanMs = await clickUntil(chart.locator('.apply'), '.tgu-orbit .execute:enabled')
+  assert.equal(await chart.locator('input[name=time]').inputValue(), '20000')
+  assert.equal(await chart.locator('input[name=prograde]').inputValue(), '20')
+  try {
+    summary.burnPlanMs = await clickUntil(chart.locator('.apply'), '.tgu-orbit .execute:enabled')
+  } catch (error) {
+    await writeFile(output + '/planner.txt', (await chart.textContent()) || '')
+    await page.screenshot({ path: output + '/planner.png' })
+    throw error
+  }
   assert.match(await chart.locator('.forecast').textContent(), /Forecast ready.*1 of 1/)
   await page.keyboard.press('Escape')
   await chart.waitFor({ state: 'hidden' })

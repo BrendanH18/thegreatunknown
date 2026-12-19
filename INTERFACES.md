@@ -436,6 +436,13 @@ coast and star payloads travel with that claim. The receiving display owns
 its dedicated workers and retires them with the flight. The orbital renderer
 supports an optional `pumpHiddenEarth()` for staged uploads.
 
+The mapped Earth reserves three textures for orbital optics when its maps
+arrive. Both shells keep their materials when the verified detail packet
+arrives. The optional fetch still waits two animation frames after flight
+activation. Until then, and throughout fallback, the mix stays at zero.
+`reservedMaps` counts the three unfilled textures separately from live
+`maps`. Admission counts their storage and checks upload versions on fill.
+
 The flight keeps SI state and 60 Hz ticks. Fast assist batches bounded ticks
 and stops at each pilot decision. Each published picture supplies the camera,
 instruments, sound and `window.readReturn()`. The last visible page can lag
@@ -870,12 +877,18 @@ later burns stay on the map.
 Ordinary play may defer drawing when the driver is busy. The debug
 `presentation` row reports current pending draws, the queue limit,
 deferred callbacks and whether completion tracking is active. Normal
-capacity is two. After three consecutive full callbacks it waits for
-an empty queue. Fewer than three missed callbacks on the next draw
+capacity is three. When two hidden camera preparations precede activation,
+let the first visible frame finish before adding more. After four
+consecutive full callbacks the queue waits for
+an empty queue. Fewer than four missed callbacks on the next draw
 restore capacity. Refused draws consume no slots. Each
 draw receives the elapsed time since the last submission opportunity.
 The HUD, sound and fixed-step clock continue independently. Laboratory
 and standby views keep their previous schedules.
+
+On promotion the compact globe stays hidden and accounted for until
+the full globe submits, letting Three reuse the programs. The next update
+or disposal releases the old globe if submission was interrupted.
 
 A detailed world can implement `WorldVisual.clip(sides)`. After
 `update`, the viewport supplies four borrowed inward unit normals in
@@ -890,6 +903,12 @@ ordinary frame still advances the search. Only the last three complete
 transfer estimates in one dialog can be reused, with the corresponding
 program, unchanged ship, time, engine and burn plan. Retargeting and
 closing the dialog clear this history.
+
+An accepted human burn edit in the paused chart gets a first forecast
+slice with a 3 ms budget. The HUD resamples the paused view immediately.
+The usual 0.7 ms slices finish longer forecasts on later frames. Each
+slice checks time every 16 probes and stops after at most 2,048 probes.
+Only an explicit Execute action can arm the burn.
 
 Within the existing four pending live cell reads, the stars worker
 can receive two sparse cells per `sky/1/` job. Check the seed, job

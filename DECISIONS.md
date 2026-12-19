@@ -416,3 +416,11 @@ including the pull of a moon the ship has just left.
   real forecast points and flight states against the original tree.
 - Separate end-to-end latency, throughput and CPU timings. A 50× win
   for one operation cannot establish a speedup for a complete flight.
+- Keep the orbital Earth programs through late weather and resolution
+  changes. A 425,984-byte increase in peak texture storage during
+  promotion removed the two long tasks in the desktop opening trace.
+  The optional bytes still load after activation. Hold both map leases
+  through the high-resolution submission and account for them together.
+- Let an accepted burn edit use up to 3 ms of search time before the
+  next animation frame. If that is insufficient, still display the
+  updated list, with execution disabled until a fresh forecast is ready.

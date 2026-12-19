@@ -24,6 +24,8 @@ features. No change to replay, clock or performance thresholds for a speedup.
 | P50-1 | bx_g4w7khmr | Independent review of dynamics, planning and the autopilot |
 | P50-2 | bx_eshz6v5f | Independent review of rendering, Earth, input and pacing |
 | P50-3 | bx_c9tdrg2w | Independent review of terrain, star streaming and charts |
+| P50-1b | bx_fq5zmgak | Independent recheck of immediate planner edits, tests and measurement |
+| P50-2b | bx_xp4tm9ks | Independent recheck of queue recovery and Earth promotion |
 | G012 | bx_er5rrj44 | Independent review of the sealed GPU comparison and controller |
 
 The lead owns Earth's globe and atmosphere, the camera input to the

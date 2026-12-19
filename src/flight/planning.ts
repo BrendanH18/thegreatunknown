@@ -111,7 +111,7 @@ export function createPlanning(
     return null
   }
 
-  function slice(level: number) {
+  function slice(level: number, budgetMs = 0.7) {
     if (!request) return
     const started = performance.now()
     stats.slices++
@@ -140,7 +140,7 @@ export function createPlanning(
           }
           break
         }
-        if (performance.now() - started >= 0.7) break
+        if (performance.now() - started >= budgetMs) break
       }
     } catch {
       close()

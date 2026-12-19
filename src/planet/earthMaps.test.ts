@@ -12,6 +12,7 @@ import {
   type Texture,
 } from 'three/webgpu'
 import type { Body, JobPool, Random, Settings, EarthMaps } from '../core/contracts'
+import { sampled } from '../render/admission'
 import { createWorldFactory } from './index'
 
 const factory = createWorldFactory({} as JobPool, {} as Random)
@@ -78,12 +79,22 @@ test('one atomic material change after a delayed owner transfer', async () => {
   expect(world.stats()).toMatchObject({ status: 'ready', maps: 3 })
   expect(globe.material).not.toBe(plain)
   expect(release).toHaveBeenCalledOnce()
+  const borrowed = new Set<Texture>(Object.values(maps))
+  const reserved = sampled(globe.material).filter((map) => !borrowed.has(map))
+  expect(reserved).toHaveLength(3)
+  expect(world.stats().reservedMaps).toBe(3)
+  for (const map of reserved) {
+    expect(map.source.dataReady).toBe(false)
+    expect(map).toMatchObject({ image: { data: null } })
+    vi.spyOn(map, 'dispose')
+  }
   const remove = vi.spyOn(globe.material, 'dispose')
   world.dispose()
   world.dispose()
   expect(remove).toHaveBeenCalledOnce()
   expect(world.root.children).toHaveLength(0)
   expect(world.stats()).toMatchObject({ status: 'disposed', maps: 0 })
+  for (const map of reserved) expect(map.dispose).toHaveBeenCalledOnce()
   for (const map of Object.values(maps)) expect(map.dispose).not.toHaveBeenCalled()
 })
 

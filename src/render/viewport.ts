@@ -197,6 +197,7 @@ export function createViewport(
   let tick = 0
   let evictions = 0
   let earthDetail = 'none'
+  let compactEarth: Detail | undefined
   let nextRetirement = Infinity
   let lastDeniedBody = ''
   let surfaceFallback = ''
@@ -210,6 +211,12 @@ export function createViewport(
 
   function resetRetries() {
     for (const entry of entries) entry.retryAt = entry.delay = 0
+  }
+
+  function releaseCompactEarth() {
+    if (!compactEarth) return
+    retire(compactEarth)
+    compactEarth = undefined
   }
 
   function evict(entry: Entry) {
@@ -340,7 +347,13 @@ export function createViewport(
     }
     if (entry.next.buffers && !entry.next.buffers.ready) return
     if (entry.detail) {
-      retire(entry.detail)
+      // Three drops its programs with the last live geometry/material.
+      // Keep the compact globe hidden and fully charged through the first
+      // full draw, so the new meshes can reuse the existing pipelines.
+      if (earth && entry.detail.lease && entry.detail.compact && !entry.next.compact) {
+        compactEarth = entry.detail
+        compactEarth.visual.root.visible = false
+      } else retire(entry.detail)
       resetRetries()
     }
     entry.detail = entry.next
@@ -356,6 +369,8 @@ export function createViewport(
     samples = 0,
     wallMs = performance.now(),
   ) {
+    // A refused or interrupted submission may never call submitted().
+    releaseCompactEarth()
     const { sources, time } = session.flight
     surfacePreset = session.settings.preset
     if (camera.fov !== pose.fov) {
@@ -663,7 +678,7 @@ export function createViewport(
         buffers = entry.next?.buffers
         if (!entry.detail) continue
         earthDetail = entry.detail.preview ? 'preview' : entry.detail.compact ? 'compact' : 'full'
-        if (entry.next)
+        if (entry.next || compactEarth)
           overlap = stream ? stream.resident + stream.reserved : earthMaps(true) + earthMaps(false)
       }
       const atlas = vehicle.atlas
@@ -700,6 +715,7 @@ export function createViewport(
       return entries.find((e) => e.id === 'earth')?.detail?.visual.stats().status === 'ready'
     },
     submitted() {
+      releaseCompactEarth()
       visit?.submitted()
       if (ticket?.adopted && !ticket.preview && vehicle.atlas) void vehicle.atlas.request()
     },
@@ -734,6 +750,7 @@ export function createViewport(
       ...(sky?.stats() ?? releasedSky),
     }),
     dispose() {
+      releaseCompactEarth()
       if (sky) {
         sky.dispose()
         releasedSky = sky.stats()

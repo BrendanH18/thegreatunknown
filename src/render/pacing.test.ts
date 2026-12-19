@@ -3,9 +3,8 @@ import type { Renderer } from '../core/contracts'
 import { presentationQueue } from './pacing'
 import { sources, type TimingSource } from './timing/source'
 
-function observe(backend: TimingSource['backend']) {
+function observe(backend: TimingSource['backend'], draws = 0) {
   const renderer = { backend: backend.gl ? 'webgl2' : 'webgpu' } as Renderer
-  let draws = 3 // hidden preparation before the flight opens
   sources.set(renderer, { backend, draws: () => draws, live: () => true })
   const queue = presentationQueue(renderer)!
   return {
@@ -37,8 +36,10 @@ it('never waits for GL, bounds the queue and releases finished and pending fence
   q.submitted()
   expect(q.ready()).toBe(true)
   q.submitted()
+  expect(q.ready()).toBe(true)
+  q.submitted()
   expect(q.ready()).toBe(false)
-  expect(q.stats()).toEqual({ enabled: true, pending: 2, deferred: 1, limit: 2 })
+  expect(q.stats()).toEqual({ enabled: true, pending: 3, deferred: 1, limit: 3 })
   expect(gl.clientWaitSync).toHaveBeenCalledWith(gl.fenceSync.mock.results[0]!.value, 0, 0)
   gl.clientWaitSync.mockReturnValueOnce(37146)
   expect(q.ready()).toBe(true)
@@ -47,13 +48,26 @@ it('never waits for GL, bounds the queue and releases finished and pending fence
   expect(gl.deleteSync).toHaveBeenCalledTimes(1)
   q.dispose()
   q.dispose()
-  expect(gl.deleteSync).toHaveBeenCalledTimes(3)
+  expect(gl.deleteSync).toHaveBeenCalledTimes(4)
   expect(q.stats().pending).toBe(0)
+})
+
+it('keeps drawing if fast frames post their completions on the third callback', () => {
+  const gl = context()
+  const q = observe({ gl: gl as unknown as WebGL2RenderingContext })
+  for (let i = 0; i < 120; i++) {
+    if (i >= 3) gl.clientWaitSync.mockReturnValueOnce(37146)
+    expect(q.ready()).toBe(true)
+    q.submitted()
+  }
+  expect(q.stats().deferred).toBe(0)
+  q.dispose()
+  expect(gl.deleteSync).toHaveBeenCalledTimes(120)
 })
 
 it('does not fence declined draws and submits each real fence to the driver', () => {
   const gl = context()
-  const q = observe({ gl: gl as unknown as WebGL2RenderingContext })
+  const q = observe({ gl: gl as unknown as WebGL2RenderingContext }, 3)
   q.refused()
   q.refused()
   expect(q.ready()).toBe(true)
@@ -61,11 +75,16 @@ it('does not fence declined draws and submits each real fence to the driver', ()
   expect(gl.fenceSync).not.toHaveBeenCalled()
   q.submitted()
   q.refused()
-  expect(q.ready()).toBe(true)
+  expect(q.ready()).toBe(false)
   expect(gl.flush).toHaveBeenCalledOnce()
   expect(gl.flush.mock.invocationCallOrder[0]).toBeGreaterThan(
     gl.fenceSync.mock.invocationCallOrder[0]!,
   )
+  gl.clientWaitSync.mockReturnValueOnce(37146)
+  expect(q.ready()).toBe(true)
+  q.submitted()
+  expect(q.ready()).toBe(true)
+  expect(q.stats()).toMatchObject({ pending: 1, limit: 3 })
   q.dispose()
 })
 
@@ -100,7 +119,7 @@ it.each([
     expect(counts[0]).toBeGreaterThanOrEqual(Math.min(hz, 1000 / gpu) - 1)
     expect(counts[1]).toBeLessThan(counts[0]!)
     expect(counts[2]).toBeGreaterThanOrEqual(counts[0]! - 1)
-    expect(q.stats().limit).toBe(2)
+    expect(q.stats().limit).toBe(3)
     q.dispose()
   },
 )
@@ -110,11 +129,14 @@ it('prefers fresh frames during a long stall and restores overlap once caught up
   const q = observe({ gl: gl as unknown as WebGL2RenderingContext })
   q.submitted()
   q.submitted()
-  for (let i = 0; i < 3; i++) expect(q.ready()).toBe(false)
+  q.submitted()
+  for (let i = 0; i < 4; i++) expect(q.ready()).toBe(false)
   expect(q.stats().limit).toBe(1)
   gl.clientWaitSync.mockReturnValueOnce(37146)
   expect(q.ready()).toBe(false)
   gl.clientWaitSync.mockReturnValueOnce(37146)
+  expect(q.ready()).toBe(false)
+  gl.clientWaitSync.mockReturnValueOnce(37146)
   expect(q.ready()).toBe(true)
   q.submitted()
   expect(q.ready()).toBe(false)
@@ -123,7 +145,7 @@ it('prefers fresh frames during a long stall and restores overlap once caught up
   q.submitted()
   gl.clientWaitSync.mockReturnValueOnce(37146)
   expect(q.ready()).toBe(true)
-  expect(q.stats().limit).toBe(2)
+  expect(q.stats().limit).toBe(3)
   q.submitted()
   expect(q.ready()).toBe(true)
   q.dispose()
@@ -158,15 +180,16 @@ it('reopens a WebGPU slot on completion and ignores late work after retirement',
   let lost!: (error: Error) => void
   const a = new Promise<void>((resolve) => (finish = resolve))
   const b = new Promise<void>((_, reject) => (lost = reject))
-  const done = vi.fn().mockReturnValueOnce(a).mockReturnValueOnce(b)
+  const done = vi.fn().mockReturnValueOnce(a).mockReturnValue(b)
   const q = observe({ device: { queue: { onSubmittedWorkDone: done } } as unknown as GPUDevice })
+  q.submitted()
   q.submitted()
   q.submitted()
   expect(q.ready()).toBe(false)
   finish()
   await a
   expect(q.ready()).toBe(true)
-  expect(q.stats().pending).toBe(1)
+  expect(q.stats().pending).toBe(2)
   q.dispose()
   lost(Error('retired'))
   await Promise.resolve()

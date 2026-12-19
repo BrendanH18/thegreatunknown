@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, test, vi } from 'vitest'
 import { discTransfer } from '../src/observatory/holeTransfer'
-import { EarthBake } from '../src/planet/earthBake'
+import { EarthBake, orbitTextures } from '../src/planet/earthBake'
 import { readCraft } from '../src/render/craftAtlas'
 import { publicFiles } from '../tools/host-build.ts'
 
@@ -27,6 +27,20 @@ test('all three release bakes reach their intended readers', async () => {
   expect(tables.diffuse).toHaveLength(64 * 32 * 4)
   const map = earth.clouds()
   expect(map.image.data).toHaveLength(256 * 256 * 4)
+  const pending = orbitTextures()
+  const allocations = pending.maps.map((t) => [t, t.width, t.height, t.version] as const)
+  pending.fill(earth)
+  const expected = [tables.direct, tables.diffuse, map.image.data!]
+  for (const [i, [texture, width, height, version]] of allocations.entries()) {
+    expect(pending.maps[i]).toBe(texture)
+    expect([texture.width, texture.height]).toEqual([width, height])
+    expect(texture.source.dataReady).toBe(true)
+    expect(texture.version).toBe(version + 1)
+    const pixels = texture.image.data!
+    expect(pixels).not.toBe(expected[i])
+    expect(Buffer.from(pixels.buffer).equals(Buffer.from(expected[i]!.buffer))).toBe(true)
+    texture.dispose()
+  }
   map.dispose()
   const spectrum = await discTransfer(signal)
   expect(spectrum).toHaveLength(512 * 128 * 4)

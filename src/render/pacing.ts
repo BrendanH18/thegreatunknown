@@ -2,11 +2,13 @@ import type { Renderer } from '../core/contracts'
 import { sources } from './timing/source'
 
 // A slow driver may let the browser submit seconds of obsolete frames
-// before the next draw blocks the main thread. Normally allow a frame in
-// progress and one queued. When several display opportunities pass without
-// any space, favour the latest state and stop queuing a second frame. A
-// completion in fewer than three missed callbacks restores overlap. A
-// driver that needs two intervals per frame can still fill the pipeline.
+// before the next draw blocks the main thread. Even a fast GPU can take
+// three browser callbacks to report a fence, especially when two callbacks
+// land close together. Keep room for that delay. Only favour a single
+// fresh frame during a sustained backlog, and recover overlap promptly.
+const depth = 3
+const stalled = 4
+
 export function presentationQueue(renderer: Renderer) {
   const source = sources.get(renderer)
   if (!source) return
@@ -16,10 +18,11 @@ export function presentationQueue(renderer: Renderer) {
   if (!gl?.fenceSync && !queue?.onSubmittedWorkDone) return
   const fences: WebGLSync[] = []
   let recorded = source.draws()
+  let opening = recorded > 0
   let pending = 0
   let deferred = 0
   let consecutive = 0
-  let limit = 2
+  let limit = depth
   let enabled = true
 
   function dispose() {
@@ -48,11 +51,11 @@ export function presentationQueue(renderer: Renderer) {
         }
       }
       if (pending < limit) {
-        if (consecutive < 3) limit = 2
+        if (consecutive < stalled) limit = depth
         consecutive = 0
         return true
       }
-      if (++consecutive >= 3) limit = 1
+      if (++consecutive >= stalled) limit = 1
       deferred++
       return false
     },
@@ -76,6 +79,12 @@ export function presentationQueue(renderer: Renderer) {
         gl.flush()
       }
       pending++
+      // The two prepared camera views can still be in the driver. Let
+      // the first visible frame catch up before queuing more behind it.
+      if (opening) {
+        opening = false
+        limit = 1
+      }
     },
     stats: () => ({ enabled, pending, deferred, limit }),
     dispose,

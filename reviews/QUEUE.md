@@ -167,7 +167,7 @@ Opus 5.5 High, separate read-only worktrees. See the
 
 | ID | Scope | State |
 | --- | --- | --- |
-| P50-1 | Dynamics, transfers and automatic flight | Reviewing 04c408be |
+| P50-1 | Dynamics, transfers and automatic flight | Approved 04c408be |
 | P50-2 | Rendering, Earth and presentation | Changes requested on 04c408be |
-| P50-3 | Terrain, stars and navigation | Reviewing 04c408be |
+| P50-3 | Terrain, stars and navigation | Approved 04c408be |
 | G012 | One supervised comparison with 1d4c8030 | Approved the pinned 04c408be pair only |
