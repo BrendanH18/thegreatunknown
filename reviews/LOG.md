@@ -659,3 +659,74 @@ flight, none of which touched the ground:
   and 25 variable-cost cases in the fine sweep still had slow recovery.
   Follow up on elapsed wait time, repeat images on a clean stamped
   build and measure hardware again.
+- **P50-final · APPROVE on `d870691f`.** On `bx_xzu4u2vu`, Opus 5.5
+  High ran 2,175 tests with two skips, checked the production build
+  and compared both graphics backends over 8,640 simulated workloads.
+  The old queue triggered 776 recovery flags, the new one 24. All 24
+  involved 40% variation in GPU work, recovered depth three and retained
+  at least 85% throughput. At 70 and 105 ms per draw, the new queue can
+  increase throughput and also latency relative to `b9b6b116`. Include
+  p95 completion and thrust measurements. The reviewer verified the two
+  measurement fixes, chart guards, quote validity and consent. A button
+  can become enabled before a physical screen reflects the change.
+- **G013 · APPROVE for one supervised comparison.** The same review
+  rebuilt both sites and the full 255,930,066-byte archive identically.
+  It covered archive `0d08774e`, manifest `35356827` and controller
+  `6fd13aef`. Twelve isolated tests passed. Both payloads rejected a
+  missing driver. Nine scenario tests kept time for shutdown, and a hung
+  profiler left a receipt inside the outer timeout. A slow startup or
+  transport failure can still cost a partial run. Keep the audit, live
+  pricing and settlement conditions. Report this as one ordered pair.
+
+The reviewer also reported that a Pi shell wildcard matched 13 other
+sessions' scratch helpers. It ran `chmod +x` on them and started one
+helper, stopped while awaiting input. The lead found earlier executable
+mode commands for all 13, unchanged content timestamps and private
+parent directories. The other sandbox was already stopped on December 16.
+The review sandbox was confirmed stopped. No restoration was attempted.
+
+- **P50-final recheck · APPROVE on `a21004c4`.** After the lead
+  reproduced the delayed catalogue failure, the same reviewer verified
+  the retry on `bx_597t4ks4`. All 72 combinations of preset, star count,
+  arrival order and viewport passed the upload budget. The new phone
+  assertion checks actual submission before readiness. All 2,175 active
+  tests passed and two were skipped. The test viewport alone could
+  reproduce the staged cockpit but omitted part of the chase load.
+  The lead traced the production renderer. On the failing revision the
+  chase needed 870,840 bytes of spacecraft geometry, a 65,536-byte star
+  order and 262,144 bytes of cloud texture, exceeding the allowance.
+  Finishing the cockpit first moved the cloud texture out of that pass.
+  The original three failures, successful fixed trace and stock phone
+  tests are retained. Future large additions still need the budget test.
+- **G013 recheck · APPROVE for the replacement pair.** The same reviewer
+  confirmed the full `6a5e1fbd` archive, `a76b6a3d` manifest and `578efe6c`
+  controller. Fresh builds reproduced the archive exactly. Two expansions
+  matched. All twelve isolated tests and the two sets of refusal checks
+  passed. This replaces the previous approval before any paid run of
+  G013. The billing, price, one-attempt and reporting conditions stand.
+
+- **P50-final recheck · APPROVE on `c9b0e492`.** The same reviewer on
+  `bx_4dfgnnw5` compared 3.2 million translations over 400,000 frame
+  trees. All matched, including signed zeros, aliased outputs, invalid
+  inputs and cancellation. All 24 ancestry failures preserved the output.
+  Three injected faults were detected. The 224 unit files passed, with
+  2,177 tests run and two skipped. Complete transfer medians improved
+  by 1.20×, 1.38×, 1.33× and 1.16× for Moon, Mars, Venus and the return
+  to Earth. All 28 pairs improved. Restoring the prior frame routine
+  reproduced the slowdown in all seven Moon pairs. Report whole browser
+  routes because text polling can obscure individual steps. Check the
+  order from the run log. The report alone does not prove alternation.
+  The reviewer also clarified that the earlier startup model included
+  the cloud and omitted the 870,840-byte spacecraft. The measured chase
+  submission leaves 112,200 bytes under the cap.
+- **G013 recheck · APPROVE for `26d26cc1`.** The independently rebuilt
+  pair was byte-identical, with 255,936,980 archive bytes and the
+  22,838-byte `3863bc3f` manifest. Only five pins changed in the
+  `e3170dc4` controller. Both expansions, all twelve network-isolated
+  checks and the refusals for both builds passed. A separate historical
+  bake suite needed Git object `7086fd59`. Supplying that commit, its
+  directory trees and the six original bake sources in an isolated Git
+  object directory on Boat gave seven passes. No controller changed.
+  The `6a5e1fbd` package was retired unused. The conditions remain a
+  single attempt, prior settlement and live checks of prepaid funding,
+  prices, Auto-Pay and shutdown. No release or native verdict.

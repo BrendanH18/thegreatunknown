@@ -424,3 +424,20 @@ including the pull of a moon the ship has just left.
 - Let an accepted burn edit use up to 3 ms of search time before the
   next animation frame. If that is insufficient, still display the
   updated list, with execution disabled until a fresh forecast is ready.
+- Populate paused controls as soon as their module loads. Measure from
+  trusted click capture to the first mutation that makes the intended
+  action available. A timer installed after Apply missed synchronous
+  work. Keep display timing and control readiness separate.
+- Require both missed callbacks and elapsed time before reducing the
+  number of queued draws. At 240 Hz, four missed callbacks alone fit
+  in less than 17 ms. Resume overlap as soon as a wait is short.
+- Finish a staged hidden cockpit or chase view before changing cameras.
+  A catalogue arriving after Earth could exceed the Low upload allowance
+  with the cockpit. Changing pose after staging invalidated the star order
+  before the first submission. Reusing the coasting pose once respects
+  the allowance and keeps startup bounded.
+- Pair the complete transfer with the original flight, guidance, terrain
+  and physics code as well as isolating the autopilot. A quicker search
+  can coexist with a slower flight. Start the relative frame sum with
+  the first signed displacement. Keep the common-ancestor checks and
+  compensate all subsequent terms in the original order.

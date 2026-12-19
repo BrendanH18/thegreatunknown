@@ -173,3 +173,8 @@ target is 50×. Time the full player actions as well as isolated work,
 count completed draws, and keep all settings, contact rules, warp rates
 and evidence thresholds. Repeat the browser journeys and review the
 integrated build. M8 still requires evidence on the physical devices.
+See the [measurements and reproduction steps](tasks/ops/perf50/HANDOFF.md)
+for the paired measurements and their limits. The 50× target is met
+for repeated burn edits and selected forecasts. Whole-flight timings
+remain below that target. Keep the Chrome endurance failure visible
+alongside the outstanding device checks.

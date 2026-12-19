@@ -881,10 +881,14 @@ capacity is three. When two hidden camera preparations precede activation,
 let the first visible frame finish before adding more. Two successive
 waits for space, each lasting at least 100 ms and four missed callbacks,
 reduce the limit to one. A shorter wait restores capacity. Refused draws
-consume no slots. Each
-draw receives the elapsed time since the last submission opportunity.
-The HUD, sound and fixed-step clock continue independently. Laboratory
-and standby views keep their previous schedules.
+consume no slots. Each draw receives the elapsed time since the last
+submission opportunity. The HUD, sound and fixed-step clock continue
+independently. Laboratory and standby views keep their previous schedules.
+
+When an opening draw stages data without submitting, repeat that hidden
+camera and coasting state once before changing views. A staged table
+does not qualify for the `sky-submitted` mark. Keep the upload cap and
+require submission of the available catalogue before `flight-ready`.
 
 On promotion the compact globe stays hidden and accounted for until
 the full globe submits, letting Three reuse the programs. The next update

@@ -173,3 +173,8 @@ Opus 5.5 High, separate read-only worktrees. See the
 | P50-1b | Burn editor and timing recheck | Approved runtime b9b6b116, timing corrections required |
 | P50-2b | Queue recovery and Earth promotion | Approved b9b6b116 |
 | G012 | One supervised comparison with 1d4c8030 | Approved the pinned 04c408be pair only |
+| P50-final | Paused chart initialization, queue, controls and timing | Approved d870691f, superseded after paced phone failure |
+| P50-final recheck | Late star field and both hidden camera draws | Approved a21004c4 |
+| G013 | Offline comparison of 1d4c8030 and a21004c4 | Approved 6a5e1fbd, superseded before launch |
+| P50-final recheck | Compensated frame translations and whole transfers | Approved c9b0e492 |
+| G013 | Offline comparison of 1d4c8030 and c9b0e492 | Approved 26d26cc1 for one attempt |
