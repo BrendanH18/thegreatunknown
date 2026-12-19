@@ -153,6 +153,46 @@ test('visible requests precede motion prefetch, which follows a reversal', () =>
   }
 })
 
+test('a held pose admits worker replies and every in-place camera change invalidates it', async () => {
+  const { lod, deliver } = fixture()
+  const pose = view(10)
+  const epoch = () => lod.plan[0]!.epoch
+  function hold() {
+    // An identical view may still need a second pass for split hysteresis.
+    for (let i = 0; i < 4; i++) lod.update(pose)
+    const current = epoch()
+    lod.update(pose)
+    expect(epoch()).toBe(current)
+    return current
+  }
+  let previous = hold()
+  await deliver(6)
+  lod.update(pose)
+  expect(epoch()).toBe(previous)
+  expect(lod.leaves).toHaveLength(6)
+  await deliver(4)
+  lod.update(pose)
+  expect(epoch()).toBe(previous)
+  expect(lod.leaves).toHaveLength(9)
+
+  for (const change of [
+    () => (pose.position.y += 0.01),
+    () => (pose.velocity.z = 2000),
+    () => (pose.direction.x = 1),
+    () => (pose.verticalFov = 54),
+    () => (pose.pixelHeight = 1080),
+    () => (pose.aspect = 3 / 2),
+  ]) {
+    change()
+    lod.update(pose)
+    expect(epoch()).toBeGreaterThan(previous)
+    previous = hold()
+  }
+  pose.direction.x = NaN
+  expect(() => lod.update(pose)).toThrow(RangeError)
+  lod.dispose()
+})
+
 test('atomic quartets, bounded queue, retries, stale replies and release', async () => {
   const { lod, deliver, queue } = fixture()
   const near = view(10)

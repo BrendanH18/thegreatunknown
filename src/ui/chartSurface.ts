@@ -1,0 +1,47 @@
+// Each dialog owns its canvas. A restored context has lost its pixels even
+// if the display dimensions and the underlying flight are unchanged.
+export function chartSurface(canvas: HTMLCanvasElement) {
+  const events = new AbortController()
+  const options = { signal: events.signal }
+  let dirty = true
+  const invalidate = () => {
+    dirty = true
+  }
+  canvas.addEventListener('contextlost', invalidate, options)
+  canvas.addEventListener('contextrestored', invalidate, options)
+  document.fonts.addEventListener('loadingdone', invalidate, options)
+  document.fonts.addEventListener('loadingerror', invalidate, options)
+
+  return {
+    canvas,
+    width: 0,
+    height: 0,
+    dpr: 0,
+    dispose: () => events.abort(),
+    prepare() {
+      const width = canvas.clientWidth
+      const height = canvas.clientHeight
+      const dpr = Math.min(2, window.devicePixelRatio)
+      const w = Math.round(width * dpr)
+      const h = Math.round(height * dpr)
+      const changed =
+        dirty ||
+        width !== this.width ||
+        height !== this.height ||
+        dpr !== this.dpr ||
+        canvas.width !== w ||
+        canvas.height !== h
+      this.width = width
+      this.height = height
+      this.dpr = dpr
+      if (width && height) {
+        if (canvas.width !== w) canvas.width = w
+        if (canvas.height !== h) canvas.height = h
+      }
+      dirty = false
+      return changed
+    },
+  }
+}
+
+export type ChartSurface = ReturnType<typeof chartSurface>

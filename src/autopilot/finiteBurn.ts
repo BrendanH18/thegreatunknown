@@ -36,27 +36,69 @@ export function flyBurn(
   const duration = scale * fraction
   const axis = times(deltaV, 1 / size)
   const flow = thrust / exhaust
-  let { position: p, velocity: v } = kepler(start, mu, ignition - epoch)
-  const turn = duration * Math.sqrt(mu / norm(p) ** 3)
+  const state = kepler(start, mu, ignition - epoch)
+  let { x: px, y: py, z: pz } = state.position
+  let { x: vx, y: vy, z: vz } = state.velocity
+  let radius = norm(state.position)
+  const turn = duration * Math.sqrt(mu / radius ** 3)
   const steps = Math.min(512, Math.max(8, Math.ceil(turn / 0.02)))
   const h = duration / steps
-  const pull = (at: Vec3, seconds: number) =>
-    add(times(axis, thrust / (mass - flow * seconds)), at, -mu / norm(at) ** 3)
-  let lowest = norm(p)
-  let climb = inner(p, v) / lowest
+  const half = h / 2
+  const sixth = h / 6
+  const gravity = (x: number, y: number, z: number) => -mu / Math.sqrt(x * x + y * y + z * z) ** 3
+  let lowest = radius
+  let climb = inner(state.position, state.velocity) / radius
+  // A departure search flies thousands of trial burns. Keep RK4's stages
+  // scalar and preserve the order of the vector sums, including the two
+  // different positions at the midpoint and the shared thrust there.
   for (let i = 0; i < steps; i++) {
     const t = i * h
-    const a1 = pull(p, t)
-    const v2 = add(v, a1, h / 2)
-    const a2 = pull(add(p, v, h / 2), t + h / 2)
-    const v3 = add(v, a2, h / 2)
-    const a3 = pull(add(p, v2, h / 2), t + h / 2)
-    const v4 = add(v, a3, h)
-    const a4 = pull(add(p, v3, h), t + h)
-    p = add(p, add(add(v, v4), add(v2, v3), 2), h / 6)
-    v = add(v, add(add(a1, a4), add(a2, a3), 2), h / 6)
-    const radius = norm(p)
-    const after = inner(p, v) / radius
+    const startPush = thrust / (mass - flow * t)
+    const g1 = -mu / radius ** 3
+    const ax = axis.x * startPush + g1 * px
+    const ay = axis.y * startPush + g1 * py
+    const az = axis.z * startPush + g1 * pz
+
+    const midPush = thrust / (mass - flow * (t + half))
+    const x2 = px + half * vx
+    const y2 = py + half * vy
+    const z2 = pz + half * vz
+    const g2 = gravity(x2, y2, z2)
+    const bx = axis.x * midPush + g2 * x2
+    const by = axis.y * midPush + g2 * y2
+    const bz = axis.z * midPush + g2 * z2
+
+    const vx2 = vx + half * ax
+    const vy2 = vy + half * ay
+    const vz2 = vz + half * az
+    const x3 = px + half * vx2
+    const y3 = py + half * vy2
+    const z3 = pz + half * vz2
+    const g3 = gravity(x3, y3, z3)
+    const cx = axis.x * midPush + g3 * x3
+    const cy = axis.y * midPush + g3 * y3
+    const cz = axis.z * midPush + g3 * z3
+
+    const endPush = thrust / (mass - flow * (t + h))
+    const vx3 = vx + half * bx
+    const vy3 = vy + half * by
+    const vz3 = vz + half * bz
+    const x4 = px + h * vx3
+    const y4 = py + h * vy3
+    const z4 = pz + h * vz3
+    const g4 = gravity(x4, y4, z4)
+    const dx = axis.x * endPush + g4 * x4
+    const dy = axis.y * endPush + g4 * y4
+    const dz = axis.z * endPush + g4 * z4
+
+    px += sixth * (vx + (vx + h * cx) + 2 * (vx2 + vx3))
+    py += sixth * (vy + (vy + h * cy) + 2 * (vy2 + vy3))
+    pz += sixth * (vz + (vz + h * cz) + 2 * (vz2 + vz3))
+    vx += sixth * (ax + dx + 2 * (bx + cx))
+    vy += sixth * (ay + dy + 2 * (by + cy))
+    vz += sixth * (az + dz + 2 * (bz + cz))
+    radius = Math.sqrt(px * px + py * py + pz * pz)
+    const after = (px * vx + py * vy + pz * vz) / radius
     // It may turn within a step. The climb rate is close to linear over one.
     if (climb < 0 && after > 0)
       lowest = Math.min(lowest, radius - (0.5 * h * after * after) / (after - climb))
@@ -64,7 +106,7 @@ export function flyBurn(
     climb = after
   }
   return {
-    state: { position: p, velocity: v },
+    state: { position: vec(px, py, pz), velocity: vec(vx, vy, vz) },
     time: ignition + duration,
     mass: mass * (1 - fraction),
     lowest,

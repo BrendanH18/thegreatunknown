@@ -10,6 +10,18 @@ const bands = [
   [11, 3, true],
 ] as const
 
+test('a nearby crater rim and another world cannot inherit an empty sample', () => {
+  // Key 86 has a radius 0.32004464 feature at (0.49900, 0.08292, 0.03811).
+  // Straddle its diagonal rim with a step smaller than the reuse box on
+  // every axis. Key 87 has no feature here.
+  const outside = [0.6872425116378131, 0.2711658514815631, 0.22635078800500058] as const
+  const inside = [0.6803143084075376, 0.2642376482512876, 0.21942258477472507] as const
+  expect(crater(86, ...outside, false)).toBe(0)
+  expect(crater(86, ...inside, false)).toBeGreaterThan(0)
+  expect(crater(87, ...inside, false)).toBe(0)
+  expect(crater(86, ...inside, false)).toBeGreaterThan(0)
+})
+
 // With one centre per unit volume in expectation, P[covered] is about
 // 1 - exp(-4π E[r³]/3) = 0.058. R2 dropped to zero in entire axial belts.
 test.each(bands)('band %i covers both axial and oblique rings', (band, frequency, shield) => {
@@ -60,7 +72,7 @@ test.each(bands)('band %i crosses cell planes smoothly in each seed', (band, _, 
   for (const seed of [341, 342, 7345, 1106]) {
     const key = channel(seed, band)
     // Include the actual planes where the neighbouring cell enters/leaves.
-    for (const phase of [0, 0.25, 0.5, 0.323, 1 - 0.323]) {
+    for (const phase of [0, 0.25, 0.5, 0.323, 1 - 0.323, 0.34, 1 - 0.34]) {
       let hits = 0,
         error = 0,
         peak = 0

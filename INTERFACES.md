@@ -864,3 +864,33 @@ each new primary and on falling back within reach. Past that height the check en
 says from which burn on. Its arrival is the end of the last burn. A pilot
 burn cut short by a change of primary stops the plan with the Δv left, and
 later burns stay on the map.
+
+## Flight performance
+
+Ordinary play may defer drawing when the driver is busy. The debug
+`presentation` row reports current pending draws, the queue limit,
+deferred callbacks and whether completion tracking is active. Normal
+capacity is two. After three consecutive full callbacks it waits for
+an empty queue. Finishing within one callback restores capacity. Each
+draw receives the elapsed time since the last submission opportunity.
+The HUD, sound and fixed-step clock continue independently. Laboratory
+and standby views keep their previous schedules.
+
+A detailed world can implement `WorldVisual.clip(sides)`. After
+`update`, the viewport supplies four borrowed inward unit normals in
+body axes. The planes pass through the current camera. An omitted call
+must leave the full visual available. Flight terrain's `reliefBound`
+is an upper bound over the entire body and the lifetime of the tree.
+Without such a bound the full encounter solver remains available.
+
+The paused autopilot can use one additional idle slice per frame, up
+to the browser's remaining budget less 1 ms and at most 8 ms. The
+ordinary frame still advances the search. Only the last three complete
+transfer estimates in one dialog can be reused, with the corresponding
+program, unchanged ship, time, engine and burn plan. Retargeting and
+closing the dialog clear this history.
+
+Within the existing four pending live cell reads, the stars worker
+can receive two sparse cells per `sky/1/` job. Check the seed, job
+identity, addresses, counts, order and checksum before publishing.
+The ordinary cell and catalogue paths retain their individual keys.

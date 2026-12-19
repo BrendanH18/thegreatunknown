@@ -400,3 +400,19 @@ including the pull of a moon the ship has just left.
   import keeps the headless flight tests synchronous.
 - Engaging any program other than the burn plan clears the pilot's plan
   and says so. A steering input is the universal takeover.
+
+## 2026-12-19 · Flight performance
+
+- Bound queued frames in ordinary play. A long GPU backlog left the
+  player looking at seconds of old state on slow drivers. Keep input,
+  simulation and audio running. A presentation uses the latest state.
+  Keep the device lab's existing per-frame timing and thresholds.
+- Keep the original Earth mesh and texture resolution. Reorder its
+  triangles once, then draw the ranges inside conservative bounds that
+  include the far atmosphere. Preserve filtering at the poles and date
+  line. Reuse work on maps and terrain only while their inputs agree.
+- Use separation bounds to skip unnecessary encounter searches. When
+  the bounds cannot rule out an event, use the original solver. Check
+  real forecast points and flight states against the original tree.
+- Separate end-to-end latency, throughput and CPU timings. A 50× win
+  for one operation cannot establish a speedup for a complete flight.

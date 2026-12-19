@@ -48,8 +48,12 @@ export function thin(rows: Candidate[], eye: Vec3) {
     else sectors[sector(row, eye)]!.push(row)
   }
   for (const group of sectors) {
-    group.sort((a, b) => a.dimness - b.dimness || (a.star.id < b.star.id ? -1 : 1))
-    keep.push(...group.slice(0, 64))
+    // The final selection orders the survivors by distance and ID.
+    if (group.length > 64) {
+      group.sort((a, b) => a.dimness - b.dimness || (a.star.id < b.star.id ? -1 : 1))
+      group.length = 64
+    }
+    keep.push(...group)
   }
   return keep
 }
@@ -73,7 +77,8 @@ export async function readWindow<T>(
     while (next < items.length) {
       signal.throwIfAborted()
       const i = next++
-      groups[i] = await read(items[i]!)
+      const group = read(items[i]!)
+      groups[i] = Array.isArray(group) ? group : await group
     }
   }
   await wait(Promise.all(Array.from({ length: Math.min(4, items.length) }, lane)), signal)
@@ -104,17 +109,52 @@ function farthest(start: number, step: number) {
   return Math.max(-start - 0.5, start + step - 0.5) ** 2
 }
 
-async function plan(eye: Vec3, random: Random, signal: AbortSignal) {
+const outerRadius = 24
+
+// Cell units, anchored to the last full plan. Keep no second list of
+// keys or draws. A cache hit never moves the anchor.
+interface Region extends Vec3 {
+  scale: number
+  margin: number
+}
+
+function reusable(region: Region, x: number, y: number, z: number, scale: number) {
+  const motion = Math.abs(x - region.x) + Math.abs(y - region.y) + Math.abs(z - region.z)
+  if (motion + outerRadius * Math.abs(scale - region.scale) >= region.margin) return false
+  // The 5³ stencil must stay put, unless even its outermost centres
+  // are excluded by the fixed 90 ly catalogue cut at both eyes.
+  return (
+    (Math.floor(x) === Math.floor(region.x) &&
+      Math.floor(y) === Math.floor(region.y) &&
+      Math.floor(z) === Math.floor(region.z)) ||
+    Math.max(
+      Math.abs(x),
+      Math.abs(y),
+      Math.abs(z),
+      Math.abs(region.x),
+      Math.abs(region.y),
+      Math.abs(region.z),
+    ) <= 2
+  )
+}
+
+async function plan(eye: Vec3, random: Random, signal: AbortSignal, region?: Region) {
   const x = eye.x / side,
     y = eye.y / side,
     z = eye.z / side
   const mean = expectation(x - 0.5, y - 0.5, z - 0.5).mean
   const scale = Math.min(1, Math.sqrt(3 / mean))
+  if (region && reusable(region, x, y, z, scale)) return
   const cells = new Map<string, Axes>()
+  // The first centre beyond the enumerated blocks is at least half
+  // a cell outside the sphere, including at a signed grid boundary.
+  let margin = 0.5
   let work = 0
   let slice = performance.now()
   for (const step of [1, 2, 4]) {
-    const radius = (step === 1 ? 7.25 : step === 2 ? 13 : 24) * scale
+    const radius = (step === 1 ? 7.25 : step === 2 ? 13 : outerRadius) * scale
+    const square = radius * radius
+    let gap = Infinity
     const low = (v: number) => Math.max(-32768, Math.floor((v - radius) / step) * step)
     const high = (v: number) => Math.min(32767, v + radius)
     for (let a = low(x); a <= high(x); a += step)
@@ -125,18 +165,22 @@ async function plan(eye: Vec3, random: Random, signal: AbortSignal) {
             signal.throwIfAborted()
             slice = performance.now()
           }
-          if (
-            step > 1 &&
-            (closest(a, step, x) + closest(b, step, y) + closest(c, step, z) > radius * radius ||
-              farthest(a, step) + farthest(b, step) + farthest(c, step) <= 81)
-          )
-            continue
+          if (step > 1) {
+            if (farthest(a, step) + farthest(b, step) + farthest(c, step) <= 81) continue
+            const outside = closest(a, step, x) + closest(b, step, y) + closest(c, step, z) - square
+            if (outside > 0) {
+              gap = Math.min(gap, outside)
+              continue
+            }
+          }
           const draw = step === 1 ? 0 : random.fork([step, a, b, c].join(',')).uint32()
           const i = a + (draw & (step - 1))
           const j = b + ((draw >>> 2) & (step - 1))
           const k = c + ((draw >>> 4) & (step - 1))
+          const offset = (i + 0.5 - x) ** 2 + (j + 0.5 - y) ** 2 + (k + 0.5 - z) ** 2 - square
+          gap = Math.min(gap, Math.abs(offset))
           if (
-            (i + 0.5 - x) ** 2 + (j + 0.5 - y) ** 2 + (k + 0.5 - z) ** 2 > radius * radius ||
+            offset > 0 ||
             (Math.abs(i - Math.floor(x)) <= 2 &&
               Math.abs(j - Math.floor(y)) <= 2 &&
               Math.abs(k - Math.floor(z)) <= 2) ||
@@ -145,26 +189,56 @@ async function plan(eye: Vec3, random: Random, signal: AbortSignal) {
           )
             continue
           cells.set([i, j, k].join(','), [i, j, k])
-          if (cells.size === 4096) return [...cells]
+          if (cells.size === 4096) return { keys: [...cells] }
         }
+    // For a crossing within half a cell, |d²-r²| = |d-r|(d+r)
+    // with d+r < 2r+1. Bound motion for every accepted or rejected
+    // centre and every skipped block that could enter the sphere.
+    margin = Math.min(margin, gap / (2 * radius + 1))
   }
-  return [...cells]
+  // Leave more than the rounding error at the signed grid limits.
+  // Near ties always take the full path with the original comparisons.
+  return { keys: [...cells], region: { x, y, z, scale, margin: margin - 1e-7 } }
 }
 
 // Keep one successful plan's immutable cell groups. A replacement owns
 // its own bounded staging map. Rejected requests can never publish it.
 export function skyDepth(
   random: Random,
-  cell: (x: number, y: number, z: number, signal: AbortSignal) => Promise<Stars>,
+  cell: (x: number, y: number, z: number, signal: AbortSignal) => Stars | Promise<Stars>,
 ) {
   let previous: Cache = new Map()
+  let region: Region | undefined
   let hits = 0
   let retained = 0
   let planMs = 0
   async function extend(eye: Vec3, signal: AbortSignal, add: (star: Star) => void) {
     const start = performance.now()
-    const keys = await plan(eye, random, signal)
+    const result = await plan(eye, random, signal, region)
     const planned = performance.now() - start
+    if (!result) {
+      // Exactly the same canonical cells in the same order, through
+      // the same cutoff. Re-rank at the new eye, retaining the old anchor.
+      signal.throwIfAborted()
+      let n = 0,
+        slice = performance.now()
+      for (const group of previous.values()) {
+        if (++n % 32 === 0) {
+          if (performance.now() - slice >= 4) {
+            await pause()
+            slice = performance.now()
+          } else await Promise.resolve()
+          signal.throwIfAborted()
+        }
+        for (const star of group) if (star.id.startsWith('gen/')) add(star)
+      }
+      signal.throwIfAborted()
+      return () => {
+        hits = previous.size
+        planMs = planned
+      }
+    }
+    const { keys } = result
     const next: Cache = new Map()
     let reused = 0
     let stars = 0
@@ -200,6 +274,7 @@ export function skyDepth(
     // Commit from the same synchronous turn as the public batch.
     return () => {
       previous = next
+      region = result.region
       hits = reused
       retained = stars
       planMs = planned
@@ -210,6 +285,7 @@ export function skyDepth(
     stats: () => ({ depthCells: previous.size, depthHits: hits, depthStars: retained, planMs }),
     dispose() {
       previous.clear()
+      region = undefined
       hits = retained = planMs = 0
     },
   }

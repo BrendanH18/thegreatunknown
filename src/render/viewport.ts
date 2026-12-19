@@ -150,7 +150,7 @@ export function createViewport(
   let pass = typeof source === 'function' ? undefined : source
   let visit = pass && gpu && createSurfacePass(pass, scene, camera, gpu)
   let selected: Body | undefined
-  const budget = createAdmission(scene, camera, stream, visit, ticket)
+  const budget = createAdmission(scene, camera, stream, visit, ticket, gpu)
   // Reserve one 140-byte quad in all trials. At or inside the sphere
   // there is no tangent cone for disc(). Approximate the local horizon
   // with a flat patch two metres below the eye, independent of radius.
@@ -189,6 +189,8 @@ export function createViewport(
   const spin = { x: 0, y: 0, z: 0, w: 1 }
   const inverse = new Quaternion()
   let frameId: string | undefined
+  const eyeRotation = new Quaternion()
+  const sides = [new Vector3(), new Vector3(), new Vector3(), new Vector3()] as const
   let rebases = 0
   let details = 0
   let points = 0
@@ -619,7 +621,31 @@ export function createViewport(
           root.quaternion.copy(spin)
           inverse.copy(root.quaternion).invert()
           local.copy(offset).negate().applyQuaternion(inverse)
-          entry.detail.visual.update(local, sun.applyQuaternion(inverse), time)
+          const visual = entry.detail.visual
+          visual.update(local, sun.applyQuaternion(inverse), time)
+          if (visual.clip) {
+            // The eye is at the origin. Transform the four inward-facing
+            // clip planes into the same body-fixed frame as the eye.
+            eyeRotation.multiplyQuaternions(inverse, camera.quaternion)
+            const p = camera.projectionMatrix.elements
+            sides[0]
+              .set(p[0], 0, p[8] - 1)
+              .normalize()
+              .applyQuaternion(eyeRotation)
+            sides[1]
+              .set(-p[0], 0, -p[8] - 1)
+              .normalize()
+              .applyQuaternion(eyeRotation)
+            sides[2]
+              .set(0, p[5], p[9] - 1)
+              .normalize()
+              .applyQuaternion(eyeRotation)
+            sides[3]
+              .set(0, -p[5], -p[9] - 1)
+              .normalize()
+              .applyQuaternion(eyeRotation)
+            visual.clip(sides)
+          }
         }
       }
       if (surface.visible) surfaceFallbackFrames++
@@ -653,6 +679,7 @@ export function createViewport(
     // Only a normal visibility pass can evict. Recheck the camera on wake.
     retentionDue() {
       return (
+        budget.deferredDraw ||
         !!vehicle.atlas?.due() ||
         (nextRetirement !== Infinity && performance.now() >= nextRetirement) ||
         !!(select && visit?.needsDraw())

@@ -174,6 +174,7 @@ export function createAutopilot(dialog: HTMLDialogElement, dispatch: Dispatch, c
   let askAt = 0
   let askedAt = -Infinity
   let next = 0
+  let shownState: AutopilotDraft['state'] | undefined
   let reveal = false
 
   for (const name of ['circularize', 'coast'] as const)
@@ -407,8 +408,10 @@ export function createAutopilot(dialog: HTMLDialogElement, dispatch: Dispatch, c
   return {
     samples: 0,
     update(session: Session, stamp: number) {
-      if (stamp < next) return
       const { settings, autopilot } = session
+      // Publish a finished search immediately. The 10 Hz readout timer
+      // still applies while the estimate and controls are unchanged.
+      if (stamp < next && shownState === autopilot?.draft?.state) return
       const flight: Local = {
         ...session.flight,
         nodes: ownBurns(session.flight.nodes, autopilot),
@@ -467,6 +470,7 @@ export function createAutopilot(dialog: HTMLDialogElement, dispatch: Dispatch, c
       }
       const settled = autopilot && stamp >= askAt ? autopilot.draft : null
       showQuote(request, prompt, settled, flight)
+      shownState = autopilot?.draft?.state
       const engaged = !!autopilot?.engaged
       // Disengage disappears with its box. Keep the keyboard in the dialog.
       const leaving = !engaged && running.contains(document.activeElement)

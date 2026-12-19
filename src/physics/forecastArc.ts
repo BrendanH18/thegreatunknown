@@ -9,6 +9,7 @@ import {
 } from './encounter'
 import { switchFrame } from './ephemeris'
 import { coast, empty } from './integration'
+import { localPair } from './localCoast'
 import { terrainProbeLimit } from './stepper'
 
 function contact(s: Snapshot) {
@@ -19,13 +20,13 @@ function contact(s: Snapshot) {
 // only. Keep the same trial epochs, tie rules and operation order. No force
 // integration, atmospheric warnings or repeated arcs within one advance.
 export function createForecastArc(tree: Ephemeris, surface: Surface) {
-  const byId = new Map(tree.sources.map((s) => [s.body.id, s.body]))
+  const byId = new Map(tree.sources.map((s) => [s.body.id, s]))
   const guards = tree.sources
     .map((source) => {
       let acceleration = 0
       let b = source.body
       while (b.orbit) {
-        const parent = byId.get(b.parentId!)!
+        const parent = byId.get(b.parentId!)!.body
         acceleration += (b.mu + parent.mu) / b.orbit.periapsis ** 2
         b = parent
       }
@@ -104,11 +105,18 @@ export function createForecastArc(tree: Ephemeris, surface: Surface) {
     for (const g of guards) read(from, g.source, endState, epoch + end, g.right)
 
     let probes = 0
+    let pair: ReturnType<typeof localPair> | undefined
     function at(g: (typeof guards)[number], t: number) {
       if (++probes > 16384) throw new RangeError('Encounter search budget exhausted')
       coast(ship, mu, t, trial)
-      if (g !== primary) tree.sample(epoch + t)
-      read(from, g.source, trial, epoch + t, probe)
+      if (g === primary) read(from, from, trial, epoch + t, probe)
+      else {
+        // A crossing probes a single relative range. Leave the complete
+        // forecast tree at the speculative end until acceptance.
+        if (pair?.to.body !== g.source.body) pair = localPair(byId, from, g.source)
+        pair.sample(epoch + t)
+        read(pair.from, pair.to, trial, epoch + t, probe)
+      }
     }
 
     let first = end

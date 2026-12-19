@@ -8,6 +8,7 @@ import { insertion } from '../../src/flight/journeyOrbit'
 import { createEphemeris } from '../../src/physics'
 import { createVoyage } from '../../src/universe'
 import { decodeCatalogue } from '../../src/universe/catalogue'
+import { skyDepth } from '../../src/universe/skyDepth'
 import { solarSystem } from '../../src/universe/sol'
 import { sideMetres } from '../../src/universe/starSchema'
 import { starsJob } from '../../src/universe/stars.worker'
@@ -72,17 +73,84 @@ it('preserves the exact flight sample at Sol and across signed block and catalog
     expect(digest(first)).toBe(opening)
     expect(voyage.stats()).toMatchObject({
       submitted: 1404,
+      packets: 713,
+      packetCells: 1404,
       depthCells: 1611,
       selected: 7152,
       pending: 0,
     })
     expect(fork.mock.calls.length).toBeLessThan(4941)
     expect(await sample(eye)).toBe(first)
+    const draws = fork.mock.calls.length
+    const drift = await sample({ ...eye, x: eye.x + 0.006 * sideMetres })
+    expect(fork.mock.calls).toHaveLength(draws)
+    expect(voyage.stats()).toMatchObject({ depthHits: 1611, submitted: 1404 })
+    // Same plan, different eye. Check the complete re-ranked v1 records.
+    expect(digest(drift)).toBe('37c058e7376ba2e538bd063f5b3b5b4941dbdefb0cd66a3432cb8bb1275b8bb7')
     const edge = await sample({ x: -9.5 * sideMetres, y: sideMetres / 2, z: -sideMetres / 2 })
     expect(digest(edge)).toBe('803a5e3804ea6512b476727dc27d86cd15c1dff258013ee06af81e14d484be94')
     await sample({ x: 32767.25 * sideMetres, y: -32768 * sideMetres, z: 0 })
     expect(voyage.stats().depthCells).toBe(896)
     expect(digest(await sample(eye))).toBe(opening)
+  } finally {
+    voyage.dispose()
+  }
+})
+
+it('bounds plan reuse at stencil crossings and cumulative motion through the star cutoff', async () => {
+  const signal = new AbortController().signal
+  const rng = createRandom(17)
+  const draws = vi.spyOn(rng, 'fork')
+  const star = solarSystem().star
+  // Synthetic dense groups force the four-cell cutoff before the plan ends.
+  const read = (x: number, y: number, z: number) =>
+    Array<typeof star>(120).fill({ ...star, id: 'gen/1/' + [x, y, z].join(',') + '/0' })
+  const depth = skyDepth(rng, read)
+  const point = (x: number) => ({ x: x * sideMetres, y: 0, z: 0 })
+  async function collect(field: typeof depth, eye: Vec3) {
+    const ids: string[] = []
+    const commit = await field.extend(eye, signal, (row) => ids.push(row.id))
+    commit()
+    expect(field.stats().depthStars).toBeGreaterThanOrEqual(24_576)
+    return digest(ids)
+  }
+  try {
+    for (const [x, reuse] of [
+      [24.00001, false],
+      [24.00002, true],
+      [23.99999, false], // crossed the local stencil
+      [23.99399, true],
+      [23.98799, false], // movement since the full plan exceeds its margin
+    ] as const) {
+      const prior = draws.mock.calls.length
+      const eye = point(x)
+      const fresh = skyDepth(createRandom(17), read)
+      const actual = await collect(depth, eye)
+      expect(draws.mock.calls.length === prior).toBe(reuse)
+      expect(actual).toBe(await collect(fresh, eye))
+      fresh.dispose()
+    }
+    const before = depth.stats()
+    const cancel = new AbortController()
+    await expect(
+      depth.extend(point(23.98799), cancel.signal, () => {
+        if (!cancel.signal.aborted) cancel.abort()
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(depth.stats()).toEqual(before)
+  } finally {
+    depth.dispose()
+  }
+})
+
+it('matches the complete nearest and brightest halves in order at the bulge', async () => {
+  const { voyage } = await open()
+  try {
+    const eye = { x: -147 * sideMetres, y: -2658 * sideMetres, z: -259 * sideMetres }
+    const field = await voyage.sample(eye, 'sun')
+    expect(field).toHaveLength(16_384)
+    expect(voyage.stats().candidates).toBeGreaterThan(40_000)
+    expect(digest(field)).toBe('73705d4023dad39caf09dec4cae9d7c49ba9cab3a4705ff44f91e1bbf8321f16')
   } finally {
     voyage.dispose()
   }
@@ -100,12 +168,14 @@ it('withdraws four stalled sky reads and ignores late replies through retry and 
   const waiting = barrier()
   const late = barrier()
   const signals: AbortSignal[] = []
+  let cells = 0
   const { voyage, eye } = await open({
     ...jobs,
     async submit(job, signal) {
-      if (signals.length < 4) {
+      if (cells < 4) {
+        cells += job.key.startsWith('sky/1/') ? job.params.length / 4 : 1
         signals.push(signal!)
-        if (signals.length === 4) waiting.resolve()
+        if (cells >= 4) waiting.resolve()
         await late.promise
       }
       return starsJob(job)
@@ -115,6 +185,9 @@ it('withdraws four stalled sky reads and ignores late replies through retry and 
   try {
     const pending = voyage.sample(eye, 'sun', controller.signal)
     await waiting.promise
+    expect(cells).toBe(4)
+    expect(voyage.stats().pending).toBe(4)
+    expect(signals.length).toBeGreaterThan(0)
     controller.abort()
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
     expect(signals.every((s) => s.aborted)).toBe(true)

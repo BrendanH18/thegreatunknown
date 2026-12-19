@@ -8,8 +8,12 @@ import { empty } from '../physics/integration'
 import { apsisSpeed, conic, kepler } from '../physics/kepler'
 import { add, cross, inner, norm, sub, times, unit } from '../physics/vectors'
 import { solarSystem } from '../universe'
+import { available, reserve } from './arrival'
+import { translunar } from './arrival.fixture'
+import { nearby, passage } from './arrivalPath'
 import { refineDeparture, searchDeparture } from './departure'
 import { asymptote, escapeVelocity, fallWithin, parking } from './departureArcs'
+import { clearBefore } from './departureClearance'
 import { fly, obstruction, plot } from './departureCourse'
 import { flyBurn } from './finiteBurn'
 import { engineOf, ignitionOf, lead } from './legs'
@@ -283,6 +287,46 @@ const cases: readonly Case[] = [
 ]
 
 describe('searching for a departure', () => {
+  // Opening flights at 1d4c8030 with the unpruned survey, vector RK4 and
+  // full encounter checks. Compare the unrounded plan, not only its price.
+  it.each([
+    {
+      target: 'moon',
+      yields: 3390,
+      departure: 21891433.878699817,
+      arrival: 22335069.761748977,
+      deltaV: { x: 777.9196423400954, y: -2537.7562567000696, z: -1578.2217496018081 },
+      excess: 812.066478540889,
+    },
+    {
+      target: 'mars',
+      yields: 1401,
+      departure: 40986495.93947469,
+      arrival: 57548403.12536299,
+      deltaV: { x: -3740.2091804961206, y: -715.1823806227393, z: 45.38517736947196 },
+      excess: 3521.251070585779,
+    },
+    {
+      target: 'venus',
+      yields: 2509,
+      departure: 31184962.53904802,
+      arrival: 42996894.1465874,
+      deltaV: { x: 2047.9010267589867, y: -2266.198829394574, z: -1689.051795197157 },
+      excess: 4021.469985538336,
+    },
+  ])('keeps the stock $target plan and yield count', ({ target, yields, ...plan }) => {
+    const start = home()
+    const work = searchDeparture(start, target, available(start) - reserve - 50)
+    let step = work.next()
+    let count = 0
+    while (!step.done) {
+      if (++count % 17 === 0) start.tree.sample(count * day)
+      step = work.next()
+    }
+    expect(count).toBe(yields)
+    expect(step.value).toMatchObject({ ok: true, plan: { ...plan, targetId: target } })
+  })
+
   it.each(cases)('flies from %s', (_, start, via, [least, most], wait, [quick, slow]) => {
     const situation = start()
     const plan = search(situation, via.at(-1)!)
@@ -448,6 +492,27 @@ describe('refining a departure', () => {
 
 describe('departure geometry', () => {
   const mu = body('earth').mu
+
+  it('proves a clear lunar approach but never skips an earlier pass between distant endpoints', () => {
+    const course = plot(home(), 'moon')
+    if (typeof course === 'string') throw Error(course)
+    const { home: primary, to } = course
+    const { time: from, state } = translunar(arrivalTime + 6 * day, 4 * day)
+    const orbit = conic(state, mu)
+    const entry = passage(state, from, primary, to, from + 4 * day)
+    expect(entry.entered).toBe(true)
+    const clear = (until: number) =>
+      clearBefore(course, { state, from, until, primary }, orbit, until - 0.05 * (until - from))
+    expect(clear(entry.time)).toBe(true)
+    expect(clear(from + (entry.time - from) / 0.95)).toBe(false)
+    const after = from + 6 * day
+    for (const time of [from, after]) {
+      const ship = kepler(state, mu, time - from)
+      expect(norm(sub(ship.position, course.goal(time).position))).toBeGreaterThan(nearby(to))
+    }
+    expect(clear(after)).toBe(false)
+    expect(clear(from + orbit.period! * 2)).toBe(false)
+  })
 
   it.each([0, 0.25, 0.6])('times every place on an orbit with e = %d', (e) => {
     const { ship } = eccentric(around('earth', 5e5, 15, 60), e)

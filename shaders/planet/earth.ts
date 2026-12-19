@@ -23,6 +23,7 @@ import {
   smoothstep,
   sqrt,
   texture,
+  uniform,
   vec2,
   vec3,
 } from 'three/tsl'
@@ -34,7 +35,7 @@ type Scalar = Node<'float'>
 
 // Longitude increases east from +X. Supply periodic U derivatives explicitly:
 // implicit mip selection would smear a whole hemisphere across the date line.
-function sample(map: Texture, n: Direction) {
+function project(n: Direction) {
   const horizontal = length(n.xy)
   // Only atan(0, 0) needs a fallback. Shifting X inside a disk jumps U at
   // its boundary and sends the straddling pixel quads to unrelated mips.
@@ -42,13 +43,20 @@ function sample(map: Texture, n: Direction) {
   const latitude = atan(n.z, horizontal)
   const uv = vec2(longitude.div(2 * Math.PI), latitude.div(Math.PI)).add(0.5)
   const wrap = (delta: Node<'vec2'>) => vec2(delta.x.sub(delta.x.round()), delta.y)
-  const mapped = texture(map, uv).grad(wrap(dFdx(uv)), wrap(dFdy(uv)))
+  const dx = wrap(dFdx(uv))
+  const dy = wrap(dFdy(uv))
 
   // All meridians meet at one point. Interpolate from one sample of the
   // pole row to the regular filtered map by the first texel centre. This
   // also suppresses the undefined longitude gradient at the centre itself.
-  const pole = texture(map, vec2(0.5, n.z.greaterThan(0).select(1, 0))).level(float(0))
-  return mix(pole, mapped, smoothstep(0, Math.sin(Math.PI / map.width), horizontal))
+  const axis = vec2(0.5, n.z.greaterThan(0).select(1, 0))
+  return (map: Texture) => {
+    const mapped = texture(map, uv).grad(dx, dy)
+    const pole = texture(map, axis).level(float(0))
+    // Promotion changes the pole width, but can use the same program.
+    const width = uniform(Math.sin(Math.PI / map.width))
+    return mix(pole, mapped, smoothstep(0, width, horizontal))
+  }
 }
 
 // Intersect a ray leaving the surface with a concentric deck. Rationalized
@@ -62,7 +70,13 @@ function deck(n: Direction, ray: Direction, height: number) {
 // At the north pole the MODIS mosaic converges to different values by
 // longitude. Fade to local mean cover over the last few degrees.
 function cloudCover(map: Texture, n: Direction) {
-  return mix(sample(map, n).r, 0.43, smoothstep(0.997, 0.99998, n.z))
+  return mix(project(n)(map).r, 0.43, smoothstep(0.997, 0.99998, n.z))
+}
+
+// Keep derivatives outside the branch. The band limit reaches exactly
+// zero on distant pixels, where the high-frequency noise cannot contribute.
+function detailNoise(p: Direction, amount: Scalar) {
+  return amount.greaterThan(0).select(mx_noise_float(p).mul(amount), float(0))
 }
 
 // Saturated tangent path, with a longer blue tail and warm low-altitude
@@ -82,10 +96,16 @@ function scatter(mu: Scalar, forward: Scalar, density: Scalar) {
 // The transport tables contain solar radiance only. Keep the orbital
 // display's low-light adaptation floor in shadow, scaled by the path's
 // actual extinction so the shell still fades into black space.
-function airLight(tables: OrbitTables, h: Scalar, mu: Scalar, cos: Scalar) {
+function airLight(
+  tables: OrbitTables,
+  h: Scalar,
+  mu: Scalar,
+  cos: Scalar,
+  light?: ReturnType<typeof columnLight>,
+) {
   const night = smoothstep(-0.08, 0.02, mu).oneMinus()
   const fill = vec3(0.003, 0.01, 0.032).mul(night)
-  return columnSource(tables, h, mu, cos).mul(5.6).add(fill)
+  return columnSource(tables, h, mu, cos, light).mul(5.6).add(fill)
 }
 
 export function limb(
@@ -146,22 +166,24 @@ export function earth(
 
   // The BMNG base ocean is almost uniformly dark blue. Reject bright ice
   // and terrain before applying a two-lobe glint to this approximate mask.
-  const albedo = sample(day, n).rgb
+  const sample = project(n)
+  const albedo = sample(day).rgb
   const sea = smoothstep(0.001, 0.004, albedo.b.sub(max(albedo.r, albedo.g))).mul(
     smoothstep(0.008, 0.055, albedo.r).oneMinus(),
   )
   const water = vec3(0.002, 0.015, 0.042).add(albedo.mul(0.46))
   const reflection = dot(reflect(sun.negate(), n), v).saturate()
   const fresnel = pow(facing.oneMinus(), 4).mul(0.82).add(0.18)
-  const swell = mx_noise_float(n.mul(vec3(190, 240, 620)))
+  const swell = sea
+    .greaterThan(0)
+    .and(reflection.greaterThan(0))
+    .select(mx_noise_float(n.mul(vec3(190, 240, 620))), float(0))
   const glitter = pow(reflection, 300)
     .mul(2.2)
     .add(pow(reflection, 45).mul(0.16))
     .mul(swell.mul(0.36).add(1))
   const ocean = water.add(vec3(1, 0.88, 0.71).mul(glitter).mul(fresnel))
-  const fine = mx_noise_float(n.mul(2800)).mul(
-    smoothstep(0.00019, 0.00064, length(n.fwidth())).oneMinus(),
-  )
+  const fine = detailNoise(n.mul(2800), smoothstep(0.00019, 0.00064, length(n.fwidth())).oneMinus())
   const ground = mix(albedo.mul(1.23), ocean, sea).mul(fine.mul(0.31).add(1))
 
   const height = 5200 / radius
@@ -171,7 +193,7 @@ export function earth(
   const shadow = cloudCover(cloud, shadowPoint)
   const diffuse = ground.mul(irradiance).mul(tint).mul(shadow.mul(0.84).oneMinus())
   const dark = mix(albedo.mul(0.022).add(vec3(0.003, 0.005, 0.009)), vec3(0.001, 0.003, 0.008), sea)
-  const power = sample(lights, n).r
+  const power = sample(lights).r
   const filaments = pow(fine.mul(1.4).add(0.72).max(0.2), 2)
   const emission = mix(vec3(1, 0.26, 0.05), vec3(1, 0.56, 0.18), power)
     .mul(power.mul(power.add(0.33)))
@@ -182,9 +204,12 @@ export function earth(
   // MODIS establishes the weather. Break up the cloud edges at kilometre
   // scales with band-limited detail moving with the same weather.
   const base = cloudCover(cloud, cover)
+  const footprint = length(cover.fwidth())
+  const weather = float(base.greaterThan(0))
   const octave = (scale: number) =>
-    mx_noise_float(cover.mul(scale)).mul(
-      smoothstep(0.7, 2.4, length(cover.fwidth()).mul(scale)).oneMinus(),
+    detailNoise(
+      cover.mul(scale),
+      smoothstep(0.7, 2.4, footprint.mul(scale)).oneMinus().mul(weather),
     )
   const detail = octave(190).add(octave(530).mul(0.66)).add(octave(1700).mul(0.39))
   const thickness = base.mul(detail.mul(0.7).add(1))
@@ -202,9 +227,10 @@ export function earth(
   mat.colorNode = mix(surface, haze, exp(path.negate()).oneMinus())
   if (tables) {
     const bottom = columnLight(tables, float(0), mu)
-    const light = columnLight(tables, float(5200), dot(column, sun))
+    const columnSun = dot(column, sun)
+    const light = columnLight(tables, float(5200), columnSun)
     const depth = orbitWeather(tables.strata, cover)
-    const blocker = orbitWeather(tables.strata, shadowPoint)
+    const blocker = orbitWeather(tables.strata, shadowPoint, mu.greaterThan(-0.00465))
     const slant = (angle: Scalar) => angle.max(0).pow2().add(0.006).sqrt()
     const sunlight = shadow.pow2().mul(blocker.density).mul(-2.45).div(slant(mu)).exp()
     const lit = bottom.beam.mul(sunlight).mul(irradiance).add(bottom.sky.mul(Math.PI))
@@ -224,8 +250,9 @@ export function earth(
     const source = airLight(
       tables,
       float(5200),
-      dot(column, sun),
+      columnSun,
       dot(v.negate(), sun).clamp(-1, 1),
+      light,
     )
     const observed = cloud.mul(through).add(source.mul(through.oneMinus()))
     mat.colorNode = mix(mat.colorNode, observed, tables.amount)

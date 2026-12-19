@@ -32,10 +32,17 @@ function combine(out: Vec3, a: Vec3, f: number, b: Vec3, g: number) {
 // The encounter sweep limits both time and distance travelled to < 0.4
 // in these units. Small Stumpff arguments include escape without a branch
 // or subtraction of nearly equal cosines. Works for radial coasts too.
-export function coast(start: State, mu: number, h: number, out: State) {
+// The chart already computes this radius and circular speed for its
+// step limit. Reuse those exact values when it supplies them.
+export function coast(
+  start: State,
+  mu: number,
+  h: number,
+  out: State,
+  r = length(start.position),
+  speed = Math.sqrt(mu / r),
+) {
   const { position: p, velocity: v } = start
-  const r = length(p)
-  const speed = Math.sqrt(mu / r)
   const dt = (h * speed) / r
   const alpha = 2 - dot(v, v) / (speed * speed)
   const radial = dot(p, v) / (r * speed)
@@ -46,7 +53,11 @@ export function coast(start: State, mu: number, h: number, out: State) {
       s = 1 / 6
     let tc = c,
       ts = s
-    for (let n = 4; n <= 18; n += 2) {
+    // On short chart arcs the n=10 terms are below 2.24e-17 and
+    // 2.04e-18, respectively. Each rounds away at these sums, as
+    // do all the smaller terms that follow.
+    const order = Math.abs(z) < 0.003 ? 8 : 18
+    for (let n = 4; n <= order; n += 2) {
       tc *= z / (n * (n - 1))
       ts *= z / (n * (n + 1))
       c += tc

@@ -116,7 +116,10 @@ export function createPlanning(
     const started = performance.now()
     stats.slices++
     try {
-      for (let i = 0; i < 16; i++) {
+      // A local coast can now resolve thousands of samples within the
+      // time budget. Keep checking the clock every 16 probes and retain
+      // a finite ceiling even with a coarse or frozen browser timer.
+      for (let i = 0; i < 128; i++) {
         const path = request.step(16)
         if (path) {
           request = null

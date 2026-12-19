@@ -1,10 +1,11 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import type * as Three from 'three/webgpu'
-import { ACESFilmicToneMapping, Group, Vector3, WebGPURenderer } from 'three/webgpu'
+import { ACESFilmicToneMapping, DataTexture, Group, Vector3, WebGPURenderer } from 'three/webgpu'
 import { createRandom } from '../core'
 import type { Star } from '../core/contracts'
 import { au, sample } from './precision/route'
 import { createRenderer } from './index'
+import { sampled } from './admission'
 import { limits } from './targets'
 
 const mock = vi.hoisted(() => ({
@@ -81,9 +82,9 @@ test('fourth argument tracks batch identity, physical eye motion and retained sk
     skyStars: 0,
     skyDraws: 1,
     skySourceBytes: 524288,
-    skyCpuBytes: 524520 + 262144 + 524288,
-    geometryBytes: Number(baseline.geometryBytes) + 524520,
-    textureBytes: Number(baseline.textureBytes) + 262144,
+    skyCpuBytes: 140 + 262144 + 589824 + 524288,
+    geometryBytes: Number(baseline.geometryBytes) + 140,
+    textureBytes: Number(baseline.textureBytes) + 262144 + 589824,
     frameUploadBytes: Number(baseline.frameUploadBytes) + Number(stats.skyUploadBytes),
   })
   const position = new Vector3()
@@ -103,11 +104,14 @@ test('fourth argument tracks batch identity, physical eye motion and retained sk
     },
   ]
   draw(renderer)
-  expect(renderer.stats()).toMatchObject({ skyStars: 1, skyDraws: 2, frameUploadBytes: 524380 })
+  expect(renderer.stats()).toMatchObject({ skyStars: 1, skyDraws: 2, frameUploadBytes: 589824 })
   const scene = mock.render.mock.calls.at(-2)![0] as Three.Scene
   const stars = scene.getObjectByName('stars') as Three.Mesh
-  const rays = stars.geometry.getAttribute('starRay')
-  expect(rays.getX(0) / -rays.getZ(0)).toBeCloseTo(0.25, 5)
+  if (Array.isArray(stars.material)) throw Error('Expected single star material')
+  const table = sampled(stars.material).find((map) => map.name === 'starRay')
+  if (!(table instanceof DataTexture)) throw Error('Missing star ray table')
+  const rays = table.image.data!
+  expect(rays[0]! / -rays[2]!).toBeCloseTo(0.25, 5)
   draw(renderer)
   expect(renderer.stats()).toMatchObject({ skyUploadBytes: 0, frameUploadBytes: 0 })
   batch = batch.slice()
@@ -115,7 +119,7 @@ test('fourth argument tracks batch identity, physical eye motion and retained sk
   expect(renderer.stats()).toMatchObject({ skyUploadBytes: 524288, frameUploadBytes: 524288 })
   pose.position.x += 0.5 * au
   draw(renderer)
-  expect(rays.getX(0) / -rays.getZ(0)).toBeCloseTo(0.125, 5)
+  expect(rays[0]! / -rays[2]!).toBeCloseTo(0.125, 5)
   expect(renderer.stats().skyUploadBytes).toBe(262144)
   renderer.draw({ ...session, flight: { ...flight, sources: [] } }, pose, 0)
   expect(renderer.stats()).toMatchObject({ skyDraws: 0, skyUploadBytes: 0 })

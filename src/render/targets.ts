@@ -57,7 +57,9 @@ export function limits(gpu: WebGPURenderer) {
 // Explicit linear HDR scene and depth. RenderPipeline fuses edge smoothing,
 // ACES and sRGB into the single-sample, depthless canvas. No scratch target.
 export function createTargets(gpu: WebGPURenderer) {
-  const sceneTarget = new RenderTarget(1, 1, { type: HalfFloatType })
+  // The output passes sample only colour. Keep full multisample depth
+  // during the scene, but avoid copying it again at the GL resolve.
+  const sceneTarget = new RenderTarget(1, 1, { type: HalfFloatType, resolveDepthBuffer: false })
   const output = new RenderPipeline(gpu, smoothEdges(sceneTarget.texture))
   const resolved = new RenderPipeline(gpu, texture(sceneTarget.texture))
   return {

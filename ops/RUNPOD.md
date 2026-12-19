@@ -282,3 +282,11 @@ reviews and raw evidence stay beside the private ledger.
 Two matching bills, at 10:42 and 11:06 UTC, settled it at
 $0.03312167746480554 for 133 s. Seven paid jobs have now cost
 $0.120734100928530095 in all.
+
+## Flight performance · 19 December 2026
+
+The owner allows RunPod for hardware profiling in the performance work
+starting from `1d4c8030`. Keep the existing prepaid limits and the other
+project's reserve. Only the lead may operate the provider. Compare the
+same production routes and graphics settings on one GPU if the billing,
+lifecycle, rehearsal and audit checks above can be met.

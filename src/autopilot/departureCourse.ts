@@ -1,7 +1,7 @@
 import type { Body, GravitySource, Situation, State, Vec3 } from '../core/contracts'
 import { propagate } from '../physics/conics'
 import { empty } from '../physics/integration'
-import { apsisSpeed, conic, kepler, nextPeriapsis } from '../physics/kepler'
+import { apsisSpeed, conic, kepler, nextPeriapsis, type Conic } from '../physics/kepler'
 import { lambert } from '../physics/lambert'
 import { add, cross, inner, norm, sub, times, unit, vec } from '../physics/vectors'
 import { passage as encounter, nearby } from './arrivalPath'
@@ -16,6 +16,7 @@ import {
   passage,
   type Parking,
 } from './departureArcs'
+import { clearBefore } from './departureClearance'
 import { flyBurn } from './finiteBurn'
 import { engineOf, type Engine } from './legs'
 import { escaping, floorRadius, hazardRadius, parkingRadius } from './orbits'
@@ -333,11 +334,21 @@ function createAim(course: Course, arrival: number, hint: Hint | null) {
     const entry = passage(velocity, mu, to.soi, periapsis, settle)
     if (!entry) return null
     const time = arrival - entry.lead
-    return { time, position: add(goal(time).position, entry.position), entry: entry.position }
+    const target = goal(time)
+    return {
+      time,
+      position: add(target.position, entry.position),
+      velocity: target.velocity,
+      entry: entry.position,
+    }
   }
   const first = guess && gate(guess)
+  // Keep both halves of the same target sample. This is a private conic,
+  // independent of the ephemeris tree that may be restamped across yields.
+  const initial = first ?? goal(arrival)
+  let targetVelocity = initial.velocity
   return {
-    position: first?.position ?? goal(arrival).position,
+    position: initial.position,
     time: first?.time ?? arrival,
     energy: 0,
     sense: hint?.sense ?? course.sense,
@@ -349,7 +360,7 @@ function createAim(course: Course, arrival: number, hint: Hint | null) {
     /** Follow a path that passes `at` at the present time of the aim. Returns
      * metres between it and the point where its own speed calls for it. */
     improve(at: State): number {
-      const velocity = sub(at.velocity, goal(this.time).velocity)
+      const velocity = sub(at.velocity, targetVelocity)
       const wanted = gate(velocity)
       if (!wanted) return NaN
       // The flight feels the target's pull before it gets to the sphere.
@@ -364,9 +375,10 @@ function createAim(course: Course, arrival: number, hint: Hint | null) {
       // The approach speed depends on the aim and the aim on the speed.
       const left = guess ? sub(velocity, guess) : null
       guess = guess && left ? add(guess, secant.step(left, 0.5 * norm(velocity))) : velocity
-      const next = gate(guess) ?? wanted
+      const next = guess === velocity ? wanted : (gate(guess) ?? wanted)
       this.position = next.position
       this.time = next.time
+      targetVelocity = next.velocity
       return norm(sub(there, wanted.position))
     },
   }
@@ -506,11 +518,10 @@ function outwards(
 }
 
 /** Lowest radius on a stretch. */
-function lowest({ primary, state, from, until }: Stretch) {
-  const { mu } = primary.body
-  const next = nextPeriapsis(conic(state, mu))
-  if (next !== null && next < until - from) return conic(state, mu).periapsis
-  return Math.min(norm(state.position), norm(kepler(state, mu, until - from).position))
+function lowest({ state, from, until }: Stretch, orbit: Conic) {
+  const next = nextPeriapsis(orbit)
+  if (next !== null && next < until - from) return orbit.periapsis
+  return Math.min(orbit.radius, norm(kepler(state, orbit.mu, until - from).position))
 }
 
 /** Solve the finite burn centred on one time for a passage of the target at
@@ -617,19 +628,31 @@ function* solve(
 
 /** The way out and the cruise both stay above the ground and the air, and meet
  * the target no sooner than planned. */
-function clears({ hop, home, to, floor }: Course, path: readonly Stretch[]) {
-  if (lowest(path[0]!) < floor * (1 - 1e-9)) return false
+function clears(course: Course, path: readonly Stretch[]) {
+  const { hop, home, to, floor } = course
+  const first = path[0]!
+  const departure = conic(first.state, first.primary.body.mu)
+  if (lowest(first, departure) < floor * (1 - 1e-9)) return false
   if (hop === 'parent') return true
+  const cruise = path.at(-2)!
+  const orbit = hop === 'child' ? departure : conic(cruise.state, home.body.mu)
   const { radius, kind } = home.body
   if (hop === 'sibling') {
     const least = kind === 'star' ? 20 * radius : floorRadius(home.body, null)
-    if (lowest(path[1]!) < least) return false
+    if (lowest(cruise, orbit) < least) return false
   }
   // From an orbit that keeps the Moon company, the way round leads past it.
-  const { state, from, until } = path.at(-2)!
+  const { state, from, until } = cruise
+  const cutoff = until - 0.05 * (until - from)
+  try {
+    if (clearBefore(course, cruise, orbit, cutoff)) return true
+  } catch (error) {
+    // An optional sample that fails to converge must not rule out a route.
+    if (!(error instanceof RangeError)) throw error
+  }
   const met = encounter(state, from, home, to, until)
   const far = !met.entered && norm(met.state.position) > nearby(to)
-  return far || met.time > until - 0.05 * (until - from)
+  return far || met.time > cutoff
 }
 
 /** Looks at one pair of orbits before the search gives up on them. Years of

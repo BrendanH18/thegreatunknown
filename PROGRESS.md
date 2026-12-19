@@ -794,3 +794,15 @@ for round 13 were checked by the lead and not scored again. The candidate now
 has 220 test files with 2,118 passed and two skips, and 120 of 120 in the full
 Chromium suite. One
 supervised GPU profile on RunPod cost $0.033.
+
+## 2026-12-19 · Flight performance
+
+Six parallel builders and the lead are working from `1d4c8030`.
+The [task card](tasks/ops/perf50.md) assigns the sandboxes and scopes.
+Five paired physics runs measured median speedups of 61.3× for Earth
+forecasts and 90.5× for forecasts with a planned burn. Numerical flight
+at normal speed improved 1.19×. On the first integration, 24 focused
+Chromium journeys passed. With the clock held, five pairs of production
+flight images matched exactly in Chromium WebGL2 and WebGPU on desktop
+and phone sizes and in WebKit at phone size. These are software runs.
+Integration checks, hardware comparison and independent reviews follow.

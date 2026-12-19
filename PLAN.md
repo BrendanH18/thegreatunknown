@@ -164,3 +164,12 @@ measurement or unavailable clock leaves its corresponding check open.
 A desktop NVIDIA profile does not certify an Apple device.
 Use the [owner checklist](tasks/w10/MEASUREMENTS.md) on the build being
 reviewed. Preserve every raw attempt and the lowest observed margins.
+
+### Flight performance comparison
+
+The [performance work](tasks/ops/perf50.md) compares ordinary flight,
+planning, charts, terrain and navigation with `1d4c8030`. The owner's
+target is 50×. Time the full player actions as well as isolated work,
+count completed draws, and keep all settings, contact rules, warp rates
+and evidence thresholds. Repeat the browser journeys and review the
+integrated build. M8 still requires evidence on the physical devices.

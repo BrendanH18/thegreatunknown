@@ -53,7 +53,8 @@ async function check(browser, backend) {
   assert.equal(hero.writes.length, 3)
   assert.equal(hero.mapUploadBytes, 176160768)
   assert.equal(hero.reservedBytes, 0)
-  assert.equal(hero.textureBytes, cold.reservedBytes + hero.skyTextureBytes)
+  assert.equal(hero.beltTextureBytes, 65536)
+  assert.equal(hero.textureBytes, cold.reservedBytes + hero.skyTextureBytes + hero.beltTextureBytes)
   assert.equal(hero.targetBytes, 800 * 450 * 64 + 2 * 1024 ** 2)
   const seat = await frame('seat', { position: 'seat' }, true)
   assert.equal(seat.textureBytes - hero.textureBytes, seat.cockpitTextureBytes)
@@ -93,7 +94,10 @@ async function check(browser, backend) {
     assert.equal(retired.earthDetail, 'none')
     const far = await frame('far-' + trip, { ...low, position: 'far' }, trip === 0)
     assert.equal(far.earth.status, 'disposed')
-    assert.equal(far.textureBytes, seat.cockpitTextureBytes + hero.skyTextureBytes)
+    assert.equal(
+      far.textureBytes,
+      seat.cockpitTextureBytes + hero.skyTextureBytes + hero.beltTextureBytes,
+    )
     const revisit = await frame('revisit-' + trip, low, true)
     assert.equal(revisit.mapUploadBytes, 0)
     assert.equal(revisit.earthDetail, 'compact')

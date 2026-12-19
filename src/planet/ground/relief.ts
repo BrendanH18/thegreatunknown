@@ -30,12 +30,40 @@ const counts = new Uint32Array([
   1580030169, 3160060337, 3950075422, 4213413783, 4279248374, 4292415292, 4294609778, 4294923276,
 ])
 
+// Remember only a box proven empty, separately for each feature band.
+// Moving at most 0.008 along each axis moves less than 0.016 in 3D.
+// Even the largest feature (radius < 0.323) plus that margin fits within
+// the 0.34 search reach. A nearby nonempty profile is always resampled.
+class EmptyBox {
+  key = NaN
+  x = 0
+  y = 0
+  z = 0
+}
+const largeCraters = new EmptyBox()
+const smallCraters = new EmptyBox()
+const largeShields = new EmptyBox()
+const smallShields = new EmptyBox()
+
+export function crater(key: number, x: number, y: number, z: number, shield: boolean) {
+  return features(key, x, y, z, shield, largeCraters)
+}
+
 // Uniform centres throughout the volume. Cells only index the point process:
 // a radial profile can cross any face, edge or corner. Its value and first
 // derivative vanish before the search window drops it. At most 8 cells × 8
-// features, no lists, caches or dependence on traversal of surface tiles.
-export function crater(key: number, x: number, y: number, z: number, shield: boolean) {
-  const reach = 0.323
+// features and no dependence on traversal of surface tiles.
+function features(key: number, x: number, y: number, z: number, shield: boolean, box: EmptyBox) {
+  const reach = 0.34
+  const margin = 0.008
+  if (
+    key === box.key &&
+    Math.abs(x - box.x) < margin &&
+    Math.abs(y - box.y) < margin &&
+    Math.abs(z - box.z) < margin
+  )
+    return 0
+  let empty = true
   let sum = 0
   for (let i = Math.floor(x - reach); i <= x + reach; i++)
     for (let j = Math.floor(y - reach); j <= y + reach; j++)
@@ -50,6 +78,8 @@ export function crater(key: number, x: number, y: number, z: number, shield: boo
           const dz = z - k - ((zr & 65535) + 0.5) / 65536
           const size = 0.14 + (zr >>> 16) / (256 * 1400)
           const d2 = dx * dx + dy * dy + dz * dz
+          if (d2 >= (size + 2 * margin) ** 2) continue
+          empty = false
           if (d2 >= size * size) continue
           const r = Math.sqrt(d2) / size
           sum +=
@@ -59,6 +89,12 @@ export function crater(key: number, x: number, y: number, z: number, shield: boo
               : 0.33 * ramp(1 - Math.abs(r - 0.74) / 0.26) - ramp(1 - r / 0.74))
         }
       }
+  if (empty) {
+    box.key = key
+    box.x = x
+    box.y = y
+    box.z = z
+  }
   // C1 soft limit for superposed profiles. Slope at the join is one,
   // decreasing to zero, with asymptote ±0.323 (C405 height envelope).
   const excess = Math.abs(sum) - 0.3
@@ -101,8 +137,8 @@ export function floorHeight(
   if (kind === 'ice') h = 800 * mass - 620 * ramp(1 - 12 * Math.abs(fold))
   if (kind === 'desert') h += 700 * ramp(5 * fold)
   if (hot) {
-    h += 19000 * crater(channel(seed, 5), a, b, c, true)
-    h += 7400 * crater(channel(seed, 11), a * 3, b * 3, c * 3, true)
+    h += 19000 * features(channel(seed, 5), a, b, c, true, largeShields)
+    h += 7400 * features(channel(seed, 11), a * 3, b * 3, c * 3, true, smallShields)
   }
   if (kind === 'lava') h -= 1200 * ramp(1 - 9 * Math.abs(fold))
   if (kind === 'rocky' || kind === 'ice' || hot) {
@@ -110,7 +146,7 @@ export function floorHeight(
     h +=
       depth *
       (crater(channel(seed, 6), a, b, c, false) +
-        0.2 * crater(channel(seed, 7), a * 5, b * 5, c * 5, false))
+        0.2 * features(channel(seed, 7), a * 5, b * 5, c * 5, false, smallCraters))
   }
   // Incise branching grooves, carrying the broad valley mask down to
   // finer scales. Fixed band count even for a root face or a point query.

@@ -1,4 +1,5 @@
-import type { Flight, PathPoint, Vec3 } from '../core/contracts'
+import type { Body, Flight, PathPoint, Vec3 } from '../core/contracts'
+import { chartSurface, type ChartSurface } from './chartSurface'
 import { burnName, cross, norm, type Leg } from './orbitPlan'
 import { measure } from './readings'
 
@@ -65,30 +66,101 @@ export function timeAt(track: Track, x: number, y: number, initial: number) {
   return time
 }
 
-export function plot(
-  canvas: HTMLCanvasElement,
-  flight: Flight,
-  leg: Leg,
-  detail: boolean,
-  cursor: number,
-  safe: boolean,
+function sameVector(a: Vec3, b: Vec3) {
+  return a.x === b.x && a.y === b.y && a.z === b.z
+}
+
+type OrbitView = {
+  flight: Flight
+  body: Body
+  leg: Leg
+  detail: boolean
+  cursor: number
+  safe: boolean
   /** The first burn is the autopilot's. */
-  automatic: boolean,
+  automatic: boolean
+}
+
+// Session data is borrowed. Compare the actual samples, including velocity
+// for apsis labels, without retaining a live trajectory or copying it on drag.
+export function orbitPlot(canvas: HTMLCanvasElement) {
+  const surface = chartSurface(canvas)
+  let samples: PathPoint[] = []
+  let previous: (string | number | boolean | undefined)[] = []
+  let view: ReturnType<typeof plot>
+  return {
+    dispose: surface.dispose,
+    clear() {
+      view = undefined
+      samples = []
+      if (canvas.width) canvas.width = 0
+      canvas.ariaDescription = 'No path'
+    },
+    draw(request: OrbitView, planChanged: boolean) {
+      const { flight, body, leg, detail, cursor, safe, automatic } = request
+      const { points, closest } = flight.trajectory!
+      const samePath =
+        flight.paused &&
+        samples.length === points.length &&
+        points.every((p, i) => {
+          const s = samples[i]!
+          return (
+            p.time === s.time &&
+            p.frameId === s.frameId &&
+            sameVector(p.position, s.position) &&
+            sameVector(p.velocity, s.velocity)
+          )
+        })
+      const inputs = [
+        body.id,
+        body.name,
+        body.color,
+        body.radius,
+        leg.first,
+        leg.last,
+        detail,
+        cursor,
+        safe,
+        automatic,
+        closest?.time,
+      ]
+      if (
+        !surface.prepare() &&
+        view &&
+        !planChanged &&
+        samePath &&
+        inputs.every((value, i) => Object.is(value, previous[i]))
+      )
+        return view
+      previous = inputs
+      if (!samePath)
+        samples = flight.paused
+          ? points.map(({ time, frameId, position, velocity }) => ({
+              time,
+              frameId,
+              position: { ...position },
+              velocity: { ...velocity },
+            }))
+          : []
+      view = plot(surface, request)
+      return view
+    },
+  }
+}
+
+function plot(
+  surface: ChartSurface,
+  { flight, body, leg, detail, cursor, safe, automatic }: OrbitView,
 ) {
-  const g = canvas.getContext('2d')!
-  const w = canvas.clientWidth,
-    h = canvas.clientHeight
+  const { canvas, width: w, height: h, dpr } = surface
   if (!w || !h) return
-  const dpr = Math.min(2, window.devicePixelRatio)
-  if (canvas.width !== Math.round(w * dpr)) canvas.width = Math.round(w * dpr)
-  if (canvas.height !== Math.round(h * dpr)) canvas.height = Math.round(h * dpr)
+  const g = canvas.getContext('2d')!
   g.setTransform(dpr, 0, 0, dpr, 0, 0)
   g.clearRect(0, 0, w, h)
   const gold = safe ? '#ffeb80' : '#ffc477'
   const blue = safe ? '#9bedff' : '#84d7ff'
   const ice = '#d6e9fc'
   const points = flight.trajectory!.points
-  const body = flight.sources.find((s) => s.body.id === leg.id)!.body
   const { first, last } = leg
   const { vertices: local, near } = unfold(points, leg, -Math.atan2(h * 0.68, w))
   let right = body.radius,

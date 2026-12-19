@@ -155,8 +155,32 @@ export function createActions(t: Ticks, io: IO) {
     if (name === 'orbit') t.planning.project(t.current().time)
     audio.cue('select')
   }
+  let idle: number | undefined
+  function cancelEstimate() {
+    if (idle !== undefined) cancelIdleCallback(idle)
+    idle = undefined
+  }
+  // Offer one extra slice between frames when the browser says there
+  // is slack. The per-frame slice still makes progress without idle time.
+  function idleEstimate() {
+    const computer = t.autopilot
+    if (
+      idle !== undefined ||
+      typeof requestIdleCallback !== 'function' ||
+      computer?.display.draft?.state !== 'computing'
+    )
+      return
+    idle = requestIdleCallback((deadline) => {
+      idle = undefined
+      const available = deadline.timeRemaining() - 1
+      if (available >= 1 && !disposed && session.panel === 'autopilot' && t.nav.paused)
+        computer.estimate(available)
+    })
+  }
   function quote(request: AutopilotRequest | null) {
+    cancelEstimate()
     t.autopilot?.quote(request, t.current().time, game.journal.upgrades.engine)
+    if (request) idleEstimate()
   }
   function engage(request: AutopilotRequest, target?: string) {
     const { autopilot } = t
@@ -403,7 +427,10 @@ export function createActions(t: Ticks, io: IO) {
 
   function present(alpha: number, seconds: number): Session {
     if (session.panel === 'orbit') t.planning.slice(game.journal.upgrades.engine)
-    if (session.panel === 'autopilot') t.autopilot?.estimate()
+    if (session.panel === 'autopilot') {
+      t.autopilot?.estimate()
+      idleEstimate()
+    }
     const count = game.journal.discoveries.length
     const previousData = game.journal.data
     const progress = game.scanProgress
@@ -482,6 +509,7 @@ export function createActions(t: Ticks, io: IO) {
     dispose() {
       if (disposed) return
       disposed = true
+      if (session.panel === 'autopilot') quote(null)
       lesson?.dispose()
       // Another owner may keep these ticks. Never leave them flying themselves.
       t.autopilot?.disengage()

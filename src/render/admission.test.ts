@@ -23,7 +23,59 @@ import { image } from '../core/runtime/resource'
 import type { Body } from '../core/contracts'
 import { backingSize, createAdmission, earthMaps, targetBytes, targetSamples } from './admission'
 import { sample } from './precision/route'
+import { createReservations } from './reservations'
 import { createViewport } from './viewport'
+
+test('a paused Low flight requests another draw when a late table exceeds the remaining allowance', () => {
+  const slot = createReservations().reserve('low')
+  if (!slot.ok) throw Error(slot.reason)
+  const { ticket } = slot
+  ticket.bind()
+  const initTexture = vi.fn()
+  const gpu = { initTexture } as unknown as WebGPURenderer
+  const scene = new Scene()
+  const view = createViewport(
+    scene,
+    new PerspectiveCamera(),
+    () => ({
+      root: new Group(),
+      update() {},
+      dispose() {},
+      stats: () => ({}),
+    }),
+    undefined,
+    undefined,
+    gpu,
+    undefined,
+    undefined,
+    ticket,
+  )
+  const { session, pose } = sample(400000)
+  const low = { ...session, settings: { ...session.settings, preset: 'low' as const } }
+  expect(view.update(low, pose, 600)).toBe(true)
+  // A new scene buffer almost fills this frame. Share the same order
+  // table between two meshes and charge its transfer exactly once.
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(new Uint8Array(1000000), 1))
+  const map = new DataTexture(new Uint8Array(65536), 128, 128)
+  map.needsUpdate = true
+  const material = new MeshBasicNodeMaterial({ map })
+  scene.add(new Mesh(geometry, material), new Mesh(geometry, material))
+  expect(view.update(low, pose, 600)).toBe(false)
+  expect(view.retentionDue()).toBe(true)
+  expect(initTexture).toHaveBeenCalledExactlyOnceWith(map)
+  expect(view.stats()).toMatchObject({ frameUploadBytes: 65536, stagedDataBytes: 65536 })
+  expect(view.update(low, pose, 600)).toBe(true)
+  expect(view.stats()).toMatchObject({ frameUploadBytes: 1000000, stagedDataBytes: 0 })
+  expect(view.retentionDue()).toBe(false)
+  expect(view.update(low, pose, 600)).toBe(true)
+  expect(view.stats()).toMatchObject({ frameUploadBytes: 0, uploadMisses: 0 })
+  view.dispose()
+  ticket.retire(Promise.resolve())
+  map.dispose()
+  geometry.dispose()
+  material.dispose()
+})
 
 test('counts shared geometry, interleaved views, instances, mip tails and dirty writes once', () => {
   const scene = new Scene()

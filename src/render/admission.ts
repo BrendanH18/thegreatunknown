@@ -1,5 +1,6 @@
 import {
   Data3DTexture,
+  DataTexture,
   BufferAttribute,
   DirectionalLight,
   FloatType,
@@ -121,7 +122,7 @@ export function targetSamples(
 
 // Inspect each immutable TSL graph once. A graph can reference the same
 // node many times (particularly through cloud and dust samples).
-function sampled(material: Material) {
+export function sampled(material: Material) {
   const seen = new Set<Node>()
   const maps = new Set<Texture>()
   function visit(value: unknown) {
@@ -179,6 +180,7 @@ export function createAdmission(
   stream?: EarthStream,
   visitSurface?: SurfaceVisit,
   ticket?: GraphicsTicket,
+  device?: WebGPURenderer,
 ) {
   const pending = new WeakMap<Object3D, number>()
   const materials = new WeakMap<Material, Texture[]>()
@@ -212,7 +214,8 @@ export function createAdmission(
     peakOverlap = 0
   let lastDenialReason = 'none'
   let mapUpload = 0,
-    meshUpload = 0
+    meshUpload = 0,
+    dataUpload = 0
   // Draws and accepted transfer-only wakes share one upload ledger.
   let transfer = 0
   // Leave room for uniforms, alignment and pass setup outside the graph.
@@ -221,7 +224,7 @@ export function createAdmission(
   let externalUpload = 0
   let trial: { map: Texture; image: Dimensions; version: number } | undefined
 
-  let preload: Map<BufferAttribute, number> | undefined
+  let preload: Map<BufferAttribute | DataTexture, number> | undefined
   function charge(resource: { version: number }, bytes: number, visible: boolean, kind = 1) {
     let stamp = stamps.get(resource)
     if (!stamp) {
@@ -231,7 +234,10 @@ export function createAdmission(
     if (visible && stamp.submitted !== scan && stamp.uploaded !== resource.version) {
       stamp.submitted = scan
       upload += bytes
-      if (preload && resource instanceof BufferAttribute) preload.set(resource, kind)
+      if (preload) {
+        if (startup && resource instanceof BufferAttribute) preload.set(resource, kind)
+        if (resource instanceof DataTexture) preload.set(resource, bytes)
+      }
       if (commit) stamp.uploaded = resource.version
     }
     if (stamp.scan === scan) return false
@@ -321,8 +327,9 @@ export function createAdmission(
   }
 
   // A cold full viewport can exceed Low before terrain contributes even
-  // one byte. Stage ordinary visible attributes using the same r187 path
-  // as Earth. Keep the canvas untouched until the rest fits together.
+  // one byte. A new catalogue arriving with a cockpit can also exceed the
+  // surface allowance mid-visit. Stage the data tables independently of
+  // their draw. Leave the canvas untouched until the rest fits together.
   function prewarm(gpu: WebGPURenderer, available: number) {
     const attributes = (
       gpu as unknown as { _attributes: { update(buffer: BufferAttribute, kind: number): void } }
@@ -331,15 +338,22 @@ export function createAdmission(
     measure(false)
     upload = externalUpload
     try {
-      for (const [buffer, kind] of preload) {
-        if (upload + buffer.array.byteLength > available) continue
-        attributes.update(buffer, kind)
-        staged(buffer)
+      for (const [resource, value] of preload) {
+        if (resource instanceof DataTexture) {
+          if (upload + value > available) continue
+          gpu.initTexture(resource)
+          stamps.get(resource)!.uploaded = resource.version
+          dataUpload += value
+          upload += value
+        } else if (upload + resource.array.byteLength <= available) {
+          attributes.update(resource, value)
+          staged(resource)
+        }
       }
     } finally {
       preload = undefined
     }
-    startupUpload += meshUpload
+    if (startup) startupUpload += meshUpload + dataUpload
     peakUpload = Math.max(peakUpload, upload)
     record()
   }
@@ -387,13 +401,16 @@ export function createAdmission(
 
   return {
     begin,
+    get deferredDraw() {
+      return dataUpload > 0
+    },
     setSurface(next?: SurfaceVisit) {
       visitSurface = next
       headroom = stream || next ? 64 * 1024 : 0
       externalTarget = externalUpload = 0
     },
     resetWrites() {
-      upload = mapUpload = meshUpload = externalUpload = 0
+      upload = mapUpload = meshUpload = dataUpload = externalUpload = 0
     },
     resize(w: number, h: number) {
       // Only the canvas and any retained shadow survive between resize
@@ -461,7 +478,7 @@ export function createAdmission(
       if (!bytes) return false
       transfer++
       // Do not mark scene buffers as submitted on a transfer-only wake.
-      meshUpload = 0
+      meshUpload = dataUpload = 0
       upload = mapUpload = bytes
       peakUpload = Math.max(peakUpload, bytes)
       return true
@@ -473,7 +490,7 @@ export function createAdmission(
       stage?: (remaining: number) => number,
     ) {
       const available = (ticket?.upload ?? limits[preset].upload) - headroom
-      meshUpload = mapUpload = 0
+      meshUpload = mapUpload = dataUpload = 0
       if (ticket) {
         measure(false)
         ticket.measure(
@@ -481,6 +498,13 @@ export function createAdmission(
           geometry,
           hdr + output + shadowAllowance + externalTarget,
         )
+        // Keep a prepared cockpit and late catalogue in one submission
+        // when they fit the ticket. Map streaming can yield its slice.
+        // Only defer a flight draw that would exceed the actual cap.
+        if (!visitSurface && device && !startup && upload > ticket.upload) {
+          prewarm(device, available)
+          if (dataUpload) return false
+        }
       }
       if (visitSurface) {
         // Check again after late additions (seat, discs, sky) and before
@@ -497,9 +521,8 @@ export function createAdmission(
           return false
         }
         if (upload > available) {
-          if (startup) prewarm(visitSurface.gpu, available)
-          else upload = externalUpload
-          if (meshUpload) visitSurface.prewarm()
+          prewarm(visitSurface.gpu, available)
+          if (meshUpload || dataUpload) visitSurface.prewarm()
           else visitSurface.refused()
           return false
         }
@@ -551,6 +574,7 @@ export function createAdmission(
         peakOverlapBytes: peakOverlap,
         frameUploadBytes: upload,
         stagedMeshBytes: meshUpload,
+        stagedDataBytes: dataUpload,
         ...(stream && { mapTransferId: transfer, mapUploadBytes: mapUpload, ...stream.stats() }),
         peakUploadBytes: peakUpload,
         startupUploadBytes: startupUpload,

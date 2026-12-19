@@ -9,6 +9,21 @@ const radius = 6371008.4
 const seed = 596
 const light = new Vector3(1, 0, 0)
 
+test('row interpolation preserves the seeded detail texture byte for byte', async () => {
+  const ground = createGroundMaterial('rocky', radius, createRandom(1))
+  try {
+    const { data } = ground.detail.image
+    if (!(data instanceof Uint8Array)) throw Error('Expected RGBA8 detail')
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data.slice()))
+    // Original per-texel interpolation, including wrapped edges and Float32 octave rounding.
+    expect(Array.from(digest, (x) => x.toString(16).padStart(2, '0')).join('')).toBe(
+      '130fb51592a5b2d6eadf17bd21ba4aff3a79a6b532613bf61d48dd3514de77b5',
+    )
+  } finally {
+    ground.dispose()
+  }
+})
+
 test('signed bed survives staging retries, camera rebases and slot reuse at a wet cube join', async () => {
   const lod = createLod(
     {

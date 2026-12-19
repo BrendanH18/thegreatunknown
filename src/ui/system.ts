@@ -1,5 +1,6 @@
 import type { Dispatch, Flight, Session } from '../core/contracts'
 import { bodyTint } from '../render/skyColour'
+import { chartSurface } from './chartSurface'
 import { horizon } from './glass'
 import { measure } from './readings'
 import { ellipse, Projection, range } from './systemGeometry'
@@ -39,7 +40,8 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
   const find = (selector: string) => dialog.querySelector<HTMLElement>(selector)!
   const canvas = dialog.querySelector('canvas')!
   const view = new Projection()
-  const chart = plot(canvas, view)
+  const surface = chartSurface(canvas)
+  const chart = plot(surface, view)
   const caption = find('section small span')
   const scaleNote = find('section small span:last-child')
   const time = find('time')
@@ -62,6 +64,9 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
   const buttons = dialog.querySelectorAll<HTMLButtonElement>('nav button')
   let preset: Preset | undefined = 'inner'
   let target = ''
+  let pausedAt = NaN
+  let frame = ''
+  let colorblind = false
   let next = 0
   const dirty = () => {
     preset = undefined
@@ -113,7 +118,7 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
     markers.length = 0
     results.replaceChildren()
     for (const { body } of sources) {
-      const m = new Marker(body.id, body.color, bodyTint(body))
+      const m = new Marker(body.id, bodyTint(body))
       m.star = body.kind === 'star'
       m.index = markers.length
       m.radius = body.radius
@@ -176,6 +181,7 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
 
   return {
     samples: 0,
+    dispose: surface.dispose,
     update({ flight, settings }: Session, now: number) {
       const id = flight.target?.body.id ?? ''
       if (now < next && target === id) return
@@ -187,18 +193,39 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
           return (
             body.id !== m.id ||
             body.name !== m.name ||
-            m.tint !== body.color ||
+            m.star !== (body.kind === 'star') ||
+            m.tint !== bodyTint(body) ||
             body.radius !== m.radius ||
             (m.parent?.id ?? null) !== body.parentId ||
+            !!body.orbit !== !!m.path ||
             (body.orbit &&
               !m.path?.matches(body.orbit, body.mu + sources[m.parent!.index]!.body.mu))
           )
         })
       )
         populate(sources)
-      view.width = canvas.clientWidth
-      view.height = canvas.clientHeight
+      const resized = surface.prepare()
+      view.width = surface.width
+      view.height = surface.height
       if (!view.width || !view.height) return
+      const safe = settings.palette === 'colorblind'
+      let moved = ship.moved(craft.position)
+      for (const m of markers) if (m.moved(sources[m.index]!.frame.position)) moved = true
+      // Input handlers and populate() clear the deadline on any view change.
+      const reuse =
+        next !== 0 &&
+        !resized &&
+        !moved &&
+        flight.paused &&
+        pausedAt === flight.time &&
+        target === id &&
+        frame === primary.body.id &&
+        colorblind === safe
+      next = now + 100
+      if (reuse) return
+      pausedAt = flight.paused ? flight.time : NaN
+      frame = primary.body.id
+      colorblind = safe
       if (preset) centre(flight, preset)
       presets.forEach((p, i) => {
         if (buttons[i]!.ariaPressed !== String(preset === p))
@@ -237,11 +264,9 @@ export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, clos
       )
       write(origin, anchor.name + ' frame')
       write(time, (flight.paused ? 'Paused · ' : '') + flight.time.toFixed(1) + ' s from J2000 TDB')
-      const safe = settings.palette === 'colorblind'
       dialog.classList.toggle('safe', safe)
       write(scaleNote, chart.draw(markers, ship, selected, safe) ? ' · Mean limbs to scale' : '')
       target = id
-      next = now + 100
       this.samples++
     },
   }

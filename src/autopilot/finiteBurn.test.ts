@@ -3,7 +3,7 @@ import type { Burn, State, Vec3 } from '../core/contracts'
 import { conic, kepler } from '../physics/kepler'
 import { add, cross, inner, norm, sub, times, unit, vec } from '../physics/vectors'
 import { createPilot, createShip } from '../ship'
-import { engineExhaust } from '../ship/burn'
+import { engineExhaust, scheduleBurn } from '../ship/burn'
 import { createBurnGuidance } from '../ship/guidance'
 import { flyBurn, shapeBurn } from './finiteBurn'
 import { burnNode, type Engine } from './legs'
@@ -18,6 +18,25 @@ function engine(level: number, mass = 24_000): Engine {
   return { mass, exhaust: engineExhaust(level), thrust: 240_000 }
 }
 
+/** Vector reference for the four RK stages. */
+function advance(
+  { position: p, velocity: v }: State,
+  h: number,
+  pull: (at: Vec3, t: number) => Vec3,
+) {
+  const a1 = pull(p, 0)
+  const v2 = add(v, a1, h / 2)
+  const a2 = pull(add(p, v, h / 2), h / 2)
+  const v3 = add(v, a2, h / 2)
+  const a3 = pull(add(p, v2, h / 2), h / 2)
+  const v4 = add(v, a3, h)
+  const a4 = pull(add(p, v3, h), h)
+  return {
+    position: add(p, add(add(v, v4), add(v2, v3), 2), h / 6),
+    velocity: add(v, add(add(a1, a4), add(a2, a3), 2), h / 6),
+  }
+}
+
 /** Real guidance and pilot, with gravity integrated tick by tick. */
 function flown(start: State, node: Burn, before: State, level: number) {
   const pilot = createPilot()
@@ -25,8 +44,7 @@ function flown(start: State, node: Burn, before: State, level: number) {
   ship.hold = 'target'
   const guide = createBurnGuidance(ship, node, before, level)
   let time = 0
-  let p = start.position
-  let v = start.velocity
+  let state = start
   const push = vec()
   for (let i = 0; i < 200_000; i++) {
     const trial = guide.plan(time, 1 / 60, level)
@@ -38,22 +56,40 @@ function flown(start: State, node: Burn, before: State, level: number) {
       force.accelerationAt(Math.min(t, (force.cutoffSeconds ?? Infinity) * (1 - 1e-12)), push)
       return add(push, at, -mu / norm(at) ** 3)
     }
-    const a1 = pull(p, 0)
-    const v2 = add(v, a1, h / 2)
-    const a2 = pull(add(p, v, h / 2), h / 2)
-    const v3 = add(v, a2, h / 2)
-    const a3 = pull(add(p, v2, h / 2), h / 2)
-    const v4 = add(v, a3, h)
-    const a4 = pull(add(p, v3, h), h)
-    p = add(p, add(add(v, v4), add(v2, v3), 2), h / 6)
-    v = add(v, add(add(a1, a4), add(a2, a3), 2), h / 6)
+    state = advance(state, h, pull)
     guide.accept(force, h)
     pilot.commit(ship, h)
     time += h
   }
   expect(guide.stats().phase).toBe('complete')
-  return { state: { position: p, velocity: v }, time, mass: ship.dryMass + ship.fuel }
+  return { state, time, mass: ship.dryMass + ship.fuel }
 }
+
+it.each([vec(3, 10, -7), vec(450, -2800, -1000), vec(-1600, 3200, 1800)])(
+  'preserves every component of the vector RK4 burn for %o',
+  (deltaV) => {
+    const time = 300
+    const ship = createShip('earth', low)
+    const settings = engine(2, ship.dryMass + ship.fuel)
+    const { mass, exhaust, thrust } = settings
+    const schedule = { ignition: 0, duration: 0, mainKg: 0 }
+    scheduleBurn(ship, time, norm(deltaV), exhaust, 1, schedule)
+    const { ignition, duration } = schedule
+    const axis = unit(deltaV)
+    const flow = thrust / exhaust
+    let state = kepler(low, mu, ignition)
+    const turn = duration * Math.sqrt(mu / norm(state.position) ** 3)
+    const steps = Math.max(8, Math.ceil(turn / 0.02))
+    const h = duration / steps
+    for (let i = 0; i < steps; i++)
+      state = advance(state, h, (at, dt) =>
+        add(times(axis, thrust / (mass - flow * (i * h + dt))), at, -mu / norm(at) ** 3),
+      )
+    const actual = flyBurn(low, 0, mu, time, deltaV, settings)
+    expect(actual.time).toBe(ignition + duration)
+    expect(actual.state).toEqual(state)
+  },
+)
 
 it.each([
   [0, 12],

@@ -19,6 +19,7 @@ import {
 import type { TrialTree } from './compact'
 import { createCompactEphemeris, createEphemeris, switchFrame } from './ephemeris'
 import { coast, createIntegrator, empty, length } from './integration'
+import { localCoasts } from './localCoast'
 
 function copy(out: Vec3, value: Vec3) {
   out.x = value.x
@@ -86,6 +87,7 @@ export function createPropagation(
   // Keep force order unchanged. For overlapping SOIs the smallest containing
   // sphere wins, then the stable, case-sensitive body ID (also for siblings).
   const byId = new Map(tree.sources.map((source) => [source.body.id, source]))
+  const isolated = !planning && !field ? localCoasts(byId, surface) : null
   const guards = tree.sources
     .map((source) => {
       const { body, soi } = source
@@ -366,6 +368,52 @@ export function createPropagation(
     }
   }
 
+  // A high-warp tick can contain many certified arcs around one body.
+  // Keep the ordinary step lengths, including growth and cutoffs. Stage
+  // the whole tick in scratch so any doubt falls back from the same start.
+  function tryLocal(seconds: number, cutoff: number) {
+    const clear = isolated?.(primary.source)
+    if (!clear) return
+    const { mu, radius, spinRate } = primary.source.body
+    let ship = start
+    let out = next
+    let t = 0
+    let count = 0
+    let suggested = seconds
+    while (t < seconds) {
+      const r = length(ship.position)
+      const v = length(ship.velocity)
+      let limit = Math.min(suggested, (0.35 * r) / Math.max(v, Math.sqrt(r * (mu / r ** 2))))
+      if (r < 2 * radius) limit = Math.min(limit, 0.1 / Math.abs(spinRate))
+      const end = Math.min(seconds, t + limit, t < cutoff ? cutoff : Infinity)
+      const h = end - t
+      if (
+        ++count > 64 ||
+        !(h > 0) ||
+        !clear.eligible(r, v, epoch + t, h) ||
+        !clear.trial(ship, r, h, out)
+      )
+        return
+      ship = out
+      out = out === next ? scratch : next
+      t = end
+      suggested = h * 4
+    }
+    tree.sample(epoch + seconds)
+    for (let i = 0; i < guards.length; i++) {
+      const g = guards[i]!
+      // Only warning and gas sides carry across calls. Every certified
+      // point is outside each warning and atmosphere, including the start.
+      g.inGas = false
+      if (i < rank && g.warning) g.armed = true
+    }
+    copy(start.position, ship.position)
+    copy(start.velocity, ship.velocity)
+    steps = count
+    elapsed = seconds
+    return true
+  }
+
   // A cutoff, retry or early event can move the accepted midpoint into
   // any substep. Start at the saved substep if possible. If an event moved
   // the midpoint earlier, replay from the caller's still-unmodified state.
@@ -442,9 +490,10 @@ export function createPropagation(
     copy(start.position, state.position)
     copy(start.velocity, state.velocity)
     let gas: Guard | undefined
-    tree.sample(epoch)
+    const local = rails && tryLocal(seconds, cutoff)
+    if (!local) tree.sample(epoch)
     field?.check(start, primary.source)
-    for (let i = 0; i < guards.length; i++) {
+    for (let i = 0; !local && i < guards.length; i++) {
       const g = guards[i]!
       read(primary.source, g.source, start, epoch, g.left)
       // Carry the accepted side through a compensated restamp. Reclassifying
@@ -473,7 +522,7 @@ export function createPropagation(
         rails = false
       }
     }
-    if (reason !== 'surface') {
+    if (!local && reason !== 'surface') {
       const owner = dominant()
       if (owner !== primary) encounter = owner.source.body.id
     }
@@ -542,7 +591,7 @@ export function createPropagation(
       numeric.publish(air, sample, elapsed / 2)
       if (!encounter && reason === 'atmosphere' && gas) encounter = gas.source.body.id
     }
-    const target = reason === 'surface' ? primary : dominant()
+    const target = local || reason === 'surface' ? primary : dominant()
     if (primary !== target) {
       switchFrame(start, primary.source.frame, target.source.frame, start)
       field?.check(start, target.source)

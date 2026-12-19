@@ -1,6 +1,7 @@
 import {
   AdditiveBlending,
   type Data3DTexture,
+  type DataTexture,
   type Matrix3,
   type Node,
   MeshBasicNodeMaterial,
@@ -8,7 +9,6 @@ import {
   Vector3,
 } from 'three/webgpu'
 import {
-  attribute,
   cameraProjectionMatrix,
   cameraProjectionMatrixInverse,
   cameraViewMatrix,
@@ -17,18 +17,20 @@ import {
   positionGeometry,
   screenCoordinate,
   texture3D,
+  textureLoad,
   uniform,
-  uv,
   varying,
   vec2,
   vec3,
   vec4,
 } from 'three/tsl'
+import { sprite } from './sprite'
 
 // Display gain in integrated linear intensity per V=0 star. Limit extreme
 // close encounters before the half-float target. Resolved suns use W5.
 export const pointGain = 24
 export const pointFluxLimit = 4096
+export const starExtent = 16
 
 // Integral along the forward ray through a Gaussian ellipsoid in kpc.
 // In scaled space the perpendicular distance fixes the peak density.
@@ -53,7 +55,13 @@ function column(
   return peak.mul(path).mul(0.88623).div(speed)
 }
 
-export function skyMaterials(axes: Matrix3, dust: Data3DTexture) {
+export function skyMaterials(
+  axes: Matrix3,
+  dust: Data3DTexture,
+  rays: DataTexture,
+  colours: DataTexture,
+  selection: DataTexture,
+) {
   const galactic = uniform(axes)
   const eye = uniform(new Vector3())
   const travel = uniform(new Vector3())
@@ -66,10 +74,10 @@ export function skyMaterials(axes: Matrix3, dust: Data3DTexture) {
     transparent: true,
     blending: AdditiveBlending,
   })
-  // Test against the far endpoint of Three's log depth buffer, regardless
-  // of projection angle or the distance of the nearest massive body.
-  field.depthNode = points.depthNode = float(1)
-  field.vertexNode = vec4(positionGeometry.xy, 0, 1)
+  // z = w puts both layers at depth 1 on either backend. Skip Three's
+  // log-depth fragment write so opaque geometry can reject sky work early.
+  field.setupDepth = points.setupDepth = () => {}
+  field.vertexNode = vec4(positionGeometry.xy, 1, 1)
   const view = cameraProjectionMatrixInverse.mul(vec4(positionGeometry.xy, 0, 1))
   const ray = varying(galactic.mul(cameraWorldMatrix.mul(vec4(view.xyz, 0)).xyz)).normalize()
   const disc = column(eye, ray, 8, 0.48)
@@ -92,8 +100,9 @@ export function skyMaterials(axes: Matrix3, dust: Data3DTexture) {
   const knots = clouds.sub(0.5).mul(5).exp()
   field.colorNode = vec3(0.006, 0.008, 0.013).add(haze.mul(transmit).mul(knots).mul(exposure))
 
-  const source = attribute('starRay', 'vec4')
-  const light = attribute('starLight', 'vec4')
+  const { texel, corner: vertex } = sprite(rays.image.width, selection)
+  const source = textureLoad(rays, texel)
+  const light = textureLoad(colours, texel)
   const relative = source.xyz.sub(travel)
   const distance = relative.length().max(1e-15)
   const direction = relative.div(distance)
@@ -106,9 +115,13 @@ export function skyMaterials(axes: Matrix3, dust: Data3DTexture) {
   // compressing their energy. The 0.66 px sensor floor keeps a sampled
   // Gaussian's phase ripple below 0.1%. Cap unresolved proxies at 4 px.
   const size = light.w.mul(apparent.sqrt()).mul(focal).div(clip.w.max(0.01))
-  const variance = size.mul(size).add(0.44).add(flux.pow(0.75).mul(3.25)).min(16)
-  const corner = uv().mul(2).sub(1).mul(pixel).mul(variance.sqrt().mul(4)).mul(clip.w)
-  points.vertexNode = vec4(clip.xy.add(corner), 0, clip.w)
+  const variance = size
+    .mul(size)
+    .add(0.44)
+    .add(flux.pow(0.75).mul(3.25))
+    .min((starExtent / 4) ** 2)
+  const corner = vertex.mul(pixel).mul(variance.sqrt().mul(4)).mul(clip.w)
+  points.vertexNode = vec4(clip.xy.add(corner), clip.w, clip.w)
   const energy = flux.mul(pointGain).div(variance.mul(2 * Math.PI))
   const tint = varying(light.rgb.mul(energy))
   // Rasterization snaps quad corners to a subpixel grid. Evaluate the

@@ -17,6 +17,7 @@ import { createWorldFactory } from '../planet'
 import { hasFlightGround } from '../planet/flightGround'
 import type { createFlightTerrain } from '../planet/flightTerrain'
 import { createRenderer, retentionDue } from '../render'
+import { presentationQueue } from '../render/pacing'
 import type { FrameTimer } from '../render/frameTimer'
 import { advanceHiddenEarth, transferWake } from './earthStream'
 import type { Sample } from './device'
@@ -96,6 +97,7 @@ export async function openView(
   let globe: Subsystem | undefined
   let loading = false
   let renderer: Renderer | undefined
+  let queue: ReturnType<typeof presentationQueue>
   let timer: FrameTimer | undefined
   let visit: ReturnType<typeof terrainReplay> | undefined
   const transfers = decoder
@@ -155,6 +157,7 @@ export async function openView(
     }
     player?.dispose()
     timer?.dispose()
+    queue?.dispose()
     sky.dispose()
     transfers?.dispose()
     try {
@@ -208,6 +211,7 @@ export async function openView(
       throw signal.reason
     }
     renderer = gpu
+    if (route === 'game') queue = presentationQueue(gpu)
     const limit = gpu.stats().maxTextureSize
     const verifiedLimit =
       typeof limit === 'number'
@@ -279,6 +283,7 @@ export async function openView(
       diagnostics: () => ({
         renderer: gpu.stats(),
         backdrop: backdrop.stats(),
+        ...(queue && { presentation: queue.stats() }),
         quality: { preferred: settings.preset, active: quality.active() },
         jobs: jobs.stats(),
         clock: loop?.stats() ?? {},
@@ -342,6 +347,7 @@ export async function openView(
         }
         if (visit) Object.assign(sample, visit.submitted(gpu.stats()))
       } else gpu.draw(frame, pose, seconds)
+      if (active) queue?.submitted()
       if (awaitingFrame && !ticket.preview) awaitingFrame = false
       if (preparing) {
         warmFrames++
@@ -349,7 +355,8 @@ export async function openView(
       }
       if (firstField) {
         const count = sky.sample().length
-        if (count && gpu.stats().skyStars === count) {
+        const submitted = count && gpu.stats()
+        if (submitted && !submitted.stagedDataBytes && submitted.skyStars === count) {
           firstField = false
           performance.clearMarks('sky-submitted')
           performance.mark('sky-submitted', { detail: { count, ready, system: system.star.id } })
@@ -479,6 +486,7 @@ export async function openView(
       canvas.style.visibility = 'visible'
       root.hidden = false
       if (route === 'game' || route === 'standby') {
+        let sinceDraw = 0
         loop = createLoop({
           step(seconds) {
             try {
@@ -489,7 +497,14 @@ export async function openView(
           },
           render(alpha, seconds) {
             try {
-              draw(play.update(alpha, seconds), seconds)
+              // Continue to sample controls, simulation and instruments
+              // even while the GPU is behind. Keep the elapsed draw time
+              // for the transfer's slow-frame detector.
+              const session = play.update(alpha, seconds)
+              sinceDraw += seconds
+              if (queue && !queue.ready()) return
+              draw(session, sinceDraw)
+              sinceDraw = 0
               play.photos?.presented()
             } catch (error) {
               interrupted(error)

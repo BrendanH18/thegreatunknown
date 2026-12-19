@@ -242,6 +242,8 @@ export interface CameraPose {
 export interface WorldVisual<Node> extends Subsystem {
   readonly root: Node
   update(cameraLocal: Readonly<Vec3>, sunDirection: Readonly<Vec3>, time: number): void
+  /** Optional after update. Inward unit normals of the four camera side planes in body axes. */
+  clip?(sides: readonly Readonly<Vec3>[]): void
 }
 
 export type WorldFactory<Node> = (body: Body, settings: Borrowed<Settings>) => WorldVisual<Node>

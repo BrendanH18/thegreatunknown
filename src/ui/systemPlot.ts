@@ -1,7 +1,10 @@
+import type { Vec3 } from '../core/contracts'
+import type { ChartSurface } from './chartSurface'
 import { measure } from './readings'
 import { type Projection, trace, type ellipse } from './systemGeometry'
 
 export class Marker {
+  private readonly position = { x: NaN, y: NaN, z: NaN }
   x = 0
   y = 0
   name = ''
@@ -21,13 +24,24 @@ export class Marker {
   constructor(
     readonly id: string,
     readonly tint = 0,
-    display = tint,
   ) {
-    this.color = '#' + display.toString(16).padStart(6, '0')
+    this.color = '#' + tint.toString(16).padStart(6, '0')
+  }
+
+  // Remember parent-relative metres, independent of projected x/y. Even
+  // motion perpendicular to the ecliptic changes the distance readouts.
+  moved({ x, y, z }: Vec3) {
+    const p = this.position
+    if (p.x === x && p.y === y && p.z === z) return false
+    p.x = x
+    p.y = y
+    p.z = z
+    return true
   }
 }
 
-export function plot(canvas: HTMLCanvasElement, view: Projection) {
+export function plot(surface: ChartSurface, view: Projection) {
+  const { canvas } = surface
   const g = canvas.getContext('2d')!
   const labels: Marker[] = []
   const ice = '#bdd5ed'
@@ -80,9 +94,7 @@ export function plot(canvas: HTMLCanvasElement, view: Projection) {
 
   function draw(markers: Marker[], ship: Marker, target: Marker | undefined, safe: boolean) {
     const { width, height, scale } = view
-    const dpr = Math.min(2, window.devicePixelRatio)
-    if (canvas.width !== Math.round(width * dpr)) canvas.width = Math.round(width * dpr)
-    if (canvas.height !== Math.round(height * dpr)) canvas.height = Math.round(height * dpr)
+    const { dpr } = surface
     g.setTransform(dpr, 0, 0, dpr, 0, 0)
     g.clearRect(0, 0, width, height)
     accent = safe ? '#ffeb80' : '#87f3e3'

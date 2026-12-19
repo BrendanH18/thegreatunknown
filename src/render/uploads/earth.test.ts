@@ -2,13 +2,14 @@ import { expect, test, vi } from 'vitest'
 import {
   BufferAttribute,
   BufferGeometry,
+  DataTexture,
   Mesh,
+  MeshBasicNodeMaterial,
   PerspectiveCamera,
   RedFormat,
   RepeatWrapping,
   Scene,
   SRGBColorSpace,
-  type DataTexture,
   type WebGPURenderer,
 } from 'three/webgpu'
 import type { EarthLayer, MapDecoder, PackedImage } from '../../core/contracts'
@@ -64,6 +65,40 @@ async function source(name: EarthLayer): Promise<PackedImage> {
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+test('a late catalogue and first cockpit draw stay together when the Low ticket fits', () => {
+  const { stream } = setup(source)
+  const result = createReservations().reserve('low')
+  if (!result.ok) throw Error(result.reason)
+  const { ticket } = result
+  ticket.bind()
+  const scene = new Scene()
+  const initTexture = vi.fn()
+  const gpu = { initTexture } as unknown as WebGPURenderer
+  const ledger = createAdmission(scene, new PerspectiveCamera(), stream, undefined, ticket, gpu)
+  ledger.begin('low', 390, 844)
+  ledger.finish(0)
+  // Reproduce the late arrival transfer measured on the phone. No
+  // Earth rows fit the remaining slice. The cockpit must still draw.
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(new Uint8Array(1035084 - 65536), 1))
+  const map = new DataTexture(new Uint8Array(65536), 128, 128)
+  map.needsUpdate = true
+  const material = new MeshBasicNodeMaterial({ map })
+  scene.add(new Mesh(geometry, material))
+  expect(ledger.finish(0)).toBe(true)
+  expect(ledger.stats()).toMatchObject({
+    frameUploadBytes: 1035084,
+    mapUploadBytes: 0,
+    uploadMisses: 0,
+  })
+  expect(initTexture).not.toHaveBeenCalled()
+  ledger.dispose()
+  ticket.retire(Promise.resolve())
+  map.dispose()
+  geometry.dispose()
+  material.dispose()
+})
 
 test.each(['low', 'medium', 'high', 'ultra'] as const)(
   '%s shares a single upload sequence without submitting a dirty mesh or presenting Earth',

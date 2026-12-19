@@ -25,7 +25,7 @@ import { norm, sub } from '../physics/vectors'
 import type { createPlanning } from './planning'
 import type { Navigation, Terrain } from './telemetry'
 
-/** Search time per tick in flight, and per frame in the dialog, which pauses the flight. */
+/** Search time per tick in flight, and per slice in the paused dialog. */
 const flying = 2 // ms
 const paused = 8
 /** Simulated seconds a program may think about one leg at 1×. */
@@ -45,6 +45,8 @@ type Tone = 'select' | 'alert'
 interface Draft {
   readonly view: Writable<AutopilotDraft>
   readonly time: number
+  readonly level: number
+  readonly ship: Ship
   readonly nodes: Navigation['nodes']
   program: AutopilotProgram | null
   work: Generator<void, QuoteResult, void> | null
@@ -67,6 +69,25 @@ function same(a: AutopilotRequest, b: AutopilotRequest) {
   const x = Object.entries(a)
   const y = new Map<string, unknown>(Object.entries(b))
   return x.length === y.size && x.every(([key, value]) => Object.is(y.get(key), value))
+}
+
+function sameShip(a: Ship, b: Ship) {
+  const vector = (u: Ship['position'] | Ship['attitude'], v: typeof u) =>
+    Object.is(u.x, v.x) && Object.is(u.y, v.y) && Object.is(u.z, v.z) && Object.is(u.w, v.w)
+  return (
+    a.frameId === b.frameId &&
+    a.hold === b.hold &&
+    a.landed === b.landed &&
+    a.dryMass === b.dryMass &&
+    a.fuel === b.fuel &&
+    a.deltaV === b.deltaV &&
+    a.integrity === b.integrity &&
+    a.heat === b.heat &&
+    vector(a.position, b.position) &&
+    vector(a.velocity, b.velocity) &&
+    vector(a.attitude, b.attitude) &&
+    vector(a.angularVelocity, b.angularVelocity)
+  )
 }
 
 function finite({ position: p, velocity: v }: Borrowed<State>) {
@@ -138,11 +159,15 @@ export function createAutopilot({
     lastMs: 0,
     worstMs: 0,
     disengagements: 0,
+    reusedTransfers: 0,
   }
   let tree: Ephemeris | null = null
   let program: AutopilotProgram | null = null
   let work: Generator<void, AutopilotLeg, void> | null = null
   let draft: Draft | null = null
+  // Only completed transfers in this paused dialog. Keep the program
+  // with its estimate so the selected route is the one that will fly.
+  const transfers: Draft[] = []
   let steering: Steering | null = null
   let burn: BurnStatus | null = null
   let asked = 0
@@ -167,12 +192,12 @@ export function createAutopilot({
     return program && display.request?.program !== 'plan' ? [] : nav.nodes
   }
 
-  function situation(time: number, level: number): Situation {
+  function situation(time: number, level: number, snapshot = structuredClone(ship)): Situation {
     // Built on first use. Most flights never open the dialog.
     tree ??= createEphemeris(system)
     return {
       time,
-      ship: structuredClone(ship),
+      ship: snapshot,
       level,
       nodes: planned().map((node) => ({ ...node })),
       tree,
@@ -208,6 +233,7 @@ export function createAutopilot({
   }
 
   function reset() {
+    transfers.length = 0
     program = work = steering = burn = null
     rate = 1
     display.engaged = false
@@ -448,45 +474,65 @@ export function createAutopilot({
 
   /** Start an estimate from the paused flight. Null closes the dialog's draft. */
   function quote(request: AutopilotRequest | null, time: number, level: number) {
-    if (
-      request &&
-      draft?.time === time &&
-      draft.nodes === nav.nodes &&
-      same(draft.view.request, request)
-    )
-      return
+    const current = (d: Draft) =>
+      d.time === time && d.level === level && d.nodes === nav.nodes && sameShip(d.ship, ship)
+    if (request && draft && current(draft) && same(draft.view.request, request)) return
     draft = display.draft = null
-    if (!request) return
+    if (!request) {
+      transfers.length = 0
+      return
+    }
+    const issue = refusal()
+    if (!issue && nav.paused && request.program === 'transfer') {
+      const match = transfers.find((d) => current(d) && same(d.view.request, request))
+      if (match) {
+        draft = match
+        display.draft = match.view
+        stats.reusedTransfers++
+        return
+      }
+    }
     const view: Writable<AutopilotDraft> = {
       request: { ...request },
       state: 'computing',
       quote: null,
       reason: '',
     }
-    draft = { view, time, nodes: nav.nodes, program: null, work: null }
+    draft = {
+      view,
+      time,
+      level,
+      ship: structuredClone(ship),
+      nodes: nav.nodes,
+      program: null,
+      work: null,
+    }
     display.draft = view
-    const issue = refusal()
     if (issue) return refuse(view, issue)
     try {
       draft.program = create(view.request, system.bodies)
-      draft.work = draft.program.quote(situation(time, level))
+      draft.work = draft.program.quote(situation(time, level, draft.ship))
     } catch (error) {
       refuse(view, 'Autopilot fault · ' + reason(error))
     }
   }
 
-  /** Once per frame while the dialog is open. */
-  function estimate() {
+  /** The paused dialog can also borrow the browser's idle time. */
+  function estimate(budget = paused) {
     if (!draft?.work) return
     const { view } = draft
     try {
-      const result = slice(draft.work, paused)
+      const result = slice(draft.work, Math.min(paused, budget))
       if (!result) return
       if (!result.value.ok) refuse(view, result.value.reason)
       else {
         if (!sound(result.value.quote)) throw Error('invalid estimate')
         view.quote = result.value.quote
         view.state = 'ready'
+        if (nav.paused && view.request.program === 'transfer') {
+          transfers.unshift(draft)
+          if (transfers.length > 3) transfers.pop()
+        }
       }
     } catch (error) {
       refuse(view, 'Autopilot fault · ' + reason(error))
@@ -496,6 +542,7 @@ export function createAutopilot({
 
   /** A selection only outdates an estimate for some other body. */
   function retarget(id: string | null) {
+    transfers.length = 0
     const request = draft?.view.request
     if (request && 'targetId' in request && request.targetId !== null && request.targetId !== id)
       draft = display.draft = null

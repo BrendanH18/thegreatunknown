@@ -1,24 +1,29 @@
 import {
+  BufferAttribute,
+  BufferGeometry,
   Data3DTexture,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
+  DataTexture,
+  FloatType,
   LinearFilter,
   Matrix3,
   Mesh,
   type PerspectiveCamera,
   PlaneGeometry,
+  Quaternion,
   RedFormat,
   RepeatWrapping,
+  RGBAFormat,
   type Scene,
   Vector3,
 } from 'three/webgpu'
 import type { Body, Random, Star, Vec3 } from '../core/contracts'
-import { pointFluxLimit, pointGain, skyMaterials } from '../../shaders/render/sky'
+import { pointFluxLimit, pointGain, skyMaterials, starExtent } from '../../shaders/render/sky'
 import { band } from './skyColour'
 
 const pc = 3.085677581491367e16
 const invKpc = 1 / (1000 * pc)
-const capacity = 16384
+const side = 128
+const capacity = side * side
 const au = 149_597_870_700
 
 function smooth(x: number) {
@@ -104,35 +109,95 @@ function validBatch(batch: readonly Star[]) {
   return true
 }
 
+// Keep the ordered source tables fixed when the pilot pans. Only upload a
+// new list of indices on a change to the conservative visible set.
+function starSelection(rays: BufferAttribute, geometry: BufferGeometry) {
+  const indices = new Float32Array(capacity)
+  const map = new DataTexture(indices, side, side, RedFormat, FloatType)
+  map.name = 'starOrder'
+  const orientation = new Quaternion()
+  const parented = new Quaternion()
+  const forward = new Vector3()
+  const right = new Vector3()
+  const up = new Vector3()
+  const ray = new Vector3()
+  let extentX = 0
+  let extentY = 0
+
+  function refresh(camera: PerspectiveCamera, height: number, count: number, rebase: boolean) {
+    // Include the complete footprint and a sample of guard space. The
+    // Observatory pans with an off-axis projection, including at high zoom.
+    const p = camera.projectionMatrix.elements
+    const margin = (2 * (starExtent + 1)) / height
+    const x = (1 + Math.abs(p[8]) + margin / camera.aspect) / p[0]
+    const y = (1 + Math.abs(p[9]) + margin) / p[5]
+    const q = camera.parent ? camera.getWorldQuaternion(parented) : camera.quaternion
+    if (!rebase && x <= extentX && y <= extentY && Math.abs(orientation.dot(q)) >= Math.cos(0.03))
+      return 0
+    extentX = x
+    extentY = y
+    orientation.copy(q)
+    forward.set(0, 0, -1).applyQuaternion(q)
+    right.set(1, 0, 0).applyQuaternion(q)
+    up.set(0, 1, 0).applyQuaternion(q)
+    // The camera can turn 0.06 radians before the next refresh. The eye
+    // moves less than 1/32 of the nearest range between ray rebases.
+    // sin(0.06 + asin(1/32)) < 0.1. Scale by each plane normal's length.
+    const padX = 0.1 * Math.hypot(1, x)
+    const padY = 0.1 * Math.hypot(1, y)
+    let dirty = map.version === 0
+    let n = 0
+    for (let i = 0; i < count; i++) {
+      ray.fromBufferAttribute(rays, i)
+      const depth = ray.dot(forward)
+      const range = ray.length()
+      if (
+        Math.abs(ray.dot(right)) > depth * x + padX * range ||
+        Math.abs(ray.dot(up)) > depth * y + padY * range
+      )
+        continue
+      if (indices[n] !== i) dirty = true
+      indices[n++] = i
+    }
+    geometry.setDrawRange(0, 6 * n)
+    if (!dirty) return 0
+    map.needsUpdate = true
+    return indices.byteLength
+  }
+  return { map, refresh, bytes: indices.byteLength }
+}
+
 export function createSky(scene: Scene, random: Random) {
   const dust = dustVolume(random)
-  const { field, points, eye, exposure, focal, pixel, travel } = skyMaterials(axes, dust)
-  const sky = new Mesh(new PlaneGeometry(2, 2), field)
-  const geometry = new InstancedBufferGeometry()
-  const quad = new PlaneGeometry(2, 2)
-  geometry.setIndex(quad.index)
-  geometry.setAttribute('position', quad.attributes.position!)
-  geometry.setAttribute('uv', quad.attributes.uv!)
-  const rays = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
-  const light = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
+  const geometry = new BufferGeometry()
+  const rays = new BufferAttribute(new Float32Array(capacity * 4), 4)
+  const light = new BufferAttribute(new Float32Array(capacity * 4), 4)
   const sources = new Float64Array(capacity * 4)
-  geometry.setAttribute('starRay', rays)
-  geometry.setAttribute('starLight', light)
-  function bytes(shape: PlaneGeometry | InstancedBufferGeometry) {
-    let size = shape.index!.array.byteLength
-    for (const attr of Object.values(shape.attributes)) size += attr.array.byteLength
-    return size
-  }
-  const fieldBytes = bytes(sky.geometry)
-  const starBytes = bytes(geometry)
-  const textureBytes = dust.image.data!.byteLength
+  const rayMap = new DataTexture(rays.array, side, side, RGBAFormat, FloatType)
+  const colourMap = new DataTexture(light.array, side, side, RGBAFormat, FloatType)
+  rayMap.name = 'starRay'
+  colourMap.name = 'starLight'
+  const selection = starSelection(rays, geometry)
+  const { field, points, eye, exposure, focal, pixel, travel } = skyMaterials(
+    axes,
+    dust,
+    rayMap,
+    colourMap,
+    selection.map,
+  )
+  const sky = new Mesh(new PlaneGeometry(2, 2), field)
+  let fieldBytes = sky.geometry.index!.array.byteLength
+  for (const attr of Object.values(sky.geometry.attributes)) fieldBytes += attr.array.byteLength
+  const dustBytes = dust.image.data!.byteLength
+  const textureBytes = dustBytes + rays.array.byteLength + light.array.byteLength + selection.bytes
   const stars = new Mesh(geometry, points)
   sky.name = 'Milky Way'
   stars.name = 'stars'
   stars.visible = sky.visible = stars.frustumCulled = sky.frustumCulled = false
-  // Background before opaque draws. Stars after opaque depth, before
-  // transparent body discs, atmospheres, windows and instrument overlays.
-  sky.renderOrder = stars.renderOrder = -100
+  // Draw the background last among opaque surfaces, at the far depth.
+  // Stars still precede transparent discs, atmospheres, glass and gauges.
+  sky.renderOrder = 100
+  stars.renderOrder = -100
   scene.add(sky, stars)
   let count = 0
   let disposed = false
@@ -142,7 +207,6 @@ export function createSky(scene: Scene, random: Random) {
   let rejected = 0
   let changed = false
   let firstField = true
-  let firstStars = true
   let upload = 0
 
   /** Replace on cell changes only. Omit system bodies rendered by the viewport.
@@ -202,9 +266,8 @@ export function createSky(scene: Scene, random: Random) {
     eye.value.x += 8.2
     exposure.value = 1 / (1 + 15 * Math.max(0, Math.min(1, sunlight)))
     resize(camera, height)
-    upload = firstField ? textureBytes + fieldBytes : 0
+    upload = firstField ? dustBytes + fieldBytes : 0
     firstField = false
-    geometry.instanceCount = count
     sky.visible = true
     stars.visible = count > 0
     rayError = 0
@@ -216,15 +279,15 @@ export function createSky(scene: Scene, random: Random) {
     // of two for the perturbed ray. Re-anchor before cancellation or 0.01 px.
     const delta = travel.value.subVectors(observer, anchor)
     const d = delta.length()
-    if (!changed && !d) return
-    if (!changed && d < nearest / 32) {
+    if (!changed && (!d || d < nearest / 32)) {
       const f = focal.value
       const slope = (height * 0.5) / f
       const scale = f * (1 + (1 + camera.aspect ** 2) * slope ** 2)
       const error = scale * 2 ** -21 * ((nearest + d) / (nearest - d))
-      if (error <= 0.01) {
-        rayError = error
+      if (!d || error <= 0.01) {
+        if (d) rayError = error
         delta.multiplyScalar(invKpc)
+        upload += selection.refresh(camera, height, count, false)
         return
       }
     }
@@ -251,12 +314,11 @@ export function createSky(scene: Scene, random: Random) {
         )
     }
     nearest = Math.sqrt(nearest)
-    if (changed) light.needsUpdate = true
-    rays.needsUpdate = true
-    upload += firstStars
-      ? starBytes
-      : rays.array.byteLength + (changed ? light.array.byteLength : 0)
-    firstStars = changed = false
+    if (changed) colourMap.needsUpdate = true
+    rayMap.needsUpdate = true
+    upload += rays.array.byteLength + (changed ? light.array.byteLength : 0)
+    upload += selection.refresh(camera, height, count, true)
+    changed = false
   }
 
   return {
@@ -266,16 +328,17 @@ export function createSky(scene: Scene, random: Random) {
     hide,
     stats: () => ({
       skyStars: count,
+      skySubmittedStars: stars.visible ? geometry.drawRange.count / 6 : 0,
       skyRejectedBatches: rejected,
       skyPointGain: pointGain,
       skyPointFluxLimit: pointFluxLimit,
       skyTranslationErrorPx: rayError,
       skyDraws: Number(sky.visible) + Number(stars.visible),
       skyExposure: exposure.value,
-      skyBufferBytes: disposed ? 0 : starBytes + fieldBytes,
+      skyBufferBytes: disposed ? 0 : fieldBytes,
       skyTextureBytes: disposed ? 0 : textureBytes,
       skySourceBytes: disposed ? 0 : sources.byteLength,
-      skyCpuBytes: disposed ? 0 : starBytes + fieldBytes + textureBytes + sources.byteLength,
+      skyCpuBytes: disposed ? 0 : fieldBytes + textureBytes + sources.byteLength,
       skyUploadBytes: upload,
     }),
     dispose() {
@@ -289,6 +352,9 @@ export function createSky(scene: Scene, random: Random) {
       field.dispose()
       points.dispose()
       dust.dispose()
+      rayMap.dispose()
+      colourMap.dispose()
+      selection.map.dispose()
     },
   }
 }

@@ -11,8 +11,9 @@ import {
   runUp,
   type Course,
   type Flight,
+  type Hint,
 } from './departureCourse'
-import { glance, nearest, survey, tilts, type Window } from './departureSurvey'
+import { cheapestAt, nearest, survey, type Window } from './departureSurvey'
 import { approach, lead } from './legs'
 import type { RoutePlan, RouteResult } from './route'
 
@@ -123,17 +124,19 @@ function createTrial(course: Course, notice: number, worth: Worth) {
   // A descent may otherwise slide into a window beyond the promised wait.
   const last = notice + course.span + course.orbit.period
   let least = Infinity
+  let hint: Hint | null = null
   return {
     best: null as Flight | null,
     *cost(departure: number, arrival: number, turn: number) {
       if (departure > last) return Infinity
-      const hint = this.best && hintOf(course, this.best)
+      if (!hint && this.best) hint = hintOf(course, this.best)
       const flight = yield* fly(course, departure, arrival, turn, hint)
       if (!flight || departure - runUp(course, flight.size) < notice) return Infinity
       const cost = worth(total(flight), arrival) + flight.strain
       if (cost < least) {
         least = cost
         this.best = flight
+        hint = null
       }
       return cost
     },
@@ -240,22 +243,15 @@ export function* refineDeparture(
 
   const places = 48
   const tilted = course.hop === 'parent'
-  const glimpse = (departure: number) => {
-    let start = { cost: Infinity, departure, turn: 0 }
-    for (const turn of tilted ? tilts : [0]) {
-      const cost = (glance(course, departure, plan.arrival, turn) ?? Infinity) + stay(departure)
-      if (cost < start.cost) start = { cost, departure, turn }
-    }
-    return start
-  }
+  const glance = (departure: number) => cheapestAt(course, departure, plan.arrival, stay(departure))
   // Try the present time first, then the most promising place on the orbit. A
   // departure squeezed against the clock also competes with the next one.
-  const here = glimpse(Math.max(early, plan.departure))
+  const here = glance(Math.max(early, plan.departure))
   let there = here
   let after = here
   for (let i = 0; i < places; i++) {
     const delay = orbit.delay((2 * Math.PI * i) / places)
-    const start = glimpse(nearest(course, delay, plan.departure, early))
+    const start = glance(nearest(course, delay, plan.departure, early))
     if (start.cost < there.cost) there = start
     const next = start.departure > here.departure + period / 4
     if (!ready && next && (after === here || start.cost < after.cost)) after = start

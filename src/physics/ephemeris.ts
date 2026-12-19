@@ -9,7 +9,7 @@ import type {
   State,
   Vec3,
 } from '../core/contracts'
-import { propagate } from './conics'
+import { fixedOrbit, propagate } from './conics'
 import { createWeakField } from './compact'
 import { binaryOrbit } from './binaryOrbit'
 
@@ -137,7 +137,8 @@ function buildTree(system: StarSystem, compact: boolean): Ephemeris {
       // through the inner loop boxed doubles per body on V8.
       const mu = parent.body.mu + body.mu
       const next = zero()
-      tracks.push({ frame, next, solve: () => propagate(orbit, mu, pendingTime, next) })
+      const path = fixedOrbit(orbit, mu)
+      tracks.push({ frame, next, solve: () => propagate(path, mu, pendingTime, next) })
       if (companion) {
         // Stage reflex motion after the relative conic and before publication.
         // Local frame differences never subtract two galaxy-scale positions.

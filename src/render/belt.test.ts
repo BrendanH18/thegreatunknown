@@ -1,7 +1,8 @@
 import { expect, test, vi } from 'vitest'
 import { Group, type Mesh, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
 import { createRandom } from '../core'
-import { population } from './belt'
+import { createAdmission, sampled } from './admission'
+import { createBelt, population } from './belt'
 import { au, sample } from './precision/route'
 import { createViewport } from './viewport'
 
@@ -13,6 +14,51 @@ const belt = {
 }
 const mu = 1.32712440018e20
 const random = (seed = 8) => createRandom(seed).fork('belt/sun')
+
+test('each preset draws its full prefix and grows the two orbit tables only as needed', () => {
+  const camera = new PerspectiveCamera(60, 1.6)
+  const scene = new Scene()
+  const batch = createBelt(scene, camera, belt, random())
+  const ledger = createAdmission(scene, camera)
+  const mesh = scene.getObjectByName('asteroid belt') as Mesh
+  if (Array.isArray(mesh.material)) throw Error('Expected single tracer material')
+  const maps = sampled(mesh.material)
+  expect(maps).toHaveLength(2)
+  const offset = new Vector3(0, 0, -4 * au)
+  const star = new Vector3()
+  ledger.begin('low', 800, 600)
+  ledger.finish(0)
+  expect(ledger.stats()).toMatchObject({ textureBytes: 65536, frameUploadBytes: 0 })
+  let resident = 0
+  for (const [preset, height, count] of [
+    ['low', 600, 2048],
+    ['medium', 900, 4096],
+    ['ultra', 420, 4096],
+    ['high', 900, 8192],
+    ['ultra', 900, 16384],
+    ['low', 600, 2048],
+  ] as const) {
+    ledger.begin(preset, 800, height)
+    batch.place(offset, star, mu, 0, preset, height)
+    ledger.finish(0)
+    const upload = count > resident ? count * 32 : 0
+    resident = Math.max(resident, count)
+    expect(ledger.stats()).toMatchObject({
+      geometryBytes: 0,
+      textureBytes: resident * 32,
+      frameUploadBytes: upload,
+      uploadMisses: 0,
+    })
+    expect(batch.stats()).toMatchObject({ beltParticles: count, beltTextureBytes: resident * 32 })
+    expect(mesh.geometry.drawRange.count).toBe(count * 6)
+  }
+  const dispose = vi.fn()
+  for (const map of maps) map.addEventListener('dispose', dispose)
+  batch.dispose()
+  expect(dispose).toHaveBeenCalledTimes(2)
+  expect(batch.stats()).toMatchObject({ beltTextureBytes: 0, beltSourceBytes: 0 })
+  ledger.dispose()
+})
 
 test('repeats complete orbit buffers from the same fork and changes them for a different seed', () => {
   const a = population(belt, random())

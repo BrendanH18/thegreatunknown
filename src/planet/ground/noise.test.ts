@@ -2,6 +2,36 @@ import { expect, test } from 'vitest'
 import { channel, lattice, noise, simplex } from './noise'
 import { floorHeight, kinds, scale } from './relief'
 
+test('gradient reuse respects simplex rank, cell, band and world changes', () => {
+  const origin = [0.08, 0.16, 0.24] as const
+  const points = [
+    origin,
+    [0.08, 0.24, 0.16],
+    [0.16, 0.08, 0.24],
+    [0.16, 0.24, 0.08],
+    [0.24, 0.08, 0.16],
+    [0.24, 0.16, 0.08],
+    origin,
+    [1.08, 0.16, 0.24],
+    origin,
+    [0.08, 1.16, 0.24],
+    origin,
+    [0.08, 0.16, 1.24],
+  ] as const
+  const cold = points.map(([x, y, z]) => {
+    simplex(101, x, y, z)
+    return simplex(102, x, y, z)
+  })
+  expect(points.map(([x, y, z]) => simplex(102, x, y, z))).toEqual(cold)
+  expect(simplex(101, ...origin)).not.toBe(simplex(102, ...origin))
+  const a = noise(341, 32, 0, 0, 0)
+  const b = noise(342, 32, 0, 0, 0)
+  expect(a).not.toBe(b)
+  noise(341, 33, 0, 0, 0) // same cache slot as 32
+  expect(noise(341, 32, 0, 0, 0)).toBe(a)
+  expect(noise(342, 32, 0, 0, 0)).toBe(b)
+})
+
 test('the old 1553-cell translation, seed offsets and octave shifts no longer copy the field', () => {
   const [a, b, c] = [569, 1097, 940] as const
   expect((73856093 * a + 19349663 * b + 83492791 * c) >>> 0).toBe(0)

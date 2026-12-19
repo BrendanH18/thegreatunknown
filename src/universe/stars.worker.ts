@@ -1,18 +1,9 @@
-import type { JobHandler, Random } from '../core/contracts'
+import type { Job, JobHandler, Random } from '../core/contracts'
 import { createRandom } from '../core/random'
-import { decay, expectation } from './density'
+import { count, expectation } from './density'
+import { checksum } from './skyBatchWire'
+import { header, packetLimit, prefix, width } from './skyPackets'
 import { capacity, cellKey, sideMetres, stride } from './starSchema'
-
-// Inverse Poisson CDF. Even an extreme draw has fixed work and storage limits.
-function count(mean: number, draw: number) {
-  let probability = decay(mean)
-  let n = 0
-  while (draw >= probability && n < capacity) {
-    draw -= probability
-    probability *= mean / ++n
-  }
-  return n
-}
 
 // Cumulative parts per million, class code, Solar masses, K and absolute V
 // at either end of each bin. Linear interpolation along the dwarf sequence.
@@ -48,16 +39,69 @@ function profile(random: Random, thinFraction: number, out: Float64Array, offset
   out[offset + 3] = faint + (bright - faint) * t
 }
 
-// Each record is [candidate, x m, y m, z m, class, kg, K, absolute V].
-// Keep original candidate indices even when the 100 ly mask removes a row.
-export const starsJob: JobHandler = ({ id, domain, key, params, seed, shared }) => {
+// Reserve the exact candidate count per cell, then record the number
+// remaining after the original spherical catalogue mask.
+function packet({ id, key, params, seed, shared }: Job) {
+  if (
+    shared !== undefined ||
+    !Number.isSafeInteger(id) ||
+    id < 1 ||
+    key.length > 128 ||
+    !params.length ||
+    params.length % 4 ||
+    params.length > 4 * width
+  )
+    throw new RangeError('Invalid sky packet')
+  const keys = key.slice(prefix.length).split('/')
+  if (keys.length * 4 !== params.length || new Set(keys).size !== keys.length)
+    throw new RangeError('Invalid sky keys')
+  let length = header + params.length
+  for (let p = 0; p < params.length; p += 4) {
+    const n = params[p + 3]!
+    if (
+      !Number.isInteger(n) ||
+      n < 1 ||
+      n > packetLimit ||
+      cellKey(params[p]!, params[p + 1]!, params[p + 2]!) !== keys[p / 4]
+    )
+      throw new RangeError('Invalid sky cell')
+    length += n * stride
+  }
+  const out = new Float64Array(length)
+  out[0] = id
+  out[1] = seed
+  const random = createRandom(seed)
+  out.set(params, header)
+  let offset = header + params.length
+  for (let p = 0; p < params.length; p += 4) {
+    const start = offset
+    offset += params[p + 3]! * stride
+    const rows = generate(
+      random,
+      keys[p / 4]!,
+      params[p]!,
+      params[p + 1]!,
+      params[p + 2]!,
+      undefined,
+      out.subarray(start, offset),
+    )
+    out[header + p + 3] = rows.length / stride
+  }
+  out[2] = checksum(out.subarray(header))
+  return out
+}
+
+export const starsJob: JobHandler = (job) => {
+  const { id, domain, key, params, seed, shared } = job
   if (
     domain !== 'stars' ||
     !Number.isFinite(id) ||
     !(params instanceof Float64Array) ||
-    params.length !== 3
+    typeof key !== 'string'
   )
     throw new RangeError('Invalid stars job')
+  if (key.startsWith(prefix)) return packet(job)
+  if (params.length !== 3) throw new RangeError('Invalid stars job')
   const i = params[0]!,
     j = params[1]!,
     k = params[2]!
@@ -72,13 +116,30 @@ export const starsJob: JobHandler = ({ id, domain, key, params, seed, shared }) 
     throw new RangeError('Invalid stars slot')
   const ready = shared && new Int32Array(shared, 0, 1)
   if (ready && Atomics.load(ready, 0) !== 0) throw new Error('Stars already published')
+  const out = generate(createRandom(seed), key, i, j, k, shared)
+  if (ready) Atomics.store(ready, 0, 1)
+  return out
+}
 
-  const root = createRandom(seed).fork('stars/1/' + key)
+// Each record is [candidate, x m, y m, z m, class, kg, K, absolute V].
+// Keep original candidate indices even when the 100 ly mask removes a row.
+function generate(
+  random: Random,
+  key: string,
+  i: number,
+  j: number,
+  k: number,
+  shared?: SharedArrayBuffer,
+  target?: Float64Array,
+) {
+  const root = random.fork('stars/1/' + key)
   const positions = root.fork('positions')
   const profiles = root.fork('profiles')
   const { mean, thinFraction } = expectation(i, j, k)
   const n = count(mean, root.next())
-  const out = shared ? new Float64Array(shared, 8, n * stride) : new Float64Array(n * stride)
+  if (target && target.length !== n * stride) throw new RangeError('Wrong sky count')
+  const out =
+    target ?? (shared ? new Float64Array(shared, 8, n * stride) : new Float64Array(n * stride))
   // Midpoints stay strictly within the signed cell even after SI rounding.
   const axis = (base: number) => (base + (positions.uint32() + 0.5) / 4294967296) * sideMetres
   let offset = 0
@@ -94,7 +155,6 @@ export const starsJob: JobHandler = ({ id, domain, key, params, seed, shared }) 
     profile(profiles, thinFraction, out, offset + 4)
     offset += stride
   }
-  if (ready) Atomics.store(ready, 0, 1)
   if (offset === out.length) return out
-  return shared ? out.subarray(0, offset) : out.slice(0, offset)
+  return shared || target ? out.subarray(0, offset) : out.slice(0, offset)
 }

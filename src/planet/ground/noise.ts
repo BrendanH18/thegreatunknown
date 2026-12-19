@@ -32,18 +32,38 @@ for (let i = 0; i < 256; i++) {
   x = next
 }
 
-function corner(key: number, i: number, j: number, k: number, x: number, y: number, z: number) {
+// A vertex and its six normal probes usually lie in the same simplex.
+// Reuse only its four gradient indices. Every weight and dot product still
+// uses the actual sample point. One fixed set of slots per worker.
+class Simplex {
+  key = NaN
+  i = 0
+  j = 0
+  k = 0
+  ix = 0
+  iy = 0
+  first = 0
+  second = 0
+  third = 0
+  fourth = 0
+}
+const cells = Array.from({ length: 32 }, () => new Simplex())
+
+function corner(p: number, x: number, y: number, z: number) {
   const w = 1 - 2 * (x * x + y * y + z * z)
   if (w <= 0) return 0
-  const p = 3 * (lattice(key, i, j, k) >>> 24)
   const dot = vectors[p]! * x + vectors[p + 1]! * y + vectors[p + 2]! * z
   return w * w * w * w * dot
+}
+
+export function simplex(key: number, x: number, y: number, z: number) {
+  return sample(key, x, y, z, cells[0]!)
 }
 
 // Skew onto a tetrahedral lattice. Rank the fractional coordinates to
 // traverse the simplex. At a face the changing corner is at least sqrt(1/2)
 // away, so both its contribution and its derivatives vanish.
-export function simplex(key: number, x: number, y: number, z: number) {
+function sample(key: number, x: number, y: number, z: number, cell: Simplex) {
   const skew = (x + y + z) / 3
   const i = Math.floor(x + skew)
   const j = Math.floor(y + skew)
@@ -61,12 +81,31 @@ export function simplex(key: number, x: number, y: number, z: number) {
   const p = Math.min(ix, 1),
     q = Math.min(iy, 1),
     r = Math.min(iz, 1)
+  if (
+    cell.key !== key ||
+    cell.i !== i ||
+    cell.j !== j ||
+    cell.k !== k ||
+    cell.ix !== ix ||
+    cell.iy !== iy
+  ) {
+    cell.key = key
+    cell.i = i
+    cell.j = j
+    cell.k = k
+    cell.ix = ix
+    cell.iy = iy
+    cell.first = 3 * (lattice(key, i, j, k) >>> 24)
+    cell.second = 3 * (lattice(key, i + u, j + v, k + w) >>> 24)
+    cell.third = 3 * (lattice(key, i + p, j + q, k + r) >>> 24)
+    cell.fourth = 3 * (lattice(key, i + 1, j + 1, k + 1) >>> 24)
+  }
   return (
     5 *
-    (corner(key, i, j, k, a, b, c) +
-      corner(key, i + u, j + v, k + w, a - u + 1 / 6, b - v + 1 / 6, c - w + 1 / 6) +
-      corner(key, i + p, j + q, k + r, a - p + 1 / 3, b - q + 1 / 3, c - r + 1 / 3) +
-      corner(key, i + 1, j + 1, k + 1, a - 0.5, b - 0.5, c - 0.5))
+    (corner(cell.first, a, b, c) +
+      corner(cell.second, a - u + 1 / 6, b - v + 1 / 6, c - w + 1 / 6) +
+      corner(cell.third, a - p + 1 / 3, b - q + 1 / 3, c - r + 1 / 3) +
+      corner(cell.fourth, a - 0.5, b - 0.5, c - 0.5))
   )
 }
 
@@ -79,11 +118,15 @@ export function noise(seed: number, band: number, x: number, y: number, z: numbe
     b = vectors[p + 1]!,
     c = vectors[p + 2]!
   const d = 2 * (x * a + y * b + z * c)
-  return simplex(
+  // Small numbered channels and erosion octaves (32 to 32768) use
+  // disjoint slots. A collision only causes a gradient lookup.
+  const index = band >>> 0
+  return sample(
     key,
     x - d * a + (key & 255) / 128,
     y - d * b + ((key >>> 8) & 255) / 128,
     z - d * c + ((key >>> 16) & 255) / 128,
+    cells[index < 16 ? index : Math.clz32(index)]!,
   )
 }
 

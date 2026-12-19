@@ -17,6 +17,7 @@ interface WorkerTrace {
   born: number
   sent: number[]
   received: number[]
+  cells: string[]
   stopped?: number
 }
 
@@ -40,6 +41,7 @@ function instrument() {
         born: performance.now(),
         sent: [],
         received: [],
+        cells: [],
       }
       workers.push(row)
       this.addEventListener('message', () => row.received.push(performance.now()))
@@ -49,6 +51,17 @@ function instrument() {
         transfer?: Transferable[] | StructuredSerializeOptions,
       ) => {
         row.sent.push(performance.now())
+        if (row.url.includes('/stars.worker-')) {
+          const { key, params } = message as { key: string; params: Float64Array }
+          if (key.startsWith('sky/1/')) {
+            const keys = key.slice('sky/1/'.length).split('/')
+            if (keys.length > 2 || params.length !== 4 * keys.length) throw Error('Bad sky packet')
+            for (const [i, cell] of keys.entries()) {
+              if (cell !== params.subarray(i * 4, i * 4 + 3).join(',')) throw Error('Wrong cell')
+              row.cells.push(cell)
+            }
+          } else row.cells.push(key)
+        }
         if (Array.isArray(transfer)) post(message, transfer)
         else post(message, transfer)
       }
@@ -98,7 +111,9 @@ async function cold(label: string) {
       const stars = trace?.workers.find((row) => row.url.includes('/stars.worker-'))
       const catalogue = resources.find((row) => row.name.endsWith('/catalogue/hyg-4.4.bin'))
       assert(stars && catalogue?.transferSize > 0)
-      assert.equal(stars.sent.length, 1404)
+      assert.equal(stars.cells.length, 1404)
+      assert.equal(new Set(stars.cells).size, 1404)
+      assert.equal(stars.sent.length, 713)
       assert.equal(stars.received.length, stars.sent.length)
       assert(stars.received.at(-1)! < facts.submitted)
       console.log({
@@ -106,6 +121,7 @@ async function cold(label: string) {
         firstJob: stars.sent[0],
         lastReply: stars.received.at(-1),
         jobs: stars.sent.length,
+        cells: stars.cells.length,
         longTasks: trace?.long,
       })
     }

@@ -3,7 +3,7 @@ import { burnKeys as fields, pilotPlan } from '../core/burns'
 import { horizon } from './glass'
 import { lunarDraft } from './lunarDraft'
 import { assess, burnName, cost, delay, edit, problem } from './orbitPlan'
-import { plot, timeAt, type Track } from './orbitPlot'
+import { orbitPlot, timeAt, type Track } from './orbitPlot'
 import { measure } from './readings'
 import type { LessonEditor } from './lesson'
 import './system.css'
@@ -57,6 +57,13 @@ function write(node: Element, text: string) {
   if (node.textContent !== text) node.textContent = text
 }
 
+function disable(
+  control: HTMLButtonElement | HTMLInputElement | HTMLSelectElement,
+  value: boolean,
+) {
+  if (control.disabled !== value) control.disabled = value
+}
+
 function samePlan(nodes: readonly Burn[], plan: Burn[]) {
   if (nodes.length !== plan.length) return false
   for (let i = 0; i < nodes.length; i++)
@@ -88,6 +95,7 @@ export function createOrbit(
   const clear = find('.clearPlan')
   const execute = find('.execute')
   const canvas = find<HTMLCanvasElement>('canvas')
+  const chart = orbitPlot(canvas)
   const status = find('.validation')
   const editor = find<HTMLElement>('.editor')
   const geometry = find<HTMLElement>('.geometry')
@@ -200,13 +208,17 @@ export function createOrbit(
     const timeline = controls[0]!.slider
     const reading = timeline.value + ' seconds from now'
     if (timeline.ariaValueText !== reading) timeline.ariaValueText = reading
-    apply.disabled = !editable || !!error || !dirty || samePlan(edited, plan)
+    disable(apply, !editable || !!error || !dirty || samePlan(edited, plan))
     const rest = pilotPlan(edit(plan, selected), plan, behind, now)
-    remove.disabled = !editable || !plan[selected] || !!problem(rest, now, Infinity, budget)
-    clear.hidden = !state || !plan.length
-    reset.disabled = !editable
-    execute.disabled = dirty || !ready || !plan.length || !!problem(plan, now, end, budget)
-    for (const { number, slider } of controls) number.disabled = slider.disabled = !editable
+    disable(remove, !editable || !plan[selected] || !!problem(rest, now, Infinity, budget))
+    const hideClear = !state || !plan.length
+    if (clear.hidden !== hideClear) clear.hidden = hideClear
+    disable(reset, !editable)
+    disable(execute, dirty || !ready || !plan.length || !!problem(plan, now, end, budget))
+    for (const { number, slider } of controls) {
+      disable(number, !editable)
+      disable(slider, !editable)
+    }
   }
   find('header button').onclick = close
   zoom.onclick = () => {
@@ -340,6 +352,7 @@ export function createOrbit(
   find('header button').focus()
 
   return {
+    dispose: chart.dispose,
     lessonEditor(): LessonEditor {
       return (snapshot ??= Object.freeze({
         draft: dirty ? Object.freeze(draft()) : null,
@@ -442,9 +455,11 @@ export function createOrbit(
         )
       }
       for (const { slider, key, number } of controls) {
-        slider.min = String(key === 'time' ? 1 : -Math.floor(budget))
-        slider.max = String(key === 'time' ? duration : Math.floor(budget))
-        slider.value = number.value
+        const min = String(key === 'time' ? 1 : -Math.floor(budget))
+        const max = String(key === 'time' ? duration : Math.floor(budget))
+        if (slider.min !== min) slider.min = min
+        if (slider.max !== max) slider.max = max
+        if (slider.value !== number.value) slider.value = number.value
       }
       validate()
       if (suggestion) edited?.()
@@ -460,10 +475,12 @@ export function createOrbit(
           legs.selectedIndex = i
       })
       const leg = arcs[legs.selectedIndex]
-      zoom.disabled = legs.disabled = !leg
+      disable(legs, !leg)
       const body = flight.sources.find((s) => s.body.id === leg?.id)?.body
-      find('.empty').hidden = !!leg && !!body
-      canvas.hidden = !leg || !body
+      const empty = find('.empty')
+      const visible = !!leg && !!body
+      if (empty.hidden !== visible) empty.hidden = visible
+      if (canvas.hidden === visible) canvas.hidden = !visible
       if (leg && body) {
         const { first, last } = leg
         const incoming = first
@@ -479,22 +496,25 @@ export function createOrbit(
             .filter(Boolean)
             .join(' · '),
         )
-        const view = plot(canvas, flight, leg, detail, time, safe, !!own)
+        const view = chart.draw(
+          { flight, body, leg, detail, cursor: time, safe, automatic: !!own },
+          changed,
+        )
         track = view?.track ?? []
         write(geometry, view?.readout ?? '')
         write(dragHint, track.some((v) => v.burn >= 0) ? '■ Drag burn' : 'Patched conics')
-        zoom.disabled = !view?.canZoom
+        disable(zoom, !view?.canZoom)
         if (zoom.disabled) {
           detail = false
-          zoom.ariaPressed = 'false'
+          if (zoom.ariaPressed !== 'false') zoom.ariaPressed = 'false'
         }
       } else {
+        disable(zoom, !leg)
         track = []
         drag = undefined
         write(geometry, '')
         write(dragHint, '')
-        canvas.width = 0
-        canvas.ariaDescription = 'No path'
+        chart.clear()
         option(legs, 0, 'No forecast')
         write(route, primary.body.name + ' radius ' + measure(primary.body.radius))
       }

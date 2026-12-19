@@ -63,8 +63,13 @@ export function columnLight(tables: OrbitTables, h: F, mu: F) {
 
 // Homogeneous equivalent source for a curved column of known optical
 // thickness. Forward aerosol scattering is strong only in the lower air.
-export function columnSource(tables: OrbitTables, h: F, mu: F, cos: F) {
-  const { beam, sky } = columnLight(tables, h, mu)
+export function columnSource(
+  tables: OrbitTables,
+  h: F,
+  mu: F,
+  cos: F,
+  { beam, sky } = columnLight(tables, h, mu),
+) {
   const rayleigh = cos
     .pow2()
     .add(1)
@@ -81,11 +86,15 @@ export function columnSource(tables: OrbitTables, h: F, mu: F, cos: F) {
   return source.div(gas.add(aerosol).add(ozone).max(1e-8))
 }
 
-export function orbitWeather(map: Texture, n: V) {
+export function orbitWeather(map: Texture, n: V, illuminated?: Node<'bool'>) {
   // The low deck carries most of the water. Higher anvils intercept
   // sunlight first. Suppress unresolved detail with the angular footprint.
-  const layers = cloudStrata(map, n)
   const resolved = smoothstep(0.0002, 0.003, n.fwidth().length()).oneMinus()
+  // The ground receives direct sunlight only above the finite solar
+  // edge. The triplanar samples use explicit levels inside this branch.
+  const visible = resolved.greaterThan(0)
+  const read = illuminated ? visible.and(illuminated) : visible
+  const layers = read.select(cloudStrata(map, n), vec4(0))
   const depth = layers.dot(vec4(0.4, 0.33, 0.2, 0.07))
   return {
     density: mix(float(1), depth.mul(1.65).add(0.25), resolved),

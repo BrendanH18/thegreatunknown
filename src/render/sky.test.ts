@@ -1,7 +1,16 @@
 import { expect, test, vi } from 'vitest'
-import { Group, type Mesh, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
+import {
+  BufferAttribute,
+  DataTexture,
+  Group,
+  type Mesh,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+} from 'three/webgpu'
 import { createRandom } from '../core'
 import { au, sample } from './precision/route'
+import { sampled } from './admission'
 import { createSky, daylight, dustVolume } from './sky'
 import { createViewport } from './viewport'
 
@@ -38,9 +47,17 @@ function setup() {
   const scene = new Scene()
   const sky = createSky(scene, createRandom(42))
   const mesh = scene.getObjectByName('stars') as Mesh
-  const ray = mesh.geometry.getAttribute('starRay')
-  const tint = mesh.geometry.getAttribute('starLight')
-  return { scene, sky, ray, tint }
+  if (Array.isArray(mesh.material)) throw Error('Expected single star material')
+  const maps = sampled(mesh.material)
+  function table(name: string) {
+    const texture = maps.find((t) => t.name === name)
+    if (!(texture instanceof DataTexture)) throw Error('Missing ' + name)
+    return new BufferAttribute(texture.image.data!, name === 'starOrder' ? 1 : 4)
+  }
+  const ray = table('starRay')
+  const tint = table('starLight')
+  const order = table('starOrder')
+  return { scene, sky, ray, tint, order, mesh }
 }
 
 test('apparent V follows inverse square and the magnitude scale without changing tint luminance', () => {
@@ -108,11 +125,12 @@ test('bounded admission, daylight suppression, batch retirement and idempotent t
     expect(mesh.material.depthWrite).toBe(false)
     mesh.geometry.addEventListener('dispose', dispose)
     mesh.material.addEventListener('dispose', dispose)
+    for (const map of sampled(mesh.material)) map.addEventListener('dispose', dispose)
   }
   sky.dispose()
   sky.dispose()
   sky.update(observer, camera, 900, 0)
-  expect(dispose).toHaveBeenCalledTimes(4)
+  expect(dispose).toHaveBeenCalledTimes(8)
   expect(scene.children).toHaveLength(0)
   expect(sky.stats()).toMatchObject({ skyDraws: 0, skyTextureBytes: 0, skyBufferBytes: 0 })
 })
@@ -152,6 +170,86 @@ test('a full batch translates through one uniform, with a bounded rebase on clos
   eye.x += au
   sky.update(eye, camera, 200000, 0)
   expect(sky.stats().skyUploadBytes).toBe(262144)
+  sky.dispose()
+})
+
+test('the padded draw range follows the eye, roll, parent rotation and off-axis zoom', () => {
+  const { sky, mesh, order } = setup()
+  const camera = new PerspectiveCamera(60, 1)
+  const parent = new Group()
+  parent.add(camera)
+  const eye = new Vector3()
+  const batch: ReturnType<typeof star>[] = []
+  // A grid on both sides of the eye, with bright sources well outside the
+  // screen whose 16-pixel corners can reach the low resolution viewport.
+  for (const z of [-1, 1])
+    for (let x = -20; x <= 20; x++)
+      for (let y = -10; y <= 10; y++)
+        batch.push(star(new Vector3(x / 10, y / 10, z).multiplyScalar(pc), -10))
+  sky.setStars(batch)
+  function verify(height: number) {
+    parent.updateMatrixWorld()
+    sky.update(eye, camera, height, 0)
+    const n = sky.stats().skySubmittedStars
+    expect(mesh.geometry.drawRange).toEqual({ start: 0, count: n * 6 })
+    expect(n).toBeGreaterThan(0)
+    expect(n).toBeLessThan(batch.length)
+    const submitted = Array.from(order.array.slice(0, n))
+    expect(submitted).toEqual([...new Set(submitted)].sort((a, b) => a - b))
+    const rays = new Set(submitted)
+    const p = new Vector3()
+    const missing = []
+    for (const [i, source] of batch.entries()) {
+      p.copy(source.position).sub(eye).applyMatrix4(camera.matrixWorldInverse)
+      if (p.z >= 0) continue
+      p.applyMatrix4(camera.projectionMatrix)
+      if (
+        Math.abs(p.x) <= 1 + 32 / (height * camera.aspect) &&
+        Math.abs(p.y) <= 1 + 32 / height &&
+        !rays.has(i)
+      )
+        missing.push(i)
+    }
+    expect(missing).toEqual([])
+  }
+  verify(900)
+  parent.rotateY(-0.059)
+  eye.x = pc * 0.031
+  verify(900)
+  expect(sky.stats().skyUploadBytes).toBe(0)
+  verify(80)
+  expect(sky.stats().skyUploadBytes).toBe(65536)
+  camera.zoom = 2
+  camera.setViewOffset(600, 900, 580, 200, 600, 900)
+  camera.rotateZ(0.92)
+  verify(900)
+  parent.rotateY(Math.PI)
+  verify(900)
+  expect(sky.stats().skyUploadBytes).toBe(65536)
+  sky.dispose()
+})
+
+test('panning away, returning and replacing an empty selection preserve source indices', () => {
+  const { sky, order, mesh } = setup()
+  const camera = new PerspectiveCamera()
+  const eye = new Vector3()
+  const front = star(new Vector3(0, 0, -pc))
+  const side = star(new Vector3(pc, 0, 0))
+  sky.setStars([side, front])
+  sky.update(eye, camera, 600, 0)
+  expect(order.getX(0)).toBe(1)
+  camera.rotateY(Math.PI)
+  sky.update(eye, camera, 600, 0)
+  expect(mesh.geometry.drawRange.count).toBe(0)
+  expect(sky.stats()).toMatchObject({ skySubmittedStars: 0, skyUploadBytes: 0 })
+  camera.rotateY(Math.PI)
+  sky.update(eye, camera, 600, 0)
+  expect(sky.stats()).toMatchObject({ skySubmittedStars: 1, skyUploadBytes: 0 })
+  expect(order.getX(0)).toBe(1)
+  sky.setStars([front, side])
+  sky.update(eye, camera, 600, 0)
+  expect(order.getX(0)).toBe(0)
+  expect(sky.stats()).toMatchObject({ skySubmittedStars: 1, skyUploadBytes: 589824 })
   sky.dispose()
 })
 
