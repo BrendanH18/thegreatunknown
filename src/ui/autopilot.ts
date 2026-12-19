@@ -136,7 +136,12 @@ function chip(group: string, value: string, name: string, color?: number) {
 const typing = 350
 const absent = { request: null, prompt: 'No flight computer here' }
 
-export function createAutopilot(dialog: HTMLDialogElement, dispatch: Dispatch, close: () => void) {
+export function createAutopilot(
+  dialog: HTMLDialogElement,
+  dispatch: Dispatch,
+  close: () => void,
+  refresh?: () => void,
+) {
   dialog.className = 'tgu-system tgu-autopilot'
   dialog.innerHTML = markup
   const find = <T extends HTMLElement = HTMLElement>(s: string) => dialog.querySelector<T>(s)!
@@ -183,7 +188,7 @@ export function createAutopilot(dialog: HTMLDialogElement, dispatch: Dispatch, c
         chip(name, at, at === 'periapsis' ? 'Periapsis' : 'Apoapsis'),
       )
 
-  /** The next frame reads the new choice. Never engage the old one meanwhile. */
+  /** Invalidate the old choice before displaying or requesting the next one. */
   function changed(wait = 0) {
     armed = null
     engage.disabled = true
@@ -215,6 +220,7 @@ export function createAutopilot(dialog: HTMLDialogElement, dispatch: Dispatch, c
       case 'autopilot-coast':
         choice.coast = value as Apsis
     }
+    refresh?.()
   })
   for (const name of Object.keys(inputs) as (keyof typeof inputs)[]) {
     const input = find<HTMLInputElement>(`[name="${name}"]`)

@@ -21,6 +21,12 @@ features. No change to replay, clock or performance thresholds for a speedup.
 | Lead | bx_j9s4zg9x | Chrome journeys and input tests |
 | Lead | bx_kwmkp2bf | WebKit journeys and planner tests |
 | Lead | bx_274jy22f | Build, unit, delivery and device checks |
+| Lead | bx_gr8nz7ty | Recheck release, pacing and offline hardware packaging |
+| Lead | bx_nns935yd | Recheck WebKit and planner |
+| Lead | bx_x37xdnne | Recheck Chrome and mobile input |
+| Lead | bx_xfd3euzt | Chart initialization, editor and endurance checks |
+| Lead | bx_nzkd67ds | Final WebKit and chart journeys |
+| Lead | bx_ybpnrd8w | Final type, unit, build and delivery checks |
 | P50-1 | bx_g4w7khmr | Independent review of dynamics, planning and the autopilot |
 | P50-2 | bx_eshz6v5f | Independent review of rendering, Earth, input and pacing |
 | P50-3 | bx_c9tdrg2w | Independent review of terrain, star streaming and charts |

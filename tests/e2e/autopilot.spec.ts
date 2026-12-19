@@ -268,6 +268,28 @@ test.describe('phone', () => {
     expect(when.slice(-3)).toEqual(['T+', 'if needed', 'if needed'])
     await expect(dialog.locator('.needed')).toHaveText(/^[\d,]+ of [\d,]+ m\/s$/)
     await expect(dialog.locator('.arrival')).toHaveText(/^T\+ \d/)
+    // Returning to the same destination while paused should restore the
+    // quote before this change event finishes, without engaging it.
+    const previous = await quote.textContent()
+    await places.getByRole('radio', { name: 'Jupiter', exact: true }).tap()
+    await expect(quote).toHaveAttribute('data-state', 'refused', { timeout: 60_000 })
+    await expect(engage).toBeDisabled()
+    const restored = await dialog.evaluateHandle((element) => {
+      const state = { ready: false, text: '' }
+      element.addEventListener(
+        'change',
+        () => {
+          state.ready = !!element.querySelector('.engage:enabled')
+          state.text = element.querySelector('.quote')?.textContent ?? ''
+        },
+        { once: true },
+      )
+      return state
+    })
+    await places.getByRole('radio', { name: 'Moon', exact: true }).tap()
+    expect(await restored.jsonValue()).toEqual({ ready: true, text: previous })
+    await restored.dispose()
+    await expect(dialog).toBeVisible()
     await engage.scrollIntoViewIfNeeded()
     await expect(engage).toBeInViewport({ ratio: 1 })
     await engage.tap()

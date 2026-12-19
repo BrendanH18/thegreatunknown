@@ -170,4 +170,6 @@ Opus 5.5 High, separate read-only worktrees. See the
 | P50-1 | Dynamics, transfers and automatic flight | Approved 04c408be |
 | P50-2 | Rendering, Earth and presentation | Changes requested on 04c408be |
 | P50-3 | Terrain, stars and navigation | Approved 04c408be |
+| P50-1b | Burn editor and timing recheck | Approved runtime b9b6b116, timing corrections required |
+| P50-2b | Queue recovery and Earth promotion | Approved b9b6b116 |
 | G012 | One supervised comparison with 1d4c8030 | Approved the pinned 04c408be pair only |

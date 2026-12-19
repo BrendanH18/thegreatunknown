@@ -646,3 +646,16 @@ flight, none of which touched the ground:
   the reviewer's first harness disappeared after it observed all of its
   own promises. The verdict covers correctness, excluding art direction
   and speed claims.
+- **P50-1b · APPROVE on `b9b6b116` for the runtime.** 551 targeted tests
+  passed on `bx_fq5zmgak`. Resampling preserved the paused state,
+  consent and execution guards. The reviewer found a timing error in the
+  broad flight harness. It measured from a listener installed after
+  Apply's handler. Use capture for all actions and observe the enabled
+  button directly. Drop next-callback timing, which depends on the phase
+  of the event loop.
+- **P50-2b · APPROVE on `b9b6b116`.** Both blocking queue findings
+  resolved, 2,172 tests passed, two skipped on `bx_xp4tm9ks`. The reviewer
+  verified storage, delayed fill and release. Two coarse simulations
+  and 25 variable-cost cases in the fine sweep still had slow recovery.
+  Follow up on elapsed wait time, repeat images on a clean stamped
+  build and measure hardware again.

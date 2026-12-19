@@ -878,10 +878,10 @@ Ordinary play may defer drawing when the driver is busy. The debug
 `presentation` row reports current pending draws, the queue limit,
 deferred callbacks and whether completion tracking is active. Normal
 capacity is three. When two hidden camera preparations precede activation,
-let the first visible frame finish before adding more. After four
-consecutive full callbacks the queue waits for
-an empty queue. Fewer than four missed callbacks on the next draw
-restore capacity. Refused draws consume no slots. Each
+let the first visible frame finish before adding more. Two successive
+waits for space, each lasting at least 100 ms and four missed callbacks,
+reduce the limit to one. A shorter wait restores capacity. Refused draws
+consume no slots. Each
 draw receives the elapsed time since the last submission opportunity.
 The HUD, sound and fixed-step clock continue independently. Laboratory
 and standby views keep their previous schedules.
@@ -909,6 +909,12 @@ slice with a 3 ms budget. The HUD resamples the paused view immediately.
 The usual 0.7 ms slices finish longer forecasts on later frames. Each
 slice checks time every 16 probes and stops after at most 2,048 probes.
 Only an explicit Execute action can arm the burn.
+
+When a chart's lazy import finishes, populate its fields from the current
+paused presentation before accepting the first input. Resample on an
+autopilot radio change to display an already computed route immediately.
+The dialog and panel must still be current. Never hold a borrowed Session
+across the import or the interval between gestures.
 
 Within the existing four pending live cell reads, the stars worker
 can receive two sparse cells per `sky/1/` job. Check the seed, job

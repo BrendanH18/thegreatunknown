@@ -1,12 +1,13 @@
 // Production chart with trusted mouse or touch clicks. Observe the DOM at
-// the first microtask after execution is enabled and again at the next rAF.
-// Neither observation is a claim about physical display latency.
+// the first microtask after execution is enabled. Physical display
+// latency is outside the measurement.
 import assert from 'node:assert/strict'
 import { log } from 'node:console'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { argv } from 'node:process'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
+import { clickUntil } from './controls.mjs'
 
 const [, , outDir, output, preset] = argv
 assert(outDir && output && ['low', 'high'].includes(preset))
@@ -56,57 +57,27 @@ try {
     for (let prograde = 20; prograde < 29; prograde++) {
       await chart.locator('input[name=time]').fill('20000')
       await chart.locator('input[name=prograde]').fill(String(prograde))
-      await apply.evaluate((button) => {
-        const w = globalThis
-        const dialog = button.closest('.tgu-orbit')
-        w.measuredEdit = null
-        button.addEventListener(
-          'click',
-          (event) => {
-            if (!event.isTrusted) throw Error('Untrusted edit')
-            const at = w.performance.now()
-            const observer = new w.MutationObserver(() => {
-              if (!dialog.querySelector('.execute:enabled')) return
-              const text = dialog.querySelector('.forecast').textContent
-              if (!/Forecast ready.*1 of 1/.test(text)) return
-              observer.disconnect()
-              const ms = w.performance.now() - at
-              w.requestAnimationFrame(() => {
-                w.measuredEdit = { ms, nextFrameMs: w.performance.now() - at, text }
-              })
-            })
-            observer.observe(dialog, {
-              subtree: true,
-              childList: true,
-              attributes: true,
-              attributeFilter: ['disabled'],
-            })
-          },
-          { capture: true, once: true },
-        )
-      })
-      if (phone) await apply.tap()
-      else await apply.click()
-      const sample = await (await page.waitForFunction(() => globalThis.measuredEdit)).jsonValue()
+      const ms = await clickUntil(page, apply, '.tgu-orbit .execute', phone)
       assert.equal(await chart.locator('input[name=prograde]').inputValue(), String(prograde))
       assert.equal(await chart.locator('input[name=time]').inputValue(), '20000')
-      assert(sample.ms > 0 && sample.nextFrameMs >= sample.ms)
-      assert.equal(await forecast.textContent(), sample.text)
-      samples.push({ prograde, ...sample })
+      assert(ms > 0)
+      const text = await forecast.textContent()
+      assert.match(text, /Forecast ready.*1 of 1/)
+      samples.push({ prograde, ms, text })
     }
     assert.deepEqual(errors, [])
     const median = (key) => samples.map((s) => s[key]).sort((a, b) => a - b)[4]
     const result = {
       ...setup,
+      clickTiming: 'capture-to-enabled',
       preset,
       viewport,
       browser: browser.version(),
       medianMs: median('ms'),
-      medianFrameMs: median('nextFrameMs'),
       samples,
     }
     await writeFile(output + '/edits.json', JSON.stringify(result, null, 2))
-    log(preset, result.medianMs, result.medianFrameMs)
+    log(preset, result.medianMs)
   } catch (error) {
     await page.screenshot({ path: output + '/error.png' })
     await writeFile(output + '/error.txt', String(error) + '\n' + errors.join('\n'))

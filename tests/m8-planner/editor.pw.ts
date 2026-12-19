@@ -15,7 +15,29 @@ async function open(page: Page, palette: string, target: 'Earth' | 'Moon') {
     await page.getByRole('button', { name: 'Moon', exact: true }).tap()
     await page.getByRole('button', { name: 'Open map' }).tap()
     await page.getByRole('button', { name: /^Orbit/ }).tap()
-  } else await page.keyboard.press('m')
+  } else {
+    // A value typed as soon as the input appears used to race its 60 s
+    // default. Inspect the first DOM publication, before any later frame.
+    const opened = await page.evaluateHandle(() => {
+      const initial = { time: '', flight: '' }
+      const observer = new MutationObserver(() => {
+        const field = document.querySelector<HTMLInputElement>('.tgu-orbit [name=time]')
+        if (!field) return
+        initial.time = field.value
+        initial.flight = document.querySelector('.tgu-orbit .live')?.textContent ?? ''
+        observer.disconnect()
+      })
+      observer.observe(document.body, { subtree: true, childList: true })
+      return initial
+    })
+    await page.keyboard.press('m')
+    await chart.locator('input[name=time]').waitFor()
+    expect(await opened.jsonValue()).toEqual({
+      time: '60',
+      flight: 'Earth · Paused · Manual thrust 0%',
+    })
+    await opened.dispose()
+  }
   await expect(chart.locator('.forecast')).toContainText('Forecast ready')
   await expect(chart.locator('.live')).toHaveText('Earth · Paused · Manual thrust 0%')
   for (const role of ['slider', 'spinbutton'] as const) {

@@ -6,6 +6,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { argv } from 'node:process'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
+import { clickUntil } from './controls.mjs'
 
 const [, , outDir, output, preset = 'high', count = '60'] = argv
 assert(outDir && output && ['high', 'low'].includes(preset))
@@ -133,6 +134,7 @@ try {
   const quantile = (q) => gaps[Math.ceil(gaps.length * q) - 1]
   const delays = finished.toSorted((a, b) => a - b)
   Object.assign(summary, {
+    clickTiming: 'capture-to-enabled',
     submissionMedianMs: quantile(0.5),
     submissionP95Ms: quantile(0.95),
     completionMedianMs: delays[Math.ceil(delays.length * 0.5) - 1],
@@ -143,31 +145,13 @@ try {
   log(summary)
   await page.screenshot({ path: output + '/orbit.png' })
 
-  // Start the clock at the trusted click, excluding automation and scrolling.
-  async function clickUntil(control, selector) {
-    await control.evaluate((node) => {
-      globalThis.performance.clearMarks('start-action')
-      node.addEventListener(
-        'click',
-        (event) => {
-          if (event.isTrusted) globalThis.performance.mark('start-action')
-        },
-        { once: true },
-      )
-    })
-    await control.click()
-    const done = await page.waitForFunction((selector) => {
-      if (!globalThis.document.querySelector(selector)) return
-      const clock = globalThis.performance
-      return clock.now() - clock.getEntriesByName('start-action').at(-1).startTime
-    }, selector)
-    return done.jsonValue()
-  }
   await page.keyboard.press('y')
   const pilot = page.locator('.tgu-autopilot')
   summary.moonMs = await clickUntil(
+    page,
     pilot.locator('.places [value=moon]'),
-    '.tgu-autopilot .engage:enabled',
+    '.tgu-autopilot .engage',
+    phone,
   )
   assert.equal(await pilot.locator('h3').textContent(), 'Fly to Moon')
   const ready = pilot.locator('.quote[data-state=ready]')
@@ -175,20 +159,30 @@ try {
   await pilot.locator('.places [value=jupiter]').click()
   await pilot.locator('.quote[data-state=refused]').waitFor()
   summary.returnToMoonMs = await clickUntil(
+    page,
     pilot.locator('.places [value=moon]'),
-    '.tgu-autopilot .engage:enabled',
+    '.tgu-autopilot .engage',
+    phone,
   )
   assert.equal(await ready.textContent(), first)
   await page.keyboard.press('Escape')
   await pilot.waitFor({ state: 'hidden' })
   await page.keyboard.press('m')
   const chart = page.locator('.tgu-orbit')
+  // Older builds can expose the input before populating its default.
+  // Give both builds the same starting point and verify the typed values.
+  await chart.locator('.forecast').filter({ hasText: 'Forecast ready' }).waitFor()
   await chart.locator('input[name=time]').fill('20000')
   await chart.locator('input[name=prograde]').fill('20')
   assert.equal(await chart.locator('input[name=time]').inputValue(), '20000')
   assert.equal(await chart.locator('input[name=prograde]').inputValue(), '20')
   try {
-    summary.burnPlanMs = await clickUntil(chart.locator('.apply'), '.tgu-orbit .execute:enabled')
+    summary.burnPlanMs = await clickUntil(
+      page,
+      chart.locator('.apply'),
+      '.tgu-orbit .execute',
+      phone,
+    )
   } catch (error) {
     await writeFile(output + '/planner.txt', (await chart.textContent()) || '')
     await page.screenshot({ path: output + '/planner.png' })

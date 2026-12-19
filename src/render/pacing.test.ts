@@ -1,7 +1,9 @@
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import type { Renderer } from '../core/contracts'
 import { presentationQueue } from './pacing'
 import { sources, type TimingSource } from './timing/source'
+
+afterEach(() => vi.restoreAllMocks())
 
 function observe(backend: TimingSource['backend'], draws = 0) {
   const renderer = { backend: backend.gl ? 'webgl2' : 'webgpu' } as Renderer
@@ -89,19 +91,23 @@ it('does not fence declined draws and submits each real fence to the driver', ()
 })
 
 it.each([
-  [60, 5, 12],
-  [60, 8, 10],
-  [60, 4, 20],
-  [120, 3, 6],
+  [60, 5, 12, 0],
+  [60, 8, 10, 0],
+  [60, 4, 20, 0],
+  [120, 3, 6, 0],
+  [90, 6, 28, 14],
+  [144, 4, 4, 20],
+  [240, 2, 6, 18],
 ])(
-  'restores overlap at %i Hz after one hitch with %i ms CPU and %i ms GPU work',
-  (hz, cpu, gpu) => {
+  'restores overlap at %i Hz after one hitch with %i ms CPU, %i ms GPU and %i ms reporting lag',
+  (hz, cpu, gpu, lag) => {
     let now = 0,
       end = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
     const gl = context()
     gl.fenceSync.mockImplementation(() => {
       end = Math.max(end, now + cpu) + gpu
-      return { end }
+      return { end: end + lag }
     })
     gl.clientWaitSync.mockImplementation((fence?: { end: number }) =>
       fence!.end <= now ? 37146 : gl.TIMEOUT_EXPIRED,
@@ -116,7 +122,11 @@ it.each([
       counts[second] = counts[second]! + 1
       q.submitted()
     }
-    expect(counts[0]).toBeGreaterThanOrEqual(Math.min(hz, 1000 / gpu) - 1)
+    // A slot can only be reused at the first display callback after
+    // completion. At 144 Hz even a 28 ms round trip needs five callbacks.
+    const callbacks = Math.ceil(((cpu + gpu + lag) * hz) / 1000)
+    const capacity = Math.min(hz, 1000 / gpu, (3 * hz) / callbacks)
+    expect(counts[0]).toBeGreaterThanOrEqual(capacity - 1)
     expect(counts[1]).toBeLessThan(counts[0]!)
     expect(counts[2]).toBeGreaterThanOrEqual(counts[0]! - 1)
     expect(q.stats().limit).toBe(3)
@@ -124,13 +134,26 @@ it.each([
   },
 )
 
-it('prefers fresh frames during a long stall and restores overlap once caught up', () => {
+it('prefers fresh frames during repeated long waits and restores overlap once caught up', () => {
+  let now = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
   const gl = context()
   const q = observe({ gl: gl as unknown as WebGL2RenderingContext })
   q.submitted()
   q.submitted()
   q.submitted()
-  for (let i = 0; i < 4; i++) expect(q.ready()).toBe(false)
+  function wait() {
+    for (let i = 0; i < 8; i++) {
+      now += 17
+      expect(q.ready()).toBe(false)
+    }
+  }
+  wait()
+  expect(q.stats().limit).toBe(3)
+  gl.clientWaitSync.mockReturnValueOnce(37146)
+  expect(q.ready()).toBe(true)
+  q.submitted()
+  wait()
   expect(q.stats().limit).toBe(1)
   gl.clientWaitSync.mockReturnValueOnce(37146)
   expect(q.ready()).toBe(false)

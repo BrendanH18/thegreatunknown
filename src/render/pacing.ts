@@ -8,6 +8,9 @@ import { sources } from './timing/source'
 // fresh frame during a sustained backlog, and recover overlap promptly.
 const depth = 3
 const stalled = 4
+// Four missed callbacks can be under 17 ms at 240 Hz. Only drain a
+// backed-up queue for repeated waits that also cost 100 ms each.
+const stalledMs = 100
 
 export function presentationQueue(renderer: Renderer) {
   const source = sources.get(renderer)
@@ -22,6 +25,8 @@ export function presentationQueue(renderer: Renderer) {
   let pending = 0
   let deferred = 0
   let consecutive = 0
+  let blockedAt = 0
+  let previousStall = false
   let limit = depth
   let enabled = true
 
@@ -50,12 +55,15 @@ export function presentationQueue(renderer: Renderer) {
           pending--
         }
       }
+      const slow = consecutive >= stalled && performance.now() - blockedAt >= stalledMs
+      if (previousStall && slow) limit = 1
       if (pending < limit) {
-        if (consecutive < stalled) limit = depth
+        if (!previousStall || !slow) limit = depth
+        previousStall = slow
         consecutive = 0
         return true
       }
-      if (++consecutive >= stalled) limit = 1
+      if (consecutive++ === 0) blockedAt = performance.now()
       deferred++
       return false
     },

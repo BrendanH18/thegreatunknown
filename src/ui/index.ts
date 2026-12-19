@@ -41,6 +41,7 @@ export function createHud(
   photo?: () => void,
   entry?: EntrySource,
   observatory?: () => void,
+  refreshChart?: (panel: ChartPanel) => void,
 ): Hud & { lessonEditor(): LessonEditor } {
   const hud = document.createElement('div')
   hud.className = 'tgu'
@@ -152,7 +153,19 @@ export function createHud(
           : import('./autopilot').then((m) => m.createAutopilot)
     void loader.then(
       (create) => {
-        if (chart === dialog) panelView = create(dialog, dispatch, close, guide?.refresh)
+        if (chart !== dialog) return
+        const refresh = () => {
+          if (chart === dialog) refreshChart?.(panel)
+        }
+        panelView = create(
+          dialog,
+          dispatch,
+          close,
+          panel === 'autopilot' ? refresh : guide?.refresh,
+        )
+        // An editor must have a reference epoch and current values before
+        // it can receive input. A busy driver may delay the next frame.
+        refresh()
       },
       () => {
         back.textContent = name + ' unavailable · Return to flight'
