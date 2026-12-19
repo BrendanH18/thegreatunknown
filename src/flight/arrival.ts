@@ -90,7 +90,7 @@ export function createCamera(tree: Ephemeris, initial: Borrowed<Ship>, openingBo
   const zero = new Vector3()
   const offset = translation()
   const basis = new Matrix4()
-  // A new Sandbox orbit can look back at its primary while the pilot
+  // A Sandbox orbit can look back at its primary while the pilot
   // faces along the orbit. Fix the reference in inertial space just like
   // the ordinary chase view. Never follow a moving target or steer.
   const opening =

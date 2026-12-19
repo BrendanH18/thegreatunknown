@@ -121,6 +121,20 @@ const overlooks = {
   { radii: number; latitude: number; longitude: number; heading: number }
 >
 
+// Saves contain a ship and a target, not a chase camera. Recover the
+// overlook around these worlds on load and after service. At 2–10 radii
+// the globe spans 11–60 degrees. Keep the usual horizon view during a
+// low pass and don't point away from the flight path for a distant dot.
+export function frameSandboxOrbit(system: StarSystem, mode: Mode, ship: Ship) {
+  if (mode !== 'sandbox' || system.star.id !== 'sun' || !Object.hasOwn(overlooks, ship.frameId))
+    return false
+  const body = system.bodies.find((candidate) => candidate.id === ship.frameId)
+  if (!body) return false
+  const { x, y, z } = ship.position
+  const radii = Math.hypot(x, y, z) / body.radius
+  return radii >= 2 && radii <= 10
+}
+
 export function sandboxStart(system: StarSystem, mode: Mode, id: SandboxOrbit) {
   if (mode !== 'sandbox' || system.star.id !== 'sun' || !Object.hasOwn(overlooks, id))
     throw new RangeError('Invalid Sandbox orbit')

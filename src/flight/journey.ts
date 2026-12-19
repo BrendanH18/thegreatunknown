@@ -21,7 +21,7 @@ import { createVerifiedArchive, quoteJump } from '../game'
 import { createVoyage } from '../universe'
 import { earthDecoder } from './earthStream'
 import { arrivalTime } from './arrival'
-import { insertion, restoredShip, sandboxStart } from './journeyOrbit'
+import { frameSandboxOrbit, insertion, restoredShip, sandboxStart } from './journeyOrbit'
 import { verifiedService, type ServiceTransfer } from './journeyService'
 import { createSceneBudget, retired, type SceneLease } from './sceneBudget'
 import { flightDisplay, openView, taskWorker } from './view'
@@ -203,7 +203,8 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
         ...opened,
         initial: !previous,
         generation: id,
-        ...(launch && { framePrimary: true }),
+        framePrimary:
+          next.kind !== 'jump' && frameSandboxOrbit(system, voyage.authority.mode, ship),
         system,
         ship,
         time,

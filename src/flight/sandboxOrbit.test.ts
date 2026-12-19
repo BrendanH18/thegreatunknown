@@ -5,7 +5,7 @@ import type { SandboxOrbit } from '../core/contracts'
 import { createEphemeris } from '../physics'
 import { solarSystem } from '../universe'
 import { createCamera } from './arrival'
-import { checkOrbit, sandboxStart } from './journeyOrbit'
+import { checkOrbit, frameSandboxOrbit, sandboxStart } from './journeyOrbit'
 import { translation } from './telemetry'
 
 const system = solarSystem()
@@ -44,6 +44,12 @@ it.each(starts)('keeps %s in frame across rotation without steering the pilot', 
   tree.sample(time)
   const body = tree.sources.find((s) => s.body.id === id)!.body
   const before = structuredClone(ship)
+  expect(frameSandboxOrbit(system, 'sandbox', before)).toBe(true)
+  expect(frameSandboxOrbit(system, 'sol', before)).toBe(false)
+  for (const radii of [1.1, 50]) {
+    const position = new Vector3().copy(ship.position).setLength(body.radius * radii)
+    expect(frameSandboxOrbit(system, 'sandbox', { ...ship, position })).toBe(false)
+  }
   const camera = createCamera(tree, ship, body)
   for (const aspect of [1.6, 390 / 844]) {
     const pose = camera(ship, 'chase', aspect, 51, 0, 0)

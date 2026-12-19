@@ -10,6 +10,31 @@ async function saturn(page: Page, target: string) {
   await expect(button(page, 'Select target')).toHaveAccessibleDescription(target)
   await expect(page.locator('.mass')).toHaveText('18000 kg')
   await expect(page.locator('.factor')).toHaveText('1×')
+  // A restored target can be correct while the normal chase camera
+  // points at empty space. Look for the illuminated globe above the
+  // ship, clear of the instruments and the optional sound prompt.
+  const { width, height } = page.viewportSize()!
+  const clip = {
+    x: Math.floor(width * (width > height ? 0.6 : 0.35)),
+    y: Math.floor(height * 0.36),
+    width: Math.floor(width * 0.22),
+    height: Math.floor(height * 0.08),
+  }
+  const image = await page.screenshot({ clip })
+  const lit = await page.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const ctx = new OffscreenCanvas(32, 16).getContext('2d')!
+    ctx.drawImage(bitmap, 0, 0, 32, 16)
+    bitmap.close()
+    const { data } = ctx.getImageData(0, 0, 32, 16)
+    let pixels = 0
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i]! > 90 && data[i + 1]! > 75) pixels++
+    }
+    return pixels / (32 * 16)
+  }, image.toString('base64'))
+  expect(lit, 'Saturn out of view').toBeGreaterThan(0.35)
 }
 
 test('a new Saturn Sandbox keeps its orbit and chosen target across a fresh session', async ({
@@ -87,6 +112,16 @@ test('a new Saturn Sandbox keeps its orbit and chosen target across a fresh sess
     await tap('Load Sandbox')
     await expect(restored.getByRole('alertdialog')).toContainText('Seed 42 · Rev 1')
     await tap('Load flight')
+    await saturn(restored, 'Titan')
+    await restored.keyboard.down('Space')
+    await expect(restored.locator('.mass')).not.toHaveText('18000 kg')
+    await restored.keyboard.up('Space')
+    await expect(restored.locator('.thrust')).toHaveText('0%')
+    await tap('Flights')
+    await tap('New & saved flights')
+    await tap('Service')
+    await tap('Refuel')
+    await tap('Confirm service')
     await saturn(restored, 'Titan')
     await tap('Select target')
     await tap('Saturn')
