@@ -1,7 +1,7 @@
-import { type Mesh, Vector3 } from 'three/webgpu'
+import { Matrix3, type Mesh, Vector3 } from 'three/webgpu'
 import { expect, test } from 'vitest'
 import { createLod } from './lod'
-import { createMeshes, reservation, slotBytes } from './mesh'
+import { createMeshes, reservation, slotBytes, type TerrainFrame } from './mesh'
 import { floorHeight } from './relief'
 import { patterns } from './stitch'
 import { cells, maxLevel, tileLength, writeTile } from './tile'
@@ -25,6 +25,8 @@ test('each border combination triangulates the square without folds or zero area
         [b, c],
         [c, a],
       ] as const) {
+        const length2 = ((u % n) - (v % n)) ** 2 + (Math.floor(u / n) - Math.floor(v / n)) ** 2
+        if (length2 > 4) throw Error('Edge exceeds the terrain horizon bound')
         if (!edges.delete(v * n * n + u)) edges.add(u * n * n + v)
       }
     }
@@ -43,7 +45,7 @@ function draw(pool: Pool) {
   pool.submitted()
 }
 
-function fixture() {
+function fixture(frame?: TerrainFrame) {
   const lod = createLod(
     {
       submit: async ({ key, seed, params }) => {
@@ -58,7 +60,7 @@ function fixture() {
     radius,
     341,
   )
-  const pool = createMeshes(radius)
+  const pool = createMeshes(radius, frame)
   async function select(
     distance: number,
     axis = new Vector3(1, 0, 0),
@@ -181,15 +183,38 @@ test('a one-ULP split coordinate or unit-normal seam cannot close', async () => 
   }
 })
 
+test('a different priority order keeps the same live cover without another dissolve', async () => {
+  const { pool, lod, select, stage } = fixture({ rotation: new Matrix3(), show: true })
+  const eye = await select(1e11)
+  stage(eye)
+  draw(pool)
+  const reordered = [...lod.leaves].reverse()
+  pool.update(reordered, eye, sun, 0)
+  draw(pool)
+  expect(pool.stats()).toMatchObject({ current: true, swaps: 1, transition: 0, upload: 0 })
+  closed(pool)
+  stage(await select(radius * 1.5, new Vector3(1, 0, 0), 4))
+  draw(pool)
+  expect(pool.stats()).toMatchObject({ current: false, transition: 1 })
+  pool.dispose()
+  lod.dispose()
+})
+
 test('all cube joins, reversed polar edges, mixed corners, cancellation and release', async () => {
   const { pool, lod, select, stage } = fixture()
   expect(reservation).toBeLessThan(32 * 1048576)
   const far = await select(1e11)
   stage(far)
+  const roots = pool.root.children as Mesh[]
+  expect(roots).toHaveLength(6)
+  expect(roots.every((m) => m.geometry.drawRange.count === 3)).toBe(true)
+  expect(roots.every((m) => m.geometry.index!.count === 6 * cells ** 2)).toBe(true)
   pool.submitted() // no draw acknowledgement
   expect(pool.stats().active).toBe(0)
+  expect(roots.every((m) => m.geometry.drawRange.count === 3)).toBe(true)
   stage(far)
   draw(pool)
+  expect(roots.every((m) => m.geometry.drawRange.count === patterns[0]!.length)).toBe(true)
   closed(pool)
   for (const sign of [-1, 1])
     for (let i = 0; i < 3; i++) {

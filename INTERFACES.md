@@ -47,6 +47,13 @@ dependencies. Use typed fixtures while implementations are in progress.
    Drop excess whole ticks, keep the fractional part, report dropped time.
    On hiding, reset elapsed time and backlog. On return start a new baseline.
    Alpha = remaining wall time × 60 in [0,1). Warp affects simulation only.
+   Ordinary play opts into `LoopCallbacks.betweenFrames`. If a native
+   animation callback is 50 ms late, this services physics, input, audio
+   and instruments on the same clock until the display returns or the
+   last frame is one second old. At that limit suspend service. On return
+   apply the ordinary eight-step cap and report dropped ticks. A late
+   frame cannot count a timer interval twice. Only an animation callback
+   can draw. Manual ticks, standby and the device test do not use this timer.
 2. The root retains previous/current simulation states. Limit the requested
    duration to the next burn, and to 1× for active propulsion. Pilot.plan
    freezes propulsion inputs and never mutates the ship. W4 may sample
@@ -434,7 +441,19 @@ cancellable. The ticket is valid once, for the same source, root and
 publication. Reject stale claims before leaving orbit. The verified map,
 coast and star payloads travel with that claim. The receiving display owns
 its dedicated workers and retires them with the flight. The orbital renderer
-supports an optional `pumpHiddenEarth()` for staged uploads.
+supports an optional `pumpHiddenEarth()` for staged uploads. Returning
+false leaves the current allowance untouched. True or a promise consumes
+one capped opportunity. The promise signals validation settlement, while
+the owner's status determines success. A consumed slice yields a browser
+task before continuing. Poll at 16 ms when validation stalls or the queue
+has nothing to do. Cancellation and the startup deadline stay in force.
+
+The mapped Earth reserves three textures for orbital optics when its maps
+arrive. Both shells keep their materials when the verified detail packet
+arrives. The optional fetch still waits two animation frames after flight
+activation. Until then, and throughout fallback, the mix stays at zero.
+`reservedMaps` counts the three unfilled textures separately from live
+`maps`. Admission counts their storage and checks upload versions on fill.
 
 The flight keeps SI state and 60 Hz ticks. Fast assist batches bounded ticks
 and stops at each pilot decision. Each published picture supplies the camera,
@@ -864,3 +883,80 @@ each new primary and on falling back within reach. Past that height the check en
 says from which burn on. Its arrival is the end of the last burn. A pilot
 burn cut short by a change of primary stops the plan with the Δv left, and
 later burns stay on the map.
+
+## Flight performance
+
+Ordinary play may defer drawing when the driver is busy. The debug
+`presentation` row reports current pending draws, the queue limit,
+deferred callbacks and whether completion tracking is active. Normal
+capacity is three. When two hidden camera preparations precede activation,
+let the first visible frame finish before adding more. Two successive
+waits for space, each lasting at least 100 ms and four missed callbacks,
+reduce the limit to one. Keep that limit after a slow opening until
+a shorter wait restores capacity. On WebGPU the browser can withhold
+callbacks during a stall. Also drain the queue when its newest pending
+submission has waited 100 ms. Refused draws
+consume no slots. Each draw receives the elapsed time since the last
+submission opportunity. The HUD, sound and fixed-step clock continue
+independently. Laboratory and standby views keep their previous schedules.
+
+When an opening draw stages data without submitting, repeat that hidden
+camera and coasting state once before changing views. A staged table
+does not qualify for the `sky-submitted` mark. Keep the upload cap and
+require submission of the available catalogue before `flight-ready`.
+Only the hidden, inert, pre-adoption cockpit warmup can restrict shading
+to 8 × 8 pixels. Restore the full target even on errors. Present a full
+chase view before activation. A visible cockpit always draws normally.
+
+An ignition, cutoff or camera switch invalidates the HUD sample interval.
+An analog change between nonzero levels keeps the existing interval.
+Discovery and sample lists are replaced on edits, including renames.
+The HUD can reuse an index until list identity or length changes.
+
+The Observatory may reuse one optical sample per flight, at most 16,384
+stars for the same fixed Sandbox generator, seed and eye. Every visit
+requires a fresh verified catalogue and route proof. Only publish after
+admission. No context, worker, voyage or navigation rights are cached.
+
+On promotion the compact globe stays hidden and accounted for until
+the full globe submits, letting Three reuse the programs. The next update
+or disposal releases the old globe if submission was interrupted.
+
+A detailed world can implement `WorldVisual.clip(sides)`. After
+`update`, the viewport supplies four borrowed inward unit normals in
+body axes. The planes pass through the current camera. An omitted call
+must leave the full visual available. Flight terrain's `reliefBound`
+is an upper bound over the entire body and the lifetime of the tree.
+Without such a bound the full encounter solver remains available.
+
+The paused autopilot can use one additional idle slice per frame, up
+to the browser's remaining budget less 1 ms and at most 8 ms. The
+ordinary frame still advances the search. Only the last three complete
+transfer estimates in one dialog can be reused, with the corresponding
+program, unchanged ship, time, engine and burn plan. Retargeting and
+closing the dialog clear this history.
+
+An accepted human burn edit in the paused chart gets a first forecast
+slice with a 3 ms budget. The HUD resamples the paused view immediately.
+The usual 0.7 ms slices finish longer forecasts on later frames. Each
+slice checks time every 16 probes and stops after at most 2,048 probes.
+Only an explicit Execute action can arm the burn.
+
+When a chart's lazy import finishes, populate its fields from the current
+paused presentation before accepting the first input. Resample on an
+autopilot radio change to display an already computed route immediately.
+The dialog and panel must still be current. Never hold a borrowed Session
+across the import or the interval between gestures.
+
+Within the existing four pending live cell reads, the stars worker
+can receive two sparse cells per `sky/1/` job. Check the seed, job
+identity, addresses, counts, order and checksum before publishing.
+The ordinary cell and catalogue paths retain their individual keys.
+
+An ordinary orbit step can take a single full numerical trial of at
+most two seconds when the entire step is clear of all encounter guards.
+Keep the original force stages. The relief bounds, orbital parameters
+and frame parent links are fixed for the flight. Uncertain trials and
+cutoffs inside a step use the full sweep from the original state.
+Presentation can copy the live tree's complete private solve at the
+identical time. It still owns its own published and staged vectors.

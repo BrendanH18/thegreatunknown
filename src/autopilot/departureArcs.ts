@@ -122,7 +122,7 @@ export function passage(
     cross(forward, spin),
     offset,
   )
-  const { sincePeriapsis } = conic({ position, velocity: { ...velocity } }, mu)
+  const { sincePeriapsis } = conic({ position, velocity }, mu)
   return { position, lead: -sincePeriapsis }
 }
 

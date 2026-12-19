@@ -9,6 +9,7 @@ import { tileLength } from '../planet/ground/tile'
 import { createTerrainView, terrainBudget } from '../planet/ground/view'
 import { sample } from './precision/route'
 import { createReservations, type GraphicsTicket } from './reservations'
+import { createSky } from './sky'
 import type { SurfacePass } from './surfacePass'
 import { createViewport } from './viewport'
 
@@ -200,6 +201,51 @@ test('the incumbent and writes constrain admission and retries preserve the admi
   expect(globes[0]!.dispose).not.toHaveBeenCalled()
   renderer.dispose()
   expect(globes[0]!.dispose).toHaveBeenCalledOnce()
+})
+
+test('a late star publication fits a busy Low visit across two frames without a refusal loop', () => {
+  const { scene, draw, renderer, prior, initTexture } = setup()
+  draw()
+  const sky = createSky(scene, createRandom(3))
+  const eye = new Vector3()
+  const camera = new PerspectiveCamera()
+  sky.update(eye, camera, 360, 0)
+  draw()
+  sky.setStars([
+    {
+      id: 'star',
+      name: '',
+      position: new Vector3(0, 0, -1e17),
+      temperature: 5500,
+      mass: 1,
+      absoluteMagnitude: 0,
+      spectralClass: '',
+    },
+  ])
+  sky.update(eye, camera, 360, 0)
+  const total = sky.stats().skyUploadBytes
+  // Simulate the measured first Low cockpit transfer coinciding with
+  // a late catalogue. Reserve the usual 64 KiB for the rest of the pass.
+  prior.frameUploadBytes = 445260
+  const limit = limits.low.upload - 65536
+  expect(prior.frameUploadBytes + total).toBeGreaterThan(limit)
+  initTexture.mockClear()
+  const first = draw()
+  expect(first).toMatchObject({ surfaceReason: 'prewarm', surfaceSubmitted: false })
+  expect(first.stagedDataBytes).toBeGreaterThan(0)
+  expect(first.frameUploadBytes).toBe(prior.frameUploadBytes + first.stagedDataBytes)
+  expect(first.frameUploadBytes).toBeLessThanOrEqual(limit)
+  expect(
+    initTexture.mock.calls.reduce((bytes, [map]) => bytes + map.image.data.byteLength, 0),
+  ).toBe(first.stagedDataBytes)
+  sky.update(eye, camera, 360, 0)
+  const second = draw()
+  expect(second).toMatchObject({ surfaceReason: 'visit', surfaceSubmitted: true })
+  expect(second.frameUploadBytes).toBe(prior.frameUploadBytes + total - first.stagedDataBytes)
+  expect(second.frameUploadBytes).toBeLessThanOrEqual(limit)
+  expect(draw().frameUploadBytes).toBe(prior.frameUploadBytes)
+  sky.dispose()
+  renderer.dispose()
 })
 
 test('flight admission waits for promotion and hands one queue between primary bodies', async () => {

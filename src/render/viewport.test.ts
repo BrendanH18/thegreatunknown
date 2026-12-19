@@ -2,9 +2,10 @@ import { expect, test, vi } from 'vitest'
 import { Group, Mesh, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
 import type { Body, Vec3 } from '../core/contracts'
 import { altitudes, radius, sample } from './precision/route'
+import type { EarthStream } from './uploads/earth'
 import { createViewport } from './viewport'
 
-function setup() {
+function setup(stream?: EarthStream) {
   const camera = new PerspectiveCamera()
   const scene = new Scene()
   const factory = vi.fn((body: Body) => {
@@ -19,13 +20,52 @@ function setup() {
     })
     return { root, eye, light, update, stats: () => ({}), dispose: vi.fn() }
   })
-  const view = createViewport(scene, camera, factory)
+  const view = createViewport(scene, camera, factory, undefined, undefined, undefined, stream)
   function draw(h: number, height = 540) {
     const { session, pose } = sample(h)
     view.update(session, pose, height)
   }
   return { scene, camera, factory, view, draw }
 }
+
+test.each(['submit', 'interrupt', 'dispose'])(
+  'keeps the compact Earth until full submission and releases both leases on %s',
+  (end) => {
+    const release = [vi.fn(), vi.fn()]
+    const stream = {
+      acquire: vi.fn((compact: boolean) => ({ release: release[compact ? 0 : 1] })),
+      managed: new WeakSet(),
+      resident: 10,
+      reserved: 0,
+      count: 0,
+      pump: () => 0,
+      stats: () => ({}),
+      dispose() {},
+    }
+    const { scene, view, draw, factory } = setup(stream as unknown as EarthStream)
+    draw(400000)
+    view.submitted()
+    expect(view.stats().earthDetail).toBe('compact')
+    draw(400000)
+    expect(view.stats()).toMatchObject({ earthDetail: 'full', overlapBytes: 10 })
+    const compact = factory.mock.results[0]!.value
+    expect(compact.root.visible).toBe(false)
+    expect(compact.root.parent).toBe(scene)
+    expect(release[0]).not.toHaveBeenCalled()
+    if (end === 'submit') view.submitted()
+    else if (end === 'interrupt') draw(400000)
+    else view.dispose()
+    expect(compact.root.parent).toBeNull()
+    expect(compact.dispose).toHaveBeenCalledOnce()
+    expect(release[0]).toHaveBeenCalledOnce()
+    if (end !== 'dispose') {
+      expect(release[1]).not.toHaveBeenCalled()
+      view.dispose()
+    }
+    expect(release[0]).toHaveBeenCalledOnce()
+    expect(release[1]).toHaveBeenCalledOnce()
+  },
+)
 
 test('delivers unscaled inverse-spun camera and lighting at presentation time', () => {
   const { camera, factory, view } = setup()

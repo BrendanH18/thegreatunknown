@@ -9,6 +9,7 @@ function positive(value: number): boolean {
 // Keep the small signed distance from periapsis. Adding half a turn before
 // taking the remainder would erase an entire near-parabolic passage.
 function centered(value: number, period: number): number {
+  if (Math.abs(value) <= period / 2) return value
   const r = value % period
   if (r > period / 2) return r - period
   if (r < -period / 2) return r + period
@@ -24,7 +25,10 @@ function excess(x: number, open: boolean): number {
   let sum = term
   for (let i = 5; i <= 19; i += 2) {
     term *= square / (i * (i - 1))
-    sum += term
+    const next = sum + term
+    // Each remaining term is smaller by at least a factor of 42.
+    if (next === sum) break
+    sum = next
   }
   return sum
 }
@@ -42,6 +46,7 @@ function anomaly(mean: number, e: number, gap: number): number {
 
   for (let i = 0; i < 32; i++) {
     const residual = gap * x + e * excess(x, open) - m
+    if (residual === 0) return mean < 0 ? -x : x
     const half = open ? Math.sinh(x / 2) : Math.sin(x / 2)
     const step = residual / (gap + e * (2 * half * half))
     // A tangent taken below the root can overshoot the elliptic domain.
@@ -49,6 +54,64 @@ function anomaly(mean: number, e: number, gap: number): number {
     if (Math.abs(step) <= 4 * Number.EPSILON * x) return mean < 0 ? -x : x
   }
   throw new RangeError('Kepler solve exceeded double precision domain')
+}
+
+// An ephemeris owns its elements and uses the same GM at every epoch.
+// Attach fixed coefficients only to a private, immutable copy. Callers
+// passing ordinary elements can still change any input between solves.
+const coefficients = Symbol()
+
+function valid(orbit: Elements, mu: number) {
+  return (
+    positive(mu) &&
+    positive(orbit.periapsis) &&
+    orbit.eccentricity >= 0 &&
+    Number.isFinite(orbit.eccentricity) &&
+    Number.isFinite(orbit.inclination) &&
+    Number.isFinite(orbit.ascendingNode) &&
+    Number.isFinite(orbit.argumentOfPeriapsis) &&
+    Number.isFinite(orbit.meanAnomaly)
+  )
+}
+
+function constants(orbit: Elements, mu: number) {
+  const { periapsis: q, eccentricity: e, inclination, ascendingNode, argumentOfPeriapsis } = orbit
+  const gap = Math.abs(e - 1)
+  const a = q / gap
+  const n = Math.sqrt(mu / a) / a
+  return {
+    orbit,
+    mu,
+    n,
+    period: turn / n,
+    rootGap: Math.sqrt(gap),
+    halfAngle: Math.sqrt(2 / gap),
+    transverse: Math.sqrt(1 + e),
+    speed: Math.sqrt(mu / q),
+    mean: centered(orbit.meanAnomaly, turn),
+    ci: Math.cos(inclination),
+    si: Math.sin(inclination),
+    cn: Math.cos(ascendingNode),
+    sn: Math.sin(ascendingNode),
+    ca: Math.cos(argumentOfPeriapsis),
+    sa: Math.sin(argumentOfPeriapsis),
+  }
+}
+
+interface FixedElements extends Elements {
+  readonly [coefficients]?: ReturnType<typeof constants>
+}
+
+export function fixedOrbit(orbit: Elements, mu: number): Elements {
+  const path = { ...orbit }
+  if (valid(path, mu)) Object.defineProperty(path, coefficients, { value: constants(path, mu) })
+  return Object.freeze(path)
+}
+
+function cached(orbit: FixedElements, mu: number) {
+  const fixed = orbit[coefficients]
+  // A derivative object could inherit the symbol but override a field.
+  return fixed?.orbit === orbit && fixed.mu === mu ? fixed : undefined
 }
 
 /**
@@ -60,21 +123,11 @@ function anomaly(mean: number, e: number, gap: number): number {
 export function propagate(orbit: Elements, mu: number, time: number, out: State): void {
   const { periapsis: q, eccentricity: e, inclination, ascendingNode, argumentOfPeriapsis } = orbit
   const dt = time - orbit.epoch
-  if (
-    !positive(q) ||
-    !positive(mu) ||
-    !Number.isFinite(e) ||
-    e < 0 ||
-    !Number.isFinite(inclination) ||
-    !Number.isFinite(ascendingNode) ||
-    !Number.isFinite(argumentOfPeriapsis) ||
-    !Number.isFinite(orbit.meanAnomaly) ||
-    !Number.isFinite(dt) ||
-    out.position === out.velocity
-  )
+  const fixed = cached(orbit, mu)
+  if ((!fixed && !valid(orbit, mu)) || !Number.isFinite(dt) || out.position === out.velocity)
     throw new RangeError('Invalid orbital elements, GM, time or output')
 
-  const speed = Math.sqrt(mu / q)
+  const speed = fixed ? fixed.speed : Math.sqrt(mu / q)
   // w = sqrt(2/|1-e|) sin(E/2) or its sinh counterpart. Both tend to
   // Barker's D at fixed time from periapsis. This avoids cos(E)-e and
   // 1-e cos(E) cancellation in the Cartesian conversion too.
@@ -96,11 +149,15 @@ export function propagate(orbit: Elements, mu: number, time: number, out: State)
   } else {
     const gap = Math.abs(e - 1)
     const a = q / gap
-    const n = Math.sqrt(mu / a) / a
+    const n = fixed ? fixed.n : Math.sqrt(mu / a) / a
     if (!positive(n)) throw new RangeError('Mean motion out of range')
     const mean =
       e < 1
-        ? centered(centered(orbit.meanAnomaly, turn) + centered(dt, turn / n) * n, turn)
+        ? centered(
+            (fixed ? fixed.mean : centered(orbit.meanAnomaly, turn)) +
+              centered(dt, fixed ? fixed.period : turn / n) * n,
+            turn,
+          )
         : orbit.meanAnomaly + dt * n
     if (!Number.isFinite(mean)) throw new RangeError('Mean anomaly out of range')
     const m = Math.abs(mean)
@@ -118,13 +175,15 @@ export function propagate(orbit: Elements, mu: number, time: number, out: State)
       const distance = m === Math.PI ? 0 : Math.PI - m + 1.2246467991473532e-16
       let d = distance / (1 + e)
       for (let i = 0; i < 12; i++) {
-        const step = (d + e * Math.sin(d) - distance) / (1 + e * Math.cos(d))
+        const residual = d + e * Math.sin(d) - distance
+        if (residual === 0) break
+        const step = residual / (1 + e * Math.cos(d))
         d -= step
         if (Math.abs(step) <= 4 * Number.EPSILON * d) break
         if (i === 11) throw new RangeError('Apoapsis solve exceeded double precision domain')
       }
       u = (1 + Math.cos(d)) / gap
-      s = (Math.sign(mean) * Math.sin(d)) / Math.sqrt(gap)
+      s = (Math.sign(mean) * Math.sin(d)) / (fixed ? fixed.rootGap : Math.sqrt(gap))
     } else {
       const angle = anomaly(mean, e, gap)
       if (e > 1 && m >= e) {
@@ -138,7 +197,9 @@ export function propagate(orbit: Elements, mu: number, time: number, out: State)
         s = sinh / Math.sqrt(gap)
       } else {
         const half = angle / 2
-        const w = Math.sqrt(2 / gap) * (e < 1 ? Math.sin(half) : Math.sinh(half))
+        const w =
+          (fixed ? fixed.halfAngle : Math.sqrt(2 / gap)) *
+          (e < 1 ? Math.sin(half) : Math.sinh(half))
         u = w * w
         s = Math.SQRT2 * w * (e > 1 ? Math.cosh(half) : Math.cos(half))
       }
@@ -147,17 +208,18 @@ export function propagate(orbit: Elements, mu: number, time: number, out: State)
   const radialFactor = 1 + e * u
   const scale = speed / radialFactor
   const x = q * (1 - u)
-  const y = q * (Math.sqrt(1 + e) * s)
+  const transverse = fixed ? fixed.transverse : Math.sqrt(1 + e)
+  const y = q * (transverse * s)
   const vx = -scale * s
-  const vy = scale * Math.sqrt(1 + e) * (1 + (e - 1) * u)
+  const vy = scale * transverse * (1 + (e - 1) * u)
 
   // First two columns of Rz(node) Rx(i) Rz(argument).
-  const ci = Math.cos(inclination)
-  const si = Math.sin(inclination)
-  const cn = Math.cos(ascendingNode)
-  const sn = Math.sin(ascendingNode)
-  const ca = Math.cos(argumentOfPeriapsis)
-  const sa = Math.sin(argumentOfPeriapsis)
+  const ci = fixed ? fixed.ci : Math.cos(inclination)
+  const si = fixed ? fixed.si : Math.sin(inclination)
+  const cn = fixed ? fixed.cn : Math.cos(ascendingNode)
+  const sn = fixed ? fixed.sn : Math.sin(ascendingNode)
+  const ca = fixed ? fixed.ca : Math.cos(argumentOfPeriapsis)
+  const sa = fixed ? fixed.sa : Math.sin(argumentOfPeriapsis)
   const px = cn * ca - sn * ci * sa
   const py = sn * ca + cn * ci * sa
   const pz = si * sa

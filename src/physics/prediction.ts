@@ -2,6 +2,7 @@ import type {
   Burn,
   Dynamics,
   Frame,
+  GravitySource,
   OrbitStepper,
   PathPoint,
   StarSystem,
@@ -15,6 +16,7 @@ import type { TrialTree } from './compact'
 import { createCompactEphemeris, createEphemeris, switchFrame } from './ephemeris'
 import { createForecastArc } from './forecastArc'
 import { coast, dot, empty, length } from './integration'
+import { localCoasts, localPair } from './localCoast'
 import { createCompactStepper, createOrbitStepper, createPropagation } from './stepper'
 
 const day = 86400
@@ -22,7 +24,13 @@ const maxPoints = 2048
 const idle = { active: false, accelerationAt() {} }
 
 function point(state: State, frameId: string, time: number): PathPoint {
-  return { time, frameId, position: { ...state.position }, velocity: { ...state.velocity } }
+  const { position: p, velocity: v } = state
+  return {
+    time,
+    frameId,
+    position: { x: p.x, y: p.y, z: p.z },
+    velocity: { x: v.x, y: v.y, z: v.z },
+  }
 }
 
 function cross(a: Vec3, b: Vec3): Vec3 {
@@ -68,11 +76,13 @@ interface PredictionRequest {
 // every terminal transition, even when the UI still holds a stale handle.
 class ForecastRequest implements PredictionRequest {
   private work: Generator<string, Trajectory> | null
+  private remaining = 0
   phase = 'pending'
   probes = 0
   stepping = false
 
-  constructor(work: Generator<string, Trajectory>) {
+  constructor(create: (budget: ForecastRequest) => Generator<string, Trajectory>) {
+    const work = create(this)
     this.work = work
     // Validate and copy before returning. Each yield precedes one epoch.
     const first = work.next()
@@ -80,10 +90,20 @@ class ForecastRequest implements PredictionRequest {
     this.phase = first.value
   }
 
+  // A run of simple coasts can consume the rest of this slice directly.
+  // Count every trial and suspend before the first one outside the budget.
+  reserve() {
+    if (!this.remaining) return false
+    this.remaining--
+    this.probes++
+    return true
+  }
+
   cancel() {
     if (this.work) {
       this.work = null
       this.phase = 'cancelled'
+      this.remaining = 0
     }
   }
 
@@ -95,10 +115,10 @@ class ForecastRequest implements PredictionRequest {
     if (this.stepping) throw new Error('Reentrant prediction')
     this.stepping = true
     try {
-      for (let i = 0; i < maxProbes; i++) {
+      this.remaining = maxProbes
+      while (this.reserve()) {
         const next = this.work.next()
         if (!this.work) throw new DOMException('Prediction cancelled', 'AbortError')
-        this.probes++
         if (next.done) {
           this.work = null
           this.phase = 'complete'
@@ -134,7 +154,8 @@ function forecast(flight: OrbitStepper, tree: TrialTree, surface: Surface) {
   const solver = createPropagation(tree, surface, 'prediction')
   const sources = new Map(tree.sources.map((s) => [s.body.id, s]))
   const trial = empty(),
-    relative = empty()
+    offset = empty()
+  const isolated = field ? null : localCoasts(sources, surface)
   const result: StepResult = { frameId: '', reason: 'normal', seconds: 0, rails: false }
   let predictionEnd = 'idle',
     predictionPoints = 0,
@@ -144,7 +165,7 @@ function forecast(flight: OrbitStepper, tree: TrialTree, surface: Surface) {
   let arc: ReturnType<typeof createForecastArc> | undefined
 
   function* project(
-    incremental: boolean,
+    incremental: ForecastRequest | null,
     ...[state, frameId, time, targetId, input]: Parameters<Dynamics['predict']>
   ): Generator<string, Trajectory> {
     predictionEnd = 'error'
@@ -171,8 +192,15 @@ function forecast(flight: OrbitStepper, tree: TrialTree, surface: Surface) {
       nodes.push({ time: last, prograde: node.prograde, normal: node.normal, radial: node.radial })
     }
 
-    const target = targetId === null ? undefined : sources.get(targetId)?.frame
-    const ship: State = { position: { ...state.position }, velocity: { ...state.velocity } }
+    const destination = targetId === null ? undefined : sources.get(targetId)
+    const target = destination?.frame
+    let ship = empty()
+    Object.assign(ship.position, state.position)
+    Object.assign(ship.velocity, state.velocity)
+    let ahead = empty()
+    // Reuse the exact endpoint norms for the next arc and for a target
+    // at the origin of the current frame. A patch or impulse refreshes them.
+    const norms = { r: length(ship.position), v: length(ship.velocity) }
     const points = [point(ship, frameId, time)]
     const deadline = time + 730 * day
     let horizon = time + duration(ship, primary.body.mu, primary.soi === Infinity)
@@ -180,24 +208,44 @@ function forecast(flight: OrbitStepper, tree: TrialTree, surface: Surface) {
       bestDistance = Infinity
     let marker: PathPoint | undefined
     let insertAt = 0
-    function range(s: State, frame: Frame, t?: number, interior = false) {
+    let local = false
+    let track: ReturnType<typeof localPair> | undefined
+    let targetDistance = 0,
+      targetSpeed = 0
+    function range(
+      s: State,
+      frame: Frame,
+      t: number,
+      sample: 'point' | 'tracked' | 'probe' | 'minimum' = 'point',
+    ) {
       if (!target) return 0
-      switchFrame(s, frame, target, relative)
-      const distance = length(relative.position)
-      if (t !== undefined && distance < bestDistance) {
+      const relative = frame === target ? s : offset
+      if (frame !== target && sample !== 'tracked') {
+        if (local || (!field && sample !== 'point')) {
+          track ??= localPair(sources, sources.get(frame.id)!, destination!)
+          track.range(s, t, offset)
+        } else switchFrame(s, frame, target, offset)
+      }
+      const distance = relative === ship ? norms.r : length(relative.position)
+      const speed = relative === ship ? norms.v : length(relative.velocity)
+      if (sample === 'point' || sample === 'tracked') {
+        targetDistance = distance
+        targetSpeed = speed
+      }
+      if (sample !== 'probe' && distance < bestDistance) {
         bestTime = t
         bestDistance = distance
-        marker = interior ? point(s, frame.id, t) : undefined
+        marker = sample === 'minimum' ? point(s, frame.id, t) : undefined
         insertAt = points.length
       }
       const radial = dot(relative.position, relative.velocity)
-      return Math.abs(radial) <= 64 * Number.EPSILON * distance * length(relative.velocity)
-        ? 0
-        : radial
+      return Math.abs(radial) <= 64 * Number.EPSILON * distance * speed ? 0 : radial
     }
 
     yield 'initial'
-    tree.sample(time)
+    let clear = isolated?.(primary, destination)
+    local = !!clear && Math.abs(time) <= 1e12
+    if (!local) tree.sample(time)
     field?.check(ship, primary)
     let slope = range(ship, primary.frame, time)
     let correctedFrame = false
@@ -211,9 +259,10 @@ function forecast(flight: OrbitStepper, tree: TrialTree, surface: Surface) {
       }
       const node = nodes[predictionBurns]
       const mu = primary.body.mu
-      const r = length(ship.position)
+      const { r, v } = norms
       // Resolve both angular motion and near-radial infall, even at rest.
-      const dt = Math.min(day, (0.05 * r) / Math.max(length(ship.velocity), Math.sqrt(mu / r)))
+      const circularSpeed = Math.sqrt(mu / r)
+      const dt = Math.min(day, (0.05 * r) / Math.max(v, circularSpeed))
       let end = Math.min(time + dt, node?.time ?? Infinity, limit)
       if (field && end > time) end = field.limit(ship, primary, time, end, true)
       if (!(end > time)) {
@@ -221,15 +270,40 @@ function forecast(flight: OrbitStepper, tree: TrialTree, surface: Surface) {
         break
       }
       const start = points[points.length - 1]!
-      if (incremental) {
+      // Even after rounding the 0.05 step must fit inside the primary's
+      // 0.35 limit. Only take the shortcut at the exact trial epoch.
+      const h = end - time
+      local = false
+      if (clear && h <= 2 * dt && time + h === end && clear.eligible(r, v, time, h)) {
+        if (incremental && !incremental.reserve()) yield 'end'
+        local = clear.trial(ship, r, h, ahead, norms, circularSpeed)
+        if (local && destination && destination !== primary) {
+          track ??= localPair(sources, primary, destination)
+          track.range(ahead, end, offset)
+          local = clear.distant(r, h, targetDistance, targetSpeed, offset)
+        }
+      }
+      if (local) {
+        const previous = ship
+        ship = ahead
+        ahead = previous
+        result.seconds = end - time
+        result.frameId = frameId
+        result.reason = 'normal'
+        result.rails = true
+      } else if (incremental) {
         arc ??= createForecastArc(tree, surface)
         yield* arc(ship, primary, time, end - time, result)
       } else solver.advance(ship, frameId, idle, time, end - time, true, result)
+      if (!local) {
+        norms.r = length(ship.position)
+        norms.v = length(ship.velocity)
+      }
       const nextTime = result.seconds === end - time ? end : time + result.seconds
-      const next = sources.get(result.frameId)!
+      const next: GravitySource = local ? primary : sources.get(result.frameId)!
       field?.check(ship, next)
       const changed = next !== primary
-      const right = range(ship, next.frame, nextTime)
+      const right = range(ship, next.frame, nextTime, local ? 'tracked' : 'point')
       // Refine a minimum on the old conic against a moving target. Both
       // position and velocity are continuous across an SOI transition.
       if (slope < 0 && right > 0 && nextTime > time) {
@@ -240,20 +314,22 @@ function forecast(flight: OrbitStepper, tree: TrialTree, surface: Surface) {
           if (time + mid === time + lo || time + mid === time + hi) break
           yield 'closest'
           coast(start, mu, mid, trial)
-          tree.sample(time + mid)
-          if (range(trial, primary.frame) < 0) lo = mid
+          if (field) tree.sample(time + mid)
+          if (range(trial, primary.frame, time + mid, 'probe') < 0) lo = mid
           else hi = mid
         }
         const t = time + (lo + hi) / 2
         if (t > time && t < nextTime) {
           yield 'minimum'
           coast(start, mu, t - time, trial)
-          tree.sample(t)
+          if (field) tree.sample(t)
           field?.check(trial, primary)
-          range(trial, primary.frame, t, true)
+          range(trial, primary.frame, t, 'minimum')
         }
-        yield 'restore'
-        tree.sample(nextTime)
+        if (field) {
+          yield 'restore'
+          tree.sample(nextTime)
+        }
       }
       if (changed && nextTime > time) {
         switchFrame(ship, next.frame, primary.frame, trial)
@@ -269,12 +345,17 @@ function forecast(flight: OrbitStepper, tree: TrialTree, surface: Surface) {
         break
       }
       correctedFrame = nextTime === time
+      if (changed) {
+        track = undefined
+        clear = isolated?.(next, destination)
+      }
       primary = next
       frameId = result.frameId
       time = nextTime
       slope = right
       if (node?.time === time) {
         impulse(ship, node)
+        norms.v = length(ship.velocity)
         field?.check(ship, primary)
         predictionBurns++
         points.push(point(ship, frameId, time))
@@ -297,7 +378,7 @@ function forecast(flight: OrbitStepper, tree: TrialTree, surface: Surface) {
   }
   function beginPrediction(...args: Parameters<Dynamics['predict']>): PredictionRequest {
     replace()
-    request = new ForecastRequest(project(true, ...args))
+    request = new ForecastRequest((budget) => project(budget, ...args))
     return request
   }
   const dynamics: Dynamics = {
@@ -306,7 +387,7 @@ function forecast(flight: OrbitStepper, tree: TrialTree, surface: Surface) {
       replace()
       synchronous = true
       try {
-        const work = project(false, ...args)
+        const work = project(null, ...args)
         for (;;) {
           const next = work.next()
           if (next.done) return next.value

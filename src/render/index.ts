@@ -250,9 +250,9 @@ function createView(
   const { lost } = monitor
   if (stream || surface) void lost.then(dispose)
 
-  function submit(start: number) {
+  function submit(start: number, warmCockpit = false) {
     try {
-      if (targets) targets.render(scene, camera)
+      if (targets) targets.render(scene, camera, warmCockpit)
       else gpu.render(scene, camera)
     } finally {
       // r187 render() starts a perpetual RAF even with setAnimationLoop(null).
@@ -283,7 +283,8 @@ function createView(
       if (monitor.failure) throw Error('Graphics interrupted during Earth preparation')
       if (backend === 'webgl2' && (gpu.getContext() as WebGL2RenderingContext).isContextLost())
         throw Error('WebGL context lost during Earth preparation')
-      return viewport?.pumpHiddenEarth() ?? false
+      if (!viewport?.pumpHiddenEarth()) return false
+      return backend === 'webgpu' && stream ? stream.settled : true
     },
     draw(session, pose) {
       openingEarth = false
@@ -309,12 +310,20 @@ function createView(
         targets.configure(samples)
         if (!viewport.update(session, pose, canvas.height, cssHeight, samples)) return
       }
-      submit(start)
+      const warmCockpit =
+        session.view === 'cockpit' &&
+        !!ticket &&
+        !ticket.adopted &&
+        !ticket.preview &&
+        canvas.inert &&
+        canvas.isConnected &&
+        canvas.style.visibility === 'hidden'
+      submit(start, warmCockpit)
       viewport?.submitted()
       if (ticket && !ticket.adopted && viewport && !monitor.failure) {
         const primary = session.flight.primary.body.id
         const ready = viewport.ready(primary)
-        ticket.presented(ready)
+        ticket.presented(ready && !warmCockpit)
         openingEarth = primary === 'earth' && !ready
       }
     },

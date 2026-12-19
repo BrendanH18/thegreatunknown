@@ -794,3 +794,145 @@ for round 13 were checked by the lead and not scored again. The candidate now
 has 220 test files with 2,118 passed and two skips, and 120 of 120 in the full
 Chromium suite. One
 supervised GPU profile on RunPod cost $0.033.
+
+## 2026-12-19 · Flight performance
+
+Six parallel builders and the lead worked from `1d4c8030`.
+The [task card](tasks/ops/perf50.md) assigns the sandboxes and scopes.
+Five paired physics runs measured median speedups of 61.3× for Earth
+forecasts and 90.5× for forecasts with a planned burn. Numerical flight
+at normal speed improved 1.19×. On the first integration, 24 focused
+Chromium journeys passed. With the clock held, five pairs of production
+flight images matched exactly in Chromium WebGL2 and WebGPU on desktop
+and phone sizes and in WebKit at phone size. These are software runs.
+
+On `04c408be` the three-pair software bench measured 2.07 to 3.41
+submitted frames/s on High and 4.64 to 7.52 on Low. The median time
+from submission to observing the GPU fence fell by factors of 42.8
+and 41.7 respectively. One baseline planner run timed out. Both sides
+of that Low pair were repeated. Five desktop engines passed cold-load
+delivery checks. Chromium, Chrome and WebKit each passed 121 tests.
+Opus approved the physics, navigation, terrain and streaming scopes.
+The renderer review found two queue defects. The first RTX 4090 pair
+also showed missed draws during fast flight. The new candidate revises
+the queue, reuses Earth programs and starts work on edits within the
+human input handler.
+
+### Follow-up on the production build
+
+The reviewers approved the revised queue and the timing corrections.
+Late catalogue delivery on a phone then exposed a startup failure.
+One hidden cockpit view staged the star tables without drawing. Changing
+cameras before drawing could exceed the next upload budget. `a21004c4`
+completed each preparation in its own pose. Six delayed cases up to
+7.5 seconds passed with at most 950,272 of 1,048,576 bytes uploaded.
+The ten-minute Chrome software check still exceeded its heap limits on
+both the original game and that revision.
+
+Comparing all the flight code revealed a slowdown missed by the isolated
+autopilot test. The Moon transfer took 2.15 seconds of CPU-driven play,
+up from 1.62 seconds. Profiling showed extra time in frame translations.
+On `c9b0e492` the first vector starts the compensated sum. Comparisons
+against the original matched in all 58,320 frame pairs. In seven runs
+per route, all 28 complete transfers improved, with 1.15–1.36× median
+gains. Earth-orbit forecasts improved 68.51× and forecasts with a burn
+93.97× across five runs. Type checking, lint, formatting, asset checks
+and 2,177 unit tests passed with two skipped. See the
+[performance handoff](tasks/ops/perf50/HANDOFF.md) for scope and methods.
+
+### Flight and input on c9b0e492
+
+The final Opus 5.5 High review approved the runtime and one replacement
+GPU comparison. All 60 scripted flights finished with thrust off at 1×.
+From navigation through an engine burn, both camera changes, a chart
+visit, pause and resume, all 24 Chromium pairs improved. Median wall
+time improved by factors of 1.16–2.71×. Compact WebKit held at 3.31 s.
+Timing just the controls after flight became active, the same Chromium
+pairs improved 1.25–5.80×. WebGL2 High took 779 ms, down from 4,518 ms.
+All 80 cold starts passed the delivery test. The updated build used
+8,405 more bytes at the median in each browser.
+
+During nine burn edits in Chromium with SwiftShader, median time from Apply
+to an enabled Execute fell from 456 to 4.105 ms on High and 364 to
+2.81 ms on Low. Completed frames per second increased by factors of
+1.30–1.53× across the two software drivers. On Chrome with llvmpipe
+the compact ignition took 177 ms, up from 170 ms. There is no measured
+50× increase in whole-game speed.
+
+The final Chromium and HTTP suite passed 127 tests. Chrome and WebKit
+each passed 121. Five controlled orbit images and four lunar terrain
+captures matched the originals byte for byte. The ten-minute software
+heap check still failed, at 2.546% growth versus 3.841% in the original
+and a 2% limit. The physical device work and M8 remain open.
+
+Another 24 visits tested the whole edit session from a fresh load. In
+six pairs per preset, the time through the ninth verified edit fell
+from 24.31 to 3.57 s on High and 7.07 to 4.01 s on Low. These times
+include field entry and automation. The separate control timings
+measure how quickly the application enabled the next action.
+
+### RTX 4090 comparison
+
+The original and `c9b0e492` both drew in every measured interval
+within the two burns and the cutoff. The median interval was
+16.665 ms on both. The update deferred three opening callbacks while
+the first visible frame finished. Its longest first-burn gap fell
+from 267 to 200 ms. The median full-detail GPU timer rose from 1.05
+to 2.11 ms. This was one original-first comparison in WebGL2 at
+2560 × 1440. The hardware and Observatory receipts passed independent
+checks, and both temporary Pods were deleted.
+The [settled bills](ops/RUNPOD.md#flight-performance--19-december-2026)
+for the two comparisons totalled $0.065180220990441740. A fresh audit
+at 11:20 UTC verified $0.185914321918971835 across all nine paid jobs.
+
+### Endurance and Observatory
+
+The ten-minute failures prompted a longer diagnostic. Both games
+released 242,659,363 graphics bytes at the 23rd measured return from
+the Observatory as Earth left view. The fixed graphics count check
+stopped both runs. A separate copy recorded failures and continued
+to 30 minutes. Both flights finished with one canvas, two workers,
+one live context and no page errors. Both failed the early heap check.
+The first two windows exceeded the slope limit on the update. The
+third included the Earth eviction. The stock tests are unchanged.
+
+Eight alternating pairs of short flights showed faster back-to-back
+visits in every pair. Taking the median after three warmups, the time
+for the cameras, black hole, Sun and return checks fell from 1.50 to
+1.39 s. The longer flights with the original first showed a slowdown,
+from 1.71 to 2.08 s on the 30-minute route.
+On a different worker with the update first, the same route took
+1.507 s on the original and 1.494 s on the update. Time inside the
+Observatory was nearly identical. Both builds again missed the first
+heap window and the graphics counts changed at the same point. There
+is no consistent gain on long Observatory visits.
+
+### 19 December 2026 · Whole game performance
+
+Six teams worked on [the second pass](tasks/ops/whole-game.md).
+The integrated build `2af85fdd` retains the original physics rate,
+visual settings and content. A short display stall can now leave the
+flight controls and simulation running. A display freeze stops those
+interim updates after one second. The release still requires the
+existing memory and native device checks.
+
+The [flight comparisons](tasks/ops/whole-game/HANDOFF.md) use
+`1d4c8030` as the original and `c9b0e492` as the previous version.
+The five ordinary routes ran 1.74–3.95× faster than the original.
+The 10 ms polling cross-check on a second worker measured
+1.51–5.18× against the original and 1.22–2.95× against the previous
+build. It finished sooner in 14 of 15 blocks against the previous build.
+With six graphics completions the routes ran 1.48–8.61× faster.
+Sustained WebGL2 throughput rose 1.46–1.65× on software graphics.
+The latest change to that throughput is within the observed spread.
+The 50× target remains open for the whole game.
+
+The updated build ran near 60 ticks per second, dropping no time
+during 15 measured burns. WebGPU submitted fewer frames at both
+presets than the previous build. WebGL2 High resume took longer by
+median. The build, lint, format, 2,206 unit tests and 372 browser
+tests passed. Two unit tests were skipped. The ten-minute Chrome
+memory check **failed**. Heap growth was 2.352% and the fitted trend
+was 0.367% per minute, above limits of 2% and 0.2% per minute.
+The [review log](reviews/LOG.md) records the display correction,
+measurement recheck, visual comparisons and review limitations.

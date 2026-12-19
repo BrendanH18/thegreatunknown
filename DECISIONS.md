@@ -400,3 +400,65 @@ including the pull of a moon the ship has just left.
   import keeps the headless flight tests synchronous.
 - Engaging any program other than the burn plan clears the pilot's plan
   and says so. A steering input is the universal takeover.
+
+## 2026-12-19 · Flight performance
+
+- Bound queued frames in ordinary play. A long GPU backlog left the
+  player looking at seconds of old state on slow drivers. Keep input,
+  simulation and audio running. A presentation uses the latest state.
+  Keep the device lab's existing per-frame timing and thresholds.
+- Keep the original Earth mesh and texture resolution. Reorder its
+  triangles once, then draw the ranges inside conservative bounds that
+  include the far atmosphere. Preserve filtering at the poles and date
+  line. Reuse work on maps and terrain only while their inputs agree.
+- Use separation bounds to skip unnecessary encounter searches. When
+  the bounds cannot rule out an event, use the original solver. Check
+  real forecast points and flight states against the original tree.
+- Separate end-to-end latency, throughput and CPU timings. A 50× win
+  for one operation cannot establish a speedup for a complete flight.
+- Keep the orbital Earth programs through late weather and resolution
+  changes. A 425,984-byte increase in peak texture storage during
+  promotion removed the two long tasks in the desktop opening trace.
+  The optional bytes still load after activation. Hold both map leases
+  through the high-resolution submission and account for them together.
+- Let an accepted burn edit use up to 3 ms of search time before the
+  next animation frame. If that is insufficient, still display the
+  updated list, with execution disabled until a fresh forecast is ready.
+- Populate paused controls as soon as their module loads. Measure from
+  trusted click capture to the first mutation that makes the intended
+  action available. A timer installed after Apply missed synchronous
+  work. Keep display timing and control readiness separate.
+- Require both missed callbacks and elapsed time before reducing the
+  number of queued draws. At 240 Hz, four missed callbacks alone fit
+  in less than 17 ms. Resume overlap as soon as a wait is short.
+- Finish a staged hidden cockpit or chase view before changing cameras.
+  A catalogue arriving after Earth could exceed the Low upload allowance
+  with the cockpit. Changing pose after staging invalidated the star order
+  before the first submission. Reusing the coasting pose once respects
+  the allowance and keeps startup bounded.
+- Pair the complete transfer with the original flight, guidance, terrain
+  and physics code as well as isolating the autopilot. A quicker search
+  can coexist with a slower flight. Start the relative frame sum with
+  the first signed displacement. Keep the common-ancestor checks and
+  compensate all subsequent terms in the original order.
+
+### December 19 · Whole game performance
+
+- Keep ordinary play at the existing fixed rate. A driver can withhold
+  animation callbacks even when browser tasks are running. Use one clock
+  for both kinds of callback and cap interim updates at one second since
+  the last frame. Indefinite service could spend fuel while the pilot
+  cannot see the ship. Include a frozen-display regression.
+- Record pilot feedback separately from completed graphics. A HUD change
+  can be observed before the browser finishes drawing that state. Keep
+  the original control route and a second run that waits on each draw.
+  Neither instrument measures the instant a physical screen lights up.
+- Yield after each successful capped hidden Earth upload. Waiting a
+  fixed 16 ms even with work ready cost roughly half the Low opening
+  time. Keep the single decoder and the existing cap on each slice.
+- Keep the Survey and Observatory catalogues authoritative. A fixed
+  station's optical input can survive closing the panel, within one flight.
+  All route checks and graphics teardown still run on every visit.
+- Only discard multisample attachments once their resolved colour exists.
+  Use explicit gradients before divergent texture reads. Do not lower
+  resolution or cut content for a faster benchmark.

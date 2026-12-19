@@ -5,7 +5,7 @@ import { glass } from './glass'
 import { engaged, guidanceBox } from './guidance'
 import { lessonView, closedEditor, type LessonAdapter, type LessonEditor } from './lesson'
 import { focusFlight, menus } from './menus'
-import { key, measure } from './readings'
+import { key, measure, writeReading } from './readings'
 import { createSettings } from './settings'
 import { surveyReadout } from './surveyReadout'
 import { flightPress } from './touch'
@@ -41,6 +41,7 @@ export function createHud(
   photo?: () => void,
   entry?: EntrySource,
   observatory?: () => void,
+  refreshChart?: (panel: ChartPanel) => void,
 ): Hud & { lessonEditor(): LessonEditor } {
   const hud = document.createElement('div')
   hud.className = 'tgu'
@@ -57,9 +58,12 @@ export function createHud(
     const node = find(selector)
     if (node.textContent !== text) node.textContent = text
   }
+  function instrument(selector: string, text: string) {
+    writeReading(find(selector), text)
+  }
   function reading(selector: string, value: string) {
     const [number, unit] = value.split(' ')
-    write(selector, number!)
+    instrument(selector, number!)
     write(selector + 'Unit', unit ?? '')
   }
   const tray = find('section')
@@ -91,15 +95,20 @@ export function createHud(
   )
   let targetId: string | undefined
   const scan = find<HTMLButtonElement>('.scan')
-  const readSurvey = surveyReadout(scan, write)
+  const readSurvey = surveyReadout(scan, instrument)
   const slower = find<HTMLButtonElement>('.slower')
   const faster = find<HTMLButtonElement>('.faster')
   const power = find<SVGElement>('.power')
   const names = new Map<string, string>()
+  let indexed: WeakSet<Session['journal']['discoveries']> | undefined
+  let checked: WeakSet<Session['journal']['sampled']> | undefined
+  let sampled = false
   let next = 0
   let samples = 0
   let lastFuel = 0
   let paused = false
+  let displayedView: Session['view'] | undefined
+  let firing = false
   let settings: ReturnType<typeof createSettings> | undefined
   let chart: HTMLDialogElement | undefined
   let activeChart: ChartPanel | undefined
@@ -152,7 +161,19 @@ export function createHud(
           : import('./autopilot').then((m) => m.createAutopilot)
     void loader.then(
       (create) => {
-        if (chart === dialog) panelView = create(dialog, dispatch, close, guide?.refresh)
+        if (chart !== dialog) return
+        const refresh = () => {
+          if (chart === dialog) refreshChart?.(panel)
+        }
+        panelView = create(
+          dialog,
+          dispatch,
+          close,
+          panel === 'autopilot' ? refresh : guide?.refresh,
+        )
+        // An editor must have a reference epoch and current values before
+        // it can receive input. A busy driver may delay the next frame.
+        refresh()
       },
       () => {
         back.textContent = name + ' unavailable · Return to flight'
@@ -339,6 +360,8 @@ export function createHud(
     const { ship, primary, target, sources, warp, rails, controls } = flight
     const { x, y, z } = ship.velocity
     const throttle = Math.round(100 * controls.throttle)
+    displayedView = view
+    firing = Boolean(controls.throttle)
     samples++
     const burn = session.planner?.guidance
     const auto = engaged(session.autopilot)
@@ -371,8 +394,13 @@ export function createHud(
     const empty = !message && (!!offered || !journal.objective)
     mission.classList.toggle('feedback', !!message)
     if (mission.hidden !== empty) mission.hidden = empty
-    names.clear()
-    for (const d of journal.discoveries) names.set(d.bodyId, d.name)
+    // Progression replaces these lists on discovery, rename and collection.
+    // A weak identity check also catches a same-length replacement on load.
+    if (discoveries !== journal.discoveries.length || !indexed?.has(journal.discoveries)) {
+      names.clear()
+      for (const d of journal.discoveries) names.set(d.bodyId, d.name)
+      indexed = new WeakSet([journal.discoveries])
+    }
     write('.state small', names.get(primary.body.id) ?? primary.body.name)
     write(
       '.state small:last-child',
@@ -383,9 +411,9 @@ export function createHud(
     reading('.speed', measure(Math.hypot(x, y, z), true))
     lastFuel = ship.fuel
     const fuel = lastFuel > 0 && lastFuel < 1 ? '<1' : Math.round(lastFuel)
-    write('.mass', fuel + ' kg')
-    write('.reserve', 'Δv  ' + measure(ship.deltaV, true))
-    write('.thrust', throttle + '%')
+    instrument('.mass', fuel + ' kg')
+    instrument('.reserve', 'Δv  ' + measure(ship.deltaV, true))
+    instrument('.thrust', throttle + '%')
     const arc = throttle + ' 100'
     if (power.getAttribute('stroke-dasharray') !== arc) power.setAttribute('stroke-dasharray', arc)
 
@@ -404,7 +432,11 @@ export function createHud(
     disable(scan, !target || paused)
     const known = names.has(id)
     const active = scanProgress > 0
-    const intent = !active && known && !journal.sampled.includes(id) ? 'collect' : 'scan'
+    if (idChanged || collected !== journal.sampled.length || !checked?.has(journal.sampled)) {
+      sampled = journal.sampled.includes(id)
+      checked = new WeakSet([journal.sampled])
+    }
+    const intent = !active && known && !sampled ? 'collect' : 'scan'
     // Never reinterpret a pending Scan as Collect or a pending Cancel as
     // a fresh Scan. A change back to the same target also needs a new press.
     if (idChanged || paused || survey !== intent || scanning !== active) cancelSurvey()
@@ -434,7 +466,7 @@ export function createHud(
     }
     if (!tray.hidden) {
       pilot.update(bindings, paused)
-      write(
+      instrument(
         '.detail',
         `${view} · ${throttle}% throttle · Fuel ${fuel} kg · Δv ${measure(ship.deltaV, true)}`,
       )
@@ -484,6 +516,10 @@ export function createHud(
       instruments?.update(now)
       if (
         now < next &&
+        // Show camera switches and ignition/cut on the first presentation.
+        // Changes between nonzero analog levels keep the normal cadence.
+        displayedView === session.view &&
+        firing === Boolean(session.flight.controls.throttle) &&
         scanning === Boolean(session.scanProgress) &&
         discoveries === session.journal.discoveries.length &&
         collected === session.journal.sampled.length &&

@@ -1,7 +1,6 @@
 import {
   DataTexture,
   Group,
-  HalfFloatType,
   LinearFilter,
   LinearMipMapLinearFilter,
   Mesh,
@@ -9,7 +8,6 @@ import {
   type Object3D,
   RedFormat,
   RepeatWrapping,
-  RGBAFormat,
   SphereGeometry,
   SRGBColorSpace,
   type Texture,
@@ -21,7 +19,8 @@ import type { EarthMaps, JobPool, MappedWorldFactory, Random, Surface } from '..
 import { earth, limb } from '../../shaders/planet/earth'
 import { cloudMotion } from '../../shaders/planet/cloudMotion'
 import { validEarthMaps } from './earthMaps'
-import { orbitDetail } from './earthBake'
+import { orbitDetail, orbitTextures } from './earthBake'
+import { earthVisibility } from './earthVisibility'
 import { orbital } from './orbital'
 
 // M2 uses the same mean sphere for rendering and surface events.
@@ -78,7 +77,11 @@ function createWorld(
   const baseColor = color(body.color)
   const lambert = dot(normalize(positionLocal), sun).max(0)
   plain.colorNode = baseColor.mul(mix(0.035, 1, lambert))
-  const globe = new Mesh(geometry, plain)
+  // Three applies geometry groups only to array materials. Use one slot
+  // for every run on a shell and keep full-sphere draws as single materials.
+  type Shell = MeshBasicNodeMaterial | [MeshBasicNodeMaterial]
+  const land: [MeshBasicNodeMaterial] = [plain]
+  const globe = new Mesh<SphereGeometry, Shell>(geometry, plain)
   globe.scale.setScalar(radius)
   root.add(globe)
   let status = 'loading'
@@ -92,8 +95,9 @@ function createWorld(
   }
 
   const top = body.atmosphere?.top ?? 90000
-  let atmosphere = limb(eye, sun, radius, top)
-  const sky = new Mesh(geometry, atmosphere)
+  const air: [MeshBasicNodeMaterial] = [limb(eye, sun, radius, top)]
+  const sky = new Mesh<SphereGeometry, Shell>(geometry, air[0])
+  const clip = earthVisibility(geometry, 1 + top / radius)
   sky.scale.setScalar(radius + top)
   root.add(sky)
   async function prepare(pending: Promise<Texture>) {
@@ -125,34 +129,21 @@ function createWorld(
       if (signal.aborted) return
       if (borrow && !validEarthMaps(maps, width)) throw new Error('Invalid Earth maps')
       const { day, lights, cloud } = maps
-      globe.material = earth(eye, sun, radius, day, lights, cloud, motion)
-      if (borrow)
+      const optics = borrow ? orbitTextures() : undefined
+      const tables = optics ? { ...optics.tables, amount } : undefined
+      if (optics) {
+        owned.push(...optics.maps)
+        air[0].dispose()
+        sky.material = air[0] = limb(eye, sun, radius, top, tables)
         refine = () => {
           const bake = detail.current()
           if (!bake) return
+          optics.fill(bake)
           refine = undefined
-          const packed = bake.tables()
-          function lut(values: Uint16Array<ArrayBuffer>, width: number) {
-            const map = new DataTexture(values, width, width / 2, RGBAFormat, HalfFloatType)
-            map.minFilter = map.magFilter = LinearFilter
-            map.needsUpdate = true
-            return map
-          }
-          const direct = lut(packed.direct, 192)
-          const diffuse = lut(packed.diffuse, 64)
-          const strata = bake.clouds()
-          owned.push(direct, diffuse, strata)
-          const tables = { direct, diffuse, strata, amount }
-          // New materials expose every texture to the normal admission walk.
-          // A transition across consecutive draws preserves the underlying maps.
-          const next = earth(eye, sun, radius, day, lights, cloud, motion, tables)
-          const shell = limb(eye, sun, radius, top, tables)
-          globe.material.dispose()
-          atmosphere.dispose()
-          globe.material = next
-          sky.material = atmosphere = shell
           started = performance.now()
         }
+      }
+      globe.material = land[0] = earth(eye, sun, radius, day, lights, cloud, motion, tables)
       plain.dispose()
       status = 'ready'
     })
@@ -164,6 +155,8 @@ function createWorld(
   return {
     root,
     update(camera, direction, time) {
+      globe.material = land[0]
+      sky.material = air[0]
       refine?.()
       if (started !== undefined && amount.value < 1) {
         amount.value = Math.min(1, (performance.now() - started) / 850)
@@ -176,10 +169,17 @@ function createWorld(
       eye.value.copy(camera).multiplyScalar(1 / radius)
       sun.value.copy(direction).normalize()
     },
+    clip(sides) {
+      if (clip(eye.value, sides)) {
+        globe.material = land
+        sky.material = air
+      }
+    },
     stats: () => ({
       status,
       detail: amount.value,
       maps: status === 'ready' ? (started === undefined ? 3 : 6) : owned.length,
+      reservedMaps: refine ? 3 : 0,
       segments,
       altitude: (eye.value.length() - 1) * radius,
     }),
@@ -188,10 +188,10 @@ function createWorld(
       status = 'disposed'
       refine = undefined
       root.removeFromParent()
-      atmosphere.dispose()
-      globe.material.dispose()
+      air[0].dispose()
+      land[0].dispose()
       // A retained visual must not keep the texture nodes alive.
-      globe.material = plain
+      sky.material = globe.material = air[0] = land[0] = plain
       root.clear()
       geometry.dispose()
       releaseMaps()

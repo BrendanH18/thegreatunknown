@@ -54,7 +54,12 @@ it('retains the bar, arms and a dark rim across independent seeded exposures', (
     return createHash('sha256').update(image).digest('hex')
   }
   const first = exposure(0)
-  expect(exposure(0xffffffff)).not.toBe(first)
+  // Entire row-major RGBA images from 1d4c8030, including the rim,
+  // asymmetric gas, grain, paired pixels and the unused dark corners.
+  expect(first).toBe('8a920e8468902ed67287bb40ded2f59e30042c29db379a526d4c5d4af1d93d00')
+  const last = exposure(0xffffffff)
+  expect(last).toBe('180746ba0b32499bb46519d55a1af13da9b6cd844e6a689c880dff5e31d257bb')
+  expect(last).not.toBe(first)
   expect(exposure(0)).toBe(first)
 }, 15000)
 

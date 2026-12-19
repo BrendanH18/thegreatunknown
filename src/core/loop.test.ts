@@ -1,7 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { createLoop } from './index'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 function fixture() {
   const step = vi.fn<(seconds: number) => void>()
@@ -191,4 +194,123 @@ it('unhooks on scheduling errors or invalid animation timestamps', () => {
   expect(remove).toHaveBeenCalledTimes(2)
   expect(pending.size).toBe(0)
   expect(loop.stats().running).toBe(false)
+})
+
+function slowDisplay() {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+  const b = browser()
+  const timeline = { currentTime: 0 }
+  Object.assign(document, { timeline })
+  const step = vi.fn<(dt: number) => void>()
+  const render = vi.fn<(alpha: number, elapsed: number) => void>()
+  const betweenFrames = vi.fn<(alpha: number, elapsed: number) => void>()
+  const loop = createLoop({ step, render, betweenFrames })
+  loop.start()
+  function frame(ms: number) {
+    timeline.currentTime = ms
+    b.fire(ms)
+  }
+  return { ...b, loop, step, render, betweenFrames, frame }
+}
+
+it('keeps 60 Hz through a compositor delay without submitting extra frames', () => {
+  const { loop, step, render, betweenFrames, frame } = slowDisplay()
+  frame(0)
+  vi.advanceTimersByTime(49)
+  expect(betweenFrames).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(951)
+  expect(step.mock.calls.length).toBeGreaterThanOrEqual(59)
+  expect(render).toHaveBeenCalledOnce()
+  frame(1000)
+  expect(step).toHaveBeenCalledTimes(60)
+  expect(step.mock.calls.every(([dt]) => dt === 1 / 60)).toBe(true)
+  expect(render).toHaveBeenCalledTimes(2)
+  const elapsed = [...render.mock.calls, ...betweenFrames.mock.calls].reduce(
+    (sum, [, seconds]) => sum + seconds,
+    0,
+  )
+  expect(elapsed).toBeCloseTo(1, 12)
+  expect(loop.stats().droppedSeconds).toBe(0)
+  loop.dispose()
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it('stops unseen flight during a hang and limits catch-up on recovery', () => {
+  const { loop, step, render, frame } = slowDisplay()
+  frame(0)
+  vi.advanceTimersByTime(1000)
+  const seen = step.mock.calls.length
+  expect(seen).toBe(59)
+  vi.advanceTimersByTime(59000)
+  expect(step).toHaveBeenCalledTimes(seen)
+  expect(render).toHaveBeenCalledOnce()
+  expect(vi.getTimerCount()).toBe(0)
+  frame(60000)
+  expect(step).toHaveBeenCalledTimes(seen + 8)
+  expect(loop.stats().droppedSeconds).toBe((3600 - seen - 8) / 60)
+  vi.advanceTimersByTime(50)
+  expect(step).toHaveBeenCalledTimes(seen + 11)
+  loop.dispose()
+})
+
+it.each([true, false])('keeps time across a late animation with timeline match %s', (match) => {
+  const { loop, step, render, betweenFrames, frame, fire } = slowDisplay()
+  frame(0)
+  vi.advanceTimersByTime(50)
+  if (match) frame(48)
+  else fire(48)
+  expect(betweenFrames).toHaveBeenCalledExactlyOnceWith(0, 0.05)
+  expect(render).toHaveBeenLastCalledWith(0, 0)
+  expect(step).toHaveBeenCalledTimes(3)
+  vi.advanceTimersByTime(17)
+  frame(67)
+  expect(step).toHaveBeenCalledTimes(4)
+  expect(() => frame(66)).toThrow(RangeError)
+  expect(loop.stats().running).toBe(false)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it('leaves regular frames and independently paced clocks in control of their own time', () => {
+  const { loop, step, render, betweenFrames, frame, fire } = slowDisplay()
+  for (let i = 0; i <= 50; i++) {
+    if (i) vi.advanceTimersByTime(20)
+    frame(i * 20)
+  }
+  expect(render).toHaveBeenCalledTimes(51)
+  expect(step).toHaveBeenCalledTimes(60)
+  loop.stop()
+  loop.start()
+  fire(0)
+  vi.advanceTimersByTime(2000)
+  fire(0)
+  expect(betweenFrames).not.toHaveBeenCalled()
+  expect(step).toHaveBeenCalledTimes(60)
+  expect(vi.getTimerCount()).toBe(0)
+  loop.dispose()
+})
+
+it('cancels the timer on hide, restart and errors during an interim update', () => {
+  const { loop, step, pending, betweenFrames, frame, visibility } = slowDisplay()
+  frame(0)
+  vi.advanceTimersByTime(35)
+  visibility(true)
+  vi.advanceTimersByTime(1000)
+  expect(step).not.toHaveBeenCalled()
+  visibility(false)
+  frame(1035)
+  betweenFrames.mockImplementationOnce(() => {
+    loop.stop()
+    loop.start()
+  })
+  vi.advanceTimersByTime(50)
+  expect(pending.size).toBe(1)
+  expect(vi.getTimerCount()).toBe(0)
+  frame(1085)
+  betweenFrames.mockImplementationOnce(() => {
+    throw Error('interrupted')
+  })
+  expect(() => vi.advanceTimersByTime(50)).toThrow('interrupted')
+  expect(loop.stats().running).toBe(false)
+  expect(pending.size).toBe(0)
+  expect(vi.getTimerCount()).toBe(0)
 })

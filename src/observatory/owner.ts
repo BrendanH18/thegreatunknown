@@ -5,6 +5,7 @@ import {
   type CreateDeck,
   type Instrument,
   type Key,
+  type ObservationContext,
   type OpenInstrument,
   type Preferences,
   type Reading,
@@ -17,13 +18,18 @@ import { resolveTarget, SelectionError } from './session'
 const discInterval = 1000 / 60
 const roundingMs = 1
 
+export type Acquisition = Omit<ObservationContext, 'renderer'>
+export type InstrumentLoader = (
+  key: Key,
+) => Promise<OpenInstrument | { prepare(context: Acquisition): Promise<OpenInstrument> }>
+
 export function createOwner(
   host: HTMLElement,
   settings: Preferences,
   jobs: JobPool,
   close: () => void,
   createDeck: CreateDeck,
-  load: (key: Key) => Promise<OpenInstrument>,
+  load: InstrumentLoader,
   initial: Key,
   restart: (next: Key) => void,
 ) {
@@ -57,6 +63,7 @@ export function createOwner(
   }
   function retire() {
     stop()
+    graphics.clearFirst()
     current?.abort()
     current = undefined
     canvas.style.visibility = 'hidden'
@@ -96,6 +103,7 @@ export function createOwner(
     } else if (!dirty && lastDraw !== undefined && now - lastDraw < 1000 / 24) return schedule()
     try {
       graphics.check()
+      if (!dirty && graphics.pending()) return schedule()
       if (resized) graphics.resize()
       resized = dirty = false
       if (playing && lastDraw !== undefined) view.seconds += (now - lastDraw) / 1000
@@ -105,6 +113,7 @@ export function createOwner(
       draws++
       canvas.dispatchEvent(drawn)
       if (phase === 'loading') {
+        if (playing) graphics.firstDraw()
         canvas.style.visibility = 'visible'
         ready()
       }
@@ -118,10 +127,20 @@ export function createOwner(
     const { signal } = request
     let message = 'Could not verify the record. Select the target again.'
     try {
-      const session = await resolveTarget(target, jobs, signal)
+      const [session, module] = await Promise.all([
+        resolveTarget(target, jobs, signal),
+        load(target.key).catch(() => {
+          throw new SelectionError(
+            'Could not load this instrument. Check your connection and try again.',
+          )
+        }),
+      ])
       session.check()
-      message = 'Could not load this instrument. Check your connection and try again.'
-      const open = await load(target.key)
+      message = target.name + ' optics unavailable. Try again or select another target.'
+      // A WebGL context request can block on outstanding flight draws.
+      // Let the selected instrument acquire its CPU inputs while they drain.
+      const inputs = { target, ...session, settings, signal }
+      const open = typeof module === 'function' ? module : await module.prepare(inputs)
       session.check()
       const renderer = await graphics.get()
       const check = () => {
@@ -129,22 +148,13 @@ export function createOwner(
         graphics.check()
       }
       check()
-      message = target.name + ' optics unavailable. Try again or select another target.'
       // Only the actual renderer borrower must drain before the next open.
       // A slow module transfer can never hold up a newer selection.
       await opening
       check()
       graphics.resize()
       const install = async () => {
-        const next = await open({
-          target,
-          renderer,
-          voyage: session.voyage,
-          proof: session.proof,
-          settings,
-          signal,
-          check,
-        })
+        const next = await open({ ...inputs, renderer, check })
         try {
           check()
         } catch (reason) {

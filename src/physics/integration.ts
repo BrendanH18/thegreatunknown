@@ -1,4 +1,4 @@
-import { relativePosition } from '../core/frames'
+import { positionReader } from '../core/frames'
 import type {
   AirReading,
   Ephemeris,
@@ -32,10 +32,17 @@ function combine(out: Vec3, a: Vec3, f: number, b: Vec3, g: number) {
 // The encounter sweep limits both time and distance travelled to < 0.4
 // in these units. Small Stumpff arguments include escape without a branch
 // or subtraction of nearly equal cosines. Works for radial coasts too.
-export function coast(start: State, mu: number, h: number, out: State) {
+// The chart already computes this radius and circular speed for its
+// step limit. Reuse those exact values when it supplies them.
+export function coast(
+  start: State,
+  mu: number,
+  h: number,
+  out: State,
+  r = length(start.position),
+  speed = Math.sqrt(mu / r),
+) {
   const { position: p, velocity: v } = start
-  const r = length(p)
-  const speed = Math.sqrt(mu / r)
   const dt = (h * speed) / r
   const alpha = 2 - dot(v, v) / (speed * speed)
   const radial = dot(p, v) / (r * speed)
@@ -46,7 +53,11 @@ export function coast(start: State, mu: number, h: number, out: State) {
       s = 1 / 6
     let tc = c,
       ts = s
-    for (let n = 4; n <= 18; n += 2) {
+    // On short chart arcs the n=10 terms are below 2.24e-17 and
+    // 2.04e-18, respectively. Each rounds away at these sums, as
+    // do all the smaller terms that follow.
+    const order = Math.abs(z) < 0.003 ? 8 : 18
+    for (let n = 4; n <= order; n += 2) {
       tc *= z / (n * (n - 1))
       ts *= z / (n * (n + 1))
       c += tc
@@ -97,7 +108,22 @@ export function createIntegrator(tree: Ephemeris) {
   const coarse = { b: empty(), c: empty() },
     fine = { b: empty(), c: empty() }
   const d = empty()
-  const tides = tree.sources.map(() => ({ offset: { x: 0, y: 0, z: 0 }, indirect: 0 }))
+  let origin: GravitySource | undefined
+  let tides: ReturnType<typeof tidalSources> = []
+  function tidalSources(source: GravitySource) {
+    return tree.sources
+      .filter((other) => other !== source)
+      .map(({ body, frame }) => ({
+        read: positionReader(frame, source.frame),
+        mu: body.mu,
+        x: 0,
+        y: 0,
+        z: 0,
+        ax: 0,
+        ay: 0,
+        az: 0,
+      }))
+  }
   const thrust = empty().position
   const stage = empty(),
     relative = empty()
@@ -128,13 +154,18 @@ export function createIntegrator(tree: Ephemeris) {
   // and the per-source subtraction in the force sum.
   function prepare(elapsed: number) {
     tree.sample(epoch + elapsed)
-    for (let i = 0; i < tree.sources.length; i++) {
-      const other = tree.sources[i]!
-      if (other === primary) continue
+    if (primary !== origin) {
+      tides = tidalSources(primary)
+      origin = primary
+    }
+    for (let i = 0; i < tides.length; i++) {
       const tide = tides[i]!
-      relativePosition(other.frame, primary.frame, tide.offset)
-      const centre = length(tide.offset)
-      tide.indirect = other.body.mu / (centre * centre * centre)
+      tide.read(tide)
+      const centre = length(tide)
+      const indirect = tide.mu / (centre * centre * centre)
+      tide.ax = tide.x * indirect
+      tide.ay = tide.y * indirect
+      tide.az = tide.z * indirect
     }
     stamped = elapsed
   }
@@ -153,18 +184,16 @@ export function createIntegrator(tree: Ephemeris) {
     let ax = f * position.x,
       ay = f * position.y,
       az = f * position.z
-    for (let i = 0; i < tree.sources.length; i++) {
-      const other = tree.sources[i]!
-      if (other === primary) continue
-      const { offset: k, indirect } = tides[i]!
+    for (let i = 0; i < tides.length; i++) {
+      const k = tides[i]!
       const x = k.x - position.x,
         y = k.y - position.y,
         z = k.z - position.z
       const range = Math.sqrt(x * x + y * y + z * z)
-      const direct = other.body.mu / (range * range * range)
-      ax += x * direct - k.x * indirect
-      ay += y * direct - k.y * indirect
-      az += z * direct - k.z * indirect
+      const direct = k.mu / (range * range * range)
+      ax += x * direct - k.ax
+      ay += y * direct - k.ay
+      az += z * direct - k.az
     }
     if (powered) {
       // The final stage belongs to the powered side, even at exact depletion.

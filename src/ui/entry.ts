@@ -1,5 +1,6 @@
 import type { AirReading, ShieldReading } from '../core/contracts'
 import { focusFlight } from './menus'
+import { writeReading } from './readings'
 import './entry.css'
 
 export interface EntrySource {
@@ -188,8 +189,8 @@ export function entryInstruments(
     const second = detail ? 'Load ' + load + ' · Loss ' + ablation : stock
     if (main.textContent !== first || line.textContent !== second || changed) {
       changes++
-      write(main, first)
-      write(line, second)
+      writeReading(main, first)
+      writeReading(line, second)
       button.ariaDescription = detail
         ? `${environment} · Convective heat ${flux} · Dynamic pressure ${load} · Shield loss ${ablation} · ${warning.textContent}`
         : `${first} · ${stock} · ${warning.textContent}`

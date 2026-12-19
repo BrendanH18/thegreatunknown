@@ -25,6 +25,27 @@ export function optics(canvas: HTMLCanvasElement, lost: () => void) {
   let initialized = false
   let failed = false
   let backend = 'pending'
+  let gl: WebGL2RenderingContext | null = null
+  let first: WebGLSync | null = null
+  function clearFirst() {
+    if (first) gl!.deleteSync(first)
+    first = null
+  }
+  // Compiling and submitting a new instrument can take a callback or
+  // longer. Avoid queueing more animation behind that first expensive
+  // frame. The fence never delays input, capture, retargeting or close.
+  function firstDraw() {
+    if (!gl) return
+    clearFirst()
+    first = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (first) gl.flush()
+  }
+  function pending() {
+    if (!first || !gl) return false
+    if (gl.clientWaitSync(first, 0, 0) === gl.TIMEOUT_EXPIRED) return true
+    clearFirst()
+    return false
+  }
   function fail() {
     if (signal.aborted || failed) return
     failed = true
@@ -50,6 +71,8 @@ export function optics(canvas: HTMLCanvasElement, lost: () => void) {
       await gpu.init()
       initialized = true
       backend = gpu.coordinateSystem === WebGPUCoordinateSystem ? 'webgpu' : 'webgl2'
+      // A close during init still owns the context and must lose it.
+      if (backend === 'webgl2') gl = canvas.getContext('webgl2')
       check()
       if (backend === 'webgpu') monitor.watchDevice()
       canvas.dataset.backend = backend
@@ -63,8 +86,8 @@ export function optics(canvas: HTMLCanvasElement, lost: () => void) {
   async function release() {
     await boot?.catch(() => {})
     monitor?.retire()
-    const gl = backend === 'webgl2' ? canvas.getContext('webgl2') : null
     try {
+      clearFirst()
       if (gpu && initialized) await gpu.dispose()
       // r187 dispose re-awaits a failed initialization.
       else if (gpu)
@@ -77,6 +100,9 @@ export function optics(canvas: HTMLCanvasElement, lost: () => void) {
   }
   return {
     get: () => (boot ??= start()),
+    firstDraw,
+    pending,
+    clearFirst,
     check,
     resize,
     backend: () => backend,

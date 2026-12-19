@@ -28,6 +28,8 @@ export interface Loop extends Subsystem {
 export interface LoopCallbacks {
   step(fixedSeconds: number): void
   render(alpha: number, realSeconds: number): void
+  /** Optional instrument update if the display stalls. Shares render's elapsed time. */
+  betweenFrames?(alpha: number, realSeconds: number): void
 }
 
 export type Mode = 'sol' | 'unknown' | 'sandbox'
@@ -242,6 +244,8 @@ export interface CameraPose {
 export interface WorldVisual<Node> extends Subsystem {
   readonly root: Node
   update(cameraLocal: Readonly<Vec3>, sunDirection: Readonly<Vec3>, time: number): void
+  /** Optional after update. Inward unit normals of the four camera side planes in body axes. */
+  clip?(sides: readonly Readonly<Vec3>[]): void
 }
 
 export type WorldFactory<Node> = (body: Body, settings: Borrowed<Settings>) => WorldVisual<Node>
@@ -255,11 +259,12 @@ export interface Renderer extends Subsystem {
   draw(session: Session, camera: CameraPose, realSeconds: number): void
   /**
    * Initial hidden Earth only, between the first scene draw and the two
-   * presentation draws. True consumes one paced upload opportunity without
-   * presenting. False leaves it wholly unused for a normal draw instead.
-   * Neither outcome certifies readiness. Failures propagate to the owner.
+   * presentation draws. True or a promise consumes one capped upload
+   * opportunity without presenting. A promise signals when asynchronous
+   * validation has settled. False leaves the opportunity for a normal draw.
+   * No outcome certifies readiness. Failures propagate to the owner.
    */
-  pumpHiddenEarth?(): boolean
+  pumpHiddenEarth?(): boolean | Promise<void>
 }
 
 export interface Input extends Subsystem {

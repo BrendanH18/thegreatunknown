@@ -112,7 +112,10 @@ class Slot {
     }
     const pattern = patterns[mask]!
     this.index.array.set(pattern)
-    this.geometry.setDrawRange(0, pattern.length)
+    // Staging writes neither depth nor colour. A single indexed triangle
+    // uploads the complete attributes and index while avoiding a hidden
+    // draw of the entire patch. Restore the full range on acknowledgement.
+    this.geometry.setDrawRange(0, 3)
     this.grid.needsUpdate =
       this.low.needsUpdate =
       this.normal.needsUpdate =
@@ -252,17 +255,27 @@ export function createMeshes(radius: number, frame?: TerrainFrame) {
     keys.length = leaves.length
     for (const tile of leaves) ids.add(tile.id)
     for (const slot of pool.values()) slot.wanted = false
+    let allLive = stats.active === leaves.length
     for (let i = 0; i < leaves.length; i++) {
       const t = leaves[i]!
       const key = 16 * t.id + stitchMask(t, ids)
       keys[i] = key
       const slot = pool.get(key)
       if (slot) slot.wanted = true
+      if (!slot?.live) allLive = false
     }
     // Cancel superseded staging even if the old selector objects were recycled.
     for (const slot of pool.values()) {
       if (!slot.wanted && !slot.live) retire(slot)
       else slot.mesh.visible = slot.live
+    }
+    // Camera motion can reorder priorities without changing any tile or
+    // seam. There is no new cover to dissolve to in that case.
+    if (allLive) {
+      ids.clear()
+      stats.current = true
+      trim()
+      return
     }
 
     for (let i = 0; i < leaves.length; i++) {
@@ -300,6 +313,7 @@ export function createMeshes(radius: number, frame?: TerrainFrame) {
     for (const slot of batch) {
       slot.mesh.visible = false
       if (slot.drawn) {
+        slot.geometry.setDrawRange(0, patterns[slot.key % 16]!.length)
         slot.ready = true
         stats.pending--
       }

@@ -26,16 +26,45 @@ function freeze<T>(value: T): T {
   return value
 }
 
+const tie = (a: Candidate, b: Candidate) =>
+  a.star.id < b.star.id ? -1 : a.star.id > b.star.id ? 1 : 0
+const distance = (a: Candidate, b: Candidate) => a.square - b.square || tie(a, b)
+const dimness = (a: Candidate, b: Candidate) => a.dimness - b.dimness || tie(a, b)
+
+// Partition the dense field around the cutoff. Only sort the prefix we
+// publish. Fall back to the full sort if too many poor pivots accumulate.
+function takeHalf(rows: Candidate[], compare: typeof distance) {
+  const count = budget / 2
+  let lo = 0,
+    hi = rows.length - 1,
+    work = rows.length * 4
+  while (lo < hi) {
+    work -= hi - lo + 1
+    if (work < 0) return rows.sort(compare).splice(0, count)
+    const pivot = rows[(lo + hi) >>> 1]!
+    let i = lo,
+      j = hi
+    while (i <= j) {
+      while (compare(rows[i]!, pivot) < 0) i++
+      while (compare(rows[j]!, pivot) > 0) j--
+      if (i <= j) {
+        const tmp = rows[i]!
+        rows[i++] = rows[j]!
+        rows[j--] = tmp
+      }
+    }
+    if (count <= j) hi = j
+    else if (count > i) lo = i
+    else break
+  }
+  return rows.splice(0, count).sort(compare)
+}
+
 function select(rows: Candidate[]) {
-  const tie = (a: Candidate, b: Candidate) =>
-    a.star.id < b.star.id ? -1 : a.star.id > b.star.id ? 1 : 0
-  rows.sort((a, b) => a.square - b.square || tie(a, b))
-  if (rows.length <= budget) return rows
+  if (rows.length <= budget) return rows.sort(distance)
   // Guarantee half for proximity, then fill from the brightest remaining.
   // This retains the brightest half even when the two lists overlap.
-  const nearest = rows.splice(0, budget / 2)
-  rows.sort((a, b) => a.dimness - b.dimness || tie(a, b))
-  return nearest.concat(rows.slice(0, budget / 2))
+  return takeHalf(rows, distance).concat(takeHalf(rows, dimness))
 }
 
 /** W3 only. One instance per seed and mode. The root owns the job pool. */

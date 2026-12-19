@@ -50,12 +50,24 @@ export function rasterChart(seed: number) {
   const pixels = new Uint8ClampedArray(width * width * 4)
   const step = (span * sideMetres) / (10 * pc * width)
   const solar = galactic({ x: 0, y: 0, z: 0 }).x
-  for (let j = 0; j < width; j++) {
+  // Diametrically opposite pixels share the same disc, bar, halo and
+  // arm excess. Dust, gas and grain differ. Keep the original row-major
+  // draw order by borrowing the upper half of the output for its grain.
+  const first = new Uint32Array(pixels.buffer, 0, (width * width) / 2)
+  for (let j = 0; j < width / 2; j++) {
+    const y = (width / 2 - j - 0.5) * step
+    for (let i = 0; i < width; i++) {
+      const x = (width / 2 - i - 0.5) * step
+      if (Math.sqrt(x * x + y * y) < (width * step) / 2) first[j * width + i] = grain.uint32()
+      else pixels[4 * (j * width + i) + 3] = 255
+    }
+  }
+  for (let j = width / 2; j < width; j++) {
     // Galactic X points toward Sol (chart left), Y toward l=90° (up).
     const y = (width / 2 - j - 0.5) * step
     for (let i = 0; i < width; i++) {
-      const index = 4 * (j * width + i)
-      pixels[index + 3] = 255
+      const pixel = j * width + i
+      pixels[4 * pixel + 3] = 255
       const x = (width / 2 - i - 0.5) * step
       const r = Math.sqrt(x * x + y * y)
       const rim = smooth(clamp(((width * step) / 2 - r) / 4300))
@@ -81,32 +93,39 @@ export function rasterChart(seed: number) {
       const turn = 2.25 * Math.log1p((r * r) / 9e6)
       const c = Math.cos(turn)
       const s = Math.sin(turn)
-      const u = (x * c - y * s) / 1700
-      const v = (x * s + y * c) / 1700
-      const gas = noise(u, v) + 0.55 * noise(2.3 * u, 2.3 * v)
-      const knots = noise(5 * u, 5 * v) + 0.6 * noise(x / 90, y / 90)
-      const lane = noise(3 * u + gas, 3 * v - gas) + 0.45 * noise(8 * u, 8 * v)
-      const ridge = clamp(0.37 + 0.54 * arm + 0.22 * gas + 0.12 * knots)
-      const clusters = ridge ** 3 * Math.exp(0.62 * gas + 0.66 * knots)
+      const opposite = width * width - 1 - pixel
+      const u0 = (x * c - y * s) / 1700
+      const v0 = (x * s + y * c) / 1700
+      for (let sign = 1; sign >= -1; sign -= 2) {
+        const index = 4 * (sign === 1 ? pixel : opposite)
+        const u = sign * u0
+        const v = sign * v0
+        const gas = noise(u, v) + 0.55 * noise(2.3 * u, 2.3 * v)
+        const knots = noise(5 * u, 5 * v) + 0.6 * noise((sign * x) / 90, (sign * y) / 90)
+        const lane = noise(3 * u + gas, 3 * v - gas) + 0.45 * noise(8 * u, 8 * v)
+        const ridge = clamp(0.37 + 0.54 * arm + 0.22 * gas + 0.12 * knots)
+        const clusters = ridge ** 3 * Math.exp(0.62 * gas + 0.66 * knots)
 
-      // Two 134 pc scale heights at 1.75 mag/kpc in V near Sol. Model a
-      // patchy central dust sheet with half the old population in front.
-      const tau =
-        ((1.75 * Math.LN10 * 268) / 2500) *
-        (thin / 0.071) *
-        Math.exp((r - solar) * (1 / 2600 - 1 / 4000) + 1.45 * lane + 0.38 * gas - 0.32)
-      const fleck = grain.next()
-      const light = rim * (0.76 + 0.4 * fleck + 5 * fleck ** 45)
-      const warm = old * light
-      const cool = young * (0.12 + 1.95 * clusters) * light
-      // Colour-stretch young and old populations for the atlas. The
-      // differential optical depths follow the sky's R, V and B bands.
-      const red = Math.exp(-0.41 * tau)
-      const green = Math.exp(-0.5 * tau)
-      const blue = Math.exp(-0.65 * tau)
-      pixels[index] = channel(0.73 * warm * (1 + red * red) + 0.52 * cool * red)
-      pixels[index + 1] = channel(0.44 * warm * (1 + green * green) + 0.85 * cool * green)
-      pixels[index + 2] = channel(0.23 * warm * (1 + blue * blue) + 1.44 * cool * blue)
+        // Two 134 pc scale heights at 1.75 mag/kpc in V near Sol. Model a
+        // patchy central dust sheet with half the old population in front.
+        const tau =
+          ((1.75 * Math.LN10 * 268) / 2500) *
+          (thin / 0.071) *
+          Math.exp((r - solar) * (1 / 2600 - 1 / 4000) + 1.45 * lane + 0.38 * gas - 0.32)
+        const fleck = sign === 1 ? grain.next() : first[opposite]! / 2 ** 32
+        pixels[index + 3] = 255
+        const light = rim * (0.76 + 0.4 * fleck + 5 * fleck ** 45)
+        const warm = old * light
+        const cool = young * (0.12 + 1.95 * clusters) * light
+        // Colour-stretch young and old populations for the atlas. The
+        // differential optical depths follow the sky's R, V and B bands.
+        const red = Math.exp(-0.41 * tau)
+        const green = Math.exp(-0.5 * tau)
+        const blue = Math.exp(-0.65 * tau)
+        pixels[index] = channel(0.73 * warm * (1 + red * red) + 0.52 * cool * red)
+        pixels[index + 1] = channel(0.44 * warm * (1 + green * green) + 0.85 * cool * green)
+        pixels[index + 2] = channel(0.23 * warm * (1 + blue * blue) + 1.44 * cool * blue)
+      }
     }
   }
   return pixels

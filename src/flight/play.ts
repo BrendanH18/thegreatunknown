@@ -108,9 +108,23 @@ export function createPlay({
   canvas.tabIndex = 0
   const campaign = passage && { live: false }
   let physical: Input | undefined
+  function refreshChart(panel: 'orbit' | 'system' | 'autopilot') {
+    if (!t.nav.paused || covered() || (campaign && !campaign.live)) return
+    const session = actions.read()
+    if (session.panel === panel) hud.update({ ...session, flight: t.present(0) })
+  }
   const human: Dispatch = (a) => {
     if (automated || covered() || (campaign && !campaign.live)) return
-    if (!journey?.handle(a)) actions.dispatch(a)
+    if (journey?.handle(a)) return
+    const plan = a.type === 'burn' ? t.nav.nodes : undefined
+    actions.dispatch(a)
+    // An accepted edit replaces the list. Spend at most one bounded slice
+    // on the new path while handling that gesture. Resample the paused
+    // view immediately, without advancing time, audio or the pilot.
+    if (plan && plan !== t.nav.nodes && t.nav.paused && actions.read().panel === 'orbit') {
+      t.planning.slice(game.journal.upgrades.engine, 3)
+      refreshChart('orbit')
+    }
   }
   const input: Input = {
     read(out) {
@@ -182,6 +196,7 @@ export function createPlay({
     photos?.open,
     entryInstrument,
     observatory?.open,
+    refreshChart,
   )
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
     ? null

@@ -184,6 +184,58 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
+it('resolves a long local burn forecast in one frame when the clock allows, and yields otherwise', () => {
+  const { dispatch, play, t, now } = rig()
+  const node = { time: now() + 20_000, prograde: 20, normal: 0, radial: 0 }
+  dispatch({ type: 'panel', panel: 'orbit' })
+  dispatch({ type: 'burn', nodes: [node] })
+  expect(play.present(1, dt).planner?.state).toBe('computing')
+  expect(t.planning.stats.slices).toBe(1)
+  vi.mocked(performance.now).mockReturnValue(clock)
+  dispatch({ type: 'burn', nodes: [{ ...node, prograde: 21 }] })
+  expect(play.present(1, dt).planner).toMatchObject({ state: 'ready', impulses: 1 })
+  expect(t.planning.stats.slices).toBe(2)
+})
+
+it('uses only spare time between paused frames and cancels that work on close or disposal', () => {
+  const r = rig()
+  script([], { steps: 1e6 })
+  const callbacks: IdleRequestCallback[] = []
+  const cancel = vi.fn()
+  vi.stubGlobal('requestIdleCallback', (callback: IdleRequestCallback) => callbacks.push(callback))
+  vi.stubGlobal('cancelIdleCallback', cancel)
+  try {
+    const open = () => {
+      r.dispatch({ type: 'panel', panel: 'autopilot' })
+      r.dispatch({ type: 'quote', request: other })
+    }
+    const idle = (ms: number) => callbacks.at(-1)!({ timeRemaining: () => ms, didTimeout: false })
+    open()
+    const stats = r.t.autopilot!.stats
+    idle(1)
+    expect(stats.slices).toBe(0)
+    r.run()
+    r.run()
+    expect(callbacks).toHaveLength(2)
+    expect(stats.slices).toBe(2)
+    idle(4)
+    expect(stats.slices).toBe(3)
+    expect(stats.lastMs).toBeLessThanOrEqual(4)
+    r.run()
+    r.dispatch({ type: 'panel', panel: 'flight' })
+    expect(cancel).toHaveBeenCalledWith(3)
+    expect(r.display().draft).toBeNull()
+    open()
+    r.play.dispose()
+    expect(cancel).toHaveBeenCalledWith(4)
+    expect(r.display().draft).toBeNull()
+    idle(60)
+    expect(stats.slices).toBe(4)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 it('estimates in slices while the dialog is open and engages the same search', () => {
   const r = rig()
   const { quoted } = script([coast(1e5)], { steps: 80 })
@@ -264,6 +316,60 @@ it('replaces, clears and refuses estimates without touching the flight', () => {
   expect(r.display().draft).toBeNull()
   expect(r.t.nav.paused).toBe(false)
   expect(r.t.stats().ticks).toBe(0)
+})
+
+it('reuses completed transfers only within one paused, unchanged flight', () => {
+  const r = rig()
+  const moon = script([coast(5000)])
+  r.dispatch({ type: 'panel', panel: 'autopilot' })
+  const choose = (targetId: string) =>
+    r.dispatch({ type: 'quote', request: { program: 'transfer', targetId } })
+  choose('moon')
+  r.run()
+  const quoted = r.display().draft
+  expect(quoted?.state).toBe('ready')
+  const venus = script([], { steps: 200 })
+  choose('venus')
+  r.run()
+  expect(r.display().draft?.state).toBe('computing')
+  choose('moon')
+  expect(r.display().draft).toBe(quoted)
+  expect(r.t.autopilot!.stats.reusedTransfers).toBe(1)
+  choose('venus')
+  r.run()
+  expect(venus.quoted).toHaveLength(2)
+  choose('moon')
+  expect(moon.quoted).toHaveLength(1)
+  r.engage(other)
+  r.until(() => r.display().phase === 'coasting')
+  expect(moon.asked).toHaveLength(1)
+  expect(venus.asked).toHaveLength(0)
+  r.play.dispose()
+})
+
+it('retires transfer estimates on edits to the ship, retargeting, closure and eviction', () => {
+  const r = rig()
+  const { quoted } = script([])
+  r.dispatch({ type: 'panel', panel: 'autopilot' })
+  const choose = (targetId: string) => {
+    r.dispatch({ type: 'quote', request: { program: 'transfer', targetId } })
+    r.run()
+    expect(r.display().draft?.state).toBe('ready')
+  }
+  choose('moon')
+  choose('venus')
+  r.ship.fuel--
+  choose('moon')
+  expect(quoted.at(-1)?.ship.fuel).toBe(r.ship.fuel)
+  r.dispatch({ type: 'target', id: 'mars' })
+  choose('moon')
+  r.dispatch({ type: 'panel', panel: 'flight' })
+  r.dispatch({ type: 'panel', panel: 'autopilot' })
+  choose('moon')
+  expect(quoted).toHaveLength(5)
+  for (const id of ['mars', 'venus', 'jupiter', 'moon']) choose(id)
+  expect(quoted).toHaveLength(9)
+  r.play.dispose()
 })
 
 it('refuses a ship that is not in free flight', () => {

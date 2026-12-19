@@ -164,7 +164,8 @@ async function inspect(browser, backend, viewport) {
   assert.deepEqual(errors, [])
   assert.equal(results.cold.skyDraws, 1)
   assert.equal(results.dawn.skyStars, 16384)
-  assert.equal(results.dawn.skyCpuBytes, 1310952)
+  assert.equal(results.dawn.skyCpuBytes, 1376396)
+  assert.ok(results.dawn.skySubmittedStars > 0 && results.dawn.skySubmittedStars < 16384)
   assert.ok(results.dawn.brightened > 0)
   assert.equal(results.dawn.lower, 0)
   assert.ok(results.day.skyExposure < 0.07)
@@ -176,7 +177,7 @@ async function inspect(browser, backend, viewport) {
   assert.ok(results.sun.details > 0 && results.sun.centre > 180)
   assert.ok(Math.abs(results.remote.skyExposure - 1 / 1.15) < 1e-6)
   assert.ok(results.remote.centre > 180 && results['remote-empty'].centre < 80)
-  assert.ok(results.cruise.uploads.every((bytes) => bytes === 262144))
+  assert.ok(results.cruise.uploads.every((bytes) => bytes === 0))
   assert.equal(results.retired.skyCpuBytes, 0)
   assert.equal(results.retired.resourceBytes, 0)
   assert.ok(results.roll.brightened > 0 && results.roll.top === 0)
@@ -197,7 +198,7 @@ async function inspect(browser, backend, viewport) {
   const { before, memory, skyDraws } = results.release
   assert.equal(skyDraws, 0)
   assert.equal(before.geometries - memory.geometries, 2)
-  assert.equal(before.textures - memory.textures, 1)
+  assert.equal(before.textures - memory.textures, 4)
   await page.close()
 }
 

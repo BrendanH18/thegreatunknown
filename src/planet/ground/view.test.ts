@@ -156,6 +156,37 @@ test('withheld draws, bounded staging, closed handoff, ordered transition and re
   for (let i = 0; !state.terrain && i < 20; i++) state = tick()
   expect(state).toMatchObject({ current: true, terrain: true, handoffs: 1 })
   expect(state.drawn).toBeGreaterThan(0)
+  const visible = () => {
+    const ids: number[] = []
+    view.root.traverseVisible((node) => ids.push(node.id))
+    return ids
+  }
+  const initial = visible()
+  for (let i = 0; i < 3; i++) {
+    expect(tick()).toMatchObject({ drawn: state.drawn, staged: 0, upload: 0, current: true })
+    expect(visible()).toEqual(initial)
+  }
+  // Roll changes the rectangular frustum but leaves the selector's
+  // forward vector, pose and angular resolution unchanged.
+  const orientation = f.camera.quaternion.clone()
+  f.camera.rotateZ(Math.PI / 2)
+  expect(tick().active).toBe(state.active)
+  expect(visible()).not.toEqual(initial)
+  f.camera.quaternion.copy(orientation)
+  tick()
+  expect(visible()).toEqual(initial)
+  // The eye is 0.25 radii above the Moon. At 0.23 radii the near plane
+  // still clears the terrain in front, but its corners are far enough
+  // away to disable the conservative rear-hemisphere occlusion test.
+  const near = f.camera.near
+  f.camera.near = 0.23 * moon.radius
+  f.camera.updateProjectionMatrix()
+  const unculled = tick()
+  expect(unculled.drawn).toBeGreaterThan(state.drawn)
+  expect(unculled.active).toBe(state.active)
+  f.camera.near = near
+  f.camera.updateProjectionMatrix()
+  expect(tick().drawn).toBe(state.drawn)
   // A stationary eye can still turn away. Recompute bounds even with a
   // zero transfer allowance while keeping the previous cut available.
   f.allowance = 0

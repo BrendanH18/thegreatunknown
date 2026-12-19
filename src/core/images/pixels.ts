@@ -108,6 +108,43 @@ function encode(c: number) {
   return c >= threshold[code]! ? code + 1 : code
 }
 
+function colour(src: Uint8Array, i: number, j: number) {
+  return encode(
+    (linear[src[i]!]! + linear[src[i + 4]!]! + linear[src[j]!]! + linear[src[j + 4]!]!) / 4,
+  )
+}
+
+// A four-texel channel sum never exceeds 1020. Adding two before
+// shifting implements Math.round(sum / 4) exactly for these integers.
+function average(src: Uint8Array, i: number, j: number, step: number) {
+  return (src[i]! + src[i + step]! + src[j]! + src[j + step]! + 2) >> 2
+}
+
+function filter(src: Uint8Array, dst: Uint8Array, row: number, format: PackedImage['format']) {
+  const stride = row || src.length
+  let out = 0
+  for (let y = 0; y < src.length; y += stride * 2) {
+    const end = y + stride
+    if (format === 'r8') {
+      for (let i = y; i < end; i += 2) dst[out++] = average(src, i, i + row, 1)
+    } else {
+      for (let i = y; i < end; i += 8) {
+        const j = i + row
+        if (format === 'srgb') {
+          dst[out++] = colour(src, i, j)
+          dst[out++] = colour(src, i + 1, j + 1)
+          dst[out++] = colour(src, i + 2, j + 2)
+        } else {
+          dst[out++] = average(src, i, j, 4)
+          dst[out++] = average(src, i + 1, j + 1, 4)
+          dst[out++] = average(src, i + 2, j + 2, 4)
+        }
+        dst[out++] = average(src, i + 3, j + 3, 4)
+      }
+    }
+  }
+}
+
 export function mipChain(
   base: Uint8Array<ArrayBuffer>,
   width: number,
@@ -120,22 +157,7 @@ export function mipChain(
     const dst = new Uint8Array(w * Math.max(1, w / 2) * channels)
     // The final 2 × 1 level has just one row. Count it twice.
     const row = w === 1 ? 0 : 2 * w * channels
-    let out = 0
-    for (let y = 0; y < src.length; y += 2 * w * channels * 2) {
-      for (let i = y; i < y + 2 * w * channels; i += 2 * channels) {
-        for (let c = 0; c < channels; c++) {
-          const j = i + c
-          const a = src[j]!,
-            b = src[j + channels]!,
-            d = src[j + row]!,
-            e = src[j + row + channels]!
-          dst[out++] =
-            format === 'srgb' && c < 3
-              ? encode((linear[a]! + linear[b]! + linear[d]! + linear[e]!) / 4)
-              : Math.round((a + b + d + e) / 4)
-        }
-      }
-    }
+    filter(src, dst, row, format)
     levels.push(dst)
   }
   return levels

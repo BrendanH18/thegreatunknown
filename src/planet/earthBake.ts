@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, RepeatWrapping } from 'three/webgpu'
+import { DataTexture, HalfFloatType, LinearFilter, RepeatWrapping, RGBAFormat } from 'three/webgpu'
 import { readExact } from '../core/images/encoded'
 import type { Ship } from '../core/contracts'
 import type { Packed } from './scattering'
@@ -46,12 +46,52 @@ export class EarthBake {
     }
   }
 
+  cloudPixels() {
+    return new Uint8Array(this.#source.slice(163860, -4))
+  }
+
   clouds() {
-    const map = new DataTexture(new Uint8Array(this.#source.slice(163860, -4)), 256, 256)
-    map.wrapS = map.wrapT = RepeatWrapping
+    return strataTexture(this.cloudPixels())
+  }
+}
+
+function strataTexture(data: Uint8Array<ArrayBuffer> | null) {
+  const map = new DataTexture(data, 256, 256)
+  map.wrapS = map.wrapT = RepeatWrapping
+  map.minFilter = map.magFilter = LinearFilter
+  map.source.dataReady = data !== null
+  map.needsUpdate = true
+  return map
+}
+
+// Allocate through normal admission with no CPU backing until the optional
+// packet has passed verification. Keeping the same three texture objects
+// lets both shells use a single program each throughout the transition.
+export function orbitTextures() {
+  function lut(width: number) {
+    const map = new DataTexture(null, width, width / 2, RGBAFormat, HalfFloatType)
     map.minFilter = map.magFilter = LinearFilter
+    map.source.dataReady = false
     map.needsUpdate = true
     return map
+  }
+  const direct = lut(192)
+  const diffuse = lut(64)
+  const strata = strataTexture(null)
+  const maps = [direct, diffuse, strata]
+  return {
+    maps,
+    tables: { direct, diffuse, strata },
+    fill(bake: EarthBake) {
+      const packed = bake.tables()
+      direct.image.data = packed.direct
+      diffuse.image.data = packed.diffuse
+      strata.image.data = bake.cloudPixels()
+      for (const map of maps) {
+        map.source.dataReady = true
+        map.needsUpdate = true
+      }
+    },
   }
 }
 

@@ -30,14 +30,26 @@ function residual(a: number, b: number, sum: number): number {
 }
 
 function difference(from: Frame, to: Frame, ancestor: Frame, field: keyof State, out: Vec3): void {
-  let x = 0,
-    y = 0,
-    z = 0
-  let cx = 0,
-    cy = 0,
-    cz = 0
-  for (let sign = 1; sign >= -1; sign -= 2) {
-    let frame = sign === 1 ? from : to
+  if (from === to) {
+    out.x = out.y = out.z = 0
+    return
+  }
+  // The first finite term is exact when added to zero. Start there so
+  // a direct parent translation needs no compensation. For an ancestor
+  // looking down the tree the entire path has negative sign.
+  const direction = from === ancestor ? -1 : 1
+  const first = direction === 1 ? from : to
+  const initial = field === 'position' ? first.position : first.velocity
+  let x = direction * initial.x,
+    y = direction * initial.y,
+    z = direction * initial.z
+  // Zero for every finite translation. An invalid infinity still makes
+  // its component NaN, as it did in the first compensated addition.
+  let cx = x - x,
+    cy = y - y,
+    cz = z - z
+  for (let sign = direction; sign >= -1; sign -= 2) {
+    let frame = sign === direction ? first.parent! : to
     while (frame !== ancestor) {
       const v = field === 'position' ? frame.position : frame.velocity
       const a = sign * v.x,
@@ -62,6 +74,13 @@ function difference(from: Frame, to: Frame, ancestor: Frame, field: keyof State,
 export function relativePosition(from: Frame, to: Frame, out: Vec3): void {
   const ancestor = commonAncestor(from, to, depth(from) - depth(to))
   difference(from, to, ancestor, 'position', out)
+}
+
+// In a fixed ephemeris the parent links are immutable. Resolve them
+// once for this tidal source, still reading fresh coordinates per stage.
+export function positionReader(from: Frame, to: Frame) {
+  const ancestor = commonAncestor(from, to, depth(from) - depth(to))
+  return (out: Vec3) => difference(from, to, ancestor, 'position', out)
 }
 
 export function relativeState(from: Frame, to: Frame, out: State): void {

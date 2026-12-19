@@ -11,14 +11,14 @@ import {
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu'
-import { bodyRotation, relativeState } from '../../core'
 import type { Body, Frame, JobPool, Random, WorldVisual } from '../../core/contracts'
+import { bodyRotation, relativePosition, relativeState } from '../../core/frames'
 import type { TerrainQueue } from '../../core/terrainQueue'
 import { createLod } from './lod'
 import { createGroundMaterial, detailBytes, litSlotBytes } from './material'
 import { DrawnCover } from './mesh'
 import { checkWorld, scale } from './relief'
-import { tileLength } from './tile'
+import { cells, tileLength } from './tile'
 
 export interface TerrainSample {
   // One presentation epoch. Observer is the actual eye, including any
@@ -50,15 +50,14 @@ export const terrainBudget = {
 
 export function createTerrainPose(body: Body) {
   const state = { position: new Vector3(), velocity: new Vector3() }
-  const star = { position: new Vector3(), velocity: new Vector3() }
+  const sun = new Vector3()
   const spin = new Quaternion(),
     inverse = new Quaternion()
   const view = { ...state, direction: new Vector3(), verticalFov: 0, pixelHeight: 0, aspect: 0 }
   function update({ observer, primary, source, camera, time, pixelHeight }: TerrainSample) {
     if (primary.id !== body.id || !Number.isFinite(time)) throw RangeError('Invalid terrain epoch')
     relativeState(observer, primary, state)
-    relativeState(source, primary, star)
-    const sun = star.position
+    relativePosition(source, primary, sun)
     if (!(sun.lengthSq() > 0 && Number.isFinite(sun.lengthSq())))
       throw RangeError('Invalid terrain light')
     bodyRotation(body, time, spin)
@@ -74,7 +73,7 @@ export function createTerrainPose(body: Body) {
     view.aspect = camera.aspect
     view.pixelHeight = pixelHeight
   }
-  return { update, view, spin, sun: star.position }
+  return { update, view, spin, sun }
 }
 
 /** Transfer ownership of the already admitted orbital visual.
@@ -98,11 +97,27 @@ export function createTerrainView(
   const frame = { body, rotation: new Matrix3(), show: false, cover }
   const ground = createGroundMaterial(kind, radius, random, frame)
   const rotation = new Matrix4(),
-    clip = new Matrix4()
+    clip = new Matrix4(),
+    lastClip = new Matrix4(),
+    lastSun = new Vector3()
+  let lastEpoch = 0,
+    lastCorner = 0,
+    lastCoordinates = 0,
+    lastReversed = false
   const frustum = new Frustum(),
     bound = new Sphere(),
     residual = new Vector3()
   const quantum = 2 ** (Math.ceil(Math.log2(radius)) - 18)
+  const relief = 16000 * scale(radius)
+  // Every stitched edge spans at most two grid intervals. Normalising a
+  // cube face is 1-Lipschitz, so the unit directions differ by at most
+  // 4 / cells. Projecting a triangle onto its first vertex's direction
+  // bounds the whole facet below by (radius - relief) * (1 - 8 / cells²).
+  // Pad both radii for float reconstruction and projection.
+  const padding = radius * 2 ** -16
+  const inner = (radius - relief) * (1 - 8 / cells ** 2) - padding
+  const outer = radius + relief + padding
+  const limb = Math.sqrt(outer ** 2 - inner ** 2)
   let lod: ReturnType<typeof createLod> | undefined
   let initialized = false
   let awaiting = false
@@ -147,6 +162,40 @@ export function createTerrainView(
     ground.clear()
   }
 
+  function unchanged(epoch: number, camera: PerspectiveCamera) {
+    clip
+      .copy(camera.matrixWorldInverse)
+      .setPosition(0, 0, 0)
+      .multiply(rotation)
+      .premultiply(camera.projectionMatrix)
+    // Include shifted and cropped projections in the near-plane bound.
+    const m = camera.projectionMatrix.elements
+    const corner =
+      camera.near * Math.hypot(1, (1 + Math.abs(m[8])) / m[0], (1 + Math.abs(m[9])) / m[5])
+    // A current, visible cover has no outstanding writes or dissolves.
+    // An unchanged selection epoch pins its exact eye and leaves. Check
+    // the rest of the projection (including roll) and light before
+    // retaining last frame's mesh transforms and visibility.
+    if (
+      frame.show &&
+      stats.current &&
+      epoch === lastEpoch &&
+      lastCoordinates === camera.coordinateSystem &&
+      lastReversed === camera.reversedDepth &&
+      lastCorner === corner &&
+      lastClip.equals(clip) &&
+      lastSun.equals(pose.sun)
+    )
+      return true
+    lastEpoch = epoch
+    lastCoordinates = camera.coordinateSystem
+    lastReversed = camera.reversedDepth
+    lastCorner = corner
+    lastClip.copy(clip)
+    lastSun.copy(pose.sun)
+    return false
+  }
+
   function update(sample: TerrainSample) {
     if (stats.disposed) throw Error('Terrain view disposed')
     const { camera, allowance, time } = sample
@@ -160,7 +209,7 @@ export function createTerrainView(
     if (!(distance > 0 && Number.isFinite(distance))) throw RangeError('Invalid terrain position')
     if (awaiting) stats.missedDraws++
     awaiting = false
-    stats.upload = stats.drawn = stats.staged = 0
+    stats.upload = stats.staged = 0
     stats.painted = 0
     stats.level = -1
     cover?.begin(eye)
@@ -169,7 +218,8 @@ export function createTerrainView(
     // The orbital root lives in scene coordinates. Terrain bypasses the
     // camera translation and rotates only the reconstructed relative point.
     globe.root.quaternion.copy(spin)
-    camera.getWorldPosition(globe.root.position)
+    // getWorldDirection in pose.update already refreshed the world matrix.
+    globe.root.position.setFromMatrixPosition(camera.matrixWorld)
     globe.root.position.addScaledVector(residual.copy(eye).applyQuaternion(spin), -1)
     globe.update(eye, sun, time)
 
@@ -183,11 +233,13 @@ export function createTerrainView(
         initialized = true
       }
       if (initialized) {
+        awaiting = true
+        if (unchanged(lod.plan[0]!.epoch, camera)) return
         ground.update(lod.leaves, eye, sun, budget - stats.upload)
         stats.upload += ground.stats().upload
-        awaiting = true
       }
     }
+    stats.drawn = 0
     const selection = lod?.stats()
     const gpu = ground.stats()
     stats.pending =
@@ -214,16 +266,16 @@ export function createTerrainView(
     if (frame.show !== stats.terrain) stats.handoffs++
     stats.terrain = frame.show
     globe.root.visible = !frame.show
-    stats.hold = !frame.show && distance <= radius + 16000 * scale(radius) + camera.near
+    stats.hold = !frame.show && distance <= radius + relief + camera.near
 
     if (!lod || !initialized) return
-    clip
-      .copy(camera.matrixWorldInverse)
-      .setPosition(0, 0, 0)
-      .multiply(rotation)
-      .premultiply(camera.projectionMatrix)
     frustum.setFromProjectionMatrix(clip, camera.coordinateSystem, camera.reversedDepth)
     residual.copy(eye).divideScalar(quantum).round().multiplyScalar(quantum).sub(eye)
+    // A ray longer than these two tangents must cross the closed cover
+    // first. Only use that occlusion when the whole near plane is outside
+    // the outer sphere.
+    const horizon =
+      distance > outer + lastCorner ? Math.sqrt(distance ** 2 - inner ** 2) + limb : Infinity
     for (const mesh of ground.root.children as Mesh[]) {
       if (!mesh.visible) continue
       if (mesh.material === ground.staging) {
@@ -237,7 +289,8 @@ export function createTerrainView(
       bound.center.addVectors(mesh.position, residual)
       // Pad reconstructed positions for Float32 projection error.
       bound.radius = mesh.geometry.boundingSphere!.radius + radius * 2 ** -19
-      mesh.visible = frustum.intersectsSphere(bound)
+      mesh.visible =
+        bound.center.lengthSq() <= (horizon + bound.radius) ** 2 && frustum.intersectsSphere(bound)
       if (mesh.visible) stats.drawn++
     }
   }

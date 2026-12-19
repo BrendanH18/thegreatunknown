@@ -1,0 +1,21 @@
+test,host,setting,source,start_utc,end_utc,revision,browser,decision
+played,bx_fktndsn7,high,orig1,16:15:48,16:18:10,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+played,bx_fktndsn7,high,last1,16:18:10,16:18:59,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+played,bx_fktndsn7,high,now1,16:18:59,16:19:57,15aaad0677d4809d8fa89409688a70217829e0a1,160.0.8195.19,pre-cap runtime
+played,bx_fktndsn7,high,now2,16:19:57,16:20:45,15aaad0677d4809d8fa89409688a70217829e0a1,160.0.8195.19,pre-cap runtime
+played,bx_fktndsn7,high,last2,16:20:45,16:21:33,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+played,bx_fktndsn7,high,orig2,16:21:33,16:23:44,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+played,bx_fktndsn7,high,last3,16:23:44,16:24:34,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+played,bx_fktndsn7,high,orig3,16:24:34,16:26:47,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+played,bx_fktndsn7,high,now3,16:26:47,16:27:31,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+played,bx_fktndsn7,low,orig1,16:27:31,16:28:24,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+played,bx_fktndsn7,low,last1,16:28:24,16:28:42,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+played,bx_fktndsn7,low,now1,16:28:42,16:28:59,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+played,bx_fktndsn7,low,now2,16:28:59,16:29:15,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+played,bx_fktndsn7,low,last2,16:29:15,16:29:34,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+played,bx_fktndsn7,low,orig2,16:29:34,16:30:29,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+played,bx_fktndsn7,low,last3,16:30:29,16:30:47,c9b0e49254a99924245ca04e599e3af657da6a94,160.0.8195.19,included
+played,bx_fktndsn7,low,orig3,16:30:47,16:31:43,1d4c80302094dbb777f11f4a331d0afe69cdf2db,160.0.8195.19,included
+played,bx_fktndsn7,low,now3,16:31:43,16:32:03,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+played,bx_fktndsn7,high,now4,16:32:03,16:32:55,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included
+played,bx_fktndsn7,high,now5,16:32:55,16:33:46,2af85fddb4fa802ba2f6ff253b0f62e7f8bee490,160.0.8195.19,included

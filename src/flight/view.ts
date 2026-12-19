@@ -17,8 +17,9 @@ import { createWorldFactory } from '../planet'
 import { hasFlightGround } from '../planet/flightGround'
 import type { createFlightTerrain } from '../planet/flightTerrain'
 import { createRenderer, retentionDue } from '../render'
+import { presentationQueue } from '../render/pacing'
 import type { FrameTimer } from '../render/frameTimer'
-import { advanceHiddenEarth, transferWake } from './earthStream'
+import { advanceHiddenEarth, nextEarthWake, transferWake } from './earthStream'
 import type { Sample } from './device'
 import type { terrainReplay } from './terrainReplay'
 import type { Passage } from './journey'
@@ -96,6 +97,7 @@ export async function openView(
   let globe: Subsystem | undefined
   let loading = false
   let renderer: Renderer | undefined
+  let queue: ReturnType<typeof presentationQueue>
   let timer: FrameTimer | undefined
   let visit: ReturnType<typeof terrainReplay> | undefined
   const transfers = decoder
@@ -155,6 +157,7 @@ export async function openView(
     }
     player?.dispose()
     timer?.dispose()
+    queue?.dispose()
     sky.dispose()
     transfers?.dispose()
     try {
@@ -279,6 +282,7 @@ export async function openView(
       diagnostics: () => ({
         renderer: gpu.stats(),
         backdrop: backdrop.stats(),
+        ...(queue && { presentation: queue.stats() }),
         quality: { preferred: settings.preset, active: quality.active() },
         jobs: jobs.stats(),
         clock: loop?.stats() ?? {},
@@ -342,6 +346,7 @@ export async function openView(
         }
         if (visit) Object.assign(sample, visit.submitted(gpu.stats()))
       } else gpu.draw(frame, pose, seconds)
+      if (active) queue?.submitted()
       if (awaitingFrame && !ticket.preview) awaitingFrame = false
       if (preparing) {
         warmFrames++
@@ -349,7 +354,8 @@ export async function openView(
       }
       if (firstField) {
         const count = sky.sample().length
-        if (count && gpu.stats().skyStars === count) {
+        const submitted = count && gpu.stats()
+        if (submitted && !submitted.stagedDataBytes && submitted.skyStars === count) {
           firstField = false
           performance.clearMarks('sky-submitted')
           performance.mark('sky-submitted', { detail: { count, ready, system: system.star.id } })
@@ -389,6 +395,7 @@ export async function openView(
     // current visual is still compact.
     const earthStatus = () => (decoder ? gpu.stats().earthStatus : globe?.stats().status)
     const drawLoadingView = () => draw(play.read(), 0)
+    let transferred: boolean | Promise<void> = false
     while (
       !stopped &&
       play.read().flight.primary.body.id === 'earth' &&
@@ -400,7 +407,7 @@ export async function openView(
         performance.now() - start > 25000
       )
         throw new Error('Earth textures unavailable')
-      await new Promise<void>((resolve) => window.setTimeout(resolve, 16))
+      await nextEarthWake(transferred)
       if (decoder && !stopped) {
         // Drawing through a pending WebGPU error scope queues scene
         // submissions faster than the driver can validate earlier writes.
@@ -410,7 +417,7 @@ export async function openView(
           scale === window.devicePixelRatio * settings.scale &&
           !ticket.preview &&
           ticket.writable()
-        advanceHiddenEarth(gpu, opening, drawLoadingView)
+        transferred = advanceHiddenEarth(gpu, opening, drawLoadingView)
       }
     }
     // Keep a playable first orbit on catalogue failure. A replacement
@@ -426,11 +433,15 @@ export async function openView(
       preparing = false
       resizeNeeded = true
     }
-    // Both prepared views use the real coasting state.
-    play.dispatch({ type: 'view', view: 'cockpit' })
-    draw(play.update(0, 0), 0)
-    play.dispatch({ type: 'view', view: 'chase' })
-    draw(play.update(0, 0), 0)
+    for (const view of ['cockpit', 'chase'] as const) {
+      play.dispatch({ type: 'view', view })
+      const coast = play.update(0, 0)
+      draw(coast, 0)
+      // A late catalogue and the cockpit can exceed Low's upload budget.
+      // The renderer staged the tables without drawing. Finish that same
+      // view before changing the camera and rebuilding the star order.
+      if (gpu.stats().stagedDataBytes) draw(coast, 0)
+    }
     if ((!passage || sky.sample().length) && firstField)
       throw new Error('Stellar field not submitted')
     if (route === 'terrain') {
@@ -476,10 +487,22 @@ export async function openView(
       canvas.inert = false
       canvas.id = 'space'
       active = true
+      if (route === 'game') queue = presentationQueue(gpu)
       canvas.style.visibility = 'visible'
       root.hidden = false
       if (route === 'game' || route === 'standby') {
+        let sinceDraw = 0
         loop = createLoop({
+          ...(route === 'game' && {
+            betweenFrames(alpha: number, seconds: number) {
+              try {
+                play.update(alpha, seconds)
+                sinceDraw += seconds
+              } catch (error) {
+                interrupted(error)
+              }
+            },
+          }),
           step(seconds) {
             try {
               play.step(seconds)
@@ -489,7 +512,14 @@ export async function openView(
           },
           render(alpha, seconds) {
             try {
-              draw(play.update(alpha, seconds), seconds)
+              // Continue to sample controls, simulation and instruments
+              // even while the GPU is behind. Keep the elapsed draw time
+              // for the transfer's slow-frame detector.
+              const session = play.update(alpha, seconds)
+              sinceDraw += seconds
+              if (queue && !queue.ready()) return
+              draw(session, sinceDraw)
+              sinceDraw = 0
               play.photos?.presented()
             } catch (error) {
               interrupted(error)

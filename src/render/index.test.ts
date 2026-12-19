@@ -1,10 +1,12 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import type * as Three from 'three/webgpu'
-import { ACESFilmicToneMapping, Group, Vector3, WebGPURenderer } from 'three/webgpu'
+import { ACESFilmicToneMapping, DataTexture, Group, Vector3, WebGPURenderer } from 'three/webgpu'
 import { createRandom } from '../core'
 import type { Star } from '../core/contracts'
 import { au, sample } from './precision/route'
 import { createRenderer } from './index'
+import { sampled } from './admission'
+import { createReservations } from './reservations'
 import { limits } from './targets'
 
 const mock = vi.hoisted(() => ({
@@ -81,9 +83,9 @@ test('fourth argument tracks batch identity, physical eye motion and retained sk
     skyStars: 0,
     skyDraws: 1,
     skySourceBytes: 524288,
-    skyCpuBytes: 524520 + 262144 + 524288,
-    geometryBytes: Number(baseline.geometryBytes) + 524520,
-    textureBytes: Number(baseline.textureBytes) + 262144,
+    skyCpuBytes: 140 + 262144 + 589824 + 524288,
+    geometryBytes: Number(baseline.geometryBytes) + 140,
+    textureBytes: Number(baseline.textureBytes) + 262144 + 589824,
     frameUploadBytes: Number(baseline.frameUploadBytes) + Number(stats.skyUploadBytes),
   })
   const position = new Vector3()
@@ -103,11 +105,14 @@ test('fourth argument tracks batch identity, physical eye motion and retained sk
     },
   ]
   draw(renderer)
-  expect(renderer.stats()).toMatchObject({ skyStars: 1, skyDraws: 2, frameUploadBytes: 524380 })
+  expect(renderer.stats()).toMatchObject({ skyStars: 1, skyDraws: 2, frameUploadBytes: 589824 })
   const scene = mock.render.mock.calls.at(-2)![0] as Three.Scene
   const stars = scene.getObjectByName('stars') as Three.Mesh
-  const rays = stars.geometry.getAttribute('starRay')
-  expect(rays.getX(0) / -rays.getZ(0)).toBeCloseTo(0.25, 5)
+  if (Array.isArray(stars.material)) throw Error('Expected single star material')
+  const table = sampled(stars.material).find((map) => map.name === 'starRay')
+  if (!(table instanceof DataTexture)) throw Error('Missing star ray table')
+  const rays = table.image.data!
+  expect(rays[0]! / -rays[2]!).toBeCloseTo(0.25, 5)
   draw(renderer)
   expect(renderer.stats()).toMatchObject({ skyUploadBytes: 0, frameUploadBytes: 0 })
   batch = batch.slice()
@@ -115,7 +120,7 @@ test('fourth argument tracks batch identity, physical eye motion and retained sk
   expect(renderer.stats()).toMatchObject({ skyUploadBytes: 524288, frameUploadBytes: 524288 })
   pose.position.x += 0.5 * au
   draw(renderer)
-  expect(rays.getX(0) / -rays.getZ(0)).toBeCloseTo(0.125, 5)
+  expect(rays[0]! / -rays[2]!).toBeCloseTo(0.125, 5)
   expect(renderer.stats().skyUploadBytes).toBe(262144)
   renderer.draw({ ...session, flight: { ...flight, sources: [] } }, pose, 0)
   expect(renderer.stats()).toMatchObject({ skyDraws: 0, skyUploadBytes: 0 })
@@ -150,6 +155,86 @@ test('intersects exact GL colour and depth sample counts and all backing limits'
   })
   gl.getInternalformatParameter = (_, format) => new Int32Array(format === 4 ? [4] : [2])
   expect(limits(gpu).msaa).toBe(0)
+})
+
+function streamingDevice(samples = 4) {
+  return mock.init.mockImplementationOnce(function (this: { backend: { device: object } }) {
+    Object.assign(this.backend, {
+      isWebGPUBackend: true,
+      compatibilityMode: samples === 0,
+      get: vi.fn(),
+    })
+    Object.assign(this.backend.device, {
+      lost: new Promise(() => {}),
+      queue: { writeTexture: vi.fn(), onSubmittedWorkDone: async () => {} },
+      pushErrorScope: vi.fn(),
+      popErrorScope: vi.fn(),
+    })
+    return Promise.resolve()
+  })
+}
+
+test.each([0, 4])('clips only the hidden cockpit at %i samples', async (samples) => {
+  mock.maxSize = 8192
+  const init = streamingDevice(samples)
+  const slot = createReservations().reserve('high')
+  if (!slot.ok) throw Error(slot.reason)
+  const { ticket } = slot
+  const view = Object.assign(canvas(), {
+    inert: true,
+    isConnected: true,
+    style: { visibility: 'hidden' },
+  })
+  const renderer = await createRenderer(
+    view,
+    () => ({ root: new Group(), update() {}, dispose() {}, stats: () => ({}) }),
+    undefined,
+    undefined,
+    { decode: vi.fn(), stats: () => ({}), dispose() {} },
+    undefined,
+    ticket,
+  )
+  renderer.resize(960, 600, 1)
+  const { session, pose } = sample(400000)
+  const flight = { ...session.flight, sources: [], primary: session.flight.sources[0]! }
+  const draw = (view: 'cockpit' | 'chase') => renderer.draw({ ...session, view, flight }, pose, 0)
+  const gpu = init.mock.contexts.at(-1) as Three.WebGPURenderer
+  const bindings = vi.mocked(gpu.setRenderTarget)
+  const current = () => bindings.mock.calls.at(-1)?.[0]
+  const checkWarm = () => {
+    expect(current()).toMatchObject({
+      width: 960,
+      height: 600,
+      samples,
+      resolveDepthBuffer: false,
+      storeMultisampledDepthBuffer: false,
+      storeMultisampledColorBuffer: false,
+      scissorTest: true,
+    })
+    expect(current()?.scissor.toArray()).toEqual([0, 0, 8, 8])
+  }
+  mock.render.mockImplementationOnce(() => {
+    checkWarm()
+    throw Error('interrupted')
+  })
+  expect(() => draw('cockpit')).toThrow('interrupted')
+  expect(current()).toBeNull()
+  expect(bindings.mock.calls.at(-2)?.[0]?.scissorTest).toBe(false)
+  const checkFull = () => {
+    expect(current()?.scissorTest).toBe(false)
+    expect(current()?.scissor.toArray()).toEqual([0, 0, 960, 600])
+  }
+  mock.render.mockImplementationOnce(checkWarm)
+  draw('cockpit')
+  expect(ticket.adopt().ok).toBe(false)
+  mock.render.mockImplementationOnce(checkFull)
+  draw('chase')
+  expect(ticket.adopt().ok).toBe(true)
+  mock.render.mockImplementationOnce(checkFull)
+  draw('cockpit')
+  expect(current()).toBeNull()
+  renderer.dispose()
+  await ticket.done
 })
 
 test('retains the original request across device limits, DPR and preset-only changes', async () => {
@@ -303,19 +388,7 @@ test('losing an optional renderer aborts every pending layer after retiring the 
       disposed()
     },
   }))
-  const init = mock.init.mockImplementationOnce(function (this: { backend: { device: object } }) {
-    Object.assign(this.backend, {
-      isWebGPUBackend: true,
-      get: vi.fn(),
-    })
-    Object.assign(this.backend.device, {
-      lost: new Promise(() => {}),
-      queue: { writeTexture: vi.fn() },
-      pushErrorScope: vi.fn(),
-      popErrorScope: vi.fn(),
-    })
-    return Promise.resolve()
-  })
+  const init = streamingDevice()
   const renderer = await createRenderer(canvas(), factory, undefined, undefined, decoder)
   const { session, pose } = sample(400000)
   renderer.draw(

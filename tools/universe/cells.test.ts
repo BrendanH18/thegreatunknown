@@ -21,6 +21,31 @@ const pool = (submit: JobPool['submit'] = async (job) => starsJob(job)): JobPool
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('keeps the exact v1 density series and scaling at every power-of-two boundary', () => {
+  function original(x: number) {
+    if (x > 512) return 0
+    let n = 0
+    while (Math.abs(x) > 0.5) {
+      x *= 0.5
+      n++
+    }
+    let y = 1
+    for (let i = 15; i; i--) y = 1 - (x * y) / i
+    while (n-- > 0) y *= y
+    return y
+  }
+  for (let boundary = 0.5; boundary <= 512; boundary *= 2) {
+    for (const ratio of [1 - Number.EPSILON / 2, 1, 1 + Number.EPSILON]) {
+      const x = boundary * ratio
+      expect(decay(x)).toBe(original(x))
+      if (x <= 4) expect(decay(-x)).toBe(original(-x))
+    }
+  }
+  for (let i = -400; i <= 51200; i++) {
+    if (decay(i / 100) !== original(i / 100)) throw Error('Density mismatch at ' + i / 100)
+  }
+})
+
 it('matches independent exponential, local census and spiral oracles', () => {
   for (const x of [-3, 0, 0.33, 3, 100, 380, 512]) {
     expect(decay(x) / Math.exp(-x)).toBeCloseTo(1, 10)

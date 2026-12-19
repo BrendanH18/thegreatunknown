@@ -17,8 +17,9 @@ import {
   type Snapshot,
 } from './encounter'
 import type { TrialTree } from './compact'
-import { createCompactEphemeris, createEphemeris, switchFrame } from './ephemeris'
+import { createCompactEphemeris, createFlightTrees, switchFrame } from './ephemeris'
 import { coast, createIntegrator, empty, length } from './integration'
+import { localCoasts } from './localCoast'
 
 function copy(out: Vec3, value: Vec3) {
   out.x = value.x
@@ -37,7 +38,8 @@ type Reason = StepResult['reason']
 export const terrainProbeLimit = 1024
 
 export function createOrbitStepper(system: StarSystem, surface: Surface): OrbitStepper {
-  return stepper(createEphemeris(system), createEphemeris(system), surface)
+  const { tree, presentation } = createFlightTrees(system)
+  return stepper(tree, presentation, surface)
 }
 
 export function createCompactStepper(system: StarSystem, surface: Surface): OrbitStepper {
@@ -86,6 +88,7 @@ export function createPropagation(
   // Keep force order unchanged. For overlapping SOIs the smallest containing
   // sphere wins, then the stable, case-sensitive body ID (also for siblings).
   const byId = new Map(tree.sources.map((source) => [source.body.id, source]))
+  const isolated = !planning && !field ? localCoasts(byId, surface) : null
   const guards = tree.sources
     .map((source) => {
       const { body, soi } = source
@@ -366,6 +369,82 @@ export function createPropagation(
     }
   }
 
+  // A high-warp tick can contain many certified arcs around one body.
+  // Keep the ordinary step lengths, including growth and cutoffs. Stage
+  // the whole tick in scratch so any doubt falls back from the same start.
+  function tryLocal(seconds: number, cutoff: number) {
+    const clear = isolated?.(primary.source)
+    if (!clear) return
+    const { mu, radius, spinRate } = primary.source.body
+    let ship = start
+    let out = next
+    let t = 0
+    let count = 0
+    let suggested = seconds
+    while (t < seconds) {
+      const r = length(ship.position)
+      const v = length(ship.velocity)
+      let limit = Math.min(suggested, (0.35 * r) / Math.max(v, Math.sqrt(r * (mu / r ** 2))))
+      if (r < 2 * radius) limit = Math.min(limit, 0.1 / Math.abs(spinRate))
+      const end = Math.min(seconds, t + limit, t < cutoff ? cutoff : Infinity)
+      const h = end - t
+      if (
+        ++count > 64 ||
+        !(h > 0) ||
+        !clear.eligible(r, v, epoch + t, h) ||
+        !clear.trial(ship, r, h, out)
+      )
+        return
+      ship = out
+      out = out === next ? scratch : next
+      t = end
+      suggested = h * 4
+    }
+    tree.sample(epoch + seconds)
+    acceptLocal(ship, count, seconds)
+    return true
+  }
+
+  // Even at 1× tracing every atmospheric and SOI boundary twice each
+  // tick can cost more than the force sum. Certify a single whole
+  // numerical step, retaining all RK stages and their original order.
+  // A cutoff, retry or uncertain endpoint goes through the full sweep
+  // from the untouched start. As on a retry, propulsion is read-only.
+  function tryNumeric(seconds: number, cutoff: number, force: Propulsion) {
+    if (seconds > 2 || seconds > cutoff) return
+    const clear = isolated?.(primary.source)
+    if (!clear) return
+    const r = length(start.position)
+    const v = length(start.velocity)
+    if (!clear.eligible(r, v, epoch, seconds)) return
+    let thrust = 0
+    if (force.active) {
+      tree.sample(epoch)
+      force.accelerationAt(0, direction)
+      thrust = length(direction)
+    }
+    if (!clear.numericLimit(r, v, seconds, thrust)) return
+    numeric.begin(primary.source, force, epoch, cutoff)
+    if (!(numeric.trial(start, 0, seconds, next) <= 1)) return
+    if (!clear.numericEnd(r, v, seconds, next)) return
+    acceptLocal(next, 1, seconds)
+    return true
+  }
+
+  function acceptLocal(ship: State, count: number, seconds: number) {
+    for (let i = 0; i < guards.length; i++) {
+      const g = guards[i]!
+      // Only warning and gas sides carry across calls. Every certified
+      // point is outside each warning and atmosphere, including the start.
+      g.inGas = false
+      if (i < rank && g.warning) g.armed = true
+    }
+    copy(start.position, ship.position)
+    copy(start.velocity, ship.velocity)
+    steps = count
+    elapsed = seconds
+  }
+
   // A cutoff, retry or early event can move the accepted midpoint into
   // any substep. Start at the saved substep if possible. If an event moved
   // the midpoint earlier, replay from the caller's still-unmodified state.
@@ -442,9 +521,10 @@ export function createPropagation(
     copy(start.position, state.position)
     copy(start.velocity, state.velocity)
     let gas: Guard | undefined
-    tree.sample(epoch)
+    const local = rails ? tryLocal(seconds, cutoff) : tryNumeric(seconds, cutoff, force)
+    if (!local) tree.sample(epoch)
     field?.check(start, primary.source)
-    for (let i = 0; i < guards.length; i++) {
+    for (let i = 0; !local && i < guards.length; i++) {
       const g = guards[i]!
       read(primary.source, g.source, start, epoch, g.left)
       // Carry the accepted side through a compensated restamp. Reclassifying
@@ -473,12 +553,12 @@ export function createPropagation(
         rails = false
       }
     }
-    if (reason !== 'surface') {
+    if (!local && reason !== 'surface') {
       const owner = dominant()
       if (owner !== primary) encounter = owner.source.body.id
     }
     const profile = field?.propulsion(force) ?? force
-    numeric.begin(primary.source, profile, time, cutoff, gas?.source)
+    if (!local || rails) numeric.begin(primary.source, profile, time, cutoff, gas?.source)
     let suggested = seconds
     let saved = 0
     while (elapsed < seconds && !encounter) {
@@ -542,7 +622,7 @@ export function createPropagation(
       numeric.publish(air, sample, elapsed / 2)
       if (!encounter && reason === 'atmosphere' && gas) encounter = gas.source.body.id
     }
-    const target = reason === 'surface' ? primary : dominant()
+    const target = local || reason === 'surface' ? primary : dominant()
     if (primary !== target) {
       switchFrame(start, primary.source.frame, target.source.frame, start)
       field?.check(start, target.source)

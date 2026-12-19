@@ -27,19 +27,30 @@ export const litReservation = (reservation / slotBytes) * litSlotBytes + detailB
 function stone(random: Random) {
   const heights = new Float32Array(size * size)
   const pixels = new Uint8ClampedArray(4 * heights.length)
+  const lattice = new Float32Array(size * size)
+  // Keep the interpolation in doubles until the octave is accumulated.
+  // Every row uses the same horizontal weights and only n vertical blends.
+  const weights = new Float64Array(size)
+  const row = new Float64Array(size + 1)
   for (let n = 8; n <= size; n *= 2) {
-    const lattice = Float32Array.from({ length: n * n }, () => random.next() - 0.5)
+    for (let i = 0; i < n * n; i++) lattice[i] = random.next() - 0.5
     const step = size / n
     const gain = (8 / n) ** 0.62
+    for (let i = 0; i < step; i++) weights[i] = ramp(i / step)
     for (let y = 0; y < size; y++) {
       const j = Math.floor(y / step)
-      const v = ramp(y / step - j)
-      const at = (i: number) => (1 - v) * lattice[j * n + i]! + v * lattice[((j + 1) % n) * n + i]!
-      for (let x = 0; x < size; x++) {
-        const i = Math.floor(x / step)
-        const u = ramp(x / step - i)
-        const k = y * size + x
-        heights[k] = heights[k]! + gain * ((1 - u) * at(i) + u * at((i + 1) % n))
+      const v = weights[y % step]!
+      const next = ((j + 1) % n) * n
+      for (let i = 0; i < n; i++) row[i] = (1 - v) * lattice[j * n + i]! + v * lattice[next + i]!
+      row[n] = row[0]!
+      let k = y * size
+      for (let i = 0; i < n; i++) {
+        const a = row[i]!
+        const b = row[i + 1]!
+        for (let x = 0; x < step; x++, k++) {
+          const u = weights[x]!
+          heights[k] = heights[k]! + gain * ((1 - u) * a + u * b)
+        }
       }
     }
   }

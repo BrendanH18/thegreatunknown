@@ -7,11 +7,16 @@ import { starsJob } from '../../src/universe/stars.worker'
 
 const catalogue = readFileSync('public/catalogue/hyg-4.4.bin')
 const resize = vi.hoisted(() => vi.fn())
+const pendingDraw = vi.hoisted(() => vi.fn(() => false))
+const clearFirst = vi.hoisted(() => vi.fn())
 vi.mock('../../src/observatory/renderer', () => ({
   optics: () => ({
     get: async () => ({}),
     check() {},
     resize,
+    firstDraw() {},
+    pending: pendingDraw,
+    clearFirst,
     backend: () => 'test',
     dispose() {},
   }),
@@ -94,6 +99,24 @@ it('uses elapsed time across skipped callbacks and stalls without a catch-up bur
   const { tick, seconds } = await mount('ultra')
   for (const ms of [0, 8, 17, 25, 2023, 2024, 2031, 2040]) tick(ms)
   expect(seconds.map((s) => Math.round(1000 * s))).toEqual([0, 17, 2023, 2040])
+})
+
+it('waits only on autoplay while the first draw drains and still accepts input', async () => {
+  const { owner, tick, send, seconds } = await mount('high')
+  tick(0)
+  pendingDraw.mockReturnValueOnce(true).mockReturnValueOnce(true)
+  tick(17)
+  tick(34)
+  tick(50)
+  expect(seconds).toEqual([0, 0.05])
+  send({ type: 'aim', aim: { x: 0, y: 0, zoom: 2, alternate: false } })
+  pendingDraw.mockClear()
+  tick(54)
+  expect(pendingDraw).not.toHaveBeenCalled()
+  expect(seconds).toHaveLength(3)
+  clearFirst.mockClear()
+  owner.dispose()
+  expect(clearFirst).toHaveBeenCalledOnce()
 })
 
 it('redraws a fresh capture immediately and preserves dirty input when motion stops', async () => {

@@ -1,10 +1,12 @@
 import {
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
+  BufferAttribute,
+  BufferGeometry,
   MathUtils,
   Mesh,
   type PerspectiveCamera,
-  PlaneGeometry,
+  DataTexture,
+  RGBAFormat,
+  FloatType,
   type Scene,
   Vector2,
   Vector3,
@@ -27,12 +29,12 @@ function quantile(u: number) {
 
 // Every prefix used by a preset samples the full radial distribution.
 // Each bin shares only a radius and a rotation since J2000. Independent
-// orbital planes and initial phases live in two immutable GPU attributes.
+// orbital planes and initial phases live in two immutable data tables.
 export function population({ inner, outer, inclinationRms }: Belt, random: Random) {
   const radii = new Float64Array(bins)
   const turns = Array.from({ length: bins }, () => new Vector2())
-  const p = new InstancedBufferAttribute(new Float32Array(4 * counts.ultra), 4)
-  const q = new InstancedBufferAttribute(new Float32Array(4 * counts.ultra), 4)
+  const p = new BufferAttribute(new Float32Array(4 * counts.ultra), 4)
+  const q = new BufferAttribute(new Float32Array(4 * counts.ultra), 4)
   const tilts = new Float64Array(bins)
   for (let i = 0; i < bins; i++) {
     radii[i] = inner + (outer - inner) * quantile((i + random.next()) / bins)
@@ -78,14 +80,25 @@ export function population({ inner, outer, inclinationRms }: Belt, random: Rando
 export function createBelt(scene: Scene, camera: PerspectiveCamera, belt: Belt, random: Random) {
   const { parentId, inner, outer } = belt
   const { p, q, sample, turns } = population(belt, random.fork('tracers'))
-  const geometry = new InstancedBufferGeometry()
-  const quad = new PlaneGeometry()
-  geometry.setIndex(quad.index)
-  geometry.setAttribute('position', quad.attributes.position!)
-  geometry.setAttribute('uv', quad.attributes.uv!)
-  geometry.setAttribute('orbitP', p)
-  geometry.setAttribute('orbitQ', q)
-  const shader = tracerMaterial(turns)
+  const geometry = new BufferGeometry()
+  // Orbit samples are immutable. Upload only the prefix used by the
+  // preset. Retain the largest requested prefix across later changes.
+  const width = Math.sqrt(counts.ultra)
+  let capacity = counts.low
+  function table(attribute: BufferAttribute) {
+    const data = attribute.array.subarray(0, capacity * 4)
+    const map = new DataTexture(data, width, capacity / width, RGBAFormat, FloatType)
+    map.needsUpdate = true
+    return map
+  }
+  const orbitP = table(p)
+  const orbitQ = table(q)
+  function grow(map: DataTexture, attribute: BufferAttribute) {
+    map.dispose()
+    map.image = { data: attribute.array.subarray(0, capacity * 4), width, height: capacity / width }
+    map.needsUpdate = true
+  }
+  const shader = tracerMaterial(turns, orbitP, orbitQ)
   const mesh = new Mesh(geometry, shader.material)
   mesh.name = 'asteroid belt'
   mesh.visible = false
@@ -127,17 +140,28 @@ export function createBelt(scene: Scene, camera: PerspectiveCamera, belt: Belt, 
       shader.gain.value = fade
       shader.pixel.value = 3 / focal
       const compact = Math.min(height, height * camera.aspect) < 600
-      geometry.instanceCount = compact ? Math.min(counts[preset], counts.medium) : counts[preset]
+      const count = compact ? Math.min(counts[preset], counts.medium) : counts[preset]
+      if (count > capacity) {
+        capacity = count
+        grow(orbitP, p)
+        grow(orbitQ, q)
+      }
+      geometry.setDrawRange(0, count * 6)
       mesh.visible = true
     },
     stats: () => ({
-      beltParticles: mesh.visible ? geometry.instanceCount : 0,
+      beltParticles: mesh.visible ? geometry.drawRange.count / 6 : 0,
+      beltTextureBytes: capacity * 32,
+      beltSourceBytes: capacity ? p.array.byteLength + q.array.byteLength : 0,
       beltDraws: mesh.visible ? 1 : 0,
     }),
     dispose() {
+      capacity = 0
       mesh.visible = false
       mesh.removeFromParent()
       geometry.dispose()
+      orbitP.dispose()
+      orbitQ.dispose()
       shader.material.dispose()
     },
   }

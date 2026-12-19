@@ -68,6 +68,18 @@ for (const mode of ['unheld', 'paced', 'corrupt']) {
     await page.goto('/')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
     await expect(page.locator('#space')).toHaveAttribute('data-backend', 'webgl2')
+    if (mode === 'paced') {
+      const sky = await page.evaluate(() => {
+        const field = performance.getEntriesByName('sky-submitted', 'mark')[0] as PerformanceMark
+        const ready = performance.getEntriesByName('flight-ready', 'mark')[0]!
+        return {
+          count: field.detail.count,
+          prepared: !field.detail.ready && field.startTime <= ready.startTime,
+        }
+      })
+      expect(sky.count).toBeGreaterThan(0)
+      expect(sky.prepared).toBe(true)
+    }
     await check('chase', 1)
     await page.locator('.cycleView').tap()
     await expect(page.locator('.cycleView span')).toHaveText('cockpit')

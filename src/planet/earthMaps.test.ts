@@ -1,17 +1,23 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   DataTexture,
+  GLSLNodeBuilder,
   LinearFilter,
   LinearMipmapLinearFilter,
   type Mesh,
+  PerspectiveCamera,
   RedFormat,
   RepeatWrapping,
+  Scene,
   SRGBColorSpace,
   TextureLoader,
   Vector3,
+  WebGPURenderer,
+  WGSLNodeBuilder,
   type Texture,
 } from 'three/webgpu'
 import type { Body, JobPool, Random, Settings, EarthMaps } from '../core/contracts'
+import { sampled } from '../render/admission'
 import { createWorldFactory } from './index'
 
 const factory = createWorldFactory({} as JobPool, {} as Random)
@@ -78,14 +84,75 @@ test('one atomic material change after a delayed owner transfer', async () => {
   expect(world.stats()).toMatchObject({ status: 'ready', maps: 3 })
   expect(globe.material).not.toBe(plain)
   expect(release).toHaveBeenCalledOnce()
+  const borrowed = new Set<Texture>(Object.values(maps))
+  const reserved = sampled(globe.material).filter((map) => !borrowed.has(map))
+  expect(reserved).toHaveLength(3)
+  expect(world.stats().reservedMaps).toBe(3)
+  for (const map of reserved) {
+    expect(map.source.dataReady).toBe(false)
+    expect(map).toMatchObject({ image: { data: null } })
+    vi.spyOn(map, 'dispose')
+  }
   const remove = vi.spyOn(globe.material, 'dispose')
   world.dispose()
   world.dispose()
   expect(remove).toHaveBeenCalledOnce()
   expect(world.root.children).toHaveLength(0)
   expect(world.stats()).toMatchObject({ status: 'disposed', maps: 0 })
+  for (const map of reserved) expect(map.dispose).toHaveBeenCalledOnce()
   for (const map of Object.values(maps)) expect(map.dispose).not.toHaveBeenCalled()
 })
+
+test.each([true, false])(
+  'keeps geography derivatives outside the night and shadow branches (forceWebGL=%s)',
+  async (forceWebGL) => {
+    const maps = set()
+    const world = factory(earth, low, Promise.resolve(maps))
+    await Promise.resolve()
+    const globe = world.root.children[0] as Mesh
+    if (Array.isArray(globe.material)) throw Error('Expected a single globe material')
+    // Admission walks the graph before shader generation, including reads
+    // that happen to be inactive at the first camera or lighting angle.
+    const textures = sampled(globe.material)
+    expect(textures).toHaveLength(6)
+    for (const map of Object.values(maps)) expect(textures).toContain(map)
+
+    // Generate source offline. No device features or shared bind group
+    // cache are needed. r187 omits the build outputs from its declarations.
+    const renderer = new WebGPURenderer({
+      canvas: { width: 960, height: 600 } as HTMLCanvasElement,
+      forceWebGL,
+      logarithmicDepthBuffer: true,
+    })
+    Object.assign(renderer, { _bindings: undefined, hasFeature: () => false })
+    const Builder = forceWebGL ? GLSLNodeBuilder : WGSLNodeBuilder
+    const builder = new Builder(globe, renderer) as InstanceType<typeof Builder> & {
+      scene: Scene
+      build(): void
+      fragmentShader: string
+    }
+    builder.scene = new Scene()
+    builder.camera = new PerspectiveCamera()
+    builder.build()
+
+    // Day and night share one projection. The moving clouds and their
+    // shadows each use another. Only the explicit reads can diverge.
+    const derivatives = []
+    const samples = []
+    let depth = 0
+    const tokens = /[{}]|(?:dF|dp)d[xy]\s*\(|texture(?:Sample)?Grad\s*\(/g
+    for (const [token] of builder.fragmentShader.matchAll(tokens)) {
+      if (token === '{') depth++
+      else if (token === '}') depth--
+      else if (token.startsWith('texture')) samples.push(depth)
+      else derivatives.push(depth)
+    }
+    expect(derivatives).toEqual([1, 1, 1, 1, 1, 1])
+    expect(samples).toHaveLength(4)
+    expect(samples.filter((level) => level > 1)).toHaveLength(2)
+    world.dispose()
+  },
+)
 
 test('rejection and invalid sets leave the fallback intact without a second request', async () => {
   const maps = set()

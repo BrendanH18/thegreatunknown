@@ -150,7 +150,7 @@ export function createViewport(
   let pass = typeof source === 'function' ? undefined : source
   let visit = pass && gpu && createSurfacePass(pass, scene, camera, gpu)
   let selected: Body | undefined
-  const budget = createAdmission(scene, camera, stream, visit, ticket)
+  const budget = createAdmission(scene, camera, stream, visit, ticket, gpu)
   // Reserve one 140-byte quad in all trials. At or inside the sphere
   // there is no tangent cone for disc(). Approximate the local horizon
   // with a flat patch two metres below the eye, independent of radius.
@@ -189,12 +189,15 @@ export function createViewport(
   const spin = { x: 0, y: 0, z: 0, w: 1 }
   const inverse = new Quaternion()
   let frameId: string | undefined
+  const eyeRotation = new Quaternion()
+  const sides = [new Vector3(), new Vector3(), new Vector3(), new Vector3()] as const
   let rebases = 0
   let details = 0
   let points = 0
   let tick = 0
   let evictions = 0
   let earthDetail = 'none'
+  let compactEarth: Detail | undefined
   let nextRetirement = Infinity
   let lastDeniedBody = ''
   let surfaceFallback = ''
@@ -208,6 +211,12 @@ export function createViewport(
 
   function resetRetries() {
     for (const entry of entries) entry.retryAt = entry.delay = 0
+  }
+
+  function releaseCompactEarth() {
+    if (!compactEarth) return
+    retire(compactEarth)
+    compactEarth = undefined
   }
 
   function evict(entry: Entry) {
@@ -321,6 +330,9 @@ export function createViewport(
         return
       }
       entry.next = trial
+      // The first layer can decode in parallel with the first hidden
+      // submission. The other layers still queue on the same worker.
+      if (tick === 1 && ticket && !ticket.preview) lease?.startDay?.()
     }
     if (entry.detail && entry.next.loading) {
       entry.next.visual.root.visible = false
@@ -338,7 +350,13 @@ export function createViewport(
     }
     if (entry.next.buffers && !entry.next.buffers.ready) return
     if (entry.detail) {
-      retire(entry.detail)
+      // Three drops its programs with the last live geometry/material.
+      // Keep the compact globe hidden and fully charged through the first
+      // full draw, so the new meshes can reuse the existing pipelines.
+      if (earth && entry.detail.lease && entry.detail.compact && !entry.next.compact) {
+        compactEarth = entry.detail
+        compactEarth.visual.root.visible = false
+      } else retire(entry.detail)
       resetRetries()
     }
     entry.detail = entry.next
@@ -354,6 +372,8 @@ export function createViewport(
     samples = 0,
     wallMs = performance.now(),
   ) {
+    // A refused or interrupted submission may never call submitted().
+    releaseCompactEarth()
     const { sources, time } = session.flight
     surfacePreset = session.settings.preset
     if (camera.fov !== pose.fov) {
@@ -619,7 +639,31 @@ export function createViewport(
           root.quaternion.copy(spin)
           inverse.copy(root.quaternion).invert()
           local.copy(offset).negate().applyQuaternion(inverse)
-          entry.detail.visual.update(local, sun.applyQuaternion(inverse), time)
+          const visual = entry.detail.visual
+          visual.update(local, sun.applyQuaternion(inverse), time)
+          if (visual.clip) {
+            // The eye is at the origin. Transform the four inward-facing
+            // clip planes into the same body-fixed frame as the eye.
+            eyeRotation.multiplyQuaternions(inverse, camera.quaternion)
+            const p = camera.projectionMatrix.elements
+            sides[0]
+              .set(p[0], 0, p[8] - 1)
+              .normalize()
+              .applyQuaternion(eyeRotation)
+            sides[1]
+              .set(-p[0], 0, -p[8] - 1)
+              .normalize()
+              .applyQuaternion(eyeRotation)
+            sides[2]
+              .set(0, p[5], p[9] - 1)
+              .normalize()
+              .applyQuaternion(eyeRotation)
+            sides[3]
+              .set(0, -p[5], -p[9] - 1)
+              .normalize()
+              .applyQuaternion(eyeRotation)
+            visual.clip(sides)
+          }
         }
       }
       if (surface.visible) surfaceFallbackFrames++
@@ -637,7 +681,7 @@ export function createViewport(
         buffers = entry.next?.buffers
         if (!entry.detail) continue
         earthDetail = entry.detail.preview ? 'preview' : entry.detail.compact ? 'compact' : 'full'
-        if (entry.next)
+        if (entry.next || compactEarth)
           overlap = stream ? stream.resident + stream.reserved : earthMaps(true) + earthMaps(false)
       }
       const atlas = vehicle.atlas
@@ -653,6 +697,7 @@ export function createViewport(
     // Only a normal visibility pass can evict. Recheck the camera on wake.
     retentionDue() {
       return (
+        budget.deferredDraw ||
         !!vehicle.atlas?.due() ||
         (nextRetirement !== Infinity && performance.now() >= nextRetirement) ||
         !!(select && visit?.needsDraw())
@@ -673,6 +718,7 @@ export function createViewport(
       return entries.find((e) => e.id === 'earth')?.detail?.visual.stats().status === 'ready'
     },
     submitted() {
+      releaseCompactEarth()
       visit?.submitted()
       if (ticket?.adopted && !ticket.preview && vehicle.atlas) void vehicle.atlas.request()
     },
@@ -707,6 +753,7 @@ export function createViewport(
       ...(sky?.stats() ?? releasedSky),
     }),
     dispose() {
+      releaseCompactEarth()
       if (sky) {
         sky.dispose()
         releasedSky = sky.stats()

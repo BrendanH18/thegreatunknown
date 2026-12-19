@@ -2,11 +2,19 @@ import { localSky, type Reader } from '../../tools/universe/return-catalogue/hol
 import type { Job, JobPool, Random, Star, Subsystem, Universe } from '../core/contracts'
 import { createRandom } from '../core/random'
 import type { loadCatalogue } from './catalogue'
-import { decay, expectation } from './density'
+import { count, expectation } from './density'
+import { pack, packetLimit, unpack, width, type SparseCell } from './skyPackets'
 import { address, capacity, cellKey, classes, sideMetres, starId, stride } from './starSchema'
 
 type Catalogue = Awaited<ReturnType<typeof loadCatalogue>>
 type Stars = readonly Star[]
+
+interface Packet {
+  sample: AbortSignal
+  owner: AbortController
+  cells: SparseCell[]
+  task: Promise<Stars[]>
+}
 
 export function decode(key: string, data: Float64Array, a: number, b: number, c: number) {
   if (data.length % stride || data.length > capacity * stride) throw new Error('Bad stars length')
@@ -65,7 +73,7 @@ function far(axis: number) {
 }
 
 interface Cells extends Pick<Universe, 'cell'>, Subsystem {
-  sampleCell(x: number, y: number, z: number, signal: AbortSignal): Promise<Stars>
+  sampleCell(x: number, y: number, z: number, signal: AbortSignal): Stars | Promise<Stars>
   byId(id: string): Promise<Star | undefined>
   observations(): Promise<Stars>
 }
@@ -92,20 +100,25 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
   const controller = new AbortController()
   const { signal } = controller
   let catalogue: Promise<Catalogue> | undefined
+  let observed: Catalogue | undefined
   let submitted = 0
   let hits = 0
   let joins = 0
   let skipped = 0
   let abandoned = 0
+  let waiting: Packet | undefined
+  let packets = 0,
+    packetCells = 0,
+    packetPeakBytes = 0
 
-  // First comparison of v1's inverse Poisson CDF. Forking positions
-  // and profiles never advances the count stream. At high density just
-  // submit directly. Even an empty draw can have HYG observations.
-  function empty(key: string, x: number, y: number, z: number) {
+  // Finish the original empty-cell test to size sparse packets. Dense
+  // reads go straight to the worker with the original capacity bound.
+  function bound(key: string, x: number, y: number, z: number) {
     const { mean } = expectation(x, y, z)
-    if (mean >= 24 || root.fork('stars/1/' + key).next() >= decay(mean)) return false
-    skipped++
-    return true
+    if (mean >= 24) return capacity
+    const n = count(mean, root.fork('stars/1/' + key).next())
+    if (!n) skipped++
+    return n
   }
 
   function local() {
@@ -132,13 +145,62 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
     return stars
   }
 
+  function startPacket(sample: AbortSignal): Packet {
+    const id = submitted
+    const owner = new AbortController()
+    const cells: SparseCell[] = []
+    // A joined atlas or authority read keeps the packet alive. Discard
+    // its unshared siblings immediately, even if the worker stalls.
+    function cancel() {
+      let needed = false
+      for (const cell of cells) {
+        if (cell.shared) needed = true
+        else if (pending.get(cell.key)?.owner === owner) {
+          pending.delete(cell.key)
+          abandoned++
+        }
+      }
+      if (!needed) owner.abort()
+    }
+    async function send() {
+      // All four lanes can fill synchronously, including after a cached
+      // or empty cell. Never wait for an unrelated atlas read.
+      await Promise.resolve()
+      if (waiting?.owner === owner) waiting = undefined
+      try {
+        owner.signal.throwIfAborted()
+        const job = pack(id, seed, cells)
+        packets++
+        packetCells += cells.length
+        const [data, hyg] = await Promise.all([
+          jobs.submit(job, owner.signal),
+          cells.some((cell) => cell.mixed) ? local() : undefined,
+        ])
+        owner.signal.throwIfAborted()
+        const groups = unpack(job, cells, data, decode)
+        packetPeakBytes = Math.max(packetPeakBytes, data.byteLength)
+        return groups.map((group, index) => {
+          const { key, x, y, z, mixed } = cells[index]!
+          const stars = Object.freeze(mixed ? [...hyg!.cell(x, y, z), ...group] : group)
+          if (pending.get(key)?.owner === owner) remember(key, stars)
+          return stars
+        })
+      } finally {
+        sample.removeEventListener('abort', cancel)
+        for (const { key } of cells) if (pending.get(key)?.owner === owner) pending.delete(key)
+      }
+    }
+    sample.addEventListener('abort', cancel, { once: true })
+    return { owner, sample, cells, task: send() }
+  }
+
   async function load(
     key: string,
     x: number,
     y: number,
     z: number,
     hygCell: boolean,
-    generate: boolean,
+    limit: number,
     current: AbortSignal,
     request?: AbortSignal,
   ) {
@@ -154,10 +216,10 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
     }
     const [hyg, data] = await Promise.all([
       hygCell ? local() : undefined,
-      generate ? submit() : undefined,
+      limit ? submit() : undefined,
     ])
     current.throwIfAborted()
-    if (generate && !(request && batches) && !(data instanceof Float64Array))
+    if (limit && !(request && batches) && !(data instanceof Float64Array))
       throw new Error('Invalid star payload')
     const observations = hyg?.cell(x, y, z) ?? []
     const generated = data instanceof Float64Array ? decode(key, data, x, y, z) : data
@@ -165,7 +227,7 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
     return remember(key, stars)
   }
 
-  async function read(x: number, y: number, z: number, request?: AbortSignal) {
+  function read(x: number, y: number, z: number, request?: AbortSignal) {
     signal.throwIfAborted()
     request?.throwIfAborted()
     const key = cellKey(x, y, z)
@@ -184,8 +246,28 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
     }
     if (pending.size >= 32) throw new RangeError('Too many pending star cells')
     const hygCell = near(x) + near(y) + near(z) <= 100
-    const generate = far(x) + far(y) + far(z) > 100 && !(request && empty(key, x, y, z))
-    if (!generate && !hygCell) return remember(key, Object.freeze([]))
+    const limit = far(x) + far(y) + far(z) <= 100 ? 0 : request ? bound(key, x, y, z) : capacity
+    if (!limit && !hygCell) return remember(key, Object.freeze([]))
+    if (!limit && observed && request) return remember(key, observed.cell(x, y, z))
+    if (request && !batches && limit > 0 && limit <= packetLimit) {
+      submitted++
+      if (waiting?.sample !== request || waiting.cells.length === width)
+        waiting = startPacket(request)
+      const cell: SparseCell = { key, x, y, z, count: limit, mixed: hygCell }
+      const index = waiting.cells.push(cell) - 1
+      const task = waiting.task.then((groups) => {
+        if (!cell.shared) request.throwIfAborted()
+        return groups[index]!
+      })
+      pending.set(key, {
+        task,
+        owner: waiting.owner,
+        share() {
+          cell.shared = true
+        },
+      })
+      return task
+    }
     // Only unshared sky work can be withdrawn from the FIFO. An atlas
     // join promotes that read to Voyage lifetime. An old writer cannot
     // cache a late reply or delete a same-key retry.
@@ -199,7 +281,7 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
       owner!.abort()
     }
     const current = owner?.signal ?? signal
-    const task = load(key, x, y, z, hygCell, generate, current, request).finally(() => {
+    const task = load(key, x, y, z, hygCell, limit, current, request).finally(() => {
       share()
       if (pending.get(key)?.task === task) pending.delete(key)
     })
@@ -209,7 +291,7 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
     return task
   }
 
-  const cell = (x: number, y: number, z: number) => read(x, y, z)
+  const cell = async (x: number, y: number, z: number) => read(x, y, z)
 
   return {
     cell,
@@ -218,6 +300,7 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
       signal.throwIfAborted()
       const hyg = await local()
       signal.throwIfAborted()
+      observed = hyg
       return hyg.all
     },
     async byId(id) {
@@ -231,6 +314,9 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
     },
     stats: () => ({
       ...batches?.stats(),
+      packets,
+      packetCells,
+      packetPeakBytes,
       submitted,
       hits,
       joins,
@@ -243,8 +329,10 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
     }),
     dispose() {
       controller.abort()
+      waiting = undefined
       for (const { owner } of pending.values()) owner?.abort()
       batches?.dispose()
+      observed = undefined
       catalogue = undefined
       pending.clear()
       cache.clear()

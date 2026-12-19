@@ -35,3 +35,12 @@ export function measure(value: number, rate = false) {
   if (n < 1e9) return (value / 1000).toFixed(n < 1e4 ? 3 : n < 1e6 ? 1 : 0) + ' km' + suffix
   return (value / 1e9).toPrecision(4) + ' Gm' + suffix
 }
+
+/** Replace the digits in place. Removing and adding children on every
+ * sample also wakes the modal observer and invalidates ancestor styles. */
+export function writeReading(node: Element, value: string) {
+  if (node.textContent === value) return
+  const text = node.firstChild
+  if (value && text instanceof Text && text === node.lastChild) text.textContent = value
+  else node.textContent = value
+}

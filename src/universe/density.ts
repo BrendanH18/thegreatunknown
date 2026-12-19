@@ -1,3 +1,5 @@
+import { capacity } from './starSchema'
+
 // Distances here only in pc. Multiplication and square roots keep density
 // decisions independent of the host's transcendental function library.
 const solarRadius = 8200
@@ -6,15 +8,44 @@ const side = 3.066013937855506
 // exp(-x), Taylor on [-0.5, 0.5] then repeated squaring. x in [-4, 512].
 export function decay(x: number) {
   if (x > 512) return 0
+  // The number of halvings is the bit length of ceil(2 |x|) - 1.
+  // Powers of two fall on the inclusive endpoint, as in the v1 loop.
+  const magnitude = Math.abs(x)
   let n = 0
-  while (Math.abs(x) > 0.5) {
-    x *= 0.5
-    n++
+  if (magnitude > 0.5) {
+    n = 32 - Math.clz32(Math.ceil(2 * magnitude) - 1)
+    x /= 1 << n
   }
-  let y = 1
-  for (let i = 15; i > 0; i--) y = 1 - (x * y) / i
+  // Fixed divisors help the millions of evaluations per galactic exposure.
+  // Keep the v1 multiply-then-divide order, including the non-powers of two.
+  let y = 1 - x / 15
+  y = 1 - (x * y) / 14
+  y = 1 - (x * y) / 13
+  y = 1 - (x * y) / 12
+  y = 1 - (x * y) / 11
+  y = 1 - (x * y) / 10
+  y = 1 - (x * y) / 9
+  y = 1 - (x * y) / 8
+  y = 1 - (x * y) / 7
+  y = 1 - (x * y) / 6
+  y = 1 - (x * y) / 5
+  y = 1 - (x * y) / 4
+  y = 1 - (x * y) / 3
+  y = 1 - (x * y) / 2
+  y = 1 - x * y
   while (n-- > 0) y *= y
   return y
+}
+
+// Inverse Poisson CDF. Even an extreme draw has fixed work and storage limits.
+export function count(mean: number, draw: number) {
+  let probability = decay(mean)
+  let n = 0
+  while (draw >= probability && n < capacity) {
+    draw -= probability
+    probability *= mean / ++n
+  }
+  return n
 }
 
 // Azimuth increases from +X towards +Y with Galactic rotation. Trailing

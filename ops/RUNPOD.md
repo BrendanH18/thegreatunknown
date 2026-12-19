@@ -282,3 +282,45 @@ reviews and raw evidence stay beside the private ledger.
 Two matching bills, at 10:42 and 11:06 UTC, settled it at
 $0.03312167746480554 for 133 s. Seven paid jobs have now cost
 $0.120734100928530095 in all.
+
+## Flight performance · 19 December 2026
+
+The owner allows RunPod for hardware profiling in the performance work
+starting from `1d4c8030`. Keep the existing prepaid limits and the other
+project's reserve. Only the lead may operate the provider. Compare the
+same production routes and graphics settings on one GPU if the billing,
+lifecycle, rehearsal and audit checks above can be met.
+
+### G012 · Opening and burn comparison
+
+The lead ran one sealed pair on December 19, 2026. The reviewed package
+`2ef2c835` paired `1d4c8030` with `04c408be` on one RTX 4090 at
+2560 × 1440. Creation was at 07:14:22 UTC with automatic stop at
+07:26:22. Both profiles passed independent result verification,
+including the Observatory stage. Deletion was verified at 07:16:43.
+The first positive bill covered only 104.064 seconds. Reads at 09:16
+and 09:17 UTC agreed on 135.714 seconds and $0.033782997517846525,
+including $0.00023148150648921728 in disk charges. The eight settled
+jobs cost $0.154517098446376620 in total.
+
+### G013 · Flight after queue and frame changes
+
+The lead ran one independently approved comparison of `1d4c8030`
+and `c9b0e492`. The SHA-256 prefixes are `26d26cc1` for the archive
+and `3863bc3f` for its manifest. The earlier packages for `d870691f` and
+`a21004c4` were never sent. The audit matched all eight earlier
+charges and the G009 refusal. The live balance was prepaid. The
+Auto-Pay check relies on the owner's December 16 confirmation, as
+the balance API still omits this field.
+
+The [temporary disk rate](https://docs.runpod.io/pods/pricing) was
+$0.10 per GB per month. One RTX 4090 at $0.89 per hour was confirmed
+at 09:17:26 UTC with a 20 GB temporary disk, no mounts, no restarts,
+a $0.26 reservation and automatic stop at 09:29:26 UTC. The lead
+exported both runs and verified deletion at 09:19:38 UTC. Itemized
+reads at 10:21 and 11:19 UTC agreed on 127.000 seconds and
+$0.031397223472595215, all for compute. The second read was more
+than two hours after verified deletion. G012 and G013 together cost
+$0.065180220990441740. The follow-up audit matched all nine paid
+jobs and the G009 refusal. Lifetime spending was $0.185914321918971835.
+Both performance reservations are settled.

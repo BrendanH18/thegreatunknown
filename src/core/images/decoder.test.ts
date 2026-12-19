@@ -127,6 +127,40 @@ it('filters only day RGB in linear light, leaving alpha and cloud channels linea
   expect([...mipChain(pair, 2, 'rgba8')[1]!]).toEqual([128, 128, 2, 128])
 })
 
+it.each(['srgb', 'rgba8', 'r8'] as const)(
+  'filters every %s row through the one-texel mip',
+  (format) => {
+    const channels = format === 'r8' ? 1 : 4
+    const base = Uint8Array.from(
+      { length: 32 * 16 * channels },
+      (_, i) => (i * 73 + (i >> 3) * 11 + (i >> 6) * 5) & 255,
+    )
+    const levels = mipChain(base, 32, format)
+    const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    const encode = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)
+    expect(levels).toHaveLength(6)
+    for (let l = 1; l < levels.length; l++) {
+      const width = 32 >> l
+      const prev = levels[l - 1]!
+      const actual = levels[l]!
+      expect(actual).toHaveLength(width * Math.max(1, width / 2) * channels)
+      for (let i = 0; i < actual.length; i++) {
+        const channel = i % channels
+        const x = Math.floor(i / channels) % width
+        const y = Math.floor(i / (channels * width))
+        const samples = [0, 1, 2, 3].map((offset) => {
+          const col = x * 2 + (offset % 2)
+          const row = width === 1 ? 0 : y * 2 + (offset >> 1)
+          return prev[(row * width * 2 + col) * channels + channel]!
+        })
+        const colour = format === 'srgb' && channel < 3
+        const mean = samples.reduce((s, v) => s + (colour ? linear(v / 255) : v), 0) / 4
+        expect(actual[i]).toBe(Math.round(colour ? 255 * encode(mean) : mean))
+      }
+    }
+  },
+)
+
 it('matches the inverse sRGB transfer function across the toe and all 256 codes', () => {
   const pairs = new Uint8Array(1024 * 512 * 4)
   for (let i = 0; i < 65536; i++) {

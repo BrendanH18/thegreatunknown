@@ -1,12 +1,21 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createJobs, createRandom, defaultSettings } from '../core'
+import type { Dispatch, Session } from '../core/contracts'
 import { solarSystem } from '../universe'
 import { createPlay } from './play'
 
-vi.mock('../ui', () => ({ createHud: () => ({ dispose() {} }) }))
+let human: Dispatch
+const update = vi.fn<(session: Session) => void>()
+vi.mock('../ui', () => ({
+  createHud(_root: HTMLElement, dispatch: Dispatch) {
+    human = dispatch
+    return { update, dispose() {} }
+  },
+}))
 afterEach(() => vi.unstubAllGlobals())
 
 beforeEach(() => {
+  update.mockClear()
   const body = { append() {} }
   vi.stubGlobal('window', new EventTarget())
   vi.stubGlobal(
@@ -38,6 +47,32 @@ beforeEach(() => {
   }
   vi.stubGlobal('navigator', { userActivation: { isActive: true } })
   vi.stubGlobal('AudioContext', vi.fn(AudioDevice))
+})
+
+it('publishes an accepted burn to the paused chart in the same gesture and never arms it', () => {
+  const { play, jobs } = lab()
+  const timer = vi.spyOn(performance, 'now').mockReturnValue(0)
+  try {
+    play.activate()
+    human({ type: 'panel', panel: 'orbit' })
+    const { time, ship } = play.read().flight
+    const fuel = ship.fuel
+    const burn = { time: time + 20000, prograde: 20, normal: 0, radial: 0 }
+    human({ type: 'burn', nodes: [{ ...burn, time }] })
+    expect(update).not.toHaveBeenCalled()
+    human({ type: 'burn', nodes: [burn] })
+    expect(update).toHaveBeenCalledOnce()
+    const chart = update.mock.calls[0]![0]
+    expect(chart).toMatchObject({
+      flight: { paused: true, time, nodes: [burn], ship: { fuel } },
+      planner: { state: 'ready', impulses: 1, guidance: null },
+    })
+    expect(chart.flight.trajectory?.points.length).toBeGreaterThan(0)
+  } finally {
+    timer.mockRestore()
+    play.dispose()
+    jobs.dispose()
+  }
 })
 
 function lab() {

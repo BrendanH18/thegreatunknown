@@ -26,9 +26,11 @@ class Tile {
   row = 0
   centre = { x: 0, y: 0, z: 0 }
   span = 0
+  bound = 0
   priority = 0
   visible = false
   split = false
+  wasSplit = false
   open = false
   epoch = 0
   firstChild = 0
@@ -62,6 +64,9 @@ export function createLod(
   const candidates: Tile[] = []
   const splits: Tile[] = []
   const leaves: Tile[] = []
+  const position = { x: 0, y: 0, z: 0 }
+  const direction = { x: 0, y: 0, z: 0 }
+  const velocity = { x: 0, y: 0, z: 0 }
   const predicted = { x: 0, y: 0, z: 0 }
   const stats = {
     wanted: 0,
@@ -89,7 +94,11 @@ export function createLod(
     cursor = 0,
     sequence = 0
   let active: { tile: Tile; controller: AbortController } | undefined
-  let view: GroundView
+  let stable = false,
+    committedResident = 0,
+    lastFov = 0,
+    lastHeight = 0,
+    lastAspect = 0
   let ground = 0,
     focal = 0,
     tangent = 0,
@@ -103,14 +112,13 @@ export function createLod(
     const d = t.centre
     // Normalisation on a cube face is 1-Lipschitz. Enclose the half
     // diagonal plus relief, and test against the viewport's diagonal cone.
-    const bound = (Math.SQRT2 * radius) / 2 ** t.level + relief
+    const bound = t.bound
     const x = d.x * radius - p.x,
       y = d.y * radius - p.y,
       z = d.z * radius - p.z
     const r2 = x * x + y * y + z * z
     if (r2 > (limit + bound) ** 2) return 0
-    const dir = view.direction
-    const along = x * dir.x + y * dir.y + z * dir.z
+    const along = x * direction.x + y * direction.y + z * direction.z
     const side = along * tangent + bound * secant
     if (side < 0 || r2 - along * along > side * side) return 0
     // Estimate unresolved displacement as 1/16 of a grid interval. Use
@@ -124,7 +132,7 @@ export function createLod(
   }
 
   function add(face: number, level: number, col: number, row: number, parent?: Tile) {
-    const n = 2 ** level
+    const n = 1 << level // level is bounded by 22
     const id = address(face, n, col, row)
     let t = tiles.get(id)
     if (!t) {
@@ -135,16 +143,18 @@ export function createLod(
       t.col = col
       t.row = row
       t.parent = parent
+      t.bound = (Math.SQRT2 * radius) / n + relief
       t.span =
         (2 * radius) / n / centre(face, (2 * col + 1) / n - 1, (2 * row + 1) / n - 1, t.centre)
       tiles.set(id, t)
     }
     t.priority = 0
     t.epoch = epoch
-    const threshold = t.split ? 6 : 8
+    t.wasSplit = t.split
+    const threshold = t.wasSplit ? 6 : 8
     t.split = t.open = false
     plan.push(t)
-    const current = score(t, view.position, horizon, height)
+    const current = score(t, position, horizon, height)
     t.visible = current > 0
     if (level === maxLevel) return
     if (current > threshold) t.priority = current
@@ -169,7 +179,7 @@ export function createLod(
     if (t.split || splits.length === maxSplits) return
     const p = t.parent
     if (p) {
-      const n = 2 ** p.level
+      const n = 1 << p.level
       t.acrossU = tiles.get(neighbour(p.face, n, p.col, p.row, t.col % 2 ? 1 : -1, 0))!
       t.acrossV = tiles.get(neighbour(p.face, n, p.col, p.row, 0, t.row % 2 ? 1 : -1))!
       split(t.acrossU)
@@ -177,6 +187,7 @@ export function createLod(
       if (splits.length === maxSplits) return
     }
     t.split = true
+    if (!t.wasSplit) stable = false
     splits.push(t)
     t.firstChild = plan.length
     for (let i = 0; i < 4; i++)
@@ -220,6 +231,7 @@ export function createLod(
   }
 
   function commit() {
+    committedResident = stats.resident
     leaves.length = stats.fallback = stats.visible = stats.committed = 0
     for (let i = 0; i < 6; i++) if (!plan[i]!.data) return
     // Split order is topological. Re-test dependencies even for cached
@@ -239,9 +251,42 @@ export function createLod(
     stats.committed = leaves.length
   }
 
+  function deliver() {
+    cursor = 0
+    if (delivery) delivery.update(epoch)
+    else pump()
+  }
+
+  function matches(a: Vec3, b: Readonly<Vec3>) {
+    return a.x === b.x && a.y === b.y && a.z === b.z
+  }
+
+  function copy(a: Vec3, b: Readonly<Vec3>) {
+    a.x = b.x
+    a.y = b.y
+    a.z = b.z
+  }
+
   function update(next: GroundView) {
     if (stats.disposed) throw new Error('Terrain disposed')
     const { position: p, direction: d, velocity: v, verticalFov, pixelHeight, aspect } = next
+    // The pose object is borrowed and mutated in place. Only reuse a plan
+    // with identical inputs after the split/merge hysteresis has settled.
+    if (
+      stable &&
+      matches(position, p) &&
+      matches(direction, d) &&
+      matches(velocity, v) &&
+      lastFov === verticalFov &&
+      lastHeight === pixelHeight &&
+      lastAspect === aspect
+    ) {
+      // New worker replies can only add resident tiles to an unchanged
+      // plan. Keep opening complete quartets and retrying failed requests.
+      if (stats.resident !== committedResident) commit()
+      if (stats.pending) deliver()
+      return
+    }
     const distance = Math.hypot(p.x, p.y, p.z)
     if (!(
       distance > 0 &&
@@ -253,7 +298,12 @@ export function createLod(
       Number.isFinite(distance + Math.hypot(v.x, v.y, v.z) + aspect + pixelHeight)
     ))
       throw new RangeError('Invalid terrain view')
-    view = next
+    copy(position, p)
+    copy(direction, d)
+    copy(velocity, v)
+    lastFov = verticalFov
+    lastHeight = pixelHeight
+    lastAspect = aspect
     ground =
       radius +
       contactHeight(
@@ -274,6 +324,8 @@ export function createLod(
     horizon = Math.sqrt(Math.max(0, distance ** 2 - inner ** 2)) + limb
     futureHorizon = Math.sqrt(Math.max(0, futureDistance ** 2 - inner ** 2)) + limb
     epoch++
+    const previousSplits = splits.length
+    stable = true // split() clears this on any newly refined tile
     plan.length = splits.length = 0
     for (let face = 0; face < 6; face++) add(face, 0, 0, 0)
     stats.limited = false
@@ -283,6 +335,7 @@ export function createLod(
       if (!best.split) stats.limited = true
     }
     stats.limited ||= candidates.some((t) => !t.split)
+    stable &&= previousSplits === splits.length
     candidates.length = 0
     if (active && active.tile.epoch !== epoch) cancel()
     for (const t of tiles.values()) {
@@ -295,10 +348,8 @@ export function createLod(
     }
     stats.wanted = plan.length
     stats.pending = plan.length - stats.resident
-    cursor = 0
     commit()
-    if (delivery) delivery.update(epoch)
-    else pump()
+    deliver()
   }
 
   function dispose() {

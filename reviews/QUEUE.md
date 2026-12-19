@@ -159,3 +159,38 @@ review of the corrected build needs a fresh decision from each role.
 The ten physical-device checks are separate. See the
 [coordination queue](https://github.com/BrendanH18/thegreatunknown/blob/feat/ops/working-flight/reviews/QUEUE.md)
 for the exact candidate SHA and current status.
+
+## Flight performance
+
+Opus 5.5 High, separate read-only worktrees. See the
+[task assignments](../tasks/ops/perf50.md).
+
+| ID | Scope | State |
+| --- | --- | --- |
+| P50-1 | Dynamics, transfers and automatic flight | Approved 04c408be |
+| P50-2 | Rendering, Earth and presentation | Changes requested on 04c408be |
+| P50-3 | Terrain, stars and navigation | Approved 04c408be |
+| P50-1b | Burn editor and timing recheck | Approved runtime b9b6b116, timing corrections required |
+| P50-2b | Queue recovery and Earth promotion | Approved b9b6b116 |
+| G012 | One supervised comparison with 1d4c8030 | Approved the pinned 04c408be pair only |
+| P50-final | Paused chart initialization, queue, controls and timing | Approved d870691f, superseded after paced phone failure |
+| P50-final recheck | Late star field and both hidden camera draws | Approved a21004c4 |
+| G013 | Offline comparison of 1d4c8030 and a21004c4 | Approved 6a5e1fbd, superseded before launch |
+| P50-final recheck | Compensated frame translations and whole transfers | Approved c9b0e492 |
+| G013 | Offline comparison of 1d4c8030 and c9b0e492 | Approved 26d26cc1 for one attempt |
+
+### Whole game follow-up · 19 December 2026
+
+Each review used Opus 5.5 High in a separate worktree and its
+[assigned Boat](../tasks/ops/whole-game.md).
+
+| ID | Scope | Verdict |
+| --- | --- | --- |
+| W50-A | Propagation bounds, frames, conics and ephemeris reuse | Approved 8a6f3cab |
+| W50-B | Display stalls, controls, queue and HUD | Changes requested on 03cfce53 |
+| W50-C | Observatory, authority, lifecycle and return | Approved 98483c33 in 03cfce53 |
+| W50-D | Hidden Earth transfers, admission and recovery | Approved 15aaad06 |
+| W50-E | Orbital Earth, hidden cockpit and MSAA | Approved 15aaad06 |
+| W50-B2 | Display hang cap and clock mismatch | Approved 2af85fdd |
+| W50-F | Timing validation, ordered comparison and polling | Changes requested on 8baeabf4 |
+| W50-F2 | Timing validation, logs and results | Approved fb55741f with two reporting corrections |
