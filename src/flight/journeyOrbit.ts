@@ -121,11 +121,14 @@ const overlooks = {
   { radii: number; latitude: number; longitude: number; heading: number }
 >
 
-export function sandboxStart(system: StarSystem, mode: Mode, id: SandboxOrbit, time: number) {
+export function sandboxStart(system: StarSystem, mode: Mode, id: SandboxOrbit) {
   if (mode !== 'sandbox' || system.star.id !== 'sun' || !Object.hasOwn(overlooks, id))
     throw new RangeError('Invalid Sandbox orbit')
   const body = system.bodies.find((body) => body.id === id)
   if (!body) throw new RangeError('Starting body unavailable')
+  // Jupiter turns its long-lived storm into daylight a little later.
+  // Choose the launch epoch, leaving rotation and weather on the same clock.
+  const time = id === 'jupiter' ? arrivalTime + 12_000 : arrivalTime
   const tree = createEphemeris(system)
   tree.sample(time)
   const light = translation()
@@ -140,7 +143,7 @@ export function sandboxStart(system: StarSystem, mode: Mode, id: SandboxOrbit, t
   const lat = body.rings && sun.z < 0 ? -Math.abs(latitude) : latitude
   const ship = circularStart(body, time, body.radius * (radii - 1), lat, lon, heading)
   checkOrbit(system, ship, time)
-  return ship
+  return { ship, time }
 }
 
 export function restoredShip(system: StarSystem, record: FlightRecord) {

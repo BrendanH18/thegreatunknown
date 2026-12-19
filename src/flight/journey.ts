@@ -178,14 +178,16 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
       if (!destination?.available || destination.star.id !== key)
         throw new Error('Destination unavailable')
       const system = voyage.system(destination.star)
-      const time = record?.voyage.snapshot.time ?? arrivalTime
-      const orbit = next.kind === 'new' ? next.orbit : undefined
+      const launch =
+        next.kind === 'new' && next.orbit !== undefined
+          ? sandboxStart(system, voyage.authority.mode, next.orbit)
+          : undefined
+      const time = record?.voyage.snapshot.time ?? launch?.time ?? arrivalTime
       const ship =
-        orbit !== undefined
-          ? sandboxStart(system, voyage.authority.mode, orbit, time)
-          : next.kind !== 'jump' && record
-            ? restoredShip(system, record)
-            : insertion(system, destination, time)
+        launch?.ship ??
+        (next.kind !== 'jump' && record
+          ? restoredShip(system, record)
+          : insertion(system, destination, time))
       let departure: Departure | undefined
       if (next.kind === 'jump') {
         const from = next.record.voyage.snapshot
@@ -201,7 +203,7 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
         ...opened,
         initial: !previous,
         generation: id,
-        ...(orbit !== undefined && { framePrimary: true }),
+        ...(launch && { framePrimary: true }),
         system,
         ship,
         time,
