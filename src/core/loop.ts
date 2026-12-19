@@ -3,6 +3,7 @@ import type { Loop, LoopCallbacks } from './contracts'
 const hz = 60
 const maxSteps = 8
 const lateFrameMs = 50
+const frozenFrameMs = 1000
 
 /** tick can also drive a loop manually, without starting the browser scheduler. */
 export function createLoop(callbacks: LoopCallbacks): Loop {
@@ -98,6 +99,7 @@ export function createLoop(callbacks: LoopCallbacks): Loop {
     const run = generation
     let dueAt = Infinity
     let lastFrame = -Infinity
+    let lastService = -Infinity
     // The compositor can withhold animation callbacks for hundreds of
     // milliseconds while the main thread is free. Service the same clock
     // and inputs during that gap. Only an animation frame can submit draws.
@@ -106,9 +108,13 @@ export function createLoop(callbacks: LoopCallbacks): Loop {
       wake = undefined
       if (document.hidden || !Number.isFinite(dueAt)) return
       const now = performance.now()
+      // A visible tab can still lose its compositor. Stop advancing
+      // unseen flight until a real frame returns, with normal catch-up.
+      if (now - lastFrame >= frozenFrameMs) return
       if (now >= dueAt) {
         advance(now, true)
         if (run !== generation) return
+        lastService = now
         dueAt = now + 1000 / hz
       }
       wake = setTimeout(service, Math.ceil(dueAt - now))
@@ -125,7 +131,7 @@ export function createLoop(callbacks: LoopCallbacks): Loop {
         dueAt = realtime ? nowMs + lateFrameMs : Infinity
         // A queued animation can carry a timestamp just before the last
         // timer. Present that state without charging the elapsed time twice.
-        advance(realtime && origin !== undefined ? Math.max(nowMs, clock.previous) : nowMs, false)
+        advance(Math.max(nowMs, lastService), false)
         if (run === generation && realtime && wake === undefined)
           wake = setTimeout(service, lateFrameMs)
         if (run === generation) request = requestAnimationFrame(frame)

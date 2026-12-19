@@ -47,6 +47,13 @@ dependencies. Use typed fixtures while implementations are in progress.
    Drop excess whole ticks, keep the fractional part, report dropped time.
    On hiding, reset elapsed time and backlog. On return start a new baseline.
    Alpha = remaining wall time × 60 in [0,1). Warp affects simulation only.
+   Ordinary play opts into `LoopCallbacks.betweenFrames`. If a native
+   animation callback is 50 ms late, this services physics, input, audio
+   and instruments on the same clock until the display returns or the
+   last frame is one second old. At that limit suspend service. On return
+   apply the ordinary eight-step cap and report dropped ticks. A late
+   frame cannot count a timer interval twice. Only an animation callback
+   can draw. Manual ticks, standby and the device test do not use this timer.
 2. The root retains previous/current simulation states. Limit the requested
    duration to the next burn, and to 1× for active propulsion. Pilot.plan
    freezes propulsion inputs and never mutates the ship. W4 may sample

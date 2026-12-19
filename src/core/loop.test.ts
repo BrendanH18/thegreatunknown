@@ -235,11 +235,30 @@ it('keeps 60 Hz through a compositor delay without submitting extra frames', () 
   expect(vi.getTimerCount()).toBe(0)
 })
 
-it('presents an older frame timestamp without rewinding or counting twice', () => {
-  const { loop, step, render, betweenFrames, frame } = slowDisplay()
+it('stops unseen flight during a hang and limits catch-up on recovery', () => {
+  const { loop, step, render, frame } = slowDisplay()
+  frame(0)
+  vi.advanceTimersByTime(1000)
+  const seen = step.mock.calls.length
+  expect(seen).toBe(59)
+  vi.advanceTimersByTime(59000)
+  expect(step).toHaveBeenCalledTimes(seen)
+  expect(render).toHaveBeenCalledOnce()
+  expect(vi.getTimerCount()).toBe(0)
+  frame(60000)
+  expect(step).toHaveBeenCalledTimes(seen + 8)
+  expect(loop.stats().droppedSeconds).toBe((3600 - seen - 8) / 60)
+  vi.advanceTimersByTime(50)
+  expect(step).toHaveBeenCalledTimes(seen + 11)
+  loop.dispose()
+})
+
+it.each([true, false])('keeps time across a late animation with timeline match %s', (match) => {
+  const { loop, step, render, betweenFrames, frame, fire } = slowDisplay()
   frame(0)
   vi.advanceTimersByTime(50)
-  frame(48)
+  if (match) frame(48)
+  else fire(48)
   expect(betweenFrames).toHaveBeenCalledExactlyOnceWith(0, 0.05)
   expect(render).toHaveBeenLastCalledWith(0, 0)
   expect(step).toHaveBeenCalledTimes(3)

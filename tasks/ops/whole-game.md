@@ -20,6 +20,9 @@ start, active game actions, completed frame throughput and full routes.
 | Lead | bx_m75gj968 | Measure fixed steps in a sustained powered flight and verify graphics work |
 | Lead | bx_vzx6chay | Ten-minute endurance check with unchanged thresholds |
 | Lead | bx_38nx9w4x | Production build, unit and integration checks |
+| Lead | bx_ua4v3ndd | Full WebKit gameplay regression suite |
+| Lead | bx_hgfrv8ka | Full Chrome gameplay regression suite |
+| Lead | bx_73h4szk4 | Display-hang fix, application and browser checks on the corrected revision |
 | W50-E · Opus 5.5 High | bx_aqmmddgt | Review Earth shaders, pixel equivalence, camera scissor and render targets |
 | W50-D · Opus 5.5 High | bx_7kzuu9mh | Review hidden loading, upload completion, resource bounds and admission |
 | W50-C · Opus 5.5 High | bx_r4x7jkxw | Review Observatory visit reuse, lifecycle, imagery and return to flight |
