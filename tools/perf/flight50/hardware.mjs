@@ -24,6 +24,32 @@ function times(values) {
   return { count: sorted.length, median: q(0.5), p95: q(0.95), max: sorted.at(-1) }
 }
 
+// Compare the initial streaming frames with their neighbours. Upload
+// hooks and callback entry both use performance.now(). A rAF timestamp
+// can predate its callback significantly on a busy renderer.
+function streaming(trace, gpu) {
+  const writes = new Set()
+  let knownBytes = 0
+  let unknownSizes = 0
+  for (const upload of trace.uploads) {
+    if (upload.stage !== 'first') continue
+    if (!Number.isSafeInteger(upload.bytes)) {
+      unknownSizes++
+      continue
+    }
+    knownBytes += upload.bytes
+    const i = trace.times.findLastIndex((sample) => sample.at <= upload.at)
+    if (i >= 0 && trace.times[i].stage === 'first') writes.add(i)
+  }
+  return {
+    knownBytes,
+    unknownSizes,
+    framesWithKnownUploads: writes.size,
+    withKnownUploadsMs: times(gpu.filter((s) => writes.has(s.gpuFrame)).map((s) => s.gpuMs)),
+    otherMs: times(gpu.filter((s) => !writes.has(s.gpuFrame)).map((s) => s.gpuMs)),
+  }
+}
+
 function load(dir, revision) {
   const result = verify(dir, revision, mode)
   assert.equal(result.verified, mode === 'hardware')
@@ -40,7 +66,7 @@ function load(dir, revision) {
   }
   const frames = trace.times
   const stages = {}
-  for (const stage of ['first', 'second', 'cut']) {
+  for (const stage of ['first', 'coast', 'second', 'cut']) {
     // The probe records counters immediately before the game's callback.
     // Attribute work using adjacent samples, excluding both crossing gaps.
     const samples = frames.filter((f) => f.stage === stage)
@@ -50,12 +76,22 @@ function load(dir, revision) {
     }
     const intervals = draws.slice(1).map((t, i) => t - draws[i])
     const gpu = trace.timer.samples.filter((s) => frames[s.gpuFrame].stage === stage)
+    const work = samples.slice(1).map((sample, i) => sample.submits - samples[i].submits)
+    const jumps = gpu.filter((sample, i) => {
+      const last = gpu[i - 1]
+      if (!last || sample.gpuFrame !== last.gpuFrame + 1) return false
+      return Math.max(last.gpuMs, sample.gpuMs) > 2 * Math.min(last.gpuMs, sample.gpuMs)
+    })
     stages[stage] = {
       intervals: samples.length - 1,
       intervalsWithWork: draws.length,
       skipped: samples.length - 1 - draws.length,
       gapsMs: times(intervals),
+      gapsOver17Ms: intervals.filter((n) => n > 17).length,
+      workRange: [Math.min(...work), Math.max(...work)],
       observedGpuMs: times(gpu.map((s) => s.gpuMs)),
+      adjacentGpuChangesOver2x: jumps.length,
+      ...(stage === 'first' && { streaming: streaming(trace, gpu) }),
       callbacks: report.stages[stage],
     }
   }
@@ -80,6 +116,9 @@ function load(dir, revision) {
     query: result.timer,
     readings: report.readings,
     inputToHudMs: trace.inputs.map((event) => event.hud - event.at),
+    eventToHudMs: trace.inputs.map((event) =>
+      Number.isFinite(event.stamp) ? event.hud - event.stamp : null,
+    ),
   }
 }
 const before = load(baseline, original)

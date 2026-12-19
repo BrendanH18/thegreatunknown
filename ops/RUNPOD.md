@@ -324,3 +324,19 @@ than two hours after verified deletion. G012 and G013 together cost
 $0.065180220990441740. The follow-up audit matched all nine paid
 jobs and the G009 refusal. Lifetime spending was $0.185914321918971835.
 Both performance reservations are settled.
+
+### G014 · Orbital light
+
+The lead compared `5b9eecbe` and `f92ccd5c` with one reviewed
+observer. The first archive stayed offline. The second, SHA-256
+prefix `e0dd551e` with manifest `066ec1b6`, passed independent
+reproduction and both software rehearsals before launch. The
+prepaid audit matched the nine earlier jobs and the G009 refusal.
+The owner's December 16 Auto-Pay confirmation still applies.
+
+The single RTX 4090 was created at 22:41:14 UTC on December 19 with
+automatic stop at 22:53:14, $0.89 per hour, a 20 GB temporary disk,
+no mounts and no restarts. Both sites completed flight and Observatory
+checks. The lead retrieved the exports and verified deletion at
+22:43:40 UTC. The $0.26 reservation remains in place pending two
+matching itemized reads. See the [measured comparison](../tasks/ops/orbital-light/results/HARDWARE.md).

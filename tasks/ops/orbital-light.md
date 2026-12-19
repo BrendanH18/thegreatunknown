@@ -26,6 +26,7 @@ backend and preset. Retain failures and separate software and hardware.
 | Opus 5.5 High · flight recheck | bx_hub28hh6, bx_qsznuta7 | Integrated rendering, controls and fixes to the sky and lunar surface |
 | Opus 5.5 High · G014 | bx_mey65m3g, bx_r23shxtg | Independent offline checks of the controller and each paired archive |
 | Opus 5.5 High · G014 results | bx_8ps5gwj2 | Recompute the sealed pair and check the public hardware report |
+| Opus 5.5 High · G014 recheck | bx_w6w5hqvs | Reproduce the extended aggregate and recheck the interpretation |
 | Worlds · follow-up | bx_3ajuh3jg | Saved Sandbox journeys through the new starting orbits, browser tests and evidence |
 | Lead · final production | bx_v3f5rr7j, bx_xtpa2uac, bx_mu4avpjc | Clean build, full browser suite, release probes and repeated profiles |
 

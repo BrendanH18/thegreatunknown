@@ -7,18 +7,19 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { argv } from 'node:process'
 import { chromium, webkit } from '@playwright/test'
 import { preview } from 'vite'
+import { sandbox } from './sandbox.mjs'
 import { sequence } from './sequence.mjs'
 
 const [, , outDir, output, backend = 'gl', preset = 'high', shots] = argv
 assert(outDir && output && ['gl', 'gpu', 'webkit'].includes(backend))
 assert(['low', 'high'].includes(preset))
-assert(!shots || ['play', 'wide', '1440p'].includes(shots))
+assert(!shots || ['play', 'wide', '1440p', 'sandbox'].includes(shots))
 const viewport =
   preset === 'low'
     ? { width: 390, height: 844 }
     : shots === '1440p'
       ? { width: 2560, height: 1440 }
-      : shots === 'wide'
+      : shots === 'wide' || shots === 'sandbox'
         ? { width: 1440, height: 900 }
         : { width: 960, height: 600 }
 const extended = existsSync(outDir + '/catalogue/bright-4.4.bin')
@@ -104,7 +105,8 @@ try {
     if (shots) {
       assert.match(telemetry, /craftFinish baked/)
       if (extended) assert.match(telemetry, /skyDistantStars 8114 +skyDistantFade 1/)
-      await sequence(page, output, backend, extended)
+      if (shots === 'sandbox') await sandbox(page, output, backend, phone)
+      else await sequence(page, output, backend, extended)
     } else {
       await page.addStyleTag({
         content: '#space { position:fixed !important; z-index:2147483647 !important; }',

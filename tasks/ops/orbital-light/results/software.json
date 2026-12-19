@@ -1,0 +1,518 @@
+{
+  "before": "5b9eecbee6cffcd2b6bdf605ea593a2de19c698c",
+  "after": "772746ab53b4df2471341689a748b31b4831b577",
+  "high": {
+    "setup": {
+      "width": 960,
+      "height": 600,
+      "browser": "160.0.8195.19",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "frames": 60
+    },
+    "rows": {
+      "before": [
+        {
+          "readyMs": 818.5549999999348,
+          "fps": 4.541540906983565,
+          "completionMedianMs": 216.75,
+          "completionP95Ms": 245.15500000002794,
+          "moonMs": 203.96999999997206,
+          "returnToMoonMs": 0.30000000004656613,
+          "burnPlanMs": 3.915000000037253,
+          "thrustMs": 645.7099999999627
+        },
+        {
+          "readyMs": 1070.25,
+          "fps": 3.9300850961675518,
+          "completionMedianMs": 250.60999999998603,
+          "completionP95Ms": 284.5999999999767,
+          "moonMs": 188.09499999997206,
+          "returnToMoonMs": 0.7800000000279397,
+          "burnPlanMs": 5.10999999998603,
+          "thrustMs": 560.7249999999767
+        },
+        {
+          "readyMs": 1292.3400000000838,
+          "fps": 3.877255148914064,
+          "completionMedianMs": 252.78000000002794,
+          "completionP95Ms": 284.2850000000326,
+          "moonMs": 234.13000000000466,
+          "returnToMoonMs": 0.46500000008381903,
+          "burnPlanMs": 4.614999999990687,
+          "thrustMs": 782.2799999999115
+        },
+        {
+          "readyMs": 1012.8850000000093,
+          "fps": 3.819915191516216,
+          "completionMedianMs": 265.875,
+          "completionP95Ms": 301.98499999998603,
+          "moonMs": 215.76500000013039,
+          "returnToMoonMs": 0.6150000002235174,
+          "burnPlanMs": 14.239999999990687,
+          "thrustMs": 1200.4499999999534
+        },
+        {
+          "readyMs": 792.8200000000652,
+          "fps": 3.946316935290256,
+          "completionMedianMs": 250.59000000008382,
+          "completionP95Ms": 285.01499999989755,
+          "moonMs": 181.77000000001863,
+          "returnToMoonMs": 0.7800000000279397,
+          "burnPlanMs": 19.15500000002794,
+          "thrustMs": 561.9699999999721
+        },
+        {
+          "readyMs": 1218.130000000121,
+          "fps": 3.2461823542937522,
+          "completionMedianMs": 300.51499999989755,
+          "completionP95Ms": 400.6599999999162,
+          "moonMs": 312.81999999983236,
+          "returnToMoonMs": 0.9050000000279397,
+          "burnPlanMs": 14.199999999953434,
+          "thrustMs": 1236.6100000001024
+        },
+        {
+          "readyMs": 1415.2099999999627,
+          "fps": 3.8779605805306874,
+          "completionMedianMs": 250.78000000002794,
+          "completionP95Ms": 286.4799999999814,
+          "moonMs": 215.59499999997206,
+          "returnToMoonMs": 0.5749999999534339,
+          "burnPlanMs": 5.465000000083819,
+          "thrustMs": 858.9250000000466
+        },
+        {
+          "readyMs": 843.3400000000838,
+          "fps": 4.2769998984212805,
+          "completionMedianMs": 233.39500000001863,
+          "completionP95Ms": 250.39500000001863,
+          "moonMs": 204.33499999996275,
+          "returnToMoonMs": 0.4599999999627471,
+          "burnPlanMs": 25.774999999906868,
+          "thrustMs": 683.6200000001118
+        },
+        {
+          "readyMs": 811.7099999999627,
+          "fps": 4.225924993352916,
+          "completionMedianMs": 233.44999999995343,
+          "completionP95Ms": 263.34499999997206,
+          "moonMs": 201.87000000011176,
+          "returnToMoonMs": 0.5200000000186265,
+          "burnPlanMs": 3.7750000001396984,
+          "thrustMs": 705.1550000000279
+        },
+        {
+          "readyMs": 958,
+          "fps": 3.930966978567077,
+          "completionMedianMs": 250.15500000002794,
+          "completionP95Ms": 345.46999999997206,
+          "moonMs": 219.2600000000093,
+          "returnToMoonMs": 0.7749999999068677,
+          "burnPlanMs": 13.09499999997206,
+          "thrustMs": 561.0700000000652
+        }
+      ],
+      "after": [
+        {
+          "readyMs": 659.5300000000279,
+          "fps": 5.304561392341266,
+          "completionMedianMs": 183.4899999999907,
+          "completionP95Ms": 219.47999999998137,
+          "moonMs": 142.82499999995343,
+          "returnToMoonMs": 0.27000000001862645,
+          "burnPlanMs": 5.315000000060536,
+          "thrustMs": 529.1699999999255
+        },
+        {
+          "readyMs": 824,
+          "fps": 4.658730519227148,
+          "completionMedianMs": 216.44999999995343,
+          "completionP95Ms": 233.40000000002328,
+          "moonMs": 290.28000000002794,
+          "returnToMoonMs": 0.9150000000372529,
+          "burnPlanMs": 12.324999999953434,
+          "thrustMs": 620.765000000014
+        },
+        {
+          "readyMs": 914.5949999999721,
+          "fps": 4.826648893872856,
+          "completionMedianMs": 200.2850000000326,
+          "completionP95Ms": 247.52000000001863,
+          "moonMs": 214.125,
+          "returnToMoonMs": 0.5100000000093132,
+          "burnPlanMs": 12.06000000005588,
+          "thrustMs": 788.8249999999534
+        },
+        {
+          "readyMs": 851.8450000000885,
+          "fps": 4.322598400350407,
+          "completionMedianMs": 232.00500000000466,
+          "completionP95Ms": 283.44999999995343,
+          "moonMs": 261.5200000000186,
+          "returnToMoonMs": 0.5450000000419095,
+          "burnPlanMs": 17.28000000002794,
+          "thrustMs": 699.2299999999814
+        },
+        {
+          "readyMs": 778.3050000001676,
+          "fps": 4.695245320698946,
+          "completionMedianMs": 213.6350000000093,
+          "completionP95Ms": 241.56499999994412,
+          "moonMs": 260.5449999999255,
+          "returnToMoonMs": 0.5849999999627471,
+          "burnPlanMs": 4.21999999997206,
+          "thrustMs": 592.4899999999907
+        },
+        {
+          "readyMs": 1306.970000000205,
+          "fps": 4.482027071443496,
+          "completionMedianMs": 219.45499999984168,
+          "completionP95Ms": 249.46000000019558,
+          "moonMs": 204.32999999984168,
+          "returnToMoonMs": 0.44999999995343387,
+          "burnPlanMs": 10.81000000005588,
+          "thrustMs": 778.5400000000373
+        },
+        {
+          "readyMs": 1031.434999999823,
+          "fps": 3.8301042362867634,
+          "completionMedianMs": 264.8300000000745,
+          "completionP95Ms": 283.3649999999907,
+          "moonMs": 177.53000000002794,
+          "returnToMoonMs": 0.43500000005587935,
+          "burnPlanMs": 11.385000000009313,
+          "thrustMs": 621.7199999999721
+        },
+        {
+          "readyMs": 886.2299999999814,
+          "fps": 5.169797697199833,
+          "completionMedianMs": 198.55999999982305,
+          "completionP95Ms": 202.36000000010245,
+          "moonMs": 175.61000000010245,
+          "returnToMoonMs": 0.659999999916181,
+          "burnPlanMs": 10.930000000167638,
+          "thrustMs": 489.98500000010245
+        },
+        {
+          "readyMs": 762.0550000001676,
+          "fps": 5.2061347356346515,
+          "completionMedianMs": 197.089999999851,
+          "completionP95Ms": 200.36000000010245,
+          "moonMs": 191.67000000015832,
+          "returnToMoonMs": 0.4150000000372529,
+          "burnPlanMs": 4.665000000037253,
+          "thrustMs": 490.1049999999814
+        },
+        {
+          "readyMs": 864.7550000001211,
+          "fps": 5.042527415591274,
+          "completionMedianMs": 199.93499999982305,
+          "completionP95Ms": 216.15500000002794,
+          "moonMs": 223.22999999998137,
+          "returnToMoonMs": 0.5249999999068677,
+          "burnPlanMs": 5.949999999953434,
+          "thrustMs": 470.6049999999814
+        }
+      ]
+    },
+    "medians": {
+      "readyMs": {
+        "before": 985.4425000000047,
+        "after": 858.3000000001048,
+        "speedup": 1.14813293720131
+      },
+      "fps": {
+        "before": 3.930526037367314,
+        "after": 4.760947107285901,
+        "speedup": 1.2112747917260476
+      },
+      "completionMedianMs": {
+        "before": 250.60000000003492,
+        "after": 206.96000000002095,
+        "speedup": 1.2108620023193348
+      },
+      "completionP95Ms": {
+        "before": 284.80749999993714,
+        "after": 237.4824999999837,
+        "speedup": 1.1992778415249825
+      },
+      "moonMs": {
+        "before": 209.9649999999674,
+        "after": 209.22749999992084,
+        "speedup": 1.0035248712528078
+      },
+      "returnToMoonMs": {
+        "before": 0.5950000000884756,
+        "after": 0.5174999999580905,
+        "speedup": 1.1497584543703603
+      },
+      "burnPlanMs": {
+        "before": 9.28000000002794,
+        "after": 10.870000000111759,
+        "speedup": 0.8537258509597542
+      },
+      "thrustMs": {
+        "before": 694.3875000000698,
+        "after": 606.6275000000023,
+        "speedup": 1.1446686805330573
+      }
+    }
+  },
+  "low": {
+    "setup": {
+      "width": 390,
+      "height": 844,
+      "browser": "160.0.8195.19",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "frames": 60
+    },
+    "rows": {
+      "before": [
+        {
+          "readyMs": 649.0300000000279,
+          "fps": 10.167647562221655,
+          "completionMedianMs": 283.57499999995343,
+          "completionP95Ms": 351.63000000000466,
+          "moonMs": 225.6350000000093,
+          "returnToMoonMs": 0.5549999999348074,
+          "burnPlanMs": 9.324999999953434,
+          "thrustMs": 548.25
+        },
+        {
+          "readyMs": 950.1900000000605,
+          "fps": 9.56419928922056,
+          "completionMedianMs": 315.36999999999534,
+          "completionP95Ms": 333.5200000000186,
+          "moonMs": 297.50500000000466,
+          "returnToMoonMs": 0.6049999999813735,
+          "burnPlanMs": 7.255000000004657,
+          "thrustMs": 733.0400000000373
+        },
+        {
+          "readyMs": 1343.469999999972,
+          "fps": 7.874429103889872,
+          "completionMedianMs": 299.4350000000559,
+          "completionP95Ms": 384.14999999990687,
+          "moonMs": 379.63000000000466,
+          "returnToMoonMs": 1.0199999999022111,
+          "burnPlanMs": 33.38000000000466,
+          "thrustMs": 977.6649999999208
+        },
+        {
+          "readyMs": 940.8400000000838,
+          "fps": 9.870377270495343,
+          "completionMedianMs": 299.9350000000559,
+          "completionP95Ms": 327.5900000000838,
+          "moonMs": 194.80500000016764,
+          "returnToMoonMs": 0.3449999999720603,
+          "burnPlanMs": 4.5200000000186265,
+          "thrustMs": 566.434999999823
+        },
+        {
+          "readyMs": 946.6950000000652,
+          "fps": 7.847127493588377,
+          "completionMedianMs": 149.86000000010245,
+          "completionP95Ms": 365.95999999996275,
+          "moonMs": 355.72500000009313,
+          "returnToMoonMs": 0.6950000000651926,
+          "burnPlanMs": 10.565000000176951,
+          "thrustMs": 765.3250000001863
+        },
+        {
+          "readyMs": 1342.3299999998417,
+          "fps": 7.541151119012588,
+          "completionMedianMs": 135.0999999998603,
+          "completionP95Ms": 383.4199999999255,
+          "moonMs": 313.2150000000838,
+          "returnToMoonMs": 0.7599999997764826,
+          "burnPlanMs": 5.75,
+          "thrustMs": 787.4749999998603
+        },
+        {
+          "readyMs": 828.3100000000559,
+          "fps": 9.74537764556565,
+          "completionMedianMs": 301.14999999990687,
+          "completionP95Ms": 333.2949999999255,
+          "moonMs": 277.1899999999441,
+          "returnToMoonMs": 0.534999999916181,
+          "burnPlanMs": 6.215000000083819,
+          "thrustMs": 575.5600000000559
+        },
+        {
+          "readyMs": 840.5300000000279,
+          "fps": 9.949440261073327,
+          "completionMedianMs": 299.9899999999907,
+          "completionP95Ms": 317.07499999995343,
+          "moonMs": 227.60499999998137,
+          "returnToMoonMs": 0.4950000001117587,
+          "burnPlanMs": 4.574999999953434,
+          "thrustMs": 552.2099999999627
+        },
+        {
+          "readyMs": 915.9550000000745,
+          "fps": 10.144517099851797,
+          "completionMedianMs": 299.3400000000838,
+          "completionP95Ms": 315.2949999999255,
+          "moonMs": 292.18499999982305,
+          "returnToMoonMs": 0.5499999998137355,
+          "burnPlanMs": 3.6850000000558794,
+          "thrustMs": 626.4699999999721
+        },
+        {
+          "readyMs": 847.4700000002049,
+          "fps": 9.731578729688193,
+          "completionMedianMs": 301.1049999999814,
+          "completionP95Ms": 332.8850000000093,
+          "moonMs": 294.77499999990687,
+          "returnToMoonMs": 0.7399999999906868,
+          "burnPlanMs": 7.705000000074506,
+          "thrustMs": 638.8600000001024
+        }
+      ],
+      "after": [
+        {
+          "readyMs": 735.765000000014,
+          "fps": 9.339684318670097,
+          "completionMedianMs": 284.6049999999814,
+          "completionP95Ms": 370.58499999996275,
+          "moonMs": 230.33499999996275,
+          "returnToMoonMs": 0.7949999999254942,
+          "burnPlanMs": 14.114999999990687,
+          "thrustMs": 461.375
+        },
+        {
+          "readyMs": 752.7550000000047,
+          "fps": 10.207744615840216,
+          "completionMedianMs": 298.125,
+          "completionP95Ms": 302.03999999992084,
+          "moonMs": 232.31499999994412,
+          "returnToMoonMs": 0.4899999999906868,
+          "burnPlanMs": 10.78000000002794,
+          "thrustMs": 550.9250000000466
+        },
+        {
+          "readyMs": 1079.6450000000186,
+          "fps": 9.55010262381107,
+          "completionMedianMs": 315.5550000000512,
+          "completionP95Ms": 338.4549999999581,
+          "moonMs": 307.0349999999162,
+          "returnToMoonMs": 0.8699999999953434,
+          "burnPlanMs": 8.25,
+          "thrustMs": 445.98499999998603
+        },
+        {
+          "readyMs": 918.7199999999721,
+          "fps": 9.911482204346742,
+          "completionMedianMs": 300.44000000017695,
+          "completionP95Ms": 318.65500000002794,
+          "moonMs": 280.8200000000652,
+          "returnToMoonMs": 0.720000000204891,
+          "burnPlanMs": 6.419999999925494,
+          "thrustMs": 464.80500000016764
+        },
+        {
+          "readyMs": 1009.1650000000373,
+          "fps": 8.278928127175439,
+          "completionMedianMs": 117.91500000003725,
+          "completionP95Ms": 329.2150000000838,
+          "moonMs": 303.58499999996275,
+          "returnToMoonMs": 1.159999999916181,
+          "burnPlanMs": 12.539999999804422,
+          "thrustMs": 528.7449999998789
+        },
+        {
+          "readyMs": 1116.875,
+          "fps": 6.962535755522311,
+          "completionMedianMs": 135.06499999994412,
+          "completionP95Ms": 163.48499999986961,
+          "moonMs": 412.4000000001397,
+          "returnToMoonMs": 0.9350000000558794,
+          "burnPlanMs": 6.78000000002794,
+          "thrustMs": 675.3950000000186
+        },
+        {
+          "readyMs": 769.4250000000466,
+          "fps": 10.911203714901047,
+          "completionMedianMs": 267.5799999998417,
+          "completionP95Ms": 299.19999999995343,
+          "moonMs": 262.65500000002794,
+          "returnToMoonMs": 0.7550000001210719,
+          "burnPlanMs": 6.010000000009313,
+          "thrustMs": 592.1850000000559
+        },
+        {
+          "readyMs": 814.5600000000559,
+          "fps": 10.751185318181276,
+          "completionMedianMs": 281.7899999998044,
+          "completionP95Ms": 301.6049999999814,
+          "moonMs": 239.28499999991618,
+          "returnToMoonMs": 0.6750000000465661,
+          "burnPlanMs": 4.90500000002794,
+          "thrustMs": 585.1799999999348
+        },
+        {
+          "readyMs": 751.9699999999721,
+          "fps": 10.58743500858911,
+          "completionMedianMs": 283.2150000000838,
+          "completionP95Ms": 300.17499999981374,
+          "moonMs": 264.8100000000559,
+          "returnToMoonMs": 0.6450000000186265,
+          "burnPlanMs": 8.975000000093132,
+          "thrustMs": 611
+        },
+        {
+          "readyMs": 837.1000000000931,
+          "fps": 10.103110663580901,
+          "completionMedianMs": 299.66500000003725,
+          "completionP95Ms": 315.4099999999162,
+          "moonMs": 282.6450000000186,
+          "returnToMoonMs": 0.5899999998509884,
+          "burnPlanMs": 5.534999999916181,
+          "thrustMs": 448.42500000004657
+        }
+      ]
+    },
+    "medians": {
+      "readyMs": {
+        "before": 928.3975000000792,
+        "after": 825.8300000000745,
+        "speedup": 1.1241992904108538
+      },
+      "fps": {
+        "before": 9.73847818762692,
+        "after": 10.007296433963822,
+        "speedup": 1.027603722178938
+      },
+      "completionMedianMs": {
+        "before": 299.6850000000559,
+        "after": 283.9100000000326,
+        "speedup": 1.0555633827622186
+      },
+      "completionP95Ms": {
+        "before": 333.40749999997206,
+        "after": 308.7249999999185,
+        "speedup": 1.0799497935057416
+      },
+      "moonMs": {
+        "before": 293.47999999986496,
+        "after": 272.81500000006054,
+        "speedup": 1.0757473012840197
+      },
+      "returnToMoonMs": {
+        "before": 0.5799999999580905,
+        "after": 0.7375000001629815,
+        "speedup": 0.7864406777354783
+      },
+      "burnPlanMs": {
+        "before": 6.735000000044238,
+        "after": 7.51500000001397,
+        "speedup": 0.89620758483456
+      },
+      "thrustMs": {
+        "before": 632.6650000000373,
+        "after": 539.8349999999627,
+        "speedup": 1.1719599507258345
+      }
+    }
+  }
+}

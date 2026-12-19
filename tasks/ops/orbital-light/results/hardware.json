@@ -38,11 +38,34 @@
           "p95": 33.335000000000036,
           "max": 283.3199999999997
         },
+        "gapsOver17Ms": 12,
+        "workRange": [
+          30,
+          34
+        ],
         "observedGpuMs": {
           "count": 121,
           "median": 2.138112,
           "p95": 19.977472,
           "max": 318.615552
+        },
+        "adjacentGpuChangesOver2x": 56,
+        "streaming": {
+          "knownBytes": 223958359,
+          "unknownSizes": 2,
+          "framesWithKnownUploads": 56,
+          "withKnownUploadsMs": {
+            "count": 56,
+            "median": 14.611456,
+            "p95": 41.590784,
+            "max": 318.615552
+          },
+          "otherMs": {
+            "count": 65,
+            "median": 0.617472,
+            "p95": 9.80992,
+            "max": 15.56992
+          }
         },
         "callbacks": {
           "count": 121,
@@ -55,6 +78,39 @@
           "pipelines": 1
         }
       },
+      "coast": {
+        "intervals": 98,
+        "intervalsWithWork": 98,
+        "skipped": 0,
+        "gapsMs": {
+          "count": 97,
+          "median": 16.664999999999964,
+          "p95": 16.670000000000073,
+          "max": 16.670000000000073
+        },
+        "gapsOver17Ms": 0,
+        "workRange": [
+          31,
+          31
+        ],
+        "observedGpuMs": {
+          "count": 99,
+          "median": 2.1248,
+          "p95": 2.200576,
+          "max": 19.664896
+        },
+        "adjacentGpuChangesOver2x": 9,
+        "callbacks": {
+          "count": 99,
+          "first": 16.660000000000764,
+          "median": 16.664999999999964,
+          "p95": 16.670000000000073,
+          "max": 16.670000000000073,
+          "over50": 0,
+          "submits": 3072,
+          "pipelines": 0
+        }
+      },
       "second": {
         "intervals": 120,
         "intervalsWithWork": 120,
@@ -65,12 +121,18 @@
           "p95": 16.670000000000073,
           "max": 16.670000000000073
         },
+        "gapsOver17Ms": 0,
+        "workRange": [
+          34,
+          34
+        ],
         "observedGpuMs": {
           "count": 121,
           "median": 0.594944,
           "p95": 2.160416,
           "max": 7.491584
         },
+        "adjacentGpuChangesOver2x": 37,
         "callbacks": {
           "count": 121,
           "first": 16.659999999999854,
@@ -92,12 +154,18 @@
           "p95": 16.670000000000073,
           "max": 16.670000000000073
         },
+        "gapsOver17Ms": 0,
+        "workRange": [
+          31,
+          31
+        ],
         "observedGpuMs": {
           "count": 89,
           "median": 2.12992,
           "p95": 2.215936,
           "max": 16.575488
         },
+        "adjacentGpuChangesOver2x": 11,
         "callbacks": {
           "count": 91,
           "first": 16.669999999998254,
@@ -129,6 +197,12 @@
       14.699999809265137,
       15.029999732971191,
       14.25
+    ],
+    "eventToHudMs": [
+      26.010000228881836,
+      14.949999809265137,
+      15.329999923706055,
+      14.485000133514404
     ]
   },
   "after": {
@@ -169,11 +243,34 @@
           "p95": 33.32999999999993,
           "max": 66.66499999999996
         },
+        "gapsOver17Ms": 6,
+        "workRange": [
+          28,
+          32
+        ],
         "observedGpuMs": {
           "count": 121,
           "median": 1.963008,
           "p95": 17.984512,
           "max": 79.96112
+        },
+        "adjacentGpuChangesOver2x": 41,
+        "streaming": {
+          "knownBytes": 223958359,
+          "unknownSizes": 2,
+          "framesWithKnownUploads": 56,
+          "withKnownUploadsMs": {
+            "count": 56,
+            "median": 14.672896,
+            "p95": 18.997248,
+            "max": 79.96112
+          },
+          "otherMs": {
+            "count": 65,
+            "median": 0.598208,
+            "p95": 9.311232,
+            "max": 15.096832
+          }
         },
         "callbacks": {
           "count": 121,
@@ -183,6 +280,39 @@
           "max": 66.66499999999996,
           "over50": 3,
           "submits": 3517,
+          "pipelines": 0
+        }
+      },
+      "coast": {
+        "intervals": 98,
+        "intervalsWithWork": 98,
+        "skipped": 0,
+        "gapsMs": {
+          "count": 97,
+          "median": 16.664999999999964,
+          "p95": 16.670000000000073,
+          "max": 16.670000000000073
+        },
+        "gapsOver17Ms": 0,
+        "workRange": [
+          29,
+          29
+        ],
+        "observedGpuMs": {
+          "count": 99,
+          "median": 2.101248,
+          "p95": 2.195072,
+          "max": 15.757312
+        },
+        "adjacentGpuChangesOver2x": 14,
+        "callbacks": {
+          "count": 99,
+          "first": 16.670000000000073,
+          "median": 16.664999999999964,
+          "p95": 16.670000000000073,
+          "max": 16.670000000000073,
+          "over50": 0,
+          "submits": 2874,
           "pipelines": 0
         }
       },
@@ -196,12 +326,18 @@
           "p95": 16.670000000000073,
           "max": 50
         },
+        "gapsOver17Ms": 1,
+        "workRange": [
+          32,
+          32
+        ],
         "observedGpuMs": {
           "count": 121,
           "median": 1.501184,
           "p95": 2.162688,
           "max": 15.337472
         },
+        "adjacentGpuChangesOver2x": 43,
         "callbacks": {
           "count": 121,
           "first": 16.664999999999964,
@@ -223,12 +359,18 @@
           "p95": 16.670000000000073,
           "max": 16.670000000000073
         },
+        "gapsOver17Ms": 0,
+        "workRange": [
+          29,
+          29
+        ],
         "observedGpuMs": {
           "count": 89,
           "median": 1.426432,
           "p95": 2.14016,
           "max": 16.544768
         },
+        "adjacentGpuChangesOver2x": 14,
         "callbacks": {
           "count": 91,
           "first": 16.670000000000073,
@@ -260,6 +402,12 @@
       14.105000019073486,
       15.269999980926514,
       14.869999885559082
+    ],
+    "eventToHudMs": [
+      24.49500036239624,
+      14.460000038146973,
+      15.575000286102295,
+      15.079999923706055
     ]
   }
 }
