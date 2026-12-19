@@ -4,8 +4,10 @@ import {
   MeshBasicNodeMaterial,
   type Node,
   type Texture,
+  type TextureNode,
 } from 'three/webgpu'
 import {
+  Fn,
   atan,
   dFdx,
   dFdy,
@@ -26,6 +28,7 @@ import {
   uniform,
   vec2,
   vec3,
+  vec4,
 } from 'three/tsl'
 import { cloudMotion } from './cloudMotion'
 import { columnLight, columnSource, orbitWeather, type OrbitTables } from './earthBake'
@@ -50,12 +53,22 @@ function project(n: Direction) {
   // pole row to the regular filtered map by the first texel centre. This
   // also suppresses the undefined longitude gradient at the centre itself.
   const axis = vec2(0.5, n.z.greaterThan(0).select(1, 0))
-  return (map: Texture) => {
-    const mapped = texture(map, uv).grad(dx, dy)
-    const pole = texture(map, axis).level(float(0))
+  return (map: Texture, visible?: Node<'bool'>) => {
+    const mapped = texture(map, uv)
     // Promotion changes the pole width, but can use the same program.
     const width = uniform(Math.sin(Math.PI / map.width))
-    return mix(pole, mapped, smoothstep(0, width, horizontal))
+    const pole = horizontal.lessThan(width).select(texture(map, axis).level(float(0)), vec4(0))
+    const factor = smoothstep(0, width, horizontal)
+    if (!visible) return mix(pole, mapped.grad(dx, dy), factor)
+    // Assign explicitly. In r187 a gradient used only by textureGrad
+    // otherwise moves inside the nonuniform branch, breaking edge quads.
+    // Pass the texture as an input so admission can inspect it before use.
+    return Fn(([image]: [TextureNode]) => {
+      const gradients = vec4(0).toVar()
+      gradients.assign(vec4(dx, dy))
+      const filtered = image.grad(gradients.xy, gradients.zw)
+      return visible.select(mix(pole, filtered, factor), vec4(0))
+    })(mapped)
   }
 }
 
@@ -69,8 +82,8 @@ function deck(n: Direction, ray: Direction, height: number) {
 
 // At the north pole the MODIS mosaic converges to different values by
 // longitude. Fade to local mean cover over the last few degrees.
-function cloudCover(map: Texture, n: Direction) {
-  return mix(project(n)(map).r, 0.43, smoothstep(0.997, 0.99998, n.z))
+function cloudCover(map: Texture, n: Direction, visible?: Node<'bool'>) {
+  return mix(project(n)(map, visible).r, 0.43, smoothstep(0.997, 0.99998, n.z))
 }
 
 // Keep derivatives outside the branch. The band limit reaches exactly
@@ -136,7 +149,9 @@ export function limb(
     const z = h.min(top)
     const loss = columnLight(tables, z, float(0)).through.pow2().oneMinus()
     const source = airLight(tables, z, mu, dot(v.negate(), sun).clamp(-1, 1))
-    mat.colorNode = mix(mat.colorNode, loss.mul(source), tables.amount)
+    const fit = tables.amount.lessThan(1).select(mat.colorNode, vec3(0))
+    const detail = tables.amount.greaterThan(0).select(loss.mul(source), vec3(0))
+    mat.colorNode = mix(fit, detail, tables.amount)
   }
   mat.side = BackSide
   mat.transparent = true
@@ -190,15 +205,22 @@ export function earth(
   const column = deck(n, v, height)
   const cover = motion.sample(column)
   const shadowPoint = motion.sample(deck(n, sun, height))
-  const shadow = cloudCover(cloud, shadowPoint)
+  // The fitted light extends further into twilight than the finite
+  // solar disc. Preserve both through the optional optics transition.
+  const bottom = tables && columnLight(tables, float(0), mu)
+  const fitLit = noon.greaterThan(0)
+  const litGround =
+    tables && bottom ? bottom.sunlit.or(fitLit.and(tables.amount.lessThan(1))) : fitLit
+  const shadow = cloudCover(cloud, shadowPoint, litGround)
   const diffuse = ground.mul(irradiance).mul(tint).mul(shadow.mul(0.84).oneMinus())
   const dark = mix(albedo.mul(0.022).add(vec3(0.003, 0.005, 0.009)), vec3(0.001, 0.003, 0.008), sea)
-  const power = sample(lights).r
+  const night = smoothstep(-0.1, 0.012, mu).oneMinus()
+  const power = sample(lights, night.greaterThan(0)).r
   const filaments = pow(fine.mul(1.4).add(0.72).max(0.2), 2)
   const emission = mix(vec3(1, 0.26, 0.05), vec3(1, 0.56, 0.18), power)
     .mul(power.mul(power.add(0.33)))
     .mul(filaments)
-    .mul(smoothstep(-0.1, 0.012, mu).oneMinus())
+    .mul(night)
   const terrain = diffuse.add(dark).add(emission)
 
   // MODIS establishes the weather. Break up the cloud edges at kilometre
@@ -223,14 +245,19 @@ export function earth(
 
   const path = float(0.054).div(facing.add(0.014))
   const haze = scatter(mu, forward, exp(facing.mul(-15)))
+  const fit = tables ? tables.amount.lessThan(1).select(haze, vec3(0)) : haze
+  const fallback = mix(surface, fit, exp(path.negate()).oneMinus())
   const mat = new MeshBasicNodeMaterial()
-  mat.colorNode = mix(surface, haze, exp(path.negate()).oneMinus())
-  if (tables) {
-    const bottom = columnLight(tables, float(0), mu)
+  mat.colorNode = fallback
+  if (tables && bottom) {
     const columnSun = dot(column, sun)
     const light = columnLight(tables, float(5200), columnSun)
-    const depth = orbitWeather(tables.strata, cover)
-    const blocker = orbitWeather(tables.strata, shadowPoint, mu.greaterThan(-0.00465))
+    const depth = orbitWeather(tables.strata, cover, thickness.greaterThan(0))
+    const blocker = orbitWeather(
+      tables.strata,
+      shadowPoint,
+      bottom.sunlit.and(shadow.greaterThan(0)),
+    )
     const slant = (angle: Scalar) => angle.max(0).pow2().add(0.006).sqrt()
     const sunlight = shadow.pow2().mul(blocker.density).mul(-2.45).div(slant(mu)).exp()
     const lit = bottom.beam.mul(sunlight).mul(irradiance).add(bottom.sky.mul(Math.PI))
@@ -255,7 +282,10 @@ export function earth(
       light,
     )
     const observed = cloud.mul(through).add(source.mul(through.oneMinus()))
-    mat.colorNode = mix(mat.colorNode, observed, tables.amount)
+    // The packet downloads after activation. Skip its lookups while
+    // unavailable and retain one program across the complete fade.
+    const detail = tables.amount.greaterThan(0).select(observed, vec3(0))
+    mat.colorNode = mix(fallback, detail, tables.amount)
   }
   return mat
 }

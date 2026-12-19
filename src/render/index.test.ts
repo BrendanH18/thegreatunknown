@@ -174,7 +174,7 @@ function streamingDevice(samples = 4) {
   })
 }
 
-test.each([0, 4])('only the hidden cockpit uses a clipped scene with %i samples', async (samples) => {
+test.each([0, 4])('clips only the hidden cockpit at %i samples', async (samples) => {
   mock.maxSize = 8192
   const init = streamingDevice(samples)
   const slot = createReservations().reserve('high')
@@ -219,6 +219,7 @@ test.each([0, 4])('only the hidden cockpit uses a clipped scene with %i samples'
   })
   expect(() => draw('cockpit')).toThrow('interrupted')
   expect(current()).toBeNull()
+  expect(bindings.mock.calls.at(-2)?.[0]?.scissorTest).toBe(false)
   const checkFull = () => {
     expect(current()?.scissorTest).toBe(false)
     expect(current()?.scissor.toArray()).toEqual([0, 0, 960, 600])

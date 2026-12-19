@@ -54,9 +54,12 @@ export function columnLight(tables: OrbitTables, h: F, mu: F) {
         .div(vec2(w, l)),
     ).level(float(0)).rgb
   const through = read(tables.direct, x, 192, 96)
+  const disc = smoothstep(-0.00465, 0.00465, mu.sub(low))
+  const sunlit = disc.greaterThan(0)
   return {
     through,
-    beam: through.mul(smoothstep(-0.00465, 0.00465, mu.sub(low))),
+    sunlit,
+    beam: sunlit.select(through.mul(disc), vec3(0)),
     sky: read(tables.diffuse, s, 64, 32),
   }
 }
@@ -86,14 +89,13 @@ export function columnSource(
   return source.div(gas.add(aerosol).add(ozone).max(1e-8))
 }
 
-export function orbitWeather(map: Texture, n: V, illuminated?: Node<'bool'>) {
+export function orbitWeather(map: Texture, n: V, present: Node<'bool'>) {
   // The low deck carries most of the water. Higher anvils intercept
   // sunlight first. Suppress unresolved detail with the angular footprint.
   const resolved = smoothstep(0.0002, 0.003, n.fwidth().length()).oneMinus()
-  // The ground receives direct sunlight only above the finite solar
-  // edge. The triplanar samples use explicit levels inside this branch.
-  const visible = resolved.greaterThan(0)
-  const read = illuminated ? visible.and(illuminated) : visible
+  // A clear column transmits the entire surface radiance. The ground
+  // shadow also needs direct light. Only use explicit levels in the branch.
+  const read = resolved.greaterThan(0).and(present)
   const layers = read.select(cloudStrata(map, n), vec4(0))
   const depth = layers.dot(vec4(0.4, 0.33, 0.2, 0.07))
   return {
