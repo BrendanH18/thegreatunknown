@@ -65,6 +65,28 @@ afterEach(() => {
   }
 })
 
+test('only an explicit mip-tail lease admits the small globe and all three matching tails', async () => {
+  const tails = set(1024, texture(512))
+  const maps = Promise.resolve(tails)
+  const distant = factory(earth, low, maps, 'mip-tail')
+  const implicit = factory(earth, low, maps)
+  const mixed = factory(earth, low, Promise.resolve(set(1024)), 'mip-tail')
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(distant.stats()).toMatchObject({
+    status: 'ready',
+    segments: 128,
+    maps: 3,
+    reservedMaps: 0,
+  })
+  expect(implicit.stats().status).toBe('failed')
+  expect(mixed.stats().status).toBe('failed')
+  expect(() => factory(earth, low, undefined, 'mip-tail')).toThrow(RangeError)
+  expect(() => factory(earth, high, maps, 'mip-tail')).toThrow(RangeError)
+  for (const globe of [distant, implicit, mixed]) globe.dispose()
+  for (const map of Object.values(tails)) expect(map.dispose).not.toHaveBeenCalled()
+})
+
 test('one atomic material change after a delayed owner transfer', async () => {
   const request = pending()
   const world = factory(earth, low, request.promise)

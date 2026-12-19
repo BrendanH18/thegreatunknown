@@ -46,11 +46,11 @@ function complete(map: Texture, width: number, layer: keyof EarthMaps<Texture>, 
   )
 }
 
-export function validEarthMaps(maps: EarthMaps<Texture>, width: number) {
-  const maximum = width === 4096 ? 1 : 4
+export function validEarthMaps(maps: EarthMaps<Texture>, width: 1024 | 4096 | 8192) {
+  const maximum = width === 8192 ? 4 : 1
   return (
     complete(maps.day, width, 'day', maximum) &&
     complete(maps.lights, width, 'lights', maximum) &&
-    complete(maps.cloud, 2048, 'cloud', maximum)
+    complete(maps.cloud, width === 1024 ? 512 : 2048, 'cloud', maximum)
   )
 }

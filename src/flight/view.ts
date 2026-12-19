@@ -185,8 +185,8 @@ export async function openView(
       throw new Error('Missing belt parent')
     const gpu = await createRenderer(
       canvas,
-      (body, prefs, maps) => {
-        const world = worlds(body, prefs, maps)
+      (body, prefs, maps, resolution) => {
+        const world = worlds(body, prefs, maps, resolution)
         if (body.id === 'earth') {
           globe = world
           fadeUntil = undefined

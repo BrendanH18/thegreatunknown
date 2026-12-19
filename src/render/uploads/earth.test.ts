@@ -243,6 +243,36 @@ test('a temporary ticket and its retiring owner cannot take an opening allowance
   await previous.ticket.done
 })
 
+test('uploads one shared 4 MiB mip tail and holds it through an independent promotion', async () => {
+  const { stream, disposed } = setup(source)
+  const temporary = stream.acquire(true, true)
+  const distant = stream.acquire(true, true)
+  await settle()
+  expect(stream.reserved).toBe(4194307)
+  for (let frame = 0; frame < 12 && stream.reserved; frame++) {
+    expect(stream.pump(frame, 'low', 900000)).toBeLessThanOrEqual(900000)
+    await stream.settled
+  }
+  const maps = await distant.ready
+  expect(await temporary.ready).toEqual(maps)
+  expect([maps.day.width, maps.lights.width, maps.cloud.width]).toEqual([1024, 1024, 512])
+  temporary.release()
+  const compact = stream.acquire(true)
+  expect(stream.stats()).toMatchObject({
+    mapWrittenBytes: 4194307,
+    mapResidentBytes: 4194307,
+    mapReservedBytes: 67108867,
+    mapLayers: 6,
+  })
+  expect(disposed).not.toHaveBeenCalled()
+  compact.release()
+  await expect(compact.ready).rejects.toMatchObject({ name: 'AbortError' })
+  distant.release()
+  expect(disposed).toHaveBeenCalledTimes(3)
+  expect(stream.count).toBe(0)
+  stream.dispose()
+})
+
 test('shares cloud and texture chains, accounts each row and frees the final borrower only', async () => {
   const decode = vi.fn(source)
   const { stream, disposed } = setup(decode)

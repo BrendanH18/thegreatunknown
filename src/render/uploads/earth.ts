@@ -110,15 +110,15 @@ export function earthStream(
     return layer
   }
 
-  function hold(name: EarthLayer, preview: boolean) {
-    const key = preview ? 'preview/' + name : name
-    const layer = layers.get(key) ?? createLayer(name, key, preview ? 2 : 0)
+  function hold(name: EarthLayer, tail: boolean) {
+    const key = tail ? 'tail/' + name : name
+    const layer = layers.get(key) ?? createLayer(name, key, tail ? 2 : 0)
     layers.set(key, layer)
     layer.refs++
     return layer
   }
 
-  function acquire(compact: boolean, preview = false) {
+  function acquire(compact: boolean, tail = false) {
     const width = compact ? 4096 : 8192
     if (width > max) {
       failures++
@@ -128,11 +128,7 @@ export function earthStream(
       return { ready, release() {} }
     }
     if (!compact) ledger.configure('high', 1, 1)
-    const set = [
-      hold(`day-${width}`, preview),
-      hold(`lights-${width}`, preview),
-      hold('cloud', preview),
-    ]
+    const set = [hold(`day-${width}`, tail), hold(`lights-${width}`, tail), hold('cloud', tail)]
     let released = false
     function release() {
       if (released) return

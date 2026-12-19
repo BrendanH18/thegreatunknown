@@ -21,9 +21,11 @@ export interface EarthMaps<T> {
   readonly cloud: T
 }
 
-/** W2 retains ownership. W5 may only sample the maps during this visual's lifetime. */
+/** W2 retains ownership. W5 may only sample the maps during this visual's lifetime.
+ * A mip tail explicitly requests the 1024/1024/512 chains of a compact set. */
 export type MappedWorldFactory<Node, T> = (
   body: Body,
   settings: Borrowed<Settings>,
   maps?: Promise<EarthMaps<T>>,
+  resolution?: 'mip-tail',
 ) => WorldVisual<Node>

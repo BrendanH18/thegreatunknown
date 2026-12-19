@@ -28,6 +28,42 @@ function setup(stream?: EarthStream) {
   return { scene, camera, factory, view, draw }
 }
 
+test.each(['zoom', 'primary'])(
+  'a distant Earth promotes on %s and keeps its sharper set',
+  (reason) => {
+    const release = vi.fn()
+    const acquire = vi.fn(() => ({ release }))
+    const stream = {
+      acquire,
+      managed: new WeakSet(),
+      resident: 0,
+      reserved: 0,
+      count: 0,
+      pump: () => 0,
+      stats: () => ({}),
+      dispose() {},
+    }
+    const { view } = setup(stream as unknown as EarthStream)
+    const { session, pose } = sample(4e8)
+    const { flight } = session
+    const secondary = { ...session, flight: { ...flight, primary: flight.sources[2]! } }
+    view.update(secondary, pose, 900)
+    expect(view.stats().earthDetail).toBe('distant')
+    expect(view.retainsPreview()).toBe(false)
+    expect(acquire).toHaveBeenCalledExactlyOnceWith(true, true)
+    if (reason === 'zoom') view.update(secondary, { ...pose, fov: 12 }, 900)
+    else view.update(session, pose, 900)
+    expect(view.stats().earthDetail).toBe('compact')
+    expect(acquire).toHaveBeenLastCalledWith(true, false)
+    expect(release).toHaveBeenCalledOnce()
+    view.update(secondary, pose, 900)
+    expect(view.stats().earthDetail).toBe('compact')
+    expect(acquire).toHaveBeenCalledTimes(2)
+    view.dispose()
+    expect(release).toHaveBeenCalledTimes(2)
+  },
+)
+
 test.each(['submit', 'interrupt', 'dispose'])(
   'keeps the compact Earth until full submission and releases both leases on %s',
   (end) => {

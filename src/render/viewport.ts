@@ -15,7 +15,6 @@ import { bodyRotation, relativeState } from '../core'
 import { createAdmission, earthBuffers, earthMaps } from './admission'
 import type { EarthStream } from './uploads/earth'
 import type { GraphicsTicket } from './reservations'
-import { previewEarth } from './preview'
 import { createBelt } from './belt'
 import { createCockpit } from './cockpit'
 import { createSky } from './sky'
@@ -92,7 +91,7 @@ function disc(body: Body) {
 }
 
 interface Detail {
-  preview?: boolean
+  tail: 'preview' | 'distant' | undefined
   owner?: SurfaceVisit
   visual: WorldVisual<Object3D>
   compact: boolean
@@ -268,13 +267,25 @@ export function createViewport(
     return true
   }
 
-  function prepare(entry: Entry, body: Body, settings: Session['settings'], pixels: number) {
+  function prepare(entry: Entry, body: Body, session: Session) {
     // Never trade a complete cut for a different tessellation of the
     // fallback globe during a preset change.
     if (entry.detail?.owner) return
+    const { pixels } = entry
+    const { settings } = session
     const preset = settings.preset
     const earth = body.id === 'earth'
-    const preview = earth && !!ticket?.preview
+    // Even the 512-wide cloud tail resolves 81 texels/radian. A small
+    // secondary Earth (e.g. from the Moon) can keep all three mip tails
+    // after adoption. Start promotion early and never discard a sharper
+    // set on zoom-out. Always prepare the primary at normal resolution.
+    const distant =
+      earth &&
+      !!stream &&
+      session.flight.primary.body.id !== 'earth' &&
+      (!entry.detail || !!entry.detail.tail) &&
+      pixels <= (entry.next && !entry.next.tail ? 48 : 64)
+    const tail = distant ? 'distant' : earth && ticket?.preview ? 'preview' : undefined
     const small = preset === 'low' || preset === 'medium'
     // The 4096 map resolves roughly 652 px/radian at the equator.
     // Keep existing full detail through the fade. Don't promote a
@@ -284,40 +295,39 @@ export function createViewport(
     const compact =
       small ||
       !!ticket?.preview ||
-      !!entry.detail?.preview ||
+      !!tail ||
+      !!entry.detail?.tail ||
       (earth &&
         (stream?.fullSupported === false ||
           (entry.detail?.compact !== false && (coldReturn || pixels < threshold))))
-    if (entry.next && (entry.next.compact !== compact || entry.next.preview !== preview)) {
+    if (entry.next && (entry.next.compact !== compact || entry.next.tail !== tail)) {
       retire(entry.next)
       delete entry.next
       resetRetries()
     }
     if (
-      (entry.detail?.compact === compact && !!entry.detail.preview === preview) ||
+      (entry.detail?.compact === compact && entry.detail.tail === tail) ||
       entry.detail?.loading ||
       now < entry.retryAt
     )
       return
     if (!entry.next) {
-      const lease = earth ? stream?.acquire(compact, preview) : undefined
+      const lease = earth ? stream?.acquire(compact, !!tail) : undefined
       let visual
       try {
-        visual =
-          preview && lease
-            ? previewEarth(body, lease.ready)
-            : factory(
-                body,
-                compact && !small ? { ...settings, preset: 'medium' } : settings,
-                lease?.ready,
-              )
+        visual = factory(
+          body,
+          compact && !small ? { ...settings, preset: 'medium' } : settings,
+          lease?.ready,
+          tail && lease ? 'mip-tail' : undefined,
+        )
       } catch (error) {
         lease?.release()
         throw error
       }
       const loading = visual.stats().status === 'loading'
       if (loading && earth && !lease) budget.reserve(visual.root, earthMaps(compact))
-      const trial: Detail = { visual, compact, preview, loading, lease }
+      const trial: Detail = { visual, compact, tail, loading, lease }
       const hidden = entry.behind || entry.blend === 1
       if (earth && gpu && (tick > 1 || hidden) && (stream || !loading)) {
         trial.buffers = earthBuffers(visual.root, gpu)
@@ -594,7 +604,7 @@ export function createViewport(
         offset.copy(entry.offset)
         const distance = offset.length()
         if (entry.hiddenSince < 0) {
-          prepare(entry, body, session.settings, pixels)
+          prepare(entry, body, session)
           if (!entry.detail) {
             if (distance - body.radius <= camera.near) {
               if (entry.point) entry.point.mesh.visible = false
@@ -636,7 +646,7 @@ export function createViewport(
           details++
           if (
             visit &&
-            !entry.detail.preview &&
+            !entry.detail.tail &&
             entry.approach &&
             !entry.detail.loading &&
             visit.attach(entry.detail.visual, admitSurface)
@@ -692,7 +702,7 @@ export function createViewport(
         if (entry.id !== 'earth') continue
         buffers = entry.next?.buffers
         if (!entry.detail) continue
-        earthDetail = entry.detail.preview ? 'preview' : entry.detail.compact ? 'compact' : 'full'
+        earthDetail = entry.detail.tail ?? (entry.detail.compact ? 'compact' : 'full')
         if (entry.next || compactEarth)
           overlap = stream ? stream.resident + stream.reserved : earthMaps(true) + earthMaps(false)
       }
@@ -718,11 +728,11 @@ export function createViewport(
     pumpHiddenEarth() {
       const earth = entries.find((entry) => entry.id === 'earth')
       const detail = earth?.detail
-      if (!detail?.lease || detail.preview || earth?.next || !detail.loading) return false
+      if (!detail?.lease || detail.tail || earth?.next || !detail.loading) return false
       return detail.visual.stats().status === 'loading' && budget.pumpHiddenEarth()
     },
     retainsPreview() {
-      return entries.some((e) => e.detail?.preview)
+      return entries.some((e) => e.detail?.tail === 'preview')
     },
     ready(primary: string) {
       if (visit && !visit.stats().surfaceReady) return false
