@@ -432,11 +432,15 @@ export async function openView(
       preparing = false
       resizeNeeded = true
     }
-    // Both prepared views use the real coasting state.
-    play.dispatch({ type: 'view', view: 'cockpit' })
-    draw(play.update(0, 0), 0)
-    play.dispatch({ type: 'view', view: 'chase' })
-    draw(play.update(0, 0), 0)
+    for (const view of ['cockpit', 'chase'] as const) {
+      play.dispatch({ type: 'view', view })
+      const coast = play.update(0, 0)
+      draw(coast, 0)
+      // A late catalogue and the cockpit can exceed Low's upload budget.
+      // The renderer staged the tables without drawing. Finish that same
+      // view before changing the camera and rebuilding the star order.
+      if (gpu.stats().stagedDataBytes) draw(coast, 0)
+    }
     if ((!passage || sky.sample().length) && firstField)
       throw new Error('Stellar field not submitted')
     if (route === 'terrain') {
