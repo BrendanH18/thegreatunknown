@@ -43,6 +43,31 @@ it('retains tiny residuals when large offsets on distinct paths cancel', () => {
   expect(out.velocity.x).toBe(1e-13)
 })
 
+it('keeps small offsets in both directions when only one path contributes', () => {
+  const root = frame(null, vector(1e22, 1e22, 1e22))
+  const outer = frame(root, vector(au, -au, 0), vector(-30000, 30000, 0))
+  const inner = frame(outer, vector(-au, au, 0), vector(30000, -30000, 0))
+  const tip = frame(inner, vector(1e-6, -1e-6, -0), vector(-1e-13, 1e-13, 0))
+  const out = frame(null)
+  relativeState(root, tip, out)
+  expect(out.position).toEqual(vector(-1e-6, 1e-6, 0))
+  expect(out.velocity).toEqual(vector(1e-13, -1e-13, 0))
+  relativeState(tip, root, out)
+  expect(out.position).toEqual(vector(1e-6, -1e-6, 0))
+  expect(out.velocity).toEqual(vector(-1e-13, 1e-13, 0))
+  // A one-edge translation can write over the input after reading it.
+  relativePosition(inner, tip, tip.position)
+  expect(tip.position).toEqual(vector(-1e-6, 1e-6, 0))
+})
+
+it('preserves an invalid first translation without contaminating the other axes', () => {
+  const root = frame(null)
+  const broken = frame(root, vector(Infinity, 2, -Infinity))
+  const out = vector()
+  relativePosition(broken, root, out)
+  expect(out).toEqual(vector(NaN, 2, NaN))
+})
+
 it('matches the full compensated displacement without reading velocities', () => {
   const root = frame(null)
   const a = frame(root, vector(au, -au, au))

@@ -4,9 +4,13 @@ import { relative, resolve } from 'node:path'
 import { build } from 'vite'
 import type { sample } from './run'
 
-// Run in Boat with Node 24. Use just the previous autopilot for the control,
-// so the flight loop, physics, terrain and this driver match in both runs.
+// Run in Boat with Node 24. Isolate the autopilot by default. Pass --full
+// to compare the whole game behind the same pilot and timing driver.
 const base = '1d4c80302094dbb777f11f4a331d0afe69cdf2db'
+const args = process.argv.slice(2)
+const full = args[0] === '--full'
+if (full) args.shift()
+const scope = full ? 'src/' : 'src/autopilot/'
 async function load(variant: 'before' | 'after') {
   const outDir = 'artifacts/autopilot50/' + variant
   await build({
@@ -19,7 +23,7 @@ async function load(variant: 'before' | 'after') {
         name: 'control-autopilot',
         load(id) {
           const file = relative(process.cwd(), id)
-          if (variant === 'before' && file.startsWith('src/autopilot/'))
+          if (variant === 'before' && file.startsWith(scope))
             return execFileSync('git', ['show', base + ':' + file], { encoding: 'utf8' })
         },
       },
@@ -29,7 +33,7 @@ async function load(variant: 'before' | 'after') {
   return api.sample
 }
 
-const [, , mode = 'quote', count = '7', ...routes] = process.argv
+const [mode = 'quote', count = '7', ...routes] = args
 const runs = Number(count)
 if (!Number.isSafeInteger(runs) || runs < 1) throw Error('Expected a positive sample count')
 if (!routes.length) routes.push('moon', 'mars', 'venus')
@@ -60,6 +64,7 @@ for (const route of routes) {
   const afterMs = median(samples.map((s) => s.after.ms))
   console.log(
     JSON.stringify({
+      scope,
       mode,
       route,
       beforeMs,
