@@ -195,6 +195,40 @@ it('keeps the opening limit until the first short wait on a slow display', () =>
   q.dispose()
 })
 
+it('does not count an idle map as recovery from a GPU backlog', () => {
+  let now = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  const gl = context()
+  const q = observe({ gl: gl as unknown as WebGL2RenderingContext }, 2)
+  q.submitted()
+  for (let i = 0; i < 8; i++) {
+    now += 17
+    expect(q.ready()).toBe(false)
+  }
+  gl.clientWaitSync.mockReturnValueOnce(37146)
+  expect(q.ready()).toBe(true)
+  for (let i = 0; i < 20; i++) {
+    now += 17
+    expect(q.ready()).toBe(true)
+    q.refused()
+  }
+  expect(q.stats()).toMatchObject({ limit: 1, pending: 0 })
+  q.submitted()
+  now += 17
+  expect(q.ready()).toBe(false)
+  // One late callback can hide a slow frame even without repeated polls.
+  now += 170
+  gl.clientWaitSync.mockReturnValueOnce(37146)
+  expect(q.ready()).toBe(true)
+  expect(q.stats().limit).toBe(1)
+  q.submitted()
+  now += 17
+  gl.clientWaitSync.mockReturnValueOnce(37146)
+  expect(q.ready()).toBe(true)
+  expect(q.stats().limit).toBe(3)
+  q.dispose()
+})
+
 it('does not add WebGPU work behind a frame that outlasted the stall threshold', async () => {
   let now = 0
   vi.spyOn(performance, 'now').mockImplementation(() => now)

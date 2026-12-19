@@ -28,6 +28,7 @@ export function presentationQueue(renderer: Renderer) {
   let blockedAt = 0
   let previousStall = false
   let lastSubmission = -Infinity
+  let completed = false
   let limit = depth
   let enabled = true
 
@@ -38,7 +39,10 @@ export function presentationQueue(renderer: Renderer) {
   }
 
   function complete() {
-    if (enabled) pending--
+    if (enabled) {
+      pending--
+      completed = true
+    }
   }
 
   return {
@@ -53,7 +57,7 @@ export function presentationQueue(renderer: Renderer) {
             return true
           }
           gl.deleteSync(fences.shift()!)
-          pending--
+          complete()
         }
       }
       const slow = consecutive >= stalled && performance.now() - blockedAt >= stalledMs
@@ -63,9 +67,12 @@ export function presentationQueue(renderer: Renderer) {
       // after the entire stall threshold. Don't queue another stale view.
       if (queue && pending && performance.now() - lastSubmission >= stalledMs) limit = 1
       if (pending < limit) {
-        // A slow opening already has a one-frame limit. Keep it until a
-        // short wait instead of immediately filling the queue on release.
-        if (!slow) limit = depth
+        // Paused charts can poll an empty queue without submitting work.
+        // Only a real, prompt completion proves that overlap is safe again.
+        // Otherwise returning to flight can enqueue three stale views just
+        // ahead of the pilot's first input.
+        if (!slow && completed && performance.now() - lastSubmission <= stalledMs) limit = depth
+        completed = false
         previousStall = slow
         consecutive = 0
         return true
@@ -84,7 +91,6 @@ export function presentationQueue(renderer: Renderer) {
       if (queue) {
         try {
           void queue.onSubmittedWorkDone().then(complete, dispose)
-          lastSubmission = performance.now()
         } catch {
           return dispose()
         }
@@ -94,6 +100,7 @@ export function presentationQueue(renderer: Renderer) {
         fences.push(fence)
         gl.flush()
       }
+      lastSubmission = performance.now()
       pending++
       // The two prepared camera views can still be in the driver. Let
       // the first visible frame catch up before queuing more behind it.
