@@ -15,6 +15,7 @@ import type {
   SkyFeed,
   MappedWorldFactory,
   MapDecoder,
+  WorldVisual,
 } from '../core/contracts'
 import { monitorGraphics } from './monitorGraphics'
 import { backingSize, flightTargetBytes, targetSamples } from './admission'
@@ -27,6 +28,10 @@ import { TerminalRelease } from './terminalRelease'
 import { sources, type TimingSource } from './timing/source'
 
 export type { SurfacePass } from './surfacePass'
+
+interface FlightRenderer extends Renderer {
+  readonly earth: Pick<WorldVisual<Object3D>, 'root' | 'stats'> | undefined
+}
 
 // Paused views can skip every draw after a hidden preview starts ageing.
 // Keep the wake tied to this renderer without a timer or a stats snapshot.
@@ -43,7 +48,7 @@ export async function createRenderer(
   decoder?: MapDecoder,
   surface?: SurfaceSource,
   ticket?: GraphicsTicket,
-): Promise<Renderer> {
+): Promise<FlightRenderer> {
   ticket?.bind()
   let gpu: WebGPURenderer | undefined
   let owner: TerminalRelease | undefined
@@ -134,7 +139,7 @@ function createView(
   surface?: SurfaceSource,
   ticket?: GraphicsTicket,
   owner?: TerminalRelease,
-): Renderer {
+): FlightRenderer {
   const backend = gpu.coordinateSystem === WebGPUCoordinateSystem ? 'webgpu' : 'webgl2'
   const { maxTextureSize, maxTargetSize, halfFloat, msaa, packedMSAA } = limits(gpu)
   if (worlds && !halfFloat) {
@@ -178,6 +183,9 @@ function createView(
   let samples = 0
   let packed = false
   let temporary = ticket?.preview
+  // Sizing a reservation can precede the draw by several callbacks.
+  // Only publish a format and sample count together at configuration.
+  const choice = { samples: 0, packed: false }
 
   function selectSamples(quality: Settings['preset'], w: number, h: number) {
     const full = targetSamples(quality, w, h, temporary ? 0 : msaa, ticket?.target)
@@ -185,8 +193,9 @@ function createView(
       !temporary && full < 4 && packedMSAA
         ? targetSamples(quality, w, h, packedMSAA, ticket?.target, true)
         : 0
-    packed = compact > full
-    return packed ? compact : full
+    choice.packed = compact > full
+    choice.samples = choice.packed ? compact : full
+    return choice
   }
 
   function sizeFlight() {
@@ -205,8 +214,8 @@ function createView(
     const { width: w, height: h } = size
     if (sized && canvas.width === w && canvas.height === h) return
     if (ticket) {
-      const count = selectSamples(ticket.preset, w, h)
-      ticket.resized(flightTargetBytes(w, h, count, packed))
+      const size = selectSamples(ticket.preset, w, h)
+      ticket.resized(flightTargetBytes(w, h, size.samples, size.packed))
     }
     targets.resize(w, h)
     // Three sets width first. Avoid a transient landscape × portrait
@@ -275,7 +284,10 @@ function createView(
     draws++
   }
 
-  const renderer: Renderer = {
+  const renderer: FlightRenderer = {
+    get earth() {
+      return disposed ? undefined : viewport?.earth()
+    },
     backend,
     lost,
     pumpHiddenEarth() {
@@ -311,8 +323,10 @@ function createView(
           preset = session.settings.preset
           sizeFlight()
         }
-        samples = selectSamples(preset, canvas.width, canvas.height)
-        targets.configure(samples, packed)
+        const next = selectSamples(preset, canvas.width, canvas.height)
+        targets.configure(next.samples, next.packed)
+        samples = next.samples
+        packed = next.packed
         if (
           !viewport.update(
             session,

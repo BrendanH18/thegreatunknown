@@ -190,6 +190,7 @@ function streamingDevice(samples = 4) {
       get: vi.fn(),
     })
     Object.assign(this.backend.device, {
+      features: new Set(['rg11b10ufloat-renderable']),
       lost: new Promise(() => {}),
       queue: { writeTexture: vi.fn(), onSubmittedWorkDone: async () => {} },
       pushErrorScope: vi.fn(),
@@ -258,6 +259,20 @@ test.each([0, 4])('clips only the hidden cockpit at %i samples', async (samples)
   mock.render.mockImplementationOnce(checkFull)
   draw('cockpit')
   expect(current()).toBeNull()
+  // A resize reserves memory before the next draw configures the target.
+  // Its receipt must describe the last draw until that handover.
+  if (samples === 4) {
+    const half = { hdrFormat: 'rgba16float', sampleCount: 4 }
+    const packed = { hdrFormat: 'rg11b10ufloat', sampleCount: 4 }
+    renderer.resize(2560, 1440, 1)
+    expect(renderer.stats()).toMatchObject(half)
+    draw('chase')
+    expect(renderer.stats()).toMatchObject(packed)
+    renderer.resize(960, 600, 1)
+    expect(renderer.stats()).toMatchObject(packed)
+    draw('chase')
+    expect(renderer.stats()).toMatchObject(half)
+  }
   renderer.dispose()
   await ticket.done
 })

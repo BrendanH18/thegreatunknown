@@ -28,8 +28,8 @@ function setup(stream?: EarthStream) {
   return { scene, camera, factory, view, draw }
 }
 
-test.each(['zoom', 'primary'])(
-  'a distant Earth promotes on %s and keeps its sharper set',
+test.each(['zoom', 'primary', 'cancel'])(
+  'a distant Earth keeps the committed globe during %s',
   (reason) => {
     const release = vi.fn()
     const acquire = vi.fn(() => ({ release }))
@@ -43,7 +43,7 @@ test.each(['zoom', 'primary'])(
       stats: () => ({}),
       dispose() {},
     }
-    const { view } = setup(stream as unknown as EarthStream)
+    const { view, factory } = setup(stream as unknown as EarthStream)
     const { session, pose } = sample(4e8)
     const { flight } = session
     const secondary = { ...session, flight: { ...flight, primary: flight.sources[2]! } }
@@ -51,9 +51,33 @@ test.each(['zoom', 'primary'])(
     expect(view.stats().earthDetail).toBe('distant')
     expect(view.retainsPreview()).toBe(false)
     expect(acquire).toHaveBeenCalledExactlyOnceWith(true, true)
+    const original = view.earth()
+    expect(original?.root.name).toBe('earth')
+    if (reason === 'cancel') {
+      const dispose = vi.fn()
+      const make = factory.getMockImplementation()!
+      factory.mockImplementationOnce((body) => ({
+        ...make(body),
+        stats: () => ({ status: 'loading' }),
+        dispose,
+      }))
+      view.update(secondary, { ...pose, fov: 12 }, 900)
+      expect(acquire).toHaveBeenLastCalledWith(true, false)
+      expect(view.earth()).toBe(original)
+      expect(dispose).not.toHaveBeenCalled()
+      view.update(secondary, pose, 900)
+      expect(dispose).toHaveBeenCalledOnce()
+      expect(view.earth()).toBe(original)
+      expect(view.stats().earthDetail).toBe('distant')
+      view.dispose()
+      expect(view.earth()).toBeUndefined()
+      expect(release).toHaveBeenCalledTimes(2)
+      return
+    }
     if (reason === 'zoom') view.update(secondary, { ...pose, fov: 12 }, 900)
     else view.update(session, pose, 900)
     expect(view.stats().earthDetail).toBe('compact')
+    expect(view.earth()).not.toBe(original)
     expect(acquire).toHaveBeenLastCalledWith(true, false)
     expect(release).toHaveBeenCalledOnce()
     view.update(secondary, pose, 900)

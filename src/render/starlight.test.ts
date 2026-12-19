@@ -3,8 +3,19 @@ import { PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
 import { au, radius, sample } from './precision/route'
 import { createLightMeter, createStarlight, visibleDisc } from './starlight'
 
-function scene() {
+function scene(withAir = false) {
   const sources = sample(400000).session.flight.sources.slice(0, 2)
+  if (withAir) {
+    const air = {
+      density: 1.225,
+      scaleHeight: 8500,
+      top: 120000,
+      pressure: 101325,
+      composition: '',
+    }
+    const primary = sources[1]!
+    sources[1] = { ...primary, body: { ...primary.body, atmosphere: air } }
+  }
   const glare = createStarlight(sources[0]!.body)
   const camera = new PerspectiveCamera(51, 1.6, 0.02, au * 2)
   const sun = new Vector3(0, 0, -au)
@@ -59,6 +70,22 @@ test('camera adaptation depends on illuminated coverage and elapsed wall time', 
   expect(meter.stats().brightSurface).toBeGreaterThan(0.95)
   sun.z *= -1
   expect(draw()).toBe(1)
+  glare.dispose()
+})
+
+test('a rising Sun stays attenuated through the local horizontal inside the atmosphere', () => {
+  const { draw, glare, earth } = scene(true)
+  const r = radius + 5000
+  function brightness(angle: number) {
+    earth.set(Math.cos(angle) * r, 0, Math.sin(angle) * r)
+    draw()
+    return glare.brightness
+  }
+  const rising = brightness(-0.00001)
+  expect(rising).toBeGreaterThan(0)
+  expect(rising).toBeLessThan(0.2)
+  expect(brightness(0.00001)).toBeCloseTo(rising, 3)
+  expect(brightness(0.2)).toBeGreaterThan(rising)
   glare.dispose()
 })
 

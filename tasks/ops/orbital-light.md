@@ -18,7 +18,7 @@ backend and preset. Retain failures and separate software and hardware.
 | Opus 5.5 High · design | bx_3bcvbqk2 | Independent assessment of the opening and priorities |
 | Gemini Neon High · design | bx_zsh6kww8 | Review frame costs and lighting risks independently |
 | Opus 5.5 High · first flight | bx_krz3b3dx | Assess the first integrated images and planetary studies |
-| Gemini Neon High · first flight | bx_xx93j2rc | Quota prevented the review, no verdict |
+| Gemini Neon High · first flight | bx_xx93j2rc | Resumed after quota reset. Early sky, warm-up, capture and HDR review |
 | Lead · integration | bx_7xktr4d6, bx_bp6rdgt5 | CI, visual probes and release checks |
 | Lead · flight checks | bx_qwy9xy6b, bx_ahc59dpa, bx_yuccbhu9 | Launch, release and descent investigations |
 | Lead · profiling | bx_cxgzum9n, bx_8wxv7gj2 | Paired gameplay, sealed observer, memory and hardware rehearsal |
@@ -29,6 +29,9 @@ backend and preset. Retain failures and separate software and hardware.
 | Opus 5.5 High · G014 recheck | bx_w6w5hqvs | Reproduce the extended aggregate and recheck the interpretation |
 | Worlds · follow-up | bx_3ajuh3jg | Saved Sandbox journeys through the new starting orbits, browser tests and evidence |
 | Lead · final production | bx_v3f5rr7j, bx_xtpa2uac, bx_mu4avpjc | Clean build, full browser suite, release probes and repeated profiles |
+| Gemini Neon High · integration | bx_kr4j5h5g | Integrated graphics, budgets, handovers and player controls |
+| Opus 5.5 High · integration | bx_bnu958va | Sandbox journeys, final visuals, map promotion and camera |
+| Earth · transfer follow-up | bx_6gs264mf | Keep unused large Earth mip levels off the main thread for previews and distant views |
 
 Let players try the four new views directly in Sandbox. The lead owns the
 menu, physical orbits and composition. Start a fresh, regular flight subject

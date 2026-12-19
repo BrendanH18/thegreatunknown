@@ -148,6 +148,11 @@ export function createViewport(
   ticket?: GraphicsTicket,
 ) {
   const entries: Entry[] = []
+  // Trials may be denied or cancelled while an earlier globe stays
+  // visible. Only the committed detail owns the flight's Earth readings.
+  function earth() {
+    return entries.find((entry) => entry.id === 'earth')?.detail?.visual
+  }
   const meter = createLightMeter()
   const select = typeof source === 'function' ? source : undefined
   let pass = typeof source === 'function' ? undefined : source
@@ -716,6 +721,7 @@ export function createViewport(
   }
   return {
     update,
+    earth,
     // Only a normal visibility pass can evict. Recheck the camera on wake.
     retentionDue() {
       return (
@@ -737,7 +743,7 @@ export function createViewport(
     ready(primary: string) {
       if (visit && !visit.stats().surfaceReady) return false
       if (primary !== 'earth') return true
-      return entries.find((e) => e.id === 'earth')?.detail?.visual.stats().status === 'ready'
+      return earth()?.stats().status === 'ready'
     },
     submitted() {
       releaseCompactEarth()
@@ -759,10 +765,7 @@ export function createViewport(
       surfaceFallbackFrames,
       retryingDetails: entries.filter((entry) => entry.retryAt > now).length,
       earthDetail,
-      ...(stream && {
-        earthStatus:
-          entries.find((entry) => entry.id === 'earth')?.detail?.visual.stats().status ?? 'none',
-      }),
+      ...(stream && { earthStatus: earth()?.stats().status ?? 'none' }),
       retainedDetails: entries.filter((entry) => entry.detail).length,
       ...budget.stats(),
       ...meter.stats(),

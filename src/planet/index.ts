@@ -184,6 +184,7 @@ function createWorld(
       reservedMaps: refine ? 3 : 0,
       segments,
       altitude: (eye.value.length() - 1) * radius,
+      opticalTables: status === 'ready' && (!!refine || started !== undefined),
     }),
     dispose() {
       if (status === 'disposed') return

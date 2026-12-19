@@ -78,6 +78,7 @@ test('only an explicit mip-tail lease admits the small globe and all three match
     segments: 128,
     maps: 3,
     reservedMaps: 0,
+    opticalTables: false,
   })
   expect(implicit.stats().status).toBe('failed')
   expect(mixed.stats().status).toBe('failed')
@@ -109,7 +110,7 @@ test('one atomic material change after a delayed owner transfer', async () => {
   const borrowed = new Set<Texture>(Object.values(maps))
   const reserved = sampled(globe.material).filter((map) => !borrowed.has(map))
   expect(reserved).toHaveLength(3)
-  expect(world.stats().reservedMaps).toBe(3)
+  expect(world.stats()).toMatchObject({ reservedMaps: 3, opticalTables: true })
   // Both shells now integrate two altitude ranges. They must share
   // exactly the two optical tables and retain a single cloud packet.
   const air = world.root.children[1] as Mesh

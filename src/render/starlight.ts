@@ -101,9 +101,27 @@ export function createStarlight(star: Body) {
       if (body === star) continue
       const offset = lines[i]!.offset
       const along = offset.dot(direction)
-      if (along <= 0 || along >= distance) continue
+      if (along >= distance) continue
       const range = offset.length()
       const edge = body.radius + (body.atmosphere?.top ?? 0)
+      const air = body.atmosphere
+      if (along <= 0) {
+        // Inside the shell the ray still passes through air above the
+        // horizon. Match the tangent estimate at zero elevation, then
+        // shorten the column continuously as the Sun climbs.
+        if (air && air.scaleHeight > 0 && range > 0 && range < edge) {
+          const h = Math.max(0, range - body.radius)
+          const density = Math.min(2, air.density / 1.225)
+          // Approximate tangent-to-vertical column ratio for exponential
+          // air. The radial scale is small compared with the planet.
+          const tangent = Math.sqrt((Math.PI * range) / (2 * air.scaleHeight))
+          const elevation = -along / range
+          extinction +=
+            (density * Math.exp(-h / air.scaleHeight) * smooth((air.top - h) / air.scaleHeight)) /
+            (1 + (tangent - 1) * elevation)
+        }
+        continue
+      }
       const perpendicular = relative.copy(offset).addScaledVector(direction, -along).length()
       if (perpendicular > edge + range * ratio) continue
       const limb = Math.asin(Math.min(1, body.radius / range))
@@ -111,7 +129,6 @@ export function createStarlight(star: Body) {
       // Use the deepest individual eclipse for overlapping silhouettes.
       visible = Math.min(visible, visibleDisc(radius, limb, angle))
       if (!visible) return 0
-      const air = body.atmosphere
       if (air && air.scaleHeight > 0) {
         // Estimate a tangent column at the centre of the visible portion.
         // The atmosphere shell itself still filters the actual image.
@@ -200,7 +217,7 @@ export function createLightMeter() {
       }
       const range2 = offset.lengthSq()
       const air = body.atmosphere
-      if (air && range2 > 0 && range2 < (body.radius + air.top) ** 2) {
+      if (air && air.scaleHeight > 0 && range2 > 0 && range2 < (body.radius + air.top) ** 2) {
         // The Sun can be behind the camera while the whole sky is lit.
         // Approximate the column above the eye in density scale heights.
         // The display response spans about 17 stops from local noon to

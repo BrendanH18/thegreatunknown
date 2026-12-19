@@ -113,10 +113,13 @@ export function skyMaterials(
   const apparent = source.w.mul(ratio.mul(ratio))
   const clip = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(direction, 0)))
   const extinction = column(eye, galactic.mul(direction), 7, 0.12, distance)
-  const received = apparent.mul(exposure).mul(extinction.mul(-0.36).exp()).min(pointFluxLimit)
+  const sourceFlux = apparent.mul(extinction.mul(-0.36).exp())
+  const received = sourceFlux.mul(exposure).min(pointFluxLimit)
   // A gentler toe than the surface response. Keep catalogue colour and
   // magnitude ordering down to the threshold of the 8-bit display.
-  const flux = received.add(received.sqrt().mul(0.21)).min(pointFluxLimit)
+  // Meter the entire response. A square root of already-exposed light
+  // would keep the faintest points half a stop brighter per stop lost.
+  const flux = sourceFlux.add(sourceFlux.sqrt().mul(0.21)).mul(exposure).min(pointFluxLimit)
   // Spread highlights into neighbouring pixels before ACES instead of
   // compressing their energy. The 0.66 px sensor floor keeps a sampled
   // Gaussian's phase ripple below 0.1%. Cap unresolved proxies at 4 px.

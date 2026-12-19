@@ -967,7 +967,9 @@ identical time. It still owns its own published and staged vectors.
   `jupiter` or `saturn` only for a new solar Sandbox. Omission keeps
   the original insertion path in every mode. The initial exterior
   reference is inertial. The cockpit uses the live ship attitude.
-  Loads, jumps, service, save format and travel costs are unchanged.
+  Loading a Sandbox or servicing the ship also frames the primary
+  at 2–10 radii from one of those four worlds. Target, attitude, jumps,
+  save format and travel costs are unchanged.
 - A photographic `CameraPose` can supply `exposureEV` in stops
   (−2 through +2) and `hideVehicle`. A 12–120° vertical field of view
   is local to the composition. A paused frame must match its position,
@@ -979,6 +981,9 @@ identical time. It still owns its own published and staged vectors.
   The flight delays publication while composing a photograph.
   `skyStars` counts local points and `skyDistantStars` counts the
   supplement. `skySubmittedStars` counts both after view culling.
+  The High, Low and heap device replays require the complete Sol
+  field and its fade before measurement. The standalone terrain
+  measurement skips the optical supplement.
 - The optional fourth argument `'mip-tail'` to `MappedWorldFactory`
   requires borrowed compact Earth maps at 1024, 1024 and 512 pixels
   wide including every mip. The stream retains ownership. The
@@ -987,7 +992,10 @@ identical time. It still owns its own published and staged vectors.
   from `distant` for a secondary Earth of at most 64 px radius. A
   pending promotion survives a return to 48–64 px. The primary always
   upgrades out of preview. Normal compact and full sets keep their
-  existing validation and optics.
+  existing validation and optics. `earthStatus` and `earth` in the
+  overlay follow the committed visual through replacement and
+  cancellation. Only a set with `opticalTables` can have a bake fade
+  pending when Photograph opens.
 - Read `hdrFormat` together with `sampleCount` and `targetBytes`.
   A packed target stores RGB with four bytes per sample. The shader
   still outputs four components. A stalled presentation queue needs a

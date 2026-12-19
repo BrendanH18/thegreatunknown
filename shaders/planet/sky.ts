@@ -197,7 +197,7 @@ export function atmosphere(body: Body, eye: Direction, sun: Direction, light: Sc
   })
   mat.colorNode = mix(low, thin, change)
     .mul(density.add(layer))
-    .mul(weight(closest, ray))
+    .mul(weight(closest.div(length(closest).max(1e-6)), ray))
     .mul(smoothstep(0.8, 1, h.mul(air.scaleHeight / air.top)).oneMinus())
     .div(dot(ray, eye).max(0).mul(3.5).add(1))
 

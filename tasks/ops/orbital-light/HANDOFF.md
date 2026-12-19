@@ -47,7 +47,7 @@ Values are medians of ten runs, with milliseconds except for fps.
 | Completed fps | 3.93 | 4.76 | 9.74 | 10.01 |
 | Completion p50 | 250.60 | 206.96 | 299.69 | 283.91 |
 | Completion p95 | 284.81 | 237.48 | 333.41 | 308.72 |
-| First Moon quote | 209.97 | 209.23 | 293.48 | 272.82 |
+| First Moon quote | 209.96 | 209.23 | 293.48 | 272.82 |
 | Repeat Moon quote | 0.60 | 0.52 | 0.58 | 0.74 |
 | Burn plan | 9.28 | 10.87 | 6.74 | 7.52 |
 | Space to completed full-thrust frame | 694.39 | 606.63 | 632.67 | 539.83 |

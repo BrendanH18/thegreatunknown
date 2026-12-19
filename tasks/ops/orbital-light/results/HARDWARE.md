@@ -22,7 +22,7 @@ observer were the same. The render targets differed.
 | Cutoff, observed GPU p50 / p95 / max, ms | 2.130 / 2.216 / 16.575 | 1.426 / 2.140 / 16.545 |
 
 Both builds held a 60 Hz median cadence. The update did so with
-4× MSAA. The longest observed gap shrank at first ignition and
+4× MSAA. The longest observed gap shrank during the first burn and
 grew during the warm burn. One key press per build gave opposite
 orderings depending on whether timing began at the browser event
 timestamp or at the page's listener. This single fixed-order pair
