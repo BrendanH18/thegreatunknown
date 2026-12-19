@@ -730,3 +730,78 @@ The review sandbox was confirmed stopped. No restoration was attempted.
   The `6a5e1fbd` package was retired unused. The conditions remain a
   single attempt, prior settlement and live checks of prepaid funding,
   prices, Auto-Pay and shutdown. No release or native verdict.
+
+## 19 December 2026 · Whole game follow-up
+
+Independent Opus 5.5 High reviews, separate checkouts and finite
+[review leases](../tasks/ops/whole-game.md). These are code verdicts
+for the named areas. The timing results and remaining limits belong to
+the [integration handoff](../tasks/ops/whole-game/HANDOFF.md).
+
+- **W50-A approved `8a6f3cab`.** The fast numerical trial keeps the
+  full force sequence, conservative travel and curvature bounds, and
+  untouched input on fallback. The reviewer matched 207,680 advances,
+  800,000 conic cases, 10,756 forecasts and 50 long sequences against
+  the preceding code. All three deliberately broken variants were
+  detected. The 249 focused tests passed. Parent links and relief
+  bounds must remain fixed. Propulsion queries can repeat on retries.
+- **W50-B requested changes to `03cfce53`.** The first timer could
+  spend 815.8 kg during a 15-second display freeze. A mismatched clock
+  after an interim step could also stop the loop. The reviewer cleared
+  display queue recovery, replay, HUD and accessibility after 613
+  tests and a model of 64 timing cases. Requested new screenshots
+  from an integrated build and a rerun of the destination journeys.
+- **W50-B2 approved `2af85fdd`.** Stops interim service one second
+  after the last animation callback. Retains the last serviced
+  timestamp even when browser clocks cease matching. The reviewer
+  checked 18,000 randomized stalls, 464 unit tests and three
+  deliberately broken versions. The lead's own 15-second browser
+  check observed 17,997 kg at entry and 17,944 kg at both 1.5 and
+  15 seconds. Thrust cut on recovery. No page errors. The limit
+  addresses missing animation callbacks. A graphics failure that
+  keeps delivering callbacks still depends on device-loss handling.
+- **W50-C approved `98483c33` in `03cfce53`.** The fixed optical
+  cache retains neither authority nor graphics state. Fresh data
+  validation still rejects corrupt input. The reviewer passed 34
+  owner and black-hole tests, 528 related tests and five lifecycle
+  probes. Six states matched visually. The Node probe found about
+  2.8 MB of bounded retained data until disposal.
+- **W50-D approved `15aaad06`.** The reviewer found 360 identical
+  mip levels and verified all 1,021 possible integer sums. The
+  focused suite passed 369 tests. A first scope trace included
+  unrelated work. Corrected traces confirmed a maximum Earth transfer
+  of 983,040 bytes within 1,048,576. The settled-scope signal is now
+  documented in INTERFACES.md. Physical iOS behaviour remains open.
+- **W50-E approved `15aaad06`.** Inspected generated GLSL and WGSL,
+  gradient placement, scissor restoration and multisample resolve.
+  One cold Earth loan test exceeded five seconds. It passed alone and
+  both full repeats passed 281 tests. Three seeded faults were caught.
+  The maximum fixed-scene difference was one 8-bit level. The reviewer
+  had isolated patch images. The lead then obtained stamped comparisons
+  of the complete builds on desktop and phone.
+- **W50-F requested changes to `8baeabf4`.** The reviewer found that
+  relabelled run numbers obscured the actual order. The first summary
+  also accepted inconsistent browser versions, incorrect steps, an
+  invalid viewport, missing click instrumentation and unaccounted
+  flight time in synthetic examples. Playwright can wait about 500 ms
+  between observations. The revised summary requires source records
+  and matching order logs, and reports omitted timings and run
+  numbers. The report separates wall time from in-page clocks and
+  marks the full-detail frame comparisons as unpaired.
+- **W50-F2 approved `fb55741f` with two reporting corrections.**
+  The reviewer checked 353 logged runs, recomputed every median in
+  the four datasets, confirmed the matched orders and found the
+  updated build ahead in all 30 ordinary blocks. Five valid synthetic
+  datasets passed and 21 corrupted ones failed. The report now calls
+  out slower individual controls, notably WebGL2 High resume, and
+  fewer WebGPU Low submissions per burn. All six component reports
+  are included in `b75eff35`. The summary also rejects a leftover
+  corrected run labelled as a pre-limit trial. This review covered
+  the pilot method, not its subsequent results. It did not validate
+  the screenshots, memory checks, raw JSON or regression suites.
+
+The W50-B2 and W50-D reviewers also reported automated browser probes
+despite the lead assigning browser operation separately to Codex. The
+lead repeated the display hang, production delivery and recovery, and
+the Codex visual runs covered both screen sizes on the final revision.
+Use these separately recorded results for the browser evidence.

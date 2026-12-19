@@ -906,3 +906,33 @@ On a different worker with the update first, the same route took
 Observatory was nearly identical. Both builds again missed the first
 heap window and the graphics counts changed at the same point. There
 is no consistent gain on long Observatory visits.
+
+### 19 December 2026 · Whole game performance
+
+Six teams worked on [the second pass](tasks/ops/whole-game.md).
+The integrated build `2af85fdd` retains the original physics rate,
+visual settings and content. A short display stall can now leave the
+flight controls and simulation running. A display freeze stops those
+interim updates after one second. The release still requires the
+existing memory and native device checks.
+
+The [flight comparisons](tasks/ops/whole-game/HANDOFF.md) use
+`1d4c8030` as the original and `c9b0e492` as the previous version.
+The five ordinary routes ran 1.74–3.95× faster than the original.
+The 10 ms polling cross-check on a second worker measured
+1.51–5.18× against the original and 1.22–2.95× against the previous
+build. It finished sooner in 14 of 15 blocks against the previous build.
+With six graphics completions the routes ran 1.48–8.61× faster.
+Sustained WebGL2 throughput rose 1.46–1.65× on software graphics.
+The latest change to that throughput is within the observed spread.
+The 50× target remains open for the whole game.
+
+The updated build ran near 60 ticks per second, dropping no time
+during 15 measured burns. WebGPU submitted fewer frames at both
+presets than the previous build. WebGL2 High resume took longer by
+median. The build, lint, format, 2,206 unit tests and 372 browser
+tests passed. Two unit tests were skipped. The ten-minute Chrome
+memory check **failed**. Heap growth was 2.352% and the fitted trend
+was 0.367% per minute, above limits of 2% and 0.2% per minute.
+The [review log](reviews/LOG.md) records the display correction,
+measurement recheck, visual comparisons and review limitations.

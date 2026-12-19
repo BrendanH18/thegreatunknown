@@ -1,9 +1,12 @@
 # How much faster is the game?
 
-The scripted flight finished sooner across all five configurations tested.
-**The whole game did not reach 50×.** The ordinary trip from opening
-the game to resuming flight was 1.74–3.95× faster than the original
-and 1.46–2.27× faster than the previous performance pass.
+**The whole game did not reach 50×.** With 10 ms polling, median time
+from opening the game to resuming flight improved by 1.51–5.18×
+against the original and 1.22–2.95× against the previous pass.
+The existing automation measured 1.74–3.95× and 1.46–2.27×,
+respectively. The biggest difference was how quickly controls took
+effect on a slow renderer. Sustained WebGL2 rendering improved
+1.46–1.65× against the original and changed little this round.
 
 We compared three production versions on Boat's software graphics.
 Every build used the same frozen dependencies. All runs kept the
@@ -21,6 +24,40 @@ simulation, normal time warp and the same device criteria.
 Each cold browser loaded a local production site, fired the engine,
 verified fuel use, cut thrust, entered the cockpit, returned to chase,
 opened the system chart, clicked back to flight, paused and resumed.
+
+### Checking controls every 10 ms
+
+The [second driver](pilot.mjs) requests checks at 10 ms intervals.
+It also records the game's own `flight-ready` mark independently of
+the automation clock. A busy page can delay the checks. Returning
+from the chart uses a mouse click at the centre of the header button.
+This series ran on a different worker, with three rotated blocks per
+setting and 45 launches. The totals include automation. They end at
+the 1× instrument reading after resume, before waiting for a new image.
+
+| Browser and preset | Original | Previous | Current | Current range | vs original | vs previous |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chromium WebGL2 High | 10.647 s | 3.498 s | 2.055 s | 1.770–3.367 s | 5.18× | 1.70× |
+| Chromium WebGL2 Low | 5.384 s | 3.721 s | 1.997 s | 1.345–3.538 s | 2.70× | 1.86× |
+| Chromium WebGPU High | 7.421 s | 6.045 s | 2.052 s | 1.512–2.687 s | 3.62× | 2.95× |
+| Chromium WebGPU Low | 7.614 s | 5.101 s | 1.759 s | 1.534–2.109 s | 4.33× | 2.90× |
+| WebKit WebGL2 Low | 6.533 s | 5.263 s | 4.313 s | 2.245–5.958 s | 1.51× | 1.22× |
+
+The current build finished first in 14 of 15 blocks and ahead of the
+original in all 15. In one WebKit block the previous build finished
+in 5.263 s against the current 5.958 s. WebKit's median interval
+from observed readiness to resume was also longer, 1.142 s against
+1.040 s. WebGL2 High's median in-page readiness time fell from 2.179 s
+originally and 2.582 s previously to 1.512 s. Even this startup step
+alone exceeds a 50× budget for the complete original route of 213 ms.
+See the [pilot measurements](results/pilot.csv) and
+[order](results/pilot-order.csv). Keep the two driver series separate.
+Their absolute times differ substantially. The change in polling,
+interaction and worker means the difference cannot be attributed to
+one factor.
+
+### Existing automation
+
 The [existing control route](../perf50/journey.mjs) ends when the
 instruments show 1×. It includes browser automation and polling.
 The screenshot is taken afterwards. These are automation wall times.
@@ -80,8 +117,16 @@ interaction and Playwright waits, with the same polling caveat above.
 These are medians of three runs per build per setting. The original
 WebGL2 High route can queue multiple seconds of obsolete frames. On
 that setting cutoff took 12.57 seconds to reach a completed draw
-originally and 0.85 seconds now. Improvements are uneven. WebKit
-ignition was 94 ms against 92 ms previously and 112 ms originally.
+originally and 0.85 seconds now.
+
+WebGL2 High finished the full route faster than the previous build
+in all three blocks. **Resume was slower by median**, rising from
+352 ms (349–727) to 675 ms (666–703). The new build won one of three
+resume comparisons. Cockpit entry was slower in all three blocks,
+with medians of 512 and 544 ms. Three runs cannot explain the cause.
+WebGL2 Low return to chase rose from 349 to 368 ms. WebKit pause
+rose from 79 to 86 ms. WebKit ignition was 94 ms against 92 ms
+previously and 112 ms originally.
 See [every measurement](results/timed.csv) and [run order](results/timed-order.csv).
 
 ### Sustained rendering in full detail
@@ -92,7 +137,11 @@ viewport and software renderer and uses graphics fences to include
 the drain time of 60 completed draws. These are **unpaired** medians
 of three measurements on one worker for each setting. After the
 display correction, two High samples were replaced at the end of the
-series. Order and host noise preclude a claim about small differences.
+series. The corrected game was built while this worker was still
+measuring earlier code. Its build finished at 16:20:55 UTC, ten
+seconds into the previous build's second High run. That sample
+remains in the table. Order and host noise preclude a claim about
+small differences.
 
 | Setting | Original draws/s | Previous draws/s | Current draws/s | vs original |
 | --- | ---: | ---: | ---: | ---: |
@@ -134,7 +183,9 @@ and the exact tick boundaries can produce estimates slightly over 60.
 No time was dropped inside the measured interval of any of the 15
 updated burns. WebGPU High submitted fewer frames than the previous
 build in all three runs while the clock advanced normally. It used
-a median of 571 interim updates per burn. Submissions do not certify
+a median of 571 interim updates per burn. WebGPU Low also fell from
+7.11 to 6.86 draws submitted per second, improving in only one of
+three runs. Submissions do not certify
 completion. WebGL2 High also submitted fewer frames than the original
 in this window. The separate full-detail test above includes the cost
 of draining outstanding work. See the [burn counters](results/holds.csv)
@@ -234,9 +285,12 @@ the existing pinned dependency tree. Start in the current checkout with
 `site` pointing at the build to test, `sha` its full 40-character revision,
 `engine` one of `gl`, `gpu`, `webkit`, and `preset` either `high` or `low`.
 Use a separate output root per test. A new browser is launched every time.
+Use separate workers for the test series and finish all three builds
+before starting measurements to avoid the overlap described above.
 
 ```sh
 node tasks/ops/perf50/journey.mjs "$site" "$sha" "$engine" "$preset" "$ordinary"
+node tasks/ops/whole-game/pilot.mjs "$site" "$sha" "$engine" "$preset" "$pilot"
 node tasks/ops/whole-game/route.mjs "$site" "$sha" "$engine" "$preset" "$timed.json"
 node tasks/ops/whole-game/hold.mjs "$site" "$sha" "$engine" "$preset" "$hold.json"
 node tools/perf/flight50/play.mjs "$site" "$glOutput" "$preset" 60
@@ -250,8 +304,8 @@ checks revision, browser, viewport, ordered steps and counters, and
 verifies that all three builds ran together in a different order on each
 repetition except for the unpaired full-detail test. It recomputes frame
 rates and delay percentiles, and checks clock accounting within one
-diagnostic sampling gap. Example with the extracted ordinary archive
-as the working directory and the repository in `repo` follows below.
+diagnostic sampling gap. This example uses the extracted ordinary
+archive as the working directory and the repository in `repo`.
 
 ```sh
 node "$repo/tasks/ops/whole-game/summary.mjs" ordinary wgame/ordinary \
@@ -263,11 +317,15 @@ All timestamps are UTC on December 19. The CSV source numbers are
 suffixes in the order logs. The counters for each version started
 independently. For example, original 7 and previous 7 shared a block
 with current 4. The ordinary data use original and previous 7–12 with
-current 4–9. The draw test uses 4–6 with 1–3, except WebGL2 High,
+current 4–9. The pilot uses 1–3 for all three builds. The draw test
+uses 4–6 with 1–3, except WebGL2 High,
 which uses 5–7 with 2–4. Full detail uses 1–3 except for current High
 3–5. The burn tests use 4–6 for all builds. The logs mark every
 excluded run. Baseline-only trials, results from before the display
 correction, and the partial block containing the old High runtime are
 excluded. No complete corrected block was omitted for a slow result.
 The raw records, including preliminary trials, are in the lead
-checkout under `artifacts/whole`.
+checkout under `artifacts/whole`. The final summary regenerated the
+eight non-pilot CSVs byte for byte from the saved archives. It also
+rejected a copy with the corrected build substituted into an excluded
+High run. The pilot CSVs were produced directly on their worker.

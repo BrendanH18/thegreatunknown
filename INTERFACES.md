@@ -441,7 +441,12 @@ cancellable. The ticket is valid once, for the same source, root and
 publication. Reject stale claims before leaving orbit. The verified map,
 coast and star payloads travel with that claim. The receiving display owns
 its dedicated workers and retires them with the flight. The orbital renderer
-supports an optional `pumpHiddenEarth()` for staged uploads.
+supports an optional `pumpHiddenEarth()` for staged uploads. Returning
+false leaves the current allowance untouched. True or a promise consumes
+one capped opportunity. The promise signals validation settlement, while
+the owner's status determines success. A consumed slice yields a browser
+task before continuing. Poll at 16 ms when validation stalls or the queue
+has nothing to do. Cancellation and the startup deadline stay in force.
 
 The mapped Earth reserves three textures for orbital optics when its maps
 arrive. Both shells keep their materials when the verified detail packet
@@ -887,7 +892,10 @@ deferred callbacks and whether completion tracking is active. Normal
 capacity is three. When two hidden camera preparations precede activation,
 let the first visible frame finish before adding more. Two successive
 waits for space, each lasting at least 100 ms and four missed callbacks,
-reduce the limit to one. A shorter wait restores capacity. Refused draws
+reduce the limit to one. Keep that limit after a slow opening until
+a shorter wait restores capacity. On WebGPU the browser can withhold
+callbacks during a stall. Also drain the queue when its newest pending
+submission has waited 100 ms. Refused draws
 consume no slots. Each draw receives the elapsed time since the last
 submission opportunity. The HUD, sound and fixed-step clock continue
 independently. Laboratory and standby views keep their previous schedules.
@@ -896,6 +904,19 @@ When an opening draw stages data without submitting, repeat that hidden
 camera and coasting state once before changing views. A staged table
 does not qualify for the `sky-submitted` mark. Keep the upload cap and
 require submission of the available catalogue before `flight-ready`.
+Only the hidden, inert, pre-adoption cockpit warmup can restrict shading
+to 8 × 8 pixels. Restore the full target even on errors. Present a full
+chase view before activation. A visible cockpit always draws normally.
+
+An ignition, cutoff or camera switch invalidates the HUD sample interval.
+An analog change between nonzero levels keeps the existing interval.
+Discovery and sample lists are replaced on edits, including renames.
+The HUD can reuse an index until list identity or length changes.
+
+The Observatory may reuse one optical sample per flight, at most 16,384
+stars for the same fixed Sandbox generator, seed and eye. Every visit
+requires a fresh verified catalogue and route proof. Only publish after
+admission. No context, worker, voyage or navigation rights are cached.
 
 On promotion the compact globe stays hidden and accounted for until
 the full globe submits, letting Three reuse the programs. The next update
@@ -931,3 +952,11 @@ Within the existing four pending live cell reads, the stars worker
 can receive two sparse cells per `sky/1/` job. Check the seed, job
 identity, addresses, counts, order and checksum before publishing.
 The ordinary cell and catalogue paths retain their individual keys.
+
+An ordinary orbit step can take a single full numerical trial of at
+most two seconds when the entire step is clear of all encounter guards.
+Keep the original force stages. The relief bounds, orbital parameters
+and frame parent links are fixed for the flight. Uncertain trials and
+cutoffs inside a step use the full sweep from the original state.
+Presentation can copy the live tree's complete private solve at the
+identical time. It still owns its own published and staged vectors.

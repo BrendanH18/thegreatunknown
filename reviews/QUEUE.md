@@ -178,3 +178,19 @@ Opus 5.5 High, separate read-only worktrees. See the
 | G013 | Offline comparison of 1d4c8030 and a21004c4 | Approved 6a5e1fbd, superseded before launch |
 | P50-final recheck | Compensated frame translations and whole transfers | Approved c9b0e492 |
 | G013 | Offline comparison of 1d4c8030 and c9b0e492 | Approved 26d26cc1 for one attempt |
+
+### Whole game follow-up · 19 December 2026
+
+Each review used Opus 5.5 High in a separate worktree and its
+[assigned Boat](../tasks/ops/whole-game.md).
+
+| ID | Scope | Verdict |
+| --- | --- | --- |
+| W50-A | Propagation bounds, frames, conics and ephemeris reuse | Approved 8a6f3cab |
+| W50-B | Display stalls, controls, queue and HUD | Changes requested on 03cfce53 |
+| W50-C | Observatory, authority, lifecycle and return | Approved 98483c33 in 03cfce53 |
+| W50-D | Hidden Earth transfers, admission and recovery | Approved 15aaad06 |
+| W50-E | Orbital Earth, hidden cockpit and MSAA | Approved 15aaad06 |
+| W50-B2 | Display hang cap and clock mismatch | Approved 2af85fdd |
+| W50-F | Timing validation, ordered comparison and polling | Changes requested on 8baeabf4 |
+| W50-F2 | Timing validation, logs and results | Approved fb55741f with two reporting corrections |

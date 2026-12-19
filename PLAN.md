@@ -178,3 +178,13 @@ for the paired measurements and their limits. The 50× target is met
 for repeated burn edits and selected forecasts. Whole-flight timings
 remain below that target. Keep the Chrome endurance failure visible
 alongside the outstanding device checks.
+
+### Whole game follow-up
+
+The [second pass](tasks/ops/whole-game.md) keeps the original baseline
+and adds `c9b0e492` as the previous build. Preserve the original pilot
+journey for comparison. Also require completed draws for the six flight
+controls, measure the advancing simulation during powered flight, and
+check return visits, full transfers, resource lifetime and visual parity.
+Keep screen refresh, simulation time and the time to complete a sequence
+separate. See the [results](tasks/ops/whole-game/HANDOFF.md).

@@ -441,3 +441,24 @@ including the pull of a moon the ship has just left.
   can coexist with a slower flight. Start the relative frame sum with
   the first signed displacement. Keep the common-ancestor checks and
   compensate all subsequent terms in the original order.
+
+### December 19 · Whole game performance
+
+- Keep ordinary play at the existing fixed rate. A driver can withhold
+  animation callbacks even when browser tasks are running. Use one clock
+  for both kinds of callback and cap interim updates at one second since
+  the last frame. Indefinite service could spend fuel while the pilot
+  cannot see the ship. Include a frozen-display regression.
+- Record pilot feedback separately from completed graphics. A HUD change
+  can be observed before the browser finishes drawing that state. Keep
+  the original control route and a second run that waits on each draw.
+  Neither instrument measures the instant a physical screen lights up.
+- Yield after each successful capped hidden Earth upload. Waiting a
+  fixed 16 ms even with work ready cost roughly half the Low opening
+  time. Keep the single decoder and the existing cap on each slice.
+- Keep the Survey and Observatory catalogues authoritative. A fixed
+  station's optical input can survive closing the panel, within one flight.
+  All route checks and graphics teardown still run on every visit.
+- Only discard multisample attachments once their resolved colour exists.
+  Use explicit gradients before divergent texture reads. Do not lower
+  resolution or cut content for a faster benchmark.

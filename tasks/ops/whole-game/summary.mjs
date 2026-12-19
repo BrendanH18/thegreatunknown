@@ -261,11 +261,19 @@ for (const setting of settings) {
 }
 const order = ['test,host,setting,source,start_utc,end_utc,revision,browser,decision']
 for (const r of records.values()) {
+  const version = r.source.replace(/\d+$/, '')
+  if (!r.selected) {
+    // The only excluded candidate is the integration before the display cap.
+    assert.notEqual(r.revision, head, r.name)
+    const expected =
+      version === 'now' ? '15aaad0677d4809d8fa89409688a70217829e0a1' : revisions[version]
+    assert.equal(r.revision, expected, r.name)
+  }
   const why = r.selected
     ? 'included'
-    : r.source.startsWith('now')
+    : version === 'now'
       ? 'pre-cap runtime'
-      : Number(r.source.replace(/\D/g, '')) <= 3 && kind !== 'holds'
+      : Number(r.source.slice(version.length)) <= 3 && kind !== 'holds'
         ? 'earlier baseline'
         : 'pre-cap comparison'
   order.push(
