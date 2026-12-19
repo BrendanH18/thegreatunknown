@@ -1,12 +1,15 @@
 import type { JobPool } from '../core/contracts'
 import { createDeck } from '../ui/observatory'
-import type { Key, OpenInstrument, Preferences } from './contracts'
-import { createOwner } from './owner'
+import type { Key, Preferences } from './contracts'
+import { createOwner, type InstrumentLoader } from './owner'
+import type { StationSky } from './stationSky'
 
-async function load(key: Key): Promise<OpenInstrument> {
+async function load(key: Key, sky: StationSky): ReturnType<InstrumentLoader> {
   switch (key) {
-    case 'hole':
-      return (await import('./hole')).open
+    case 'hole': {
+      const { prepare } = await import('./hole')
+      return { prepare: (context) => prepare(context, sky) }
+    }
     case 'nebula':
       return (await import('./nebula')).open
     case 'pulsar':
@@ -21,9 +24,24 @@ async function load(key: Key): Promise<OpenInstrument> {
   }
 }
 
-export function mount(host: HTMLElement, settings: Preferences, jobs: JobPool, close: () => void) {
+export function mount(
+  host: HTMLElement,
+  settings: Preferences,
+  jobs: JobPool,
+  close: () => void,
+  sky: StationSky = {},
+) {
   function start(key: Key) {
-    return createOwner(host, settings, jobs, close, createDeck, load, key, restart)
+    return createOwner(
+      host,
+      settings,
+      jobs,
+      close,
+      createDeck,
+      (next) => load(next, sky),
+      key,
+      restart,
+    )
   }
   // A lost canvas cannot be reused. Retry with a fresh native dialog,
   // keeping the same pause and the player's chosen target.

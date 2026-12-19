@@ -18,6 +18,8 @@ start, active game actions, completed frame throughput and full routes.
 | Lead | bx_vcwa433h | Check game clock, interaction and integration with slow drivers |
 | Lead | bx_ut2g3vey | Unmodified pilot journey and screenshot comparisons on three builds |
 | Lead | bx_m75gj968 | Measure fixed steps in a sustained powered flight and verify graphics work |
+| W50-C · Opus 5.5 High | bx_r4x7jkxw | Review Observatory visit reuse, lifecycle, imagery and return to flight |
+| W50-B · Opus 5.5 High | bx_x28hr3vm | Review the simulation clock, pacing, controls, HUD response and instrument sampling |
 | W50-A · Opus 5.5 High | bx_m3h5cybq | Review local propagation bounds, ephemeris, staged publication and frame arithmetic |
 
 Keep task handoffs and supporting notes in whole-game/<assignment>/HANDOFF.md.

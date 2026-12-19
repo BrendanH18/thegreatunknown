@@ -1,4 +1,5 @@
 import type { JobPool, Stats } from '../core/contracts'
+import type { StationSky } from '../observatory/stationSky'
 import type { createActions } from './actions'
 import type { Ticks } from './ticks'
 
@@ -15,6 +16,7 @@ export function flightObservatory(
   jobs: JobPool,
   resetClock?: () => void,
 ) {
+  const sky: StationSky = {}
   let panel: Panel | undefined
   let disposed = false
   let paused = false
@@ -75,7 +77,7 @@ export function flightObservatory(
         if (panel !== pending) return
         pending.dispose()
         const { preset, reducedMotion, palette } = actions.read().settings
-        panel = mount(root, { preset, reducedMotion, palette }, jobs, close)
+        panel = mount(root, { preset, reducedMotion, palette }, jobs, close, sky)
       })
       .catch(() => {
         if (panel !== pending) return
@@ -87,10 +89,14 @@ export function flightObservatory(
   return {
     open,
     visible: () => !!panel,
-    stats: () => panel?.stats() ?? { phase: 'closed' },
+    stats: () => ({
+      ...(panel?.stats() ?? { phase: 'closed' }),
+      stationStars: sky.field?.stars.length ?? 0,
+    }),
     dispose() {
       disposed = true
       close()
+      delete sky.field
     },
   }
 }
