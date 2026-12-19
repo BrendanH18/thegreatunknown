@@ -19,6 +19,10 @@ settings or store knowledge in agent memory.
   lease. Stage launches only while the Pi load and swap checks are clear.
   Completed verdicts stand. The default
   for other runs remains Claude Fable 5.2 (`claude-fable-5-2`) at high effort.
+* For the December 19 orbital graphics update, split implementation across
+  subagents. Have Claude Opus 5.5 High and Gemini Neon review the work as
+  it develops. The lead may use RunPod for GPU runs within the existing
+  budget and operating limits below.
 * Except for the GPU work below, every project command runs on Boat, including
   installs, linters, builds, tests, servers, browsers, profiling, data generation
   and CI. Use ops/BOAT.md and ops/SANDBOXES.md. Start each fork with an

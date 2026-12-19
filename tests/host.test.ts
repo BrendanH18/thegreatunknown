@@ -12,7 +12,7 @@ import { releaseManifest } from '../tools/host-manifest.ts'
 import { createHost } from '../tools/host.ts'
 import { previewHeaders } from '../tools/server-policy.ts'
 
-const tables = ['/catalogue/hyg-4.4.bin', '/lens.bin', '/v1.r32f']
+const tables = ['/catalogue/hyg-4.4.bin', '/catalogue/bright-4.4.bin', '/lens.bin', '/v1.r32f']
 const entry = '/assets/index-AbCd_0-1.js'
 const render = '/assets/render-1234ABcd.js'
 const html = '<script type="module" src="' + entry + '"></script>'

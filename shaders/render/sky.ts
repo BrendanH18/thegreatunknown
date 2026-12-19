@@ -66,6 +66,8 @@ export function skyMaterials(
   const eye = uniform(new Vector3())
   const travel = uniform(new Vector3())
   const exposure = uniform(1)
+  const firstDistant = uniform(0)
+  const distantFade = uniform(1)
   const focal = uniform(1)
   const pixel = uniform(new Vector2())
   const field = new MeshBasicNodeMaterial({ depthWrite: false })
@@ -87,20 +89,21 @@ export function skyMaterials(
   // The clouds are a proxy shell that moves through it with the eye.
   const p = ray.mul(0.53).add(eye.mul(0.18))
   const clouds = texture3D(dust, p)
-    .r.mul(0.36)
-    .add(texture3D(dust, p.mul(2.29)).r.mul(0.27))
-    .add(texture3D(dust, p.mul(5.13)).r.mul(0.19))
-    .add(texture3D(dust, p.mul(11.7)).r.mul(0.12))
-    .add(texture3D(dust, p.mul(26.3)).r.mul(0.06))
-  const dustDepth = lane.mul(clouds.sub(0.5).mul(9).exp())
-  const transmit = vec3(-0.28, -0.36, -0.47).mul(dustDepth).exp()
-  const haze = vec3(0.0045, 0.0051, 0.0068)
+    .r.mul(0.48)
+    .add(texture3D(dust, p.mul(4.53)).r.mul(0.32))
+    .add(texture3D(dust, p.mul(25.7)).r.mul(0.2))
+    .sub(0.5)
+  // Red light survives more of the dust lane. The same column binds
+  // bright stellar knots and the dark rifts that cut across the bulge.
+  const dustDepth = lane.mul(clouds.mul(9).exp())
+  const transmit = vec3(-0.23, -0.32, -0.48).mul(dustDepth).exp()
+  const haze = vec3(0.006, 0.0078, 0.0115)
     .mul(disc)
-    .add(vec3(0.061, 0.046, 0.032).mul(core))
-  const knots = clouds.sub(0.5).mul(5).exp()
-  field.colorNode = vec3(0.006, 0.008, 0.013).add(haze.mul(transmit).mul(knots).mul(exposure))
+    .add(vec3(0.097, 0.074, 0.052).mul(core))
+  const knots = clouds.mul(4.3).exp()
+  field.colorNode = vec3(0.002, 0.0028, 0.0044).add(haze.mul(transmit).mul(knots).mul(exposure))
 
-  const { texel, corner: vertex } = sprite(rays.image.width, selection)
+  const { index, texel, corner: vertex } = sprite(rays.image.width, selection)
   const source = textureLoad(rays, texel)
   const light = textureLoad(colours, texel)
   const relative = source.xyz.sub(travel)
@@ -110,7 +113,10 @@ export function skyMaterials(
   const apparent = source.w.mul(ratio.mul(ratio))
   const clip = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(direction, 0)))
   const extinction = column(eye, galactic.mul(direction), 7, 0.12, distance)
-  const flux = apparent.mul(exposure).mul(extinction.mul(-0.36).exp()).min(pointFluxLimit)
+  const received = apparent.mul(exposure).mul(extinction.mul(-0.36).exp()).min(pointFluxLimit)
+  // A gentler toe than the surface response. Keep catalogue colour and
+  // magnitude ordering down to the threshold of the 8-bit display.
+  const flux = received.add(received.sqrt().mul(0.21)).min(pointFluxLimit)
   // Spread highlights into neighbouring pixels before ACES instead of
   // compressing their energy. The 0.66 px sensor floor keeps a sampled
   // Gaussian's phase ripple below 0.1%. Cap unresolved proxies at 4 px.
@@ -118,12 +124,13 @@ export function skyMaterials(
   const variance = size
     .mul(size)
     .add(0.44)
-    .add(flux.pow(0.75).mul(3.25))
+    .add(received.pow(0.75).mul(1.4))
     .min((starExtent / 4) ** 2)
   const corner = vertex.mul(pixel).mul(variance.sqrt().mul(4)).mul(clip.w)
   points.vertexNode = vec4(clip.xy.add(corner), clip.w, clip.w)
   const energy = flux.mul(pointGain).div(variance.mul(2 * Math.PI))
-  const tint = varying(light.rgb.mul(energy))
+  const visibility = index.toFloat().lessThan(firstDistant).select(1, distantFade)
+  const tint = varying(light.rgb.mul(energy.mul(visibility)))
   // Rasterization snaps quad corners to a subpixel grid. Evaluate the
   // footprint at pixel centres relative to the unsnapped optical centre.
   const centre = varying(clip.xy.mul(vec2(1, -1)).div(clip.w.max(1e-6)).add(1).div(pixel))
@@ -134,5 +141,5 @@ export function skyMaterials(
       .mul(varying(float(-0.5).div(variance)))
       .exp(),
   )
-  return { field, points, eye, exposure, focal, pixel, travel }
+  return { field, points, eye, exposure, focal, pixel, travel, firstDistant, distantFade }
 }

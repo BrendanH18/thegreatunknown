@@ -16,6 +16,7 @@ export const publicFiles = new Map([
   ['/catalogue/LICENSE.txt', text],
   ['/catalogue/README.md', text],
   ['/catalogue/hyg-4.4.bin', binary],
+  ['/catalogue/bright-4.4.bin', binary],
   ['/worlds/earth/CREDITS.md', text],
   ['/worlds/earth/cloud.webp', 'image/webp'],
   ['/worlds/earth/day-4096.webp', 'image/webp'],

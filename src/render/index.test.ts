@@ -1,6 +1,13 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import type * as Three from 'three/webgpu'
-import { ACESFilmicToneMapping, DataTexture, Group, Vector3, WebGPURenderer } from 'three/webgpu'
+import {
+  ACESFilmicToneMapping,
+  DataTexture,
+  Group,
+  Vector3,
+  WebGPUCoordinateSystem,
+  WebGPURenderer,
+} from 'three/webgpu'
 import { createRandom } from '../core'
 import type { Star } from '../core/contracts'
 import { au, sample } from './precision/route'
@@ -141,6 +148,7 @@ test('intersects exact GL colour and depth sample counts and all backing limits'
     MAX_VIEWPORT_DIMS: 3,
     RGBA16F: 4,
     DEPTH_COMPONENT24: 5,
+    R11F_G11F_B10F: 6,
     getParameter: (key: number) => [0, 8192, 4096, [3072, 2560]][key],
     getExtension: () => true,
     getInternalformatParameter: (_: unknown, format: number) =>
@@ -152,9 +160,26 @@ test('intersects exact GL colour and depth sample counts and all backing limits'
     maxTargetSize: 2560,
     halfFloat: true,
     msaa: 2,
+    packedMSAA: 2,
   })
   gl.getInternalformatParameter = (_, format) => new Int32Array(format === 4 ? [4] : [2])
   expect(limits(gpu).msaa).toBe(0)
+  gl.getExtension = (key?: string) => key === 'EXT_color_buffer_half_float'
+  expect(limits(gpu)).toMatchObject({ halfFloat: true, packedMSAA: 0 })
+})
+
+test('requires both packed renderability and multisampling on the active WebGPU device', () => {
+  const features = new Set<string>()
+  const backend = { device: { features }, compatibilityMode: false }
+  const gpu = {
+    coordinateSystem: WebGPUCoordinateSystem,
+    backend,
+  } as unknown as Three.WebGPURenderer
+  expect(limits(gpu).packedMSAA).toBe(0)
+  features.add('rg11b10ufloat-renderable')
+  expect(limits(gpu).packedMSAA).toBe(4)
+  backend.compatibilityMode = true
+  expect(limits(gpu).packedMSAA).toBe(0)
 })
 
 function streamingDevice(samples = 4) {

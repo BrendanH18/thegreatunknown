@@ -17,6 +17,7 @@ import {
   RGFormat,
   type Scene,
   Texture,
+  UnsignedInt101111Type,
   type WebGPURenderer,
 } from 'three/webgpu'
 import type { Settings } from '../core/contracts'
@@ -47,6 +48,7 @@ export function earthMaps(compact: boolean) {
 }
 
 function texel(map: Texture) {
+  if (map.type === UnsignedInt101111Type) return 4
   const channels = map.format === RedFormat ? 1 : map.format === RGFormat ? 2 : 4
   return channels * (map.type === HalfFloatType ? 2 : map.type === FloatType ? 4 : 1)
 }
@@ -63,11 +65,17 @@ export function targetBytes(target: RenderTarget) {
   return bytes * depth
 }
 
-// Scene RGBA16F + depth, canvas RGBA8, and the retained vehicle shadow
+// Scene HDR + depth, canvas RGBA8, and the retained vehicle shadow
 // (RGBA8 + depth), even on a downgrade that stops updating the shadow.
 const shadowAllowance = 512 * 512 * 8
 const canvasStride = 4
-const sceneStride = 8 + 4
+function sceneStride(packed: boolean) {
+  return (packed ? 4 : 8) + 4
+}
+
+export function flightTargetBytes(w: number, h: number, samples: number, packed: boolean) {
+  return w * h * (canvasStride + sceneStride(packed) * (samples + 1)) + shadowAllowance
+}
 // Until the first draw we only know the requested dimensions. Even that
 // provisional canvas must fit the smallest budget. Never reserve scene
 // attachments until the actual presentation preset is known.
@@ -81,7 +89,9 @@ export function backingSize(
 ) {
   const longest = Math.max(width, height)
   const available = targetLimit - shadowAllowance
-  const stride = canvasStride + (preset ? sceneStride : 0)
+  // Always fit a full precision single-sample frame. Only trade colour
+  // precision for extra coverage samples, never for more backing pixels.
+  const stride = canvasStride + (preset ? sceneStride(false) : 0)
   let effectiveScale = requestedScale
   let sizeFallback = 'none'
   function cap(limit: number, reason: string) {
@@ -109,14 +119,12 @@ export function targetSamples(
   h: number,
   msaa: number,
   targetLimit = limits[preset].target,
+  packed = false,
 ) {
-  const available = targetLimit - shadowAllowance
-  const single = w * h * (canvasStride + sceneStride)
-  if (single > available)
+  if (flightTargetBytes(w, h, 0, packed) > targetLimit)
     throw new RangeError(`${preset} render target budget exceeded at ${w}×${h}`)
-  const allowance = available - single
-  if (msaa & 4 && w * h * sceneStride * 4 <= allowance) return 4
-  if (msaa & 2 && w * h * sceneStride * 2 <= allowance) return 2
+  if (msaa & 4 && flightTargetBytes(w, h, 4, packed) <= targetLimit) return 4
+  if (msaa & 2 && flightTargetBytes(w, h, 2, packed) <= targetLimit) return 2
   return 0
 }
 
@@ -370,8 +378,8 @@ export function createAdmission(
     peakOverlap = Math.max(peakOverlap, overlap)
   }
 
-  function begin(next: Preset, w: number, h: number, samples = 0) {
-    const bytes = w * h * sceneStride * (samples + 1)
+  function begin(next: Preset, w: number, h: number, samples = 0, packed = false) {
+    const bytes = w * h * sceneStride(packed) * (samples + 1)
     if (next === preset && width === w && height === h && hdr === bytes) return
     preset = next
     width = w
@@ -388,7 +396,13 @@ export function createAdmission(
     const target: unknown = fourth
     if (!(target instanceof RenderTarget)) return
     if (eye === camera) {
-      begin(preset, target.width, target.height, target.samples)
+      begin(
+        preset,
+        target.width,
+        target.height,
+        target.samples,
+        target.texture.type === UnsignedInt101111Type,
+      )
       hdr = targetBytes(target)
       shadow = 0
       for (const light of scene.children) {

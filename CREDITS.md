@@ -124,8 +124,11 @@ approximate.
 ## Nearby stars
 
 [HYG 4.4](public/catalogue/README.md) by David Nash (Astronomy Nexus) and
-contributors. The 100 light-year subset was filtered, transformed into
-J2000 ecliptic coordinates, quantised and compressed by The Great Unknown.
+contributors. The Great Unknown filtered the 100 light-year catalogue,
+transformed it into J2000 ecliptic coordinates, quantised and compressed it.
+The additional Sol sky light table covers bright stars beyond 100 light-years
+with measured distances. It uses the same frame and estimates colour from
+B−V with [Ballesteros (2012)](https://arxiv.org/abs/1201.1809).
 Source and adapted stellar data are available under
 [CC BY-SA 4.0](public/catalogue/LICENSE.txt). The application estimates
 mass and temperature where those quantities are unavailable. Keep the

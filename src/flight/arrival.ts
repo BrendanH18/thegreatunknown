@@ -15,7 +15,7 @@ function turn(axis: Vector3, degrees: number) {
 
 // Relative framing of the vehicle. Camera changes must never steer the ship.
 const landscape = turn(x, -15).multiply(turn(z, 14))
-const portrait = turn(y, 20).multiply(turn(x, -16)).multiply(turn(z, 14))
+const portrait = turn(y, -17).multiply(turn(x, -16)).multiply(turn(z, 14))
 const mount = landscape.clone().multiply(turn(y, -14)).multiply(turn(x, 16)).multiply(turn(z, -13))
 const fromShip = mount.clone().invert()
 const horizon = new Quaternion().multiplyQuaternions(fromShip, landscape)
@@ -118,9 +118,11 @@ export function createCamera(tree: Ephemeris, initial: Borrowed<Ship>) {
     if (exterior) {
       attitude.multiply(delta.slerpQuaternions(horizon, narrow, blend))
       const zoom = Math.tan(25.5 * rad) / Math.tan((pose.fov * rad) / 2)
-      const reach = ((94.4 - 19.55 * blend) / aspect) * zoom
+      // Keep the tips and exhaust clear of the panels. In portrait the
+      // longer arm still needs to reveal the hull and working nozzles.
+      const reach = ((80 - 38 * blend) / aspect) * zoom
       const distance = Math.min(320, Math.max(32, reach))
-      shift.set(0, (distance * (0.2 - 0.08 * blend)) / zoom, distance)
+      shift.set(0, (distance * (0.19 - 0.07 * blend)) / zoom, distance)
       if (framing?.id) {
         if (revision !== framing.revision) {
           revision = framing.revision

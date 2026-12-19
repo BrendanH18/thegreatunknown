@@ -106,7 +106,7 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
     atlas,
     material,
     down: down.value,
-    update({ flight, view, settings }: Session, eye: Frame, focal: number) {
+    update({ flight, view, settings }: Session, eye: Frame, focal: number, hideVehicle = false) {
       const { ship, sources, primary } = flight
       // Isothermal approximation using the presentation density and
       // reference pressure. 18 kPa is the visual half-confinement pressure.
@@ -118,7 +118,7 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
       jets.visible = jet.power.value > 0
       // Keep the scene light list stable across view switches. Changing it
       // would recompile even the unlit W5 shaders on WebGL2.
-      root.visible = view !== 'cockpit'
+      root.visible = view !== 'cockpit' && !hideVehicle
       if (!sources.length) return
       let parent = primary.frame
       if (root.visible && parent.id !== ship.frameId) {
@@ -131,7 +131,7 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
         }
         if (parent.id !== ship.frameId) throw new RangeError('Unknown ship frame')
       }
-      // In the seat, the eye itself is the ship's local origin.
+      // The seat and a vehicle-free photograph only need an eye-relative light.
       craft.parent = root.visible ? parent : eye
       if (root.visible) craft.position.copy(ship.position)
       else craft.position.setScalar(0)

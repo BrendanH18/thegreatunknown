@@ -17,7 +17,7 @@ import type {
   MapDecoder,
 } from '../core/contracts'
 import { monitorGraphics } from './monitorGraphics'
-import { backingSize, targetSamples } from './admission'
+import { backingSize, flightTargetBytes, targetSamples } from './admission'
 import { createTargets, limits } from './targets'
 import { createViewport } from './viewport'
 import { earthStream } from './uploads/earth'
@@ -136,7 +136,7 @@ function createView(
   owner?: TerminalRelease,
 ): Renderer {
   const backend = gpu.coordinateSystem === WebGPUCoordinateSystem ? 'webgpu' : 'webgl2'
-  const { maxTextureSize, maxTargetSize, halfFloat, msaa } = limits(gpu)
+  const { maxTextureSize, maxTargetSize, halfFloat, msaa, packedMSAA } = limits(gpu)
   if (worlds && !halfFloat) {
     const error = new Error(
       'Flight needs an RGBA16F render target. Try WebGPU or a browser with WebGL2 float colour support.',
@@ -176,7 +176,18 @@ function createView(
   let openingEarth = false
   let submitMs = 0
   let samples = 0
+  let packed = false
   let temporary = ticket?.preview
+
+  function selectSamples(quality: Settings['preset'], w: number, h: number) {
+    const full = targetSamples(quality, w, h, temporary ? 0 : msaa, ticket?.target)
+    const compact =
+      !temporary && full < 4 && packedMSAA
+        ? targetSamples(quality, w, h, packedMSAA, ticket?.target, true)
+        : 0
+    packed = compact > full
+    return packed ? compact : full
+  }
 
   function sizeFlight() {
     if (!targets || !viewport) return
@@ -194,8 +205,8 @@ function createView(
     const { width: w, height: h } = size
     if (sized && canvas.width === w && canvas.height === h) return
     if (ticket) {
-      const count = targetSamples(ticket.preset, w, h, temporary ? 0 : msaa, ticket.target)
-      ticket.resized(w * h * (16 + 12 * count) + 512 * 512 * 8)
+      const count = selectSamples(ticket.preset, w, h)
+      ticket.resized(flightTargetBytes(w, h, count, packed))
     }
     targets.resize(w, h)
     // Three sets width first. Avoid a transient landscape × portrait
@@ -286,7 +297,7 @@ function createView(
       if (!viewport?.pumpHiddenEarth()) return false
       return backend === 'webgpu' && stream ? stream.settled : true
     },
-    draw(session, pose) {
+    draw(session, pose, realSeconds) {
       openingEarth = false
       if (disposed || monitor.failure || owner?.departed) return
       if (ticket && !ticket.writable()) return
@@ -300,15 +311,25 @@ function createView(
           preset = session.settings.preset
           sizeFlight()
         }
-        samples = targetSamples(
-          preset,
-          canvas.width,
-          canvas.height,
-          temporary ? 0 : msaa,
-          ticket?.target,
+        samples = selectSamples(preset, canvas.width, canvas.height)
+        targets.configure(samples, packed)
+        if (
+          !viewport.update(
+            session,
+            pose,
+            canvas.height,
+            cssHeight,
+            samples,
+            start,
+            realSeconds,
+            packed,
+          )
         )
-        targets.configure(samples)
-        if (!viewport.update(session, pose, canvas.height, cssHeight, samples)) return
+          return
+        // Compensation belongs to this photograph only. The common output
+        // pass applies it to linear light before ACES, never to DOM controls.
+        const stops = pose.exposureEV ?? 0
+        gpu.toneMappingExposure = Number.isFinite(stops) ? 2 ** Math.max(-2, Math.min(2, stops)) : 1
       }
       const warmCockpit =
         session.view === 'cockpit' &&
@@ -359,9 +380,14 @@ function createView(
       effectiveScale,
       sizeFallback,
       sampleCount: samples || 1,
+      hdrFormat: packed ? 'rg11b10ufloat' : 'rgba16float',
       antiAliasing: !targets || !draws ? 'none' : samples ? `${samples}x MSAA` : 'edge filter',
       aaFallback:
-        !targets || !draws || samples === 4 ? 'none' : msaa > samples ? 'budget' : 'device',
+        !targets || !draws || samples === 4
+          ? 'none'
+          : (msaa | packedMSAA) > samples
+            ? 'budget'
+            : 'device',
       draws,
       submitMs,
       width: canvas.width,

@@ -18,5 +18,5 @@ export function sprite(side: number, selection?: DataTexture) {
     .or(k.equal(uint(2)))
     .or(k.equal(uint(5)))
     .select(1, -1)
-  return { texel: address(index), corner: vec2(x, y) }
+  return { index, texel: address(index), corner: vec2(x, y) }
 }

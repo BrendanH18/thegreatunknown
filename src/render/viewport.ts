@@ -20,6 +20,7 @@ import { createBelt } from './belt'
 import { createCockpit } from './cockpit'
 import { createSky, daylight } from './sky'
 import { bodyTint } from './skyColour'
+import { createLightMeter, createStarlight } from './starlight'
 import { createVehicle } from './vehicle'
 import { createSurfacePass, type SurfaceSource, type SurfaceVisit } from './surfacePass'
 import type {
@@ -58,7 +59,7 @@ function disc(body: Body) {
   const r = p.length()
   const normal = vec3(p, p.dot(p).oneMinus().max(0).sqrt())
   const shade = normal.dot(light).max(0).oneMinus().mul(phase).oneMinus()
-  material.colorNode = star ? materialColor : materialColor.mul(shade)
+  material.colorNode = star ? materialColor.mul(normal.z.mul(9).add(7)) : materialColor.mul(shade)
   material.opacityNode = materialOpacity.mul(
     r.smoothstep(1, r.fwidth().mul(0.65).max(0.001).add(1)).oneMinus(),
   )
@@ -114,6 +115,7 @@ interface Entry {
   detail?: Detail
   next?: Detail
   point?: ReturnType<typeof disc>
+  glare?: ReturnType<typeof createStarlight>
 }
 
 const retentionMs = 5000
@@ -129,6 +131,7 @@ function retire(detail: Detail) {
 }
 
 function release(entry: Entry) {
+  entry.glare?.dispose()
   entry.point?.dispose()
   if (entry.detail) retire(entry.detail)
   if (entry.next) retire(entry.next)
@@ -146,6 +149,7 @@ export function createViewport(
   ticket?: GraphicsTicket,
 ) {
   const entries: Entry[] = []
+  const meter = createLightMeter()
   const select = typeof source === 'function' ? source : undefined
   let pass = typeof source === 'function' ? undefined : source
   let visit = pass && gpu && createSurfacePass(pass, scene, camera, gpu)
@@ -165,6 +169,7 @@ export function createViewport(
   const belt = debris && createBelt(scene, camera, debris.belt, debris.random)
   let sky = feed && createSky(scene, feed.random)
   let batch: readonly Star[] | undefined
+  let backdrop: Float32Array | undefined
   let skyPrimary: string | undefined
   let skyCompanion: string | undefined
   let releasedSky: Stats | undefined
@@ -371,6 +376,8 @@ export function createViewport(
     cssHeight = height,
     samples = 0,
     wallMs = performance.now(),
+    seconds = 0,
+    packed = false,
   ) {
     // A refused or interrupted submission may never call submitted().
     releaseCompactEarth()
@@ -386,7 +393,13 @@ export function createViewport(
     now = wallMs
     surface.visible = false
     surfaceFallback = ''
-    budget.begin(session.settings.preset, Math.round(height * camera.aspect), height, samples)
+    budget.begin(
+      session.settings.preset,
+      Math.round(height * camera.aspect),
+      height,
+      samples,
+      packed,
+    )
     const focal = (height / 2) * camera.projectionMatrix.elements[5]
     if (frameId !== pose.frame.id || origin.position.distanceToSquared(pose.position) >= 1e6) {
       frameId = pose.frame.id
@@ -430,48 +443,8 @@ export function createViewport(
           if (!visit.checkEye(local, range + lift)) return false
         }
       }
-      vehicle.update(session, eye, focal)
-      if (sky && feed) {
-        const star = sources[0]
-        const galaxy = star?.frame.parent
-        if (!star || galaxy?.id !== 'galaxy') sky.hide()
-        else {
-          const next = feed.sample()
-          const last = sources.at(-1)!
-          const companion = last !== star && last.body.kind === 'star' ? last : undefined
-          if (
-            next !== batch ||
-            skyPrimary !== star.body.id ||
-            skyCompanion !== companion?.body.id
-          ) {
-            batch = next
-            skyPrimary = star.body.id
-            skyCompanion = companion?.body.id
-            try {
-              sky.setStars(next, skyPrimary, skyCompanion)
-            } catch (error) {
-              // Remember rejected immutable publications too. Keep the last
-              // usable field moving and report the rejection in sky stats.
-              if (!(error instanceof RangeError)) throw error
-            }
-          }
-          const primary = session.flight.primary
-          relativeState(star.frame, eye, lighting)
-          relativeState(primary.frame, eye, relative)
-          let sunlight = daylight(star.body, sun, primary.body, offset)
-          // Both suns affect dark adaptation. World shading below keeps
-          // the primary-light approximation for a wide, detached pair.
-          if (companion) {
-            relativeState(companion.frame, eye, lighting)
-            sunlight += daylight(companion.body, sun, primary.body, offset)
-          }
-          // Only the sky needs a Sol-relative position. Reuse scratch state
-          // before the local body loop, including the residual since rebase.
-          relativeState(eye, galaxy, relative)
-          sky.update(offset, camera, height, sunlight)
-        }
-      }
-      if (session.view === 'cockpit' && sources.length) {
+      vehicle.update(session, eye, focal, pose.hideVehicle)
+      if (session.view === 'cockpit' && !pose.hideVehicle && sources.length) {
         if (!cockpit) {
           cockpit = createCockpit(vehicle.material, !!vehicle.atlas)
           scene.add(cockpit.root)
@@ -514,6 +487,10 @@ export function createViewport(
             pixels: 0,
             behind: false,
             blend: 0,
+          }
+          if (body.kind === 'star') {
+            entry.glare = createStarlight(body)
+            scene.add(entry.glare.mesh)
           }
         }
         relativeState(frame, eye, relative)
@@ -572,6 +549,51 @@ export function createViewport(
             delete entry.next
             resetRetries()
           }
+        }
+      }
+      const elapsed = session.flight.paused || session.settings.reducedMotion ? 0 : seconds
+      const adapted = meter.update(camera, sources, entries, elapsed, pose.exposureEV !== undefined)
+      if (sky && feed) {
+        const star = sources[0]
+        const galaxy = star?.frame.parent
+        if (!star || galaxy?.id !== 'galaxy') sky.hide()
+        else {
+          const next = feed.sample()
+          const distant = feed.distant?.()
+          const last = sources.at(-1)!
+          const companion = last !== star && last.body.kind === 'star' ? last : undefined
+          if (
+            next !== batch ||
+            distant !== backdrop ||
+            skyPrimary !== star.body.id ||
+            skyCompanion !== companion?.body.id
+          ) {
+            batch = next
+            backdrop = distant
+            skyPrimary = star.body.id
+            skyCompanion = companion?.body.id
+            try {
+              sky.setStars(next, skyPrimary, skyCompanion, backdrop)
+            } catch (error) {
+              // Remember rejected immutable publications too. Keep the last
+              // usable field moving and report the rejection in sky stats.
+              if (!(error instanceof RangeError)) throw error
+            }
+          }
+          const primary = session.flight.primary
+          sun.copy(entries[0]!.offset)
+          relativeState(primary.frame, eye, relative)
+          let sunlight = daylight(star.body, sun, primary.body, offset)
+          // Both suns affect dark adaptation. World shading below keeps
+          // the primary-light approximation for a wide, detached pair.
+          if (companion) {
+            sun.copy(entries[entries.length - 1]!.offset)
+            sunlight += daylight(companion.body, sun, primary.body, offset)
+          }
+          // Only the sky needs a Sol-relative position. Reuse scratch state
+          // before preparing the visible globes, including the residual since rebase.
+          relativeState(eye, galaxy, relative)
+          sky.update(offset, camera, height, sunlight, adapted, elapsed)
         }
       }
       for (let i = 0; i < sources.length; i++) {
@@ -743,6 +765,7 @@ export function createViewport(
       }),
       retainedDetails: entries.filter((entry) => entry.detail).length,
       ...budget.stats(),
+      ...meter.stats(),
       ...visit?.stats(),
       ...vehicle.stats(),
       cockpit: false,
@@ -758,6 +781,7 @@ export function createViewport(
         sky.dispose()
         releasedSky = sky.stats()
         sky = batch = feed = undefined
+        backdrop = undefined
       }
       belt?.dispose()
       cockpit?.dispose()

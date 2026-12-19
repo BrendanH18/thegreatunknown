@@ -133,8 +133,8 @@ describe('insertion at the real Earth', () => {
     const inverse = new Quaternion().copy(view.attitude).invert()
     const centre = new Vector3().subVectors(ship.position, view.position).applyQuaternion(inverse)
     expect(centre.x).toBeCloseTo(0, 7)
-    expect(centre.y).toBeCloseTo(-11.8, 7)
-    expect(centre.z).toBeCloseTo(-59, 7)
+    expect(centre.y).toBeCloseTo(-9.5, 7)
+    expect(centre.z).toBeCloseTo(-50, 7)
     const up = new Vector3().copy(ship.position).normalize().applyQuaternion(inverse)
     expect(Math.asin(up.z) * deg).toBeCloseTo(15, 7)
     expect(Math.atan2(up.x, up.y) * deg).toBeCloseTo(14, 7)
@@ -142,8 +142,8 @@ describe('insertion at the real Earth', () => {
     centre
       .subVectors(ship.position, view.position)
       .applyQuaternion(inverse.copy(view.attitude).invert())
-    expect(centre.z).toBeCloseTo(-162, 0)
-    expect(centre.y).toBeCloseTo(-19.44, 1)
+    expect(centre.z).toBeCloseTo(-91, 0)
+    expect(centre.y).toBeCloseTo(-10.91, 1)
     for (const aspect of [0.1, 0.41, 0.6, 1.2, 4]) {
       camera(ship, 'photo', aspect, 180, Math.PI, 0.2)
       expect(view.fov).toBe(120)

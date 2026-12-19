@@ -238,6 +238,10 @@ export interface CameraPose {
   position: Vec3
   attitude: Quaternion
   fov: number
+  /** Temporary photographic compensation in stops. Ordinary flight uses zero. */
+  exposureEV?: number
+  /** Leave the camera in place for a clear landscape photograph. */
+  hideVehicle?: boolean
 }
 
 /** W2 supplies the concrete graphics node type to the W5 factory. */

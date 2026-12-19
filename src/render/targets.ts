@@ -4,6 +4,7 @@ import {
   RenderPipeline,
   RenderTarget,
   type Scene,
+  UnsignedInt101111Type,
   WebGPUCoordinateSystem,
   type WebGPURenderer,
 } from 'three/webgpu'
@@ -23,6 +24,10 @@ export function limits(gpu: WebGPURenderer) {
       halfFloat: true,
       // Three r187 WebGPUUtils maps sample counts below four to one.
       msaa: backend.compatibilityMode ? 0 : 4,
+      packedMSAA:
+        !backend.compatibilityMode && backend.device?.features?.has('rg11b10ufloat-renderable')
+          ? 4
+          : 0,
     }
   }
   const gl = gpu.getContext() as WebGL2RenderingContext
@@ -35,9 +40,8 @@ export function limits(gpu: WebGPURenderer) {
     viewport?.[1] ?? maxTextureSize,
   ].filter((value) => value > 0)
   const maxTargetSize = bounds.length ? Math.min(...bounds) : 0
-  const halfFloat = !!(
-    gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')
-  )
+  const colourFloat = !!gl.getExtension('EXT_color_buffer_float')
+  const halfFloat = colourFloat || !!gl.getExtension('EXT_color_buffer_half_float')
   function mask(format: number) {
     const counts = gl.getInternalformatParameter(
       gl.RENDERBUFFER,
@@ -46,11 +50,13 @@ export function limits(gpu: WebGPURenderer) {
     ) as Int32Array | null
     return (counts?.includes(4) ? 4 : 0) | (counts?.includes(2) ? 2 : 0)
   }
+  const depth = halfFloat ? mask(gl.DEPTH_COMPONENT24) : 0
   return {
     maxTextureSize,
     maxTargetSize,
     halfFloat,
-    msaa: halfFloat ? mask(gl.RGBA16F) & mask(gl.DEPTH_COMPONENT24) : 0,
+    msaa: depth && mask(gl.RGBA16F) & depth,
+    packedMSAA: colourFloat && depth ? mask(gl.R11F_G11F_B10F) & depth : 0,
   }
 }
 
@@ -69,10 +75,20 @@ export function createTargets(gpu: WebGPURenderer) {
   const output = new RenderPipeline(gpu, smoothEdges(sceneTarget.texture))
   const resolved = new RenderPipeline(gpu, texture(sceneTarget.texture))
   return {
-    configure(samples: number) {
-      if (sceneTarget.samples === samples) return
+    configure(samples: number, packed = false) {
+      const type = packed ? UnsignedInt101111Type : HalfFloatType
+      const colour = sceneTarget.texture
+      if (sceneTarget.samples === samples && colour.type === type) return
       sceneTarget.dispose()
       sceneTarget.samples = samples
+      // Keep the shader output RGBA. Blending needs source alpha even
+      // though the resolved scene is opaque. The storage type also keys
+      // Three's attachment cache. r187 accepts the native WebGPU name
+      // for internalFormat but the TS declaration lists GL names only.
+      colour.type = type
+      const format =
+        gpu.coordinateSystem === WebGPUCoordinateSystem ? 'rg11b10ufloat' : 'R11F_G11F_B10F'
+      colour.internalFormat = packed ? (format as typeof colour.internalFormat) : null
     },
     resize(w: number, h: number) {
       // setSize dispatches dispose synchronously. Retire the old attachments

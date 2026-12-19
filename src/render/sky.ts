@@ -178,13 +178,8 @@ export function createSky(scene: Scene, random: Random) {
   rayMap.name = 'starRay'
   colourMap.name = 'starLight'
   const selection = starSelection(rays, geometry)
-  const { field, points, eye, exposure, focal, pixel, travel } = skyMaterials(
-    axes,
-    dust,
-    rayMap,
-    colourMap,
-    selection.map,
-  )
+  const { field, points, eye, exposure, focal, pixel, travel, firstDistant, distantFade } =
+    skyMaterials(axes, dust, rayMap, colourMap, selection.map)
   const sky = new Mesh(new PlaneGeometry(2, 2), field)
   let fieldBytes = sky.geometry.index!.array.byteLength
   for (const attr of Object.values(sky.geometry.attributes)) fieldBytes += attr.array.byteLength
@@ -200,6 +195,7 @@ export function createSky(scene: Scene, random: Random) {
   stars.renderOrder = -100
   scene.add(sky, stars)
   let count = 0
+  let localCount = 0
   let disposed = false
   const anchor = new Vector3()
   let nearest = Infinity
@@ -207,11 +203,35 @@ export function createSky(scene: Scene, random: Random) {
   let rejected = 0
   let changed = false
   let firstField = true
+  let direct = 1
   let upload = 0
+
+  function append(x: number, y: number, z: number, absoluteMagnitude: number, temperature: number) {
+    const k = Math.max(1500, Math.min(50000, temperature))
+    const r = band(610, k),
+      g = band(550, k),
+      b = band(465, k)
+    const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    const power = 10 ** (-0.4 * absoluteMagnitude)
+    // Approximate photosphere radius at unit apparent flux (mag 0),
+    // taking V as bolometric and scaling as sqrt(L)/T².
+    const angular = (695700000 / (10 * pc)) * 10 ** (0.2 * 4.83) * (5772 / k) ** 2
+    light.setXYZW(count, r / luminance, g / luminance, b / luminance, angular)
+    const i = count++ * 4
+    sources[i] = x
+    sources[i + 1] = y
+    sources[i + 2] = z
+    sources[i + 3] = power * (10 * pc) ** 2
+  }
 
   /** Replace on cell changes only. Omit system bodies rendered by the viewport.
    * Copy all inputs. Positions are Sol-relative J2000 ecliptic metres. */
-  function setStars(batch: readonly Star[], primary?: string, companion?: string) {
+  function setStars(
+    batch: readonly Star[],
+    primary?: string,
+    companion?: string,
+    distant?: Float32Array,
+  ) {
     if (disposed) return
     // Validate the entire publication before touching either buffer. A failed
     // replacement leaves the previous double precision sources usable.
@@ -219,25 +239,21 @@ export function createSky(scene: Scene, random: Random) {
       rejected++
       throw new RangeError('Invalid sky publication or more than 16384 stars')
     }
+    const hadDistant = count > localCount
     count = 0
     for (const { id, position, temperature, absoluteMagnitude } of batch) {
       if (id === primary || id === companion) continue
-      const k = Math.max(1500, Math.min(50000, temperature))
-      const r = band(610, k),
-        g = band(550, k),
-        b = band(465, k)
-      const y = 0.2126 * r + 0.7152 * g + 0.0722 * b
-      const power = 10 ** (-0.4 * absoluteMagnitude)
-      // Approximate photosphere radius at unit apparent flux (mag 0),
-      // taking V as bolometric and scaling as sqrt(L)/T².
-      const angular = (695700000 / (10 * pc)) * 10 ** (0.2 * 4.83) * (5772 / k) ** 2
-      light.setXYZW(count, r / y, g / y, b / y, angular)
-      const i = count++ * 4
-      sources[i] = position.x
-      sources[i + 1] = position.y
-      sources[i + 2] = position.z
-      sources[i + 3] = power * (10 * pc) ** 2
+      append(position.x, position.y, position.z, absoluteMagnitude, temperature)
     }
+    localCount = count
+    firstDistant.value = localCount
+    // Never evict an addressable star, add a draw call or allocate a
+    // second set of textures. The extra HYG table is selected from Sol.
+    if (primary === 'sun' && distant) {
+      for (let i = 0; i + 4 < distant.length && count < capacity; i += 5)
+        append(distant[i]!, distant[i + 1]!, distant[i + 2]!, distant[i + 3]!, distant[i + 4]!)
+    }
+    if (!hadDistant && count > localCount) distantFade.value = 0
     changed = true
     stars.visible = false
   }
@@ -260,11 +276,15 @@ export function createSky(scene: Scene, random: Random) {
     camera: PerspectiveCamera,
     height: number,
     sunlight: number,
+    adapted?: number,
+    seconds = 0,
   ) {
     if (disposed) return
     eye.value.copy(observer).multiplyScalar(invKpc).applyMatrix3(axes)
     eye.value.x += 8.2
-    exposure.value = 1 / (1 + 15 * Math.max(0, Math.min(1, sunlight)))
+    direct = 1 / (1 + 15 * Math.max(0, Math.min(1, sunlight)))
+    exposure.value = adapted ?? direct
+    distantFade.value = seconds > 0 ? Math.min(1, distantFade.value + seconds / 0.8) : 1
     resize(camera, height)
     upload = firstField ? dustBytes + fieldBytes : 0
     firstField = false
@@ -327,14 +347,16 @@ export function createSky(scene: Scene, random: Random) {
     resize,
     hide,
     stats: () => ({
-      skyStars: count,
+      skyStars: localCount,
+      skyDistantStars: count - localCount,
+      skyDistantFade: distantFade.value,
       skySubmittedStars: stars.visible ? geometry.drawRange.count / 6 : 0,
       skyRejectedBatches: rejected,
       skyPointGain: pointGain,
       skyPointFluxLimit: pointFluxLimit,
       skyTranslationErrorPx: rayError,
       skyDraws: Number(sky.visible) + Number(stars.visible),
-      skyExposure: exposure.value,
+      skyExposure: direct,
       skyBufferBytes: disposed ? 0 : fieldBytes,
       skyTextureBytes: disposed ? 0 : textureBytes,
       skySourceBytes: disposed ? 0 : sources.byteLength,
@@ -344,7 +366,7 @@ export function createSky(scene: Scene, random: Random) {
     dispose() {
       if (disposed) return
       disposed = true
-      count = 0
+      count = localCount = 0
       hide()
       scene.remove(sky, stars)
       geometry.dispose()

@@ -322,6 +322,7 @@ export async function openView(
       const frame = forRenderer(session)
       // Prepare the candidate's own field while its Earth maps stream.
       sky.observe(frame.flight)
+      if (active) sky.extend()
       const starsChanged = sky.changed()
       const waiting = loading || (transfers?.needsDraw(frame.flight.paused) ?? false)
       if (loading && globe?.stats().status !== 'loading') loading = false
