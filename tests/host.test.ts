@@ -86,6 +86,7 @@ test.each([
   '/assets/stale.worker-00000000.js',
   '/index.html',
   '/catalogue/hyg-4.4.bin',
+  '/catalogue/bright-4.4.bin',
 ])('rejects stale or changed bytes at %s', (path) => {
   writeFileSync(join(root, path), 'import("./render-different.js")')
   expect(() => createHost(root)).toThrow('Mismatched')

@@ -14,7 +14,12 @@ import { previewHeaders } from './server-policy.ts'
 
 const release = readBuild('dist')
 const validators = new Map<string, { gzip: string; identity: string }>()
-for (const path of ['/catalogue/hyg-4.4.bin', '/lens.bin', '/v1.r32f']) {
+for (const path of [
+  '/catalogue/hyg-4.4.bin',
+  '/catalogue/bright-4.4.bin',
+  '/lens.bin',
+  '/v1.r32f',
+]) {
   const bytes = release.get(path)
   assert.ok(bytes, 'Missing release data ' + path)
   const tag = (body: Buffer) => '"' + createHash('sha256').update(body).digest('hex') + '"'

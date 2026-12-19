@@ -65,6 +65,15 @@
   & .flight b {
     font-weight: 550;
   }
+  /* Keep the units legible against daylight and bright cities without
+     changing the spacing between the number and its suffix. */
+  & .flight :is(.altUnit, .speedUnit) {
+    color: #fff;
+    font-weight: 600;
+    background: #071425d9;
+    box-shadow: 0 0 0 2px #071425d9;
+    border-radius: 2px;
+  }
   & .flight .fuel {
     background: #0d2835f5;
     color: var(--ice);

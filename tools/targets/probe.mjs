@@ -324,7 +324,7 @@ async function unsupported(browser) {
     await page.locator('#retry').waitFor({ state: 'visible' })
     const reason = await page.locator('#status').innerText()
     log('unsupported', reason, warnings)
-    assert.match(reason, /Flight interrupted|HDR|RGBA16F/)
+    assert.match(reason, /cannot render high dynamic range colour.*16-bit float colour support/)
     assert.match(warnings.join(' '), /HDRTargetUnsupportedError.*RGBA16F/)
     await page.screenshot({ path: out + '/unsupported.png' })
     await page.close()
