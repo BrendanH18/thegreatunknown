@@ -5,6 +5,7 @@ import { createEphemeris } from '../physics'
 import { createVoyage, solarSystem } from '../universe'
 import { starsJob } from '../universe/stars.worker'
 import { circulation, giant } from './giant'
+import { sampled } from '../render/admission'
 import type { StarSystem, Body } from '../core/contracts'
 
 const sol = solarSystem()
@@ -31,6 +32,11 @@ function check(system: StarSystem, b: Body) {
       expect(mesh.quaternion.w).toBe(1)
     }
   }
+  const nearGlobe = m.root.children[0] as Mesh
+  if (Array.isArray(nearGlobe.material)) throw Error('Expected a single weather material')
+  const maps = sampled(nearGlobe.material)
+  expect(maps).toHaveLength(1)
+  calls.push(vi.spyOn(maps[0]!, 'dispose'))
   const samples = []
   for (const t of [1200, 1200, 1e11, -1e11, 0, 1200]) {
     tree.sample(t)
@@ -42,6 +48,7 @@ function check(system: StarSystem, b: Body) {
     const previous = light.clone()
     m.update(view, light, t, 180)
     const state = m.stats()
+    expect(state.maps).toBe(1)
     expect(view.z).toBe(2 * b.radius)
     expect(light.equals(previous)).toBe(true)
     expect(m.root.quaternion.equals(q)).toBe(true)
@@ -70,11 +77,13 @@ function check(system: StarSystem, b: Body) {
     expect(globe.material === near).toBe(diameter > 56)
   }
   if (Array.isArray(globe.material)) throw Error('Expected one globe material')
+  expect(sampled(globe.material)).toHaveLength(0)
   calls.push(vi.spyOn(globe.material, 'dispose'))
   expect(() => m.update(view, light, NaN)).toThrow()
   expect(() => m.update(view, new Vector3(), 0)).toThrow()
   m.dispose()
   m.dispose()
+  expect(m.stats().maps).toBe(0)
   expect(parent.children.length).toBe(0)
   expect(() => m.update(view, light, 0)).toThrow()
   for (const call of calls) expect(call).toHaveBeenCalledOnce()

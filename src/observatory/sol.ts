@@ -1,5 +1,7 @@
 import { Group, Vector3 } from 'three/webgpu'
 import { photosphere } from '../../shaders/planet/stellar'
+import { field } from '../../shaders/planet/detail'
+import { orbitalDetail } from '../planet/orbitalDetail'
 import { circulation, giant } from '../planet/giant'
 import type { OpenInstrument } from './contracts'
 import { instrument, plate } from './stellar'
@@ -28,7 +30,9 @@ export const open: OpenInstrument = async (context) => {
 
   const scale = (body.radius / earth.radius).toFixed(1)
   if (target.key === 'sun') {
-    const disk = photosphere()
+    const map = orbitalDetail(sun.id)
+    const disk = photosphere(field(map))
+    const surface = plate(disk.color)
     return instrument(
       context,
       {
@@ -37,7 +41,11 @@ export const open: OpenInstrument = async (context) => {
         alternateCaption: 'Disc masked · enhanced streamers and prominence loops · 1 h/s',
       },
       {
-        ...plate(disk.color),
+        root: surface.root,
+        dispose() {
+          surface.dispose()
+          map.dispose()
+        },
         update(view) {
           disk.phase.value = (view.seconds * 3600 * sun.spinRate) % turn
           disk.mask.value = Number(view.alternate)

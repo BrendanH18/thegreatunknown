@@ -10,12 +10,13 @@ import {
   Vector3,
 } from 'three/webgpu'
 import { attribute, normalLocal, uniform, varying } from 'three/tsl'
-import { ground, lunarApproach } from '../../../shaders/planet/ground'
+import { ground, orbitalApproach } from '../../../shaders/planet/ground'
 import type { Body, Random, Vec3 } from '../../core/contracts'
 import { createMeshes, reservation, slotBytes, type TerrainFrame } from './mesh'
 import { checkWorld, contactHeight, type kinds, ramp, scale } from './relief'
 import type { Leaves } from './stitch'
 import { cells } from './tile'
+import type { OrbitalSurface } from '../orbitalDetail'
 
 const size = 256
 export const detailBytes = (4 * (4 * size ** 2 - 1)) / 3 // RGBA8 through 1×1
@@ -134,7 +135,7 @@ export function createGroundMaterial(
   kind: Kind,
   radius: number,
   random: Random,
-  frame?: TerrainFrame & { body: Body },
+  frame?: TerrainFrame & { body: Body; surface?: OrbitalSurface | undefined },
 ) {
   checkWorld(kind, radius, 0)
   const meshes = createMeshes(radius, frame)
@@ -149,8 +150,8 @@ export function createGroundMaterial(
   const point = frame ? varying(meshes.point) : undefined
   const lit = ground(kind, unit, map, bands, camera, sun, point)
   meshes.material.colorNode = lit
-  if (frame?.body.id === 'moon' && point) {
-    const pass = lunarApproach(frame.body, point, camera, sun, lit)
+  if (frame?.surface && point) {
+    const pass = orbitalApproach(frame.body, point, camera, frame.surface, lit)
     meshes.material.colorNode = pass.near
     meshes.setApproach(pass.far, pass.threshold)
   }

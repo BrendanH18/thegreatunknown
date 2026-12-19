@@ -14,7 +14,7 @@ import {
   vec4,
 } from 'three/tsl'
 import type { Body } from '../../src/core/contracts'
-import { rock as orbitalRock } from './rock'
+import type { OrbitalSurface } from '../../src/planet/orbitalDetail'
 
 type V = Node<'vec3'>
 type S = Node<'float'>
@@ -171,14 +171,19 @@ export function ground(
   return direct.mul(day).mul(tint).add(albedo.mul(fill)).add(sky).add(emission)
 }
 
-// Retain the orbital maria on the new geometry during the high pass.
+// Retain the orbital shading on the new geometry during the high pass.
 // Split the programs where the weight reaches zero. Even a uniform branch
 // around the impact field is expensive on software WebGPU near the pad.
-export function lunarApproach(body: Body, point: V, camera: V, sun: V, lit: V) {
+export function orbitalApproach(body: Body, point: V, camera: V, surface: OrbitalSurface, lit: V) {
   const up = normalize(camera.add(point))
-  const altitude = camera.length().div(body.radius).sub(1)
-  const near = lit.mul(vec3(0.54, 0.67, 0.83))
-  const start = 0.025
-  const far = mix(near, orbitalRock(body, up, sun, dot(up, sun)), smoothstep(start, 0.16, altitude))
-  return { near, far, threshold: (1 + start) * body.radius }
+  const altitude = camera.length().sub(body.radius)
+  const material = body.id === 'moon' ? lit.mul(vec3(0.54, 0.67, 0.83)) : lit
+  const near = surface.aerial?.(material, up, point) ?? material
+  // Venus and Titan hide the ground under cloud decks until the camera
+  // enters their atmospheres. Start resolving terrain at the cloud tops.
+  const deck = body.id === 'venus' || body.id === 'titan' ? body.atmosphere : undefined
+  const start = deck ? deck.scaleHeight * 0.75 : 0.025 * body.radius
+  const end = deck ? deck.top * (body.id === 'venus' ? 0.59 : 0.91) : 0.16 * body.radius
+  const far = mix(near, surface.shade(up), smoothstep(start, end, altitude))
+  return { near, far, threshold: body.radius + start }
 }
