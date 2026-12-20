@@ -115,8 +115,11 @@ include precautionary entries for build tools and possible dependencies.
 The exact publisher workspace lock and link map remain unavailable.
 This comparison did not rebuild or change the runtime module.
 
-The horizon icon in public/horizon.svg and the orbit illustration in
-public/about.html are original project artwork.
+The horizon icon in public/horizon.svg is original project artwork.
+The three homepage images in public/home-{earth,jupiter,saturn}.jpg
+are original in-game captures from `950d0044`. They show the opening Sol
+burn and two Sandbox orbits, with the flight instruments hidden. The
+Earth imagery and stellar catalogue acknowledgements below also apply.
 
 ## Solar System
 

@@ -1,6 +1,16 @@
 import { lstatSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
+// Keep the existing graphics, sound and device-test links usable. Marketing
+// parameters on the public root should never boot the flight simulation.
+export function pagePath(path: string, query: URLSearchParams, legacy = false) {
+  if (path === '/play') return '/index.html'
+  if (path !== '/') return path
+  return legacy || query.has('selftest') || query.has('graphics') || query.get('sound') === 'check'
+    ? '/index.html'
+    : '/about.html'
+}
+
 export const isolationHeaders = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Embedder-Policy': 'require-corp',

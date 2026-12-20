@@ -38,7 +38,7 @@ try {
       }
     })
     try {
-      await page.goto('http://127.0.0.1:5176/')
+      await page.goto('http://127.0.0.1:5176/play')
       await page.locator('body[data-flight=active]').waitFor({ timeout: 60000 })
       await page.keyboard.press('g')
       const atlas = page.locator('.tgu-atlas')

@@ -10,6 +10,7 @@ import type {
 import { indexHistory, indexRecords, readHistory } from '../game'
 import type { Service } from '../game/sandbox'
 import { createFlightMenu, createJournal, type JournalSample } from '../ui'
+import { openFlightAccount } from '../ui/flightCloud'
 import type { createActions } from './actions'
 import type { createAtlasRoute } from './atlasRoute'
 import type { Passage } from './journey'
@@ -87,6 +88,7 @@ export function connectJourney(
   const recovery = journeyRecovery(passage, log.snapshot)
   let panel: Panel = 'flight'
   let menu: ReturnType<typeof createFlightMenu> | undefined
+  let account: AbortController | undefined
   let opening: { reading: ReturnType<typeof readSurvey> } | undefined
   let request: ReturnType<typeof readSurvey>
   let guide: ReturnType<typeof mountSurvey>
@@ -383,6 +385,8 @@ export function connectJourney(
   }
   function close() {
     withdraw()
+    account?.abort()
+    account = undefined
     recovery.clear()
     slots = []
     document.removeEventListener('visibilitychange', visibility)
@@ -498,7 +502,14 @@ export function connectJourney(
     const incoming = opening
     close()
     panel = next
-    if (panel === 'menu') {
+    if (panel === 'account') {
+      if (!passage.player?.configured) {
+        dispatch({ type: 'panel', panel: 'flight' })
+        return
+      }
+      account = new AbortController()
+      openFlightAccount(root, passage.player, mode, dispatch, account.signal)
+    } else if (panel === 'menu') {
       request = incoming?.reading
       menu = createFlightMenu(
         root,

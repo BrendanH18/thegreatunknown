@@ -9,6 +9,14 @@ import { issuer, key, listen, signing, testStorage } from '../cloudFixture.ts'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Account & saves', exact: true })
+async function openProfile(page: Page) {
+  const [profile] = await Promise.all([
+    page.context().waitForEvent('page'),
+    panel(page).getByRole('link', { name: 'Manage account' }).click(),
+  ])
+  await expect(profile.getByText('Test profile')).toBeVisible()
+  return profile
+}
 const entry = (page: Page) => page.locator('.player-entry span')
 const receipt = (page: Page) => page.locator('.flight-menu > .notice')
 
@@ -64,7 +72,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await page.addInitScript(() => {
       localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify({ scale: 0.5 }))
     })
-    await page.route(issuer + '/**', async (route) => {
+    await page.context().route(issuer + '/**', async (route) => {
       scriptRequests++
       const token = await auth.token(origin, user)
       const body = route.request().url().endsWith('ui.browser.js')
@@ -72,7 +80,13 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
         : `window.Clerk={
           user:{id:'${user}',primaryEmailAddress:{emailAddress:'pilot@example.com'}},
           load:async()=>{},session:{getToken:async()=>'${token}'},
-          signOut:async()=>{},mountUserProfile(el){el.textContent='Test profile'}
+          signOut:async()=>{},addListener(fn){this.sessionChanged=fn},
+          mountUserProfile(el){
+            const close=document.createElement('button')
+            close.textContent='End test session'
+            close.onclick=()=>this.sessionChanged({user:null})
+            el.append('Test profile', close)
+          }
         }`
       await route.fulfill({
         contentType: 'text/javascript',
@@ -92,6 +106,8 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
   hosts.push(new URL(oldOrigin).host)
   try {
     await a.goto(oldOrigin)
+    await expect(a.locator('[data-account]')).toBeHidden()
+    await a.getByRole('link', { name: 'Play as guest' }).click()
     await openFlights(a)
     await expect(button(a, 'Account & saves')).toHaveCount(0)
     await expect(button(a, 'Import & restore')).toBeVisible()
@@ -102,6 +118,19 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await button(a, 'Export Sol Campaign').click()
     const original = await readFile(await (await exportFile).path())
     await a.goto(origin)
+    await expect(a.getByRole('link', { name: 'Sign in and play' })).toBeVisible()
+    await expect(a.locator('canvas')).toHaveCount(0)
+    await a.getByRole('link', { name: 'Play as guest' }).click()
+    await expect(a).toHaveURL(origin + '/play')
+    await expect(button(a, 'Account')).toBeVisible({ timeout: 45000 })
+    await evidence(a, 'dashboard')
+    await button(a, 'Account').click()
+    await expect(panel(a)).toContainText('Playing as a guest')
+    await a.keyboard.press('Escape')
+    await expect(a.locator('#space')).toBeFocused()
+    await button(a, 'Flights').click()
+    await button(a, 'Account & saves').click()
+    await button(a, 'Return to flight').click()
     await openFlights(a)
     await expect(button(a, 'Load Sol Campaign')).toBeDisabled()
     await button(a, 'Account & saves').click()
@@ -154,15 +183,34 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     const copy = await storage.read(issuer + '/' + user, 'sol', first.id)
     expect(copy?.data).toEqual(original)
 
-    await b.goto(origin + '/account')
+    await b.goto(origin)
+    await b.getByRole('link', { name: 'Sign in and play' }).click()
     await button(b, 'Use cloud saves').click()
-    await openFlights(b)
-    await expect(entry(b)).toHaveText('Cloud save available')
+    await expect(b).toHaveURL(origin + '/play')
+    await expect(button(b, 'Account')).toBeVisible({ timeout: 45000 })
+    await button(b, 'Account').click()
+    await expect(panel(b)).toContainText('Cloud save available')
+    await expect(panel(b)).toContainText('pilot@example.com')
+    await expect(panel(b).getByRole('link', { name: 'Manage account' })).toHaveAttribute(
+      'href',
+      '/account?manage',
+    )
+    await evidence(b, 'pilot')
+    await button(b, 'Return to flight').click()
+    await b.setViewportSize({ width: 390, height: 844 })
+    await button(b, 'Flights').click()
     await button(b, 'Account & saves').click()
+    await expect(panel(b).getByRole('link', { name: 'Manage account' })).toBeVisible()
+    expect(await panel(b).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await evidence(b, 'pilot-mobile')
+    await button(b, 'Switch to guest').click()
+    await expect(button(b, 'Cancel')).toBeFocused()
+    await button(b, 'Cancel').click()
+    await b.setViewportSize({ width: 1050, height: 790 })
     await button(b, 'Restore from cloud').click()
     await button(b, 'Import save').click()
-    await expect(panel(b)).toContainText('Go back to Saved flights', { timeout: 20000 })
-    await button(b, 'Back to flights').click()
+    await expect(panel(b)).toContainText('Choose Saved flights', { timeout: 20000 })
+    await button(b, 'Saved flights').click()
     await expect(button(b, 'Load Sol Campaign')).toBeEnabled()
     await button(b, 'Load Sol Campaign').click()
     await button(b, 'Load flight').click()
@@ -233,9 +281,38 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(button(b, 'Restore previous local save')).toBeVisible()
     await expect(panel(b).locator('header p')).toHaveText('Cloud up to date')
     expect((await history()).sol).toEqual(before)
-    await button(a, 'Manage account').click()
-    await button(a, 'Continue').click()
+    // Clerk reports the same loss of the active user after sign-out or
+    // self-deletion. The open game should stop exposing the old cloud list.
+    const settings = await openProfile(b)
+    await button(settings, 'End test session').click()
+    await expect(settings).toHaveURL(origin + '/')
+    await expect(settings.getByRole('link', { name: 'Sign in and play' })).toBeVisible()
+    await settings.close()
+    await b.bringToFront()
+    await expect(panel(b)).toContainText('Sync paused · Sign in again')
+    await expect(panel(b)).not.toContainText('pilot@example.com')
+    await expect(panel(b).locator('summary')).toHaveCount(0)
+    await button(b, 'Switch to guest').click()
+    await button(b, 'Switch to guest').click()
+    await expect(button(b, 'Account')).toBeVisible({ timeout: 45000 })
+    await button(b, 'Account').click()
+    await expect(panel(b)).toContainText('Playing as a guest')
+    await a.bringToFront()
+    const profile = await openProfile(a)
+    await expect(profile.getByText(/then Delete account/)).toBeVisible()
+    await profile.goto(origin)
+    await expect(profile.getByRole('link', { name: 'Continue playing' })).toHaveAttribute(
+      'href',
+      '/play',
+    )
+    await profile.close()
+    await a.bringToFront()
+    await expect(panel(a)).toBeVisible()
     await button(a, 'Sign out').click()
+    await expect(button(a, 'Cancel')).toBeFocused()
+    await button(a, 'Sign out').click()
+    await expect(a).toHaveURL(origin + '/')
+    await a.getByRole('link', { name: 'Play as guest' }).click()
     await a.setViewportSize({ width: 1050, height: 790 })
     await openFlights(a)
     await expect(entry(a)).toHaveText('Playing as a guest')
@@ -267,7 +344,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(panel(a)).toContainText('Go back to Saved flights', { timeout: 20000 })
     await a.keyboard.press('Escape')
     await expect(a.locator('[data-slot=sol] .record')).toContainText('Rev 2')
-    await a.goto(oldOrigin)
+    await a.goto(oldOrigin + '/play')
     await openFlights(a)
     await expect(a.locator('[data-slot=sol] .record')).toContainText('Rev 1')
     await button(a, 'Import & restore').click()

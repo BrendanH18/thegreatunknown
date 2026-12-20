@@ -1065,8 +1065,7 @@ Clerk deletion events retire cloud saves and queue their removal.
 Boat passed 2,277 unit tests and all 402 HTTP and browser checks. The
 two-device transfer also passed in Firefox and Edge. The [task
 handoff](tasks/ops/player-accounts/HANDOFF.md) records the setup, screens
-and limitations. Production still uses browser-only saves. A
-real sign-in and production activation remain open. See the
+and limitations. Production still uses browser-only saves. See the
 [release guide](ops/PLAYER-ACCOUNTS.md) before enabling accounts.
 
 The owner approved Railway storage and deployment after staging. Production
@@ -1100,3 +1099,14 @@ contained three objects. The flight menu now distinguishes a committed
 device save from cloud confirmation for that revision. The public game
 description and privacy policy are available in the candidate without
 Clerk, scripts or an account.
+
+The owner deleted the Dev account. Railway accepted the signed Clerk
+event with HTTP 204. The save catalog went from one slot to zero.
+Cleanup removed the three private objects and emptied the queue.
+Local browser copies remain on their devices.
+
+The [homepage](tasks/ops/player-accounts/homepage/HANDOFF.md) now offers
+guest and account entry at `/`. The game opens at `/play` and the old
+Railway root still launches the game. **Account** in the dashboard and
+**Flights → Account & saves** open the same panel. Players can manage
+their profile in a new tab while the flight stays paused.

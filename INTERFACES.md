@@ -1041,8 +1041,16 @@ identical time. It still owns its own published and staged vectors.
 - `MenuSample.saved` marks a successful device write or recovery. The
   save notice follows the server confirmation for that mode and device
   revision. The account status still reports issues across all modes.
-- Both hosts serve `/about.html`, `/privacy.html` and `/pilot.css` from
-  the verified release inventory. The pages need no login or scripts.
+- `pagePath` maps `/` to the public introduction and `/play` to the flight
+  document. The old Railway root, `?selftest`, `?graphics` and `?sound=check`
+  keep their flight entry points. Both hosts serve the script-free
+  `/about.html` and `/privacy.html` pages from the release inventory.
+- On the configured origin the homepage shows the account link and loads
+  `/home-session.js` with the issuer-specific selection key. The script
+  only changes link labels and destinations. It makes no Clerk or API calls.
+- The `account` panel pauses flight. Both it and the transfer menu share
+  the same player. `/account?manage` opens Clerk's profile in a separate
+  tab. Session changes invalidate cloud access in the flight tab.
 - Only the configured game origin serves `/account` and the save API.
   Requests require a Clerk session bearer token and a matching `X-Player`.
   The server derives ownership from the configured issuer and verified

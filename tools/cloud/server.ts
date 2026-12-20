@@ -83,6 +83,10 @@ export function deployment(env: NodeJS.ProcessEnv) {
   ) {
     throw new Error('Check Clerk instance and canonical origin')
   }
+  // A live account can be deleted through Clerk at any time. Only expose
+  // cloud saves when the service can verify those deletion events.
+  if (key.startsWith('pk_live_') && !env.CLERK_WEBHOOK_SIGNING_SECRET?.trim())
+    throw new Error('Missing Clerk deletion webhook signing secret')
   hosts.push(url.host)
   const { db, bucket } = connectStorage(env)
   const storage = cloudStorage(db.catalog, bucket.objects)

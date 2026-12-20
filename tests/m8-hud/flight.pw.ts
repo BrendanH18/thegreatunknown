@@ -10,7 +10,7 @@ async function open(page: Page) {
   // As in the lunar replay, keep the submitted frame still for each
   // live/mask pair. The separate readout suite runs at natural speed.
   await page.addInitScript(installClock)
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
   await advance(page, 8)
 }

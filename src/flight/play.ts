@@ -208,6 +208,7 @@ export function createPlay({
     entryInstrument,
     observatory?.open,
     refreshChart,
+    passage?.player?.configured,
   )
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
     ? null

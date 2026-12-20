@@ -1,4 +1,4 @@
-import { clerkOrigin, clerkUser } from '../core/cloudProtocol'
+import { clerkOrigin, clerkUser, playerSelection } from '../core/cloudProtocol'
 
 interface Clerk {
   user?: { id: string; primaryEmailAddress?: { emailAddress: string } | null } | null
@@ -16,7 +16,7 @@ export function configuration() {
   const key = document.querySelector<HTMLMetaElement>('meta[name="flight-account"]')?.content
   if (!key) return
   const origin = clerkOrigin(key)
-  return { key, origin, selection: 'tgu-player.' + origin }
+  return { key, origin, selection: playerSelection(origin) }
 }
 
 export type AccountConfig = NonNullable<ReturnType<typeof configuration>>
@@ -30,6 +30,25 @@ export function selectedPlayer(config: AccountConfig) {
   } catch {
     return undefined
   }
+}
+
+export function playAsGuest(config: AccountConfig) {
+  localStorage.removeItem(config.selection)
+  location.replace('/play')
+}
+
+export async function signOut(config: AccountConfig, clerk: Clerk) {
+  const previous = selectedPlayer(config)
+  if (previous && previous !== clerk.user?.id) throw new SessionChanged()
+  localStorage.removeItem(config.selection)
+  try {
+    await clerk.signOut({ redirectUrl: '/' })
+  } catch (error) {
+    if (previous && !selectedPlayer(config) && clerk.user?.id === previous)
+      localStorage.setItem(config.selection, previous)
+    throw error
+  }
+  location.replace('/')
 }
 
 let loading: Promise<Clerk> | undefined
@@ -99,9 +118,20 @@ export function connectClerk(config: AccountConfig, interactive = false) {
 
 export function playerSession(config: AccountConfig, owner: string) {
   const current = () => selectedPlayer(config) === owner
+  let verified: Clerk | undefined
   return {
     owner,
     current,
+    email: () =>
+      current() && verified?.user?.id === owner
+        ? verified.user.primaryEmailAddress?.emailAddress
+        : undefined,
+    async signOut(signal: AbortSignal) {
+      const clerk = await connectClerk(config)
+      signal.throwIfAborted()
+      if (!current() || clerk.user?.id !== owner) throw new SessionChanged()
+      await signOut(config, clerk)
+    },
     async token() {
       if (!current()) throw new SessionChanged()
       const clerk = await connectClerk(config)
@@ -116,6 +146,7 @@ export function playerSession(config: AccountConfig, owner: string) {
         clerk.user?.id !== owner
       )
         throw new SessionChanged()
+      verified = clerk
       return token
     },
   }

@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import { createServer, type RequestListener } from 'node:http'
 import { gzipSync } from 'node:zlib'
+import { clerkOrigin, playerSelection } from '../src/core/cloudProtocol.ts'
 import { mimeType, readBuild } from './host-build.ts'
-import { previewHeaders } from './server-policy.ts'
+import { pagePath, previewHeaders } from './server-policy.ts'
 
 const host =
   /^(?:(?:localhost|127\.0\.0\.1)(?::4173)?|[a-z0-9][a-z0-9-]*\.on\.boat\.dev(?::443)?)$/i
@@ -75,6 +76,27 @@ export function createHost(root: string, deployment?: Deployment) {
 
   const cloud = deployment?.cloud
   const game = files.get('/index.html')!.identity.body
+  const home = files.get('/about.html')!.identity.body
+  // A landing visit never loads Clerk or a flight bundle. Offer sign-in only
+  // on the configured origin. The small script updates returning-player links.
+  if (cloud) {
+    const selection = playerSelection(clerkOrigin(cloud.key))
+    const body = Buffer.from(
+      home
+        .toString('utf8')
+        .replace(/\bdata-account\s+hidden\b/g, 'data-account')
+        .replace(
+          '</head>',
+          '<script defer src="/home-session.js" data-selection="' +
+            selection +
+            '"></script></head>',
+        ),
+    )
+    files.set('/', {
+      identity: representation(body, false),
+      gzip: representation(gzipSync(body, { level: 9 }), false),
+    })
+  }
   const configured =
     cloud &&
     Buffer.from(
@@ -103,17 +125,16 @@ export function createHost(root: string, deployment?: Deployment) {
     }
 
     // Match raw origin-form paths exactly. Never decode, normalize or fall back to HTML.
-    const document = path === '/' || path === '/index.html'
+    const query = new URLSearchParams(request.url?.slice(path.length))
+    const page = pagePath(path, query, hostname === 'thegreatunknown.up.railway.app')
+    const document = page === '/index.html'
     if (deployment && path === '/health') {
       response.writeHead(200, { ...previewHeaders, 'Cache-Control': 'no-store' })
       return response.end()
     }
     // Match the device-test switch in src/main.ts, including additional
     // query parameters and percent-encoded names.
-    const selfTest =
-      document &&
-      !!request.url &&
-      new URLSearchParams(request.url.slice(path.length)).has('selftest')
+    const selfTest = document && query.has('selftest')
     if (enabled && cloud && configured && !selfTest && (document || path === '/account')) {
       response.writeHead(200, {
         ...cloud.headers(!document, request.headers['user-agent'] ?? ''),
@@ -124,7 +145,7 @@ export function createHost(root: string, deployment?: Deployment) {
       })
       return response.end(request.method === 'HEAD' ? undefined : configured)
     }
-    const file = files.get(document ? '/index.html' : path)
+    const file = files.get(enabled && path === '/' && page === '/about.html' ? '/' : page)
     if (!file) return reject(404)
     const variant = encoding(request.headers['accept-encoding'])
     response.setHeader('Vary', 'Accept-Encoding')
@@ -148,7 +169,7 @@ export function createHost(root: string, deployment?: Deployment) {
         hashed ? 'public, max-age=31536000, immutable' : 'no-store',
       )
     }
-    response.setHeader('Content-Type', mimeType(document ? '/index.html' : path))
+    response.setHeader('Content-Type', mimeType(page))
     response.setHeader('Content-Length', body.length)
     response.writeHead(200, previewHeaders)
     response.end(request.method === 'HEAD' ? undefined : body)

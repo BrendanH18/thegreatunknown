@@ -8,7 +8,7 @@ test('the first Earth sample funds a drive quote and cancelling keeps the award'
   page.on('pageerror', (error) => errors.push(error.message))
   const button = (name: string | RegExp) =>
     page.getByRole('button', { name, exact: typeof name === 'string' })
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   await expect(button('Select target')).toHaveAccessibleDescription('Earth')
   await button(/^Scan/).click()

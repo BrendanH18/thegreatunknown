@@ -1,11 +1,36 @@
 import { expect, test } from '@playwright/test'
 
+test('the homepage offers a guest launch without loading flight or account code', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const requests: URL[] = []
+  page.on('request', (request) => requests.push(new URL(request.url())))
+  await page.goto('/?utm_source=friend')
+  await expect(page.getByRole('heading', { level: 1, name: 'The Great Unknown' })).toBeVisible()
+  await expect(page.locator('[data-account]')).toBeHidden()
+  await expect(page.locator('canvas, script, iframe')).toHaveCount(0)
+  await page.getByText('Saturn', { exact: true }).click()
+  await expect(page.locator('.scene .saturn')).toBeVisible()
+  await expect(page.locator('.scene .earth')).toBeHidden()
+  const origin = new URL(page.url()).origin
+  expect(
+    requests.every(
+      (url) =>
+        url.origin === origin && /^(?:\/|\/home[-.][\w.]+|\/horizon\.svg)$/.test(url.pathname),
+    ),
+  ).toBe(true)
+  await page.getByRole('link', { name: 'Play as guest' }).click()
+  await expect(page).toHaveURL(origin + '/play')
+  await expect(page.locator('#space')).toBeVisible({ timeout: 45000 })
+})
+
 test('game information and privacy are public without scripts or an account', async ({
   browser,
 }) => {
   const page = await browser.newPage({ javaScriptEnabled: false })
   try {
-    await page.goto('/')
+    await page.goto('/play')
     const info = page.getByRole('navigation', { name: 'Game information' })
     await expect(info.getByText('Privacy policy')).toHaveAttribute('href', '/privacy.html')
     const requests: string[] = []
@@ -36,7 +61,12 @@ test('game information and privacy are public without scripts or an account', as
           await page.screenshot({ path: dir + '/' + path + '-' + width + '.png', fullPage: true })
       }
       if (path === 'about') {
-        await expect(page.getByText('Play the game')).toHaveAttribute('href', '/')
+        await expect(page.getByRole('link', { name: 'Play as guest' })).toHaveAttribute(
+          'href',
+          '/play',
+        )
+        await expect(page.locator('[data-account]')).toBeHidden()
+        await expect(page.locator('[data-play]')).toBeVisible()
         await expect(page.locator('main')).toContainText('Use cloud saves')
       } else {
         await expect(page.locator('main')).toContainText(
@@ -46,7 +76,16 @@ test('game information and privacy are public without scripts or an account', as
     }
     for (const request of requests)
       expect(
-        ['/about.html', '/privacy.html', '/pilot.css', '/horizon.svg'].map((path) => origin + path),
+        [
+          '/about.html',
+          '/privacy.html',
+          '/pilot.css',
+          '/horizon.svg',
+          '/home.css',
+          '/home-earth.jpg',
+          '/home-jupiter.jpg',
+          '/home-saturn.jpg',
+        ].map((path) => origin + path),
       ).toContain(request)
   } finally {
     await page.close()

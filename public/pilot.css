@@ -27,8 +27,7 @@ main {
 
 header,
 nav,
-.brand,
-.play {
+.brand {
   display: flex;
   align-items: center;
 }
@@ -70,23 +69,6 @@ a:focus-visible {
   outline-offset: 4px;
 }
 
-.launch,
-.brief {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6%;
-}
-
-.launch {
-  align-items: center;
-  padding-block: clamp(2.75rem, 6vw, 5rem);
-}
-
-.chart {
-  display: block;
-  width: 100%;
-}
-
 .label {
   font:
     600 0.8125rem/1.5 ui-monospace,
@@ -104,7 +86,7 @@ p {
 
 h1 {
   margin-block: 0.25em;
-  font-size: clamp(2.5rem, 6.6vw, 5.25rem);
+  font-size: clamp(2.5rem, 6vw, 4rem);
   line-height: 1.02;
   letter-spacing: -0.054em;
   text-wrap: balance;
@@ -122,41 +104,14 @@ p {
   font-size: 1.0625rem;
 }
 
-.launch h1 + p,
 .intro {
   color: #dfebf9;
   font-size: clamp(1.125rem, 1.6vw, 1.275rem);
 }
 
-.play {
-  width: fit-content;
-  gap: 1.5rem;
-  margin-top: 1.75rem;
-  padding: 0.75rem 1.3rem;
-  border-radius: 0.5rem;
-  text-decoration: none;
-  font-weight: 700;
-  color: #101824;
-  background: #ffc477;
-}
-
-.play:hover {
-  color: #07111e;
-  background: #ffdaab;
-}
-
-.brief {
-  border-top: 1px solid #354860;
-  padding-block: 2rem 4rem;
-}
-
 .policy {
   max-width: 44rem;
   padding-block: clamp(2rem, 6vw, 4rem);
-}
-
-.policy h1 {
-  font-size: clamp(2.5rem, 6vw, 4rem);
 }
 
 .date {
@@ -178,21 +133,6 @@ p {
 }
 
 @media (max-width: 47rem) {
-  .launch,
-  .brief {
-    grid-template-columns: 1fr;
-    gap: 2rem;
-  }
-
-  .chart {
-    width: min(19rem, 85%);
-    margin: auto;
-  }
-
-  .launch {
-    padding-bottom: 1.5rem;
-  }
-
   header {
     padding-block: 0.5rem;
   }

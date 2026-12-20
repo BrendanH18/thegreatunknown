@@ -1,9 +1,10 @@
-import type { Mode, SlotHeader } from '../core/contracts'
+import type { Dispatch, Mode, SlotHeader } from '../core/contracts'
 import { isMode, saveModes, type CloudSave } from '../core/cloudProtocol'
 import { statusText, type FlightPlayer, type TransferOffer } from '../cloud/player'
 import { SessionChanged } from '../cloud/clerk'
 import { ArchiveConflict } from '../game/archiveStorage'
 import styles from './flightCloud.css?inline'
+import menuStyles from './flightMenu.css?inline'
 
 export interface TransferMenu {
   player: FlightPlayer
@@ -74,26 +75,37 @@ export function attachTransfers(
       }
     },
     open(mode: Mode) {
-      openPanel(root, button, controls, mode, lifetime)
+      openPanel(root, player, mode, lifetime, { button, refresh: controls.refresh })
     },
   }
 }
 
+export function openFlightAccount(
+  root: HTMLElement,
+  player: FlightPlayer,
+  initial: Mode,
+  dispatch: Dispatch,
+  owner: AbortSignal,
+) {
+  openPanel(root, player, initial, owner, { dispatch })
+}
+
 function openPanel(
   root: HTMLElement,
-  origin: HTMLButtonElement,
-  { player, refresh }: TransferMenu,
+  player: FlightPlayer,
   initial: Mode,
   owner: AbortSignal,
+  origin: { button: HTMLButtonElement; refresh(): void } | { dispatch: Dispatch },
 ) {
   const lifetime = new AbortController()
   const { signal } = lifetime
   const dialog = element('dialog', '', 'flight-menu flight-cloud')
+  if ('dispatch' in origin) dialog.append(element('style', menuStyles + styles))
   const title = player.configured ? 'Account & saves' : 'Import & restore'
   dialog.ariaLabel = title
   const header = element('header')
   const top = element('div', '', 'line')
-  const close = element('button', 'Back to flights')
+  const close = element('button', 'dispatch' in origin ? 'Return to flight' : 'Back to flights')
   top.append(element('small', player.signedIn ? 'Pilot account' : 'Guest pilot'), close)
   const status = element('p')
   status.setAttribute('role', 'status')
@@ -103,6 +115,8 @@ function openPanel(
   message.setAttribute('role', 'status')
   message.tabIndex = -1
   const actions = element('div', '', 'transfer-buttons')
+  const profile = element('div', '', 'pilot-profile')
+  const identity = element('strong')
   const modeSelect = element('select')
   modeSelect.ariaLabel = 'Save mode'
   for (const mode of saveModes) modeSelect.add(new Option(labels[mode], mode))
@@ -148,8 +162,11 @@ function openPanel(
     dialog.close()
     dialog.remove()
     if (!owner.aborted) {
-      origin.focus()
-      if (changed) refresh()
+      if ('dispatch' in origin) origin.dispatch({ type: 'panel', panel: 'flight' })
+      else {
+        origin.button.focus()
+        if (changed) origin.refresh()
+      }
     }
   }
   function report(value: string) {
@@ -168,14 +185,14 @@ function openPanel(
     else end()
   }
 
-  async function perform(work: () => Promise<void>) {
+  async function perform(work: () => Promise<void>, account = false) {
     if (signal.aborted || working) return
     working = true
     for (const control of content.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
       'button,select',
     ))
       control.disabled = true
-    report('Checking saves…')
+    report(account ? 'Updating account…' : 'Checking saves…')
     try {
       await work()
     } catch (error) {
@@ -184,9 +201,11 @@ function openPanel(
         report(
           error instanceof SessionChanged
             ? 'Your session changed. Open the account page to sign in again.'
-            : error instanceof ArchiveConflict
-              ? 'A save changed. Review the latest copies before choosing again.'
-              : 'Could not verify this flight. Check the file, connection and storage, then try again.',
+            : account
+              ? 'Could not update your account. Check your connection and try again.'
+              : error instanceof ArchiveConflict
+                ? 'A save changed. Review the latest copies before choosing again.'
+                : 'Could not verify this flight. Check the file, connection and storage, then try again.',
         )
       }
     } finally {
@@ -212,7 +231,13 @@ function openPanel(
     return button
   }
 
-  function confirm(heading: string, detail: string, label: string, apply: () => Promise<void>) {
+  function confirm(
+    heading: string,
+    detail: string,
+    label: string,
+    apply: () => Promise<void>,
+    account = false,
+  ) {
     if (signal.aborted) return
     report('')
     body.hidden = true
@@ -220,7 +245,7 @@ function openPanel(
     const choices = element('div', '', 'transfer-buttons')
     review.replaceChildren(element('strong', heading), element('p', detail), choices)
     const cancel = action(choices, 'Cancel', showBody)
-    action(choices, label, () => perform(apply), true)
+    action(choices, label, () => perform(apply, account), true)
     cancel.focus()
     dialog.scrollTop = 0
   }
@@ -243,12 +268,17 @@ function openPanel(
         await offer.apply(signal)
         changed = true
         if (signal.aborted) {
-          if (!owner.aborted) refresh()
+          if (!owner.aborted && 'refresh' in origin) origin.refresh()
           return
         }
         modeSelect.value = mode
         showBody()
-        report(labels[mode] + ' saved. Go back to Saved flights and choose Load to play it.')
+        report(
+          labels[mode] +
+            ('dispatch' in origin
+              ? ' saved. Choose Saved flights, then Load to play it.'
+              : ' saved. Go back to Saved flights and choose Load to play it.'),
+        )
       },
     )
   }
@@ -393,10 +423,43 @@ function openPanel(
     }
   }
 
-  if (player.configured)
+  function link(name: string, path: string) {
+    const anchor = element('a', name)
+    anchor.href = path
+    anchor.target = '_blank'
+    anchor.rel = 'noopener noreferrer'
+    return anchor
+  }
+  if (player.signedIn) {
+    const controls = element('div', '', 'transfer-buttons')
+    const manage = link('Manage account', '/account?manage')
+    manage.title = 'Profile, security and account deletion (opens a new tab)'
+    controls.append(manage)
+    for (const label of ['Switch to guest', 'Sign out']) {
+      const signingOut = label === 'Sign out'
+      action(controls, label, () =>
+        confirm(
+          label + '?',
+          'This ends your flight. Save first to keep unsaved progress. Local saves stay on this device.' +
+            (signingOut ? '' : ' Your account will stay signed in.'),
+          label,
+          () => player.leaveAccount(signingOut, signal),
+          true,
+        ),
+      )
+    }
+    profile.append(
+      identity,
+      controls,
+      element(
+        'p',
+        'Manage account opens a new tab. Choose Security there to change sign-in settings or delete the account.',
+      ),
+    )
+  } else if (player.configured)
     action(
       actions,
-      player.signedIn ? 'Manage account' : 'Sign in or create account',
+      'Sign in or create account',
       () => {
         confirm(
           'Open pilot account?',
@@ -405,10 +468,13 @@ function openPanel(
           async () => {
             location.assign('/account')
           },
+          true,
         )
       },
-      !player.signedIn,
+      true,
     )
+  if ('dispatch' in origin)
+    action(actions, 'Saved flights', () => origin.dispatch({ type: 'panel', panel: 'menu' }))
   if (player.signedIn)
     action(
       actions,
@@ -436,13 +502,9 @@ function openPanel(
   for (const [name, path] of [
     ['About the game', '/about.html'],
     ['Privacy policy', '/privacy.html'],
-  ] as const) {
-    const link = element('a', name)
-    link.href = path
-    link.target = '_blank'
-    link.rel = 'noopener noreferrer'
-    info.append(link)
-  }
+  ] as const)
+    info.append(link(name, path))
+  if (player.signedIn) body.append(profile)
   body.append(actions, file, help, modeSelect, cards, info)
   content.append(message, body, review)
   dialog.append(header, content)
@@ -474,13 +536,17 @@ function openPanel(
     cards.replaceChildren()
     void showSaves()
   }
-  player.watch(() => {
+  function update() {
     status.textContent = statusText[player.status()]
+    identity.textContent =
+      player.email() ?? (player.status() === 'signIn' ? 'Sign in again to sync' : 'Pilot account')
     updateModes()
+  }
+  player.watch(() => {
+    update()
     if (player.status() !== 'checking') void showSaves()
   }, signal)
-  updateModes()
-  status.textContent = statusText[player.status()]
+  update()
   dialog.showModal()
   close.focus()
   void showSaves()

@@ -55,6 +55,33 @@
     & .transfer-buttons button {
       flex: auto;
     }
+    & .pilot-profile {
+      padding: 0 0 12px;
+      border-bottom: 1px solid var(--rule);
+      margin-bottom: 18px;
+      & strong {
+        overflow-wrap: anywhere;
+        margin-bottom: 12px;
+      }
+      & a {
+        box-sizing: border-box;
+        min-height: 44px;
+        display: inline-flex;
+        flex: auto;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 6px 12px;
+        font-weight: 650;
+        border-radius: 7px;
+        color: #081422;
+        background: var(--gold);
+        text-decoration: none;
+      }
+      & a::after {
+        content: '↗' / '';
+      }
+    }
     & .transfer-review p {
       margin: 14px 0 18px;
     }

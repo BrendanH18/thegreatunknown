@@ -27,3 +27,10 @@ interrupted body, the maximum-size transfer and rejection above the cap.
 Use Boat `bx_w2vv95ja` for the public game description, privacy notice
 and clearer cloud status after a manual save. Keep the game entry point
 and the guest save flow intact.
+
+The owner subsequently requested a public landing page, an accounts menu
+in the main dashboard and a clear path to account deletion. The homepage
+agent owns `public/about.html`, `public/home.css`, dedicated homepage
+artwork and `tasks/ops/player-accounts/homepage/` on Boat `bx_8wc7c8ng`.
+The lead owns routing, dashboard, account flow, release integration and
+all other files on `bx_w2vv95ja`. Continue to support guest flights.

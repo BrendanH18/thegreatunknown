@@ -122,7 +122,7 @@ test('a pilot can cancel, survey and collect once in the ordinary game', async (
     await press(page.getByRole('dialog').getByRole('button', { name, exact: true }))
     await expect(target.locator('.name')).toHaveText(name)
   }
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
   const presses = await scan.evaluateHandle((button) => {
     const actions: string[] = []

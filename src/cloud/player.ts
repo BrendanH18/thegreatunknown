@@ -3,7 +3,7 @@ import { flightLimit, saveModes, type CloudHistory, type CloudSave } from '../co
 import { createPlayerArchive, transferHeader } from '../game/archive'
 import { ArchiveConflict, conflict } from '../game/archiveStorage'
 import type { SyncState } from '../game/archiveSync'
-import { configuration, playerSession, selectedPlayer, SessionChanged } from './clerk'
+import { configuration, playAsGuest, playerSession, selectedPlayer, SessionChanged } from './clerk'
 import { RateLimit, remoteSaves, StaleSave } from './remote'
 
 export type SyncStatus =
@@ -241,6 +241,15 @@ export function createPlayer(openWorld: OpenStoredWorld) {
     archive: player.live,
     configured: !!config,
     signedIn: !!session,
+    email: () => (status === 'signIn' ? undefined : session?.email()),
+    async leaveAccount(signingOut: boolean, caller: AbortSignal) {
+      caller.throwIfAborted()
+      if (!session || !config) throw new SessionChanged()
+      if (signingOut) return session.signOut(caller)
+      // Another tab may already have selected a different pilot.
+      if (!session.current() && selectedPlayer(config)) throw new SessionChanged()
+      playAsGuest(config)
+    },
     status: () => status,
     confirmed: (slot: SlotHeader) => confirmed.get(slot.mode) === slot.revision,
     watch(fn: () => void, until: AbortSignal) {

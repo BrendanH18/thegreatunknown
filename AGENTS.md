@@ -96,6 +96,9 @@ settings or store knowledge in agent memory.
 * For public privacy and support information, direct players to the support
   email shown on Google's consent screen for The Great Unknown. Keep the
   address itself off the website.
+* The root URL is a one-page introduction to the game. Offer sign-in and
+  guest play, with the actual game at `/play`. Make player accounts
+  accessible directly from the flight dashboard. Keep guest saves local.
 * Test player accounts in the same Railway project's separate `Dev`
   environment with Clerk development and isolated test storage. Keep test
   credentials and data separate from production.

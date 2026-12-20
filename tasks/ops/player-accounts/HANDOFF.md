@@ -19,17 +19,19 @@ temporary `pilot-preview` service. Do not copy production data into it.
 1. On the original address in the original browser, choose **Flights →
    New & saved flights** and export a JSON file for each mode you need.
    Keep it until the flight loads on the destination.
-2. After releasing this build, open the same menu on the new domain.
-   Choose **Account & saves** or **Import & restore**, then **Import file**.
+2. After releasing this build, choose **Play as guest** on the new domain.
+   Open **Account** or **Flights → Account & saves**. Where accounts are
+   disabled, open **Flights → New & saved flights → Import & restore**.
+   Choose **Import file**.
    Confirm the seed and destination and choose **Load** to play.
 3. Signing in is optional. Enable **Use cloud saves** and choose **Copy
    guest save** to bring a local guest flight into the account. A new
    manual save queues only that account's active mode. Existing guest
    files remain on this browser.
-4. On a second browser, sign in to the same account and choose **Use
-   cloud saves**. Under **Flights → New & saved flights → Account & saves**,
-   choose **Restore from cloud** and confirm the import. Use **Back to
-   flights → Load** to fly it. A restore changes a
+4. On a second browser, choose **Sign in and play**, use the same account
+   and choose **Use cloud saves**. Under **Account** or **Flights →
+   Account & saves**, choose **Restore from cloud** and confirm the import.
+   Use **Saved flights → Load** to fly it. A restore changes a
    saved slot. It never replaces a running flight. Two independent edits
    require the pilot to select a copy. When a transfer replaces a local
    slot, its predecessor remains available until the next transfer. The
@@ -121,6 +123,11 @@ shared device. Browser copies can outlive sign-out or account deletion.
   All three upload requests returned HTTP 200. Dev had one occupied
   account slot and three private objects. This check used response codes
   and aggregate counts. It did not read any player's save contents.
+- On 20 December at 17:32:54 UTC, Dev accepted the owner's signed deletion
+  with HTTP 204. The one occupied slot disappeared. The three queued
+  objects were gone and the cleanup queue was empty by 17:33:40 UTC.
+  A one-hour tombstone prevents late uploads from restoring the account.
+  Local copies are separate. These observations cover Dev only.
 - On Boat `bx_w2vv95ja`, the [game description](../../../docs/evidence/player-accounts/about-1200.png)
   and [mobile privacy policy](../../../docs/evidence/player-accounts/privacy-360.png)
   loaded with JavaScript disabled. The [save confirmation](../../../docs/evidence/player-accounts/synced.png)
@@ -132,6 +139,34 @@ shared device. Browser copies can outlive sign-out or account deletion.
   third-party notices and loopback HTTPS passed. All 45 targeted browser
   checks passed, including transfers, simultaneous saves, status updates,
   public information, account links, mobile pause controls and isolation.
+
+## Homepage and dashboard
+
+The [homepage handoff](homepage/HANDOFF.md) covers the in-game captures
+and the desktop and phone checks. The introduction at `/` works without
+running the game or contacting Clerk. `/play` starts a flight directly.
+The original Railway URL still starts the guest game.
+
+The [dashboard](../../../docs/evidence/player-accounts/dashboard.png)
+opens [Account & saves](../../../docs/evidence/player-accounts/pilot.png).
+The same panel is available from **Flights** on
+[compact screens](../../../docs/evidence/player-accounts/pilot-mobile.png).
+**Manage account** opens the profile in a separate tab. **Security →
+Delete account** removes the account and triggers cloud deletion.
+**Sign out** and **Switch to guest** warn about unsaved flight progress.
+The profile captures use a synthetic account.
+
+Boat `bx_w2vv95ja` passed all 2,289 unit checks with disposable PostgreSQL,
+the Earth map and the full correction sweep. The live-key webhook guard and
+the original host were rechecked in 38 focused tests. Lint, formatting,
+strict TypeScript, the production build, notices and local HTTPS passed.
+Eight touch viewport checks covered 320 × 480 through 1440 × 900. At
+compact sizes the Flights menu kept the controls within reach.
+All 48 focused HTTP and browser cases passed across Chromium, Chrome and
+WebKit, including two reruns after correcting a Playwright test that
+tried to create an extra tab in a single-page context. The test now opens
+the profile through the actual menu link. It also checks that ending a
+session in the profile tab clears the open flight's cloud list and email.
 
 ## Remaining release checks
 
@@ -151,7 +186,7 @@ the stricter embedder policy. It blocked some Clerk Protect probes in the
 game document during the expired-session check. Verify sign-in and
 returning sessions in Safari during staging.
 
-Test signed deletion in staging and verify a real restore on another
-device. The owner configured Google and GitHub in Clerk production.
+Verify a real restore on another device. The owner configured Google and
+GitHub in Clerk production. Test the separate production webhook.
 Verify each complete sign-in on the deployed domain. Keep the old
 Railway address available for exports.

@@ -45,6 +45,7 @@ export type Panel =
   | 'codex'
   | 'upgrades'
   | 'settings'
+  | 'account'
   | 'menu'
   | 'autopilot'
 export type Upgrade = 'engine' | 'scanner' | 'shield' | 'jump'

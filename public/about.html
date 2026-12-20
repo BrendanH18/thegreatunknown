@@ -6,107 +6,161 @@
     <meta name="color-scheme" content="dark" />
     <meta
       name="description"
-      content="Fly a spacecraft from Earth orbit, chart transfers and explore other star systems in The Great Unknown, a spaceflight game for your browser."
+      content="Take the controls 400 km above Earth. Fly real orbits, survey distant worlds and discover other stars in The Great Unknown, a spaceflight game for your browser."
     />
     <title>The Great Unknown · A spaceflight game</title>
     <link rel="icon" href="/horizon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/pilot.css" />
+    <link rel="stylesheet" href="/home.css" />
   </head>
   <body>
     <header>
-      <a class="brand" href="/"
-        ><img src="/horizon.svg" width="40" height="40" alt="" />The Great Unknown</a
-      >
-      <nav aria-label="Game information">
-        <a href="/about.html" aria-current="page">About</a>
-        <a href="/privacy.html">Privacy policy</a>
-      </nav>
+      <div class="wrap">
+        <a class="brand" href="/" aria-label="The Great Unknown home">
+          <img src="/horizon.svg" alt="" width="40" height="40" />
+          TGU
+        </a>
+        <nav aria-label="Game information">
+          <a href="#modes">Flight modes</a>
+          <a href="#saves">Your saves</a>
+          <a href="/privacy.html">Privacy policy</a>
+        </nav>
+      </div>
     </header>
     <main>
-      <section class="launch">
-        <div>
-          <p class="label">A browser spaceflight game</p>
-          <h1>The Great Unknown</h1>
-          <p>
-            Start in orbit above Earth. Time your engine burns to reach the Moon, survey distant
-            worlds and chart a course to another star.
+      <section class="launch" aria-labelledby="title">
+        <div class="intro wrap">
+          <p class="eyebrow">A spaceflight game for your browser</p>
+          <h1 id="title">The Great <span>Unknown</span></h1>
+          <p class="story">
+            Take the controls 400&nbsp;km above Earth. Time your burns to reach the Moon, survey
+            distant worlds and unlock your first jump to another star.
           </p>
-          <a class="play" href="/">Play the game <span aria-hidden="true">↗</span></a>
+          <div class="actions">
+            <a data-account hidden href="/account">Sign in and play</a>
+            <a data-play href="/play">Play as guest</a>
+          </div>
         </div>
-        <svg class="chart" aria-hidden="true" viewBox="0 0 500 420" fill="none">
-          <defs>
-            <radialGradient id="earth" cx=".29" cy=".27" r=".72">
-              <stop stop-color="#234d6a" />
-              <stop offset=".8" stop-color="#0d2339" />
-              <stop offset="1" stop-color="#071320" />
-            </radialGradient>
-            <linearGradient id="rim" x1="0" y1="0" x2=".8" y2=".8">
-              <stop stop-color="#f9fbff" />
-              <stop offset=".4" stop-color="#75cced" />
-              <stop offset="1" stop-color="#1e3d53" />
-            </linearGradient>
-          </defs>
-          <g stroke="#39556d">
-            <circle cx="198" cy="248" r="132" />
-            <circle cx="198" cy="248" r="160" stroke-dasharray="2 8" />
-            <path d="M9 248h456M198 50v354" stroke-dasharray="4 8" />
-            <circle cx="404" cy="84" r="34" />
-            <circle cx="404" cy="84" r="15" fill="#68849a" />
-          </g>
-          <g transform="rotate(24 198 248)">
-            <circle
-              cx="198"
-              cy="248"
-              r="100"
-              fill="url(#earth)"
-              stroke="url(#rim)"
-              stroke-width="3"
-            />
-            <g stroke="#77cde6" opacity=".28">
-              <ellipse cx="198" cy="248" rx="56" ry="100" />
-              <ellipse cx="198" cy="248" rx="100" ry="30" />
-              <path d="M198 148v200M98 248h200" />
-            </g>
-          </g>
-          <path d="M90 324C11 222 217 36 374 69" stroke="#ffc477" stroke-width="2.5" />
-          <path
-            d="M374 69C413 77 348 191 263 262S119 359 90 324"
-            stroke="#ffc477"
-            stroke-width="2"
-            stroke-dasharray="6 7"
+        <div class="scene">
+          <img
+            class="earth"
+            src="/home-earth.jpg"
+            alt="Three engines fire above the night side of Earth."
+            width="2080"
+            height="1300"
+            fetchpriority="high"
           />
-          <circle cx="90" cy="324" r="6" fill="#ffc477" />
-          <circle cx="374" cy="69" r="6" stroke="#ffc477" stroke-width="2" fill="#071320" />
-          <path
-            d="M166 110l32 -3 -14 28 -3 -15z"
-            fill="#fff6d5"
-            stroke="#0a1726"
-            stroke-width="3"
+          <img
+            class="jupiter"
+            src="/home-jupiter.jpg"
+            alt="A ship glides past Jupiter’s Great Red Spot."
+            width="1680"
+            height="1050"
+            fetchpriority="low"
           />
-          <path
-            d="M69 76l2 8 8 2 -8 2 -2 8 -2 -8 -8 -2 8 -2zM406 298l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z"
-            fill="#c2e1fc"
+          <img
+            class="saturn"
+            src="/home-saturn.jpg"
+            alt="The ship approaches Saturn’s sunlit rings."
+            width="1680"
+            height="1050"
+            fetchpriority="low"
           />
-        </svg>
+        </div>
+        <div class="gallery wrap">
+          <fieldset>
+            <legend>In-game views</legend>
+            <label>
+              <input type="radio" name="view" value="earth" checked />
+              <img src="/home-earth.jpg" alt="" width="88" height="55" />
+              <span>Earth</span>
+            </label>
+            <label>
+              <input type="radio" name="view" value="jupiter" />
+              <img src="/home-jupiter.jpg" alt="" width="88" height="55" />
+              <span>Jupiter</span>
+            </label>
+            <label>
+              <input type="radio" name="view" value="saturn" />
+              <img src="/home-saturn.jpg" alt="" width="88" height="55" />
+              <span>Saturn</span>
+            </label>
+          </fieldset>
+          <a class="explore" href="#modes">Explore the game <span aria-hidden="true">↓</span></a>
+        </div>
       </section>
-      <div class="brief">
-        <section>
-          <h2>Choose your flight</h2>
-          <p>
-            Explore our solar system in the Sol Campaign, discover new systems in The Great Unknown,
-            or try different starting orbits in Sandbox. Open <strong>Flights</strong> to choose a
-            mode.
-          </p>
-        </section>
-        <section>
-          <h2>Keep your progress</h2>
-          <p>
-            Play as a guest and save in this browser. Where accounts are available, you can sign in
-            with email, Google or GitHub and choose <strong>Use cloud saves</strong> to continue on
-            another device.
-          </p>
-        </section>
-      </div>
+      <section id="modes" class="wrap" aria-labelledby="modes-title">
+        <p class="eyebrow">Flight modes</p>
+        <h2 id="modes-title">Choose your starting point</h2>
+        <div class="routes">
+          <section>
+            <svg viewBox="0 0 72 56" aria-hidden="true">
+              <circle cx="33" cy="28" r="18" />
+              <path
+                d="M15 26c6-7 10-3 12-4s-1-4 5-5l5-6m-7 34c5-6-2-10 3-12s5-4 2-8c-2-3 5-6 13-6"
+              />
+              <ellipse cx="33" cy="28" rx="33" ry="9" transform="rotate(-25 33 28)" />
+              <circle cx="60" cy="13" r="3" />
+            </svg>
+            <h3>Sol Campaign</h3>
+            <p>
+              Learn to steer in Earth orbit, chart a course to the Moon and earn upgrades by
+              surveying the Solar System.
+            </p>
+          </section>
+          <section>
+            <svg viewBox="0 0 72 56" aria-hidden="true">
+              <path d="M8 38 28 12 42 36 64 17" stroke-dasharray="3 4" />
+              <circle cx="8" cy="38" r="3" />
+              <circle cx="28" cy="12" r="5" />
+              <circle cx="64" cy="17" r="3" />
+              <path d="m42 23 3 10 9 3-9 3-3 10-3-10-9-3 9-3z" />
+            </svg>
+            <h3>The Great Unknown</h3>
+            <p>
+              Begin in a distant star system. Name the worlds you discover and collect dust to
+              unlock the jump drive.
+            </p>
+          </section>
+          <section>
+            <svg viewBox="0 0 72 56" aria-hidden="true">
+              <circle cx="36" cy="28" r="18" />
+              <ellipse cx="36" cy="28" rx="34" ry="8" transform="rotate(16 36 28)" />
+              <ellipse cx="36" cy="28" rx="30" ry="9" transform="rotate(-48 36 28)" />
+              <circle cx="54" cy="5" r="3" />
+            </svg>
+            <h3>Sandbox</h3>
+            <p>
+              Start above Earth, the Moon, Mars, Jupiter or Saturn. Try a tricky landing or test a
+              transfer with every upgrade unlocked.
+            </p>
+          </section>
+        </div>
+      </section>
+      <section id="saves" aria-labelledby="saves-title">
+        <div class="wrap">
+          <div>
+            <p class="eyebrow">Your saves</p>
+            <h2 id="saves-title">Pick up where you left off</h2>
+          </div>
+          <div>
+            <p>
+              As a guest, you can save one flight per mode in this browser. Export a copy to keep a
+              backup.
+            </p>
+            <p>
+              Where accounts are available, sign in with Google, GitHub or email and choose
+              <strong>Use cloud saves</strong> to continue on another device. You choose which guest
+              flights to copy.
+            </p>
+          </div>
+        </div>
+      </section>
     </main>
+    <footer class="wrap">
+      <span>The Great Unknown</span>
+      <a href="/worlds/earth/CREDITS.md">Earth imagery</a>
+      <a href="/catalogue/README.md">Star catalogue</a>
+      <a href="#title">Back to launch <span aria-hidden="true">↑</span></a>
+    </footer>
   </body>
 </html>

@@ -1,5 +1,5 @@
 import { clerkUser } from '../core/cloudProtocol'
-import { configuration, connectClerk, selectedPlayer } from './clerk'
+import { configuration, connectClerk, playAsGuest, selectedPlayer, signOut } from './clerk'
 import styles from './account.css?inline'
 
 export async function showAccount() {
@@ -13,13 +13,14 @@ export async function showAccount() {
   document.head.append(style)
   const main = document.createElement('main')
   main.innerHTML = `
-    <a href="/" class="home"><span aria-hidden="true">←</span> Return to game</a>
+    <a href="/" class="home"><span aria-hidden="true">←</span> Back to home</a>
     <div class="orbit" aria-hidden="true"></div>
     <small>The Great Unknown</small>
     <h1>Pilot account</h1>
     <p role="status">Connecting to Clerk…</p>
     <div class="options"></div>
     <div class="identity"><div></div></div>
+    <p class="account-help" hidden>To delete your account, choose Security, then Delete account. This also removes your cloud saves. Local copies stay in this browser.</p>
     <footer>Guest saves stay on this device. You can copy a flight after signing in.
       <nav aria-label="Game information">
         <a href="/about.html" target="_blank" rel="noopener noreferrer">About the game</a>
@@ -49,11 +50,8 @@ export async function showAccount() {
     actions.append(control)
     return control
   }
-  function guest() {
-    localStorage.removeItem(config.selection)
-    location.replace('/')
-  }
-  if (selectedPlayer(config)) button('Switch to guest', guest)
+  const guest = () => playAsGuest(config)
+  button(selectedPlayer(config) ? 'Switch to guest' : 'Play as guest', guest)
   const timer = window.setTimeout(() => {
     note.textContent = 'Still connecting. You can return to the game at any time.'
   }, 10000)
@@ -88,18 +86,17 @@ export async function showAccount() {
       if (!(await clerk.session?.getToken()) || clerk.user?.id !== user.id)
         throw new Error('Session expired')
       localStorage.setItem(config.selection, user.id)
-      location.replace('/')
+      location.replace('/play')
     }).className = 'primary'
-    button('Manage account', () => {
+    const manage = () => {
       if (!panel.childElementCount) clerk.mountUserProfile(panel, { routing: 'hash' })
+      main.querySelector<HTMLElement>('.account-help')!.hidden = false
       panel.scrollIntoView({ block: 'start' })
-    })
+    }
+    button('Manage account', manage)
     button('Switch to guest', guest)
-    button('Sign out', async () => {
-      localStorage.removeItem(config.selection)
-      await clerk.signOut({ redirectUrl: '/' })
-      location.replace('/')
-    })
+    button('Sign out', () => signOut(config, clerk))
+    if (new URLSearchParams(location.search).has('manage')) manage()
   } catch {
     note.textContent = 'Sign-in is unavailable. Check your connection or keep playing locally.'
     button('Retry sign-in', () => location.reload())

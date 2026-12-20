@@ -184,9 +184,9 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
   }
 
   try {
-    await page.goto('/')
+    await page.goto('/play')
     const root = page.url()
-    expect(root).toBe(new URL('/', info.project.use.baseURL).href)
+    expect(root).toBe(new URL('/play', info.project.use.baseURL).href)
     const build = await page.locator('html').getAttribute('data-build')
     expect(build).toMatch(/^[0-9a-f]{40}$/)
     record('build', { root, build, viewport: page.viewportSize(), touch })

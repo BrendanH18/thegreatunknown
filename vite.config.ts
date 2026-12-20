@@ -1,9 +1,18 @@
 import { execFileSync } from 'node:child_process'
 import { defineConfig, type Connect } from 'vite'
 import { landingBuild } from './tools/landing-build.ts'
-import { checkStaticBuild, isolationHeaders, previewHeaders } from './tools/server-policy.ts'
+import {
+  checkStaticBuild,
+  isolationHeaders,
+  pagePath,
+  previewHeaders,
+} from './tools/server-policy.ts'
 
 const contentTypes: Connect.NextHandleFunction = (request, response, next) => {
+  const url = request.url ?? ''
+  const path = url.split('?', 1)[0]!
+  const query = url.slice(path.length)
+  request.url = pagePath(path, new URLSearchParams(query)) + query
   if (request.url === '/v1.r32f') response.setHeader('Content-Type', 'application/octet-stream')
   if (/^\/licenses\/(?:three|rapier)\.txt(?:\?|$)/.test(request.url ?? '')) {
     response.setHeader('Content-Type', 'text/plain; charset=utf-8')

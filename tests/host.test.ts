@@ -210,13 +210,14 @@ async function start(deployment?: Deployment) {
 }
 
 test('only the game origin receives account configuration, sign-in and API routes', async () => {
+  const key = 'pk_test_' + btoa('clerk.example$')
   const host = 'game.example',
-    legacy = 'first.example'
+    legacy = 'thegreatunknown.up.railway.app'
   const send = await start({
     hosts: [host, legacy],
     cloud: {
       host,
-      key: 'public-test-identifier',
+      key,
       headers: (interactive) => ({ ...previewHeaders, 'X-Interactive': String(interactive) }),
       api: (_request, response) => {
         response.writeHead(401)
@@ -224,11 +225,9 @@ test('only the game origin receives account configuration, sign-in and API route
       },
     },
   })
-  const page = await send('/', 'GET', host)
+  const page = await send('/play', 'GET', host)
   expect(page.headers['cache-control']).toBe('no-store')
-  expect(page.body.toString()).toContain(
-    '<meta name="flight-account" content="public-test-identifier">',
-  )
+  expect(page.body.toString()).toContain('<meta name="flight-account" content="' + key + '">')
   expect(page.headers['x-interactive']).toBe('false')
   expect(page.headers.vary).toBe('User-Agent')
   for (const domain of [host, legacy]) {
@@ -248,12 +247,16 @@ test('only the game origin receives account configuration, sign-in and API route
     expect(selfTest.body.toString()).toBe(html)
     expect(selfTest.headers['cross-origin-embedder-policy']).toBe('require-corp')
   }
-  expect((await send('/?next=selftest', 'GET', host)).headers['x-interactive']).toBe('false')
+  expect((await send('/play?next=selftest', 'GET', host)).headers['x-interactive']).toBe('false')
+  for (const path of ['/', '/?next=selftest', '/?utm_source=game']) {
+    expect((await send(path, 'GET', host)).body.toString()).toContain('Copyright © /about.html')
+  }
   expect((await send('/health', 'GET', host)).status).toBe(200)
   expect((await send('/account?code=test', 'GET', host)).headers['x-interactive']).toBe('true')
   expect((await send('/api/saves', 'GET', host)).status).toBe(401)
   expect((await send('/api/saves', 'GET', 'untrusted.example')).status).toBe(403)
-  expect((await send('/', 'GET', legacy)).body.toString()).toBe(html)
+  for (const path of ['/', '/?utm_source=game', '/play'])
+    expect((await send(path, 'GET', legacy)).body.toString()).toBe(html)
   for (const path of ['/api/saves', '/account'])
     expect((await send(path, 'GET', legacy)).status).toBe(404)
   expect((await send('/api/saves/sol', 'PUT', legacy)).status).toBe(405)

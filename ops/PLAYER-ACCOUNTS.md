@@ -58,11 +58,12 @@ runner production database or bucket credentials.
 4. In the matching Clerk instance, [create a webhook](https://clerk.com/docs/guides/development/webhooks/syncing)
    for `user.deleted` at `https://thegreatunknown.space/api/clerk` or the
    corresponding staging address. Store its signing secret directly in the
-   game service. With the secret absent this route is disabled, so a Clerk
-   deletion alone will leave private save data behind. Test this endpoint
-   before inviting players. The app needs no Clerk API secret for sign-in
-   or session verification.
-5. Keep the game and `/account` uncached. Honor `no-store` on the API.
+   game service. Configure the live publishable key and webhook secret
+   together. The service rejects a live key without the deletion secret.
+   In development the endpoint stays disabled until the secret is set.
+   Test the endpoint before inviting players. The app needs no Clerk API
+   secret for sign-in or session verification.
+5. Keep `/`, `/play` and `/account` uncached. Honor `no-store` on the API.
    Check any CDN or proxy rules for authorization headers, conditional PUTs,
    request size limits and redirects. Only versioned public assets should
    be immutable. The separate account document hosts Clerk's interactive
@@ -98,7 +99,7 @@ fields in Google Auth Platform under Branding.
 | Field | Value |
 | --- | --- |
 | App name | The Great Unknown |
-| Application home page | `https://thegreatunknown.space/about.html` |
+| Application home page | `https://thegreatunknown.space/` |
 | Application privacy policy link | `https://thegreatunknown.space/privacy.html` |
 | Authorized domain | `thegreatunknown.space` |
 
@@ -115,11 +116,13 @@ page URL.
 On Boat, use `node tools/check-railway.ts <https-origin> <full-commit>`
 with Chrome available. On a host with accounts enabled, append the
 Clerk Frontend API origin (HTTPS, no trailing slash) as the third argument.
-The probe checks both documents, worker isolation on HTTP 200 and 304,
+The probe checks the homepage, flight and device test, worker isolation on HTTP 200 and 304,
 guest network activity, the healthcheck and access to the private API.
 
-- Open both URLs in a fresh browser. The older host should offer local play,
-  exports and imports. Only the configured origin should offer accounts.
+- Open both URLs in a fresh browser. The older host should open a guest
+  flight, with exports and imports. The new homepage should offer guest
+  play without fetching the game or Clerk. Only the configured origin
+  should offer **Sign in and play**. Check the `/play` shortcut.
   Check that `/?selftest` neither opens saves nor sends results.
 - Save as a guest and export a JSON backup. Choose **Account & saves**,
   sign in, select **Use cloud saves** and **Copy guest save**. Verify the
@@ -134,11 +137,13 @@ guest network activity, the healthcheck and access to the private API.
   an automatic upload. After recovery a player can choose **Create cloud
   copy** for a queued device save. The server accepts this request only
   when no other device has recreated that slot.
-- In Clerk Development, open the Dev endpoint's **Testing** tab. Choose
-  `user.deleted` and **Send Example** with the generated sample. Check
-  for HTTP 204. That verifies signed delivery. To check the entire cleanup
-  flow, delete a disposable staging user with a test save. Verify that
-  its listed saves disappear and the service removes the private files.
+- In development, open **Account → Manage account** or **Flights →
+  Account & saves → Manage account**. The game should stay paused in its
+  tab. With a disposable staging user and a test save, choose **Security
+  → Delete account**. Verify HTTP 204 on the signed event, disappearance of
+  its listed saves and removal of private files. For a delivery check
+  without a test account use **Testing → Send Example** for `user.deleted`
+  in the corresponding Clerk endpoint.
   Keep failed deliveries available for retry in Clerk. Never post raw
   webhook payloads or Authorization headers.
 - For automated checks on Boat, build first and run `pnpm test`, then

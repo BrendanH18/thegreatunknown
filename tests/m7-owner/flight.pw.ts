@@ -46,7 +46,7 @@ test('Flights owns cancellation, optical failure, retarget and manual pause', as
     await page.screenshot({ path: info.outputPath(stage + '.png') })
   }
   try {
-    await page.goto('/')
+    await page.goto('/play')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout })
     await choose('Fly silent')
     await expect(space).toBeFocused()
@@ -144,7 +144,7 @@ test('the optical context can be lost and replaced without unpausing the flight'
   const choose = (name: string) => page.getByRole('button', { name, exact: true }).click()
   const deck = page.getByRole('dialog', { name: 'Observatory', exact: true })
   const timeout = 60000
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout })
   await choose('Fly silent')
   await page.keyboard.press(',')

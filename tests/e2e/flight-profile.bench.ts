@@ -39,7 +39,7 @@ async function startup(page: Page) {
     requestAnimationFrame(sample)
     Object.assign(window, { opening: () => ({ interrupted, times }) })
   })
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   await expect(page.locator('html')).toHaveAttribute('data-build', sha)
   await expect(page.locator('.alt')).toHaveText('400.0')

@@ -72,7 +72,7 @@ try {
       await count.dispose()
       if (out) await page.screenshot({ path: `${out}/${chart}-${viewport.width}.png` })
     }
-    await page.goto('http://127.0.0.1:4174/')
+    await page.goto('http://127.0.0.1:4174/play')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
     await page.keyboard.press('n')
     await expect(page.locator('.tgu-system time')).toContainText('Paused')

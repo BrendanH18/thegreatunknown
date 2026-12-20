@@ -224,6 +224,8 @@ an earlier flight. See the [task card](tasks/ops/player-accounts.md) and
 Railway storage. Check the candidate with Clerk Development in Railway
 `Dev` before enabling the production instance. Keep the old game URL
 guest-only and remove the temporary test resources after verification.
-Give each manual account save an explicit upload status. Provide a public
-description of the game and privacy policy while keeping direct flight
-startup at the root URL.
+Give each manual account save an explicit upload status. Introduce the
+game at `/` with a choice of sign-in or guest play, a public privacy
+policy and a direct game link at `/play`. Keep the dashboard's account
+and save controls accessible on phones. Verify profile management,
+sign-out, account deletion and the handling of local copies.

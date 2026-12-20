@@ -75,7 +75,7 @@ test('settings change actual flight resolution and the inspected original is the
       return url
     }
   })
-  await page.goto('/')
+  await page.goto('/play')
   const canvas = page.locator('#space')
   await expect(canvas).toBeFocused({ timeout: 60_000 })
   await page.keyboard.press(',')
@@ -154,7 +154,7 @@ test.describe('compact pilot', () => {
       page.evaluate((v) => {
         Object.assign(navigator.getGamepads()[0]!.buttons[7]!, { value: v, pressed: v > 0.5 })
       }, value)
-    await page.goto('/')
+    await page.goto('/play')
     const view = page.locator('#space')
     await expect(view).toBeFocused({ timeout: 60_000 })
     await button(page, 'Settings').tap()

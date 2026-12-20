@@ -39,11 +39,11 @@ try {
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())
   })
-  for (const path of ['/', '/?selftest']) {
+  for (const path of ['/play', '/?selftest']) {
     const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
     assert.equal(response?.status(), 200)
     assert.equal(page.url(), new URL(path, origin).href)
-    const accounts = path === '/' && issuer
+    const accounts = path === '/play' && issuer
     const key = await page
       .locator('meta[name="flight-account"]')
       .evaluateAll((tags) => tags.map((tag) => tag.getAttribute('content')))
@@ -56,7 +56,7 @@ try {
       assert.equal(key.length, 0, 'Unexpected account configuration on ' + path)
       check(response!.headers(), path)
     }
-    await page.locator(path === '/' ? 'body[data-flight="active"]' : '.flight-test').waitFor({
+    await page.locator(path === '/play' ? 'body[data-flight="active"]' : '.flight-test').waitFor({
       timeout: 60000,
     })
     assert.equal(await page.locator('html').getAttribute('data-build'), build)
@@ -93,6 +93,8 @@ try {
   }
   for (const [path, status] of [
     ['/health', 200],
+    ['/', 200],
+    ['/home.css', 200],
     ['/about.html', 200],
     ['/privacy.html', 200],
     ['/pilot.css', 200],
@@ -102,6 +104,15 @@ try {
     const response = await page.request.get(path, { maxRedirects: 0 })
     assert.equal(response.status(), status, path)
     assert.match(response.headers()['cache-control'] ?? '', /\bno-store\b/, path)
+    if (path === '/' && origin.hostname === 'thegreatunknown.up.railway.app') {
+      assert.match(await response.text(), /id="space"/)
+    } else if (path === '/') {
+      const html = await response.text()
+      assert.match(html, /href="\/play"/)
+      assert.match(html, /href="\/privacy\.html"/)
+      assert.equal(html.includes('/home-session.js'), !!issuer)
+      assert.doesNotMatch(html, /id="space"|flight-account/)
+    }
     if (path.endsWith('.html')) {
       const html = await response.text()
       assert.match(response.headers()['content-type'] ?? '', /^text\/html\b/i, path)

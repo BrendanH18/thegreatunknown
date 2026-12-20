@@ -24,7 +24,7 @@ export interface Resource {
 }
 
 const opening = [
-  /^\/$/,
+  /^\/play$/,
   /^\/assets\/index-.*\.js$/,
   /^\/assets\/boot-.*\.js$/,
   /^\/assets\/boot-.*\.css$/,

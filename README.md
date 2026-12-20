@@ -4,7 +4,7 @@
 
 **A physics-first 3D space exploration game that runs right in your browser.**
 
-[![Play Now](https://img.shields.io/badge/▶_PLAY_NOW-Launch_in_Browser-ffc477?style=for-the-badge&logoColor=101824)](https://thegreatunknown.space)
+[![Play Now](https://img.shields.io/badge/▶_PLAY_NOW-Launch_in_Browser-ffc477?style=for-the-badge&logoColor=101824)](https://thegreatunknown.space/play)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge)](LICENSE)
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/BrendanH18)
 
@@ -205,16 +205,23 @@ mode in this browser. Saving is manual. Export a copy before clearing site data.
 Browser storage belongs to one website. To move a flight from the
 [original Railway address](https://thegreatunknown.up.railway.app), open it
 there in the browser you used to play. Choose **Export** beside the mode.
-On [thegreatunknown.space](https://thegreatunknown.space), open **Account
-&amp; saves** or **Import &amp; restore** and select **Import file**. Check the
+On [thegreatunknown.space](https://thegreatunknown.space), enter the game
+and open **Flights → Account &amp; saves** or **New &amp; saved flights →
+Import &amp; restore**. Select **Import file**. Check the
 seed and destination before confirming. Choose **Load** to start the saved flight.
 
-With [accounts enabled](ops/PLAYER-ACCOUNTS.md), choose **Sign in or create
-account** and then **Use cloud saves**. Guest saves stay separate. **Copy
+With [accounts enabled](ops/PLAYER-ACCOUNTS.md), choose **Sign in and play**
+on the homepage and then **Use cloud saves**. In flight, open **Account**
+or **Flights → Account &amp; saves**. Guest saves stay separate. **Copy
 guest save** brings a selected flight into your account. Your saved flights
 sync when connected. On another device, choose **Restore from cloud** and
 then **Load**. If both devices saved offline, review the two flights before
 choosing a copy. You can restore either of the two earlier cloud versions.
+
+**Manage account** opens your profile in another tab. Under **Security**
+you can delete the account and its cloud saves. Browser copies stay on
+the device. **Switch to guest** keeps your session active. Use **Sign out**
+when you're finished on a shared device.
 
 </details>
 

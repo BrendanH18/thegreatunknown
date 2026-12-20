@@ -65,7 +65,7 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
     await expect(panel).toHaveAttribute('data-phase', 'prepared', { timeout: 60000 })
   }
 
-  await page.goto('/')
+  await page.goto('/play')
   const build = await page.locator('html').getAttribute('data-build')
   expect(build).toMatch(/^[0-9a-f]{40}$/)
   await prepare()

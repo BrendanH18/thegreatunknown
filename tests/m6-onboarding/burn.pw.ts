@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function ready(page: Page) {
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
   await expect(page.locator('#space')).toBeFocused()
   await stage(page, 'offer')

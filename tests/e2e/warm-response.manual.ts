@@ -22,7 +22,7 @@ test('responds to the first trusted command in cold ordinary flight', async ({ p
     })
     observer.observe(document, { childList: true, subtree: true })
   })
-  await page.goto('/', { waitUntil: 'commit' })
+  await page.goto('/play', { waitUntil: 'commit' })
   await page.waitForFunction(() => document.body?.dataset.flight === 'active', null, {
     polling: 10,
     timeout: 30000,

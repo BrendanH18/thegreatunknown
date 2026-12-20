@@ -38,6 +38,13 @@ test('guest deployment retains both Railway URLs, with no account surface or net
     'canonical origin',
   )
   const live = key.replace('pk_test_', 'pk_live_')
+  expect(() =>
+    deployment({
+      RAILWAY_ENVIRONMENT_NAME: 'production',
+      TGU_ORIGIN: origin,
+      CLERK_PUBLISHABLE_KEY: live,
+    }),
+  ).toThrow('deletion webhook')
   for (const [environment, host] of [
     ['Dev', 'https://pilot-preview-dev.up.railway.app'],
     ['production', 'https://thegreatunknown.up.railway.app'],

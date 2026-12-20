@@ -551,7 +551,9 @@ that missing result in a player's browser. Leave other bundles on the CDN.
   origin, so redirecting the old address would strand earlier flights.
 - Keep the original guest database. Partition local account archives by Clerk
   issuer and user. Enabling cloud saves is an explicit choice. Entering the
-  account page ends the current game and requires confirmation in flight.
+  sign-in flow ends the current game and requires confirmation in flight.
+  For an existing account, open the Clerk profile in a separate tab so
+  players can manage it with the flight paused.
   Only manual saves and player-approved imports enter the upload queue.
 - Use the existing archive codec and revalidate every import in a disposable
   world. Save the slot and its upload marker atomically. Device revisions
@@ -573,7 +575,13 @@ that missing result in a player's browser. Leave other bundles on the CDN.
   the declaration and the archive cap as bytes arrive. Stream the bytes
   through SHA-256 and gzip. Keep a small header sample and the compressed
   payload. Publish only after the digest, length and envelope agree.
-- Use a public description at `/about.html` for Google's app home page.
+- Use the game's public introduction at `/` for Google's app home page.
   Link to `/privacy.html` there, in the game and on the account screen.
-  Keep direct flight startup at `/` and keep the support address on
-  Google's consent screen. Public pages load no account code.
+  Keep the support address on Google's consent screen. The introduction
+  uses original flight captures and works without loading Clerk or the
+  game. A local preference can highlight **Continue playing**. The game
+  still checks the session before accessing cloud data.
+- Use `/play` for direct flight startup. Preserve the original Railway
+  root and the existing graphics, sound and device-test links. Expose
+  **Account** in the dashboard and **Flights → Account & saves** on
+  compact displays. Keep signed-out play available.

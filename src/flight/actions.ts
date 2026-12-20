@@ -138,7 +138,10 @@ export function createActions(t: Ticks, io: IO) {
       name !== 'orbit' &&
       !(name === 'galaxy' && !isolated) &&
       !(name === 'autopilot' && t.autopilot) &&
-      !(io.campaign && (name === 'menu' || name === 'codex' || name === 'upgrades'))
+      !(
+        io.campaign &&
+        (name === 'menu' || name === 'codex' || name === 'upgrades' || name === 'account')
+      )
     )
       return note('This chart is unavailable in this build', 'alert')
     session.message = ''

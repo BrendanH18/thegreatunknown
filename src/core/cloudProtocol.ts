@@ -7,6 +7,10 @@ export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 export const sha256 = /^[a-f0-9]{64}$/
 export const clerkUser = /^user_[A-Za-z0-9_-]{1,128}$/
 
+export function playerSelection(origin: string) {
+  return 'tgu-player.' + origin
+}
+
 export interface CloudSave {
   readonly id: string
   readonly digest: string

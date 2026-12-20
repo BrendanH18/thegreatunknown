@@ -42,11 +42,12 @@ export function createHud(
   entry?: EntrySource,
   observatory?: () => void,
   refreshChart?: (panel: ChartPanel) => void,
+  accounts = false,
 ): Hud & { lessonEditor(): LessonEditor } {
   const hud = document.createElement('div')
   hud.className = 'tgu'
   hud.hidden = true
-  hud.innerHTML = glass(journeys)
+  hud.innerHTML = glass(journeys, accounts)
   root.append(hud)
   const lifetime = new AbortController()
   const nodes = new Map<string, Element>()
@@ -319,6 +320,10 @@ export function createHud(
     dispatch({ type: 'frameTarget' })
     focusFlight()
   })
+  if (accounts)
+    bindAction(find<HTMLButtonElement>('.account'), () =>
+      dispatch({ type: 'panel', panel: 'account' }),
+    )
   for (const [trigger, kind] of [
     [choose, 'targets'],
     [maps, 'charts'],
