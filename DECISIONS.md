@@ -501,12 +501,21 @@ including the pull of a moon the ship has just left.
 Keep the sky that the pilot sees. Nearby selections can reuse the generation
 plan for five minutes between requests, then let its cell groups and the
 catalogue lookup tables go. A long orbit rarely needs another plan because
-the flight resamples only after travelling 0.05 light years. The indexed
-records remain available offline. A repeated station view verifies the
+the flight resamples only after travelling 0.05 light years. The catalogue
+remains available offline. A repeated station view verifies the
 compressed HYG input before reusing the optical sample. It still checks
 the route, rays and colour data independently. Retire that separate sample
 after five minutes with the Observatory closed so a single visit cannot
 keep thousands of unused stars alive for the whole flight.
+
+Keep the authenticated 146,332-byte gzip image for the Voyage. Release
+the decoded table on the same idle deadline. When a pilot needs the
+catalogue again the first read pays for decoding it, and concurrent
+readers share that work. Only a possible observed dwarf needs its
+original component and spectrum evidence for synchronous formation.
+Use the same predicate when issuing a star and checking it for travel.
+Keep generated stars and observation-only stars on the existing identity
+check. A copied star still grants no authority.
 
 Treat the Observatory dialog and its renderer as one visit. On close,
 disconnect its buttons, clear the last instrument and remove the dialog

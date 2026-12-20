@@ -925,12 +925,15 @@ Closing detaches the controls immediately. It also retires the renderer
 after any pending initialization. A disposed owner rejects further
 renderer requests even when the original initialization succeeded.
 
-A Voyage can discard its cell and search indexes and previous generation
-plan after five minutes without a sky query. Keep the authenticated records,
-issued star identities and last published field. A request at the same eye
-can return the same field. A new eye rebuilds the plan without a second
-catalogue transfer. Defer retirement while a sample or shared read is
-pending. `cacheTrims` counts completed retirements in the debug overlay.
+A Voyage can discard its decoded catalogue, cell and search indexes and
+previous generation plan after five minutes without a sky query. Keep the
+authenticated compressed image, issued star identities and last published
+field. A request at the same eye can return the same field. A synchronous
+system lookup on a previously issued star retains its original eligibility
+and requires no decode. A later catalogue read rebuilds the index from the
+private image. Share that read between callers, including after a one-use
+handover. Defer retirement while a sample or shared read is pending.
+`cacheTrims` counts completed retirements in the debug overlay.
 
 On promotion the compact globe stays hidden and accounted for until
 the full globe submits, letting Three reuse the programs. The next update

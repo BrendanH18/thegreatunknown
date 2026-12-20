@@ -208,3 +208,7 @@ beyond the first cache release. Include the paused Earth handover and
 retired Observatory controls in the review. Measure the live HTTPS
 policy on both entry points and confirm isolated workers. Keep native
 Apple and integrated GPU evidence separate from Chrome on Boat.
+Repeat the same flight against the public build. Keep an interrupted
+control separate from a completed measurement. Check that idle catalogue
+retirement frees the decoded records and that subsequent lookups work
+without another transfer, including after a one-use handover.

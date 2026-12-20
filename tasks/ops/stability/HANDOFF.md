@@ -316,10 +316,26 @@ answer until it expires. Verify the original URLs after expiry.
 The worker change leaves the gameplay bundle, optical revalidation and
 endurance driver untouched.
 
-### Public flight measurements on be12888c
+Railway served `589e10ae` on 20 December. Its startup log showed Caddy
+adapting and serving the configuration without an error. At 12:29 UTC,
+the gzip requests passed but the uncompressed requests still hit edge
+entries aged 6,432 to 6,447 seconds. Their 304s still lacked the policy.
+At 12:42 UTC we repeated the probe on the same URLs without a cache
+buster. All 16 worker responses (four names, two encodings, 200 and
+304) carried all five headers and private immutable caching. The
+responses were dynamic and the bodies matched the build. A missing
+worker returned 404 without a long cache lifetime.
 
-Two additional Chrome flights used the same control with the Railway
-origin and no local server. They are separate from the 30 local trials.
+Both `/` and `/?selftest` passed on 200 and 304. Each reported the
+deployed revision and exchanged the value 42 with an isolated worker
+through shared memory. The four catalogue and optical assets also
+passed on both statuses. Chrome completed a burn, survey, camera
+changes, black hole and Sun observations, and two returns to flight.
+
+### Public flights before the idle catalogue change
+
+Two additional Chrome flights on `be12888c` used the same control with the
+Railway origin and no local server. They are separate from the initial 30 local trials.
 In the first, the compact Earth retired after the first checkpoint.
 Resource use fell by 57,375,095 bytes, from 117 buffers and 18 textures
 to 114 and 17. The graphics assertion stopped the run after 14 samples.
@@ -330,3 +346,104 @@ means were 17,913,390 and 18,139,620 bytes, up 1.2629%. The fitted
 trend was 36,247.49 bytes per minute, or **0.2023% per minute**.
 That misses the 0.2% limit. Keep the result alongside the local passes
 and investigate the margin separately from the Railway cache change.
+
+On `589e10ae` the hosting policy changed and the gameplay code stayed
+the same. A fresh public flight completed 600 on-time readings and 13
+visits with one canvas, two workers and no errors. Endpoint means fell
+from 18,174,382 to 18,140,426 bytes (−0.1868%). The fitted trend was
++0.1051% per minute. Both limits passed. The difference between these
+flights shows why a single passing result gives limited evidence of
+stability. Neither run includes the idle catalogue fix.
+
+## Idle catalogue follow-up
+
+Closing the plan and its cell indexes still left the entire decoded HYG
+table in memory. The resolved promise and the source records for the
+published stars each held it in part. At `d1257462` an idle Voyage
+releases the promise, table and lookup maps. It keeps the immutable,
+authenticated 146,332-byte gzip image and can reopen it without another
+network transfer. The first subsequent query pays the decode cost.
+Concurrent queries share that work. For synchronous system formation,
+retain the private component and spectrum evidence only for possible
+observed dwarfs. Keep the usual identity check for every star.
+
+On Boat, compare two unscored Chrome flights using the same controls
+and graphics backend as the ten-minute run. Make six visits at one-minute
+intervals, starting at zero. Collect V8 snapshots 18 seconds after the
+scheduled start of visits four, five and six. Count the objects that have
+all four properties `spectralClass`, `position`, `hyg` and `estimateBasis`.
+This count includes records outside the 4,049-row flight catalogue.
+
+| Revision | 198 s | 258 s | 318 s | JS heap after the last snapshot |
+| --- | ---: | ---: | ---: | ---: |
+| `589e10ae` | 4,050 | 4,050 | 4,050 | 17,328,112 bytes |
+| `d1257462` | 4,050 | 4,050 | 656 | 16,802,036 bytes |
+
+Both flights reported a single idle release at the final checkpoint.
+The flight field stayed at 7,152 stars and the station at 8,281 in
+both runs. Snapshots affect collection, so these figures describe
+retained objects and cannot substitute for a scored flight.
+
+The new checks failed on the previous build and passed after the fix.
+They exercise an issued primary and an observation-only binary, reject
+a copied star, rebuild from one handover after the input is overwritten,
+share concurrent reads, recover from an interrupted decode and dispose
+the cell store during another read. The existing ordered field digests and
+the comparison of all 4,049 catalogue entries still pass.
+
+A separate Node diagnostic requested the whole catalogue and Ran
+concurrently eight times. It retired the store between reads and checked
+weak references to the array, Ran and the last record. All eight arrays
+had the same digest. All 24 weak references cleared and the transfer
+count stayed at one. This diagnostic requested collection explicitly.
+The scored Chrome flights leave collection to the browser.
+
+Formatting, lint, the production build, all three TypeScript configurations
+and 2,275 expanded tests passed. The four desktop and mobile telescope
+checks and four Chromium and WebKit navigation checks passed. The local
+HTTPS rehearsal passed on Chromium, Chrome and WebKit.
+
+Three new ten-minute controls at `d1257462` on different Boat machines
+passed both original limits. All 1,800 observations arrived in their
+one-second slots. The [record](endurance.csv) includes all minute minima.
+Each flight kept 114 buffers, 17 textures, one canvas and two workers
+through 13 visits. At the end 13 of the 14 contexts had retired.
+
+| Trial | Endpoint change | Fitted trend per minute |
+| --- | ---: | ---: |
+| catalogue-a | −3.0149% | −0.3381% |
+| catalogue-b | −1.9662% | −0.2414% |
+| catalogue-c | −2.9231% | −0.4025% |
+
+The continuous 20-minute diagnostic completed 23 visits and 1,200
+on-time samples without a page error or change in live graphics counts.
+It retired 23 of 24 contexts. The first window measured −2.3636%
+at −0.2818% per minute. The second, entirely after the idle release,
+measured −0.4862% at −0.0412% per minute. The one-time release lowers
+the minima in the first window and can mask later growth. The second
+window measures steady flight without that benefit.
+
+ST-6 also checked source row lifetimes in isolation. Keeping the issued
+field alive retained 655 of the 4,049 rows through five additional cycles,
+and disposal released the rest. The follow-up test uses weak references
+and [Node's object query](https://nodejs.org/api/v8.html#v8queryobjectsctor-options)
+in Vitest only. Node 24 marks that API experimental. Keeping every source
+row failed the observation-only assertion. Omitting disposal of the
+reopening function failed the image assertion. Restoring the production
+code passed the field tests three times.
+
+ST-7 found that a shuffled test order could leave a short-lived
+reference through the first V8 query. The lifetime test now allows
+up to five event-loop turns, checking the same final counts. On Boat
+the revision passed eight runs with shuffled tests (seed 1) and
+detected each leak again in that order. Type checks, formatting,
+lint and all 2,276 expanded tests passed at `1b948b7a`.
+Only this test's timeout changed to 20 seconds. Neither the game nor the
+flight measurements use the V8 query.
+
+For release, confirm the deployed revision and rerun the public HTTPS
+probe. Run the unchanged Chrome control in two fresh browser sessions
+against the public game. Also run the continuous diagnostic so that a
+whole window follows the idle release. Replace only the local server
+and base URL in the Playwright configuration. Preserve incomplete trials
+and report every completed measurement against the original limits.

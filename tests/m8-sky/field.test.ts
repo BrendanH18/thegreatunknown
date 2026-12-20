@@ -1,17 +1,21 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { setImmediate } from 'node:timers/promises'
+import { queryObjects } from 'node:v8'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createRandom, relativeState } from '../../src/core'
-import type { Job, JobPool, Vec3 } from '../../src/core/contracts'
+import type { Job, JobPool, Star, Vec3 } from '../../src/core/contracts'
 import { arrivalTime } from '../../src/flight/arrival'
 import { insertion } from '../../src/flight/journeyOrbit'
 import { createEphemeris } from '../../src/physics'
 import { createVoyage } from '../../src/universe'
 import { decodeCatalogue } from '../../src/universe/catalogue'
+import { createCells, type CellJobs } from '../../src/universe/cells'
 import { skyDepth } from '../../src/universe/skyDepth'
 import { solarSystem } from '../../src/universe/sol'
 import { sideMetres } from '../../src/universe/starSchema'
 import { starsJob } from '../../src/universe/stars.worker'
+import { localSky } from '../../tools/universe/return-catalogue/hold'
 
 const bytes = readFileSync('public/catalogue/hyg-4.4.bin')
 const jobs: JobPool = {
@@ -71,6 +75,82 @@ async function open(pool = jobs) {
 const opening = '34ae5336d8efb1ed6ef14f3ba1a18ca66dc5da4397847178096c2a9b4c957099'
 const digest = (field: unknown) => createHash('sha256').update(JSON.stringify(field)).digest('hex')
 
+it('retains primary evidence without pinning the other catalogue rows or a disposed image', async () => {
+  class CatalogueImage extends Blob {}
+  // WeakRef targets live through the current job. V8 can also keep a row
+  // alive briefly during compilation, especially when tests run out of order.
+  async function settle(done: (images: number) => boolean) {
+    let images = -1
+    for (let turn = 0; turn < 5; turn++) {
+      await setImmediate()
+      images = queryObjects(CatalogueImage, { format: 'count' })
+      if (done(images)) break
+    }
+    return images
+  }
+  vi.stubGlobal('Blob', CatalogueImage)
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+  const rows = new Map<string, WeakRef<Star>>()
+  const pool: CellJobs = {
+    ...jobs,
+    async [localSky](sun) {
+      const table = await decodeCatalogue(Uint8Array.from(bytes).buffer, sun)
+      for (const id of ['hyg/16496', 'hyg/71456']) rows.set(id, new WeakRef(table.byId(id)!))
+      return table
+    },
+  }
+  const { voyage, eye } = await open(pool)
+  try {
+    const field = await voyage.sample(eye, 'sun')
+    vi.advanceTimersByTime(5 * 60_000)
+    expect(await settle(() => !rows.get('hyg/71456')!.deref())).toBe(1)
+    expect(rows.get('hyg/16496')!.deref()).toBeDefined()
+    expect(rows.get('hyg/71456')!.deref()).toBeUndefined()
+    expect(await voyage.sample(eye, 'sun')).toBe(field)
+  } finally {
+    voyage.dispose()
+  }
+  expect(await settle((images) => images === 0)).toBe(0)
+  expect(voyage.stats().disposed).toBe(true)
+}, 20_000)
+
+it('reopens a retired catalogue from one private handover and shares concurrent reads', async () => {
+  const data = Uint8Array.from(bytes)
+  const sun = solarSystem().star
+  const held = vi.fn(() => decodeCatalogue(data.buffer, sun))
+  const fetch = vi.fn(() => Promise.reject(Error('No second transfer')))
+  vi.stubGlobal('fetch', fetch)
+  const cells = createCells(createRandom(1), { ...jobs, [localSky]: held }, sun)
+  try {
+    const first = await cells.observations()
+    data.fill(0)
+    expect(cells.trim()).toBe(true)
+    expect(cells.stats().catalogue).toBe(false)
+    const next = cells.observations()
+    const lookup = cells.byId('hyg/16496')
+    expect(cells.trim()).toBe(false)
+    const restored = await next
+    expect(restored).not.toBe(first)
+    expect(digest(restored)).toBe(digest(first))
+    expect(await lookup).toBe(restored.find((star) => star.id === 'hyg/16496'))
+    expect(cells.trim()).toBe(true)
+    vi.spyOn(Blob.prototype, 'stream').mockImplementationOnce(() => {
+      throw Error('Interrupted decode')
+    })
+    await expect(cells.observations()).rejects.toThrow('Interrupted decode')
+    expect(digest(await cells.observations())).toBe(digest(first))
+    expect(cells.trim()).toBe(true)
+    const last = cells.observations()
+    cells.dispose()
+    await expect(last).rejects.toMatchObject({ name: 'AbortError' })
+    expect(cells.stats().catalogue).toBe(false)
+    expect(held).toHaveBeenCalledOnce()
+    expect(fetch).not.toHaveBeenCalled()
+  } finally {
+    cells.dispose()
+  }
+})
+
 it('retires idle lookup data without losing the flight sky, navigation or authenticated rows', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
   const { voyage, eye } = await open()
@@ -81,7 +161,10 @@ it('retires idle lookup data without losing the flight sky, navigation or authen
     const destination = await voyage.resolve('hyg/16496')
     expect(destination?.available).toBe(true)
     const star = first.find((row) => row.id === destination!.star.id)!
+    const binary = first.find((row) => row.id === 'hyg/71456')!
     const original = voyage.system(star)
+    expect(binary.name).toBe('Rigil Kentaurus')
+    expect(() => voyage.system(binary)).toThrow(RangeError)
     expect(voyage.stats()).toMatchObject({ depthCells: 1611, cached: 128, cacheTrims: 0 })
     vi.advanceTimersByTime(idle - 1)
     expect(await voyage.resolve(star.id)).toEqual(destination)
@@ -91,13 +174,18 @@ it('retires idle lookup data without losing the flight sky, navigation or authen
     expect(voyage.stats()).toMatchObject({
       cacheTrims: 1,
       cached: 0,
+      catalogue: false,
       depthCells: 0,
       depthStars: 0,
       selected: first.length,
     })
     expect(await voyage.sample(eye, 'sun')).toBe(first)
     expect(voyage.system(star)).toEqual(original)
+    expect(() => voyage.system(binary)).toThrow(RangeError)
+    expect(() => voyage.system({ ...star })).toThrow(RangeError)
+    expect(voyage.stats().catalogue).toBe(false)
     expect(await voyage.resolve(star.id)).toEqual(destination)
+    expect(voyage.stats().catalogue).toBe(true)
     const drift = await voyage.sample({ ...eye, x: eye.x + 0.006 * sideMetres }, 'sun')
     expect(digest(drift)).toBe('37c058e7376ba2e538bd063f5b3b5b4941dbdefb0cd66a3432cb8bb1275b8bb7')
     expect(voyage.stats()).toMatchObject({ depthHits: 0, depthCells: 1611 })

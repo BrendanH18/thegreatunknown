@@ -140,6 +140,16 @@ async function authenticate(bytes: ArrayBuffer) {
   }
 }
 
+type Catalogue = ReturnType<typeof index> & { reopen(): Promise<Catalogue> }
+
+// Bind only the immutable, verified gzip image and Sol. Holding a method
+// that closes over the index would keep every decoded row alive in orbit.
+async function open(payload: Blob, sun: Star): Promise<Catalogue> {
+  const stream = payload.stream().pipeThrough(new DecompressionStream('gzip'))
+  const rows = (await new Response(stream).json()) as Row[]
+  return { ...index(rows, sun), reopen: open.bind(null, payload, sun) }
+}
+
 /** W3 only. Use the existing solarSystem().star for ID zero. No global cache. */
 export async function decodeCatalogue(bytes: ArrayBuffer, sun: Star) {
   if (sun.id !== 'sun' || sun.position.x !== 0 || sun.position.y !== 0 || sun.position.z !== 0) {
@@ -147,8 +157,7 @@ export async function decodeCatalogue(bytes: ArrayBuffer, sun: Star) {
   }
   const payload = new Blob([bytes])
   await authenticate(bytes)
-  const stream = payload.stream().pipeThrough(new DecompressionStream('gzip'))
-  return index((await new Response(stream).json()) as Row[], sun)
+  return open(payload, sun)
 }
 
 async function fetchCatalogue(signal?: AbortSignal) {
