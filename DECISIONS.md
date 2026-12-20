@@ -524,3 +524,10 @@ preview policy on all paths, including worker revalidation. Deliver the
 two entry points from the same index and return a missing file error for
 an absent asset. Check that a worker can update the page's shared memory
 and that the game's module workers are isolated on the deployed revision.
+
+Keep Vite's fingerprinted worker scripts in the browser cache with
+`private, max-age=31536000, immutable`. A new worker build gets a new
+URL when its bytes change. Railway's edge can produce a 304 with only
+cache metadata. The private directive routes conditional worker requests
+to Caddy, which supplies the isolation policy as well. Leave other
+bundles on the CDN.

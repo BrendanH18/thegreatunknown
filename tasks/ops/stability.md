@@ -23,6 +23,7 @@ Leave the domain, storage, saves and owner-only device runs alone.
 | Opus 5.5 High | bx_2cjzjmfw | Independent read-only review of cache ownership, recovery, test validity and Railway deployment |
 | Opus 5.5 High | bx_34dnkq9f | Independent recheck of the integrated fixes, Earth handover, closed dialogs and final measurements |
 | Opus 5.5 High | bx_fn3c5td7 | Independent review of the rear-view assertion, long-flight repeats and release record |
+| Opus 5.5 High | bx_mxkej2j4 | Review of worker caching after the public 304 failure |
 
 Keep raw receipts in `artifacts/stability/`, the summary and repeatable
 steps in [the handoff](stability/HANDOFF.md) and verdicts under `reviews/`.

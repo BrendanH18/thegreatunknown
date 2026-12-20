@@ -278,3 +278,27 @@ Railpack detects this Vite site and accepts the root
 No new runtime dependency is needed. A local attempt to obtain Caddy
 with `sfw apt-get download caddy` on Boat returned HTTP 405. APT is
 outside Socket Firewall Free coverage. The install stopped there.
+
+### Public worker revalidation
+
+The deployment of `be12888c` passed the policy check for both documents,
+including conditional requests. All four optical files matched the
+build byte for byte and carried the expected headers on 200 and 304.
+Chrome completed a burn, survey, two visits to the black hole and Sun
+and both returns to flight. The gameplay page and its worker passed
+the shared-memory check.
+
+The probe failed at the first worker 304. Requests with identity
+encoding to the decode, skyBatch, stars and terrain workers reproduced
+the same pattern. All four 200 responses had the five policy headers.
+Every matching `If-None-Match` request returned a 304 with `x-cache: HIT`
+and none of the five. [Railway's conditional requests](https://docs.railway.com/networking/cdn#conditional-requests)
+explain why an edge hit skips Caddy and returns only cache metadata.
+
+The follow-up uses a [Caddy substring matcher](https://caddyserver.com/docs/caddyfile/matchers#path)
+for Vite's `.worker-` names. Private caching keeps these versioned
+scripts in the browser while Caddy answers conditional requests.
+Rerun the HTTPS probe against the deployed commit, then check a fresh
+GET and matching conditional GET for each emitted worker. Both responses
+must carry the policy. The worker change leaves the gameplay bundle,
+optical revalidation and endurance driver untouched.
