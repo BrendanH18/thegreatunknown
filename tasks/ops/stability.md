@@ -19,7 +19,9 @@ Leave the domain, storage, saves and owner-only device runs alone.
 | Lead | bx_3gbnrggz | Hosting checks, exploratory cache retirement flight and independent repeat |
 | Lead | bx_guwhduxc | Automated checks, release host and Railway smoke test |
 | Lead | bx_dqgeku5u | Telescope expiry, recovery, and prolonged real-time flight |
+| Lead | bx_st7bq239 | Paused map replacement, camera, capture, cancellation and a clean control |
 | Opus 5.5 High | bx_2cjzjmfw | Independent read-only review of cache ownership, recovery, test validity and Railway deployment |
+| Opus 5.5 High | bx_34dnkq9f | Independent recheck of the integrated fixes, Earth handover, closed dialogs and final measurements |
 
 Keep raw receipts in `artifacts/stability/`, the summary and repeatable
 steps in [the handoff](stability/HANDOFF.md) and verdicts under `reviews/`.

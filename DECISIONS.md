@@ -508,6 +508,17 @@ the route, rays and colour data independently. Retire that separate sample
 after five minutes with the Observatory closed so a single visit cannot
 keep thousands of unused stars alive for the whole flight.
 
+Treat the Observatory dialog and its renderer as one visit. On close,
+disconnect its buttons, clear the last instrument and remove the dialog
+contents. A pending renderer must finish initialization before losing its
+context. Once released, the old owner refuses a new renderer request.
+
+Use the existing capped row transfers behind a paused compact Earth as
+well as a distant one. Redrawing an unchanged globe for every upload kept
+two sets of maps live longer. A camera change, resize or pending visual
+update still requests a normal draw. The first submitted full globe
+releases the old maps and meshes.
+
 Use the root Caddyfile for Railway's Railpack Vite service. Match the
 preview policy on all paths, including worker revalidation. Deliver the
 two entry points from the same index and return a missing file error for

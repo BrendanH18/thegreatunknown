@@ -204,6 +204,7 @@ the open M8 endurance and native-device requirements.
 
 Run the [stability checks](tasks/ops/stability.md) against the ordinary
 game. Require repeated ten-minute controls and check a continuous flight
-beyond the first cache release. Measure the live HTTPS policy on both
-entry points and confirm isolated workers. Keep native Apple evidence
-separate from Chrome on Boat.
+beyond the first cache release. Include the paused Earth handover and
+retired Observatory controls in the review. Measure the live HTTPS
+policy on both entry points and confirm isolated workers. Keep native
+Apple and integrated GPU evidence separate from Chrome on Boat.

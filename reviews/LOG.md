@@ -864,3 +864,17 @@ for production views. Codex supplied the browser captures.
 
 These reviews do not certify native Apple performance, the Chrome
 ten-minute heap trend or a hardware speedup.
+
+## Flight memory and Railway · 20 December 2026
+
+- **ST-1.** Claude Opus 5.5 High approved `b2219e05` against `229ea1f6`
+  subject to the stock and extended controls. The reviewer passed the
+  type checks, lint, 2,263 default tests with two skips and five independent
+  tests on Boat. Those covered record identity across index releases,
+  navigation in all three modes, a stalled sample, abort and failed-load
+  recovery. The reviewer reproduced the heap calculations from the raw
+  data and inspected the desktop and phone images. The first incomplete
+  control exposed a timing risk during Earth map replacement. Record the
+  interrupted trials, recheck any renderer change and run the HTTPS
+  probe on the deployment. This verdict excludes the later renderer
+  and telemetry changes.

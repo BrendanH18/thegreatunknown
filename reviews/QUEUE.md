@@ -206,4 +206,5 @@ Each review used Opus 5.5 High in a separate worktree and its
 | OL-3N | Paused uploads, frame ownership and display | Neon accepted production code, requested lint fix on 43c5083d |
 | OL-4 | Light at the frame edges, observer lint and previous findings | Opus approved 5deb2062 for the PR |
 | OL-4N | Projection, photographs, upload telemetry and previous findings | Neon approved 5deb2062 for the PR |
-| ST-1 | Idle sky caches, Observatory revalidation and Railway isolation | Opus 5.5 High review of the integrated changes from 229ea1f6 |
+| ST-1 | Idle sky caches, Observatory revalidation and Railway isolation | Opus 5.5 High approved b2219e05 subject to stock and extended controls |
+| ST-2 | Paused Earth, flight telemetry, Observatory teardown and endurance | Recheck the build from d95ed379 and the ST-1 conditions |

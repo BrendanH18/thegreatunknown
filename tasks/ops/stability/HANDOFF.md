@@ -76,6 +76,131 @@ consecutive 600-sample block to the original trend function with a time
 origin at the start of that block. No further warmup, navigation, forced
 collection or resetting of the flight intervenes between blocks.
 
+At `9337fc33`, the stock `ship1` control passed at 0.8924% growth
+and 0.1854% per minute. The two consecutive windows of `final-long`
+passed at 0.4547% and 0.4268% growth, with respective slopes of 0.1331%
+and 0.0231% per minute. A separate snapshot run found 682,772 bytes of
+additional compiled code, 290,504 fewer bytes in arrays and 57,996
+fewer bytes in objects. Closure size was unchanged.
+
+## Earth map handover
+
+Two more stock trials on `9337fc33` stopped at the graphics check
+after 14 samples each. The first return to flight in `ship2` still
+had 117 buffers and 18 textures. In `ship2-repeat` it had 117 and
+19. The next three returns in each trial held 114 and 17. Both trials
+failed before a heap score was available. Their CSV rows show the last
+checkpoint and leave the heap fields empty.
+
+Holding the full 8,192-pixel day map across the first visit reproduced
+the compact globe at 370,790,345 bytes. Releasing the request brought
+the next two returns to 313,415,250 bytes. The 57,375,095-byte drop
+matches the two compact mip chains (55,924,055 bytes) and sphere
+geometry (1,451,040 bytes). All these changes preceded the idle timer.
+
+At `5594ec9d` the compact globe can use the transfer path already
+available to a paused distant Earth. To isolate this case, hold the
+full day map until the flight is paused with compact Earth visible.
+Release the request and count scene draws until full detail. The
+original build took 56 draws in both trials (4.86 and 4.85 seconds).
+The patched build took one draw in both trials (2.90 and 3.31 seconds).
+Two clean repeats took one draw each (3.33 and 3.31 seconds). All stayed
+under the upload cap. The overlay reports the last draw's allocation
+ledger. A camera switch after submission confirmed zero overlap and
+313,415,250 bytes in each case. An initial probe that did not change
+camera timed out waiting for that ledger to refresh on a frozen view.
+Slow delivery can still put the first checkpoint before promotion.
+
+The exploratory `transfer` trial used the renderer patch on `9337fc33`.
+It kept 114 buffers and 17 textures through all 13 returns. Two Chrome
+responses arrived at 255.012 and 315.234 seconds for sample slots 254
+and 314. The original control rejected the incomplete series. All 600
+responses are preserved without a score or substituted samples.
+
+The two clean controls on `5594ec9d` passed. Their endpoint changes
+were −0.1135% and −0.9396% and their slopes were 0.0574% and 0.1007%
+per minute. Both finished with one canvas, two workers and 13 of 14
+contexts retired. Each return had the same live WebGL counts. The two
+windows of `flight20` passed at 1.4984% and −0.7099% growth, with slopes
+of 0.1889% and −0.0332% per minute.
+
+The flight overlay at `967b0f52` now reports the active Voyage's
+`cacheTrims` alongside its star count. On desktop and phone, the test
+above observed zero retirements after the first visit and one six
+minutes later while the reopened Observatory still held its field.
+Four more minutes cleared the separate station field. Reopening restored
+all 8,281 stars without a second flight retirement.
+
+The longer `trims20` run on the same revision also recorded these
+two counters in the flight overlay without advancing the clock. The
+flight released its lookup data once, between the seventh and eighth
+returns, and stayed at one retirement. All 23 returns showed 8,281
+station stars. The two windows passed at 0.3932% and −0.6849% growth
+with slopes of 0.0806% and −0.0748% per minute.
+
+### Camera and capture checks
+
+Desktop captures at 1280 × 800 show the compact globe, the first full
+globe and the cockpit on `229ea1f6` and `967b0f52`. The flight remained
+paused and the controls stayed in place. The paired test measured 56
+draws and one draw respectively. On the 390 × 844 layout, both builds
+correctly kept the compact globe. The first script timed out expecting
+an 8,192-pixel map there. A mobile-specific check confirmed Low quality,
+no full-map request, no overlap and a working cockpit switch.
+
+These separate regressions exercise cancelled and completed photographic
+zooms from lunar orbit. Both passed on `967b0f52`, with 71 transfer-only
+slices on the phone layout and 18 on desktop, zero upload misses and no
+map failures.
+
+```sh
+xvfb-run -a node tools/perf/flight50/still.mjs dist captures/phone gl low zoom
+xvfb-run -a node tools/perf/flight50/still.mjs dist captures/desktop gpu high zoom
+```
+
+## Closing an instrument
+
+Three stock runs on `967b0f52` reproduced variability between hosts.
+`stock-d` and `stock-e` passed. `stock-c` failed with 7.0787% growth
+and a 0.8287% per minute slope. Its tenth minute never went below
+19,994,420 bytes. The previous nine minima ranged between 17,379,860
+and 18,174,092 bytes. Graphics counts remained stable throughout.
+
+The last checkpoint in `stock-c` had 746 DOM nodes and 384 listeners.
+That is about what Chrome reported immediately after each visit. Both
+passing runs ended with 563 nodes and 331 listeners. The readings do
+not show a growing count per visit or tell us exactly when the browser
+collected garbage. A separate allocation sample found substantial
+temporary work in the lens atlas and sky. Sampling changes timing and
+cannot provide an endurance score.
+
+The closed dialog could still reach the last instrument through its
+legend and directly assigned handlers. At `d95ed379` both the opening
+and active dialogs detach those handlers on disposal. The deck releases
+the legend and children. Once initialization and cleanup settle, the
+graphics owner drops the renderer promise, renderer, context, device
+and monitor. An old graphics handle rejects a new request. Both desktop
+and phone tests held the old dialog and buttons across close and found
+no attached dialog, canvas in the retired tree or active click handler.
+All four telescope checks passed, including capture and failed-load
+recovery.
+
+## Release controls
+
+On `d95ed379`, three fresh runs of the unchanged control passed on
+separate Boat machines. They include a repeat on the machine that
+failed `stock-c`. Each measured 600 samples with no forced collection.
+All three finished with 563 nodes, 331 listeners, one canvas and two
+workers. The live WebGL counts stayed constant on each return and 13
+of 14 contexts were retired. The [full results](endurance.csv) include
+all failed and interrupted trials.
+
+| Run | Heap growth | Trend per minute |
+| --- | ---: | ---: |
+| closed-a | −0.2039% | 0.0255% |
+| closed-b | 0.1145% | 0.0670% |
+| closed-c | −0.3103% | 0.0691% |
+
 ## Deployment check
 
 The [Railway probe](../../../tools/check-railway.ts) takes the public

@@ -988,3 +988,12 @@ The production build with the lookup change passed 2,272 unit tests,
 390 browser tests and loopback HTTPS checks in Chromium, Chrome and
 WebKit. The release probe checks the live Railway policy on both entry
 points and the actual flight workers. Native Apple acceptance remains open.
+
+Two later controls exposed a compact Earth map that was still live at
+the first return to flight. At `5594ec9d` the paused flight can finish
+those uploads behind the current globe. A further run at `967b0f52`
+missed both heap limits. At `d95ed379`, the Observatory explicitly
+disconnects its controls and releases the previous instrument and
+renderer. All three fresh ten-minute controls passed on that build,
+including on the machine with the earlier failure. No test timing,
+sampling or acceptance limit changed. See the [trial record](tasks/ops/stability/endurance.csv).

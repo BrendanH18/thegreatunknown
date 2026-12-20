@@ -921,6 +921,9 @@ For an exact match, verify the fetched HYG bytes against the same digest
 used before decoding. A failed fetch, digest or cancellation fails the visit.
 Drop the optical sample after five minutes with the Observatory closed.
 Reopening the panel cancels that deadline. Closing starts a new one.
+Closing detaches the controls immediately. It also retires the renderer
+after any pending initialization. A disposed owner rejects further
+renderer requests even when the original initialization succeeded.
 
 A Voyage can discard its cell and search indexes and previous generation
 plan after five minutes without a sky query. Keep the authenticated records,
@@ -1012,8 +1015,10 @@ identical time. It still owns its own published and staged vectors.
   cancellation. Only a set with `opticalTables` can have a bake fade
   pending when Photograph opens. `earthPromoting` holds the shutter
   while a visible distant Earth is being replaced. A paused, unchanged
-  view can stream the hidden replacement under the normal frame cap.
-  `pausedMapTransfers` counts these transfers without a scene draw.
+  view can stream a hidden replacement for a distant or compact Earth
+  under the normal frame cap. `pausedMapTransfers` counts these transfers
+  without a scene draw. The full globe still requires a submitted frame
+  before the renderer releases its compact predecessor.
 - Read `hdrFormat` together with `sampleCount` and `targetBytes`.
   A packed target stores RGB with four bytes per sample. The shader
   still outputs four components. A stalled presentation queue needs a
