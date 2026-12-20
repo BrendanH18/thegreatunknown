@@ -1,4 +1,5 @@
 import type { Star, Vec3, Voyage } from '../core/contracts'
+import { verifyCatalogue } from '../universe/catalogue'
 import { targets } from './contracts'
 
 // One immutable optical input per flight. Never retain a Voyage, worker,
@@ -25,9 +26,9 @@ export async function stationSky(
   const position = { x: eye.x, y: eye.y, z: eye.z }
   let field = cache.field
   if (field && same(field.eye, position)) {
-    // The procedural cells depend only on this seed, generator and eye.
-    // Revalidate the catalogue on every visit, including its SHA-256.
-    await voyage.catalogue(signal)
+    // The exact field already has its projected stars. Recheck the HYG
+    // bytes without decompressing, indexing and projecting 4,049 rows again.
+    await verifyCatalogue(signal)
   } else {
     field = { eye: position, stars: await voyage.sample(position, id, signal) }
   }

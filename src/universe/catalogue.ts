@@ -122,25 +122,40 @@ function index(rows: Row[], sun: Star) {
   }
 }
 
+async function authenticate(bytes: ArrayBuffer) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  if (Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('') !== digest) {
+    throw new Error('Invalid HYG catalogue SHA-256')
+  }
+}
+
 /** W3 only. Use the existing solarSystem().star for ID zero. No global cache. */
 export async function decodeCatalogue(bytes: ArrayBuffer, sun: Star) {
   if (sun.id !== 'sun' || sun.position.x !== 0 || sun.position.y !== 0 || sun.position.z !== 0) {
     throw new RangeError('Expected Sol at the origin')
   }
   const payload = new Blob([bytes])
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
-  if (Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('') !== digest) {
-    throw new Error('Invalid HYG catalogue SHA-256')
-  }
+  await authenticate(bytes)
   const stream = payload.stream().pipeThrough(new DecompressionStream('gzip'))
   return index((await new Response(stream).json()) as Row[], sun)
 }
 
-export async function loadCatalogue(sun: Star, signal?: AbortSignal) {
+async function fetchCatalogue(signal?: AbortSignal) {
   const response = await fetch('/catalogue/hyg-4.4.bin', {
     signal: signal ?? null,
     mode: 'same-origin',
   })
   if (!response.ok) throw new Error('HYG catalogue HTTP ' + response.status)
-  return decodeCatalogue(await response.arrayBuffer(), sun)
+  return response.arrayBuffer()
+}
+
+export async function loadCatalogue(sun: Star, signal?: AbortSignal) {
+  return decodeCatalogue(await fetchCatalogue(signal), sun)
+}
+
+/** A repeat observation needs evidence that the same input is still available. */
+export async function verifyCatalogue(signal: AbortSignal) {
+  signal.throwIfAborted()
+  await authenticate(await fetchCatalogue(signal))
+  signal.throwIfAborted()
 }
