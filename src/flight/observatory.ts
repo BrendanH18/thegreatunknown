@@ -73,6 +73,7 @@ export function flightObservatory(
     const pending = {
       stats: () => ({ phase: 'opening' }),
       dispose() {
+        back.onclick = loading.oncancel = loading.onkeydown = null
         loading.close()
         loading.remove()
       },

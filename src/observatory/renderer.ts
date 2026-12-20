@@ -96,10 +96,15 @@ export function optics(canvas: HTMLCanvasElement, lost: () => void) {
       device?.release()
       if (gl && !gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext()
       canvas.width = canvas.height = 0
+      // A late device notification can still reach the closed owner.
+      // Drop the fulfilled promise as well as its renderer and context.
+      boot = gpu = device = monitor = undefined
+      gl = null
     }
   }
   return {
-    get: () => (boot ??= start()),
+    get: () =>
+      signal.aborted ? Promise.reject<WebGPURenderer>(signal.reason) : (boot ??= start()),
     firstDraw,
     pending,
     clearFirst,

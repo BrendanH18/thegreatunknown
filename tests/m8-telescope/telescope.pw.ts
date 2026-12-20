@@ -12,7 +12,22 @@ test('a closed telescope releases its field after idle and can observe again', a
     await button('Observatory').click()
     await expect(deck).toHaveAttribute('data-target', 'hole')
     await expect(deck).toHaveAttribute('data-phase', 'ready', { timeout: 60000 })
-    await button('Close observatory').click()
+    const retired = await deck.evaluateHandle((element) => ({
+      element,
+      buttons: [...element.querySelectorAll('button')],
+    }))
+    try {
+      await button('Close observatory').click()
+      expect(
+        await retired.evaluate(({ element, buttons }) => ({
+          connected: element.isConnected,
+          canvas: !!element.querySelector('canvas'),
+          actions: buttons.filter((item) => item.onclick).length,
+        })),
+      ).toEqual({ connected: false, canvas: false, actions: 0 })
+    } finally {
+      await retired.dispose()
+    }
     await expect(page.locator('#space')).toBeFocused()
   }
   async function check(stars: number, flightTrims: number) {
