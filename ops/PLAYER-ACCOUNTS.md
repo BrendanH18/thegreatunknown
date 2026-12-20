@@ -25,7 +25,9 @@ runner production database or bucket credentials.
    inventory. On fresh Railway builders set the
    [install command](https://docs.railway.com/builds/build-configuration)
    `RAILPACK_INSTALL_CMD` to
-   `npm install -g sfw@1.16.1 && sfw pnpm install --frozen-lockfile`.
+   `npm install -g sfw@2.0.6 && sfw pnpm install --frozen-lockfile`.
+   The npm package is the wrapper. The executable's version from
+   `sfw --version` is a separate number.
    The tracked [Railway config](../railway.json) builds with `pnpm run build`,
    verifies private storage and starts `node tools/cloud/server.ts`.
    Keep `dist`, `artifacts/w10/release.json`,

@@ -53,7 +53,8 @@ settings or store knowledge in agent memory.
   download with `sfw` inside the sandbox, scripts and CI included. On a fresh
   Boat VM without it bootstrap via `npm install -g sfw`. On fresh Railway
   staging and production builds the owner also authorizes
-  `npm install -g sfw@1.16.1 && sfw pnpm install --frozen-lockfile`. Stop and report
+  `npm install -g sfw@2.0.6 && sfw pnpm install --frozen-lockfile`. The npm
+  wrapper version differs from the firewall executable version. Stop and report
   a firewall failure or block. Never bypass it. Flag unsupported registries.
   When pi5's noninteractive shell cannot find Node or sfw, use
   `export PATH="$PATH:$HOME/.local/share/fnm/aliases/default/bin"`.
