@@ -1,5 +1,58 @@
 import { expect, test } from '@playwright/test'
 
+test('game information and privacy are public without scripts or an account', async ({
+  browser,
+}) => {
+  const page = await browser.newPage({ javaScriptEnabled: false })
+  try {
+    await page.goto('/')
+    const info = page.getByRole('navigation', { name: 'Game information' })
+    await expect(info.getByText('Privacy policy')).toHaveAttribute('href', '/privacy.html')
+    const requests: string[] = []
+    page.on('request', (request) => requests.push(request.url()))
+    await info.getByText('About the game').click()
+    const origin = new URL(page.url()).origin
+    for (const [path, title] of [
+      ['about', 'The Great Unknown'],
+      ['privacy', 'Privacy policy'],
+    ] as const) {
+      if (path === 'privacy') await info.getByText('Privacy policy').click()
+      await expect(page).toHaveURL(origin + '/' + path + '.html')
+      await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+      await expect(
+        page.locator('script, iframe, form, a[href^="mailto:"], meta[name="flight-account"]'),
+      ).toHaveCount(0)
+      await expect(page.locator('main')).not.toContainText(/\S+@\S+/)
+      for (const [width, height] of [
+        [1200, 860],
+        [360, 740],
+      ] as const) {
+        await page.setViewportSize({ width, height })
+        expect(await page.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+          true,
+        )
+        const dir = process.env.TGU_CLOUD_EVIDENCE
+        if (dir)
+          await page.screenshot({ path: dir + '/' + path + '-' + width + '.png', fullPage: true })
+      }
+      if (path === 'about') {
+        await expect(page.getByText('Play the game')).toHaveAttribute('href', '/')
+        await expect(page.locator('main')).toContainText('Use cloud saves')
+      } else {
+        await expect(page.locator('main')).toContainText(
+          'support email shown on Google’s consent screen',
+        )
+      }
+    }
+    for (const request of requests)
+      expect(
+        ['/about.html', '/privacy.html', '/pilot.css', '/horizon.svg'].map((path) => origin + path),
+      ).toContain(request)
+  } finally {
+    await page.close()
+  }
+})
+
 test('software notices are reachable and decoded correctly', async ({ page }) => {
   await page.goto('/?graphics')
   const notices = page.getByRole('navigation', { name: 'Software licenses' })

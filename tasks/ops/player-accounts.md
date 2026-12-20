@@ -23,3 +23,7 @@ same project and remove temporary resources after verification.
 
 Use Boat `bx_znw29bch` for the upload memory correction. Verify an
 interrupted body, the maximum-size transfer and rejection above the cap.
+
+Use Boat `bx_w2vv95ja` for the public game description, privacy notice
+and clearer cloud status after a manual save. Keep the game entry point
+and the guest save flow intact.

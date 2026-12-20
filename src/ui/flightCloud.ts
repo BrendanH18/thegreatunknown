@@ -1,4 +1,4 @@
-import type { Mode } from '../core/contracts'
+import type { Mode, SlotHeader } from '../core/contracts'
 import { isMode, saveModes, type CloudSave } from '../core/cloudProtocol'
 import { statusText, type FlightPlayer, type TransferOffer } from '../cloud/player'
 import { SessionChanged } from '../cloud/clerk'
@@ -37,18 +37,42 @@ export function attachTransfers(
   const { player } = controls
   const entry = element('div', '', 'player-entry')
   const status = element('span')
+  const receipt = element('span')
+  let saved: SlotHeader | undefined
   status.setAttribute('role', 'status')
   const button = element('button', player.configured ? 'Account & saves' : 'Import & restore')
   const style = element('style', styles)
   entry.append(style, status, button)
   section.prepend(entry)
+  function updateReceipt() {
+    if (!saved) return
+    const state = player.status()
+    const detail = player.confirmed(saved)
+      ? 'Cloud copy confirmed'
+      : state === 'pending'
+        ? 'Upload pending'
+        : state === 'synced'
+          ? 'A different revision is current'
+          : statusText[state]
+    receipt.textContent = ' · ' + detail
+  }
   function update() {
     status.textContent = statusText[player.status()]
+    updateReceipt()
   }
   player.watch(update, lifetime)
   update()
   return {
     button,
+    showReceipt(target: HTMLElement, slot?: SlotHeader) {
+      // Only the save confirmation should announce sync changes while it's visible.
+      saved = player.signedIn ? slot : undefined
+      status.ariaLive = saved ? 'off' : 'polite'
+      if (saved) {
+        updateReceipt()
+        target.append(receipt)
+      }
+    },
     open(mode: Mode) {
       openPanel(root, button, controls, mode, lifetime)
     },
@@ -408,7 +432,18 @@ function openPanel(
       ? 'Each time you save, this account syncs across devices. Guest saves stay separate.'
       : 'Import an exported flight (.json) from another browser or address. Guest saves stay on this device.',
   )
-  body.append(actions, file, help, modeSelect, cards)
+  const info = element('footer')
+  for (const [name, path] of [
+    ['About the game', '/about.html'],
+    ['Privacy policy', '/privacy.html'],
+  ] as const) {
+    const link = element('a', name)
+    link.href = path
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    info.append(link)
+  }
+  body.append(actions, file, help, modeSelect, cards, info)
   content.append(message, body, review)
   dialog.append(header, content)
   root.append(dialog)
@@ -425,7 +460,7 @@ function openPanel(
     }
     if (event.key === 'Tab') {
       const buttons = Array.from(
-        dialog.querySelectorAll<HTMLElement>('button:enabled,select:enabled,summary'),
+        dialog.querySelectorAll<HTMLElement>('button:enabled,select:enabled,summary,a[href]'),
       ).filter((n) => n.getClientRects().length)
       const i = buttons.indexOf(document.activeElement as HTMLElement)
       event.preventDefault()

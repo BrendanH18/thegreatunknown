@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Fly a spacecraft from Earth orbit, chart transfers and explore other star systems in The Great Unknown, a spaceflight game for your browser."
+    />
+    <title>The Great Unknown · A spaceflight game</title>
+    <link rel="icon" href="/horizon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/pilot.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"
+        ><img src="/horizon.svg" width="40" height="40" alt="" />The Great Unknown</a
+      >
+      <nav aria-label="Game information">
+        <a href="/about.html" aria-current="page">About</a>
+        <a href="/privacy.html">Privacy policy</a>
+      </nav>
+    </header>
+    <main>
+      <section class="launch">
+        <div>
+          <p class="label">A browser spaceflight game</p>
+          <h1>The Great Unknown</h1>
+          <p>
+            Start in orbit above Earth. Time your engine burns to reach the Moon, survey distant
+            worlds and chart a course to another star.
+          </p>
+          <a class="play" href="/">Play the game <span aria-hidden="true">↗</span></a>
+        </div>
+        <svg class="chart" aria-hidden="true" viewBox="0 0 500 420" fill="none">
+          <defs>
+            <radialGradient id="earth" cx=".29" cy=".27" r=".72">
+              <stop stop-color="#234d6a" />
+              <stop offset=".8" stop-color="#0d2339" />
+              <stop offset="1" stop-color="#071320" />
+            </radialGradient>
+            <linearGradient id="rim" x1="0" y1="0" x2=".8" y2=".8">
+              <stop stop-color="#f9fbff" />
+              <stop offset=".4" stop-color="#75cced" />
+              <stop offset="1" stop-color="#1e3d53" />
+            </linearGradient>
+          </defs>
+          <g stroke="#39556d">
+            <circle cx="198" cy="248" r="132" />
+            <circle cx="198" cy="248" r="160" stroke-dasharray="2 8" />
+            <path d="M9 248h456M198 50v354" stroke-dasharray="4 8" />
+            <circle cx="404" cy="84" r="34" />
+            <circle cx="404" cy="84" r="15" fill="#68849a" />
+          </g>
+          <g transform="rotate(24 198 248)">
+            <circle
+              cx="198"
+              cy="248"
+              r="100"
+              fill="url(#earth)"
+              stroke="url(#rim)"
+              stroke-width="3"
+            />
+            <g stroke="#77cde6" opacity=".28">
+              <ellipse cx="198" cy="248" rx="56" ry="100" />
+              <ellipse cx="198" cy="248" rx="100" ry="30" />
+              <path d="M198 148v200M98 248h200" />
+            </g>
+          </g>
+          <path d="M90 324C11 222 217 36 374 69" stroke="#ffc477" stroke-width="2.5" />
+          <path
+            d="M374 69C413 77 348 191 263 262S119 359 90 324"
+            stroke="#ffc477"
+            stroke-width="2"
+            stroke-dasharray="6 7"
+          />
+          <circle cx="90" cy="324" r="6" fill="#ffc477" />
+          <circle cx="374" cy="69" r="6" stroke="#ffc477" stroke-width="2" fill="#071320" />
+          <path
+            d="M166 110l32 -3 -14 28 -3 -15z"
+            fill="#fff6d5"
+            stroke="#0a1726"
+            stroke-width="3"
+          />
+          <path
+            d="M69 76l2 8 8 2 -8 2 -2 8 -2 -8 -8 -2 8 -2zM406 298l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z"
+            fill="#c2e1fc"
+          />
+        </svg>
+      </section>
+      <div class="brief">
+        <section>
+          <h2>Choose your flight</h2>
+          <p>
+            Explore our solar system in the Sol Campaign, discover new systems in The Great Unknown,
+            or try different starting orbits in Sandbox. Open <strong>Flights</strong> to choose a
+            mode.
+          </p>
+        </section>
+        <section>
+          <h2>Keep your progress</h2>
+          <p>
+            Play as a guest and save in this browser. Where accounts are available, you can sign in
+            with email, Google or GitHub and choose <strong>Use cloud saves</strong> to continue on
+            another device.
+          </p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

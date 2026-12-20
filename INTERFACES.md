@@ -1038,6 +1038,11 @@ identical time. It still owns its own published and staged vectors.
   original database. Each selected account has its own archive namespace.
   A verified write stores one pending request alongside the new slot and
   revision. A receipt can advance the base without clearing a newer write.
+- `MenuSample.saved` marks a successful device write or recovery. The
+  save notice follows the server confirmation for that mode and device
+  revision. The account status still reports issues across all modes.
+- Both hosts serve `/about.html`, `/privacy.html` and `/pilot.css` from
+  the verified release inventory. The pages need no login or scripts.
 - Only the configured game origin serves `/account` and the save API.
   Requests require a Clerk session bearer token and a matching `X-Player`.
   The server derives ownership from the configured issuer and verified

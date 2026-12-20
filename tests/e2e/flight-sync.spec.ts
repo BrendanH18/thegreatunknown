@@ -183,6 +183,9 @@ test('a new pilot finds a Sandbox save and reviews a missing cloud copy before c
       lifetime.signal,
     )
     menu.button.onclick = () => menu.open('sol')
+    const receipt = document.createElement('output')
+    document.body.append(receipt)
+    menu.showReceipt(receipt, { mode: 'sol', revision: 1, seed: 42, time: 100 })
     window.addEventListener(
       'pagehide',
       () => {
@@ -228,9 +231,11 @@ test('a new pilot finds a Sandbox save and reviews a missing cloud copy before c
   await button('Create cloud copy').click()
   await button('Cancel').click()
   expect(posted).toEqual([])
+  await expect(page.locator('output')).toContainText('Cloud copy missing')
   await button('Create cloud copy').click()
   await button('Create cloud copy').click()
   await expect(page.locator('.flight-cloud header p')).toHaveText('Cloud save available')
+  await expect(page.locator('output')).toContainText('Cloud copy confirmed')
   expect(posted).toEqual(['PUT *'])
 })
 

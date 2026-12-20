@@ -111,6 +111,8 @@ export interface MenuSample {
   readonly seed: number
   readonly slots: readonly SlotHeader[]
   readonly busy: boolean
+  /** The current notice confirms a committed local save or recovery. */
+  readonly saved?: boolean
   readonly notice: string
   readonly canSave: boolean
   readonly canTravel: boolean

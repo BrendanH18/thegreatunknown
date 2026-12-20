@@ -1,0 +1,199 @@
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: #07111e;
+  color: #f4f9ff;
+  font:
+    1rem/1.65 'Avenir Next',
+    'Segoe UI',
+    Lato,
+    system-ui,
+    sans-serif;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse 64rem 34rem at 75% 10rem, #142d47, transparent);
+}
+
+header,
+main {
+  width: min(68rem, 89%);
+  margin: auto;
+}
+
+header,
+nav,
+.brand,
+.play {
+  display: flex;
+  align-items: center;
+}
+
+header {
+  justify-content: space-between;
+  padding: 1.2rem 0;
+  border-bottom: 1px solid #354860;
+  flex-wrap: wrap;
+}
+
+nav {
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+a {
+  color: #c9ddf1;
+  padding-block: 0.65rem;
+  text-underline-offset: 0.3rem;
+}
+
+.brand {
+  gap: 0.7rem;
+  color: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  letter-spacing: -0.025em;
+  font-size: 1.125rem;
+}
+
+[aria-current],
+a:hover {
+  color: #ffc477;
+}
+
+a:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+
+.launch,
+.brief {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6%;
+}
+
+.launch {
+  align-items: center;
+  padding-block: clamp(2.75rem, 6vw, 5rem);
+}
+
+.chart {
+  display: block;
+  width: 100%;
+}
+
+.label {
+  font:
+    600 0.8125rem/1.5 ui-monospace,
+    monospace;
+  color: #ffc477;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  margin-block: 0.25em;
+  font-size: clamp(2.5rem, 6.6vw, 5.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.054em;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.375rem;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+  margin-bottom: 0.55rem;
+}
+
+p {
+  color: #bed0e2;
+  font-size: 1.0625rem;
+}
+
+.launch h1 + p,
+.intro {
+  color: #dfebf9;
+  font-size: clamp(1.125rem, 1.6vw, 1.275rem);
+}
+
+.play {
+  width: fit-content;
+  gap: 1.5rem;
+  margin-top: 1.75rem;
+  padding: 0.75rem 1.3rem;
+  border-radius: 0.5rem;
+  text-decoration: none;
+  font-weight: 700;
+  color: #101824;
+  background: #ffc477;
+}
+
+.play:hover {
+  color: #07111e;
+  background: #ffdaab;
+}
+
+.brief {
+  border-top: 1px solid #354860;
+  padding-block: 2rem 4rem;
+}
+
+.policy {
+  max-width: 44rem;
+  padding-block: clamp(2rem, 6vw, 4rem);
+}
+
+.policy h1 {
+  font-size: clamp(2.5rem, 6vw, 4rem);
+}
+
+.date {
+  font-size: 0.9375rem;
+  margin-bottom: 1.75rem;
+}
+
+.policy h2 {
+  margin-top: 2.25rem;
+}
+
+.policy p + p {
+  margin-top: 0.85rem;
+}
+
+.back {
+  margin-top: 1.5rem;
+  display: inline-block;
+}
+
+@media (max-width: 47rem) {
+  .launch,
+  .brief {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+
+  .chart {
+    width: min(19rem, 85%);
+    margin: auto;
+  }
+
+  .launch {
+    padding-bottom: 1.5rem;
+  }
+
+  header {
+    padding-block: 0.5rem;
+  }
+}

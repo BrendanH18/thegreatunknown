@@ -20,7 +20,12 @@ export async function showAccount() {
     <p role="status">Connecting to Clerk…</p>
     <div class="options"></div>
     <div class="identity"><div></div></div>
-    <footer>Guest saves stay on this device. You can copy a flight after signing in.</footer>`
+    <footer>Guest saves stay on this device. You can copy a flight after signing in.
+      <nav aria-label="Game information">
+        <a href="/about.html" target="_blank" rel="noopener noreferrer">About the game</a>
+        <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a>
+      </nav>
+    </footer>`
   document.body.replaceChildren(main)
   const note = main.querySelector('p')!
   // Clerk manages the mount node's class list. Keep sizing and centering

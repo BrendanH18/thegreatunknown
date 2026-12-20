@@ -54,6 +54,8 @@ export function createPlayer(openWorld: OpenStoredWorld) {
       ? {
           namespace: config.origin + '/' + owner,
           changed: () => {
+            // Invalidate a previous success even if a sync is already running.
+            if (status === 'synced') update('checking')
             void refresh()
           },
         }
@@ -62,6 +64,8 @@ export function createPlayer(openWorld: OpenStoredWorld) {
   const { log } = player.transfer
   let history: CloudHistory = { sol: [], unknown: [], sandbox: [] }
   let attention = new Map<Mode, Attention>()
+  // The account-wide status may describe a different mode than the flight just saved.
+  const confirmed = new Map<Mode, number>()
   let status: SyncStatus = remote ? 'checking' : config ? 'guest' : 'device'
   const listeners = new Set<() => void>()
   let active: Promise<void> | undefined
@@ -71,6 +75,7 @@ export function createPlayer(openWorld: OpenStoredWorld) {
 
   function update(next: SyncStatus) {
     status = next
+    if (next === 'signIn' || next === 'checking') confirmed.clear()
     if (!signal.aborted) for (const fn of listeners) fn()
   }
 
@@ -114,6 +119,7 @@ export function createPlayer(openWorld: OpenStoredWorld) {
         }
         if (!state.pending) {
           if (head && head.id !== state.base) issues.set(mode, 'available')
+          else if (head) confirmed.set(mode, state.revision)
           continue
         }
         if (head?.digest !== state.pending.digest && (head?.id ?? null) !== state.base) {
@@ -137,6 +143,7 @@ export function createPlayer(openWorld: OpenStoredWorld) {
         checkPlayer()
         const after = await log.acknowledge(mode, state, result.id, signal)
         if (after.pending) again = true
+        else confirmed.set(mode, after.revision)
         if (!duplicate) list[mode] = [result, ...list[mode]].slice(0, 3)
       }
       checkPlayer()
@@ -235,6 +242,7 @@ export function createPlayer(openWorld: OpenStoredWorld) {
     configured: !!config,
     signedIn: !!session,
     status: () => status,
+    confirmed: (slot: SlotHeader) => confirmed.get(slot.mode) === slot.revision,
     watch(fn: () => void, until: AbortSignal) {
       listeners.add(fn)
       until.addEventListener('abort', () => listeners.delete(fn), { once: true })

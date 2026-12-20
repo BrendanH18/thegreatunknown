@@ -231,6 +231,18 @@ test('only the game origin receives account configuration, sign-in and API route
   )
   expect(page.headers['x-interactive']).toBe('false')
   expect(page.headers.vary).toBe('User-Agent')
+  for (const domain of [host, legacy]) {
+    for (const path of ['/about.html', '/privacy.html', '/pilot.css']) {
+      const info = await send(path, 'GET', domain)
+      expect(info.status).toBe(200)
+      expect(info.body.toString()).toBe('Copyright © ' + path)
+      expect(info.headers['x-interactive']).toBeUndefined()
+      expect(info.headers['cache-control']).toBe('no-store')
+      expect(info.headers['content-type']).toBe(
+        path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8',
+      )
+    }
+  }
   for (const path of ['/?selftest', '/index.html?selftest=1', '/?device=phone&%73elftest']) {
     const selfTest = await send(path, 'GET', host)
     expect(selfTest.body.toString()).toBe(html)

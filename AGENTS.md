@@ -93,6 +93,9 @@ settings or store knowledge in agent memory.
   player authentication with email codes, Google and GitHub. The domain is
   thegreatunknown.space on Cloudflare DNS. Keep the existing Railway URL
   available for local save transfers.
+* For public privacy and support information, direct players to the support
+  email shown on Google's consent screen for The Great Unknown. Keep the
+  address itself off the website.
 * Test player accounts in the same Railway project's separate `Dev`
   environment with Clerk development and isolated test storage. Keep test
   credentials and data separate from production.

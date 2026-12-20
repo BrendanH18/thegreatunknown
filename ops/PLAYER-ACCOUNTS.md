@@ -90,6 +90,26 @@ sfw pnpm install --prod --frozen-lockfile
 pnpm start
 ```
 
+## Google sign-in branding
+
+After verifying both public pages on the production host, use these
+fields in Google Auth Platform under Branding.
+
+| Field | Value |
+| --- | --- |
+| App name | The Great Unknown |
+| Application home page | `https://thegreatunknown.space/about.html` |
+| Application privacy policy link | `https://thegreatunknown.space/privacy.html` |
+| Authorized domain | `thegreatunknown.space` |
+
+The public notice points to the support email selected for the consent
+screen. Keep that inbox monitored. Check the [brand verification
+requirements](https://developers.google.com/identity/verification/authentication-verification)
+and verify ownership of the domain. After Google approves a branding
+change, publish the approved branding. The OAuth client keeps the game
+origin and Clerk's exact callback URL. Neither field takes an information
+page URL.
+
 ## Verify a release
 
 On Boat, use `node tools/check-railway.ts <https-origin> <full-commit>`
@@ -103,7 +123,8 @@ guest network activity, the healthcheck and access to the private API.
   Check that `/?selftest` neither opens saves nor sends results.
 - Save as a guest and export a JSON backup. Choose **Account & saves**,
   sign in, select **Use cloud saves** and **Copy guest save**. Verify the
-  signed request and successful upload using status codes only.
+  signed request and successful upload using status codes only. Save a
+  flight and check for **Cloud copy confirmed** after the local revision.
 - On another device, sign in, restore and load the same mode. Verify its
   seed, time and journal. Interrupt a connection, save on each device and
   reconnect. Both copies should be offered. Try an earlier cloud version
@@ -113,8 +134,11 @@ guest network activity, the healthcheck and access to the private API.
   an automatic upload. After recovery a player can choose **Create cloud
   copy** for a queued device save. The server accepts this request only
   when no other device has recreated that slot.
-- Delete a disposable test user in staging. Verify a successful signed
-  delivery, no remaining listed saves and eventual deletion of its objects.
+- In Clerk Development, open the Dev endpoint's **Testing** tab. Choose
+  `user.deleted` and **Send Example** with the generated sample. Check
+  for HTTP 204. That verifies signed delivery. To check the entire cleanup
+  flow, delete a disposable staging user with a test save. Verify that
+  its listed saves disappear and the service removes the private files.
   Keep failed deliveries available for retry in Clerk. Never post raw
   webhook payloads or Authorization headers.
 - For automated checks on Boat, build first and run `pnpm test`, then

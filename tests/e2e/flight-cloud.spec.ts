@@ -10,6 +10,7 @@ import { issuer, key, listen, signing, testStorage } from '../cloudFixture.ts'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Account & saves', exact: true })
 const entry = (page: Page) => page.locator('.player-entry span')
+const receipt = (page: Page) => page.locator('.flight-menu > .notice')
 
 async function openFlights(page: Page) {
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 45000 })
@@ -96,6 +97,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(button(a, 'Import & restore')).toBeVisible()
     await button(a, 'Save flight').click()
     await expect(button(a, 'Load Sol Campaign')).toBeEnabled()
+    await expect(receipt(a)).toHaveText('Flight saved on this device · Rev 1')
     const exportFile = a.waitForEvent('download')
     await button(a, 'Export Sol Campaign').click()
     const original = await readFile(await (await exportFile).path())
@@ -104,6 +106,11 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(button(a, 'Load Sol Campaign')).toBeDisabled()
     await button(a, 'Account & saves').click()
     await expect(panel(a)).toContainText('Playing as a guest')
+    const privacy = panel(a).getByRole('link', { name: 'Privacy policy' })
+    await expect(privacy).toHaveAttribute('href', '/privacy.html')
+    await expect(privacy).toHaveAttribute('target', '_blank')
+    await button(a, 'Back to flights').press('Shift+Tab')
+    await expect(privacy).toBeFocused()
     await panel(a).locator('input[type=file]').setInputFiles({
       name: 'first-flight.json',
       mimeType: 'application/json',
@@ -121,6 +128,14 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(button(a, 'Cancel')).toBeFocused()
     await button(a, 'Continue').click()
     await expect(a).toHaveURL(origin + '/account')
+    await expect(a.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute(
+      'href',
+      '/privacy.html',
+    )
+    await expect(a.getByRole('link', { name: 'About the game' })).toHaveAttribute(
+      'href',
+      '/about.html',
+    )
     await button(a, 'Use cloud saves').click()
     await openFlights(a)
     await expect(button(a, 'Load Sol Campaign')).toBeDisabled()
@@ -157,10 +172,34 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await a.context().setOffline(true)
     await replace(a)
     await expect(entry(a)).toHaveText(/retry online/)
-    await replace(b)
+    await expect(receipt(a)).toContainText('Flight saved on this device · Rev 2 · Sync paused')
+    // Hold back the write receipt. A previous successful sync must not
+    // make the new revision look safe to open on a second device.
+    const endpoint = origin + '/api/saves/sol'
+    let resume!: () => void
+    const release = new Promise<void>((resolve) => {
+      resume = resolve
+    })
+    await b.route(
+      endpoint,
+      async (route) => {
+        await release
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    try {
+      await Promise.all([b.waitForRequest(endpoint, { timeout: 20000 }), replace(b)])
+      await expect(receipt(b)).toContainText('Rev 2 · Checking cloud saves')
+    } finally {
+      resume()
+    }
+    await expect(receipt(b)).toContainText('Rev 2 · Cloud copy confirmed')
+    await evidence(b, 'synced')
     await expect.poll(async () => (await history()).sol.length).toBe(2)
     await a.context().setOffline(false)
     await expect(entry(a)).toHaveText(/choose which to keep/i, { timeout: 15000 })
+    await expect(receipt(a)).toContainText('Two saves · Choose which to keep')
     await a.reload()
     await openFlights(a)
     await expect(entry(a)).toHaveText(/choose which to keep/i)

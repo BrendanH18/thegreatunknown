@@ -43,6 +43,12 @@ body.accounts {
   & > main > footer {
     margin-top: 26px;
     font-size: 14px;
+    & nav a {
+      display: inline-block;
+      padding: 12px 8px;
+      color: #ffcf90;
+      text-underline-offset: 0.2em;
+    }
   }
   & .orbit {
     margin: clamp(16px, 6vh, 58px) auto 30px;

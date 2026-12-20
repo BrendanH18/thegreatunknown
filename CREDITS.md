@@ -115,7 +115,8 @@ include precautionary entries for build tools and possible dependencies.
 The exact publisher workspace lock and link map remain unavailable.
 This comparison did not rebuild or change the runtime module.
 
-The horizon icon in public/horizon.svg is original project artwork.
+The horizon icon in public/horizon.svg and the orbit illustration in
+public/about.html are original project artwork.
 
 ## Solar System
 

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="How The Great Unknown handles guest flights, Google and GitHub sign-in, cloud saves and deletion requests."
+    />
+    <title>Privacy policy · The Great Unknown</title>
+    <link rel="icon" href="/horizon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/pilot.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"
+        ><img src="/horizon.svg" width="40" height="40" alt="" />The Great Unknown</a
+      >
+      <nav aria-label="Game information">
+        <a href="/about.html">About</a>
+        <a href="/privacy.html" aria-current="page">Privacy policy</a>
+      </nav>
+    </header>
+    <main class="policy">
+      <p class="label">The Great Unknown</p>
+      <h1>Privacy policy</h1>
+      <p class="date">Last updated <time datetime="2026-12-20">December 20, 2026</time></p>
+      <p class="intro">
+        You can play without an account. Guest flights stay in this browser unless you export them
+        or choose to copy them into an account.
+      </p>
+
+      <h2>What stays on this device</h2>
+      <p>
+        The game uses browser storage (IndexedDB and local storage) for your flights, settings,
+        selected pilot and pending uploads. Guest and account saves are separate. Signing out leaves
+        local copies on the device.
+      </p>
+
+      <h2>Signing in with Google, GitHub or email</h2>
+      <p>
+        Where accounts are available, we use Clerk to sign you in. If you choose Google or GitHub,
+        that provider shares an account identifier, your email address and basic profile information
+        such as your name and profile picture with Clerk. You can also sign in with an email code.
+      </p>
+      <p>
+        Clerk stores account details and uses cookies to manage your session. We use this
+        information to identify your pilot account, show which account is connected and restrict
+        access to its saves. The save service checks your session and uses your account identifier
+        to find your flights.
+      </p>
+      <p>
+        We only use Google account data to provide these account features. We do not sell it or use
+        it for advertising. The game does not request access to your Gmail, contacts or Google
+        Drive.
+      </p>
+
+      <h2>How cloud saves work</h2>
+      <p>
+        When you choose <strong>Use cloud saves</strong>, saving a flight or importing one into your
+        account queues an upload. The game retries interrupted uploads when it is open and
+        connected. A save includes your ship, progress, flight journal and discovery names. Avoid
+        putting personal details in names.
+      </p>
+      <p>
+        Railway hosts the game and stores compressed flights in private storage. The database links
+        your account identifier to each save’s mode, seed, simulation time, date, size, checksum and
+        revision details. You can restore the latest three cloud versions per mode. Older versions
+        are scheduled for removal.
+      </p>
+      <p>
+        Hosting and sign-in services may process technical details such as your IP address, browser,
+        requested page and request time to deliver the service, diagnose errors and prevent abuse.
+      </p>
+
+      <h2>Access and deletion</h2>
+      <p>
+        In <strong>Flights → New &amp; saved flights</strong>, choose <strong>Export</strong> to
+        download a local save. Clearing site data in your browser removes local saves, settings and
+        pending uploads. Downloaded files and cloud copies are separate.
+      </p>
+      <p>
+        To review or delete your account, open
+        <strong>Account &amp; saves → Manage account</strong> and use the account controls, or
+        contact support. When Clerk confirms deletion to the game, we remove your cloud save records
+        and queue the private files for deletion. An account fingerprint blocks late uploads for one
+        hour. Removal from backups may take longer.
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        For privacy questions or help accessing or deleting your data, contact the developer using
+        the support email shown on Google’s consent screen for The Great Unknown.
+      </p>
+      <a class="back" href="/">Return to the game <span aria-hidden="true">↗</span></a>
+    </main>
+  </body>
+</html>

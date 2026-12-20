@@ -115,7 +115,7 @@ export function connectJourney(
     )
   }
 
-  function paint() {
+  function paint(saved = false) {
     if (menu) {
       menu.update({
         slots,
@@ -125,6 +125,7 @@ export function connectJourney(
         ...recovery.sample(busy),
         canTravel: !t.contact && !t.destroyed,
         busy,
+        saved,
         notice,
       })
       if (request && !busy && active()) {
@@ -276,6 +277,7 @@ export function connectJourney(
       a ? 60000 : 15000,
     )
     const signal = AbortSignal.any([owner.signal, deadline.signal])
+    let saved = false
     try {
       let text: string
       if (a?.type === 'service') {
@@ -304,7 +306,10 @@ export function connectJourney(
           signal,
         )
       } else text = a ? await command(a, signal) : await inspect(signal)
-      if (!owner.signal.aborted) notice = text
+      if (!owner.signal.aborted) {
+        notice = text
+        saved = a?.type === 'save' || a?.type === 'recoverVoyage'
+      }
     } catch (error) {
       if (owner.signal.aborted) return
       notice =
@@ -338,7 +343,7 @@ export function connectJourney(
         busy = false
         if (cancelled) notice = 'Service cancelled · original flight retained'
         if (cancelled && !document.hidden && !slots.length) run()
-        else paint()
+        else paint(saved)
       }
     }
   }

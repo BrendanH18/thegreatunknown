@@ -1093,3 +1093,10 @@ CodeQL identified a large allocation based on the declared upload size.
 The API now hashes and compresses incoming data incrementally. All 2,289
 unit tests passed. A signed 128 MiB loopback transfer with PostgreSQL
 returned the original digest.
+
+The owner saved a flight on Railway Dev with a real Clerk session.
+Three authenticated uploads returned HTTP 200. The private test bucket
+contained three objects. The flight menu now distinguishes a committed
+device save from cloud confirmation for that revision. The public game
+description and privacy policy are available in the candidate without
+Clerk, scripts or an account.

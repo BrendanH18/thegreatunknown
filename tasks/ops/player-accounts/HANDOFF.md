@@ -26,7 +26,10 @@ temporary `pilot-preview` service. Do not copy production data into it.
    guest save** to bring a local guest flight into the account. A new
    manual save queues only that account's active mode. Existing guest
    files remain on this browser.
-4. The second device offers **Restore from cloud**. A restore changes a
+4. On a second browser, sign in to the same account and choose **Use
+   cloud saves**. Under **Flights → New & saved flights → Account & saves**,
+   choose **Restore from cloud** and confirm the import. Use **Back to
+   flights → Load** to fly it. A restore changes a
    saved slot. It never replaces a running flight. Two independent edits
    require the pilot to select a copy. When a transfer replaces a local
    slot, its predecessor remains available until the next transfer. The
@@ -114,6 +117,21 @@ shared device. Browser copies can outlive sign-out or account deletion.
   bucket returned all 134,217,728 bytes with the original digest. The
   repetitive test archive compressed to 130,558 bytes. Incompressible
   uploads can still require substantial memory for the compressed body.
+- On Dev `9d4c4979`, the owner saved a flight with a real Clerk session.
+  All three upload requests returned HTTP 200. Dev had one occupied
+  account slot and three private objects. This check used response codes
+  and aggregate counts. It did not read any player's save contents.
+- On Boat `bx_w2vv95ja`, the [game description](../../../docs/evidence/player-accounts/about-1200.png)
+  and [mobile privacy policy](../../../docs/evidence/player-accounts/privacy-360.png)
+  loaded with JavaScript disabled. The [save confirmation](../../../docs/evidence/player-accounts/synced.png)
+  uses a synthetic session. The menu keeps guest saves local and follows
+  the account upload after the local write succeeds. With temporary
+  PostgreSQL, 2,280 unit tests passed in the default run. The two suites
+  with optional inputs passed all 14 tests with the Earth map and full
+  correction sweep enabled. Formatting, lint, strict TypeScript, build,
+  third-party notices and loopback HTTPS passed. All 45 targeted browser
+  checks passed, including transfers, simultaneous saves, status updates,
+  public information, account links, mobile pause controls and isolation.
 
 ## Remaining release checks
 
@@ -124,16 +142,16 @@ The initial production deployment has private storage references and
 `TGU_CHECK_STORAGE=true` for the one-time storage check. It has no Clerk
 key. Verify both guest origins after the required GitHub checks and
 Railway deployment. Turn off the one-time flag after the storage check.
-Keep accounts disabled in production until Dev sign-in has passed.
+Add the two public links to Google's Branding settings once they are live.
+Production needs its own publishable key and webhook signing secret.
 
-The real Clerk UI loaded on Boat. The automated development sign-up stopped
-at Clerk's browser verification. No real sign-in or social redirect was
-completed. The two-device tests use locally signed session tokens. Linux
-WebKit kept shared memory with the stricter embedder policy. It blocked
-some Clerk Protect probes in the game document during the expired-session
-check. Verify sign-in and returning sessions in Safari during staging.
+The owner completed development sign-in. The automated two-device tests
+use locally signed session tokens. Linux WebKit kept shared memory with
+the stricter embedder policy. It blocked some Clerk Protect probes in the
+game document during the expired-session check. Verify sign-in and
+returning sessions in Safari during staging.
 
-Test provider redirects and signed deletion in staging. Confirm the live
-Google and GitHub credentials, check whether passwords should remain
-enabled and verify a save on another device. Keep the old Railway address
-available for exports.
+Test signed deletion in staging and verify a real restore on another
+device. The owner configured Google and GitHub in Clerk production.
+Verify each complete sign-in on the deployed domain. Keep the old
+Railway address available for exports.

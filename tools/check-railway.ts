@@ -93,12 +93,21 @@ try {
   }
   for (const [path, status] of [
     ['/health', 200],
+    ['/about.html', 200],
+    ['/privacy.html', 200],
+    ['/pilot.css', 200],
     ['/account', issuer ? 200 : 404],
     ['/api/saves', issuer ? 401 : 404],
   ] as const) {
     const response = await page.request.get(path, { maxRedirects: 0 })
     assert.equal(response.status(), status, path)
     assert.match(response.headers()['cache-control'] ?? '', /\bno-store\b/, path)
+    if (path.endsWith('.html')) {
+      const html = await response.text()
+      assert.match(response.headers()['content-type'] ?? '', /^text\/html\b/i, path)
+      assert.match(html, /href="\/privacy\.html"/, path)
+      assert.doesNotMatch(html, /<script\b|flight-account|mailto:/i, path)
+    }
   }
   const missing = await page.request.get('/assets/missing.worker-probe.js', { maxRedirects: 0 })
   assert.equal(missing.status(), 404)

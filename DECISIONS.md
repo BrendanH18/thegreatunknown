@@ -573,3 +573,7 @@ that missing result in a player's browser. Leave other bundles on the CDN.
   the declaration and the archive cap as bytes arrive. Stream the bytes
   through SHA-256 and gzip. Keep a small header sample and the compressed
   payload. Publish only after the digest, length and envelope agree.
+- Use a public description at `/about.html` for Google's app home page.
+  Link to `/privacy.html` there, in the game and on the account screen.
+  Keep direct flight startup at `/` and keep the support address on
+  Google's consent screen. Public pages load no account code.
