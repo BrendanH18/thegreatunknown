@@ -96,11 +96,28 @@ shared device. Browser copies can outlive sign-out or account deletion.
   public host (`b8172eb3`). Its 1,271-byte export imported and loaded in
   `Dev`. Re-exporting at the destination and again on the source produced
   the exact original bytes. Neither host made an account request.
+- The integrated browser suite on `1a5a7df0` passed 401 tests on the
+  first run. The Chromium orbit test could not read the commit from the
+  archived build directory. Restoring the matching Git metadata and
+  running the failed test again brought the total to 402 passing checks.
+- Dev `1d39ff17` extends the device-test exemption to every URL the game
+  recognizes as a self-test. The storage exercise, hosted worker tests
+  and guest-only routes passed. On Boat, all 2,286 unit checks, the
+  Chromium orbit test, lint, formatting, build, notices and loopback HTTPS
+  passed on that revision. A warm Observatory visit verified nine HTTP
+  304 responses without browser errors. Boat confirmed deletion of
+  `bx_6jex46cb` after its test PostgreSQL server stopped.
 
 ## Remaining release checks
 
 Use the [Railway and Clerk setup guide](../../../ops/PLAYER-ACCOUNTS.md).
 Keep development and production users and storage separate.
+
+The initial production deployment has private storage references and
+`TGU_CHECK_STORAGE=true` for the one-time storage check. It has no Clerk
+key. Verify both guest origins after the required GitHub checks and
+Railway deployment. Turn off the one-time flag after the storage check.
+Keep accounts disabled in production until Dev sign-in has passed.
 
 The real Clerk UI loaded on Boat. The automated development sign-up stopped
 at Clerk's browser verification. No real sign-in or social redirect was

@@ -1081,3 +1081,10 @@ Dev release `921067ad` passed real PostgreSQL and bucket write, read
 and deletion checks. Chrome verified both entry points, including
 worker validation on HTTP 304. A guest export from the original Railway
 host loaded in Dev and round-tripped byte for byte without account traffic.
+
+Dev `1d39ff17` also passed the hosted isolation, guest route and storage
+checks. The integrated browser suite passed all 402 tests with one
+rerun after restoring Git metadata in the test directory. The additional
+warm-cache check verified nine conditional responses. Production's first
+step is guest transfer support. Account activation still requires Clerk
+verification. See the [handoff](tasks/ops/player-accounts/HANDOFF.md).
