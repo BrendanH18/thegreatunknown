@@ -123,8 +123,10 @@ page URL.
 On Boat, use `node tools/check-railway.ts <https-origin> <full-commit>`
 with Chrome available. On a host with accounts enabled, append the
 Clerk Frontend API origin (HTTPS, no trailing slash) as the third argument.
-The probe checks the homepage, flight and device test, worker isolation on HTTP 200 and 304,
-guest network activity, the healthcheck and access to the private API.
+On the new homepage the probe follows the guest link, starts the lesson,
+skips it and replays it without contacting the account service. On both
+hosts it also checks direct flight, the device test, worker isolation on
+HTTP 200 and 304, the healthcheck and access to the private API.
 
 - Open both URLs in a fresh browser. The older host should open a guest
   flight, with exports and imports. The new homepage should offer guest

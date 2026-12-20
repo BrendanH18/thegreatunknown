@@ -250,6 +250,21 @@ selection even if browser storage was inaccessible. A separate rerun with
 all three storage APIs disabled started and skipped the lesson through
 that fallback in Chromium and WebKit.
 
+Railway Dev served `dd3933a8` with both homepage launch groups. The
+release probe started, skipped and replayed the guest lesson without
+account traffic. Direct play and the device test retained worker
+isolation. A fresh 1,272-byte guest export from the original host
+round-tripped unchanged on Dev. Firefox and Edge passed the two-device
+conflict and restore test on Boat.
+
+Chrome and WebKit loaded the Dev sign-in form with email, Google and
+GitHub. Both social buttons reached their expected HTTPS authorization
+requests, intercepted before provider login. Clerk challenged the
+automated Dev registration before email verification. There was no
+signed-in test pilot, save or pending file deletion. A complete live
+registration redirect still needs a human test or a short-lived
+[Clerk testing token](https://clerk.com/docs/guides/development/testing/overview#testing-tokens).
+
 ## Remaining release checks
 
 Use the [Railway and Clerk setup guide](../../../ops/PLAYER-ACCOUNTS.md).

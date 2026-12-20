@@ -9,6 +9,7 @@ import { clerkOrigin } from '../src/core/cloudProtocol.ts'
 const origin = new URL(process.argv[2]!)
 const build = process.argv[3]!
 const issuer = process.argv[4]
+const legacy = origin.hostname === 'thegreatunknown.up.railway.app'
 assert.equal(origin.protocol, 'https:')
 assert.equal(origin.href, origin.origin + '/')
 assert.match(build, /^[0-9a-f]{40}$/)
@@ -39,6 +40,29 @@ try {
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())
   })
+  if (!legacy) {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    const links = (name: string) => page.getByRole('link', { name, exact: true })
+    const play = links(issuer ? 'Play as guest' : 'Play now')
+    const signIn = links('Sign in and play')
+    assert.equal(await play.count(), 2)
+    assert.equal(await signIn.count(), issuer ? 2 : 0)
+    for (const link of await play.all())
+      assert.equal(await link.getAttribute('href'), '/play?intro=1')
+    for (const link of await signIn.all()) assert.equal(await link.getAttribute('href'), '/account')
+    await play.first().click()
+    await page.getByRole('heading', { name: 'Your first orbit' }).waitFor()
+    await page.getByRole('button', { name: 'Fly on my own' }).waitFor()
+    await page.getByRole('button', { name: 'Start tutorial' }).click()
+    await page.locator('.lesson[data-stage="scan"]').waitFor({ timeout: 60000 })
+    assert.equal(page.url(), new URL('/play', origin).href)
+    await page.getByRole('button', { name: 'Skip lesson' }).click()
+    await page.getByRole('button', { name: 'Replay lesson' }).click()
+    await page.locator('.lesson[data-stage="scan"]').waitFor()
+    assert.deepEqual(accountRequests, [], 'Guest onboarding contacted the account service')
+    assert.deepEqual(errors, [])
+    console.log('First orbit, skip and replay verified')
+  }
   for (const path of ['/play', '/?selftest']) {
     const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
     assert.equal(response?.status(), 200)
@@ -104,11 +128,10 @@ try {
     const response = await page.request.get(path, { maxRedirects: 0 })
     assert.equal(response.status(), status, path)
     assert.match(response.headers()['cache-control'] ?? '', /\bno-store\b/, path)
-    if (path === '/' && origin.hostname === 'thegreatunknown.up.railway.app') {
+    if (path === '/' && legacy) {
       assert.match(await response.text(), /id="space"/)
     } else if (path === '/') {
       const html = await response.text()
-      assert.match(html, /href="\/play"/)
       assert.match(html, /href="\/privacy\.html"/)
       assert.equal(html.includes('/home-session.js'), !!issuer)
       assert.doesNotMatch(html, /id="space"|flight-account/)
