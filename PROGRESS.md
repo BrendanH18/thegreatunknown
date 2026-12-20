@@ -1177,3 +1177,8 @@ same tank. A separate manual test flies every metre of the 25 m approach.
 The [handoff](tasks/expansion/landing/HANDOFF.md) records coverage and
 physical limits. The two [review findings](reviews/LOG.md) involved cloud
 admission for v4 and pre-contact network failure.
+
+Opus approved both corrections. The subsequent PR review covered
+lighting from the cockpit, the pilot's explicit choice of camera bearing,
+late terrain errors and a skipped retry while paused. The browser
+regression checks the return of the landing gear with the clock stopped.

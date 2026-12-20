@@ -37,10 +37,11 @@ function setup() {
   const feet = craft.root.getObjectByName('Landing gear') as Mesh
   const datum = scene.getObjectByName('Local datum') as Mesh
   const stones = scene.getObjectByName('Surface fragments') as InstancedMesh
-  function draw(terrain = false, hide = false, day?: DataTexture) {
-    const extension = view.deploy(chase)
-    craft.update(chase, eye, 1000, hide, extension)
-    view.update(chase, eye, terrain, day)
+  function draw(terrain = false, hide = false, day?: DataTexture, cockpit = false) {
+    const session = cockpit ? { ...chase, view: 'cockpit' as const } : chase
+    const extension = view.deploy(session)
+    craft.update(session, eye, 1000, hide, extension)
+    view.update(session, eye, terrain, day)
     return view.stats()
   }
   return { view, craft, feet, datum, stones, flight, draw, eye }
@@ -62,7 +63,16 @@ test('supports the ship on four flat soles, retracts gradually and respects a hi
     contacts.add(Math.sign(x) + ',' + Math.sign(y))
   }
   expect(contacts.size).toBe(4)
+  const lights = craft.root.position.clone()
+  expect(draw(false, false, undefined, true)).toMatchObject({
+    landingGear: false,
+    landingShadow: true,
+  })
+  expect(craft.root.visible).toBe(false)
+  expect(craft.illuminates).toBe(true)
+  expect(craft.root.position).toEqual(lights)
   expect(draw(false, true)).toMatchObject({ landingGear: false, landingShadow: false })
+  expect(craft.illuminates).toBe(false)
   flight.altitude = 240
   expect(draw().landingExtension).toBeCloseTo(0.5)
   flight.altitude = 6500

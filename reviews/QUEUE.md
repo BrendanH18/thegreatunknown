@@ -213,3 +213,8 @@ Each review used Opus 5.5 High in a separate worktree and its
 | ST-5 | Status filtering, private worker revalidation and missing-file probe | Opus 5.5 High approved a9e2ffda with public verification on release |
 | ST-6 | Decoded catalogue retirement, travel authority and offline recovery | Opus 5.5 High approved c404111b with public verification on release |
 | ST-7 | Retained observation and catalogue image regression test | Opus 5.5 High approved d6f9423b and advised allowing V8 extra turns when tests run out of order |
+| ML-1 | Landing sites and old archives | Opus 5.5 High requested changes on 989efc19 for v4 uploads |
+| ML-2 | Hosted admission and ground restore | Opus 5.5 High approved 8432e0e1 |
+| ML-3 | Contact, orbit and pilot control | Opus 5.5 High requested changes on 8432e0e1 for engine download failures |
+| ML-4 | Integrated game, visual and mobile review | Opus 5.5 High approved 09028d7e |
+| ML-5 | Pre-contact recovery, loaded gear and integrated flight | Opus 5.5 High approved 8575a257 |

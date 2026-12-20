@@ -195,8 +195,31 @@ describe('ordinary landing chase', () => {
     const flight = height(0)
     const camera = createCamera(tree, ship)
     const protect = createGroundCheck(ground)
-    return { flight, camera, protect, height, radial, ground, spin }
+    return { flight, camera, protect, height, radial, ground, spin, tree }
   }
+
+  it('preserves a framed bearing through approach, deck layout and terrain clearance', () => {
+    const { flight, camera, protect, height, tree } = approach('moon', 0.3)
+    const target = { position: new Vector3(), velocity: new Vector3() }
+    relativeState(tree.frame('earth'), flight.primary.frame, target)
+    const frame = { id: 'earth', revision: 1 }
+    const { ship } = flight
+    const above = camera(ship, 'chase', 1.6, 51, 0, 0, frame, false, height(2600))
+    const locked = new Quaternion().copy(above.attitude)
+    for (const gap of [1200, 60, 0]) {
+      const sample = height(gap)
+      const pose = camera(ship, 'chase', 1.6, 51, 0, 0, frame, true, sample)
+      protect(pose, sample)
+      expect(pose.attitude).toEqual(locked)
+    }
+    const near = height(0)
+    frame.revision++
+    const posed = camera(ship, 'chase', 1.6, 51, 0, 0, frame, true, near)
+    protect(posed, near)
+    const direction = target.position.sub(posed.position).normalize()
+    expect(direction.dot(new Vector3(0, 0, -1).applyQuaternion(posed.attitude))).toBeCloseTo(1, 9)
+    expect(camera(ship, 'chase', 1.6, 51, 0, 0, undefined, true, near).keepDirection).toBe(false)
+  })
 
   it.each([390 / 844, 1.07, 1.6, 2.16])(
     'keeps the four soles and antenna in the clear area at aspect %s',

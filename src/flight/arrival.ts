@@ -190,9 +190,13 @@ export function createCamera(tree: Ephemeris, initial: Borrowed<Ship>, openingBo
       }
     }
     attitude.multiply(delta.setFromAxisAngle(y, yaw)).multiply(delta.setFromAxisAngle(x, pitch))
+    // An explicit Frame takes precedence until the player changes view.
+    // Its inertial bearing still permits panning and a safe eye position.
+    pose.keepDirection = exterior && !!framing?.id && centered
     if (exterior) {
-      if (flight) close(flight, attitude, shift, pose.fov, aspect, yaw, pitch)
-      if (landing) {
+      if (flight && !pose.keepDirection)
+        close(flight, attitude, shift, pose.fov, aspect, yaw, pitch)
+      if (landing && !pose.keepDirection) {
         // Rotate only the lens around the eye. Keep the ship clear of
         // the console even after the terrain camera has eased out.
         const width = typeof window === 'undefined' ? aspect * 844 : window.innerWidth
@@ -334,12 +338,14 @@ export function createGroundCheck(ground: Surface) {
       )
       correction.addScaledVector(radial, lift).sub(ship.position)
     }
-    turn.setFromUnitVectors(arm.normalize(), correction.normalize())
-    local.copy(pose.attitude).premultiply(turn)
-    pose.attitude.x = local.x
-    pose.attitude.y = local.y
-    pose.attitude.z = local.z
-    pose.attitude.w = local.w
+    if (!pose.keepDirection) {
+      turn.setFromUnitVectors(arm.normalize(), correction.normalize())
+      local.copy(pose.attitude).premultiply(turn)
+      pose.attitude.x = local.x
+      pose.attitude.y = local.y
+      pose.attitude.z = local.z
+      pose.attitude.w = local.w
+    }
     radial.multiplyScalar(range + lift)
     pose.position.x = radial.x
     pose.position.y = radial.y

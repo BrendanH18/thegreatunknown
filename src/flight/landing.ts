@@ -22,6 +22,7 @@ import { type Navigation, type Terrain, zeroControls } from './telemetry'
 type Mutable<T> = { -readonly [P in keyof T]: T[P] }
 const deg = Math.PI / 180
 const stopped = zeroControls()
+const terrainWarning = 'Terrain data unavailable · reopen to retry'
 const limit = (v: number, max: number) => Math.min(max, Math.max(-max, v))
 
 export interface LandingOptions {
@@ -71,6 +72,7 @@ export function createLanding(
   let time = epoch
   let visible = !!options.practice || ship.landed
   let prepared = ''
+  let preparation = 0
   let disposed = false
   let launching = false
   let warnedOffline = false
@@ -83,9 +85,11 @@ export function createLanding(
 
   function read() {
     if (prepared !== body.id) {
-      prepared = body.id
+      const requested = body.id
+      const attempt = ++preparation
+      prepared = requested
       void map.prepare(body).catch(() => {
-        if (!disposed && prepared === body.id) info = 'Terrain data unavailable · reopen to retry'
+        if (!disposed && attempt === preparation && body.id === requested) info = terrainWarning
       })
     }
     const ground = map.read(body, ship, time)
@@ -149,7 +153,7 @@ export function createLanding(
       visible = c.type === 'toggle' && !visible
       if (visible) {
         prepared = ''
-        if (info.startsWith('Terrain data unavailable')) info = ''
+        if (info === terrainWarning) info = ''
         read()
       } else if (display) display.pace = 1
       return
@@ -241,6 +245,9 @@ export function createLanding(
     time = now
     if (body.id !== ship.frameId) {
       body = source(ship.frameId).body
+      prepared = ''
+      preparation++
+      if (info === terrainWarning) info = ''
       if (display) display.target = null
       if (controlled()) setMode('manual')
     }

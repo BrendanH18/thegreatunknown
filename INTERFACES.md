@@ -1187,6 +1187,14 @@ the feet and the ordinary AGL instrument measures the centre. Terrain
 scatter, lamp light and shadows are visual cues. Only contact geometry,
 rotating pose and the checked footprint determine support.
 
+An explicit **Frame** preserves the pilot's chosen bearing until a view
+change. The clearance check can raise the eye without rotating that
+bearing. Cockpit view retains the ship's lights and projected shadow.
+A photograph with the ship hidden suppresses both. Only the current
+body's latest terrain preparation may publish a failure. A failed import
+of the surface renderer or landing view wakes a paused backdrop once
+after two seconds to retry if it is still needed.
+
 Fetch the gear runtime below 5 km on an eligible body. An interrupted
 or timed-out import before contact sets `offline`. This is free flight,
 with no support claim, no automatic retry every tick and no fictitious

@@ -11,6 +11,7 @@ import { assembler, authorize, pieces } from '../src/game/chunkedCodec'
 import { currentRecord } from '../src/game/flightRecord'
 import { createForecast, createOrbitStepper } from '../src/physics'
 import * as contact from '../src/physics/landingContact'
+import * as terrain from '../src/planet/landingMap'
 import { createPilot } from '../src/ship'
 import { solarSystem } from '../src/universe'
 import { createActions } from '../src/flight/actions'
@@ -141,6 +142,41 @@ async function flight(bodyId = 'moon', record?: FlightRecord, orbital = false) {
   }
   return { landing, t, ship, log, play, step, until, save, time }
 }
+
+it('only reports terrain errors from the current primary and latest preparation', async () => {
+  const map = terrain.createLandingMap(flightSurface(seed))
+  let rejectOld!: (error: Error) => void
+  let rejectCurrent!: (error: Error) => void
+  vi.spyOn(map, 'prepare')
+    .mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectOld = reject
+        }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectCurrent = reject
+        }),
+    )
+  vi.spyOn(terrain, 'createLandingMap').mockReturnValueOnce(map)
+  const { landing, ship, time } = await flight('earth', undefined, true)
+  landing.command({ type: 'toggle' })
+  expect(landing.view()?.reading.bodyId).toBe('earth')
+  ship.frameId = 'moon'
+  landing.updateClock(time)
+  expect(landing.view()?.reading.bodyId).toBe('moon')
+  rejectOld(Error('Earth coast offline'))
+  await Promise.resolve()
+  expect(landing.view()?.message).toBe('')
+  rejectCurrent(Error('Current map offline'))
+  await Promise.resolve()
+  expect(landing.view()?.message).toMatch(/Terrain data unavailable/)
+  ship.frameId = 'mars'
+  landing.updateClock(time)
+  expect(landing.view()?.message).toBe('')
+})
 
 it('flies all 25 metres on manual power with the attitude and rate assists off', async () => {
   const { landing, ship, t, until, save } = await flight()

@@ -23,11 +23,11 @@ export function landingLight() {
   const inverse = new Quaternion()
   const matrix = new Matrix4()
   const up = new Vector3()
-  function update(session: Session, position: Vector3, sun: Vector3, visible: boolean) {
+  function update(session: Session, position: Vector3, sun: Vector3, illuminates: boolean) {
     const { flight } = session
     const { ship, primary, time } = flight
     const height = flight.clearance ?? flight.altitude
-    strength.value = visible ? Math.max(0, Math.min(1, (180 - height) / 80)) : 0
+    strength.value = illuminates ? Math.max(0, Math.min(1, (180 - height) / 80)) : 0
     if (!strength.value) return
     bodyRotation(primary.body, time, spin)
     origin.value.copy(position).applyQuaternion(inverse.copy(spin).invert())

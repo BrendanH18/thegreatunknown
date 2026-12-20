@@ -44,3 +44,7 @@ hosted self-test independent of optional landing resources.
   loaded gear, launch cues, release checks and previous review findings.
 - `bx_7hvj2m9y` · Lead verification of cold release, full tests,
   deployment identity, guest play and the hosted landing journey.
+- `bx_dcn428n8` · Lead verification of late terrain errors, cockpit
+  lighting, framing near the ground and paused rendering recovery.
+- `bx_wngqf4dv` · Independent Opus 5.5 High recheck of the four
+  PR corrections, the precision scene and interactive flight regressions.

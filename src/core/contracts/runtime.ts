@@ -246,6 +246,8 @@ export interface CameraPose {
   exposureEV?: number
   /** Leave the camera in place for a clear landscape photograph. */
   hideVehicle?: boolean
+  /** A one-shot frame request retains its direction if the eye needs lifting. */
+  keepDirection?: boolean
 }
 
 /** W2 supplies the concrete graphics node type to the W5 factory. */

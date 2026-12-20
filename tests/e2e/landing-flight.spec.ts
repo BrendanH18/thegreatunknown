@@ -51,6 +51,68 @@ test('a hard landing shows the flight log and leaves recovery available', async 
   await expect(button(page, 'Practice landing')).toBeEnabled(ready)
 })
 
+test('the landing view retries an interrupted load while the pilot stays paused', async ({
+  page,
+  browserName,
+}, info) => {
+  test.skip(
+    browserName !== 'chromium' || info.project.name === 'chrome',
+    'Network fault in Chromium',
+  )
+  test.setTimeout(150000)
+  let release!: () => void
+  const paused = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let attempts = 0
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('**/assets/landingView-*.js', async (route) => {
+    if (++attempts !== 1) return route.continue()
+    await paused
+    await route.abort()
+  })
+  try {
+    await page.setViewportSize({ width: 920, height: 620 })
+    await open(page)
+    const choose = (name: string) => button(page, name).click()
+    await choose('Flights')
+    await choose('New & saved flights')
+    await choose('Landing')
+    await page.getByLabel('Seed', { exact: true }).fill('1')
+    await choose('Practice landing')
+    await choose('Start flight')
+    await expect(deck(page).locator('.ldBody')).toHaveText('Moon', ready)
+    await expect.poll(() => attempts).toBe(1)
+    await page.keyboard.press('Backquote')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.factor')).toHaveText('Paused')
+    // Let incoming tiles and the hidden-globe retention pass finish. Either
+    // can otherwise wake the backdrop and mask a missing retry.
+    const pane = page.locator('pre.telemetry')
+    await expect(pane).toContainText(/skipped [1-9]/, ready)
+    let last = ''
+    let since = 0
+    await expect
+      .poll(async () => {
+        const reading = (await pane.textContent())?.match(/draws (\d+)/)?.[1]
+        if (!reading) return 0
+        if (reading !== last) {
+          last = reading
+          since = Date.now()
+        }
+        return Date.now() - since
+      }, ready)
+      .toBeGreaterThan(5500)
+  } finally {
+    release()
+  }
+  await expect.poll(() => attempts, { timeout: 15000 }).toBe(2)
+  await expect(page.locator('pre.telemetry')).toContainText('landingGear true', ready)
+  await expect(page.locator('.factor')).toHaveText('Paused')
+  expect(errors).toEqual([])
+})
+
 test('an unavailable contact engine leaves time and flight controls working', async ({
   page,
   browserName,

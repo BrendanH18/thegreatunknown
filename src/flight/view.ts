@@ -385,6 +385,19 @@ export async function openView(
       const starsChanged = sky.changed()
       const waiting = loading || (transfers?.needsDraw(frame.flight.paused) ?? false)
       if (loading && gpu.earth?.stats().status !== 'loading') loading = false
+      // A stationary paused frame can skip GPU submission indefinitely.
+      // Wake it once when a deferred import can be attempted again.
+      if (retryView || retryTerrain) {
+        const now = performance.now()
+        if (retryView && now >= retryView) {
+          retryView = 0
+          terrainChanged = true
+        }
+        if (retryTerrain && now >= retryTerrain) {
+          retryTerrain = 0
+          terrainChanged = true
+        }
+      }
       const refresh =
         changed ||
         terrainChanged ||

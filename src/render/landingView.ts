@@ -117,7 +117,7 @@ export function createLandingView(
       body.color,
       earth ? fade(1600, 6000, height) : fade(800, 3200, height),
     )
-    ground.lighting.update(session, craft.root.position, craft.sun, craft.root.visible)
+    ground.lighting.update(session, craft.root.position, craft.sun, craft.illuminates)
   }
   return {
     deploy,
@@ -129,7 +129,7 @@ export function createLandingView(
       landingGear: feet.visible && craft.root.visible,
       landingExtension: extension,
       landingDatum: patch.visible,
-      landingShadow: craft.root.visible && height < 180,
+      landingShadow: craft.illuminates && height < 180,
       ...stones.stats(),
     }),
     dispose() {

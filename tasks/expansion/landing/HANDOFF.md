@@ -31,6 +31,15 @@ and [rendering](view/HANDOFF.md).
   including a refused download and a timed-out attempt. Chromium with
   Rapier blocked remained in flight and climbed out manually. The three
   rendering tests include repeated crossings of the Earth material cutoff.
+- The recovery candidate `8575a257` passed 2,171 tests with three optional
+  cases run separately, 18 deck checks, type checks, lint, format, notices
+  and a cold load in five browsers. The largest transfer was 3.58 MB.
+  All three landing journeys passed on Railway Dev. A separate interrupted
+  download probe landed after **Retry gear** in Chromium and WebKit.
+- A paused Moon approach can now recover its near view after an interrupted
+  request without pilot input. The browser test checks that the gear is
+  rendered while the flight remains paused. Focused tests cover the switch
+  from Earth to another body, cockpit lamps and framing through touchdown.
 
 ## Reproduce
 

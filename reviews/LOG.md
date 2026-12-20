@@ -1092,3 +1092,17 @@ and Chromium climbed from below 3 m with the production module blocked.
 Pace now stays off until there is actual gear load in the last metres.
 The parked state names the Launch control. The Earth shader retains
 its original binding through the cutoff, covered in the rendering tests.
+
+Opus 5.5 High approved `8575a257` after 292 focused tests on
+`bx_3zbe4ggk`. On the Moon and Mars the pilot retained control during
+a 4 m/s descent after a rejected engine download. The lead separately
+restored access to the engine below 3 m, selected **Retry gear** and
+landed in Chromium and WebKit.
+
+The next four review findings on PR #15 concern a late coast error
+after changing worlds, cockpit work lights, deliberate framing near
+the ground and a paused flight missing its second view request. Regression
+coverage now includes a real aborted browser request after the paused
+backdrop has settled. Before the fix Chromium made one request and
+stayed without gear for the full 15-second observation. After the fix
+it made a second request, drew the gear and stayed paused.
