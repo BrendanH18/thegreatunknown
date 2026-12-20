@@ -1035,3 +1035,16 @@ ST-6 approved `c404111b` and identified two missing lifetime checks.
 The added test catches both a retained observation-only record and a
 compressed image left in the disposed store. All 2,276 expanded tests
 passed with this check. The game and endurance driver did not change.
+
+ST-7 approved `d6f9423b`. After the review found intermittent false
+failures when tests ran out of order, `1b948b7a` let the lifetime test
+wait up to five turns for V8. Eight shuffled runs passed, both leaks
+still failed as expected and all 2,276 expanded tests passed again.
+
+Railway deployed `589e10ae` after the [main checks](https://github.com/BrendanH18/thegreatunknown/actions/runs/50620539302).
+Once the old uncompressed cache entries expired, both public pages
+and all four original worker URLs passed the live policy checks on
+200 and 304. Chrome confirmed shared memory on both pages. A flight
+with this hosting change and the earlier game code passed at −0.1868%
+heap change and +0.1051% per minute. Keep the previous miss in the
+record. The catalogue change still needs its own public flights.

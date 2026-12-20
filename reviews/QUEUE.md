@@ -212,4 +212,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | ST-4 | Worker caching and policy headers on Railway 304s | Opus 5.5 High requested changes on e96afb4c for missing workers |
 | ST-5 | Status filtering, private worker revalidation and missing-file probe | Opus 5.5 High approved a9e2ffda with public verification on release |
 | ST-6 | Decoded catalogue retirement, travel authority and offline recovery | Opus 5.5 High approved c404111b with public verification on release |
-| ST-7 | Retained observation and catalogue image regression test | Check the two failure cases from ST-6 |
+| ST-7 | Retained observation and catalogue image regression test | Opus 5.5 High approved d6f9423b and advised allowing V8 extra turns when tests run out of order |

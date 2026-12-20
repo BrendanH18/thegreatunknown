@@ -928,3 +928,12 @@ ten-minute heap trend or a hardware speedup.
   window after the one-time release on Railway. Add coverage for a
   field retaining all source rows and for a disposed store keeping its
   compressed image. The public recheck remains the release condition.
+- **ST-7.** Claude Opus 5.5 High approved `d6f9423b`. The new test
+  detected both leaks from ST-6, a closure holding the decoded table,
+  a surviving promise and missing primary evidence. The reviewer
+  found three false failures in ten runs after shuffling tests with
+  seed 1. The observation-only row disappeared on a later turn.
+  Allowing up to five turns passed all 32 shuffled runs and eight
+  normal runs in the reviewer's trial. Both original faults still
+  failed every time. The lead adopted this change and a 20-second
+  timeout for the lifetime test only. Flight sampling is unchanged.
