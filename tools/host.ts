@@ -22,7 +22,12 @@ function encoding(header = '') {
   return 'identity'
 }
 
-const revalidate = new Set(['/catalogue/hyg-4.4.bin', '/lens.bin', '/v1.r32f'])
+const revalidate = new Set([
+  '/catalogue/hyg-4.4.bin',
+  '/catalogue/bright-4.4.bin',
+  '/lens.bin',
+  '/v1.r32f',
+])
 
 function representation(body: Buffer, validate: boolean) {
   const etag = validate ? '"' + createHash('sha256').update(body).digest('hex') + '"' : undefined

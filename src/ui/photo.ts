@@ -1,4 +1,5 @@
 import styles from './photo.css?inline'
+import { photoControls, type LiveCamera } from './photoControls'
 
 export type PhotoSample = Readonly<{
   phase: 'ready' | 'capturing' | 'preview' | 'error'
@@ -8,19 +9,25 @@ export type PhotoSample = Readonly<{
   url?: string
 }>
 
-type Command = 'capture' | 'download' | 'close'
+type Command = 'capture' | 'retake' | 'download' | 'close'
 
 // The flight owner holds the camera and owns both the PNG and its object URL.
 // Never draw a replacement preview or start a download here.
-export function createPhotoPanel(host: HTMLElement, dispatch: (command: Command) => void) {
+export function createPhotoPanel(
+  host: HTMLElement,
+  dispatch: (command: Command) => void,
+  camera?: LiveCamera,
+) {
   const dialog = document.createElement('dialog')
-  dialog.className = 'tgu-photo'
+  dialog.className = camera ? 'tgu-photo live' : 'tgu-photo'
   dialog.ariaLabel = 'Photograph'
   dialog.innerHTML = `
-    <header><h2><svg aria-hidden="true" width="26" height="24" viewBox="0 0 26 24">
+    <header><div class="identity"><svg aria-hidden="true" width="26" height="24" viewBox="0 0 26 24">
       <path d="M1 8V2H8M18 2H25V8M25 16V22H18M8 22H1V16"/>
-      <circle cx="13" cy="12" r="6"/></svg>Photograph</h2>
-      <button>Close</button></header>
+      <circle cx="13" cy="12" r="6"/></svg><div><h2>Photograph</h2></div></div>
+      <button class="exit" aria-label="Close" title="Close (Escape)">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg>
+        <span>Close</span></button></header>
     <div class="frame"></div>
     <footer>
       <div role="status" aria-atomic="true" tabindex="-1"><strong></strong><div></div></div>
@@ -36,6 +43,7 @@ export function createPhotoPanel(host: HTMLElement, dispatch: (command: Command)
   const label = status.querySelector('strong')!
   const note = status.querySelector('div')!
   const actions = dialog.querySelector<HTMLElement>('.actions')!
+  const controls = camera && photoControls(dialog, frame, camera)
   const style = document.createElement('style')
   style.textContent = styles
   dialog.prepend(style)
@@ -64,6 +72,7 @@ export function createPhotoPanel(host: HTMLElement, dispatch: (command: Command)
       event.preventDefault()
       if (!event.repeat && !event.isComposing) exit()
     } else if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
+    else controls?.key(event)
   }
   close.onclick = exit
 
@@ -138,12 +147,14 @@ export function createPhotoPanel(host: HTMLElement, dispatch: (command: Command)
     current = { ...sample }
     const preview = phase === 'preview'
     const busy = phase === 'capturing'
+    dialog.dataset.phase = phase
     const valid =
       Number.isSafeInteger(width) && width > 0 && Number.isSafeInteger(height) && height > 0
     const size = valid ? `PNG · ${width} × ${height} px` : 'PNG'
     const capture = button(
       preview ? 'Retake' : busy ? 'Capturing…' : phase === 'error' ? 'Try again' : 'Capture',
       () => {
+        if (preview && controls) return dispatch('retake')
         update({ phase: 'capturing', width, height, notice: '' })
         dispatch('capture')
       },
@@ -170,18 +181,13 @@ export function createPhotoPanel(host: HTMLElement, dispatch: (command: Command)
     download.disabled = true
     frame.ariaBusy = String(busy || preview)
     if (!dialog.open) dialog.showModal()
+    controls?.update(!preview, busy)
     if (focus) (busy ? status : capture).focus({ preventScroll: true })
 
     if (!preview) {
-      frame.innerHTML = `<div>
-        <svg aria-hidden="true" width="148" height="88" viewBox="0 0 148 88">
-          <path d="M1 16V1H16M132 1H147V16M147 72V87H132M16 87H1V72"/>
-          <g stroke="currentColor"><circle cx="74" cy="44" r="25"/>
-            <path d="M61 23a25 25 0 0 1 22 44M32 29h8m-4-4v8m75 18h6m-3-3v6"/>
-            <path d="M94 28c58-12-7 30-53 31-9 0-6-6 9-13"/></g>
-        </svg>
-        <b>Capture the current view</b>Flight controls stay out of the picture.
-        Cockpit instruments appear in cockpit view. For more detail, raise render scale in Settings.</div>`
+      if (!controls)
+        frame.innerHTML = `<div>Flight controls stay out of the picture.
+          Cockpit instruments appear in cockpit view.</div>`
       label.textContent = busy
         ? 'Capturing photograph…'
         : phase === 'error'
@@ -243,6 +249,7 @@ export function createPhotoPanel(host: HTMLElement, dispatch: (command: Command)
     stats: () => ({ previews, failures, open: dialog.open }),
     dispose() {
       disposed = true
+      controls?.dispose()
       drop()
       current = undefined
       dialog.close()

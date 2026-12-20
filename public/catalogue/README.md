@@ -1,4 +1,4 @@
-# HYG 4.4 within 100 light-years
+# HYG 4.4 local catalogue and bright sky
 
 David Nash (Astronomy Nexus) and [contributors](https://codeberg.org/astronexus/hyg/src/commit/53e3df311869e813ace5f1ad2ec4ce909f13256c/ACKNOWLEDGMENTS.md).
 The Great Unknown adaptation, 2026-12-13. [Credit, changes and license](LICENSE.txt).
@@ -17,7 +17,30 @@ to download, verify and compare. Omit `--check` to write the file. Supply
 `--source /path/to/hyg_v44.csv.gz` for offline regeneration. Reproduce the
 gzip stream with Boat Linux x86-64, Python 3.12.3 and zlib 1.3. The application
 and ordinary builds need no upstream connection. Public astronomy data
-downloads fall outside Socket Firewall package coverage.
+downloads fall outside Socket Firewall package coverage. The same command
+builds and checks both files.
+
+## Bright sky seen from Sol
+
+The Great Unknown, 2026-12-19. `bright-4.4.bin` contains 8,114 additional
+HYG points outside the 100 light-year volume, with apparent V ≤ 6.5.
+Exclude the distance placeholder at 100,000 pc and above. This is a
+separate optical layer in Sol's sky. It adds no travel destinations,
+survey entries, masses or planetary systems. It yields buffer space
+to every local star and is omitted in other systems.
+
+Sort by apparent V, then HYG ID, brightest first. Each 20-byte row stores
+five little-endian float32 values. The first three are the J2000 ecliptic
+coordinates described below, in metres. The fourth is absolute V from
+the apparent magnitude and distance modulus. The fifth is estimated
+colour temperature in kelvin from HYG `ci` (B−V), clamped to −0.4 through
+2.0, using [Ballesteros (2012), equation 14](https://arxiv.org/abs/1201.1809).
+Use neutral 6600 K where the index is absent. These display estimates
+include the effects of interstellar reddening in the observations.
+
+The file is 162,280 bytes. SHA-256
+`be43cf502a432c2be048fd7581d152e26b59419b9f87755ca4c61abbd18c4924`.
+The same [CC BY-SA 4.0 notice](LICENSE.txt) covers both products.
 
 ## Conversion and schema
 

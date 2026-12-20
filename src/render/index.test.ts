@@ -1,6 +1,13 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import type * as Three from 'three/webgpu'
-import { ACESFilmicToneMapping, DataTexture, Group, Vector3, WebGPURenderer } from 'three/webgpu'
+import {
+  ACESFilmicToneMapping,
+  DataTexture,
+  Group,
+  Vector3,
+  WebGPUCoordinateSystem,
+  WebGPURenderer,
+} from 'three/webgpu'
 import { createRandom } from '../core'
 import type { Star } from '../core/contracts'
 import { au, sample } from './precision/route'
@@ -141,6 +148,7 @@ test('intersects exact GL colour and depth sample counts and all backing limits'
     MAX_VIEWPORT_DIMS: 3,
     RGBA16F: 4,
     DEPTH_COMPONENT24: 5,
+    R11F_G11F_B10F: 6,
     getParameter: (key: number) => [0, 8192, 4096, [3072, 2560]][key],
     getExtension: () => true,
     getInternalformatParameter: (_: unknown, format: number) =>
@@ -152,9 +160,26 @@ test('intersects exact GL colour and depth sample counts and all backing limits'
     maxTargetSize: 2560,
     halfFloat: true,
     msaa: 2,
+    packedMSAA: 2,
   })
   gl.getInternalformatParameter = (_, format) => new Int32Array(format === 4 ? [4] : [2])
   expect(limits(gpu).msaa).toBe(0)
+  gl.getExtension = (key?: string) => key === 'EXT_color_buffer_half_float'
+  expect(limits(gpu)).toMatchObject({ halfFloat: true, packedMSAA: 0 })
+})
+
+test('requires both packed renderability and multisampling on the active WebGPU device', () => {
+  const features = new Set<string>()
+  const backend = { device: { features }, compatibilityMode: false }
+  const gpu = {
+    coordinateSystem: WebGPUCoordinateSystem,
+    backend,
+  } as unknown as Three.WebGPURenderer
+  expect(limits(gpu).packedMSAA).toBe(0)
+  features.add('rg11b10ufloat-renderable')
+  expect(limits(gpu).packedMSAA).toBe(4)
+  backend.compatibilityMode = true
+  expect(limits(gpu).packedMSAA).toBe(0)
 })
 
 function streamingDevice(samples = 4) {
@@ -165,6 +190,7 @@ function streamingDevice(samples = 4) {
       get: vi.fn(),
     })
     Object.assign(this.backend.device, {
+      features: new Set(['rg11b10ufloat-renderable']),
       lost: new Promise(() => {}),
       queue: { writeTexture: vi.fn(), onSubmittedWorkDone: async () => {} },
       pushErrorScope: vi.fn(),
@@ -233,6 +259,20 @@ test.each([0, 4])('clips only the hidden cockpit at %i samples', async (samples)
   mock.render.mockImplementationOnce(checkFull)
   draw('cockpit')
   expect(current()).toBeNull()
+  // A resize reserves memory before the next draw configures the target.
+  // Its receipt must describe the last draw until that handover.
+  if (samples === 4) {
+    const half = { hdrFormat: 'rgba16float', sampleCount: 4 }
+    const packed = { hdrFormat: 'rg11b10ufloat', sampleCount: 4 }
+    renderer.resize(2560, 1440, 1)
+    expect(renderer.stats()).toMatchObject(half)
+    draw('chase')
+    expect(renderer.stats()).toMatchObject(packed)
+    renderer.resize(960, 600, 1)
+    expect(renderer.stats()).toMatchObject(packed)
+    draw('chase')
+    expect(renderer.stats()).toMatchObject(half)
+  }
   renderer.dispose()
   await ticket.done
 })

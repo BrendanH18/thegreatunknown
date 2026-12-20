@@ -805,3 +805,62 @@ despite the lead assigning browser operation separately to Codex. The
 lead repeated the display hang, production delivery and recovery, and
 the Codex visual runs covered both screen sizes on the final revision.
 Use these separately recorded results for the browser evidence.
+
+## Orbital light · 19–20 December 2026
+
+Claude Opus 5.5 High and Gemini Neon High reviewed the update in
+separate checkouts. See the [task card](../tasks/ops/orbital-light.md)
+for assignments and the [gallery](../docs/evidence/orbital-light/README.md)
+for production views. Codex supplied the browser captures.
+
+- **OL-0, OL-0N and OL-1.** Opus identified the flat Sun, terminator
+  colour and small vehicle as priorities. An early revision made
+  the cities look like embers and banded the limb. The team separated
+  light from cloud cover, changed the optical fit and framed the ship
+  more closely. Neon examined frame costs, shadow reuse and the option
+  of packed scene colour under the existing memory limit. These were
+  design reviews.
+- **OL-1N.** The early Neon review of `495e159a` resumed after a
+  quota interruption. It flagged the optional star request competing
+  with terrain, out-of-date catalogue tests, exposure of faint stars,
+  a pause cache that ignored exposure and ship visibility, glare at
+  the horizon and inconsistent HDR readings on resize. The last two
+  have dedicated horizon and resize tests. OL-3N checked all six.
+- **OL-2.** Opus requested changes on `0eafeb81`. An observer inside
+  the atmosphere could see a black sky at noon and bright stars
+  through daylight. A close lunar view also lost surface detail.
+  After the fixes Opus approved `f92ccd5c`, including the views from
+  inside the air, the day and night sky, and the lunar close-up.
+- **OL-G014.** Opus approved the controller and inputs separately
+  for each proposed comparison. Only the second pair ran. The
+  results reviewer reproduced the summary from the two sealed exports
+  and requested changes to the conclusions at `96f8c0f4`. Separating
+  streaming frames, timer variability and the two origins for input
+  timing resolved these. The [hardware report](../tasks/ops/orbital-light/results/HARDWARE.md)
+  and reducer received approval at `f2a7f3cb`. The review covers a
+  single WebGL2 comparison against `f92ccd5c`.
+- **OL-2A and OL-2N.** Opus approved `f2a7f3cb` and recommended
+  restoring the primary in the chase view after loading or refuelling.
+  A phone screenshot test reproduced the empty view despite correct
+  instruments. It now passes on load and after using real fuel and
+  requesting service. Neon requested changes because an Earth seen
+  from the Moon could wait for a nonexistent optical fade. Cancelling
+  a zoom also left the diagnostics pointing at the discarded globe.
+  Both now follow the active map set.
+- **OL-3 and OL-3N.** Both accepted the production changes on
+  `43c5083d`. Opus checked 1,152 camera configurations, the restored
+  framing, transfer evidence and photographs. Neon verified the
+  earlier findings, cancellation and ownership. Both flagged a
+  lint error in the new browser driver. `813873a0` qualified its
+  browser observer with `globalThis`. Formatting and lint then passed.
+- **OL-4 and OL-4N.** Opus noticed a wedge at the edge of a wide
+  Moon photograph. The visibility aid for a distant planet stretched
+  in perspective. At a 65° offset the regression test measured 12.32
+  pixels across instead of 2.20. A screen-aligned marker now gives way
+  to the physical disc as it resolves. Opus exercised the old and new
+  projections across three fields of view, different rolls and ranges.
+  Neon checked the transition, the photographs, the upload counters
+  and the browser observer fix. Both approved `5deb2062` for the PR.
+
+These reviews do not certify native Apple performance, the Chrome
+ten-minute heap trend or a hardware speedup.

@@ -15,6 +15,7 @@ import type { Body, Frame, JobPool, Random, WorldVisual } from '../../core/contr
 import { bodyRotation, relativePosition, relativeState } from '../../core/frames'
 import type { TerrainQueue } from '../../core/terrainQueue'
 import { createLod } from './lod'
+import { OrbitalSurface } from '../orbitalDetail'
 import { createGroundMaterial, detailBytes, litSlotBytes } from './material'
 import { DrawnCover } from './mesh'
 import { checkWorld, scale } from './relief'
@@ -94,7 +95,8 @@ export function createTerrainView(
   const root = new Group()
   const pose = createTerrainPose(body)
   const cover = measureCover ? new DrawnCover() : undefined
-  const frame = { body, rotation: new Matrix3(), show: false, cover }
+  const surface = globe.root instanceof OrbitalSurface ? globe.root : undefined
+  const frame = { body, rotation: new Matrix3(), show: false, cover, surface }
   const ground = createGroundMaterial(kind, radius, random, frame)
   const rotation = new Matrix4(),
     clip = new Matrix4(),
@@ -265,7 +267,8 @@ export function createTerrainView(
     frame.show = frame.show ? distance < 1.6 * radius : distance <= 1.4 * radius && stats.current
     if (frame.show !== stats.terrain) stats.handoffs++
     stats.terrain = frame.show
-    globe.root.visible = !frame.show
+    if (surface) surface.sphere.visible = !frame.show
+    else globe.root.visible = !frame.show
     stats.hold = !frame.show && distance <= radius + relief + camera.near
 
     if (!lod || !initialized) return

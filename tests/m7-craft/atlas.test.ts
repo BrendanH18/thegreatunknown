@@ -4,6 +4,7 @@ import { NoColorSpace, Scene } from 'three/webgpu'
 import { createCraftAtlas, readCraft } from '../../src/render/craftAtlas'
 import { createCockpit } from '../../src/render/cockpit'
 import { createVehicle } from '../../src/render/vehicle'
+import { sampled } from '../../src/render/admission'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -12,11 +13,13 @@ afterEach(() => {
 test('one UV layout per flat triangle with continuous tank wraps, preserving glass, lights and digits', () => {
   const scene = new Scene()
   const ship = createVehicle(scene, undefined, true)
-  const cabin = createCockpit(ship.material, true)
+  const cabin = createCockpit(ship.material, ship.cabin)
   const body = scene.getObjectByName('survey craft')!.children[0] as Mesh
   const seen = new Set<number>()
   for (const mesh of [body, cabin.housing]) {
-    expect(mesh.material).toBe(ship.material)
+    const material = mesh.material
+    if (Array.isArray(material)) throw Error('Unexpected material group')
+    expect(sampled(material)).toEqual([ship.atlas!.map])
     const geometry = mesh.geometry
     const uv = geometry.getAttribute('uv')
     const plate = geometry.getAttribute('craftPlate')

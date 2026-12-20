@@ -65,6 +65,15 @@
   & .flight b {
     font-weight: 550;
   }
+  /* Keep the units legible against daylight and bright cities without
+     changing the spacing between the number and its suffix. */
+  & .flight :is(.altUnit, .speedUnit) {
+    color: #fff;
+    font-weight: 600;
+    background: #071425d9;
+    box-shadow: 0 0 0 2px #071425d9;
+    border-radius: 2px;
+  }
   & .flight .fuel {
     background: #0d2835f5;
     color: var(--ice);
@@ -482,6 +491,58 @@
    badge to that same scrollable area, clear of the lesson and sight. */
 #hud > div:has(> .tgu.paused) > [data-scene-quality='temporary'] {
   position: absolute !important;
+}
+
+/* The display hangs from the centre of the canopy on desktop and the
+   right-hand bow on short landscape screens. Reserve that space even
+   when pausing has added credits above the header. */
+@media (min-width: 471px) {
+  @media (max-height: 400px) {
+    #hud:has(> #credits:not([open])) .tgu.cockpit.paused:has(> section[hidden]) {
+      padding-top: 1px;
+    }
+  }
+  #hud:has(> #credits:not([open]))
+    .tgu.cockpit.paused:has(> section[hidden])
+    > .guidance[hidden]
+    ~ .lesson[data-stage='offer'] {
+    max-width: clamp(170px, 50% - 31vh, 450px);
+    @media (max-height: 510px) and (aspect-ratio > 7/5) {
+      max-width: 42%;
+    }
+    @media (max-width: 1010px) and (min-height: 511px), (max-width: 720px) {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 4px;
+      & .brief {
+        grid-column: 1 / -1;
+      }
+      & .lessonSkip {
+        justify-self: start;
+      }
+      @media (max-height: 510px) {
+        @media (aspect-ratio <= 7/5) {
+          max-width: 28%;
+        }
+        & .brief {
+          text-wrap: initial;
+        }
+        & .lessonStart {
+          max-width: 60px;
+        }
+        @media (max-height: 350px) {
+          padding-block: 0;
+          & .brief b {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+          }
+        }
+      }
+    }
+  }
 }
 
 /* Keep the whole fuel reading on one contrast plate over the limb.

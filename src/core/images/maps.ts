@@ -41,3 +41,12 @@ export const maps = {
 export function allowed(layer: unknown): layer is EarthLayer {
   return typeof layer === 'string' && Object.hasOwn(maps, layer)
 }
+
+// Only the compact set has a preview. Validate on both sides of the
+// worker boundary before queueing or reading any encoded bytes.
+export function firstMip(layer: EarthLayer, resolution: unknown) {
+  if (resolution === undefined) return 0
+  if (resolution !== 'mip-tail' || maps[layer].width === 8192)
+    throw new RangeError('Invalid Earth map resolution')
+  return 2
+}

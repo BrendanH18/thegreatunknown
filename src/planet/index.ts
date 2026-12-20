@@ -51,13 +51,13 @@ export const createWorldFactory: (
   random: Random,
 ) => Factory & Pick<ReturnType<typeof orbitDetail>, 'interactive'> = () => {
   const detail = orbitDetail()
-  const make: Factory = (body, settings, maps) => createWorld(detail, body, settings, maps)
+  const make: Factory = (...args) => createWorld(detail, ...args)
   return Object.assign(make, { interactive: detail.interactive })
 }
 
 function createWorld(
   detail: ReturnType<typeof orbitDetail>,
-  ...[body, settings, supplied]: Parameters<Factory>
+  ...[body, settings, supplied, resolution]: Parameters<Factory>
 ): ReturnType<Factory> {
   const radius = body.radius
   const compact = settings.preset === 'low' || settings.preset === 'medium'
@@ -66,9 +66,11 @@ function createWorld(
     void supplied?.catch(() => {})
     return orbital(body, compact)
   }
+  const tail = resolution === 'mip-tail'
+  if (tail && (!compact || !supplied)) throw new RangeError('Missing compact Earth mip tail')
   const root = new Group()
-  const width = compact ? 4096 : 8192
-  const segments = compact ? 256 : 512
+  const width = tail ? 1024 : compact ? 4096 : 8192
+  const segments = tail ? 128 : compact ? 256 : 512
   const geometry = new SphereGeometry(1, segments, segments / 2)
   const eye = uniform(new Vector3(2, 0, 0))
   const sun = uniform(new Vector3(1, 0, 0))
@@ -129,7 +131,7 @@ function createWorld(
       if (signal.aborted) return
       if (borrow && !validEarthMaps(maps, width)) throw new Error('Invalid Earth maps')
       const { day, lights, cloud } = maps
-      const optics = borrow ? orbitTextures() : undefined
+      const optics = borrow && !tail ? orbitTextures() : undefined
       const tables = optics ? { ...optics.tables, amount } : undefined
       if (optics) {
         owned.push(...optics.maps)
@@ -182,6 +184,7 @@ function createWorld(
       reservedMaps: refine ? 3 : 0,
       segments,
       altitude: (eye.value.length() - 1) * radius,
+      opticalTables: status === 'ready' && (!!refine || started !== undefined),
     }),
     dispose() {
       if (status === 'disposed') return

@@ -5,6 +5,7 @@ import {
   Matrix4,
   Mesh,
   Quaternion,
+  RenderTarget,
   Scene,
   Vector3,
 } from 'three/webgpu'
@@ -235,5 +236,88 @@ test('avoids Low and cockpit shadows and restores the high chase pass', () => {
   expect(light.shadow.autoUpdate).toBe(false)
   craft.update(chase, eye, 900)
   expect(light.shadow.autoUpdate).toBe(true)
+  craft.dispose()
+})
+
+// Simulate the renderer hook without synthesizing a GPU or a screen.
+function shadowFixture() {
+  const state = setup()
+  const { scene, root } = state
+  const light = scene.children.find((node) => node instanceof DirectionalLight)!
+  const { shadow } = light
+  const hull = root.children[0]!
+  function renderShadow() {
+    scene.updateMatrixWorld()
+    shadow.map ??= new RenderTarget(512, 512)
+    shadow.updateMatrices(light)
+    Reflect.apply(hull.onAfterShadow, hull, [null, scene, shadow.camera, shadow.camera])
+  }
+  return { ...state, shadow, renderShadow }
+}
+
+test('reuses the actual ship-space depth map through a pan and invalidates changed casters', () => {
+  const { scene, craft, root, chase, eye, shadow, renderShadow } = shadowFixture()
+  const update = () => craft.update(chase, eye, 900)
+  update()
+  update()
+  expect(shadow.autoUpdate).toBe(true)
+  renderShadow()
+  const initial = shadow.matrix.clone().multiply(root.matrixWorld)
+  eye.position = new Vector3().copy(eye.position).add(new Vector3(14, 0, -12))
+  update()
+  expect(shadow.autoUpdate).toBe(false)
+  expect(craft.stats()).toMatchObject({ vehicleShadowDraws: 1, vehicleShadows: true })
+  scene.updateMatrixWorld()
+  const projected = shadow.matrix.clone().multiply(root.matrixWorld)
+  projected.elements.forEach((value, i) => expect(value).toBeCloseTo(initial.elements[i]!, 10))
+
+  // Several sub-texel steps accumulate against the map, not each other.
+  const { attitude } = chase.flight.ship
+  for (let i = 0; i < 6; i++) {
+    attitude.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.00003))
+    update()
+    if (i === 0) expect(shadow.autoUpdate).toBe(false)
+  }
+  expect(shadow.autoUpdate).toBe(true)
+  renderShadow()
+  update()
+  expect(shadow.autoUpdate).toBe(false)
+  Object.assign(chase.flight.primary.frame.position, { y: 1e10 })
+  update()
+  expect(shadow.autoUpdate).toBe(true)
+  renderShadow()
+  update()
+  expect(shadow.autoUpdate).toBe(false)
+  craft.update(chase, eye, 55)
+  expect(craft.stats().vehicle).toBe('distant')
+  expect(shadow.autoUpdate).toBe(true)
+  renderShadow()
+  update()
+  expect(shadow.autoUpdate).toBe(true)
+  renderShadow()
+  update()
+  expect(shadow.autoUpdate).toBe(false)
+  shadow.map?.dispose()
+  shadow.map = null
+  update()
+  expect(shadow.autoUpdate).toBe(true)
+  craft.dispose()
+})
+
+test('photographs without the ship suppress thrust and invalidate any cached shadow', () => {
+  const { craft, root, chase, eye, shadow, renderShadow } = shadowFixture()
+  const photo = { ...chase, view: 'photo' as const }
+  chase.flight.controls.throttle = 1
+  craft.update(chase, eye, 900)
+  renderShadow()
+  craft.update(photo, eye, 900)
+  expect(shadow.autoUpdate).toBe(false)
+  craft.update(photo, eye, 900, true)
+  expect(root.visible).toBe(false)
+  expect(shadow.autoUpdate).toBe(false)
+  expect(craft.stats()).toMatchObject({ plume: false, vehicle: 'hidden', vehicleShadows: false })
+  craft.update(photo, eye, 900)
+  expect(shadow.autoUpdate).toBe(true)
+  expect(craft.stats()).toMatchObject({ plume: true, vehicle: 'full', vehicleShadows: true })
   craft.dispose()
 })

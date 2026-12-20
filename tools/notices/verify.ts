@@ -14,6 +14,8 @@ const pins = {
   'public/approach.bin': 'afcbfce0b009943bb79b9f2cdd907c0dbb53e9957a9697c2f1e7831fde3e5ce8',
   'public/catalogue/hyg-4.4.bin':
     '584af917ceb8254416339b56aa56efc2cec0171f434dc4c4e42bd6601823b06d',
+  'public/catalogue/bright-4.4.bin':
+    'be43cf502a432c2be048fd7581d152e26b59419b9f87755ca4c61abbd18c4924',
   'tools/notices/archives.sha256':
     '2fdf08155692fd2d2c829dc926e5b4a9a177e02bd0d5cff53359f5b75772a19a',
   [pkg + 'LICENSE']: '4c05555705e3efde601fb1252ae48f1d63992af8a8fb8947745b7fa834e8f519',
@@ -46,6 +48,7 @@ function verify() {
   }
   assert(build.get('/licenses/three.txt')?.equals(readFileSync('node_modules/three/LICENSE')))
   checked('public/catalogue/hyg-4.4.bin')
+  checked('public/catalogue/bright-4.4.bin')
   assert.equal(
     digest(gunzipSync(checked('public/approach.bin'))),
     '1d7863cdaf26e8a20e381556f3343e301f7a6e65200463b5d22021568c570a02',

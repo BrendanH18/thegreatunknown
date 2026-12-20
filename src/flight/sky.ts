@@ -1,5 +1,6 @@
 import { relativeState } from '../core'
 import type { Flight, Random, Star, Vec3, Voyage } from '../core/contracts'
+import { distantStars } from './distant'
 
 // W2 applies continuous parallax in eye coordinates. Only the selection of
 // catalogue and generated stars needs a new request after a large transit.
@@ -13,6 +14,11 @@ export function flightSky(voyage: Pick<Voyage, 'sample'>, random: Random) {
   let failures = 0
   let consecutive = 0
   let generation = 0
+  let solar = false
+  let extension: AbortController | undefined
+  let incoming: Float32Array | undefined
+  let distant: Float32Array | undefined
+  let unavailable = false
   let dirty = false
   let disposed = false
   let lastTime = -Infinity
@@ -50,10 +56,33 @@ export function flightSky(voyage: Pick<Voyage, 'sample'>, random: Random) {
   return {
     random,
     sample: () => batch,
+    distant: () => distant,
+    // The adopted view can fill spare star slots after the local field
+    // has arrived. This optional request never delays a flight or jump.
+    extend() {
+      // Commit at an eligible draw, never from a fetch callback. Photograph
+      // can hold the exact same sky between framing, capture and retake.
+      if (incoming) {
+        distant = incoming
+        incoming = undefined
+        dirty = true
+      }
+      if (extension || !solar || !batch.length || disposed) return
+      extension = new AbortController()
+      void distantStars(extension.signal).then(
+        (table) => {
+          if (!disposed) incoming = table
+        },
+        () => {
+          if (!disposed) unavailable = true
+        },
+      )
+    },
     observe(flight: Flight) {
       if (disposed || pending || Math.abs(flight.time - lastTime) < 600) return
       if (consecutive && performance.now() < retryAt) return
       const star = flight.sources[0]
+      solar = star?.body.id === 'sun'
       const galaxy = star?.frame.parent
       if (!star || galaxy?.id !== 'galaxy') return
       lastTime = flight.time
@@ -75,11 +104,16 @@ export function flightSky(voyage: Pick<Voyage, 'sample'>, random: Random) {
       generation,
       scheduled: !!pending,
       count: batch.length,
+      distantBytes: (distant ?? incoming)?.byteLength ?? 0,
+      distantUnavailable: unavailable,
       failures,
       retrying: !disposed && consecutive > 0,
     }),
     dispose() {
       disposed = true
+      extension?.abort()
+      incoming = undefined
+      distant = undefined
       pending?.abort()
       batch = []
       dirty = false

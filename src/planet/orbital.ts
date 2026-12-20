@@ -1,17 +1,22 @@
 import {
-  Group,
+  type Group,
+  type Node,
   Mesh,
   MeshBasicNodeMaterial,
   RingGeometry,
   SphereGeometry,
   Vector3,
 } from 'three/webgpu'
-import { dot, float, mix, normalize, positionLocal, uniform, vec3 } from 'three/tsl'
+import { dot, float, mix, normalize, positionLocal, smoothstep, uniform, vec3 } from 'three/tsl'
 import type { Body, Elements, WorldVisual } from '../core/contracts'
 import { bodyTint } from '../render/skyColour'
 import { rock } from '../../shaders/planet/rock'
 import { rings } from '../../shaders/planet/rings'
-import { clouds, corona, coronaRadius, photosphere } from '../../shaders/planet/sky'
+import { atmosphere, clouds, corona, coronaRadius, photosphere } from '../../shaders/planet/sky'
+import { field } from '../../shaders/planet/detail'
+import { weather } from '../../shaders/planet/giant'
+import { circulation } from './giant'
+import { orbitalDetail, OrbitalSurface } from './orbitalDetail'
 
 // Moons supply only planetocentric orbits. Use nominal host distances.
 const hostAU: Record<string, number> = {
@@ -51,43 +56,62 @@ export function orbital(body: Body, compact: boolean): WorldVisual<Group> {
   // Local photographic exposure, normalized at Earth. Keep the outer
   // planets legible while retaining relative differences in irradiance.
   const light = uniform(flux ** 0.09)
-  const root = new Group()
+  const map = orbitalDetail(id)
+  const volume = field(map)
   const eye = uniform(new Vector3(2, 0, 0))
   const sun = uniform(new Vector3(1, 0, 0))
   const phase = uniform(0)
   const n = normalize(positionLocal)
-  const facing = dot(n, normalize(eye.sub(n))).saturate()
-  const mu = dot(n, sun)
   const annulus = rings(body, sun, eye, light)
   const segments = compact ? 96 : 160
   const geometry = new SphereGeometry(1, segments, segments / 2)
   const mat = new MeshBasicNodeMaterial()
-  if (star) {
-    mat.colorNode = photosphere({ ...body, color: bodyTint(body) }, n, facing)
-  } else if (gas) {
-    const direct = mu
-      .max(0)
-      .pow(0.74)
-      .mul(annulus?.transmission ?? float(1))
-    const haze = facing.oneMinus().pow(4).mul(0.35)
-    mat.colorNode = mix(clouds(body, n, phase), vec3(0.62, 0.77, 0.95), haze).mul(
-      direct.mul(light).add(0.004),
-    )
-  } else {
-    mat.colorNode = rock(body, n, sun, mu).mul(light)
+  const giant = kind === 'gas' ? weather(circulation(body), n, body.color, volume) : undefined
+  const source = star ? { ...body, color: bodyTint(body) } : undefined
+  function shade(up: Node<'vec3'>) {
+    const view = normalize(eye.sub(up))
+    const facing = dot(up, view).saturate()
+    const mu = dot(up, sun)
+    if (source) return photosphere(source, up, facing, volume)
+    if (gas) {
+      const direct = mu
+        .max(0)
+        .pow(0.78)
+        .mul(annulus?.transmission ?? float(1))
+      const haze = facing
+        .oneMinus()
+        .pow(3)
+        .mul(giant ? 0.31 : 0.58)
+      const colour = giant?.near ?? clouds(body, up, phase, volume)
+      const filter =
+        id === 'titan'
+          ? vec3(0.86, 0.465, 0.152)
+          : id === 'venus'
+            ? vec3(1.08, 0.96, 0.73)
+            : vec3(0.54, 0.68, 0.91)
+      return mix(colour, filter, haze).mul(direct.mul(light).add(0.003))
+    }
+    const ground = rock(body, up, sun, mu, view, volume)
+    if (id !== 'mars') return ground.mul(light)
+    const haze = facing.oneMinus().pow(3).mul(0.84)
+    const dust = mix(vec3(0.24, 0.31, 0.44), vec3(1.03, 0.55, 0.28), smoothstep(-0.12, 0.41, mu))
+    const sky = dust.mul(mu.max(0).mul(0.74).add(0.25)).mul(smoothstep(-0.15, 0.08, mu))
+    return mix(ground, sky, haze).mul(light)
   }
+  mat.colorNode = shade(n)
   const globe = new Mesh(geometry, mat)
   globe.scale.setScalar(radius)
-  root.add(globe)
-  const halo = star ? corona(eye) : undefined
+  const air = atmosphere(body, eye, sun, light)
+  const root = new OrbitalSurface(globe, shade, air?.aerial)
+  const halo = source ? { mat: corona(eye, volume, source), scale: coronaRadius } : air
   if (halo) {
-    const shell = new Mesh(geometry, halo)
-    shell.scale.setScalar(radius * coronaRadius)
+    const shell = new Mesh(geometry, halo.mat)
+    shell.scale.setScalar(radius * halo.scale)
     root.add(shell)
   }
-  const sheet = annulus && new RingGeometry(annulus.inner, annulus.outer, segments * 2)
-  if (annulus && sheet) {
-    const plane = new Mesh(sheet, annulus.mat)
+  const plane =
+    annulus && new Mesh(new RingGeometry(annulus.inner, annulus.outer, segments * 2), annulus.mat)
+  if (plane) {
     plane.scale.setScalar(radius)
     root.add(plane)
   }
@@ -103,15 +127,19 @@ export function orbital(body: Body, compact: boolean): WorldVisual<Group> {
         flux = inverseAU * inverseAU
         light.value = flux ** 0.09
       }
-      if (gas) phase.value = (time * body.spinRate * 0.005) % (2 * Math.PI)
+      if (plane) plane.visible = camera.z !== 0
+      if (giant) giant.update(time)
+      else if (gas) phase.value = (time * body.spinRate * 0.005) % (2 * Math.PI)
     },
     stats: () => ({
       status: disposed ? 'disposed' : 'ready',
-      maps: 0,
+      maps: Number(!disposed),
+      detailBytes: disposed ? 0 : map.image.data!.byteLength,
+      storm: giant?.storm.value ?? 0,
       segments,
       flux,
       exposure: light.value / flux,
-      phase: phase.value,
+      phase: giant?.phase.value ?? phase.value,
       altitude: (eye.value.length() - 1) * radius,
     }),
     dispose() {
@@ -121,9 +149,10 @@ export function orbital(body: Body, compact: boolean): WorldVisual<Group> {
       root.clear()
       geometry.dispose()
       mat.dispose()
-      sheet?.dispose()
+      map.dispose()
+      plane?.geometry.dispose()
       annulus?.mat.dispose()
-      halo?.dispose()
+      halo?.mat.dispose()
     },
   }
 }

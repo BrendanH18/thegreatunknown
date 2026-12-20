@@ -1,8 +1,10 @@
-import { Group, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu'
+import { Group, Mesh, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu'
 import { expect, test } from 'vitest'
 import { createRandom } from '../../core'
 import type { Body, JobPool } from '../../core/contracts'
 import { solarSystem } from '../../universe/sol'
+import { orbital } from '../orbital'
+import { sampled } from '../../render/admission'
 import { detailBytes, litSlotBytes } from './material'
 import { tileLength, writeTile } from './tile'
 import { createTerrainPose, createTerrainView, terrainBudget } from './view'
@@ -220,4 +222,63 @@ test('withheld draws, bounded staging, closed handoff, ordered transition and re
   expect(tick()).toMatchObject({ handoffs: 2, active: 0, decoded: 0, bytes: detailBytes })
   view.dispose()
   expect(view.stats()).toMatchObject({ disposed: true, bytes: 0, decoded: 0 })
+})
+
+test('a real Mars descent keeps the haze and borrows the admitted volume across both handoffs', async () => {
+  const body = solarSystem().bodies.find((b) => b.id === 'mars')!
+  const globe = orbital(body, true)
+  const [sphere, haze] = globe.root.children
+  if (!(sphere instanceof Mesh) || !(haze instanceof Mesh)) throw Error('Missing atmosphere')
+  const [map] = sampled(sphere.material)
+  if (!map) throw Error('Missing volume')
+  let releases = 0
+  map.addEventListener('dispose', () => releases++)
+  const view = createTerrainView(
+    body,
+    1106,
+    {
+      submit: async ({ key, seed, params }) => {
+        const data = new Float64Array(tileLength)
+        writeTile(key, seed, params, data)
+        return data
+      },
+      stats: () => ({}),
+      dispose() {},
+    },
+    createRandom(1106),
+    globe,
+    { initTexture() {} },
+  )
+  const f = fixture(body)
+  f.allowance = terrainBudget.upload
+  try {
+    for (let i = 0; i < 32 && !view.stats().terrain; i++) {
+      view.update(f)
+      view.root.traverseVisible((o) => Reflect.apply(o.onAfterRender, o, []))
+      view.submitted()
+      for (let turn = 0; turn < 128; turn++) await Promise.resolve()
+    }
+    expect(view.stats()).toMatchObject({ terrain: true, handoffs: 1 })
+    expect(sphere.visible).toBe(false)
+    const meshes: Mesh[] = []
+    view.root.traverseVisible((o) => {
+      if (o instanceof Mesh) meshes.push(o)
+    })
+    expect(meshes).toContain(haze)
+    expect(
+      meshes.some(
+        (o) => o !== haze && !Array.isArray(o.material) && sampled(o.material).includes(map),
+      ),
+    ).toBe(true)
+    f.observer.position.z = 1.66 * body.radius
+    view.update(f)
+    expect(view.stats()).toMatchObject({ terrain: false, handoffs: 2 })
+    expect(sphere.visible).toBe(true)
+    expect(haze.visible).toBe(true)
+    expect(releases).toBe(0)
+  } finally {
+    view.dispose()
+    view.dispose()
+  }
+  expect(releases).toBe(1)
 })

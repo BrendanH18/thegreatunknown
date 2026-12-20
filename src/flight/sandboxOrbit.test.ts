@@ -1,0 +1,79 @@
+import { Quaternion, Vector3 } from 'three/webgpu'
+import { expect, it } from 'vitest'
+import { relativeState } from '../core'
+import type { SandboxOrbit } from '../core/contracts'
+import { createEphemeris } from '../physics'
+import { solarSystem } from '../universe'
+import { createCamera } from './arrival'
+import { checkOrbit, frameSandboxOrbit, sandboxStart } from './journeyOrbit'
+import { translation } from './telemetry'
+
+const system = solarSystem()
+const starts = ['moon', 'mars', 'jupiter', 'saturn'] as const
+
+it.each(starts)('places a circular %s orbit clear of rings and moon encounters', (id) => {
+  const tree = createEphemeris(system)
+  const { ship, time } = sandboxStart(system, 'sandbox', id)
+  tree.sample(time)
+  const { body, soi } = tree.sources.find((s) => s.body.id === id)!
+  const r = new Vector3().copy(ship.position)
+  const v = new Vector3().copy(ship.velocity)
+  const distance = r.length()
+  expect(ship.frameId).toBe(id)
+  expect(ship.fuel).toBe(18_000)
+  expect(distance).toBeLessThan(soi * 0.3)
+  expect(distance).toBeGreaterThan(body.radius + (body.atmosphere?.top ?? 0))
+  if (body.rings) expect(distance).toBeGreaterThan(body.rings[1])
+  expect((v.lengthSq() * distance) / body.mu).toBeCloseTo(1, 12)
+  const light = translation()
+  relativeState(tree.frame('sun'), tree.frame(id), light)
+  expect(new Vector3().copy(light.position).normalize().dot(r) / distance).toBeGreaterThan(0.25)
+  expect(v.normalize().dot(r.normalize())).toBeCloseTo(0, 12)
+  expect(() => checkOrbit(system, ship, time)).not.toThrow()
+  for (const source of tree.sources) {
+    const { parentId, orbit } = source.body
+    if (parentId !== id || !orbit) continue
+    const far = (orbit.periapsis * (1 + orbit.eccentricity)) / (1 - orbit.eccentricity)
+    expect(distance < orbit.periapsis - source.soi || distance > far + source.soi).toBe(true)
+  }
+})
+
+it.each(starts)('keeps %s in frame across rotation without steering the pilot', (id) => {
+  const tree = createEphemeris(system)
+  const { ship, time } = sandboxStart(system, 'sandbox', id)
+  tree.sample(time)
+  const body = tree.sources.find((s) => s.body.id === id)!.body
+  const before = structuredClone(ship)
+  expect(frameSandboxOrbit(system, 'sandbox', before)).toBe(true)
+  expect(frameSandboxOrbit(system, 'sol', before)).toBe(false)
+  for (const radii of [1.1, 50]) {
+    const position = new Vector3().copy(ship.position).setLength(body.radius * radii)
+    expect(frameSandboxOrbit(system, 'sandbox', { ...ship, position })).toBe(false)
+  }
+  const camera = createCamera(tree, ship, body)
+  for (const aspect of [1.6, 390 / 844]) {
+    const pose = camera(ship, 'chase', aspect, 51, 0, 0)
+    const local = new Vector3()
+      .copy(pose.position)
+      .negate()
+      .applyQuaternion(new Quaternion().copy(pose.attitude).invert())
+    const halfHeight = -local.z * Math.tan((Math.PI * pose.fov) / 360)
+    expect(halfHeight).toBeGreaterThan(0)
+    expect(Math.abs(local.x) / (halfHeight * aspect)).toBeLessThan(0.5)
+    expect(local.y / halfHeight).toBeGreaterThan(0)
+    expect(local.y / halfHeight).toBeLessThan(0.5)
+    const cockpit = camera(ship, 'cockpit', aspect, 51, 0, 0)
+    expect(cockpit.attitude).toMatchObject(ship.attitude)
+    expect(cockpit.position).toMatchObject(ship.position)
+  }
+  expect(ship).toEqual(before)
+})
+
+it('rejects custom insertions for campaigns, unknown worlds and non-solar systems', () => {
+  for (const mode of ['sol', 'unknown'] as const)
+    expect(() => sandboxStart(system, mode, 'mars')).toThrow()
+  for (const id of ['earth', 'sun', 'pluto', 'constructor'])
+    expect(() => sandboxStart(system, 'sandbox', id as SandboxOrbit)).toThrow()
+  const other = { ...system, star: { ...system.star, id: 'another' } }
+  expect(() => sandboxStart(other, 'sandbox', 'saturn')).toThrow()
+})

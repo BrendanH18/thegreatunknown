@@ -194,3 +194,15 @@ Each review used Opus 5.5 High in a separate worktree and its
 | W50-B2 | Display hang cap and clock mismatch | Approved 2af85fdd |
 | W50-F | Timing validation, ordered comparison and polling | Changes requested on 8baeabf4 |
 | W50-F2 | Timing validation, logs and results | Approved fb55741f with two reporting corrections |
+| OL-0 / OL-0N | Flight priorities and frame costs | Opus and Neon advised on 5b9eecbe |
+| OL-1 | Opening city lights, Sun, limb and Skiff | Opus visual advisory |
+| OL-1N | Sky timing and exposure, paused shot, HDR | Neon requested changes on 495e159a |
+| OL-2 | Descent, daytime stars and lunar close-up | Opus requested changes on 0eafeb81, approved f92ccd5c |
+| OL-G014 | Offline GPU controller and packages | Opus approved both preparations, only f92ccd5c ran |
+| OL-G014-R | Paired hardware measurements and report | Opus requested wording changes on 96f8c0f4, approved f2a7f3cb |
+| OL-2A | New Sandbox orbits and integrated flight | Opus approved f2a7f3cb, recommended reframing after reload |
+| OL-2N | Visible Earth and paused camera | Neon requested changes on f2a7f3cb |
+| OL-3 | Reload, service, zoom and integrated flight | Opus accepted production code, requested lint fix on 43c5083d |
+| OL-3N | Paused uploads, frame ownership and display | Neon accepted production code, requested lint fix on 43c5083d |
+| OL-4 | Light at the frame edges, observer lint and previous findings | Opus approved 5deb2062 for the PR |
+| OL-4N | Projection, photographs, upload telemetry and previous findings | Neon approved 5deb2062 for the PR |

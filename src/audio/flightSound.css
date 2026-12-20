@@ -149,6 +149,29 @@
     > .flight-sound:not([hidden])
   ) {
   grid-template-rows: auto auto minmax(min-content, 1fr);
+  /* In the seat, two full rows above the header push the invitation
+     down onto the physical display. Share one row while there is room
+     and give the credits their full width again on disclosure. */
+  @media (min-width: 471px) {
+    &:has(> #credits:not([open])):has(> div:not([hidden]) > .tgu.cockpit) {
+      grid-template: auto minmax(min-content, 1fr) / minmax(0, 0.9fr) minmax(0, 1.1fr);
+      & #credits {
+        grid-column: 1;
+        grid-row: 1;
+        justify-self: stretch;
+        border-radius: 0;
+        background: #0a1522;
+      }
+      & > .flight-sound:not([hidden]) {
+        grid-column: 2;
+        grid-row: 1;
+        flex-wrap: wrap;
+      }
+      & > div:has(> .tgu.paused:not([hidden])) {
+        grid-column: 1/-1;
+      }
+    }
+  }
   /* A swipe back from the tray can begin in the gap between the sound
      row and the flight header. The canvas underneath owns its gestures. */
   &:has(> #credits[open]) {

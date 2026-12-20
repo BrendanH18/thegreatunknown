@@ -183,6 +183,30 @@ test('new flights use only exact uint32 decimal seeds and explicit approval', as
   ])
 })
 
+test('keyboard orbit choices only affect confirmed Sandbox starts', async ({ page }) => {
+  await page.goto(url)
+  await button(page, 'New flight').click()
+  await page.getByLabel('Seed', { exact: true }).fill('123')
+  await button(page, /^Sandbox · Earth/).click()
+  await button(page, 'Start flight').click()
+  const earth = page.getByRole('radio', { name: 'Earth' })
+  await earth.focus()
+  await earth.press('ArrowRight')
+  await expect(page.getByRole('radio', { name: 'Moon' })).toBeChecked()
+  await button(page, /^Sandbox · Moon/).click()
+  await button(page, 'Cancel').click()
+  await expect(button(page, /^Sandbox · Moon/)).toBeFocused()
+  await button(page, /Sol Campaign/).click()
+  await button(page, 'Start flight').click()
+  await button(page, /^Sandbox · Moon/).click()
+  await button(page, 'Start flight').click()
+  expect(await actions(page)).toEqual([
+    { type: 'new', mode: 'sandbox', seed: 123 },
+    { type: 'new', mode: 'sol', seed: 123 },
+    { type: 'new', mode: 'sandbox', seed: 123, orbit: 'moon' },
+  ])
+})
+
 const offer = { mode: 'sol', bytes: 1234567, fingerprint: '0123456789abcdef'.repeat(4) } as const
 const prepare = { type: 'prepareRecovery', mode: 'sol' }
 const cancelled = { type: 'panel', panel: 'menu' }

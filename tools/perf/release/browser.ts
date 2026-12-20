@@ -214,7 +214,7 @@ async function probe(browser: Browser, name: string, backend: string, sha: strin
     await page.keyboard.press('v')
     await expect(page.locator('.cycleView span')).toHaveText('cockpit', { timeout: 15000 })
     await page.waitForFunction(() =>
-      ['/craft.bin', '/earth-detail.bin'].every(
+      ['/craft.bin', '/earth-detail.bin', '/catalogue/bright-4.4.bin'].every(
         (p) => performance.getEntriesByName(location.origin + p).length > 0,
       ),
     )
@@ -245,6 +245,10 @@ async function probe(browser: Browser, name: string, backend: string, sha: strin
       console.warn(name, 'Completed decoder response despite', failure)
     }
     const { initial, streamed, ...summary } = profile
+    // The optional field must stay off the launch path on every engine.
+    const supplement = streamed.filter((r) => r.path === '/catalogue/bright-4.4.bin')
+    assert.equal(supplement.length, 1)
+    assert.equal(supplement[0]!.decoded, 162280)
     console.log(
       JSON.stringify({
         name,

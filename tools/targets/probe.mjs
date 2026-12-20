@@ -56,7 +56,11 @@ function trace(mode) {
   }
   if (mode === 'webgpu') {
     hook(GPUDevice.prototype, 'createTexture', (t) => {
-      if (t.width === 512 || (t.format !== 'rgba16float' && !t.format.startsWith('depth'))) return
+      if (
+        t.width === 512 ||
+        (!['rgba16float', 'rg11b10ufloat'].includes(t.format) && !t.format.startsWith('depth'))
+      )
+        return
       event(
         'create',
         t,
@@ -84,7 +88,9 @@ function trace(mode) {
       if (
         w === 512 ||
         target !== gl.TEXTURE_2D ||
-        ![gl.RGBA16F, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT32F].includes(format)
+        ![gl.RGBA16F, gl.R11F_G11F_B10F, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT32F].includes(
+          format,
+        )
       )
         return
       event(
@@ -120,6 +126,7 @@ async function run(browser, mode) {
   await diagnostic.close()
   log(mode, 'samples', JSON.stringify(counts))
   const supported = mode === 'reduced' ? [1] : counts.supported
+  const compactSamples = mode === 'reduced' ? [] : counts.packed
   const page = await browser.newPage({ viewport: { width, height } })
   const errors = []
   page.on('pageerror', (e) => {
@@ -146,7 +153,8 @@ async function run(browser, mode) {
     const { preset, dpr = 1 } = options
     const { width, height, sampleCount } = stats
     const msaa = sampleCount > 1
-    const scene = width * height * (msaa ? (sampleCount + 1) * 12 : 12)
+    const stride = stats.hdrFormat === 'rg11b10ufloat' ? 8 : 12
+    const scene = width * height * (msaa ? sampleCount + 1 : 1) * stride
     const bytes = scene + width * height * 4 + stats.shadowBytes
     peak = Math.max(peak, scene)
     frames.push({ label, ...stats })
@@ -174,10 +182,15 @@ async function run(browser, mode) {
     }
     const limit = { low: 48, medium: 80, high: 176, ultra: 256 }[preset] * 1024 ** 2
     assert.equal(stats.targetLimitBytes, limit)
-    const best = supported
+    const native = supported
       .filter((n) => width * height * (16 + (n > 1 ? n * 12 : 0)) + 2 * 1024 ** 2 <= limit)
       .at(-1)
-    assert.equal(sampleCount, best)
+    const compact =
+      compactSamples
+        .filter((n) => n > 1 && width * height * (12 + n * 8) + 2 * 1024 ** 2 <= limit)
+        .at(-1) ?? 0
+    assert.equal(sampleCount, Math.max(native, compact))
+    assert.equal(stats.hdrFormat, compact > native ? 'rg11b10ufloat' : 'rgba16float')
     assert.equal(stats.resourcePreset, preset)
     assert.equal(stats.targetBytes, bytes)
     assert.ok(stats.peakTargetBytes <= stats.targetLimitBytes)
@@ -226,7 +239,7 @@ async function run(browser, mode) {
       await ready()
       const full = await draw('high' + cycle, high)
       assert.equal(full.resized, high.width * high.height * 4 + 2 * 1024 ** 2)
-      assert.equal(full.aaFallback, 'budget')
+      assert.equal(full.aaFallback, full.sampleCount === 4 ? 'none' : 'budget')
       assert.equal(full.earthDetail, 'full')
       await draw('cockpit' + cycle, { ...high, seat: true }, cycle === 0)
       if (cycle === 1) {
@@ -311,7 +324,7 @@ async function unsupported(browser) {
     await page.locator('#retry').waitFor({ state: 'visible' })
     const reason = await page.locator('#status').innerText()
     log('unsupported', reason, warnings)
-    assert.match(reason, /Flight interrupted|HDR|RGBA16F/)
+    assert.match(reason, /cannot render high dynamic range colour.*16-bit float colour support/)
     assert.match(warnings.join(' '), /HDRTargetUnsupportedError.*RGBA16F/)
     await page.screenshot({ path: out + '/unsupported.png' })
     await page.close()

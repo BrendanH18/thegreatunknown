@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
 import {
   ACESFilmicToneMapping,
+  Data3DTexture,
   Mesh,
   NoToneMapping,
   type OrthographicCamera,
@@ -9,6 +10,7 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu'
 import { createRandom } from '../../src/core/random'
+import { sampled } from '../../src/render/admission'
 import { targets, type ObservationContext, type Target } from '../../src/observatory/contracts'
 import { open as pulsar } from '../../src/observatory/pulsar'
 import { open as sol } from '../../src/observatory/sol'
@@ -73,7 +75,12 @@ for (const target of [targets[2], targets[6], targets[7]]) {
         expect((camera.right - camera.left) / (camera.top - camera.bottom)).toBeCloseTo(390 / 844)
         scene.traverse((object) => {
           if (object instanceof Mesh) {
-            for (const resource of [object.geometry, object.material]) {
+            const fields = target.key === 'pulsar' ? [] : sampled(object.material)
+            for (const map of fields) {
+              expect(map).toBeInstanceOf(Data3DTexture)
+              if (map instanceof Data3DTexture) expect(map.image.data?.byteLength).toBe(16384)
+            }
+            for (const resource of [object.geometry, object.material, ...fields]) {
               const released = vi.fn()
               resource.addEventListener('dispose', released)
               releases.push(released)
@@ -95,7 +102,7 @@ for (const target of [targets[2], targets[6], targets[7]]) {
       expect(renderer.toneMappingExposure).toBe(3)
       controller.abort()
       instrument.dispose()
-      expect(releases).toHaveLength(target.key === 'jupiter' ? 4 : 2)
+      expect(releases).toHaveLength(target.key === 'jupiter' ? 5 : target.key === 'sun' ? 3 : 2)
       for (const released of releases) expect(released).toHaveBeenCalledOnce()
       expect(scene.children).toHaveLength(0)
       expect(() => instrument.draw(initial)).toThrow()

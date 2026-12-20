@@ -4,16 +4,9 @@ import {
   submitted as submitOrbit,
 } from '../../tools/flight/orbit-transfer/index'
 import { createLoop, defaultSettings, readSettings } from '../core'
-import type {
-  Body,
-  Loop,
-  Renderer,
-  Scenario,
-  Session,
-  Settings,
-  Subsystem,
-} from '../core/contracts'
+import type { Body, Loop, Renderer, Scenario, Session, Settings } from '../core/contracts'
 import { createWorldFactory } from '../planet'
+import { preparedEarth } from '../planet/earthBake'
 import { hasFlightGround } from '../planet/flightGround'
 import type { createFlightTerrain } from '../planet/flightTerrain'
 import { createRenderer, retentionDue } from '../render'
@@ -94,7 +87,8 @@ export async function openView(
   let firstField = true
   let preparing = !!decoder
   let warmFrames = 0
-  let globe: Subsystem | undefined
+  let earthRequested = false
+  const fadeUntil = new WeakMap<object, number>()
   let loading = false
   let renderer: Renderer | undefined
   let queue: ReturnType<typeof presentationQueue>
@@ -191,10 +185,10 @@ export async function openView(
       throw new Error('Missing belt parent')
     const gpu = await createRenderer(
       canvas,
-      (body, prefs, maps) => {
-        const world = worlds(body, prefs, maps)
+      (body, prefs, maps, resolution) => {
+        const world = worlds(body, prefs, maps, resolution)
         if (body.id === 'earth') {
-          globe = world
+          earthRequested = true
           if (maps) transfers?.watch(maps)
           else loading = true
         }
@@ -250,6 +244,7 @@ export async function openView(
           },
           photoView: {
             gpu,
+            refining,
             available: () => {
               if (
                 !active ||
@@ -263,14 +258,19 @@ export async function openView(
                 !play.read().flight.paused
               )
                 return false
+              // Capture may follow an edit before the next animation frame.
+              // Let the preview present that pose first, so the shutter's
+              // one required redraw can keep using the same paused backdrop.
+              const session = forRenderer(play.read())
+              if (!backdrop.matches(session, camera(session))) return false
               const stars = sky.stats()
-              if (globe && !decoder && globe.stats().status === 'loading') return false
+              if (!decoder && gpu.earth?.stats().status === 'loading') return false
               return stars.generation > 0 || (!stars.scheduled && !stars.retrying)
             },
-            frame: () => ({
-              session: forRenderer(play.read()),
-              pose: play.pose(canvas.width / canvas.height),
-            }),
+            frame: () => {
+              const session = forRenderer(play.read())
+              return { session, pose: camera(session) }
+            },
           },
         }),
       system,
@@ -286,7 +286,7 @@ export async function openView(
         quality: { preferred: settings.preset, active: quality.active() },
         jobs: jobs.stats(),
         clock: loop?.stats() ?? {},
-        earth: globe?.stats() ?? {},
+        earth: gpu.earth?.stats() ?? {},
         graphics: sceneStats(lease),
         stars: sky.stats(),
         ...(decoder && { decoder: { ...decoder.stats(), warmFrames } }),
@@ -298,6 +298,28 @@ export async function openView(
     // Promotion changes the ticket before the full-size image is submitted.
     let awaitingFrame = ticket.preview
     let appliedPreset: Session['settings']['preset'] | undefined
+    // Earth mixes in its verified optical tables over 850 ms of wall time.
+    // A held preview can otherwise stop mid-fade until the shutter draws.
+    // Only follow an actual bake, once per visible map set, with a hard end
+    // even if that visual fails to advance. Fallback flights never wait.
+    function refining() {
+      const globe = gpu.earth
+      if (!decoder || !globe?.root.visible || !preparedEarth(play.ship)) return false
+      const { status, detail, opticalTables } = globe.stats()
+      // The small globe seen from the Moon never acquires optical tables.
+      if (!opticalTables || status !== 'ready' || typeof detail !== 'number' || detail >= 1)
+        return false
+      const now = performance.now()
+      const until = fadeUntil.get(globe)
+      if (until !== undefined) return now < until
+      fadeUntil.set(globe, now + 1200)
+      return true
+    }
+    function camera(session: Session) {
+      const base = play.pose(canvas.width / canvas.height)
+      if (!session.flight.paused) return base
+      return play.photos?.rig?.compose(base, session.flight.ship.position) ?? base
+    }
     function draw(session: Session, seconds: number, sample?: Sample) {
       if (stopped) throw new Error('Inactive graphics device')
       if (!ticket.writable()) {
@@ -318,21 +340,37 @@ export async function openView(
         const pumpRatio = Math.min(pixelRatio, 400 / Math.max(1, width, height))
         gpu.resize(width, height, preparing ? pumpRatio : pixelRatio)
       }
-      const pose = play.pose(canvas.width / canvas.height)
+      const pose = camera(session)
       const frame = forRenderer(session)
       // Prepare the candidate's own field while its Earth maps stream.
       sky.observe(frame.flight)
+      // The terrain path measures its first draw. No catalogue transfer
+      // should compete with the terrain tile budget during that replay.
+      if (active && route !== 'terrain' && route !== 'standby' && !play.photos?.visible())
+        sky.extend()
       const starsChanged = sky.changed()
       const waiting = loading || (transfers?.needsDraw(frame.flight.paused) ?? false)
-      if (loading && globe?.stats().status !== 'loading') loading = false
+      if (loading && gpu.earth?.stats().status !== 'loading') loading = false
       const refresh =
         changed ||
         terrainChanged ||
-        waiting ||
         starsChanged ||
-        (frame.flight.paused && retentionDue(gpu)) ||
+        (frame.flight.paused && (retentionDue(gpu) || (play.photos?.visible() && refining()))) ||
         (active && transferRefresh(canvas, frame))
-      if (backdrop.skip(frame, route === 'game', refresh, pose)) return
+      // A paused zoom can require dozens of map slices. Copy one
+      // per animation frame without shading the same preview again.
+      // Settlement, camera changes and other visible work still draw.
+      if (
+        waiting &&
+        !refresh &&
+        active &&
+        route === 'game' &&
+        frame.flight.paused &&
+        backdrop.matches(frame, pose) &&
+        gpu.pumpPausedEarth()
+      )
+        return
+      if (backdrop.skip(frame, route === 'game', refresh || waiting, pose)) return
       terrainChanged = false
       if (sample) {
         const lunar = visit?.prepare(frame)
@@ -390,10 +428,7 @@ export async function openView(
     // wait. A separate fourth draw can block on the driver queue.
     draw(plumePreview(play.update(0, 0)), 0)
     const start = performance.now()
-    // A lease is ready only once the maps have reached their GPU textures.
-    // A promotion may have replaced the last factory handle while the
-    // current visual is still compact.
-    const earthStatus = () => (decoder ? gpu.stats().earthStatus : globe?.stats().status)
+    const earthStatus = () => gpu.earth?.stats().status
     const drawLoadingView = () => draw(play.read(), 0)
     let transferred: boolean | Promise<void> = false
     while (
@@ -402,7 +437,7 @@ export async function openView(
       earthStatus() !== 'ready'
     ) {
       if (
-        (!globe && !ticket.preview) ||
+        (!earthRequested && !ticket.preview) ||
         earthStatus() === 'failed' ||
         performance.now() - start > 25000
       )
@@ -575,13 +610,19 @@ export async function openView(
       ready: () => ready,
       warmed() {
         const stats = gpu.stats()
+        const distant = sky.distant()
+        // Sol's replay fits both catalogues. Do not count a missing
+        // supplement or its first upload and fade as steady flight.
         return (
           ready &&
           !firstField &&
           stats.skyStars === sky.sample().length &&
+          distant !== undefined &&
+          stats.skyDistantStars === distant.length / 5 &&
+          stats.skyDistantFade === 1 &&
           stats.earthStatus === 'ready' &&
           stats.earthDetail === (route === 'low' ? 'compact' : 'full') &&
-          globe?.stats().detail === 1 &&
+          gpu.earth?.stats().detail === 1 &&
           stats.craftFinish === 'baked' &&
           !stats.temporaryPreview &&
           !stats.graphicsFrozen

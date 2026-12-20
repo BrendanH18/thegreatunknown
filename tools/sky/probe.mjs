@@ -89,6 +89,7 @@ async function inspect(browser, backend, viewport) {
     'dawn',
     'roll',
     'day',
+    'nadir',
     'night',
     'cockpit',
     'belt-empty',
@@ -168,14 +169,20 @@ async function inspect(browser, backend, viewport) {
   assert.ok(results.dawn.skySubmittedStars > 0 && results.dawn.skySubmittedStars < 16384)
   assert.ok(results.dawn.brightened > 0)
   assert.equal(results.dawn.lower, 0)
-  assert.ok(results.day.skyExposure < 0.07)
+  assert.ok(results.nadir.brightSurface > 0.95 && results.nadir.skyExposure < 0.07)
+  assert.ok(
+    results.day.brightSurface > 0 && results.day.brightSurface < results.nadir.brightSurface,
+  )
+  assert.ok(results.day.skyExposure > results.nadir.skyExposure && results.day.skyExposure < 0.25)
   assert.equal(results.night.skyExposure, 1)
   assert.ok(results.cockpit.cockpit)
   for (const field of [results.belt, results.inside]) {
     assert.ok(field.beltParticles > 0 && field.brightened > 0)
   }
   assert.ok(results.sun.details > 0 && results.sun.centre > 180)
-  assert.ok(Math.abs(results.remote.skyExposure - 1 / 1.15) < 1e-6)
+  // A star behind the camera no longer washes out this view of Sirius.
+  assert.equal(results.remote.sunInFrame, 0)
+  assert.equal(results.remote.skyExposure, 1)
   assert.ok(results.remote.centre > 180 && results['remote-empty'].centre < 80)
   assert.ok(results.cruise.uploads.every((bytes) => bytes === 0))
   assert.equal(results.retired.skyCpuBytes, 0)

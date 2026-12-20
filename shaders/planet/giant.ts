@@ -1,16 +1,7 @@
 import type { Node } from 'three/webgpu'
-import {
-  color,
-  float,
-  mix,
-  mx_noise_float,
-  mx_noise_vec3,
-  smoothstep,
-  uniform,
-  vec2,
-  vec3,
-} from 'three/tsl'
+import { color, float, mix, smoothstep, uniform, vec2, vec3 } from 'three/tsl'
 import type { circulation } from '../../src/planet/giant'
+import type { Field } from './detail'
 
 type F = Node<'float'>
 type V = Node<'vec3'>
@@ -22,13 +13,16 @@ function rotate(p: Node<'vec2'>, a: F) {
 
 // Inverse advection on the unit sphere. Cross-fade two independently
 // moving fields across jets to avoid ever-growing shear at large epochs.
-export function weather(p: ReturnType<typeof circulation>, n: V, tint: number) {
+export function weather(p: ReturnType<typeof circulation>, n: V, tint: number, volume: Field) {
+  const noise = (p: V) => volume.noise(p).w
+  const bendField = (p: V) => volume.noise(p).xyz
+  const phase = uniform(0)
   const equator = uniform(0),
     flank = uniform(0),
     storm = uniform(0),
     curl = uniform(0),
     detail = uniform(0)
-  const { j, s, ice, seed } = p
+  const { j, s, ice, neptune, seed } = p
   const z = n.z,
     lat = z.abs()
   const pixel = n.fwidth().length()
@@ -45,14 +39,18 @@ export function weather(p: ReturnType<typeof circulation>, n: V, tint: number) {
     : s
       ? vec3(1, 0.816, 0.506)
       : ice
-        ? vec3(0.5, 0.855, 0.882)
+        ? neptune
+          ? vec3(0.31, 0.568, 0.95)
+          : vec3(0.5, 0.855, 0.882)
         : mix(base, vec3(0.65, 0.77, 0.94), float(slate ? 0.88 : 0.15))
   const dark = j
     ? vec3(0.224, 0.073, 0.033)
     : s
       ? vec3(0.435, 0.277, 0.145)
       : ice
-        ? vec3(0.155, 0.426, 0.523)
+        ? neptune
+          ? vec3(0.038, 0.126, 0.365)
+          : vec3(0.155, 0.426, 0.523)
         : slate
           ? vec3(0.054, 0.092, 0.186)
           : base.mul(vec3(0.54, 0.331, 0.284))
@@ -94,26 +92,42 @@ export function weather(p: ReturnType<typeof circulation>, n: V, tint: number) {
     : s
       ? smoothstep(0.22, 0.45, lat)
       : smoothstep(-0.55, 0.55, alternating.negate())
-  const field = (phase: F, offset: number) => {
-    const q = vec3(rotate(n.xy, phase.negate()), h.mul(1.8)).add(seed + offset)
-    const c = mx_noise_vec3(q.mul(6.5)).mul(0.078)
+  const field = (jet: F, offset: number) => {
+    const q = vec3(rotate(n.xy, jet.negate()), h.mul(1.8).add(phase.sin().mul(0.04))).add(
+      seed + offset,
+    )
+    const c = bendField(q.mul(7.3)).mul(0.043)
     const w = q.add(c)
-    const f = w.add(mx_noise_vec3(w.mul(17)).mul(0.026))
-    const cloud = f.mul(vec3(1, 1, 1.6))
-    return mx_noise_float(cloud.mul(11))
-      .add(mx_noise_float(cloud.mul(33)).mul(fade(51)).mul(0.53))
-      .add(mx_noise_float(cloud.mul(94)).mul(fade(156)).mul(0.28))
-      .add(mx_noise_float(cloud.mul(262)).mul(fade(410)).mul(0.15))
+    const f = w.add(bendField(w.mul(21)).mul(0.014))
+    const cloud = f.mul(vec3(1, 1, 2.1))
+    const octave = (k: number, strength: number) => {
+      const visibility = fade(k * 2.4)
+      return visibility
+        .greaterThan(0)
+        .select(noise(cloud.mul(k)).mul(strength).mul(visibility), float(0))
+    }
+    return octave(13, 1).add(octave(37, 0.59)).add(octave(94, 0.38)).add(octave(246, 0.22))
   }
   const eddy = mix(field(equator, 0), field(flank, 4), belt)
-  const y = h.add(eddy.mul(j ? 0.036 : ice ? 0.006 : 0.017))
-  const thread = stripe(y, 95)
-    .add(stripe(y, 193).mul(0.61))
-    .add(stripe(y, 386).mul(0.33))
-    .add(stripe(y, 791).mul(0.16))
+  // Turbulence wraps around the storm, with narrow wind-swept
+  // filaments approaching the poles. Longitudinal detail advects at
+  // equatorial and high-latitude speeds without stretching the texture.
+  const roil = smoothstep(0.31, 0.81, lat).oneMinus()
+  const y = h.add(eddy.mul(roil.mul(j ? 0.014 : 0.0045).add(j ? 0.009 : s ? 0.003 : 0.002)))
+  const narrow = h.add(eddy.mul(roil.mul(0.0022).add(0.0027)))
+  const jet = vec3(rotate(n.xy, flank.negate()), narrow.mul(7))
+  const mist = noise(jet.mul(17))
+    .mul(fade(103))
+    .add(noise(jet.mul(34)).mul(0.66).mul(fade(201)))
+    .add(noise(jet.mul(82)).mul(0.44).mul(fade(489)))
+  const thread = stripe(narrow, 95)
+    .add(stripe(narrow, 193).mul(0.51))
+    .add(stripe(narrow, 386).mul(0.33))
+    .add(stripe(narrow, 791).mul(0.16))
   const streak = thread
-    .mul(ice ? 0.036 : s ? 0.081 : 0.122)
-    .add(eddy.mul(j ? 0.41 : s ? 0.185 : 0.122))
+    .mul(ice ? 0.022 : s ? 0.044 : 0.071)
+    .add(mist.mul(ice ? 0.052 : s ? 0.098 : 0.155))
+    .add(eddy.mul(ice ? 0.088 : s ? 0.12 : 0.303).mul(roil.mul(0.45).add(0.55)))
   let deck = band(y).mul(streak.add(1))
   if (s) {
     // Sixth harmonic of azimuth without a branch cut or polar singularity.
@@ -121,14 +135,14 @@ export function weather(p: ReturnType<typeof circulation>, n: V, tint: number) {
     const v = n.xy.div(r.max(0.12))
     const triple = v.x.mul(v.x.pow2().mul(4).sub(3))
     const edge = r.add(triple.pow2().mul(0.022)).add(eddy.mul(0.006))
-    const pole = smoothstep(0.244, 0.265, edge)
+    const pole = smoothstep(0.211, 0.294, edge)
       .oneMinus()
       .mul(smoothstep(0.85, 0.93, z))
     const eye = smoothstep(0.01, 0.072, r.add(eddy.mul(0.013)))
     deck = mix(
       deck,
-      vec3(0.153, 0.284, 0.25).mul(streak.add(1)).mul(eye.mul(0.9).add(0.1)),
-      pole.mul(0.91),
+      vec3(0.145, 0.261, 0.243).mul(streak.add(1)).mul(eye.mul(0.9).add(0.1)),
+      pole.mul(0.663),
     )
   }
   if (j) {
@@ -154,27 +168,33 @@ export function weather(p: ReturnType<typeof circulation>, n: V, tint: number) {
     }
   }
   // The long-lived vortex winds fine ripples into curved filaments.
-  const orbit = rotate(xy, radial.mul(j ? 2.36 : ice ? 0.94 : 1.64).sub(curl))
-  const swirl = orbit.add(mx_noise_vec3(vec3(orbit.mul(3), seed)).xy.mul(0.14))
-  const plume = mx_noise_float(swirl.mul(3.5))
+  const orbit = rotate(xy, radial.mul(j ? 1.77 : ice ? 0.94 : 1.64).sub(curl))
+  const swirl = orbit.add(bendField(vec3(orbit.mul(3), seed)).xy.mul(0.106))
+  const plume = noise(vec3(swirl.mul(3.5), seed))
     .add(
-      mx_noise_float(swirl.mul(13))
+      noise(vec3(swirl.mul(13), seed))
         .mul(fade(15 / p.width))
         .mul(0.56),
     )
     .add(
-      mx_noise_float(swirl.mul(43))
+      noise(vec3(swirl.mul(43), seed))
         .mul(fade(56 / p.width))
         .mul(0.32),
     )
-  const rim = radial.add(plume.mul(0.138)).add(eddy.mul(0.147))
-  const core = j ? vec3(0.74, 0.148, 0.047) : ice ? dark.mul(0.79) : dark
+  const rim = radial.add(plume.mul(j ? 0.084 : 0.138)).add(eddy.mul(0.117))
+  const core = j ? vec3(0.723, 0.217, 0.117) : ice ? dark.mul(0.79) : dark
   const outbreak = s || (!j && !ice && !slate)
   const spiral = (
     outbreak
       ? mix(deck, light.mul(1.41), smoothstep(0.09, 1.5, rim.add(eddy.mul(0.36))).oneMinus())
       : mix(core, light.mul(1.26), smoothstep(0.68, 1.12, rim))
-  ).mul(plume.mul(0.51).add(eddy.mul(0.19)).add(1))
+  ).mul(
+    plume
+      .mul(j ? 0.351 : 0.437)
+      .add(eddy.mul(0.157))
+      .add(1)
+      .max(0.34),
+  )
   if (outbreak || ice) {
     const tail = vec2(xy.x.add(1.8).mul(0.34), xy.y.add(0.64).add(eddy.mul(0.72))).length()
     const mist = smoothstep(0.06, 1.14, tail)
@@ -187,21 +207,27 @@ export function weather(p: ReturnType<typeof circulation>, n: V, tint: number) {
     .oneMinus()
     .mul(smoothstep(0.09, 0.23, weight))
     .mul(fade(1 / p.width))
-  const anvil = smoothstep(0.51, 0.88, eddy).mul(ice ? 0.47 : 0.36)
-  const near = mix(far, mix(mix(deck, light.mul(1.25), anvil), spiral, vortex), detail)
+  const anvil = smoothstep(0.58, 0.976, eddy.add(mist.mul(0.33)))
+    .mul(ice ? 0.35 : s ? 0.19 : 0.32)
+    .mul(roil.mul(0.52).add(0.48))
+  const visible = smoothstep(0.018, 0.108, pixel).oneMinus().mul(detail)
+  const active = mix(mix(deck, light.mul(1.25), anvil), spiral, vortex)
+  const near = visible.greaterThan(0).select(mix(far, active, visible), far)
   return {
     near,
     far,
     detail,
     storm,
-    update(time: number, pixels: number) {
+    phase,
+    update(time: number, pixels?: number) {
       const turn = Math.PI * 2
       // Reduce in double precision before uploading. No accumulated clock.
+      phase.value = (time * p.reference) % turn
       equator.value = (time * p.equator) % turn
       flank.value = (time * p.flank) % turn
       storm.value = (p.longitude + ((time * p.drift) % turn)) % turn
       curl.value = (time * p.curl) % turn
-      const a = Math.min(1, Math.max(0, (pixels - 56) / 110))
+      const a = pixels === undefined ? 1 : Math.min(1, Math.max(0, (pixels - 56) / 110))
       detail.value = a * a * (3 - 2 * a)
     },
   }

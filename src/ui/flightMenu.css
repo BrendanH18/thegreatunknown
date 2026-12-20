@@ -198,6 +198,94 @@
   & .validation:not(:empty) {
     margin-top: 6px;
   }
+  & .orbits {
+    border: 0;
+    padding: 0;
+    margin: 20px 0 0;
+    min-inline-size: 0;
+    & legend {
+      padding: 0;
+      color: var(--ice);
+      font-weight: 600;
+      margin-bottom: 7px;
+    }
+    & div {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(46px, 1fr));
+      gap: 5px;
+    }
+    & label {
+      position: relative;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 0 6px;
+      font-size: clamp(12px, 3vw, 14px);
+      color: var(--ice);
+      background: #0d1d30;
+      border: 1px solid var(--rule);
+      border-radius: 7px;
+      &:has(:checked) {
+        color: var(--gold);
+        border-color: currentColor;
+        background: #1b2b3c;
+        box-shadow: inset 0 -3px;
+      }
+      &:has(:focus-visible) {
+        outline: 2px solid white;
+        outline-offset: 1px;
+      }
+    }
+    & input {
+      position: absolute;
+      inset: 0;
+      max-width: none;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    & span {
+      pointer-events: none;
+      position: relative;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      box-shadow:
+        inset -6px -2px 7px #020817d9,
+        inset 2px 1px 3px #ffffff8c;
+      transform: rotate(-17deg);
+    }
+    & .earth {
+      background:
+        radial-gradient(ellipse at 30% 23%, #b9dcc5 0 15%, transparent 18%),
+        linear-gradient(158deg, #559fe5 40%, #bbdee7 45%, #267cc3 55%);
+    }
+    & .moon {
+      background:
+        radial-gradient(circle at 40% 34%, #7d8594 0 16%, transparent 18%),
+        radial-gradient(circle at 24% 65%, #949aac 0 9%, transparent 12%), #c6c8ca;
+    }
+    & .mars {
+      background: linear-gradient(#ffe9d9 5%, #e68650 16% 43%, #a3452c 56%, #e88956 73%);
+    }
+    & .jupiter {
+      background:
+        radial-gradient(ellipse 5px 3px at 40% 64%, #a74f27 50%, transparent 75%),
+        repeating-linear-gradient(#cb8961 0 2px, #efd5b1 3px 6px);
+    }
+    & .saturn {
+      background: linear-gradient(#cc8f53, #f5dfaf 58%, #be874f);
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 6px -9px;
+        border: 2px solid #dfc79c;
+        border-top-color: transparent;
+        border-radius: 50%;
+      }
+    }
+  }
   & .launch {
     text-align: left;
     margin-top: 10px;

@@ -53,7 +53,7 @@ export async function nextEarthWake(transferred: boolean | Promise<void>) {
 export function earthDecoder(source = createMapDecoder(), deadline = 20000): MapDecoder {
   let timedOut = 0
   return {
-    async decode(layer, owner) {
+    async decode(layer, owner, resolution) {
       const timer = new AbortController()
       const handle = setTimeout(() => {
         timedOut++
@@ -61,7 +61,7 @@ export function earthDecoder(source = createMapDecoder(), deadline = 20000): Map
       }, deadline)
       const signal = AbortSignal.any([owner, timer.signal])
       try {
-        const image = await source.decode(layer, signal)
+        const image = await source.decode(layer, signal, resolution)
         signal.throwIfAborted()
         return image
       } finally {

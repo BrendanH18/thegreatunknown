@@ -462,3 +462,36 @@ including the pull of a moon the ship has just left.
 - Only discard multisample attachments once their resolved colour exists.
   Use explicit gradients before divergent texture reads. Do not lower
   resolution or cut content for a faster benchmark.
+
+## 19 December 2026 · Orbital light
+
+- Estimate glare and sky exposure from the current view and physical
+  source directions. Let the ship and foreground bodies occlude
+  the light. Use the largest single occultation for a stellar disc.
+  The meter approximates bright terrain with 35 sight lines and
+  estimates daylight in the local air column. These are photographic
+  effects. They have no bearing on dynamics or instrument readings.
+- Preserve the requested pixel grid. Prefer RGBA16F and only use
+  R11G11B10F when the device supports it and the existing memory
+  allowance then buys more MSAA samples. Keep source alpha for
+  blending and resolve to an opaque image. Measure both settings.
+- A small Earth seen from another world can sample the exact lower
+  mip levels of the compact maps. This avoids a second upload after
+  a scene handover. Never replace a ready sharper set just to zoom out.
+  Filter in the worker and return only the requested levels. When
+  a pilot zooms in from the Moon, keep showing the current Earth
+  during transfer. Wait for the sharper set before exposing the PNG.
+  On a paused view the same upload cap applies to each transfer even
+  when the visible frame can be reused.
+- Keep the local stellar catalogue authoritative. Verified bright
+  points fill spare slots in Sol after launch. They have no survey,
+  targeting or navigation identity. A failed request leaves the local
+  field playable.
+- Keep the minimum visibility size of a distant world in screen
+  pixels. At a wide field of view, projecting the aid on the physical
+  tangent plane stretched it into a wedge near the edge. Return to
+  the physical projection as the real angular size becomes visible.
+- Choose real circular initial states for the new Sandbox views. Start
+  Jupiter 12,000 seconds later to light the model storm. Save the ship
+  and epoch normally. A camera edit belongs to the current photograph
+  and never changes the pilot's pose or the saved flight.

@@ -92,7 +92,7 @@ export function columnSource(
 export function orbitWeather(map: Texture, n: V, present: Node<'bool'>) {
   // The low deck carries most of the water. Higher anvils intercept
   // sunlight first. Suppress unresolved detail with the angular footprint.
-  const resolved = smoothstep(0.0002, 0.003, n.fwidth().length()).oneMinus()
+  const resolved = smoothstep(0.00014, 0.0017, n.fwidth().length()).oneMinus()
   // A clear column transmits the entire surface radiance. The ground
   // shadow also needs direct light. Only use explicit levels in the branch.
   const read = resolved.greaterThan(0).and(present)
@@ -100,6 +100,21 @@ export function orbitWeather(map: Texture, n: V, present: Node<'bool'>) {
   const depth = layers.dot(vec4(0.4, 0.33, 0.2, 0.07))
   return {
     density: mix(float(1), depth.mul(1.65).add(0.25), resolved),
-    top: mix(float(0.5), layers.w.mul(0.6).add(layers.z.mul(0.4)), resolved),
+    low: mix(
+      float(1),
+      layers.xy
+        .dot(vec2(0.4, 0.33))
+        .mul(1.65 / 0.73)
+        .add(0.25),
+      resolved,
+    ),
+    high: mix(
+      float(1),
+      layers.zw
+        .dot(vec2(0.2, 0.07))
+        .mul(1.65 / 0.27)
+        .add(0.25),
+      resolved,
+    ),
   }
 }

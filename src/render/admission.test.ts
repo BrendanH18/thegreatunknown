@@ -15,13 +15,21 @@ import {
   RenderTarget,
   Scene,
   SphereGeometry,
+  UnsignedInt101111Type,
   type WebGPURenderer,
   Vector3,
 } from 'three/webgpu'
 import { createResidency, limits } from '../core/runtime/residency'
 import { image } from '../core/runtime/resource'
 import type { Body } from '../core/contracts'
-import { backingSize, createAdmission, earthMaps, targetBytes, targetSamples } from './admission'
+import {
+  backingSize,
+  createAdmission,
+  earthMaps,
+  flightTargetBytes,
+  targetBytes,
+  targetSamples,
+} from './admission'
 import { sample } from './precision/route'
 import { createReservations } from './reservations'
 import { createViewport } from './viewport'
@@ -207,6 +215,18 @@ test('fits the whole HDR frame without changing the requested lab passes', () =>
       }
     }
   }
+})
+
+test('four coverage samples fit 1440p High in packed HDR including depth, canvas and shadow', () => {
+  const bytes = flightTargetBytes(2560, 1440, 4, true)
+  expect(bytes).toBe(2560 * 1440 * (5 * (4 + 4) + 4) + 512 * 512 * 8)
+  expect(bytes).toBeLessThan(limits.high.target)
+  expect(flightTargetBytes(2560, 1440, 4, false)).toBeGreaterThan(limits.high.target)
+  expect(targetSamples('high', 2560, 1440, 4, bytes, true)).toBe(4)
+  expect(targetSamples('high', 2560, 1440, 4, bytes - 1, true)).toBe(0)
+  const target = new RenderTarget(2560, 1440, { type: UnsignedInt101111Type, samples: 4 })
+  expect(targetBytes(target)).toBe(2560 * 1440 * 40)
+  target.dispose()
 })
 
 test('charges MSAA storage, depth resolve and each colour mip tail only once per layer', () => {

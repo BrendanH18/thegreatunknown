@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import math
+import struct
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -14,6 +15,7 @@ COMMIT = "53e3df311869e813ace5f1ad2ec4ce909f13256c"
 URL = f"https://codeberg.org/astronexus/hyg/media/commit/{COMMIT}/data/hyg/CURRENT/hyg_v44.csv.gz"
 SHA256 = "00b349893b9a53106dd488d8371e8d2fa586043e500bb3cdb8bff3931682197d"
 OUTPUT = Path(__file__).resolve().parents[1] / "public/catalogue/hyg-4.4.bin"
+BRIGHT = OUTPUT.with_name("bright-4.4.bin")
 LY = 9_460_730_472_580_800
 PC = 648000 / math.pi * 149_597_870_700
 EPSILON = math.radians(84381.448 / 3600)
@@ -71,6 +73,34 @@ def build(archive):
     return out.getvalue()
 
 
+def bright_sky(archive):
+    """An optical supplement, disjoint from the navigable neighbourhood."""
+    if hashlib.sha256(archive).hexdigest() != SHA256:
+        raise ValueError("Unexpected HYG 4.4 archive SHA-256")
+    points = []
+    with gzip.open(io.BytesIO(archive), "rt", encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f, strict=True):
+            parsecs = float(row["dist"])
+            distance = parsecs * PC / LY
+            magnitude = float(row["mag"])
+            if distance <= 100 or parsecs >= 100000 or magnitude > 6.5:
+                continue
+            ticks = position(float(row["ra"]), float(row["dec"]), distance)
+            xyz = [axis / SCALE * LY for axis in ticks]
+            # Ballesteros (2012), equation 14. Neutral tint without B-V.
+            temperature = 6600
+            if row["ci"]:
+                colour = min(2, max(-0.4, float(row["ci"]))) * 0.92
+                temperature = 4600 * (1 / (colour + 1.7) + 1 / (colour + 0.62))
+            absolute = magnitude - 5 * math.log10(parsecs / 10)
+            if not all(math.isfinite(v) for v in [*xyz, absolute, temperature]):
+                raise ValueError("Invalid distant starlight")
+            points.append((magnitude, int(row["id"]), struct.pack("<5f", *xyz, absolute, temperature)))
+    if len(points) != 8114:
+        raise ValueError("Unexpected distant HYG coverage")
+    return b"".join(entry[2] for entry in sorted(points))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, help="local copy of hyg_v44.csv.gz")
@@ -81,12 +111,12 @@ if __name__ == "__main__":
     else:
         with urlopen(URL, timeout=60) as response:
             source = response.read()
-    payload = build(source)
-    print(f"HYG 4.4 {SHA256} -> {len(payload)} bytes {hashlib.sha256(payload).hexdigest()}")
-    if args.check:
-        if payload != OUTPUT.read_bytes():
-            raise SystemExit("Catalogue differs from pinned product")
-        print("Byte-identical catalogue")
-    else:
-        OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-        OUTPUT.write_bytes(payload)
+    for path, payload in [(OUTPUT, build(source)), (BRIGHT, bright_sky(source))]:
+        print(f"{path.name} {len(payload)} bytes {hashlib.sha256(payload).hexdigest()}")
+        if args.check:
+            if payload != path.read_bytes():
+                raise SystemExit(f"{path.name} differs from pinned product")
+            print("Byte-identical catalogue")
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(payload)

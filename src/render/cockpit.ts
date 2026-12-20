@@ -1,14 +1,16 @@
 import {
+  BufferGeometry,
+  Float32BufferAttribute,
   Group,
   Mesh,
   MeshBasicNodeMaterial,
-  PlaneGeometry,
   Quaternion,
   type Vector3,
   type MeshStandardNodeMaterial,
   type PerspectiveCamera,
 } from 'three/webgpu'
 import { uv, vec3 } from 'three/tsl'
+import { cabinMaterial, type CabinLight } from '../../shaders/vehicle/cabin'
 import type { Session, Vec3 } from '../core/contracts'
 import { instruments } from './instruments'
 import { dressPanels } from './craftPanels'
@@ -91,6 +93,7 @@ function surround() {
     rail(-17, -1002, 2, metal)
     rail(11, -996, 5, graphite)
     rail(18, -995, 1, metal)
+    rail(24, -995, 2, gasket)
     // Sleeves overlap the joint in the glazing seal.
     const x = s * 437
     frame.box(gasket, x, 210, -997, 41, 39, 15)
@@ -118,17 +121,53 @@ function surround() {
       for (let i = 0; i < 4; i++) frame.box(graphite, -437, 185 + i * 5, -956, 6, 1, 2)
     }
   }
-  frame.box(steel, 0, 511, -1020, 1200, 90, 31)
+  frame.box(graphite, 0, 511, -1020, 1200, 90, 31)
+  frame.box(steel, 0, 433, -987, 1200, 8, 3)
+  frame.box(gasket, 0, 429, -981, 1200, 2, 2)
   frame.box(metal, 0, 444, -988, 1200, 3, 1)
   frame.box(gasket, 0, 488, -972, 1200, 40, 14)
+  for (const s of [-1, 1]) {
+    for (const x of [85, 204, 330, 480]) {
+      frame.box(metal, x * s, 436, -977, 4, 4, 2)
+      frame.box(graphite, x * s, 436, -974, 2, 2, 1)
+    }
+    frame.box(gasket, 245 * s, 435, -981, 19, 7, 6)
+    frame.box(orange, 245 * s, 435, -973, 13, 2, 1)
+  }
   return frame
 }
 
-export function createCockpit(material: MeshStandardNodeMaterial, detailed = false) {
+// One draw for the two raked edge reflections and the upper pane. Leave
+// the clear middle and the panel below it out of the blend pass entirely.
+function glazing() {
+  const geometry = new BufferGeometry()
+  const xy = [
+    -1, -1, -0.76, -1, 0.76, -1, 1, -1, -1, 0.58, -0.4124, 0.58, 0.4124, 0.58, 1, 0.58, -1, 1, 1, 1,
+  ]
+  const positions = []
+  for (let i = 0; i < xy.length; i += 2) positions.push(655 * xy[i]!, 655 * xy[i + 1]!, 0)
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  geometry.setAttribute(
+    'uv',
+    new Float32BufferAttribute(
+      xy.map((v) => 0.5 + 0.5 * v),
+      2,
+    ),
+  )
+  geometry.setIndex([0, 1, 4, 1, 5, 4, 2, 3, 6, 3, 7, 6, 4, 5, 8, 5, 6, 8, 6, 7, 9, 6, 9, 8])
+  return geometry
+}
+
+export function createCockpit(material: MeshStandardNodeMaterial, lighting?: CabinLight) {
   const display = instruments()
-  const seat = cockpitFrame(material, display, detailed)
+  const trim = lighting && cabinMaterial(lighting)
+  const seat = cockpitFrame(trim ?? material, display, !!lighting)
   return {
     ...seat,
+    dispose() {
+      seat.dispose()
+      trim?.dispose()
+    },
     update(session: Session, camera: PerspectiveCamera, down: Readonly<Vec3>, cssHeight: number) {
       seat.update(session.flight.ship.attitude, camera, down, cssHeight)
       display.update(session)
@@ -142,7 +181,7 @@ export function createCockpit(material: MeshStandardNodeMaterial, detailed = fal
 }
 
 export function cockpitFrame(
-  material: MeshStandardNodeMaterial,
+  material: MeshStandardNodeMaterial | MeshBasicNodeMaterial,
   display: { mesh: Mesh; up: Vector3; dispose(): void },
   detailed = false,
 ) {
@@ -173,7 +212,8 @@ export function cockpitFrame(
     .add(glint.mul(0.21))
     .mul(p.x.abs().max(p.y.abs()).smoothstep(0.91, 1).oneMinus())
   glass.colorNode = vec3(0.32, 0.48, 0.71)
-  const pane = new Mesh(new PlaneGeometry(1310, 1310), glass)
+  const pane = new Mesh(glazing(), glass)
+  pane.name = 'Canopy reflections'
   pane.position.z = -1300
   root.add(pod, frame, pane)
   let geometryBytes = 0

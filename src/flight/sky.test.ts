@@ -5,6 +5,7 @@ import { createOrbitStepper } from '../physics'
 import { createPilot } from '../ship'
 import { solarSystem } from '../universe'
 import { arrive } from './arrival'
+import * as distant from './distant'
 import { earthDecoder, transferWake } from './earthStream'
 import { flightSky } from './sky'
 import { createTicks } from './ticks'
@@ -74,6 +75,66 @@ it('discards late star batches after disposal, even from a provider ignoring abo
   await Promise.resolve()
   expect(sky.stats()).toMatchObject({ generation: 0, failures: 0, scheduled: false })
   expect(sky.sample()).toHaveLength(0)
+})
+
+it('holds one optional Sol supplement until the next eligible frame', async () => {
+  const rows = Float32Array.of(1, 2, 3, 4, 5772)
+  const fetch = vi.spyOn(distant, 'distantStars').mockResolvedValue(rows)
+  onTestFinished(() => {
+    fetch.mockRestore()
+  })
+  const { sky, flight } = fixture(async () => [solarSystem().star])
+  sky.observe(flight)
+  sky.extend()
+  expect(fetch).not.toHaveBeenCalled()
+  await Promise.resolve()
+  expect(sky.changed()).toBe(true)
+  sky.extend()
+  sky.extend()
+  await Promise.resolve()
+  expect(sky.stats().distantBytes).toBe(rows.byteLength)
+  expect(sky.changed()).toBe(false)
+  expect(sky.distant()).toBeUndefined()
+  sky.extend()
+  expect(sky.changed()).toBe(true)
+  expect(sky.distant()).toBe(rows)
+  sky.extend()
+  expect(sky.changed()).toBe(false)
+  expect(fetch).toHaveBeenCalledOnce()
+  sky.dispose()
+  expect(sky.stats().distantBytes).toBe(0)
+})
+
+it('keeps the usable local field on optional failure and aborts retired requests', async () => {
+  const fetch = vi
+    .spyOn(distant, 'distantStars')
+    .mockRejectedValueOnce(new Error('Offline'))
+    .mockResolvedValueOnce(new Float32Array(5))
+  onTestFinished(() => {
+    fetch.mockRestore()
+  })
+  const batch = [solarSystem().star]
+  const { sky, flight } = fixture(async () => batch)
+  sky.observe(flight)
+  await Promise.resolve()
+  sky.changed()
+  sky.extend()
+  await Promise.resolve()
+  sky.extend()
+  expect(sky.sample()).toBe(batch)
+  expect(sky.stats()).toMatchObject({ failures: 0, retrying: false, distantUnavailable: true })
+  expect(sky.changed()).toBe(false)
+  expect(fetch).toHaveBeenCalledOnce()
+  const next = fixture(async () => batch)
+  next.sky.observe(next.flight)
+  await Promise.resolve()
+  next.sky.extend()
+  next.sky.dispose()
+  expect(fetch.mock.calls[1]![0].aborted).toBe(true)
+  await Promise.resolve()
+  next.sky.extend()
+  expect(next.sky.distant()).toBeUndefined()
+  expect(next.sky.stats().distantBytes).toBe(0)
 })
 
 function clock() {

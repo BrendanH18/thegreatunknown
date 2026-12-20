@@ -1,5 +1,5 @@
 import type { EarthLayer, MapDecoder, PackedImage } from '../contracts'
-import { allowed, maps } from './maps'
+import { allowed, firstMip, maps } from './maps'
 
 export type MapTransfer = Pick<
   PerformanceResourceTiming,
@@ -9,6 +9,8 @@ type RecordTransfer = (timing?: MapTransfer) => void
 
 interface Task {
   layer: EarthLayer
+  resolution: 'mip-tail' | undefined
+  width: number
   signal: AbortSignal
   resolve(image: PackedImage): void
   reject(error: unknown): void
@@ -20,8 +22,8 @@ function aborted() {
   return new DOMException('Map decode cancelled', 'AbortError')
 }
 
-function packed(layer: EarthLayer, image: PackedImage) {
-  const { width, format } = maps[layer]
+function packed({ layer, width }: Task, image: PackedImage) {
+  const { format } = maps[layer]
   if (image?.width !== width || image.height !== width / 2 || image.format !== format) return false
   if (!Array.isArray(image.levels) || image.levels.length !== Math.log2(width) + 1) return false
   for (const [i, level] of image.levels.entries()) {
@@ -99,17 +101,19 @@ export function createMapDecoder(
       source.onmessage = ({ data }) => {
         if (active !== task) return
         if (data?.error) return fail(new Error(data.error))
-        if (!packed(task.layer, data)) return fail(new Error('Invalid map worker result'))
+        if (!packed(task, data)) return fail(new Error('Invalid map worker result'))
         source.onmessage = source.onerror = source.onmessageerror = null
         finish(task, null, data, data.timing)
       }
+      const { layer, resolution } = task
+      const request = resolution ? { layer, resolution } : { layer }
       if (input) {
-        const bytes = input.take(task.layer)
-        source.postMessage({ layer: task.layer, bytes }, [bytes.buffer])
+        const bytes = input.take(layer)
+        source.postMessage({ ...request, bytes }, [bytes.buffer])
       } else {
-        const report = track?.(task.layer)
+        const report = track?.(layer)
         if (report) task.report = report
-        source.postMessage(report ? { layer: task.layer, measure: true } : task.layer)
+        source.postMessage(report ? { ...request, measure: true } : resolution ? request : layer)
       }
     } catch (error) {
       stop()
@@ -118,16 +122,19 @@ export function createMapDecoder(
   }
 
   return {
-    decode(layer, signal) {
+    decode(layer, signal, resolution) {
       return new Promise((resolve, reject) => {
         if (disposed || signal.aborted) throw aborted()
         if (!allowed(layer)) throw new TypeError('Unknown Earth layer')
+        const width = maps[layer].width >> firstMip(layer, resolution)
         if (waiting.length + Number(!!active) >= 6) {
           counts.overflow++
           throw new RangeError('Map queue full')
         }
         const task: Task = {
           layer,
+          resolution,
+          width,
           signal,
           resolve,
           reject,

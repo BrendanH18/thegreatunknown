@@ -8,9 +8,11 @@ import {
 } from 'three/webgpu'
 import { normalize, positionLocal, uniform, vec3, mix } from 'three/tsl'
 import type { Body, WorldVisual } from '../core/contracts'
-import { createRandom } from '../core'
+import { createRandom } from '../core/random'
 import { rings } from '../../shaders/planet/rings'
 import { weather } from '../../shaders/planet/giant'
+import { field } from '../../shaders/planet/detail'
+import { orbitalDetail } from './orbitalDetail'
 
 // Signed rates about body +Z. Jet speeds below are relative to the
 // rotating frame, specified at the equator (multiply by cos latitude).
@@ -28,6 +30,8 @@ export function circulation(body: Body) {
     j,
     s,
     ice,
+    neptune: id === 'neptune',
+    reference: body.spinRate * 0.005,
     latitude,
     width,
     longitude: j ? 0.4 : rng.next() * Math.PI * 2,
@@ -71,7 +75,8 @@ export function giant(body: Body, compact: boolean, primary?: Body) {
     .mul(light)
     .mul(sheet?.transmission ?? 1)
   const haze = limb.pow(3).mul(profile.ice ? 0.37 : 0.24)
-  const cloud = weather(profile, n, body.color)
+  const map = orbitalDetail(body.id)
+  const cloud = weather(profile, n, body.color, field(map))
   const material = (deck: typeof cloud.far) => {
     const m = new MeshBasicNodeMaterial()
     m.colorNode = mix(deck, vec3(0.51, 0.64, 0.87), haze).mul(rays)
@@ -136,7 +141,7 @@ export function giant(body: Body, compact: boolean, primary?: Body) {
       flux,
       light: light.value,
       detail: cloud.detail.value,
-      maps: 0,
+      maps: Number(!disposed),
       storm: cloud.storm.value,
       segments,
     }),
@@ -146,6 +151,7 @@ export function giant(body: Body, compact: boolean, primary?: Body) {
       root.removeFromParent()
       root.clear()
       globe.geometry.dispose()
+      map.dispose()
       near.dispose()
       far.dispose()
       ring?.geometry.dispose()

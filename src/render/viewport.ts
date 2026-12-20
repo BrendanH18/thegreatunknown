@@ -15,11 +15,11 @@ import { bodyRotation, relativeState } from '../core'
 import { createAdmission, earthBuffers, earthMaps } from './admission'
 import type { EarthStream } from './uploads/earth'
 import type { GraphicsTicket } from './reservations'
-import { previewEarth } from './preview'
 import { createBelt } from './belt'
 import { createCockpit } from './cockpit'
-import { createSky, daylight } from './sky'
+import { createSky } from './sky'
 import { bodyTint } from './skyColour'
+import { createLightMeter, createStarlight } from './starlight'
 import { createVehicle } from './vehicle'
 import { createSurfacePass, type SurfaceSource, type SurfaceVisit } from './surfacePass'
 import type {
@@ -44,7 +44,7 @@ function smooth(low: number, high: number, value: number) {
 // Fade a shaded disc over the detailed visual. Its plane is perpendicular
 // to the sightline, so even off axis the tangent cone projects correctly.
 // Let the opaque interior cover the sphere before dropping the detail draw.
-function disc(body: Body) {
+function disc(body: Body, camera: PerspectiveCamera, forward: Vector3) {
   const { radius, parentId } = body
   const star = body.kind === 'star'
   const light = uniform(new Vector3())
@@ -58,7 +58,7 @@ function disc(body: Body) {
   const r = p.length()
   const normal = vec3(p, p.dot(p).oneMinus().max(0).sqrt())
   const shade = normal.dot(light).max(0).oneMinus().mul(phase).oneMinus()
-  material.colorNode = star ? materialColor : materialColor.mul(shade)
+  material.colorNode = star ? materialColor.mul(normal.z.mul(9).add(7)) : materialColor.mul(shade)
   material.opacityNode = materialOpacity.mul(
     r.smoothstep(1, r.fwidth().mul(0.65).max(0.001).add(1)).oneMinus(),
   )
@@ -67,19 +67,31 @@ function disc(body: Body) {
   const inverse = new Quaternion()
   return {
     mesh,
-    place(offset: Vector3, sun: Vector3, pixels: number, fade: number, focal: number, far: number) {
+    place(offset: Vector3, sun: Vector3, pixels: number, fade: number, focal: number) {
       const distance = offset.length()
       // A wide companion can lie beyond the far plane. Only compress
       // display depth, retaining the measured bearing and angular size.
-      const depth = star ? Math.min(distance - radius, far * 0.98) : distance - radius
+      const depth = star ? Math.min(distance - radius, camera.far * 0.98) : distance - radius
       mesh.position.copy(offset).multiplyScalar(depth / distance)
-      mesh.lookAt(0, 0, 0)
+      // Angular radii stretch by sec²(theta) toward a wide frame's
+      // edge. The visibility aid for an unresolved speck belongs in
+      // screen pixels. Blend back to the physical tangent plane once
+      // the projected disc is large enough to see on its own.
+      const cosine = Math.min(1, Math.max(0, forward.dot(offset) / distance))
+      const projected = pixels / Math.max(1e-12, cosine * cosine)
+      const physical = smooth(0.5, 2.2, projected)
+      if (physical === 0) mesh.quaternion.copy(camera.quaternion)
+      else {
+        mesh.lookAt(0, 0, 0)
+        if (physical < 1) mesh.quaternion.slerp(camera.quaternion, 1 - physical)
+      }
       light.value.copy(sun).applyQuaternion(inverse.copy(mesh.quaternion).invert())
       const resolved = smooth(0, 2.5, pixels)
       phase.value = parentId === null ? 0 : 0.96 * resolved
       material.opacity = star ? fade : fade * (0.22 + 0.78 * resolved)
-      // A visibility aid below ~2 px. Only the unresolved point is enlarged.
-      const size = pixels + (star ? 1.65 : 1.1) * Math.max(0, 1 - pixels / 2.2) ** 2
+      const aid = (star ? 1.65 : 1.1) * Math.max(0, 1 - projected / 2.2) ** 2
+      const size =
+        physical === 1 ? pixels : (projected + aid) * cosine * (1 - physical * (1 - cosine))
       mesh.scale.setScalar((depth * size) / focal)
     },
     dispose() {
@@ -91,7 +103,7 @@ function disc(body: Body) {
 }
 
 interface Detail {
-  preview?: boolean
+  tail: 'preview' | 'distant' | undefined
   owner?: SurfaceVisit
   visual: WorldVisual<Object3D>
   compact: boolean
@@ -114,6 +126,7 @@ interface Entry {
   detail?: Detail
   next?: Detail
   point?: ReturnType<typeof disc>
+  glare?: ReturnType<typeof createStarlight>
 }
 
 const retentionMs = 5000
@@ -129,6 +142,7 @@ function retire(detail: Detail) {
 }
 
 function release(entry: Entry) {
+  entry.glare?.dispose()
   entry.point?.dispose()
   if (entry.detail) retire(entry.detail)
   if (entry.next) retire(entry.next)
@@ -146,6 +160,12 @@ export function createViewport(
   ticket?: GraphicsTicket,
 ) {
   const entries: Entry[] = []
+  // Trials may be denied or cancelled while an earlier globe stays
+  // visible. Only the committed detail owns the flight's Earth readings.
+  function earth() {
+    return entries.find((entry) => entry.id === 'earth')?.detail?.visual
+  }
+  const meter = createLightMeter()
   const select = typeof source === 'function' ? source : undefined
   let pass = typeof source === 'function' ? undefined : source
   let visit = pass && gpu && createSurfacePass(pass, scene, camera, gpu)
@@ -165,6 +185,7 @@ export function createViewport(
   const belt = debris && createBelt(scene, camera, debris.belt, debris.random)
   let sky = feed && createSky(scene, feed.random)
   let batch: readonly Star[] | undefined
+  let backdrop: Float32Array | undefined
   let skyPrimary: string | undefined
   let skyCompanion: string | undefined
   let releasedSky: Stats | undefined
@@ -197,6 +218,8 @@ export function createViewport(
   let tick = 0
   let evictions = 0
   let earthDetail = 'none'
+  let earthPromoting = false
+  let pausedMapTransfers = 0
   let compactEarth: Detail | undefined
   let nextRetirement = Infinity
   let lastDeniedBody = ''
@@ -263,13 +286,25 @@ export function createViewport(
     return true
   }
 
-  function prepare(entry: Entry, body: Body, settings: Session['settings'], pixels: number) {
+  function prepare(entry: Entry, body: Body, session: Session) {
     // Never trade a complete cut for a different tessellation of the
     // fallback globe during a preset change.
     if (entry.detail?.owner) return
+    const { pixels } = entry
+    const { settings } = session
     const preset = settings.preset
     const earth = body.id === 'earth'
-    const preview = earth && !!ticket?.preview
+    // Even the 512-wide cloud tail resolves 81 texels/radian. A small
+    // secondary Earth (e.g. from the Moon) can keep all three mip tails
+    // after adoption. Start promotion early and never discard a sharper
+    // set on zoom-out. Always prepare the primary at normal resolution.
+    const distant =
+      earth &&
+      !!stream &&
+      session.flight.primary.body.id !== 'earth' &&
+      (!entry.detail || !!entry.detail.tail) &&
+      pixels <= (entry.next && !entry.next.tail ? 48 : 64)
+    const tail = distant ? 'distant' : earth && ticket?.preview ? 'preview' : undefined
     const small = preset === 'low' || preset === 'medium'
     // The 4096 map resolves roughly 652 px/radian at the equator.
     // Keep existing full detail through the fade. Don't promote a
@@ -279,40 +314,39 @@ export function createViewport(
     const compact =
       small ||
       !!ticket?.preview ||
-      !!entry.detail?.preview ||
+      !!tail ||
+      !!entry.detail?.tail ||
       (earth &&
         (stream?.fullSupported === false ||
           (entry.detail?.compact !== false && (coldReturn || pixels < threshold))))
-    if (entry.next && (entry.next.compact !== compact || entry.next.preview !== preview)) {
+    if (entry.next && (entry.next.compact !== compact || entry.next.tail !== tail)) {
       retire(entry.next)
       delete entry.next
       resetRetries()
     }
     if (
-      (entry.detail?.compact === compact && !!entry.detail.preview === preview) ||
+      (entry.detail?.compact === compact && entry.detail.tail === tail) ||
       entry.detail?.loading ||
       now < entry.retryAt
     )
       return
     if (!entry.next) {
-      const lease = earth ? stream?.acquire(compact, preview) : undefined
+      const lease = earth ? stream?.acquire(compact, !!tail) : undefined
       let visual
       try {
-        visual =
-          preview && lease
-            ? previewEarth(body, lease.ready)
-            : factory(
-                body,
-                compact && !small ? { ...settings, preset: 'medium' } : settings,
-                lease?.ready,
-              )
+        visual = factory(
+          body,
+          compact && !small ? { ...settings, preset: 'medium' } : settings,
+          lease?.ready,
+          tail && lease ? 'mip-tail' : undefined,
+        )
       } catch (error) {
         lease?.release()
         throw error
       }
       const loading = visual.stats().status === 'loading'
       if (loading && earth && !lease) budget.reserve(visual.root, earthMaps(compact))
-      const trial: Detail = { visual, compact, preview, loading, lease }
+      const trial: Detail = { visual, compact, tail, loading, lease }
       const hidden = entry.behind || entry.blend === 1
       if (earth && gpu && (tick > 1 || hidden) && (stream || !loading)) {
         trial.buffers = earthBuffers(visual.root, gpu)
@@ -371,6 +405,8 @@ export function createViewport(
     cssHeight = height,
     samples = 0,
     wallMs = performance.now(),
+    seconds = 0,
+    packed = false,
   ) {
     // A refused or interrupted submission may never call submitted().
     releaseCompactEarth()
@@ -386,7 +422,13 @@ export function createViewport(
     now = wallMs
     surface.visible = false
     surfaceFallback = ''
-    budget.begin(session.settings.preset, Math.round(height * camera.aspect), height, samples)
+    budget.begin(
+      session.settings.preset,
+      Math.round(height * camera.aspect),
+      height,
+      samples,
+      packed,
+    )
     const focal = (height / 2) * camera.projectionMatrix.elements[5]
     if (frameId !== pose.frame.id || origin.position.distanceToSquared(pose.position) >= 1e6) {
       frameId = pose.frame.id
@@ -430,50 +472,10 @@ export function createViewport(
           if (!visit.checkEye(local, range + lift)) return false
         }
       }
-      vehicle.update(session, eye, focal)
-      if (sky && feed) {
-        const star = sources[0]
-        const galaxy = star?.frame.parent
-        if (!star || galaxy?.id !== 'galaxy') sky.hide()
-        else {
-          const next = feed.sample()
-          const last = sources.at(-1)!
-          const companion = last !== star && last.body.kind === 'star' ? last : undefined
-          if (
-            next !== batch ||
-            skyPrimary !== star.body.id ||
-            skyCompanion !== companion?.body.id
-          ) {
-            batch = next
-            skyPrimary = star.body.id
-            skyCompanion = companion?.body.id
-            try {
-              sky.setStars(next, skyPrimary, skyCompanion)
-            } catch (error) {
-              // Remember rejected immutable publications too. Keep the last
-              // usable field moving and report the rejection in sky stats.
-              if (!(error instanceof RangeError)) throw error
-            }
-          }
-          const primary = session.flight.primary
-          relativeState(star.frame, eye, lighting)
-          relativeState(primary.frame, eye, relative)
-          let sunlight = daylight(star.body, sun, primary.body, offset)
-          // Both suns affect dark adaptation. World shading below keeps
-          // the primary-light approximation for a wide, detached pair.
-          if (companion) {
-            relativeState(companion.frame, eye, lighting)
-            sunlight += daylight(companion.body, sun, primary.body, offset)
-          }
-          // Only the sky needs a Sol-relative position. Reuse scratch state
-          // before the local body loop, including the residual since rebase.
-          relativeState(eye, galaxy, relative)
-          sky.update(offset, camera, height, sunlight)
-        }
-      }
-      if (session.view === 'cockpit' && sources.length) {
+      vehicle.update(session, eye, focal, pose.hideVehicle)
+      if (session.view === 'cockpit' && !pose.hideVehicle && sources.length) {
         if (!cockpit) {
-          cockpit = createCockpit(vehicle.material, !!vehicle.atlas)
+          cockpit = createCockpit(vehicle.material, vehicle.cabin)
           scene.add(cockpit.root)
         }
         cockpit.root.visible = true
@@ -514,6 +516,10 @@ export function createViewport(
             pixels: 0,
             behind: false,
             blend: 0,
+          }
+          if (body.kind === 'star') {
+            entry.glare = createStarlight(body)
+            scene.add(entry.glare.mesh)
           }
         }
         relativeState(frame, eye, relative)
@@ -574,6 +580,41 @@ export function createViewport(
           }
         }
       }
+      const elapsed = session.flight.paused || session.settings.reducedMotion ? 0 : seconds
+      const adapted = meter.update(camera, sources, entries, elapsed, pose.exposureEV !== undefined)
+      if (sky && feed) {
+        const star = sources[0]
+        const galaxy = star?.frame.parent
+        if (!star || galaxy?.id !== 'galaxy') sky.hide()
+        else {
+          const next = feed.sample()
+          const distant = feed.distant?.()
+          const last = sources.at(-1)!
+          const companion = last !== star && last.body.kind === 'star' ? last : undefined
+          if (
+            next !== batch ||
+            distant !== backdrop ||
+            skyPrimary !== star.body.id ||
+            skyCompanion !== companion?.body.id
+          ) {
+            batch = next
+            backdrop = distant
+            skyPrimary = star.body.id
+            skyCompanion = companion?.body.id
+            try {
+              sky.setStars(next, skyPrimary, skyCompanion, backdrop)
+            } catch (error) {
+              // Remember rejected immutable publications too. Keep the last
+              // usable field moving and report the rejection in sky stats.
+              if (!(error instanceof RangeError)) throw error
+            }
+          }
+          // Only the sky needs a Sol-relative position. Reuse scratch state
+          // before preparing the visible globes, including the residual since rebase.
+          relativeState(eye, galaxy, relative)
+          sky.updateMetered(offset, camera, height, adapted, elapsed)
+        }
+      }
       for (let i = 0; i < sources.length; i++) {
         const { body, frame } = sources[i]!
         const entry = entries[i]!
@@ -582,7 +623,7 @@ export function createViewport(
         offset.copy(entry.offset)
         const distance = offset.length()
         if (entry.hiddenSince < 0) {
-          prepare(entry, body, session.settings, pixels)
+          prepare(entry, body, session)
           if (!entry.detail) {
             if (distance - body.radius <= camera.near) {
               if (entry.point) entry.point.mesh.visible = false
@@ -613,10 +654,10 @@ export function createViewport(
         }
         if (blend > 0) {
           if (!entry.point) {
-            entry.point = disc(body)
+            entry.point = disc(body, camera, forward)
             scene.add(entry.point.mesh)
           }
-          entry.point.place(offset, sun, pixels, blend, focal, camera.far)
+          entry.point.place(offset, sun, pixels, blend, focal)
           points++
         }
         if (entry.point) entry.point.mesh.visible = blend > 0
@@ -624,7 +665,7 @@ export function createViewport(
           details++
           if (
             visit &&
-            !entry.detail.preview &&
+            !entry.detail.tail &&
             entry.approach &&
             !entry.detail.loading &&
             visit.attach(entry.detail.visual, admitSurface)
@@ -670,6 +711,7 @@ export function createViewport(
       let overlap = 0
       let buffers
       earthDetail = 'none'
+      earthPromoting = false
       // A paused backdrop may skip every subsequent draw. Remember the
       // earliest hidden holder, including a staged replacement, so one
       // visibility pass can retire it even when the camera stays still.
@@ -680,7 +722,9 @@ export function createViewport(
         if (entry.id !== 'earth') continue
         buffers = entry.next?.buffers
         if (!entry.detail) continue
-        earthDetail = entry.detail.preview ? 'preview' : entry.detail.compact ? 'compact' : 'full'
+        earthDetail = entry.detail.tail ?? (entry.detail.compact ? 'compact' : 'full')
+        earthPromoting =
+          entry.detail.tail === 'distant' && !!entry.next && entry.detail.visual.root.visible
         if (entry.next || compactEarth)
           overlap = stream ? stream.resident + stream.reserved : earthMaps(true) + earthMaps(false)
       }
@@ -694,6 +738,7 @@ export function createViewport(
   }
   return {
     update,
+    earth,
     // Only a normal visibility pass can evict. Recheck the camera on wake.
     retentionDue() {
       return (
@@ -706,16 +751,24 @@ export function createViewport(
     pumpHiddenEarth() {
       const earth = entries.find((entry) => entry.id === 'earth')
       const detail = earth?.detail
-      if (!detail?.lease || detail.preview || earth?.next || !detail.loading) return false
+      if (!detail?.lease || detail.tail || earth?.next || !detail.loading) return false
       return detail.visual.stats().status === 'loading' && budget.pumpHiddenEarth()
     },
+    pumpPausedEarth() {
+      if (!earthPromoting) return false
+      const next = entries.find((entry) => entry.id === 'earth')?.next
+      if (!next?.lease || !next.loading || (next.buffers && !next.buffers.ready)) return false
+      if (!budget.pumpHiddenEarth('replacement')) return false
+      pausedMapTransfers++
+      return true
+    },
     retainsPreview() {
-      return entries.some((e) => e.detail?.preview)
+      return entries.some((e) => e.detail?.tail === 'preview')
     },
     ready(primary: string) {
       if (visit && !visit.stats().surfaceReady) return false
       if (primary !== 'earth') return true
-      return entries.find((e) => e.id === 'earth')?.detail?.visual.stats().status === 'ready'
+      return earth()?.stats().status === 'ready'
     },
     submitted() {
       releaseCompactEarth()
@@ -737,12 +790,12 @@ export function createViewport(
       surfaceFallbackFrames,
       retryingDetails: entries.filter((entry) => entry.retryAt > now).length,
       earthDetail,
-      ...(stream && {
-        earthStatus:
-          entries.find((entry) => entry.id === 'earth')?.detail?.visual.stats().status ?? 'none',
-      }),
+      earthPromoting,
+      pausedMapTransfers,
+      ...(stream && { earthStatus: earth()?.stats().status ?? 'none' }),
       retainedDetails: entries.filter((entry) => entry.detail).length,
       ...budget.stats(),
+      ...meter.stats(),
       ...visit?.stats(),
       ...vehicle.stats(),
       cockpit: false,
@@ -758,6 +811,7 @@ export function createViewport(
         sky.dispose()
         releasedSky = sky.stats()
         sky = batch = feed = undefined
+        backdrop = undefined
       }
       belt?.dispose()
       cockpit?.dispose()
@@ -769,6 +823,7 @@ export function createViewport(
       surfaceFallback = ''
       points = details = 0
       earthDetail = 'none'
+      earthPromoting = false
       nextRetirement = Infinity
       while (entries.length) release(entries.pop()!)
       visit?.dispose()

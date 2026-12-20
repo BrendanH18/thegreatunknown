@@ -55,8 +55,12 @@ function setup(decode: MapDecoder['decode'], max = 8192) {
   return { stream, device, disposed }
 }
 
-async function source(name: EarthLayer): Promise<PackedImage> {
-  const width = name === 'cloud' ? 2048 : 4096
+async function source(
+  name: EarthLayer,
+  _signal: AbortSignal,
+  resolution?: 'mip-tail',
+): Promise<PackedImage> {
+  const width = (name === 'cloud' ? 2048 : 4096) / (resolution ? 4 : 1)
   const format = name === 'cloud' ? 'rgba8' : name.startsWith('day') ? 'srgb' : 'r8'
   const levels = []
   for (let w = width; w; w >>= 1)
@@ -183,6 +187,46 @@ test.each(['low', 'medium', 'high', 'ultra'] as const)(
   },
 )
 
+test('a paused replacement shares the upload cap only with an adopted writable owner', async () => {
+  const owner = createReservations()
+  const slot = owner.reserve('low')
+  if (!slot.ok) throw Error(slot.reason)
+  const { ticket } = slot
+  ticket.bind()
+  const { stream } = setup(source)
+  const active = stream.acquire(true)
+  const budget = createAdmission(new Scene(), new PerspectiveCamera(), stream, undefined, ticket)
+  budget.begin('low', 400, 300)
+  budget.finish(0)
+  await settle()
+  const pump = () => budget.pumpHiddenEarth('replacement')
+  expect(pump()).toBe(false)
+  ticket.presented(true)
+  expect(ticket.adopt().ok).toBe(true)
+  expect(budget.pumpHiddenEarth()).toBe(false)
+  expect(pump()).toBe(true)
+  expect(pump()).toBe(false)
+  await stream.settled
+  const next = owner.reserve('low')
+  if (!next.ok) throw Error(next.reason)
+  next.ticket.bind()
+  expect(pump()).toBe(false)
+  expect(budget.stats()).toMatchObject({
+    frameUploadBytes: ticket.upload - 65536,
+    uploadMisses: 0,
+    mapTransferId: 2,
+  })
+  next.ticket.retire(Promise.resolve())
+  await next.ticket.done
+  expect(pump()).toBe(true)
+  await stream.settled
+  active.release()
+  budget.dispose()
+  ticket.retire(Promise.resolve())
+  await ticket.done
+  expect(owner.stats().devices).toBe(0)
+})
+
 test('a rejected partial write or a cancelled validation cannot publish to a successor', async () => {
   const { stream, device } = setup(source)
   const failed = stream.acquire(true)
@@ -231,6 +275,7 @@ test('a temporary ticket and its retiring owner cannot take an opening allowance
   await settle()
   expect(stream.stats().mapDecodedBytes).toBeGreaterThan(0)
   expect(budget.pumpHiddenEarth()).toBe(false)
+  expect(budget.pumpHiddenEarth('replacement')).toBe(false)
   ticket.retire(Promise.resolve())
   expect(budget.pumpHiddenEarth()).toBe(false)
   await ticket.done
@@ -241,6 +286,54 @@ test('a temporary ticket and its retiring owner cannot take an opening allowance
   budget.dispose()
   previous.ticket.retire(Promise.resolve())
   await previous.ticket.done
+})
+
+test('uploads one shared 4 MiB mip tail and holds it through an independent promotion', async () => {
+  const decode = vi.fn(source)
+  const { stream, disposed } = setup(decode)
+  const temporary = stream.acquire(true, true)
+  const distant = stream.acquire(true, true)
+  await settle()
+  expect(decode.mock.calls.map(([name, , resolution]) => [name, resolution])).toEqual([
+    ['day-4096', 'mip-tail'],
+    ['lights-4096', 'mip-tail'],
+    ['cloud', 'mip-tail'],
+  ])
+  expect(stream.stats()).toMatchObject({ mapDecodedBytes: 4194307, peakMapDecodedBytes: 4194307 })
+  expect(stream.reserved).toBe(4194307)
+  for (let frame = 0; frame < 12 && stream.reserved; frame++) {
+    expect(stream.pump(frame, 'low', 900000)).toBeLessThanOrEqual(900000)
+    await stream.settled
+  }
+  const maps = await distant.ready
+  expect(await temporary.ready).toEqual(maps)
+  expect([maps.day.width, maps.lights.width, maps.cloud.width]).toEqual([1024, 1024, 512])
+  temporary.release()
+  const compact = stream.acquire(true)
+  expect(stream.stats()).toMatchObject({
+    mapWrittenBytes: 4194307,
+    mapResidentBytes: 4194307,
+    mapReservedBytes: 67108867,
+    mapLayers: 6,
+  })
+  expect(disposed).not.toHaveBeenCalled()
+  compact.release()
+  await expect(compact.ready).rejects.toMatchObject({ name: 'AbortError' })
+  distant.release()
+  expect(disposed).toHaveBeenCalledTimes(3)
+  expect(stream.count).toBe(0)
+  stream.dispose()
+})
+
+test('rejects a non-compact tail or a decoder returning whole sources for a preview', async () => {
+  const decode = vi.fn((name: EarthLayer, signal: AbortSignal) => source(name, signal))
+  const { stream, device } = setup(decode)
+  await expect(stream.acquire(false, true).ready).rejects.toThrow('Invalid Earth map resolution')
+  expect(decode).not.toHaveBeenCalled()
+  await expect(stream.acquire(true, true).ready).rejects.toThrow('Unexpected Earth layer')
+  expect(stream.stats()).toMatchObject({ mapLayers: 0, mapDecodedBytes: 0, mapReservedBytes: 0 })
+  expect(device.queue.writeTexture).not.toHaveBeenCalled()
+  stream.dispose()
 })
 
 test('shares cloud and texture chains, accounts each row and frees the final borrower only', async () => {

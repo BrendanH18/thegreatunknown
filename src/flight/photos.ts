@@ -2,11 +2,13 @@ import type { CameraPose, Renderer, Session } from '../core/contracts'
 import { createPhotographer } from '../render/photograph'
 import { createPhotoPanel, type PhotoSample } from '../ui'
 import type { createActions } from './actions'
+import { photoRig } from './photoPose'
 import type { Ticks } from './ticks'
 
 export interface PhotoView {
   gpu: Renderer
   available(): boolean
+  refining(): boolean
   frame(): { session: Session; pose: CameraPose }
 }
 
@@ -18,14 +20,17 @@ export function flightPhotos(
   root: HTMLElement,
   ticks: Ticks,
   actions: ReturnType<typeof createActions>,
+  restoreFlight: (paused: boolean) => void,
 ) {
   const camera = createPhotographer(canvas, view.gpu)
   const events = new AbortController()
   const options = { signal: events.signal }
   let panel: ReturnType<typeof createPhotoPanel> | undefined
+  let rig: ReturnType<typeof photoRig> | undefined
   let shot: AbortController | undefined
   let ready: (() => void) | undefined
   let wasPaused = false
+  let interrupted = false
   let url = ''
   let downloads = 0
   let sequence = 0
@@ -57,16 +62,18 @@ export function flightPhotos(
   function close() {
     if (!panel) return
     cancel()
+    restoreFlight(wasPaused)
     panel.dispose()
     panel = undefined
+    rig = undefined
     forget()
-    actions.pause(wasPaused)
     if (!document.hidden && canvas.isConnected) canvas.focus({ preventScroll: true })
   }
   function invalidate() {
     if (!panel) return
+    interrupted ||= !!shot || !!url
     cancel()
-    show('ready', 'View changed · capture a new photograph.')
+    show('ready', interrupted ? 'View changed · capture again.' : 'Flight paused')
     forget()
   }
   function eligible() {
@@ -75,8 +82,10 @@ export function flightPhotos(
     const stats = view.gpu.stats()
     return (
       !stats.temporaryPreview &&
+      !stats.stagedDataBytes &&
       !stats.surfaceHold &&
       !stats.surfaceFallback &&
+      !stats.earthPromoting &&
       stats.earthStatus !== 'loading' &&
       stats.width === canvas.width &&
       stats.height === canvas.height
@@ -84,7 +93,7 @@ export function flightPhotos(
   }
   async function capture() {
     if (!panel || shot) return
-    // Retake has already removed the previous image from the dialog.
+    interrupted = false
     forget()
     const request = new AbortController()
     shot = request
@@ -93,7 +102,7 @@ export function flightPhotos(
     try {
       // Keep pumping the paused scene until the requested view is complete.
       // Only the PNG encoder itself needs exclusive access to the buffer.
-      if (!eligible()) {
+      if (!eligible() || view.refining()) {
         loading = true
         show('capturing', 'Waiting for the view to finish loading. You can close this window.')
         await new Promise<void>((resolve) => {
@@ -158,12 +167,22 @@ export function flightPhotos(
       return actions.note('Abort the active burn before taking a photograph', 'alert')
     if (ticks.destroyed || ticks.contact) return actions.note('Flight ended', 'alert')
     wasPaused = ticks.nav.paused
+    interrupted = false
     actions.pause(true)
-    panel = createPhotoPanel(root, (command) => {
-      if (command === 'close') close()
-      else if (command === 'download') download()
-      else void capture()
-    })
+    const { settings, view } = actions.read()
+    rig = photoRig(settings.fov)
+    panel = createPhotoPanel(
+      root,
+      (command) => {
+        if (command === 'close') close()
+        else if (command === 'download') download()
+        else if (command === 'retake') {
+          forget()
+          show('ready', 'Flight paused')
+        } else void capture()
+      },
+      { canvas, cockpit: view === 'cockpit', lens: rig.lens },
+    )
     show('ready', 'Flight paused')
   }
 
@@ -173,6 +192,9 @@ export function flightPhotos(
   return {
     open,
     invalidate,
+    get rig() {
+      return rig
+    },
     visible: () => !!panel,
     capturing: () => !!shot && !ready,
     presented() {
@@ -180,14 +202,15 @@ export function flightPhotos(
       // backing size. Update the quoted PNG dimensions after that draw.
       if (panel && !shot && (canvas.width !== shownWidth || canvas.height !== shownHeight))
         invalidate()
-      if (ready && eligible()) ready()
+      if (ready && eligible() && !view.refining()) ready()
     },
-    stats: () => ({ ...camera.stats(), visible: !!panel, bytes, downloads }),
+    stats: () => ({ ...camera.stats(), visible: !!panel, bytes, downloads, ...rig?.lens }),
     dispose() {
       events.abort()
       cancel()
       panel?.dispose()
       panel = undefined
+      rig = undefined
       forget()
       camera.dispose()
     },

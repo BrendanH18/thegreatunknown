@@ -79,6 +79,10 @@ export type CreateBurnGuidance = (
 export interface SkyFeed {
   readonly random: Random
   sample(): readonly Star[]
+  /** Verified optical points outside the Sol catalogue, by increasing
+   * apparent V. Each row holds ecliptic x, y, z in metres, absolute V,
+   * and colour temperature in K. No identities or navigation authority. */
+  distant?(): Float32Array | undefined
 }
 
 /** Borrowed until the next frame. Guidance is present only while active. */

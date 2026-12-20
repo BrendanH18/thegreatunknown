@@ -2,11 +2,10 @@ import { AdditiveBlending, BackSide, MeshBasicNodeMaterial, type Node } from 'th
 import {
   color,
   cos,
+  float,
   dot,
   length,
   mix,
-  mx_noise_float,
-  mx_noise_vec3,
   normalize,
   positionLocal,
   sin,
@@ -15,6 +14,7 @@ import {
   vec3,
 } from 'three/tsl'
 import type { Body } from '../../src/core/contracts'
+import { granulation, type Field } from './detail'
 
 type Direction = Node<'vec3'>
 type Scalar = Node<'float'>
@@ -25,116 +25,202 @@ function rotate(p: Node<'vec2'>, a: Scalar) {
   return vec2(p.x.mul(c).sub(p.y.mul(s)), p.x.mul(s).add(p.y.mul(c)))
 }
 
-// Separate rigidly advected decks. Blend across the jets instead of
-// accumulating latitude shear (which would stretch every storm forever).
-export function clouds(body: Body, n: Direction, phase: Scalar) {
-  const jovian = body.id === 'jupiter'
-  const saturn = body.id === 'saturn'
+// Venus and Titan have deep, optically thick decks. Use a narrow
+// high-altitude band on Titan and sweeping chevrons on Venus.
+export function clouds(body: Body, n: Direction, phase: Scalar, volume: Field) {
+  const titan = body.id === 'titan'
   const z = n.z
   const pixel = length(n.fwidth())
-  const belts = smoothstep(-0.5, 0.65, sin(z.mul(24).add(z.mul(9).sin().mul(0.72))))
-  const layer = (speed: number) => {
-    const flow = vec3(rotate(n.xy, phase.mul(speed)), z.mul(2.4))
-    const warp = mx_noise_vec3(flow.mul(7)).mul(0.042)
-    const filament = mx_noise_vec3(flow.mul(26).add(warp.mul(23))).mul(0.014)
-    const field = flow.add(warp).add(filament)
-    return mx_noise_float(field.mul(11))
-      .add(mx_noise_float(field.mul(45)).mul(0.49))
-      .add(
-        mx_noise_float(field.mul(135))
-          .mul(0.29)
-          .mul(smoothstep(0.002, 0.009, pixel).oneMinus()),
-      )
-  }
-  const eddy = mix(layer(-1), layer(2), belts).mul(smoothstep(0.013, 0.072, pixel).oneMinus())
-  const oval = vec2(n.y.mul(7.8), z.add(0.355).mul(13.5))
-  const r = length(oval)
-  const bend = oval.y.mul(r.mul(-1.22).exp()).mul(n.x.max(0))
-  const band = z.add(eddy.mul(jovian ? 0.034 : 0.008)).sub(bend.mul(jovian ? 0.26 : 0.024))
-  const stripe = (frequency: number) =>
-    band
-      .mul(frequency)
-      .sin()
-      .mul(smoothstep(0.72, 3.2, pixel.mul(frequency)).oneMinus())
-  const silk = stripe(144).add(stripe(284).mul(0.63)).add(stripe(532).mul(0.37))
-  const depth = band.abs()
-  const zones = stripe(34).mul(0.42).add(stripe(59).mul(0.28)).add(silk.mul(0.14))
+  const arc = z
+    .abs()
+    .pow2()
+    .mul(titan ? 0.46 : 1.18)
+  const q = vec3(rotate(n.xy, phase.add(arc)), z.mul(titan ? 3 : 1.8))
+  const w = volume.noise(q.mul(5)).xyz
+  const flow = q.add(w.mul(0.082)).add(volume.noise(q.mul(19)).xyz.mul(0.024))
+  const curl = volume
+    .noise(flow.mul(8))
+    .w.add(volume.noise(flow.mul(24)).w.mul(0.52))
+    .add(
+      volume
+        .noise(flow.mul(71))
+        .w.mul(0.27)
+        .mul(smoothstep(0.004, 0.017, pixel).oneMinus()),
+    )
+  const soft = smoothstep(0.021, 0.09, pixel).oneMinus()
+  const band = z.add(curl.mul(0.035).mul(soft))
+  const waves = band
+    .mul(titan ? 19 : 10)
+    .add(n.x.mul(3))
+    .sin()
+  const veil = curl
+    .mul(titan ? 0.094 : 0.182)
+    .add(waves.mul(0.052))
+    .mul(soft)
+    .add(1)
+  const hood = smoothstep(0.72, 0.93, band.abs())
   const base = color(body.color).rgb
-  let deck = base
-    .mul(
-      zones
-        .mul(saturn ? 0.32 : 0.09)
-        .add(eddy.mul(0.13))
-        .add(1),
-    )
-    .mul(mix(vec3(1.13, 1.04, 0.96), vec3(0.54, 0.61, 0.76), depth))
-  if (jovian) {
-    const brow = smoothstep(0.078, 0.161, depth).mul(smoothstep(0.254, 0.346, depth).oneMinus())
-    const wake = smoothstep(0.33, 0.52, depth).mul(smoothstep(0.53, 0.77, depth).oneMinus())
-    const ochre = brow
-      .mul(0.82)
-      .add(wake.mul(0.34))
-      .add(zones.mul(0.56))
-      .add(eddy.mul(0.59))
-      .saturate()
-    const cream = mix(vec3(1.16, 0.96, 0.72), vec3(0.32, 0.36, 0.42), depth)
-    deck = mix(cream, vec3(0.39, 0.176, 0.103), ochre).mul(
-      eddy.mul(0.49).add(silk.mul(0.132)).add(1),
-    )
-  }
-  // Rotate the texture inside a fixed oval. The back hemisphere must
-  // never acquire a mirror image of the vortex.
-  if (body.kind !== 'gas') return deck
-  const swirl = rotate(oval, r.mul(2.7).sub(phase.mul(13)))
-  const curl = mx_noise_float(swirl.mul(5)).add(mx_noise_float(swirl.mul(16)).mul(0.43))
-  const distance = r.add(curl.mul(0.28)).add(eddy.mul(0.11))
-  const mask = smoothstep(0.84, 1.5, distance)
-    .oneMinus()
-    .mul(smoothstep(0.32, 0.72, n.x))
-    .mul(smoothstep(0.018, 0.095, pixel).oneMinus())
-  const core = jovian ? vec3(0.82, 0.18, 0.052) : base.mul(saturn ? 0.92 : 0.45)
-  const storm = mix(core, base.mul(1.36), smoothstep(0.67, 1.04, distance)).mul(
-    curl.mul(0.4).add(1),
-  )
-  return mix(deck, storm, mask.mul(jovian || body.id === 'neptune' ? 1 : 0.34))
+  return mix(base, titan ? vec3(0.26, 0.158, 0.082) : vec3(1.12, 0.94, 0.62), hood).mul(veil)
 }
 
-export function photosphere(body: Body, n: Direction, facing: Scalar) {
+export function photosphere(body: Body, n: Direction, facing: Scalar, volume: Field) {
   const pixel = length(n.fwidth())
-  const cells = (scale: number) =>
-    mx_noise_float(n.mul(scale)).mul(smoothstep(0.44, 1.4, pixel.mul(scale)).oneMinus())
-  const granules = cells(68).mul(0.24).add(cells(242).mul(0.43)).add(cells(660).mul(0.39))
-  const field = cells(14).add(granules.mul(0.51))
-  const spot = smoothstep(0.57, 0.81, field).mul(smoothstep(0.28, 0.55, n.z.abs()).oneMinus())
-  const intensity = facing
-    .mul(0.69)
-    .add(0.31)
-    .mul(granules.add(1).max(0.13))
-    .mul(spot.mul(0.94).oneMinus())
-  return color(body.color)
-    .rgb.mul(mix(vec3(1, 0.29, 0.054), vec3(1, 0.86, 0.64), intensity.saturate()))
-    .mul(intensity.mul(2.14))
+
+  // Anchor active regions to the rotating body. Separate the near-black
+  // umbra from its cooler penumbra and the faculae surrounding both.
+  const active = volume.noise(n.mul(9)).w
+  const q = n.add(volume.noise(n.mul(19)).xyz.mul(0.014))
+  const coverage = (scale: number) => smoothstep(0.56, 1.8, pixel.mul(scale)).oneMinus()
+  const lanes = granulation(volume, q, pixel)
+  const spot = active.add(volume.noise(q.mul(32)).w.mul(0.29))
+  const belt = smoothstep(0.04, 0.21, n.z.abs()).mul(smoothstep(0.32, 0.55, n.z.abs()).oneMinus())
+  const dark = smoothstep(0.838, 1.03, spot)
+    .mul(0.54)
+    .add(smoothstep(0.702, 0.86, spot).mul(0.427))
+  const facula = smoothstep(0.448, 0.76, spot).mul(0.43).mul(facing.oneMinus().add(0.34))
+  const radiant = lanes.add(active.mul(0.075)).add(1).add(facula.mul(belt))
+  const heat = facing
+    .mul(0.64)
+    .add(0.36)
+    .mul(radiant)
+    .mul(dark.mul(belt).mul(coverage(16)).oneMinus())
+  const tint =
+    body.id === 'sun'
+      ? mix(vec3(1, 0.302, 0.052), vec3(1, 0.758, 0.416), smoothstep(0.21, 1.26, heat))
+      : mix(vec3(1, 0.67, 0.51), vec3(1), heat.saturate())
+  return color(body.color).rgb.mul(tint).mul(heat.mul(2.14))
 }
 
 export const coronaRadius = 1.85
 
-export function corona(eye: Direction) {
+export function corona(eye: Direction, volume: Field, body: Body) {
   const p = positionLocal.mul(coronaRadius)
   const ray = normalize(eye.sub(p))
   const tangent = p.sub(ray.mul(dot(p, ray)))
   const h = length(tangent).sub(1).max(0)
-  const streamer = mx_noise_float(normalize(tangent).mul(24)).mul(0.33).add(1)
-  const falloff = h.mul(-30).exp().mul(0.74).add(h.mul(-6.9).exp().mul(0.17))
+  const normal = tangent.div(length(tangent).max(0.00001))
+  const knot = volume.noise(normal.mul(5)).w
+  const w = normal.add(knot.mul(h).mul(0.12))
+  const brush = volume.noise(w.mul(26)).w.add(volume.noise(w.mul(81)).w.mul(0.35))
+  const streamer = knot.mul(0.826).add(brush.mul(0.385)).sub(normal.z.abs().mul(0.47)).exp()
+  const falloff = h.mul(-33).exp().mul(0.374).add(h.mul(-6.88).exp().mul(0.088))
+  // The thin chromosphere becomes subpixel long before the broad
+  // streamers. Attenuate it and its texture at that footprint.
+  const pixel = length(tangent.fwidth())
+  const detail = (k: number) => {
+    const weight = smoothstep(0.48, 1.71, pixel.mul(k)).oneMinus()
+    return weight.greaterThan(0).select(volume.noise(tangent.mul(k)).x.mul(weight), float(0))
+  }
+  const grain = detail(56).add(detail(174).mul(0.62))
+  // Body-fixed arches. Their footpoints drift into and out of view as
+  // the tangent circle crosses the active latitudes. Use a broad strand
+  // inside the bright, broken outer filament.
+  const arch = (x: number, y: number, z: number, width: number, height: number) => {
+    const offset = length(normal.sub(normalize(vec3(x, y, z))).add(normal.zxy.mul(h).mul(0.39)))
+    const d = length(vec2(offset.div(width), h.div(height))).add(grain.mul(0.061))
+    return d.sub(1).abs().mul(-18).exp().add(d.sub(0.817).abs().mul(-9).exp().mul(0.46))
+  }
+  const arcs = arch(0.164, 0.91, 0.39, 0.108, 0.156)
+    .add(arch(0.229, -0.839, 0.488, 0.062, 0.092))
+    .add(arch(0.214, -0.894, -0.406, 0.131, 0.094))
+  const chromosphere = h
+    .mul(-108)
+    .add(grain.mul(1.36))
+    .exp()
+    .mul(pixel.mul(63).max(1).reciprocal())
+    .add(
+      arcs
+        .mul(grain.add(1).max(0.12))
+        .mul(0.82)
+        .mul(smoothstep(0.008, 0.063, pixel).oneMinus()),
+    )
+  const tint = body.id === 'sun' ? vec3(1, 0.583, 0.344) : color(body.color).rgb
   const mat = new MeshBasicNodeMaterial({
     side: BackSide,
     transparent: true,
     depthWrite: false,
     blending: AdditiveBlending,
   })
-  mat.colorNode = vec3(1, 0.62, 0.31)
+  mat.colorNode = tint
     .mul(falloff)
     .mul(streamer)
+    .add(tint.mul(vec3(1, 0.278, 0.106)).mul(chromosphere))
     .mul(smoothstep(0.48, 0.82, h).oneMinus())
     .mul(smoothstep(85, 300, length(eye)).oneMinus())
   return mat
+}
+
+// Evaluate the tangent column of a sunlit exponential atmosphere. The
+// opaque planet masks the interior. Clamp the tangent to the eye for rays
+// that leave the air directly during descent.
+export function atmosphere(body: Body, eye: Direction, sun: Direction, light: Scalar) {
+  const titan = body.id === 'titan'
+  const mars = body.id === 'mars'
+  const air = body.atmosphere
+  if (!air || (!titan && !mars && body.id !== 'venus')) return
+  const scale = 1 + air.top / body.radius
+  const p = positionLocal.mul(scale)
+  const ray = normalize(p.sub(eye))
+  const horizon = p.sub(ray.mul(dot(ray, p)))
+  const closest = dot(ray, eye).greaterThan(0).select(eye, horizon)
+  const h = length(closest)
+    .sub(1)
+    .max(0)
+    .mul(body.radius / air.scaleHeight)
+  function weight(up: Direction, direction: Direction) {
+    const mu = dot(up, sun)
+    const day = smoothstep(-0.235, 0.38, mu).mul(mu.max(0).mul(0.54).add(0.51))
+    const forward = dot(direction, sun).max(0).pow(6).mul(1.22).add(1)
+    return day.mul(forward).mul(light)
+  }
+  const elevation = length(eye)
+    .sub(1)
+    .mul(body.radius / air.scaleHeight)
+  const low = mars
+    ? vec3(0.81, 0.44, 0.24)
+    : titan
+      ? vec3(0.92, 0.44, 0.13)
+      : mix(vec3(1.01, 0.573, 0.296), vec3(1.23, 1.04, 0.72), smoothstep(0.61, 4.5, elevation))
+  const thin = mars
+    ? vec3(0.16, 0.38, 0.72)
+    : titan
+      ? vec3(0.174, 0.321, 0.557)
+      : vec3(0.5, 0.84, 1.2)
+  const density = h.mul(titan ? -0.39 : -0.55).exp()
+  const layer = titan ? h.sub(6.3).pow2().mul(-0.36).exp().mul(0.242) : float(0)
+  const change = smoothstep(titan ? 2.7 : 0, titan ? 5.5 : 4.5, h)
+  const mat = new MeshBasicNodeMaterial({
+    side: BackSide,
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  })
+  mat.colorNode = mix(low, thin, change)
+    .mul(density.add(layer))
+    .mul(weight(closest.div(length(closest).max(1e-6)), ray))
+    .mul(smoothstep(0.8, 1, h.mul(air.scaleHeight / air.top)).oneMinus())
+    .div(dot(ray, eye).max(0).mul(3.5).add(1))
+
+  // A bounded plane-parallel air column from the displaced terrain back
+  // to the eye. Short paths stay clear. At grazing angles the terrain and
+  // shell converge on the same sunlit haze. Tints are illustrative.
+  const H = air.scaleHeight
+  const extinction = mars
+    ? vec3(0.109, 0.094, 0.087)
+    : titan
+      ? vec3(0.529, 0.631, 0.839)
+      : vec3(0.339, 0.419, 0.535)
+  function aerial(ground: Direction, up: Direction, point: Direction) {
+    const toward = normalize(point)
+    const cosine = dot(toward, up).negate().max(0.038)
+    const column = length(point).mul(cosine).div(-H).exp().oneMinus().div(cosine)
+    const transmission = extinction.mul(column).negate().exp()
+    const rock = mars
+      ? ground.mul(vec3(0.968, 0.811, 0.754))
+      : titan
+        ? ground
+        : ground.mul(vec3(0.83, 0.668, 0.518))
+    return mix(low.mul(weight(up, toward)), rock, transmission)
+  }
+  return { mat, scale, aerial }
 }

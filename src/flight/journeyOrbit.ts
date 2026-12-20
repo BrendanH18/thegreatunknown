@@ -1,6 +1,13 @@
 import { Quaternion, Vector3 } from 'three/webgpu'
 import { bodyRotation, relativeState } from '../core'
-import type { Destination, FlightRecord, Ship, StarSystem } from '../core/contracts'
+import type {
+  Destination,
+  FlightRecord,
+  Mode,
+  SandboxOrbit,
+  Ship,
+  StarSystem,
+} from '../core/contracts'
 import { createEphemeris } from '../physics'
 import { flightGround, flightReliefBound } from '../planet/flightGround'
 import { arrivalTime, circularStart } from './arrival'
@@ -99,6 +106,58 @@ export function insertion(system: StarSystem, destination: Destination, time = a
   const ship = circularStart(star, time, radius - star.radius, 0, 0, 90)
   checkOrbit(system, ship, time)
   return ship
+}
+
+// Radius in body radii, planetocentric latitude and longitude relative
+// to local noon in degrees. Park outside the rings and away from the
+// moons' orbital bands. These are starting states, never jump arrivals.
+const overlooks = {
+  moon: { radii: 3.52, latitude: 8, longitude: 63, heading: 38 },
+  mars: { radii: 3.57, latitude: 12, longitude: 47, heading: 56 },
+  jupiter: { radii: 3.52, latitude: -9, longitude: 42, heading: 42 },
+  saturn: { radii: 5.98, latitude: 26, longitude: 46, heading: 35 },
+} satisfies Record<
+  SandboxOrbit,
+  { radii: number; latitude: number; longitude: number; heading: number }
+>
+
+// Saves contain a ship and a target, not a chase camera. Recover the
+// overlook around these worlds on load and after service. At 2–10 radii
+// the globe spans 11–60 degrees. Keep the usual horizon view during a
+// low pass and don't point away from the flight path for a distant dot.
+export function frameSandboxOrbit(system: StarSystem, mode: Mode, ship: Ship) {
+  if (mode !== 'sandbox' || system.star.id !== 'sun' || !Object.hasOwn(overlooks, ship.frameId))
+    return false
+  const body = system.bodies.find((candidate) => candidate.id === ship.frameId)
+  if (!body) return false
+  const { x, y, z } = ship.position
+  const radii = Math.hypot(x, y, z) / body.radius
+  return radii >= 2 && radii <= 10
+}
+
+export function sandboxStart(system: StarSystem, mode: Mode, id: SandboxOrbit) {
+  if (mode !== 'sandbox' || system.star.id !== 'sun' || !Object.hasOwn(overlooks, id))
+    throw new RangeError('Invalid Sandbox orbit')
+  const body = system.bodies.find((body) => body.id === id)
+  if (!body) throw new RangeError('Starting body unavailable')
+  // Jupiter turns its long-lived storm into daylight a little later.
+  // Choose the launch epoch, leaving rotation and weather on the same clock.
+  const time = id === 'jupiter' ? arrivalTime + 12_000 : arrivalTime
+  const tree = createEphemeris(system)
+  tree.sample(time)
+  const light = translation()
+  relativeState(tree.frame('sun'), tree.frame(id), light)
+  const rotation = new Quaternion()
+  bodyRotation(body, time, rotation)
+  const sun = new Vector3().copy(light.position).applyQuaternion(rotation.invert())
+  const noon = (Math.atan2(sun.y, sun.x) * 180) / Math.PI
+  const { radii, latitude, longitude, heading } = overlooks[id]
+  const lon = ((noon + longitude + 540) % 360) - 180
+  // View Saturn from the illuminated side of the rings.
+  const lat = body.rings && sun.z < 0 ? -Math.abs(latitude) : latitude
+  const ship = circularStart(body, time, body.radius * (radii - 1), lat, lon, heading)
+  checkOrbit(system, ship, time)
+  return { ship, time }
 }
 
 export function restoredShip(system: StarSystem, record: FlightRecord) {

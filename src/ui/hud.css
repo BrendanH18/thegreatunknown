@@ -132,6 +132,10 @@
     padding: 0 12px;
     text-transform: capitalize;
   }
+  /* Keep the eye icon and its hit area in place across a camera cut. */
+  & .cycleView span {
+    min-inline-size: 4em;
+  }
   & .flights {
     gap: 4px;
     padding: 0 10px;

@@ -10,9 +10,11 @@ import {
 } from 'three/webgpu'
 import { expect, test, vi } from 'vitest'
 import { createCockpit } from './cockpit'
+import { sampled } from './admission'
 import { instruments } from './instruments'
 import { radius, sample } from './precision/route'
 import { createViewport } from './viewport'
+import { createVehicle } from './vehicle'
 
 function setup() {
   const { session, pose } = sample(400000)
@@ -24,6 +26,37 @@ function setup() {
   }
   return { session: { ...session, flight }, pose }
 }
+
+test('the canopy shades only the edge strips and borrows the live hull texture', () => {
+  const vehicle = createVehicle(new Scene(), undefined, true)
+  const seat = createCockpit(vehicle.material, vehicle.cabin)
+  const trim = seat.housing.material
+  const retired = vi.spyOn(trim, 'dispose')
+  const texture = vehicle.atlas!.map
+  const released = vi.spyOn(texture, 'dispose')
+  expect(sampled(trim)).toContain(texture)
+  const mesh = seat.root.getObjectByName('Canopy reflections') as Mesh
+  const uv = mesh.geometry.getAttribute('uv')
+  const index = mesh.geometry.index!
+  let area = 0
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i),
+      b = index.getX(i + 1),
+      c = index.getX(i + 2)
+    const cross =
+      (uv.getX(b) - uv.getX(a)) * (uv.getY(c) - uv.getY(a)) -
+      (uv.getX(c) - uv.getX(a)) * (uv.getY(b) - uv.getY(a))
+    expect(cross).toBeGreaterThan(0)
+    area += cross / 2
+  }
+  expect(area).toBeGreaterThan(0.5)
+  expect(area).toBeLessThan(0.56)
+  seat.dispose()
+  expect(retired).toHaveBeenCalledOnce()
+  expect(released).not.toHaveBeenCalled()
+  vehicle.dispose()
+  expect(released).toHaveBeenCalledOnce()
+})
 
 test('decodes signed altitude above the reference surface, mass, normalized heat and throttle from the mesh', () => {
   const panel = instruments()

@@ -936,3 +936,40 @@ memory check **failed**. Heap growth was 2.352% and the fitted trend
 was 0.367% per minute, above limits of 2% and 0.2% per minute.
 The [review log](reviews/LOG.md) records the display correction,
 measurement recheck, visual comparisons and review limitations.
+
+## 2026-12-20 · Orbital light
+
+The [reviewed game](docs/evidence/orbital-light/README.md) lights
+the Skiff from the Sun and nearby worlds. Cloud shadows, the upper
+atmosphere, glare and star visibility change during flight. The Moon,
+Mars, Jupiter and Saturn have new Sandbox starts. Photograph pauses
+the active journey and lets the pilot orbit, set exposure, hide the
+ship and save a PNG. The [review log](reviews/LOG.md) records Opus
+and Neon approval at `5deb2062`.
+
+The [production checks](tasks/ops/orbital-light/HANDOFF.md) passed
+2,269 unit tests with the lunar sweep and Earth detail checks and 390
+end-to-end tests. The five-browser delivery check passed. Compared
+with `5b9eecbe`, the WebGL2 software test completed 24.2% more
+frames per second on High and 7.7% more on Low. High took 36 ms
+longer to open. Both Low WebGL2 routes took longer from launch to
+resume. A preview or distant Earth now needs 60 MiB less transfer
+from the decoder.
+
+The [RTX 4090 WebGL2 pair](tasks/ops/orbital-light/results/HARDWARE.md)
+compared the original and `f92ccd5c` at 2560 × 1440. Median submission
+intervals were 16.67 ms with 2× and 4× MSAA respectively. The single
+pair cannot establish a hardware speedup. Native Apple measurements
+remain open.
+
+The ten-minute Chrome memory check remains open. On the approved
+build it passed once and missed the slope on a second run. Growth
+was 0.787% and 1.508%, with slopes of 0.178% and 0.301% per minute
+against the 0.2% limit. The original failed both limits. The
+[measurements](tasks/ops/orbital-light/results/endurance.csv)
+retain all six runs without changing the acceptance test.
+
+[G014](ops/RUNPOD.md) is settled. The two matching reads included
+141.325 seconds of compute, $0.03493868187069893 in total and no
+disk charge. The lead verified deletion and reconciled all ten paid
+jobs and the G009 refusal. Lifetime spending was $0.220853003789670765.

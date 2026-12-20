@@ -111,7 +111,7 @@ space.add(mask)
 
 function flight(name) {
   current = name.endsWith('empty') ? empty : batch
-  const day = name === 'day'
+  const day = name === 'day' || name === 'nadir'
   const { ship, time } = arrive(earth.body, day)
   tree.sample(time)
   Object.assign(session.flight, { ship, time, sources: tree.sources, primary: earth })
@@ -144,7 +144,10 @@ function flight(name) {
     if (name === 'night') earth.frame.position = new Vector3().copy(ship.position).setLength(au)
     describe(ship, earth.body.mu, session.flight.orbit)
     const rig = day ? createCamera(tree, ship) : pose
-    view = rig(ship, session.view, camera.aspect, 60, 0, 0)
+    // Look at the lit limb and then at the same planet filling the frame.
+    // They share a location, so only the light in the view should differ.
+    const framing = name === 'nadir' ? { revision: 1, id: 'earth' } : undefined
+    view = rig(ship, session.view, camera.aspect, 60, 0, 0, framing)
     // Keep the camera inertial, turn only the craft.
     if (name === 'roll') ship.attitude = { x: 0, y: 0, z: 0, w: 1 }
   }

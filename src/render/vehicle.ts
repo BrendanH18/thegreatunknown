@@ -2,34 +2,26 @@ import {
   Color,
   DirectionalLight,
   Group,
+  Matrix4,
   Mesh,
   HemisphereLight,
   MeshStandardNodeMaterial,
   Vector3,
   type Scene,
 } from 'three/webgpu'
-import {
-  attribute,
-  normalWorld,
-  positionWorld,
-  positionLocal,
-  mx_noise_float,
-  reflect,
-  uniform,
-  vertexColor,
-  vec3,
-} from 'three/tsl'
+import { attribute, mix, positionLocal, mx_noise_float, vec3 } from 'three/tsl'
 import { relativeState } from '../core'
 import type { Frame, Session } from '../core/contracts'
 import { exhaust } from '../../shaders/render/exhaust'
 import { finishPanels } from '../../shaders/vehicle/finish'
+import { reflections } from '../../shaders/vehicle/reflections'
 import { createCraftAtlas } from './craftAtlas'
 import { dressPanels } from './craftPanels'
 import { bells, skiff } from './skiff'
 
-const sunIntensity = 4.7
+const sunIntensity = 5.95
 // Display aid for the unlit silhouette, in linear irradiance units.
-const visibilityFloor = 0.048
+const visibilityFloor = 0.092
 
 // Private presentation hook. The original materials stay owned here.
 type Display = (root: Group, body: Mesh, detail: Mesh, frame: Mesh) => () => void
@@ -37,38 +29,40 @@ type Display = (root: Group, body: Mesh, detail: Mesh, frame: Mesh) => () => voi
 export function createVehicle(scene: Scene, display?: Display, live = false) {
   const root = new Group()
   root.name = 'survey craft'
-  const key = new DirectionalLight(0xffedcf, sunIntensity)
+  const key = new DirectionalLight(0xffc685, sunIntensity)
   const fill = new HemisphereLight(0, 0, 1)
-  const floor = new Color(0xaccaff).multiplyScalar(visibilityFloor)
-  const shine = uniform(new Color(0))
-  const down = uniform(new Vector3())
-  const horizon = uniform(0)
+  const floorTint = new Color(0xaccaff).multiplyScalar(visibilityFloor)
+  const floor = floorTint.clone()
   const jet = exhaust()
   const material = new MeshStandardNodeMaterial({ vertexColors: true })
-  const finish = attribute('finish', 'vec3')
+  const finish = attribute('finish', 'vec4')
   const seam = attribute('seam', 'vec2')
   const edge = seam.x.min(seam.y)
-  const bevel = edge
-    .smoothstep(0, 0.065)
-    .mul(0.85)
-    .add(0.27)
-    .sub(edge.smoothstep(0.065, 0.17).mul(0.12))
-  const grain = mx_noise_float(positionLocal.mul(vec3(20, 20, 7))).mul(0.12)
-  material.colorNode = vec3(bevel.add(grain))
+  // A gasket is about six centimetres wide. Integrate the dark line and
+  // its worn lip across a pixel as the panel turns edge-on or recedes.
+  const blur = seam.x.fwidth().mul(0.44)
+  const bevel = mix(
+    edge
+      .smoothstep(blur.negate(), blur.add(0.065))
+      .mul(0.85)
+      .add(0.27)
+      .sub(edge.smoothstep(blur.negate().add(0.065), blur.add(0.17)).mul(0.12)),
+    1,
+    blur.smoothstep(0.02, 0.22),
+  )
   material.metalnessNode = finish.x
   material.roughnessNode = finish.y
   const atlas = live ? createCraftAtlas() : undefined
-  const relief = atlas && finishPanels(material, atlas.map, bevel)
-  // Approximate the broad reflection of the primary on the metal and glass.
-  const ray = reflect(positionWorld.normalize(), normalWorld)
-  const disc = ray.dot(down).sub(horizon).smoothstep(-0.12, 0.12)
-  const bounce = disc.mul(0.26).add(0.1).mul(shine)
-  // Negative light coefficients mark the ceramic liner heated by the jet.
-  const liner = finish.z.negate().max(0).mul(jet.power)
-  const reflection = finish.z.max(0).add(finish.x.mul(bounce))
-  material.emissiveNode = vertexColor()
-    .rgb.mul(relief ? reflection.mul(relief) : reflection)
-    .add(vec3(0.17, 0.48, 0.91).mul(liner))
+  const relief = atlas && finishPanels(material, atlas.map)
+  const { shine, down, sun, sunlight, horizon, beacon, emission, rim } = reflections(
+    jet.power,
+    relief,
+  )
+  material.emissiveNode = emission
+  const surface = relief
+    ? bevel.mul(relief)
+    : bevel.add(mx_noise_float(positionLocal.mul(vec3(20, 20, 7))).mul(0.12))
+  material.colorNode = vec3(surface).mul(rim.add(1))
   const { body, detail, frame } = skiff(material)
   if (atlas) {
     dressPanels(body.geometry)
@@ -82,6 +76,28 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
   key.shadow.normalBias = 0.035
   key.shadow.bias = -0.0003
   for (const mesh of [body, detail, frame]) mesh.castShadow = true
+  // The live skiff is rigid. Keep the projection in ship coordinates so
+  // even a moving camera can reuse its depth map. Record only a submitted
+  // shadow draw. A second update can arrive before the first render.
+  const { shadow } = key
+  const shadowFromShip = new Matrix4()
+  const shipFromWorld = new Matrix4()
+  const localSun = new Vector3()
+  const shadowSun = new Vector3()
+  let shadowsActive = false
+  let shadowDraws = 0
+  let shadowDetail = false
+  let shadowFrame = false
+  let depth: typeof shadow.map = null
+  body.onAfterShadow = (_renderer, _scene, _camera, shadowCamera) => {
+    if (shadowCamera !== shadow.camera || !shadowsActive) return
+    shadowDraws++
+    shadowFromShip.multiplyMatrices(shadow.matrix, root.matrixWorld)
+    shadowSun.copy(localSun)
+    shadowDetail = detail.visible
+    shadowFrame = frame.visible
+    depth = shadow.map
+  }
   const jets = new Group()
   for (const [x, y, z, r] of bells) {
     const plume = new Mesh(jet.geometry, jet.material)
@@ -104,22 +120,31 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
   root.visible = false
   return {
     atlas,
+    cabin: atlas && { map: atlas.map, sun, sunlight, down, shine },
     material,
     down: down.value,
-    update({ flight, view, settings }: Session, eye: Frame, focal: number) {
+    update({ flight, view, settings }: Session, eye: Frame, focal: number, hideVehicle = false) {
       const { ship, sources, primary } = flight
       // Isothermal approximation using the presentation density and
       // reference pressure. 18 kPa is the visual half-confinement pressure.
       const gas = primary.body.atmosphere
       const pa = gas && gas.density > 0 ? (flight.density * gas.pressure) / gas.density : 0
       jet.pressure.value = pa / (pa + 18000)
-      jet.phase.value = settings.reducedMotion ? 0 : (flight.time * 28) % (2 * Math.PI)
-      jet.power.value = ship.fuel > 0 ? Math.sqrt(flight.controls.throttle) : 0
-      jets.visible = jet.power.value > 0
+      jet.phase.value = settings.reducedMotion ? 0 : 0.037 * Math.sin(flight.time * 28)
       // Keep the scene light list stable across view switches. Changing it
       // would recompile even the unlit W5 shaders on WebGL2.
-      root.visible = view !== 'cockpit'
-      if (!sources.length) return
+      root.visible = view !== 'cockpit' && !hideVehicle
+      jet.power.value = root.visible && ship.fuel > 0 ? Math.sqrt(flight.controls.throttle) : 0
+      jets.visible = jet.power.value > 0
+      beacon.value =
+        settings.reducedMotion || flight.warp !== 1
+          ? 0
+          : 2.6 * Math.max(0, Math.cos(Math.PI * flight.time)) ** 8
+      if (!sources.length) {
+        shadow.autoUpdate = shadowsActive = false
+        depth = null
+        return
+      }
       let parent = primary.frame
       if (root.visible && parent.id !== ship.frameId) {
         for (let i = 0; i < sources.length; i++) {
@@ -131,7 +156,7 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
         }
         if (parent.id !== ship.frameId) throw new RangeError('Unknown ship frame')
       }
-      // In the seat, the eye itself is the ship's local origin.
+      // The seat and a vehicle-free photograph only need an eye-relative light.
       craft.parent = root.visible ? parent : eye
       if (root.visible) craft.position.copy(ship.position)
       else craft.position.setScalar(0)
@@ -151,11 +176,13 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
       const star = sources[0]!.body
       const angularRadius = Math.asin(Math.min(1, star.radius / key.position.length()))
       key.position.normalize()
+      sun.value.copy(key.position)
       const cosine = -fill.position.dot(key.position)
       const separation = Math.acos(Math.min(1, Math.max(-1, -cosine)))
       const fraction = 0.5 + (separation - Math.asin(ratio)) / (2 * angularRadius)
       const stellar = primary.body.id === star.id
-      key.intensity = sunIntensity * (stellar ? 1 : Math.max(0, Math.min(1, fraction)))
+      sunlight.value = stellar ? 1 : Math.max(0, Math.min(1, fraction))
+      key.intensity = sunIntensity * sunlight.value
       // Approximate the visible cap's lit fraction. At distance this tends to
       // (1 + cos phase) / 2. Up close the terminator crosses only the small
       // surface cap visible out to the horizon. Solid angle is in hemispheres.
@@ -168,31 +195,52 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
       // Soften its tint and compress the range to keep dawn readable.
       const albedo = shine.value.setHex(primary.body.color)
       const peak = Math.max(albedo.r, albedo.g, albedo.b)
-      albedo.multiplyScalar(0.32).addScalar(0.68 * peak)
-      albedo.multiplyScalar((sunIntensity * illumination) / (0.095 + illumination))
+      albedo.multiplyScalar(0.54).addScalar(0.46 * peak)
+      albedo.multiplyScalar((0.55 * sunIntensity * illumination) / (0.095 + illumination))
+      floor.copy(floorTint).multiplyScalar(1 - 0.52 * sunlight.value)
       // HemisphereLight's first colour faces the primary. Allow a weaker
       // secondary scatter toward space only for a wide planetary disc.
       fill.color.copy(albedo).add(floor)
       fill.groundColor
         .copy(albedo)
-        .multiplyScalar(0.62 * (1 - horizon.value))
+        .multiplyScalar(0.4 * (1 - horizon.value))
         .add(floor)
       key.position.multiplyScalar(23).add(root.position)
       const shadows = settings.preset !== 'low'
-      key.shadow.autoUpdate = shadows && root.visible && key.intensity > 0
+      shadow.autoUpdate = shadowsActive = shadows && root.visible && key.intensity > 0
+      if (!shadowsActive) depth = null
       if (!root.visible) return
       body.receiveShadow = detail.receiveShadow = frame.receiveShadow = shadows
       root.quaternion.copy(ship.attitude)
       const span = (focal * 17) / root.position.length()
       detail.visible = span > (detail.visible ? 58 : 66)
       frame.visible = span > 12
+      // Private display hooks may add independent casters. In the main
+      // view 0.0001 rad across the whole 17 m span is under 0.04 texels
+      // on a 22 m / 512 map. Compare to the last draw, never the last tick.
+      if (shadowsActive && !display) {
+        shipFromWorld.compose(root.position, root.quaternion, root.scale).invert()
+        localSun.copy(sun.value).transformDirection(shipFromWorld)
+        if (
+          depth &&
+          depth === shadow.map &&
+          !shadow.needsUpdate &&
+          detail.visible === shadowDetail &&
+          frame.visible === shadowFrame &&
+          localSun.distanceToSquared(shadowSun) < 1e-8
+        ) {
+          shadow.autoUpdate = false
+          shadow.matrix.multiplyMatrices(shadowFromShip, shipFromWorld)
+        }
+      }
     },
     stats: () => ({
       ...atlas?.stats(),
-      sunlight: key.intensity / sunIntensity,
+      sunlight: sunlight.value,
       planetshine: 0.2126 * shine.value.r + 0.7152 * shine.value.g + 0.0722 * shine.value.b,
-      visibilityFloor,
-      vehicleShadows: key.shadow.autoUpdate,
+      visibilityFloor: floor.b,
+      vehicleShadows: shadowsActive,
+      vehicleShadowDraws: shadowDraws,
       plume: root.visible && jets.visible,
       confinement: jet.pressure.value,
       vehicle: root.visible ? (detail.visible ? 'full' : 'distant') : 'hidden',

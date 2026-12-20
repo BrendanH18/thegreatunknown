@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { Group, Mesh, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
+import { Group, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three/webgpu'
 import type { Body, Vec3 } from '../core/contracts'
 import { altitudes, radius, sample } from './precision/route'
 import type { EarthStream } from './uploads/earth'
@@ -27,6 +27,70 @@ function setup(stream?: EarthStream) {
   }
   return { scene, camera, factory, view, draw }
 }
+
+test.each(['zoom', 'primary', 'cancel'])(
+  'a distant Earth keeps the committed globe during %s',
+  (reason) => {
+    const release = vi.fn()
+    const acquire = vi.fn(() => ({ release }))
+    const stream = {
+      acquire,
+      managed: new WeakSet(),
+      resident: 0,
+      reserved: 0,
+      count: 0,
+      pump: () => 0,
+      stats: () => ({}),
+      dispose() {},
+    }
+    const { view, factory } = setup(stream as unknown as EarthStream)
+    const { session, pose } = sample(4e8)
+    const { flight } = session
+    const secondary = { ...session, flight: { ...flight, primary: flight.sources[2]! } }
+    view.update(secondary, pose, 900)
+    expect(view.stats().earthDetail).toBe('distant')
+    expect(view.retainsPreview()).toBe(false)
+    expect(acquire).toHaveBeenCalledExactlyOnceWith(true, true)
+    const original = view.earth()
+    expect(original?.root.name).toBe('earth')
+    expect(view.stats().earthPromoting).toBe(false)
+    expect(view.pumpPausedEarth()).toBe(false)
+    if (reason === 'cancel') {
+      const dispose = vi.fn()
+      const make = factory.getMockImplementation()!
+      factory.mockImplementationOnce((body) => ({
+        ...make(body),
+        stats: () => ({ status: 'loading' }),
+        dispose,
+      }))
+      view.update(secondary, { ...pose, fov: 12 }, 900)
+      expect(acquire).toHaveBeenLastCalledWith(true, false)
+      expect(view.earth()).toBe(original)
+      expect(view.stats().earthPromoting).toBe(true)
+      expect(dispose).not.toHaveBeenCalled()
+      view.update(secondary, pose, 900)
+      expect(dispose).toHaveBeenCalledOnce()
+      expect(view.earth()).toBe(original)
+      expect(view.stats()).toMatchObject({ earthDetail: 'distant', earthPromoting: false })
+      expect(view.pumpPausedEarth()).toBe(false)
+      view.dispose()
+      expect(view.earth()).toBeUndefined()
+      expect(release).toHaveBeenCalledTimes(2)
+      return
+    }
+    if (reason === 'zoom') view.update(secondary, { ...pose, fov: 12 }, 900)
+    else view.update(session, pose, 900)
+    expect(view.stats()).toMatchObject({ earthDetail: 'compact', earthPromoting: false })
+    expect(view.earth()).not.toBe(original)
+    expect(acquire).toHaveBeenLastCalledWith(true, false)
+    expect(release).toHaveBeenCalledOnce()
+    view.update(secondary, pose, 900)
+    expect(view.stats().earthDetail).toBe('compact')
+    expect(acquire).toHaveBeenCalledTimes(2)
+    view.dispose()
+    expect(release).toHaveBeenCalledTimes(2)
+  },
+)
 
 test.each(['submit', 'interrupt', 'dispose'])(
   'keeps the compact Earth until full submission and releases both leases on %s',
@@ -108,6 +172,33 @@ test('rebases at one km and on frame changes, preserving a neighbouring metre-sc
   view.dispose()
   expect(scene.children).toHaveLength(0)
   for (const result of factory.mock.results) expect(result.value.dispose).toHaveBeenCalledOnce()
+})
+
+test('distant worlds stay round and legible at either edge of a wide photograph', () => {
+  const { scene, view, camera } = setup()
+  const { session, pose } = sample(3e12)
+  camera.aspect = 1.6
+  const fov = 120
+  view.update(session, { ...pose, fov }, 900)
+  const point = scene.getObjectByName('Disc earth')!
+  const front = new Vector3(0, 0, -1)
+  const aim = new Quaternion().setFromUnitVectors(front, point.position.clone().normalize())
+  for (const angle of [0, -65, 65]) {
+    const pan = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (angle * Math.PI) / 180)
+    view.update(session, { ...pose, fov, attitude: aim.clone().multiply(pan) }, 900)
+    camera.updateMatrixWorld()
+    expect(point.visible).toBe(true)
+    const pixel = (x: number, y: number) =>
+      point
+        .localToWorld(new Vector3(x, y, 0))
+        .project(camera)
+        .multiply(new Vector3(720, 450, 0))
+    const width = pixel(1, 0).distanceTo(pixel(-1, 0))
+    const height = pixel(0, 1).distanceTo(pixel(0, -1))
+    expect(width).toBeCloseTo(2.2, 2)
+    expect(height).toBeCloseTo(width, 2)
+  }
+  view.dispose()
 })
 
 test('continuously covers the sphere before retiring detail and releases both LODs', () => {
