@@ -174,6 +174,31 @@ for flight and self-test. The real Clerk sign-in form showed all three
 methods in desktop Chrome and phone-sized WebKit. Neither browser used
 an owner's credentials. The private API and unsigned webhook returned 401.
 
+## Release rehearsal and follow-up
+
+Railway Dev served `f56c5799` first with the guest override, then with
+accounts enabled. Both pre-deploy storage checks passed. A new guest
+export of 1,272 bytes from the original Railway host loaded on Dev and
+round-tripped byte for byte. The original slot was unchanged. Blocking
+Clerk still allowed guest play on a phone-sized browser. In a separate
+check, Google and GitHub both produced HTTPS authorization requests with
+the expected Clerk development callback. The test intercepted the
+requests before provider login.
+
+Boat `bx_h2hd282a` exercised the [four review corrections](../../../reviews/LOG.md).
+The server test held four responses at the write boundary and advanced
+the test clock. A fifth transfer was refused while all slots were busy.
+At two minutes all four responses closed and a new transfer succeeded.
+The issuer tests separate invalid credentials and retired accounts from
+temporary network and key service failures. The browser checks exercised
+automatic retries, refreshed restore choices, a changed digest, a missing
+version, a failed sign-out and switching accounts. The full unit run
+passed 2,291 tests with isolated PostgreSQL.
+The 40 focused server tests, the 18 browser tests for cloud saves and
+sync in Chromium, Chrome and WebKit, and all three local HTTPS checks
+passed. So did the repository formatting, lint, type, production build
+and notice checks.
+
 ## Remaining release checks
 
 Use the [Railway and Clerk setup guide](../../../ops/PLAYER-ACCOUNTS.md).

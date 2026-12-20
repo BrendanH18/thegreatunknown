@@ -3,6 +3,7 @@ import type * as Storage from '../../src/game/archiveStorage'
 import type * as Ledger from '../../src/game/archiveSync'
 import type * as Archive from '../../src/game/archive'
 import type * as Clerk from '../../src/cloud/clerk'
+import type * as Account from '../../src/cloud/account'
 import type * as Player from '../../src/cloud/player'
 import type * as Menu from '../../src/ui/flightCloud'
 import type { Mode } from '../../src/core/contracts'
@@ -237,6 +238,136 @@ test('a new pilot finds a Sandbox save and reviews a missing cloud copy before c
   await expect(page.locator('.flight-cloud header p')).toHaveText('Cloud save available')
   await expect(page.locator('output')).toContainText('Cloud copy confirmed')
   expect(posted).toEqual(['PUT *'])
+})
+
+test('an issuer outage retries and an unchanged restore survives a history refresh', async ({
+  page,
+}) => {
+  const save = {
+    id: 'aaaaaaab-1111-4111-8111-bbbbbbbbbbbb',
+    digest: 'f'.repeat(64),
+    size: 14,
+    seed: 42,
+    time: 100,
+    savedAt: Date.now(),
+  }
+  let requests = 0
+  await page.route('**/api/saves', (route) =>
+    ++requests === 1
+      ? route.fulfill({ status: 503 })
+      : route.fulfill({ json: { sol: [save], unknown: [], sandbox: [] } }),
+  )
+  await page.clock.install({ time: new Date('2026-12-20T12:00:00Z') })
+  await page.clock.pauseAt(new Date('2026-12-20T12:01:00Z'))
+  const player = await page.evaluateHandle(async () => {
+    const path = '/src/cloud/player.ts'
+    const { createPlayer }: typeof Player = await import(path)
+    const key = document.createElement('meta')
+    key.name = 'flight-account'
+    key.content = 'pk_test_' + btoa('clerk.example$')
+    document.head.append(key)
+    localStorage.setItem('tgu-player.https://clerk.example', 'user_A')
+    Object.assign(window, {
+      Clerk: {
+        user: { id: 'user_A' },
+        session: { id: 'sess_A', getToken: async () => 'local-test' },
+        load: async () => {},
+      },
+    })
+    return createPlayer(async () => {
+      throw new Error('No world should open')
+    })
+  })
+  try {
+    const status = () => player.evaluate((pilot) => pilot.status())
+    await expect.poll(status).toBe('offline')
+    expect(requests).toBe(1)
+    await page.clock.fastForward(5000)
+    await expect.poll(status).toBe('available')
+    expect(requests).toBe(2)
+    const result = await player.evaluate(async (pilot) => {
+      const path = '/src/game/archiveStorage.ts'
+      const { ArchiveConflict }: typeof Storage = await import(path)
+      const state = await pilot.state('sol', new AbortController().signal)
+      const choice = pilot.history('sol')[0]!
+      await pilot.refresh()
+      const latest = pilot.history('sol')[0]!
+      const offer = pilot.fromCloud('sol', state, choice)
+      const refused = (other: typeof choice) => {
+        try {
+          pilot.fromCloud('sol', state, other)
+          return false
+        } catch (error) {
+          return error instanceof ArchiveConflict
+        }
+      }
+      return {
+        refreshed: latest !== choice,
+        current: offer.source === latest,
+        changed: refused({ ...choice, digest: '0'.repeat(64) }),
+        removed: refused({ ...choice, id: crypto.randomUUID() }),
+      }
+    })
+    expect(result).toEqual({ refreshed: true, current: true, changed: true, removed: true })
+  } finally {
+    await player.evaluate((pilot) => pilot.dispose())
+    await player.dispose()
+  }
+})
+
+test('profile sign-out checks the active user and clears an older device selection', async ({
+  page,
+}) => {
+  const selection = 'tgu-player.https://clerk.example'
+  const session = await page.evaluateHandle(async (selection) => {
+    const path = '/src/cloud/account.ts'
+    const { showAccount }: typeof Account = await import(path)
+    const key = document.createElement('meta')
+    key.name = 'flight-account'
+    key.content = 'pk_test_' + btoa('clerk.example$')
+    document.head.append(key)
+    localStorage.setItem(selection, 'user_A')
+    const clerk = {
+      user: { id: 'user_A' },
+      load: async () => {},
+      session: { id: 'sess_A' },
+      fail: true,
+      async signOut() {
+        sessionStorage.setItem('signedOut', clerk.user.id)
+        if (clerk.fail) throw new Error('Unavailable')
+      },
+    }
+    Object.assign(window, { Clerk: clerk, __internal_ClerkUICtor: class {} })
+    await showAccount()
+    return clerk
+  }, selection)
+  const leave = page.getByRole('button', { name: 'Sign out', exact: true })
+  const status = page.getByRole('status')
+  await leave.click()
+  await expect(status).toContainText('Could not finish')
+  expect(await page.evaluate((key) => localStorage.getItem(key), selection)).toBe('user_A')
+  await session.evaluate((clerk) => {
+    clerk.fail = false
+    clerk.user = { id: 'user_B' }
+    sessionStorage.removeItem('signedOut')
+  })
+  await leave.click()
+  await expect(status).toContainText('Your sign-in changed')
+  expect(await page.evaluate(() => sessionStorage.getItem('signedOut'))).toBeNull()
+  // Reopen the profile with B signed in while the game still remembers A.
+  await page.evaluate(async () => {
+    const path = '/src/cloud/account.ts'
+    const { showAccount }: typeof Account = await import(path)
+    await showAccount()
+  })
+  await leave.click()
+  await expect(page).toHaveURL('http://127.0.0.1:5173/')
+  expect(
+    await page.evaluate(
+      (key) => [sessionStorage.getItem('signedOut'), localStorage.getItem(key)],
+      selection,
+    ),
+  ).toEqual(['user_B', null])
 })
 
 test('a switched account cannot reuse a token arriving after sign-out', async ({ page }) => {

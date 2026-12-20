@@ -1,10 +1,12 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { Webhook } from 'svix'
-import { createServer, request as httpRequest } from 'node:http'
+import { createServer, request as httpRequest, type ServerResponse } from 'node:http'
 import { gunzipSync } from 'node:zlib'
+import { errors } from 'jose'
 import { describe, expect, test, vi } from 'vitest'
 import { clerkOrigin, flightLimit, isSave } from '../src/core/cloudProtocol.ts'
 import { receive, saveApi } from '../tools/cloud/api.ts'
+import { clerkAuth } from '../tools/cloud/auth.ts'
 import { accountHeaders, deployment } from '../tools/cloud/server.ts'
 import { verifyStorage } from '../tools/cloud/check-storage.ts'
 import { postgresCatalog, privateBucket } from '../tools/cloud/railway.ts'
@@ -205,6 +207,123 @@ test.runIf(process.env.TGU_TEST_DATABASE_URL)(
 )
 
 describe('same-origin save API', () => {
+  test('invalid credentials require sign-in, but a failed key lookup is retryable', async () => {
+    const auth = await signing()
+    const user = makeUser()
+    const valid = await auth.token(origin, user)
+    const { storage, close } = testStorage()
+    let verify = auth.authenticate(origin)
+    const server = createServer(
+      saveApi({ issuer, origin, storage, authenticate: (token) => verify(token) }),
+    )
+    const url = (await listen(server)) + '/api/saves'
+    async function check(token: string, status: number) {
+      const response = await fetch(url, {
+        headers: { Authorization: 'Bearer ' + token, 'X-Player': user },
+      })
+      expect(response.status).toBe(status)
+      expect(response.headers.get('cache-control')).toContain('no-store')
+      if (status !== 200) expect(await response.text()).toBe('')
+      else await response.body?.cancel()
+    }
+    try {
+      await check('invalid', 401)
+      await check(await auth.token(origin, user, { exp: 1 }), 401)
+      await check(await auth.token(origin, user, { azp: 'https://unrelated.example' }), 401)
+      await check(await (await signing()).token(origin, user), 401)
+      for (const issue of [
+        new TypeError('network unavailable'),
+        new errors.JWKSTimeout(),
+        new errors.JOSEError('issuer unavailable'),
+        new errors.JWKSInvalid(),
+        new errors.JWKSNoMatchingKey(),
+      ]) {
+        verify = clerkAuth(issuer, origin, async () => {
+          throw issue
+        })
+        await check(valid, issue instanceof errors.JWKSNoMatchingKey ? 401 : 503)
+      }
+      verify = auth.authenticate(origin)
+      vi.spyOn(storage, 'history').mockRejectedValueOnce(new RetiredAccount())
+      await check(valid, 401)
+      await check(valid, 200)
+    } finally {
+      await server[Symbol.asyncDispose]()
+      await close()
+    }
+  })
+
+  test('a stalled response is closed at the deadline and releases the transfer slot', async () => {
+    const { storage, close } = testStorage()
+    const user = makeUser()
+    const data = payload()
+    const serve = saveApi({
+      issuer,
+      origin,
+      authenticate: async () => user,
+      storage: { ...storage, read: async () => ({ data, digest: digest(data) }) },
+    })
+    const held: ServerResponse[] = []
+    const pending: Promise<void>[] = []
+    let ready!: () => void
+    const started = new Promise<void>((resolve) => {
+      ready = resolve
+    })
+    const server = createServer((request, response) => {
+      // Simulate backpressure without depending on kernel buffer sizes.
+      if (request.headers['x-test-stall'])
+        vi.spyOn(response, 'end').mockImplementation(() => {
+          held.push(response)
+          if (held.length === 4) ready()
+          return response
+        })
+      pending.push(serve(request, response))
+    })
+    const url = (await listen(server)) + '/api/saves/sol/' + randomUUID()
+    const download = (stall = false) =>
+      new Promise<number | undefined>((resolve, reject) => {
+        const req = httpRequest(
+          url,
+          {
+            agent: false,
+            headers: {
+              Authorization: 'Bearer fixture',
+              'X-Player': user,
+              ...(stall && { 'X-Test-Stall': 'true' }),
+            },
+          },
+          (response) => {
+            response.resume()
+            response.on('end', () => resolve(response.statusCode))
+          },
+        )
+        req.on('error', (error) => {
+          if (stall && 'code' in error && error.code === 'ECONNRESET') resolve(undefined)
+          else reject(error)
+        })
+        req.end()
+      })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const clients = Promise.all(Array.from({ length: 4 }, () => download(true)))
+      await started
+      await vi.advanceTimersByTimeAsync(119_999)
+      expect(held.every((response) => !response.destroyed)).toBe(true)
+      expect(await download()).toBe(429)
+      await vi.advanceTimersByTimeAsync(1)
+      await Promise.all(pending)
+      expect(held.every((response) => response.destroyed)).toBe(true)
+      expect(await clients).toEqual([undefined, undefined, undefined, undefined])
+      expect(await download()).toBe(200)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+      server.closeAllConnections()
+      await server[Symbol.asyncDispose]()
+      await close()
+    }
+  })
+
   test('a declared maximum size cannot reserve an archive before the first byte arrives', async () => {
     const before = process.memoryUsage().arrayBuffers
     let reserved = Infinity

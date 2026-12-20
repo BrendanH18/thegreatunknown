@@ -2,6 +2,7 @@ import type { Mode } from './contracts/runtime'
 
 // Limits are in uncompressed bytes. The storage codec preserves signed zero.
 export const flightLimit = 128 * 1024 * 1024
+export const transferTimeoutMs = 120_000
 export const saveModes = ['sol', 'unknown', 'sandbox'] as const satisfies readonly Mode[]
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 export const sha256 = /^[a-f0-9]{64}$/

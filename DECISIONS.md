@@ -586,3 +586,8 @@ that missing result in a player's browser. Leave other bundles on the CDN.
   root and the existing graphics, sound and device-test links. Expose
   **Account** in the dashboard and **Flights → Account & saves** on
   compact displays. Keep signed-out play available.
+- Use the same two-minute limit for a server response and a browser
+  transfer. Close a pending response at its deadline to release capacity.
+  Keep signing-key outages on the normal sync retry path. A pilot can
+  sign out of the displayed account even if this device last synced
+  another pilot. In-flight sign-out also checks the active archive owner.

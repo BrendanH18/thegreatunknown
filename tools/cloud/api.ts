@@ -1,8 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { finished } from 'node:stream/promises'
-import { flightLimit, isMode, sha256, uuid } from '../../src/core/cloudProtocol.ts'
+import {
+  flightLimit,
+  isMode,
+  sha256,
+  transferTimeoutMs,
+  uuid,
+} from '../../src/core/cloudProtocol.ts'
 import { packFlight, RetiredAccount, type CloudStorage } from './storage.ts'
-import type { Authenticate } from './auth.ts'
+import { InvalidSession, type Authenticate } from './auth.ts'
 
 export interface CloudService {
   origin: string
@@ -119,7 +125,7 @@ export function saveApi({ origin, issuer, authenticate, storage }: CloudService)
         return reply(403)
       const bearer = /^Bearer ([^\s,]{1,8192})$/.exec(request.headers.authorization ?? '')
       if (!bearer || request.headersDistinct.authorization?.length !== 1) return reply(401)
-      const subject = await authenticate(bearer[1]!).catch(() => null)
+      const subject = await authenticate(bearer[1]!)
       if (!subject) return reply(401)
       // Never use the URL, request body or a cookie for ownership. An expected
       // subject also prevents uploading a queued save with a switched session.
@@ -142,9 +148,15 @@ export function saveApi({ origin, issuer, authenticate, storage }: CloudService)
           'Content-Length': value.data.length,
           'X-Save-Digest': value.digest,
         })
-        response.end(value.data)
-        // Count slow readers while Node still holds their response buffers.
-        await finished(response, { cleanup: true })
+        // Match the client's two-minute download budget. An absolute deadline
+        // also bounds readers that make occasional progress without finishing.
+        const deadline = setTimeout(() => response.destroy(), transferTimeoutMs).unref()
+        try {
+          response.end(value.data)
+          await finished(response, { cleanup: true })
+        } finally {
+          clearTimeout(deadline)
+        }
         return
       }
       const parent = request.headers['if-match']
@@ -186,7 +198,11 @@ export function saveApi({ origin, issuer, authenticate, storage }: CloudService)
       // Never return a database, storage or authentication exception to a client.
       if (!response.headersSent && !response.destroyed)
         reply(
-          error instanceof BadRequest ? error.status : error instanceof RetiredAccount ? 401 : 503,
+          error instanceof BadRequest
+            ? error.status
+            : error instanceof InvalidSession || error instanceof RetiredAccount
+              ? 401
+              : 503,
         )
     } finally {
       if (held) transfers--

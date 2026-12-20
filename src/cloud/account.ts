@@ -1,5 +1,12 @@
 import { clerkUser } from '../core/cloudProtocol'
-import { configuration, connectClerk, playAsGuest, selectedPlayer, signOut } from './clerk'
+import {
+  configuration,
+  connectClerk,
+  playAsGuest,
+  selectedPlayer,
+  SessionChanged,
+  signOut,
+} from './clerk'
 import styles from './account.css?inline'
 
 export async function showAccount() {
@@ -40,9 +47,11 @@ export async function showAccount() {
       control.disabled = true
       try {
         await action()
-      } catch {
+      } catch (error) {
         note.textContent =
-          'Could not finish. Check your connection and allow storage for this site.'
+          error instanceof SessionChanged
+            ? 'Your sign-in changed. Reload this page to manage the current account.'
+            : 'Could not finish. Check your connection and allow storage for this site.'
       } finally {
         control.disabled = false
       }
@@ -95,7 +104,7 @@ export async function showAccount() {
     }
     button('Manage account', manage)
     button('Switch to guest', guest)
-    button('Sign out', () => signOut(config, clerk))
+    button('Sign out', () => signOut(config, clerk, user.id))
     if (new URLSearchParams(location.search).has('manage')) manage()
   } catch {
     note.textContent = 'Sign-in is unavailable. Check your connection or keep playing locally.'

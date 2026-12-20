@@ -287,9 +287,12 @@ export function createPlayer(openWorld: OpenStoredWorld) {
       if (!file) return null
       return offer(new Uint8Array(await file.arrayBuffer()), caller)
     },
-    fromCloud(mode: Mode, state: SyncState, save: CloudSave): TransferOffer {
+    fromCloud(mode: Mode, state: SyncState, choice: CloudSave): TransferOffer {
       const head = history[mode][0]
-      if (!remote || !head || !history[mode].includes(save)) conflict()
+      const save = history[mode].find(
+        (item) => item.id === choice.id && item.digest === choice.digest,
+      )
+      if (!remote || !head || !save) conflict()
       return {
         mode,
         source: save,

@@ -34,3 +34,12 @@ agent owns `public/about.html`, `public/home.css`, dedicated homepage
 artwork and `tasks/ops/player-accounts/homepage/` on Boat `bx_8wc7c8ng`.
 The lead owns routing, dashboard, account flow, release integration and
 all other files on `bx_w2vv95ja`. Continue to support guest flights.
+
+Use Boat `bx_h2hd282a` to verify the review findings on downloads, temporary
+signing-key outages, refreshed save lists and sign-out with a stale device
+selection. Exercise failure and recovery using isolated fixtures.
+
+The owner likes the opening of the homepage and asked Fable to review
+the prominence of save options in the game pitch. Review the existing
+desktop and mobile captures and propose changes. The review checkout
+is read-only with a separate Boat lease on `bx_854r9u6b`.

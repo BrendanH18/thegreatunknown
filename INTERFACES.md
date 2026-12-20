@@ -1055,6 +1055,9 @@ identical time. It still owns its own published and staged vectors.
   Requests require a Clerk session bearer token and a matching `X-Player`.
   The server derives ownership from the configured issuer and verified
   subject. Responses are private and uncached.
+- A rejected session or retired account returns 401. A different player or
+  disallowed origin returns 403. A signing-key service failure returns 503
+  so the pending sync can retry without prompting for another sign-in.
 - `GET /health` on the deployed server reports HTTP 200 after verifying
   the release inventory. It does not access player data. The pre-deploy
   command tests private PostgreSQL and bucket access using a disposable
@@ -1064,7 +1067,10 @@ identical time. It still owns its own published and staged vectors.
 - `GET /api/saves` returns `CloudHistory` newest first. Each record has
   an opaque UUID, SHA-256 digest, byte count, seed, simulation seconds and
   server time in epoch milliseconds. `GET /api/saves/{mode}/{id}` returns
-  the exact archive bytes and `X-Save-Digest`.
+  the exact archive bytes and `X-Save-Digest`. A restore choice must match
+  the ID and digest in the current history for its mode. The server keeps
+  a transfer slot until a download finishes or closes. It closes any
+  response still writing after the shared two-minute transfer deadline.
 - `PUT /api/saves/{mode}` takes an uncompressed v3 archive as
   `application/octet-stream`. The body must match its declared
   `Content-Length` and stay within 128 MiB. Send `Origin`, `Idempotency-Key` (UUID v4),

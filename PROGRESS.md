@@ -1120,3 +1120,13 @@ start command needed to rebuild with the new production settings, so
 Railway kept serving the previous healthy build. The candidate supplies
 that command. The guest-only switch keeps the first rollout independent
 of sign-in while preserving the credentials.
+
+Rehearsed both release steps on Dev at `f56c5799`. Both private storage
+checks passed. The original guest export survived a round trip. Google
+and GitHub both generated the expected authorization requests with
+Clerk's development callback. The browser stopped before provider login.
+
+The [account review](reviews/LOG.md) covered stalled downloads, failures
+when fetching signing keys, restoring after a history refresh and signing
+out when the device remembers a different pilot. Regression checks cover
+the four corrections in the server and browser.

@@ -37,14 +37,16 @@ export function playAsGuest(config: AccountConfig) {
   location.replace('/play')
 }
 
-export async function signOut(config: AccountConfig, clerk: Clerk) {
+export async function signOut(config: AccountConfig, clerk: Clerk, expectedUser: string) {
+  // The profile shows Clerk's current user. A previous pilot may still
+  // own the local archive selection until this user enables cloud saves.
+  if (clerk.user?.id !== expectedUser) throw new SessionChanged()
   const previous = selectedPlayer(config)
-  if (previous && previous !== clerk.user?.id) throw new SessionChanged()
   localStorage.removeItem(config.selection)
   try {
     await clerk.signOut({ redirectUrl: '/' })
   } catch (error) {
-    if (previous && !selectedPlayer(config) && clerk.user?.id === previous)
+    if (previous === expectedUser && !selectedPlayer(config) && clerk.user?.id === expectedUser)
       localStorage.setItem(config.selection, previous)
     throw error
   }
@@ -129,8 +131,8 @@ export function playerSession(config: AccountConfig, owner: string) {
     async signOut(signal: AbortSignal) {
       const clerk = await connectClerk(config)
       signal.throwIfAborted()
-      if (!current() || clerk.user?.id !== owner) throw new SessionChanged()
-      await signOut(config, clerk)
+      if (!current()) throw new SessionChanged()
+      await signOut(config, clerk, owner)
     },
     async token() {
       if (!current()) throw new SessionChanged()

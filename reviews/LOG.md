@@ -945,3 +945,20 @@ ten-minute heap trend or a hardware speedup.
   the request was still waiting for data. The correction streams the
   upload and measures the received bytes. See the [verification
   record](../tasks/ops/player-accounts/HANDOFF.md).
+
+## 20 December 2026 · Account and save review
+
+CodeRabbit raised four findings on `f56c5799`. The lead confirmed each in
+the current code and exercised the fixes on Boat `bx_h2hd282a`.
+
+- A pending response could hold a transfer slot indefinitely. The download
+  deadline now closes the response and lets the handler release its slot.
+- Key service failures looked like expired sessions. Only a rejected
+  credential requires renewed sign-in. Temporary failures now retry.
+- Refreshed history replaced the objects held by the restore menu. Restore
+  now matches ID and digest and uses the current version's metadata.
+- A previous local selection blocked sign-out from a different profile.
+  Sign-out checks the user displayed by Clerk and still guards against a
+  session switch after the page opened.
+
+See the [test record](../tasks/ops/player-accounts/HANDOFF.md).

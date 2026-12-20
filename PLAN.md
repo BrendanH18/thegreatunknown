@@ -229,3 +229,6 @@ game at `/` with a choice of sign-in or guest play, a public privacy
 policy and a direct game link at `/play`. Keep the dashboard's account
 and save controls accessible on phones. Verify profile management,
 sign-out, account deletion and the handling of local copies.
+Check that stalled downloads release capacity, temporary issuer failures
+retry, a refreshed history preserves unchanged choices and sign-out
+checks the identity on screen.

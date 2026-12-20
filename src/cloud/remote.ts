@@ -1,5 +1,11 @@
 import type { Mode } from '../core/contracts'
-import { isSave, saveModes, type CloudHistory, type CloudSave } from '../core/cloudProtocol'
+import {
+  isSave,
+  saveModes,
+  transferTimeoutMs,
+  type CloudHistory,
+  type CloudSave,
+} from '../core/cloudProtocol'
 import type { Row } from '../game/archiveStorage'
 import { SessionChanged, type PlayerSession } from './clerk'
 
@@ -47,7 +53,7 @@ function credential(session: PlayerSession, signal: AbortSignal) {
 
 export function remoteSaves(session: PlayerSession) {
   async function send(path: string, caller: AbortSignal, options: RequestInit = {}) {
-    const signal = AbortSignal.any([caller, AbortSignal.timeout(path ? 120000 : 20000)])
+    const signal = AbortSignal.any([caller, AbortSignal.timeout(path ? transferTimeoutMs : 20000)])
     const token = await credential(session, AbortSignal.any([signal, AbortSignal.timeout(15000)]))
     if (!session.current()) throw new SessionChanged()
     const response = await fetch('/api/saves' + path, {
