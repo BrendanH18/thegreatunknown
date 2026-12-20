@@ -878,3 +878,16 @@ ten-minute heap trend or a hardware speedup.
   interrupted trials, recheck any renderer change and run the HTTPS
   probe on the deployment. This verdict excludes the later renderer
   and telemetry changes.
+- **ST-2.** Claude Opus 5.5 High approved `8f224743` (game `d95ed379`)
+  subject to recording the incomplete 20-minute flight, passing the
+  remaining checks and probing the live deployment. The reviewer
+  verified the first 25 trial rows, including all three release controls,
+  build, types, format, lint and 2,264 default unit tests with two skips.
+  The review covered hidden Earth, a failed promotion, a downgrade,
+  renderer collection with a held handle, a failed start and loss of
+  context. The paired desktop and phone views, zoom and Observatory
+  looked correct. The reviewer identified two late readings and a
+  2.3-second rise in dropped time in the later `closed20` receipt.
+  The cause remains unknown. Repeat the extended run and retain the
+  failure. A rear-facing camera check was missing from the tracked
+  suite. The lead added it to the existing viewport test at `cda97749`.

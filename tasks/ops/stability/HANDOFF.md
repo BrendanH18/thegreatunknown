@@ -201,6 +201,62 @@ all failed and interrupted trials.
 | closed-b | 0.1145% | 0.0670% |
 | closed-c | −0.3103% | 0.0691% |
 
+The first extended attempt on the same production code, `closed20`,
+failed. A request at 269.100 seconds took 2.617 seconds. Two responses
+landed outside their one-second slots. Over the same minute the
+flight's dropped-time counter rose from 0.700 to 3.033 seconds. The
+cause of this stall is unknown. The last reading before the stall,
+16 seconds earlier, already showed one cache release. There were no
+further releases. The run finished all 23 returns with one live
+context. Its last 600 readings alone were complete, at 0.3314% growth
+and 0.0256% per minute. The CSV marks the entire trial incomplete.
+
+Two fresh 20-minute runs followed, first on the same machine and then
+on a second one. All four windows passed. Neither flight missed a
+second. The longest heap requests took 20 ms and 17 ms respectively.
+The largest rise in dropped time between two returns during sampling
+was 0.067 seconds in each flight. The earlier stall did not recur.
+
+| Run | Minutes | Heap growth | Trend per minute |
+| --- | --- | ---: | ---: |
+| repeat20 | 1–10 | −0.4620% | 0.0050% |
+| repeat20 | 11–20 | 0.2192% | −0.0073% |
+| verify20 | 1–10 | 0.2431% | 0.0678% |
+| verify20 | 11–20 | 0.9492% | 0.1038% |
+
+Both flights released the sky lookup data once and showed 8,281
+station stars at all 23 returns. Each retired 23 of 24 contexts and
+finished with 563 nodes and 331 listeners. A separate system sampler
+recorded the host clock and CPU, memory and I/O pressure from partway
+through the second and first minutes respectively. It did not change
+the browser, scoring or driver. These Linux software graphics results
+cannot establish collection timing or native device performance.
+
+### Automated checks
+
+The release build passed format, lint, type checks, 390 browser tests,
+all four telescope tests, graphics recovery and cold starts in Chromium,
+Chrome, WebKit, Firefox and Edge on Linux. Two map replacements each
+took one scene draw with the current view paused. At `cda97749` the
+viewport test also turns away while loading and confirms transfers
+stop until Earth becomes visible again. Removing the visibility check
+in a scratch run made that assertion fail.
+
+The default unit suite ran 2,264 tests with two optional tests skipped.
+The expanded suite passed 2,273 tests across 232 files. It adds seven
+lunar departure cases, a rejected-departure test and a read of the
+published Earth detail file.
+
+```sh
+CORRECTION_SWEEP=1 EARTH_DETAIL=public/earth-detail.bin pnpm run test
+```
+
+The HTTPS rehearsal passed on both entry points. A separate Chrome
+check flew a short burn, surveyed Earth and visited the black hole
+and Sun twice. Each return restored the flight. Chrome's network
+events showed the original 200 responses and revalidated 304s for
+the catalogue and both lens tables on the local release server.
+
 ## Deployment check
 
 The [Railway probe](../../../tools/check-railway.ts) takes the public
