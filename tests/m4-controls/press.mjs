@@ -75,8 +75,8 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await page.getByRole('heading').innerText(), heading)
       assert.doesNotMatch(await page.locator('.ri-brief').innerText(), /Internal diagnostic/)
     }
-    // The original Railway host still opens a flight at the root.
-    for (const path of ['/play', '/']) {
+    // Railway still accepts /. On the public host the query can select the game.
+    for (const path of ['/play', '/', '/?sound=check&x=1', '/play?x=a%2Bb&x=2']) {
       for (const command of ['restart', 'menu']) {
         await page.goto(origin + path)
         await page.addScriptTag({ content })

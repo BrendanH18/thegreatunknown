@@ -297,6 +297,14 @@ pads 5.002 m clear and finished at 20.023 m with 4,058 kg of fuel.
 **Close → Restart** opened a new flight and Earth Return was available
 again. This was a mobile viewport test on Linux.
 
+Boat `bx_wde34thr` reproduced the [root query issue](../../../reviews/LOG.md)
+on Dev. Starting from `/?sound=check&x=1`, the old menu link was
+`/#flights` and restarting loaded the homepage. The corrected controls
+and transfer recovery kept the query in Chromium and WebKit, including
+encoded and repeated values. All 15 browser checks passed on Chromium,
+Chrome and WebKit, including entering a fresh orbit from that URL.
+Formatting, lint, the build, notices and 90 targeted unit tests passed.
+
 ## Remaining release checks
 
 Use the [Railway and Clerk setup guide](../../../ops/PLAYER-ACCOUNTS.md).

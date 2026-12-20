@@ -995,3 +995,14 @@ lead confirmed them at `c299d039` on Boat `bx_86hfpruz`.
   allow enumeration for the game to detect that archive by name.
 
 See the [first flight checks](../tasks/ops/player-accounts/HANDOFF.md#first-flight).
+
+## 20 December 2026 · Earth Return links
+
+CodeRabbit flagged a dropped query on the end screen. On Railway Dev
+at `cc8c5120`, `/?sound=check&x=1` opened flight and **Abort → Restart**
+opened the homepage. The exact `?sound=check` opens the audio check and
+`?selftest` opens the device lab. Neither enters Earth Return.
+
+Restart, Return to menu and Fresh orbit now use the same address as
+transfer recovery. They preserve the query and replace only the fragment.
+See the [route checks](../tasks/ops/player-accounts/HANDOFF.md#earth-return).

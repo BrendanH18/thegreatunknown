@@ -465,10 +465,11 @@ ascent stops for input at 60 ticks. Hover ends after 1,800 ticks total.
 The unpowered alternative ends at 60. The sunset view withdraws the
 publication and re-stages the same ship on exit. Only its preview clock moves.
 
-After transfer, the end screen reloads the current game path. Restart
-opens a new flight. Return to menu adds `#flights`, which the orbital
-display consumes on startup. The public site runs the game at `/play`
-and the original Railway address still accepts `/`.
+Restart, Return to menu and Fresh orbit keep the current pathname and
+query, including during transfer recovery. A query can select the game
+at the public root. Only the fragment changes. The orbital display
+consumes `#flights` or `#fresh-orbit` on startup. The public site runs
+the game at `/play` and the original Railway address still accepts `/`.
 
 ### Ordinary flight near a surface
 

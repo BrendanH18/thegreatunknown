@@ -66,3 +66,6 @@ and the documented limit on detecting older guest archives.
 Use Boat `bx_4bzc9tba` to check Earth Return after the homepage change.
 Keep Restart and Return to menu on the flight route and preserve the
 original Railway root for guest flights.
+
+Use Boat `bx_wde34thr` to verify the follow-up on Earth Return links.
+Keep the game query across restart, menu and fresh orbit navigation.
