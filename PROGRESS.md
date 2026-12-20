@@ -1019,3 +1019,15 @@ have cached. The revised rule applies only to 2xx and 304 responses.
 The public probe now checks both private caching and missing files.
 ST-5 approved `a9e2ffda` for deployment with a live check of the
 original worker URLs, including revalidation with both encodings.
+
+[PR 9](https://github.com/BrendanH18/thegreatunknown/pull/9) passed all
+eight checks and merged as `589e10ae`. The first complete public flight
+on `be12888c` had 1.2629% heap growth and a 0.2023% per minute trend.
+The trend exceeded the 0.2% limit. The follow-up at `d1257462` releases
+the decoded catalogue on the existing idle deadline and retains the
+verified compressed image for subsequent offline queries.
+Three ten-minute controls passed with the original limits and all
+1,800 readings on time. Both halves of a continuous 20-minute flight
+also passed, including the second window entirely after retirement.
+See the [test record](tasks/ops/stability/HANDOFF.md) for the paired
+heap snapshots and offline recovery checks.
