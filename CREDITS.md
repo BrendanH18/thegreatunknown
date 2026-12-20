@@ -73,6 +73,18 @@ SHA-256 `2f1cf0d4d407360a6c8bd87a7e74a248ef3864650ee25777967d37cc93abe0d6`.
 
 ## Software
 
+- The optional account page uses unmodified [Clerk JS 6 and Clerk UI 1](https://github.com/clerk/javascript)
+  from the configured Clerk Frontend API. Both packages use the
+  [MIT license](https://github.com/clerk/javascript/blob/main/LICENSE).
+  Clerk hosts the authentication service under its [service terms](https://clerk.com/terms).
+- The Node.js save service uses the unmodified npm distributions of
+  [jose 6.3.1](https://github.com/panva/jose) (Filip Skokan, MIT),
+  [Postgres.js 4.3.0](https://github.com/porsager/postgres) (Unlicense),
+  [Svix 2.11.2](https://github.com/svix/svix-webhooks) (MIT),
+  and [AWS SDK for JavaScript, client-s3 3.1194.0](https://github.com/aws/aws-sdk-js-v3)
+  (Apache-2.0). Their license files remain with their server packages.
+  None is bundled into the browser game.
+
 - [Three.js 0.187.0](https://github.com/mrdoob/three.js), [MIT](public/licenses/three.txt).
   Copyright © 2010–2026 three.js authors. Graphics runtime.
 - [Rapier 3D compat 0.21.0](https://registry.npmjs.org/@dimforge/rapier3d-compat/-/rapier3d-compat-0.21.0.tgz),
@@ -104,6 +116,17 @@ The exact publisher workspace lock and link map remain unavailable.
 This comparison did not rebuild or change the runtime module.
 
 The horizon icon in public/horizon.svg is original project artwork.
+The three homepage images in public/home-{earth,jupiter,saturn}.jpg
+are original in-game captures from `950d0044`. They show the opening Sol
+burn and two Sandbox orbits, with the flight instruments hidden. The
+Earth imagery and stellar catalogue acknowledgements below also apply.
+The first flight briefing reuses the Earth frame. The planner, Earth
+return, galaxy atlas and black hole views in
+`public/home-{planner,return,atlas,lens}.jpg` are original gameplay
+captures from the 20 December 2026 build on Boat. They use the game's
+flight instruments, catalogue, terrain and Observatory renderer. The
+project MIT license applies to the original work and the source imagery
+and catalogue retain their terms as listed here.
 
 ## Solar System
 

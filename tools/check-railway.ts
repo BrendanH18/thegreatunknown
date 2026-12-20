@@ -3,15 +3,23 @@ import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
 import { roundTrip } from './isolated-worker.ts'
 import { previewHeaders } from './server-policy.ts'
+import { accountHeaders } from './cloud/server.ts'
+import { clerkOrigin } from '../src/core/cloudProtocol.ts'
 
 const origin = new URL(process.argv[2]!)
 const build = process.argv[3]!
+const issuer = process.argv[4]
+const legacy = origin.hostname === 'thegreatunknown.up.railway.app'
 assert.equal(origin.protocol, 'https:')
 assert.equal(origin.href, origin.origin + '/')
 assert.match(build, /^[0-9a-f]{40}$/)
 
-function check(headers: Record<string, string>, path: string) {
-  for (const [name, value] of Object.entries(previewHeaders))
+function check(
+  headers: Record<string, string>,
+  path: string,
+  policy: Record<string, string> = previewHeaders,
+) {
+  for (const [name, value] of Object.entries(policy))
     assert.equal(headers[name.toLowerCase()], value, path + ' ' + name)
 }
 
@@ -22,16 +30,57 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ baseURL: origin.href })
   const errors: string[] = []
+  const accountRequests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.origin === issuer || (url.origin === origin.origin && url.pathname.startsWith('/api/')))
+      accountRequests.push(url.pathname)
+  })
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())
   })
-  for (const path of ['/', '/?selftest']) {
+  if (!legacy) {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    const links = (name: string) => page.getByRole('link', { name, exact: true })
+    const play = links(issuer ? 'Play as guest' : 'Play now')
+    const signIn = links('Sign in and play')
+    assert.equal(await play.count(), 2)
+    assert.equal(await signIn.count(), issuer ? 2 : 0)
+    for (const link of await play.all())
+      assert.equal(await link.getAttribute('href'), '/play?intro=1')
+    for (const link of await signIn.all()) assert.equal(await link.getAttribute('href'), '/account')
+    await play.first().click()
+    await page.getByRole('heading', { name: 'Your first orbit' }).waitFor()
+    await page.getByRole('button', { name: 'Fly on my own' }).waitFor()
+    await page.getByRole('button', { name: 'Start tutorial' }).click()
+    await page.locator('.lesson[data-stage="scan"]').waitFor({ timeout: 60000 })
+    assert.equal(page.url(), new URL('/play', origin).href)
+    await page.getByRole('button', { name: 'Skip lesson' }).click()
+    await page.getByRole('button', { name: 'Replay lesson' }).click()
+    await page.locator('.lesson[data-stage="scan"]').waitFor()
+    assert.deepEqual(accountRequests, [], 'Guest onboarding contacted the account service')
+    assert.deepEqual(errors, [])
+    console.log('First orbit, skip and replay verified')
+  }
+  for (const path of ['/play', '/?selftest']) {
     const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
     assert.equal(response?.status(), 200)
     assert.equal(page.url(), new URL(path, origin).href)
-    check(response!.headers(), path)
-    await page.locator(path === '/' ? 'body[data-flight="active"]' : '.flight-test').waitFor({
+    const accounts = path === '/play' && issuer
+    const key = await page
+      .locator('meta[name="flight-account"]')
+      .evaluateAll((tags) => tags.map((tag) => tag.getAttribute('content')))
+    if (accounts) {
+      assert.equal(key.length, 1)
+      assert.equal(clerkOrigin(key[0]!), issuer)
+      const agent = await page.evaluate(() => navigator.userAgent)
+      check(response!.headers(), path, accountHeaders(accounts, false, agent))
+    } else {
+      assert.equal(key.length, 0, 'Unexpected account configuration on ' + path)
+      check(response!.headers(), path)
+    }
+    await page.locator(path === '/play' ? 'body[data-flight="active"]' : '.flight-test').waitFor({
       timeout: 60000,
     })
     assert.equal(await page.locator('html').getAttribute('data-build'), build)
@@ -63,7 +112,36 @@ try {
       }
     }
     assert.deepEqual(errors, [])
+    assert.deepEqual(accountRequests, [], 'A guest or device test contacted the account service')
     console.log({ path, build, isolation, workers: workers.map((worker) => worker.url()) })
+  }
+  for (const [path, status] of [
+    ['/health', 200],
+    ['/', 200],
+    ['/home.css', 200],
+    ['/about.html', 200],
+    ['/privacy.html', 200],
+    ['/pilot.css', 200],
+    ['/account', issuer ? 200 : 404],
+    ['/api/saves', issuer ? 401 : 404],
+  ] as const) {
+    const response = await page.request.get(path, { maxRedirects: 0 })
+    assert.equal(response.status(), status, path)
+    assert.match(response.headers()['cache-control'] ?? '', /\bno-store\b/, path)
+    if (path === '/' && legacy) {
+      assert.match(await response.text(), /id="space"/)
+    } else if (path === '/') {
+      const html = await response.text()
+      assert.match(html, /href="\/privacy\.html"/)
+      assert.equal(html.includes('/home-session.js'), !!issuer)
+      assert.doesNotMatch(html, /id="space"|flight-account/)
+    }
+    if (path.endsWith('.html')) {
+      const html = await response.text()
+      assert.match(response.headers()['content-type'] ?? '', /^text\/html\b/i, path)
+      assert.match(html, /href="\/privacy\.html"/, path)
+      assert.doesNotMatch(html, /<script\b|flight-account|mailto:/i, path)
+    }
   }
   const missing = await page.request.get('/assets/missing.worker-probe.js', { maxRedirects: 0 })
   assert.equal(missing.status(), 404)

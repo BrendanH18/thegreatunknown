@@ -5,7 +5,7 @@ const atlas = (page: Page) => page.getByRole('dialog', { name: 'Galaxy atlas', e
 
 async function launch(page: Page) {
   test.setTimeout(120_000)
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
   await expect(page.locator('#space')).toBeFocused()
 }

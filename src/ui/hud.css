@@ -150,6 +150,29 @@
       background: var(--gold);
     }
   }
+  & .account {
+    gap: 7px;
+    padding: 0 12px;
+    color: var(--ice);
+    border: 1px solid var(--rule);
+    background: #0b1b2c;
+    border-radius: 6px;
+    font-weight: 600;
+  }
+  @media (max-width: 1110px) {
+    & .brand:has(.account) strong {
+      display: none;
+    }
+  }
+  @media (max-width: 760px), (max-height: 510px) {
+    & .brand:has(.account) > svg,
+    & .account span {
+      display: none;
+    }
+    & .account {
+      padding: 0;
+    }
+  }
   & .pause svg:first-child {
     stroke-width: 3;
   }
@@ -890,6 +913,14 @@
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
+    & small:not(:empty) {
+      margin-right: 7px;
+      font:
+        600 12px/1 ui-monospace,
+        monospace;
+      color: var(--ice);
+      font-variant-numeric: tabular-nums;
+    }
   }
   & b {
     font-weight: 650;
@@ -941,6 +972,17 @@
       font-weight: 500;
     }
   }
+}
+/* The hint names the control as well. Keep the keyboard focus ring free. */
+.tgu:has(> .lesson:is([data-stage='scan'], [data-stage='collect'])) .scan:enabled,
+.tgu:has(> .lesson:is([data-stage='orbit'], [data-stage='check'], [data-stage='stopped'])) .maps,
+.tgu:has(> .lesson[data-stage='pause']) .pause,
+.tgu-orbit:has(.lesson[data-stage='edit']) input[name='prograde'],
+.tgu-orbit:has(.lesson[data-stage='add']) .apply:enabled,
+.tgu-orbit:has(.lesson[data-stage='consent']) .execute:enabled {
+  box-shadow:
+    0 0 0 2px #ffc477,
+    0 0 12px #ffa44650;
 }
 :is(.tgu, .tgu-orbit).safe .lesson {
   --accent: #aff3ff;

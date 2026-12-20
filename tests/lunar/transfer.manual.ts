@@ -7,7 +7,7 @@ const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).tri
 const orbit = (page: Page) => page.getByRole('dialog', { name: 'Orbit planner' })
 
 async function ready(page: Page) {
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active')
   await expect(page.locator('html')).toHaveAttribute('data-build', sha)
   await expect(page.locator('.fuel')).toHaveText(/18000 kg/)

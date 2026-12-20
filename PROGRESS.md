@@ -1048,3 +1048,109 @@ and all four original worker URLs passed the live policy checks on
 with this hosting change and the earlier game code passed at −0.1868%
 heap change and +0.1051% per minute. Keep the previous miss in the
 record. The catalogue change still needs its own public flights.
+
+## 2026-12-20 · Player accounts and cloud saves
+
+[thegreatunknown.space](https://thegreatunknown.space) is live on the
+existing Railway deployment. The [old address](https://thegreatunknown.up.railway.app)
+also works. Leave it accessible for guest exports. Cloudflare hosts DNS.
+
+Added optional Clerk accounts, separate local archives, verified JSON
+imports and a persistent upload queue for manual saves. Conflicting
+flights need a player choice. A device can undo its last transfer, and
+each account can restore up to three versions per mode. Railway PostgreSQL
+holds the catalog and a private bucket holds compressed flights. Signed
+Clerk deletion events retire cloud saves and queue their removal.
+
+Boat passed 2,277 unit tests and all 402 HTTP and browser checks. The
+two-device transfer also passed in Firefox and Edge. The [task
+handoff](tasks/ops/player-accounts/HANDOFF.md) records the setup, screens
+and limitations. Production still uses browser-only saves. See the
+[release guide](ops/PLAYER-ACCOUNTS.md) before enabling accounts.
+
+The owner approved Railway storage and deployment after staging. Production
+has private PostgreSQL and `FlightSaves`. The owner created an empty `Dev`
+environment. Its test app has separate storage. The combined build with
+`b8172eb3` passed 2,286 unit checks, 24 focused HTTP and browser tests
+and loopback HTTPS on Boat. Railway runs the Node host and a private
+storage check from [railway.json](railway.json) for the candidate.
+
+The owner approved `sfw@2.0.6` for fresh Railway builds. The pinned
+Dev release `921067ad` passed real PostgreSQL and bucket write, read
+and deletion checks. Chrome verified both entry points, including
+worker validation on HTTP 304. A guest export from the original Railway
+host loaded in Dev and round-tripped byte for byte without account traffic.
+
+Dev `1d39ff17` also passed the hosted isolation, guest route and storage
+checks. The integrated browser suite passed all 402 tests with one
+rerun after restoring Git metadata in the test directory. The additional
+warm-cache check verified nine conditional responses. Production's first
+step is guest transfer support. Account activation still requires Clerk
+verification. See the [handoff](tasks/ops/player-accounts/HANDOFF.md).
+
+CodeQL identified a large allocation based on the declared upload size.
+The API now hashes and compresses incoming data incrementally. All 2,289
+unit tests passed. A signed 128 MiB loopback transfer with PostgreSQL
+returned the original digest.
+
+The owner saved a flight on Railway Dev with a real Clerk session.
+Three authenticated uploads returned HTTP 200. The private test bucket
+contained three objects. The flight menu now distinguishes a committed
+device save from cloud confirmation for that revision. The public game
+description and privacy policy are available in the candidate without
+Clerk, scripts or an account.
+
+The owner deleted the Dev account. Railway accepted the signed Clerk
+event with HTTP 204. The save catalog went from one slot to zero.
+Cleanup removed the three private objects and emptied the queue.
+Local browser copies remain on their devices.
+
+The [homepage](tasks/ops/player-accounts/homepage/HANDOFF.md) now offers
+guest and account entry at `/`. The game opens at `/play` and the old
+Railway root still launches the game. **Account** in the dashboard and
+**Flights → Account & saves** open the same panel. Players can manage
+their profile in a new tab while the flight stays paused.
+
+Dev `935b24ab` passed hosted flight and self-test isolation checks.
+Chrome and WebKit showed the email, Google and GitHub options, and
+rejected unsigned webhook requests. Cold starts and account transfers
+passed on five browser configurations. The owner configured both
+production Clerk variables. The old static revision lacked the Node
+start command needed to rebuild with the new production settings, so
+Railway kept serving the previous healthy build. The candidate supplies
+that command. The guest-only switch keeps the first rollout independent
+of sign-in while preserving the credentials.
+
+Rehearsed both release steps on Dev at `f56c5799`. Both private storage
+checks passed. The original guest export survived a round trip. Google
+and GitHub both generated the expected authorization requests with
+Clerk's development callback. The browser stopped before provider login.
+
+The [account review](reviews/LOG.md) covered stalled downloads, failures
+when fetching signing keys, restoring after a history refresh and signing
+out when the device remembers a different pilot. Regression checks cover
+the four corrections in the server and browser.
+
+The [homepage](tasks/ops/player-accounts/homepage/HANDOFF.md) keeps
+the opening scene and leads with sign-in for new visitors. In-game
+views of the planner, atmospheric return, atlas and Observatory show
+what to do after launch. Returning pilots get **Continue playing**.
+New accounts and guests share the optional
+[first flight lesson](tasks/ops/player-accounts/HANDOFF.md#first-flight).
+It follows actual flight events from the first scan to comparing a
+measured orbit with the plan. The player controls thrust and saving.
+An interrupted guest tutorial leaves the in-flight invitation available.
+The storage fallback test keeps both web storage APIs and IndexedDB
+unavailable from the account page through the first survey prompt.
+
+The homepage split also affected [Earth Return](README.md#flight-guides).
+The end screen, Fresh orbit and transfer recovery now preserve the game
+path and query. The phone-sized flight test landed, lifted off, held
+the pads 20.02 m above the terrain and restarted into orbit.
+See the [route checks](tasks/ops/player-accounts/HANDOFF.md#earth-return).
+
+The [parallel workflow](tasks/ops/player-accounts/HANDOFF.md#parallel-checks)
+splits browser tests by project. The first run stopped three jobs during
+firewall startup. The owner retired the launcher for this project.
+CI, Boat and Railway now use the package managers directly. Both Socket
+GitHub checks remain enabled.

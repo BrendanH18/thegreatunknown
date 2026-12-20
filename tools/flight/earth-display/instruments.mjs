@@ -1,3 +1,4 @@
+import { flightPath, restart as restartFlight } from '../orbit-transfer/recovery'
 import { phase } from '../pilot-release/mission'
 
 export const shell = `
@@ -165,19 +166,15 @@ export function instruments(root) {
       restart.type = 'button'
       restart.dataset.command = 'restart'
       restart.textContent = 'Restart'
+      const win = doc.defaultView
       const menu = doc.createElement('a')
-      menu.href = '/#flights'
+      menu.href = flightPath(win) + '#flights'
       menu.textContent = 'Return to menu'
-      function navigate(hash) {
-        const win = doc.defaultView
-        win.history.replaceState(null, '', '/' + hash)
-        win.location.reload()
-      }
-      restart.onclick = () => navigate('')
+      restart.onclick = () => restartFlight('', win)
       menu.onclick = (event) => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
         event.preventDefault()
-        navigate('#flights')
+        restartFlight('#flights', win)
       }
       get('.ri-decisions').replaceChildren(restart, menu)
       restart.focus({ preventScroll: true })

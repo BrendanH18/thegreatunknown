@@ -212,3 +212,34 @@ Repeat the same flight against the public build. Keep an interrupted
 control separate from a completed measurement. Check that idle catalogue
 retirement frees the decoded records and that subsequent lookups work
 without another transfer, including after a one-use handover.
+
+### Optional player accounts
+
+Keep existing flights accessible on the original Railway address. Support
+verified file transfers to the new domain and explicit guest copies into
+an account. A manual save must work while the network is unavailable.
+Test a second device, concurrent edits, account changes and rollback to
+an earlier flight. See the [task card](tasks/ops/player-accounts.md) and
+[deployment checks](ops/PLAYER-ACCOUNTS.md). Use the approved private
+Railway storage. Check the candidate with Clerk Development in Railway
+`Dev` before enabling the production instance. Keep the old game URL
+guest-only and remove the temporary test resources after verification.
+Give each manual account save an explicit upload status. Introduce the
+game at `/` with a choice of sign-in or guest play, a public privacy
+policy and a direct game link at `/play`. Keep the dashboard's account
+and save controls accessible on phones. Verify profile management,
+sign-out, account deletion and the handling of local copies.
+Check that stalled downloads release capacity, temporary issuer failures
+retry, a refreshed history preserves unchanged choices and sign-out
+checks the identity on screen.
+
+Give new accounts a first flight briefing and a choice of guided or
+independent flight. Link the briefing to the live Sol lesson. Keep
+the choice to use cloud saves explicit, support skipping and replay,
+and keep guest preferences separate on shared devices.
+Give first-time guests the same flight briefing and lesson without
+an account step. Keep direct flight and legacy export links usable.
+
+Keep the opening scene and use gameplay captures to tell the rest of
+the story. Close with another sign-in and guest choice. Lead with
+continuing the flight when this browser has a pilot selected.

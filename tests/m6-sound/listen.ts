@@ -61,8 +61,8 @@ export async function signal(page: Page, stage: string, audible: boolean) {
 
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
-export async function flight(page: Page, path = '/') {
-  await page.goto(path)
+export async function flight(page: Page, search = '') {
+  await page.goto('/play' + search)
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
   const sound = page.getByRole('group', { name: 'Flight sound' })
   await expect(sound).toHaveAttribute('data-phase', 'fresh')

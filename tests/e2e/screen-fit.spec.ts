@@ -25,7 +25,7 @@ for (const [name, width, height, dpr, preset, scale, w, h, reason] of profiles) 
           key,
           saved,
         })
-      await page.goto('/')
+      await page.goto('/play')
       await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', {
         timeout: 60000,
       })
@@ -69,7 +69,7 @@ test('a missing float colour target explains the actual hardware requirement', a
       },
     })
   })
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('#status')).toContainText('16-bit float colour support', {
     timeout: 30000,
   })

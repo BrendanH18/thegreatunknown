@@ -124,7 +124,7 @@ try {
     ],
   })
   const page = await browser.newPage({ viewport })
-  await page.goto(server.resolvedUrls.local[0] + (view ? input + '?gl' : ''))
+  await page.goto(server.resolvedUrls.local[0] + (view ? input + '?gl' : 'play'))
   if (view) await page.waitForFunction(() => window.fixture?.world.stats().status === 'ready')
   else await page.waitForFunction(() => document.body.dataset.flight === 'active')
   const cockpit = !view && env.COCKPIT === '1'

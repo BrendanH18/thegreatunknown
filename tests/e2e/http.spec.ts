@@ -4,8 +4,8 @@ import { expect, test } from '@playwright/test'
 const dev = 'http://127.0.0.1:5173'
 
 for (const [name, url] of [
-  ['dev', dev],
-  ['preview', '/'],
+  ['dev', dev + '/play'],
+  ['preview', '/play'],
 ] as const) {
   test(`${name} serves the pinned license files as UTF-8`, async ({ request }) => {
     for (const [file, pkg] of [

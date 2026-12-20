@@ -320,7 +320,7 @@ async function unsupported(browser) {
         return get.call(this, name)
       }
     })
-    await page.goto('http://127.0.0.1:4198/')
+    await page.goto('http://127.0.0.1:4198/play')
     await page.locator('#retry').waitFor({ state: 'visible' })
     const reason = await page.locator('#status').innerText()
     log('unsupported', reason, warnings)

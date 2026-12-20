@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 
 // F012 job 151239460737. Only accept an index mismatch during apt update,
-// before package installation. Any other output (including sfw) fails closed.
+// before package installation. Other failures must stop the job.
 const lines = readFileSync(process.argv[2]!, 'utf8').split(/\r?\n/)
 const mismatch =
   /^E: Failed to fetch https:\/\/packages\.sury\.org\/php\/dists\/noble\/main\/binary-amd64\/Packages\.xz\s+File has unexpected size \(\d+ != \d+\)\. Mirror sync in progress\?(?: \[IP: [\da-f:.]+ \d+\])?$/
@@ -23,7 +23,7 @@ const expected = [
 ]
 if (
   !lines.includes('Installing dependencies...') ||
-  lines.some((line) => /sfw|firewall/i.test(line)) ||
+  lines.some((line) => line.includes('ERR_PNPM_')) ||
   lines.filter((line) => mismatch.test(line)).length !== 1 ||
   !lines.includes('Error: Installation process exited with code: 100') ||
   lines.some((line) => line.trim() && !expected.some((pattern) => pattern.test(line.trim())))

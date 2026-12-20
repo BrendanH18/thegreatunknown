@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Fly from Earth orbit, survey distant worlds and explore other stars in The Great Unknown, a browser spaceflight game."
+    />
     <link rel="icon" type="image/svg+xml" href="/horizon.svg" />
     <title>The Great Unknown</title>
     <style>
@@ -49,6 +53,9 @@
       .flying #startup {
         position: absolute;
         width: min(calc(100% - 4rem), 29rem);
+        max-height: calc(100dvh - 3rem);
+        overflow: auto;
+        pointer-events: auto;
         top: 50%;
         left: 50%;
         margin: 0;
@@ -178,13 +185,15 @@
       #fallback {
         display: none;
       }
-      #licenses {
-        margin-top: 2rem;
+      #information {
+        margin-top: 1rem;
+      }
+      #startup nav {
         color: #a4b4c8;
         font-size: 0.8125rem;
         pointer-events: auto;
       }
-      #licenses a {
+      #startup nav a {
         display: inline-block;
         padding: 0.75rem 0.4rem;
         color: #d3e3f5;
@@ -213,6 +222,10 @@
         <p id="status" role="status">Loading The Great Unknown…</p>
         <button id="retry" type="button" hidden>Restart flight</button>
         <p id="fallback">Enable JavaScript to load the spaceflight view.</p>
+        <nav id="information" aria-label="Game information">
+          <a href="/about.html">About the game</a>
+          <a href="/privacy.html">Privacy policy</a>
+        </nav>
         <nav id="licenses" aria-label="Software licenses">
           Licenses
           <a href="/licenses/three.txt">Three.js</a>

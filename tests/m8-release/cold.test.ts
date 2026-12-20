@@ -4,7 +4,7 @@ import { coldProfile, type Resource, type ResponseBytes } from '../../tools/perf
 
 function sample() {
   const resources: Resource[] = [
-    '/',
+    '/play',
     '/assets/index-a.js',
     '/assets/boot-b.js',
     '/assets/boot-c.css',
@@ -19,7 +19,7 @@ function sample() {
     '/craft.bin',
   ].map((path, i) => ({
     path,
-    source: path.startsWith('/worlds/') ? '/assets/decode.worker-e.js' : '/',
+    source: path.startsWith('/worlds/') ? '/assets/decode.worker-e.js' : '/play',
     start: i < 11 ? i : i === 11 ? 6000 : 6001,
     end: i < 11 ? i + 1 : 6300,
     serviceWorker: false,
@@ -67,7 +67,7 @@ it('rejects cached, mismatched, missing or incomplete transfers and interrupted 
     { encoded: 999 },
     { end: 0 },
     { end: 6001 },
-    { source: '/' },
+    { source: '/play' },
     { start: NaN },
     { decoded: 1999 },
     { timingStatus: 304 },
@@ -137,7 +137,7 @@ it('requires decoder timings and distinct transfers while retaining shared uses'
   let reads = 0
   const result = await collectDelivery(responses, async () => {
     reads++
-    const maps = reads === 1 ? { ...lights, source: '/' } : lights
+    const maps = reads === 1 ? { ...lights, source: '/play' } : lights
     const icons = [icon, { ...icon, transfer: 0 }]
     if (reads !== 2) icons.push({ ...icon })
     return { resources: [...resources, maps, ...icons], interrupted: false }

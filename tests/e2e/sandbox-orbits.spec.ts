@@ -53,7 +53,7 @@ test('a new Saturn Sandbox keeps its orbit and chosen target across a fresh sess
       JSON.stringify({ preset: 'low', scale: 0.5 }),
     )
   })
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
   const choose = (name: string) => button(page, name).click()
   await choose('Flights')

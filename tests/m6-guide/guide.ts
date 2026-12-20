@@ -131,7 +131,7 @@ test('Flights offers advice for this pilot, target and saved voyage only', async
   }
 
   try {
-    await page.goto('/')
+    await page.goto('/play')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
     await choose('Fly silent')
     await flying('Earth')
@@ -228,7 +228,7 @@ test('opening Flights during a scan explains cancellation without giving credit'
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const scan = page.getByRole('button', { name: /^Scan/ })
   const guide = page.locator('.survey-guide')
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
   await button('Fly silent').press('Enter')
   // Use the real controls in one browser task. Even one rendered frame

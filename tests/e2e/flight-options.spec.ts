@@ -15,7 +15,7 @@ test('compact flight uses Low maps while saving the preferred preset and explici
   page.on('request', (request) => {
     if (request.url().includes('/worlds/earth/day-')) days.push(request.url())
   })
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   await expect(page.getByRole('img', { name: 'Spaceflight view' })).toBeFocused()
   await page.keyboard.press(',')
@@ -42,7 +42,7 @@ test('compact flight uses Low maps while saving the preferred preset and explici
 test('a fresh profile starts with the same vertical FOV as the lab', async ({ page }) => {
   test.setTimeout(60_000)
   await page.setViewportSize({ width: 740, height: 520 })
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   await page.keyboard.press(',')
   await expect(page.locator('dialog [name=fov]')).toHaveValue('51')

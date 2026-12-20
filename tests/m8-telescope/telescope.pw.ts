@@ -42,7 +42,7 @@ test('a closed telescope releases its field after idle and can observe again', a
   // Exercise a closed and reopened instrument. The endurance runs use
   // the real clock and collect the heap separately.
   await page.clock.install()
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
   await button('Fly silent').click()
   await visit()
@@ -95,7 +95,7 @@ test('pinch frames the telescope, the page still zooms and a stalled lens can re
     await page.screenshot({ path: info.outputPath(stage + '.png') })
   }
 
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
   await press('Fly silent')
   if (phone) {

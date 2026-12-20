@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+browsers=("$@")
+if (( ${#browsers[@]} == 0 )); then
+  browsers=(chromium webkit chrome firefox msedge)
+fi
+
 install_browsers() {
-  sfw pnpm exec playwright install --with-deps chromium webkit chrome firefox msedge
+  pnpm exec playwright install --with-deps "${browsers[@]}"
 }
 
 log=$(mktemp)

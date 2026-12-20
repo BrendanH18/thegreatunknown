@@ -28,7 +28,7 @@ test('the live ship and paused camera share a verified skiff atlas', async ({ pa
     await page.screenshot({ path: info.outputPath(name + '.png') })
   }
   try {
-    await page.goto('/')
+    await page.goto('/play')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
     await expect(page.locator('#space')).toHaveAttribute(
       'data-backend',
@@ -95,7 +95,7 @@ test('Low shows the ship and cabin through a real orbital eclipse', async ({ pag
   })
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
   await page.keyboard.press('Backquote')
   const stats = page.locator('pre.telemetry')
@@ -126,7 +126,7 @@ test('a bad atlas leaves the real cockpit and thrust responsive', async ({ page 
     requests++
     return route.fulfill({ body: Buffer.alloc(524320), contentType: 'application/octet-stream' })
   })
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
   await page.keyboard.press('Backquote')
   await expect(page.locator('pre.telemetry')).toContainText('craftFinish fallback')

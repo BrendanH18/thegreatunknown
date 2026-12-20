@@ -22,12 +22,12 @@ Error: Installation process exited with code: 100
 E: Some index files failed to download. They have been ignored, or old ones used instead.`
 
 // Exercise the actual pipeline and exit statuses without network access or delays.
-function simulate(first: string, status: number, second = 0) {
+function simulate(first: string, status: number, second = 0, browsers: string[] = []) {
   const script = `
     exec 3>&1
     retry=no
-    sfw() {
-      echo "call: $*" >&3
+    pnpm() {
+      echo "call: pnpm $*" >&3
       if [[ "$retry" == yes ]]; then
         echo "$FIRST"
         return "$SECOND"
@@ -38,7 +38,7 @@ function simulate(first: string, status: number, second = 0) {
     sleep() { echo "delay: $1"; retry=yes; }
     source tests/ci/install-browsers.sh
   `
-  const result = spawnSync('bash', ['-c', script], {
+  const result = spawnSync('bash', ['-c', script, 'install-browsers', ...browsers], {
     encoding: 'utf8',
     env: { PATH: process.env.PATH, FIRST: first, STATUS: String(status), SECOND: String(second) },
   })
@@ -53,6 +53,16 @@ test('browser prerequisites succeed once without delay', () => {
   expect(output).not.toContain('delay:')
 })
 
+test('keeps the requested browsers on the one permitted mirror retry', () => {
+  const { status, output } = simulate(mirror, 1, 0, ['chromium', 'webkit'])
+  expect(status).toBe(0)
+  const selected = 'call: pnpm exec playwright install --with-deps chromium webkit'
+  expect(output.split('\n').filter((line) => line.startsWith('call:'))).toEqual([
+    selected,
+    selected,
+  ])
+})
+
 test.each([0, 1, 17])('one mirror retry propagates its exit code %i', (second) => {
   const { status, output } = simulate(mirror, 1, second)
   expect(status).toBe(second)
@@ -61,14 +71,13 @@ test.each([0, 1, 17])('one mirror retry propagates its exit code %i', (second) =
 })
 
 test.each([
-  ['firewall startup', '[sfw] Failed to prepare firewall binary', 1],
-  ['policy block', '[sfw] Blocked by policy', 1],
-  ['mixed output', mirror + '\n[sfw] Blocked by policy', 1],
-  ['interleaved output', mirror.replace('InRelease', 'InRelease[sfw] Blocked'), 1],
+  ['package manager', 'ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL', 1],
+  ['mixed output', mirror + '\nError: unable to install dependencies', 1],
+  ['interleaved output', mirror.replace('InRelease', 'InReleaseERR_PNPM_FETCH_403'), 1],
   ['additional apt failure', mirror + '\nE: The repository is not signed.', 1],
   ['other host', mirror.replaceAll('packages.sury.org', 'example.org'), 1],
   ['browser download', 'Failed to install browsers', 1],
-  ['missing sfw', 'sfw: command not found', 127],
+  ['missing pnpm', 'pnpm: command not found', 127],
   ['unexpected exit', mirror, 42],
 ])('stops immediately on %s', (_, log, code) => {
   const { status, output } = simulate(log, code)

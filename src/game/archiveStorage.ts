@@ -4,6 +4,17 @@ const database = 'thegreatunknown-archive'
 const slots = 'slots'
 export const absent = Symbol('empty slot')
 
+// The guest briefing only needs to know whether a local archive exists.
+// Avoid opening, creating or reading a database to make that decision.
+export async function hasGuestArchive() {
+  try {
+    return (await indexedDB.databases()).some(({ name }) => name === database)
+  } catch {
+    // Some browsers restrict database enumeration.
+    return false
+  }
+}
+
 export class ArchiveConflict extends Error {}
 
 export function conflict(): never {
@@ -12,13 +23,14 @@ export function conflict(): never {
 
 // Never leave a blocked request with a continuation into a write transaction.
 // IDBOpenDBRequest itself has no cancel method. Count it until its terminal event.
-export function connections() {
+export function connections(profile?: string) {
+  const name = profile ? database + '/' + profile : database
   let opening = 0
   return (create: boolean, signal: AbortSignal) =>
     new Promise<IDBDatabase | null>((resolve, reject) => {
       signal.throwIfAborted()
       if (opening >= 3) throw new Error('Archive opens pending. Close other tabs and retry.')
-      const request = indexedDB.open(database, 1)
+      const request = indexedDB.open(name, 1)
       opening++
       let retired = false
       let missing = false
@@ -248,9 +260,20 @@ export async function access(
   mode: Mode,
   signal: AbortSignal,
   compare?: { previous: Row | typeof absent; mark: number; next?: Row; revision?: number },
+  commit?: {
+    key: IDBValidKey
+    apply(store: IDBObjectStore, previous: Row | typeof absent, extra: unknown): void
+  },
 ): Promise<unknown> {
-  const options = compare ? { track: mode, write: !!compare.next, create: !!compare.next } : {}
-  const result = await transact(open, mode, signal, options, (value, store, mark) => {
+  const options = compare
+    ? {
+        track: mode,
+        write: !!compare.next,
+        create: !!compare.next,
+        ...(commit && { copy: commit.key }),
+      }
+    : {}
+  const result = await transact(open, mode, signal, options, (value, store, mark, extra) => {
     if (!compare) return value
     if (mark !== compare.mark) conflict()
     const { previous, next, revision } = compare
@@ -258,9 +281,10 @@ export async function access(
       if (value !== absent) conflict()
     } else {
       if (!isRow(value) || !equal(value, previous)) conflict()
-      release(previous)
       release(value)
     }
+    if (next && commit) commit.apply(store, previous, extra)
+    if (previous !== absent) release(previous)
     if (next) {
       if (!revision || revision <= mark) conflict()
       store.put(next, mode)

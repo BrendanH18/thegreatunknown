@@ -6,6 +6,18 @@ import { checkStaticBuild } from './server-policy.ts'
 const text = 'text/plain; charset=utf-8'
 const binary = 'application/octet-stream'
 export const publicFiles = new Map([
+  ['/about.html', 'text/html; charset=utf-8'],
+  ['/home.css', 'text/css; charset=utf-8'],
+  ['/home-session.js', 'text/javascript; charset=utf-8'],
+  ['/home-earth.jpg', 'image/jpeg'],
+  ['/home-jupiter.jpg', 'image/jpeg'],
+  ['/home-saturn.jpg', 'image/jpeg'],
+  ['/home-planner.jpg', 'image/jpeg'],
+  ['/home-return.jpg', 'image/jpeg'],
+  ['/home-atlas.jpg', 'image/jpeg'],
+  ['/home-lens.jpg', 'image/jpeg'],
+  ['/privacy.html', 'text/html; charset=utf-8'],
+  ['/pilot.css', 'text/css; charset=utf-8'],
   ['/approach.bin', binary],
   ['/craft.bin', binary],
   ['/earth-detail.bin', binary],

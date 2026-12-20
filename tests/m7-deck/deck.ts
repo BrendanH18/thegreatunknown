@@ -41,7 +41,7 @@ test('pilot retries the lens, frames a real observation and takes home a PNG', a
     expect(state.blocked).toEqual([])
     return state
   }
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', timeout)
   if (touch) {
     await press(button('Settings'))

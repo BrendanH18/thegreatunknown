@@ -9,6 +9,7 @@ import type {
 } from '../core/contracts'
 import type { Service } from '../game/sandbox'
 import styles from './flightMenu.css?inline'
+import { attachTransfers, type TransferMenu } from './flightCloud'
 import { preservedDialog } from './flightMenuPreserved'
 import {
   matchesFlight,
@@ -140,6 +141,7 @@ export function createFlightMenu(
   root: HTMLElement,
   dispatch: Dispatch,
   service?: (command: Service) => void,
+  transfers?: TransferMenu,
 ): FlightMenu {
   const menu = document.createElement('dialog')
   menu.className = 'flight-menu'
@@ -190,6 +192,8 @@ export function createFlightMenu(
   const lifetime = new AbortController()
   const { signal } = lifetime
   let sample: MenuSample
+  const entry = transfers && attachTransfers(root, find('section'), transfers, signal)
+  if (entry) click(entry.button, () => entry.open(sample.mode))
   let updates = 0
   let pending: { action: Choice; source: HTMLButtonElement } | undefined
   let servicing = false
@@ -316,7 +320,10 @@ export function createFlightMenu(
       save,
       { type: 'save' },
       'Replace saved flight?',
-      `${active()} will overwrite this save on your device.\n\n${names[slot.mode]} · ${details(slot)}\n\nThis cannot be undone.`,
+      `${active()} will overwrite this save on your device.\n\n${names[slot.mode]} · ${details(slot)}\n\n` +
+        (transfers?.player.signedIn
+          ? 'The new save will also sync to your account when online.'
+          : 'This cannot be undone.'),
       'Replace save',
     )
   })
@@ -558,6 +565,7 @@ export function createFlightMenu(
       ]
         .filter(Boolean)
         .join(' ')
+      entry?.showReceipt(notice, value.saved ? current : undefined)
       if (!menu.open) menu.showModal()
       if (collection) return
       if (listSource && !busy) {

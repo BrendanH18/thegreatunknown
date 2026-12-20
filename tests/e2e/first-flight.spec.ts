@@ -1,0 +1,294 @@
+import { expect, test, type Page } from '@playwright/test'
+import { playerSelection } from '../../src/core/cloudProtocol.ts'
+import { accountHeaders } from '../../tools/cloud/server.ts'
+import { createHost, type Deployment } from '../../tools/host.ts'
+import { issuer, key, listen } from '../cloudFixture.ts'
+
+test.use({ hasTouch: async ({ browserName }, use) => use(browserName === 'webkit') })
+
+// Exercise the built app and its actual redirect options. Simulate only
+// the identity provider and an empty remote catalogue.
+async function setup(page: Page, mode: 'account' | 'guest' | 'blocked-guest' = 'account') {
+  const requests: string[] = []
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const cloud: NonNullable<Deployment['cloud']> = {
+    host: '',
+    key,
+    headers: (interactive, agent) => accountHeaders(issuer, interactive, agent),
+    api(req, res) {
+      requests.push(req.method + ' ' + req.url)
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ sol: [], unknown: [], sandbox: [] }))
+    },
+  }
+  const hosts: string[] = []
+  const server = createHost('dist', { hosts, cloud })
+  const origin = await listen(server)
+  cloud.host = new URL(origin).host
+  hosts.push(cloud.host)
+  await page.addInitScript((mode) => {
+    if (mode === 'blocked-guest') {
+      // Install the same restrictions on /account and the new flight document.
+      for (const key of ['localStorage', 'sessionStorage', 'indexedDB']) {
+        Object.defineProperty(window, key, {
+          get() {
+            throw new DOMException('Storage blocked', 'SecurityError')
+          },
+        })
+      }
+      return
+    }
+    localStorage.setItem(
+      'thegreatunknown.settings.v1',
+      JSON.stringify({ scale: 0.5, preset: 'low' }),
+    )
+    if (mode === 'guest') return
+    localStorage.setItem('tgu.firstOrbit.dismissed.v1', '1')
+    const registered = sessionStorage.getItem('fixture') === 'created'
+    const clerk = {
+      user: registered ? { id: 'user_Pilot' } : null,
+      session: registered ? { id: 'sess_test', getToken: async () => 'fixture' } : null,
+      async load(options: { signUpForceRedirectUrl?: string }) {
+        if (options.signUpForceRedirectUrl)
+          sessionStorage.setItem('registration', options.signUpForceRedirectUrl)
+      },
+      mountSignIn(
+        el: HTMLElement,
+        options: { signUpForceRedirectUrl: string; forceRedirectUrl: string },
+      ) {
+        const register = document.createElement('button')
+        register.textContent = 'Create test pilot'
+        register.onclick = () => {
+          sessionStorage.setItem('fixture', 'created')
+          location.replace(options.signUpForceRedirectUrl)
+        }
+        el.append(register)
+        sessionStorage.setItem('signIn', options.forceRedirectUrl)
+      },
+    }
+    Object.assign(window, { Clerk: clerk, __internal_ClerkUICtor: class {} })
+  }, mode)
+  return {
+    origin,
+    requests,
+    errors,
+    button: (name: string) => page.getByRole('button', { name, exact: true }),
+    selected: () =>
+      page.evaluate((selection) => localStorage.getItem(selection), playerSelection(issuer)),
+    async close() {
+      server.closeAllConnections()
+      await server[Symbol.asyncDispose]()
+    },
+  }
+}
+
+test('guests can restart an interrupted lesson and replay after skipping without contacting Clerk', async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(120000)
+  const { origin, button, requests, errors, selected, close } = await setup(page, 'guest')
+  const phone = browserName === 'webkit'
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1240, height: 800 })
+  const external: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.protocol.startsWith('http') && url.origin !== origin) external.push(url.origin)
+  })
+  const launch = async () => {
+    await page.goto(origin)
+    await page.getByRole('link', { name: 'Play as guest' }).first().click()
+  }
+  try {
+    await launch()
+    await expect(page.getByRole('heading', { name: 'Your first orbit' })).toBeFocused()
+    await expect(page.getByRole('listitem')).toHaveCount(3)
+    await expect(page.getByRole('link', { name: /account/i })).toHaveCount(0)
+    await expect(page.locator('canvas')).toHaveCount(0)
+    await expect(page.locator('.manual')).toContainText('in this browser')
+    const dir = process.env.TGU_CLOUD_EVIDENCE
+    if (dir) await page.screenshot({ path: dir + '/guest-' + browserName + '.jpg', quality: 89 })
+    if (phone) await button('Start tutorial').tap()
+    else await button('Start tutorial').press('Enter')
+    await expect(page).toHaveURL(origin + '/play')
+    await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan', { timeout: 45000 })
+    await expect(page.locator('#space')).toBeFocused()
+    await page.reload()
+    await expect(button('Start lesson')).toBeVisible({ timeout: 45000 })
+    await button('Start lesson').click()
+    await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan')
+    await button('Skip lesson').click()
+    await launch()
+    await expect(button('Replay lesson')).toBeVisible({ timeout: 45000 })
+    await button('Replay lesson').click()
+    await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan')
+    expect(await selected()).toBeNull()
+    expect(requests).toEqual([])
+    expect(external).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('a pilot selected in another tab cannot inherit the guest’s launch', async ({ page }) => {
+  const { origin, button, requests, errors, selected, close } = await setup(page, 'guest')
+  const other = await page.context().newPage()
+  try {
+    await page.goto(origin + '/play?intro=1')
+    await expect(button('Start tutorial')).toBeVisible()
+    await other.goto(origin)
+    await other.evaluate((key) => localStorage.setItem(key, 'user_Other'), playerSelection(issuer))
+    await button('Start tutorial').click()
+    await expect(page).toHaveURL(origin + '/')
+    await expect(page.getByRole('link', { name: 'Continue playing' })).toHaveCount(2)
+    expect(await selected()).toBe('user_Other')
+    expect(
+      await page.evaluate(() => localStorage.getItem('tgu.firstOrbit.dismissed.v1')),
+    ).toBeNull()
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await other.close()
+    await close()
+  }
+})
+
+test('guest fallback works when both sign-in and storage are unavailable', async ({ page }) => {
+  test.setTimeout(120000)
+  const { origin, button, requests, errors, close } = await setup(page, 'blocked-guest')
+  try {
+    await page.route(issuer + '/**', (route) => route.abort())
+    await page.goto(origin + '/account')
+    await expect(page.getByRole('status')).toContainText('Sign-in is unavailable')
+    await button('Play as guest').click()
+    await expect(page.getByRole('heading', { name: 'Your first orbit' })).toBeFocused()
+    expect(
+      await page.evaluate(() =>
+        (['localStorage', 'sessionStorage', 'indexedDB'] as const).every((key) => {
+          try {
+            return !window[key]
+          } catch (error) {
+            return error instanceof DOMException && error.name === 'SecurityError'
+          }
+        }),
+      ),
+    ).toBe(true)
+    await button('Start tutorial').click()
+    await expect(page).toHaveURL(origin + '/play')
+    await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan', { timeout: 45000 })
+    await button('Skip lesson').click()
+    await expect(button('Replay lesson')).toBeVisible()
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('a new pilot launches the real tutorial, surveys Earth and can replay the lesson', async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(120000)
+  const phone = browserName === 'webkit'
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1240, height: 800 })
+  const { origin, requests, errors, button, selected, close } = await setup(page)
+  const press = (name: string) => (phone ? button(name).tap() : button(name).press('Enter'))
+  const stage = (name: string) =>
+    expect(page.locator('.lesson')).toHaveAttribute('data-stage', name, { timeout: 20000 })
+  try {
+    // The account and guest paths must be clear even before the optional
+    // returning-player script loads.
+    await page.route('**/home-session.js', (route) => route.abort())
+    await page.goto(origin)
+    for (const group of await page.locator('.actions').all()) {
+      await expect(group.getByRole('link')).toHaveText(['Sign in and play', 'Play as guest'])
+      await expect(group.getByRole('link').last()).toHaveCSS('text-decoration-line', 'underline')
+    }
+    await page.getByRole('link', { name: 'Sign in and play' }).last().click()
+    await expect(page.getByRole('button')).toHaveText(['Create test pilot', 'Play as guest'])
+    await press('Create test pilot')
+    await expect(page).toHaveURL(origin + '/account?welcome=1')
+    await expect(page.getByRole('heading', { name: 'Welcome aboard' })).toBeFocused()
+    expect(
+      await page.evaluate(() => [
+        sessionStorage.getItem('registration'),
+        sessionStorage.getItem('signIn'),
+      ]),
+    ).toEqual(['/account?welcome=1', '/account'])
+    await press('Use cloud saves')
+    await expect(page.getByRole('heading', { name: 'Your first orbit' })).toBeFocused()
+    await expect(page.getByRole('listitem')).toHaveCount(3)
+    for (const name of ['Start tutorial', 'Skip tutorial'])
+      await expect(button(name)).toBeInViewport({ ratio: 1 })
+    expect(await selected()).toBeNull()
+    expect(requests).toEqual([])
+    await press('Start tutorial')
+    await expect(page).toHaveURL(origin + '/play')
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+    await stage('scan')
+    await expect(page.locator('.lesson')).toContainText('1/3')
+    await expect(page.locator('.lesson em')).toHaveText(phone ? 'Tap Scan' : 'Scan · F')
+    await expect(page.locator('.scan')).not.toHaveCSS('box-shadow', 'none')
+    expect(await selected()).toBe('user_Pilot')
+    const dir = process.env.TGU_CLOUD_EVIDENCE
+    if (dir) await page.screenshot({ path: dir + '/survey-' + browserName + '.jpg', quality: 89 })
+    if (phone) await page.locator('.scan').tap()
+    else await page.keyboard.press('f')
+    await stage('collect')
+    await expect(page.locator('.lesson em')).toHaveText(phone ? 'Tap Collect' : 'Collect · C')
+    if (phone) await page.locator('.scan').tap()
+    else await page.keyboard.press('c')
+    await stage('orbit')
+    await expect(page.locator('.lesson')).toContainText('2/3')
+    await expect(page.locator('.lesson em')).toHaveText(
+      phone ? 'Tap Maps → Orbit' : 'Maps → Orbit · M',
+    )
+    await press('Skip lesson')
+    await stage('replay')
+    await press('Replay lesson')
+    await stage('orbit')
+    await expect.poll(() => requests.length).toBeGreaterThan(0)
+    expect(requests.every((request) => request === 'GET /api/saves')).toBe(true)
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('skip starts free flight, a different selection blocks launch, and sign-in bypasses setup', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const { origin, button, requests, errors, selected, close } = await setup(page)
+  try {
+    await page.goto(origin + '/account')
+    await button('Create test pilot').click()
+    await button('Use cloud saves').click()
+    await button('← Back to account').click()
+    await button('Use cloud saves').click()
+    await page.evaluate((key) => localStorage.setItem(key, 'user_Other'), playerSelection(issuer))
+    await button('Start tutorial').click()
+    await expect(page.getByRole('status')).toContainText('Your sign-in changed')
+    expect(await selected()).toBe('user_Other')
+    expect(requests).toEqual([])
+    await page.reload()
+    await button('Use cloud saves').click()
+    await button('Skip tutorial').click()
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+    await expect(button('Replay lesson')).toBeVisible()
+    await button('Replay lesson').click()
+    await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan')
+    await page.goto(origin + '/account')
+    await expect(page.getByRole('heading', { name: 'Pilot account' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'First flight tutorial' })).toHaveAttribute(
+      'href',
+      '/account?welcome=1',
+    )
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})

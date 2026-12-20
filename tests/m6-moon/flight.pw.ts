@@ -172,7 +172,7 @@ test('four reviewed finite burns from Sol to a paid Moon sample', async ({ page 
     await expect(execute).toBeDisabled()
   }
 
-  await page.goto('/')
+  await page.goto('/play')
   await expect(el('body')).toHaveAttribute('data-flight', 'active', { timeout: 90_000 })
   await expect(el('html')).toHaveAttribute('data-build', build)
   await expect(fuel).toHaveText('18000 kg')

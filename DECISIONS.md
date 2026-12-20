@@ -542,3 +542,75 @@ to Caddy, which supplies the isolation policy as well. Limit the rule
 to successful responses and 304s. A stale tab may request a worker
 removed in the current release and restored by a rollback. Never pin
 that missing result in a player's browser. Leave other bundles on the CDN.
+
+## 2026-12-20 · Pilot accounts and the game address
+
+- The owner chose the existing always-on Railway service, Cloudflare DNS
+  and optional Clerk sign-in with email, Google and GitHub. Keep the
+  original Railway address working. Local browser storage is scoped to an
+  origin, so redirecting the old address would strand earlier flights.
+- Keep the original guest database. Partition local account archives by Clerk
+  issuer and user. Enabling cloud saves is an explicit choice. Entering the
+  sign-in flow ends the current game and requires confirmation in flight.
+  For an existing account, open the Clerk profile in a separate tab so
+  players can manage it with the flight paused.
+  Only manual saves and player-approved imports enter the upload queue.
+- Use the existing archive codec and revalidate every import in a disposable
+  world. Save the slot and its upload marker atomically. Device revisions
+  remain local. The server compares opaque parent IDs to prevent a stale
+  device replacing a newer flight.
+- Use the same Node origin for the API. Railway PostgreSQL stores ordered
+  version metadata. The private bucket holds gzip-compressed files. Retain
+  three versions per mode and reserve object identifiers for cleanup before
+  attempting a write. See [the runbook](ops/PLAYER-ACCOUNTS.md).
+- The owner approved separate test storage in the existing project's
+  `Dev` environment and production storage on Railway. Bind each service
+  to its own resources with Railway references. A pre-deploy check uses
+  a synthetic owner to write, read and remove a flight before activation.
+  Keep guest recovery independent of storage availability. A guest-only
+  switch allows verification and rollback without removing Clerk credentials.
+- Run the inventory-checking Node server for both documents and API routes.
+  Preserve the private worker caching rule from the static Railway host,
+  including isolation headers on 304. Keep the device test free of Clerk.
+- Check a save's declared length before accepting it and enforce both
+  the declaration and the archive cap as bytes arrive. Stream the bytes
+  through SHA-256 and gzip. Keep a small header sample and the compressed
+  payload. Publish only after the digest, length and envelope agree.
+- Use the game's public introduction at `/` for Google's app home page.
+  Link to `/privacy.html` there, in the game and on the account screen.
+  Keep the support address on Google's consent screen. The introduction
+  uses original flight captures and works without loading Clerk or the
+  game. A local preference can highlight **Continue playing**. The game
+  still checks the session before accessing cloud data.
+- Use `/play` for direct flight startup. Preserve the original Railway
+  root and the existing graphics, sound and device-test links. Expose
+  **Account** in the dashboard and **Flights → Account & saves** on
+  compact displays. Keep signed-out play available.
+- Use the same two-minute limit for a server response and a browser
+  transfer. Close a pending response at its deadline to release capacity.
+  Keep signing-key outages on the normal sync retry path. A pilot can
+  sign out of the displayed account even if this device last synced
+  another pilot. In-flight sign-out also checks the active archive owner.
+- Keep sign-in first on the public introduction and repeat the choice
+  after the gameplay views. Both groups switch to **Continue playing**
+  for a selected pilot. The guest-only deployment shows **Play now**.
+  Load the in-game planner, return, atlas and Observatory captures lazily.
+- Route registration to a short briefing and hand the tutorial choice
+  to the existing Earth-orbit lesson. The pilot still controls scanning,
+  plotting, approving burns and saving. Keep dismissal and completion
+  local to the browser and pilot. Never infer account age from an empty
+  save list or start a burn from a tutorial action.
+- Give first-time guests the same short flight briefing when they choose
+  play. Skip the account screen. Let guest entry and flight share a
+  document so the choice works with storage blocked. If the browser
+  supports database enumeration, check for the guest archive by name
+  without creating an empty one or reading a save.
+
+### December 20 · Dependency checks
+
+Use Socket's GitHub Project Report and Pull Request Alerts. After three
+fresh CI runners failed to start the firewall launcher, the owner chose
+direct installs for this project. Keep the pinned Node and pnpm versions,
+the frozen lockfile and the same checkout permissions in each browser job.
+Each job reports its own failures. The required `verify` result covers
+all five groups.

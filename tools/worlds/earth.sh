@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# From the root in Boat. NASA HTTPS media is outside Socket Firewall coverage.
+# Run from the repository root in Boat. Verify the NASA images before conversion.
 # Ubuntu 24.04, ImageMagick 6.9.12-98 Q16, libwebp 1.3.2, gzip 1.12.
 set -euo pipefail
 out="$PWD/public/worlds/earth"

@@ -1,23 +1,29 @@
 import type { Progression, Session } from '../core/contracts'
+import { type firstOrbit, guestOrbit } from '../game/firstOrbit'
 import { complete } from '../game/guide'
 import { createTutorial, type LessonSignals } from '../game/tutorial'
 import type { LessonAdapter } from '../ui'
 import type { Ticks } from './ticks'
 
-const preference = 'tgu.firstOrbit.dismissed.v1'
+export interface LessonCampaign {
+  live: boolean
+  firstOrbit?: ReturnType<typeof firstOrbit>
+}
 
 // One observer belongs to one flight. A hidden candidate cannot read or
-// change the player's invitation. Only dismissal survives a scene change.
+// change the player's invitation. Only dismissal and completion persist.
 export function flightLesson(
   t: Ticks,
   game: Progression,
   session: Session,
-  campaign: { live: boolean },
+  campaign: LessonCampaign,
 ) {
   const tutorial = createTutorial()
+  const preference = campaign.firstOrbit ?? guestOrbit
   const committed = { ...session }
   const signals: LessonSignals = { scanning: false, draft: null, canExecute: false }
   let mode: 'offer' | 'replay' | 'active' | undefined
+  let completed = false
   let disposed = false
 
   function sample(event?: LessonSignals['event']) {
@@ -29,7 +35,12 @@ export function flightLesson(
     committed.scanProgress = game.scanProgress
     if (event) signals.event = event
     else if (signals.event) delete signals.event
-    return tutorial.observe(committed, signals)
+    const hint = tutorial.observe(committed, signals)
+    if (hint?.stage === 'done' && !completed) {
+      completed = true
+      preference.remember()
+    }
+    return hint
   }
 
   const render: LessonAdapter = (editor, edge) => {
@@ -39,21 +50,13 @@ export function flightLesson(
     const atEarth = t.ship.frameId === 'earth'
     if (!atEarth && mode !== 'active') return null
     if (mode === undefined) {
-      mode = 'offer'
-      try {
-        if (localStorage.getItem(preference) === '1') mode = 'replay'
-      } catch {
-        // Storage is optional, including on the first frame.
-      }
+      mode = preference.opening()
+      if (mode === 'active') tutorial.replay()
     }
     if (edge === 'dismiss') {
       mode = 'replay'
       tutorial.dismiss()
-      try {
-        localStorage.setItem(preference, '1')
-      } catch {
-        // Dismissal still applies for this session.
-      }
+      preference.remember()
     } else if (edge === 'replay' && atEarth) {
       mode = 'active'
       tutorial.replay()

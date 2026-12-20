@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Take the controls 400 km above Earth. Fly real orbits, survey distant worlds and discover other stars in The Great Unknown, a spaceflight game for your browser."
+    />
+    <title>The Great Unknown · A spaceflight game</title>
+    <link rel="icon" href="/horizon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/home.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="/" aria-label="The Great Unknown home">
+          <img src="/horizon.svg" alt="" width="40" height="40" />
+          TGU
+        </a>
+        <nav aria-label="Game information">
+          <a href="#game">The game</a>
+          <a href="#observatory">Observatory</a>
+          <a href="#modes">Flight modes</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <section class="launch" aria-labelledby="title">
+        <div class="intro wrap">
+          <p class="eyebrow">A spaceflight game for your browser</p>
+          <h1 id="title">The Great <span>Unknown</span></h1>
+          <p class="story">
+            Take the controls 400&nbsp;km above Earth. Time your burns to reach the Moon, survey
+            distant worlds and unlock your first jump to another star.
+          </p>
+          <div class="actions" role="group" aria-label="Launch">
+            <a data-account hidden href="/account">Sign in and play</a>
+            <a data-play href="/play?intro=1">Play now</a>
+          </div>
+        </div>
+        <div class="scene">
+          <img
+            class="earth"
+            src="/home-earth.jpg"
+            alt="Three engines fire above the night side of Earth."
+            width="2080"
+            height="1300"
+            fetchpriority="high"
+          />
+          <img
+            class="jupiter"
+            src="/home-jupiter.jpg"
+            alt="A ship glides past Jupiter’s Great Red Spot."
+            width="1680"
+            height="1050"
+            fetchpriority="low"
+          />
+          <img
+            class="saturn"
+            src="/home-saturn.jpg"
+            alt="The ship approaches Saturn’s sunlit rings."
+            width="1680"
+            height="1050"
+            fetchpriority="low"
+          />
+        </div>
+        <div class="gallery wrap">
+          <fieldset>
+            <legend>In-game views</legend>
+            <label>
+              <input type="radio" name="view" value="earth" checked />
+              <img src="/home-earth.jpg" alt="" width="88" height="55" />
+              <span>Earth</span>
+            </label>
+            <label>
+              <input type="radio" name="view" value="jupiter" />
+              <img src="/home-jupiter.jpg" alt="" width="88" height="55" />
+              <span>Jupiter</span>
+            </label>
+            <label>
+              <input type="radio" name="view" value="saturn" />
+              <img src="/home-saturn.jpg" alt="" width="88" height="55" />
+              <span>Saturn</span>
+            </label>
+          </fieldset>
+          <a class="explore" href="#game">Explore the game <span aria-hidden="true">↓</span></a>
+        </div>
+      </section>
+      <section id="game" class="wrap" aria-label="Playing the game">
+        <section class="feature">
+          <a
+            class="capture"
+            href="/home-planner.jpg"
+            target="_blank"
+            rel="noopener"
+            aria-label="Open the orbit planner screenshot in a new tab"
+          >
+            <img
+              src="/home-planner.jpg"
+              loading="lazy"
+              decoding="async"
+              width="1280"
+              height="800"
+              alt="A planned burn stretches a circular orbit into an ellipse towards the Moon."
+            />
+          </a>
+          <div>
+            <p class="eyebrow">Orbit planner</p>
+            <h2>Plan a burn, then fly it</h2>
+            <p>
+              Move a burn along your orbit and watch the path change before you spend any fuel. Time
+              the push yourself or let the autopilot fly you to the Moon.
+            </p>
+          </div>
+        </section>
+        <section class="feature">
+          <a
+            class="capture"
+            href="/home-return.jpg"
+            target="_blank"
+            rel="noopener"
+            aria-label="Open the Earth return screenshot in a new tab"
+          >
+            <img
+              src="/home-return.jpg"
+              loading="lazy"
+              decoding="async"
+              width="1280"
+              height="800"
+              alt="The ship descends towards Earth with speed, altitude and heat shield readings in view."
+            />
+          </a>
+          <div>
+            <p class="eyebrow">Earth return</p>
+            <h2>Bring your ship home</h2>
+            <p>
+              Fire against your direction of travel to leave orbit. Watch the heat shield as you
+              enter the atmosphere, slow for touchdown and lift off again under your own power.
+            </p>
+          </div>
+        </section>
+        <section class="feature">
+          <a
+            class="capture"
+            href="/home-atlas.jpg"
+            target="_blank"
+            rel="noopener"
+            aria-label="Open the galaxy atlas screenshot in a new tab"
+          >
+            <img
+              src="/home-atlas.jpg"
+              loading="lazy"
+              decoding="async"
+              width="1280"
+              height="800"
+              alt="The galaxy atlas maps nearby stars including Proxima Centauri and Wolf 359."
+            />
+          </a>
+          <div>
+            <p class="eyebrow">Galaxy atlas</p>
+            <h2>Choose your next star</h2>
+            <p>
+              Scan worlds and collect orbital dust to unlock the jump drive. Plot a route to a
+              nearby star or venture into a generated system and name the worlds you discover.
+            </p>
+          </div>
+        </section>
+      </section>
+      <section id="observatory" aria-labelledby="observatory-title">
+        <img
+          src="/home-lens.jpg"
+          loading="lazy"
+          decoding="async"
+          width="1920"
+          height="1000"
+          alt="A glowing disc curves around the shadow of a black hole in the Observatory."
+        />
+        <div class="wrap">
+          <p class="eyebrow">Observatory</p>
+          <h2 id="observatory-title">Look into a black hole</h2>
+          <p>
+            Pause your flight and point the telescope at one of eight targets. Watch light bend
+            around a black hole, catch a pulsar’s beam or photograph a ringed world.
+          </p>
+        </div>
+      </section>
+      <section id="modes" class="wrap" aria-labelledby="modes-title">
+        <p class="eyebrow">Flight modes</p>
+        <h2 id="modes-title">Choose your starting point</h2>
+        <div class="routes">
+          <section>
+            <svg viewBox="0 0 72 56" aria-hidden="true">
+              <circle cx="33" cy="28" r="18" />
+              <path
+                d="M15 26c6-7 10-3 12-4s-1-4 5-5l5-6m-7 34c5-6-2-10 3-12s5-4 2-8c-2-3 5-6 13-6"
+              />
+              <ellipse cx="33" cy="28" rx="33" ry="9" transform="rotate(-25 33 28)" />
+              <circle cx="60" cy="13" r="3" />
+            </svg>
+            <h3>Sol Campaign</h3>
+            <p>
+              Learn to steer in Earth orbit, chart a course to the Moon and earn upgrades by
+              surveying the Solar System.
+            </p>
+          </section>
+          <section>
+            <svg viewBox="0 0 72 56" aria-hidden="true">
+              <path d="M8 38 28 12 42 36 64 17" stroke-dasharray="3 4" />
+              <circle cx="8" cy="38" r="3" />
+              <circle cx="28" cy="12" r="5" />
+              <circle cx="64" cy="17" r="3" />
+              <path d="m42 23 3 10 9 3-9 3-3 10-3-10-9-3 9-3z" />
+            </svg>
+            <h3>The Great Unknown</h3>
+            <p>
+              Begin in a distant star system. Name the worlds you discover and collect dust to
+              unlock the jump drive.
+            </p>
+          </section>
+          <section>
+            <svg viewBox="0 0 72 56" aria-hidden="true">
+              <circle cx="36" cy="28" r="18" />
+              <ellipse cx="36" cy="28" rx="34" ry="8" transform="rotate(16 36 28)" />
+              <ellipse cx="36" cy="28" rx="30" ry="9" transform="rotate(-48 36 28)" />
+              <circle cx="54" cy="5" r="3" />
+            </svg>
+            <h3>Sandbox</h3>
+            <p>
+              Start above Earth, the Moon, Mars, Jupiter or Saturn. Try a tricky landing or test a
+              transfer with every upgrade unlocked.
+            </p>
+          </section>
+        </div>
+      </section>
+      <section id="launch" aria-labelledby="launch-title">
+        <div class="wrap">
+          <div>
+            <h2 id="launch-title">Ready to fly?</h2>
+            <p class="launch-note">Play in your browser. No installation required.</p>
+          </div>
+          <div class="actions" role="group" aria-label="Start playing">
+            <a data-account hidden href="/account">Sign in and play</a>
+            <a data-play href="/play?intro=1">Play now</a>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <span>The Great Unknown</span>
+      <a href="/privacy.html">Privacy policy</a>
+      <a href="/worlds/earth/CREDITS.md">Earth imagery</a>
+      <a href="/catalogue/README.md">Star catalogue</a>
+      <a href="#title">Back to launch <span aria-hidden="true">↑</span></a>
+    </footer>
+  </body>
+</html>

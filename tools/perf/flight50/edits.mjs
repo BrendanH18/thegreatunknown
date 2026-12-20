@@ -36,7 +36,7 @@ try {
         JSON.stringify({ preset, scale: 1 }),
       )
     }, preset)
-    await page.goto(server.resolvedUrls.local[0])
+    await page.goto(server.resolvedUrls.local[0] + 'play')
     await page.waitForSelector('body[data-flight=active]')
     const setup = await page.evaluate(() => {
       const doc = globalThis.document

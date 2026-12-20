@@ -16,9 +16,8 @@ In Boat from the repository root run `python3 tools/catalogue.py --check`
 to download, verify and compare. Omit `--check` to write the file. Supply
 `--source /path/to/hyg_v44.csv.gz` for offline regeneration. Reproduce the
 gzip stream with Boat Linux x86-64, Python 3.12.3 and zlib 1.3. The application
-and ordinary builds need no upstream connection. Public astronomy data
-downloads fall outside Socket Firewall package coverage. The same command
-builds and checks both files.
+and ordinary builds need no upstream connection. The same command builds
+and checks both files.
 
 ## Bright sky seen from Sol
 

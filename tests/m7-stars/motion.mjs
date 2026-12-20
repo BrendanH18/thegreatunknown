@@ -64,7 +64,7 @@ async function run(page) {
   const image = () => page.screenshot({ clip })
   const ready = { timeout: 60000 }
   try {
-    await page.goto('http://127.0.0.1:4198/')
+    await page.goto('http://127.0.0.1:4198/play')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
     receipt.flight = await page.locator('#space').evaluate((node) => ({
       build: node.ownerDocument.documentElement.dataset.build,

@@ -4,10 +4,10 @@
 
 Please **do not** open a public GitHub issue for security vulnerabilities.
 
-Once this repository is public, report vulnerabilities privately through GitHub's **Private
-Vulnerability Reporting** feature (`Security` -> `Advisories` -> `Report a vulnerability`), which
-will be enabled at public cutover. While the repository remains private, it is owner-maintained only
-and does not accept external reports.
+Use GitHub's **Private Vulnerability Reporting** feature when available under
+**Security → Advisories → Report a vulnerability**. Keep save files, session
+tokens, private bucket URLs, credentials and player identifiers out of reports,
+public logs and screenshots. Use synthetic data for reproductions.
 
 Please include:
 
@@ -17,8 +17,11 @@ Please include:
 
 ## Scope
 
-The Great Unknown is a client-side browser application with no backend server or user accounts.
-In-scope reports include:
+The browser game supports local guest play. An optional same-origin service
+adds Clerk sign-in and private cloud saves. The following areas are in scope.
+
+- Session verification, account separation, stale writes and unexpected access
+  to private objects, metadata or cached API responses.
 
 - Cross-site scripting (XSS) or unsafe HTML/script injection in UI or save-file handling.
 - Content Security Policy (CSP) or cross-origin isolation (`COOP`/`COEP`) bypasses.

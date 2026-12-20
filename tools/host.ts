@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
-import { createServer } from 'node:http'
+import { createServer, type RequestListener } from 'node:http'
 import { gzipSync } from 'node:zlib'
+import { clerkOrigin, playerSelection } from '../src/core/cloudProtocol.ts'
 import { mimeType, readBuild } from './host-build.ts'
-import { previewHeaders } from './server-policy.ts'
+import { pagePath, previewHeaders } from './server-policy.ts'
 
 const host =
   /^(?:(?:localhost|127\.0\.0\.1)(?::4173)?|[a-z0-9][a-z0-9-]*\.on\.boat\.dev(?::443)?)$/i
@@ -49,35 +50,103 @@ function matches(header: string | undefined, etag: string) {
   return found
 }
 
-export function createHost(root: string) {
+export interface Deployment {
+  hosts: string[]
+  cloud?: {
+    host: string
+    key: string
+    api: RequestListener
+    headers: (interactive: boolean, userAgent: string) => Record<string, string>
+  }
+}
+
+export function createHost(root: string, deployment?: Deployment) {
   // Snapshot a complete release. No request, including a cache miss, touches disk.
   type Representation = ReturnType<typeof representation>
   const files = new Map<string, Record<'identity' | 'gzip', Representation>>()
   for (const [path, identity] of readBuild(root)) {
-    const validate = revalidate.has(path)
+    // A public Railway edge 304 omits isolation headers. Revalidate hashed
+    // module workers at the origin and retain a long private browser cache.
+    const validate = revalidate.has(path) || path.includes('.worker-')
     files.set(path, {
       identity: representation(identity, validate),
       gzip: representation(gzipSync(identity, { level: 9 }), validate),
     })
   }
 
+  const cloud = deployment?.cloud
+  const game = files.get('/index.html')!.identity.body
+  const home = files.get('/about.html')!.identity.body
+  // A landing visit never loads Clerk or a flight bundle. Offer sign-in only
+  // on the configured origin. The small script updates returning-player links.
+  if (cloud) {
+    const selection = playerSelection(clerkOrigin(cloud.key))
+    const body = Buffer.from(
+      home
+        .toString('utf8')
+        .replace(/\bdata-account\s+hidden\b/g, 'data-account')
+        .replaceAll('>Play now</a>', '>Play as guest</a>')
+        .replace(
+          '</head>',
+          '<script defer src="/home-session.js" data-selection="' +
+            selection +
+            '"></script></head>',
+        ),
+    )
+    files.set('/', {
+      identity: representation(body, false),
+      gzip: representation(gzipSync(body, { level: 9 }), false),
+    })
+  }
+  const configured =
+    cloud &&
+    Buffer.from(
+      game
+        .toString('utf8')
+        .replace('<head>', '<head><meta name="flight-account" content="' + cloud.key + '">'),
+    )
   return createServer((request, response) => {
     function reject(status: number) {
       response.writeHead(status, { ...previewHeaders, 'Cache-Control': 'no-store' })
       response.end()
     }
-    if (request.headersDistinct.host?.length !== 1 || !host.test(request.headers.host ?? '')) {
+    const hostname = request.headers.host?.toLowerCase() ?? ''
+    if (
+      request.headersDistinct.host?.length !== 1 ||
+      !(deployment ? deployment.hosts.includes(hostname) : host.test(hostname))
+    ) {
       return reject(403)
     }
+    const path = request.url?.split('?', 1)[0] ?? ''
+    const enabled = cloud && hostname === cloud.host
+    if (cloud && enabled && path.startsWith('/api/')) return cloud.api(request, response)
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       response.setHeader('Allow', 'GET, HEAD')
       return reject(405)
     }
 
     // Match raw origin-form paths exactly. Never decode, normalize or fall back to HTML.
-    const path = request.url?.split('?', 1)[0] ?? ''
-    const document = path === '/' || path === '/index.html'
-    const file = files.get(document ? '/index.html' : path)
+    const query = new URLSearchParams(request.url?.slice(path.length))
+    const page = pagePath(path, query, hostname === 'thegreatunknown.up.railway.app')
+    const document = page === '/index.html'
+    if (deployment && path === '/health') {
+      response.writeHead(200, { ...previewHeaders, 'Cache-Control': 'no-store' })
+      return response.end()
+    }
+    // Match the device-test switch in src/main.ts, including additional
+    // query parameters and percent-encoded names.
+    const selfTest = document && query.has('selftest')
+    if (enabled && cloud && configured && !selfTest && (document || path === '/account')) {
+      response.writeHead(200, {
+        ...cloud.headers(!document, request.headers['user-agent'] ?? ''),
+        Vary: 'User-Agent',
+        'Content-Type': mimeType('/index.html'),
+        'Content-Length': configured.length,
+        'Cache-Control': 'no-store',
+      })
+      return response.end(request.method === 'HEAD' ? undefined : configured)
+    }
+    const file = files.get(enabled && path === '/' && page === '/about.html' ? '/' : page)
     if (!file) return reject(404)
     const variant = encoding(request.headers['accept-encoding'])
     response.setHeader('Vary', 'Accept-Encoding')
@@ -86,7 +155,10 @@ export function createHost(root: string) {
     const { body, etag } = file[variant]
     if (etag) {
       response.setHeader('ETag', etag)
-      response.setHeader('Cache-Control', 'private, no-cache')
+      response.setHeader(
+        'Cache-Control',
+        path.includes('.worker-') ? 'private, max-age=31536000, immutable' : 'private, no-cache',
+      )
       if (matches(request.headers['if-none-match'], etag)) {
         response.writeHead(304, previewHeaders)
         return response.end()
@@ -98,7 +170,7 @@ export function createHost(root: string) {
         hashed ? 'public, max-age=31536000, immutable' : 'no-store',
       )
     }
-    response.setHeader('Content-Type', mimeType(document ? '/index.html' : path))
+    response.setHeader('Content-Type', mimeType(page))
     response.setHeader('Content-Length', body.length)
     response.writeHead(200, previewHeaders)
     response.end(request.method === 'HEAD' ? undefined : body)

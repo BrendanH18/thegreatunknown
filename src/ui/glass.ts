@@ -14,7 +14,7 @@ export const horizon = `<svg aria-hidden="true" width="44" height="40" viewBox="
         <path fill="var(--gold)" stroke="none" d="M27 0q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9"/>
       </svg>`
 
-export const glass = (journeys: boolean) => `
+export const glass = (journeys: boolean, accounts = false) => `
   <div class="guidance" role="group" aria-label="Burn guidance" hidden>
     <b class="phase" role="status"><span class="program"></span><span class="dot"> · </span><span class="step"></span></b>
     <div><small>Ignition</small><span class="ignition"></span></div>
@@ -27,6 +27,14 @@ export const glass = (journeys: boolean) => `
     <div class="brand">
       ${horizon}
       <strong>The Great Unknown</strong>
+      ${
+        accounts
+          ? `<button class="account" aria-label="Account" title="Pilot account and cloud saves" aria-haspopup="dialog">
+          ${icon('M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2', 21)}
+          <span>Account</span>
+        </button>`
+          : ''
+      }
     </div>
     <div class="warp" role="group" aria-label="Time warp">
       <button class="slower">${icon('m12 6-6 6 6 6m6-12-6 6 6 6', 20)}</button>

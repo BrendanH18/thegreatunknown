@@ -1,5 +1,118 @@
 import { expect, test } from '@playwright/test'
 
+test('the homepage offers a guest launch without loading flight or account code', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const requests: URL[] = []
+  page.on('request', (request) => requests.push(new URL(request.url())))
+  await page.goto('/?utm_source=friend')
+  await expect(page.getByRole('heading', { level: 1, name: 'The Great Unknown' })).toBeVisible()
+  await expect(page.locator('[data-account]:visible')).toHaveCount(0)
+  await expect(page.locator('main .actions a:visible')).toHaveText(['Play now', 'Play now'])
+  await expect(page.locator('#game .feature')).toHaveCount(3)
+  await expect(page.locator('#game img[loading=lazy], #observatory img[loading=lazy]')).toHaveCount(
+    4,
+  )
+  await expect(page.locator('#saves, a[href="#saves"]')).toHaveCount(0)
+  await expect(page.locator('canvas, script, iframe')).toHaveCount(0)
+  await page.getByText('Saturn', { exact: true }).click()
+  await expect(page.locator('.scene .saturn')).toBeVisible()
+  await expect(page.locator('.scene .earth')).toBeHidden()
+  const origin = new URL(page.url()).origin
+  expect(
+    requests.every(
+      (url) =>
+        url.origin === origin && /^(?:\/|\/home[-.][\w.]+|\/horizon\.svg)$/.test(url.pathname),
+    ),
+  ).toBe(true)
+  await page.getByRole('link', { name: 'The game', exact: true }).click()
+  await expect(page.locator('#game .capture').first()).toBeInViewport()
+  for (const link of await page.locator('#game .capture').all()) {
+    const src = await link.locator('img').getAttribute('src')
+    await expect(link).toHaveAttribute('href', src!)
+    await link.scrollIntoViewIfNeeded()
+    await expect
+      .poll(() => link.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBe(1280)
+  }
+  await page.getByRole('link', { name: 'Play now' }).last().click()
+  await expect(page.getByRole('heading', { name: 'Your first orbit' })).toBeFocused()
+  await expect(page.getByRole('button')).toHaveText(['Start tutorial', 'Fly on my own'])
+  await page.getByRole('button', { name: 'Fly on my own' }).click()
+  await expect(page).toHaveURL(origin + '/play')
+  await expect(page.locator('#space')).toBeVisible({ timeout: 45000 })
+})
+
+test('game information and privacy are public without scripts or an account', async ({
+  browser,
+}) => {
+  const page = await browser.newPage({ javaScriptEnabled: false })
+  try {
+    await page.goto('/play')
+    const info = page.getByRole('navigation', { name: 'Game information' })
+    await expect(info.getByText('Privacy policy')).toHaveAttribute('href', '/privacy.html')
+    const requests: string[] = []
+    page.on('request', (request) => requests.push(request.url()))
+    await info.getByText('About the game').click()
+    const origin = new URL(page.url()).origin
+    for (const [path, title] of [
+      ['about', 'The Great Unknown'],
+      ['privacy', 'Privacy policy'],
+    ] as const) {
+      if (path === 'privacy')
+        await page.locator('footer').getByRole('link', { name: 'Privacy policy' }).click()
+      await expect(page).toHaveURL(origin + '/' + path + '.html')
+      await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+      await expect(
+        page.locator('script, iframe, form, a[href^="mailto:"], meta[name="flight-account"]'),
+      ).toHaveCount(0)
+      await expect(page.locator('main')).not.toContainText(/\S+@\S+/)
+      for (const [width, height] of [
+        [1200, 860],
+        [360, 740],
+      ] as const) {
+        await page.setViewportSize({ width, height })
+        expect(await page.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+          true,
+        )
+        const dir = process.env.TGU_CLOUD_EVIDENCE
+        if (dir)
+          await page.screenshot({ path: dir + '/' + path + '-' + width + '.png', fullPage: true })
+      }
+      if (path === 'about') {
+        await expect(page.locator('[data-account]:visible')).toHaveCount(0)
+        await expect(page.locator('[data-play][href="/play?intro=1"]:visible')).toHaveCount(2)
+        await expect(page.locator('#observatory')).toContainText('black hole')
+        await expect(page.locator('footer')).toContainText('Privacy policy')
+      } else {
+        await expect(page.locator('main')).toContainText(
+          'support email shown on Google’s consent screen',
+        )
+      }
+    }
+    for (const request of requests)
+      expect(
+        [
+          '/about.html',
+          '/privacy.html',
+          '/pilot.css',
+          '/horizon.svg',
+          '/home.css',
+          '/home-earth.jpg',
+          '/home-jupiter.jpg',
+          '/home-saturn.jpg',
+          '/home-planner.jpg',
+          '/home-return.jpg',
+          '/home-atlas.jpg',
+          '/home-lens.jpg',
+        ].map((path) => origin + path),
+      ).toContain(request)
+  } finally {
+    await page.close()
+  }
+})
+
 test('software notices are reachable and decoded correctly', async ({ page }) => {
   await page.goto('/?graphics')
   const notices = page.getByRole('navigation', { name: 'Software licenses' })

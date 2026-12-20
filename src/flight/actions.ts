@@ -17,7 +17,7 @@ import type {
   View,
 } from '../core/contracts'
 import { deviceAllowed } from './deviceAllowed'
-import { flightLesson } from './lesson'
+import { flightLesson, type LessonCampaign } from './lesson'
 import { zeroControls } from './telemetry'
 import { warpRates, type Ticks } from './ticks'
 
@@ -67,7 +67,7 @@ interface IO {
   qualityNotice?(): string
   isolated: boolean
   entryInstrument?: boolean
-  campaign?: { live: boolean }
+  campaign?: LessonCampaign
   store(s: Settings): boolean
   focus(): void
   diagnostics(): Record<string, Stats>
@@ -138,7 +138,10 @@ export function createActions(t: Ticks, io: IO) {
       name !== 'orbit' &&
       !(name === 'galaxy' && !isolated) &&
       !(name === 'autopilot' && t.autopilot) &&
-      !(io.campaign && (name === 'menu' || name === 'codex' || name === 'upgrades'))
+      !(
+        io.campaign &&
+        (name === 'menu' || name === 'codex' || name === 'upgrades' || name === 'account')
+      )
     )
       return note('This chart is unavailable in this build', 'alert')
     session.message = ''

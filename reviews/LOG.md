@@ -937,3 +937,104 @@ ten-minute heap trend or a hardware speedup.
   normal runs in the reviewer's trial. Both original faults still
   failed every time. The lead adopted this change and a 20-second
   timeout for the lifetime test only. Flight sampling is unchanged.
+
+## 20 December 2026 · Cloud save uploads
+
+- CodeQL flagged the allocation based on `Content-Length` in `245d33b6`.
+  The declared length was capped but could reserve a full archive while
+  the request was still waiting for data. The correction streams the
+  upload and measures the received bytes. See the [verification
+  record](../tasks/ops/player-accounts/HANDOFF.md).
+
+## 20 December 2026 · Account and save review
+
+CodeRabbit raised four findings on `f56c5799`. The lead confirmed each in
+the current code and exercised the fixes on Boat `bx_h2hd282a`.
+
+- A pending response could hold a transfer slot indefinitely. The download
+  deadline now closes the response and lets the handler release its slot.
+- Key service failures looked like expired sessions. Only a rejected
+  credential requires renewed sign-in. Temporary failures now retry.
+- Refreshed history replaced the objects held by the restore menu. Restore
+  now matches ID and digest and uses the current version's metadata.
+- A previous local selection blocked sign-out from a different profile.
+  Sign-out checks the user displayed by Clerk and still guards against a
+  session switch after the page opened.
+
+See the [test record](../tasks/ops/player-accounts/HANDOFF.md).
+
+## 20 December 2026 · Homepage design proposal
+
+Claude Fable 5.2 High reviewed all [four captures](../tasks/ops/player-accounts/homepage/HANDOFF.md)
+at `f56c5799` in a read-only checkout. Boat confirmed deletion of the
+review lease `bx_854r9u6b`. The opening shot and scene selector work.
+The only tinted band gives storage instructions the last word and leaves
+mobile visitors without another play action.
+
+Fable proposed showing the flight instruments, atmospheric return,
+exploration and Observatory before compact flight modes. End with a
+second play action. Put detailed save instructions in account and flight
+controls. Keeping the primary play action in one position would help
+returning pilots. Making guest play primary would also change the
+relative emphasis on signing in. The owner chose to retain sign-in as
+the primary action and use the rest of the design direction.
+
+## 20 December 2026 · Guest tutorial follow-up
+
+CodeRabbit identified three issues in the first-flight changes. The
+lead confirmed them at `c299d039` on Boat `bx_86hfpruz`.
+
+- The new regression test returned **Replay lesson** immediately after
+  an interrupted start. Only independent flight, skipping and completing
+  the lesson now persist dismissal. Reloading after starting it offers
+  **Start lesson**.
+- The old fallback test blocked local storage in one document. The test
+  now denies local storage, session storage and IndexedDB on both the
+  account and flight pages and exercises the in-flight controls.
+- The interface now qualifies the existing-archive check. A browser must
+  allow enumeration for the game to detect that archive by name.
+
+See the [first flight checks](../tasks/ops/player-accounts/HANDOFF.md#first-flight).
+
+## 20 December 2026 · Earth Return links
+
+CodeRabbit flagged a dropped query on the end screen. On Railway Dev
+at `cc8c5120`, `/?sound=check&x=1` opened flight and **Abort → Restart**
+opened the homepage. The exact `?sound=check` opens the audio check and
+`?selftest` opens the device lab. Neither enters Earth Return.
+
+Restart, Return to menu and Fresh orbit now use the same address as
+transfer recovery. They preserve the query and replace only the fragment.
+See the [route checks](../tasks/ops/player-accounts/HANDOFF.md#earth-return).
+
+## 20 December 2026 · Flight input and sound routes
+
+Claude Opus 5.5 High approved the change from `a60f7823` to `deccfb1c`
+after checking the shared fixture, its callers and the evidence on Boat
+`bx_w8dgx99r`. The tests now open the game at `/play`. The diagnostic
+URLs still open their separate tools. The original assertions and
+timeouts are unchanged. The [browser checks](../tasks/ops/player-accounts/HANDOFF.md#flight-input-and-sound-checks)
+covered all 11 input failures, eight planner cases, 12 sound cases and
+two Observatory cases. Railway Dev passed the release probe.
+
+The local reproduction reached the homepage. Its failure report displays
+the edited source because the fixture was updated after navigation and
+before the timeout. Use the page snapshot and the fixture at `a60f7823`
+to identify the original route.
+
+## 20 December 2026 · Parallel checks
+
+Claude Opus 5.5 High approved `deccfb1c..840b65a5` on `bx_s3vng622`.
+The reviewer confirmed all 17 original verification steps, the 432
+end-to-end cases, 12 input cases, eight planner cases and the five
+dependencies of `verify`. All 265 CI and firewall tests passed in the
+review checkout. The reviewer asked us to confirm job times on GitHub.
+
+On [run 50684895105](https://github.com/BrendanH18/thegreatunknown/actions/runs/50684895105),
+attempt 1, the Chrome and WebKit end-to-end jobs and the Chromium input
+job exited 1 during Socket Firewall startup at about 21:54 UTC. The
+launcher could not fetch the latest release and had no cached copy.
+No package step ran in those jobs. At 21:55 UTC, a single release lookup
+from Boat `bx_ptcmepx4` returned HTTP 200 and an unmodified launcher
+with an empty cache passed the startup probe at version 1.16.1.
+The failing runners' HTTP status is unknown.

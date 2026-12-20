@@ -1,8 +1,13 @@
+// A query can select the flight document at / on the public host.
+export function flightPath(win: Window = window) {
+  return win.location.pathname + win.location.search
+}
+
 // Start through the normal game boot. A fragment selects a menu, never
 // flight state. No campaign slot or tutorial preference is written.
-export function restart(fragment = '') {
-  history.replaceState(null, '', location.pathname + fragment)
-  location.reload()
+export function restart(fragment = '', win: Window = window) {
+  win.history.replaceState(null, '', flightPath(win) + fragment)
+  win.location.reload()
 }
 
 export function recovery(message: string) {

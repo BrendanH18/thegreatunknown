@@ -22,7 +22,7 @@ async function start(page: Page, errors: string[]) {
       JSON.stringify({ scale: 0.5, preset: 'low' }),
     )
   })
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
   await expect(page.locator('#space')).toBeFocused()
   await watch(page)

@@ -9,13 +9,13 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { build, type InlineConfig } from 'vite'
 import { inventory, inventoryPath, publicFiles, readBuild } from '../tools/host-build.ts'
 import { releaseManifest } from '../tools/host-manifest.ts'
-import { createHost } from '../tools/host.ts'
+import { createHost, type Deployment } from '../tools/host.ts'
 import { previewHeaders } from '../tools/server-policy.ts'
 
 const tables = ['/catalogue/hyg-4.4.bin', '/catalogue/bright-4.4.bin', '/lens.bin', '/v1.r32f']
 const entry = '/assets/index-AbCd_0-1.js'
 const render = '/assets/render-1234ABcd.js'
-const html = '<script type="module" src="' + entry + '"></script>'
+const html = '<head><script type="module" src="' + entry + '"></script></head>'
 const bundle = 'export default 0;'.repeat(200)
 const licenses = [
   '/licenses/three.txt',
@@ -178,8 +178,8 @@ test('serves real split modules, shared code, CSS, a worker and binary assets', 
   ).rejects.toThrow('Unreachable output')
 })
 
-async function start() {
-  server = createHost(root).listen(0, '127.0.0.1')
+async function start(deployment?: Deployment) {
+  server = createHost(root, deployment).listen(0, '127.0.0.1')
   await once(server, 'listening')
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('No bound address')
@@ -208,6 +208,88 @@ async function start() {
       },
     )
 }
+
+test('only the game origin receives account configuration, sign-in and API routes', async () => {
+  const key = 'pk_test_' + btoa('clerk.example$')
+  const host = 'game.example',
+    legacy = 'thegreatunknown.up.railway.app'
+  const send = await start({
+    hosts: [host, legacy],
+    cloud: {
+      host,
+      key,
+      headers: (interactive) => ({ ...previewHeaders, 'X-Interactive': String(interactive) }),
+      api: (_request, response) => {
+        response.writeHead(401)
+        response.end()
+      },
+    },
+  })
+  const page = await send('/play', 'GET', host)
+  expect(page.headers['cache-control']).toBe('no-store')
+  expect(page.body.toString()).toContain('<meta name="flight-account" content="' + key + '">')
+  expect(page.headers['x-interactive']).toBe('false')
+  expect(page.headers.vary).toBe('User-Agent')
+  for (const domain of [host, legacy]) {
+    for (const path of ['/about.html', '/privacy.html', '/pilot.css']) {
+      const info = await send(path, 'GET', domain)
+      expect(info.status).toBe(200)
+      expect(info.body.toString()).toBe('Copyright © ' + path)
+      expect(info.headers['x-interactive']).toBeUndefined()
+      expect(info.headers['cache-control']).toBe('no-store')
+      expect(info.headers['content-type']).toBe(
+        path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8',
+      )
+    }
+  }
+  for (const path of ['/?selftest', '/index.html?selftest=1', '/?device=phone&%73elftest']) {
+    const selfTest = await send(path, 'GET', host)
+    expect(selfTest.body.toString()).toBe(html)
+    expect(selfTest.headers['cross-origin-embedder-policy']).toBe('require-corp')
+  }
+  expect((await send('/play?next=selftest', 'GET', host)).headers['x-interactive']).toBe('false')
+  for (const path of ['/', '/?next=selftest', '/?utm_source=game']) {
+    expect((await send(path, 'GET', host)).body.toString()).toContain('Copyright © /about.html')
+  }
+  expect((await send('/health', 'GET', host)).status).toBe(200)
+  expect((await send('/account?code=test', 'GET', host)).headers['x-interactive']).toBe('true')
+  expect((await send('/api/saves', 'GET', host)).status).toBe(401)
+  expect((await send('/api/saves', 'GET', 'untrusted.example')).status).toBe(403)
+  for (const path of ['/', '/?utm_source=game', '/play'])
+    expect((await send(path, 'GET', legacy)).body.toString()).toBe(html)
+  for (const path of ['/api/saves', '/account'])
+    expect((await send(path, 'GET', legacy)).status).toBe(404)
+  expect((await send('/api/saves/sol', 'PUT', legacy)).status).toBe(405)
+})
+
+test('Railway worker revalidation keeps isolation and never caches a missing worker', async () => {
+  const worker = '/assets/terrain.worker-hAsH12_3.js'
+  const files = readBuild(root)
+  files.set(worker, Buffer.from('postMessage(crossOriginIsolated)'))
+  writeFileSync(join(root, worker), files.get(worker)!)
+  writeFileSync(inventoryPath(root), inventory(files))
+  const send = await start({ hosts: ['game.example'] })
+  const tags = new Set<string>()
+  for (const coding of ['identity', 'gzip']) {
+    const response = await send(worker, 'GET', 'game.example', coding)
+    const tag = response.headers.etag
+    expect(tag).toBeTruthy()
+    tags.add(tag!)
+    const cached = await send(worker, 'GET', 'game.example', coding, tag)
+    expect(response.status).toBe(200)
+    expect(cached.status).toBe(304)
+    expect(cached.body.length).toBe(0)
+    for (const result of [response, cached]) {
+      expect(result.headers['cache-control']).toBe('private, max-age=31536000, immutable')
+      for (const [key, value] of Object.entries(previewHeaders))
+        expect(result.headers[key.toLowerCase()]).toBe(value)
+    }
+  }
+  expect(tags.size).toBe(2)
+  const missing = await send('/assets/missing.worker-12345678.js', 'GET', 'game.example')
+  expect(missing.status).toBe(404)
+  expect(missing.headers['cache-control']).toBe('no-store')
+})
 
 test('only serves exact build paths on approved hosts and methods', async () => {
   const send = await start()

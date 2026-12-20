@@ -465,6 +465,12 @@ ascent stops for input at 60 ticks. Hover ends after 1,800 ticks total.
 The unpowered alternative ends at 60. The sunset view withdraws the
 publication and re-stages the same ship on exit. Only its preview clock moves.
 
+Restart, Return to menu and Fresh orbit keep the current pathname and
+query, including during transfer recovery. A query can select the game
+at the public root. Only the fragment changes. The orbital display
+consumes `#flights` or `#fresh-orbit` on startup. The public site runs
+the game at `/play` and the original Railway address still accepts `/`.
+
 ### Ordinary flight near a surface
 
 The frozen orbit claim selects a 4096 or 8192 map set. Acquisition, texture
@@ -1026,3 +1032,76 @@ identical time. It still owns its own published and staged vectors.
   A packed target stores RGB with four bytes per sample. The shader
   still outputs four components. A stalled presentation queue needs a
   timely completion before it can return to three outstanding frames.
+
+## Pilot accounts and save transfer
+
+- `createPlayer(openStored)` owns one verified archive and its sync work
+  for the whole flight journey. Dispose the player before the job pool.
+  The optional `Passage.player` exposes transfers to the flight menu.
+  The hosted device test never enters this path.
+- `src/core/cloudProtocol.ts` defines the three modes, metadata validation
+  and the existing 128 MiB uncompressed archive bound. Guests use the
+  original database. Each selected account has its own archive namespace.
+  A verified write stores one pending request alongside the new slot and
+  revision. A receipt can advance the base without clearing a newer write.
+- `MenuSample.saved` marks a successful device write or recovery. The
+  save notice follows the server confirmation for that mode and device
+  revision. The account status still reports issues across all modes.
+- `pagePath` maps `/` to the public introduction and `/play` to the flight
+  document. The old Railway root, `?selftest`, `?graphics` and `?sound=check`
+  keep their flight entry points. Both hosts serve the script-free
+  `/about.html` and `/privacy.html` pages from the release inventory.
+- On the configured origin the homepage shows the account link and loads
+  `/home-session.js` with the issuer-specific selection key. The script
+  updates both sets of launch links, their keyboard order and the closing
+  note without calling Clerk or the API.
+- Clerk sends completed registrations to `/account?welcome=1` and ordinary
+  sign-ins to `/account`. The briefing is an optional UI step. The launch
+  action verifies the session and the original device selection before
+  selecting an archive. A one-use tutorial request in session storage
+  names the issuer and selected pilot. Only the matching live Sol opening
+  starts the lesson. Local dismissal and completion use the same scope.
+  Guests keep the existing `tgu.firstOrbit.dismissed.v1` key.
+- The guest launch links use `/play?intro=1`. A selected pilot or a
+  remembered tutorial dismissal or completion skips the briefing. An
+  existing guest archive also skips it when the browser allows IndexedDB
+  database enumeration. Starting the lesson passes the choice to flight
+  in memory. Reloading before skipping or finishing offers the lesson
+  again. Choosing independent flight dismisses it immediately.
+  The page drops `intro` from the address.
+  Direct `/play`, self-tests and the original Railway root keep their
+  direct launch. No guest path needs a Clerk session.
+- The `account` panel pauses flight. Both it and the transfer menu share
+  the same player. `/account?manage` opens Clerk's profile in a separate
+  tab. Session changes invalidate cloud access in the flight tab.
+- Only the configured game origin serves `/account` and the save API.
+  Requests require a Clerk session bearer token and a matching `X-Player`.
+  The server derives ownership from the configured issuer and verified
+  subject. Responses are private and uncached.
+- A rejected session or retired account returns 401. A different player or
+  disallowed origin returns 403. A signing-key service failure returns 503
+  so the pending sync can retry without prompting for another sign-in.
+- `GET /health` on the deployed server reports HTTP 200 after verifying
+  the release inventory. It does not access player data. The pre-deploy
+  command tests private PostgreSQL and bucket access using a disposable
+  owner. `TGU_GUEST_ONLY=true` overrides the configured key in both the
+  runtime and pre-deploy check. The initial guest build opts into a
+  storage check with `TGU_CHECK_STORAGE=true`. Rollback leaves that off.
+- `GET /api/saves` returns `CloudHistory` newest first. Each record has
+  an opaque UUID, SHA-256 digest, byte count, seed, simulation seconds and
+  server time in epoch milliseconds. `GET /api/saves/{mode}/{id}` returns
+  the exact archive bytes and `X-Save-Digest`. A restore choice must match
+  the ID and digest in the current history for its mode. The server keeps
+  a transfer slot until a download finishes or closes. It closes any
+  response still writing after the shared two-minute transfer deadline.
+- `PUT /api/saves/{mode}` takes an uncompressed v3 archive as
+  `application/octet-stream`. The body must match its declared
+  `Content-Length` and stay within 128 MiB. Send `Origin`, `Idempotency-Key` (UUID v4),
+  `X-Save-Digest` and either `If-None-Match: *` for creation or
+  `If-Match: "<current UUID>"` for replacement. A 409 means refresh the
+  list and let the player choose. A 429 delays retries. The database
+  publishes the version only after object storage acknowledges the upload.
+- `POST /api/clerk` is a separate webhook. When configured it checks
+  the original request bytes, signature and timestamp with Svix. A verified
+  `user.deleted` retires the matching issuer and account before scheduling
+  the private files for removal. Other signed events have no effect.

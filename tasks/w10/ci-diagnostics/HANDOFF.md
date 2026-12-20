@@ -68,7 +68,7 @@ to the approved parent in a separate index and compares tree IDs before
 running the focused suite on that export. Earlier evidence remains in
 `artifacts/w10/ci-diagnostics/` and `artifacts/w10/ci-firewall/`.
 
-See [incident and limits](../../../ops/CI-FIREWALL.md). Redaction is
+See [incident and limits](https://github.com/BrendanH18/thegreatunknown/blob/b8172eb3705d38badda78cf0a128e657458aafc9/ops/CI-FIREWALL.md). Redaction is
 conservative and cannot recognize every encoding. The probe cannot
 recover information hidden by the launcher or identify the historic
 outage. No live cold install, administration or deployment was attempted.

@@ -19,7 +19,7 @@ test('flight requires fresh input after handover and focus interruptions', async
     }))
     Object.defineProperty(navigator, 'getGamepads', { value: () => pads })
   })
-  await page.goto('/')
+  await page.goto('/play')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   const thrust = page.locator('.thrust')
   const stats = page.locator('.telemetry')

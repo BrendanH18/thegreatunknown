@@ -8,7 +8,7 @@ import { readBuild } from '../../host-build.ts'
 import { sample } from '../../../tests/m7-flight/optics.ts'
 import { coldProfile, type ResponseBytes, type Resource } from './cold.ts'
 
-const url = 'http://127.0.0.1:4173/'
+const url = 'http://127.0.0.1:4173/play'
 const out = process.env.OUT || 'artifacts/w10/m8-release'
 let responses: ResponseBytes[] = []
 
@@ -28,7 +28,7 @@ function deliveryHost() {
       gzip: false,
       conditional: 'if-none-match' in req.headers || 'if-modified-since' in req.headers,
       body: 0,
-      expected: release.get(path === '/' ? '/index.html' : path.split('?', 1)[0]!)?.length ?? 0,
+      expected: release.get(path === '/play' ? '/index.html' : path.split('?', 1)[0]!)?.length ?? 0,
       wire: 0,
     }
     responses.push(row)

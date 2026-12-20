@@ -38,7 +38,7 @@ settings or store knowledge in agent memory.
   prepaid credits only, with no top-ups or postpaid charges. Leave other
   projects' resources alone and follow ops/RUNPOD.md.
   Prepare jobs on Boat, set automatic stop at creation and terminate promptly
-  after retrieving results. Keep CI, builds and hosting on Boat.
+  after retrieving results. Keep CI, builds and preview hosting on Boat.
 * Before installing anything on the Mac, tell the owner what you want to
   install, why and the exact command. Wait for explicit approval. This
   covers apps, Homebrew formulae and casks, language runtimes, global
@@ -49,11 +49,12 @@ settings or store knowledge in agent memory.
   Only the owner may open the hosted browser self-test on the Mac.
   Use Codex gpt-6.3-astra for computer use, choosing effort for the task.
   Supply screenshots to the independent reviewer for visual assessment.
-* Prefix every dependency install, sync, fetch, update, restore or on-demand
-  download with `sfw` inside the sandbox, scripts and CI included. Only in a
-  fresh Boat VM without it bootstrap via `npm install -g sfw`. Stop and report
-  a firewall failure or block. Never bypass it. Flag unsupported registries.
-  When pi5's noninteractive shell cannot find Node or sfw, use
+* The owner exempts this project from the general Socket Firewall rule.
+  Do not install or use Socket Firewall (`sfw`) for project commands,
+  Boat sandboxes, CI or Railway builds. Use the package manager directly
+  and keep Socket's GitHub Project Report and Pull Request Alerts enabled.
+  Use `pnpm install --frozen-lockfile` for reproducible builds.
+  When pi5's noninteractive shell cannot find Node, use
   `export PATH="$PATH:$HOME/.local/share/fnm/aliases/default/bin"`.
 * Private Linux amd64 CI uses `runs-on: boat`. Only private jobs that
   Boat cannot run may use standard GitHub-hosted runners. Public
@@ -85,6 +86,27 @@ settings or store knowledge in agent memory.
 
 ## Implementation
 
+* Do not use Supabase in this project.
+* Use the existing always-on Railway service for game hosting and Clerk for
+  player authentication with email codes, Google and GitHub. The domain is
+  thegreatunknown.space on Cloudflare DNS. Keep the existing Railway URL
+  available for local save transfers.
+* Lead the homepage with the game and real flight views. Keep sign-in
+  primary for new visitors when accounts are available. Offer guest play
+  as a secondary action and put continuing the flight first for returning
+  pilots. Keep detailed save instructions in the account and game UI.
+  Offer new accounts and first-time guests the same skippable, replayable
+  first flight tutorial. Guests go straight to the flight briefing with
+  no sign-in or cloud setup.
+* For public privacy and support information, direct players to the support
+  email shown on Google's consent screen for The Great Unknown. Keep the
+  address itself off the website.
+* The root URL is a one-page introduction to the game. Offer sign-in and
+  guest play, with the actual game at `/play`. Make player accounts
+  accessible directly from the flight dashboard. Keep guest saves local.
+* Test player accounts in the same Railway project's separate `Dev`
+  environment with Clerk development and isolated test storage. Keep test
+  credentials and data separate from production.
 * Physics first. Use SI, JS doubles, inertial parent-relative states and
   camera-relative GPU inputs. Keep approximations and gameplay assists visible.
 * Strict TypeScript, Vite, pnpm, ESLint and Prettier. Explain any unavoidable

@@ -54,7 +54,7 @@ the original armed and cancelled frames, even when a still is too late.
 ## Limits
 
 The first preflight only observes the launcher output on this machine.
-See [the diagnostic notes](../../../ops/CI-FIREWALL.md) for the package
+See [the diagnostic notes](https://github.com/BrendanH18/thegreatunknown/blob/b8172eb3705d38badda78cf0a128e657458aafc9/ops/CI-FIREWALL.md) for the package
 and subprocess limits. Debug variables can still mask version numbers.
 Short wrapped fragments can evade heuristic redaction. Keep the step
 free of credentials. A working cache cannot establish the state of a

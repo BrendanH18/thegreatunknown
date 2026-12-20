@@ -212,8 +212,8 @@ test('cancel an acquisition, tour eight remote models and fly the original ship'
 
   let failure: string | undefined
   try {
-    await page.goto('/')
-    expect(page.url()).toBe(new URL('/', info.project.use.baseURL).href)
+    await page.goto('/play')
+    expect(page.url()).toBe(new URL('/play', info.project.use.baseURL).href)
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
     await expect(flight).toHaveAttribute('data-backend', backend)
     const build = await page.locator('html').getAttribute('data-build')

@@ -1,0 +1,554 @@
+import type { Dispatch, Mode, SlotHeader } from '../core/contracts'
+import { isMode, saveModes, type CloudSave } from '../core/cloudProtocol'
+import { statusText, type FlightPlayer, type TransferOffer } from '../cloud/player'
+import { SessionChanged } from '../cloud/clerk'
+import { ArchiveConflict } from '../game/archiveStorage'
+import styles from './flightCloud.css?inline'
+import menuStyles from './flightMenu.css?inline'
+
+export interface TransferMenu {
+  player: FlightPlayer
+  refresh(): void
+}
+
+const labels = { sol: 'Sol Campaign', unknown: 'The Great Unknown', sandbox: 'Sandbox' }
+function describe(save: TransferOffer['source']) {
+  return (
+    'Seed ' +
+    save.seed +
+    ' · ' +
+    Number(save.time).toLocaleString(undefined, { maximumFractionDigits: 1 }) +
+    ' s from J2000'
+  )
+}
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') {
+  const item = document.createElement(tag)
+  item.textContent = text
+  item.className = className
+  return item
+}
+
+export function attachTransfers(
+  root: HTMLElement,
+  section: HTMLElement,
+  controls: TransferMenu,
+  lifetime: AbortSignal,
+) {
+  const { player } = controls
+  const entry = element('div', '', 'player-entry')
+  const status = element('span')
+  const receipt = element('span')
+  let saved: SlotHeader | undefined
+  status.setAttribute('role', 'status')
+  const button = element('button', player.configured ? 'Account & saves' : 'Import & restore')
+  const style = element('style', styles)
+  entry.append(style, status, button)
+  section.prepend(entry)
+  function updateReceipt() {
+    if (!saved) return
+    const state = player.status()
+    const detail = player.confirmed(saved)
+      ? 'Cloud copy confirmed'
+      : state === 'pending'
+        ? 'Upload pending'
+        : state === 'synced'
+          ? 'A different revision is current'
+          : statusText[state]
+    receipt.textContent = ' · ' + detail
+  }
+  function update() {
+    status.textContent = statusText[player.status()]
+    updateReceipt()
+  }
+  player.watch(update, lifetime)
+  update()
+  return {
+    button,
+    showReceipt(target: HTMLElement, slot?: SlotHeader) {
+      // Only the save confirmation should announce sync changes while it's visible.
+      saved = player.signedIn ? slot : undefined
+      status.ariaLive = saved ? 'off' : 'polite'
+      if (saved) {
+        updateReceipt()
+        target.append(receipt)
+      }
+    },
+    open(mode: Mode) {
+      openPanel(root, player, mode, lifetime, { button, refresh: controls.refresh })
+    },
+  }
+}
+
+export function openFlightAccount(
+  root: HTMLElement,
+  player: FlightPlayer,
+  initial: Mode,
+  dispatch: Dispatch,
+  owner: AbortSignal,
+) {
+  openPanel(root, player, initial, owner, { dispatch })
+}
+
+function openPanel(
+  root: HTMLElement,
+  player: FlightPlayer,
+  initial: Mode,
+  owner: AbortSignal,
+  origin: { button: HTMLButtonElement; refresh(): void } | { dispatch: Dispatch },
+) {
+  const lifetime = new AbortController()
+  const { signal } = lifetime
+  const dialog = element('dialog', '', 'flight-menu flight-cloud')
+  if ('dispatch' in origin) dialog.append(element('style', menuStyles + styles))
+  const title = player.configured ? 'Account & saves' : 'Import & restore'
+  dialog.ariaLabel = title
+  const header = element('header')
+  const top = element('div', '', 'line')
+  const close = element('button', 'dispatch' in origin ? 'Return to flight' : 'Back to flights')
+  top.append(element('small', player.signedIn ? 'Pilot account' : 'Guest pilot'), close)
+  const status = element('p')
+  status.setAttribute('role', 'status')
+  header.append(top, element('h2', title), status)
+  const content = element('div', '', 'transfer-content')
+  const message = element('p', '', 'transfer-message')
+  message.setAttribute('role', 'status')
+  message.tabIndex = -1
+  const actions = element('div', '', 'transfer-buttons')
+  const profile = element('div', '', 'pilot-profile')
+  const identity = element('strong')
+  const modeSelect = element('select')
+  modeSelect.ariaLabel = 'Save mode'
+  for (const mode of saveModes) modeSelect.add(new Option(labels[mode], mode))
+  modeSelect.value = initial
+  // On a new device the game starts in Sol, even when the only save is
+  // elsewhere. Point to the relevant mode once. Never move a selection
+  // the pilot has made when a later sync finishes.
+  let firstLook = true
+  function updateModes() {
+    const hints = {
+      conflict: 'Choose',
+      available: 'Cloud save',
+      inspect: 'Check device',
+      missing: 'Missing',
+    }
+    for (const [index, mode] of saveModes.entries()) {
+      const hint = player.attention(mode)
+      modeSelect.options[index]!.text = labels[mode] + (hint ? ' · ' + hints[hint] : '')
+    }
+    const current = player.status()
+    if (firstLook && current !== 'checking') {
+      firstLook = false
+      if (player.attention(initial) !== current)
+        modeSelect.value = saveModes.find((mode) => player.attention(mode) === current) ?? initial
+    }
+  }
+  const cards = element('div')
+  const body = element('div')
+  const review = element('div', '', 'transfer-review')
+  review.hidden = true
+  const file = element('input')
+  file.type = 'file'
+  file.accept = '.json,application/json'
+  file.hidden = true
+  let changed = false
+  let working = false
+  let reading = 0
+
+  function end() {
+    if (signal.aborted) return
+    owner.removeEventListener('abort', end)
+    lifetime.abort()
+    dialog.close()
+    dialog.remove()
+    if (!owner.aborted) {
+      if ('dispatch' in origin) origin.dispatch({ type: 'panel', panel: 'flight' })
+      else {
+        origin.button.focus()
+        if (changed) origin.refresh()
+      }
+    }
+  }
+  function report(value: string) {
+    message.textContent = value
+    if (value) message.focus()
+  }
+  function showBody() {
+    review.replaceChildren()
+    review.hidden = true
+    body.hidden = false
+    close.focus()
+    void showSaves()
+  }
+  function back() {
+    if (!review.hidden && !working) showBody()
+    else end()
+  }
+
+  async function perform(work: () => Promise<void>, account = false) {
+    if (signal.aborted || working) return
+    working = true
+    for (const control of content.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
+      'button,select',
+    ))
+      control.disabled = true
+    report(account ? 'Updating account…' : 'Checking saves…')
+    try {
+      await work()
+    } catch (error) {
+      if (!signal.aborted) {
+        showBody()
+        report(
+          error instanceof SessionChanged
+            ? 'Your session changed. Open the account page to sign in again.'
+            : account
+              ? 'Could not update your account. Check your connection and try again.'
+              : error instanceof ArchiveConflict
+                ? 'A save changed. Review the latest copies before choosing again.'
+                : 'Could not verify this flight. Check the file, connection and storage, then try again.',
+        )
+      }
+    } finally {
+      working = false
+      for (const control of content.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
+        'button,select',
+      ))
+        control.disabled = false
+    }
+  }
+
+  function action(
+    parent: HTMLElement,
+    label: string,
+    handle: () => void | Promise<void>,
+    primary = false,
+  ) {
+    const button = element('button', label, primary ? 'primary' : '')
+    button.onclick = () => {
+      if (!working) void handle()
+    }
+    parent.append(button)
+    return button
+  }
+
+  function confirm(
+    heading: string,
+    detail: string,
+    label: string,
+    apply: () => Promise<void>,
+    account = false,
+  ) {
+    if (signal.aborted) return
+    report('')
+    body.hidden = true
+    review.hidden = false
+    const choices = element('div', '', 'transfer-buttons')
+    review.replaceChildren(element('strong', heading), element('p', detail), choices)
+    const cancel = action(choices, 'Cancel', showBody)
+    action(choices, label, () => perform(apply, account), true)
+    cancel.focus()
+    dialog.scrollTop = 0
+  }
+
+  function propose(offer: TransferOffer, latest = false) {
+    const { mode, source, revision } = offer
+    confirm(
+      (revision ? 'Replace ' : 'Import ') + labels[mode] + '?',
+      describe(source) +
+        '\n\n' +
+        (revision
+          ? 'This replaces local revision ' +
+            revision +
+            '. The previous local save stays available until your next import or restore. '
+          : '') +
+        (player.signedIn && !latest ? 'This flight will also sync to your account. ' : '') +
+        'Your active flight will continue until you load the save.',
+      revision ? 'Replace local save' : 'Import save',
+      async () => {
+        await offer.apply(signal)
+        changed = true
+        if (signal.aborted) {
+          if (!owner.aborted && 'refresh' in origin) origin.refresh()
+          return
+        }
+        modeSelect.value = mode
+        showBody()
+        report(
+          labels[mode] +
+            ('dispatch' in origin
+              ? ' saved. Choose Saved flights, then Load to play it.'
+              : ' saved. Go back to Saved flights and choose Load to play it.'),
+        )
+      },
+    )
+  }
+
+  function saveLine(save: CloudSave) {
+    return describe(save) + '\n' + new Date(save.savedAt).toLocaleString()
+  }
+  function card(heading: string, detail: string) {
+    const block = element('div', '', 'transfer-card')
+    block.append(element('strong', heading), element('p', detail))
+    const controls = element('div', '', 'transfer-buttons')
+    block.append(controls)
+    return { block, controls }
+  }
+
+  async function showSaves() {
+    const mode = modeSelect.value
+    if (!isMode(mode) || signal.aborted || body.hidden) return
+    const serial = ++reading
+    const valid = () => !signal.aborted && serial === reading && !body.hidden
+    try {
+      const [state, backup, guest] = await Promise.all([
+        player.state(mode, signal),
+        player.hasBackup(mode, signal),
+        player.signedIn ? player.guestSlot(mode, signal).catch(() => null) : null,
+      ])
+      if (!valid()) return
+      const list = player.history(mode)
+      const head = list[0]
+      const local = state.revision ? 'Local revision ' + state.revision : 'No local save'
+      const result = document.createDocumentFragment()
+      if (player.signedIn) {
+        const diverged = head && head.id !== state.base
+        const choice = diverged && state.pending
+        const details = head
+          ? saveLine(head)
+          : player.attention(mode) === 'missing'
+            ? state.pending
+              ? 'The previous cloud copy is missing. Your device save is still queued.'
+              : 'The previous cloud copy is missing. Save a flight on this device before uploading again.'
+            : ['synced', 'available', 'conflict', 'inspect', 'missing'].includes(player.status())
+              ? 'No cloud save yet.'
+              : 'Check your connection or sync again.'
+        const current = card(
+          choice
+            ? 'Which flight should you keep?'
+            : diverged
+              ? 'Available from cloud'
+              : 'Latest cloud save',
+          choice && state.pending
+            ? 'Cloud · ' +
+                details +
+                '\n\nDevice · ' +
+                describe(state.pending) +
+                '\n' +
+                new Date(state.pending.savedAt).toLocaleString()
+            : details,
+        )
+        if (!head && state.pending && player.attention(mode) === 'missing')
+          action(current.controls, 'Create cloud copy', () =>
+            confirm(
+              'Create a new cloud copy?',
+              labels[mode] +
+                ' · Local revision ' +
+                state.revision +
+                '\n' +
+                describe(state.pending!),
+              'Create cloud copy',
+              async () => {
+                await player.keepDevice(mode, state, null, signal)
+                showBody()
+                report(statusText[player.status()])
+              },
+            ),
+          )
+        if (head && (diverged || state.pending)) {
+          action(
+            current.controls,
+            choice ? 'Use cloud save' : 'Restore from cloud',
+            () => perform(async () => propose(player.fromCloud(mode, state, head), true)),
+            !choice,
+          )
+          if (choice)
+            action(current.controls, 'Keep device save', () =>
+              confirm(
+                'Keep device save?',
+                'Upload ' +
+                  labels[mode] +
+                  ' revision ' +
+                  state.revision +
+                  ' instead of this cloud save?\n\n' +
+                  saveLine(head) +
+                  '\n\nThe cloud keeps the last three versions.',
+                'Keep device save',
+                async () => {
+                  await player.keepDevice(mode, state, head, signal)
+                  showBody()
+                  report(statusText[player.status()])
+                },
+              ),
+            )
+        }
+        result.append(current.block)
+        if (list.length > 1) {
+          const previous = element('details')
+          previous.append(element('summary', 'Earlier cloud saves (' + (list.length - 1) + ')'))
+          for (const save of list.slice(1)) {
+            const row = card(new Date(save.savedAt).toLocaleString(), describe(save))
+            action(row.controls, 'Restore this version', () =>
+              perform(async () => propose(player.fromCloud(mode, state, save))),
+            )
+            previous.append(row.block)
+          }
+          result.append(previous)
+        }
+      }
+      const device = card('On this device', local + (state.pending ? ' · Upload pending' : ''))
+      if (guest?.revision) {
+        device.block.insertBefore(
+          element('p', 'Guest flight · ' + describe(guest)),
+          device.controls,
+        )
+        action(device.controls, 'Copy guest save', () =>
+          perform(async () => propose(await player.fromGuest(mode, signal))),
+        )
+      }
+      if (backup)
+        action(device.controls, 'Restore previous local save', () =>
+          perform(async () => {
+            const offer = await player.fromBackup(mode, signal)
+            if (!offer) throw new ArchiveConflict()
+            propose(offer)
+          }),
+        )
+      result.append(device.block)
+      cards.replaceChildren(result)
+    } catch {
+      if (valid())
+        cards.replaceChildren(
+          element('p', 'Device storage unavailable. Check site permissions and retry.'),
+        )
+    }
+  }
+
+  function link(name: string, path: string) {
+    const anchor = element('a', name)
+    anchor.href = path
+    anchor.target = '_blank'
+    anchor.rel = 'noopener noreferrer'
+    return anchor
+  }
+  if (player.signedIn) {
+    const controls = element('div', '', 'transfer-buttons')
+    const manage = link('Manage account', '/account?manage')
+    manage.title = 'Profile, security and account deletion (opens a new tab)'
+    controls.append(manage)
+    for (const label of ['Switch to guest', 'Sign out']) {
+      const signingOut = label === 'Sign out'
+      action(controls, label, () =>
+        confirm(
+          label + '?',
+          'This ends your flight. Save first to keep unsaved progress. Local saves stay on this device.' +
+            (signingOut ? '' : ' Your account will stay signed in.'),
+          label,
+          () => player.leaveAccount(signingOut, signal),
+          true,
+        ),
+      )
+    }
+    profile.append(
+      identity,
+      controls,
+      element(
+        'p',
+        'Manage account opens a new tab. Choose Security there to change sign-in settings or delete the account.',
+      ),
+    )
+  } else if (player.configured)
+    action(
+      actions,
+      'Sign in or create account',
+      () => {
+        confirm(
+          'Open pilot account?',
+          'Opening your account ends this flight. Save first to keep any unsaved progress.',
+          'Continue',
+          async () => {
+            location.assign('/account')
+          },
+          true,
+        )
+      },
+      true,
+    )
+  if ('dispatch' in origin)
+    action(actions, 'Saved flights', () => origin.dispatch({ type: 'panel', panel: 'menu' }))
+  if (player.signedIn)
+    action(
+      actions,
+      'Sync now',
+      () =>
+        perform(async () => {
+          await player.refresh()
+          report(statusText[player.status()])
+        }),
+      true,
+    )
+  action(actions, 'Import file', () => file.click())
+  file.onchange = () => {
+    const picked = file.files?.[0]
+    file.value = ''
+    if (picked) void perform(async () => propose(await player.fromFile(picked, signal)))
+  }
+  const help = element(
+    'p',
+    player.signedIn
+      ? 'Each time you save, this account syncs across devices. Guest saves stay separate.'
+      : 'Import an exported flight (.json) from another browser or address. Guest saves stay on this device.',
+  )
+  const info = element('footer')
+  for (const [name, path] of [
+    ['About the game', '/about.html'],
+    ['Privacy policy', '/privacy.html'],
+  ] as const)
+    info.append(link(name, path))
+  if (player.signedIn) body.append(profile)
+  body.append(actions, file, help, modeSelect, cards, info)
+  content.append(message, body, review)
+  dialog.append(header, content)
+  root.append(dialog)
+  close.onclick = back
+  dialog.oncancel = (event) => {
+    event.preventDefault()
+    back()
+  }
+  dialog.onkeydown = (event) => {
+    event.stopPropagation()
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      if (!event.repeat) back()
+    }
+    if (event.key === 'Tab') {
+      const buttons = Array.from(
+        dialog.querySelectorAll<HTMLElement>('button:enabled,select:enabled,summary,a[href]'),
+      ).filter((n) => n.getClientRects().length)
+      const i = buttons.indexOf(document.activeElement as HTMLElement)
+      event.preventDefault()
+      buttons.at(event.shiftKey ? (i <= 0 ? -1 : i - 1) : (i + 1) % buttons.length)?.focus()
+    }
+  }
+  owner.addEventListener('abort', end, { once: true })
+  modeSelect.onchange = () => {
+    firstLook = false
+    report('')
+    cards.replaceChildren()
+    void showSaves()
+  }
+  function update() {
+    status.textContent = statusText[player.status()]
+    identity.textContent =
+      player.email() ?? (player.status() === 'signIn' ? 'Sign in again to sync' : 'Pilot account')
+    updateModes()
+  }
+  player.watch(() => {
+    update()
+    if (player.status() !== 'checking') void showSaves()
+  }, signal)
+  update()
+  dialog.showModal()
+  close.focus()
+  void showSaves()
+  if (player.signedIn) void player.refresh()
+}

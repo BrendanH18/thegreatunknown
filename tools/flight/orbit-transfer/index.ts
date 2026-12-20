@@ -10,7 +10,7 @@ import { listen, submitted as observe } from '../orbit-hold'
 import * as receiver from '../flying-return'
 import type { Live, Publication } from '../flying-return'
 import { installReturn } from '../../../src/ui/menuReturn'
-import { recovery, restart } from './recovery'
+import { flightPath, recovery, restart } from './recovery'
 
 declare const __FORECAST__: Program
 
@@ -176,7 +176,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   let paused = false
   let freshOrbit = location.hash === '#fresh-orbit'
   const flights = location.hash === '#flights'
-  if (freshOrbit || flights) history.replaceState(null, '', location.pathname + location.search)
+  if (freshOrbit || flights) history.replaceState(null, '', flightPath())
   installReturn((dispatch) => {
     if (closed || transferring || document.hidden) return
     const canvas = document.querySelector<HTMLCanvasElement>('#space')

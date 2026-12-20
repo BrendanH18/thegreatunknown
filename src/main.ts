@@ -27,7 +27,9 @@ function failed(reason: unknown) {
   retry.focus({ preventScroll: true })
 }
 
-if (location.search === '?sound=check') {
+if (location.pathname === '/account') {
+  void import('./cloud/account').then(({ showAccount }) => showAccount()).catch(failed)
+} else if (location.search === '?sound=check') {
   document.body.replaceChildren(startup)
   status.textContent = 'Loading sound check…'
   void import('./audio/ownerCheck')
@@ -40,9 +42,22 @@ if (location.search === '?sound=check') {
 } else if (query.has('graphics')) {
   void import('./flight/graphics').catch(failed)
 } else {
+  void launch().catch(failed)
+}
+
+async function launch() {
+  if (location.pathname === '/play' && query.get('intro') === '1' && !query.has('selftest')) {
+    const { briefGuest } = await import('./cloud/account')
+    await briefGuest()
+    query.delete('intro')
+    history.replaceState(
+      history.state,
+      '',
+      '/play' + (query.size ? '?' + query : '') + location.hash,
+    )
+  }
   document.body.classList.add('flying')
   document.documentElement.dataset.build = __BUILD_SHA__
-  void import('./flight/boot')
-    .then(({ start }) => start(__BUILD_SHA__, query.has('selftest'), failed))
-    .catch(failed)
+  const { start } = await import('./flight/boot')
+  await start(__BUILD_SHA__, query.has('selftest'), failed)
 }

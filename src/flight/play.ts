@@ -110,7 +110,10 @@ export function createPlay({
   const options = { signal: events.signal }
   const focus = () => canvas.focus({ preventScroll: true })
   canvas.tabIndex = 0
-  const campaign = passage && { live: false }
+  const campaign = passage && {
+    live: false,
+    ...(passage.player && { firstOrbit: passage.player.firstOrbit }),
+  }
   let physical: Input | undefined
   function refreshChart(panel: 'orbit' | 'system' | 'autopilot') {
     if (!t.nav.paused || covered() || (campaign && !campaign.live)) return
@@ -208,6 +211,7 @@ export function createPlay({
     entryInstrument,
     observatory?.open,
     refreshChart,
+    passage?.player?.configured,
   )
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
     ? null
