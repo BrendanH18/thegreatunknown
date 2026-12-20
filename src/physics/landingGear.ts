@@ -55,6 +55,7 @@ function session(ship: Ship, surface: Surface) {
   let phase: GearPhase = 'free'
   let message = ''
   let disposed = false
+  let warmed = false
   let body: Body
   let runtime: Awaited<ReturnType<typeof landingRuntime>>
   let rig: Contact | undefined
@@ -96,6 +97,17 @@ function session(ship: Ship, surface: Surface) {
     message = reason
     return false
   }
+  function warm() {
+    if (disposed || warmed) return
+    if (phase === 'offline') {
+      phase = 'free'
+      message = ''
+    }
+    warmed = true
+    // Share the in-flight import. A transient prefetch failure gets
+    // one fresh attempt at entry, never a new fetch on every tick.
+    void landingRuntime().catch(() => {})
+  }
   async function enter(primary: Body, time: number, signal?: AbortSignal) {
     if (disposed || phase !== 'free') return
     body = primary
@@ -125,10 +137,17 @@ function session(ship: Ship, surface: Surface) {
     const timeout = setTimeout(cancel, 10000)
     signal?.addEventListener('abort', cancel, { once: true })
     try {
-      const R = await Promise.race([landingRuntime(), stopped])
+      const R = await Promise.race([landingRuntime().catch(() => null), stopped])
       if (disposed || signal?.aborted) return
       if (!R) {
-        fault('Landing gear timed out · retry the approach')
+        if (ship.landed) fault('Cannot verify landing gear · retry loading')
+        else {
+          // No rig has ever owned this pose. The orbital integrator can
+          // still fly it, including through a powered climb to safety.
+          phase = 'offline'
+          warmed = false
+          message = 'Gear offline · climb or retry'
+        }
         return
       }
       runtime = R
@@ -143,7 +162,7 @@ function session(ship: Ship, surface: Surface) {
         }
         rig.rest()
         phase = 'supported'
-        message = 'Landed · ready for launch'
+        message = 'Landed · select Launch to lift off'
       } else {
         phase = 'contact'
         message = 'Gear down · fly to touchdown'
@@ -207,7 +226,7 @@ function session(ship: Ship, surface: Surface) {
           ? 'Landed · tank empty'
           : launch
             ? 'Raise throttle to launch'
-            : 'Landed · ready for launch',
+            : 'Landed · select Launch to lift off',
       )
       return
     }
@@ -244,7 +263,7 @@ function session(ship: Ship, surface: Surface) {
       active.rest()
       settling = false
       phase = 'supported'
-      message = 'Landed · ready for launch'
+      message = 'Landed · select Launch to lift off'
     } else if (!failed && !settling && (opening || phase === 'lifting')) {
       phase = 'lifting'
       message = 'Lifting off'
@@ -307,6 +326,7 @@ function session(ship: Ship, surface: Surface) {
     get message() {
       return message
     },
+    warm,
     enter,
     step,
     dispose() {

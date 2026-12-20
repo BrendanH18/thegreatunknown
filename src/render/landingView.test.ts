@@ -77,12 +77,18 @@ test('supports the ship on four flat soles, retracts gradually and respects a hi
 })
 
 test('admits sampled relief and borrowed Earth colour, releases only local allocations once', () => {
-  const { view, craft, feet, datum, stones, draw } = setup()
+  const { view, craft, feet, datum, stones, draw, flight } = setup()
   const day = new DataTexture(null, 512, 256)
   const [grit] = sampled(datum.material as Material)
   expect(grit).toBeInstanceOf(DataTexture)
   expect(draw(false, false, day).landingDatum).toBe(true)
   expect(new Set(sampled(datum.material as Material))).toEqual(new Set([day, grit]))
+  const lit = datum.material
+  for (const height of [6001, 5999, 6020, 5900]) {
+    flight.altitude = height
+    expect(draw(false, false, day).landingDatum).toBe(height < 6000)
+    expect(datum.material).toBe(lit)
+  }
   const borrowed = [day, craft.material].map((item) => vi.spyOn(item, 'dispose'))
   const held = [
     feet.geometry,

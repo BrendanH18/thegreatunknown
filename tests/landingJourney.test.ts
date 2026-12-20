@@ -10,6 +10,7 @@ import { serialize } from '../src/game/archiveCodec'
 import { assembler, authorize, pieces } from '../src/game/chunkedCodec'
 import { currentRecord } from '../src/game/flightRecord'
 import { createForecast, createOrbitStepper } from '../src/physics'
+import * as contact from '../src/physics/landingContact'
 import { createPilot } from '../src/ship'
 import { solarSystem } from '../src/universe'
 import { createActions } from '../src/flight/actions'
@@ -26,6 +27,8 @@ const dt = 1 / 60
 const signal = new AbortController().signal
 const cleanup: (() => void)[] = []
 afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
   for (const close of cleanup.splice(0)) close()
   vi.unstubAllGlobals()
 })
@@ -163,6 +166,51 @@ it('flies all 25 metres on manual power with the attitude and rate assists off',
   expect(ship.fuel).toBeLessThan(fuel)
   expect(save()).toMatchObject({ version: 4, surface: { bodyId: 'moon' } })
 })
+
+it.each(['rejection', 'timeout'])(
+  'keeps the ship flyable after a gear download %s',
+  async (kind) => {
+    const runtime = vi.spyOn(contact, 'landingRuntime')
+    if (kind === 'rejection') runtime.mockRejectedValue(Error('Offline'))
+    else runtime.mockReturnValue(new Promise(() => {}))
+    const { landing, ship, t, until, step } = await flight()
+    landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+    step()
+    expect(runtime).toHaveBeenCalledOnce()
+    expect(landing.view()!.reading.gap).toBeGreaterThan(24)
+    await until(() => landing.view()!.reading.gap < 3.2)
+    vi.useFakeTimers()
+    for (let i = 0; i < 60 && !landing.local; i++) step()
+    expect(landing.view()?.phase).toBe('preparing')
+    const fuel = ship.fuel
+    const time = t.current().time
+    await vi.advanceTimersByTimeAsync(10_001)
+    vi.useRealTimers()
+    expect(landing.view()?.phase).toBe('offline')
+    expect(landing.local).toBe(false)
+    expect(t.current().time).toBe(time)
+    expect(ship.fuel).toBe(fuel)
+    for (let i = 0; i < 180; i++) step()
+    expect(landing.view()?.vertical).toBe(0)
+    expect(landing.view()!.reading.gap).toBeGreaterThan(1)
+    expect(t.nav.paused || t.contact || t.destroyed).toBe(false)
+    expect(runtime).toHaveBeenCalledTimes(2)
+    expect(ship.fuel).toBeLessThan(fuel)
+    if (kind === 'timeout') {
+      landing.command({ type: 'mode', mode: 'manual' })
+      landing.command({ type: 'throttle', value: 0.5 })
+      await until(() => landing.view()!.reading.gap > 25)
+      expect(t.contact).toBe(false)
+      expect(runtime).toHaveBeenCalledTimes(2)
+    } else {
+      runtime.mockRestore()
+      landing.command({ type: 'retry' })
+      landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+      await until(() => ship.landed)
+      expect(landing.site()?.bodyId).toBe('moon')
+    }
+  },
+)
 
 it('hands the real orbital descent to a low hover and charges the entire round trip', async () => {
   const { landing, ship, t, until, save } = await flight('moon', undefined, true)

@@ -39,3 +39,8 @@ hosted self-test independent of optional landing resources.
   and low-altitude view, ordinary camera behaviour, input, crash recovery,
   loading, navigation, guest and account saves and presentation costs.
   The lead supplies real in-flight desktop, landscape and phone evidence.
+- `bx_3zbe4ggk` · Recheck the full integrated change with special
+  attention to missing or late contact code, actual impacts, pace on
+  loaded gear, launch cues, release checks and previous review findings.
+- `bx_7hvj2m9y` · Lead verification of cold release, full tests,
+  deployment identity, guest play and the hosted landing journey.

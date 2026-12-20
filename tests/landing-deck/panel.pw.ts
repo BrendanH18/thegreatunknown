@@ -47,6 +47,7 @@ test.beforeEach(async ({ page }) => {
       },
       active: true,
       phase: 'free',
+      settling: false,
       message: '',
       throttle: 0.4,
       hover: 0.413,
@@ -134,22 +135,35 @@ test('manual and level use fractional throttle, guidance requires an explicit se
   expect(await last(page)).toEqual({ type: 'cut' })
 })
 
-test('contact allows pace even in manual, only supported gear exposes launch', async ({ page }) => {
+test('pace resumes only once the gear is loaded and launch needs support', async ({ page }) => {
   await page.evaluate(() => {
     Object.assign(window.display.reading, { gap: 3 })
     window.deck.update(window.display, true)
   })
   await expect(button(page, /Pace/)).toBeDisabled()
+  await publish(page, { phase: 'contact', mode: 'manual' })
+  await expect(button(page, /Pace/)).toBeHidden()
   for (const mode of ['manual', 'rate', 'level'] as const) {
-    await publish(page, { phase: 'contact', mode })
+    await publish(page, { phase: 'contact', mode, settling: true })
     await expect(button(page, 'Launch')).toBeHidden()
     await button(page, /Pace/).tap()
   }
   expect(await page.evaluate(() => window.commands)).toEqual(Array(3).fill({ type: 'pace' }))
-  await publish(page, { phase: 'supported' })
+  await publish(page, { phase: 'supported', settling: false })
   await expect(button(page, 'Manual')).toBeHidden()
   await button(page, 'Launch').tap()
   expect(await last(page)).toEqual({ type: 'launch' })
+})
+
+test('a failed download keeps powered flight available and offers a retry', async ({ page }) => {
+  await publish(page, { phase: 'offline', mode: 'manual' })
+  await expect(page.locator('.ldWarn')).toHaveText(/climb or retry/i)
+  await expect(page.locator('.ldHelp')).toContainText('Keep clear')
+  await expect(page.getByRole('slider')).toBeEnabled()
+  await button(page, 'Retry gear').tap()
+  expect(await last(page)).toEqual({ type: 'retry' })
+  await publish(page, { phase: 'free' })
+  await expect(button(page, 'Retry gear')).toBeHidden()
 })
 
 test('validates signed marks, keeps drafts while reading changes, and removes the mark', async ({

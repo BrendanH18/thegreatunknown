@@ -55,10 +55,12 @@ export interface LandingMap {
 
 /** Dynamics own the ship exactly while a contact session is active. */
 export type GearPhase =
-  'free' | 'preparing' | 'contact' | 'supported' | 'lifting' | 'crashed' | 'fault'
+  'free' | 'preparing' | 'offline' | 'contact' | 'supported' | 'lifting' | 'crashed' | 'fault'
 export interface LandingGear {
   readonly phase: GearPhase
   readonly message: string
+  /** Load the contact code ahead of the final approach, or retry after an outage. */
+  warm(): void
   /** Begin local simulation or restore a previously validated support pose. */
   enter(body: Body, time: number): void
   /** False means no time, propellant or pose was committed. */
@@ -104,6 +106,7 @@ export interface LandingPilot {
 export interface LandingDisplay extends LandingDemand {
   readonly reading: LandingReading
   readonly phase: GearPhase
+  readonly settling: boolean
   readonly active: boolean
   readonly message: string
   readonly throttle: number
@@ -121,7 +124,7 @@ export type LandingCommand =
   | { type: 'rate'; vertical: number; east: number; north: number }
   | { type: 'throttle'; value: number }
   | { type: 'mark'; site: Coordinates | null }
-  | { type: 'launch' | 'cut' | 'close' | 'toggle' | 'pace' }
+  | { type: 'launch' | 'cut' | 'close' | 'toggle' | 'pace' | 'retry' }
 
 export type CreateLandingMap = (surface: Surface) => LandingMap
 export type CreateLandingGear = (ship: Ship, surface: Surface) => LandingGear

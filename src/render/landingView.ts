@@ -83,7 +83,9 @@ export function createLandingView(
     // A cold start can spend many frames waiting for the first complete
     // cut. Until then use the measured sub-ship height, including valleys.
     patch.visible = active && height < (earth ? 6000 : 3200) && (earth || !terrain)
-    const texture = earth && patch.visible ? day : undefined
+    // The day map belongs to Earth. Keep the same binding while this
+    // assembly is hidden near the 6 km cutoff, until retirement at 9 km.
+    const texture = earth && (patch.visible || ground.dayMap) ? day : undefined
     if (ground.dayMap !== texture) {
       ground.material.dispose()
       ground = landingGround(map, texture)

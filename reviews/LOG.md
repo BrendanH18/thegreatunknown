@@ -1073,3 +1073,22 @@ The follow-up Moon test sends the landing through streamed reconstruction
 and authority checks before launch. It passed. Relief scales at most to
 one, so the 16,050 m record bound includes 16,000 m of terrain and the
 8 m ship offset.
+
+Opus 5.5 High on `bx_fua3g42n` requested a change on `8432e0e1`.
+At 2.996 m of clearance a failed engine import incorrectly ended the
+flight. The reviewer also flew the last eight metres of a lunar descent
+from 104 km by hand, returned to a bound orbit and verified 30 simulated
+minutes on the Moon and Earth with no fuel consumption at rest.
+A second reviewer on `bx_v2hrk32r` approved the integrated game and
+camera at `09028d7e`, including the six live flight captures, TypeScript,
+lint, formatting and 2,169 unit tests. Their minor observations included
+a stepped distant horizon on Low and the 6 km Earth material cutoff.
+
+The recovery change starts fetching at 5 km. An unavailable runtime
+leaves the orbital solver in charge, offers a retry and never pays twice
+for a tick. Only assisted descent changes its target to zero vertical
+speed. Manual pilots can still climb. Rejection and timeout tests passed
+and Chromium climbed from below 3 m with the production module blocked.
+Pace now stays off until there is actual gear load in the last metres.
+The parked state names the Launch control. The Earth shader retains
+its original binding through the cutoff, covered in the rendering tests.

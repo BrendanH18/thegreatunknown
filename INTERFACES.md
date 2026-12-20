@@ -1186,3 +1186,11 @@ around the vehicle. The camera measures eye clearance, HUD pad gap measures
 the feet and the ordinary AGL instrument measures the centre. Terrain
 scatter, lamp light and shadows are visual cues. Only contact geometry,
 rotating pose and the checked footprint determine support.
+
+Fetch the gear runtime below 5 km on an eligible body. An interrupted
+or timed-out import before contact sets `offline`. This is free flight,
+with no support claim, no automatic retry every tick and no fictitious
+crash. Retrying arms the gear again. A stored landing still requires
+positive verification before replacing the current flight. Surface
+support uses real time. In the final four metres only loaded, settling
+gear may request extra short steps.

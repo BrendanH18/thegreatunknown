@@ -1167,3 +1167,13 @@ for visiting and exporting local flights.
 The first [gameplay expansion](tasks/expansion/landing.md) adds contact
 and a paid ascent to the ordinary flight loop. It uses the same terrain,
 propellant and elapsed time as the orbit above it.
+
+## 2026-12-20 · Manual landing and ascent
+
+The [pilot guide](README.md#flight-guides) covers a sunlit start or custom
+coordinates, powered descent and return to orbit. The real 104 km lunar
+round trip lands on the actual gear and reaches a bound orbit on the
+same tank. A separate manual test flies every metre of the 25 m approach.
+The [handoff](tasks/expansion/landing/HANDOFF.md) records coverage and
+physical limits. The two [review findings](reviews/LOG.md) involved cloud
+admission for v4 and pre-contact network failure.

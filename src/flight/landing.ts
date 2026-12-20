@@ -73,6 +73,7 @@ export function createLanding(
   let prepared = ''
   let disposed = false
   let launching = false
+  let warnedOffline = false
   let descending = false
   let manual = 0
   let info = ''
@@ -98,6 +99,7 @@ export function createLanding(
         north: 0,
         message: '',
         phase: gear.phase,
+        settling: false,
         throttle: 0,
         hover: 0,
         fuel: 0,
@@ -158,6 +160,13 @@ export function createLanding(
       return
     }
     if (failure || ship.integrity <= 0) return
+    if (c.type === 'retry') {
+      if (phase() === 'offline') {
+        gear.warm()
+        warnedOffline = false
+      }
+      return
+    }
     if (c.type === 'cut') {
       computer?.disengage('')
       planning.cancel()
@@ -179,7 +188,7 @@ export function createLanding(
     }
     if (ship.landed) return
     if (c.type === 'pace') {
-      if (phase() === 'contact') {
+      if (phase() === 'contact' && gear.stats().settling) {
         d.pace = d.pace === 1 ? 4 : d.pace === 4 ? 16 : 1
         return
       }
@@ -226,7 +235,7 @@ export function createLanding(
   }
 
   function local() {
-    return phase() !== 'free'
+    return phase() !== 'free' && phase() !== 'offline'
   }
   function updateClock(now: number) {
     time = now
@@ -252,7 +261,16 @@ export function createLanding(
     const d = read()
     const g = d.reading
     if (!g.eligible) return
-    if ((g.gap <= 4 || local()) && phase() !== 'contact') d.pace = 1
+    if (phase() === 'free' && g.gap <= 5000) gear.warm()
+    if ((g.gap <= 4 || local()) && !(phase() === 'contact' && gear.stats().settling)) d.pace = 1
+    if (phase() === 'offline' && !warnedOffline) {
+      warnedOffline = true
+      visible = true
+      d.pace = 1
+      // An assisted descent can brake with its own fuel. Manual pilots
+      // retain full control, including the ability to cut or climb.
+      if (d.mode === 'rate' && d.vertical < 0) d.vertical = 0
+    }
     if (descending) {
       if (!computer?.engaged) {
         setMode('manual')
@@ -265,6 +283,7 @@ export function createLanding(
     }
     if (!local() && g.gap <= 3) {
       const safe =
+        phase() !== 'offline' &&
         !g.hazard &&
         Math.hypot(p.x, p.y, p.z) < source(body.id).soi &&
         g.tilt <= 12 &&
@@ -278,7 +297,11 @@ export function createLanding(
         if (nav.nodes.length) planning.edit([], time)
         gear.enter(body, time)
       } else if (g.gap <= 0 && g.vertical <= 0) {
-        failure = g.hazard || 'Hard landing · check speed, drift and tilt'
+        failure =
+          g.hazard ||
+          (phase() === 'offline'
+            ? 'Impact without landing gear'
+            : 'Hard landing · check speed, drift and tilt')
         return
       }
     }
@@ -341,6 +364,7 @@ export function createLanding(
     const d = visible ? read() : display!
     d.active = visible
     d.phase = phase()
+    d.settling = d.phase === 'contact' && Boolean(gear.stats().settling)
     d.canFly = !failure && ship.integrity > 0 && d.reading.eligible
     d.message =
       failure ||
@@ -375,6 +399,7 @@ export function createLanding(
     },
     get reminder() {
       if (visible || descending) return ''
+      if (phase() === 'offline') return 'Landing gear offline · open Flights to retry'
       if (ship.landed) return 'Landed · open Flights for landing controls or to save'
       if (manual > 0) return 'Throttle set · open Flights for landing controls'
       if (controlled()) return 'Surface assist on · open Flights for landing controls'

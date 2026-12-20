@@ -51,6 +51,49 @@ test('a hard landing shows the flight log and leaves recovery available', async 
   await expect(button(page, 'Practice landing')).toBeEnabled(ready)
 })
 
+test('an unavailable contact engine leaves time and flight controls working', async ({
+  page,
+  browserName,
+}, info) => {
+  test.skip(
+    browserName !== 'chromium' || info.project.name === 'chrome',
+    'Network fault in Chromium',
+  )
+  test.setTimeout(180000)
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  let blocked = 0
+  await page.route('**/assets/rapier-*.js', (route) => {
+    blocked++
+    return route.abort()
+  })
+  await page.setViewportSize({ width: 920, height: 620 })
+  await open(page)
+  const choose = (name: string) => button(page, name).click()
+  await choose('Flights')
+  await choose('New & saved flights')
+  await choose('Landing')
+  await page.getByLabel('Seed', { exact: true }).fill('1')
+  await choose('Practice landing')
+  await choose('Start flight')
+  const surface = deck(page)
+  await expect(surface.locator('.ldBody')).toHaveText('Moon', ready)
+  await expect.poll(() => blocked).toBeGreaterThan(0)
+  await surface.locator('.ldSettle').click()
+  await surface.locator('.ldPace').click()
+  await expect(button(page, 'Retry gear')).toBeVisible({ timeout: 95000 })
+  await expect(surface.locator('.ldWarn')).toContainText('climb or retry')
+  await expect(page.locator('.factor')).toHaveText('1×')
+  await capture(page, 'offline')
+  await choose('Manual')
+  await page.getByRole('slider', { name: 'Throttle', exact: true }).press('End')
+  await expect(surface.locator('.ldMotion')).toContainText('Up', ready)
+  await expect
+    .poll(async () => parseFloat(await surface.locator('.ldMotion b').first().innerText()), ready)
+    .toBeGreaterThan(8)
+  expect(errors).toEqual([])
+})
+
 test('a pilot lands a fresh Sandbox flight, saves, resumes on a phone and takes off', async ({
   page,
   browser,

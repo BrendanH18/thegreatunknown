@@ -17,7 +17,8 @@ const modes = {
 const phases = {
   free: '',
   preparing: 'Preparing',
-  contact: 'Settling',
+  offline: 'Gear offline',
+  contact: 'Gear down',
   supported: 'Landed',
   lifting: 'Liftoff',
   crashed: 'Crashed',
@@ -88,6 +89,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
       <button class="ldApproach">Approach</button>
       <button class="ldAscent">To orbit</button>
       <button class="ldPace" title="Requested simulation ticks per frame"></button>
+      <button class="ldRetry">Retry gear</button>
       <button class="ldLaunch">Launch</button>
     </div>
     <div class="ldAdjust">
@@ -162,6 +164,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     ascent = button('Ascent'),
     pace = button('Pace')
   const launch = button('Launch')
+  const retry = button('Retry')
   const form = find<HTMLFormElement>('form')
   const latitude = find<HTMLInputElement>('[name=latitude]'),
     longitude = find<HTMLInputElement>('[name=longitude]')
@@ -186,7 +189,8 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
   let power = 0,
     hoverLevel = 0,
     ticks = 1,
-    nearGround = false
+    nearGround = false,
+    settling = false
   const demand = { vertical: 0, east: 0, north: 0 }
 
   function issue(command: LandingCommand) {
@@ -235,16 +239,22 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     choices.hidden = !rate
     match.hidden = adjust.hidden || rate
     match.disabled = !(hoverLevel >= 0 && hoverLevel <= 1)
-    settle.hidden = zero.hidden = adjust.hidden || !rate
+    zero.hidden = adjust.hidden || !rate
+    settle.hidden = zero.hidden || phase === 'offline'
     approach.hidden = ascent.hidden = !fly || !guided
     approach.ariaPressed = String(mode === 'approach')
     ascent.ariaPressed = String(mode === 'ascent')
-    pace.hidden = !fly || (phase !== 'contact' && !pilot && (!rate || autoMenu))
-    pace.disabled = phase !== 'contact' && rate && nearGround
+    retry.hidden = !fly || phase !== 'offline'
+    pace.hidden = !fly || phase === 'offline' || (!settling && !pilot && (!rate || autoMenu))
+    pace.disabled = !settling && nearGround
     writeReading(pace, 'Pace ' + ticks + '×')
     launch.hidden = !enabled || phase !== 'supported' || edit
     if (!adjust.hidden) syncTrim()
     help.hidden = !fly
+    if (phase === 'offline') {
+      writeReading(help, 'Keep clear of the ground. Hover uses fuel. Climb away if retry fails.')
+      return
+    }
     writeReading(
       help,
       guided
@@ -252,7 +262,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
         : rate
           ? 'Aim for 0.5 m/s down, drift below 0.5 m/s and tilt below 5°. ↑↓ vertical · ←→ east · Shift ↑↓ north.'
           : (mode === 'level' ? 'Level keeps you upright. ' : 'Steer with flight controls. ') +
-            '↑↓ adjust thrust. Hover throttle balances gravity when upright.',
+            '↑↓ trim thrust. Hover balances weight when upright.',
     )
   }
 
@@ -307,6 +317,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
   }
   launch.onclick = () => issue({ type: 'launch' })
   pace.onclick = () => issue({ type: 'pace' })
+  retry.onclick = () => issue({ type: 'retry' })
   fold.onclick = () => {
     tools.hidden = !tools.hidden
     form.hidden = true
@@ -467,6 +478,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     const hoverUnavailable = !(display.hover >= 0 && display.hover <= 1)
     const refresh =
       changed ||
+      settling !== display.settling ||
       deck.hidden ||
       near !== nearGround ||
       ticks !== display.pace ||
@@ -500,6 +512,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     flying = ready && phase !== 'supported'
     ticks = display.pace
     nearGround = near
+    settling = display.settling
     lat = ground.latitude
     lon = ground.longitude
     targetLat = display.target?.latitude ?? NaN
@@ -515,7 +528,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     if (refresh) controls()
     else if (!adjust.hidden && sync) syncTrim()
 
-    const state = phases[phase] || (enabled ? modes[mode] : 'Standby')
+    const state = settling ? 'Settling' : phases[phase] || (enabled ? modes[mode] : 'Standby')
     if (refresh || title.textContent !== ground.name)
       fold.ariaDescription = ground.name + ' · ' + state
     writeReading(title, ground.name)
@@ -554,7 +567,8 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     vertical.value.classList.toggle('ldCaution', fast)
     motion[2]!.value.classList.toggle('ldCaution', sideways)
     tilt.classList.toggle('ldCaution', tipped)
-    const critical = phase === 'crashed' || phase === 'fault' || display.fuel <= 0
+    const critical =
+      phase === 'crashed' || phase === 'fault' || phase === 'offline' || display.fuel <= 0
     deck.classList.toggle('ldCritical', critical)
     const advice = fast
       ? 'Slow descent to 0.5 m/s'
@@ -569,7 +583,9 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
         ? display.message || phases[phase]
         : display.fuel <= 0
           ? 'Fuel exhausted'
-          : hazard || (!ground.eligible ? 'Landing unavailable' : advice),
+          : phase === 'offline'
+            ? 'Landing gear offline · climb or retry'
+            : hazard || (!ground.eligible ? 'Landing unavailable' : advice),
     )
     writeReading(note, display.message === warning.textContent ? '' : display.message)
     writeReading(location, 'Here · ' + coordinates(lat, lon))
