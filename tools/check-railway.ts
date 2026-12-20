@@ -58,10 +58,19 @@ try {
       })
       assert.equal(cached.status(), 304)
       check(cached.headers(), worker.url())
+      for (const response of [resource, cached]) {
+        assert.match(response.headers()['cache-control'] ?? '', /(?:^|,)\s*private\s*(?:,|$)/i)
+      }
     }
     assert.deepEqual(errors, [])
     console.log({ path, build, isolation, workers: workers.map((worker) => worker.url()) })
   }
+  const missing = await page.request.get('/assets/missing.worker-probe.js', { maxRedirects: 0 })
+  assert.equal(missing.status(), 404)
+  assert.doesNotMatch(
+    missing.headers()['cache-control'] ?? '',
+    /\bimmutable\b|\b(?:max-age|s-maxage)\s*=\s*"?[1-9]/i,
+  )
 } finally {
   await browser.close()
 }

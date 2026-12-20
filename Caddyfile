@@ -20,6 +20,14 @@
 	}
 	@document path / /index.html
 	header @document Cache-Control "no-cache"
+	# Railway's edge-generated 304s omit isolation headers. Keep the hashed
+	# workers in the browser cache and let Caddy handle conditional requests.
+	@workers path *.worker-*
+	header @workers {
+		# A missing worker can reappear on a rollback. Never pin its 404.
+		match status 2xx 304
+		Cache-Control "private, max-age=31536000, immutable"
+	}
 	@observations path /catalogue/hyg-4.4.bin /catalogue/bright-4.4.bin /lens.bin /v1.r32f
 	header @observations Cache-Control "private, no-cache"
 	@binary path *.bin /v1.r32f

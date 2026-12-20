@@ -1008,5 +1008,14 @@ for all results and limitations. The change at `cda97749` adds a
 camera regression assertion only.
 
 [ST-3](reviews/LOG.md) approved `751f759e` for release after independently
-reproducing all 30 rows and checking the camera test. Run the public
-HTTPS probe against the revision served by Railway after deployment.
+reproducing all 30 rows and checking the camera test. [PR 8](https://github.com/BrendanH18/thegreatunknown/pull/8)
+merged as `be12888c` and passed the [main checks](https://github.com/BrendanH18/thegreatunknown/actions/runs/50610492308).
+Railway served all five headers on both pages and fresh worker loads.
+The public probe failed when the edge returned a 304 without those
+headers on the star worker. Direct checks reproduced this on all four
+workers. The follow-up keeps hashed workers in the browser cache.
+ST-4 caught a missing-worker 404 that the proposed rule would also
+have cached. The revised rule applies only to 2xx and 304 responses.
+The public probe now checks both private caching and missing files.
+ST-5 approved `a9e2ffda` for deployment with a live check of the
+original worker URLs, including revalidation with both encodings.

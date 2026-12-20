@@ -278,3 +278,55 @@ Railpack detects this Vite site and accepts the root
 No new runtime dependency is needed. A local attempt to obtain Caddy
 with `sfw apt-get download caddy` on Boat returned HTTP 405. APT is
 outside Socket Firewall Free coverage. The install stopped there.
+
+### Public worker revalidation
+
+The deployment of `be12888c` passed the policy check for both documents,
+including conditional requests. All four optical files matched the
+build byte for byte and carried the expected headers on 200 and 304.
+Chrome completed a burn, survey, two visits to the black hole and Sun
+and both returns to flight. The gameplay page and its worker passed
+the shared-memory check.
+
+The probe failed at the first worker 304. Requests with identity
+encoding to the decode, skyBatch, stars and terrain workers reproduced
+the same pattern. All four 200 responses had the five policy headers.
+Every matching `If-None-Match` request returned a 304 with `x-cache: HIT`
+and none of the five. [Railway's conditional requests](https://docs.railway.com/networking/cdn#conditional-requests)
+explain why an edge hit skips Caddy and returns only cache metadata.
+
+The follow-up uses a [Caddy substring matcher](https://caddyserver.com/docs/caddyfile/matchers#path)
+for Vite's `.worker-` names. Private caching keeps these versioned
+scripts in the browser while Caddy answers conditional requests.
+ST-4 found that the first rule could cache a missing worker. The
+[response matcher](https://caddyserver.com/docs/caddyfile/directives/header)
+now limits the rule to 2xx and 304. The static check failed on the
+unguarded rule and all 29 server tests passed after the change. The
+expanded suite passed 2,274 tests. On a temporary HTTPS fixture the
+browser probe passed the intended policy and rejected both a missing
+private directive and an immutable 404. This fixture tests the probe.
+Railway runs the actual Caddy configuration.
+
+Rerun the HTTPS probe against the deployed commit. Check a fresh GET
+and matching conditional GET for each emitted worker with identity and
+gzip encoding. Both responses must carry the policy and allow private
+caching. The missing worker must return 404 without a long lifetime.
+The worker URLs are unchanged, so a pre-deployment edge entry may
+answer until it expires. Verify the original URLs after expiry.
+The worker change leaves the gameplay bundle, optical revalidation and
+endurance driver untouched.
+
+### Public flight measurements on be12888c
+
+Two additional Chrome flights used the same control with the Railway
+origin and no local server. They are separate from the 30 local trials.
+In the first, the compact Earth retired after the first checkpoint.
+Resource use fell by 57,375,095 bytes, from 117 buffers and 18 textures
+to 114 and 17. The graphics assertion stopped the run after 14 samples.
+
+The repeat captured 600 on-time readings and 13 visits with stable
+graphics counts, one canvas, two workers and no errors. The endpoint
+means were 17,913,390 and 18,139,620 bytes, up 1.2629%. The fitted
+trend was 36,247.49 bytes per minute, or **0.2023% per minute**.
+That misses the 0.2% limit. Keep the result alongside the local passes
+and investigate the margin separately from the Railway cache change.
