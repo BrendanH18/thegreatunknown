@@ -1,0 +1,22 @@
+# Long flights and Railway isolation
+
+Start from `229ea1f6`. Reproduce the ordinary Sol flight in Chrome and
+inspect the live Railway responses. Reduce the memory held during long
+orbits and the work done on repeat visits. Preserve the original stars,
+navigation authority, revalidation, flight controls and renderer budgets.
+Use the existing 90-second control warmup and ten-minute endurance test
+without changing collection, samples or either limit. Keep diagnostic
+measurements separate from scored runs.
+
+Serve the preview policy on Railway. Verify the HTTPS document, self-test,
+module workers, response validators and real shared memory round trip.
+Leave the domain, storage, saves and owner-only device runs alone.
+
+| Owner | Boat | Work |
+| --- | --- | --- |
+| Lead | bx_3jk328ce | Original and repeat-catalogue Chrome controls |
+| Lead | bx_kpvek2q3 | Independent heap snapshots, regression tests and extended flight |
+| Lead | bx_3gbnrggz | Hosting checks and exploratory cache retirement flight |
+
+Keep raw receipts in `artifacts/stability/`, the summary and repeatable
+steps in [the handoff](stability/HANDOFF.md) and verdicts under `reviews/`.

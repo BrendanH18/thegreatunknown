@@ -99,26 +99,37 @@ function index(rows: Row[], sun: Star) {
   const cells = new Map<string, Observation[]>()
   let missingSpectra = 0
   const cell = (v: number) => Math.floor(v / (10 * ly))
-  for (const row of rows) {
-    const star = observation(row, sun)
-    if (!star.hyg.spectrum) missingSpectra++
-    byId.set(star.id, star)
-    const { x, y, z } = star.position
-    append(cells, [cell(x), cell(y), cell(z)].join(','), star)
+  const all = Object.freeze(rows.map((row) => observation(row, sun)))
+  function indexCells() {
+    for (const star of all) {
+      const { x, y, z } = star.position
+      append(cells, [cell(x), cell(y), cell(z)].join(','), star)
+    }
+    for (const group of cells.values()) Object.freeze(group)
   }
-  for (const group of cells.values()) Object.freeze(group)
-  const all = Object.freeze([...byId.values()])
+  for (const star of all) if (!star.hyg.spectrum) missingSpectra++
+  indexCells()
   let names: ReturnType<typeof aliasesFor> | undefined
   return {
-    stats: Object.freeze({ records: byId.size, cells: cells.size, missingSpectra }),
+    stats: Object.freeze({ records: all.length, cells: cells.size, missingSpectra }),
     all,
-    byId: (id: string) => byId.get(id),
+    byId(id: string) {
+      if (!byId.size) for (const star of all) byId.set(star.id, star)
+      return byId.get(id)
+    },
     byName(name: string): readonly Observation[] {
       names ??= aliasesFor(all)
       return names.get(normalize(name)) ?? empty
     },
-    cell: (x: number, y: number, z: number): readonly Observation[] =>
-      cells.get([x, y, z].join(',')) ?? empty,
+    cell(x: number, y: number, z: number): readonly Observation[] {
+      if (!cells.size) indexCells()
+      return cells.get([x, y, z].join(',')) ?? empty
+    },
+    releaseIndexes() {
+      byId.clear()
+      cells.clear()
+      names = undefined
+    },
   }
 }
 

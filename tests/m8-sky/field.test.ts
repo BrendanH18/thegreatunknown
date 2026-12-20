@@ -21,6 +21,7 @@ const jobs: JobPool = {
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -39,6 +40,11 @@ it('leaves aliases cold until the first search and shares the frozen index there
   normalize.mockClear()
   expect(catalogue.byName('ALPHA CENTAURI')).toBe(group)
   expect(normalize).toHaveBeenCalledOnce()
+  catalogue.releaseIndexes()
+  expect(catalogue.byId('hyg/16496')).toBe(star)
+  expect(catalogue.cell(0, 0, 0)).toContain(catalogue.byId('sun'))
+  expect(catalogue.byName('alpha centauri')).toEqual(group)
+  expect(catalogue.byName('alpha centauri')[0]).toBe(group[0])
 })
 
 async function open(pool = jobs) {
@@ -64,6 +70,48 @@ async function open(pool = jobs) {
 // SHA-256 over the complete ordered, projected records at 725f63f7.
 const opening = '34ae5336d8efb1ed6ef14f3ba1a18ca66dc5da4397847178096c2a9b4c957099'
 const digest = (field: unknown) => createHash('sha256').update(JSON.stringify(field)).digest('hex')
+
+it('retires idle lookup data without losing the flight sky, navigation or authenticated rows', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+  const { voyage, eye } = await open()
+  const fetch = vi.spyOn(globalThis, 'fetch')
+  const idle = 5 * 60_000
+  try {
+    const first = await voyage.sample(eye, 'sun')
+    const destination = await voyage.resolve('hyg/16496')
+    expect(destination?.available).toBe(true)
+    const star = first.find((row) => row.id === destination!.star.id)!
+    const original = voyage.system(star)
+    expect(voyage.stats()).toMatchObject({ depthCells: 1611, cached: 128, cacheTrims: 0 })
+    vi.advanceTimersByTime(idle - 1)
+    expect(await voyage.resolve(star.id)).toEqual(destination)
+    vi.advanceTimersByTime(idle - 1)
+    expect(voyage.stats().cacheTrims).toBe(0)
+    vi.advanceTimersByTime(1)
+    expect(voyage.stats()).toMatchObject({
+      cacheTrims: 1,
+      cached: 0,
+      depthCells: 0,
+      depthStars: 0,
+      selected: first.length,
+    })
+    expect(await voyage.sample(eye, 'sun')).toBe(first)
+    expect(voyage.system(star)).toEqual(original)
+    expect(await voyage.resolve(star.id)).toEqual(destination)
+    const drift = await voyage.sample({ ...eye, x: eye.x + 0.006 * sideMetres }, 'sun')
+    expect(digest(drift)).toBe('37c058e7376ba2e538bd063f5b3b5b4941dbdefb0cd66a3432cb8bb1275b8bb7')
+    expect(voyage.stats()).toMatchObject({ depthHits: 0, depthCells: 1611 })
+    expect(digest(await voyage.sample(eye, 'sun'))).toBe(opening)
+    expect(fetch).toHaveBeenCalledOnce()
+    vi.advanceTimersByTime(idle)
+    expect(voyage.stats().cacheTrims).toBe(2)
+    await voyage.resolve(star.id)
+    expect(vi.getTimerCount()).toBe(1)
+  } finally {
+    voyage.dispose()
+  }
+  expect(vi.getTimerCount()).toBe(0)
+})
 
 it('preserves the exact flight sample at Sol and across signed block and catalogue boundaries', async () => {
   const { voyage, eye, fork } = await open()

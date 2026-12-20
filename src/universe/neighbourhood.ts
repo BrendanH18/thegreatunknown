@@ -16,6 +16,7 @@ import { solarSystem } from './sol'
 import { cellKey, sideMetres } from './starSchema'
 
 const budget = 16_384
+const idleCacheMs = 5 * 60_000
 
 // The solar snapshot has mutable nested objects, unlike generated systems.
 function freeze<T>(value: T): T {
@@ -89,6 +90,24 @@ export async function createNeighbourhood(
   let candidates = 0
   let selected = 0
   let timing: Stats = {}
+  let idle: ReturnType<typeof setTimeout> | undefined
+  let trims = 0
+
+  // Orbiting a world can leave the same field on screen for hours. Keep
+  // the published stars and authenticated rows, but let the lookup tables
+  // and generation plan go cold when nobody has asked for another field.
+  function trim() {
+    idle = undefined
+    if (live.aborted || active) return
+    if (!cells.trim()) return touched()
+    depth?.dispose()
+    trims++
+  }
+  function touched() {
+    if (!depth || live.aborted || active) return
+    clearTimeout(idle)
+    idle = setTimeout(trim, idleCacheMs)
+  }
 
   // Never retain a history of visited cells. A borrowed seven-field star
   // authenticates its source only in the instance that issued it.
@@ -119,6 +138,7 @@ export async function createNeighbourhood(
   async function catalogue(signal?: AbortSignal) {
     const current = signal ? AbortSignal.any([signal, live]) : live
     current.throwIfAborted()
+    touched()
     const local = await wait(cells.observations(), current)
     current.throwIfAborted()
     return Object.freeze(local.map(project))
@@ -127,6 +147,7 @@ export async function createNeighbourhood(
   async function lookup(id: string, signal?: AbortSignal) {
     const current = signal ? AbortSignal.any([signal, live]) : live
     current.throwIfAborted()
+    if (id !== 'sun') touched()
     const raw = id === 'sun' ? sol.star : await wait(cells.byId(id), current)
     current.throwIfAborted()
     if (!raw) return undefined
@@ -237,12 +258,16 @@ export async function createNeighbourhood(
       return Object.freeze(batch)
     } finally {
       request.abort()
-      if (active === request) active = undefined
+      if (active === request) {
+        active = undefined
+        touched()
+      }
     }
   }
 
   function dispose() {
     startup?.removeEventListener('abort', dispose)
+    clearTimeout(idle)
     lifetime.abort()
     active?.abort()
     active = undefined
@@ -280,6 +305,7 @@ export async function createNeighbourhood(
     sol,
     async cell(x, y, z) {
       live.throwIfAborted()
+      touched()
       const group = await wait(cells.cell(x, y, z), live)
       live.throwIfAborted()
       return Object.freeze(group.map(project))
@@ -292,6 +318,7 @@ export async function createNeighbourhood(
       ...cells.stats(),
       ...depth?.stats(),
       ...timing,
+      cacheTrims: trims,
       sampling: !!active,
       candidates,
       selected,

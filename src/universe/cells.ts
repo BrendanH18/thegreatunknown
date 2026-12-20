@@ -73,6 +73,7 @@ function far(axis: number) {
 }
 
 interface Cells extends Pick<Universe, 'cell'>, Subsystem {
+  trim(): boolean
   sampleCell(x: number, y: number, z: number, signal: AbortSignal): Stars | Promise<Stars>
   byId(id: string): Promise<Star | undefined>
   observations(): Promise<Stars>
@@ -124,7 +125,7 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
   function local() {
     if (!catalogue) {
       const held = jobs[localSky]
-      catalogue = held
+      const source = held
         ? held(sun, signal)
         : import('./catalogue')
             .then(({ loadCatalogue }) => {
@@ -135,6 +136,11 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
               catalogue = undefined
               throw error
             })
+      catalogue = source.then((hyg) => {
+        signal.throwIfAborted()
+        observed = hyg
+        return hyg
+      })
     }
     return catalogue
   }
@@ -296,11 +302,16 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
   return {
     cell,
     sampleCell: read,
+    trim() {
+      if (pending.size || (catalogue && !observed)) return false
+      cache.clear()
+      observed?.releaseIndexes()
+      return true
+    },
     async observations() {
       signal.throwIfAborted()
       const hyg = await local()
       signal.throwIfAborted()
-      observed = hyg
       return hyg.all
     },
     async byId(id) {
