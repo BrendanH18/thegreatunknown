@@ -85,6 +85,7 @@ export function flightPhotos(
       !stats.stagedDataBytes &&
       !stats.surfaceHold &&
       !stats.surfaceFallback &&
+      !stats.earthPromoting &&
       stats.earthStatus !== 'loading' &&
       stats.width === canvas.width &&
       stats.height === canvas.height

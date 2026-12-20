@@ -476,7 +476,10 @@ export function createAdmission(
         trial = undefined
       }
     },
-    pumpHiddenEarth() {
+    // Both the opening canvas and a replacement hidden behind a
+    // paused frame use the same capped map ledger. A live replacement
+    // needs its own adopted ticket. A preview never qualifies.
+    pumpHiddenEarth(destination: 'opening' | 'replacement' = 'opening') {
       if (
         !stream ||
         !ticket ||
@@ -484,7 +487,7 @@ export function createAdmission(
         startup ||
         ticket.preset !== preset ||
         ticket.preview ||
-        ticket.adopted ||
+        ticket.adopted !== (destination === 'replacement') ||
         !ticket.writable()
       )
         return false

@@ -31,6 +31,7 @@ export type { SurfacePass } from './surfacePass'
 
 interface FlightRenderer extends Renderer {
   readonly earth: Pick<WorldVisual<Object3D>, 'root' | 'stats'> | undefined
+  pumpPausedEarth(): boolean
 }
 
 // Paused views can skip every draw after a hidden preview starts ageing.
@@ -290,6 +291,12 @@ function createView(
     },
     backend,
     lost,
+    pumpPausedEarth() {
+      if (disposed || monitor.failure || owner?.departed || !canvas.isConnected) return false
+      if (backend === 'webgl2' && (gpu.getContext() as WebGL2RenderingContext).isContextLost())
+        return false
+      return viewport?.pumpPausedEarth() ?? false
+    },
     pumpHiddenEarth() {
       if (
         !openingEarth ||

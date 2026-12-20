@@ -206,6 +206,8 @@ export function createViewport(
   let tick = 0
   let evictions = 0
   let earthDetail = 'none'
+  let earthPromoting = false
+  let pausedMapTransfers = 0
   let compactEarth: Detail | undefined
   let nextRetirement = Infinity
   let lastDeniedBody = ''
@@ -697,6 +699,7 @@ export function createViewport(
       let overlap = 0
       let buffers
       earthDetail = 'none'
+      earthPromoting = false
       // A paused backdrop may skip every subsequent draw. Remember the
       // earliest hidden holder, including a staged replacement, so one
       // visibility pass can retire it even when the camera stays still.
@@ -708,6 +711,8 @@ export function createViewport(
         buffers = entry.next?.buffers
         if (!entry.detail) continue
         earthDetail = entry.detail.tail ?? (entry.detail.compact ? 'compact' : 'full')
+        earthPromoting =
+          entry.detail.tail === 'distant' && !!entry.next && entry.detail.visual.root.visible
         if (entry.next || compactEarth)
           overlap = stream ? stream.resident + stream.reserved : earthMaps(true) + earthMaps(false)
       }
@@ -737,6 +742,14 @@ export function createViewport(
       if (!detail?.lease || detail.tail || earth?.next || !detail.loading) return false
       return detail.visual.stats().status === 'loading' && budget.pumpHiddenEarth()
     },
+    pumpPausedEarth() {
+      if (!earthPromoting) return false
+      const next = entries.find((entry) => entry.id === 'earth')?.next
+      if (!next?.lease || !next.loading || (next.buffers && !next.buffers.ready)) return false
+      if (!budget.pumpHiddenEarth('replacement')) return false
+      pausedMapTransfers++
+      return true
+    },
     retainsPreview() {
       return entries.some((e) => e.detail?.tail === 'preview')
     },
@@ -765,6 +778,8 @@ export function createViewport(
       surfaceFallbackFrames,
       retryingDetails: entries.filter((entry) => entry.retryAt > now).length,
       earthDetail,
+      earthPromoting,
+      pausedMapTransfers,
       ...(stream && { earthStatus: earth()?.stats().status ?? 'none' }),
       retainedDetails: entries.filter((entry) => entry.detail).length,
       ...budget.stats(),
@@ -796,6 +811,7 @@ export function createViewport(
       surfaceFallback = ''
       points = details = 0
       earthDetail = 'none'
+      earthPromoting = false
       nextRetirement = Infinity
       while (entries.length) release(entries.pop()!)
       visit?.dispose()

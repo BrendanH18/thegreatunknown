@@ -53,6 +53,8 @@ test.each(['zoom', 'primary', 'cancel'])(
     expect(acquire).toHaveBeenCalledExactlyOnceWith(true, true)
     const original = view.earth()
     expect(original?.root.name).toBe('earth')
+    expect(view.stats().earthPromoting).toBe(false)
+    expect(view.pumpPausedEarth()).toBe(false)
     if (reason === 'cancel') {
       const dispose = vi.fn()
       const make = factory.getMockImplementation()!
@@ -64,11 +66,13 @@ test.each(['zoom', 'primary', 'cancel'])(
       view.update(secondary, { ...pose, fov: 12 }, 900)
       expect(acquire).toHaveBeenLastCalledWith(true, false)
       expect(view.earth()).toBe(original)
+      expect(view.stats().earthPromoting).toBe(true)
       expect(dispose).not.toHaveBeenCalled()
       view.update(secondary, pose, 900)
       expect(dispose).toHaveBeenCalledOnce()
       expect(view.earth()).toBe(original)
-      expect(view.stats().earthDetail).toBe('distant')
+      expect(view.stats()).toMatchObject({ earthDetail: 'distant', earthPromoting: false })
+      expect(view.pumpPausedEarth()).toBe(false)
       view.dispose()
       expect(view.earth()).toBeUndefined()
       expect(release).toHaveBeenCalledTimes(2)
@@ -76,7 +80,7 @@ test.each(['zoom', 'primary', 'cancel'])(
     }
     if (reason === 'zoom') view.update(secondary, { ...pose, fov: 12 }, 900)
     else view.update(session, pose, 900)
-    expect(view.stats().earthDetail).toBe('compact')
+    expect(view.stats()).toMatchObject({ earthDetail: 'compact', earthPromoting: false })
     expect(view.earth()).not.toBe(original)
     expect(acquire).toHaveBeenLastCalledWith(true, false)
     expect(release).toHaveBeenCalledOnce()

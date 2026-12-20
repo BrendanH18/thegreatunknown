@@ -478,6 +478,11 @@ including the pull of a moon the ship has just left.
 - A small Earth seen from another world can sample the exact lower
   mip levels of the compact maps. This avoids a second upload after
   a scene handover. Never replace a ready sharper set just to zoom out.
+  Filter in the worker and return only the requested levels. When
+  a pilot zooms in from the Moon, keep showing the current Earth
+  during transfer. Wait for the sharper set before exposing the PNG.
+  On a paused view the same upload cap applies to each transfer even
+  when the visible frame can be reused.
 - Keep the local stellar catalogue authoritative. Verified bright
   points fill spare slots in Sol after launch. They have no survey,
   targeting or navigation identity. A failed request leaves the local

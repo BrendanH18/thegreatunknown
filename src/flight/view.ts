@@ -354,11 +354,23 @@ export async function openView(
       const refresh =
         changed ||
         terrainChanged ||
-        waiting ||
         starsChanged ||
         (frame.flight.paused && (retentionDue(gpu) || (play.photos?.visible() && refining()))) ||
         (active && transferRefresh(canvas, frame))
-      if (backdrop.skip(frame, route === 'game', refresh, pose)) return
+      // A paused zoom can require dozens of map slices. Copy one
+      // per animation frame without shading the same preview again.
+      // Settlement, camera changes and other visible work still draw.
+      if (
+        waiting &&
+        !refresh &&
+        active &&
+        route === 'game' &&
+        frame.flight.paused &&
+        backdrop.matches(frame, pose) &&
+        gpu.pumpPausedEarth()
+      )
+        return
+      if (backdrop.skip(frame, route === 'game', refresh || waiting, pose)) return
       terrainChanged = false
       if (sample) {
         const lunar = visit?.prepare(frame)

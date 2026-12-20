@@ -187,6 +187,46 @@ test.each(['low', 'medium', 'high', 'ultra'] as const)(
   },
 )
 
+test('a paused replacement shares the upload cap only with an adopted writable owner', async () => {
+  const owner = createReservations()
+  const slot = owner.reserve('low')
+  if (!slot.ok) throw Error(slot.reason)
+  const { ticket } = slot
+  ticket.bind()
+  const { stream } = setup(source)
+  const active = stream.acquire(true)
+  const budget = createAdmission(new Scene(), new PerspectiveCamera(), stream, undefined, ticket)
+  budget.begin('low', 400, 300)
+  budget.finish(0)
+  await settle()
+  const pump = () => budget.pumpHiddenEarth('replacement')
+  expect(pump()).toBe(false)
+  ticket.presented(true)
+  expect(ticket.adopt().ok).toBe(true)
+  expect(budget.pumpHiddenEarth()).toBe(false)
+  expect(pump()).toBe(true)
+  expect(pump()).toBe(false)
+  await stream.settled
+  const next = owner.reserve('low')
+  if (!next.ok) throw Error(next.reason)
+  next.ticket.bind()
+  expect(pump()).toBe(false)
+  expect(budget.stats()).toMatchObject({
+    frameUploadBytes: ticket.upload - 65536,
+    uploadMisses: 0,
+    mapTransferId: 2,
+  })
+  next.ticket.retire(Promise.resolve())
+  await next.ticket.done
+  expect(pump()).toBe(true)
+  await stream.settled
+  active.release()
+  budget.dispose()
+  ticket.retire(Promise.resolve())
+  await ticket.done
+  expect(owner.stats().devices).toBe(0)
+})
+
 test('a rejected partial write or a cancelled validation cannot publish to a successor', async () => {
   const { stream, device } = setup(source)
   const failed = stream.acquire(true)
@@ -235,6 +275,7 @@ test('a temporary ticket and its retiring owner cannot take an opening allowance
   await settle()
   expect(stream.stats().mapDecodedBytes).toBeGreaterThan(0)
   expect(budget.pumpHiddenEarth()).toBe(false)
+  expect(budget.pumpHiddenEarth('replacement')).toBe(false)
   ticket.retire(Promise.resolve())
   expect(budget.pumpHiddenEarth()).toBe(false)
   await ticket.done

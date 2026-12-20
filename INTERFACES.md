@@ -984,9 +984,13 @@ identical time. It still owns its own published and staged vectors.
   The High, Low and heap device replays require the complete Sol
   field and its fade before measurement. The standalone terrain
   measurement skips the optical supplement.
-- The optional fourth argument `'mip-tail'` to `MappedWorldFactory`
-  requires borrowed compact Earth maps at 1024, 1024 and 512 pixels
-  wide including every mip. The stream retains ownership. The
+- The optional third argument `'mip-tail'` to `MapDecoder.decode`
+  selects levels two through the last of the compact day, lights or
+  cloud map. The worker applies the same filters before transferring
+  only those levels. `decodedBytes` counts bytes returned to the caller.
+  The matching fourth argument to `MappedWorldFactory` requires borrowed
+  Earth maps at 1024, 1024 and 512 pixels wide including every mip.
+  The stream retains ownership. The
   128-segment globe uses the fitted atmosphere without optional optics
   textures. `earthDetail` distinguishes `preview` during handover
   from `distant` for a secondary Earth of at most 64 px radius. A
@@ -995,7 +999,10 @@ identical time. It still owns its own published and staged vectors.
   existing validation and optics. `earthStatus` and `earth` in the
   overlay follow the committed visual through replacement and
   cancellation. Only a set with `opticalTables` can have a bake fade
-  pending when Photograph opens.
+  pending when Photograph opens. `earthPromoting` holds the shutter
+  while a visible distant Earth is being replaced. A paused, unchanged
+  view can stream the hidden replacement under the normal frame cap.
+  `pausedMapTransfers` counts these transfers without a scene draw.
 - Read `hdrFormat` together with `sampleCount` and `targetBytes`.
   A packed target stores RGB with four bytes per sample. The shader
   still outputs four components. A stalled presentation queue needs a
