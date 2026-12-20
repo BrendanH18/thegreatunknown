@@ -14,6 +14,10 @@ seconds later so the storm is sunlit.
   city lights and a more detailed limb. The same map chains serve
   nearby and distant views. From the Moon, Earth initially needs
   about 4 MiB of maps on Low. Approach it to promote the textures.
+  The worker now sends only those levels to a distant scene or an
+  interim view, saving **60 MiB** per set. The encoded source and
+  filtering work stay the same. Chromium, Firefox and Linux WebKit
+  returned the same retained bytes as a full decode.
 - [The Skiff](ship/HANDOFF.md) picks up reflected planet light.
   Its jets respond to ambient pressure and the cockpit has its own
   illumination. A shadow map is reused while its inputs are unchanged.
@@ -21,13 +25,20 @@ seconds later so the storm is sunlit.
   ring shadows and stellar convection. These procedural details are
   artistic. They do not define the altitude, gravity or contact surface.
 - [Photograph](photo/HANDOFF.md) provides reversible framing,
-  exposure, an option to hide the ship and a full-size PNG.
+  exposure, an option to hide the ship and a full-size PNG. Zooming
+  in from lunar orbit can require sharper Earth maps. Keep the last
+  scene on screen while transferring those rows. The shutter waits
+  for the replacement. Zooming back out cancels a pending replacement
+  and leaves the original globe in use.
 - The sky accounts for overlapping discs, atmospheric daylight and
   adaptation. A further 8,114 catalogued stars stream after launch
   into the existing draw. The HDR selector prefers half float and
   can trade unused alpha and precision for better antialiasing.
+- Start, load or service a Sandbox flight and the chase camera
+  keeps the primary in view. Restoring a save retains the selected
+  target even when it is a different body.
 
-## Two performance comparisons
+## Hardware and software rendering
 
 The [RTX 4090 trial](results/HARDWARE.md) used the earlier graphics
 revision `f92ccd5c`. At 2560 × 1440 both builds sustained a median
@@ -35,29 +46,39 @@ revision `f92ccd5c`. At 2560 × 1440 both builds sustained a median
 the original used 2×. This is one WebGL2 run per build. Uploads,
 variable GPU timings and fixed order limit any speed comparison.
 
-The [software results](results/software.json) compare `5b9eecbe`
-with `772746ab`. Chromium 160.0.8195.19 ran WebGL2 on SwiftShader,
-scale 1, on one Boat worker. Ten pairs per preset alternated which
-build went first. See the [execution order](results/order.txt).
-Values are medians of ten runs, with milliseconds except for fps.
+The [software results](results/software.csv) compare `5b9eecbe`
+with each of three successive revisions. Chromium 160.0.8195.19 ran
+WebGL2 on SwiftShader at scale 1. Within each comparison a single
+Boat worker ran ten pairs per preset, alternating which build went
+first. `before` is the original and `after` is the candidate. Each
+row gives the UTC start of the run. Compare within a series, since
+the worker and its load can change.
+
+These medians are for the approved `5deb2062` against its own original
+runs. Values are milliseconds except for completed frames per second.
 
 | Observation | High original | High updated | Low original | Low updated |
 | --- | ---: | ---: | ---: | ---: |
-| Ready | 985.44 | 858.30 | 928.40 | 825.83 |
-| Completed fps | 3.93 | 4.76 | 9.74 | 10.01 |
-| Completion p50 | 250.60 | 206.96 | 299.69 | 283.91 |
-| Completion p95 | 284.81 | 237.48 | 333.41 | 308.72 |
-| First Moon quote | 209.96 | 209.23 | 293.48 | 272.82 |
-| Repeat Moon quote | 0.60 | 0.52 | 0.58 | 0.74 |
-| Burn plan | 9.28 | 10.87 | 6.74 | 7.52 |
-| Space to completed full-thrust frame | 694.39 | 606.63 | 632.67 | 539.83 |
+| Ready | 893.79 | 929.50 | 840.40 | 815.15 |
+| Completed fps | 3.91 | 4.86 | 9.55 | 10.29 |
+| Completion p50 | 250.17 | 200.55 | 308.93 | 284.03 |
+| Completion p95 | 300.01 | 217.16 | 333.53 | 317.30 |
+| First Moon quote | 218.38 | 214.00 | 253.78 | 262.72 |
+| Repeat Moon quote | 0.68 | 0.55 | 0.54 | 0.55 |
+| Burn plan | 6.87 | 5.10 | 6.39 | 7.01 |
+| Space to completed full-thrust frame | 784.76 | 536.23 | 635.25 | 559.59 |
 
-High at 960 × 600 improved throughput in nine pairs. Low at
-390 × 844 improved in eight with a much smaller median gain. Both
-burn-plan medians rose, as did the Low repeat quote. The thrust
-measurement includes the HUD update interval, queued work and a
-fence poll. It cannot isolate simulation response or display latency.
-Software rendering here is useful for comparisons only.
+Throughput rose in all ten pairs at each preset. Comparing the
+unrounded medians gives **+24.2% on High** at 960 × 600 and
+**+7.7% on Low** at 390 × 844. High took 36 ms longer to open.
+The Low quotes and burn plan also took longer. The thrust measurement
+includes the HUD update interval, queued work and a fence poll. It
+cannot isolate simulation response or display latency.
+
+The earlier `772746ab` series measured +21.1% on High and +2.8% on
+Low. At `43c5083d` it was +26.1% and +6.3%. Several short timings
+changed direction, including the first Moon quote. These software
+measurements give no estimate of native frame rates.
 
 Build both revisions with the same installed packages on Boat. For
 each pair and preset use [play.mjs](../../../tools/perf/flight50/play.mjs)
@@ -72,19 +93,75 @@ the average interval. The report validates revisions and raw times.
 node tools/perf/flight50/play.mjs "$site" "runs/$tier-$pair-$side" "$tier" 60
 # After all forty runs
 node tools/perf/flight50/report.mjs runs \
-  772746ab53b4df2471341689a748b31b4831b577 10 '' \
+  5deb2062f2ec225dcce15e0f36d3fb81cb0717aa 10 '' \
   5b9eecbee6cffcd2b6bdf605ea593a2de19c698c
 ```
 
-## Release checks
+## Opening, flying and returning
 
-The game built at `772746ab` passed formatting, lint, type checks,
-asset and notice verification and 2,251 tests with one skip. The
-release probe passed the byte checks in five browsers. Its software
-WebKit opening took 8.27 s against the 6 s goal. Firefox and Edge
-passed 24 device checks. Input interruption had 11 passes and one
-skip. The editor passed eight checks. The release host, revisit,
-Earth, sky and target probes passed.
+The [route](../whole-game/route.mjs) opens the game, fires the engine,
+checks fuel use, cuts thrust, visits the cockpit, returns to chase,
+opens and closes the system chart, then pauses and resumes. It waits
+for a completed draw at all six input transitions. A separate
+[burn](../whole-game/hold.mjs) checks how much simulation time and
+how many submitted draws the game reports over at least 12 seconds
+of continuous thrust. This includes startup streaming. The burn
+counts submissions without waiting for individual completions.
+
+Here are medians from four alternating pairs per profile, original
+`5b9eecbe` → approved `5deb2062`. Viewports match the presets above.
+The [individual runs](results/routes.csv) also include the earlier two
+series. Each row joins a route and a separate burn by build, preset,
+backend and pair number. Both use software graphics.
+
+| Browser and renderer | Preset | Open to resume, ms | Burn submissions/s | Simulation ticks/s |
+| --- | --- | ---: | ---: | ---: |
+| Chromium WebGL2 | High | 7,098 → 6,547 | 2.04 → 2.37 | 60.0 → 60.0 |
+| Chromium WebGL2 | Low | 5,795 → 6,291 | 3.68 → 4.00 | 60.0 → 60.0 |
+| Chromium WebGPU | High | 7,354 → 6,402 | 2.38 → 2.82 | 56.6 → 58.2 |
+| Chromium WebGPU | Low | 5,413 → 5,201 | 4.86 → 4.69 | 59.5 → 59.8 |
+| WebKit WebGL2 | Low | 3,134 → 3,149 | 18.20 → 15.75 | 60.2 → 60.1 |
+
+High completed the route sooner on both backends. Low took longer
+in both WebGL2 browsers. Low also submitted fewer draws on WebKit
+and Chromium WebGPU during the burn. The WebGPU High software runs
+still dropped up to 1.27 s of simulation time on the update and
+1.08 s on the original. The flight clock still limits advances
+during display stalls. A faster completed frame during a settled coast
+does not guarantee a quicker flight through all of these transitions.
+
+## Production checks
+
+Opus and Neon [approved](../../../reviews/LOG.md) `5deb2062` after
+the lighting, camera and handover fixes. Formatting, lint, type
+checks, the production build, assets and notices all passed. The
+first run enabled the Earth detail check and passed 2,261 unit tests
+with one skip. Enabling the optional lunar correction sweep as well
+gave **2,269 passes with no skips**.
+
+```sh
+CORRECTION_SWEEP=1 EARTH_DETAIL=public/earth-detail.bin pnpm run test
+```
+
+All 390 end-to-end tests passed across Chromium, Chrome and WebKit.
+Firefox and Edge passed 24 device checks. Input interruption had 11
+passes and one skip for simultaneous contacts outside Chromium.
+The editor passed eight checks. The renderer, HTTPS host, warm
+revisit, Earth, sky and target probes passed.
+
+All five fresh browsers passed the transfer limit. These individual
+software openings were within six seconds. An earlier WebKit run
+on `772746ab` took 8.27 s. In a separate alternating check, all six
+original and six updated WebKit openings finished within six seconds.
+This does not predict native performance on an iPhone, iPad or Mac.
+
+| Browser | Backend | Ready, s | Wire bytes |
+| --- | --- | ---: | ---: |
+| Chromium 160 | WebGPU | 0.99 | 3,542,720 |
+| Chrome 151 | WebGL2 | 0.96 | 3,543,592 |
+| WebKit 27.2 | WebGL2 | 2.70 | 1,799,603 |
+| Firefox 162 | WebGL2 | 2.52 | 3,542,720 |
+| Edge 159 | WebGL2 | 0.92 | 3,543,592 |
 
 Using the same installed dependencies and build on Boat, exercise
 the four starts, the camera and the downloaded PNGs with these runs.
@@ -93,8 +170,15 @@ the four starts, the camera and the downloaded PNGs with these runs.
 node tools/perf/flight50/still.mjs dist captures/gl gl low sandbox
 node tools/perf/flight50/still.mjs dist captures/gpu gpu high sandbox
 node tools/perf/flight50/still.mjs dist captures/webkit webkit low sandbox
+node tools/perf/flight50/still.mjs dist captures/phone gl low zoom
+node tools/perf/flight50/still.mjs dist captures/desktop gpu high zoom
+node tools/perf/flight50/still.mjs dist captures/high gpu high 1440p
 ```
 
-All three completed. The stock Chrome ten-minute heap check still
-exceeded its limits. Native Apple measurements require the owner’s
-hosted self-test and remain open.
+All six passed. The zoom test cancels on the first real map request.
+On the second try it holds the request until the pilot presses Capture.
+Low used 71 transfer-only slices and High used 18, with zero missed
+upload limits. Both returned from the cancelled zoom with the original
+map set and exposed the next shot with the sharper maps. At 2560 × 1440
+the software WebGPU run retained scale 1, 4× MSAA, a packed HDR target
+and the full Earth with 8,114 distant stars.
