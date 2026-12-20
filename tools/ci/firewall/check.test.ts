@@ -5,13 +5,14 @@ import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 
 const workflow = readFileSync('.github/workflows/checks.yml', 'utf8')
-const title = '      - name: Prepare Socket Firewall'
+const title = '      - &firewall'
 const setup = workflow.slice(
   workflow.indexOf(title),
   workflow.indexOf('      - run: pnpm run lint'),
 )
 const commands = setup.split('\n').flatMap((line) => {
   if (line.startsWith('          ')) return [line.slice(10)]
+  if (line.startsWith('        run: ') && !line.endsWith('|')) return [line.slice(13)]
   if (line.startsWith('      - run: ')) return [line.slice(13)]
   return []
 })
@@ -166,7 +167,16 @@ it('keeps the standard public runner, read-only checkout and ordinary success de
   expect(workflow).toContain('permissions:\n  contents: read\n')
   expect(workflow).toContain('runs-on: ubuntu-24.04')
   expect(workflow).toContain('persist-credentials: false')
-  expect(workflow).not.toMatch(/continue-on-error|always\(\)|SFW_SKIP_UPDATE_CHECK/)
+  expect(workflow).not.toMatch(/continue-on-error|SFW_SKIP_UPDATE_CHECK/)
+  const jobs = workflow.slice(0, workflow.indexOf('\n  verify:'))
+  expect(jobs).not.toContain('always()')
+  const browserJobs = jobs.split(/^ {2}(?:e2e|browser-[\w-]+):$/m).slice(1)
+  expect(browserJobs).toHaveLength(4)
+  for (const job of browserJobs) {
+    expect(job).toContain(
+      'steps:\n      - *checkout\n      - *firewall\n      - *toolchain\n      - *install\n      - *build',
+    )
+  }
   expect(setup).not.toMatch(/\bif:|\bshell:/)
   expect(setup).toContain('timeout-minutes: 3')
   expect(commands).toContain('node tools/ci/firewall/check.mjs')

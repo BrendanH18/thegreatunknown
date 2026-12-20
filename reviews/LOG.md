@@ -1006,3 +1006,18 @@ opened the homepage. The exact `?sound=check` opens the audio check and
 Restart, Return to menu and Fresh orbit now use the same address as
 transfer recovery. They preserve the query and replace only the fragment.
 See the [route checks](../tasks/ops/player-accounts/HANDOFF.md#earth-return).
+
+## 20 December 2026 · Flight input and sound routes
+
+Claude Opus 5.5 High approved the change from `a60f7823` to `deccfb1c`
+after checking the shared fixture, its callers and the evidence on Boat
+`bx_w8dgx99r`. The tests now open the game at `/play`. The diagnostic
+URLs still open their separate tools. The original assertions and
+timeouts are unchanged. The [browser checks](../tasks/ops/player-accounts/HANDOFF.md#flight-input-and-sound-checks)
+covered all 11 input failures, eight planner cases, 12 sound cases and
+two Observatory cases. Railway Dev passed the release probe.
+
+The local reproduction reached the homepage. Its failure report displays
+the edited source because the fixture was updated after navigation and
+before the timeout. Use the page snapshot and the fixture at `a60f7823`
+to identify the original route.

@@ -73,3 +73,8 @@ Keep the game query across restart, menu and fresh orbit navigation.
 Use Boat `bx_jetsuh4e` to reproduce the CI failure in the shared sound
 and input fixture. Exercise flight input and audio on the game route
 and keep the dedicated diagnostic pages available at the root.
+
+Use Boat `bx_2kufp79f` for the owner's request to parallelize public CI.
+Keep all the release checks, preserve the required `verify` result and
+compare the Playwright inventories before and after the split.
+The independent workflow review has a separate lease on `bx_s3vng622`.

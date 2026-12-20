@@ -318,6 +318,20 @@ with the original assertions and timeouts. The existing WebKit skip
 covers simultaneous touches through Chromium's DevTools protocol.
 The build, notices, type checks, lint and formatting passed.
 
+## Parallel checks
+
+On `bx_2kufp79f`, the sorted Playwright inventories matched exactly.
+The Chromium job includes HTTP (148 cases together). Chrome and WebKit
+each have 142, for all 432 cases in 41 files. Each input job has six
+cases. All 265 CI and firewall tests passed, including the installer
+retry with a browser subset and the negative cases for `verify`.
+
+The release job still installs all five browsers. Each browser job runs
+the same pinned checkout, firewall, toolchain, frozen install and build.
+The final job runs without a checkout. It checks the five dependency
+results, including each matrix's combined result. Look for failure
+artifacts by job and browser, then run ID and attempt.
+
 ## Remaining release checks
 
 Use the [Railway and Clerk setup guide](../../../ops/PLAYER-ACCOUNTS.md).
