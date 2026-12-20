@@ -1066,5 +1066,12 @@ Boat passed 2,277 unit tests and all 402 HTTP and browser checks. The
 two-device transfer also passed in Firefox and Edge. The [task
 handoff](tasks/ops/player-accounts/HANDOFF.md) records the setup, screens
 and limitations. Production still uses browser-only saves. A
-real sign-in, staging storage and production setup remain open. See the
+real sign-in and production activation remain open. See the
 [release guide](ops/PLAYER-ACCOUNTS.md) before enabling accounts.
+
+The owner approved Railway storage and deployment after staging. Production
+has private PostgreSQL and `FlightSaves`. The owner created an empty `Dev`
+environment. Its test app has separate storage. The combined build with
+`b8172eb3` passed 2,286 unit checks, 24 focused HTTP and browser tests
+and loopback HTTPS on Boat. Railway runs the Node host and a private
+storage check from [railway.json](railway.json) for the candidate.

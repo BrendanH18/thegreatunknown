@@ -8,9 +8,11 @@ is still available. Railway verified the Cloudflare records and issued a
 certificate. Both names returned HTTP 200 with identical HTML and a working
 JavaScript entry point.
 
-Only the domain changed in production. The account feature and file importer
-are in this checkout. No Railway database, bucket or additional paid
-service was created. The live game still saves locally in IndexedDB.
+The owner approved the account launch and private storage. Railway now
+has production PostgreSQL with no public endpoint and a private
+`FlightSaves` bucket. The existing game still saves locally in IndexedDB.
+The separate `Dev` environment has its own database, volume, bucket and
+temporary `pilot-preview` service. Do not copy production data into it.
 
 ## Moving a flight
 
@@ -79,11 +81,15 @@ shared device. Browser copies can outlive sign-out or account deletion.
 - The final rebuild reproduced the tested file hashes. The temporary
   PostgreSQL server stopped and Boat confirmed deletion of the test
   sandbox on 20 December at 09:26 UTC.
+- Boat `bx_6jex46cb` tested the integration with `b8172eb3`. All 2,286
+  unit tests passed with PostgreSQL, detailed Earth data and correction
+  sweeps. Local HTTPS and 24 targeted HTTP, sync, transfer and worker
+  isolation tests passed. The release verifies private worker validators
+  on both 200 and 304 and retains a guest-only device test.
 
 ## Remaining release checks
 
 Use the [Railway and Clerk setup guide](../../../ops/PLAYER-ACCOUNTS.md).
-Obtain approval for storage costs and deployment before adding services.
 Keep development and production users and storage separate.
 
 The real Clerk UI loaded on Boat. The automated development sign-up stopped

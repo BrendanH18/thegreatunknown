@@ -64,7 +64,9 @@ export function createHost(root: string, deployment?: Deployment) {
   type Representation = ReturnType<typeof representation>
   const files = new Map<string, Record<'identity' | 'gzip', Representation>>()
   for (const [path, identity] of readBuild(root)) {
-    const validate = revalidate.has(path)
+    // A public Railway edge 304 omits isolation headers. Revalidate hashed
+    // module workers at the origin and retain a long private browser cache.
+    const validate = revalidate.has(path) || path.includes('.worker-')
     files.set(path, {
       identity: representation(identity, validate),
       gzip: representation(gzipSync(identity, { level: 9 }), validate),
@@ -102,9 +104,15 @@ export function createHost(root: string, deployment?: Deployment) {
 
     // Match raw origin-form paths exactly. Never decode, normalize or fall back to HTML.
     const document = path === '/' || path === '/index.html'
-    if (enabled && cloud && configured && (document || path === '/account')) {
+    if (deployment && path === '/health') {
+      response.writeHead(200, { ...previewHeaders, 'Cache-Control': 'no-store' })
+      return response.end()
+    }
+    const selfTest = request.url === '/?selftest' || request.url === '/index.html?selftest'
+    if (enabled && cloud && configured && !selfTest && (document || path === '/account')) {
       response.writeHead(200, {
         ...cloud.headers(!document, request.headers['user-agent'] ?? ''),
+        Vary: 'User-Agent',
         'Content-Type': mimeType('/index.html'),
         'Content-Length': configured.length,
         'Cache-Control': 'no-store',
@@ -120,7 +128,10 @@ export function createHost(root: string, deployment?: Deployment) {
     const { body, etag } = file[variant]
     if (etag) {
       response.setHeader('ETag', etag)
-      response.setHeader('Cache-Control', 'private, no-cache')
+      response.setHeader(
+        'Cache-Control',
+        path.includes('.worker-') ? 'private, max-age=31536000, immutable' : 'private, no-cache',
+      )
       if (matches(request.headers['if-none-match'], etag)) {
         response.writeHead(304, previewHeaders)
         return response.end()

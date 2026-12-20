@@ -3,15 +3,22 @@ import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
 import { roundTrip } from './isolated-worker.ts'
 import { previewHeaders } from './server-policy.ts'
+import { accountHeaders } from './cloud/server.ts'
+import { clerkOrigin } from '../src/core/cloudProtocol.ts'
 
 const origin = new URL(process.argv[2]!)
 const build = process.argv[3]!
+const issuer = process.argv[4]
 assert.equal(origin.protocol, 'https:')
 assert.equal(origin.href, origin.origin + '/')
 assert.match(build, /^[0-9a-f]{40}$/)
 
-function check(headers: Record<string, string>, path: string) {
-  for (const [name, value] of Object.entries(previewHeaders))
+function check(
+  headers: Record<string, string>,
+  path: string,
+  policy: Record<string, string> = previewHeaders,
+) {
+  for (const [name, value] of Object.entries(policy))
     assert.equal(headers[name.toLowerCase()], value, path + ' ' + name)
 }
 
@@ -30,7 +37,19 @@ try {
     const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
     assert.equal(response?.status(), 200)
     assert.equal(page.url(), new URL(path, origin).href)
-    check(response!.headers(), path)
+    const accounts = path === '/' && issuer
+    const key = await page
+      .locator('meta[name="flight-account"]')
+      .evaluateAll((tags) => tags.map((tag) => tag.getAttribute('content')))
+    if (accounts) {
+      assert.equal(key.length, 1)
+      assert.equal(clerkOrigin(key[0]!), issuer)
+      const agent = await page.evaluate(() => navigator.userAgent)
+      check(response!.headers(), path, accountHeaders(accounts, false, agent))
+    } else {
+      assert.deepEqual(key, [])
+      check(response!.headers(), path)
+    }
     await page.locator(path === '/' ? 'body[data-flight="active"]' : '.flight-test').waitFor({
       timeout: 60000,
     })

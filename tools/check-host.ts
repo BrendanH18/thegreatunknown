@@ -20,6 +20,7 @@ for (const path of [
   '/catalogue/bright-4.4.bin',
   '/lens.bin',
   '/v1.r32f',
+  ...Array.from(release.keys()).filter((path) => path.includes('.worker-')),
 ]) {
   const bytes = release.get(path)
   assert.ok(bytes, 'Missing release data ' + path)
@@ -34,7 +35,11 @@ function checkPolicy(headers: Record<string, string>, path: string, url: URL, st
   if (status === 200) assert.equal(headers['content-type'], mimeType(path), path)
   const tags = validators.get(path)
   if (tags) {
-    assert.equal(headers['cache-control'], 'private, no-cache', path)
+    assert.equal(
+      headers['cache-control'],
+      path.includes('.worker-') ? 'private, max-age=31536000, immutable' : 'private, no-cache',
+      path,
+    )
     assert.match(headers.vary ?? '', /(?:^|,)\s*accept-encoding\s*(?:,|$)/i, path)
     const encoding = headers['content-encoding'] ?? 'identity'
     assert.ok(encoding === 'gzip' || encoding === 'identity', path)

@@ -22,13 +22,21 @@ runner production database or bucket credentials.
    directly in Clerk. Use the game's exact HTTPS origin for the production app.
 2. Use Railway's Node 24 [Railpack build](https://railpack.com/languages/node/).
    Set `RAILPACK_NO_SPA=true` to retain the Node runtime and the release
-   inventory. Check that the builder has Socket Firewall. Set the
+   inventory. On fresh Railway builders set the
    [install command](https://docs.railway.com/builds/build-configuration)
-   `RAILPACK_INSTALL_CMD` to `sfw pnpm install --frozen-lockfile`.
-   Build with `pnpm run build`
-   and start with `pnpm start`. Keep `dist`, `artifacts/w10/release.json`,
+   `RAILPACK_INSTALL_CMD` to
+   `npm install -g sfw@1.16.1 && sfw pnpm install --frozen-lockfile`.
+   The tracked [Railway config](../railway.json) builds with `pnpm run build`,
+   verifies private storage and starts `node tools/cloud/server.ts`.
+   Keep `dist`, `artifacts/w10/release.json`,
    runtime dependencies, `tools` and `src/core` together. The app listens
-   on Railway's `PORT`. The HTTP healthcheck can use `/`.
+   on Railway's `PORT`. Set the HTTP healthcheck to `/health`.
+   For staging, use the project's `Dev` environment. Keep its app, bucket
+   and database separate and scope the source branch to that service.
+   The [pre-deploy command](https://docs.railway.com/deployments/pre-deploy-command)
+   writes a unique synthetic save, reads it back and retires it. With
+   accounts disabled, set `TGU_CHECK_STORAGE=true` only for an initial
+   storage check. Leave it unset for normal guest operation and rollback.
 3. Add reference variables in the game service for PostgreSQL and the
    [private bucket](https://docs.railway.com/storage-buckets). Use the
    private network database URL. Keep secrets out of `VITE_*`, site HTML,

@@ -19,6 +19,29 @@ import {
   type Version,
 } from './storage.ts'
 
+// Use identical connection settings in the deploy check and the live service.
+export function connectStorage(env: NodeJS.ProcessEnv) {
+  function required(name: string) {
+    const value = env[name]
+    if (!value) throw new Error('Missing ' + name)
+    return value
+  }
+  const endpoint = required('ENDPOINT')
+  if (new URL(endpoint).protocol !== 'https:') throw new Error('Use the HTTPS bucket endpoint')
+  const url = required('DATABASE_URL')
+  const bucket = privateBucket(required('BUCKET'), {
+    endpoint,
+    region: required('REGION'),
+    forcePathStyle: env.TGU_BUCKET_PATH_STYLE === 'true',
+    credentials: {
+      accessKeyId: required('ACCESS_KEY_ID'),
+      secretAccessKey: required('SECRET_ACCESS_KEY'),
+    },
+  })
+  const db = postgresCatalog(url)
+  return { db, bucket }
+}
+
 interface Slot {
   mode: Mode
   versions: Version[]

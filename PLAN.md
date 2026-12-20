@@ -220,5 +220,7 @@ verified file transfers to the new domain and explicit guest copies into
 an account. A manual save must work while the network is unavailable.
 Test a second device, concurrent edits, account changes and rollback to
 an earlier flight. See the [task card](tasks/ops/player-accounts.md) and
-[deployment checks](ops/PLAYER-ACCOUNTS.md). Live activation is separate
-from local verification and needs an approved storage budget.
+[deployment checks](ops/PLAYER-ACCOUNTS.md). Use the approved private
+Railway storage. Check the candidate with Clerk Development in Railway
+`Dev` before enabling the production instance. Keep the old game URL
+guest-only and remove the temporary test resources after verification.

@@ -13,5 +13,10 @@ The owner also offered RunPod for this task. No GPU is needed here.
   connectivity, stale writes and restores. Check desktop and mobile layouts.
 * Attach the owner-approved domain `thegreatunknown.space` to the current
   Railway service. Keep the old URL active. The owner controls Cloudflare DNS.
-  Leave production deployments and paid resources unchanged. Record setup and
-  outstanding integration checks in [the handoff](player-accounts/HANDOFF.md).
+  Record setup and outstanding checks in [the handoff](player-accounts/HANDOFF.md).
+
+The owner approved provisioning Railway PostgreSQL, a private bucket and
+deploying after staging tests on 20 December. Use Boat `bx_6jex46cb` for
+the integrated candidate. Bring forward the worker isolation fixes on
+the current public game. Use the owner's empty `Dev` environment in the
+same project and remove temporary resources after verification.

@@ -6,10 +6,11 @@ import { describe, expect, test, vi } from 'vitest'
 import { clerkOrigin, isSave } from '../src/core/cloudProtocol.ts'
 import { saveApi } from '../tools/cloud/api.ts'
 import { accountHeaders, deployment } from '../tools/cloud/server.ts'
+import { verifyStorage } from '../tools/cloud/check-storage.ts'
 import { postgresCatalog, privateBucket } from '../tools/cloud/railway.ts'
 import { digest, RetiredAccount } from '../tools/cloud/storage.ts'
 import { deletionWebhook } from '../tools/cloud/deletion.ts'
-import { issuer, key, listen, signing, testStorage } from './cloudFixture.ts'
+import { issuer, key, listen, memoryCatalog, signing, testStorage } from './cloudFixture.ts'
 
 const makeUser = () => 'user_' + randomUUID()
 const origin = 'https://thegreatunknown.space'
@@ -36,6 +37,20 @@ test('guest deployment retains both Railway URLs, with no account surface or net
   expect(() => deployment({ CLERK_PUBLISHABLE_KEY: key, TGU_ORIGIN: origin })).toThrow(
     'canonical origin',
   )
+  const live = key.replace('pk_test_', 'pk_live_')
+  for (const [environment, host] of [
+    ['Dev', 'https://pilot-preview-dev.up.railway.app'],
+    ['production', 'https://thegreatunknown.up.railway.app'],
+    ['production', 'https://another.example'],
+  ] as const) {
+    expect(() =>
+      deployment({
+        RAILWAY_ENVIRONMENT_NAME: environment,
+        TGU_ORIGIN: host,
+        CLERK_PUBLISHABLE_KEY: live,
+      }),
+    ).toThrow('canonical origin')
+  }
   expect(() =>
     deployment({ CLERK_PUBLISHABLE_KEY: key, TGU_ORIGIN: 'http://127.0.0.1:4173' }),
   ).toThrow('ENDPOINT')
@@ -106,6 +121,34 @@ test('deletes data only for a fresh, signed Clerk deletion in the configured ins
     expect(retire).toHaveBeenLastCalledWith(issuer + '/' + user)
   } finally {
     await server[Symbol.asyncDispose]()
+  }
+})
+
+test('a deployment must read the bytes back and remove only its own test file', async () => {
+  const { bucket, close, objects } = testStorage()
+  const userData = Buffer.from('existing flight')
+  bucket.set('other-user', userData)
+  const db = process.env.TGU_TEST_DATABASE_URL
+    ? postgresCatalog(process.env.TGU_TEST_DATABASE_URL)
+    : undefined
+  const catalog = db?.catalog ?? memoryCatalog()
+  const retire = vi.fn(async (owner: string) => {
+    expect(owner).toMatch(/^preflight:/)
+    if (db) return db.retire(owner)
+    const rows = await catalog.versions(owner, 'sandbox')
+    rows.length = 0
+  })
+  try {
+    await verifyStorage(catalog, objects, retire)
+    expect(retire).toHaveBeenCalledOnce()
+    expect([...bucket]).toEqual([['other-user', userData]])
+    vi.spyOn(objects, 'get').mockResolvedValueOnce(Buffer.from('broken'))
+    await expect(verifyStorage(catalog, objects, retire)).rejects.toThrow()
+    expect(retire).toHaveBeenCalledTimes(2)
+    expect([...bucket]).toEqual([['other-user', userData]])
+  } finally {
+    await db?.close()
+    await close()
   }
 })
 

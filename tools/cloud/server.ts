@@ -4,7 +4,7 @@ import { clerkOrigin } from '../../src/core/cloudProtocol.ts'
 import { clerkAuth } from './auth.ts'
 import { saveApi } from './api.ts'
 import { deletionWebhook } from './deletion.ts'
-import { postgresCatalog, privateBucket } from './railway.ts'
+import { connectStorage } from './railway.ts'
 import { cloudStorage } from './storage.ts'
 
 // Only the separate account page embeds sign-in controls. Preserve isolation
@@ -67,37 +67,24 @@ export function deployment(env: NodeJS.ProcessEnv) {
     }
     return { config, close: async () => {} }
   }
-  function required(name: string) {
-    const value = env[name]
-    if (!value) throw new Error('Missing ' + name)
-    return value
-  }
   const issuer = clerkOrigin(key)
-  const origin = required('TGU_ORIGIN')
+  const origin = env.TGU_ORIGIN
+  if (!origin) throw new Error('Missing TGU_ORIGIN')
   const url = new URL(origin)
   const local = ['localhost', '127.0.0.1'].includes(url.hostname)
+  const environment = env.RAILWAY_ENVIRONMENT_NAME?.toLowerCase()
   if (
     origin !== url.origin ||
     (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) ||
-    ((env.RAILWAY_ENVIRONMENT_NAME?.toLowerCase() === 'production' ||
-      url.hostname === 'thegreatunknown.space') &&
-      (key.startsWith('pk_test_') || local))
+    url.hostname === 'thegreatunknown.up.railway.app' ||
+    (environment === 'production' && origin !== 'https://thegreatunknown.space') ||
+    (environment === 'dev' && !key.startsWith('pk_test_')) ||
+    (url.hostname === 'thegreatunknown.space' && key.startsWith('pk_test_'))
   ) {
     throw new Error('Check Clerk instance and canonical origin')
   }
   hosts.push(url.host)
-  const endpoint = required('ENDPOINT')
-  if (new URL(endpoint).protocol !== 'https:') throw new Error('Use the HTTPS bucket endpoint')
-  const db = postgresCatalog(required('DATABASE_URL'))
-  const bucket = privateBucket(required('BUCKET'), {
-    endpoint,
-    region: required('REGION'),
-    forcePathStyle: env.TGU_BUCKET_PATH_STYLE === 'true',
-    credentials: {
-      accessKeyId: required('ACCESS_KEY_ID'),
-      secretAccessKey: required('SECRET_ACCESS_KEY'),
-    },
-  })
+  const { db, bucket } = connectStorage(env)
   const storage = cloudStorage(db.catalog, bucket.objects)
   const saves = saveApi({ origin, issuer, authenticate: clerkAuth(issuer, origin), storage })
   const deletion =

@@ -230,6 +230,11 @@ test('only the game origin receives account configuration, sign-in and API route
     '<meta name="flight-account" content="public-test-identifier">',
   )
   expect(page.headers['x-interactive']).toBe('false')
+  expect(page.headers.vary).toBe('User-Agent')
+  const selfTest = await send('/?selftest', 'GET', host)
+  expect(selfTest.body.toString()).toBe(html)
+  expect(selfTest.headers['cross-origin-embedder-policy']).toBe('require-corp')
+  expect((await send('/health', 'GET', host)).status).toBe(200)
   expect((await send('/account?code=test', 'GET', host)).headers['x-interactive']).toBe('true')
   expect((await send('/api/saves', 'GET', host)).status).toBe(401)
   expect((await send('/api/saves', 'GET', 'untrusted.example')).status).toBe(403)
@@ -237,6 +242,35 @@ test('only the game origin receives account configuration, sign-in and API route
   for (const path of ['/api/saves', '/account'])
     expect((await send(path, 'GET', legacy)).status).toBe(404)
   expect((await send('/api/saves/sol', 'PUT', legacy)).status).toBe(405)
+})
+
+test('Railway worker revalidation keeps isolation and never caches a missing worker', async () => {
+  const worker = '/assets/terrain.worker-hAsH12_3.js'
+  const files = readBuild(root)
+  files.set(worker, Buffer.from('postMessage(crossOriginIsolated)'))
+  writeFileSync(join(root, worker), files.get(worker)!)
+  writeFileSync(inventoryPath(root), inventory(files))
+  const send = await start({ hosts: ['game.example'] })
+  const tags = new Set<string>()
+  for (const coding of ['identity', 'gzip']) {
+    const response = await send(worker, 'GET', 'game.example', coding)
+    const tag = response.headers.etag
+    expect(tag).toBeTruthy()
+    tags.add(tag!)
+    const cached = await send(worker, 'GET', 'game.example', coding, tag)
+    expect(response.status).toBe(200)
+    expect(cached.status).toBe(304)
+    expect(cached.body.length).toBe(0)
+    for (const result of [response, cached]) {
+      expect(result.headers['cache-control']).toBe('private, max-age=31536000, immutable')
+      for (const [key, value] of Object.entries(previewHeaders))
+        expect(result.headers[key.toLowerCase()]).toBe(value)
+    }
+  }
+  expect(tags.size).toBe(2)
+  const missing = await send('/assets/missing.worker-12345678.js', 'GET', 'game.example')
+  expect(missing.status).toBe(404)
+  expect(missing.headers['cache-control']).toBe('no-store')
 })
 
 test('only serves exact build paths on approved hosts and methods', async () => {

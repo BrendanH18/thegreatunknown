@@ -561,3 +561,11 @@ that missing result in a player's browser. Leave other bundles on the CDN.
   version metadata. The private bucket holds gzip-compressed files. Retain
   three versions per mode and reserve object identifiers for cleanup before
   attempting a write. See [the runbook](ops/PLAYER-ACCOUNTS.md).
+- The owner approved separate test storage in the existing project's
+  `Dev` environment and production storage on Railway. Bind each service
+  to its own resources with Railway references. A pre-deploy check uses
+  a synthetic owner to write, read and remove a flight before activation.
+  Keep guest recovery independent of storage availability.
+- Run the inventory-checking Node server for both documents and API routes.
+  Preserve the private worker caching rule from the static Railway host,
+  including isolation headers on 304. Keep the device test free of Clerk.

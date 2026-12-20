@@ -50,8 +50,10 @@ settings or store knowledge in agent memory.
   Use Codex gpt-6.3-astra for computer use, choosing effort for the task.
   Supply screenshots to the independent reviewer for visual assessment.
 * Prefix every dependency install, sync, fetch, update, restore or on-demand
-  download with `sfw` inside the sandbox, scripts and CI included. Only in a
-  fresh Boat VM without it bootstrap via `npm install -g sfw`. Stop and report
+  download with `sfw` inside the sandbox, scripts and CI included. On a fresh
+  Boat VM without it bootstrap via `npm install -g sfw`. On fresh Railway
+  staging and production builds the owner also authorizes
+  `npm install -g sfw@1.16.1 && sfw pnpm install --frozen-lockfile`. Stop and report
   a firewall failure or block. Never bypass it. Flag unsupported registries.
   When pi5's noninteractive shell cannot find Node or sfw, use
   `export PATH="$PATH:$HOME/.local/share/fnm/aliases/default/bin"`.
@@ -90,6 +92,9 @@ settings or store knowledge in agent memory.
   player authentication with email codes, Google and GitHub. The domain is
   thegreatunknown.space on Cloudflare DNS. Keep the existing Railway URL
   available for local save transfers.
+* Test player accounts in the same Railway project's separate `Dev`
+  environment with Clerk development and isolated test storage. Keep test
+  credentials and data separate from production.
 * Physics first. Use SI, JS doubles, inertial parent-relative states and
   camera-relative GPU inputs. Keep approximations and gameplay assists visible.
 * Strict TypeScript, Vite, pnpm, ESLint and Prettier. Explain any unavoidable

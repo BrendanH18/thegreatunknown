@@ -1042,6 +1042,10 @@ identical time. It still owns its own published and staged vectors.
   Requests require a Clerk session bearer token and a matching `X-Player`.
   The server derives ownership from the configured issuer and verified
   subject. Responses are private and uncached.
+- `GET /health` on the deployed server reports HTTP 200 after verifying
+  the release inventory. It does not access player data. The pre-deploy
+  command tests private PostgreSQL and bucket access using a disposable
+  owner. Guest rollback skips the cloud check when accounts are disabled.
 - `GET /api/saves` returns `CloudHistory` newest first. Each record has
   an opaque UUID, SHA-256 digest, byte count, seed, simulation seconds and
   server time in epoch milliseconds. `GET /api/saves/{mode}/{id}` returns
