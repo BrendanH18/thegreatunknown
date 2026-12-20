@@ -338,5 +338,9 @@ The single RTX 4090 was created at 22:41:14 UTC on December 19 with
 automatic stop at 22:53:14, $0.89 per hour, a 20 GB temporary disk,
 no mounts and no restarts. Both sites completed flight and Observatory
 checks. The lead retrieved the exports and verified deletion at
-22:43:40 UTC. The $0.26 reservation remains in place pending two
-matching itemized reads. See the [measured comparison](../tasks/ops/orbital-light/results/HARDWARE.md).
+22:43:40 UTC. Itemized reads at 00:05 and 00:43 UTC on December 20
+agreed on 141.325 seconds and $0.03493868187069893, all compute.
+The second read was more than two hours after verified deletion.
+The $0.26 reservation is settled. A fresh audit matched all ten
+paid jobs and the G009 refusal, for lifetime spending of
+$0.220853003789670765. See the [measured comparison](../tasks/ops/orbital-light/results/HARDWARE.md).

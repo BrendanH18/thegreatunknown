@@ -182,3 +182,41 @@ upload limits. Both returned from the cancelled zoom with the original
 map set and exposed the next shot with the sharper maps. At 2560 × 1440
 the software WebGPU run retained scale 1, 4× MSAA, a packed HDR target
 and the full Earth with 8,114 distant stars.
+
+## Ten-minute memory check
+
+The unchanged [Chrome control](../../../tests/m8-endurance/flight.pw.ts)
+runs three Observatory visits in 90 seconds before taking 600
+observations in ten minutes, with another visit each minute. On
+Boat, Chrome 151.0.7922.108 used llvmpipe at 1280 × 800. Run from
+the matching production build on an otherwise idle worker.
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 ENDURANCE=control xvfb-run -a \
+  node_modules/.bin/playwright test -c tests/m8-endurance/playwright.config.ts --workers=1
+```
+
+The [per-minute minima](results/endurance.csv) retain all six runs.
+The [test](../../../tests/m8-endurance/heap.ts) averages the first
+two minima and compares that baseline with the average of the last
+two. It allows at most 2% growth and a fitted slope of 0.2% of the
+baseline per minute.
+
+| Revision | Growth | Slope per minute | Result |
+| --- | ---: | ---: | --- |
+| Original `5b9eecbe` | 3.858% | 0.503% | Failed both |
+| Approved `5deb2062`, first run | 0.787% | 0.178% | Passed |
+| Approved `5deb2062`, repeat | 1.508% | 0.301% | Failed slope |
+
+**Endurance remains open.** The same worker ran the approved build
+twice with a fresh browser each time. Every run ended with one canvas,
+two workers, 562 DOM nodes, 331 listeners and 13 of 14 WebGL contexts
+released. The remaining context belonged to the flight. No page
+errors or growth in live WebGL object counts appeared on return.
+
+A separate diagnostic on an earlier build took forced snapshots
+after three, eight and thirteen visits. Of 827,488 additional bytes
+between the first and last snapshots, 732,376 were classified as
+code. The number of closures stayed at 14,760. This suggests compilation
+contributes to the trend. Forced collections change the workload and
+cannot rule out a leak or replace the stock test.
