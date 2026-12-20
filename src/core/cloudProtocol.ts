@@ -1,0 +1,54 @@
+import type { Mode } from './contracts/runtime'
+
+// Limits are in uncompressed bytes. The storage codec preserves signed zero.
+export const flightLimit = 128 * 1024 * 1024
+export const saveModes = ['sol', 'unknown', 'sandbox'] as const satisfies readonly Mode[]
+export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+export const sha256 = /^[a-f0-9]{64}$/
+export const clerkUser = /^user_[A-Za-z0-9_-]{1,128}$/
+
+export interface CloudSave {
+  readonly id: string
+  readonly digest: string
+  readonly size: number
+  readonly seed: number
+  readonly time: number
+  readonly savedAt: number
+}
+
+export type CloudHistory = Record<Mode, CloudSave[]>
+
+export function isMode(value: string): value is Mode {
+  return saveModes.some((mode) => mode === value)
+}
+
+export function isSave(item: unknown): item is CloudSave {
+  if (!item || typeof item !== 'object') return false
+  const save = item as CloudSave
+  return (
+    typeof save.id === 'string' &&
+    uuid.test(save.id) &&
+    typeof save.digest === 'string' &&
+    sha256.test(save.digest) &&
+    Number.isSafeInteger(save.size) &&
+    save.size > 0 &&
+    save.size <= flightLimit &&
+    Number.isInteger(save.seed) &&
+    save.seed >= 0 &&
+    save.seed <= 0xffffffff &&
+    Number.isFinite(save.time) &&
+    Number.isSafeInteger(save.savedAt) &&
+    save.savedAt > 0 &&
+    save.savedAt < 8.64e15
+  )
+}
+
+// The server and game must use the same dedicated Clerk instance. The key
+// contains a base64-encoded Frontend API hostname terminated by a dollar sign.
+export function clerkOrigin(key: string) {
+  const match = /^pk_(?:live|test)_([a-zA-Z0-9+/_=-]{1,400})$/.exec(key)
+  if (!match) throw new Error('Invalid Clerk publishable key')
+  const host = atob(match[1]!.replaceAll('-', '+').replaceAll('_', '/'))
+  if (!/^(?:[a-z0-9-]+\.)+[a-z]{2,63}\$$/.test(host)) throw new Error('Invalid Clerk domain')
+  return 'https://' + host.slice(0, -1)
+}

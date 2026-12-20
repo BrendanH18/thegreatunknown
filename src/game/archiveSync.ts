@@ -1,0 +1,160 @@
+import type { Mode, SlotHeader } from '../core/contracts'
+import { sha256, uuid } from '../core/cloudProtocol'
+import { absent, conflict, type connections, isRow, transact, type Row } from './archiveStorage'
+
+const pendingKey = (mode: Mode) => ['pending', mode]
+export const baseKey = (mode: Mode) => ['base', mode]
+export const backupKey = (mode: Mode) => ['before-transfer', mode]
+
+interface Pending {
+  digest: string
+  request: string
+  revision: number
+  seed: number | null
+  time: number | null
+  savedAt: number
+}
+
+export interface SyncState {
+  revision: number
+  base: string | null
+  pending: Pending | null
+}
+
+function base(value: unknown) {
+  if (value === absent) return null
+  if (typeof value !== 'string' || !uuid.test(value)) conflict()
+  return value
+}
+
+// The marker and the verified slot commit together. No duplicate copy of
+// the flight, session token or network dependency on the local save path.
+export function queueSave(
+  store: IDBObjectStore,
+  row: Row,
+  { mode, revision, seed, time }: SlotHeader,
+) {
+  const pending: Pending = {
+    digest: row.digest,
+    request: crypto.randomUUID(),
+    revision,
+    seed,
+    time,
+    savedAt: Date.now(),
+  }
+  store.put(pending, pendingKey(mode))
+}
+
+export function acceptRemote(
+  store: IDBObjectStore,
+  mode: Mode,
+  previous: unknown,
+  observed: SyncState,
+  id: string,
+) {
+  if (base(previous) !== observed.base || !uuid.test(id)) conflict()
+  store.put(id, baseKey(mode))
+  store.delete(pendingKey(mode))
+}
+
+function decode(previous: unknown, mark: number, head: unknown): SyncState {
+  const pending = previous === absent ? null : (previous as Pending)
+  if (
+    previous !== absent &&
+    (!pending ||
+      !uuid.test(pending.request) ||
+      !Number.isFinite(pending.savedAt) ||
+      !Number.isSafeInteger(pending.seed) ||
+      !Number.isFinite(pending.time) ||
+      !sha256.test(pending.digest) ||
+      pending.revision !== mark ||
+      !mark)
+  )
+    conflict()
+  return { revision: mark, pending, base: base(head) }
+}
+
+export function syncLog(open: ReturnType<typeof connections>) {
+  return {
+    async state(mode: Mode, signal: AbortSignal): Promise<SyncState> {
+      const state = await transact(
+        open,
+        pendingKey(mode),
+        signal,
+        { track: mode, copy: baseKey(mode) },
+        (pending, _, mark, head) => decode(pending, mark, head),
+      )
+      return state === absent ? { revision: 0, base: null, pending: null } : state
+    },
+    async read(mode: Mode, entry: Pending, signal: AbortSignal) {
+      const row = await transact(
+        open,
+        mode,
+        signal,
+        { track: mode, copy: pendingKey(mode) },
+        (value, _, mark, queued) => {
+          if (
+            mark !== entry.revision ||
+            (queued as Pending)?.request !== entry.request ||
+            !isRow(value) ||
+            value.digest !== entry.digest
+          )
+            conflict()
+          return value
+        },
+      )
+      if (row === absent) conflict()
+      return row
+    },
+    async acknowledge(mode: Mode, observed: SyncState, id: string, signal: AbortSignal) {
+      const result = await transact(
+        open,
+        pendingKey(mode),
+        signal,
+        { write: true, track: mode, copy: baseKey(mode) },
+        (pending, store, mark, head) => {
+          const now = decode(pending, mark, head)
+          if (
+            now.base === id &&
+            (!now.pending || now.pending.request !== observed.pending?.request)
+          )
+            return now
+          if (now.base !== observed.base || !now.pending || !uuid.test(id)) conflict()
+          // A second local save may have committed during the upload. Advance
+          // its parent, but leave the new request queued for the next pass.
+          store.put(id, baseKey(mode))
+          if (now.pending.request === observed.pending?.request) {
+            store.delete(pendingKey(mode))
+            now.pending = null
+          } else if (mark <= observed.revision) conflict()
+          return { ...now, base: id }
+        },
+      )
+      if (result === absent) conflict()
+      return result
+    },
+    async retryAgainst(mode: Mode, observed: SyncState, id: string | null, signal: AbortSignal) {
+      const result = await transact(
+        open,
+        pendingKey(mode),
+        signal,
+        { write: true, track: mode, copy: baseKey(mode) },
+        (pending, store, mark, head) => {
+          const now = decode(pending, mark, head)
+          if (
+            !now.pending ||
+            now.pending.request !== observed.pending?.request ||
+            now.base !== observed.base ||
+            (id === null ? !now.base : !uuid.test(id))
+          )
+            conflict()
+          if (id === null) store.delete(baseKey(mode))
+          else store.put(id, baseKey(mode))
+          store.put({ ...now.pending, request: crypto.randomUUID() }, pendingKey(mode))
+          return true
+        },
+      )
+      if (result === absent) conflict()
+    },
+  }
+}

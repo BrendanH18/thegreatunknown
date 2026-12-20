@@ -1,0 +1,124 @@
+import { clerkOrigin, clerkUser } from '../core/cloudProtocol'
+
+interface Clerk {
+  user?: { id: string; primaryEmailAddress?: { emailAddress: string } | null } | null
+  session?: { id: string; getToken(): Promise<string | null> } | null
+  load(options: object): Promise<void>
+  mountSignIn(root: HTMLElement, options: object): void
+  mountUserProfile(root: HTMLElement, options: object): void
+  addListener?(listener: (resources: { user?: { id: string } | null }) => void): () => void
+  signOut(options: { redirectUrl: string }): Promise<void>
+}
+
+export class SessionChanged extends Error {}
+
+export function configuration() {
+  const key = document.querySelector<HTMLMetaElement>('meta[name="flight-account"]')?.content
+  if (!key) return
+  const origin = clerkOrigin(key)
+  return { key, origin, selection: 'tgu-player.' + origin }
+}
+
+export type AccountConfig = NonNullable<ReturnType<typeof configuration>>
+
+// A local selection chooses a device archive only. No token or email is
+// persisted by the game, and server access always requires a fresh session.
+export function selectedPlayer(config: AccountConfig) {
+  try {
+    const value = localStorage.getItem(config.selection)
+    return value && clerkUser.test(value) ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
+let loading: Promise<Clerk> | undefined
+
+function script(url: string, key?: string) {
+  return new Promise<void>((resolve, reject) => {
+    const tag = document.createElement('script')
+    tag.crossOrigin = 'anonymous'
+    if (key) tag.dataset.clerkPublishableKey = key
+    tag.onload = () => resolve()
+    tag.onerror = () => {
+      tag.remove()
+      reject(new Error('Account service unavailable'))
+    }
+    tag.src = url
+    document.head.append(tag)
+  })
+}
+
+// Use Clerk's browser entrypoints only after explicit opt-in. Keep sign-in,
+// social redirects and interactive verification outside the flight document.
+export function connectClerk(config: AccountConfig, interactive = false) {
+  async function load() {
+    const sdk = window as Window & { Clerk?: Clerk; __internal_ClerkUICtor?: unknown }
+    if (interactive && !sdk.__internal_ClerkUICtor)
+      await script(config.origin + '/npm/@clerk/ui@1/dist/ui.browser.js')
+    if (!sdk.Clerk)
+      await script(config.origin + '/npm/@clerk/clerk-js@6/dist/clerk.browser.js', config.key)
+    const clerk = sdk.Clerk
+    if (!clerk) throw new Error('Missing account service')
+    await clerk.load({
+      telemetry: { disabled: true },
+      ...(interactive && {
+        ui: { ClerkUI: sdk.__internal_ClerkUICtor },
+        appearance: {
+          variables: {
+            colorPrimary: '#ffc477',
+            colorPrimaryForeground: '#081422',
+            colorForeground: '#f4f9ff',
+            colorMutedForeground: '#c0d6ea',
+            colorBackground: '#0e1c2c',
+            colorInput: '#14283e',
+            colorInputForeground: '#f4f9ff',
+            colorNeutral: '#c0d6ea',
+            borderRadius: '0.55rem',
+            fontFamily: 'inherit',
+          },
+          elements: {
+            socialButtonsBlockButton: { minHeight: '44px' },
+            socialButtonsBlockButtonText: { color: '#e2f1fe' },
+            formButtonPrimary: { minHeight: '44px' },
+            formFieldInput: { minHeight: '44px', fontSize: '16px' },
+          },
+        },
+        signInForceRedirectUrl: '/account',
+        signUpForceRedirectUrl: '/account',
+        afterSignOutUrl: '/',
+      }),
+    })
+    return clerk
+  }
+  return (loading ??= load().catch((error: unknown) => {
+    loading = undefined
+    throw error
+  }))
+}
+
+export function playerSession(config: AccountConfig, owner: string) {
+  const current = () => selectedPlayer(config) === owner
+  return {
+    owner,
+    current,
+    async token() {
+      if (!current()) throw new SessionChanged()
+      const clerk = await connectClerk(config)
+      const session = clerk.session
+      if (!session || clerk.user?.id !== owner) throw new SessionChanged()
+      const token = await session.getToken()
+      if (
+        !token ||
+        !current() ||
+        !clerk.session ||
+        clerk.session.id !== session.id ||
+        clerk.user?.id !== owner
+      )
+        throw new SessionChanged()
+      return token
+    },
+  }
+}
+
+export type PlayerSession = ReturnType<typeof playerSession>

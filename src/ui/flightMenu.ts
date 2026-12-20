@@ -9,6 +9,7 @@ import type {
 } from '../core/contracts'
 import type { Service } from '../game/sandbox'
 import styles from './flightMenu.css?inline'
+import { attachTransfers, type TransferMenu } from './flightCloud'
 import { preservedDialog } from './flightMenuPreserved'
 import {
   matchesFlight,
@@ -140,6 +141,7 @@ export function createFlightMenu(
   root: HTMLElement,
   dispatch: Dispatch,
   service?: (command: Service) => void,
+  transfers?: TransferMenu,
 ): FlightMenu {
   const menu = document.createElement('dialog')
   menu.className = 'flight-menu'
@@ -190,6 +192,10 @@ export function createFlightMenu(
   const lifetime = new AbortController()
   const { signal } = lifetime
   let sample: MenuSample
+  if (transfers) {
+    const entry = attachTransfers(root, find('section'), transfers, signal)
+    click(entry.button, () => entry.open(sample.mode))
+  }
   let updates = 0
   let pending: { action: Choice; source: HTMLButtonElement } | undefined
   let servicing = false

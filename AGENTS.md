@@ -38,7 +38,7 @@ settings or store knowledge in agent memory.
   prepaid credits only, with no top-ups or postpaid charges. Leave other
   projects' resources alone and follow ops/RUNPOD.md.
   Prepare jobs on Boat, set automatic stop at creation and terminate promptly
-  after retrieving results. Keep CI, builds and hosting on Boat.
+  after retrieving results. Keep CI, builds and preview hosting on Boat.
 * Before installing anything on the Mac, tell the owner what you want to
   install, why and the exact command. Wait for explicit approval. This
   covers apps, Homebrew formulae and casks, language runtimes, global
@@ -85,6 +85,11 @@ settings or store knowledge in agent memory.
 
 ## Implementation
 
+* Do not use Supabase in this project.
+* Use the existing always-on Railway service for game hosting and Clerk for
+  player authentication with email codes, Google and GitHub. The domain is
+  thegreatunknown.space on Cloudflare DNS. Keep the existing Railway URL
+  available for local save transfers.
 * Physics first. Use SI, JS doubles, inertial parent-relative states and
   camera-relative GPU inputs. Keep approximations and gameplay assists visible.
 * Strict TypeScript, Vite, pnpm, ESLint and Prettier. Explain any unavoidable

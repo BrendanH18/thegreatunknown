@@ -542,3 +542,22 @@ to Caddy, which supplies the isolation policy as well. Limit the rule
 to successful responses and 304s. A stale tab may request a worker
 removed in the current release and restored by a rollback. Never pin
 that missing result in a player's browser. Leave other bundles on the CDN.
+
+## 2026-12-20 · Pilot accounts and the game address
+
+- The owner chose the existing always-on Railway service, Cloudflare DNS
+  and optional Clerk sign-in with email, Google and GitHub. Keep the
+  original Railway address working. Local browser storage is scoped to an
+  origin, so redirecting the old address would strand earlier flights.
+- Keep the original guest database. Partition local account archives by Clerk
+  issuer and user. Enabling cloud saves is an explicit choice. Entering the
+  account page ends the current game and requires confirmation in flight.
+  Only manual saves and player-approved imports enter the upload queue.
+- Use the existing archive codec and revalidate every import in a disposable
+  world. Save the slot and its upload marker atomically. Device revisions
+  remain local. The server compares opaque parent IDs to prevent a stale
+  device replacing a newer flight.
+- Use the same Node origin for the API. Railway PostgreSQL stores ordered
+  version metadata. The private bucket holds gzip-compressed files. Retain
+  three versions per mode and reserve object identifiers for cleanup before
+  attempting a write. See [the runbook](ops/PLAYER-ACCOUNTS.md).

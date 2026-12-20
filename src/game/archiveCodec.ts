@@ -1,9 +1,10 @@
 import type { FlightRecord, SlotHeader } from '../core/contracts'
+import { flightLimit } from '../core/cloudProtocol'
 import { yieldTask } from './validation'
 
 // Even five 256-byte IDs per journal/event row and 48 four-byte alias
 // characters fit. UTF-16 structured clones can exceed Chromium's IDB limit.
-export const limit = 128 * 1024 * 1024
+export const limit = flightLimit
 
 // Only called after C707 capture. Valid fields cannot contain NUL. Keep
 // JSON's own key order, escaping and number formatting except for -0.

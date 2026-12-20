@@ -495,7 +495,12 @@ export function connectJourney(
     panel = next
     if (panel === 'menu') {
       request = incoming?.reading
-      menu = createFlightMenu(root, dispatch, mode === 'sandbox' ? requestService : undefined)
+      menu = createFlightMenu(
+        root,
+        dispatch,
+        mode === 'sandbox' ? requestService : undefined,
+        passage.player ? { player: passage.player, refresh: () => run() } : undefined,
+      )
       document.addEventListener('visibilitychange', visibility)
       void run()
     } else if (panel === 'codex' || panel === 'upgrades') {
@@ -513,7 +518,12 @@ export function connectJourney(
       if (passage.serviceNotice) actions.note(passage.serviceNotice)
     },
     switched: log.switched,
-    stats: () => ({ ...log.stats(), ...archive.stats(), busy }),
+    stats: () => ({
+      ...log.stats(),
+      ...archive.stats(),
+      busy,
+      ...(passage.player && { sync: passage.player.status() }),
+    }),
     dispose() {
       disposed = true
       close()

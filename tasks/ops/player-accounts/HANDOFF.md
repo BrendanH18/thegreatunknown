@@ -1,0 +1,100 @@
+# Player accounts and cloud saves
+
+## Live game
+
+[thegreatunknown.space](https://thegreatunknown.space) now serves the
+existing Railway deployment. The [original address](https://thegreatunknown.up.railway.app)
+is still available. Railway verified the Cloudflare records and issued a
+certificate. Both names returned HTTP 200 with identical HTML and a working
+JavaScript entry point.
+
+Only the domain changed in production. The account feature and file importer
+are in this checkout. No Railway database, bucket or additional paid
+service was created. The live game still saves locally in IndexedDB.
+
+## Moving a flight
+
+1. On the original address in the original browser, choose **Flights →
+   New & saved flights** and export a JSON file for each mode you need.
+   Keep it until the flight loads on the destination.
+2. After releasing this build, open the same menu on the new domain.
+   Choose **Account & saves** or **Import & restore**, then **Import file**.
+   Confirm the seed and destination and choose **Load** to play.
+3. Signing in is optional. Enable **Use cloud saves** and choose **Copy
+   guest save** to bring a local guest flight into the account. A new
+   manual save queues only that account's active mode. Existing guest
+   files remain on this browser.
+4. The second device offers **Restore from cloud**. A restore changes a
+   saved slot. It never replaces a running flight. Two independent edits
+   require the pilot to select a copy. When a transfer replaces a local
+   slot, its predecessor remains available until the next transfer. The
+   cloud retains the latest three versions per mode.
+
+Offline play needs an already loaded game and working site storage. The
+upload queue survives reloads and retries on reconnection or the next visit.
+Switching to guest leaves the Clerk session active. Use **Sign out** on a
+shared device. Browser copies can outlive sign-out or account deletion.
+
+## Evidence
+
+- The [desktop](../../../docs/evidence/player-accounts/sign-in-desktop.png)
+  and [phone](../../../docs/evidence/player-accounts/sign-in-mobile.png)
+  sign-in screens use Clerk's development instance. Email codes, Google
+  and GitHub were enabled. Clerk also reported password sign-in enabled.
+  No live key or user credentials are included.
+- [Guest transfer](../../../docs/evidence/player-accounts/guest.png),
+  [desktop conflict](../../../docs/evidence/player-accounts/conflict.png),
+  [phone conflict](../../../docs/evidence/player-accounts/conflict-mobile.png),
+  and [restored save](../../../docs/evidence/player-accounts/restored-mobile.png)
+  use the production game build with synthetic user sessions.
+- Boat `bx_3e8rp788` ran the checks on the edits against `229ea1f6`.
+  The frozen install, formatting, lint, strict TypeScript, production
+  build and third-party notices passed. All 2,277 unit tests in 233 files
+  passed with a disposable `TGU_TEST_DATABASE_URL`, `CORRECTION_SWEEP=1`
+  and `EARTH_DETAIL=public/earth-detail.bin`.
+- The cloud tests used a disposable PostgreSQL database and synthetic
+  flights to exercise concurrent writes, lost receipts, account deletion
+  and cleanup. A service restart with fresh database
+  and S3 clients returned the exact saved bytes. Signed deletion blocked
+  a stale session and reclaimed an upload racing with the event. The S3
+  endpoint was a local HTTP fixture.
+- All 402 Playwright checks passed in the default HTTP, Chromium,
+  Chrome and WebKit suite. The transfer test started on a separate guest
+  origin and confirmed that the original save remained there after a
+  round trip through two browser profiles, offline edits, both conflict
+  choices, a version restore, sign-out and file import. The same
+  end-to-end journey also passed in Firefox and Edge.
+- A synthetic 128 MiB envelope passed the upload, compressed storage,
+  download and digest checks. A request one byte larger returned HTTP 413.
+  The game validates the complete flight against its world on import.
+- Guest-only and configured runtime checks verified both hostnames, the
+  Railway healthcheck and account route restrictions. The private API
+  rejected requests without a session. A second pass started the service
+  from a clean release directory with the frozen production dependencies,
+  no development toolchain and no credentials for live services.
+- The loopback HTTPS tests passed, including checks for private paths,
+  and the five-browser delivery test passed. Chrome reported two Earth
+  image requests as aborted after the decoder received them. The existing
+  release check verified complete responses and sizes in both cases.
+- The final rebuild reproduced the tested file hashes. The temporary
+  PostgreSQL server stopped and Boat confirmed deletion of the test
+  sandbox on 20 December at 09:26 UTC.
+
+## Remaining release checks
+
+Use the [Railway and Clerk setup guide](../../../ops/PLAYER-ACCOUNTS.md).
+Obtain approval for storage costs and deployment before adding services.
+Keep development and production users and storage separate.
+
+The real Clerk UI loaded on Boat. The automated development sign-up stopped
+at Clerk's browser verification. No real sign-in or social redirect was
+completed. The two-device tests use locally signed session tokens. Linux
+WebKit kept shared memory with the stricter embedder policy. It blocked
+some Clerk Protect probes in the game document during the expired-session
+check. Verify sign-in and returning sessions in Safari during staging.
+
+Test the real bucket, provider redirects and signed deletion webhook on
+staging before enabling the production domain in Clerk. Confirm the live
+Google and GitHub credentials, check whether passwords should remain
+enabled and verify a save on another device. Keep the old Railway address
+available for exports.

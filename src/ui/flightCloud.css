@@ -1,0 +1,89 @@
+.flight-menu {
+  & .player-entry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--rule);
+    & span {
+      color: var(--ice);
+      font-size: 14px;
+      flex: 1 1 124px;
+    }
+    & button {
+      padding-inline: 10px;
+    }
+  }
+  &.flight-cloud {
+    width: 520px;
+    & header {
+      display: block;
+    }
+    & header .line {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    & .transfer-content {
+      padding: 18px var(--pad) 22px;
+    }
+    & p {
+      margin: 8px 0;
+    }
+    & .transfer-message:not(:empty) {
+      color: var(--gold);
+      margin: 0 0 14px;
+    }
+    & .transfer-buttons {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    & .transfer-buttons button {
+      flex: auto;
+    }
+    & .transfer-review p {
+      margin: 14px 0 18px;
+    }
+    & select {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 46px;
+      padding: 6px 12px;
+      border: 1px solid var(--rule);
+      border-radius: 7px;
+      font: inherit;
+      font-weight: 600;
+      background: #15283d;
+      color: inherit;
+      margin-top: 12px;
+    }
+    & .transfer-card {
+      padding-top: 16px;
+      margin-top: 14px;
+      border-top: 1px solid #30495f;
+      & p:last-of-type {
+        margin-bottom: 12px;
+      }
+    }
+    & details {
+      margin: 12px 0;
+    }
+    & summary {
+      cursor: pointer;
+      padding-block: 11px;
+      color: var(--gold);
+    }
+    & details .transfer-card {
+      border: 0;
+      background: #122438;
+      padding: 12px;
+      border-radius: 8px;
+      margin: 6px 0;
+    }
+    & details .transfer-card strong {
+      font-size: 15px;
+    }
+  }
+}

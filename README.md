@@ -4,7 +4,7 @@
 
 **A physics-first 3D space exploration game that runs right in your browser.**
 
-[![Play Now](https://img.shields.io/badge/▶_PLAY_NOW-Launch_in_Browser-ffc477?style=for-the-badge&logoColor=101824)](https://thegreatunknown.up.railway.app)
+[![Play Now](https://img.shields.io/badge/▶_PLAY_NOW-Launch_in_Browser-ffc477?style=for-the-badge&logoColor=101824)](https://thegreatunknown.space)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge)](LICENSE)
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/BrendanH18)
 
@@ -12,7 +12,7 @@
 
 <br />
 
-<a href="https://thegreatunknown.up.railway.app">
+<a href="https://thegreatunknown.space">
   <img src="docs/evidence/orbital-light/burn.png" alt="Three engines firing over the night side of Earth, with city lights below and the Sun rising to starboard" width="100%" />
 </a>
 
@@ -197,11 +197,33 @@ On a fresh flight (within the first minute, `1×` warp, no burn queued), open **
 </details>
 
 <details>
+<summary><b>Save a flight or move it to another device</b></summary>
+
+Open **Flights → New &amp; saved flights → Save flight**. This saves the current
+mode in this browser. Saving is manual. Export a copy before clearing site data.
+
+Browser storage belongs to one website. To move a flight from the
+[original Railway address](https://thegreatunknown.up.railway.app), open it
+there in the browser you used to play. Choose **Export** beside the mode.
+On [thegreatunknown.space](https://thegreatunknown.space), open **Account
+&amp; saves** or **Import &amp; restore** and select **Import file**. Check the
+seed and destination before confirming. Choose **Load** to start the saved flight.
+
+With [accounts enabled](ops/PLAYER-ACCOUNTS.md), choose **Sign in or create
+account** and then **Use cloud saves**. Guest saves stay separate. **Copy
+guest save** brings a selected flight into your account. Your saved flights
+sync when connected. On another device, choose **Restore from cloud** and
+then **Load**. If both devices saved offline, review the two flights before
+choosing a copy. You can restore either of the two earlier cloud versions.
+
+</details>
+
+<details>
 <summary><b>Built-In Device Self-Test (<code>/?selftest</code>)</b></summary>
 
 <br />
 
-Open the [Flight lab](https://thegreatunknown.up.railway.app/?selftest) to test flight controls or run optional performance scenarios (`startup`, `high`, `low`, `terrain`, `heap`) without touching your saved campaigns. Results stay in your browser tab until you export them as JSON.
+Open the [device self-test](https://thegreatunknown.space/?selftest) to test flight controls or run optional performance scenarios (`startup`, `high`, `low`, `terrain`, `heap`) without touching your saved campaigns. All results stay local in your browser tab and can be exported as JSON on request.
 
 </details>
 
@@ -214,6 +236,7 @@ Open the [Flight lab](https://thegreatunknown.up.railway.app/?selftest) to test 
 | **Rendering** | Three.js `WebGPURenderer` &amp; TSL (`three@0.187`), automatic WebGL2 fallback |
 | **Physics** | Custom SI double-precision orbital mechanics + Rapier WASM (`@dimforge/rapier3d-compat`) for local contact |
 | **Language &amp; Build** | Strict TypeScript 6, Vite 8, pnpm 10, ESLint 10, Prettier 3 |
+| **Saves** | IndexedDB with optional Clerk sign-in, a Node.js API, PostgreSQL and private Railway object storage |
 | **Astronomical Data** | NASA Earth Observatory (Blue Marble / Black Marble / MODIS), NASA/JPL ephemeris fits, HYG 4.4 stellar catalogue |
 | **Testing** | Vitest (`1,700+` unit tests) &amp; Playwright (`340+` end-to-end browser tests across Chromium, Firefox, WebKit &amp; Edge) |
 
@@ -221,13 +244,14 @@ Open the [Flight lab](https://thegreatunknown.up.railway.app/?selftest) to test 
 
 ## Local Development
 
-Requires **Node.js 24** and **pnpm 10**.
+Requires **Node.js 24**, **pnpm 10** and **Socket Firewall** for dependency installs.
 
 ```bash
-pnpm install --frozen-lockfile
+sfw pnpm install --frozen-lockfile
 pnpm dev          # Start local dev server
 pnpm build        # Typecheck and build production bundle to dist/
 pnpm preview      # Preview the production build locally
+pnpm start        # Serve the verified build, with optional accounts
 pnpm test         # Run unit tests
 pnpm lint         # Run ESLint (zero warnings)
 ```

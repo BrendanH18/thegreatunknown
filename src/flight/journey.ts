@@ -17,7 +17,8 @@ import type {
   StarSystem,
   Voyage,
 } from '../core/contracts'
-import { createVerifiedArchive, quoteJump } from '../game'
+import { quoteJump } from '../game'
+import { createPlayer, type FlightPlayer } from '../cloud/player'
 import { createVoyage } from '../universe'
 import { earthDecoder } from './earthStream'
 import { arrivalTime } from './arrival'
@@ -55,6 +56,7 @@ export interface Passage extends Selection {
   serviceNotice?: string
   departure?: Departure
   archive: VerifiedArchive
+  player?: FlightPlayer
   openStored: OpenStoredWorld
   decoder?: MapDecoder
   jobs: JobPool
@@ -69,7 +71,6 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
   // only the recovery screen. Later transfers keep a real flight visible.
   document.querySelector<HTMLCanvasElement>('#space')!.style.visibility = 'hidden'
   const jobs = createJobs(taskWorker)
-  const archive = createVerifiedArchive()
   // Journey replacements share the decoder and one graphics budget.
   // Calibration opens a view directly, outside this lifetime.
   const budget = createSceneBudget()
@@ -92,7 +93,7 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
     }
     view?.dispose()
     current?.voyage.dispose()
-    archive.dispose()
+    player.dispose()
     decoder.dispose()
     jobs.dispose()
     signal.removeEventListener('abort', dispose)
@@ -109,6 +110,8 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
   // out of exchange's scope, which includes the retired caller's signal.
   const openStored: OpenStoredWorld = async (mode, seed, caller) =>
     (await select(mode, seed, caller)).voyage
+  const player = createPlayer(openStored)
+  const archive = player.archive
 
   async function verifyPrevious(header: SlotHeader, caller: AbortSignal) {
     if (header.seed === null || current?.voyage.authority.seed === header.seed) return
@@ -209,6 +212,7 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
         ship,
         time,
         archive,
+        player,
         decoder,
         jobs,
         exchange,

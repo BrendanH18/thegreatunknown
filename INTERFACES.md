@@ -1026,3 +1026,33 @@ identical time. It still owns its own published and staged vectors.
   A packed target stores RGB with four bytes per sample. The shader
   still outputs four components. A stalled presentation queue needs a
   timely completion before it can return to three outstanding frames.
+
+## Pilot accounts and save transfer
+
+- `createPlayer(openStored)` owns one verified archive and its sync work
+  for the whole flight journey. Dispose the player before the job pool.
+  The optional `Passage.player` exposes transfers to the flight menu.
+  The hosted device test never enters this path.
+- `src/core/cloudProtocol.ts` defines the three modes, metadata validation
+  and the existing 128 MiB uncompressed archive bound. Guests use the
+  original database. Each selected account has its own archive namespace.
+  A verified write stores one pending request alongside the new slot and
+  revision. A receipt can advance the base without clearing a newer write.
+- Only the configured game origin serves `/account` and the save API.
+  Requests require a Clerk session bearer token and a matching `X-Player`.
+  The server derives ownership from the configured issuer and verified
+  subject. Responses are private and uncached.
+- `GET /api/saves` returns `CloudHistory` newest first. Each record has
+  an opaque UUID, SHA-256 digest, byte count, seed, simulation seconds and
+  server time in epoch milliseconds. `GET /api/saves/{mode}/{id}` returns
+  the exact archive bytes and `X-Save-Digest`.
+- `PUT /api/saves/{mode}` takes an uncompressed v3 archive as
+  `application/octet-stream`. Send `Origin`, `Idempotency-Key` (UUID v4),
+  `X-Save-Digest` and either `If-None-Match: *` for creation or
+  `If-Match: "<current UUID>"` for replacement. A 409 means refresh the
+  list and let the player choose. A 429 delays retries. The database
+  publishes the version only after object storage acknowledges the upload.
+- `POST /api/clerk` is a separate webhook. When configured it checks
+  the original request bytes, signature and timestamp with Svix. A verified
+  `user.deleted` retires the matching issuer and account before scheduling
+  the private files for removal. Other signed events have no effect.

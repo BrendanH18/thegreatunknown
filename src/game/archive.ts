@@ -10,6 +10,7 @@ import type {
   VerifiedArchive,
 } from '../core/contracts'
 import { limit, serialize } from './archiveCodec'
+import { acceptRemote, backupKey, baseKey, queueSave, syncLog, type SyncState } from './archiveSync'
 import {
   absent,
   access,
@@ -19,6 +20,7 @@ import {
   counter,
   isRow,
   observe,
+  scanKeys,
   transact,
   type Row,
 } from './archiveStorage'
@@ -137,7 +139,7 @@ function parse(bytes: Uint8Array<ArrayBuffer>) {
   return JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes))
 }
 
-async function checksum(bytes: Uint8Array<ArrayBuffer>) {
+export async function checksum(bytes: Uint8Array<ArrayBuffer>) {
   check(bytes.length <= limit)
   const digest = await crypto.subtle.digest('SHA-256', bytes)
   check(digest instanceof ArrayBuffer && digest.byteLength === 32)
@@ -198,9 +200,18 @@ function recovery(value: unknown) {
 
 const verifier = { checksum, decode, selection, verify }
 
-function archive() {
+interface PlayerProfile {
+  namespace: string
+  changed(): void
+}
+
+export function transferHeader(bytes: Uint8Array<ArrayBuffer>) {
+  return header(parse(bytes)?.header)
+}
+
+function archive(profile?: PlayerProfile) {
   const lifetime = new AbortController()
-  const open = connections()
+  const open = connections(profile?.namespace)
   const active = new Set<Mode>()
   // A digest detects damage, never authority. Keep one small proof per mode
   // of bytes actually read or written with the corresponding live authority.
@@ -217,6 +228,7 @@ function archive() {
     const mark = saved.revision
     if (!lifetime.signal.aborted)
       verified.set(saved.mode, { header: saved, mark, digest, replace: true })
+    if (profile && !lifetime.signal.aborted) queueMicrotask(profile.changed)
     return selected(saved, mark, digest)
   }
   let writes = 0
@@ -403,6 +415,7 @@ function archive() {
                 else compareOriginal(attempt, copy, mark)
                 store.put(row, mode)
                 store.put(updated.revision, counter(mode))
+                if (profile) queueSave(store, row, updated)
                 return true
               },
             )
@@ -482,7 +495,15 @@ function archive() {
         const prior = await previous(expected, authority, signal, await pin(), input)
         const bytes = await serialize(updated, record, signal)
         const row = { bytes, digest: await checksum(bytes) }
-        await access(open, mode, signal, { ...prior, next: row, revision: updated.revision })
+        await access(
+          open,
+          mode,
+          signal,
+          { ...prior, next: row, revision: updated.revision },
+          profile
+            ? { key: baseKey(mode), apply: (store) => queueSave(store, row, updated) }
+            : undefined,
+        )
         // Never turn a durable commit into an apparent failure on late abort.
         writes++
         return rememberWrite(updated, row.digest)
@@ -602,8 +623,107 @@ function archive() {
     listPreserved: (mode, after, caller) =>
       run(mode, caller, (signal) => pageOriginals(open, mode, after, signal)),
   }
-  return { control, live }
+  async function verifiedTransfer(
+    saved: SlotHeader,
+    record: FlightRecord,
+    openWorld: OpenStoredWorld,
+    signal: AbortSignal,
+  ) {
+    check(validSeed(saved.seed))
+    const world = await openWorld(saved.mode, saved.seed, signal)
+    try {
+      signal.throwIfAborted()
+      selection(saved.mode, world.authority)
+      check(world.authority.seed === saved.seed)
+      return await verify(record, world.authority, signal)
+    } finally {
+      world.dispose()
+    }
+  }
+
+  // Background metadata reads must not consume the three foreground open
+  // requests reserved for a simultaneous menu inspection of all modes.
+  const log = syncLog(connections(profile?.namespace))
+  const transfer = {
+    log,
+    async hasBackup(mode: Mode, signal: AbortSignal) {
+      let found = false
+      await scanKeys(open, IDBKeyRange.only(backupKey(mode)), signal, () => {
+        found = true
+        return false
+      })
+      return found
+    },
+    async queued(mode: Mode, state: SyncState, signal: AbortSignal) {
+      if (!state.pending) conflict()
+      const row = await log.read(mode, state.pending, signal)
+      check(row.digest === (await checksum(row.bytes)))
+      signal.throwIfAborted()
+      return row
+    },
+    async backup(mode: Mode, signal: AbortSignal) {
+      const row = await transact(open, backupKey(mode), signal, {}, (value) => value)
+      if (row === absent) return null
+      check(isRow(row) && row.digest === (await checksum(row.bytes)))
+      return new Blob([row.bytes], { type: 'application/json' })
+    },
+    // Pin the guest bytes to their digest. The destination reopens the
+    // original world and validates the entire record before committing.
+    source(mode: Mode, caller: AbortSignal) {
+      return run(mode, caller, async (signal) => {
+        const { row } = await current(mode, signal)
+        if (row === absent) throw new Error('No guest save for this mode')
+        return row.bytes
+      })
+    },
+    replace(
+      mode: Mode,
+      state: SyncState,
+      data: Uint8Array<ArrayBuffer>,
+      openWorld: OpenStoredWorld,
+      caller: AbortSignal,
+      remote?: { head: string; latest: boolean; digest: string },
+    ) {
+      return run(mode, caller, async (signal) => {
+        check(data.byteLength <= limit)
+        const bytes = data.slice()
+        const digest = await checksum(bytes)
+        if (remote) check(!!profile && digest === remote.digest)
+        const source = decode({ bytes, digest }, mode)
+        const record = await verifiedTransfer(source.header, source.record, openWorld, signal)
+        const prior = await current(mode, signal)
+        if (prior.mark !== state.revision || prior.header.revision !== state.revision) conflict()
+        if (prior.record) await verifiedTransfer(prior.header, prior.record, openWorld, signal)
+        // Revisions are device-local. Never copy the remote high-water mark.
+        const saved = describe(record, state.revision + 1)
+        check(saved.mode === mode && saved.seed === source.header.seed)
+        const encoded = await serialize(saved, record, signal)
+        const next = { bytes: encoded, digest: await checksum(encoded) }
+        await access(
+          open,
+          mode,
+          signal,
+          { previous: prior.row, mark: prior.mark, next, revision: saved.revision },
+          {
+            key: baseKey(mode),
+            apply(store, previous, extra) {
+              if (previous !== absent) store.put(previous, backupKey(mode))
+              if (remote) acceptRemote(store, mode, extra, state, remote.head)
+              if (profile && !remote?.latest) queueSave(store, next, saved)
+            },
+          },
+        )
+        writes++
+        return rememberWrite(saved, next.digest)
+      })
+    },
+  }
+  return { control, live, transfer }
 }
 
 export const createFlightArchive = (): RecoverableArchive => archive().control
 export const createVerifiedArchive = (): VerifiedArchive => archive().live
+export function createPlayerArchive(profile?: PlayerProfile) {
+  const { live, transfer } = archive(profile)
+  return { live, transfer }
+}

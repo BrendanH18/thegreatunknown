@@ -27,7 +27,9 @@ function failed(reason: unknown) {
   retry.focus({ preventScroll: true })
 }
 
-if (location.search === '?sound=check') {
+if (location.pathname === '/account') {
+  void import('./cloud/account').then(({ showAccount }) => showAccount()).catch(failed)
+} else if (location.search === '?sound=check') {
   document.body.replaceChildren(startup)
   status.textContent = 'Loading sound check…'
   void import('./audio/ownerCheck')

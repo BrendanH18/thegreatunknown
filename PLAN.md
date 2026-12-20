@@ -212,3 +212,13 @@ Repeat the same flight against the public build. Keep an interrupted
 control separate from a completed measurement. Check that idle catalogue
 retirement frees the decoded records and that subsequent lookups work
 without another transfer, including after a one-use handover.
+
+### Optional player accounts
+
+Keep existing flights accessible on the original Railway address. Support
+verified file transfers to the new domain and explicit guest copies into
+an account. A manual save must work while the network is unavailable.
+Test a second device, concurrent edits, account changes and rollback to
+an earlier flight. See the [task card](tasks/ops/player-accounts.md) and
+[deployment checks](ops/PLAYER-ACCOUNTS.md). Live activation is separate
+from local verification and needs an approved storage budget.

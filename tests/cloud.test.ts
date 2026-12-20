@@ -1,0 +1,315 @@
+import { randomBytes, randomUUID } from 'node:crypto'
+import { Webhook } from 'svix'
+import { createServer } from 'node:http'
+import { gunzipSync } from 'node:zlib'
+import { describe, expect, test, vi } from 'vitest'
+import { clerkOrigin, isSave } from '../src/core/cloudProtocol.ts'
+import { saveApi } from '../tools/cloud/api.ts'
+import { accountHeaders, deployment } from '../tools/cloud/server.ts'
+import { postgresCatalog, privateBucket } from '../tools/cloud/railway.ts'
+import { digest, RetiredAccount } from '../tools/cloud/storage.ts'
+import { deletionWebhook } from '../tools/cloud/deletion.ts'
+import { issuer, key, listen, signing, testStorage } from './cloudFixture.ts'
+
+const makeUser = () => 'user_' + randomUUID()
+const origin = 'https://thegreatunknown.space'
+const payload = (revision = 1) =>
+  Buffer.from(
+    `{"header":{"mode":"sol","revision":${revision},"seed":1,"time":-0},"record":{"version":3,"fixture":true}}`,
+  )
+
+test('guest deployment retains both Railway URLs, with no account surface or network dependency', async () => {
+  const guest = deployment({ RAILWAY_PUBLIC_DOMAIN: 'thegreatunknown.space' })
+  expect(guest.config.cloud).toBeUndefined()
+  expect(guest.config.hosts).toContain('thegreatunknown.up.railway.app')
+  expect(guest.config.hosts).toContain('healthcheck.railway.app')
+  expect(clerkOrigin(key)).toBe(issuer)
+  expect(() => clerkOrigin('sk_test_wrong')).toThrow()
+  expect(() => clerkOrigin('pk_test_' + btoa('clerk.invalid/path$'))).toThrow()
+  expect(() =>
+    deployment({
+      CLERK_PUBLISHABLE_KEY: key,
+      TGU_ORIGIN: origin,
+      RAILWAY_ENVIRONMENT_NAME: 'production',
+    }),
+  ).toThrow()
+  expect(() => deployment({ CLERK_PUBLISHABLE_KEY: key, TGU_ORIGIN: origin })).toThrow(
+    'canonical origin',
+  )
+  expect(() =>
+    deployment({ CLERK_PUBLISHABLE_KEY: key, TGU_ORIGIN: 'http://127.0.0.1:4173' }),
+  ).toThrow('ENDPOINT')
+  const flight = accountHeaders(issuer, false)
+  const form = accountHeaders(issuer, true)
+  expect(flight['Cross-Origin-Embedder-Policy']).toBe('require-corp')
+  expect(accountHeaders(issuer, false, 'Chrome/140.0')['Cross-Origin-Embedder-Policy']).toBe(
+    'credentialless',
+  )
+  expect(
+    accountHeaders(issuer, false, 'Version/19.0 Safari/605')['Cross-Origin-Embedder-Policy'],
+  ).toBe('require-corp')
+  expect(flight['Content-Security-Policy']).not.toContain('challenges.cloudflare.com')
+  expect(form['Content-Security-Policy']).toContain('challenges.cloudflare.com')
+  expect(form['Content-Security-Policy']).toContain("frame-ancestors 'none'")
+  await guest.close()
+})
+
+test('binds signed, active Clerk sessions to the configured issuer, subject and game origin', async () => {
+  const auth = await signing()
+  const verify = auth.authenticate(origin)
+  const user = makeUser()
+  await expect(verify(await auth.token(origin, user))).resolves.toEqual(user)
+  for (const overrides of [
+    { iss: 'https://unrelated.example' },
+    { sub: 'invalid' },
+    { sid: '' },
+    { azp: 'https://unrelated.example' },
+    { azp: undefined },
+    { exp: 1 },
+    { nbf: 4102444800 },
+    { sts: 'pending' },
+    { act: { sub: user } },
+  ])
+    await expect(verify(await auth.token(origin, user, overrides))).rejects.toThrow()
+  await expect(verify(await (await signing()).token(origin, user))).rejects.toThrow()
+})
+
+test('deletes data only for a fresh, signed Clerk deletion in the configured instance', async () => {
+  const secret = 'whsec_' + randomBytes(32).toString('base64')
+  const signer = new Webhook(secret)
+  const retire = vi.fn<(owner: string) => Promise<void>>().mockResolvedValue(undefined)
+  const server = createServer(deletionWebhook(issuer, secret, retire))
+  const url = await listen(server)
+  const user = makeUser()
+  function post(body: string, signed = body, date = new Date()) {
+    const id = randomUUID()
+    return fetch(url, {
+      method: 'POST',
+      body,
+      headers: {
+        'svix-id': id,
+        'svix-timestamp': String(Math.floor(date.getTime() / 1000)),
+        'svix-signature': signer.sign(id, date, signed),
+      },
+    })
+  }
+  const deleted = JSON.stringify({ type: 'user.deleted', data: { id: user, deleted: true } })
+  try {
+    expect((await post(deleted, 'other')).status).toBe(401)
+    expect((await post(deleted, deleted, new Date(0))).status).toBe(401)
+    expect((await post(deleted.replace('user.deleted', 'user.updated'))).status).toBe(204)
+    expect((await post(deleted.replace('true', 'false'))).status).toBe(400)
+    expect(retire).not.toHaveBeenCalled()
+    retire.mockRejectedValueOnce(new Error('try again later'))
+    expect((await post(deleted)).status).toBe(503)
+    expect((await post(deleted)).status).toBe(204)
+    expect(retire).toHaveBeenLastCalledWith(issuer + '/' + user)
+  } finally {
+    await server[Symbol.asyncDispose]()
+  }
+})
+
+test.runIf(process.env.TGU_TEST_DATABASE_URL)(
+  'a deletion retires all versions and wins against uploads in flight',
+  async () => {
+    const db = postgresCatalog(process.env.TGU_TEST_DATABASE_URL!)
+    const owner = issuer + '/' + makeUser()
+    const item = (id: string) => ({
+      id,
+      digest: digest(payload()),
+      size: payload().length,
+      seed: 1,
+      time: 1,
+      savedAt: Date.now(),
+      request: randomUUID(),
+      parent: null,
+    })
+    try {
+      for (const mode of ['sol', 'sandbox'] as const) {
+        const id = randomUUID()
+        await db.catalog.reserve(owner, id)
+        await db.catalog.publish(owner, mode, item(id))
+      }
+      const late = randomUUID()
+      await db.catalog.reserve(owner, late)
+      await db.retire(owner)
+      await db.retire(owner)
+      expect(await db.catalog.history(owner)).toEqual({ sol: [], sandbox: [], unknown: [] })
+      await expect(db.catalog.reserve(owner, randomUUID())).rejects.toThrow(RetiredAccount)
+      await expect(db.catalog.publish(owner, 'unknown', item(late))).rejects.toThrow(RetiredAccount)
+    } finally {
+      await db.close()
+    }
+  },
+)
+
+describe('same-origin save API', () => {
+  test('requires an explicit owner, validates envelopes and never mixes accounts or modes', async () => {
+    const { storage, bucket, close } = testStorage()
+    const auth = await signing()
+    const server = createServer(
+      saveApi({ issuer, origin, storage, authenticate: auth.authenticate(origin) }),
+    )
+    const url = (await listen(server)) + '/api/saves'
+    try {
+      const pilot = makeUser(),
+        other = makeUser()
+      const session = async (user: string) => ({
+        Authorization: 'Bearer ' + (await auth.token(origin, user)),
+        'X-Player': user,
+      })
+      const player = await session(pilot)
+      const another = await session(other)
+      const data = payload()
+      const request = randomUUID()
+      const upload = (
+        body: Buffer<ArrayBuffer>,
+        headers: Record<string, string> = {},
+        mode = 'sol',
+      ) =>
+        fetch(url + '/' + mode, {
+          method: 'PUT',
+          body,
+          headers: {
+            ...player,
+            Origin: origin,
+            'Content-Type': 'application/octet-stream',
+            'If-None-Match': '*',
+            'X-Save-Digest': digest(body),
+            'Idempotency-Key': request,
+            ...headers,
+          },
+        })
+      expect((await fetch(url)).status).toBe(401)
+      expect((await fetch(url, { headers: { ...player, 'X-Player': other } })).status).toBe(403)
+      expect((await fetch(url + '?user=' + other, { headers: player })).status).toBe(404)
+      expect((await upload(data, { Origin: 'https://unrelated.example' })).status).toBe(403)
+      expect((await upload(data, { 'If-None-Match': 'none' })).status).toBe(428)
+      expect((await upload(data, { 'Idempotency-Key': 'invalid' })).status).toBe(400)
+      expect((await upload(data, { 'Content-Type': 'text/plain' })).status).toBe(415)
+      expect((await upload(data, { 'X-Save-Digest': 'a'.repeat(64) })).status).toBe(422)
+      expect((await upload(data, {}, 'sandbox')).status).toBe(422)
+      expect((await upload(Buffer.from('{}'))).status).toBe(422)
+      expect(bucket.size).toBe(0)
+      const response = await upload(data)
+      expect(response.status).toBe(200)
+      const save = await response.json()
+      expect(isSave(save)).toBe(true)
+      expect(Object.keys(save).sort()).toEqual(['digest', 'id', 'savedAt', 'seed', 'size', 'time'])
+      expect(await (await upload(data)).json()).toEqual(save)
+      expect((await upload(payload(2))).status).toBe(409)
+      expect((await upload(payload(2), { 'Idempotency-Key': randomUUID() })).status).toBe(409)
+      const list = await fetch(url, { headers: player })
+      expect(list.headers.get('cache-control')).toContain('no-store')
+      expect(await list.json()).toEqual({ sol: [save], unknown: [], sandbox: [] })
+      expect(await (await fetch(url, { headers: another })).json()).toEqual({
+        sol: [],
+        unknown: [],
+        sandbox: [],
+      })
+      expect(await storage.history('other-issuer/' + pilot)).toEqual({
+        sol: [],
+        unknown: [],
+        sandbox: [],
+      })
+      const path = url + '/sol/' + save.id
+      expect((await fetch(path, { headers: another })).status).toBe(404)
+      expect((await fetch(url + '/sandbox/' + save.id, { headers: player })).status).toBe(404)
+      const copy = await fetch(path, { headers: player })
+      expect(copy.headers.get('X-Save-Digest')).toBe(digest(data))
+      expect(Buffer.from(await copy.arrayBuffer())).toEqual(data)
+      expect(gunzipSync(bucket.get(save.id)!)).toEqual(data)
+      bucket.set(save.id, Buffer.from('bad object'))
+      const damaged = await fetch(path, { headers: player })
+      expect(damaged.status).toBe(503)
+      expect(await damaged.text()).toBe('')
+    } finally {
+      await server[Symbol.asyncDispose]()
+      await close()
+    }
+  }, 20000)
+
+  test('concurrent first writes, retries, stale parents, failed uploads and retention', async () => {
+    const { storage, objects, close } = testStorage()
+    const owner = makeUser()
+    const propose = (n: number, parent: string | null = null, request: string = randomUUID()) => {
+      const data = payload(n)
+      return storage.save(
+        owner,
+        { parent, mode: 'sol', request, digest: digest(data), time: 0, seed: 1 },
+        data,
+      )
+    }
+    try {
+      const [one, two] = await Promise.all([propose(1), propose(2)])
+      expect([one, two].filter(Boolean)).toHaveLength(1)
+      const first = (one ?? two)!
+      const request = randomUUID()
+      const [next, retry] = await Promise.all([
+        propose(3, first.id, request),
+        propose(3, first.id, request),
+      ])
+      expect(next).toBeTruthy()
+      expect(retry).toEqual(next)
+      await expect(propose(4, first.id, request)).resolves.toBeNull()
+      vi.spyOn(objects, 'put').mockRejectedValueOnce(new Error('storage interrupted'))
+      await expect(propose(4, next!.id)).rejects.toThrow('interrupted')
+      expect((await storage.history(owner)).sol).toEqual([next, first])
+      const third = (await propose(4, next!.id))!
+      const fourth = (await propose(5, third.id))!
+      expect((await storage.history(owner)).sol).toEqual([fourth, third, next])
+      expect(await storage.read(owner, 'sol', first.id)).toBeNull()
+      expect((await storage.read(owner, 'sol', third.id))?.data).toEqual(payload(4))
+    } finally {
+      await close()
+    }
+  }, 20000)
+
+  test('private bucket adapter round-trips compressed bytes over the S3 transport', async () => {
+    let saved: Buffer | undefined
+    const paths: string[] = []
+    let authenticated = true
+    const endpoint = createServer(async (req, res) => {
+      paths.push(req.method + ' ' + req.url!.split('?')[0])
+      authenticated &&= !!req.headers.authorization?.startsWith('AWS4-HMAC-SHA256 ')
+      if (req.method === 'PUT') {
+        const chunks: Buffer[] = []
+        for await (const chunk of req) chunks.push(chunk)
+        saved = Buffer.concat(chunks)
+        res.end()
+      } else if (req.method === 'GET' && saved) {
+        res.writeHead(200, { 'Content-Length': saved.length })
+        res.end(saved)
+      } else if (req.method === 'DELETE') {
+        saved = undefined
+        res.writeHead(204)
+        res.end()
+      } else {
+        res.writeHead(404)
+        res.end()
+      }
+    })
+    const bucket = privateBucket('test-bucket', {
+      endpoint: await listen(endpoint),
+      forcePathStyle: true,
+      region: 'auto',
+      maxAttempts: 1,
+      credentials: { accessKeyId: 'fixture', secretAccessKey: 'fixture' },
+    })
+    try {
+      const data = payload(),
+        id = randomUUID()
+      await bucket.objects.put(id, data)
+      expect(await bucket.objects.get(id)).toEqual(data)
+      await bucket.objects.remove(id)
+      expect(saved).toBeUndefined()
+      expect(authenticated).toBe(true)
+      expect(paths).toEqual(
+        ['PUT', 'GET', 'DELETE'].map((m) => m + ' /test-bucket/flights/v1/' + id + '.gz'),
+      )
+    } finally {
+      bucket.close()
+      await endpoint[Symbol.asyncDispose]()
+    }
+  })
+})

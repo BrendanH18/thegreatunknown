@@ -1,0 +1,148 @@
+# Pilot accounts on Railway
+
+The current game runs at [thegreatunknown.space](https://thegreatunknown.space).
+Keep [the original Railway URL](https://thegreatunknown.up.railway.app)
+connected for players exporting earlier guest saves. Cloudflare hosts the
+DNS records. Both names point to one regular Railway service on port 8080.
+
+## Before enabling accounts
+
+The game runs in guest mode with no backing services. The optional account
+deployment needs a Clerk instance, PostgreSQL and a private Railway bucket.
+Obtain the owner's approval for new paid resources. Use separate resources
+and a Clerk development instance for a staging test. Never give the test
+runner production database or bucket credentials.
+
+1. Configure email verification codes, Google and GitHub on Clerk. Check
+   whether passwords should also be enabled. Clerk supplies shared credentials
+   for development. For production, finish [domain verification](https://clerk.com/docs/guides/development/deployment/production),
+   register the [Google](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/google)
+   and [GitHub](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/github)
+   connections with the callback URLs Clerk supplies, and put OAuth secrets
+   directly in Clerk. Use the game's exact HTTPS origin for the production app.
+2. Use Railway's Node 24 [Railpack build](https://railpack.com/languages/node/).
+   Set `RAILPACK_NO_SPA=true` to retain the Node runtime and the release
+   inventory. Check that the builder has Socket Firewall. Set the
+   [install command](https://docs.railway.com/builds/build-configuration)
+   `RAILPACK_INSTALL_CMD` to `sfw pnpm install --frozen-lockfile`.
+   Build with `pnpm run build`
+   and start with `pnpm start`. Keep `dist`, `artifacts/w10/release.json`,
+   runtime dependencies, `tools` and `src/core` together. The app listens
+   on Railway's `PORT`. The HTTP healthcheck can use `/`.
+3. Add reference variables in the game service for PostgreSQL and the
+   [private bucket](https://docs.railway.com/storage-buckets). Use the
+   private network database URL. Keep secrets out of `VITE_*`, site HTML,
+   repositories, screenshots and logs. The runtime reads the following names.
+
+| Variable | Use |
+| --- | --- |
+| `TGU_ORIGIN` | `https://thegreatunknown.space` without a trailing slash in production. Use the actual staging origin for tests. |
+| `TGU_LEGACY_HOST` | `thegreatunknown.up.railway.app` for guest exports. The two production hosts are also built in. |
+| `CLERK_PUBLISHABLE_KEY` | The matching `pk_live_` public key for production. Removing this variable disables accounts. |
+| `DATABASE_URL` | Reference the database service. The role needs table and index creation and access to the save tables. |
+| `ENDPOINT`, `REGION`, `BUCKET` | Base HTTPS endpoint, region and name from Railway's bucket credentials tab. |
+| `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY` | References to the bucket's read/write credentials. |
+| `TGU_BUCKET_PATH_STYLE` | Leave unset for virtual-hosted buckets. Use `true` only if the bucket requires path-style addressing. |
+| `CLERK_WEBHOOK_SIGNING_SECRET` | Signing secret for the Clerk account deletion endpoint below. |
+
+4. In the matching Clerk instance, [create a webhook](https://clerk.com/docs/guides/development/webhooks/syncing)
+   for `user.deleted` at `https://thegreatunknown.space/api/clerk` or the
+   corresponding staging address. Store its signing secret directly in the
+   game service. With the secret absent this route is disabled, so a Clerk
+   deletion alone will leave private save data behind. Test this endpoint
+   before inviting players. The app needs no Clerk API secret for sign-in
+   or session verification.
+5. Keep the game and `/account` uncached. Honor `no-store` on the API.
+   Check any CDN or proxy rules for authorization headers, conditional PUTs,
+   request size limits and redirects. Only versioned public assets should
+   be immutable. The separate account document hosts Clerk's interactive
+   UI. Game pages retain cross-origin isolation.
+
+### Check the runtime separately on Boat
+
+After a successful build, verify the service in a clean directory with
+only production dependencies. Use a fresh Boat fork with a finite lease
+and test credentials only. The inventory check runs both before copying
+and when the server starts. With no account variables the server accepts
+requests for `http://127.0.0.1:4173` and `http://localhost:4173`.
+
+```bash
+set -e
+stage=$(mktemp -d)
+node tools/host-build.ts "$stage"
+mkdir -p "$stage/tools/cloud" "$stage/src/core"
+cp package.json pnpm-lock.yaml pnpm-workspace.yaml LICENSE CREDITS.md "$stage/"
+cp tools/cloud/*.ts "$stage/tools/cloud/"
+cp tools/{host,host-build,server-policy}.ts "$stage/tools/"
+cp src/core/cloudProtocol.ts "$stage/src/core/"
+cd "$stage"
+sfw pnpm install --prod --frozen-lockfile
+pnpm start
+```
+
+## Verify a release
+
+- Open both URLs in a fresh browser. The older host should offer local play,
+  exports and imports. Only the configured origin should offer accounts.
+  Check that `/?selftest` neither opens saves nor sends results.
+- Save as a guest and export a JSON backup. Choose **Account & saves**,
+  sign in, select **Use cloud saves** and **Copy guest save**. Verify the
+  signed request and successful upload using status codes only.
+- On another device, sign in, restore and load the same mode. Verify its
+  seed, time and journal. Interrupt a connection, save on each device and
+  reconnect. Both copies should be offered. Try an earlier cloud version
+  and the previous local copy. Sign out and verify the guest save remains.
+- If the service loses a previously acknowledged cloud slot, check the
+  storage configuration and backups first. An empty history does not cause
+  an automatic upload. After recovery a player can choose **Create cloud
+  copy** for a queued device save. The server accepts this request only
+  when no other device has recreated that slot.
+- Delete a disposable test user in staging. Verify a successful signed
+  delivery, no remaining listed saves and eventual deletion of its objects.
+  Keep failed deliveries available for retry in Clerk. Never post raw
+  webhook payloads or Authorization headers.
+- For automated checks on Boat, build first and run `pnpm test`, then
+  `pnpm run test:e2e -- tests/e2e/flight-cloud.spec.ts tests/e2e/flight-sync.spec.ts`.
+  Set `TGU_TEST_DATABASE_URL` to a disposable PostgreSQL database to exercise
+  the real catalog. Without it the tests use an in-memory catalog. Browser
+  tests use synthetic users and signed local session fixtures. The S3
+  transport test uses a loopback HTTP fixture.
+
+## What stays on each system
+
+- The browser retains guest and account saves in different IndexedDB
+  databases. Guest saves stay local unless explicitly copied or imported.
+  The game stores a local profile selection for offline play. Sign-out
+  clears that selection. Local copies can persist on shared devices.
+  Export needed saves before clearing site data.
+- Clerk manages identity and credentials. The save API [verifies the
+  session](https://clerk.com/docs/guides/sessions/manual-jwt-verification)
+  with the instance's public keys, checks the origin and scopes rows to
+  the issuer and user. PostgreSQL stores identifiers, hashes, sizes, seed,
+  simulation time and save timestamps. The private bucket stores compressed
+  archive bytes, including the flight journal and custom discovery names.
+- A save updates the local slot and queue together. A failed upload retries
+  while the game is open or the next time that account opens. Offline saving
+  requires a loaded game and working browser storage. No background worker
+  downloads a full game for offline startup.
+- The database retains three cloud versions per mode. Each archive is
+  bounded at 128 MiB before compression. Monitor storage, database memory
+  and network usage. Each service process permits four concurrent transfers,
+  90 requests and 384 MiB of combined save traffic per player per minute.
+  The process-local limits reset on restart.
+- The first database operation creates `tgu_save_slots`, `tgu_save_garbage`
+  and `tgu_retired_accounts`. A minute timer removes up to 32 expired
+  objects. Unpublished uploads and displaced versions get one hour of
+  grace. A verified deletion removes metadata immediately, queues the live
+  objects for removal and keeps a short-lived fingerprint for one hour to
+  prevent a late upload from recreating a deleted account. Check database
+  and bucket backup policies separately.
+
+## Recovery
+
+If account rollout fails, remove `CLERK_PUBLISHABLE_KEY` and redeploy the
+same build for guest play. Keep the original host, database and bucket.
+Account saves remain in their own namespace and reappear when the same
+issuer and origin are restored. Restore database metadata and bucket
+objects together. Verify the hashes before trusting recovered saves.
+Storage cleanup is inactive while the cloud service is disabled.

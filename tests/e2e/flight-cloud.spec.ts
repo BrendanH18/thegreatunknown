@@ -1,0 +1,248 @@
+import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import type { RequestListener } from 'node:http'
+import { expect, test, type Page } from '@playwright/test'
+import { createHost } from '../../tools/host.ts'
+import { saveApi } from '../../tools/cloud/api.ts'
+import { accountHeaders } from '../../tools/cloud/server.ts'
+import { issuer, key, listen, signing, testStorage } from '../cloudFixture.ts'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const panel = (page: Page) => page.getByRole('dialog', { name: 'Account & saves', exact: true })
+const entry = (page: Page) => page.locator('.player-entry span')
+
+async function openFlights(page: Page) {
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 45000 })
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  await expect(button(page, 'Save flight')).toBeEnabled({ timeout: 20000 })
+}
+
+async function replace(page: Page) {
+  await button(page, 'Save flight').click()
+  await button(page, 'Replace save').click()
+  await expect(button(page, 'Save flight')).toBeEnabled({ timeout: 20000 })
+}
+
+async function evidence(page: Page, name: string) {
+  const path = process.env.TGU_CLOUD_EVIDENCE
+  if (path) await page.screenshot({ path: path + '/' + name + '.png' })
+}
+
+// A test-only Clerk script serves a locally signed token. The actual browser,
+// production build, HTTP authorization checks and IDB transactions all run.
+test('a guest brings a flight to two devices, handles a conflict and restores an older save', async ({
+  browser,
+}) => {
+  test.setTimeout(240000)
+  const auth = await signing()
+  const { storage, close, bucket } = testStorage()
+  const user = 'user_' + randomUUID()
+  const history = () => storage.history(issuer + '/' + user)
+  const errors: string[] = []
+  const requests: number[] = []
+  const cloud = {
+    host: '',
+    key,
+    api: ((req, res) => serve(req, res)) as RequestListener,
+    headers: (interactive: boolean, agent: string) => accountHeaders(issuer, interactive, agent),
+  }
+  const hosts: string[] = []
+  const server = createHost('dist', { hosts, cloud })
+  const origin = await listen(server)
+  cloud.host = new URL(origin).host
+  hosts.push(cloud.host)
+  const serve = saveApi({ origin, issuer, storage, authenticate: auth.authenticate(origin) })
+  let scriptRequests = 0
+  async function device() {
+    const page = await browser.newPage({ viewport: { width: 1050, height: 790 } })
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('response', (response) => {
+      if (response.url().startsWith(origin + '/api/')) requests.push(response.status())
+    })
+    await page.addInitScript(() => {
+      localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify({ scale: 0.5 }))
+    })
+    await page.route(issuer + '/**', async (route) => {
+      scriptRequests++
+      const token = await auth.token(origin, user)
+      const body = route.request().url().endsWith('ui.browser.js')
+        ? 'window.__internal_ClerkUICtor=class{}'
+        : `window.Clerk={
+          user:{id:'${user}',primaryEmailAddress:{emailAddress:'pilot@example.com'}},
+          load:async()=>{},session:{getToken:async()=>'${token}'},
+          signOut:async()=>{},mountUserProfile(el){el.textContent='Test profile'}
+        }`
+      await route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body,
+      })
+    })
+    return page
+  }
+
+  const a = await device()
+  const b = await device()
+  // A browser's original Railway saves cannot follow a DNS change. Simulate
+  // the legacy guest address with a distinct origin in the same browser.
+  const legacy = createHost('dist', { hosts })
+  const oldOrigin = await listen(legacy)
+  hosts.push(new URL(oldOrigin).host)
+  try {
+    await a.goto(oldOrigin)
+    await openFlights(a)
+    await expect(button(a, 'Account & saves')).toHaveCount(0)
+    await expect(button(a, 'Import & restore')).toBeVisible()
+    await button(a, 'Save flight').click()
+    await expect(button(a, 'Load Sol Campaign')).toBeEnabled()
+    const exportFile = a.waitForEvent('download')
+    await button(a, 'Export Sol Campaign').click()
+    const original = await readFile(await (await exportFile).path())
+    await a.goto(origin)
+    await openFlights(a)
+    await expect(button(a, 'Load Sol Campaign')).toBeDisabled()
+    await button(a, 'Account & saves').click()
+    await expect(panel(a)).toContainText('Playing as a guest')
+    await panel(a).locator('input[type=file]').setInputFiles({
+      name: 'first-flight.json',
+      mimeType: 'application/json',
+      buffer: original,
+    })
+    await button(a, 'Import save').click()
+    await expect(panel(a)).toContainText('Go back to Saved flights', { timeout: 20000 })
+    await button(a, 'Back to flights').click()
+    await expect(button(a, 'Load Sol Campaign')).toBeEnabled()
+    await button(a, 'Account & saves').click()
+    expect(scriptRequests).toBe(0)
+    expect(requests).toEqual([])
+    await evidence(a, 'guest')
+    await button(a, 'Sign in or create account').click()
+    await expect(button(a, 'Cancel')).toBeFocused()
+    await button(a, 'Continue').click()
+    await expect(a).toHaveURL(origin + '/account')
+    await button(a, 'Use cloud saves').click()
+    await openFlights(a)
+    await expect(button(a, 'Load Sol Campaign')).toBeDisabled()
+    await expect(entry(a)).toHaveText('Cloud up to date')
+    await button(a, 'Account & saves').click()
+    await button(a, 'Copy guest save').click()
+    await button(a, 'Import save').click()
+    await expect(panel(a)).toContainText('Go back to Saved flights', { timeout: 20000 })
+    await expect.poll(async () => (await history()).sol.length).toBe(1)
+    await button(a, 'Back to flights').click()
+    await expect(button(a, 'Load Sol Campaign')).toBeEnabled()
+    await expect(entry(a)).toHaveText('Cloud up to date')
+    expect(await a.evaluate(() => crossOriginIsolated)).toBe(true)
+    expect(bucket.size).toBe(1)
+    const first = (await history()).sol[0]!
+    const copy = await storage.read(issuer + '/' + user, 'sol', first.id)
+    expect(copy?.data).toEqual(original)
+
+    await b.goto(origin + '/account')
+    await button(b, 'Use cloud saves').click()
+    await openFlights(b)
+    await expect(entry(b)).toHaveText('Cloud save available')
+    await button(b, 'Account & saves').click()
+    await button(b, 'Restore from cloud').click()
+    await button(b, 'Import save').click()
+    await expect(panel(b)).toContainText('Go back to Saved flights', { timeout: 20000 })
+    await button(b, 'Back to flights').click()
+    await expect(button(b, 'Load Sol Campaign')).toBeEnabled()
+    await button(b, 'Load Sol Campaign').click()
+    await button(b, 'Load flight').click()
+    await expect(button(b, 'Flights')).toBeVisible({ timeout: 30000 })
+    await openFlights(b)
+
+    await a.context().setOffline(true)
+    await replace(a)
+    await expect(entry(a)).toHaveText(/retry online/)
+    await replace(b)
+    await expect.poll(async () => (await history()).sol.length).toBe(2)
+    await a.context().setOffline(false)
+    await expect(entry(a)).toHaveText(/choose which to keep/i, { timeout: 15000 })
+    await a.reload()
+    await openFlights(a)
+    await expect(entry(a)).toHaveText(/choose which to keep/i)
+    await button(a, 'Account & saves').click()
+    await expect(button(a, 'Keep device save')).toBeVisible()
+    await evidence(a, 'conflict')
+    await a.setViewportSize({ width: 360, height: 740 })
+    await expect(button(a, 'Use cloud save')).toBeVisible()
+    await evidence(a, 'conflict-mobile')
+    expect(await panel(a).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await button(a, 'Keep device save').click()
+    await button(a, 'Keep device save').click()
+    await expect.poll(async () => (await history()).sol.length).toBe(3)
+    await expect(panel(a).locator('header p')).toHaveText('Cloud up to date')
+    await panel(a).locator('summary').click()
+    await panel(a).getByRole('button', { name: 'Restore this version' }).last().click()
+    await button(a, 'Replace local save').click()
+    await expect(panel(a)).toContainText('Go back to Saved flights', { timeout: 20000 })
+    await expect.poll(async () => (await history()).sol.at(-1)?.id).not.toBe(first.id)
+    await expect(button(a, 'Restore previous local save')).toBeVisible()
+    await evidence(a, 'restored-mobile')
+    // Resolve the next conflict in the opposite direction. The discarded
+    // local version remains available, and the server head does not move.
+    const before = (await history()).sol
+    await replace(b)
+    await expect(entry(b)).toHaveText(/choose which to keep/i, { timeout: 15000 })
+    await button(b, 'Account & saves').click()
+    await button(b, 'Use cloud save').click()
+    await button(b, 'Replace local save').click()
+    await expect(panel(b)).toContainText('Go back to Saved flights', { timeout: 20000 })
+    await expect(button(b, 'Restore previous local save')).toBeVisible()
+    await expect(panel(b).locator('header p')).toHaveText('Cloud up to date')
+    expect((await history()).sol).toEqual(before)
+    await button(a, 'Manage account').click()
+    await button(a, 'Continue').click()
+    await button(a, 'Sign out').click()
+    await a.setViewportSize({ width: 1050, height: 790 })
+    await openFlights(a)
+    await expect(entry(a)).toHaveText('Playing as a guest')
+    await expect(a.locator('[data-slot=sol] .record')).toContainText('Rev 1')
+    await button(a, 'Account & saves').click()
+    const file = panel(a).locator('input[type=file]')
+    await file.setInputFiles({
+      name: 'invalid.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{}'),
+    })
+    await expect(panel(a)).toContainText('Could not verify')
+    const unsupported = JSON.parse(original.toString('utf8'))
+    unsupported.record.version = 999
+    await file.setInputFiles({
+      name: 'future.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(unsupported)),
+    })
+    await button(a, 'Replace local save').click()
+    await expect(panel(a)).toContainText('Could not verify')
+    await expect(panel(a)).toContainText('Local revision 1')
+    await file.setInputFiles({
+      name: 'flight.json',
+      mimeType: 'application/json',
+      buffer: original,
+    })
+    await button(a, 'Replace local save').click()
+    await expect(panel(a)).toContainText('Go back to Saved flights', { timeout: 20000 })
+    await a.keyboard.press('Escape')
+    await expect(a.locator('[data-slot=sol] .record')).toContainText('Rev 2')
+    await a.goto(oldOrigin)
+    await openFlights(a)
+    await expect(a.locator('[data-slot=sol] .record')).toContainText('Rev 1')
+    await button(a, 'Import & restore').click()
+    await expect(a.getByRole('dialog', { name: 'Import & restore' })).toContainText(
+      'Local revision 1',
+    )
+    expect(errors).toEqual([])
+    expect(requests.filter((status) => status !== 200)).toEqual([])
+  } finally {
+    await Promise.all([a.close(), b.close()])
+    legacy.closeAllConnections()
+    await legacy[Symbol.asyncDispose]()
+    server.closeAllConnections()
+    await server[Symbol.asyncDispose]()
+    await close()
+  }
+})

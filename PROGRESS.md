@@ -1048,3 +1048,23 @@ and all four original worker URLs passed the live policy checks on
 with this hosting change and the earlier game code passed at −0.1868%
 heap change and +0.1051% per minute. Keep the previous miss in the
 record. The catalogue change still needs its own public flights.
+
+## 2026-12-20 · Player accounts and cloud saves
+
+[thegreatunknown.space](https://thegreatunknown.space) is live on the
+existing Railway deployment. The [old address](https://thegreatunknown.up.railway.app)
+also works. Leave it accessible for guest exports. Cloudflare hosts DNS.
+
+Added optional Clerk accounts, separate local archives, verified JSON
+imports and a persistent upload queue for manual saves. Conflicting
+flights need a player choice. A device can undo its last transfer, and
+each account can restore up to three versions per mode. Railway PostgreSQL
+holds the catalog and a private bucket holds compressed flights. Signed
+Clerk deletion events retire cloud saves and queue their removal.
+
+Boat passed 2,277 unit tests and all 402 HTTP and browser checks. The
+two-device transfer also passed in Firefox and Edge. The [task
+handoff](tasks/ops/player-accounts/HANDOFF.md) records the setup, screens
+and limitations. Production still uses browser-only saves. A
+real sign-in, staging storage and production setup remain open. See the
+[release guide](ops/PLAYER-ACCOUNTS.md) before enabling accounts.

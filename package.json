@@ -7,6 +7,7 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "start": "node tools/cloud/server.ts",
     "dev": "vite",
     "build": "pnpm run typecheck && vite build",
     "preview": "vite preview",
@@ -17,7 +18,11 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1194.0",
     "@dimforge/rapier3d-compat": "0.21.0",
+    "jose": "6.3.1",
+    "postgres": "4.3.0",
+    "svix": "2.11.2",
     "three": "0.187.0"
   },
   "devDependencies": {

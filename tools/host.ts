@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { createServer } from 'node:http'
+import { createServer, type RequestListener } from 'node:http'
 import { gzipSync } from 'node:zlib'
 import { mimeType, readBuild } from './host-build.ts'
 import { previewHeaders } from './server-policy.ts'
@@ -49,7 +49,17 @@ function matches(header: string | undefined, etag: string) {
   return found
 }
 
-export function createHost(root: string) {
+export interface Deployment {
+  hosts: string[]
+  cloud?: {
+    host: string
+    key: string
+    api: RequestListener
+    headers: (interactive: boolean, userAgent: string) => Record<string, string>
+  }
+}
+
+export function createHost(root: string, deployment?: Deployment) {
   // Snapshot a complete release. No request, including a cache miss, touches disk.
   type Representation = ReturnType<typeof representation>
   const files = new Map<string, Record<'identity' | 'gzip', Representation>>()
@@ -61,22 +71,46 @@ export function createHost(root: string) {
     })
   }
 
+  const cloud = deployment?.cloud
+  const game = files.get('/index.html')!.identity.body
+  const configured =
+    cloud &&
+    Buffer.from(
+      game
+        .toString('utf8')
+        .replace('<head>', '<head><meta name="flight-account" content="' + cloud.key + '">'),
+    )
   return createServer((request, response) => {
     function reject(status: number) {
       response.writeHead(status, { ...previewHeaders, 'Cache-Control': 'no-store' })
       response.end()
     }
-    if (request.headersDistinct.host?.length !== 1 || !host.test(request.headers.host ?? '')) {
+    const hostname = request.headers.host?.toLowerCase() ?? ''
+    if (
+      request.headersDistinct.host?.length !== 1 ||
+      !(deployment ? deployment.hosts.includes(hostname) : host.test(hostname))
+    ) {
       return reject(403)
     }
+    const path = request.url?.split('?', 1)[0] ?? ''
+    const enabled = cloud && hostname === cloud.host
+    if (cloud && enabled && path.startsWith('/api/')) return cloud.api(request, response)
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       response.setHeader('Allow', 'GET, HEAD')
       return reject(405)
     }
 
     // Match raw origin-form paths exactly. Never decode, normalize or fall back to HTML.
-    const path = request.url?.split('?', 1)[0] ?? ''
     const document = path === '/' || path === '/index.html'
+    if (enabled && cloud && configured && (document || path === '/account')) {
+      response.writeHead(200, {
+        ...cloud.headers(!document, request.headers['user-agent'] ?? ''),
+        'Content-Type': mimeType('/index.html'),
+        'Content-Length': configured.length,
+        'Cache-Control': 'no-store',
+      })
+      return response.end(request.method === 'HEAD' ? undefined : configured)
+    }
     const file = files.get(document ? '/index.html' : path)
     if (!file) return reject(404)
     const variant = encoding(request.headers['accept-encoding'])
