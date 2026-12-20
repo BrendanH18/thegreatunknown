@@ -102,6 +102,7 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
   const { signal } = controller
   let catalogue: Promise<Catalogue> | undefined
   let observed: Catalogue | undefined
+  let reopen: Catalogue['reopen'] | undefined
   let submitted = 0
   let hits = 0
   let joins = 0
@@ -122,25 +123,29 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
     return n
   }
 
+  async function readCatalogue() {
+    if (reopen) return reopen()
+    const held = jobs[localSky]
+    if (held) return held(sun, signal)
+    const { loadCatalogue } = await import('./catalogue')
+    signal.throwIfAborted()
+    return loadCatalogue(sun, signal)
+  }
+
   function local() {
     if (!catalogue) {
-      const held = jobs[localSky]
-      const source = held
-        ? held(sun, signal)
-        : import('./catalogue')
-            .then(({ loadCatalogue }) => {
-              signal.throwIfAborted()
-              return loadCatalogue(sun, signal)
-            })
-            .catch((error) => {
-              catalogue = undefined
-              throw error
-            })
-      catalogue = source.then((hyg) => {
-        signal.throwIfAborted()
-        observed = hyg
-        return hyg
-      })
+      catalogue = readCatalogue().then(
+        (hyg) => {
+          signal.throwIfAborted()
+          observed = hyg
+          return hyg
+        },
+        (error: unknown) => {
+          // A failed one-shot handover must never fall back to the network.
+          if (reopen || !jobs[localSky]) catalogue = undefined
+          throw error
+        },
+      )
     }
     return catalogue
   }
@@ -305,7 +310,11 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
     trim() {
       if (pending.size || (catalogue && !observed)) return false
       cache.clear()
-      observed?.releaseIndexes()
+      if (observed) {
+        observed.releaseIndexes()
+        reopen = observed.reopen
+        observed = catalogue = undefined
+      }
       return true
     },
     async observations() {
@@ -343,6 +352,7 @@ export function createCells(random: Random, jobs: CellJobs, sun: Star): Cells {
       waiting = undefined
       for (const { owner } of pending.values()) owner?.abort()
       batches?.dispose()
+      reopen = undefined
       observed = undefined
       catalogue = undefined
       pending.clear()

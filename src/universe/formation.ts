@@ -34,7 +34,8 @@ function generated(star: Star) {
 
 // Accept only resolved W3 objects. Reject projected saves as HYG input:
 // those lack evidence for the spectral estimate and component selection.
-function observed(star: Star) {
+export function observedDwarf(star: Star) {
+  if (!/^[FGKM]\d(?:\.\d)?V$/.test(star.spectralClass)) return false
   if (!('hyg' in star && 'estimateBasis' in star && star.estimateBasis === 'spectrum')) return false
   const row = star.hyg
   return (
@@ -81,8 +82,7 @@ function primary(input: Star, start: boolean) {
     ? !start &&
       distance2 > 0 &&
       distance2 <= 100 &&
-      observed(input) &&
-      /^[FGKM]\d(?:\.\d)?V$/.test(spectralClass) &&
+      observedDwarf(input) &&
       mass >= 0.08 * solarMass &&
       mass <= 1.6 * solarMass &&
       temperature >= 2400 &&

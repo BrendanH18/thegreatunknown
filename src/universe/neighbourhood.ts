@@ -1,7 +1,7 @@
 import type { JobPool, Random, Star, Stats, Universe, Vec3 } from '../core/contracts'
 import { createCells } from './cells'
 import { flightBinary } from './flightBinary'
-import { formSystem, formUnknownStart, UnsupportedPrimary } from './formation'
+import { formSystem, formUnknownStart, observedDwarf, UnsupportedPrimary } from './formation'
 import {
   needsCatalogue,
   observed,
@@ -93,8 +93,8 @@ export async function createNeighbourhood(
   let trims = 0
 
   // Orbiting a world can leave the same field on screen for hours. Keep
-  // the published stars and authenticated rows, but let the lookup tables
-  // and generation plan go cold when nobody has asked for another field.
+  // the published stars and verified catalogue image, but let the decoded
+  // rows and generation plan go cold when nobody has asked for another field.
   const idle = skyRetention(() => {
     if (live.aborted || active) return
     if (!cells.trim()) return touched()
@@ -110,10 +110,14 @@ export async function createNeighbourhood(
   function project(raw: Star): Star {
     const { id, name, position, spectralClass, absoluteMagnitude, temperature, mass } = raw
     if (id === 'sun') return sol.star
-    const star = id.startsWith('gen/')
+    const generated = id.startsWith('gen/')
+    const star = generated
       ? raw
       : Object.freeze({ id, name, position, spectralClass, absoluteMagnitude, temperature, mass })
-    records.set(star, raw)
+    // Only a possible HYG primary needs its private component and spectrum
+    // evidence for synchronous system(). The other projections are already
+    // sufficient to reject them, even after the decoded catalogue retires.
+    records.set(star, generated || observedDwarf(raw) ? raw : star)
     return star
   }
 
