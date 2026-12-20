@@ -15,6 +15,11 @@ for (const engine of [chromium, webkit]) {
   const browser = await engine.launch()
   try {
     const page = await browser.newPage({ hasTouch: true })
+    const origin = 'http://127.0.0.1'
+    await page.route(origin + '/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' }),
+    )
+    await page.goto(origin + '/play')
     await page.addScriptTag({ content })
     const button = (name) => page.locator('[data-command="' + name + '"]')
     const offer = (state, actions) =>
@@ -70,10 +75,21 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await page.getByRole('heading').innerText(), heading)
       assert.doesNotMatch(await page.locator('.ri-brief').innerText(), /Internal diagnostic/)
     }
-    await page.evaluate(() => window.deck.finish())
-    assert.equal(await button('restart').evaluate((b) => b === document.activeElement), true)
-    assert.equal(await page.getByRole('link').getAttribute('href'), '/#flights')
-    assert.doesNotMatch(await page.locator('body').innerText(), /Internal diagnostic/)
+    // The original Railway host still opens a flight at the root.
+    for (const path of ['/play', '/']) {
+      for (const command of ['restart', 'menu']) {
+        await page.goto(origin + path)
+        await page.addScriptTag({ content })
+        await page.evaluate(() => window.deck.finish())
+        const link = page.getByRole('link', { name: 'Return to menu' })
+        assert.equal(await button('restart').evaluate((b) => b === document.activeElement), true)
+        assert.equal(await link.getAttribute('href'), path + '#flights')
+        assert.doesNotMatch(await page.locator('body').innerText(), /Internal diagnostic/)
+        const action = command === 'restart' ? button('restart') : link
+        await Promise.all([page.waitForEvent('domcontentloaded'), action.click()])
+        assert.equal(page.url(), origin + path + (command === 'menu' ? '#flights' : ''))
+      }
+    }
   } finally {
     await browser.close()
   }

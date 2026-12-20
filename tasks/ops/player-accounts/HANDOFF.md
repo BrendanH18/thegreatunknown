@@ -277,6 +277,26 @@ replaying. With Clerk blocked, each browser reached the survey prompt
 and skipped the lesson with all three browser storage APIs denied
 across navigation.
 
+## Earth Return
+
+In Railway Dev at `d8edcae4`, choosing **Abort → Restart** after transfer
+opened the homepage. The menu link also pointed to `/#flights`.
+Preparing and cancelling before transfer still returned to the same orbit.
+The end screen now keeps the game path for both actions.
+
+Boat `bx_4bzc9tba` reproduced the wrong link before the change. Run
+`node tests/m4-controls/press.mjs` to exercise both exits on `/play` and
+the original Railway root. Chromium and WebKit passed. The build, notices,
+five control unit tests and all 12 homepage, notice and return checks on
+Chromium, Chrome and WebKit passed. In a Chrome guest flight, aborting after
+transfer and choosing **Return to menu** reopened Flights at `/play`.
+
+The 390 × 844 Chromium journey in `tests/m4-flight/journey.ts` passed on
+software WebGL2. The ship rested on the gear for 120 ticks, lifted the
+pads 5.002 m clear and finished at 20.023 m with 4,058 kg of fuel.
+**Close → Restart** opened a new flight and Earth Return was available
+again. This was a mobile viewport test on Linux.
+
 ## Remaining release checks
 
 Use the [Railway and Clerk setup guide](../../../ops/PLAYER-ACCOUNTS.md).

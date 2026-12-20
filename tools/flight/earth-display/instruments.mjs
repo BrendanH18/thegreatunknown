@@ -165,12 +165,14 @@ export function instruments(root) {
       restart.type = 'button'
       restart.dataset.command = 'restart'
       restart.textContent = 'Restart'
+      // Keep /play on the homepage host and / on the original Railway host.
+      const win = doc.defaultView
+      const path = win.location.pathname
       const menu = doc.createElement('a')
-      menu.href = '/#flights'
+      menu.href = path + '#flights'
       menu.textContent = 'Return to menu'
       function navigate(hash) {
-        const win = doc.defaultView
-        win.history.replaceState(null, '', '/' + hash)
+        win.history.replaceState(null, '', path + hash)
         win.location.reload()
       }
       restart.onclick = () => navigate('')

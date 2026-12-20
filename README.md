@@ -176,12 +176,19 @@ Drag or use arrow keys to pan, `+`/`−` to zoom, `0` to recenter, `H` to hide U
 
 <br />
 
-On a fresh flight (within the first minute, `1×` warp, no burn queued), open **Flights → Earth Return**:
+**Returning from the Moon?** The Sol Campaign survey ends when you get back
+into a bound orbit around Earth after scanning and sampling both worlds.
+You can keep exploring from there. **Earth Return** is a separate guided
+flight from the starting orbit to the ground and back into the air.
 
-1. Choose **Prepare return** while your ship waits in orbit, then **Transfer** to begin the guided return.
-2. Follow **Begin return → Brake → Approach** while monitoring atmospheric pressure and heat-shield temperature. Switch between fast assist and real time anytime.
-3. Choose **Descend → Lower → Land** and let the landing gear settle. Cycle exterior and cockpit cameras with **View**, or open **Sunset** to scrub the lighting at your landing site.
-4. Choose **Depart → Ascend → Hover** to climb 20 m clear of the ground (or **Coast** to cut thrust).
+1. **Save any flight you want to keep.** Start a fresh **Sol Campaign** with seed `1`. Leave Earth targeted, the throttle off and manual control at `1×`. Open **Flights → Earth Return** within the first minute, before planning a burn or starting a scan. From a loaded or older flight, choose **Fresh orbit → Start fresh** to reset the unsaved flight.
+2. **Prepare return** checks the route from your paused orbit. You can still cancel here. **Transfer** ends ordinary flight. From here you choose when to proceed and guidance steers and throttles the ship.
+3. **Begin return** slows the ship by 300 m/s. That lowers the opposite side of the orbit into the atmosphere. Choose **Brake**, watch the pressure and heat shield, then choose **Approach** for powered descent. Switch between fast assist and real time as you like.
+4. **Descend** holds the ship about 54 m above the terrain. **Lower** brings it to about 16 m. Choose **Land** and let the gear support the ship with the engines off. Use **View** to change cameras or **Sunset** to preview the light without advancing the flight clock.
+5. Choose **Depart → Ascend → Hover** to finish with the landing pads 20 m above the ground. For a shorter ending, choose **Coast** after liftoff to cut thrust for one second.
+
+The route ends in the air. **Close → Restart** starts a new orbit.
+**Return to menu** opens Flights, where you can load your earlier save.
 
 </details>
 

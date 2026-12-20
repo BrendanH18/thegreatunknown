@@ -1142,3 +1142,9 @@ measured orbit with the plan. The player controls thrust and saving.
 An interrupted guest tutorial leaves the in-flight invitation available.
 The storage fallback test keeps both web storage APIs and IndexedDB
 unavailable from the account page through the first survey prompt.
+
+The homepage split also affected [Earth Return](README.md#flight-guides).
+After transfer the end screen now stays on the game path, including
+when the pilot aborts. The phone-sized flight test landed, lifted off,
+held the pads 20.02 m above the terrain and restarted into orbit.
+See the [route checks](tasks/ops/player-accounts/HANDOFF.md#earth-return).

@@ -62,3 +62,7 @@ respect existing local flights and verify no account service is needed.
 Use Boat `bx_86hfpruz` for the follow-up review of guest lesson
 persistence. Check an interrupted start, storage denial across navigation
 and the documented limit on detecting older guest archives.
+
+Use Boat `bx_4bzc9tba` to check Earth Return after the homepage change.
+Keep Restart and Return to menu on the flight route and preserve the
+original Railway root for guest flights.
