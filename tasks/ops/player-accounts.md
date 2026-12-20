@@ -69,3 +69,7 @@ original Railway root for guest flights.
 
 Use Boat `bx_wde34thr` to verify the follow-up on Earth Return links.
 Keep the game query across restart, menu and fresh orbit navigation.
+
+Use Boat `bx_jetsuh4e` to reproduce the CI failure in the shared sound
+and input fixture. Exercise flight input and audio on the game route
+and keep the dedicated diagnostic pages available at the root.

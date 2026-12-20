@@ -88,7 +88,7 @@ test('cancelled startup and real tab loss both need another deliberate gesture',
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Chromium CDP disables Playwright focus emulation')
-  const sound = await flight(page, '/?sound=choice')
+  const sound = await flight(page, '?sound=choice')
   await page.evaluate(() => {
     window.holdResume = true
   })

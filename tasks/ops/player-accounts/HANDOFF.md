@@ -305,6 +305,19 @@ encoded and repeated values. All 15 browser checks passed on Chromium,
 Chrome and WebKit, including entering a fresh orbit from that URL.
 Formatting, lint, the build, notices and 90 targeted unit tests passed.
 
+## Flight input and sound checks
+
+The input checks on `a60f7823` opened the introduction and waited for a
+flight. Boat `bx_jetsuh4e` reproduced the timeout with the unmodified
+Escape test. The shared sound helper now opens `/play` and appends the
+optional sound query there. The dedicated sound, graphics and device
+checks keep their root URLs.
+
+All 11 affected cases and the eight subsequent planner checks passed
+with the original assertions and timeouts. The existing WebKit skip
+covers simultaneous touches through Chromium's DevTools protocol.
+The build, notices, type checks, lint and formatting passed.
+
 ## Remaining release checks
 
 Use the [Railway and Clerk setup guide](../../../ops/PLAYER-ACCOUNTS.md).
