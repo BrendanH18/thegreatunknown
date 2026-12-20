@@ -131,6 +131,16 @@ guest network activity, the healthcheck and access to the private API.
   play without fetching the game or Clerk. Only the configured origin
   should offer **Sign in and play**. Check the `/play` shortcut.
   Check that `/?selftest` neither opens saves nor sends results.
+- Complete registration on the test instance. Check **Welcome aboard**,
+  choose **Use cloud saves** and then **Start tutorial**. Verify the
+  highlighted Scan control and try **Skip** and **Replay lesson**.
+  Verify **Skip tutorial** starts free flight. Ordinary sign-in should
+  open the pilot account without repeating setup. Check both homepage
+  launch groups on the way back in.
+- In a fresh browser choose **Play as guest**. Check that **Your first
+  orbit** offers **Start tutorial** and **Fly on my own** without
+  loading Clerk or requesting saves. After either choice, return through
+  the homepage and verify that the briefing no longer blocks flight.
 - Save as a guest and export a JSON backup. Choose **Account & saves**,
   sign in, select **Use cloud saves** and **Copy guest save**. Verify the
   signed request and successful upload using status codes only. Save a

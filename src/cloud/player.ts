@@ -2,6 +2,7 @@ import type { Mode, OpenStoredWorld, SlotHeader } from '../core/contracts'
 import { flightLimit, saveModes, type CloudHistory, type CloudSave } from '../core/cloudProtocol'
 import { createPlayerArchive, transferHeader } from '../game/archive'
 import { ArchiveConflict, conflict } from '../game/archiveStorage'
+import { firstOrbit, guestOrbit } from '../game/firstOrbit'
 import type { SyncState } from '../game/archiveSync'
 import { configuration, playAsGuest, playerSession, selectedPlayer, SessionChanged } from './clerk'
 import { RateLimit, remoteSaves, StaleSave } from './remote'
@@ -49,10 +50,11 @@ export function createPlayer(openWorld: OpenStoredWorld) {
   const owner = config && selectedPlayer(config)
   const session = config && owner ? playerSession(config, owner) : undefined
   const remote = session && remoteSaves(session)
+  const namespace = config && owner ? config.origin + '/' + owner : undefined
   const player = createPlayerArchive(
-    config && owner
+    namespace
       ? {
-          namespace: config.origin + '/' + owner,
+          namespace,
           changed: () => {
             // Invalidate a previous success even if a sync is already running.
             if (status === 'synced') update('checking')
@@ -239,6 +241,7 @@ export function createPlayer(openWorld: OpenStoredWorld) {
   }
   return {
     archive: player.live,
+    firstOrbit: namespace ? firstOrbit(namespace) : guestOrbit,
     configured: !!config,
     signedIn: !!session,
     email: () => (status === 'signIn' ? undefined : session?.email()),

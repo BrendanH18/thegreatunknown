@@ -17,7 +17,7 @@ import type {
   View,
 } from '../core/contracts'
 import { deviceAllowed } from './deviceAllowed'
-import { flightLesson } from './lesson'
+import { flightLesson, type LessonCampaign } from './lesson'
 import { zeroControls } from './telemetry'
 import { warpRates, type Ticks } from './ticks'
 
@@ -67,7 +67,7 @@ interface IO {
   qualityNotice?(): string
   isolated: boolean
   entryInstrument?: boolean
-  campaign?: { live: boolean }
+  campaign?: LessonCampaign
   store(s: Settings): boolean
   focus(): void
   diagnostics(): Record<string, Stats>

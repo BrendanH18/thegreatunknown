@@ -1047,7 +1047,21 @@ identical time. It still owns its own published and staged vectors.
   `/about.html` and `/privacy.html` pages from the release inventory.
 - On the configured origin the homepage shows the account link and loads
   `/home-session.js` with the issuer-specific selection key. The script
-  only changes link labels and destinations. It makes no Clerk or API calls.
+  updates both sets of launch links, their keyboard order and the closing
+  note without calling Clerk or the API.
+- Clerk sends completed registrations to `/account?welcome=1` and ordinary
+  sign-ins to `/account`. The briefing is an optional UI step. The launch
+  action verifies the session and the original device selection before
+  selecting an archive. A one-use tutorial request in session storage
+  names the issuer and selected pilot. Only the matching live Sol opening
+  starts the lesson. Local dismissal and completion use the same scope.
+  Guests keep the existing `tgu.firstOrbit.dismissed.v1` key.
+- The guest launch links use `/play?intro=1`. The first visit offers
+  the same lesson and an independent flight. A prior choice, an existing
+  guest archive or a selected pilot bypasses it. The guest choice passes
+  to the flight in memory and the page drops `intro` from the address.
+  Direct `/play`, self-tests and the original Railway root keep their
+  direct launch. No guest path needs a Clerk session.
 - The `account` panel pauses flight. Both it and the transfer menu share
   the same player. `/account?manage` opens Clerk's profile in a separate
   tab. Session changes invalidate cloud access in the flight tab.

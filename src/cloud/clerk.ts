@@ -12,6 +12,10 @@ interface Clerk {
 
 export class SessionChanged extends Error {}
 
+// Registration has a separate destination from ordinary sign-in, including
+// when a social sign-in transfers into account creation.
+export const signUpLanding = '/account?welcome=1'
+
 export function configuration() {
   const key = document.querySelector<HTMLMetaElement>('meta[name="flight-account"]')?.content
   if (!key) return
@@ -32,9 +36,11 @@ export function selectedPlayer(config: AccountConfig) {
   }
 }
 
-export function playAsGuest(config: AccountConfig) {
-  localStorage.removeItem(config.selection)
-  location.replace('/play')
+export function playAsGuest(config: AccountConfig, offerBriefing = false) {
+  // A fresh guest can still fly with storage disabled. If a selection is
+  // readable, clearing it must succeed before switching archives.
+  if (selectedPlayer(config)) localStorage.removeItem(config.selection)
+  location.replace(offerBriefing ? '/play?intro=1' : '/play')
 }
 
 export async function signOut(config: AccountConfig, clerk: Clerk, expectedUser: string) {
@@ -106,7 +112,7 @@ export function connectClerk(config: AccountConfig, interactive = false) {
           },
         },
         signInForceRedirectUrl: '/account',
-        signUpForceRedirectUrl: '/account',
+        signUpForceRedirectUrl: signUpLanding,
         afterSignOutUrl: '/',
       }),
     })

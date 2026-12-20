@@ -1,4 +1,6 @@
 import { clerkUser } from '../core/cloudProtocol'
+import { hasGuestArchive } from '../game/archiveStorage'
+import { firstOrbit, guestOrbit } from '../game/firstOrbit'
 import {
   configuration,
   connectClerk,
@@ -6,15 +8,14 @@ import {
   selectedPlayer,
   SessionChanged,
   signOut,
+  signUpLanding,
 } from './clerk'
 import styles from './account.css?inline'
 
-export async function showAccount() {
-  const loaded = configuration()
-  if (!loaded) return location.replace('/')
-  const config = loaded
-  document.title = 'Pilot account · The Great Unknown'
-  document.body.className = 'accounts'
+function entryPage() {
+  const previousTitle = document.title
+  const flight = Array.from(document.body.childNodes)
+  document.body.classList.add('accounts')
   const style = document.createElement('style')
   style.textContent = styles
   document.head.append(style)
@@ -40,10 +41,13 @@ export async function showAccount() {
   // on a wrapper that survives the SDK replacing those classes.
   const panel = main.querySelector<HTMLElement>('.identity > div')!
   const actions = main.querySelector<HTMLElement>('.options')!
+  let busy = false
   function button(text: string, action: () => void | Promise<void>) {
     const control = document.createElement('button')
     control.textContent = text
     control.onclick = async () => {
+      if (busy) return
+      busy = true
       control.disabled = true
       try {
         await action()
@@ -54,13 +58,53 @@ export async function showAccount() {
             : 'Could not finish. Check your connection and allow storage for this site.'
       } finally {
         control.disabled = false
+        busy = false
       }
     }
     actions.append(control)
     return control
   }
-  const guest = () => playAsGuest(config)
-  button(selectedPlayer(config) ? 'Switch to guest' : 'Play as guest', guest)
+  function close() {
+    document.body.replaceChildren(...flight)
+    document.body.classList.remove('accounts')
+    document.title = previousTitle
+    style.remove()
+  }
+  return { main, note, panel, actions, button, close }
+}
+
+// This entry never initializes Clerk. Reuse the original flight document
+// so guests can choose and fly even with all browser storage blocked.
+export async function briefGuest() {
+  const config = configuration()
+  const hasPilot = () => config && selectedPlayer(config)
+  if (hasPilot() || guestOrbit.remembered() || (await hasGuestArchive())) return
+  const { showBriefing } = await import('./briefing')
+  if (hasPilot()) return
+  const { main, button, close } = entryPage()
+  try {
+    await new Promise<void>((resolve) => {
+      showBriefing(main, button, (guided) => {
+        // A different tab may have selected a pilot during the briefing.
+        if (hasPilot()) return location.replace('/')
+        guestOrbit.choose(guided)
+        resolve()
+      })
+    })
+  } finally {
+    close()
+  }
+}
+
+export async function showAccount() {
+  const loaded = configuration()
+  if (!loaded) return location.replace('/')
+  const config = loaded
+  document.title = 'Pilot account · The Great Unknown'
+  const { main, note, panel, actions, button } = entryPage()
+  const guest = () => playAsGuest(config, true)
+  button(selectedPlayer(config) ? 'Switch to guest' : 'Play as guest', guest).className =
+    'guest-link'
   const timer = window.setTimeout(() => {
     note.textContent = 'Still connecting. You can return to the game at any time.'
   }, 10000)
@@ -69,11 +113,12 @@ export async function showAccount() {
     const user = clerk.user
     if (!user || !clerk.session) {
       note.textContent = 'Sign in to save flights across devices.'
+      panel.parentElement!.after(actions)
       clerk.mountSignIn(panel, {
         routing: 'hash',
         withSignUp: true,
         forceRedirectUrl: '/account',
-        signUpForceRedirectUrl: '/account',
+        signUpForceRedirectUrl: signUpLanding,
       })
       return
     }
@@ -86,17 +131,41 @@ export async function showAccount() {
       location.replace('/')
     })
     if (unsubscribe) window.addEventListener('pagehide', unsubscribe, { once: true })
+    const query = new URLSearchParams(location.search)
+    const welcome = query.get('welcome') === '1' && !query.has('manage')
+    const pilot = user.primaryEmailAddress?.emailAddress ?? 'pilot ' + user.id.slice(-6)
+    const session = clerk.session
+    const previous = selectedPlayer(config)
+    const fly = async (guided?: boolean) => {
+      const token = await session.getToken()
+      if (
+        !token ||
+        !clerk.session ||
+        clerk.session.id !== session.id ||
+        clerk.user?.id !== user.id ||
+        selectedPlayer(config) !== previous
+      )
+        throw new SessionChanged()
+      localStorage.setItem(config.selection, user.id)
+      if (guided !== undefined) firstOrbit(config.origin + '/' + user.id).choose(guided)
+      location.replace('/play')
+    }
+    if (welcome) {
+      const { showBriefing } = await import('./briefing')
+      if (clerk.user?.id !== user.id) throw new SessionChanged()
+      showBriefing(main, button, fly, {
+        pilot,
+        guest,
+        leave: () => signOut(config, clerk, user.id),
+      })
+      return
+    }
     actions.replaceChildren()
     note.textContent =
       'Signed in as ' +
-      (user.primaryEmailAddress?.emailAddress ?? 'pilot ' + user.id.slice(-6)) +
+      pilot +
       '. When enabled, cloud saves include your ship, progress and discovery names. Local copies stay on this device.'
-    button('Use cloud saves', async () => {
-      if (!(await clerk.session?.getToken()) || clerk.user?.id !== user.id)
-        throw new Error('Session expired')
-      localStorage.setItem(config.selection, user.id)
-      location.replace('/play')
-    }).className = 'primary'
+    button('Use cloud saves', () => fly()).className = 'primary'
     const manage = () => {
       if (!panel.childElementCount) clerk.mountUserProfile(panel, { routing: 'hash' })
       main.querySelector<HTMLElement>('.account-help')!.hidden = false
@@ -105,7 +174,14 @@ export async function showAccount() {
     button('Manage account', manage)
     button('Switch to guest', guest)
     button('Sign out', () => signOut(config, clerk, user.id))
-    if (new URLSearchParams(location.search).has('manage')) manage()
+    if (query.has('manage')) manage()
+    else {
+      const guide = document.createElement('a')
+      guide.className = 'first-flight'
+      guide.href = signUpLanding
+      guide.textContent = 'First flight tutorial'
+      actions.after(guide)
+    }
   } catch {
     note.textContent = 'Sign-in is unavailable. Check your connection or keep playing locally.'
     button('Retry sign-in', () => location.reload())

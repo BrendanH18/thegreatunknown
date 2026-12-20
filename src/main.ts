@@ -42,9 +42,22 @@ if (location.pathname === '/account') {
 } else if (query.has('graphics')) {
   void import('./flight/graphics').catch(failed)
 } else {
+  void launch().catch(failed)
+}
+
+async function launch() {
+  if (location.pathname === '/play' && query.get('intro') === '1' && !query.has('selftest')) {
+    const { briefGuest } = await import('./cloud/account')
+    await briefGuest()
+    query.delete('intro')
+    history.replaceState(
+      history.state,
+      '',
+      '/play' + (query.size ? '?' + query : '') + location.hash,
+    )
+  }
   document.body.classList.add('flying')
   document.documentElement.dataset.build = __BUILD_SHA__
-  void import('./flight/boot')
-    .then(({ start }) => start(__BUILD_SHA__, query.has('selftest'), failed))
-    .catch(failed)
+  const { start } = await import('./flight/boot')
+  await start(__BUILD_SHA__, query.has('selftest'), failed)
 }

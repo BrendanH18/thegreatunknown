@@ -9,6 +9,23 @@ import { issuer, key, listen, signing, testStorage } from '../cloudFixture.ts'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Account & saves', exact: true })
+async function homeLinks(page: Page, selected: boolean) {
+  const groups = page.locator('.actions')
+  await expect(groups).toHaveCount(2)
+  for (const group of await groups.all()) {
+    const links = group.getByRole('link')
+    await expect(links).toHaveText(
+      selected ? ['Continue playing', 'Account'] : ['Sign in and play', 'Play as guest'],
+    )
+    await expect(links.nth(0)).toHaveAttribute('href', selected ? '/play' : '/account')
+    await expect(links.nth(1)).toHaveAttribute(
+      'href',
+      selected ? '/account?manage' : '/play?intro=1',
+    )
+    await expect(links.first()).toHaveCSS('background-color', 'rgb(255, 195, 123)')
+  }
+}
+
 async function openProfile(page: Page) {
   const [profile] = await Promise.all([
     page.context().waitForEvent('page'),
@@ -106,8 +123,9 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
   hosts.push(new URL(oldOrigin).host)
   try {
     await a.goto(oldOrigin)
-    await expect(a.locator('[data-account]')).toBeHidden()
-    await a.getByRole('link', { name: 'Play as guest' }).click()
+    await expect(a.locator('[data-account]:visible')).toHaveCount(0)
+    await a.getByRole('link', { name: 'Play now' }).first().click()
+    await button(a, 'Fly on my own').click()
     await openFlights(a)
     await expect(button(a, 'Account & saves')).toHaveCount(0)
     await expect(button(a, 'Import & restore')).toBeVisible()
@@ -118,10 +136,12 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await button(a, 'Export Sol Campaign').click()
     const original = await readFile(await (await exportFile).path())
     await a.goto(origin)
-    await expect(a.getByRole('link', { name: 'Sign in and play' })).toBeVisible()
+    await homeLinks(a, false)
     await expect(a.locator('canvas')).toHaveCount(0)
-    await a.getByRole('link', { name: 'Play as guest' }).click()
+    await a.getByRole('link', { name: 'Play as guest' }).first().click()
+    await button(a, 'Fly on my own').click()
     await expect(a).toHaveURL(origin + '/play')
+    await expect(button(a, 'Replay lesson')).toBeVisible({ timeout: 45000 })
     await expect(button(a, 'Account')).toBeVisible({ timeout: 45000 })
     await evidence(a, 'dashboard')
     await button(a, 'Account').click()
@@ -184,7 +204,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     expect(copy?.data).toEqual(original)
 
     await b.goto(origin)
-    await b.getByRole('link', { name: 'Sign in and play' }).click()
+    await b.getByRole('link', { name: 'Sign in and play' }).last().click()
     await button(b, 'Use cloud saves').click()
     await expect(b).toHaveURL(origin + '/play')
     await expect(button(b, 'Account')).toBeVisible({ timeout: 45000 })
@@ -286,7 +306,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     const settings = await openProfile(b)
     await button(settings, 'End test session').click()
     await expect(settings).toHaveURL(origin + '/')
-    await expect(settings.getByRole('link', { name: 'Sign in and play' })).toBeVisible()
+    await homeLinks(settings, false)
     await settings.close()
     await b.bringToFront()
     await expect(panel(b)).toContainText('Sync paused · Sign in again')
@@ -301,10 +321,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     const profile = await openProfile(a)
     await expect(profile.getByText(/then Delete account/)).toBeVisible()
     await profile.goto(origin)
-    await expect(profile.getByRole('link', { name: 'Continue playing' })).toHaveAttribute(
-      'href',
-      '/play',
-    )
+    await homeLinks(profile, true)
     await profile.close()
     await a.bringToFront()
     await expect(panel(a)).toBeVisible()
@@ -312,7 +329,12 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(button(a, 'Cancel')).toBeFocused()
     await button(a, 'Sign out').click()
     await expect(a).toHaveURL(origin + '/')
-    await a.getByRole('link', { name: 'Play as guest' }).click()
+    await homeLinks(a, false)
+    // A returning guest with a save should bypass setup even if their
+    // tutorial preference predates this release.
+    if (await a.evaluate(() => typeof indexedDB.databases === 'function'))
+      await a.evaluate(() => localStorage.removeItem('tgu.firstOrbit.dismissed.v1'))
+    await a.getByRole('link', { name: 'Play as guest' }).last().click()
     await a.setViewportSize({ width: 1050, height: 790 })
     await openFlights(a)
     await expect(entry(a)).toHaveText('Playing as a guest')

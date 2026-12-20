@@ -85,6 +85,7 @@ export function createHost(root: string, deployment?: Deployment) {
       home
         .toString('utf8')
         .replace(/\bdata-account\s+hidden\b/g, 'data-account')
+        .replaceAll('>Play now</a>', '>Play as guest</a>')
         .replace(
           '</head>',
           '<script defer src="/home-session.js" data-selection="' +

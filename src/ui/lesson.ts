@@ -25,23 +25,45 @@ const fields: Partial<Record<Hint['stage'], string>> = {
   add: '.apply',
   consent: '.execute',
 }
+// These match the three steps in the briefing. A warning that interrupts
+// the exercise should not look like a completed task.
+const phase: Partial<Record<Hint['stage'], number>> = {
+  target: 1,
+  scan: 1,
+  scanning: 1,
+  collect: 1,
+  orbit: 2,
+  computing: 2,
+  edit: 2,
+  correct: 2,
+  add: 2,
+  compare: 2,
+  consent: 3,
+  countdown: 3,
+  frozen: 3,
+  firing: 3,
+  check: 3,
+  done: 3,
+}
+const phases = ['', 'Survey', 'Plan', 'Fly']
 const invitation = 'Scan Earth and try a short burn, or fly on your own.'
 const moonCourse =
-  'Fly on, or save first if you want to keep this flight. The guided course needs a fresh start with the stock engine and a full tank. New flight → Sol Campaign → Select target → Moon → Orbit → Moon course.'
+  'To try the Moon course, save first. Start fresh with the stock engine and a full tank. New flight → Sol Campaign → Select target → Moon → Orbit → Moon course.'
 
-export function control(hint: Pick<Hint, 'action' | 'stage'>, bindings: Bindings) {
+export function control(hint: Pick<Hint, 'action' | 'stage'>, bindings: Bindings, touch = false) {
   switch (hint.action) {
     case 'target':
       return 'Target → Earth'
     case 'scan':
-      return 'Scan · ' + key(bindings, 'scan', 'F')
+      return touch ? 'Tap Scan' : 'Scan · ' + key(bindings, 'scan', 'F')
     case 'collect':
-      return 'Collect · ' + key(bindings, 'collect', 'C')
+      return touch ? 'Tap Collect' : 'Collect · ' + key(bindings, 'collect', 'C')
     case 'pause':
-      return 'Resume · ' + key(bindings, 'pause', 'Escape')
+      return touch ? 'Tap Resume' : 'Resume · ' + key(bindings, 'pause', 'Escape')
     case 'orbit':
-      return 'Maps → Orbit · ' + key(bindings, 'orbit', 'M')
+      return touch ? 'Tap Maps → Orbit' : 'Maps → Orbit · ' + key(bindings, 'orbit', 'M')
     case 'abortBurn':
+      if (touch) return hint.stage === 'frozen' ? 'Abort burn · Resume' : 'Abort burn · Pause'
       return (
         'Abort burn · ' +
         (hint.stage === 'frozen' ? 'Resume' : 'Pause') +
@@ -49,7 +71,8 @@ export function control(hint: Pick<Hint, 'action' | 'stage'>, bindings: Bindings
         key(bindings, 'pause', 'Escape')
       )
     case 'wait':
-      return hint.stage === 'scanning' ? 'Cancel · ' + key(bindings, 'scan', 'F') : ''
+      if (hint.stage !== 'scanning') return ''
+      return touch ? 'Tap Cancel to stop' : 'Cancel · ' + key(bindings, 'scan', 'F')
     case 'flight':
       return hint.stage === 'flight' ? '' : 'Return to flight'
     default:
@@ -69,20 +92,21 @@ export function apsides({ before, predicted, actual }: Hint['values']) {
 
 export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () => LessonEditor) {
   const lifetime = new AbortController()
+  const pointer = globalThis.matchMedia?.('(pointer: coarse)')
   const box = document.createElement('div')
   box.className = 'lesson'
   box.setAttribute('role', 'group')
   box.ariaLabel = 'First flight lesson'
-  box.innerHTML = `<div class="brief" role="status" aria-atomic="true" tabindex="-1"><b></b><em></em><span></span><div></div></div>
+  box.innerHTML = `<div class="brief" role="status" aria-atomic="true" tabindex="-1"><small></small><b></b><em></em><span></span><div></div></div>
   <button class="lessonStart"></button><button class="lessonFind">Show control</button><button class="lessonCompare">I compared Ap</button><button class="lessonSkip" aria-label="Skip lesson">Skip</button>`
   const brief = box.querySelector<HTMLElement>('.brief')!
+  const progress = brief.querySelector('small')!
   const title = brief.querySelector('b')!
   const cue = brief.querySelector('em')!
   const reason = brief.querySelector('span')!
   const reading = brief.querySelector('div')!
   const start = box.querySelector<HTMLButtonElement>('.lessonStart')!
   const skip = box.querySelector<HTMLButtonElement>('.lessonSkip')!
-  skip.ariaDescription = 'Fly freely. You can replay the lesson later.'
   const find = box.querySelector<HTMLButtonElement>('.lessonFind')!
   let destination: HTMLElement | null = null
   find.onclick = () => {
@@ -145,26 +169,40 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
     box.dataset.stage = stage
     const replay = value === 'replay'
     brief.hidden = replay
+    const part = hint && phase[hint.stage]
+    progress.textContent = part ? part + '/3 · ' + phases[part] + ' ' : ''
     title.textContent = hint?.title ?? 'Welcome to orbit'
     reason.textContent = hint?.reason ?? invitation
     if (name === 'consent') {
       reason.textContent =
         'Arming resumes flight. This burn uses fuel and changes your orbit. The guided Moon course needs a fresh flight. Return to decline.'
     } else if (name === 'done') {
-      title.textContent = 'Practice changed your orbit'
+      title.textContent = 'Lesson complete'
+      const result =
+        actual > before
+          ? 'You raised the far side of your orbit by ' +
+            ((actual - before) / 1000).toFixed(2) +
+            ' km. '
+          : 'Compare your new orbit with the preview. '
       reason.textContent =
-        host === hud ? 'Keep flying or open Orbit for the Moon course steps.' : moonCourse
+        result +
+        (host === hud
+          ? 'To save, open Flights → New & saved flights → Save flight. Open Orbit for the Moon course.'
+          : moonCourse)
     }
     cue.textContent = hint
       ? host !== hud && action === 'abortBurn'
         ? 'Return to flight → Abort burn'
-        : control(hint, keys)
+        : control(hint, keys, pointer?.matches)
       : ''
     reading.textContent =
       values && ['compare', 'consent', 'check', 'done'].includes(name) ? apsides(values) : ''
     start.hidden = !!hint
     start.textContent = replay ? 'Replay lesson' : 'Start lesson'
     skip.hidden = replay
+    skip.textContent = name === 'done' ? 'Finish' : 'Skip'
+    skip.ariaLabel = name === 'done' ? 'Finish lesson' : 'Skip lesson'
+    skip.ariaDescription = 'Fly freely. You can replay the lesson later.'
     compare.hidden = name !== 'compare'
     const selector = hint && fields[hint.stage]
     destination = selector

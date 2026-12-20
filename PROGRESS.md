@@ -1130,3 +1130,12 @@ The [account review](reviews/LOG.md) covered stalled downloads, failures
 when fetching signing keys, restoring after a history refresh and signing
 out when the device remembers a different pilot. Regression checks cover
 the four corrections in the server and browser.
+
+The [homepage](tasks/ops/player-accounts/homepage/HANDOFF.md) keeps
+the opening scene and leads with sign-in for new visitors. In-game
+views of the planner, atmospheric return, atlas and Observatory show
+what to do after launch. Returning pilots get **Continue playing**.
+New accounts and guests share the optional
+[first flight lesson](tasks/ops/player-accounts/HANDOFF.md#first-flight).
+It follows actual flight events from the first scan to comparing a
+measured orbit with the plan. The player controls thrust and saving.

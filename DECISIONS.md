@@ -591,3 +591,17 @@ that missing result in a player's browser. Leave other bundles on the CDN.
   Keep signing-key outages on the normal sync retry path. A pilot can
   sign out of the displayed account even if this device last synced
   another pilot. In-flight sign-out also checks the active archive owner.
+- Keep sign-in first on the public introduction and repeat the choice
+  after the gameplay views. Both groups switch to **Continue playing**
+  for a selected pilot. The guest-only deployment shows **Play now**.
+  Load the in-game planner, return, atlas and Observatory captures lazily.
+- Route registration to a short briefing and hand the tutorial choice
+  to the existing Earth-orbit lesson. The pilot still controls scanning,
+  plotting, approving burns and saving. Keep dismissal and completion
+  local to the browser and pilot. Never infer account age from an empty
+  save list or start a burn from a tutorial action.
+- Give first-time guests the same short flight briefing when they choose
+  play. Skip the account screen. Let guest entry and flight share a
+  document so the choice works with storage blocked. If the browser
+  supports database enumeration, check for the guest archive by name
+  without creating an empty one or reading a save.

@@ -43,3 +43,18 @@ The owner likes the opening of the homepage and asked Fable to review
 the prominence of save options in the game pitch. Review the existing
 desktop and mobile captures and propose changes. The review checkout
 is read-only with a separate Boat lease on `bx_854r9u6b`.
+
+The owner also wants onboarding and a hands-on tutorial for new account
+holders. Continue on `bx_h2hd282a`. Cover account creation, entering
+the lesson, flying independently, skipping, completion and replay. Keep
+guest and returning pilot flows intact and verify keyboard and touch.
+
+The owner approved Fable's design direction with sign-in as the primary
+action for new players. Keep the opening and the guest path. On the same
+Boat lease, show real gameplay below the opening, including an Observatory
+view. Compact the modes, replace the saves band with a final chance to
+play and test every account state at both sets of links.
+
+On the same lease, extend the first orbit briefing to new guests who
+choose play from the public page or account screen. Keep it optional,
+respect existing local flights and verify no account service is needed.

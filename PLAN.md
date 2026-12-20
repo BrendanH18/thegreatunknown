@@ -232,3 +232,14 @@ sign-out, account deletion and the handling of local copies.
 Check that stalled downloads release capacity, temporary issuer failures
 retry, a refreshed history preserves unchanged choices and sign-out
 checks the identity on screen.
+
+Give new accounts a first flight briefing and a choice of guided or
+independent flight. Link the briefing to the live Sol lesson. Keep
+the choice to use cloud saves explicit, support skipping and replay,
+and keep guest preferences separate on shared devices.
+Give first-time guests the same flight briefing and lesson without
+an account step. Keep direct flight and legacy export links usable.
+
+Keep the opening scene and use gameplay captures to tell the rest of
+the story. Close with another sign-in and guest choice. Lead with
+continuing the flight when this browser has a pilot selected.

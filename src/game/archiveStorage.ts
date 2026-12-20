@@ -4,6 +4,17 @@ const database = 'thegreatunknown-archive'
 const slots = 'slots'
 export const absent = Symbol('empty slot')
 
+// The guest briefing only needs to know whether a local archive exists.
+// Avoid opening, creating or reading a database to make that decision.
+export async function hasGuestArchive() {
+  try {
+    return (await indexedDB.databases()).some(({ name }) => name === database)
+  } catch {
+    // Some browsers restrict database enumeration.
+    return false
+  }
+}
+
 export class ArchiveConflict extends Error {}
 
 export function conflict(): never {

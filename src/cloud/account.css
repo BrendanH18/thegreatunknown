@@ -102,10 +102,28 @@ body.accounts {
     flex-basis: 100%;
     font-weight: 700;
   }
+  & .options .guest-link {
+    font-size: 15px;
+    background: none;
+    border: 0;
+    color: #c3d3e6;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    &:hover {
+      color: #ffc477;
+    }
+  }
   & .options button:focus-visible,
-  & .home:focus-visible {
+  & a:focus-visible,
+  & button.home:focus-visible {
     outline: 2px solid white;
     outline-offset: 3px;
+  }
+  & .first-flight {
+    display: inline-block;
+    padding: 12px 6px;
+    color: #ffcf90;
+    text-underline-offset: 0.2em;
   }
   & .identity {
     margin: 20px auto;

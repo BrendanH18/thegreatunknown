@@ -962,3 +962,19 @@ the current code and exercised the fixes on Boat `bx_h2hd282a`.
   session switch after the page opened.
 
 See the [test record](../tasks/ops/player-accounts/HANDOFF.md).
+
+## 20 December 2026 · Homepage design proposal
+
+Claude Fable 5.2 High reviewed all [four captures](../tasks/ops/player-accounts/homepage/HANDOFF.md)
+at `f56c5799` in a read-only checkout. Boat confirmed deletion of the
+review lease `bx_854r9u6b`. The opening shot and scene selector work.
+The only tinted band gives storage instructions the last word and leaves
+mobile visitors without another play action.
+
+Fable proposed showing the flight instruments, atmospheric return,
+exploration and Observatory before compact flight modes. End with a
+second play action. Put detailed save instructions in account and flight
+controls. Keeping the primary play action in one position would help
+returning pilots. Making guest play primary would also change the
+relative emphasis on signing in. The owner chose to retain sign-in as
+the primary action and use the rest of the design direction.

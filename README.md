@@ -197,6 +197,26 @@ On a fresh flight (within the first minute, `1×` warp, no burn queued), open **
 </details>
 
 <details>
+<summary><b>Take your first guided flight</b></summary>
+
+After creating an account, choose **Use cloud saves** and then **Start tutorial**
+or **Skip tutorial**. First-time guests go straight to **Your first orbit**.
+Choose **Start tutorial** or **Fly on my own**. The browser remembers your
+choice separately from any signed-in pilot.
+
+You start 400 km above Earth. Follow the highlighted controls to scan Earth,
+gather dust and plot a small change to your orbit. Compare the preview
+before you decide whether to fire the engines.
+
+Use **Skip** to leave the lesson or **Finish** after checking the result.
+**Replay lesson** is available in Sol Campaign around Earth. If you want
+to repeat the whole sequence, save your flight and start a new Sol Campaign.
+You can also open **First flight tutorial** on the pilot account page.
+Players who launch directly at `/play` can choose **Start lesson** in flight.
+
+</details>
+
+<details>
 <summary><b>Save a flight or move it to another device</b></summary>
 
 Open **Flights → New &amp; saved flights → Save flight**. This saves the current

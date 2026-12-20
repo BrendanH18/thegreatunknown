@@ -120,6 +120,13 @@ The three homepage images in public/home-{earth,jupiter,saturn}.jpg
 are original in-game captures from `950d0044`. They show the opening Sol
 burn and two Sandbox orbits, with the flight instruments hidden. The
 Earth imagery and stellar catalogue acknowledgements below also apply.
+The first flight briefing reuses the Earth frame. The planner, Earth
+return, galaxy atlas and black hole views in
+`public/home-{planner,return,atlas,lens}.jpg` are original gameplay
+captures from the 20 December 2026 build on Boat. They use the game's
+flight instruments, catalogue, terrain and Observatory renderer. The
+project MIT license applies to the original work and the source imagery
+and catalogue retain their terms as listed here.
 
 ## Solar System
 

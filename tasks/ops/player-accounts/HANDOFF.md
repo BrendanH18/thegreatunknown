@@ -20,6 +20,7 @@ temporary `pilot-preview` service. Do not copy production data into it.
    New & saved flights** and export a JSON file for each mode you need.
    Keep it until the flight loads on the destination.
 2. After releasing this build, choose **Play as guest** on the new domain.
+   If prompted, choose **Fly on my own** to go straight to the controls.
    Open **Account** or **Flights → Account & saves**. Where accounts are
    disabled, open **Flights → New & saved flights → Import & restore**.
    Choose **Import file**.
@@ -198,6 +199,56 @@ The 40 focused server tests, the 18 browser tests for cloud saves and
 sync in Chromium, Chrome and WebKit, and all three local HTTPS checks
 passed. So did the repository formatting, lint, type, production build
 and notice checks.
+
+## First flight
+
+The [homepage](homepage/HANDOFF.md) gives new pilots and guests access
+to the same optional Earth-orbit lesson. New accounts reach [Welcome
+aboard](onboarding/welcome-390.jpg) after registration. Choosing to use
+cloud saves opens [Your first orbit](onboarding/briefing-390.jpg)
+([desktop view](onboarding/briefing-1440.jpg)). Launch confirms that
+the verified session and original device selection still match. Ordinary
+sign-in goes to the account screen and has an optional tutorial link.
+
+New guests go straight to [the lesson choice](onboarding/guest-390.jpg).
+Their decision passes to the opening in memory. The browser remembers
+the choice separately from any account. Direct play, including the old
+Railway root, keeps its in-flight invitation. A guest archive predating
+the briefing also bypasses it on browsers with database enumeration.
+On the [smallest test screen](onboarding/guest-320.jpg), the save reminder
+follows the two actions so both fit above the fold.
+
+The [desktop](onboarding/survey-chromium.jpg) and
+[phone](onboarding/survey-webkit.jpg) views guide the player through
+surveying Earth, gathering dust and previewing a burn before approving
+it. The controls stay live and the player can skip or replay the lesson.
+The exercise does not create a save or copy a guest flight into an account.
+
+The Chromium burn run used the normal flight controls with a controlled
+presentation clock. The pilot compared the draft, approved the burn,
+spent 56 kg of fuel and raised apoapsis by 35.41 km. The measured radius
+was 0.20 m below the preview. The completion screen kept **Finish** and
+**Return to flight** reachable in [portrait](onboarding/measured-390.png)
+and [landscape](onboarding/measured-844.png). The touch abort before
+ignition kept the original plan and did not report completion.
+
+The full suite passed 2,295 tests in 234 files, including PostgreSQL
+storage on the disposable Boat server. The first registration tests
+simulate Clerk to exercise both its redirect options and the browser's
+behaviour when the selected account changes.
+With both web storage APIs and IndexedDB blocked, Chromium and WebKit
+still reached the lesson, highlighted Scan and allowed skipping. No
+external requests or save API calls occurred during guest entry.
+If another tab selects a pilot while the guest is choosing, launching
+returns to the homepage without changing that selection.
+
+The 36 browser checks for entry, the public pages, transfer and sync
+passed on Chromium, Chrome and WebKit. The six additional checks covered
+the cross-tab handoff and guest fallback with Clerk and local storage
+blocked on all three. Before the fix, the sign-in page tried to clear a
+selection even if browser storage was inaccessible. A separate rerun with
+all three storage APIs disabled started and skipped the lesson through
+that fallback in Chromium and WebKit.
 
 ## Remaining release checks
 

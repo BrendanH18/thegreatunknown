@@ -8,7 +8,13 @@ test('the homepage offers a guest launch without loading flight or account code'
   page.on('request', (request) => requests.push(new URL(request.url())))
   await page.goto('/?utm_source=friend')
   await expect(page.getByRole('heading', { level: 1, name: 'The Great Unknown' })).toBeVisible()
-  await expect(page.locator('[data-account]')).toBeHidden()
+  await expect(page.locator('[data-account]:visible')).toHaveCount(0)
+  await expect(page.locator('main .actions a:visible')).toHaveText(['Play now', 'Play now'])
+  await expect(page.locator('#game .feature')).toHaveCount(3)
+  await expect(page.locator('#game img[loading=lazy], #observatory img[loading=lazy]')).toHaveCount(
+    4,
+  )
+  await expect(page.locator('#saves, a[href="#saves"]')).toHaveCount(0)
   await expect(page.locator('canvas, script, iframe')).toHaveCount(0)
   await page.getByText('Saturn', { exact: true }).click()
   await expect(page.locator('.scene .saturn')).toBeVisible()
@@ -20,7 +26,20 @@ test('the homepage offers a guest launch without loading flight or account code'
         url.origin === origin && /^(?:\/|\/home[-.][\w.]+|\/horizon\.svg)$/.test(url.pathname),
     ),
   ).toBe(true)
-  await page.getByRole('link', { name: 'Play as guest' }).click()
+  await page.getByRole('link', { name: 'The game', exact: true }).click()
+  await expect(page.locator('#game .capture').first()).toBeInViewport()
+  for (const link of await page.locator('#game .capture').all()) {
+    const src = await link.locator('img').getAttribute('src')
+    await expect(link).toHaveAttribute('href', src!)
+    await link.scrollIntoViewIfNeeded()
+    await expect
+      .poll(() => link.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBe(1280)
+  }
+  await page.getByRole('link', { name: 'Play now' }).last().click()
+  await expect(page.getByRole('heading', { name: 'Your first orbit' })).toBeFocused()
+  await expect(page.getByRole('button')).toHaveText(['Start tutorial', 'Fly on my own'])
+  await page.getByRole('button', { name: 'Fly on my own' }).click()
   await expect(page).toHaveURL(origin + '/play')
   await expect(page.locator('#space')).toBeVisible({ timeout: 45000 })
 })
@@ -41,7 +60,8 @@ test('game information and privacy are public without scripts or an account', as
       ['about', 'The Great Unknown'],
       ['privacy', 'Privacy policy'],
     ] as const) {
-      if (path === 'privacy') await info.getByText('Privacy policy').click()
+      if (path === 'privacy')
+        await page.locator('footer').getByRole('link', { name: 'Privacy policy' }).click()
       await expect(page).toHaveURL(origin + '/' + path + '.html')
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
       await expect(
@@ -61,13 +81,10 @@ test('game information and privacy are public without scripts or an account', as
           await page.screenshot({ path: dir + '/' + path + '-' + width + '.png', fullPage: true })
       }
       if (path === 'about') {
-        await expect(page.getByRole('link', { name: 'Play as guest' })).toHaveAttribute(
-          'href',
-          '/play',
-        )
-        await expect(page.locator('[data-account]')).toBeHidden()
-        await expect(page.locator('[data-play]')).toBeVisible()
-        await expect(page.locator('main')).toContainText('Use cloud saves')
+        await expect(page.locator('[data-account]:visible')).toHaveCount(0)
+        await expect(page.locator('[data-play][href="/play?intro=1"]:visible')).toHaveCount(2)
+        await expect(page.locator('#observatory')).toContainText('black hole')
+        await expect(page.locator('footer')).toContainText('Privacy policy')
       } else {
         await expect(page.locator('main')).toContainText(
           'support email shown on Google’s consent screen',
@@ -85,6 +102,10 @@ test('game information and privacy are public without scripts or an account', as
           '/home-earth.jpg',
           '/home-jupiter.jpg',
           '/home-saturn.jpg',
+          '/home-planner.jpg',
+          '/home-return.jpg',
+          '/home-atlas.jpg',
+          '/home-lens.jpg',
         ].map((path) => origin + path),
       ).toContain(request)
   } finally {

@@ -93,6 +93,13 @@ settings or store knowledge in agent memory.
   player authentication with email codes, Google and GitHub. The domain is
   thegreatunknown.space on Cloudflare DNS. Keep the existing Railway URL
   available for local save transfers.
+* Lead the homepage with the game and real flight views. Keep sign-in
+  primary for new visitors when accounts are available. Offer guest play
+  as a secondary action and put continuing the flight first for returning
+  pilots. Keep detailed save instructions in the account and game UI.
+  Offer new accounts and first-time guests the same skippable, replayable
+  first flight tutorial. Guests go straight to the flight briefing with
+  no sign-in or cloud setup.
 * For public privacy and support information, direct players to the support
   email shown on Google's consent screen for The Great Unknown. Keep the
   address itself off the website.
