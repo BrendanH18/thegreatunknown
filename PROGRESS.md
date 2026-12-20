@@ -1110,3 +1110,13 @@ guest and account entry at `/`. The game opens at `/play` and the old
 Railway root still launches the game. **Account** in the dashboard and
 **Flights → Account & saves** open the same panel. Players can manage
 their profile in a new tab while the flight stays paused.
+
+Dev `935b24ab` passed hosted flight and self-test isolation checks.
+Chrome and WebKit showed the email, Google and GitHub options, and
+rejected unsigned webhook requests. Cold starts and account transfers
+passed on five browser configurations. The owner configured both
+production Clerk variables. The old static revision lacked the Node
+start command needed to rebuild with the new production settings, so
+Railway kept serving the previous healthy build. The candidate supplies
+that command. The guest-only switch keeps the first rollout independent
+of sign-in while preserving the credentials.

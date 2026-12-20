@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { connectStorage } from './railway.ts'
+import { accountKey, connectStorage } from './railway.ts'
 import { cloudStorage, packFlight, type Catalog, type Objects } from './storage.ts'
 
 // The private Railway network is available during pre-deploy. Use a fresh
@@ -31,7 +31,7 @@ export async function verifyStorage(
 }
 
 async function run() {
-  if (!process.env.CLERK_PUBLISHABLE_KEY && process.env.TGU_CHECK_STORAGE !== 'true') {
+  if (!accountKey(process.env) && process.env.TGU_CHECK_STORAGE !== 'true') {
     console.log('Guest release without cloud storage')
     return
   }

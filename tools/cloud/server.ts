@@ -4,7 +4,7 @@ import { clerkOrigin } from '../../src/core/cloudProtocol.ts'
 import { clerkAuth } from './auth.ts'
 import { saveApi } from './api.ts'
 import { deletionWebhook } from './deletion.ts'
-import { connectStorage } from './railway.ts'
+import { accountKey, connectStorage } from './railway.ts'
 import { cloudStorage } from './storage.ts'
 
 // Only the separate account page embeds sign-in controls. Preserve isolation
@@ -59,7 +59,7 @@ export function deployment(env: NodeJS.ProcessEnv) {
       hosts.push('thegreatunknown.space', 'thegreatunknown.up.railway.app')
   }
   const config: Deployment = { hosts }
-  const key = env.CLERK_PUBLISHABLE_KEY
+  const key = accountKey(env)
   if (!key) {
     if (!hosts.length) {
       const port = Number(env.PORT ?? 4173)

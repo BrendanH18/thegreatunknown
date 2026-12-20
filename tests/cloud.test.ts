@@ -38,11 +38,22 @@ test('guest deployment retains both Railway URLs, with no account surface or net
     'canonical origin',
   )
   const live = key.replace('pk_test_', 'pk_live_')
+  const fallback = deployment({
+    RAILWAY_ENVIRONMENT_NAME: 'production',
+    TGU_ORIGIN: origin,
+    CLERK_PUBLISHABLE_KEY: live,
+    TGU_GUEST_ONLY: 'true',
+  })
+  expect(fallback.config.cloud).toBeUndefined()
+  expect(fallback.config.hosts).toContain('thegreatunknown.space')
+  expect(fallback.config.hosts).toContain('thegreatunknown.up.railway.app')
+  await fallback.close()
   expect(() =>
     deployment({
       RAILWAY_ENVIRONMENT_NAME: 'production',
       TGU_ORIGIN: origin,
       CLERK_PUBLISHABLE_KEY: live,
+      TGU_GUEST_ONLY: 'false',
     }),
   ).toThrow('deletion webhook')
   for (const [environment, host] of [

@@ -19,6 +19,11 @@ import {
   type Version,
 } from './storage.ts'
 
+// Allow a guest rollout or rollback without deleting sealed Clerk settings.
+export function accountKey(env: NodeJS.ProcessEnv) {
+  return env.TGU_GUEST_ONLY === 'true' ? undefined : env.CLERK_PUBLISHABLE_KEY
+}
+
 // Use identical connection settings in the deploy check and the live service.
 export function connectStorage(env: NodeJS.ProcessEnv) {
   function required(name: string) {

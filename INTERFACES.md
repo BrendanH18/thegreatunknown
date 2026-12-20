@@ -1058,7 +1058,9 @@ identical time. It still owns its own published and staged vectors.
 - `GET /health` on the deployed server reports HTTP 200 after verifying
   the release inventory. It does not access player data. The pre-deploy
   command tests private PostgreSQL and bucket access using a disposable
-  owner. Guest rollback skips the cloud check when accounts are disabled.
+  owner. `TGU_GUEST_ONLY=true` overrides the configured key in both the
+  runtime and pre-deploy check. The initial guest build opts into a
+  storage check with `TGU_CHECK_STORAGE=true`. Rollback leaves that off.
 - `GET /api/saves` returns `CloudHistory` newest first. Each record has
   an opaque UUID, SHA-256 digest, byte count, seed, simulation seconds and
   server time in epoch milliseconds. `GET /api/saves/{mode}/{id}` returns

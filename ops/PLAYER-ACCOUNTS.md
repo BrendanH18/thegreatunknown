@@ -38,7 +38,8 @@ runner production database or bucket credentials.
    The [pre-deploy command](https://docs.railway.com/deployments/pre-deploy-command)
    writes a unique synthetic save, reads it back and retires it. With
    accounts disabled, set `TGU_CHECK_STORAGE=true` only for an initial
-   storage check. Leave it unset for normal guest operation and rollback.
+   storage check. Set it to `false` or leave it unset for normal operation
+   and rollback.
 3. Add reference variables in the game service for PostgreSQL and the
    [private bucket](https://docs.railway.com/storage-buckets). Use the
    private network database URL. Keep secrets out of `VITE_*`, site HTML,
@@ -48,7 +49,8 @@ runner production database or bucket credentials.
 | --- | --- |
 | `TGU_ORIGIN` | `https://thegreatunknown.space` without a trailing slash in production. Use the actual staging origin for tests. |
 | `TGU_LEGACY_HOST` | `thegreatunknown.up.railway.app` for guest exports. The two production hosts are also built in. |
-| `CLERK_PUBLISHABLE_KEY` | The matching `pk_live_` public key for production. Removing this variable disables accounts. |
+| `CLERK_PUBLISHABLE_KEY` | The matching `pk_live_` public key for production. With no key the game runs in guest mode. |
+| `TGU_GUEST_ONLY` | Set to `true` to keep credentials in Railway while disabling all account routes. Set to `false` to enable a configured instance. |
 | `DATABASE_URL` | Reference the database service. The role needs table and index creation and access to the save tables. |
 | `ENDPOINT`, `REGION`, `BUCKET` | Base HTTPS endpoint, region and name from Railway's bucket credentials tab. |
 | `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY` | References to the bucket's read/write credentials. |
@@ -68,6 +70,11 @@ runner production database or bucket credentials.
    request size limits and redirects. Only versioned public assets should
    be immutable. The separate account document hosts Clerk's interactive
    UI. Game pages retain cross-origin isolation.
+6. On the first production deployment set `TGU_GUEST_ONLY=true` and
+   `TGU_CHECK_STORAGE=true`. Verify the private storage check and both
+   guest origins. Set both flags to `false` together to activate Clerk.
+   Check the canonical origin again with the production issuer and confirm
+   the original Railway address remains guest-only.
 
 ### Check the runtime separately on Boat
 
@@ -185,9 +192,11 @@ guest network activity, the healthcheck and access to the private API.
 
 ## Recovery
 
-If account rollout fails, remove `CLERK_PUBLISHABLE_KEY` and redeploy the
-same build for guest play. Keep the original host, database and bucket.
+If account rollout fails, set `TGU_GUEST_ONLY=true` and
+`TGU_CHECK_STORAGE=false` and redeploy the same build for guest play.
+Keep the keys, original host, database and bucket.
 Account saves remain in their own namespace and reappear when the same
 issuer and origin are restored. Restore database metadata and bucket
 objects together. Verify the hashes before trusting recovered saves.
-Storage cleanup is inactive while the cloud service is disabled.
+Storage cleanup and webhook handling are inactive while the cloud service
+is disabled. Check for failed Clerk deliveries and retry them on recovery.

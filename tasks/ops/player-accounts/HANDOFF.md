@@ -167,18 +167,30 @@ WebKit, including two reruns after correcting a Playwright test that
 tried to create an extra tab in a single-page context. The test now opens
 the profile through the actual menu link. It also checks that ending a
 session in the profile tab clears the open flight's cloud list and email.
+The updated flow then passed on Chromium, Chrome, WebKit, Firefox and Edge.
+Cold starts on all five browsers passed at `935b24ab`, and a warm revisit
+produced nine HTTP 304 responses. Hosted Dev matched the expected revision
+for flight and self-test. The real Clerk sign-in form showed all three
+methods in desktop Chrome and phone-sized WebKit. Neither browser used
+an owner's credentials. The private API and unsigned webhook returned 401.
 
 ## Remaining release checks
 
 Use the [Railway and Clerk setup guide](../../../ops/PLAYER-ACCOUNTS.md).
 Keep development and production users and storage separate.
 
-The initial production deployment has private storage references and
-`TGU_CHECK_STORAGE=true` for the one-time storage check. It has no Clerk
-key. Verify both guest origins after the required GitHub checks and
-Railway deployment. Turn off the one-time flag after the storage check.
+The owner set both Clerk variables in the production game service.
+The rebuild of the old static revision `b8172eb3` stopped at Railpack
+preparation with no start command. The existing deployment kept serving
+both public addresses. The candidate has a Node start command.
+The first rollout uses `TGU_GUEST_ONLY=true` and `TGU_CHECK_STORAGE=true`.
+With the guest override enabled in a local production fixture, 16 requests
+across both hostnames confirmed the guest routes and absence of account
+and save endpoints. The pre-deploy check still tested storage when
+explicitly requested. The 38 host and cloud tests passed again.
+Verify both guest origins after the required GitHub checks and Railway
+deployment. Set both switches to `false` after the storage check.
 Add the two public links to Google's Branding settings once they are live.
-Production needs its own publishable key and webhook signing secret.
 
 The owner completed development sign-in. The automated two-device tests
 use locally signed session tokens. Linux WebKit kept shared memory with
