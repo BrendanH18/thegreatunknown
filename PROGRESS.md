@@ -1006,3 +1006,7 @@ separate machines passed all four windows with no missed readings.
 Each released the idle flight cache once. See the [handoff](tasks/ops/stability/HANDOFF.md)
 for all results and limitations. The change at `cda97749` adds a
 camera regression assertion only.
+
+[ST-3](reviews/LOG.md) approved `751f759e` for release after independently
+reproducing all 30 rows and checking the camera test. Run the public
+HTTPS probe against the revision served by Railway after deployment.

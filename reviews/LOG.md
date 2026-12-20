@@ -891,3 +891,13 @@ ten-minute heap trend or a hardware speedup.
   The cause remains unknown. Repeat the extended run and retain the
   failure. A rear-facing camera check was missing from the tracked
   suite. The lead added it to the existing viewport test at `cda97749`.
+- **ST-3.** Claude Opus 5.5 High approved `751f759e` for the scoped
+  fixes. The reviewer rebuilt it, checked types, format and lint,
+  passed both unit configurations and reproduced all 30 CSV rows
+  from the original observations. Removing either the visibility guard
+  or the compact-globe transfer path failed the new camera test.
+  The two 20-minute repeats had no late readings or comparable stall.
+  The reviewer inspected the paired desktop and phone images and
+  the lead's browser logs. The deployment still requires the public
+  HTTPS check on the revision Railway serves. Native M8 acceptance
+  remains separate.
