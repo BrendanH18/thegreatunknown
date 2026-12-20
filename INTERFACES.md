@@ -1056,10 +1056,13 @@ identical time. It still owns its own published and staged vectors.
   names the issuer and selected pilot. Only the matching live Sol opening
   starts the lesson. Local dismissal and completion use the same scope.
   Guests keep the existing `tgu.firstOrbit.dismissed.v1` key.
-- The guest launch links use `/play?intro=1`. The first visit offers
-  the same lesson and an independent flight. A prior choice, an existing
-  guest archive or a selected pilot bypasses it. The guest choice passes
-  to the flight in memory and the page drops `intro` from the address.
+- The guest launch links use `/play?intro=1`. A selected pilot or a
+  remembered tutorial dismissal or completion skips the briefing. An
+  existing guest archive also skips it when the browser allows IndexedDB
+  database enumeration. Starting the lesson passes the choice to flight
+  in memory. Reloading before skipping or finishing offers the lesson
+  again. Choosing independent flight dismisses it immediately.
+  The page drops `intro` from the address.
   Direct `/play`, self-tests and the original Railway root keep their
   direct launch. No guest path needs a Clerk session.
 - The `account` panel pauses flight. Both it and the transfer menu share

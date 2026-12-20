@@ -211,10 +211,12 @@ the verified session and original device selection still match. Ordinary
 sign-in goes to the account screen and has an optional tutorial link.
 
 New guests go straight to [the lesson choice](onboarding/guest-390.jpg).
-Their decision passes to the opening in memory. The browser remembers
-the choice separately from any account. Direct play, including the old
-Railway root, keeps its in-flight invitation. A guest archive predating
-the briefing also bypasses it on browsers with database enumeration.
+The tutorial starts in memory. A reload before completion offers the
+lesson again. Flying independently, skipping or finishing the lesson
+persists the guest's choice separately from any account. Direct play,
+including the old Railway root, keeps its in-flight invitation. A guest
+archive predating the briefing also bypasses it on browsers with
+database enumeration.
 On the [smallest test screen](onboarding/guest-320.jpg), the save reminder
 follows the two actions so both fit above the fold.
 
@@ -264,6 +266,16 @@ automated Dev registration before email verification. There was no
 signed-in test pilot, save or pending file deletion. A complete live
 registration redirect still needs a human test or a short-lived
 [Clerk testing token](https://clerk.com/docs/guides/development/testing/overview#testing-tokens).
+
+The [follow-up review](../../../reviews/LOG.md) ran on Boat `bx_86hfpruz`.
+Before the correction the interrupted guest test returned `replay`
+instead of `offer`. The corrected build passed all 2,297 unit tests with
+disposable PostgreSQL, including the new interruption and independent
+flight cases. All 15 first-flight checks passed on Chromium, Chrome and
+WebKit. They covered reloading at Scan, starting again, skipping and
+replaying. With Clerk blocked, each browser reached the survey prompt
+and skipped the lesson with all three browser storage APIs denied
+across navigation.
 
 ## Remaining release checks
 

@@ -58,3 +58,7 @@ play and test every account state at both sets of links.
 On the same lease, extend the first orbit briefing to new guests who
 choose play from the public page or account screen. Keep it optional,
 respect existing local flights and verify no account service is needed.
+
+Use Boat `bx_86hfpruz` for the follow-up review of guest lesson
+persistence. Check an interrupted start, storage denial across navigation
+and the documented limit on detecting older guest archives.

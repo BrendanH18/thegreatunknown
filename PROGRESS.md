@@ -1139,3 +1139,6 @@ New accounts and guests share the optional
 [first flight lesson](tasks/ops/player-accounts/HANDOFF.md#first-flight).
 It follows actual flight events from the first scan to comparing a
 measured orbit with the plan. The player controls thrust and saving.
+An interrupted guest tutorial leaves the in-flight invitation available.
+The storage fallback test keeps both web storage APIs and IndexedDB
+unavailable from the account page through the first survey prompt.

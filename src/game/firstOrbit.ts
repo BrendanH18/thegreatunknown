@@ -29,12 +29,12 @@ export function firstOrbit(archive?: string) {
     remembered,
     remember,
     choose(guided: boolean) {
+      // An interrupted lesson should still offer help on the next flight.
+      if (!guided) remember()
       if (!archive) {
         guestChoice = guided ? 'active' : 'replay'
-        remember()
         return
       }
-      if (!guided) remember()
       try {
         if (guided) sessionStorage.setItem(launch, archive)
         else sessionStorage.removeItem(launch)

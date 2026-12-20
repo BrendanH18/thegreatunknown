@@ -978,3 +978,20 @@ controls. Keeping the primary play action in one position would help
 returning pilots. Making guest play primary would also change the
 relative emphasis on signing in. The owner chose to retain sign-in as
 the primary action and use the rest of the design direction.
+
+## 20 December 2026 · Guest tutorial follow-up
+
+CodeRabbit identified three issues in the first-flight changes. The
+lead confirmed them at `c299d039` on Boat `bx_86hfpruz`.
+
+- The new regression test returned **Replay lesson** immediately after
+  an interrupted start. Only independent flight, skipping and completing
+  the lesson now persist dismissal. Reloading after starting it offers
+  **Start lesson**.
+- The old fallback test blocked local storage in one document. The test
+  now denies local storage, session storage and IndexedDB on both the
+  account and flight pages and exercises the in-flight controls.
+- The interface now qualifies the existing-archive check. A browser must
+  allow enumeration for the game to detect that archive by name.
+
+See the [first flight checks](../tasks/ops/player-accounts/HANDOFF.md#first-flight).

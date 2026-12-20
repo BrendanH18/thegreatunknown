@@ -141,7 +141,9 @@ HTTP 200 and 304, the healthcheck and access to the private API.
   launch groups on the way back in.
 - In a fresh browser choose **Play as guest**. Check that **Your first
   orbit** offers **Start tutorial** and **Fly on my own** without
-  loading Clerk or requesting saves. After either choice, return through
+  loading Clerk or requesting saves. Start the lesson and reload before
+  finishing it. Check that **Start lesson** is still available in flight.
+  After skipping, completing or choosing **Fly on my own**, return through
   the homepage and verify that the briefing no longer blocks flight.
 - Save as a guest and export a JSON backup. Choose **Account & saves**,
   sign in, select **Use cloud saves** and **Copy guest save**. Verify the

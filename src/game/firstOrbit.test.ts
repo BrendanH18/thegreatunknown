@@ -46,6 +46,22 @@ test('a requested lesson starts once, never for another pilot or a guest', () =>
   expect(a.opening()).toBe('replay')
 })
 
+test('starting a guest lesson leaves the invitation available until skip or completion', () => {
+  const guest = firstOrbit()
+  guest.choose(true)
+  expect(guest.opening()).toBe('active')
+  expect(firstOrbit().opening()).toBe('offer')
+  guest.remember()
+  expect(firstOrbit().opening()).toBe('replay')
+})
+
+test('choosing independent guest flight dismisses future invitations', () => {
+  const guest = firstOrbit()
+  guest.choose(false)
+  expect(guest.opening()).toBe('replay')
+  expect(firstOrbit().opening()).toBe('replay')
+})
+
 test('denied storage leaves the normal invitation available', () => {
   const pilot = firstOrbit('one/user_A')
   vi.stubGlobal('localStorage', undefined)
