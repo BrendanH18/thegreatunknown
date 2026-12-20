@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { Group, Mesh, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
+import { Group, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three/webgpu'
 import type { Body, Vec3 } from '../core/contracts'
 import { altitudes, radius, sample } from './precision/route'
 import type { EarthStream } from './uploads/earth'
@@ -172,6 +172,33 @@ test('rebases at one km and on frame changes, preserving a neighbouring metre-sc
   view.dispose()
   expect(scene.children).toHaveLength(0)
   for (const result of factory.mock.results) expect(result.value.dispose).toHaveBeenCalledOnce()
+})
+
+test('distant worlds stay round and legible at either edge of a wide photograph', () => {
+  const { scene, view, camera } = setup()
+  const { session, pose } = sample(3e12)
+  camera.aspect = 1.6
+  const fov = 120
+  view.update(session, { ...pose, fov }, 900)
+  const point = scene.getObjectByName('Disc earth')!
+  const front = new Vector3(0, 0, -1)
+  const aim = new Quaternion().setFromUnitVectors(front, point.position.clone().normalize())
+  for (const angle of [0, -65, 65]) {
+    const pan = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (angle * Math.PI) / 180)
+    view.update(session, { ...pose, fov, attitude: aim.clone().multiply(pan) }, 900)
+    camera.updateMatrixWorld()
+    expect(point.visible).toBe(true)
+    const pixel = (x: number, y: number) =>
+      point
+        .localToWorld(new Vector3(x, y, 0))
+        .project(camera)
+        .multiply(new Vector3(720, 450, 0))
+    const width = pixel(1, 0).distanceTo(pixel(-1, 0))
+    const height = pixel(0, 1).distanceTo(pixel(0, -1))
+    expect(width).toBeCloseTo(2.2, 2)
+    expect(height).toBeCloseTo(width, 2)
+  }
+  view.dispose()
 })
 
 test('continuously covers the sphere before retiring detail and releases both LODs', () => {

@@ -32,6 +32,11 @@ backend and preset. Retain failures and separate software and hardware.
 | Gemini Neon High · integration | bx_kr4j5h5g | Integrated graphics, budgets, handovers and player controls |
 | Opus 5.5 High · integration | bx_bnu958va | Sandbox journeys, final visuals, map promotion and camera |
 | Earth · transfer follow-up | bx_6gs264mf | Keep unused large Earth mip levels off the main thread for previews and distant views |
+| Gemini Neon High · recheck | bx_yrffj9dj | Recheck the camera, active Earth, transfer caps, HDR and device measurements |
+| Opus 5.5 High · recheck | bx_nkhhe97d | Check load and service, lighting, queued maps and flight integrity |
+| Lead · final checks | bx_mqvyvsrk, bx_9pv9zsjh | Production build, browser suite, distribution, devices and graphics probes |
+| Lead · final measurements | bx_xdxcp7fv, bx_38bpgbp8 | Ten new pairs per preset and the ten-minute Chrome control |
+| Lead · flight reel | bx_mbhkawa6, bx_vrv57qgm | Clock-stepped 1080p production capture and local soundtrack |
 
 Let players try the four new views directly in Sandbox. The lead owns the
 menu, physical orbits and composition. Start a fresh, regular flight subject

@@ -44,7 +44,7 @@ function smooth(low: number, high: number, value: number) {
 // Fade a shaded disc over the detailed visual. Its plane is perpendicular
 // to the sightline, so even off axis the tangent cone projects correctly.
 // Let the opaque interior cover the sphere before dropping the detail draw.
-function disc(body: Body) {
+function disc(body: Body, camera: PerspectiveCamera, forward: Vector3) {
   const { radius, parentId } = body
   const star = body.kind === 'star'
   const light = uniform(new Vector3())
@@ -67,19 +67,31 @@ function disc(body: Body) {
   const inverse = new Quaternion()
   return {
     mesh,
-    place(offset: Vector3, sun: Vector3, pixels: number, fade: number, focal: number, far: number) {
+    place(offset: Vector3, sun: Vector3, pixels: number, fade: number, focal: number) {
       const distance = offset.length()
       // A wide companion can lie beyond the far plane. Only compress
       // display depth, retaining the measured bearing and angular size.
-      const depth = star ? Math.min(distance - radius, far * 0.98) : distance - radius
+      const depth = star ? Math.min(distance - radius, camera.far * 0.98) : distance - radius
       mesh.position.copy(offset).multiplyScalar(depth / distance)
-      mesh.lookAt(0, 0, 0)
+      // Angular radii stretch by sec²(theta) toward a wide frame's
+      // edge. The visibility aid for an unresolved speck belongs in
+      // screen pixels. Blend back to the physical tangent plane once
+      // the projected disc is large enough to see on its own.
+      const cosine = Math.min(1, Math.max(0, forward.dot(offset) / distance))
+      const projected = pixels / Math.max(1e-12, cosine * cosine)
+      const physical = smooth(0.5, 2.2, projected)
+      if (physical === 0) mesh.quaternion.copy(camera.quaternion)
+      else {
+        mesh.lookAt(0, 0, 0)
+        if (physical < 1) mesh.quaternion.slerp(camera.quaternion, 1 - physical)
+      }
       light.value.copy(sun).applyQuaternion(inverse.copy(mesh.quaternion).invert())
       const resolved = smooth(0, 2.5, pixels)
       phase.value = parentId === null ? 0 : 0.96 * resolved
       material.opacity = star ? fade : fade * (0.22 + 0.78 * resolved)
-      // A visibility aid below ~2 px. Only the unresolved point is enlarged.
-      const size = pixels + (star ? 1.65 : 1.1) * Math.max(0, 1 - pixels / 2.2) ** 2
+      const aid = (star ? 1.65 : 1.1) * Math.max(0, 1 - projected / 2.2) ** 2
+      const size =
+        physical === 1 ? pixels : (projected + aid) * cosine * (1 - physical * (1 - cosine))
       mesh.scale.setScalar((depth * size) / focal)
     },
     dispose() {
@@ -642,10 +654,10 @@ export function createViewport(
         }
         if (blend > 0) {
           if (!entry.point) {
-            entry.point = disc(body)
+            entry.point = disc(body, camera, forward)
             scene.add(entry.point.mesh)
           }
-          entry.point.place(offset, sun, pixels, blend, focal, camera.far)
+          entry.point.place(offset, sun, pixels, blend, focal)
           points++
         }
         if (entry.point) entry.point.mesh.visible = blend > 0

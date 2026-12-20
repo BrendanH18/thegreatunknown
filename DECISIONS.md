@@ -487,6 +487,10 @@ including the pull of a moon the ship has just left.
   points fill spare slots in Sol after launch. They have no survey,
   targeting or navigation identity. A failed request leaves the local
   field playable.
+- Keep the minimum visibility size of a distant world in screen
+  pixels. At a wide field of view, projecting the aid on the physical
+  tangent plane stretched it into a wedge near the edge. Return to
+  the physical projection as the real angular size becomes visible.
 - Choose real circular initial states for the new Sandbox views. Start
   Jupiter 12,000 seconds later to light the model storm. Save the ship
   and epoch normally. A camera edit belongs to the current photograph
