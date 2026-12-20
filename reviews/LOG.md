@@ -1038,3 +1038,17 @@ No package step ran in those jobs. At 21:55 UTC, a single release lookup
 from Boat `bx_ptcmepx4` returned HTTP 200 and an unmodified launcher
 with an empty cache passed the startup probe at version 1.16.1.
 The failing runners' HTTP status is unknown.
+
+## 20 December 2026 · Direct dependency installs
+
+Claude Opus 5.5 High approved `840b65a5..d45b608c` on `bx_3xcw5e5u`.
+The independent check passed all 21 CI cases, offline frozen install,
+shell syntax, formatting and focused lint. The required result and the
+five job groups remain intact. The owner retained Socket's GitHub checks.
+
+On `bx_h6xjc8ha` the three optional suites passed 27 cases with disposable
+PostgreSQL 16.16, the real Earth lookup table and the full correction
+sweep. The database stopped cleanly. Railway Dev built `d45b608c` using
+the direct frozen install. Its private test save was written, read and
+removed. The hosted probe passed guest entry, lesson skip and replay,
+isolated game and self-test workers, endpoint access and cache headers.

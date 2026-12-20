@@ -1,4 +1,5 @@
 import type { AutopilotDisplay, AutopilotRequest } from './autopilot'
+import type { PracticeApproach } from './landing'
 import type { PlanningDisplay } from './planning'
 import type {
   Body,
@@ -177,7 +178,7 @@ export type Action =
   | { type: 'disengage' }
   | { type: 'settings'; patch: Partial<Settings> }
   | { type: 'control'; axis: keyof Controls; value: number }
-  | { type: 'new'; mode: Mode; seed: number; orbit?: SandboxOrbit }
+  | { type: 'new'; mode: Mode; seed: number; orbit?: SandboxOrbit; approach?: PracticeApproach }
   | { type: 'resumeVoyage' | 'backupVoyage'; mode: Mode }
   | { type: 'prepareRecovery'; mode: Mode }
   | { type: 'recoverVoyage'; mode: Mode; fingerprint: string }

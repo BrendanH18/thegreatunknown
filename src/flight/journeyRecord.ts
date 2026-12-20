@@ -74,7 +74,8 @@ export function trackFlight(
     checkOrbit(system, t.ship, time)
     const { temperatureK, shieldKg } = t.entry.read()
     return {
-      version: 3,
+      version: 4,
+      surface: null,
       temperatureK,
       shieldKg,
       voyage: log.snapshot({

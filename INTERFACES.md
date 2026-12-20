@@ -1105,3 +1105,65 @@ identical time. It still owns its own published and staged vectors.
   the original request bytes, signature and timestamp with Svix. A verified
   `user.deleted` retires the matching issuer and account before scheduling
   the private files for removal. Other signed events have no effect.
+
+## Ordinary flight · surface operations
+
+Use [the shared types](src/core/contracts/landing.ts). These operations run
+in the ordinary journey with the same ship, star system, seed, navigation,
+60 Hz clock and archive. Preserve the guided Earth Return and the device
+test. The ship thrust axis is local −Z. The four pads on +Z extend to 8 m
+below its centre. Axes are parallel inertial except at explicit conversions.
+Longitudes are east-positive degrees in [−180,180] and latitudes are
+planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
+
+* `src/planet/landingMap.ts` exports `createLandingMap(surface): LandingMap`.
+  Use the same analytic flight surface for height, navigation, contact and
+  rendering. Ordinary Earth uses the spherical datum and the real coast mask
+  for dry land. The separate Earth Return terrain is unchanged. The map
+  reports terrain safety independently of speed or attitude.
+* `src/ship/landingPilot.ts` exports `createLandingPilot(): LandingPilot`.
+  A command returns a borrowed solution for the next tick. Manual uses
+  the pilot's controls. Level keeps manual throttle. Rate damps surface
+  drift and tracks the requested velocities. Approach flies to a low
+  hover for the pilot. Ascent aims for a safe orbit. Ship attitude, engine,
+  propellant and heating remain part of the simulation. A non-null aim is
+  an inertial direction for target hold. No assistance invents fuel.
+* `src/physics/landingGear.ts` exports `createLandingGear(ship, surface): LandingGear`.
+  The integrator calls enter once on safe approach at a nominal pad gap
+  of 3 m or less, or to restore a supported save. Local contact owns ship
+  state through support and powered separation. The orbital pilot never
+  bills the same tick. An asynchronous preparation cannot advance time.
+  At rest retain body rotation. Publish landed only on stable support.
+  The player explicitly releases support for launch. Hand control back
+  to orbital integration above 4 m of pad clearance on the way up.
+* `src/ui/landing.ts` exports `createLandingPanel(root: HTMLElement,
+  send: (command: LandingCommand) => void)` with `update(display: LandingDisplay,
+  visible: boolean)`, `dispose()` and `stats()`. The panel owns its styles
+  and touch/keyboard commands. The host owns its toggle, pause, normal
+  flight inputs, and visibility. The panel is nonmodal. Pilot input takes
+  priority over assists. A marker indicates bearing and distance only.
+* In a fresh Sandbox, an optional `approach` on the `new` action chooses a
+  solid body and coordinates instead of a starting orbit. The UI owns the
+  choice. The lead passes it through the journey to
+  `src/flight/practiceApproach.ts`'s async
+  `practiceApproach(system: StarSystem, request: PracticeApproach, map: LandingMap,
+  signal: AbortSignal): Promise<{ship: Ship; time: number}>`.
+  Start aligned over the chosen site, within 40 m of the ground at rest
+  relative to it. The lead activates rate hold there. The Sandbox
+  prescribing the initial state is the only shortcut.
+* The normal view receives the physical ship and primary as before.
+  `src/flight/arrival.ts` and the view are responsible for a ground-safe
+  chase camera and a readable transition between terrain and orbit.
+  The lead passes `surface` and a current time to the landing systems.
+
+### Save migration
+
+The v4 flight record adds `surface`, null away from support, otherwise
+the body ID, rotating latitude and longitude and centre altitude. A v3
+flight in free space opens in memory as v4. Local and cloud revisions,
+bytes and conflict bases remain unchanged until the next explicit save.
+The snapshot stays v1 and voyage log v2. Unknown versions are protected
+from automatic replacement. A landed record requires a matching
+landable primary, no pending burns and an intact ship. Restore must
+verify the actual pose and terrain before replacing the live journey.
+Additional features will version their own state when introduced.

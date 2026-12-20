@@ -1,0 +1,24 @@
+# Manual landings and return to orbit
+
+Work from the surface operations contract in [INTERFACES.md](../../INTERFACES.md).
+Each builder owns one row, its focused tests and a handoff under
+`tasks/expansion/landing/<row>/HANDOFF.md`. Use the assigned Boat lease.
+The lead integrates the actual journey, verifies representative screen
+sizes and supplies the independent reviewer with in-game captures.
+
+| Row | Boat | Scope |
+| --- | --- | --- |
+| live | bx_8hwqfczj | Release accounts and confirm the two public addresses |
+| lead | bx_b2fpnruu | Integrate saved flights, controls, descent, liftoff and the live journey |
+| map | bx_3g73cv7g | Landing map, rotating instruments, hazards and coast mask |
+| gear | bx_4afweg7n | Rapier support, impact, rotating stance and paid separation |
+| pilot | bx_wr9r6c3b | Optional flight assists including approach, velocity control and ascent |
+| deck | bx_6zdukwyp | In-flight landing console, keyboard and touch |
+| view | bx_k4za2xw9 | Terrain, local spacecraft visuals, ground camera and transitions |
+| start | bx_c5c5g7uv | Fresh Sandbox approach with coordinates and a sunlit recommendation |
+
+Fly a paid descent, make manual corrections, contact the real ground,
+hold, save, reload and take off. Check an unsafe impact, a rejected site,
+an unavailable resource, an exhausted tank, previous orbit saves, departure
+and return to orbit. Keep daily flight, the original Earth Return and the
+hosted self-test independent of optional landing resources.

@@ -1,6 +1,7 @@
 import { retired as finishJourney, refuseTransfer } from '../../tools/flight/orbit-transfer/index'
 import { mountFlightSound, type FlightSoundTicket } from '../audio/flightSound'
 import { createJobs, createRandom } from '../core'
+import { currentRecord } from '../game/flightRecord'
 import type {
   CockpitAudio,
   Flight,
@@ -171,7 +172,7 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
       if (next.kind === 'load') {
         const saved = await archive.read(next.header, voyage.authority, pending)
         if (!saved) throw new Error('Save unavailable')
-        record = saved
+        record = currentRecord(saved)
       } else if (next.kind === 'jump') record = next.record
       else if (next.kind === 'service')
         record = await verifiedService(next, voyage, previous?.play.read(), pending)

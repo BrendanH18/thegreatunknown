@@ -1,3 +1,4 @@
+import { flightEnvelope as envelope } from './flightRecord'
 import type {
   Authority,
   DamagedSlot,
@@ -93,37 +94,13 @@ function selection(mode: Mode, authority: Authority) {
   )
 }
 
-function envelope(input: FlightRecord) {
-  fields(input, ['version', 'voyage', 'temperatureK', 'shieldKg'])
-  const { version, voyage, temperatureK, shieldKg } = input
-  check(
-    version === 3 &&
-      voyage?.version === 2 &&
-      voyage.snapshot?.version === 1 &&
-      voyage.snapshot.generatorVersion === 1,
-  )
-  const { ship } = voyage.snapshot
-  check(
-    Number.isFinite(shieldKg) &&
-      shieldKg >= 0 &&
-      shieldKg <= 24 &&
-      Number.isFinite(temperatureK) &&
-      temperatureK >= 0 &&
-      temperatureK <= (shieldKg > 0 ? 1200 : 500_000) &&
-      ship?.dryMass === 5976 + shieldKg &&
-      ship.heat === Math.max(0, Math.min(1, (temperatureK - 300) / 1200)) &&
-      ship.landed === false,
-  )
-  return { version, voyage, temperatureK, shieldKg }
-}
-
 // C707 bounds and detaches the entire history before its first await.
 // Check the captured ship again so only the verified copy reaches storage.
 async function verify(input: FlightRecord, authority: Authority, signal: AbortSignal) {
-  const { version, temperatureK, shieldKg, voyage } = envelope(input)
-  const { record } = await readHistory(voyage, authority, signal)
+  const captured = envelope(input)
+  const { record } = await readHistory(captured.voyage, authority, signal)
   signal.throwIfAborted()
-  return Object.freeze(envelope({ version, voyage: record, temperatureK, shieldKg }))
+  return Object.freeze(envelope({ ...captured, voyage: record }))
 }
 
 function describe(record: FlightRecord, revision: number) {

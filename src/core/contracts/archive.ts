@@ -1,14 +1,18 @@
 import type { Dispatch, Mode } from './runtime'
 import type { Authority, Voyage, VoyageRecord } from './voyage'
 import type { Subsystem } from './world'
+import type { LandingSite } from './landing'
 
 /** The embedded ship owns hull integrity. Heat and dry mass are derived checks. */
-export interface FlightRecord {
-  readonly version: 3
+interface ArchiveState {
   readonly voyage: VoyageRecord
   readonly temperatureK: number
   readonly shieldKg: number
 }
+
+/** Read v3 in place. Only a new, explicit save writes the current version. */
+export type FlightRecord = ArchiveState &
+  ({ readonly version: 3 } | { readonly version: 4; readonly surface: LandingSite | null })
 
 /** A revision is scoped to one mode. Zero denotes an empty slot. */
 export interface SlotHeader {
