@@ -1017,3 +1017,5 @@ workers. The follow-up keeps hashed workers in the browser cache.
 ST-4 caught a missing-worker 404 that the proposed rule would also
 have cached. The revised rule applies only to 2xx and 304 responses.
 The public probe now checks both private caching and missing files.
+ST-5 approved `a9e2ffda` for deployment with a live check of the
+original worker URLs, including revalidation with both encodings.

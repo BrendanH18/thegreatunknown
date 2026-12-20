@@ -210,4 +210,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | ST-2 | Paused Earth, flight telemetry, Observatory teardown and endurance | Opus 5.5 High approved 8f224743 subject to recording closed20 and completing release checks |
 | ST-3 | Rear view during paused Earth streaming and the release record | Opus 5.5 High approved 751f759e for release with a live HTTPS check after deployment |
 | ST-4 | Worker caching and policy headers on Railway 304s | Opus 5.5 High requested changes on e96afb4c for missing workers |
-| ST-5 | Status filtering, private worker revalidation and missing-file probe | Recheck the Railway fix before release |
+| ST-5 | Status filtering, private worker revalidation and missing-file probe | Opus 5.5 High approved a9e2ffda with public verification on release |

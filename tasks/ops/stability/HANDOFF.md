@@ -315,3 +315,18 @@ The worker URLs are unchanged, so a pre-deployment edge entry may
 answer until it expires. Verify the original URLs after expiry.
 The worker change leaves the gameplay bundle, optical revalidation and
 endurance driver untouched.
+
+### Public flight measurements on be12888c
+
+Two additional Chrome flights used the same control with the Railway
+origin and no local server. They are separate from the 30 local trials.
+In the first, the compact Earth retired after the first checkpoint.
+Resource use fell by 57,375,095 bytes, from 117 buffers and 18 textures
+to 114 and 17. The graphics assertion stopped the run after 14 samples.
+
+The repeat captured 600 on-time readings and 13 visits with stable
+graphics counts, one canvas, two workers and no errors. The endpoint
+means were 17,913,390 and 18,139,620 bytes, up 1.2629%. The fitted
+trend was 36,247.49 bytes per minute, or **0.2023% per minute**.
+That misses the 0.2% limit. Keep the result alongside the local passes
+and investigate the margin separately from the Railway cache change.
