@@ -88,6 +88,8 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
   let shadowDraws = 0
   let shadowDetail = false
   let shadowFrame = false
+  let extension = 0
+  let shadowExtension = 0
   let depth: typeof shadow.map = null
   body.onAfterShadow = (_renderer, _scene, _camera, shadowCamera) => {
     if (shadowCamera !== shadow.camera || !shadowsActive) return
@@ -96,6 +98,7 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
     shadowSun.copy(localSun)
     shadowDetail = detail.visible
     shadowFrame = frame.visible
+    shadowExtension = extension
     depth = shadow.map
   }
   const jets = new Group()
@@ -119,11 +122,20 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
   const nadir = { position: fill.position, velocity: new Vector3() }
   root.visible = false
   return {
+    root,
+    sun: sun.value,
     atlas,
     cabin: atlas && { map: atlas.map, sun, sunlight, down, shine },
     material,
     down: down.value,
-    update({ flight, view, settings }: Session, eye: Frame, focal: number, hideVehicle = false) {
+    update(
+      { flight, view, settings }: Session,
+      eye: Frame,
+      focal: number,
+      hideVehicle = false,
+      gear = 0,
+    ) {
+      extension = gear
       const { ship, sources, primary } = flight
       // Isothermal approximation using the presentation density and
       // reference pressure. 18 kPa is the visual half-confinement pressure.
@@ -197,7 +209,11 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
       const peak = Math.max(albedo.r, albedo.g, albedo.b)
       albedo.multiplyScalar(0.54).addScalar(0.46 * peak)
       albedo.multiplyScalar((0.55 * sunIntensity * illumination) / (0.095 + illumination))
-      floor.copy(floorTint).multiplyScalar(1 - 0.52 * sunlight.value)
+      // Light returning from the work lamps makes the gear and hull
+      // readable in darkness, without adding a light to the scene graph.
+      floor
+        .copy(floorTint)
+        .multiplyScalar(1 - 0.52 * sunlight.value + 4.2 * extension * (1 - sunlight.value))
       // HemisphereLight's first colour faces the primary. Allow a weaker
       // secondary scatter toward space only for a wide planetary disc.
       fill.color.copy(albedo).add(floor)
@@ -227,6 +243,7 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
           !shadow.needsUpdate &&
           detail.visible === shadowDetail &&
           frame.visible === shadowFrame &&
+          extension === shadowExtension &&
           localSun.distanceToSquared(shadowSun) < 1e-8
         ) {
           shadow.autoUpdate = false
