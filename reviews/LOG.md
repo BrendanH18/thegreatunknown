@@ -853,6 +853,14 @@ for production views. Codex supplied the browser captures.
   earlier findings, cancellation and ownership. Both flagged a
   lint error in the new browser driver. `813873a0` qualified its
   browser observer with `globalThis`. Formatting and lint then passed.
+- **OL-4 and OL-4N.** Opus noticed a wedge at the edge of a wide
+  Moon photograph. The visibility aid for a distant planet stretched
+  in perspective. At a 65° offset the regression test measured 12.32
+  pixels across instead of 2.20. A screen-aligned marker now gives way
+  to the physical disc as it resolves. Opus exercised the old and new
+  projections across three fields of view, different rolls and ranges.
+  Neon checked the transition, the photographs, the upload counters
+  and the browser observer fix. Both approved `5deb2062` for the PR.
 
 These reviews do not certify native Apple performance, the Chrome
 ten-minute heap trend or a hardware speedup.

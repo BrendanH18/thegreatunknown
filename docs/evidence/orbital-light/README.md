@@ -3,6 +3,7 @@
 These are PNGs from the production game. The camera, ship, sky and
 planet are rendered together. The images have their original dimensions.
 They are documentation only and stay out of the game download.
+The updated images are from the build approved at `5deb2062`.
 
 ## First burn
 
@@ -12,7 +13,7 @@ Wait for Earth and the hull to finish loading, then hold the main
 engine for three 100 ms advances of the presentation clock. Both
 images include the flight controls. The chase framing changed.
 
-| [Original · 5b9eecbe](before.png) | [Updated · 772746ab](burn.png) |
+| [Original · 5b9eecbe](before.png) | [Updated · 5deb2062](burn.png) |
 | --- | --- |
 | ![Original burn above Earth](before.png) | ![New burn above Earth](burn.png) |
 

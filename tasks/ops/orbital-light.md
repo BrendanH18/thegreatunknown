@@ -37,6 +37,9 @@ backend and preset. Retain failures and separate software and hardware.
 | Lead · final checks | bx_mqvyvsrk, bx_9pv9zsjh | Production build, browser suite, distribution, devices and graphics probes |
 | Lead · final measurements | bx_xdxcp7fv, bx_38bpgbp8 | Ten new pairs per preset and the ten-minute Chrome control |
 | Lead · flight reel | bx_mbhkawa6, bx_vrv57qgm | Clock-stepped 1080p production capture and local soundtrack |
+| Opus 5.5 High · sign-off | bx_x5xsk2gs | Compare projection under roll and wide angles, check lint fix and earlier findings |
+| Gemini Neon High · sign-off | bx_3ew7qnfx | Check the projection, photographs, lint and transfer telemetry |
+| Lead · sign-off | bx_pu72jy9u, bx_rn9qb8uz, bx_3z9wu8g9 | Full build and browser suite, release and device checks, stock Chrome endurance |
 
 Let players try the four new views directly in Sandbox. The lead owns the
 menu, physical orbits and composition. Start a fresh, regular flight subject

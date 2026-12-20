@@ -204,3 +204,5 @@ Each review used Opus 5.5 High in a separate worktree and its
 | OL-2N | Visible Earth and paused camera | Neon requested changes on f2a7f3cb |
 | OL-3 | Reload, service, zoom and integrated flight | Opus accepted production code, requested lint fix on 43c5083d |
 | OL-3N | Paused uploads, frame ownership and display | Neon accepted production code, requested lint fix on 43c5083d |
+| OL-4 | Light at the frame edges, observer lint and previous findings | Opus approved 5deb2062 for the PR |
+| OL-4N | Projection, photographs, upload telemetry and previous findings | Neon approved 5deb2062 for the PR |
