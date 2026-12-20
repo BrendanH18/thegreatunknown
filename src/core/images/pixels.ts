@@ -1,5 +1,5 @@
 import type { PackedImage } from '../contracts'
-import { allowed, maps } from './maps'
+import { allowed, firstMip, maps } from './maps'
 import { encodedMap, readExact } from './encoded'
 
 export { readExact }
@@ -166,8 +166,10 @@ export function mipChain(
 export async function decodeMap(
   layer: unknown,
   input?: Uint8Array<ArrayBuffer>,
+  resolution?: 'mip-tail',
 ): Promise<PackedImage> {
   if (!allowed(layer)) throw new TypeError('Unknown Earth layer')
+  const first = firstMip(layer, resolution)
   const { width, format } = maps[layer]
   const height = width / 2
   const red = format === 'r8'
@@ -178,5 +180,9 @@ export async function decodeMap(
     ? await readExact(blob.stream().pipeThrough(new DecompressionStream('gzip')), width * height)
     : await webp(blob, width, height)
   flipRows(base, width * (red ? 1 : 4))
-  return { width, height, format, levels: mipChain(base, width, format) }
+  // Keep the exact successive filters, including sRGB rounding at each
+  // step. Only the requested buffers enter the worker reply and transfer list.
+  const levels = mipChain(base, width, format)
+  if (first) levels.splice(0, first)
+  return { width: width >> first, height: height >> first, format, levels }
 }

@@ -1,20 +1,20 @@
 import type { Texture, WebGPURenderer } from 'three/webgpu'
 import type { EarthLayer, MapDecoder, Settings } from '../../core/contracts'
+import { firstMip, maps } from '../../core/images/maps'
 import { createResidency } from '../../core/runtime/residency'
 import { image } from '../../core/runtime/resource'
 import { transfers } from './transfer'
 
-function descriptor(name: EarthLayer, skip: number) {
-  const sourceWidth = name === 'cloud' ? 2048 : name.endsWith('4096') ? 4096 : 8192
-  const width = sourceWidth >> skip
-  const format = name === 'cloud' ? 'rgba8' : name.startsWith('day') ? 'srgb' : 'r8'
+function descriptor(name: EarthLayer, resolution?: 'mip-tail') {
+  const { format } = maps[name]
+  const width = maps[name].width >> firstMip(name, resolution)
   const { bytes } = image('texture', {
     width,
     height: width / 2,
     format: format === 'srgb' ? 'rgba8' : format,
     mips: 'full',
   })
-  return { width, sourceWidth, format, bytes }
+  return { width, format, bytes }
 }
 
 // The viewport reserves entire chains (including undecoded layers) on
@@ -37,8 +37,8 @@ export function earthStream(
   let failures = 0,
     reason = '',
     written = 0
-  function createLayer(name: EarthLayer, key: string, skip: number) {
-    const { width, sourceWidth, format, bytes } = descriptor(name, skip)
+  function createLayer(name: EarthLayer, key: string, resolution?: 'mip-tail') {
+    const { width, format, bytes } = descriptor(name, resolution)
     const controller = new AbortController()
     const { signal } = controller
     reserved += bytes
@@ -48,18 +48,11 @@ export function earthStream(
       reject = no
     })
     async function decode() {
-      const source = await decoder.decode(name, signal)
+      const source = await decoder.decode(name, signal, resolution)
       signal.throwIfAborted()
-      if (
-        source.width !== sourceWidth ||
-        source.height !== sourceWidth / 2 ||
-        source.format !== format
-      )
+      if (source.width !== width || source.height !== width / 2 || source.format !== format)
         throw new Error('Unexpected Earth layer')
-      const chain = skip
-        ? { width, height: width / 2, format: source.format, levels: source.levels.slice(skip) }
-        : source
-      if (!jobs.request(key, [chain])) throw new Error('Earth storage refused')
+      if (!jobs.request(key, [source])) throw new Error('Earth storage refused')
       decoded += bytes
       peakDecoded = Math.max(peakDecoded, decoded)
       layer.pending = true
@@ -112,7 +105,7 @@ export function earthStream(
 
   function hold(name: EarthLayer, tail: boolean) {
     const key = tail ? 'tail/' + name : name
-    const layer = layers.get(key) ?? createLayer(name, key, tail ? 2 : 0)
+    const layer = layers.get(key) ?? createLayer(name, key, tail ? 'mip-tail' : undefined)
     layers.set(key, layer)
     layer.refs++
     return layer
@@ -120,9 +113,9 @@ export function earthStream(
 
   function acquire(compact: boolean, tail = false) {
     const width = compact ? 4096 : 8192
-    if (width > max) {
+    if (width > max || (tail && !compact)) {
       failures++
-      reason = 'Earth map exceeds device limit'
+      reason = width > max ? 'Earth map exceeds device limit' : 'Invalid Earth map resolution'
       const ready = Promise.reject<never>(new RangeError(reason))
       void ready.catch(() => {})
       return { ready, release() {} }

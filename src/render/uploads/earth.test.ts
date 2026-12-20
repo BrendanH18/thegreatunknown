@@ -55,8 +55,12 @@ function setup(decode: MapDecoder['decode'], max = 8192) {
   return { stream, device, disposed }
 }
 
-async function source(name: EarthLayer): Promise<PackedImage> {
-  const width = name === 'cloud' ? 2048 : 4096
+async function source(
+  name: EarthLayer,
+  _signal: AbortSignal,
+  resolution?: 'mip-tail',
+): Promise<PackedImage> {
+  const width = (name === 'cloud' ? 2048 : 4096) / (resolution ? 4 : 1)
   const format = name === 'cloud' ? 'rgba8' : name.startsWith('day') ? 'srgb' : 'r8'
   const levels = []
   for (let w = width; w; w >>= 1)
@@ -244,10 +248,17 @@ test('a temporary ticket and its retiring owner cannot take an opening allowance
 })
 
 test('uploads one shared 4 MiB mip tail and holds it through an independent promotion', async () => {
-  const { stream, disposed } = setup(source)
+  const decode = vi.fn(source)
+  const { stream, disposed } = setup(decode)
   const temporary = stream.acquire(true, true)
   const distant = stream.acquire(true, true)
   await settle()
+  expect(decode.mock.calls.map(([name, , resolution]) => [name, resolution])).toEqual([
+    ['day-4096', 'mip-tail'],
+    ['lights-4096', 'mip-tail'],
+    ['cloud', 'mip-tail'],
+  ])
+  expect(stream.stats()).toMatchObject({ mapDecodedBytes: 4194307, peakMapDecodedBytes: 4194307 })
   expect(stream.reserved).toBe(4194307)
   for (let frame = 0; frame < 12 && stream.reserved; frame++) {
     expect(stream.pump(frame, 'low', 900000)).toBeLessThanOrEqual(900000)
@@ -270,6 +281,17 @@ test('uploads one shared 4 MiB mip tail and holds it through an independent prom
   distant.release()
   expect(disposed).toHaveBeenCalledTimes(3)
   expect(stream.count).toBe(0)
+  stream.dispose()
+})
+
+test('rejects a non-compact tail or a decoder returning whole sources for a preview', async () => {
+  const decode = vi.fn((name: EarthLayer, signal: AbortSignal) => source(name, signal))
+  const { stream, device } = setup(decode)
+  await expect(stream.acquire(false, true).ready).rejects.toThrow('Invalid Earth map resolution')
+  expect(decode).not.toHaveBeenCalled()
+  await expect(stream.acquire(true, true).ready).rejects.toThrow('Unexpected Earth layer')
+  expect(stream.stats()).toMatchObject({ mapLayers: 0, mapDecodedBytes: 0, mapReservedBytes: 0 })
+  expect(device.queue.writeTexture).not.toHaveBeenCalled()
   stream.dispose()
 })
 

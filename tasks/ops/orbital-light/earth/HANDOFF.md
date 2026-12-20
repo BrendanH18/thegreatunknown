@@ -77,3 +77,29 @@ the correction. Sunset has a solar elevation of −0.3°. Contact is at
 `descent-checks`. In `descent-profile5`, 15 pairs of isolated GL draws
 put opening air at 42.86 → 40.39 ms and arctic air at 31.24 → 31.56 ms.
 This second Boat has a different host speed from the first.
+
+## Compact mip transfers
+
+Boat `bx_6gs264mf` started at `15809807`. An explicit third argument
+`'mip-tail'` to `MapDecoder.decode` asks for the compact day, lights and
+cloud chains from level two through 1 × 1. Both endpoints reject 8K
+sources for this request. The worker keeps the same successive filters
+and sends only the requested levels. The renderer checks the returned
+dimensions and uploads the complete reply. No cache was added.
+
+The Vite probe in `artifacts/orbital-light/earth/map-transfer/` counted
+the backing buffers on actual worker messages before decoder admission.
+The original Chromium run delivered 67,108,867 bytes per set. Chromium,
+Firefox and Linux WebKit each received 4,194,307 bytes for a preview or
+distant Earth, saving 60 MiB per set. Ordinary fetch, measured fetch and
+supplied bytes all matched every retained byte of the corresponding
+full decode in each browser. Opening compact sets still transferred
+67,108,867 bytes. The encoded inputs and filtering work are unchanged.
+The probe measures neither decode time nor peak worker memory.
+
+The production build, scoped ESLint and Prettier passed. Vitest passed
+540 tests across 59 files in core, flight, render, Earth map validation
+and the M7 Earth client. The worker test exercises the actual handler,
+checks the transfer list and compares all retained R8 levels. Further
+tests cover reply size, oversized backing stores, promotion, cancellation,
+the deadline wrapper and transport variants.

@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { advanceHiddenEarth, nextEarthWake } from './earthStream'
+import type { MapDecoder } from '../core/contracts'
+import { advanceHiddenEarth, earthDecoder, nextEarthWake } from './earthStream'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -7,6 +8,22 @@ afterEach(() => {
 })
 
 const pending = () => ({ mapTransferBusy: false, mapDecodedBytes: 4096 })
+
+it('forwards a tail request through the deadline and tears it down on retirement', async () => {
+  vi.useFakeTimers()
+  const decode = vi.fn<MapDecoder['decode']>(
+    (_, signal) =>
+      new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+  )
+  const decoder = earthDecoder({ decode, dispose: vi.fn(), stats: () => ({}) })
+  const owner = new AbortController()
+  const job = decoder.decode('cloud', owner.signal, 'mip-tail')
+  expect(decode).toHaveBeenCalledWith('cloud', expect.any(AbortSignal), 'mip-tail')
+  owner.abort()
+  await expect(job).rejects.toMatchObject({ name: 'AbortError' })
+  expect(vi.getTimerCount()).toBe(0)
+  decoder.dispose()
+})
 
 it('leaves unsettled and empty map queues alone', () => {
   const draw = vi.fn()

@@ -24,6 +24,74 @@ function fixture() {
   return { decoder: createMapDecoder(), workers: Port.workers }
 }
 
+it('rejects unknown resolutions and 8K tails before queueing or fetching', async () => {
+  const { decoder, workers } = fixture()
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  for (const layer of ['day-8192', 'lights-8192', 'cloud'] as const) {
+    const resolution = layer === 'cloud' ? ('tiny' as 'mip-tail') : 'mip-tail'
+    await expect(decoder.decode(layer, signal, resolution)).rejects.toThrow(RangeError)
+    await expect(decodeMap(layer, undefined, resolution)).rejects.toThrow(RangeError)
+  }
+  expect(workers).toHaveLength(0)
+  expect(fetch).not.toHaveBeenCalled()
+  expect(decoder.stats()).toMatchObject({ queued: 0, running: 0 })
+})
+
+it('validates the requested dimensions and exact buffers on each queued decode', async () => {
+  const { decoder, workers } = fixture()
+  const levels = mipChain(new Uint8Array(2048 * 1024 * 4), 2048, 'rgba8')
+  const full = { format: 'rgba8', width: 2048, height: 1024, levels }
+  const tail = { format: 'rgba8', width: 512, height: 256, levels: levels.slice(2) }
+  const small = decoder.decode('cloud', signal, 'mip-tail')
+  const normal = decoder.decode('cloud', signal)
+  const oversized = decoder.decode('cloud', signal, 'mip-tail')
+  const retry = decoder.decode('cloud', signal, 'mip-tail')
+  expect(workers[0]!.postMessage).toHaveBeenCalledWith({ layer: 'cloud', resolution: 'mip-tail' })
+  workers[0]!.onmessage({ data: full })
+  await expect(small).rejects.toThrow('Invalid map worker result')
+  expect(workers[1]!.postMessage).toHaveBeenCalledWith('cloud')
+  workers[1]!.onmessage({ data: tail })
+  await expect(normal).rejects.toThrow('Invalid map worker result')
+  const aliased = levels[0]!.subarray(0, tail.levels[0]!.byteLength)
+  workers[2]!.onmessage({ data: { ...tail, levels: [aliased, ...tail.levels.slice(1)] } })
+  await expect(oversized).rejects.toThrow('Invalid map worker result')
+  workers[3]!.onmessage({ data: tail })
+  await expect(retry).resolves.toBe(tail)
+  expect(decoder.stats()).toMatchObject({ failed: 3, completed: 1, decodedBytes: 699052 })
+  decoder.dispose()
+})
+
+it('preserves measured fetches and transferred inputs for explicit tail requests', async () => {
+  const { workers } = fixture()
+  const report = vi.fn()
+  const measured = createMapDecoder(undefined, () => report)
+  const request = { layer: 'lights-4096', resolution: 'mip-tail' } as const
+  const layers = mipChain(new Uint8Array(1024 * 512), 1024, 'r8')
+  const image = { format: 'r8', width: 1024, height: 512, levels: layers }
+  const job = measured.decode(request.layer, signal, request.resolution)
+  expect(workers[0]!.postMessage).toHaveBeenCalledWith({ ...request, measure: true })
+  const timing = { encodedBodySize: 295929 }
+  workers[0]!.onmessage({ data: { ...image, timing } })
+  await job
+  expect(report).toHaveBeenCalledExactlyOnceWith(timing)
+  measured.dispose()
+
+  const bytes = Uint8Array.of(1, 2, 3)
+  const supplied = createMapDecoder({
+    start: () => new Port() as unknown as Worker,
+    take: () => bytes,
+  })
+  const abort = new AbortController()
+  const pending = supplied.decode(request.layer, abort.signal, request.resolution)
+  expect(workers[1]!.postMessage).toHaveBeenCalledWith({ ...request, bytes }, [bytes.buffer])
+  abort.abort()
+  await expect(pending).rejects.toMatchObject(aborted)
+  expect(workers[1]!.terminate).toHaveBeenCalledOnce()
+  expect(supplied.stats()).toMatchObject({ cancelled: 1, decodedBytes: 0 })
+  supplied.dispose()
+})
+
 it('rejects unsupported environments, paths and inherited property names before fetching', async () => {
   vi.stubGlobal('Worker', undefined)
   const fetch = vi.fn()

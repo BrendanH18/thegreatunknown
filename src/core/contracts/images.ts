@@ -12,7 +12,8 @@ export interface PackedImage {
 }
 
 export interface MapDecoder extends Subsystem {
-  decode(layer: EarthLayer, signal: AbortSignal): Promise<PackedImage>
+  /** Compact sources can return only their 1024-wide (cloud 512) mip tail. */
+  decode(layer: EarthLayer, signal: AbortSignal, resolution?: 'mip-tail'): Promise<PackedImage>
 }
 
 export interface EarthMaps<T> {

@@ -24,13 +24,14 @@ scope.onmessageerror = () => {
 scope.onmessage = async ({ data }) => {
   try {
     const measure = data?.measure === true && typeof data.layer === 'string'
-    if (!measure && typeof data !== 'string' && !(data?.bytes instanceof Uint8Array))
+    const tail = data?.resolution === 'mip-tail' && data.bytes === undefined
+    if (!measure && !tail && typeof data !== 'string' && !(data?.bytes instanceof Uint8Array))
       throw new TypeError('Invalid encoded map')
     if (measure) performance.clearResourceTimings?.()
     const image =
       typeof data === 'string'
         ? await decodeMap(data)
-        : await decodeMap(data.layer, measure ? undefined : data.bytes)
+        : await decodeMap(data.layer, measure ? undefined : data.bytes, data.resolution)
     scope.postMessage(
       measure ? { ...image, timing: transfer() } : image,
       image.levels.map((level) => level.buffer),
