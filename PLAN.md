@@ -199,3 +199,11 @@ burns and saves, compare matched production captures and completed
 frames, and record the stock 1440p sample counts with the GPU timings.
 Keep the [results](tasks/ops/orbital-light/HANDOFF.md) separate from
 the open M8 endurance and native-device requirements.
+
+### Long flights and Railway
+
+Run the [stability checks](tasks/ops/stability.md) against the ordinary
+game. Require repeated ten-minute controls and check a continuous flight
+beyond the first cache release. Measure the live HTTPS policy on both
+entry points and confirm isolated workers. Keep native Apple evidence
+separate from Chrome on Boat.

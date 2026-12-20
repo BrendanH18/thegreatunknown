@@ -917,6 +917,17 @@ The Observatory may reuse one optical sample per flight, at most 16,384
 stars for the same fixed Sandbox generator, seed and eye. Every visit
 requires a fresh verified catalogue and route proof. Only publish after
 admission. No context, worker, voyage or navigation rights are cached.
+For an exact match, verify the fetched HYG bytes against the same digest
+used before decoding. A failed fetch, digest or cancellation fails the visit.
+Drop the optical sample after five minutes with the Observatory closed.
+Reopening the panel cancels that deadline. Closing starts a new one.
+
+A Voyage can discard its cell and search indexes and previous generation
+plan after five minutes without a sky query. Keep the authenticated records,
+issued star identities and last published field. A request at the same eye
+can return the same field. A new eye rebuilds the plan without a second
+catalogue transfer. Defer retirement while a sample or shared read is
+pending. `cacheTrims` counts completed retirements in the debug overlay.
 
 On promotion the compact globe stays hidden and accounted for until
 the full globe submits, letting Three reuse the programs. The next update

@@ -14,10 +14,12 @@ Leave the domain, storage, saves and owner-only device runs alone.
 
 | Owner | Boat | Work |
 | --- | --- | --- |
-| Lead | bx_3jk328ce | Original and repeat-catalogue Chrome controls |
+| Lead | bx_3jk328ce | Original, repeat-catalogue and first integrated Chrome controls |
 | Lead | bx_kpvek2q3 | Independent heap snapshots, regression tests and extended flight |
-| Lead | bx_3gbnrggz | Hosting checks and exploratory cache retirement flight |
+| Lead | bx_3gbnrggz | Hosting checks, exploratory cache retirement flight and independent repeat |
 | Lead | bx_guwhduxc | Automated checks, release host and Railway smoke test |
+| Lead | bx_dqgeku5u | Telescope expiry, recovery, and prolonged real-time flight |
+| Opus 5.5 High | bx_2cjzjmfw | Independent read-only review of cache ownership, recovery, test validity and Railway deployment |
 
 Keep raw receipts in `artifacts/stability/`, the summary and repeatable
 steps in [the handoff](stability/HANDOFF.md) and verdicts under `reviews/`.

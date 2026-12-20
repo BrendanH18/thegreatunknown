@@ -495,3 +495,21 @@ including the pull of a moon the ship has just left.
   Jupiter 12,000 seconds later to light the model storm. Save the ship
   and epoch normally. A camera edit belongs to the current photograph
   and never changes the pilot's pose or the saved flight.
+
+### December 20 · Long orbits and the public host
+
+Keep the sky that the pilot sees. Nearby selections can reuse the generation
+plan for five minutes between requests, then let its cell groups and the
+catalogue lookup tables go. A long orbit rarely needs another plan because
+the flight resamples only after travelling 0.05 light years. The indexed
+records remain available offline. A repeated station view verifies the
+compressed HYG input before reusing the optical sample. It still checks
+the route, rays and colour data independently. Retire that separate sample
+after five minutes with the Observatory closed so a single visit cannot
+keep thousands of unused stars alive for the whole flight.
+
+Use the root Caddyfile for Railway's Railpack Vite service. Match the
+preview policy on all paths, including worker revalidation. Deliver the
+two entry points from the same index and return a missing file error for
+an absent asset. Check that a worker can update the page's shared memory
+and that the game's module workers are isolated on the deployed revision.

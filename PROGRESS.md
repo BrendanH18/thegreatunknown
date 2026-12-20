@@ -973,3 +973,18 @@ retain all six runs without changing the acceptance test.
 141.325 seconds of compute, $0.03493868187069893 in total and no
 disk charge. The lead verified deletion and reconciled all ten paid
 jobs and the G009 refusal. Lifetime spending was $0.220853003789670765.
+
+### 20 December 2026 · Flight memory and Railway
+
+The [stability work](tasks/ops/stability/HANDOFF.md) reproduced both
+failures on `229ea1f6`. Rechecking the catalogue bytes without decoding
+the full catalogue on a repeat station visit still missed the memory
+limits. With the idle lookup tables retired, two fresh ten-minute Chrome
+controls passed and both halves of a separate continuous flight passed.
+The desktop and phone tests also verified that the closed Observatory
+can release its optical sample and recover on the next visit.
+
+The production build with the lookup change passed 2,272 unit tests,
+390 browser tests and loopback HTTPS checks in Chromium, Chrome and
+WebKit. The release probe checks the live Railway policy on both entry
+points and the actual flight workers. Native Apple acceptance remains open.
