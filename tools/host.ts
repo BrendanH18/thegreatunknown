@@ -108,7 +108,12 @@ export function createHost(root: string, deployment?: Deployment) {
       response.writeHead(200, { ...previewHeaders, 'Cache-Control': 'no-store' })
       return response.end()
     }
-    const selfTest = request.url === '/?selftest' || request.url === '/index.html?selftest'
+    // Match the device-test switch in src/main.ts, including additional
+    // query parameters and percent-encoded names.
+    const selfTest =
+      document &&
+      !!request.url &&
+      new URLSearchParams(request.url.slice(path.length)).has('selftest')
     if (enabled && cloud && configured && !selfTest && (document || path === '/account')) {
       response.writeHead(200, {
         ...cloud.headers(!document, request.headers['user-agent'] ?? ''),

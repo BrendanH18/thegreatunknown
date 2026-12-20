@@ -1075,3 +1075,9 @@ environment. Its test app has separate storage. The combined build with
 `b8172eb3` passed 2,286 unit checks, 24 focused HTTP and browser tests
 and loopback HTTPS on Boat. Railway runs the Node host and a private
 storage check from [railway.json](railway.json) for the candidate.
+
+The owner approved `sfw@2.0.6` for fresh Railway builds. The pinned
+Dev release `921067ad` passed real PostgreSQL and bucket write, read
+and deletion checks. Chrome verified both entry points, including
+worker validation on HTTP 304. A guest export from the original Railway
+host loaded in Dev and round-tripped byte for byte without account traffic.

@@ -92,6 +92,12 @@ pnpm start
 
 ## Verify a release
 
+On Boat, use `node tools/check-railway.ts <https-origin> <full-commit>`
+with Chrome available. On a host with accounts enabled, append the
+Clerk Frontend API origin (HTTPS, no trailing slash) as the third argument.
+The probe checks both documents, worker isolation on HTTP 200 and 304,
+guest network activity, the healthcheck and access to the private API.
+
 - Open both URLs in a fresh browser. The older host should offer local play,
   exports and imports. Only the configured origin should offer accounts.
   Check that `/?selftest` neither opens saves nor sends results.

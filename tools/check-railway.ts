@@ -29,6 +29,12 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ baseURL: origin.href })
   const errors: string[] = []
+  const accountRequests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.origin === issuer || (url.origin === origin.origin && url.pathname.startsWith('/api/')))
+      accountRequests.push(url.pathname)
+  })
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())
@@ -47,7 +53,7 @@ try {
       const agent = await page.evaluate(() => navigator.userAgent)
       check(response!.headers(), path, accountHeaders(accounts, false, agent))
     } else {
-      assert.deepEqual(key, [])
+      assert.equal(key.length, 0, 'Unexpected account configuration on ' + path)
       check(response!.headers(), path)
     }
     await page.locator(path === '/' ? 'body[data-flight="active"]' : '.flight-test').waitFor({
@@ -82,7 +88,17 @@ try {
       }
     }
     assert.deepEqual(errors, [])
+    assert.deepEqual(accountRequests, [], 'A guest or device test contacted the account service')
     console.log({ path, build, isolation, workers: workers.map((worker) => worker.url()) })
+  }
+  for (const [path, status] of [
+    ['/health', 200],
+    ['/account', issuer ? 200 : 404],
+    ['/api/saves', issuer ? 401 : 404],
+  ] as const) {
+    const response = await page.request.get(path, { maxRedirects: 0 })
+    assert.equal(response.status(), status, path)
+    assert.match(response.headers()['cache-control'] ?? '', /\bno-store\b/, path)
   }
   const missing = await page.request.get('/assets/missing.worker-probe.js', { maxRedirects: 0 })
   assert.equal(missing.status(), 404)

@@ -86,6 +86,16 @@ shared device. Browser copies can outlive sign-out or account deletion.
   sweeps. Local HTTPS and 24 targeted HTTP, sync, transfer and worker
   isolation tests passed. The release verifies private worker validators
   on both 200 and 304 and retains a guest-only device test.
+- Railway rejected the first bootstrap at npm package lookup. The approved
+  wrapper `sfw@2.0.6` worked and the frozen install completed. Railway
+  `Dev` served `921067ad` on 20 December. Its private pre-deploy exercise
+  wrote, fetched and deleted a unique flight. The bucket was empty afterward.
+  Chrome confirmed shared memory and worker isolation on both the game and
+  device test, including conditional 304 responses.
+- An empty browser profile created a Sol Campaign guest save on the original
+  public host (`b8172eb3`). Its 1,271-byte export imported and loaded in
+  `Dev`. Re-exporting at the destination and again on the source produced
+  the exact original bytes. Neither host made an account request.
 
 ## Remaining release checks
 
@@ -99,8 +109,7 @@ WebKit kept shared memory with the stricter embedder policy. It blocked
 some Clerk Protect probes in the game document during the expired-session
 check. Verify sign-in and returning sessions in Safari during staging.
 
-Test the real bucket, provider redirects and signed deletion webhook on
-staging before enabling the production domain in Clerk. Confirm the live
+Test provider redirects and signed deletion in staging. Confirm the live
 Google and GitHub credentials, check whether passwords should remain
 enabled and verify a save on another device. Keep the old Railway address
 available for exports.

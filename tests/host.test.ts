@@ -231,9 +231,12 @@ test('only the game origin receives account configuration, sign-in and API route
   )
   expect(page.headers['x-interactive']).toBe('false')
   expect(page.headers.vary).toBe('User-Agent')
-  const selfTest = await send('/?selftest', 'GET', host)
-  expect(selfTest.body.toString()).toBe(html)
-  expect(selfTest.headers['cross-origin-embedder-policy']).toBe('require-corp')
+  for (const path of ['/?selftest', '/index.html?selftest=1', '/?device=phone&%73elftest']) {
+    const selfTest = await send(path, 'GET', host)
+    expect(selfTest.body.toString()).toBe(html)
+    expect(selfTest.headers['cross-origin-embedder-policy']).toBe('require-corp')
+  }
+  expect((await send('/?next=selftest', 'GET', host)).headers['x-interactive']).toBe('false')
   expect((await send('/health', 'GET', host)).status).toBe(200)
   expect((await send('/account?code=test', 'GET', host)).headers['x-interactive']).toBe('true')
   expect((await send('/api/saves', 'GET', host)).status).toBe(401)
