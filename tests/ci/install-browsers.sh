@@ -7,7 +7,7 @@ if (( ${#browsers[@]} == 0 )); then
 fi
 
 install_browsers() {
-  sfw pnpm exec playwright install --with-deps "${browsers[@]}"
+  pnpm exec playwright install --with-deps "${browsers[@]}"
 }
 
 log=$(mktemp)

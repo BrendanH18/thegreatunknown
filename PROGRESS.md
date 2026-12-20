@@ -1148,3 +1148,9 @@ The end screen, Fresh orbit and transfer recovery now preserve the game
 path and query. The phone-sized flight test landed, lifted off, held
 the pads 20.02 m above the terrain and restarted into orbit.
 See the [route checks](tasks/ops/player-accounts/HANDOFF.md#earth-return).
+
+The [parallel workflow](tasks/ops/player-accounts/HANDOFF.md#parallel-checks)
+splits browser tests by project. The first run stopped three jobs during
+firewall startup. The owner retired the launcher for this project.
+CI, Boat and Railway now use the package managers directly. Both Socket
+GitHub checks remain enabled.

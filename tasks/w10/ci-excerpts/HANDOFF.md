@@ -2,7 +2,7 @@
 
 Direct parent `e73ebfad12b9f857693ad254bc3a76a05442ec07`.
 Replayed all nine paths from `d8a06e11d90bd78aa298462afe54988bc4119f7b`.
-Only the excerpt logic, its tests, [operating notes](../../../ops/CI-FIREWALL.md)
+Only the excerpt logic, its tests, [operating notes](https://github.com/BrendanH18/thegreatunknown/blob/b8172eb3705d38badda78cf0a128e657458aafc9/ops/CI-FIREWALL.md)
 and this handoff differ from that trial. Workflow, original supervisor
 suite, offline control, process lifetime and success checks stay fixed.
 No new dependency, retry or bypass.

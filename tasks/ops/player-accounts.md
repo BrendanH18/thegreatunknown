@@ -78,3 +78,8 @@ Use Boat `bx_2kufp79f` for the owner's request to parallelize public CI.
 Keep all the release checks, preserve the required `verify` result and
 compare the Playwright inventories before and after the split.
 The independent workflow review has a separate lease on `bx_s3vng622`.
+
+Use `bx_h6xjc8ha` to remove the firewall launcher at the owner's request.
+Check direct package installs in the parallel jobs and the Railway game
+services. Preserve Socket's GitHub reports and the locked dependencies.
+Use `bx_3xcw5e5u` for Opus to check the revised workflow independently.

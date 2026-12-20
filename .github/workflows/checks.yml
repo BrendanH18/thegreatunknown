@@ -19,21 +19,13 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - &firewall
-        name: Prepare Socket Firewall
-        timeout-minutes: 3
-        run: |
-          if ! command -v sfw >/dev/null; then
-            npm install -g sfw
-          fi
-          node tools/ci/firewall/check.mjs
       - &toolchain
         name: Prepare pinned Node and pnpm
         run: |
-          sfw npm install --prefix "$RUNNER_TEMP/qa" --ignore-scripts --no-audit --no-fund node-linux-x64@24.22.1 pnpm@10.34.5
+          npm install --prefix "$RUNNER_TEMP/qa" --ignore-scripts --no-audit --no-fund node-linux-x64@24.22.1 pnpm@10.34.5
           echo "$RUNNER_TEMP/qa/node_modules/.bin" >> "$GITHUB_PATH"
       - &install
-        run: sfw pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
       - run: pnpm run format:check
       - run: pnpm run lint
       - run: pnpm run test
@@ -64,7 +56,6 @@ jobs:
             projects: --project=webkit
     steps:
       - *checkout
-      - *firewall
       - *toolchain
       - *install
       - *build
@@ -96,7 +87,6 @@ jobs:
     timeout-minutes: 35
     steps:
       - *checkout
-      - *firewall
       - *toolchain
       - *install
       - *build
@@ -109,7 +99,7 @@ jobs:
       - name: Check cold production delivery and controls in five browsers
         run: xvfb-run -a node tools/perf/release/browser.ts
       - name: Check device reporting in Firefox and Edge
-        run: xvfb-run -a sfw pnpm exec playwright test -c tests/device.config.ts --project=firefox --project=edge --workers=1
+        run: xvfb-run -a pnpm exec playwright test -c tests/device.config.ts --project=firefox --project=edge --workers=1
       - name: Check returning to the Observatory with a warm cache
         run: OUT=artifacts/w10/revisit xvfb-run -a node tests/host-https.ts --local --revisit
       - *diagnostics
@@ -123,13 +113,12 @@ jobs:
         browser: [chromium, webkit]
     steps:
       - *checkout
-      - *firewall
       - *toolchain
       - *install
       - *build
       - *browser
       - name: Check interrupted controls and sound consent
-        run: xvfb-run -a sfw pnpm exec playwright test -c tests/m8-input/playwright.config.ts --project=${{ matrix.browser }} --workers=1
+        run: xvfb-run -a pnpm exec playwright test -c tests/m8-input/playwright.config.ts --project=${{ matrix.browser }} --workers=1
       - *diagnostics
 
   browser-planner:
@@ -137,13 +126,12 @@ jobs:
     timeout-minutes: 25
     steps:
       - *checkout
-      - *firewall
       - *toolchain
       - *install
       - *build
       - run: bash tests/ci/install-browsers.sh chromium webkit
       - name: Check the first burn editor on desktop and short screens
-        run: xvfb-run -a sfw pnpm exec playwright test -c tests/m8-planner/playwright.config.ts editor.pw.ts --workers=1
+        run: xvfb-run -a pnpm exec playwright test -c tests/m8-planner/playwright.config.ts editor.pw.ts --workers=1
       - *diagnostics
 
   # A skipped dependency must not turn the required check into a skipped pass.

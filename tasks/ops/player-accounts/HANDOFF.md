@@ -323,14 +323,25 @@ The build, notices, type checks, lint and formatting passed.
 On `bx_2kufp79f`, the sorted Playwright inventories matched exactly.
 The Chromium job includes HTTP (148 cases together). Chrome and WebKit
 each have 142, for all 432 cases in 41 files. Each input job has six
-cases. All 265 CI and firewall tests passed, including the installer
-retry with a browser subset and the negative cases for `verify`.
+cases. All 265 CI and firewall tests passed before the launcher was
+retired. The installer retry and the negative cases for `verify` remain.
 
 The release job still installs all five browsers. Each browser job runs
-the same pinned checkout, firewall, toolchain, frozen install and build.
+the same pinned checkout, toolchain, frozen install and build.
 The final job runs without a checkout. It checks the five dependency
 results, including each matrix's combined result. Look for failure
 artifacts by job and browser, then run ID and attempt.
+
+After the first [parallel run](../../../reviews/LOG.md#20-december-2026--parallel-checks),
+the owner chose to keep Socket's GitHub checks and remove the firewall
+launcher. Dev and production now have `RAILPACK_INSTALL_CMD` set to
+`pnpm install --frozen-lockfile`. Both values were verified without
+restarting either service. The account and storage switches were unchanged.
+
+On `bx_h6xjc8ha` the direct frozen install, formatting, lint, type checks,
+production build, notices and host packaging passed. All 233 unit test files
+passed with 2,051 cases and three optional skips for PostgreSQL, Earth data
+and the correction sweep. The four browser jobs use the same locked setup.
 
 ## Remaining release checks
 

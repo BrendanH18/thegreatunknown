@@ -5,6 +5,23 @@ import { expect, test } from 'vitest'
 const workflow = readFileSync('.github/workflows/checks.yml', 'utf8')
 const [checks, gate] = workflow.split('\n  verify:')
 
+test('browser jobs build the locked project with the same read-only checkout and tools', () => {
+  expect(workflow).toContain('permissions:\n  contents: read\n')
+  expect(workflow).toContain('persist-credentials: false')
+  expect(workflow).toContain('run: pnpm install --frozen-lockfile')
+  expect(workflow).not.toContain('continue-on-error')
+  expect(checks).not.toContain('always()')
+  const browsers = checks!.split(/^ {2}(?:e2e|browser-[\w-]+):$/m).slice(1)
+  expect(browsers).toHaveLength(4)
+  for (const job of browsers) {
+    expect(job).toContain(
+      'steps:\n      - *checkout\n      - *toolchain\n      - *install\n      - *build',
+    )
+    expect(job).toContain('runs-on: ubuntu-24.04')
+    expect(job).toMatch(/(?:&|\*)diagnostics/)
+  }
+})
+
 test('verify waits for every job and runs even when a dependency fails', () => {
   const jobs = [...checks!.split('\njobs:\n')[1]!.matchAll(/^ {2}([\w-]+):$/gm)].map(
     (match) => match[1],

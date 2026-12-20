@@ -47,7 +47,7 @@ Ignored Pi evidence in `artifacts/w10/ci-firewall/` includes base
 under `artifacts/w2/empty/` and `artifacts/w10/flight-host/tls/`.
 Use the log headers for the exact tested revision.
 
-The [incident notes](../../../ops/CI-FIREWALL.md) describe why the gate
+The [incident notes](https://github.com/BrendanH18/thegreatunknown/blob/b8172eb3705d38badda78cf0a128e657458aafc9/ops/CI-FIREWALL.md) describe why the gate
 still stops on service failure. No live cold download or GitHub runner
 administration was attempted. A new vendor banner can fail the strict
 check. The local version floor cannot attest a cached binary or expose

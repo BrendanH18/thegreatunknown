@@ -22,12 +22,9 @@ runner production database or bucket credentials.
    directly in Clerk. Use the game's exact HTTPS origin for the production app.
 2. Use Railway's Node 24 [Railpack build](https://railpack.com/languages/node/).
    Set `RAILPACK_NO_SPA=true` to retain the Node runtime and the release
-   inventory. On fresh Railway builders set the
+   inventory. On both Dev and production set the
    [install command](https://docs.railway.com/builds/build-configuration)
-   `RAILPACK_INSTALL_CMD` to
-   `npm install -g sfw@2.0.6 && sfw pnpm install --frozen-lockfile`.
-   The npm package is the wrapper. The executable's version from
-   `sfw --version` is a separate number.
+   `RAILPACK_INSTALL_CMD` to `pnpm install --frozen-lockfile`.
    The tracked [Railway config](../railway.json) builds with `pnpm run build`,
    verifies private storage and starts `node tools/cloud/server.ts`.
    Keep `dist`, `artifacts/w10/release.json`,
@@ -94,7 +91,7 @@ cp tools/cloud/*.ts "$stage/tools/cloud/"
 cp tools/{host,host-build,server-policy}.ts "$stage/tools/"
 cp src/core/cloudProtocol.ts "$stage/src/core/"
 cd "$stage"
-sfw pnpm install --prod --frozen-lockfile
+pnpm install --prod --frozen-lockfile
 pnpm start
 ```
 

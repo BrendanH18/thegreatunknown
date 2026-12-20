@@ -81,8 +81,7 @@ pnpm exec playwright test -c tools/validation/playwright.config.ts --output=/tmp
 ```
 
 For an optional source audit read the linked tables and kernels. The following
-serial queries reproduce the Horizons inputs. Public scientific HTTP traffic
-falls outside Socket Firewall Free coverage. No downloads occur in the tests
+serial queries reproduce the Horizons inputs. No downloads occur in the tests
 or shipped application. Upstream solutions can change.
 
 ```sh

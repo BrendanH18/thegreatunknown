@@ -1021,3 +1021,20 @@ The local reproduction reached the homepage. Its failure report displays
 the edited source because the fixture was updated after navigation and
 before the timeout. Use the page snapshot and the fixture at `a60f7823`
 to identify the original route.
+
+## 20 December 2026 · Parallel checks
+
+Claude Opus 5.5 High approved `deccfb1c..840b65a5` on `bx_s3vng622`.
+The reviewer confirmed all 17 original verification steps, the 432
+end-to-end cases, 12 input cases, eight planner cases and the five
+dependencies of `verify`. All 265 CI and firewall tests passed in the
+review checkout. The reviewer asked us to confirm job times on GitHub.
+
+On [run 50684895105](https://github.com/BrendanH18/thegreatunknown/actions/runs/50684895105),
+attempt 1, the Chrome and WebKit end-to-end jobs and the Chromium input
+job exited 1 during Socket Firewall startup at about 21:54 UTC. The
+launcher could not fetch the latest release and had no cached copy.
+No package step ran in those jobs. At 21:55 UTC, a single release lookup
+from Boat `bx_ptcmepx4` returned HTTP 200 and an unmodified launcher
+with an empty cache passed the startup probe at version 1.16.1.
+The failing runners' HTTP status is unknown.

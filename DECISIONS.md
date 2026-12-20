@@ -605,3 +605,12 @@ that missing result in a player's browser. Leave other bundles on the CDN.
   document so the choice works with storage blocked. If the browser
   supports database enumeration, check for the guest archive by name
   without creating an empty one or reading a save.
+
+### December 20 · Dependency checks
+
+Use Socket's GitHub Project Report and Pull Request Alerts. After three
+fresh CI runners failed to start the firewall launcher, the owner chose
+direct installs for this project. Keep the pinned Node and pnpm versions,
+the frozen lockfile and the same checkout permissions in each browser job.
+Each job reports its own failures. The required `verify` result covers
+all five groups.

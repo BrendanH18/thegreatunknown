@@ -40,9 +40,8 @@ finished forks immediately. Check the integration snapshot before risky
 changes. A resumed disk needs its service restarted. Host only the static
 production output. Check COOP, COEP and crossOriginIsolated over HTTPS.
 
-In a new sandbox lacking Socket Firewall, first use `npm install -g sfw`.
-Run `sfw pnpm install --frozen-lockfile` inside Boat. Wrap other package
-fetches at the point of execution. A firewall failure stops that install.
+Run `pnpm install --frozen-lockfile` inside Boat. Use the package manager
+directly. Socket checks dependency changes on GitHub.
 
 The Pi reviewer uses Claude Code. Select the model and effort specified
 in [AGENTS.md](../AGENTS.md) for each new review. Reviewers read the
@@ -54,19 +53,16 @@ Use the VM's Node 24, pnpm, Bun, git, rustc and ffmpeg. After bootstrap,
 provision with the following commands in the VM.
 
 ```sh
-sfw npm install -g playwright@1.66.0 typescript@7.0.2
-sfw playwright install --with-deps chromium webkit firefox
-command -v google-chrome || sfw playwright install chrome
-sfw playwright install msedge
-sfw rustup target add wasm32-unknown-unknown
-sfw cargo install wasm-pack --version 0.15.1 --locked --jobs 3
+npm install -g playwright@1.66.0 typescript@7.0.2
+playwright install --with-deps chromium webkit firefox
+command -v google-chrome || playwright install chrome
+playwright install msedge
+rustup target add wasm32-unknown-unknown
+cargo install wasm-pack --version 0.15.1 --locked --jobs 3
 ln -s "$HOME/.cargo/bin/wasm-pack" "$HOME/.local/bin/wasm-pack"
 ```
 
-[Socket Firewall Free](https://docs.socket.dev/docs/socket-firewall-free)
-covers npm, pnpm and Cargo public registry traffic. Browser CDNs, OS packages
-including the Microsoft repository, and rustup toolchain downloads are outside
-that coverage even with the wrapper. Generate an Ed25519 project key inside
+Generate an Ed25519 project key inside
 the private VM, pin the [published GitHub host key](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints)
 and register only the public half for read-only fetches. Keep a separate,
 encrypted write identity on the stopped base only. The unlock secret stays

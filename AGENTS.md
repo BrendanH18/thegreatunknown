@@ -49,14 +49,12 @@ settings or store knowledge in agent memory.
   Only the owner may open the hosted browser self-test on the Mac.
   Use Codex gpt-6.3-astra for computer use, choosing effort for the task.
   Supply screenshots to the independent reviewer for visual assessment.
-* Prefix every dependency install, sync, fetch, update, restore or on-demand
-  download with `sfw` inside the sandbox, scripts and CI included. On a fresh
-  Boat VM without it bootstrap via `npm install -g sfw`. On fresh Railway
-  staging and production builds the owner also authorizes
-  `npm install -g sfw@2.0.6 && sfw pnpm install --frozen-lockfile`. The npm
-  wrapper version differs from the firewall executable version. Stop and report
-  a firewall failure or block. Never bypass it. Flag unsupported registries.
-  When pi5's noninteractive shell cannot find Node or sfw, use
+* The owner exempts this project from the general Socket Firewall rule.
+  Do not install or use Socket Firewall (`sfw`) for project commands,
+  Boat sandboxes, CI or Railway builds. Use the package manager directly
+  and keep Socket's GitHub Project Report and Pull Request Alerts enabled.
+  Use `pnpm install --frozen-lockfile` for reproducible builds.
+  When pi5's noninteractive shell cannot find Node, use
   `export PATH="$PATH:$HOME/.local/share/fnm/aliases/default/bin"`.
 * Private Linux amd64 CI uses `runs-on: boat`. Only private jobs that
   Boat cannot run may use standard GitHub-hosted runners. Public

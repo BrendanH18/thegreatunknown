@@ -7,8 +7,7 @@ uses numerical facts, our own conversions, descriptions and illustrative
 colours. No third-party software, artwork, kernels, web text or source
 tables are bundled. See [NAIF rules](https://naif.jpl.nasa.gov/naif/rules.html)
 and [SSD API fair use](https://ssd-api.jpl.nasa.gov/doc/index.php).
-These public data and reference sites fall outside Socket Firewall package
-coverage. No API calls are made at build time or in the game.
+No API calls are made at build time or in the game.
 
 ## Epoch and orbits
 

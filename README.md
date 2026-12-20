@@ -278,10 +278,10 @@ Open the [device self-test](https://thegreatunknown.space/?selftest) to test fli
 
 ## Local Development
 
-Requires **Node.js 24**, **pnpm 10** and **Socket Firewall** for dependency installs.
+Requires **Node.js 24** and **pnpm 10**.
 
 ```bash
-sfw pnpm install --frozen-lockfile
+pnpm install --frozen-lockfile
 pnpm dev          # Start local dev server
 pnpm build        # Typecheck and build production bundle to dist/
 pnpm preview      # Preview the production build locally

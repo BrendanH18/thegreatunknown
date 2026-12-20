@@ -10,7 +10,7 @@ export default defineConfig({
   reporter: 'list',
   webServer: {
     cwd: process.cwd(),
-    // The parent runs under sfw pnpm exec. Keep the installed Vite child
+    // The parent runs under pnpm exec. Keep the installed Vite child
     // in Playwright's process group so teardown closes the listener.
     command: 'node_modules/.bin/vite preview --host 127.0.0.1 --port 4178',
     url: baseURL,

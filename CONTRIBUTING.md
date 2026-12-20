@@ -14,7 +14,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-*(Note: project agents and CI must prefix package installs with Socket Firewall: `sfw pnpm install --frozen-lockfile`.)*
+Socket checks dependency changes on GitHub through Project Report and Pull Request Alerts.
 
 ## Checks Before Opening a Pull Request
 
