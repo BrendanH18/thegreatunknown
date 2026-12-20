@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { litArea } from './litArea'
 
 const ready = { timeout: 60000 }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -20,7 +21,37 @@ async function open(page: Page) {
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
 }
 
-test('a pilot lands a fresh Sandbox flight, saves, boards the same ship on a phone and takes off', async ({
+test('a hard landing shows the flight log and leaves recovery available', async ({ page }) => {
+  test.setTimeout(155000)
+  await page.setViewportSize({ width: 844, height: 390 })
+  await open(page)
+  const choose = (name: string) => button(page, name).click()
+  await choose('Flights')
+  await choose('New & saved flights')
+  await choose('Landing')
+  await page.getByLabel('Seed', { exact: true }).fill('1')
+  await page.getByRole('combobox', { name: 'World' }).selectOption('mars')
+  await choose('Practice landing')
+  await choose('Start flight')
+  const surface = deck(page)
+  await expect(surface.locator('.ldBody')).toHaveText('Mars', ready)
+  await choose('Manual')
+  await expect(surface.locator('.ldManual')).toHaveAttribute('aria-pressed', 'true')
+  await capture(page, 'mars-manual')
+  await choose('Cut thrust')
+  await expect(page.locator('.factor')).toHaveText('Paused', ready)
+  await expect(surface).toHaveCount(0)
+  await expect(page.locator('.mission')).toContainText('open Flights')
+  await capture(page, 'mars-impact')
+  await choose('Flights')
+  await choose('New & saved flights')
+  await expect(button(page, 'Save unavailable')).toBeDisabled()
+  await expect(page.locator('.flight-menu .notice')).toContainText('Flight has ended')
+  await choose('Landing')
+  await expect(button(page, 'Practice landing')).toBeEnabled(ready)
+})
+
+test('a pilot lands a fresh Sandbox flight, saves, resumes on a phone and takes off', async ({
   page,
   browser,
 }) => {
@@ -46,6 +77,10 @@ test('a pilot lands a fresh Sandbox flight, saves, boards the same ship on a pho
   await expect(surface.locator('.ldBody')).toHaveText('Moon', ready)
   await expect(surface.locator('.ldRate')).toHaveAttribute('aria-pressed', 'true')
   await capture(page, 'rate')
+  await page.keyboard.press('Escape')
+  await expect(surface).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(surface.locator('.ldRate')).toHaveAttribute('aria-pressed', 'true')
   await choose('Surface mark')
   await choose('Use here')
   await choose('Set mark')
@@ -56,6 +91,9 @@ test('a pilot lands a fresh Sandbox flight, saves, boards the same ship on a pho
   await expect(button(page, 'Launch')).toBeVisible({ timeout: 160000 })
   const balance = await surface.locator('.ldFuel').innerText()
   expect(parseFloat(balance)).toBeLessThan(18000)
+  await expect
+    .poll(() => litArea(page, { x: 810, y: 370, width: 130, height: 86 }), ready)
+    .toBeGreaterThan(0.4)
   await capture(page, 'parked')
   await choose('Flights')
   await choose('New & saved flights')
@@ -90,6 +128,11 @@ test('a pilot lands a fresh Sandbox flight, saves, boards the same ship on a pho
     const panel = deck(resumed)
     await expect(panel.locator('.ldBody')).toHaveText('Moon')
     await expect(panel.locator('.ldFuel')).toHaveText(balance)
+    // An upright launch pose used to point the camera at empty sky.
+    // The sunlit ground should be visible beside the ship after loading.
+    await expect
+      .poll(() => litArea(resumed, { x: 12, y: 296, width: 74, height: 98 }), ready)
+      .toBeGreaterThan(0.4)
     await capture(resumed, 'phone-parked')
     await tap('Launch')
     await expect(panel.locator('.ldRate')).toHaveAttribute('aria-pressed', 'true', ready)

@@ -3,6 +3,7 @@
      Leave the entry warning, flight controls, header and burn abort available. */
   & > .mission,
   & > .lesson,
+  &:not(.cockpit) > .bore,
   & > footer :is(.target, .flight) {
     display: none;
   }
@@ -57,6 +58,15 @@
       max-height: calc(63dvh - 191px);
     }
   }
+}
+/* Bright sunlit regolith needs a backing even on compact screens.
+   Preserve the separate amber entry warning and active control styles. */
+#hud
+  .tgu.landingOpen
+  footer
+  :is(.entry:has(strong:empty), .controls[aria-expanded='false']):not(:active, :hover) {
+  background: #081b2cec;
+  border-radius: 5px;
 }
 .tgu {
   --gold: #ffc477;

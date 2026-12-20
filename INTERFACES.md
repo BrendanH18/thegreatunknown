@@ -1174,3 +1174,15 @@ Cloud upload accepts both v3 and v4 with the same 128 MiB limit, exact
 digest, revision, signed zero and per-account retention rules. Check
 the server admission test every time the outer record version changes.
 Additional features will version their own state when introduced.
+
+### Pilot and presentation
+
+An ordinary flight owns its landing controls even with the panel hidden.
+The pilot can disengage with Cut or X. Closing the panel restores normal
+pacing. Touch, keys and sticks can take control immediately. Hide the panel
+for menus, pauses and ended flights. Supply the current presentation flight
+to the camera at all times. Use the visible deck flag only to reserve space
+around the vehicle. The camera measures eye clearance, HUD pad gap measures
+the feet and the ordinary AGL instrument measures the centre. Terrain
+scatter, lamp light and shadows are visual cues. Only contact geometry,
+rotating pose and the checked footprint determine support.

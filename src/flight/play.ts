@@ -213,6 +213,7 @@ export function createPlay({
   function landingInput(command: LandingCommand) {
     if (
       !t.landing ||
+      t.nav.paused ||
       events.signal.aborted ||
       !campaign?.live ||
       covered() ||
@@ -227,7 +228,10 @@ export function createPlay({
   function showLanding() {
     const landing = t.landing
     if (!landing || !campaign?.live) return
-    const visible = landing.active && !covered() && actions.read().panel === 'flight'
+    // Pause and impact messages belong to the normal HUD. Keep the
+    // landing selection so Resume restores the same panel and trim.
+    const visible =
+      landing.active && !t.nav.paused && !covered() && actions.read().panel === 'flight'
     if (visible && !deck && !mounting) {
       mounting = true
       void import('../ui/landing')
@@ -388,6 +392,8 @@ export function createPlay({
         actions.look.yaw,
         actions.look.pitch,
         actions.framing,
+        onDeck,
+        s.flight,
       )
     },
     dispose() {

@@ -35,3 +35,7 @@ hosted self-test independent of optional landing resources.
 - `bx_fua3g42n` · Verify continuous flight, surface contact, performance
   and pilot takeover in the ordinary integrator. Reviewers use the
   committed candidate. The new camera and final player journey review follow.
+- `bx_v2hrk32r` · Review the integrated candidate, including the landed
+  and low-altitude view, ordinary camera behaviour, input, crash recovery,
+  loading, navigation, guest and account saves and presentation costs.
+  The lead supplies real in-flight desktop, landscape and phone evidence.

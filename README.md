@@ -150,7 +150,7 @@ Press `Y`, or choose **Autopilot** in the HUD or under **Maps**. Flight pauses w
 
 **From the opening orbit:** Fly to the Moon (about 3.9 km/s, 9–10 days to the window, then 5 days), Mars or Venus (all the stock fuel, ending in an elliptical orbit), or change altitude in a few minutes of play.
 
-**How it flies:** The autopilot plans with patched conics and finite burns, then corrects on the way from the state it actually reached. Burns always run at `1×`, after about a minute to turn and settle. **Descend and hover** never touches the ground. It checks the fuel again before it brakes, and stays in orbit if too little is left to hover and return. Ordinary flight still ends on contact, so landing stays in **Earth Return**. Taking over in a hover cuts the engine, and the ship falls until you throttle up. Whenever the autopilot hands back on a path that comes down by itself, its message says so. Left alone, a hover lasts until only the fuel for the climb back is left (about 25 minutes at the Moon with a full tank), and the autopilot then climbs to orbit by itself. The quote shows how long that is, and what each minute costs. A save keeps the flight but not its autopilot, so engage it again after loading.
+**How it flies:** The autopilot plans with patched conics and finite burns, then corrects on the way from the state it actually reached. Burns always run at `1×`, after about a minute to turn and settle. **Descend and hover** never touches the ground. It checks the fuel again before it brakes, and stays in orbit if too little is left to hover and return. Choose **Flights → Landing controls** to take the same ship the rest of the way down. Taking over in a hover cuts the engine, and the ship falls until you throttle up. Whenever the autopilot hands back on a path that comes down by itself, its message says so. Left alone, a hover lasts until only the fuel for the climb back is left (about 25 minutes at the Moon with a full tank), and the autopilot then climbs to orbit by itself. The quote shows how long that is, and what each minute costs. A save keeps the flight but not its autopilot, so engage it again after loading.
 
 **Falling back from orbit?** **Circularize** at apoapsis and **Change altitude** burn at once when the next pass would dip into air or ground, as long as you are still high enough. From a hover or a low arc over airless ground, use **Climb to orbit**.
 
@@ -168,6 +168,23 @@ Choose **Flights → Observatory** (flight pauses automatically; using the teles
 - **Eyeball world, Ringed world, Rogue planet &amp; Jupiter** — Compare day/night hemispheres, switch Rogue planet to **Visible light**, or try **Jupiter → Track storm**.
 
 Drag or use arrow keys to pan, `+`/`−` to zoom, `0` to recenter, `H` to hide UI, and **Capture PNG → Download PNG** for a clean full-resolution frame. Press `Escape` to return to flight.
+
+</details>
+
+<details>
+<summary><b>Land by hand and fly back to orbit</b></summary>
+
+<br />
+
+**First landing** — Save any flight you want to keep. Open **Flights → New & saved flights → Landing**, choose the Moon, then **Practice landing → Start flight**. This starts a new Sandbox flight 25 m above a sunlit site. You can also enter coordinates on any of the 27 available Solar System bodies. Negative angles mean south or west. Steep ground, uneven footing and ocean are unsafe.
+
+**Touch down** — The gap is measured under the pads. **Rate** holds your speed relative to the rotating ground. Choose **Settle −0.5** to descend at half a metre per second. Use **East** and **North** to move over a better spot, then **Zero rates** to stop drifting. Aim for a clear site, under 0.5 m/s of drift and less than 5° of tilt. **Pace** runs extra short steps during the approach. Let the feet settle until **Launch** appears.
+
+**Fly by hand** — In **Manual**, steer with the ordinary flight controls and adjust thrust with the slider, `↑` or `↓`. Reduce thrust just below the hover mark to start down. Tap **Set hover throttle** to hold the current rate when upright. Trim it again as fuel burns. Increase thrust to slow a fall. **Level** keeps the ship upright while you control power. **Cut** or `X` stops thrust immediately. Closing the panel leaves your selected control running.
+
+**Keep your flight** — Use **Save flight** once supported, or choose **Launch** for a powered climb. After the feet clear the ground, choose **Auto → To orbit** for a guided ascent on a suitable world. The Moon is a good first round trip. The stock ship cannot reach orbit from Earth's surface on one tank. The separate **Earth Return** sequence below still offers a guided landing and liftoff.
+
+**Coming from orbit** — Open **Flights → Landing controls** in your current flight. **Mark** gives distance and bearing to the coordinates you choose. Fly toward them yourself. **Auto → Approach** can brake from a suitable airless orbit to a low hover at the site the ship reaches. Switch to Rate or Manual to land. The ship spends fuel throughout each burn and hover.
 
 </details>
 

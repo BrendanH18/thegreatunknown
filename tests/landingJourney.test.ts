@@ -7,6 +7,7 @@ import { defaultSettings } from '../src/core'
 import type { FlightRecord } from '../src/core/contracts'
 import { createProgression } from '../src/game'
 import { serialize } from '../src/game/archiveCodec'
+import { assembler, authorize, pieces } from '../src/game/chunkedCodec'
 import { currentRecord } from '../src/game/flightRecord'
 import { createForecast, createOrbitStepper } from '../src/physics'
 import { createPilot } from '../src/ship'
@@ -138,6 +139,31 @@ async function flight(bodyId = 'moon', record?: FlightRecord, orbital = false) {
   return { landing, t, ship, log, play, step, until, save, time }
 }
 
+it('flies all 25 metres on manual power with the attitude and rate assists off', async () => {
+  const { landing, ship, t, until, save } = await flight()
+  const fuel = ship.fuel
+  landing.command({ type: 'mode', mode: 'manual' })
+  // Coast to walking speed, then tap the displayed hover throttle every
+  // three seconds to account for mass loss. No velocity or attitude target.
+  await until(() => landing.view()!.reading.vertical <= -0.5, 2)
+  let nextTrim = 0
+  await until(() => {
+    if (ship.landed) return true
+    if (t.current().time >= nextTrim) {
+      expect(landing.view()!.mode).toBe('manual')
+      expect(ship.hold).toBe('manual')
+      expect(landing.aim).toBeNull()
+      expect(t.autopilot?.engaged).toBe(false)
+      landing.command({ type: 'throttle', value: landing.view()!.hover })
+      nextTrim = t.current().time + 3
+    }
+    return false
+  }, 90)
+  expect(landing.view()?.phase).toBe('supported')
+  expect(ship.fuel).toBeLessThan(fuel)
+  expect(save()).toMatchObject({ version: 4, surface: { bodyId: 'moon' } })
+})
+
 it('hands the real orbital descent to a low hover and charges the entire round trip', async () => {
   const { landing, ship, t, until, save } = await flight('moon', undefined, true)
   const fuel = ship.fuel
@@ -227,7 +253,29 @@ it('flies one paid surface journey, checks the archive, and launches into a boun
   const received = await receive(upload(), payload.length, digest(payload), 'sandbox')
   const cloudCopy = gunzipSync(received.data.compressed)
   expect(cloudCopy).toEqual(payload)
-  const record = currentRecord(JSON.parse(cloudCopy.toString('utf8')).record)
+  const downloaded = currentRecord(JSON.parse(cloudCopy.toString('utf8')).record)
+  const streamed = assembler()
+  for (const piece of pieces(header, downloaded)) streamed.append(piece)
+  const verified = await authorize(
+    'sandbox',
+    streamed.finish(header),
+    {
+      mode: 'sandbox',
+      seed,
+      homeId: 'sun',
+      generatorVersion: 1,
+      star: async (id) => (id === 'sun' ? system.star : null),
+      bodies: async (ids) =>
+        ids.map((id) =>
+          system.bodies.some((body) => body.id === id)
+            ? { id, systemId: 'sun', landable: id === 'moon' }
+            : null,
+        ),
+    },
+    signal,
+  )
+  const record = currentRecord(verified)
+  expect(record).toEqual(checkpoint)
   expect(record.surface?.bodyId).toBe('moon')
   expect(record.voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
   const altered = { ...record, surface: { ...record.surface!, latitude: 20 } }

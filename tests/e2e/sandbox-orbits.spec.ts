@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { litArea } from './litArea'
 
 const ready = { timeout: 60_000 }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -20,20 +21,7 @@ async function saturn(page: Page, target: string) {
     width: Math.floor(width * 0.22),
     height: Math.floor(height * 0.08),
   }
-  const image = await page.screenshot({ clip })
-  const lit = await page.evaluate(async (png) => {
-    const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0))
-    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
-    const ctx = new OffscreenCanvas(32, 16).getContext('2d')!
-    ctx.drawImage(bitmap, 0, 0, 32, 16)
-    bitmap.close()
-    const { data } = ctx.getImageData(0, 0, 32, 16)
-    let pixels = 0
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i]! > 90 && data[i + 1]! > 75) pixels++
-    }
-    return pixels / (32 * 16)
-  }, image.toString('base64'))
+  const lit = await litArea(page, clip)
   expect(lit, 'Saturn out of view').toBeGreaterThan(0.35)
 }
 

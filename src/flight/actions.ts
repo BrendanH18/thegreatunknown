@@ -107,8 +107,10 @@ export function createActions(t: Ticks, io: IO) {
   /** A touch control was pressed since the last tick, if only for a moment. */
   let pressed = false
   function stopped() {
-    if (t.landing?.failure) return t.landing.failure + ' · open Flights to resume or start again'
+    if (t.landing?.failure) return t.landing.failure + ' · open Flights to load or start again'
     if (t.destroyed) return 'Hull destroyed by heating · flight ended'
+    if (t.contact && t.landing)
+      return 'Impact · free flight ended · open Flights to load or start again'
     return t.contact ? 'Surface contact · free flight ended' : ''
   }
 
