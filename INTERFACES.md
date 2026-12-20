@@ -1051,7 +1051,8 @@ identical time. It still owns its own published and staged vectors.
   server time in epoch milliseconds. `GET /api/saves/{mode}/{id}` returns
   the exact archive bytes and `X-Save-Digest`.
 - `PUT /api/saves/{mode}` takes an uncompressed v3 archive as
-  `application/octet-stream`. Send `Origin`, `Idempotency-Key` (UUID v4),
+  `application/octet-stream`. The body must match its declared
+  `Content-Length` and stay within 128 MiB. Send `Origin`, `Idempotency-Key` (UUID v4),
   `X-Save-Digest` and either `If-None-Match: *` for creation or
   `If-Match: "<current UUID>"` for replacement. A 409 means refresh the
   list and let the player choose. A 429 delays retries. The database

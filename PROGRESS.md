@@ -1088,3 +1088,8 @@ rerun after restoring Git metadata in the test directory. The additional
 warm-cache check verified nine conditional responses. Production's first
 step is guest transfer support. Account activation still requires Clerk
 verification. See the [handoff](tasks/ops/player-accounts/HANDOFF.md).
+
+CodeQL identified a large allocation based on the declared upload size.
+The API now hashes and compresses incoming data incrementally. All 2,289
+unit tests passed. A signed 128 MiB loopback transfer with PostgreSQL
+returned the original digest.

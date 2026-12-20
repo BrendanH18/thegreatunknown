@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { connectStorage } from './railway.ts'
-import { cloudStorage, digest, type Catalog, type Objects } from './storage.ts'
+import { cloudStorage, packFlight, type Catalog, type Objects } from './storage.ts'
 
 // The private Railway network is available during pre-deploy. Use a fresh
 // owner outside Clerk's namespace so the check never touches a pilot's rows.
@@ -15,8 +15,8 @@ export async function verifyStorage(
   const mode = 'sandbox'
   const receipt = await storage.save(
     owner,
-    { mode, request: randomUUID(), digest: digest(data), seed: 1, time: 0, parent: null },
-    data,
+    { mode, request: randomUUID(), seed: 1, time: 0, parent: null },
+    await packFlight([data]),
   )
   if (!receipt) throw new Error('Could not create a test save')
   try {

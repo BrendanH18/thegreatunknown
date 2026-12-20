@@ -937,3 +937,11 @@ ten-minute heap trend or a hardware speedup.
   normal runs in the reviewer's trial. Both original faults still
   failed every time. The lead adopted this change and a 20-second
   timeout for the lifetime test only. Flight sampling is unchanged.
+
+## 20 December 2026 · Cloud save uploads
+
+- CodeQL flagged the allocation based on `Content-Length` in `245d33b6`.
+  The declared length was capped but could reserve a full archive while
+  the request was still waiting for data. The correction streams the
+  upload and measures the received bytes. See the [verification
+  record](../tasks/ops/player-accounts/HANDOFF.md).

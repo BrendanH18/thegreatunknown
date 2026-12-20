@@ -1,14 +1,14 @@
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { Webhook } from 'svix'
-import { createServer } from 'node:http'
+import { createServer, request as httpRequest } from 'node:http'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, test, vi } from 'vitest'
-import { clerkOrigin, isSave } from '../src/core/cloudProtocol.ts'
-import { saveApi } from '../tools/cloud/api.ts'
+import { clerkOrigin, flightLimit, isSave } from '../src/core/cloudProtocol.ts'
+import { receive, saveApi } from '../tools/cloud/api.ts'
 import { accountHeaders, deployment } from '../tools/cloud/server.ts'
 import { verifyStorage } from '../tools/cloud/check-storage.ts'
 import { postgresCatalog, privateBucket } from '../tools/cloud/railway.ts'
-import { digest, RetiredAccount } from '../tools/cloud/storage.ts'
+import { digest, packFlight, RetiredAccount } from '../tools/cloud/storage.ts'
 import { deletionWebhook } from '../tools/cloud/deletion.ts'
 import { issuer, key, listen, memoryCatalog, signing, testStorage } from './cloudFixture.ts'
 
@@ -187,6 +187,58 @@ test.runIf(process.env.TGU_TEST_DATABASE_URL)(
 )
 
 describe('same-origin save API', () => {
+  test('a declared maximum size cannot reserve an archive before the first byte arrives', async () => {
+    const before = process.memoryUsage().arrayBuffers
+    let reserved = Infinity
+    async function* truncated() {
+      reserved = process.memoryUsage().arrayBuffers - before
+      yield Buffer.from('{')
+    }
+    await expect(receive(truncated(), flightLimit, digest(payload()), 'sol')).rejects.toMatchObject(
+      { status: 400 },
+    )
+    // Allow runtime and zlib overhead while detecting a full-size reservation.
+    expect(reserved).toBeLessThan(flightLimit / 4)
+  })
+
+  test('checks fragmented headers, final bytes and exact lengths during compression', async () => {
+    const data = payload()
+    async function* fragmented() {
+      for (const byte of data) yield Buffer.from([byte])
+      yield Buffer.alloc(0)
+    }
+    const result = await receive(fragmented(), data.length, digest(data), 'sol')
+    expect(result.metadata).toEqual({ seed: 1, time: -0 })
+    expect(result.data.size).toBe(data.length)
+    expect(gunzipSync(result.data.compressed)).toEqual(data)
+    await expect(receive(fragmented(), data.length - 1, digest(data), 'sol')).rejects.toMatchObject(
+      { status: 413 },
+    )
+    data[data.length - 1] = 32
+    await expect(receive(fragmented(), data.length, digest(data), 'sol')).rejects.toMatchObject({
+      status: 422,
+    })
+  })
+
+  test('streams a 128 MiB archive at the limit using a reusable source block', async () => {
+    const start = Buffer.from(payload().toString().slice(0, -2) + ',"padding":"')
+    const end = Buffer.from('"}}')
+    const block = Buffer.alloc(64 * 1024, 97)
+    async function* archive() {
+      yield start
+      for (let left = flightLimit - start.length - end.length; left > 0; left -= block.length)
+        yield left < block.length ? block.subarray(0, left) : block
+      yield end
+    }
+    const hash = createHash('sha256')
+    for await (const chunk of archive()) hash.update(chunk)
+    const expected = hash.digest('hex')
+    const { data } = await receive(archive(), flightLimit, expected, 'sol')
+    expect(data.size).toBe(flightLimit)
+    expect(data.digest).toBe(expected)
+    expect(data.compressed.length).toBeLessThan(1024 * 1024)
+  }, 20000)
+
   test('requires an explicit owner, validates envelopes and never mixes accounts or modes', async () => {
     const { storage, bucket, close } = testStorage()
     const auth = await signing()
@@ -205,6 +257,22 @@ describe('same-origin save API', () => {
       const another = await session(other)
       const data = payload()
       const request = randomUUID()
+      const tooLarge = await new Promise<number | undefined>((resolve, reject) => {
+        const req = httpRequest(
+          url + '/sol',
+          {
+            method: 'PUT',
+            headers: { ...player, Origin: origin, 'Content-Length': flightLimit + 1 },
+          },
+          (response) => {
+            response.resume()
+            resolve(response.statusCode)
+          },
+        )
+        req.on('error', reject)
+        req.end()
+      })
+      expect(tooLarge).toBe(413)
       const upload = (
         body: Buffer<ArrayBuffer>,
         headers: Record<string, string> = {},
@@ -275,12 +343,16 @@ describe('same-origin save API', () => {
   test('concurrent first writes, retries, stale parents, failed uploads and retention', async () => {
     const { storage, objects, close } = testStorage()
     const owner = makeUser()
-    const propose = (n: number, parent: string | null = null, request: string = randomUUID()) => {
+    const propose = async (
+      n: number,
+      parent: string | null = null,
+      request: string = randomUUID(),
+    ) => {
       const data = payload(n)
       return storage.save(
         owner,
-        { parent, mode: 'sol', request, digest: digest(data), time: 0, seed: 1 },
-        data,
+        { parent, mode: 'sol', request, time: 0, seed: 1 },
+        await packFlight([data]),
       )
     }
     try {

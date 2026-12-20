@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { finished } from 'node:stream/promises'
 import { flightLimit, isMode, sha256, uuid } from '../../src/core/cloudProtocol.ts'
-import { digest, RetiredAccount, type CloudStorage } from './storage.ts'
+import { packFlight, RetiredAccount, type CloudStorage } from './storage.ts'
 import type { Authenticate } from './auth.ts'
 
 export interface CloudService {
@@ -21,10 +21,9 @@ class BadRequest extends Error {
 
 // Only the game can validate a whole world. Bound the envelope here, extract
 // the descriptive header and keep the signed-zero preserving bytes opaque.
-function describe(bytes: Buffer, mode: string) {
-  const prefix = bytes.toString('utf8', 0, 320)
+function describe(prefix: string, mode: string) {
   const match = /^\{"header":(\{[^{}]{1,220}\}),"record":\{"version":3,/.exec(prefix)
-  if (!match || bytes.at(-1) !== 125) throw new BadRequest(422)
+  if (!match) throw new BadRequest(422)
   let header
   try {
     header = JSON.parse(match[1]!)
@@ -45,16 +44,36 @@ function describe(bytes: Buffer, mode: string) {
   return { seed: seed as number, time: time as number }
 }
 
-async function receive(request: IncomingMessage, length: number) {
+// Content-Length is an admission check, never a buffer size. Keep a fixed
+// header sample and the final byte as the rest of the archive passes through.
+export async function receive(
+  request: AsyncIterable<unknown>,
+  length: number,
+  expected: string,
+  mode: string,
+) {
+  const header = Buffer.alloc(320)
   let offset = 0
-  const bytes = Buffer.allocUnsafe(length)
-  for await (const chunk of request) {
-    if (!Buffer.isBuffer(chunk) || chunk.length + offset > length) throw new BadRequest(413)
-    chunk.copy(bytes, offset)
-    offset += chunk.length
+  let last: number | undefined
+  async function* checked() {
+    for await (const chunk of request) {
+      if (
+        !Buffer.isBuffer(chunk) ||
+        chunk.length > length - offset ||
+        chunk.length > flightLimit - offset
+      )
+        throw new BadRequest(413)
+      if (!chunk.length) continue
+      if (offset < header.length) chunk.copy(header, offset)
+      offset += chunk.length
+      last = chunk.at(-1)
+      yield chunk
+    }
+    if (offset !== length) throw new BadRequest(400)
   }
-  if (offset !== length) throw new BadRequest(400)
-  return bytes
+  const data = await packFlight(checked())
+  if (data.digest !== expected || last !== 125) throw new BadRequest(422)
+  return { data, metadata: describe(header.toString('utf8', 0, offset), mode) }
 }
 
 export function saveApi({ origin, issuer, authenticate, storage }: CloudService) {
@@ -151,16 +170,14 @@ export function saveApi({ origin, issuer, authenticate, storage }: CloudService)
         request.headers['content-encoding']
       )
         return reply(415)
-      const data = await receive(request, size)
-      if (digest(data) !== expected) return reply(422)
+      const { data, metadata } = await receive(request, size, expected, mode)
       const result = await storage.save(
         owner,
         {
           mode,
           parent: base ?? null,
           request: key,
-          digest: expected,
-          ...describe(data, mode),
+          ...metadata,
         },
         data,
       )

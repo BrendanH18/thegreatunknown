@@ -569,3 +569,7 @@ that missing result in a player's browser. Leave other bundles on the CDN.
 - Run the inventory-checking Node server for both documents and API routes.
   Preserve the private worker caching rule from the static Railway host,
   including isolation headers on 304. Keep the device test free of Clerk.
+- Check a save's declared length before accepting it and enforce both
+  the declaration and the archive cap as bytes arrive. Stream the bytes
+  through SHA-256 and gzip. Keep a small header sample and the compressed
+  payload. Publish only after the digest, length and envelope agree.

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
-import { gzip, gunzip } from 'node:zlib'
+import { createGzip, gunzip } from 'node:zlib'
 import type { Mode } from '../../src/core/contracts/runtime.ts'
 import type { CloudHistory, CloudSave } from '../../src/core/cloudProtocol.ts'
 
@@ -11,7 +12,6 @@ export interface Proposal {
   mode: Mode
   parent: string | null
   request: string
-  digest: string
   seed: number
   time: number
 }
@@ -56,24 +56,51 @@ export function digest(data: Buffer) {
   return createHash('sha256').update(data).digest('hex')
 }
 
-const pack = promisify(gzip)
 const unpack = promisify(gunzip)
+
+interface PackedFlight {
+  compressed: Buffer
+  size: number
+  digest: string
+}
+
+// Hash the original bytes as gzip consumes them. Only retain compressed
+// output for the bucket, with backpressure all the way to the sender.
+export async function packFlight(
+  source: Iterable<Buffer> | AsyncIterable<Buffer>,
+): Promise<PackedFlight> {
+  const hash = createHash('sha256')
+  let size = 0
+  async function* original() {
+    for await (const chunk of source) {
+      hash.update(chunk)
+      size += chunk.length
+      yield chunk
+    }
+  }
+  const compressed = await pipeline(original(), createGzip(), async (output) => {
+    const chunks: Buffer[] = []
+    for await (const chunk of output) chunks.push(chunk)
+    return Buffer.concat(chunks)
+  })
+  return { compressed, size, digest: hash.digest('hex') }
+}
 
 export function cloudStorage(catalog: Catalog, objects: Objects) {
   return {
     history: (owner: string) => catalog.history(owner),
-    async save(owner: string, input: Proposal, data: Buffer) {
-      const existing = compare(await catalog.versions(owner, input.mode), input)
+    async save(owner: string, input: Proposal, data: PackedFlight) {
+      const { mode, ...meta } = input
+      const proposal = { ...meta, digest: data.digest }
+      const existing = compare(await catalog.versions(owner, mode), proposal)
       if (existing !== undefined) return existing && publicVersion(existing)
       const id = randomUUID()
-      const { mode, ...meta } = input
-      const compressed = await pack(data)
       await catalog.reserve(owner, id)
-      await objects.put(id, compressed)
+      await objects.put(id, data.compressed)
       const result = await catalog.publish(owner, mode, {
-        ...meta,
+        ...proposal,
         id,
-        size: data.byteLength,
+        size: data.size,
         savedAt: Date.now(),
       })
       return result && publicVersion(result)

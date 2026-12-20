@@ -20,3 +20,6 @@ deploying after staging tests on 20 December. Use Boat `bx_6jex46cb` for
 the integrated candidate. Bring forward the worker isolation fixes on
 the current public game. Use the owner's empty `Dev` environment in the
 same project and remove temporary resources after verification.
+
+Use Boat `bx_znw29bch` for the upload memory correction. Verify an
+interrupted body, the maximum-size transfer and rejection above the cap.

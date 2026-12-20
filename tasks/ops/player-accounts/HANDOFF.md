@@ -107,6 +107,13 @@ shared device. Browser copies can outlive sign-out or account deletion.
   passed on that revision. A warm Observatory visit verified nine HTTP
   304 responses without browser errors. Boat confirmed deletion of
   `bx_6jex46cb` after its test PostgreSQL server stopped.
+- On Boat `bx_znw29bch`, the streaming upload path passed tests for an
+  incomplete request declaring 128 MiB, one-byte fragments, malformed
+  final bytes, a length mismatch and an oversized request. A loopback
+  HTTP transfer with a signed test session, PostgreSQL and an in-memory
+  bucket returned all 134,217,728 bytes with the original digest. The
+  repetitive test archive compressed to 130,558 bytes. Incompressible
+  uploads can still require substantial memory for the compressed body.
 
 ## Remaining release checks
 
