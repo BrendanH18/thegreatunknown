@@ -22,3 +22,11 @@ hold, save, reload and take off. Check an unsafe impact, a rejected site,
 an unavailable resource, an exhausted tank, previous orbit saves, departure
 and return to orbit. Keep daily flight, the original Earth Return and the
 hosted self-test independent of optional landing resources.
+
+## Independent review
+
+- `bx_mufpg532` · Surface checkpoint and terrain contracts. Check prior
+  guest and cloud flights, verified local and streamed archive paths,
+  recovery and future versions, and the coordinate and rejection rules
+  for new approaches. Scope ends at the prepared site. The live
+  journey, contact, visuals and deployment have separate sign-off.
