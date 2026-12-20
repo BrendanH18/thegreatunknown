@@ -17,6 +17,7 @@ Leave the domain, storage, saves and owner-only device runs alone.
 | Lead | bx_3jk328ce | Original and repeat-catalogue Chrome controls |
 | Lead | bx_kpvek2q3 | Independent heap snapshots, regression tests and extended flight |
 | Lead | bx_3gbnrggz | Hosting checks and exploratory cache retirement flight |
+| Lead | bx_guwhduxc | Automated checks, release host and Railway smoke test |
 
 Keep raw receipts in `artifacts/stability/`, the summary and repeatable
 steps in [the handoff](stability/HANDOFF.md) and verdicts under `reviews/`.
