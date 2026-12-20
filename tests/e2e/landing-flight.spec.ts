@@ -4,6 +4,7 @@ import { litArea } from './litArea'
 const ready = { timeout: 60000 }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const deck = (page: Page) => page.locator('.landingDeck:visible')
+const engine = /\/assets\/rapier-[\w-]+\.js(?:\?.*)?$/
 async function capture(page: Page, view: string) {
   if (process.env.LANDING_CAPTURE)
     await page.screenshot({
@@ -54,11 +55,8 @@ test('a hard landing shows the flight log and leaves recovery available', async 
 test('the landing view retries an interrupted load while the pilot stays paused', async ({
   page,
   browserName,
-}, info) => {
-  test.skip(
-    browserName !== 'chromium' || info.project.name === 'chrome',
-    'Network fault in Chromium',
-  )
+}) => {
+  test.skip(browserName !== 'chromium', 'Network fault in Chromium and stable Chrome')
   test.setTimeout(150000)
   let release!: () => void
   const paused = new Promise<void>((resolve) => {
@@ -67,7 +65,7 @@ test('the landing view retries an interrupted load while the pilot stays paused'
   let attempts = 0
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.route('**/assets/landingView-*.js', async (route) => {
+  await page.route(/\/assets\/landingView-[\w-]+\.js(?:\?.*)?$/, async (route) => {
     if (++attempts !== 1) return route.continue()
     await paused
     await route.abort()
@@ -125,7 +123,7 @@ test('an unavailable contact engine leaves time and flight controls working', as
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   let blocked = 0
-  await page.route('**/assets/rapier-*.js', (route) => {
+  await page.route(engine, (route) => {
     blocked++
     return route.abort()
   })
@@ -159,11 +157,17 @@ test('an unavailable contact engine leaves time and flight controls working', as
 test('a pilot lands a fresh Sandbox flight, saves, resumes on a phone and takes off', async ({
   page,
   browser,
-}) => {
+}, info) => {
   test.setTimeout(300000)
   const errors: string[] = []
   const watch = (p: Page) => p.on('pageerror', (e) => errors.push(e.message))
   watch(page)
+  // Stable Chrome retains the failed prefetch. Entry must fetch the same
+  // engine again without reloading the page or changing the flight.
+  const interrupted = info.project.name === 'chrome' || info.project.name === 'dev'
+  let attempts = 0
+  if (interrupted)
+    await page.route(engine, (route) => (++attempts === 1 ? route.abort() : route.continue()))
   await page.setViewportSize({ width: 1024, height: 660 })
   await open(page)
   const choose = (name: string) => button(page, name).click()
@@ -194,6 +198,7 @@ test('a pilot lands a fresh Sandbox flight, saves, resumes on a phone and takes 
   await surface.locator('.ldPace').click()
   await expect(surface.locator('.ldPace')).toHaveText('Pace 4×')
   await expect(button(page, 'Launch')).toBeVisible({ timeout: 160000 })
+  if (interrupted) expect(attempts).toBe(2)
   const balance = await surface.locator('.ldFuel').innerText()
   expect(parseFloat(balance)).toBeLessThan(18000)
   await expect

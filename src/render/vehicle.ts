@@ -150,8 +150,8 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
       // Keep the scene light list stable across view switches. Changing it
       // would recompile even the unlit W5 shaders on WebGL2.
       root.visible = view !== 'cockpit' && !hideVehicle
-      // The cockpit hides the hull but keeps its physical position,
-      // work lights and engine glow. A clear landscape omits all three.
+      // The cockpit hides the hull and exhaust. The work lights and
+      // plume still illuminate the ground unless the photo omits the ship.
       illuminates = !hideVehicle && sources.length > 0
       jet.power.value = root.visible && ship.fuel > 0 ? Math.sqrt(flight.controls.throttle) : 0
       jets.visible = jet.power.value > 0

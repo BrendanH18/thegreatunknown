@@ -4,6 +4,7 @@ import {
   submitted as submitOrbit,
 } from '../../tools/flight/orbit-transfer/index'
 import { createLoop, defaultSettings, readSettings } from '../core'
+import { surfaceModule } from '../core/surfaceModule'
 import type { Body, Loop, Renderer, Scenario, Session, Settings } from '../core/contracts'
 import { createWorldFactory } from '../planet'
 import { preparedEarth } from '../planet/earthBake'
@@ -26,6 +27,15 @@ import { createGroundCheck } from './arrival'
 
 type Route = Scenario | 'game' | 'standby'
 type Scene = Pick<Passage, 'voyage' | 'random' | 'jobs' | 'system' | 'decoder' | 'initial'>
+
+const loadLanding = /* @__PURE__ */ surfaceModule(
+  'landingView',
+  () => import('../render/landingView'),
+)
+const loadTerrain = /* @__PURE__ */ surfaceModule(
+  'flightTerrain',
+  () => import('../planet/flightTerrain'),
+)
 
 export function frameSize(route: Route, canvas: HTMLCanvasElement, scale: number) {
   const fixed = requiredSize(route)
@@ -111,9 +121,11 @@ export async function openView(
   let requesting = false
   let terrainChanged = false
   let retryTerrain = 0
+  let terrainDelay = 2000
   let localView: typeof createLandingView | undefined
   let fetchingView = false
   let retryView = 0
+  let viewDelay = 2000
   function landing(
     scene: Parameters<typeof createLandingView>[0],
     craft: Parameters<typeof createLandingView>[1],
@@ -121,14 +133,15 @@ export async function openView(
     if (localView) return localView(scene, craft, ground, seed)
     if (fetchingView || performance.now() < retryView) return
     fetchingView = true
-    void import('../render/landingView')
+    void loadLanding()
       .then(({ createLandingView }) => {
         if (stopped) return
         localView = createLandingView
         terrainChanged = true
       })
       .catch(() => {
-        retryView = performance.now() + 2000
+        retryView = performance.now() + viewDelay
+        viewDelay = Math.min(30_000, viewDelay * 2)
       })
       .finally(() => {
         fetchingView = false
@@ -141,14 +154,15 @@ export async function openView(
     if (terrain) return terrain.pass(body)
     if (requesting || performance.now() < retryTerrain) return
     requesting = true
-    void import('../planet/flightTerrain')
+    void loadTerrain()
       .then(({ createFlightTerrain }) => {
         if (stopped) return
         terrain = createFlightTerrain(seed, random.fork('terrain'))
         terrainChanged = true
       })
       .catch(() => {
-        retryTerrain = performance.now() + 2000
+        retryTerrain = performance.now() + terrainDelay
+        terrainDelay = Math.min(30_000, terrainDelay * 2)
       })
       .finally(() => {
         requesting = false

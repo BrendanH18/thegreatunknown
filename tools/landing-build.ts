@@ -9,7 +9,7 @@ async function bundle(name: 'forecast' | 'contact', entry: string) {
     envDir: false,
     publicDir: false,
     logLevel: 'error',
-    define: { __PRIVATE_PREDICTION__: JSON.stringify('standard') },
+    define: { __PRIVATE_PREDICTION__: JSON.stringify('standard'), __STANDALONE_FLIGHT__: 'true' },
     build: {
       write: false,
       target: 'esnext',
@@ -49,6 +49,21 @@ export function landingBuild(): Plugin[] {
   const bytes = new Map<string, Buffer>()
   const programs: Plugin = {
     name: 'flight-assets',
+    // A retry needs the exact entry URL even when the browser returns
+    // a cached import error. Listing an entry here triggers no download.
+    transformIndexHtml(html, { bundle }) {
+      if (!bundle) return html
+      return ['flightTerrain', 'landingView', 'rapier'].map((name) => {
+        const entries = Object.values(bundle).filter(
+          (output) => output.type === 'chunk' && output.name === name && output.isDynamicEntry,
+        )
+        if (entries.length !== 1) throw Error('Expected one flight module for ' + name)
+        return {
+          tag: 'meta',
+          attrs: { name: 'flight-module-' + name, content: '/' + entries[0]!.fileName },
+        }
+      })
+    },
     async config() {
       const forecast = await bundle('forecast', 'tools/flight/return-forecast/worker.ts')
       const contact = await bundle('contact', 'tools/flight/pilot-release/entry.ts')

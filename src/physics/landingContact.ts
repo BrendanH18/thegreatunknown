@@ -1,6 +1,7 @@
 import type * as Rapier from '@dimforge/rapier3d-compat'
 import type { Body, Ship, Surface, Vec3 } from '../core/contracts'
 import { bodyRotation } from '../core/frames'
+import { surfaceModule } from '../core/surfaceModule'
 import { createLocalPose, type LocalPose } from '../core/localPose'
 import { rotate } from '../ship/attitude'
 import type { createLocalForce } from '../ship/localForce'
@@ -9,9 +10,13 @@ import { rotatingField, type Patch } from './contactPatch'
 import { norm, unit, vec } from './vectors'
 
 let library: Promise<typeof Rapier> | undefined
+const loadRapier = /* @__PURE__ */ surfaceModule(
+  'rapier',
+  () => import('@dimforge/rapier3d-compat'),
+)
 
 export function landingRuntime() {
-  return (library ??= import('@dimforge/rapier3d-compat')
+  return (library ??= loadRapier()
     .then(async (R) => {
       await R.init()
       return R

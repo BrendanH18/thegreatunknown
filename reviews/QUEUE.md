@@ -218,3 +218,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | ML-3 | Contact, orbit and pilot control | Opus 5.5 High requested changes on 8432e0e1 for engine download failures |
 | ML-4 | Integrated game, visual and mobile review | Opus 5.5 High approved 09028d7e |
 | ML-5 | Pre-contact recovery, loaded gear and integrated flight | Opus 5.5 High approved 8575a257 |
+| ML-6 | Camera bearing, cockpit lights, asynchronous map preparation and paused redraw | Opus 5.5 High approved 5ebba14c. A subsequent stable Chrome trial found a cached module rejection. |

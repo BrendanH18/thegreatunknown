@@ -1106,3 +1106,21 @@ coverage now includes a real aborted browser request after the paused
 backdrop has settled. Before the fix Chromium made one request and
 stayed without gear for the full 15-second observation. After the fix
 it made a second request, drew the gear and stayed paused.
+
+Opus 5.5 High approved `8575a257..5ebba14c` on `bx_wngqf4dv`.
+810 flight, rendering and integration tests passed with two optional
+cases skipped. The reviewer also verified the precision camera's
+local frame, a hidden photo and a visible ship in an unknown frame.
+The lead ran all 2,173 standard cases with three optional cases skipped.
+On Railway Dev the cockpit kept its surface lighting and **Frame**
+survived reopening the landing console. Cycling views restored the
+ordinary chase camera.
+
+Stable Chrome 151 on Dev revealed a further issue. The paused view
+woke on time, but Chrome repeated the first import rejection without
+requesting the file again. Chromium had issued a fresh request.
+The build now records the emitted module paths without loading them
+at startup. After a failure only, another request uses the same asset
+with a fresh query. A repeat of the paused trial passed in both Chrome
+and Chromium. The precision check is now permanent. Photo composition
+also carries the selected bearing through eye clearance.

@@ -48,3 +48,5 @@ hosted self-test independent of optional landing resources.
   lighting, framing near the ground and paused rendering recovery.
 - `bx_wngqf4dv` · Independent Opus 5.5 High recheck of the four
   PR corrections, the precision scene and interactive flight regressions.
+- `bx_gmbtnq7w` · Independent Opus 5.5 High recheck of the stable Chrome
+  retry path and the split and standalone builds.

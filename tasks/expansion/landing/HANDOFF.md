@@ -40,6 +40,12 @@ and [rendering](view/HANDOFF.md).
   request without pilot input. The browser test checks that the gear is
   rendered while the flight remains paused. Focused tests cover the switch
   from Earth to another body, cockpit lamps and framing through touchdown.
+- On Railway Dev the first retry still hit a cached failure in stable
+  Chrome 151. The application now retries the exact built module at
+  a fresh URL. The interrupted-view case passed in both Chrome and
+  Chromium on Boat. In Chrome a rejected gear prefetch was followed by
+  a second successful fetch, touchdown, a save, phone-sized restore and
+  powered launch. No reload was needed to recover either download.
 
 ## Reproduce
 

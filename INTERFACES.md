@@ -1193,7 +1193,12 @@ bearing. Cockpit view retains the ship's lights and projected shadow.
 A photograph with the ship hidden suppresses both. Only the current
 body's latest terrain preparation may publish a failure. A failed import
 of the surface renderer or landing view wakes a paused backdrop once
-after two seconds to retry if it is still needed.
+after two seconds to retry if it is still needed. Repeated failures
+double the delay up to 30 seconds. Gear retry remains pilot-controlled
+after an entry failure. Some browsers remember rejected imports.
+For terrain, the landing view and the gear runtime, retry only a
+matching asset path from the current build, with a fresh query.
+Earth Return's standalone programs keep their dependencies inline.
 
 Fetch the gear runtime below 5 km on an eligible body. An interrupted
 or timed-out import before contact sets `offline`. This is free flight,

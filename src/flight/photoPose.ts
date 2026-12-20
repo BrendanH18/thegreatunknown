@@ -18,6 +18,7 @@ export function photoRig(fov: number) {
     pose.fov = lens.fov
     pose.exposureEV = lens.exposureEV
     pose.hideVehicle = lens.hideVehicle
+    pose.keepDirection = base.keepDirection ?? false
     position.copy(base.position)
     attitude.copy(base.attitude)
     if (lens.yaw === 0 && lens.pitch === 0 && lens.fov === base.fov) return pose
