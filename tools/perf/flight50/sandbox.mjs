@@ -96,7 +96,7 @@ export async function sandbox(page, dir, backend, phone, zoom = false) {
       await field.press('End')
       await shot('Earth-cancelled')
       await page.locator('.tgu-photo [role=status]').evaluate((status) => {
-        const observer = new MutationObserver(() => {
+        const observer = new globalThis.MutationObserver(() => {
           if (status.textContent.includes('Waiting for the view')) status.dataset.waited = 'yes'
         })
         observer.observe(status, { childList: true, subtree: true })
