@@ -1,6 +1,46 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
+test('a closed telescope releases its field after idle and can observe again', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const deck = page.getByRole('dialog', { name: 'Observatory', exact: true })
+  const telemetry = page.locator('pre.telemetry')
+  async function visit() {
+    await button('Flights').click()
+    await button('Observatory').click()
+    await expect(deck).toHaveAttribute('data-target', 'hole')
+    await expect(deck).toHaveAttribute('data-phase', 'ready', { timeout: 60000 })
+    await button('Close observatory').click()
+    await expect(page.locator('#space')).toBeFocused()
+  }
+  async function check(stars: number) {
+    await page.keyboard.press('Backquote')
+    await expect(telemetry).toContainText('stationStars ' + stars)
+    await page.keyboard.press('Backquote')
+    await expect(telemetry).toBeHidden()
+  }
+  // Exercise a closed and reopened instrument. The endurance runs use
+  // the real clock and collect the heap separately.
+  await page.clock.install()
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+  await button('Fly silent').click()
+  await visit()
+  await check(8281)
+  await page.clock.fastForward(4 * 60_000)
+  await visit()
+  await page.clock.fastForward(2 * 60_000)
+  await check(8281)
+  await page.clock.fastForward(4 * 60_000)
+  await check(0)
+  await visit()
+  await check(8281)
+  await expect(button('Select target')).toHaveAccessibleDescription('Earth')
+  expect(errors).toEqual([])
+})
+
 test('pinch frames the telescope, the page still zooms and a stalled lens can recover', async ({
   page,
 }, info) => {

@@ -12,11 +12,11 @@ import {
   wait,
   type Candidate,
 } from './skyDepth'
+import { skyRetention } from './skyRetention'
 import { solarSystem } from './sol'
 import { cellKey, sideMetres } from './starSchema'
 
 const budget = 16_384
-const idleCacheMs = 5 * 60_000
 
 // The solar snapshot has mutable nested objects, unlike generated systems.
 function freeze<T>(value: T): T {
@@ -90,23 +90,19 @@ export async function createNeighbourhood(
   let candidates = 0
   let selected = 0
   let timing: Stats = {}
-  let idle: ReturnType<typeof setTimeout> | undefined
   let trims = 0
 
   // Orbiting a world can leave the same field on screen for hours. Keep
   // the published stars and authenticated rows, but let the lookup tables
   // and generation plan go cold when nobody has asked for another field.
-  function trim() {
-    idle = undefined
+  const idle = skyRetention(() => {
     if (live.aborted || active) return
     if (!cells.trim()) return touched()
     depth?.dispose()
     trims++
-  }
+  })
   function touched() {
-    if (!depth || live.aborted || active) return
-    clearTimeout(idle)
-    idle = setTimeout(trim, idleCacheMs)
+    if (depth && !live.aborted && !active) idle.schedule()
   }
 
   // Never retain a history of visited cells. A borrowed seven-field star
@@ -267,7 +263,7 @@ export async function createNeighbourhood(
 
   function dispose() {
     startup?.removeEventListener('abort', dispose)
-    clearTimeout(idle)
+    idle.cancel()
     lifetime.abort()
     active?.abort()
     active = undefined

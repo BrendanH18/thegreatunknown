@@ -1,5 +1,6 @@
 import type { JobPool, Stats } from '../core/contracts'
 import type { StationSky } from '../observatory/stationSky'
+import { skyRetention } from '../universe/skyRetention'
 import type { createActions } from './actions'
 import type { Ticks } from './ticks'
 
@@ -18,6 +19,9 @@ export function flightObservatory(
   resetClock?: () => void,
 ) {
   const sky: StationSky = {}
+  const idle = skyRetention(() => {
+    delete sky.field
+  })
   let panel: Panel | undefined
   let disposed = false
   let paused = false
@@ -29,6 +33,7 @@ export function flightObservatory(
     panel = undefined
     previous.dispose()
     if (disposed) return
+    if (sky.field) idle.schedule()
     resetClock?.()
     if (!document.hidden && canvas.isConnected) canvas.focus({ preventScroll: true })
   }
@@ -40,6 +45,7 @@ export function flightObservatory(
     if (ticks.planning.display.guidance)
       return actions.note('Abort the active burn before opening the Observatory', 'alert')
     if (ticks.destroyed || ticks.contact) return actions.note('Flight ended', 'alert')
+    idle.cancel()
     paused = ticks.nav.paused
     actions.pause(true)
 
@@ -97,6 +103,7 @@ export function flightObservatory(
     dispose() {
       disposed = true
       close()
+      idle.cancel()
       delete sky.field
     },
   }
