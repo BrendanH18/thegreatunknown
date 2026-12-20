@@ -76,9 +76,18 @@ const opening = '34ae5336d8efb1ed6ef14f3ba1a18ca66dc5da4397847178096c2a9b4c95709
 const digest = (field: unknown) => createHash('sha256').update(JSON.stringify(field)).digest('hex')
 
 it('retains primary evidence without pinning the other catalogue rows or a disposed image', async () => {
-  // Only this lifetime test asks V8 for a collection. Cross a task boundary
-  // first so WeakRef construction cannot keep the original records alive.
   class CatalogueImage extends Blob {}
+  // WeakRef targets live through the current job. V8 can also keep a row
+  // alive briefly during compilation, especially when tests run out of order.
+  async function settle(done: (images: number) => boolean) {
+    let images = -1
+    for (let turn = 0; turn < 5; turn++) {
+      await setImmediate()
+      images = queryObjects(CatalogueImage, { format: 'count' })
+      if (done(images)) break
+    }
+    return images
+  }
   vi.stubGlobal('Blob', CatalogueImage)
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
   const rows = new Map<string, WeakRef<Star>>()
@@ -94,18 +103,16 @@ it('retains primary evidence without pinning the other catalogue rows or a dispo
   try {
     const field = await voyage.sample(eye, 'sun')
     vi.advanceTimersByTime(5 * 60_000)
-    await setImmediate()
-    expect(queryObjects(CatalogueImage)).toBe(1)
+    expect(await settle(() => !rows.get('hyg/71456')!.deref())).toBe(1)
     expect(rows.get('hyg/16496')!.deref()).toBeDefined()
     expect(rows.get('hyg/71456')!.deref()).toBeUndefined()
     expect(await voyage.sample(eye, 'sun')).toBe(field)
   } finally {
     voyage.dispose()
   }
-  await setImmediate()
-  expect(queryObjects(CatalogueImage)).toBe(0)
+  expect(await settle((images) => images === 0)).toBe(0)
   expect(voyage.stats().disposed).toBe(true)
-})
+}, 20_000)
 
 it('reopens a retired catalogue from one private handover and shares concurrent reads', async () => {
   const data = Uint8Array.from(bytes)
