@@ -1,0 +1,26 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+# Railpack runs Caddy against the Vite output behind Railway's TLS edge.
+:{$PORT:8080} {
+	root * /app/dist
+	encode zstd gzip
+	respond /health 200
+
+	# Apply the same policy to documents, module workers and revalidated assets.
+	header {
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Embedder-Policy "require-corp"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+	@document path / /index.html
+	header @document Cache-Control "no-cache"
+	@binary path *.bin /v1.r32f
+	header @binary Content-Type "application/octet-stream"
+	file_server
+}
