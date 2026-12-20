@@ -2,10 +2,11 @@ import { expect, test, vi } from 'vitest'
 import { Group, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three/webgpu'
 import type { Body, Vec3 } from '../core/contracts'
 import { altitudes, radius, sample } from './precision/route'
+import { createReservations, type GraphicsTicket } from './reservations'
 import type { EarthStream } from './uploads/earth'
 import { createViewport } from './viewport'
 
-function setup(stream?: EarthStream) {
+function setup(stream?: EarthStream, ticket?: GraphicsTicket) {
   const camera = new PerspectiveCamera()
   const scene = new Scene()
   const factory = vi.fn((body: Body) => {
@@ -20,13 +21,76 @@ function setup(stream?: EarthStream) {
     })
     return { root, eye, light, update, stats: () => ({}), dispose: vi.fn() }
   })
-  const view = createViewport(scene, camera, factory, undefined, undefined, undefined, stream)
+  const view = createViewport(
+    scene,
+    camera,
+    factory,
+    undefined,
+    undefined,
+    undefined,
+    stream,
+    undefined,
+    ticket,
+  )
   function draw(h: number, height = 540) {
     const { session, pose } = sample(h)
     view.update(session, pose, height)
   }
   return { scene, camera, factory, view, draw }
 }
+
+test('a frozen view can upload the full Earth behind its compact globe until promotion', () => {
+  const slot = createReservations().reserve('high')
+  if (!slot.ok) throw Error(slot.reason)
+  const { ticket } = slot
+  ticket.bind()
+  const release = vi.fn()
+  const pump = vi.fn((_frame: number, _preset: string, _limit: number, hidden = false) =>
+    hidden ? 4096 : 0,
+  )
+  const stream = {
+    acquire: () => ({ release }),
+    managed: new WeakSet(),
+    resident: 10,
+    reserved: 0,
+    pump,
+    stats: () => ({}),
+    dispose() {},
+  }
+  const { view, draw, factory } = setup(stream as unknown as EarthStream, ticket)
+  try {
+    draw(400000)
+    view.submitted()
+    const compact = view.earth()
+    const make = factory.getMockImplementation()!
+    let status = 'loading'
+    factory.mockImplementationOnce((body) => ({ ...make(body), stats: () => ({ status }) }))
+    draw(400000)
+    expect(view.pumpPausedEarth()).toBe(false)
+    ticket.presented(true)
+    expect(ticket.adopt().ok).toBe(true)
+    expect(view.pumpPausedEarth()).toBe(true)
+    expect(pump).toHaveBeenLastCalledWith(expect.any(Number), 'high', ticket.upload - 65536, true)
+    expect(view.earth()).toBe(compact)
+    expect(view.stats()).toMatchObject({
+      earthDetail: 'compact',
+      pausedMapTransfers: 1,
+      frameUploadBytes: 4096,
+    })
+    expect(release).not.toHaveBeenCalled()
+    status = 'ready'
+    draw(400000)
+    expect(view.earth()).not.toBe(compact)
+    expect(view.pumpPausedEarth()).toBe(false)
+    expect(release).not.toHaveBeenCalled()
+    view.submitted()
+    expect(release).toHaveBeenCalledOnce()
+  } finally {
+    view.dispose()
+    ticket.retire(Promise.resolve())
+  }
+  expect(release).toHaveBeenCalledTimes(2)
+})
 
 test.each(['zoom', 'primary', 'cancel'])(
   'a distant Earth keeps the committed globe during %s',
