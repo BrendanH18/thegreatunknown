@@ -917,3 +917,14 @@ ten-minute heap trend or a hardware speedup.
   clean Caddy start, then test all four original URLs on Railway for
   both encodings after stale cache entries expire. If the policy itself
   changes, give the workers fresh URLs so browsers receive it promptly.
+- **ST-6.** Claude Opus 5.5 High approved `c404111b` (game `d1257462`).
+  All 4,049 formation outcomes matched the previous build across an
+  idle release. The reviewer also matched six fields, four cells and
+  five lookups. Of 4,049 source rows, 655 remained with the field
+  published through five more cycles, then zero after disposal.
+  Copies and foreign stars failed. Cancellation, retries and shared
+  reads worked. The reviewer passed 2,275 expanded tests and reproduced
+  the five new windows and the previous hosted failure. Check a full
+  window after the one-time release on Railway. Add coverage for a
+  field retaining all source rows and for a disposed store keeping its
+  compressed image. The public recheck remains the release condition.

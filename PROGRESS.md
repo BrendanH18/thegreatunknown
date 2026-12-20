@@ -1031,3 +1031,7 @@ Three ten-minute controls passed with the original limits and all
 also passed, including the second window entirely after retirement.
 See the [test record](tasks/ops/stability/HANDOFF.md) for the paired
 heap snapshots and offline recovery checks.
+ST-6 approved `c404111b` and identified two missing lifetime checks.
+The added test catches both a retained observation-only record and a
+compressed image left in the disposed store. All 2,276 expanded tests
+passed with this check. The game and endurance driver did not change.

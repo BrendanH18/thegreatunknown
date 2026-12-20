@@ -395,10 +395,22 @@ The continuous 20-minute diagnostic completed 23 visits and 1,200
 on-time samples without a page error or change in live graphics counts.
 It retired 23 of 24 contexts. The first window measured −2.3636%
 at −0.2818% per minute. The second, entirely after the idle release,
-measured −0.4862% at −0.0412% per minute.
+measured −0.4862% at −0.0412% per minute. The one-time release lowers
+the minima in the first window and can mask later growth. The second
+window measures steady flight without that benefit.
+
+ST-6 also checked source row lifetimes in isolation. Keeping the issued
+field alive retained 655 of the 4,049 rows through five additional cycles,
+and disposal released the rest. The follow-up test uses weak references
+and [Node's object query](https://nodejs.org/api/v8.html#v8queryobjectsctor-options)
+in Vitest only. Node 24 marks that API experimental. Keeping every source
+row failed the observation-only assertion. Omitting disposal of the
+reopening function failed the image assertion. Restoring the production
+code passed the field tests three times.
 
 For release, confirm the deployed revision and rerun the public HTTPS
 probe. Run the unchanged Chrome control in two fresh browser sessions
-against the public game. Replace only the local server and base URL in
-the Playwright configuration. Preserve incomplete trials and report
-every completed measurement against the original limits.
+against the public game. Also run the continuous diagnostic so that a
+whole window follows the idle release. Replace only the local server
+and base URL in the Playwright configuration. Preserve incomplete trials
+and report every completed measurement against the original limits.

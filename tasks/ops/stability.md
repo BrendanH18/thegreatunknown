@@ -26,6 +26,7 @@ Leave the domain, storage, saves and owner-only device runs alone.
 | Opus 5.5 High | bx_mxkej2j4 | Review of worker caching after the public 304 failure |
 | Opus 5.5 High | bx_p92hwnms | Recheck of the worker response matcher and the missing-worker probe |
 | Opus 5.5 High | bx_7sgseuxc | Review of idle catalogue retirement, navigation authority and long-flight results |
+| Opus 5.5 High | bx_x9fqxkcw | Focused review of the catalogue lifetime regression test |
 
 Keep raw receipts in `artifacts/stability/`, the summary and repeatable
 steps in [the handoff](stability/HANDOFF.md) and verdicts under `reviews/`.

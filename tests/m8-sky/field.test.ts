@@ -1,14 +1,16 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { setImmediate } from 'node:timers/promises'
+import { queryObjects } from 'node:v8'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createRandom, relativeState } from '../../src/core'
-import type { Job, JobPool, Vec3 } from '../../src/core/contracts'
+import type { Job, JobPool, Star, Vec3 } from '../../src/core/contracts'
 import { arrivalTime } from '../../src/flight/arrival'
 import { insertion } from '../../src/flight/journeyOrbit'
 import { createEphemeris } from '../../src/physics'
 import { createVoyage } from '../../src/universe'
 import { decodeCatalogue } from '../../src/universe/catalogue'
-import { createCells } from '../../src/universe/cells'
+import { createCells, type CellJobs } from '../../src/universe/cells'
 import { skyDepth } from '../../src/universe/skyDepth'
 import { solarSystem } from '../../src/universe/sol'
 import { sideMetres } from '../../src/universe/starSchema'
@@ -72,6 +74,38 @@ async function open(pool = jobs) {
 // SHA-256 over the complete ordered, projected records at 725f63f7.
 const opening = '34ae5336d8efb1ed6ef14f3ba1a18ca66dc5da4397847178096c2a9b4c957099'
 const digest = (field: unknown) => createHash('sha256').update(JSON.stringify(field)).digest('hex')
+
+it('retains primary evidence without pinning the other catalogue rows or a disposed image', async () => {
+  // Only this lifetime test asks V8 for a collection. Cross a task boundary
+  // first so WeakRef construction cannot keep the original records alive.
+  class CatalogueImage extends Blob {}
+  vi.stubGlobal('Blob', CatalogueImage)
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+  const rows = new Map<string, WeakRef<Star>>()
+  const pool: CellJobs = {
+    ...jobs,
+    async [localSky](sun) {
+      const table = await decodeCatalogue(Uint8Array.from(bytes).buffer, sun)
+      for (const id of ['hyg/16496', 'hyg/71456']) rows.set(id, new WeakRef(table.byId(id)!))
+      return table
+    },
+  }
+  const { voyage, eye } = await open(pool)
+  try {
+    const field = await voyage.sample(eye, 'sun')
+    vi.advanceTimersByTime(5 * 60_000)
+    await setImmediate()
+    expect(queryObjects(CatalogueImage)).toBe(1)
+    expect(rows.get('hyg/16496')!.deref()).toBeDefined()
+    expect(rows.get('hyg/71456')!.deref()).toBeUndefined()
+    expect(await voyage.sample(eye, 'sun')).toBe(field)
+  } finally {
+    voyage.dispose()
+  }
+  await setImmediate()
+  expect(queryObjects(CatalogueImage)).toBe(0)
+  expect(voyage.stats().disposed).toBe(true)
+})
 
 it('reopens a retired catalogue from one private handover and shares concurrent reads', async () => {
   const data = Uint8Array.from(bytes)
