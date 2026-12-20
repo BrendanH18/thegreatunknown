@@ -15,9 +15,12 @@ test('a closed telescope releases its field after idle and can observe again', a
     await button('Close observatory').click()
     await expect(page.locator('#space')).toBeFocused()
   }
-  async function check(stars: number) {
+  async function check(stars: number, flightTrims: number) {
     await page.keyboard.press('Backquote')
     await expect(telemetry).toContainText('stationStars ' + stars)
+    await expect(telemetry).toContainText(
+      new RegExp('stars   generation [^\\n]*cacheTrims ' + flightTrims + '\\b'),
+    )
     await page.keyboard.press('Backquote')
     await expect(telemetry).toBeHidden()
   }
@@ -28,15 +31,15 @@ test('a closed telescope releases its field after idle and can observe again', a
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
   await button('Fly silent').click()
   await visit()
-  await check(8281)
+  await check(8281, 0)
   await page.clock.fastForward(4 * 60_000)
   await visit()
   await page.clock.fastForward(2 * 60_000)
-  await check(8281)
+  await check(8281, 1)
   await page.clock.fastForward(4 * 60_000)
-  await check(0)
+  await check(0, 1)
   await visit()
-  await check(8281)
+  await check(8281, 1)
   await expect(button('Select target')).toHaveAccessibleDescription('Earth')
   expect(errors).toEqual([])
 })

@@ -288,7 +288,7 @@ export async function openView(
         clock: loop?.stats() ?? {},
         earth: gpu.earth?.stats() ?? {},
         graphics: sceneStats(lease),
-        stars: sky.stats(),
+        stars: { ...sky.stats(), cacheTrims: voyage.stats().cacheTrims ?? 0 },
         ...(decoder && { decoder: { ...decoder.stats(), warmFrames } }),
       }),
     })
