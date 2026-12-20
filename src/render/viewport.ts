@@ -755,9 +755,16 @@ export function createViewport(
       return detail.visual.stats().status === 'loading' && budget.pumpHiddenEarth()
     },
     pumpPausedEarth() {
-      if (!earthPromoting) return false
-      const next = entries.find((entry) => entry.id === 'earth')?.next
+      const earth = entries.find((entry) => entry.id === 'earth')
+      const next = earth?.next
       if (!next?.lease || !next.loading || (next.buffers && !next.buffers.ready)) return false
+      // A full globe can still be streaming when the pilot pauses near
+      // Earth. Retire the compact set sooner by copying rows behind that
+      // frozen view, just as for a distant globe during a paused zoom.
+      const current = earth?.detail
+      const upgrading =
+        current?.compact && !current.tail && !next.compact && current.visual.root.visible
+      if (!earthPromoting && !upgrading) return false
       if (!budget.pumpHiddenEarth('replacement')) return false
       pausedMapTransfers++
       return true

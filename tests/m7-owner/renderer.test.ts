@@ -64,6 +64,10 @@ it('polls without blocking and releases the first-draw fence on completion, reta
   )
   expect(dispose).toHaveBeenCalledOnce()
   expect(lost).not.toHaveBeenCalled()
+  await expect(graphics.get()).rejects.toMatchObject({ name: 'AbortError' })
+  graphics.firstDraw()
+  expect(gl.fenceSync).toHaveBeenCalledTimes(3)
+  expect(init).toHaveBeenCalledOnce()
 })
 
 it('loses even a WebGL context that finishes initializing after close', async () => {

@@ -99,26 +99,44 @@ function index(rows: Row[], sun: Star) {
   const cells = new Map<string, Observation[]>()
   let missingSpectra = 0
   const cell = (v: number) => Math.floor(v / (10 * ly))
-  for (const row of rows) {
-    const star = observation(row, sun)
-    if (!star.hyg.spectrum) missingSpectra++
-    byId.set(star.id, star)
-    const { x, y, z } = star.position
-    append(cells, [cell(x), cell(y), cell(z)].join(','), star)
+  const all = Object.freeze(rows.map((row) => observation(row, sun)))
+  function indexCells() {
+    for (const star of all) {
+      const { x, y, z } = star.position
+      append(cells, [cell(x), cell(y), cell(z)].join(','), star)
+    }
+    for (const group of cells.values()) Object.freeze(group)
   }
-  for (const group of cells.values()) Object.freeze(group)
-  const all = Object.freeze([...byId.values()])
+  for (const star of all) if (!star.hyg.spectrum) missingSpectra++
+  indexCells()
   let names: ReturnType<typeof aliasesFor> | undefined
   return {
-    stats: Object.freeze({ records: byId.size, cells: cells.size, missingSpectra }),
+    stats: Object.freeze({ records: all.length, cells: cells.size, missingSpectra }),
     all,
-    byId: (id: string) => byId.get(id),
+    byId(id: string) {
+      if (!byId.size) for (const star of all) byId.set(star.id, star)
+      return byId.get(id)
+    },
     byName(name: string): readonly Observation[] {
       names ??= aliasesFor(all)
       return names.get(normalize(name)) ?? empty
     },
-    cell: (x: number, y: number, z: number): readonly Observation[] =>
-      cells.get([x, y, z].join(',')) ?? empty,
+    cell(x: number, y: number, z: number): readonly Observation[] {
+      if (!cells.size) indexCells()
+      return cells.get([x, y, z].join(',')) ?? empty
+    },
+    releaseIndexes() {
+      byId.clear()
+      cells.clear()
+      names = undefined
+    },
+  }
+}
+
+async function authenticate(bytes: ArrayBuffer) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  if (Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('') !== digest) {
+    throw new Error('Invalid HYG catalogue SHA-256')
   }
 }
 
@@ -128,19 +146,27 @@ export async function decodeCatalogue(bytes: ArrayBuffer, sun: Star) {
     throw new RangeError('Expected Sol at the origin')
   }
   const payload = new Blob([bytes])
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
-  if (Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('') !== digest) {
-    throw new Error('Invalid HYG catalogue SHA-256')
-  }
+  await authenticate(bytes)
   const stream = payload.stream().pipeThrough(new DecompressionStream('gzip'))
   return index((await new Response(stream).json()) as Row[], sun)
 }
 
-export async function loadCatalogue(sun: Star, signal?: AbortSignal) {
+async function fetchCatalogue(signal?: AbortSignal) {
   const response = await fetch('/catalogue/hyg-4.4.bin', {
     signal: signal ?? null,
     mode: 'same-origin',
   })
   if (!response.ok) throw new Error('HYG catalogue HTTP ' + response.status)
-  return decodeCatalogue(await response.arrayBuffer(), sun)
+  return response.arrayBuffer()
+}
+
+export async function loadCatalogue(sun: Star, signal?: AbortSignal) {
+  return decodeCatalogue(await fetchCatalogue(signal), sun)
+}
+
+/** A repeat observation needs evidence that the same input is still available. */
+export async function verifyCatalogue(signal: AbortSignal) {
+  signal.throwIfAborted()
+  await authenticate(await fetchCatalogue(signal))
+  signal.throwIfAborted()
 }

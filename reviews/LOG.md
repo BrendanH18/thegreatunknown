@@ -864,3 +864,40 @@ for production views. Codex supplied the browser captures.
 
 These reviews do not certify native Apple performance, the Chrome
 ten-minute heap trend or a hardware speedup.
+
+## Flight memory and Railway · 20 December 2026
+
+- **ST-1.** Claude Opus 5.5 High approved `b2219e05` against `229ea1f6`
+  subject to the stock and extended controls. The reviewer passed the
+  type checks, lint, 2,263 default tests with two skips and five independent
+  tests on Boat. Those covered record identity across index releases,
+  navigation in all three modes, a stalled sample, abort and failed-load
+  recovery. The reviewer reproduced the heap calculations from the raw
+  data and inspected the desktop and phone images. The first incomplete
+  control exposed a timing risk during Earth map replacement. Record the
+  interrupted trials, recheck any renderer change and run the HTTPS
+  probe on the deployment. This verdict excludes the later renderer
+  and telemetry changes.
+- **ST-2.** Claude Opus 5.5 High approved `8f224743` (game `d95ed379`)
+  subject to recording the incomplete 20-minute flight, passing the
+  remaining checks and probing the live deployment. The reviewer
+  verified the first 25 trial rows, including all three release controls,
+  build, types, format, lint and 2,264 default unit tests with two skips.
+  The review covered hidden Earth, a failed promotion, a downgrade,
+  renderer collection with a held handle, a failed start and loss of
+  context. The paired desktop and phone views, zoom and Observatory
+  looked correct. The reviewer identified two late readings and a
+  2.3-second rise in dropped time in the later `closed20` receipt.
+  The cause remains unknown. Repeat the extended run and retain the
+  failure. A rear-facing camera check was missing from the tracked
+  suite. The lead added it to the existing viewport test at `cda97749`.
+- **ST-3.** Claude Opus 5.5 High approved `751f759e` for the scoped
+  fixes. The reviewer rebuilt it, checked types, format and lint,
+  passed both unit configurations and reproduced all 30 CSV rows
+  from the original observations. Removing either the visibility guard
+  or the compact-globe transfer path failed the new camera test.
+  The two 20-minute repeats had no late readings or comparable stall.
+  The reviewer inspected the paired desktop and phone images and
+  the lead's browser logs. The deployment still requires the public
+  HTTPS check on the revision Railway serves. Native M8 acceptance
+  remains separate.

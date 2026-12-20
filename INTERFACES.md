@@ -917,6 +917,20 @@ The Observatory may reuse one optical sample per flight, at most 16,384
 stars for the same fixed Sandbox generator, seed and eye. Every visit
 requires a fresh verified catalogue and route proof. Only publish after
 admission. No context, worker, voyage or navigation rights are cached.
+For an exact match, verify the fetched HYG bytes against the same digest
+used before decoding. A failed fetch, digest or cancellation fails the visit.
+Drop the optical sample after five minutes with the Observatory closed.
+Reopening the panel cancels that deadline. Closing starts a new one.
+Closing detaches the controls immediately. It also retires the renderer
+after any pending initialization. A disposed owner rejects further
+renderer requests even when the original initialization succeeded.
+
+A Voyage can discard its cell and search indexes and previous generation
+plan after five minutes without a sky query. Keep the authenticated records,
+issued star identities and last published field. A request at the same eye
+can return the same field. A new eye rebuilds the plan without a second
+catalogue transfer. Defer retirement while a sample or shared read is
+pending. `cacheTrims` counts completed retirements in the debug overlay.
 
 On promotion the compact globe stays hidden and accounted for until
 the full globe submits, letting Three reuse the programs. The next update
@@ -1001,8 +1015,10 @@ identical time. It still owns its own published and staged vectors.
   cancellation. Only a set with `opticalTables` can have a bake fade
   pending when Photograph opens. `earthPromoting` holds the shutter
   while a visible distant Earth is being replaced. A paused, unchanged
-  view can stream the hidden replacement under the normal frame cap.
-  `pausedMapTransfers` counts these transfers without a scene draw.
+  view can stream a hidden replacement for a distant or compact Earth
+  under the normal frame cap. `pausedMapTransfers` counts these transfers
+  without a scene draw. The full globe still requires a submitted frame
+  before the renderer releases its compact predecessor.
 - Read `hdrFormat` together with `sampleCount` and `targetBytes`.
   A packed target stores RGB with four bytes per sample. The shader
   still outputs four components. A stalled presentation queue needs a

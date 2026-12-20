@@ -252,8 +252,14 @@ export const createDeck: CreateDeck = (host, canvas, send, settings) => {
       closing = true
       photo.clear()
       life.abort()
+      // The last legend can be a whole instrument, including its scene.
+      // A queued dialog event or a stale button must not hold it open.
+      reading = { phase: 'loading', key: reading.key }
+      dialog.oncancel = dialog.onkeydown = null
+      for (const item of dialog.querySelectorAll('button')) item.onclick = null
       dialog.close()
       dialog.remove()
+      dialog.replaceChildren()
     },
   }
 }

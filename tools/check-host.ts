@@ -10,6 +10,7 @@ import {
   type Response,
 } from '@playwright/test'
 import { mimeType, readBuild } from './host-build.ts'
+import { roundTrip } from './isolated-worker.ts'
 import { previewHeaders } from './server-policy.ts'
 
 const release = readBuild('dist')
@@ -24,31 +25,6 @@ for (const path of [
   assert.ok(bytes, 'Missing release data ' + path)
   const tag = (body: Buffer) => '"' + createHash('sha256').update(body).digest('hex') + '"'
   validators.set(path, { identity: tag(bytes), gzip: tag(gzipSync(bytes, { level: 9 })) })
-}
-
-// The worker must actually see and update the page's shared memory.
-async function roundTrip() {
-  const code =
-    'onmessage = ({data}) => { Atomics.add(data, 0, 1); postMessage(crossOriginIsolated) }'
-  const source = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
-  const worker = new Worker(source)
-  try {
-    const shared = new Int32Array(new SharedArrayBuffer(4))
-    Atomics.store(shared, 0, 41)
-    const isolated = await new Promise<boolean>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Worker timeout')), 5000)
-      worker.onerror = (event) => reject(new Error(event.message))
-      worker.onmessage = (event) => {
-        clearTimeout(timer)
-        resolve(event.data)
-      }
-      worker.postMessage(shared)
-    })
-    return { page: crossOriginIsolated, worker: isolated, value: Atomics.load(shared, 0) }
-  } finally {
-    worker.terminate()
-    URL.revokeObjectURL(source)
-  }
 }
 
 function checkPolicy(headers: Record<string, string>, path: string, url: URL, status = 200) {

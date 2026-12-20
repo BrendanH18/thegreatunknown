@@ -1,0 +1,67 @@
+// Run from Boat with the HTTPS origin and full deployed revision.
+import assert from 'node:assert/strict'
+import { chromium } from '@playwright/test'
+import { roundTrip } from './isolated-worker.ts'
+import { previewHeaders } from './server-policy.ts'
+
+const origin = new URL(process.argv[2]!)
+const build = process.argv[3]!
+assert.equal(origin.protocol, 'https:')
+assert.equal(origin.href, origin.origin + '/')
+assert.match(build, /^[0-9a-f]{40}$/)
+
+function check(headers: Record<string, string>, path: string) {
+  for (const [name, value] of Object.entries(previewHeaders))
+    assert.equal(headers[name.toLowerCase()], value, path + ' ' + name)
+}
+
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: ['--disable-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+})
+try {
+  const page = await browser.newPage({ baseURL: origin.href })
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  for (const path of ['/', '/?selftest']) {
+    const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
+    assert.equal(response?.status(), 200)
+    assert.equal(page.url(), new URL(path, origin).href)
+    check(response!.headers(), path)
+    await page.locator(path === '/' ? 'body[data-flight="active"]' : '.flight-test').waitFor({
+      timeout: 60000,
+    })
+    assert.equal(await page.locator('html').getAttribute('data-build'), build)
+    const isolation = await page.evaluate(roundTrip)
+    assert.deepEqual(isolation, { page: true, worker: true, value: 42 })
+    const workers = page.workers().filter((worker) => {
+      const url = new URL(worker.url())
+      return (
+        url.origin === origin.origin && /^\/assets\/(stars|terrain)\.worker-/.test(url.pathname)
+      )
+    })
+    assert.ok(workers.length > 0, 'No flight worker on ' + path)
+    for (const worker of workers) {
+      assert.equal(await worker.evaluate(() => crossOriginIsolated), true)
+      const headers = { 'Accept-Encoding': 'identity' }
+      const resource = await page.request.get(worker.url(), { headers, maxRedirects: 0 })
+      assert.equal(resource.status(), 200)
+      check(resource.headers(), worker.url())
+      const etag = resource.headers().etag
+      assert.ok(etag, 'Missing worker validator')
+      const cached = await page.request.get(worker.url(), {
+        headers: { ...headers, 'If-None-Match': etag },
+        maxRedirects: 0,
+      })
+      assert.equal(cached.status(), 304)
+      check(cached.headers(), worker.url())
+    }
+    assert.deepEqual(errors, [])
+    console.log({ path, build, isolation, workers: workers.map((worker) => worker.url()) })
+  }
+} finally {
+  await browser.close()
+}

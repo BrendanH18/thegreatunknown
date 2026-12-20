@@ -1,6 +1,64 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
+test('a closed telescope releases its field after idle and can observe again', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const deck = page.getByRole('dialog', { name: 'Observatory', exact: true })
+  const telemetry = page.locator('pre.telemetry')
+  async function visit() {
+    await button('Flights').click()
+    await button('Observatory').click()
+    await expect(deck).toHaveAttribute('data-target', 'hole')
+    await expect(deck).toHaveAttribute('data-phase', 'ready', { timeout: 60000 })
+    const retired = await deck.evaluateHandle((element) => ({
+      element,
+      buttons: [...element.querySelectorAll('button')],
+    }))
+    try {
+      await button('Close observatory').click()
+      expect(
+        await retired.evaluate(({ element, buttons }) => ({
+          connected: element.isConnected,
+          canvas: !!element.querySelector('canvas'),
+          actions: buttons.filter((item) => item.onclick).length,
+        })),
+      ).toEqual({ connected: false, canvas: false, actions: 0 })
+    } finally {
+      await retired.dispose()
+    }
+    await expect(page.locator('#space')).toBeFocused()
+  }
+  async function check(stars: number, flightTrims: number) {
+    await page.keyboard.press('Backquote')
+    await expect(telemetry).toContainText('stationStars ' + stars)
+    await expect(telemetry).toContainText(
+      new RegExp('stars   generation [^\\n]*cacheTrims ' + flightTrims + '\\b'),
+    )
+    await page.keyboard.press('Backquote')
+    await expect(telemetry).toBeHidden()
+  }
+  // Exercise a closed and reopened instrument. The endurance runs use
+  // the real clock and collect the heap separately.
+  await page.clock.install()
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+  await button('Fly silent').click()
+  await visit()
+  await check(8281, 0)
+  await page.clock.fastForward(4 * 60_000)
+  await visit()
+  await page.clock.fastForward(2 * 60_000)
+  await check(8281, 1)
+  await page.clock.fastForward(4 * 60_000)
+  await check(0, 1)
+  await visit()
+  await check(8281, 1)
+  await expect(button('Select target')).toHaveAccessibleDescription('Earth')
+  expect(errors).toEqual([])
+})
+
 test('pinch frames the telescope, the page still zooms and a stalled lens can recover', async ({
   page,
 }, info) => {

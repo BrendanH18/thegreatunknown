@@ -33,10 +33,11 @@ async function select(life: AbortController) {
   const page = await index.page({ kind: 'exact', id: target.id }, null, signal)
   const proof = await index.select(page.rows[0]!, 0, signal)
   const sample = vi.fn(voyage.sample)
+  const catalogue = vi.fn(voyage.catalogue)
   const context: ObservationContext = {
     target,
     proof,
-    voyage: { ...voyage, sample },
+    voyage: { ...voyage, sample, catalogue },
     signal,
     renderer: { backend: {} } as WebGPURenderer,
     settings: { preset: 'high', palette: 'standard', reducedMotion: false },
@@ -45,7 +46,7 @@ async function select(life: AbortController) {
       if (!index.isCurrent(proof)) throw Error('Expired proof')
     },
   }
-  return { context, sample }
+  return { context, sample, catalogue }
 }
 
 test('new Sandbox visits produce the reference sky once and reauthenticate every input', async () => {
@@ -60,7 +61,7 @@ test('new Sandbox visits produce the reference sky once and reauthenticate every
   const retired = vi.spyOn(DataTexture.prototype, 'dispose')
   for (const stage of ['cold', 'warm', catalogue, '/v1.r32f']) {
     const life = new AbortController()
-    const { context, sample } = await select(life)
+    const { context, sample, catalogue: expand } = await select(life)
     const previous = cache.field
     corrupt = stage
     fetch.mockClear()
@@ -86,6 +87,7 @@ test('new Sandbox visits produce the reference sky once and reauthenticate every
         }
       }
       expect(sample).toHaveBeenCalledTimes(stage === 'cold' ? 1 : 0)
+      expect(expand).not.toHaveBeenCalled()
       expect(fetch.mock.calls.map(([url]) => url).sort()).toEqual([...assets.keys()].sort())
       if (previous) expect(cache.field).toBe(previous)
     } finally {
@@ -94,6 +96,32 @@ test('new Sandbox visits produce the reference sky once and reauthenticate every
     expect(context.voyage.stats().disposed).toBe(true)
     expect(cache.field?.stars).toHaveLength(8281)
     expect(Object.isFrozen(cache.field!.stars)).toBe(true)
+  }
+})
+
+test('a failed or cancelled catalogue check cannot reuse or replace the station field', async () => {
+  const life = new AbortController()
+  const { context, sample } = await select(life)
+  const { voyage } = context
+  const eye = { x: 1, y: 2, z: 3 }
+  const field = { eye, stars: Object.freeze([]) }
+  const cache = { field }
+  try {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 503 }))
+    await expect(stationSky(cache, voyage, eye, life.signal)).rejects.toThrow(
+      'HYG catalogue HTTP 503',
+    )
+    vi.stubGlobal('fetch', async () => {
+      life.abort()
+      return new Response(new Uint8Array(assets.get(catalogue)!))
+    })
+    await expect(stationSky(cache, voyage, eye, life.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+    expect(sample).not.toHaveBeenCalled()
+    expect(cache.field).toBe(field)
+  } finally {
+    life.abort()
   }
 })
 

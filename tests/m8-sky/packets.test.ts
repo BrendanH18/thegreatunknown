@@ -163,6 +163,8 @@ it('preserves a joined atlas read while discarding siblings and protecting a sam
     expect(owner!.aborted).toBe(false)
     expect(sky.stats()).toMatchObject({ joins: 1, pending: 1, abandoned: width - 1 })
     const retry = await sky.sampleCell(...points[1]!, new AbortController().signal)
+    expect(sky.trim()).toBe(false)
+    expect(await sky.cell(...points[1]!)).toBe(retry)
     release()
     const results = await old
     expect(results[0]).toEqual({ status: 'fulfilled', value: await joined })
@@ -171,6 +173,8 @@ it('preserves a joined atlas read while discarding siblings and protecting a sam
     }
     expect(await sky.cell(...points[1]!)).toBe(retry)
     expect(sky.stats()).toMatchObject({ pending: 0, cached: 2, packets: 2 })
+    expect(sky.trim()).toBe(true)
+    expect(sky.stats().cached).toBe(0)
   } finally {
     release()
     sky.dispose()

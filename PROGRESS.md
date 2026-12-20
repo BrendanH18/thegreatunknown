@@ -973,3 +973,40 @@ retain all six runs without changing the acceptance test.
 141.325 seconds of compute, $0.03493868187069893 in total and no
 disk charge. The lead verified deletion and reconciled all ten paid
 jobs and the G009 refusal. Lifetime spending was $0.220853003789670765.
+
+### 20 December 2026 · Flight memory and Railway
+
+The [stability work](tasks/ops/stability/HANDOFF.md) reproduced both
+failures on `229ea1f6`. Rechecking the catalogue bytes without decoding
+the full catalogue on a repeat station visit still missed the memory
+limits. With the idle lookup tables retired, two fresh ten-minute Chrome
+controls passed and both halves of a separate continuous flight passed.
+The desktop and phone tests also verified that the closed Observatory
+can release its optical sample and recover on the next visit.
+
+The earlier build with the lookup change passed 2,272 unit tests,
+390 browser tests and loopback HTTPS checks in Chromium, Chrome and
+WebKit. The release probe checks the live Railway policy on both entry
+points and the actual flight workers. Native Apple acceptance remains open.
+
+Two later controls exposed a compact Earth map that was still live at
+the first return to flight. At `5594ec9d` the paused flight can finish
+those uploads behind the current globe. A further run at `967b0f52`
+missed both heap limits. At `d95ed379`, the Observatory explicitly
+disconnects its controls and releases the previous instrument and
+renderer. All three fresh ten-minute controls passed on that build,
+including on the machine with the earlier failure. No test timing,
+sampling or acceptance limit changed. See the [trial record](tasks/ops/stability/endurance.csv).
+
+The final production code passed 2,273 tests with the lunar sweep and
+Earth detail checks enabled, 390 browser tests and five cold starts.
+The first extended flight on this code was incomplete. After a stall,
+two heap readings missed their slots. Two more 20-minute flights on
+separate machines passed all four windows with no missed readings.
+Each released the idle flight cache once. See the [handoff](tasks/ops/stability/HANDOFF.md)
+for all results and limitations. The change at `cda97749` adds a
+camera regression assertion only.
+
+[ST-3](reviews/LOG.md) approved `751f759e` for release after independently
+reproducing all 30 rows and checking the camera test. Run the public
+HTTPS probe against the revision served by Railway after deployment.

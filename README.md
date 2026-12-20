@@ -4,7 +4,7 @@
 
 **A physics-first 3D space exploration game that runs right in your browser.**
 
-[![Play Now](https://img.shields.io/badge/▶_PLAY_NOW-Launch_in_Browser-ffc477?style=for-the-badge&logoColor=101824)](https://thegreatunknown-production.up.railway.app)
+[![Play Now](https://img.shields.io/badge/▶_PLAY_NOW-Launch_in_Browser-ffc477?style=for-the-badge&logoColor=101824)](https://thegreatunknown.up.railway.app)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge)](LICENSE)
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/BrendanH18)
 
@@ -12,7 +12,7 @@
 
 <br />
 
-<a href="https://thegreatunknown-production.up.railway.app">
+<a href="https://thegreatunknown.up.railway.app">
   <img src="docs/evidence/orbital-light/burn.png" alt="Three engines firing over the night side of Earth, with city lights below and the Sun rising to starboard" width="100%" />
 </a>
 
@@ -201,7 +201,7 @@ On a fresh flight (within the first minute, `1×` warp, no burn queued), open **
 
 <br />
 
-Open [`https://thegreatunknown-production.up.railway.app/?selftest`](https://thegreatunknown-production.up.railway.app/?selftest) to test flight controls or run optional performance scenarios (`startup`, `high`, `low`, `terrain`, `heap`) without touching your saved campaigns. All results stay local in your browser tab — nothing is uploaded automatically — and can be exported as JSON on request.
+Open the [Flight lab](https://thegreatunknown.up.railway.app/?selftest) to test flight controls or run optional performance scenarios (`startup`, `high`, `low`, `terrain`, `heap`) without touching your saved campaigns. Results stay in your browser tab until you export them as JSON.
 
 </details>
 
