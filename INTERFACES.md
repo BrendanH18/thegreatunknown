@@ -1121,7 +1121,9 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   rendering. Ordinary Earth uses the spherical datum and the real coast mask
   for dry land. The separate Earth Return terrain is unchanged. The map
   reports terrain safety independently of speed or attitude.
-* `src/ship/landingPilot.ts` exports `createLandingPilot(): LandingPilot`.
+* `src/ship/landingPilot.ts` exports `createLandingPilot(sources?): LandingPilot`.
+  Pass the live ephemeris sources for room above the ground and below
+  the sphere of influence and any inner moons.
   A command returns a borrowed solution for the next tick. Manual uses
   the pilot's controls. Level keeps manual throttle. Rate damps surface
   drift and tracks the requested velocities. Approach flies to a low
@@ -1136,6 +1138,8 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   At rest retain body rotation. Publish landed only on stable support.
   The player explicitly releases support for launch. Hand control back
   to orbital integration above 4 m of pad clearance on the way up.
+  Before adopting a loaded ship use `restoreLandingGear` to prepare and
+  check support, retaining the same gear and ship through activation.
 * `src/ui/landing.ts` exports `createLandingPanel(root: HTMLElement,
   send: (command: LandingCommand) => void)` with `update(display: LandingDisplay,
   visible: boolean)`, `dispose()` and `stats()`. The panel owns its styles
@@ -1166,4 +1170,7 @@ The snapshot stays v1 and voyage log v2. Unknown versions are protected
 from automatic replacement. A landed record requires a matching
 landable primary, no pending burns and an intact ship. Restore must
 verify the actual pose and terrain before replacing the live journey.
+Cloud upload accepts both v3 and v4 with the same 128 MiB limit, exact
+digest, revision, signed zero and per-account retention rules. Check
+the server admission test every time the outer record version changes.
 Additional features will version their own state when introduced.

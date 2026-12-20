@@ -1052,3 +1052,16 @@ sweep. The database stopped cleanly. Railway Dev built `d45b608c` using
 the direct frozen install. Its private test save was written, read and
 removed. The hosted probe passed guest entry, lesson skip and replay,
 isolated game and self-test workers, endpoint access and cache headers.
+
+## 20 December 2026 · Landing checkpoint
+
+Claude Opus 5.5 High requested changes on `ee964db0..989efc19`
+on `bx_mufpg532`. Local migration and site rules passed. A v4 upload
+failed with 422 at the cloud server, which still required v3. The fix
+accepts just v3 and v4. It checks both, rejects 2, 5 and 34, and passes
+a genuine landed archive through the compressor, byte comparison and
+powered restore. Chromium carried a v4 backup across two account sessions
+and recovered an earlier save. All 32 optional tests passed with a
+disposable PostgreSQL 16.16 database, Earth data and the correction sweep.
+The Earth dry test already includes a five-by-five cell mask around the
+site. Dynamic pose verification and a quiet gear contact precede adoption.

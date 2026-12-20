@@ -13,6 +13,7 @@ export function menus(
   dispatch: Dispatch,
   photo?: () => void,
   observatory?: () => void,
+  landing?: () => void,
 ) {
   const targets = new Map<string, string>()
   const shortcuts = { orbit: '', system: '', galaxy: '', autopilot: '' }
@@ -89,6 +90,7 @@ export function menus(
     }
     if (kind === 'flights') {
       add('New & saved flights', () => dispatch({ type: 'panel', panel: 'menu' }))
+      if (landing) add('Landing controls', landing)
       if (hud.querySelector('.account'))
         add('Account & saves', () => dispatch({ type: 'panel', panel: 'account' })).setAttribute(
           'aria-haspopup',

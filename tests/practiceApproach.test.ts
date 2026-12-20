@@ -9,6 +9,7 @@ import { practiceWorld } from '../src/flight/practiceWorlds'
 import { translation } from '../src/flight/telemetry'
 import { createEphemeris, createOrbitStepper } from '../src/physics'
 import { flightGround } from '../src/planet/flightGround'
+import { createLandingMap } from '../src/planet/landingMap'
 import { earthGround } from '../src/planet/ground/earth'
 import { solarSystem } from '../src/universe'
 
@@ -16,6 +17,32 @@ const system = solarSystem()
 const signal = new AbortController().signal
 const surface = flightGround(596)
 const earth = earthGround(gunzipSync(readFileSync('public/approach.bin')), 596)
+
+it('finds a real sunlit footprint on every offered world with the flight map', async () => {
+  vi.stubGlobal('fetch', () =>
+    Promise.resolve(new Response(new Uint8Array(readFileSync('public/approach.bin')))),
+  )
+  const map = createLandingMap(surface)
+  try {
+    const offered = system.bodies.filter(practiceWorld)
+    expect(offered).toHaveLength(27)
+    for (const body of offered) {
+      const { ship, time } = await practiceApproach(
+        system,
+        { bodyId: body.id, site: null },
+        map,
+        signal,
+      )
+      const ground = map.read(body, ship, time)
+      expect(ground.hazard, body.name).toBe('')
+      expect(ground.eligible, body.name).toBe(true)
+      expect(ground.gap, body.name).toBeCloseTo(25, 3)
+    }
+  } finally {
+    map.dispose()
+    vi.unstubAllGlobals()
+  }
+})
 const rad = Math.PI / 180
 
 function direction({ latitude, longitude }: Coordinates) {

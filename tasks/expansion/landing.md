@@ -30,3 +30,8 @@ hosted self-test independent of optional landing resources.
   recovery and future versions, and the coordinate and rejection rules
   for new approaches. Scope ends at the prepared site. The live
   journey, contact, visuals and deployment have separate sign-off.
+- `bx_zzjfwb2h` · Recheck the v4 server admission fix, saved ground
+  restores, legacy data, and cloud delivery through the integrated host.
+- `bx_fua3g42n` · Verify continuous flight, surface contact, performance
+  and pilot takeover in the ordinary integrator. Reviewers use the
+  committed candidate. The new camera and final player journey review follow.

@@ -79,6 +79,7 @@ export async function serviceFlight(
   const initial = boundary()
   if (initial.mode !== 'sandbox' || authority.mode !== 'sandbox')
     return 'Service is only available in a Sandbox flight'
+  if (t.ship.landed || t.landing?.local) return 'Reach open space before servicing'
   const problem = log.problem()
   if (problem) return problem
   const checkpoint = serviceCheckpoint(initial.journal, t.nav.nodes, log)

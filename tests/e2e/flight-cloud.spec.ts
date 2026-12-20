@@ -202,6 +202,10 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     const first = (await history()).sol[0]!
     const copy = await storage.read(issuer + '/' + user, 'sol', first.id)
     expect(copy?.data).toEqual(original)
+    expect(JSON.parse(original.toString('utf8')).record).toMatchObject({
+      version: 4,
+      surface: null,
+    })
 
     await b.goto(origin)
     await b.getByRole('link', { name: 'Sign in and play' }).last().click()

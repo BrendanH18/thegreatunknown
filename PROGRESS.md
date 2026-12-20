@@ -1154,3 +1154,16 @@ splits browser tests by project. The first run stopped three jobs during
 firewall startup. The owner retired the launcher for this project.
 CI, Boat and Railway now use the package managers directly. Both Socket
 GitHub checks remain enabled.
+
+## 2026-12-20 · Accounts in production
+
+[PR #14](https://github.com/BrendanH18/thegreatunknown/pull/14)
+passed 18 checks. All nine checks on the squash merge `ee964db0`
+passed too. The [release](tasks/ops/player-accounts/HANDOFF.md#production-verification)
+serves the introduction, sign-in, guest onboarding and game on
+thegreatunknown.space. The old Railway address remains a guest origin
+for visiting and exporting local flights.
+
+The first [gameplay expansion](tasks/expansion/landing.md) adds contact
+and a paid ascent to the ordinary flight loop. It uses the same terrain,
+propellant and elapsed time as the orbit above it.

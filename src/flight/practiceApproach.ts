@@ -22,7 +22,8 @@ const rad = Math.PI / 180
 
 // Preparation can be waiting on a coast download when the flight is
 // withdrawn. Release the caller so it can dispose its map immediately.
-async function prepare(body: Body, map: LandingMap, signal: AbortSignal) {
+export async function prepareTerrain(body: Body, map: LandingMap, signal: AbortSignal) {
+  signal.throwIfAborted()
   let abort!: () => void
   const stopped = new Promise<never>((_, reject) => {
     abort = () => reject(signal.reason)
@@ -98,7 +99,7 @@ export async function practiceApproach(
   bodyRotation(body, arrivalTime, rotation)
   let chosen: { site: Coordinates; height: number }
   try {
-    await prepare(body, map, signal)
+    await prepareTerrain(body, map, signal)
     signal.throwIfAborted()
     if (site) {
       const { height, slope, hazard } = map.inspect(body, site)

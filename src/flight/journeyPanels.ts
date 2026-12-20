@@ -62,6 +62,12 @@ function rejection(error: unknown) {
   if (error instanceof ReviewChanged) return 'Copy unavailable or changed · review again'
   if (error instanceof SceneRefusal) return error.message
   if (error instanceof Error) {
+    if (error.name === 'PracticeError') return error.message
+    if (
+      error.message === 'Inconsistent landing site' ||
+      error.message === 'No surface in this frame'
+    )
+      return 'Cannot verify this landing site · your current flight is unchanged'
     if (error.name === 'QuotaExceededError')
       return 'Device storage full · export a backup before freeing space'
     if (error.message.startsWith('Voyage changed.'))
@@ -125,7 +131,7 @@ export function connectJourney(
         seed,
         canSave: !log.problem(),
         ...recovery.sample(busy),
-        canTravel: !t.contact && !t.destroyed,
+        canTravel: !t.contact && !t.destroyed && !t.ship.landed,
         busy,
         saved,
         notice,
@@ -182,12 +188,13 @@ export function connectJourney(
           mode: a.mode,
           seed: a.seed,
           ...(a.orbit !== undefined && { orbit: a.orbit }),
+          ...(a.approach !== undefined && { approach: a.approach }),
         },
         signal,
       )
     else if (a.type === 'jump') {
       const id = a.star.id
-      if (!atlas.confirmed(id) || log.problem()) throw new Error('Stale selection')
+      if (t.ship.landed || !atlas.confirmed(id) || log.problem()) throw new Error('Stale selection')
       const record = log.snapshot()
       const { snapshot } = record.voyage
       // Resolve again with the flight authority. The menu only supplies
@@ -258,7 +265,12 @@ export function connectJourney(
     pending = owner
     servicing = a?.type === 'service'
     busy = true
-    notice = a?.type === 'new' || a?.type === 'resumeVoyage' ? 'Preparing orbit…' : ''
+    notice =
+      a?.type === 'new' && a.approach
+        ? 'Checking terrain…'
+        : a?.type === 'new' || a?.type === 'resumeVoyage'
+          ? 'Preparing flight…'
+          : ''
     paint()
     const task = settle(owner, draining, a).finally(() => {
       if (draining === task) draining = undefined

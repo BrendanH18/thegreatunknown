@@ -75,7 +75,8 @@ async function run(browser, item) {
     const file = join(out, item + '-' + revision + '.json')
     await (await download).saveAs(file)
     const { record } = JSON.parse(await readFile(file, 'utf8'))
-    expect(record.version).toBe(3)
+    expect(record.version).toBe(4)
+    expect(record.surface).toBeNull()
     const { snapshot, events } = record.voyage
     const { journal: j, ship } = snapshot
     expect(record.shieldKg).toBe(24)

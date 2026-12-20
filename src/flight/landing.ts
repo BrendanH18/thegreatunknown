@@ -1,0 +1,421 @@
+import type {
+  Body,
+  Coordinates,
+  GravitySource,
+  LandingCommand,
+  LandingDisplay,
+  LandingMap,
+  LandingGear,
+  LandingMode,
+  LandingSite,
+  Ship,
+  Vec3,
+} from '../core/contracts'
+import { createLandingGear } from '../physics/landingGear'
+import { createLandingMap } from '../planet/landingMap'
+import { thrust } from '../ship/burn'
+import { createLandingPilot } from '../ship/landingPilot'
+import type { createAutopilot } from './autopilot'
+import type { createPlanning } from './planning'
+import { type Navigation, type Terrain, zeroControls } from './telemetry'
+
+type Mutable<T> = { -readonly [P in keyof T]: T[P] }
+const deg = Math.PI / 180
+const stopped = zeroControls()
+const limit = (v: number, max: number) => Math.min(max, Math.max(-max, v))
+
+export interface LandingOptions {
+  map?: LandingMap
+  gear?: LandingGear
+  practice?: boolean
+}
+
+/** A mark is a bearing on a rotating globe. It never moves the vehicle. */
+function bearing(d: Mutable<LandingDisplay>, body: Body) {
+  if (!d.target) return
+  const a = d.reading.latitude * deg
+  const b = d.target.latitude * deg
+  const delta = (d.target.longitude - d.reading.longitude) * deg
+  const x = Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(delta)
+  const y = Math.sin(delta) * Math.cos(b)
+  const z = Math.sin(a) * Math.sin(b) + Math.cos(a) * Math.cos(b) * Math.cos(delta)
+  d.bearing = (Math.atan2(y, x) / deg + 360) % 360
+  d.distance = Math.atan2(Math.hypot(x, y), z) * body.radius
+}
+
+function valid(site: Coordinates) {
+  return (
+    Number.isFinite(site.latitude) &&
+    Math.abs(site.latitude) <= 90 &&
+    Number.isFinite(site.longitude) &&
+    Math.abs(site.longitude) <= 180
+  )
+}
+
+/** Holds and contact are separate. A pilot may touch down with the panel closed. */
+export function createLanding(
+  ship: Ship,
+  nav: Navigation,
+  surface: Terrain,
+  sources: readonly GravitySource[],
+  source: (id: string) => GravitySource,
+  epoch: number,
+  options: LandingOptions,
+  planning: ReturnType<typeof createPlanning>,
+  computer: ReturnType<typeof createAutopilot> | null,
+) {
+  const map = options.map ?? createLandingMap(surface)
+  const gear = options.gear ?? createLandingGear(ship, surface)
+  const pilot = createLandingPilot(sources)
+  let body = source(ship.frameId).body
+  let time = epoch
+  let visible = !!options.practice || ship.landed
+  let prepared = ''
+  let disposed = false
+  let launching = false
+  let descending = false
+  let manual = 0
+  let info = ''
+  let failure = ''
+  let aim: Readonly<Vec3> | null = null
+  let display: Mutable<LandingDisplay> | null = null
+
+  function read() {
+    if (prepared !== body.id) {
+      prepared = body.id
+      void map.prepare(body).catch(() => {
+        if (!disposed && prepared === body.id) info = 'Terrain data unavailable · reopen to retry'
+      })
+    }
+    const ground = map.read(body, ship, time)
+    if (!display)
+      display = {
+        active: visible,
+        reading: ground,
+        mode: 'manual',
+        vertical: 0,
+        east: 0,
+        north: 0,
+        message: '',
+        phase: gear.phase,
+        throttle: 0,
+        hover: 0,
+        fuel: 0,
+        pace: 1,
+        target: null,
+        bearing: 0,
+        distance: 0,
+        canFly: false,
+      }
+    display.reading = ground
+    return display
+  }
+  function phase() {
+    return gear.phase
+  }
+  function controlled() {
+    return display && (display.mode !== 'manual' || manual > 0)
+  }
+  function setMode(mode: LandingMode) {
+    const d = read()
+    if (descending) computer?.disengage('')
+    descending = false
+    launching = false
+    pilot.reset()
+    aim = null
+    d.mode = mode
+    d.vertical = d.east = d.north = 0
+    d.pace = 1
+    manual = 0
+    nav.warp = 1
+    nav.rails = false
+    ship.hold = 'manual'
+    info = ''
+  }
+  function override() {
+    if (!controlled() || ship.landed) return
+    const throttle = nav.controls.throttle
+    // Steering with the keyboard or gamepad must not close a manually
+    // trimmed throttle. Direct thrust or an explicit Cut takes it back.
+    if (display?.mode === 'manual' && throttle === 0) return
+    setMode('manual')
+    nav.controls.throttle = throttle
+    info = 'Manual control'
+  }
+  function command(c: LandingCommand) {
+    if (c.type === 'toggle' || c.type === 'close') {
+      visible = c.type === 'toggle' && !visible
+      if (visible) {
+        prepared = ''
+        if (info.startsWith('Terrain data unavailable')) info = ''
+        read()
+      } else if (display) display.pace = 1
+      return
+    }
+    const d = read()
+    if (c.type === 'mark') {
+      if (!c.site || valid(c.site)) d.target = c.site && { ...c.site }
+      return
+    }
+    if (failure || ship.integrity <= 0) return
+    if (c.type === 'cut') {
+      computer?.disengage('')
+      planning.cancel()
+      setMode('manual')
+      Object.assign(nav.controls, stopped)
+      info = 'Engines off'
+      return
+    }
+    if (c.type === 'launch') {
+      if (phase() !== 'supported' || !ship.landed || launching) return
+      if (ship.fuel <= 0 || (ship.dryMass + ship.fuel) * d.reading.gravity >= thrust) {
+        info = 'Insufficient thrust or fuel for liftoff'
+        return
+      }
+      setMode('rate')
+      d.vertical = 3
+      launching = true
+      return
+    }
+    if (ship.landed) return
+    if (c.type === 'pace') {
+      if (phase() === 'contact') {
+        d.pace = d.pace === 1 ? 4 : d.pace === 4 ? 16 : 1
+        return
+      }
+      if (d.reading.gap <= 4 || phase() !== 'free') return
+      if (d.mode === 'rate') d.pace = d.pace === 1 ? 4 : 1
+      if (d.mode === 'approach' || d.mode === 'ascent')
+        d.pace = d.pace === 1 ? 4 : d.pace === 4 ? 16 : 1
+      return
+    }
+    if (!d.reading.eligible && !(c.type === 'mode' && c.mode === 'manual')) {
+      info = d.reading.hazard || 'No solid ground here'
+      return
+    }
+    computer?.disengage('')
+    planning.cancel('Landing controls selected')
+    if (c.type === 'throttle') {
+      if (!Number.isFinite(c.value)) return
+      if (d.mode !== 'level' && d.mode !== 'manual') setMode('manual')
+      if (d.mode === 'manual') ship.hold = 'manual'
+      manual = Math.max(0, Math.min(c.value, 1))
+      nav.controls.throttle = manual
+      nav.warp = 1
+      return
+    }
+    if (c.type === 'rate') {
+      if (!Number.isFinite(c.vertical + c.east + c.north)) return
+      if (d.mode !== 'rate') setMode('rate')
+      d.vertical = limit(c.vertical, 10)
+      d.east = limit(c.east, 5)
+      d.north = limit(c.north, 5)
+      return
+    }
+    if (c.type !== 'mode') return
+    const previous = nav.controls.throttle
+    setMode(c.mode)
+    if (c.mode === 'level' || c.mode === 'manual') manual = previous
+    if (c.mode === 'approach' && !body.atmosphere && d.reading.gap > 5000 && computer) {
+      const refusal = computer.engage({ program: 'descend', clearance: 250 }, time)
+      if (refusal) {
+        setMode('manual')
+        info = refusal
+      } else descending = true
+    }
+  }
+
+  function local() {
+    return phase() !== 'free'
+  }
+  function updateClock(now: number) {
+    time = now
+    if (body.id !== ship.frameId) {
+      body = source(ship.frameId).body
+      if (display) display.target = null
+      if (controlled()) setMode('manual')
+    }
+  }
+
+  // Read the committed state before either solver can spend a tick.
+  function prepare(now: number, level: number) {
+    updateClock(now)
+    aim = null
+    const p = ship.position
+    if (
+      !visible &&
+      !controlled() &&
+      !local() &&
+      Math.hypot(p.x, p.y, p.z) > body.radius + surface.reliefBound(body) + 5000
+    )
+      return
+    const d = read()
+    const g = d.reading
+    if (!g.eligible) return
+    if ((g.gap <= 4 || local()) && phase() !== 'contact') d.pace = 1
+    if (descending) {
+      if (!computer?.engaged) {
+        setMode('manual')
+        info = 'Orbital descent ended · check your trajectory'
+      } else if (g.gap < 280 && Math.hypot(g.east, g.north) < 1 && Math.abs(g.vertical) < 1) {
+        computer.disengage('')
+        descending = false
+        pilot.reset()
+      } else return
+    }
+    if (!local() && g.gap <= 3) {
+      const safe =
+        !g.hazard &&
+        Math.hypot(p.x, p.y, p.z) < source(body.id).soi &&
+        g.tilt <= 12 &&
+        Math.hypot(g.east, g.north) <= 3 &&
+        g.vertical >= -5 &&
+        g.vertical <= 3 &&
+        g.gap >= -0.5
+      if (safe) {
+        computer?.disengage('')
+        planning.cancel()
+        if (nav.nodes.length) planning.edit([], time)
+        gear.enter(body, time)
+      } else if (g.gap <= 0 && g.vertical <= 0) {
+        failure = g.hazard || 'Hard landing · check speed, drift and tilt'
+        return
+      }
+    }
+    if (computer?.engaged || planning.display.guidance) return
+    if ((ship.landed && !launching) || (phase() === 'contact' && gear.stats().settling)) {
+      Object.assign(nav.controls, stopped)
+      ship.hold = 'manual'
+      return
+    }
+    if (manual > 0) nav.controls.throttle = manual
+    if (d.mode === 'manual') return
+    const solution = pilot.plan(body, ship, g, d, nav.controls, level)
+    const message = solution.message
+    Object.assign(nav.controls, solution.controls)
+    if (solution.outcome === 'abort' || solution.outcome === 'orbit') {
+      setMode('manual')
+      nav.controls.throttle = 0
+      visible = true
+    } else {
+      aim = solution.aim
+      ship.hold = aim ? 'target' : 'manual'
+      if (solution.outcome === 'hold') d.pace = 1
+    }
+    info = message
+  }
+
+  function step(dt: number, level: number, fallback: Readonly<Vec3>) {
+    const wasLanded = ship.landed
+    const accepted = gear.step(time, dt, level, nav.controls, aim ?? fallback, launching)
+    if (phase() === 'crashed' || phase() === 'fault')
+      failure = gear.message || 'Landing gear unavailable'
+    // A pilot can translate across a shoreline after entering the local
+    // solver. Check the actual footprint again on load and before support.
+    if (accepted && !wasLanded && (ship.landed || gear.stats().loadedMask)) {
+      const atPads = map.read(body, ship, time + dt)
+      if (atPads.hazard) {
+        failure = atPads.hazard
+        ship.landed = false
+        ship.integrity = 0
+      }
+    }
+    if (accepted && ship.landed && (!wasLanded || launching)) {
+      setMode('manual')
+      Object.assign(nav.controls, stopped)
+      visible = true
+    }
+    if (phase() === 'free') launching = false
+    return accepted
+  }
+  function site(): LandingSite | null {
+    if (!ship.landed || phase() !== 'supported' || launching || failure) return null
+    const { latitude, longitude, hazard } = read().reading
+    const p = ship.position
+    return hazard
+      ? null
+      : { bodyId: body.id, latitude, longitude, altitude: Math.hypot(p.x, p.y, p.z) - body.radius }
+  }
+  function view(): LandingDisplay | null {
+    if (!display && !visible) return null
+    const d = visible ? read() : display!
+    d.active = visible
+    d.phase = phase()
+    d.canFly = !failure && ship.integrity > 0 && d.reading.eligible
+    d.message =
+      failure ||
+      (ship.landed && info) ||
+      (local() && gear.message) ||
+      (descending && computer?.display.label) ||
+      info
+    d.fuel = ship.fuel
+    d.hover = ((ship.dryMass + ship.fuel) * d.reading.gravity) / thrust
+    d.throttle =
+      ship.fuel > 0 &&
+      (!local() || phase() === 'lifting' || (phase() === 'contact' && !gear.stats().settling))
+        ? nav.controls.throttle
+        : 0
+    if (visible) bearing(d, body)
+    return d
+  }
+  if (ship.landed) {
+    read()
+    if (!options.gear) gear.enter(body, time)
+  } else if (options.practice) setMode('rate')
+  return {
+    site,
+    command,
+    override,
+    prepare,
+    step,
+    view,
+    updateClock,
+    get active() {
+      return visible
+    },
+    get reminder() {
+      if (visible || descending) return ''
+      if (ship.landed) return 'Landed · open Flights for landing controls or to save'
+      if (manual > 0) return 'Throttle set · open Flights for landing controls'
+      if (controlled()) return 'Surface assist on · open Flights for landing controls'
+      return ''
+    },
+    get local() {
+      return local()
+    },
+    get assisted() {
+      return !!controlled()
+    },
+    get pace() {
+      return display?.pace ?? 1
+    },
+    get failure() {
+      return failure
+    },
+    get aim() {
+      return aim
+    },
+    get body() {
+      return body
+    },
+    stats: () => ({
+      mode: display?.mode ?? 'manual',
+      phase: phase(),
+      pace: display?.pace ?? 1,
+      launching,
+      descending,
+      failure,
+    }),
+    diagnostics: () => ({
+      landingMap: map.stats(),
+      gear: gear.stats(),
+      landingPilot: pilot.stats(),
+    }),
+    dispose() {
+      disposed = true
+      gear.dispose()
+      map.dispose()
+      pilot.reset()
+    },
+  }
+}
