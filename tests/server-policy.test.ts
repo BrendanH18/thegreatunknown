@@ -33,10 +33,12 @@ test('Railway applies the full preview policy without a path matcher', () => {
   expect(caddy).toContain(':{$PORT:8080}')
 })
 
-test('hashed workers stay in the browser cache so Caddy answers their conditional requests', () => {
+test('only successful worker loads and revalidations get the private immutable cache rule', () => {
   const caddy = readFileSync('Caddyfile', 'utf8')
-  expect(caddy).toContain('@workers path *.worker-*')
-  expect(caddy).toContain('header @workers Cache-Control "private, max-age=31536000, immutable"')
+  expect(caddy).toMatch(/^\s*@workers path \*\.worker-\*$/m)
+  const block = caddy.match(/^\s*header @workers \{([^{}]*)\}/m)?.[1]
+  expect(block).toMatch(/^\s*match status 2xx 304$/m)
+  expect(block).toMatch(/^\s*Cache-Control "private, max-age=31536000, immutable"$/m)
 })
 
 test('preview rejects symlinks at the root and inside the build', ({ onTestFinished }) => {

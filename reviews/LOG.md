@@ -901,3 +901,11 @@ ten-minute heap trend or a hardware speedup.
   the lead's browser logs. The deployment still requires the public
   HTTPS check on the revision Railway serves. Native M8 acceptance
   remains separate.
+- **ST-4.** Claude Opus 5.5 High requested changes to `e96afb4c`.
+  The path matcher selected all four workers and no unrelated files.
+  The rule would also have kept a 404 for a year if a tab requested a
+  worker from a previous release. Limit the rule to successful loads
+  and revalidations. Check an absent worker on the public service as
+  well as all four real URLs once the previous edge entries expire.
+  Build, types, lint, formatting and 2,265 default tests passed with
+  two optional tests skipped.

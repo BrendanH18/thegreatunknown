@@ -298,7 +298,20 @@ explain why an edge hit skips Caddy and returns only cache metadata.
 The follow-up uses a [Caddy substring matcher](https://caddyserver.com/docs/caddyfile/matchers#path)
 for Vite's `.worker-` names. Private caching keeps these versioned
 scripts in the browser while Caddy answers conditional requests.
-Rerun the HTTPS probe against the deployed commit, then check a fresh
-GET and matching conditional GET for each emitted worker. Both responses
-must carry the policy. The worker change leaves the gameplay bundle,
-optical revalidation and endurance driver untouched.
+ST-4 found that the first rule could cache a missing worker. The
+[response matcher](https://caddyserver.com/docs/caddyfile/directives/header)
+now limits the rule to 2xx and 304. The static check failed on the
+unguarded rule and all 29 server tests passed after the change. The
+expanded suite passed 2,274 tests. On a temporary HTTPS fixture the
+browser probe passed the intended policy and rejected both a missing
+private directive and an immutable 404. This fixture tests the probe.
+Railway runs the actual Caddy configuration.
+
+Rerun the HTTPS probe against the deployed commit. Check a fresh GET
+and matching conditional GET for each emitted worker with identity and
+gzip encoding. Both responses must carry the policy and allow private
+caching. The missing worker must return 404 without a long lifetime.
+The worker URLs are unchanged, so a pre-deployment edge entry may
+answer until it expires. Verify the original URLs after expiry.
+The worker change leaves the gameplay bundle, optical revalidation and
+endurance driver untouched.

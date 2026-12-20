@@ -1013,5 +1013,7 @@ merged as `be12888c` and passed the [main checks](https://github.com/BrendanH18/
 Railway served all five headers on both pages and fresh worker loads.
 The public probe failed when the edge returned a 304 without those
 headers on the star worker. Direct checks reproduced this on all four
-workers. The follow-up keeps hashed workers in the browser cache and
-requires the same public probe after deployment.
+workers. The follow-up keeps hashed workers in the browser cache.
+ST-4 caught a missing-worker 404 that the proposed rule would also
+have cached. The revised rule applies only to 2xx and 304 responses.
+The public probe now checks both private caching and missing files.
