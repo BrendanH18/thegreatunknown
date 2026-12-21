@@ -1218,3 +1218,11 @@ tree. [FE-5](reviews/LOG.md#surface-expeditions--fe-5--21-december-2026)
 confirmed the return to a previous field site. The next
 [stage](tasks/expansion/stations.md) adds moving stations, docking,
 a fitting bay and flight record v6.
+
+Five stations now fly repeatable two-body orbits. The rotating berth,
+docking history, fitted equipment, previous excursions and survey
+history travel together. The flight guide in the README covers the
+approach and manual controls. OP-3 through OP-5 approved the integrated
+save, control and visual paths. The follow-up at `8a11a25c` passed all
+2,415 tests with PostgreSQL, Earth detail and the correction sweep.
+See [station evidence](tasks/expansion/stations/HANDOFF.md).

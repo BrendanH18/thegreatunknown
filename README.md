@@ -26,6 +26,7 @@
 - **Autopilot** — Eight programs: fly to a moon, planet or neighbouring world and brake into orbit, circularize, change altitude, match a plane, coast to an apsis, fly your own burn plan, descend to a hover over airless ground, and climb back to orbit. It quotes Δv and time first, warps the coasts for you and hands control back the moment you steer.
 - **Atmospheric Reentry, Landing & Liftoff** — Fly a guided descent through Earth's atmosphere with heat-shield temperature and pressure telemetry, touch down on Rapier WASM contact physics, watch the sunset, and lift off again.
 - **Surface expeditions** — Choose a dry site, fly the last metres yourself, step outside and explore. Collect field samples and follow the bearing back to the ship. Save on the surface and resume your walk on another device with a pilot account.
+- **Orbital stations** — Dock at five moving stations in Sol. Match speed by hand or use guidance, service your ship and fit a spectrometer or jump relay. The hull finish, equipment and berth stay with a saved flight.
 - **The Milky Way & Binary Stars** — Chart real nearby stars from the **HYG 4.4** catalogue alongside procedural systems across six galactic regions, inspect orbiting binary pairs, and fire your jump drive to visit them.
 - **Orbital photography** — Frame a sunrise from the cockpit, orbit the ship or hide it for a landscape. Adjust the field of view and exposure, then download a full-resolution PNG. Up to 8,114 additional catalogue stars light up the sky in Sol after launch.
 - **Sandbox starting orbits** — Fly over the Moon, Mars, Jupiter or Saturn right away. Earth remains the default. Each start puts a fully fuelled ship into a circular orbit with the normal flight controls.
@@ -198,6 +199,20 @@ Drag or use arrow keys to pan, `+`/`−` to zoom, `0` to recenter, `H` to hide U
 4. Choose **Collect sample**. Open **Field log** to see what you brought back. Sites vary by world and landing location. Boots cannot cross water, steep slopes or the ship's landing gear. Stay within 1 km of the ship for radio contact.
 5. To take a break, use **Flights → New & saved flights → Save flight**. Loading that flight puts you back on foot at the same place. A guest save stays in that browser.
 6. Choose **Guide to ship**, then **Face target**. Walk back until **Board** becomes available within 8.5 m. Once aboard, choose **Launch**. Your samples go with you.
+
+</details>
+
+<details>
+<summary><b>Dock at Meridian and refit the ship</b></summary>
+
+1. Start in Earth orbit and open **Flights → Space stations**. Meridian starts 160 m away. Its orbit keeps moving while you fly.
+2. Try **Guided approach**. **Pace** runs the same flight steps at up to 16×. Guidance uses the ship’s jets, spends fuel and stops short of the collar. Choose **Capture** when the light turns green.
+3. For a hands-on approach, choose **Manual** and use **Align** to aim the nose. Hold W/S to move in or out, A/D to slide left or right and Q/E to drop or rise in the port’s frame. You can also hold the corresponding buttons. Release to coast. **Brake** matches motion and **Abort** backs away and brakes.
+4. Aim for less than 0.3 m/s closing speed and centre the diamond. The instruments show the remaining limits on gap, offset, drift, tilt and spin. A fast arrival can push you back out. Try again from clear space.
+5. Once aboard, use **Service ship** for a free refill and repairs. Pick a finish and one payload. The **Spectrometer** improves scan speed and range by 50%. The **Relay** cuts the next jump’s fuel and cooldown by 20% once you have a drive.
+6. Save from **Flights → New & saved flights** to come back to that berth. **Depart** releases the ship at 0.55 m/s. **Close station** gives you the usual flight controls.
+
+Try Far Lantern over the Moon, Aster Vale over Mars, Stormwatch over Jupiter and Shepherd over Saturn from the other Sandbox starts. Beyond one kilometre, **Quote transfer** looks for a safe two-burn route to the nearby station around your current world. Review the fuel and time first. Confirming spends the quoted fuel and skips the coast. You fly the last 160 m.
 
 </details>
 

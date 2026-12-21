@@ -1271,3 +1271,19 @@ untouched until the pilot saves. Verify the inertial berth at the saved
 epoch before admitting a replacement flight. Ordinary flight, landing,
 surface exploration and the other modal tools must not take simultaneous
 control of the ship.
+
+The collar extends 8.4 m ahead of the ship centre. Measure gap from
+the collar, closing positive toward the port. The gate accepts a gap
+of −0.30 to 0.85 m, closing from −0.08 to 0.30 m/s, offset up to
+0.65 m, transverse drift at most 0.16 m/s, nose error at most 5° and
+relative spin up to 0.9°/s. Roll is free. The port panel controls
+translation in the port frame, including while Align turns the ship.
+A confirmed quote recomputes the transfer at the held epoch before
+charging the tank. Capture is explicit. Departure applies 0.55 m/s
+outward and clears the berth without clearing the log.
+
+Flight records can be saved aboard a verified berth. Close station
+controls before saving in free flight or requesting a jump. The
+spectrometer scales scan range and rate by 1.5. The relay scales
+new jump costs and cooldown by 0.8. The ship still requires a drive.
+Neither fitting changes the stock mass or rewrites purchased levels.

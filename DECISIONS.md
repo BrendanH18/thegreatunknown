@@ -651,3 +651,10 @@ centred ship and owns the constrained motion while attached.
 Keep station visits and equipment in the save envelope outside the
 existing survey ledger. The two optional payloads compete for one
 bay and preserve stock mass and flight dynamics.
+
+A swept safety volume protects the arrays during normal flight and
+close approaches at 1×. It redirects the ship and reports the contact.
+Docking collisions do not inflict hull damage. Navigation lights and a
+faint local fill keep the port visible in eclipse. The safety response,
+free ship service, compressed two-burn transfer and optional alignment
+are gameplay assists. They do not change the survey upgrade ledger.
