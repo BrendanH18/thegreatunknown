@@ -1,11 +1,14 @@
 import { expect, it } from 'vitest'
 import type { Flight, Frame, Journal, Save, Ship } from '../core/contracts'
+import { portPose } from '../core/ports'
 import { solarSystem } from '../universe'
 import { createProgression, createSaveStore, quoteJump } from './index'
 import { validateSave } from './validation'
 
 const sol = solarSystem()
 const star = { ...sol.star, id: 'cell/-1,0,0/3', name: 'Haven' }
+const spectrometer = { finish: 'cobalt', payload: 'spectrometer' } as const
+const relay = { finish: 'graphite', payload: 'relay' } as const
 const vector = (x = 0) => ({ x, y: 0, z: 0 })
 function source(id: string, parent: Frame | null, x: number) {
   const body = sol.bodies.find((b) => b.id === id)!
@@ -97,6 +100,49 @@ it('cancels partial scans without rewards or stale progress', () => {
   }
 })
 
+it('applies the spectrometer to live scan range and speed without changing the survey ledger', () => {
+  const p = survey()
+  expect(p.act({ type: 'upgrade', item: 'scanner' }, flight()).accepted).toBe(true)
+  const edge = { ...flight(moon, 3_000_000), outfit: spectrometer }
+  const far = { ...flight(moon, 3_000_001), outfit: spectrometer }
+  const scan = { type: 'scan' } as const
+  expect(p.act(scan, far).message).toBe('Approach within 3000 km of Moon')
+  expect(p.act(scan, { ...edge, outfit: relay }).message).toBe('Approach within 2000 km of Moon')
+  for (const next of [far, { ...edge, outfit: relay }]) {
+    expect(p.act(scan, edge).accepted).toBe(true)
+    p.advance(edge, 0.5)
+    expect(p.scanProgress).toBe(0.375)
+    p.advance(next, 1)
+    expect(p.scanProgress).toBe(0)
+    expect(p.journal.data).toBe(2)
+  }
+  expect(p.act(scan, edge).accepted).toBe(true)
+  p.advance(edge, 4 / 3)
+  expect(p.journal).toMatchObject({
+    upgrades: { scanner: 1 },
+    data: 8,
+    resources: 2,
+    sampled: ['earth'],
+  })
+  expect(p.act(scan, edge).accepted).toBe(false)
+  const collect = { type: 'collect' } as const
+  expect(p.act(collect, { ...flight(moon, 500_001), outfit: spectrometer }).accepted).toBe(false)
+  expect(p.act(collect, { ...flight(moon, 500_000), outfit: spectrometer }).accepted).toBe(true)
+  expect(p.journal.resources).toBe(4)
+  expect(createProgression('sol', 42, p.journal).journal.upgrades.scanner).toBe(1)
+})
+
+it('refreshes field guidance on a refit even when the target stays selected', () => {
+  const p = createProgression('unknown', 7)
+  const f = flight(earth, 1_200_000)
+  p.advance(f, 0)
+  expect(p.journal.objective).toBe('Check scanner range')
+  p.advance({ ...f, outfit: spectrometer }, 0)
+  expect(p.journal.objective).toBe('Scan your starting world')
+  p.advance({ ...f, outfit: { finish: 'vermilion', payload: 'standard' } }, 0)
+  expect(p.journal.objective).toBe('Check scanner range')
+})
+
 it('extends range across frames, speeds up scans and enforces normalized unique names', () => {
   const p = survey()
   const f = flight()
@@ -161,12 +207,17 @@ it('preflights jumps, pays only via the root and counts unpaused real ticks', ()
   expect(sandbox.scanProgress).toBe(0)
 })
 
-it.each([0, 1, 2, 3])('quotes and commits drive %i at the exact fuel boundary', (level) => {
+function drive(level: number) {
   const p = createProgression('sol', 42)
   for (const body of sol.bodies.slice(1, 4)) survey(p, flight(source(body.id, sun.frame, 0)))
-  const f = flight()
   for (let i = 0; i < level; i++)
-    expect(p.act({ type: 'upgrade', item: 'jump' }, f).accepted).toBe(true)
+    expect(p.act({ type: 'upgrade', item: 'jump' }, flight()).accepted).toBe(true)
+  return p
+}
+
+it.each([0, 1, 2, 3])('quotes and commits drive %i at the exact fuel boundary', (level) => {
+  const p = drive(level)
+  const f = flight()
   const act = () => p.act({ type: 'jump', star }, f)
   const quote = () => quoteJump(star, p.journal, f)
   const before = structuredClone(p.journal)
@@ -219,6 +270,70 @@ it.each([0, 1, 2, 3])('quotes and commits drive %i at the exact fuel boundary', 
     cooldownSeconds: cooldownSeconds - 0.25,
     blocked: `Drive cooling · ${cooldownSeconds} s`,
   })
+})
+
+it.each([1, 2, 3])('charges the exact relay fare and cooldown on drive %i', (level) => {
+  const p = drive(level)
+  const action = { type: 'jump', star } as const
+  const f = { ...flight(), outfit: relay }
+  const stock = quoteJump(star, p.journal, flight())
+  expect(quoteJump(star, p.journal, { ...f, outfit: spectrometer })).toEqual(stock)
+  const before = structuredClone(p.journal)
+  const fuelKg = 400 / level
+  const cooldownSeconds = 48 / level
+  f.ship.fuel = fuelKg
+  const quote = quoteJump(star, p.journal, f)
+  expect(quote).toMatchObject({ blocked: null, fuelKg, afterJumpSeconds: cooldownSeconds })
+  f.ship.fuel -= 2 ** (Math.floor(Math.log2(fuelKg)) - 52)
+  expect(quoteJump(star, p.journal, f).blocked).toMatch(/^Need /)
+  expect(p.act(action, f).accepted).toBe(false)
+  f.ship.fuel = fuelKg
+  expect(p.act(action, { ...f, outfit: spectrometer }).accepted).toBe(false)
+  expect(p.journal).toEqual(before)
+  expect(p.act(action, f)).toMatchObject({
+    accepted: true,
+    jump: { fuelKg: quote.fuelKg, cooldownSeconds: quote.afterJumpSeconds },
+  })
+  // Only the journey charges the tank. A refit cannot shorten an existing cooldown.
+  expect(f.ship.fuel).toBe(fuelKg)
+  p.advance({ ...f, paused: true }, 60)
+  expect(p.journal.cooldown).toBe(cooldownSeconds)
+  const restored = createProgression('sol', 42, p.journal)
+  restored.advance(flight(), 0.5)
+  expect(quoteJump(star, restored.journal, flight())).toMatchObject({
+    fuelKg: stock.fuelKg,
+    cooldownSeconds: cooldownSeconds - 0.5,
+    afterJumpSeconds: stock.afterJumpSeconds,
+  })
+})
+
+it('refuses station jumps without disturbing a scan and permits an unselected flyby', () => {
+  const f = { ...flight(), outfit: relay }
+  const action = { type: 'jump', star } as const
+  expect(quoteJump(star, createProgression('sol', 42).journal, f).blocked).toMatch(/Unlock/)
+  const p = createProgression('sandbox', 42)
+  const station = {
+    id: 'earth',
+    pose: portPose(),
+    range: 160,
+    ready: false,
+    selected: false,
+    docked: false,
+  } as const
+  expect(p.act({ type: 'scan' }, f).accepted).toBe(true)
+  p.advance(f, 0.5)
+  const before = structuredClone(p.journal)
+  for (const state of [{ selected: true }, { docked: true }, { selected: true, docked: true }]) {
+    const held = { ...f, station: { ...station, ...state } }
+    const { blocked } = quoteJump(star, p.journal, held)
+    expect(blocked).toMatch(/station/)
+    expect(p.act(action, held)).toEqual({ accepted: false, message: blocked })
+    expect(p.scanProgress).toBe(0.5)
+    expect(p.journal).toEqual(before)
+  }
+  expect(quoteJump(star, p.journal, { ...f, station }).blocked).toBeNull()
+  expect(p.act(action, { ...f, station }).accepted).toBe(true)
+  expect(p.scanProgress).toBe(0)
 })
 
 it('keeps the previous remaining cooldown distinct from the upgraded drive interval', () => {

@@ -3,6 +3,7 @@ import type { Flight, Journal, Mode, Outcome, Progression } from '../core/contra
 import { complete, instruction, milestone } from './guide'
 import { eventFull, primaryFits, remainingEvents, trackCapacity } from './journalCapacity'
 import { fuelLabel, quoteJump as driveQuote } from './jump'
+import { baseScanSeconds, scanRange, scannerScale } from './payload'
 import {
   dataAward,
   items,
@@ -125,13 +126,12 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
     guide(f, true)
   }
 
-  const scanRange = () => 1_000_000 * (1 + j.upgrades.scanner)
   // Cache only the ledger facts for the current ID. The target and its
   // distance are borrowed from each committed flight and may change at once.
   let lastId: string | undefined
   let surveyed = false
   let sampled = false
-  function fieldObjective(f: Flight, changed: boolean) {
+  function fieldObjective(f: Flight, changed: boolean, range: number) {
     const id = f.target?.body.id ?? f.primary.body.id
     if (changed || lastId !== id) {
       lastId = id
@@ -144,7 +144,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
     }
     if (!f.target) return 'Select a survey target'
     if (surveyed) return near(f, 500_000) ? 'Collect orbital dust' : 'Check dust range · 500 km'
-    if (!near(f, scanRange())) return 'Check scanner range'
+    if (!near(f, range)) return 'Check scanner range'
     return mode === 'unknown' && !j.discoveries.length && f.target === f.primary
       ? goal
       : 'Scan the selected target'
@@ -155,12 +155,13 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
     if (changed) goal = milestone(j)
     if (mode === 'sandbox') return
     const field = mode === 'unknown' || !f.sources.some(isEarth)
+    const range = scanRange(j.upgrades.scanner, f.outfit)
     const hint = instruction(
       goal,
       f,
       scanning !== null,
-      scanRange(),
-      field ? fieldObjective(f, changed) : undefined,
+      range,
+      field ? fieldObjective(f, changed, range) : undefined,
     )
     if (hint === complete) {
       if (!budget.remaining) {
@@ -201,13 +202,13 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
       if (
         scanning !== f.target?.body.id ||
         !Number.isFinite(f.time) ||
-        !near(f, scanRange()) ||
+        !near(f, scanRange(j.upgrades.scanner, f.outfit)) ||
         scanProblem(f)
       ) {
         cancel()
         return guide(f)
       }
-      progress += (seconds * (1 + j.upgrades.scanner)) / 4
+      progress += (seconds * scannerScale(j.upgrades.scanner, f.outfit)) / baseScanSeconds
       if (progress >= 1 - 1e-12) discover(f)
       else guide(f)
     },
@@ -235,8 +236,8 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
             if (known) return reject(`${known.name} · ${body.composition} · already surveyed`)
             const problem = scanProblem(f)
             if (problem) return reject(problem)
-            if (!near(f, scanRange()))
-              return reject(`Approach within ${scanRange() / 1000} km of ${body.name}`)
+            const range = scanRange(j.upgrades.scanner, f.outfit)
+            if (!near(f, range)) return reject(`Approach within ${range / 1000} km of ${body.name}`)
             scanning = body.id
             guide(f)
             return accept(`Scanning ${body.name} · ${body.kind} · scan again to cancel`)

@@ -1,23 +1,28 @@
 import type { Flight, Journal, JumpQuote, Star } from '../core/contracts'
+import { jumpCost } from './payload'
 import { journalLimit, validStar } from './validation'
 
 // Display only. The root debits the unrounded Outcome.jump.fuelKg.
 export const fuelLabel = (kg: number) => `${+kg.toFixed(2)} kg`
 
+export function stationJumpBlock({ station }: Flight) {
+  if (station?.docked) return 'Depart the station before jumping'
+  return station?.selected ? 'Close station controls before jumping' : null
+}
+
 // The root resolves a canonical star and checks for active guidance. Neither
 // destination provenance nor a burn in progress is encoded in a Flight.
 export function quoteJump(star: Star, journal: Journal, f: Flight): JumpQuote {
-  const drive = journal.upgrades.jump
-  const unlocked = Number.isInteger(drive) && drive >= 1 && drive <= 3
   const { ship, controls } = f
-  const fuelKg = unlocked ? 500 / drive : 0
-  const afterJumpSeconds = unlocked ? 60 / drive : 0
+  const { fuelKg, afterJumpSeconds } = jumpCost(journal.upgrades.jump, f.outfit)
   const availableKg = Number.isFinite(ship.fuel) && ship.fuel >= 0 ? ship.fuel : 0
   const cooldownSeconds =
     Number.isFinite(journal.cooldown) && journal.cooldown >= 0 ? journal.cooldown : 0
 
+  const station = stationJumpBlock(f)
   let blocked: string | null = null
-  if (!unlocked) blocked = 'Unlock the jump drive first'
+  if (station) blocked = station
+  else if (fuelKg === 0) blocked = 'Unlock the jump drive first'
   else if (cooldownSeconds !== journal.cooldown) blocked = 'Invalid drive cooldown'
   else if (cooldownSeconds > 0) blocked = `Drive cooling · ${Math.ceil(cooldownSeconds)} s`
   else if (!validStar(star) || f.sources.some((s) => s.body.id === star.id))
