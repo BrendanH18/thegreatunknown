@@ -81,6 +81,8 @@ test('blocked storage allows both a Sol lesson and a direct mode restart', async
   await page.locator('#retry').click()
   await activeFlight(page, names.unknown)
   await expect(page).toHaveURL('/play?ref=pilot#start')
+  await expect(page.locator('.flight-menu > .notice')).toContainText('Allow browser storage')
+  await expect(page.locator('.flight-menu > .notice')).not.toContainText('an earlier flight')
 
   await page.goto('/play?intro=1&mode=sandbox')
   await button(page, tutorial).click()

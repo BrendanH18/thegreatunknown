@@ -253,3 +253,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | FL-UX-R1 | Pause, recovery after impact or heating, the Moon quote and remapped controls | Opus 5.5 High approved 5c94b342. |
 | FL-UX-R2 | Paused camera input, swipe areas and orbit retry after loading | Opus 5.5 High approved 8183d7b1. |
 | SR-R1 | Returning pilots, autosaves, interruption warnings and readable flight summaries | Opus 5.5 High approved 75913c40 with recovery and retry suggestions. |
+| SR-R2 | Explicit launch protection and Sol retries | Opus 5.5 High requested changes to 2d0f42bf for a stale station test fixture. |

@@ -98,6 +98,9 @@ test('recover a guest scan and hidden-tab target without overwriting the manual 
   await expect(button(page, 'Continue Sol Campaign')).toHaveAccessibleDescription(
     /On this device · Earth orbit · 0 worlds surveyed · Saved today/,
   )
+  await expect(page.locator('#status')).toContainText(
+    'The next autosave replaces this recovery copy',
+  )
   await expect(button(page, 'New flight')).toBeVisible()
   await expect(recover).toBeFocused()
   await capture(page, 'recovery')
@@ -147,8 +150,8 @@ test('a recovery-only guest can use Continue playing and special links leave tha
   await expect(resume).toHaveCount(2)
   await resume.first().click()
   await expect(button(page, 'Recover Sandbox')).toBeVisible(ready)
-  await expect(button(page, 'New flight')).toHaveAccessibleDescription(
-    /The next autosave replaces this recovery copy/,
+  await expect(page.locator('#status')).toContainText(
+    'The next autosave replaces this recovery copy',
   )
   await button(page, 'New flight').click()
   await opened(page)
@@ -164,6 +167,7 @@ test('a recovery-only guest can use Continue playing and special links leave tha
   // Retry the explicit Sol launch even though the briefing URL has
   // already been consumed. An ordinary reload would offer Sandbox.
   const boot = '**/assets/boot-*.js'
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.route(boot, (route) => route.abort())
   await page.goto('/play?intro=1')
   await expect(page.locator('#retry')).toBeVisible(ready)
@@ -176,7 +180,8 @@ test('a recovery-only guest can use Continue playing and special links leave tha
   await expect.poll(() => warning(page)).toBe(true)
   await hide(page)
   await flights(page)
-  await expect(page.locator('.flight-menu > .notice')).toContainText('Autosave paused')
+  await expect(page.locator('.flight-menu > .notice')).toContainText('Autosave paused to protect')
+  await capture(page, 'phone-paused')
   expect(await read()).toEqual(saved)
   await button(page, 'Save flight').click()
   await expect(page.locator('.flight-menu > .notice')).toContainText('Flight saved on this device')

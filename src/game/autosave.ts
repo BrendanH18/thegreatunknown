@@ -18,7 +18,7 @@ export function recoverySlot(namespace?: string) {
   let connection: Promise<IDBDatabase | null> | undefined
   let ready: IDBDatabase | undefined
   let owned: { id: string; mode: Mode } | undefined
-  let reserved = false
+  let reserved: 'existing' | 'unavailable' | undefined
   let disposed = false
 
   // Open at the first edit. A warmed connection lets the browser commit a
@@ -51,12 +51,12 @@ export function recoverySlot(namespace?: string) {
       try {
         const check = AbortSignal.any([signal, AbortSignal.timeout(3000)])
         await scanKeys(open, IDBKeyRange.only(recoveryKey), check, () => {
-          reserved = true
+          reserved = 'existing'
           return false
         })
       } catch {
         signal.throwIfAborted()
-        reserved = true
+        reserved = 'unavailable'
       }
     },
     get reserved() {
@@ -97,7 +97,7 @@ export function recoverySlot(namespace?: string) {
     // A late manual save in a different tab must not clear this tab's
     // checkpoint. Compare the exact copy we recovered or wrote.
     async clear(mode: Mode) {
-      reserved = false
+      reserved = undefined
       if (owned?.mode !== mode) return
       const { id } = owned
       owned = undefined

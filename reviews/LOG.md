@@ -1651,3 +1651,15 @@ the reviewer passed 42 focused unit tests, TypeScript, focused lint, the
 build and all five Chromium resume journeys. The reviewer suggested
 making replacement of the single recovery copy clearer and preserving
 the explicit Sol mode after a failed cold start.
+
+SR-R2 requested changes to `2d0f42bf`. The reviewer verified the
+recovery protection, tab checks and explicit Sol retry on Boat
+`bx_32brv7ge`. All 11 Chromium cases, the build and focused lint passed.
+Both the lead and reviewer found that the station test's stand-in player
+lacked the new recovery check. All six station cases passed after the
+fixture was updated. The full run then passed 2,559 tests with three
+skips. The rebase onto `706e0605` retained the fix in `7858c045`.
+
+The recovery screen now warns about the next checkpoint above all the
+choices. Flights distinguishes unavailable storage from a previous
+checkpoint protected by a mode or briefing link.

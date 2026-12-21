@@ -760,8 +760,10 @@ export function createFlightMenu(
       notice.textContent = [
         busy && 'Working…',
         stale && 'Flight or save changed. Review again.',
-        transfers?.player.autosave.reserved &&
-          'Autosave paused to protect an earlier flight. Save manually to resume autosaving.',
+        transfers?.player.autosave.reserved === 'unavailable'
+          ? 'Autosave paused. Allow browser storage and save manually to resume autosaving.'
+          : transfers?.player.autosave.reserved &&
+            'Autosave paused to protect an earlier flight. Save manually to resume autosaving.',
         value.notice,
       ]
         .filter(Boolean)
