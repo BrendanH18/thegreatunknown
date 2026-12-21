@@ -178,7 +178,13 @@ export function entryInstruments(
       write(speech, danger)
     }
     const environment = air.bodyId === null ? 'Vacuum' : proxy ? 'Earth proxy' : 'Air'
-    const temp = Math.round(temperatureK) + ' K'
+    // Rates omits temperature, so the layout can change without either line
+    // changing. Use the displayed precision as residual heat decays to 300 K.
+    const kelvin = Math.round(temperatureK)
+    button.classList.toggle(
+      'vacuum',
+      air.bodyId === null && kelvin <= 300 && !hullWarning && !shieldWarning,
+    )
     const percent = integrity > 0 && integrity < 0.01 ? '<1' : Math.floor(integrity * 100)
     const stock = 'Shield ' + kg(shieldKg) + ' kg · Hull ' + percent + '%'
     const flux = rate(state.convectiveWm2, 'W/m²')
@@ -186,16 +192,10 @@ export function entryInstruments(
     const ablation = kg(shieldKgS) + ' kg/s'
     const first = detail
       ? (proxy ? 'Proxy ' : air.bodyId === null ? 'Vacuum ' : 'Heat ') + flux
-      : temp + ' · ' + environment
+      : kelvin + ' K · ' + environment
     const second = detail ? 'Load ' + load + ' · Loss ' + ablation : stock
     if (main.textContent !== first || line.textContent !== second || changed) {
       changes++
-      // Residual warmth can decay towards 300 K indefinitely. Use the
-      // displayed precision and always give entry and alerts the full panel.
-      button.classList.toggle(
-        'vacuum',
-        air.bodyId === null && Math.round(temperatureK) <= 300 && !hullWarning && !shieldWarning,
-      )
       writeReading(main, first)
       writeReading(line, second)
       button.ariaDescription = detail

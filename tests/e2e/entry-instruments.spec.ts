@@ -256,6 +256,25 @@ test('a cool vacuum keeps live values together and yields to rates, heat and ale
   await button.tap()
   await expect(button).toContainText('Load 0 Pa · Loss 0.0 kg/s')
   expect(await stacked()).toBe(true)
+  // Temperature changes leave both lines of the Rates page unchanged.
+  for (const [kelvin, compact] of [
+    [300.5, false],
+    [300.49, true],
+  ] as const) {
+    await expect
+      .poll(() =>
+        button.evaluate((node, value) => {
+          const t = window.instruments
+          t.state.temperatureK = value
+          t.render()
+          return node.classList.contains('vacuum')
+        }, kelvin),
+      )
+      .toBe(compact)
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expect(button).toContainText('Load 0 Pa · Loss 0.0 kg/s')
+    await expect(page.locator('.entryWarning')).toBeEmpty()
+  }
   await button.press('Enter')
   expect(await stacked()).toBe(false)
   await page.evaluate(() => {

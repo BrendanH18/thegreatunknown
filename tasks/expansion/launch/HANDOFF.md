@@ -145,3 +145,17 @@ starts and 47 browser and HTTP cases on Boat `bx_6j8k3fuk`. The
 largest transfer was 3,619,923 bytes. Railway Dev passed all six
 hosted journeys, including the return to a renamed world and loading
 the mission log after switching flights.
+
+## Entry temperature while showing rates
+
+A change in temperature alone can leave both rate lines unchanged.
+The layout now follows the rounded temperature on every accepted
+reading. In Rates, a vacuum at 300.5 K gets the full width rules
+for a warm ship. At 300.49 K it uses the cool layout again. The
+warning and page selection stay unchanged.
+
+On Boat `bx_t9wb4hw9`, the new test failed against `597d0cb5` in
+Chromium. After the fix, all 18 entry instrument cases passed across
+Chromium, Chrome and WebKit. The production build, type checks, scoped
+ESLint and Prettier passed. The original failure and browser captures
+are in `artifacts/launch/entry` and `artifacts/w8/entry-instruments/lp-rates`.

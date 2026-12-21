@@ -1364,3 +1364,7 @@ On Railway Dev `72d86611`, the private storage check passed, the
 homepage cleared the simulated status bar and all five footer links
 cleared the bottom inset. The installed game could load a flight
 saved in a normal Chrome tab in the same profile.
+
+The Rates page now responds to temperature changes even when heat
+flow and pressure stay constant. The regression failed on the earlier
+layout. All 18 entry instrument cases passed on the corrected build.
