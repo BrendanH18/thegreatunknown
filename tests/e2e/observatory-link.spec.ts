@@ -44,7 +44,7 @@ test('Copy link follows the current instrument and discards late clipboard respo
   })
   await copy.press('Enter')
   expect(await clipboard.evaluate((c) => c.read())).toBe(base + 'hole')
-  const toast = deck.getByText('Link copied', { exact: true })
+  const toast = deck.getByRole('status').filter({ hasText: 'Link copied' })
   await expect(toast).toBeVisible()
   await expect(copy).toBeFocused()
   await expect(toast).toBeHidden()
@@ -91,8 +91,12 @@ test.describe('Touch Observatory', () => {
       await expect(input).toHaveValue(base + 'sun')
       expect(
         await input.evaluate(
-          (node: HTMLInputElement) =>
-            node.readOnly && node.selectionStart === 0 && node.selectionEnd === node.value.length,
+          (node: HTMLTextAreaElement) =>
+            node.readOnly &&
+            node.selectionStart === 0 &&
+            node.selectionEnd === node.value.length &&
+            node.scrollWidth <= node.clientWidth &&
+            node.scrollHeight <= node.clientHeight,
         ),
       ).toBe(true)
       if (denied) await page.keyboard.press('Escape')

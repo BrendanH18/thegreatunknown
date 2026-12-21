@@ -18,7 +18,7 @@
 
 .toast {
   pointer-events: none;
-  inset: max(96px, env(safe-area-inset-top) + 60px) 0 auto;
+  inset: max(108px, env(safe-area-inset-top) + 84px) 0 auto;
   width: fit-content;
   margin: auto;
   &:not(:empty) {
@@ -33,7 +33,7 @@
   &::backdrop {
     background: #010711b8;
   }
-  & input,
+  & textarea,
   & button {
     display: block;
     box-sizing: border-box;
@@ -50,13 +50,21 @@
       outline-offset: 2px;
     }
   }
-  & input {
+  & textarea {
     width: 100%;
+    field-sizing: content;
+    resize: none;
+    padding-block: 10px;
+    overflow-wrap: anywhere;
     font-size: 16px;
     font-weight: 400;
     background: #050e19;
     user-select: text;
     -webkit-user-select: text;
+    &::selection {
+      color: #050e19;
+      background: #b9e4ff;
+    }
   }
   & button {
     margin-left: auto;

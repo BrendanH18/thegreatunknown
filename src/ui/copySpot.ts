@@ -3,7 +3,7 @@ import styles from './copySpot.module.css'
 export function attachSpotCopy(button: HTMLButtonElement, getLink: () => string) {
   const status = document.createElement('div')
   status.className = styles.toast!
-  status.ariaLive = 'polite'
+  status.role = 'status'
   let manual: HTMLDialogElement | undefined
   let generation = 0
   let timeout = 0
@@ -24,9 +24,9 @@ export function attachSpotCopy(button: HTMLButtonElement, getLink: () => string)
     dialog.className = styles.manual!
     dialog.ariaLabel = 'Copy link manually'
     dialog.innerHTML = `<label>Copy the selected link manually
-      <input readonly autocomplete="off" spellcheck="false"></label>
+      <textarea readonly rows="3" spellcheck="false"></textarea></label>
       <button type="button">Done</button>`
-    const input = dialog.querySelector('input')!
+    const input = dialog.querySelector('textarea')!
     input.value = url
     function dismiss() {
       if (manual !== dialog) return
