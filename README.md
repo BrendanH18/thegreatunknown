@@ -129,7 +129,9 @@ On another device, choose **Restore from cloud**, confirm the import and load th
 
 Change keys in **Settings**. Walking and docking follow the same pitch, yaw and roll keys. Increasing time warp releases prograde, retrograde or target hold and returns you to manual control.
 
-While paused, choose **Flights → Landing controls** or **Flights → Space stations** to resume with that panel open. If an impact or overheating destroys your ship, **Try again** restarts at your original orbit or practice site. **Load save** returns to a saved flight. **New flight** lets you choose another destination.
+While paused, choose **Flights → Landing controls** or **Flights → Space stations** to resume with that panel open.
+
+If an impact or overheating destroys your ship, **Try again** repeats the launch with a fresh ship. After loading a save, it restarts the same mode and seed. In Sandbox it uses the saved landing site or a safe orbit around the saved body when available. Choose **Load save** to recover saved progress or **New flight** to start elsewhere.
 
 > **Requirements:** A modern desktop or mobile browser with **WebGPU** or **WebGL2** (floating-point colour targets). Sound stays silent until you click **Enable sound**, and flight cues remain readable without audio.
 

@@ -151,6 +151,11 @@ The [phone preferences](tasks/expansion/flight-ui/preferences.png) capture
 shows `9ca82703` at 390 × 844 in Chromium on Boat. The same
 project license and Earth credits apply.
 
+The [flight controls and recovery captures](tasks/expansion/flight-controls/HANDOFF.md)
+show the game at `5c94b342`, with the two Saturn views from `d47d8ec0`,
+in Chromium on Boat on 21 December 2026.
+The same project licence, terrain, Earth and sky credits apply.
+
 The mode cards, first flight briefing, phone, cockpit and planner
 in `docs/evidence/launch` are original screen captures of Railway Dev
 at `debf4116` on Boat, 21 December 2026. The same project license
