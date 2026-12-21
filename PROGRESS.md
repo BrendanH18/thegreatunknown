@@ -1193,5 +1193,9 @@ at some hover positions. Both have browser and focused regression coverage.
 PR #15 merged at `de23a79e`. Its tree matches the approved `e0154b5d`.
 The final Railway Dev run recovered from a gear interruption, landed,
 saved, restored in a phone-sized touch browser and lifted off.
+All nine jobs on main passed, including a retry after the package
+repository refused a WebKit setup request. The [release checks](tasks/expansion/landing/HANDOFF.md#production-verification)
+confirmed `de23a79e` on both public addresses, a successful storage probe
+and four live landing journeys on the primary site.
 The [next stage](tasks/expansion/field.md) adds a pilot on foot and a
 persistent field log.

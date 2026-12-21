@@ -20,3 +20,8 @@ Fly a new approach, land and step outside. Walk to a marked location,
 collect a sample, save, restore at the same place, return by the ship
 bearing, board and launch. Check denied actions, unavailable resources,
 an older archive, remote restore, small screens and real production.
+
+## Independent review
+
+- `bx_xunhs9d6` · Check the v5 envelope, earlier flights, streamed
+  assembly, admission limits, verified recovery, Sandbox and cloud transfers.
