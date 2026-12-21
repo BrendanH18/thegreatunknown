@@ -1580,6 +1580,14 @@ Manual thrust left a 6,117 m/s plan with 6,111.5 m/s available. Review
 resumed flight before confirmation failed. The atlas now checks the
 burn plan before changing the clock and directs the pilot to Orbit.
 
+AJ-R2 approved `d615971f`. Claude Opus 5.5 High checked the plan refusal,
+the pause immediately after high warp, the revised frame-change message
+and the full catalogue test. All 356 focused tests, TypeScript and lint
+passed on `bx_zxxgy7a2`. The reviewer checked captures of the refusal,
+Sirius and the Orbit planner. The reviewer raised a possible burn during
+confirmation. The flight actions test advances 120 frames with the atlas
+open and verifies that simulation time and fuel stay fixed until exit.
+
 ## 2026-12-21 · Homepage and pilot registration
 
 HA-R1 requested changes to `69a86b9a`. Claude Opus 5.5 High passed
