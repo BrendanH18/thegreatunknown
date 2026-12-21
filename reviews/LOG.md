@@ -1565,3 +1565,26 @@ captures. The lead ran the browser checks. No material findings remain.
 The lead then corrected the standalone input probe to check both
 commands issued by Cut thrust. The probe passed in Chromium, Chrome
 and WebKit. This follow-up changed no game code.
+
+## 2026-12-21 · Homepage and pilot registration
+
+HA-R1 requested changes to `69a86b9a`. Claude Opus 5.5 High passed
+38 host tests and TypeScript on Boat `bx_hs5tvw58` and checked the
+desktop and phone captures. The reviewer found that Clerk can send
+an existing social account from registration to sign-in before it
+exposes the session. Our router could mistake that redirect for a
+request to switch forms.
+
+The lead reproduced the missing **Continue to flight** action on
+`bx_7evcgtzu`. In `ef85100c`, only activating the other form's link
+switches forms in place. Clerk handles all completed sessions. The
+regression test verifies a new document loads before the pilot can
+select cloud saves. It passed in Chromium, Chrome and WebKit.
+
+HA-R2 approved `ef85100c` with the test-only correction in `17ecbb66`.
+Claude Opus 5.5 High verified the redirect and link handling, TypeScript,
+focused lint and Vite on `bx_yv8ryd6x`. The first pass exposed an old
+assertion missing the fixture's new Google button. One WebKit process
+also exited before opening its test context. With the assertion updated,
+all 18 repeated cases passed across the three browsers. The lead's
+72-case run passed. No material findings remain.

@@ -17,13 +17,23 @@ instructions live in the game and account screens.
 See the new header and launch buttons on [desktop](entry-1280.jpg) and
 [mobile](entry-390.jpg) and the [single briefing](../onboarding/welcome-390.jpg).
 
-On Boat `bx_c788582w`, Chrome and WebKit used Clerk Development to
-switch forms and navigate Back and Forward with one account document.
-The game passes the email to the next form in memory. This relies on
-Clerk's `identifier` and `emailAddress` fields. Recheck the prefill when
-changing the SDK. The account fixtures exercise registration, the
-single flight choice, sign-in, switching pilots and guest saves without
-requiring a real player's credentials. Phone sizes are browser emulations.
+Boat `bx_c788582w` and the [review follow-up](../../../../reviews/LOG.md)
+on `bx_7evcgtzu` passed formatting, lint, the production build, notices
+and 2,562 unit tests with PostgreSQL and the optional sweeps. All 72
+Playwright checks passed in Chromium, Chrome and WebKit on the corrected
+build. The fixtures cover registration, existing social accounts, both
+first flights, switching pilots and bringing a guest save to a second
+device. The phone views are browser emulations.
+
+Railway Dev served `ef85100c`. Chrome and WebKit opened both real Clerk
+forms and retained an edited email across switches, Back and Forward
+in one account document. The game passes the email in memory using
+Clerk's `identifier` and `emailAddress` fields. Recheck this when changing
+the SDK. On a 360-pixel touch layout, a signed-out visitor could switch
+forms from the management URL and enter the guest briefing. The browsers
+intercepted Google and GitHub authorization requests before provider
+login. No live account was created. The hosted guest tutorial, skip,
+replay, response policies and isolated workers passed.
 
 ## Captures
 
