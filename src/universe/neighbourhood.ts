@@ -1,7 +1,13 @@
 import type { JobPool, Random, Star, Stats, Universe, Vec3 } from '../core/contracts'
 import { createCells } from './cells'
 import { flightBinary } from './flightBinary'
-import { formSystem, formUnknownStart, observedDwarf, UnsupportedPrimary } from './formation'
+import {
+  formSystem,
+  formUnknownStart,
+  observedDwarf,
+  supportsPrimary,
+  UnsupportedPrimary,
+} from './formation'
 import {
   needsCatalogue,
   observed,
@@ -119,6 +125,13 @@ export async function createNeighbourhood(
     // sufficient to reject them, even after the decoded catalogue retires.
     records.set(star, generated || observedDwarf(raw) ? raw : star)
     return star
+  }
+
+  function canVisit(star: Star) {
+    live.throwIfAborted()
+    if (star === sol.star) return true
+    const raw = records.get(star)
+    return !!raw && supportsPrimary(raw, raw.id === home.id)
   }
 
   function formation(star: Star, starterId = home.id) {
@@ -331,5 +344,5 @@ export async function createNeighbourhood(
     dispose,
   }
   startup?.addEventListener('abort', dispose, { once: true })
-  return { ...universe, home, resolve, sample, catalogue, lookup, live, findStarter }
+  return { ...universe, home, canVisit, resolve, sample, catalogue, lookup, live, findStarter }
 }

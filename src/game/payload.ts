@@ -3,6 +3,7 @@ import { rankFor } from '../core/missions'
 
 export const spectrometerBonusPercent = 50
 export const relayDiscountPercent = 20
+export const baseJumpFuelKg = 500
 export const baseScanSeconds = 4
 const baseScanMetres = 1_000_000
 
@@ -23,5 +24,5 @@ export function jumpCost(level: number, outfit?: Outfit, merit?: number) {
   const discount = outfit?.payload === 'relay' ? relayDiscountPercent : 0
   const factor = (100 - discount) * (100 - rankFor(merit).drive)
   const divisor = 10_000 * level
-  return { fuelKg: (500 * factor) / divisor, afterJumpSeconds: (60 * factor) / divisor }
+  return { fuelKg: (baseJumpFuelKg * factor) / divisor, afterJumpSeconds: (60 * factor) / divisor }
 }

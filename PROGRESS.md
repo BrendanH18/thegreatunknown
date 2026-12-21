@@ -1470,6 +1470,15 @@ the same frame at a fixed simulation time with the landing controls
 unchanged. Compact checks cover the lesson, speaker, burn controls and
 held thrust. See the [camera handoff](tasks/expansion/camera/HANDOFF.md).
 
+## 2026-12-21 · Galaxy Atlas and jump fuel
+
+The Atlas opens on **Can visit**. View-only stars keep their details
+without a fuel quote. **Review jump** can prepare a paused or warped
+flight and explains any remaining restriction. Orbit and Autopilot show
+the risk to a jump reserve before the pilot commits. The
+[flight checks](tasks/expansion/atlas-jump/HANDOFF.md) include a paid
+jump from The Great Unknown to Sol and a Mars transfer on a phone.
+
 ## 2026-12-21 · Registration and first flight
 
 The [homepage](tasks/ops/player-accounts/homepage/HANDOFF.md) offers

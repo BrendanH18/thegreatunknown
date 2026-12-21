@@ -12,6 +12,7 @@ import type {
 import { quoteJump } from '../game'
 import { createAtlas } from '../ui'
 import type { survey } from './atlasRouteStars'
+import { warpRates } from './ticks'
 
 type Survey = Awaited<ReturnType<typeof survey>>
 type Chart = ReturnType<Survey['open']>
@@ -26,7 +27,8 @@ export function createAtlasRoute(
   random: Random,
   jobs: JobPool,
   preview: () => Flight,
-  restriction: () => string | null,
+  restriction: (time: number) => string | null,
+  prepareJump?: () => void,
 ) {
   let atlas: Panel | undefined
   let opening: AbortController | undefined
@@ -68,20 +70,40 @@ export function createAtlasRoute(
     quote = null
   }
 
-  function fare(star: Star) {
+  function fare(star: Star, allowPreparation = false): JumpQuote {
     const flight = preview()
-    const value = quoteJump(star, journal, flight)
+    // Model just the clock change for the preview. Confirmation and departure
+    // must always pass the strict checks on the actual flight.
+    const prep =
+      allowPreparation &&
+      prepareJump &&
+      (flight.warp > 1 || flight.paused) &&
+      warpRates.some((rate) => rate === flight.warp)
+    const value = quoteJump(
+      star,
+      journal,
+      prep ? { ...flight, paused: false, warp: 1, rails: false } : flight,
+    )
     const blocked =
       flight.time === epoch
-        ? (value.blocked ?? restriction())
+        ? (value.blocked ?? restriction(flight.time))
         : 'Flight changed · Reopen the atlas to review'
-    return Object.freeze({ ...value, blocked })
+    return Object.freeze({
+      ...value,
+      blocked,
+      ...(prep &&
+        !blocked && {
+          preparation: flight.paused
+            ? 'Review resumes flight at 1×'
+            : 'Review sets time warp to 1×',
+        }),
+    })
   }
 
   // Recheck at submission and departure, never during map animation.
   // The journey still resolves the ID independently and owns the debit.
   function unchanged(id: string) {
-    if (quotedStar?.id !== id || quote?.blocked !== null) return false
+    if (quotedStar?.id !== id || quote?.blocked !== null || quote.preparation) return false
     const fresh = fare(quotedStar)
     if (
       fresh.blocked === null &&
@@ -138,10 +160,10 @@ export function createAtlasRoute(
       (destination) => {
         if (signal.aborted) return
         if (destination?.star.id !== id || !destination.available)
-          quote = blocked('System unavailable · observation only')
+          quote = blocked('This star is for observation only')
         else {
           quotedStar = destination.star
-          quote = fare(quotedStar)
+          quote = fare(quotedStar, true)
         }
         resumeInspection?.()
         atlas?.refresh()
@@ -168,7 +190,19 @@ export function createAtlasRoute(
       current,
       visited,
       ...(active &&
+        snapshot &&
         stars && {
+          canVisit: snapshot.voyage.canVisit,
+          prepareJump(id: string) {
+            if (!live() || submitted || !quote?.preparation || quotedStar?.id !== id) return
+            const fresh = fare(quotedStar, true)
+            if (!fresh.preparation) {
+              quote = fresh
+              return
+            }
+            prepareJump?.()
+            quote = fare(quotedStar)
+          },
           inspect(id: string, signal: AbortSignal) {
             if (!live() || submitted)
               return Promise.reject(new DOMException('Atlas changed', 'AbortError'))

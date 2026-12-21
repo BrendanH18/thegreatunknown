@@ -493,6 +493,13 @@ Stop the viewport before disposing the common terrain queue.
   destination and a system when available. Replacing the atlas invalidates
   requests. Inspecting never submits a jump. Travel always uses the real
   quote and revalidates the destination.
+- `Voyage.canVisit(star)` tests a star issued by that voyage against the
+  same primary rules as system generation. The optional `AtlasSample.canVisit`
+  lets the list filter stars without generating systems. A preview with
+  `JumpQuote.preparation` requires `AtlasSample.prepareJump(id)` on review.
+  This rechecks the destination and departure conditions, sets the return
+  to flight to 1× and obtains a fresh quote. The atlas stays paused.
+  Only a confirmed, revalidated jump can debit fuel.
 - `AtlasQuery` accepts `{kind:'binaries'}` for a bounded, lazy sample of
   generated addresses with two stars. `profile(dialog)` in
   `src/ui/atlas/profile.ts` returns `open(sample,id)`, `close()` and

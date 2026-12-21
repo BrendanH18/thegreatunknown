@@ -30,6 +30,7 @@ import {
   type Local,
 } from './autopilotPrograms'
 import { horizon } from './glass'
+import { jumpReserve, reserveWarning } from './jumpReserve'
 import { measure } from './readings'
 import './system.css'
 import './autopilot.css'
@@ -102,7 +103,8 @@ const markup = `
       <div class="bar" aria-hidden="true"><i></i></div>
       <div class="totals"><span>Arrival</span><span class="arrival"></span></div>
     </div>
-    <button class="engage" disabled>Engage</button>
+    <div class="jumpReserve" id="route-reserve" role="status"></div>
+    <button class="engage" aria-describedby="route-reserve" disabled>Engage</button>
     <p class="hint">Steer at any time to take over</p>
     <p class="message" role="status"></p>
   </div>
@@ -155,6 +157,7 @@ export function createAutopilot(
   const needed = find('.needed')
   const bar = find('.bar i')
   const arrival = find('.arrival')
+  const warning = find('.jumpReserve')
   const engage = find<HTMLButtonElement>('.engage')
   const running = find('.running')
   const places = find('.places')
@@ -362,8 +365,9 @@ export function createAutopilot(
     request: AutopilotRequest | null,
     prompt: string,
     draft: AutopilotDraft | null,
-    flight: Local,
+    session: Session,
   ) {
+    const { flight } = session
     const current = request && draft && sameRequest(draft.request, request) ? draft : null
     const ready = current?.state === 'ready' ? current.quote : null
     const state = !request
@@ -408,6 +412,7 @@ export function createAutopilot(
     const scale = `scaleX(${Math.round(share * 1000) / 1000})`
     if (bar.style.transform !== scale) bar.style.transform = scale
     write(arrival, ready ? 'T+ ' + duration(ready.arrival - flight.time) : '—')
+    write(warning, ready ? reserveWarning(jumpReserve(session), ready.deltaV) : '')
     armed = ready && request
     if (engage.disabled !== !ready) engage.disabled = !ready
   }
@@ -476,7 +481,7 @@ export function createAutopilot(
         basis = state
       }
       const settled = autopilot && stamp >= askAt ? autopilot.draft : null
-      showQuote(request, prompt, settled, flight)
+      showQuote(request, prompt, settled, session)
       shownState = autopilot?.draft?.state
       const engaged = !!autopilot?.engaged
       // Disengage disappears with its box. Keep the keyboard in the dialog.

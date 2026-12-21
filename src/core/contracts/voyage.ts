@@ -52,6 +52,8 @@ export interface Authority {
 
 export interface Voyage extends Neighbourhood {
   readonly authority: Authority
+  /** System support for a star issued by this voyage. Travel still requires resolution. */
+  canVisit(star: Star): boolean
   body(id: string, signal: AbortSignal): Promise<Body | null>
 }
 
@@ -71,6 +73,8 @@ export interface JumpQuote {
   readonly cooldownSeconds: number
   readonly afterJumpSeconds: number
   readonly blocked: string | null
+  /** Atlas preview only. Reviewing this fare prepares the clock before confirmation. */
+  readonly preparation?: string
 }
 
 /** Explicit requests only. Cell axes are ecliptic, 10 ly, signed int16. */
@@ -109,6 +113,8 @@ export interface AtlasSample {
   readonly visited: ReadonlySet<string>
   readonly description: string
   readonly browse?: AtlasBrowse
+  canVisit?(star: Star): boolean
+  prepareJump?(id: string): void
   quote(id: string): JumpQuote | null
 }
 

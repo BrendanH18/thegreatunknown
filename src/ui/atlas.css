@@ -140,6 +140,23 @@
   & .catalogue .actions {
     margin-top: 0;
   }
+  & .availability:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    margin-top: 6px;
+    & button {
+      padding-inline: 3px;
+      color: var(--ice);
+      font-size: 13px;
+    }
+    & [aria-pressed='true'] {
+      color: var(--gold);
+      background: var(--selection);
+      box-shadow: inset 0 0 0 1px;
+      font-weight: 700;
+    }
+  }
   & .catalogue[inert] {
     opacity: 0.55;
   }
@@ -150,6 +167,9 @@
   & .pages small {
     margin-right: auto;
     color: var(--ice);
+    text-transform: none;
+    font-size: 12px;
+    letter-spacing: 0.02em;
   }
   & .pages button {
     font-size: 23px;
@@ -170,6 +190,22 @@
   }
   & .results button {
     gap: 8px;
+  }
+  & .results span:last-child {
+    text-align: right;
+  }
+  & .results b {
+    display: block;
+    width: fit-content;
+    margin: 2px 0 0 auto;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    background: #20334a;
+    &.jump {
+      color: var(--gold);
+      background: #12393d;
+    }
   }
   & article .actions button {
     padding-inline: 5px;
@@ -219,9 +255,10 @@
       }
     }
   }
-  @media (max-width: 640px) and (orientation: portrait), (max-height: 540px) {
+  @media (max-width: 640px) and (orientation: portrait), (max-height: 680px) {
     & aside {
       padding-block: 7px;
+      gap: 10px;
     }
     & article {
       line-height: 1.4;
@@ -241,8 +278,10 @@
     & .actions {
       margin-top: 6px;
     }
+  }
+  @media (max-width: 640px) and (orientation: portrait), (max-height: 540px) {
     & .catalogue {
-      min-height: 175px;
+      min-height: 202px;
     }
     & .actions .back {
       flex: none;

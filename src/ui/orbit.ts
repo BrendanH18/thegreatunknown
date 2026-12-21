@@ -1,6 +1,7 @@
 import type { Burn, Dispatch, PlanningDisplay, Session } from '../core/contracts'
 import { burnKeys as fields, pilotPlan } from '../core/burns'
 import { horizon } from './glass'
+import { jumpReserve, reserveWarning } from './jumpReserve'
 import { lunarDraft } from './lunarDraft'
 import { assess, burnName, cost, delay, edit, problem } from './orbitPlan'
 import { orbitPlot, timeAt, type Track } from './orbitPlot'
@@ -43,10 +44,11 @@ const markup = `
     })
     .join('')}
   <div class="budget"></div>
+  <div class="jumpReserve" id="burn-reserve" role="status"></div>
   <div class="validation" role="status"></div>
-  <div class="actions"><button class="remove">Delete</button><button class="apply"></button>
+  <div class="actions"><button class="remove">Delete</button><button class="apply" aria-describedby="burn-reserve"></button>
   <div class="model">Plan assumes instant burns. Thrust runs at 1×.</div>
-  <button class="execute">Execute next burn</button></div>
+  <button class="execute" aria-describedby="burn-reserve">Execute next burn</button></div>
   <button class="clearPlan" hidden>Clear all burns</button>
   <div class="message" role="status"></div>
   <details><summary>Flight model and units</summary><p><span class="epochNote"></span> T+ is measured from the paused flight time. Velocity components in m/s. Forecast uses instantaneous burns, without drag or manual thrust. Pe and Ap mark sampled periapsis and apoapsis. All radii from centre. Each patched conic is shown face-on in the direction of travel. The chart preserves sample radii and swept angles, omitting tilt between planes. Drag a square along the existing forecast or use the time field or slider. Ticks mark planned burns. The ring shows the draft until you apply it. ≈ marks interpolation between samples.</p></details>
@@ -97,6 +99,8 @@ export function createOrbit(
   const canvas = find<HTMLCanvasElement>('canvas')
   const chart = orbitPlot(canvas)
   const status = find('.validation')
+  const warning = find('.jumpReserve')
+  let reserve: ReturnType<typeof jumpReserve> = null
   const editor = find<HTMLElement>('.editor')
   const geometry = find<HTMLElement>('.geometry')
   const dragHint = find<HTMLElement>('.legend span')
@@ -198,7 +202,8 @@ export function createOrbit(
     const which = selected === 0 ? 'this' : 'the first'
     const computer = own ? `The autopilot is flying ${which} burn · any change takes over` : ''
     write(status, dirty ? error || 'Unsaved changes' : computer)
-    const sum = cost(dirty ? kept : edited)
+    const sum = cost(dirty ? kept : plan)
+    write(warning, sum <= budget ? reserveWarning(reserve, sum) : '')
     write(
       find('.budget'),
       `Δv  ${Number.isFinite(sum) ? sum.toFixed(1) : '—'} / ${budget.toFixed(1)} m/s`,
@@ -388,6 +393,7 @@ export function createOrbit(
       editable = !!planner && !ship.landed
       now = flight.time
       budget = ship.deltaV
+      reserve = jumpReserve(session)
       const points = trajectory?.points ?? []
       const result = assess(planner, points, nodes, now, frame)
       forecast = result.forecast

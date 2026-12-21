@@ -292,6 +292,13 @@ the other three stages. Use the same ledger for each flight mode.
   separate guest and account saves. An Unknown save must retain its
   own mission history when the pilot switches back to Sol.
 
+### Planning a jump
+
+Lead with playable destinations in the Galaxy Atlas. Keep every star
+available for inspection. Explain any obstacle to departure and let the
+pilot review a jump from pause or time warp. Check that planning a burn
+or a transfer warns before it spends the last basic jump's fuel.
+
 ### Launch page and flight instruments
 
 Use shots from the shipped game to show the Moon walk, the approach

@@ -543,6 +543,23 @@ it('keeps the previous remaining cooldown distinct from the upgraded drive inter
   expect(restored.journal.cooldown).toBe(59.875)
 })
 
+it('identifies the action needed for each unsafe departure', () => {
+  const { journal } = createProgression('sandbox', 7)
+  const f = flight()
+  const refusal = (patch: Partial<Flight>) => quoteJump(star, journal, { ...f, ...patch }).blocked
+  expect(refusal({ paused: true })).toMatch(/Resume flight/)
+  expect(refusal({ warp: 2 })).toMatch(/Reduce time warp to 1×/)
+  expect(refusal({ rails: true })).toMatch(/Coast briefly at 1×/)
+  expect(refusal({ ship: { ...f.ship, landed: true } })).toMatch(/Take off/)
+  expect(refusal({ density: 0.01 })).toMatch(/Leave the atmosphere/)
+  expect(refusal({ altitude: 0 })).toMatch(/Climb clear/)
+  expect(refusal({ ship: { ...f.ship, heat: 1 } })).toMatch(/cool/)
+  expect(refusal({ ship: { ...f.ship, integrity: 0 } })).toMatch(/Hull.*Load/)
+  expect(refusal({ ship: { ...f.ship, frameId: 'moon' } })).toMatch(/change of primary/)
+  expect(refusal({ controls: { ...f.controls, throttle: 1 } })).toMatch(/Cut thrust/)
+  expect(refusal({ controls: { ...f.controls, yaw: 0.5 } })).toMatch(/Release.*controls/)
+})
+
 it('leaves scans, visits and flight untouched on cancellation and every unsafe attempt', () => {
   const p = createProgression('sandbox', 7)
   const f = flight()

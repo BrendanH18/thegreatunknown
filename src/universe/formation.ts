@@ -56,7 +56,9 @@ export function observedDwarf(star: Star) {
   )
 }
 
-function primary(input: Star, start: boolean) {
+// Test the resolved record before generating any orbits. The atlas asks
+// this once per row, including catalogue components with private evidence.
+export function supportsPrimary(input: Star, start: boolean) {
   const {
     id,
     name,
@@ -66,7 +68,6 @@ function primary(input: Star, start: boolean) {
     absoluteMagnitude,
     position: { x, y, z },
   } = input
-  const m = mass / solarMass
   const distance2 = (x * x + y * y + z * z) / (sideMetres * sideMetres)
   if (
     typeof id !== 'string' ||
@@ -77,20 +78,33 @@ function primary(input: Star, start: boolean) {
   ) {
     throw new RangeError('Invalid primary')
   }
-  const hyg = /^hyg\/[1-9]\d{0,5}$/.test(id)
-  const supported = hyg
+  return /^hyg\/[1-9]\d{0,5}$/.test(id)
     ? !start &&
-      distance2 > 0 &&
-      distance2 <= 100 &&
-      observedDwarf(input) &&
-      mass >= 0.08 * solarMass &&
-      mass <= 1.6 * solarMass &&
-      temperature >= 2400 &&
-      temperature <= 7400
+        distance2 > 0 &&
+        distance2 <= 100 &&
+        observedDwarf(input) &&
+        mass >= 0.08 * solarMass &&
+        mass <= 1.6 * solarMass &&
+        temperature >= 2400 &&
+        temperature <= 7400
     : distance2 > 100 && generated(input)
-  if (!supported) {
+}
+
+function primary(input: Star, start: boolean) {
+  if (!supportsPrimary(input, start)) {
     throw new UnsupportedPrimary('Expected a resolved single FGKM dwarf')
   }
+  const {
+    id,
+    name,
+    mass,
+    temperature,
+    spectralClass,
+    absoluteMagnitude,
+    position: { x, y, z },
+  } = input
+  const m = mass / solarMass
+  const hyg = id.startsWith('hyg/')
   const star = Object.freeze({
     id,
     name,

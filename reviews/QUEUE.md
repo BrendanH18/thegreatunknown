@@ -245,6 +245,8 @@ Each review used Opus 5.5 High in a separate worktree and its
 | CR-R2 | Startup recovery, IP inference and notice wording | Opus 5.5 High approved 9e53b0ee. |
 | CR-R3 | Late script locations, disconnected saves and HTTPS delivery | Opus 5.5 High approved 0791d3f7. |
 | CAM-R1 | Flight camera reset, held input, saved bindings and Settings on desktop and phone | Opus 5.5 High approved c06b5531. |
+| AJ-R1 | Galaxy Atlas, jump preparation and fuel reserve on desktop and phone | Opus 5.5 High approved 5df40891. |
+| AJ-R2 | Burn plan refusal before review, high warp exit and catalogue coverage | Opus 5.5 High approved d615971f. |
 | HA-R1 | Homepage, Clerk forms and first flight | Opus 5.5 High found a social sign-in redirect issue in 69a86b9a. |
 | HA-R2 | Social sign-in completion, switching forms and the registration fixture | Opus 5.5 High approved ef85100c with 17ecbb66 and closed HA-R1. |
 | FL-UI-R1 | Silent flight, Settings sound consent, catalogue names and berth saves | Opus 5.5 High approved 9ca82703. |
