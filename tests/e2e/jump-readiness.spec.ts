@@ -166,6 +166,7 @@ test('Fly to warns before spending the jump reserve and clears stale warnings on
   await expect(button(page, 'Engage')).toBeInViewport({ ratio: 1 })
   await capture(page, 'small-route')
   await choose('Jupiter')
+  await expect(pilot.locator('.quote')).toHaveAttribute('data-state', 'refused', ready)
   await expect(warning).toBeEmpty()
   await expect(button(page, 'Engage')).toBeDisabled()
   await choose('Moon')
