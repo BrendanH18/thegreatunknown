@@ -1334,3 +1334,11 @@ opened the requested flight by keyboard and touch. Both homepage
 sign-in actions, public provider choices, the guest path, the device
 lab and all six hosted journeys passed. A final layout change keeps
 the cloud icon beside its label on phones.
+
+LP-R3 approved the follow-up at `debf4116`. The final build passed
+all 2,536 tests, the notices check, local HTTPS and cold delivery
+in Chromium, Chrome, Edge, Firefox and WebKit. The largest response
+total was 3,614,165 bytes. The launch page and account checks passed
+27 cases in Chromium, Chrome and WebKit with the new stylesheet.
+The [Dev screenshots](tasks/expansion/launch/HANDOFF.md#captures-from-railway-dev)
+show the modes, first flight, phone, cockpit and planner on that build.

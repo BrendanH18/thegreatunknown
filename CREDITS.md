@@ -139,6 +139,11 @@ The suits, station, skiff fittings and mission and rank emblems are
 original procedural geometry and vector work under the project MIT
 license. The same sky, terrain and catalogue credits apply.
 
+The mode cards, first flight briefing, phone, cockpit and planner
+in `docs/evidence/launch` are original screen captures of Railway Dev
+at `debf4116` on Boat, 21 December 2026. The same project license
+and source imagery credits apply.
+
 ## Solar System
 
 Orbital elements, orientation and physical parameters use numerical data

@@ -40,6 +40,19 @@ in wide landscape the pill crossed the cockpit display. The revised
 layout reserves the extra toolbar row on narrow phones and clears
 the display in landscape.
 
+## Captures from Railway Dev
+
+Each [mode card](../../../docs/evidence/launch/modes.png) opens its
+own flight. The [first Unknown briefing](../../../docs/evidence/launch/briefing.jpg)
+offers the choice of a distant starting world or a flying lesson over Earth.
+
+The [phone](../../../docs/evidence/launch/phone.jpg) shows the normal
+opening above Earth at 390 × 844. In the [cockpit](../../../docs/evidence/launch/cockpit.jpg)
+at 1366 × 768 the lesson and sound controls clear the overhead display.
+The [planner](../../../docs/evidence/launch/planner.jpg) shows a draft
+10 m/s prograde burn. The status at the top of the editor remains visible
+after scrolling to **Add burn**. These captures are from `debf4116`.
+
 The lead kept the raw evidence locally in `artifacts/launch`, including
 `web`, `gallery`, `alternates`, `fit`, `masks` and the three builder
 folders. The captures used software WebGL2 on Boat. Touch dimensions
@@ -68,3 +81,10 @@ in landscape, matching the displayed dimensions. See
 `artifacts/launch/plot`. A final stylesheet adjustment places the
 cloud icon in the first line of the note. The icon and label stayed
 together at 320, 390, 942 and 1360 px.
+
+For the final check at `debf4116`, LP-R3 approved the follow-up from
+the diff and the captures. The lead ran the full suite on
+`bx_24r26yvt` and checked Railway Dev deployment `b376b38b` from
+`bx_svvgh2kj`. The private storage probe, all three flight choices
+and the orbit chart checks passed. The first flight and cloud suites
+ran separately against local fixtures in Chrome, Chromium and WebKit.
