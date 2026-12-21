@@ -98,14 +98,17 @@ settings or store knowledge in agent memory.
   player authentication with email codes, Google and GitHub. The domain is
   thegreatunknown.space on Cloudflare DNS. Keep the existing Railway URL
   available for local save transfers.
-* Lead the homepage with the game and real flight views. Keep sign-in
-  primary for new visitors when accounts are available. Offer guest play
-  as a secondary action and put continuing the flight first for returning
-  pilots. Use real gameplay captures for landings, walks, stations, refits
-  and return missions in the README and on the homepage. Make all three
-  flight modes launchable there. Keep a short cloud save note near the
-  launch buttons and a GitHub link in the footer. Keep detailed save
-  instructions in the account and game UI.
+* Use Canadian spelling in player-facing copy, including colours and metres.
+* Lead the homepage with the game and real flight views. When accounts
+  are available, the header offers **Sign in** and both launch groups
+  lead with **Get started** for registration. Offer guest play second.
+  Show **Continue playing** first for a selected pilot. Use real gameplay
+  captures for landings, walks, stations, refits and return missions in
+  the README and on the homepage. Keep homepage screenshots inline
+  without links to image files. Make all three flight modes launchable
+  there. Keep a short cloud save note near the launch buttons and a
+  GitHub link in the footer. Keep detailed save instructions in the
+  account and game UI.
 * Use the Earth hero and the canonical root address for social previews
   of the homepage and game. Keep both pages installable, with a standalone
   launch into `/play`, the horizon icon and the dark `#070b11` theme.
@@ -116,8 +119,9 @@ settings or store knowledge in agent memory.
   domain. Keep account and API paths out of the sitemap and disallow
   crawling of those paths.
 * Offer new accounts and first-time guests the same skippable, replayable
-  first flight tutorial. Guests go straight to the flight briefing with
-  no sign-in or cloud setup.
+  first flight tutorial in a single briefing. Explain cloud saves before
+  a signed-in pilot chooses a flight. Guests go straight to the flight
+  briefing with no sign-in or cloud setup.
 * Keep the public privacy policy readable without JavaScript. Publish
   the owner's chosen support address as a direct email link on that page.
   Explain the providers, save contents, retention and deletion controls.

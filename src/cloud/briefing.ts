@@ -3,8 +3,7 @@ import styles from './briefing.css?inline'
 
 type Button = (text: string, action: () => void | Promise<void>) => HTMLButtonElement
 
-// A new account sees the welcome step first. Guests go straight to
-// their chosen flight. Backing out of either step leaves the archives alone.
+// The briefing leaves archives untouched until the pilot chooses a flight.
 export function showBriefing(
   main: HTMLElement,
   button: Button,
@@ -18,12 +17,6 @@ export function showBriefing(
   main.prepend(style)
   main.classList.add('boarding')
   const title = main.querySelector('h1')!
-  const home = main.querySelector<HTMLElement>('.home')!
-  const back = account && button('← Back to account', welcome)
-  if (back) {
-    back.className = 'home'
-    home.after(back)
-  }
   const step = main.querySelector('small')!
   const note = main.querySelector<HTMLElement>('[role=status]')!
   const actions = main.querySelector<HTMLElement>('.options')!
@@ -46,75 +39,50 @@ export function showBriefing(
   body.className = 'instructions'
   title.after(body)
   title.tabIndex = -1
-  const access = account && document.createElement('div')
-  if (account && access) {
-    access.className = 'account-access'
-    access.innerHTML = '<a href="/account?manage">Manage account</a>'
-    access.append(button('Sign out', account.leave))
-    footer.before(access)
-  }
-
-  function heading(label: string, count: number) {
-    home.hidden = !!account && count !== 1
-    if (back) back.hidden = count === 1
-    if (access) access.hidden = count !== 1
-    manual.hidden = count !== 2
-    main.classList.toggle('lesson-choice', count === 2 && mode === 'sol')
-    step.textContent = account
-      ? 'First flight · ' + count + ' of 2'
-      : mode === 'sol'
-        ? 'First flight · Sol Campaign'
-        : 'First flight'
-    document.title = mode === 'unknown' ? label : label + ' · The Great Unknown'
-    title.textContent = label
-    actions.replaceChildren()
-    note.textContent = ''
-  }
-
-  function welcome() {
-    if (!account) return
-    heading('Welcome aboard', 1)
-    body.innerHTML = `<p>Your ship is in orbit 400 km above Earth. Learn the controls on a guided flight or explore on your own.</p>
-      <p class="pilot"></p>
-      <p>Use this account to save your ship, progress and discoveries across devices.</p>`
-    body.querySelector('.pilot')!.textContent = 'Signed in as ' + account.pilot
-    button('Use cloud saves', lesson).className = 'primary'
-    button('Play as guest', account.guest).className = 'guest-link'
-    title.focus({ preventScroll: true })
-    main.scrollIntoView({ block: 'start' })
-  }
-
-  function lesson() {
-    heading('Your first orbit', 2)
-    const intro = account
-      ? 'Follow the highlighted controls or use the keys shown in flight. Skip at any time.'
-      : 'You’re 400 km above Earth. Follow the highlighted controls or fly on your own. Skip at any time.'
-    body.innerHTML = `<p>${intro}</p>
+  actions.replaceChildren()
+  note.textContent = ''
+  step.textContent = mode === 'sol' ? 'First flight · Sol Campaign' : 'First flight'
+  if (mode === 'sol') {
+    main.classList.add('lesson-choice')
+    title.textContent = account ? 'Welcome aboard' : 'Your first orbit'
+    body.innerHTML = `<p>You’re 400 km above Earth. You can skip the tutorial at any time.</p>
       <ol>
-        <li><strong>Survey Earth</strong>Scan Earth and gather dust for upgrades.</li>
-        <li><strong>Plan a burn</strong>Preview your new orbit before using fuel.</li>
-        <li><strong>Fly the plan</strong>Fire the engines, then compare your orbit with the forecast.</li>
+        <li><strong>Survey Earth</strong>Scan and gather dust for upgrades.</li>
+        <li><strong>Plan a burn</strong>Preview your orbit before firing.</li>
+        <li><strong>Fly the plan</strong>Compare your orbit with the forecast.</li>
       </ol>`
-    button('Start tutorial', () => fly(true)).className = 'primary'
-    button(account ? 'Skip tutorial' : 'Fly on my own', () => fly(false))
-    title.focus({ preventScroll: true })
-    main.scrollIntoView({ block: 'start' })
-  }
-
-  function launch() {
+    const guided = button('Start tutorial', () => fly(true))
+    guided.className = 'primary'
+    const solo = button('Fly on my own', () => fly(false))
+    if (account) {
+      const pilot = document.createElement('p')
+      pilot.className = 'pilot'
+      pilot.textContent = 'Signed in as ' + account.pilot
+      const sync = document.createElement('p')
+      sync.id = 'cloud-choice'
+      sync.textContent =
+        'Cloud saves are ready. Both flight options sync your manual saves across devices.'
+      body.append(pilot, sync)
+      for (const choice of [guided, solo]) choice.setAttribute('aria-describedby', sync.id)
+      const access = document.createElement('div')
+      access.className = 'account-access'
+      access.innerHTML = '<a href="/account?manage">Manage account</a>'
+      access.prepend(button('Play as guest', account.guest))
+      access.append(button('Sign out', account.leave))
+      actions.after(access)
+    }
+  } else {
     const name = mode === 'unknown' ? 'The Great Unknown' : 'Sandbox'
-    heading(name, 2)
+    title.textContent = name
     body.innerHTML =
       mode === 'unknown'
         ? `<p>Start in a distant star system. Scan worlds for data and collect orbital dust to unlock the jump drive.</p>`
         : `<p>Start above Earth with all upgrades and free repairs. Flying still uses fuel. To start at another world, open <strong>Flights → New &amp; saved flights → New flight</strong> and choose a Sandbox orbit.</p>`
     button('Launch ' + name, () => fly(false)).className = 'primary'
     button('Learn the controls in Sol Campaign', () => fly(true))
-    title.focus({ preventScroll: true })
-    main.scrollIntoView({ block: 'start' })
   }
-
-  if (account) welcome()
-  else if (mode !== 'sol') launch()
-  else lesson()
+  document.title =
+    mode === 'unknown' ? title.textContent : title.textContent + ' · The Great Unknown'
+  title.focus({ preventScroll: true })
+  main.scrollIntoView({ block: 'start' })
 }

@@ -3,13 +3,16 @@ import type { Mode } from '../core/contracts'
 import { hasGuestArchive } from '../game/archiveStorage'
 import { firstOrbit, guestOrbit } from '../game/firstOrbit'
 import {
+  type Clerk,
   configuration,
   connectClerk,
   playAsGuest,
   selectedPlayer,
   SessionChanged,
+  signInUrl,
   signOut,
   signUpLanding,
+  signUpUrl,
 } from './clerk'
 import styles from './account.css?inline'
 
@@ -30,9 +33,9 @@ function entryPage() {
     <div class="options"></div>
     <div class="identity"><div></div></div>
     <p class="account-help" hidden>To delete your account, choose Security, then Delete account. This also removes your cloud saves. Local copies stay in this browser.</p>
-    <footer>Guest saves stay on this device. You can copy a flight after signing in.
+    <footer>Guest saves stay on this device unless you copy them to your account.
       <nav aria-label="Game information">
-        <a href="/about.html" target="_blank" rel="noopener noreferrer">About the game</a>
+        <a href="/" target="_blank" rel="noopener noreferrer">About the game</a>
         <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a>
       </nav>
     </footer>`
@@ -102,6 +105,55 @@ export async function briefGuest(mode: Mode) {
   }
 }
 
+function mountForms(clerk: Clerk, panel: HTMLElement, note: HTMLElement) {
+  const registering = () => new URLSearchParams(location.search).has('signup')
+  let signup = registering()
+  function mount(emailAddress?: string) {
+    const initialValues = emailAddress ? { emailAddress } : {}
+    if (signup) {
+      note.textContent = 'Create an account to save flights across devices.'
+      clerk.mountSignUp(panel, {
+        routing: 'hash',
+        initialValues,
+        signInUrl,
+        forceRedirectUrl: signUpLanding,
+        signInForceRedirectUrl: signInUrl,
+      })
+    } else {
+      note.textContent = 'Sign in to save flights across devices.'
+      clerk.mountSignIn(panel, {
+        routing: 'hash',
+        initialValues,
+        signUpUrl,
+        forceRedirectUrl: signInUrl,
+        signUpForceRedirectUrl: signUpLanding,
+      })
+    }
+  }
+  function changeForm() {
+    const next = registering()
+    if (next === signup) return
+    // Pass only the email to the other form, never to storage or the URL.
+    const email = panel.querySelector<HTMLInputElement>(
+      'input[name="identifier"], input[name="emailAddress"]',
+    )?.value
+    if (signup) clerk.unmountSignUp(panel)
+    else clerk.unmountSignIn(panel)
+    signup = next
+    mount(email)
+  }
+  mount()
+  window.addEventListener('popstate', changeForm)
+  return (to: string) => {
+    // Leave verification, OAuth and completed sessions to Clerk.
+    const other = signup ? signInUrl : signUpUrl
+    if (clerk.session || new URL(to, location.href).href !== location.origin + other) return false
+    history.pushState(null, '', other)
+    changeForm()
+    return true
+  }
+}
+
 export async function showAccount() {
   const loaded = configuration()
   if (!loaded) return location.replace('/')
@@ -115,17 +167,12 @@ export async function showAccount() {
     note.textContent = 'Still connecting. You can return to the game at any time.'
   }, 10000)
   try {
-    const clerk = await connectClerk(config, true)
+    let switchForm: ((to: string) => boolean) | undefined
+    const clerk = await connectClerk(config, (to) => switchForm?.(to) ?? false)
     const user = clerk.user
     if (!user || !clerk.session) {
-      note.textContent = 'Sign in to save flights across devices.'
       panel.parentElement!.after(actions)
-      clerk.mountSignIn(panel, {
-        routing: 'hash',
-        withSignUp: true,
-        forceRedirectUrl: '/account',
-        signUpForceRedirectUrl: signUpLanding,
-      })
+      switchForm = mountForms(clerk, panel, note)
       return
     }
     if (!clerkUser.test(user.id)) throw new Error('Invalid account')
@@ -138,7 +185,8 @@ export async function showAccount() {
     })
     if (unsubscribe) window.addEventListener('pagehide', unsubscribe, { once: true })
     const query = new URLSearchParams(location.search)
-    const welcome = query.get('welcome') === '1' && !query.has('manage')
+    const managing = query.has('manage')
+    const welcome = query.get('welcome') === '1' && !managing
     const pilot = user.primaryEmailAddress?.emailAddress ?? 'pilot ' + user.id.slice(-6)
     const session = clerk.session
     const previous = selectedPlayer(config)
@@ -170,8 +218,12 @@ export async function showAccount() {
     note.textContent =
       'Signed in as ' +
       pilot +
-      '. When enabled, cloud saves include your ship, progress and discovery names. Local copies stay on this device.'
-    button('Use cloud saves', () => fly()).className = 'primary'
+      (managing ? '. Cloud saves include' : '. Continuing enables cloud saves for') +
+      ' your ship, progress and discovery names. Local copies stay on this device.'
+    const launch = button(managing ? 'Use cloud saves' : 'Continue to flight', () => fly())
+    launch.className = 'primary'
+    note.id = 'cloud-choice'
+    launch.setAttribute('aria-describedby', note.id)
     const manage = () => {
       if (!panel.childElementCount) clerk.mountUserProfile(panel, { routing: 'hash' })
       main.querySelector<HTMLElement>('.account-help')!.hidden = false
@@ -180,7 +232,7 @@ export async function showAccount() {
     button('Manage account', manage)
     button('Switch to guest', guest)
     button('Sign out', () => signOut(config, clerk, user.id))
-    if (query.has('manage')) manage()
+    if (managing) manage()
     else {
       const guide = document.createElement('a')
       guide.className = 'first-flight'

@@ -101,6 +101,17 @@ footer a {
   padding-block: 0.7rem;
 }
 
+nav [data-account] {
+  color: var(--gold);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+nav [data-account]:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
 .launch {
   isolation: isolate;
   position: relative;
@@ -260,7 +271,7 @@ p {
   }
 }
 
-[data-account][href$='?manage'] {
+.actions [data-account][href$='?manage'] {
   background: #081321af;
   border-color: #a7bbd391;
   color: var(--paper);
@@ -421,11 +432,7 @@ h2 {
   border: 1px solid #b7dbff38;
   border-radius: 0.65rem;
   overflow: hidden;
-  cursor: zoom-in;
-}
-
-.capture:is(:hover, :focus-visible) {
-  border-color: var(--gold);
+  margin: 0;
 }
 
 .capture img {
@@ -779,6 +786,10 @@ footer > span {
 }
 
 @media (max-width: 23rem) {
+  nav {
+    gap: 0.625rem;
+  }
+
   .actions a::after {
     display: none;
   }

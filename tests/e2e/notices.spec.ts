@@ -12,7 +12,9 @@ test('the homepage offers a guest launch without loading flight or account code'
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0)
   await expect(page.locator('body')).not.toContainText(/\S+@\S+/)
   await expect(page.locator('[data-account]:visible')).toHaveCount(0)
+  await expect(page.locator('header').getByRole('link', { name: 'Sign in' })).toHaveCount(0)
   await expect(page.locator('main .actions a:visible')).toHaveText(['Play now', 'Play now'])
+  await expect(page.locator('.actions a[href="/play?intro=1"]:visible')).toHaveCount(2)
   await expect(page.locator('#game .feature')).toHaveCount(6)
   await expect(page.locator('#game img[loading=lazy], #observatory img[loading=lazy]')).toHaveCount(
     7,
@@ -38,13 +40,15 @@ test('the homepage offers a guest launch without loading flight or account code'
     ),
   ).toBe(true)
   await page.getByRole('link', { name: 'The game', exact: true }).click()
-  await expect(page.locator('#game .capture').first()).toBeInViewport()
-  for (const link of await page.locator('#game .capture').all()) {
-    const src = await link.locator('img').getAttribute('src')
-    await expect(link).toHaveAttribute('href', src!)
-    await link.scrollIntoViewIfNeeded()
+  const captures = page.locator('#game figure.capture img')
+  await expect(captures).toHaveCount(6)
+  await expect(page.locator('a[href$=".jpg"]')).toHaveCount(0)
+  await expect(captures.first()).toBeInViewport()
+  for (const capture of await captures.all()) {
+    await expect(capture).toHaveAccessibleName(/\w+/)
+    await capture.scrollIntoViewIfNeeded()
     await expect
-      .poll(() => link.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .poll(() => capture.evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBe(1280)
   }
   await page.getByRole('link', { name: 'Play now' }).last().click()

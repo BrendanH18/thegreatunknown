@@ -335,10 +335,10 @@ The route ends in the air. **Close → Restart** starts a new orbit.
 <details>
 <summary><b>Take your first guided flight</b></summary>
 
-After creating an account, choose **Use cloud saves** and then **Start tutorial**
-or **Skip tutorial**. First-time guests go straight to **Your first orbit**.
-Choose **Start tutorial** or **Fly on my own**. The browser remembers your
-choice separately from any signed-in pilot.
+Choose **Get started** to create a pilot account or **Play as guest** to
+fly locally. In the briefing, choose **Start tutorial** or **Fly on my own**.
+Both choices enable cloud saves for a signed-in pilot. The browser remembers
+guest tutorial choices separately.
 
 You start 400 km above Earth. Follow the highlighted controls to scan Earth,
 gather dust and plot a small change to your orbit. Compare the preview
@@ -366,9 +366,10 @@ and open **Flights → Account &amp; saves** or **New &amp; saved flights →
 Import &amp; restore**. Select **Import file**. Check the
 seed and destination before confirming. Choose **Load** to start the saved flight.
 
-With [accounts enabled](ops/PLAYER-ACCOUNTS.md), choose **Sign in and play**
-on the homepage and then **Use cloud saves**. In flight, open **Account**
-or **Flights → Account &amp; saves**. Guest saves stay separate. **Copy
+With [accounts enabled](ops/PLAYER-ACCOUNTS.md), returning pilots can choose
+**Sign in** at the top of the homepage and then **Continue to flight** to
+enable cloud saves. In flight, open **Account** or **Flights → Account
+&amp; saves**. Guest saves stay separate. **Copy
 guest save** brings a selected flight into your account. Your saved flights
 sync when connected. On another device, choose **Restore from cloud** and
 then **Load**. If both devices saved offline, review the two flights before

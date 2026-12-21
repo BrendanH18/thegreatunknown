@@ -39,7 +39,7 @@ export async function testPilot(reporting?: Deployment['reporting']) {
         })
       })
       await page.goto(origin + '/account')
-      await button(page, 'Use cloud saves').click()
+      await button(page, 'Continue to flight').click()
       await expect(page).toHaveURL(origin + '/play')
     },
     async saved(mode: 'sandbox' | 'sol') {

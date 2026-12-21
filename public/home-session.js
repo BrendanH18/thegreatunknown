@@ -3,6 +3,7 @@
 // session when the player opens the game or account page.
 {
   const key = document.currentScript.dataset.selection
+  const header = document.querySelector('header [data-account]')
   const groups = document.querySelectorAll('.actions')
   const note = document.querySelector('.launch-note')
   function updateLinks() {
@@ -12,12 +13,16 @@
     } catch {
       // Storage may be blocked. The guest route remains available.
     }
+    if (header) {
+      header.href = selected ? '/account?manage' : '/account'
+      header.textContent = selected ? 'Account' : 'Sign in'
+    }
     for (const actions of groups) {
       const account = actions.querySelector('[data-account]')
       const play = actions.querySelector('[data-play]')
       if (!account || !play) continue
-      account.href = selected ? '/account?manage' : '/account'
-      account.textContent = selected ? 'Account' : 'Sign in and play'
+      account.href = selected ? '/account?manage' : '/account?signup'
+      account.textContent = selected ? 'Account' : 'Get started'
       play.href = selected ? '/play' : '/play?intro=1'
       play.textContent = selected ? 'Continue playing' : 'Play as guest'
       // Keep the primary action first in keyboard order as well as on screen.

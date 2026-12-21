@@ -748,3 +748,15 @@ double-click. Give it a remappable `0` shortcut, familiar from Photograph
 and Observatory. This keeps the chase or cockpit view, clears the
 temporary bearing from Frame target and leaves the flight target intact.
 Keep the sliders on Settings and reserve the horizon for the game brand.
+
+## 2026-12-21 · Joining and returning to flight
+
+Send **Get started** straight to registration. Give existing pilots a
+separate **Sign in** link. Keep both forms on the game origin and pass
+the typed email directly to Clerk when the pilot switches forms. Leave
+verification, social callbacks and completed sessions to Clerk.
+
+For a new account, explain cloud saves beside the tutorial and independent
+flight choices. For a returning pilot, explain them beside **Continue to
+flight**. Only a verified launch selects the account. The guest option
+remains available throughout.

@@ -1060,14 +1060,17 @@ identical time. It still owns its own published and staged vectors.
   as `application/manifest+json`, plus `/icon-192.png`, `/icon-512.png`
   and `/apple-touch-icon.png` (180 px). The standalone app has origin
   scope, root identity and a `/play` start URL without a mode or pilot.
-- On the configured origin the homepage shows the account link and loads
-  `/home-session.js` with the issuer-specific selection key. The script
-  updates both sets of launch links, their keyboard order and the closing
+- On the configured origin the header links to `/account` for sign-in.
+  Both **Get started** links open `/account?signup` for registration.
+  `/home-session.js` uses the issuer-specific selection key to update
+  the header, both sets of launch links, their keyboard order and the closing
   note without calling Clerk or the API. Only this configured homepage
   shows the short cloud save note. The GitHub link and flight mode
   links are native anchors on both versions of the page.
-- Clerk sends completed registrations to `/account?welcome=1` and ordinary
-  sign-ins to `/account`. The briefing is an optional UI step. The launch
+- The two signed-out Clerk forms use hash routing. Switching forms passes
+  the email in memory. Clerk sends registrations to `/account?welcome=1`
+  for a single tutorial or independent flight choice. Ordinary sign-ins
+  go to `/account` for **Continue to flight**. The launch
   action verifies the session and the original device selection before
   selecting an archive. A one-use tutorial request in session storage
   names the issuer and selected pilot. Only the matching live Sol opening

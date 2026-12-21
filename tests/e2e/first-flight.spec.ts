@@ -46,25 +46,71 @@ async function setup(page: Page, mode: 'account' | 'guest' | 'blocked-guest' = '
     if (mode === 'guest') return
     localStorage.setItem('tgu.firstOrbit.dismissed.v1', '1')
     const registered = sessionStorage.getItem('fixture') === 'created'
+    const pilot = { id: 'user_Pilot', primaryEmailAddress: { emailAddress: 'pilot@example.com' } }
+    const session = { id: 'sess_test', getToken: async () => 'fixture' }
+    type Form = {
+      routing: string
+      initialValues?: { emailAddress?: string }
+      forceRedirectUrl: string
+    }
+    type Push = (to: string, metadata: { windowNavigate(to: string): void }) => void
+    let push: Push
+    function navigate(to: string) {
+      push(to, { windowNavigate: (url) => location.assign(url) })
+    }
+    function form(el: HTMLElement, options: Form, signup: boolean, other: string) {
+      el.dataset.routing = options.routing
+      const email = document.createElement('input')
+      email.name = signup ? 'emailAddress' : 'identifier'
+      email.setAttribute('aria-label', 'Email address')
+      email.value = options.initialValues?.emailAddress ?? ''
+      const change = document.createElement('a')
+      change.textContent = signup ? 'Sign in' : 'Sign up'
+      change.href = other
+      change.onclick = (event) => {
+        event.preventDefault()
+        navigate(change.href)
+      }
+      const submit = document.createElement('button')
+      submit.textContent = signup ? 'Create test pilot' : 'Sign in test pilot'
+      submit.onclick = () => {
+        sessionStorage.setItem('fixture', 'created')
+        clerk.user = pilot
+        clerk.session = session
+        navigate(options.forceRedirectUrl)
+      }
+      el.append(email, submit, change)
+    }
     const clerk = {
-      user: registered ? { id: 'user_Pilot' } : null,
-      session: registered ? { id: 'sess_test', getToken: async () => 'fixture' } : null,
-      async load(options: { signUpForceRedirectUrl?: string }) {
+      user: registered ? pilot : null,
+      session: registered ? session : null,
+      async load(options: { signUpForceRedirectUrl?: string; routerPush: Push }) {
+        push = options.routerPush
         if (options.signUpForceRedirectUrl)
           sessionStorage.setItem('registration', options.signUpForceRedirectUrl)
       },
       mountSignIn(
         el: HTMLElement,
-        options: { signUpForceRedirectUrl: string; forceRedirectUrl: string },
+        options: Form & { signUpUrl: string; signUpForceRedirectUrl: string },
       ) {
-        const register = document.createElement('button')
-        register.textContent = 'Create test pilot'
-        register.onclick = () => {
-          sessionStorage.setItem('fixture', 'created')
-          location.replace(options.signUpForceRedirectUrl)
-        }
-        el.append(register)
-        sessionStorage.setItem('signIn', options.forceRedirectUrl)
+        form(el, options, false, options.signUpUrl)
+        el.dataset.signup = options.signUpForceRedirectUrl
+      },
+      mountSignUp(
+        el: HTMLElement,
+        options: Form & { signInUrl: string; signInForceRedirectUrl: string },
+      ) {
+        form(el, options, true, options.signInUrl)
+        el.dataset.signin = options.signInForceRedirectUrl
+      },
+      unmountSignIn(el: HTMLElement) {
+        el.replaceChildren()
+      },
+      unmountSignUp(el: HTMLElement) {
+        el.replaceChildren()
+      },
+      async signOut() {
+        sessionStorage.removeItem('fixture')
       },
     }
     Object.assign(window, { Clerk: clerk, __internal_ClerkUICtor: class {} })
@@ -82,6 +128,74 @@ async function setup(page: Page, mode: 'account' | 'guest' | 'blocked-guest' = '
     },
   }
 }
+
+test('the header and hero open different Clerk forms and switching keeps the email in the tab', async ({
+  page,
+}) => {
+  const { origin, requests, errors, button, selected, close } = await setup(page)
+  const link = (name: string) => page.getByRole('link', { name, exact: true })
+  const email = page.getByRole('textbox', { name: 'Email address' })
+  const panel = page.locator('.identity > div')
+  const documents: string[] = []
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) documents.push(request.url())
+  })
+  try {
+    await page.setViewportSize({ width: 320, height: 740 })
+    await page.goto(origin)
+    await expect(link('Sign in')).toBeInViewport({ ratio: 1 })
+    const brand = await page.locator('.brand').boundingBox()
+    const login = await link('Sign in').boundingBox()
+    expect(login!.y).toBeLessThan(brand!.y + brand!.height)
+    expect(login!.x).toBeGreaterThan(brand!.x + brand!.width)
+    await link('Sign in').press('Enter')
+    await expect(page).toHaveURL(origin + '/account')
+    await expect(button('Sign in test pilot')).toBeVisible()
+    await expect(panel).toHaveAttribute('data-routing', 'hash')
+    await expect(panel).toHaveAttribute('data-signup', '/account?welcome=1')
+    await expect(link('Sign up')).toHaveAttribute('href', '/account?signup')
+    await email.fill('new@example.com')
+    await link('Sign up').click()
+    await expect(page).toHaveURL(origin + '/account?signup')
+    await expect(button('Create test pilot')).toBeVisible()
+    await expect(panel).toHaveAttribute('data-routing', 'hash')
+    await expect(panel).toHaveAttribute('data-signin', '/account')
+    await expect(email).toHaveValue('new@example.com')
+    await email.fill('edited@example.com')
+    await expect(link('Sign in')).toHaveAttribute('href', '/account')
+    await link('Sign in').click()
+    await expect(page).toHaveURL(origin + '/account')
+    await expect(email).toHaveValue('edited@example.com')
+    await page.goBack()
+    await expect(button('Create test pilot')).toBeVisible()
+    await page.goForward()
+    await expect(button('Sign in test pilot')).toBeVisible()
+    await expect(email).toHaveValue('edited@example.com')
+    expect(documents).toEqual([origin + '/', origin + '/account'])
+    expect(
+      await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, history.state])),
+    ).not.toContain('@')
+    await button('Sign in test pilot').click()
+    await expect(button('Continue to flight')).toBeVisible()
+    await expect(button('Continue to flight')).toHaveAccessibleDescription(
+      /Continuing enables cloud saves/,
+    )
+    expect(await selected()).toBeNull()
+    await button('Sign out').click()
+    await expect(page).toHaveURL(origin + '/')
+    await page
+      .getByRole('group', { name: 'Launch' })
+      .getByRole('link', { name: 'Get started' })
+      .click()
+    await expect(page).toHaveURL(origin + '/account?signup')
+    await expect(button('Create test pilot')).toBeVisible()
+    await expect(email).toHaveValue('')
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
 
 test('guests can restart an interrupted lesson and replay after skipping without contacting Clerk', async ({
   page,
@@ -147,6 +261,12 @@ test('a pilot selected in another tab cannot inherit the guest’s launch', asyn
     expect(
       await page.evaluate(() => localStorage.getItem('tgu.firstOrbit.dismissed.v1')),
     ).toBeNull()
+    const header = page.locator('header [data-account]')
+    await expect(header).toHaveAttribute('href', '/account?manage')
+    await other.evaluate((key) => localStorage.removeItem(key), playerSelection(issuer))
+    await expect(header).toHaveText('Sign in')
+    await expect(header).toHaveAttribute('href', '/account')
+    await expect(page.locator('.actions a:first-child')).toHaveText(['Get started', 'Get started'])
     expect(requests).toEqual([])
     expect(errors).toEqual([])
   } finally {
@@ -160,7 +280,7 @@ test('guest fallback works when both sign-in and storage are unavailable', async
   const { origin, button, requests, errors, close } = await setup(page, 'blocked-guest')
   try {
     await page.route(issuer + '/**', (route) => route.abort())
-    await page.goto(origin + '/account')
+    await page.goto(origin + '/account?signup')
     await expect(page.getByRole('status')).toContainText('Sign-in is unavailable')
     await button('Play as guest').click()
     await expect(page.getByRole('heading', { name: 'Your first orbit' })).toBeFocused()
@@ -203,28 +323,35 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     // returning-player script loads.
     await page.route('**/home-session.js', (route) => route.abort())
     await page.goto(origin)
+    await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute(
+      'href',
+      '/account',
+    )
     for (const group of await page.locator('.actions').all()) {
-      await expect(group.getByRole('link')).toHaveText(['Sign in and play', 'Play as guest'])
+      await expect(group.getByRole('link')).toHaveText(['Get started', 'Play as guest'])
+      await expect(group.getByRole('link').first()).toHaveAttribute('href', '/account?signup')
       await expect(group.getByRole('link').last()).toHaveCSS('text-decoration-line', 'underline')
     }
-    await page.getByRole('link', { name: 'Sign in and play' }).last().click()
+    await page.getByRole('link', { name: 'Get started' }).last().click()
     await expect(page.getByRole('button')).toHaveText(['Create test pilot', 'Play as guest'])
     await press('Create test pilot')
     await expect(page).toHaveURL(origin + '/account?welcome=1')
     await expect(page.getByRole('heading', { name: 'Welcome aboard' })).toBeFocused()
-    expect(
-      await page.evaluate(() => [
-        sessionStorage.getItem('registration'),
-        sessionStorage.getItem('signIn'),
-      ]),
-    ).toEqual(['/account?welcome=1', '/account'])
-    await press('Use cloud saves')
-    await expect(page.getByRole('heading', { name: 'Your first orbit' })).toBeFocused()
+    expect(await page.evaluate(() => sessionStorage.getItem('registration'))).toBe(
+      '/account?welcome=1',
+    )
+    await expect(page.locator('.pilot')).toHaveText('Signed in as pilot@example.com')
+    await expect(button('Play as guest')).toBeVisible()
+    await expect(button('Sign out')).toBeVisible()
     await expect(page.getByRole('listitem')).toHaveCount(3)
-    for (const name of ['Start tutorial', 'Skip tutorial'])
+    for (const name of ['Start tutorial', 'Fly on my own']) {
       await expect(button(name)).toBeInViewport({ ratio: 1 })
+      await expect(button(name)).toHaveAccessibleDescription(/Cloud saves are ready/)
+    }
     expect(await selected()).toBeNull()
     expect(requests).toEqual([])
+    const dir = process.env.TGU_CLOUD_EVIDENCE
+    if (dir) await page.screenshot({ path: dir + '/welcome-' + browserName + '.jpg', quality: 89 })
     await press('Start tutorial')
     await expect(page).toHaveURL(origin + '/play')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
@@ -233,7 +360,6 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     await expect(page.locator('.lesson em')).toHaveText(phone ? 'Tap Scan' : 'Scan · F')
     await expect(page.locator('.scan')).not.toHaveCSS('box-shadow', 'none')
     expect(await selected()).toBe('user_Pilot')
-    const dir = process.env.TGU_CLOUD_EVIDENCE
     if (dir) await page.screenshot({ path: dir + '/survey-' + browserName + '.jpg', quality: 89 })
     if (phone) await page.locator('.scan').tap()
     else await page.keyboard.press('f')
@@ -264,19 +390,16 @@ test('skip starts free flight, a different selection blocks launch, and sign-in 
   test.setTimeout(120000)
   const { origin, button, requests, errors, selected, close } = await setup(page)
   try {
-    await page.goto(origin + '/account')
+    await page.goto(origin + '/account?signup')
     await button('Create test pilot').click()
-    await button('Use cloud saves').click()
-    await button('← Back to account').click()
-    await button('Use cloud saves').click()
+    await expect(button('Start tutorial')).toBeVisible()
     await page.evaluate((key) => localStorage.setItem(key, 'user_Other'), playerSelection(issuer))
     await button('Start tutorial').click()
     await expect(page.getByRole('status')).toContainText('Your sign-in changed')
     expect(await selected()).toBe('user_Other')
     expect(requests).toEqual([])
     await page.reload()
-    await button('Use cloud saves').click()
-    await button('Skip tutorial').click()
+    await button('Fly on my own').click()
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
     await expect(button('Replay lesson')).toBeVisible()
     await button('Replay lesson').click()
@@ -287,6 +410,10 @@ test('skip starts free flight, a different selection blocks launch, and sign-in 
       'href',
       '/account?welcome=1',
     )
+    await page.getByRole('link', { name: 'First flight tutorial' }).click()
+    await button('Play as guest').click()
+    await expect(page).toHaveURL(origin + '/play')
+    expect(await selected()).toBeNull()
     expect(errors).toEqual([])
   } finally {
     await close()
