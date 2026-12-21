@@ -1516,3 +1516,20 @@ rule. The correction leaves ordinary flight physics unchanged. Invalid
 links go to the normal start and stay there after reload. The lead
 confirmed native clipboard, landing and save restoration on Railway Dev
 `2e090fc5`. No material findings remain.
+
+## 2026-12-21 · Optional error reporting
+
+CR-R1 approved `886ed9ff` against `e633e2bf`. Opus 5.5 High inspected
+the two transports, no-DSN path, headers, device and transfer exemptions,
+fatal process handling, production chunks and script-free notice. All
+42 focused host and error tests passed on Boat `bx_tqu9teya`. The
+360 px and 1200 px captures were readable. No material defects.
+
+The lead checked the provider retention references and verified the
+Dev Clerk library with a stale local pilot selection. A local browser
+override simulated the configured DSN and strict embedding policy on
+the Dev document. Both policies loaded Clerk, passed the worker memory
+check and made no requests for pilot data. Normal signed-in cloud saves
+were tested with an isolated signed identity. Browser resource timings
+can expire during a long flight. When the game cannot verify a script,
+it drops that frame from the report.

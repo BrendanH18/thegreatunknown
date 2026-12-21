@@ -21,6 +21,7 @@ export function browserReport(
   }
   const mechanism = error.mechanism?.type
   const rejection = mechanism === 'auto.browser.global_handlers.onunhandledrejection'
+  const startup = mechanism === 'flight.startup'
   return {
     type: undefined,
     event_id: crypto.randomUUID().replaceAll('-', ''),
@@ -32,8 +33,15 @@ export function browserReport(
       values: [
         {
           type: errorKind(error.type),
-          value: rejection ? 'Unhandled flight promise' : 'Flight error',
-          mechanism: { type: rejection ? 'onunhandledrejection' : 'onerror', handled: false },
+          value: startup
+            ? 'Flight startup failed'
+            : rejection
+              ? 'Unhandled flight promise'
+              : 'Flight error',
+          mechanism: {
+            type: startup ? 'flight.startup' : rejection ? 'onunhandledrejection' : 'onerror',
+            handled: startup,
+          },
           stacktrace: { frames },
         },
       ],
@@ -67,5 +75,6 @@ export function startReporting(dsn: string, release: string) {
       return browserReport(event, location.origin, release)
     },
   })
-  return captureException
+  return (error: unknown) =>
+    captureException(error, { mechanism: { type: 'flight.startup', handled: true } })
 }

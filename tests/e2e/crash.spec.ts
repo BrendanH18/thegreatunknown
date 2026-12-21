@@ -136,6 +136,7 @@ test('a signed-in flight sends only scrubbed exceptions, with no session or repl
       expect(JSON.parse(envelope[1]!).type).toBe('event')
       const event = JSON.parse(envelope[2]!)
       expect(event.release).toBe(sha)
+      expect(event.sdk.settings.infer_ip).toBe('never')
       expect(event.level).toBe('error')
       expect(event.exception.values[0].mechanism.type).toBe(
         index ? 'onunhandledrejection' : 'onerror',
@@ -201,7 +202,11 @@ test('a startup fault still offers Retry while the reporting service is unreacha
     await expect(page.locator('#retry')).toBeVisible(ready)
     await expect(page.locator('#status')).toContainText('Earth imagery could not load')
     await expect.poll(() => reports.length).toBe(1)
-    expect(reports[0]!.body).toContain('Flight error')
+    const report = JSON.parse(reports[0]!.body.split('\n')[2]!)
+    expect(report.exception.values[0]).toMatchObject({
+      value: 'Flight startup failed',
+      mechanism: { type: 'flight.startup', handled: true },
+    })
     expect(reports[0]!.body).not.toMatch(/Earth imagery|worlds\/earth|\/play/)
     await page.unroute(missing)
     await page.locator('#retry').click()
