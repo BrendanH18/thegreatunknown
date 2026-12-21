@@ -13,7 +13,7 @@ async function homeLinks(page: Page, selected: boolean) {
   await expect(page.locator('[data-cloud]')).toBeVisible()
   await expect(page.locator('[data-cloud]')).toContainText('Pick up where you left off')
   await expect(page.locator('.launch-note')).toContainText(
-    selected ? 'Open Flights' : 'Google, GitHub or an email code',
+    selected ? 'Open Flights' : 'Sign in to save your sessions to the cloud.',
   )
   const groups = page.locator('.actions')
   await expect(groups).toHaveCount(2)
