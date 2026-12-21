@@ -1425,7 +1425,9 @@ Report global errors, unhandled rejections and startup failures. Send
 at most six per minute per page. Only a known error class, fixed
 description, release, time, random event ID and up to 16 code locations
 survive the browser filter. Code locations must be loaded game scripts
-with a release filename. Discard arbitrary messages, request and user
+with a release filename. Remember only matching paths as scripts load,
+even after the browser's resource timing buffer fills.
+Discard arbitrary messages, request and user
 context, queries, source text, function names and external frames.
 Do not enable session tracking, replay, tracing or client reports.
 
@@ -1433,5 +1435,7 @@ The Node service emits one error envelope per unexpected save or cleanup
 failure, limited to one per ten seconds. Fatal process errors bypass that
 limit and exit nonzero after a bounded delivery attempt. Only known
 server module paths and line and column numbers can appear in the
-stack. Expected client errors, stale sessions and conflicts stay local.
+stack. A disconnected client cannot suppress a later storage error.
+Cancelled transfers, expected client errors, stale sessions and conflicts
+stay local.
 No save format, Clerk key or storage authority changes.

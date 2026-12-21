@@ -727,8 +727,10 @@ Unknown. Keep Sol as the Sandbox home and preserve save version 7.
 ## 2026-12-21 · Error reporting and public support
 
 The owner chose a direct support link on the privacy page and optional
-Sentry reporting on Railway. Keep the browser SDK in a separate script
-and use the built-in Node HTTPS client for server error envelopes.
+Sentry reporting on Railway. Keep the browser SDK in a separate script.
+Send server error envelopes over HTTPS with Node's built-in `fetch`.
+Reject redirects, cancel the response body and set a two-second
+deadline so a reporting outage cannot stall server shutdown.
 Explicitly select the two browser error handlers and construct new
 events from known fields. Scrubbing free text after collecting it
 would put account details and flight journals at risk. Retain only

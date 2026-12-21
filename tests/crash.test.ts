@@ -10,7 +10,10 @@ const release = 'abc12345'.repeat(5)
 const origin = 'https://thegreatunknown.space'
 const privateData = 'SECRET-user@example.com'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 test('only a public Sentry project URL can grant a connection or enable a reporter', () => {
   expect(publicDsn(dsn)).toEqual({
@@ -84,7 +87,7 @@ test('keep only bounded, built game frames and replace any user-derived exceptio
     },
     origin,
     release,
-    (url) => url === origin + file,
+    (path) => path === file,
   )
   expect(JSON.stringify(result)).not.toContain('SECRET')
   expect(result?.event_id).toMatch(/^[a-f0-9]{32}$/)
@@ -102,7 +105,9 @@ test('keep only bounded, built game frames and replace any user-derived exceptio
       },
     },
   ])
-  expect(browserReport({ type: undefined, message: privateData }, origin, release)).toBeNull()
+  expect(
+    browserReport({ type: undefined, message: privateData }, origin, release, () => false),
+  ).toBeNull()
 })
 
 test('server frames use only known source paths and never serialize arbitrary data', () => {
@@ -130,9 +135,12 @@ test('server frames use only known source paths and never serialize arbitrary da
 })
 
 test('the server posts a fresh exception envelope, limits bursts and tolerates transport failure', async () => {
+  const deadline = vi.spyOn(AbortSignal, 'timeout')
+  const response = new Response('{}')
+  const cancel = vi.spyOn(response.body!, 'cancel')
   const post = vi
     .fn<typeof fetch>()
-    .mockResolvedValueOnce(new Response('{}'))
+    .mockResolvedValueOnce(response)
     .mockRejectedValue(new Error(privateData))
   vi.stubGlobal('fetch', post)
   const send = serverReporter({
@@ -143,8 +151,11 @@ test('the server posts a fresh exception envelope, limits bursts and tolerates t
   await send!(new Error(privateData), 'cleanup')
   await send!(new Error(privateData), 'saves')
   expect(post).toHaveBeenCalledTimes(1)
+  expect(deadline).toHaveBeenCalledExactlyOnceWith(2000)
+  expect(cancel).toHaveBeenCalledOnce()
   const [url, request] = post.mock.calls[0]!
   expect(url).toBe(publicDsn(dsn)?.endpoint)
+  expect(request?.signal).toBe(deadline.mock.results[0]!.value)
   expect(request).toMatchObject({
     method: 'POST',
     headers: { 'Content-Type': 'application/x-sentry-envelope' },

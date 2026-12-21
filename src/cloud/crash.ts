@@ -1,23 +1,49 @@
 import { captureException, globalHandlersIntegration, init, type ErrorEvent } from '@sentry/browser'
 import { codeFrame, errorKind } from '../core/crash'
 
+function gameScript(url: string, origin: string) {
+  if (!url.startsWith(origin + '/assets/')) return
+  const file = url.slice(origin.length).split(/[?#]/, 1)[0]!
+  if (/^\/assets\/[\w.-]{1,80}-(?:[\w-]{8}|[0-9a-f]{64})\.js$/.test(file)) return file
+}
+
+// Resource Timing stops retaining entries on long flights. Observe new
+// modules as they load and remember only their query-free game paths.
+function trackScripts(origin: string) {
+  if (typeof PerformanceObserver === 'undefined') return () => false
+  const files = new Set<string>()
+  function remember(entries: PerformanceEntryList) {
+    for (const entry of entries) {
+      // WebKit labels dynamic imports as "other" and preloads as "link".
+      if (!(entry instanceof PerformanceResourceTiming) || entry.responseStatus >= 400) continue
+      if (!['script', 'link', 'other'].includes(entry.initiatorType)) continue
+      const file = gameScript(entry.name, origin)
+      if (file) files.add(file)
+    }
+  }
+  const observer = new PerformanceObserver((list) => remember(list.getEntries()))
+  observer.observe({ type: 'resource', buffered: true })
+  return (file: string) => {
+    // A module can throw before the observer's next callback.
+    remember(observer.takeRecords())
+    return files.has(file)
+  }
+}
+
 // Retain only code references to our built game. Drop the page, query,
 // source text, function names and all third-party or extension frames.
 export function browserReport(
   event: ErrorEvent,
   origin: string,
   release: string,
-  loaded = (url: string) => performance.getEntriesByName(url, 'resource').length > 0,
+  loaded: (file: string) => boolean,
 ): ErrorEvent | null {
   const error = event.exception?.values?.[0]
   if (!error) return null
   const frames = []
   for (const frame of error.stacktrace?.frames?.slice(-16) ?? []) {
-    const path = frame.filename?.split(/[?#]/, 1)[0]
-    if (!path?.startsWith(origin + '/assets/')) continue
-    const file = path.slice(origin.length)
-    if (/^\/assets\/[\w.-]{1,80}-(?:[\w-]{8}|[0-9a-f]{64})\.js$/.test(file) && loaded(path))
-      frames.push(codeFrame(file, frame.lineno, frame.colno))
+    const file = frame.filename && gameScript(frame.filename, origin)
+    if (file && loaded(file)) frames.push(codeFrame(file, frame.lineno, frame.colno))
   }
   const mechanism = error.mechanism?.type
   const rejection = mechanism === 'auto.browser.global_handlers.onunhandledrejection'
@@ -50,8 +76,9 @@ export function browserReport(
 }
 
 export function startReporting(dsn: string, release: string) {
+  const loaded = trackScripts(location.origin)
   // Install only the window error and unhandled rejection listeners.
-  // No session, console, network, navigation or interaction instrumentation.
+  // No sessions, breadcrumbs, navigation or interaction tracking.
   let reset = 0
   let count = 0
   init({
@@ -72,7 +99,7 @@ export function startReporting(dsn: string, release: string) {
         count = 0
       }
       if (count++ >= 6) return null
-      return browserReport(event, location.origin, release)
+      return browserReport(event, location.origin, release, loaded)
     },
   })
   return (error: unknown) =>

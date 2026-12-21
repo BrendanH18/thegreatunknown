@@ -88,7 +88,21 @@ test('a signed-in flight sends only scrubbed exceptions, with no session or repl
       ready,
     )
     expect(reports).toEqual([])
-    await page.evaluate(() => {
+    const lateModule = await page.evaluate(async () => {
+      // Load a real split module after Resource Timing has run out of space.
+      performance.setResourceTimingBufferSize(1)
+      const module = document.createElement('script')
+      module.type = 'module'
+      module.src = document.querySelector<HTMLMetaElement>(
+        'meta[name="flight-module-missionTools"]',
+      )!.content
+      await new Promise<void>((resolve, reject) => {
+        module.onload = () => resolve()
+        module.onerror = reject
+        document.head.append(module)
+      })
+      if (performance.getEntriesByName(module.src, 'resource').length)
+        throw Error('Late module was still in the timeline')
       history.replaceState(null, '', '/play?code=private-fixture#private-fixture')
       document.cookie = 'pilot=private-fixture; SameSite=Strict'
       // Raise an error with account-like data in its message, URL and function.
@@ -97,7 +111,9 @@ test('a signed-in flight sends only scrubbed exceptions, with no session or repl
       )
       const script = document.querySelector<HTMLScriptElement>('script[type="module"][src]')!.src
       error.stack =
-        'TypeError: private-fixture\n    at private-fixture (' +
+        'TypeError: private-fixture\n    at late (' +
+        module.src +
+        ':8:4)\n    at private-fixture (' +
         script +
         '?state=private-fixture:12:6)'
       window.dispatchEvent(
@@ -109,6 +125,7 @@ test('a signed-in flight sends only scrubbed exceptions, with no session or repl
           colno: 6,
         }),
       )
+      return new URL(module.src).pathname
     })
     await expect.poll(() => reports.length).toBe(1)
     await page.evaluate(() => {
@@ -153,6 +170,12 @@ test('a signed-in flight sends only scrubbed exceptions, with no session or repl
         expect(event).not.toHaveProperty(field)
       if (!index) {
         expect(event.exception.values[0].type).toBe('TypeError')
+        expect(event.exception.values[0].stacktrace.frames).toContainEqual({
+          filename: lateModule,
+          lineno: 8,
+          colno: 4,
+          in_app: true,
+        })
         expect(event.exception.values[0].stacktrace.frames).toContainEqual({
           filename: expect.stringMatching(/^\/assets\/[\w.-]+\.js$/),
           lineno: 12,

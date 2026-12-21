@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { once } from 'node:events'
 import { Webhook } from 'svix'
 import { createServer, request as httpRequest, type ServerResponse } from 'node:http'
 import { gunzipSync } from 'node:zlib'
@@ -258,13 +259,49 @@ describe('same-origin save API', () => {
     }
   })
 
+  test('a failed history lookup is reported even after the pilot disconnects', async () => {
+    const { storage, close } = testStorage()
+    const user = makeUser()
+    const failure = new Error('history unavailable')
+    const onError = vi.fn()
+    const serve = saveApi({ issuer, origin, storage, onError, authenticate: async () => user })
+    const controller = new AbortController()
+    let pending: Promise<void> | undefined
+    const server = createServer((request, response) => {
+      vi.spyOn(storage, 'history').mockImplementationOnce(async () => {
+        const disconnected = once(response, 'close')
+        controller.abort()
+        await disconnected
+        throw failure
+      })
+      pending = serve(request, response)
+    })
+    const url = (await listen(server)) + '/api/saves'
+    try {
+      await expect(
+        fetch(url, {
+          headers: { Authorization: 'Bearer fixture', 'X-Player': user },
+          signal: controller.signal,
+        }),
+      ).rejects.toMatchObject({ name: 'AbortError' })
+      await pending
+      expect(onError).toHaveBeenCalledExactlyOnceWith(failure)
+    } finally {
+      server.closeAllConnections()
+      await server[Symbol.asyncDispose]()
+      await close()
+    }
+  })
+
   test('a stalled response is closed at the deadline and releases the transfer slot', async () => {
     const { storage, close } = testStorage()
     const user = makeUser()
     const data = payload()
+    const onError = vi.fn()
     const serve = saveApi({
       issuer,
       origin,
+      onError,
       authenticate: async () => user,
       storage: { ...storage, read: async () => ({ data, digest: digest(data) }) },
     })
@@ -320,6 +357,7 @@ describe('same-origin save API', () => {
       expect(held.every((response) => response.destroyed)).toBe(true)
       expect(await clients).toEqual([undefined, undefined, undefined, undefined])
       expect(await download()).toBe(200)
+      expect(onError).not.toHaveBeenCalled()
       expect(vi.getTimerCount()).toBe(0)
     } finally {
       vi.useRealTimers()
