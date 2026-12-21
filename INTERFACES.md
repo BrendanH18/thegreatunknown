@@ -1239,3 +1239,10 @@ or the ship at -1. Face turns the walker without moving. A sample records
 the actual site, body, kind and simulation time. The walker is the
 observer while the ship remains the source for ordinary flight telemetry.
 Render each ground point with the presentation clock's body rotation.
+
+On demand, `LandingDisplay.sampleReport` resolves the world and field
+note from the seed, body, sample kind and coordinates. This works after
+boarding and departure within the same system. Entries from unloaded
+systems retain the body ID and measurements. Calendar labels use the
+simulation's TDB scale with J2000 at noon. The precise numeric time
+remains available even if a date exceeds the browser's calendar range.

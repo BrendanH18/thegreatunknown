@@ -1172,3 +1172,19 @@ boundary and restored twice. A save made beside a collected sample
 points back to the ship. The deck shows this selection explicitly.
 The visit log records a new primary on the accepted step that changes
 the frame or landed state, before the pilot can step outside.
+
+## Surface expeditions · FE-3 · 21 December 2026
+
+Opus 5.5 High approved `5b2166d3` on `bx_mkhv22b4`. The reviewer ran
+45 targeted tests with one skip. The lead enabled temporary PostgreSQL,
+the wider trajectory checks and Earth data and passed 2,284 tests.
+Chrome desktop and phone-sized captures and the WebGPU fixtures showed
+readable controls, an unobstructed pilot and a visible sampling target.
+The solar panel above the suit can extend beyond the top edge at egress.
+Opus checked interruption, held keys, gamepad interaction, pause,
+disposal and return to the ship. The account and WebKit browser
+journeys passed in the lead's separate run.
+
+The follow-up moves two constant guidance strings out of the presentation
+loop. It adds calendar time to the log and reconstructs the finding after
+boarding, when the landing sites have already been released.

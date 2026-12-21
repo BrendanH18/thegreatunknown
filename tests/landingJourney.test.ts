@@ -492,6 +492,10 @@ it('walks to a real site, restores the expedition and returns to a still-support
   await next.until(() => !next.landing.local && !next.ship.landed, 20)
   expect(next.ship.fuel).toBeLessThan(kg)
   expect(next.landing.view()!.samples).toEqual(record.expedition.samples)
+  expect(next.landing.view()!.sampleReport!(record.expedition.samples[0]!)).toEqual({
+    world: 'Moon',
+    finding: out.sites[selected]!.finding,
+  })
   expect(record.expedition.walker).toEqual(out.walker)
   next.landing.command({ type: 'mode', mode: 'ascent' })
   await next.until(() => !next.landing.assisted, 900)

@@ -11,19 +11,17 @@ function bearing(angle: number) {
 function range(distance: number) {
   return distance.toFixed(1) + ' m'
 }
+const returnAdvice = 'Walk within ' + boardingRadius + ' m to board.'
+const sampleAdvice = 'Face target, then walk within ' + samplingRadius + ' m.'
+
 function advice(walk: ExcursionDisplay, full: boolean) {
   const site = walk.sites[walk.selected]
   if (walk.message) return walk.message
   if (!walk.sites.length) return 'No sites nearby. Return to the ship.'
-  if (!site)
-    return walk.canBoard
-      ? 'Ship in reach. Ready to board.'
-      : 'Walk within ' + boardingRadius + ' m to board.'
+  if (!site) return walk.canBoard ? 'Ship in reach. Ready to board.' : returnAdvice
   if (full) return 'Field log full. Return to the ship.'
   if (site.sampled) return 'Sample logged. Choose a site or select Ship.'
-  return walk.canSample
-    ? 'In reach. Collect your sample.'
-    : 'Face target, then walk within ' + samplingRadius + ' m.'
+  return walk.canSample ? 'In reach. Collect your sample.' : sampleAdvice
 }
 
 export function createExpedition(

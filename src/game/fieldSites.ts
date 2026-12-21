@@ -4,6 +4,7 @@ import type {
   CreateFieldSites,
   FieldSample,
   FieldSite,
+  Random,
   SampleKind,
   WalkPose,
 } from '../core/contracts'
@@ -198,6 +199,26 @@ function notes(body: Body) {
   }
 }
 
+function describe(
+  random: Random,
+  findings: Notes,
+  kind: SampleKind,
+  { latitude, longitude }: Coordinates,
+) {
+  const area = Math.round(latitude * 100) + '/' + (Math.round((longitude + 360) * 100) % 36_000)
+  const [name, a, b] = findings[kind]
+  const finding = random.fork(kind + '/' + area).next() < 0.5 ? a : b
+  return { name, finding }
+}
+
+/** Reconstruct the field note from the saved coordinates even after the crew
+ * has left the landing site. No extra player text or terrain access needed. */
+export function sampleReport(seed: number, body: Body, sample: FieldSample) {
+  const stream = createRandom(seed).fork('field/' + body.id)
+  const { finding } = describe(stream, notes(body), sample.kind, sample)
+  return { world: body.name, finding }
+}
+
 // Non-overlapping ranges leave room for a small change in the restored
 // gear position. The first feature is straight ahead on leaving the ship.
 const bands = [
@@ -339,9 +360,7 @@ export const createFieldSites: CreateFieldSites = (seed, body, surface, map, shi
       if (previous && point !== saved && !clear(previous, previous.altitude, point, samplingRadius))
         continue
       const { latitude, longitude } = point
-      const area = Math.round(latitude * 100) + '/' + (Math.round((longitude + 360) * 100) % 36_000)
-      const [name, a, b] = findings[kind]
-      const finding = random.fork(kind + '/' + area).next() < 0.5 ? a : b
+      const { name, finding } = describe(random, findings, kind, point)
       sites.push({
         kind,
         latitude,

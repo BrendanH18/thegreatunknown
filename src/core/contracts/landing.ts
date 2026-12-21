@@ -113,6 +113,8 @@ export interface LandingPilot {
 export interface LandingDisplay extends LandingDemand {
   readonly excursion?: ExcursionDisplay | null
   readonly samples?: readonly FieldSample[]
+  /** Resolve a row only when the pilot opens the log. Earlier systems can be unloaded. */
+  readonly sampleReport?: (sample: FieldSample) => { world: string; finding: string } | undefined
   readonly reading: LandingReading
   readonly phase: GearPhase
   readonly settling: boolean

@@ -222,3 +222,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | ML-7 | Stable Chrome download recovery, standalone programs and camera regressions | Opus 5.5 High approved 3c35f6ba and the follow-up on idle rendering at e0154b5d. |
 | FE-1 | Guest and cloud save migration, voyage verification and service admission | Opus 5.5 High approved 630dd928 |
 | FE-2 | Surface travel, support, sample retention, save and launch | Opus 5.5 High approved 5b57ff5c |
+| FE-3 | Walking controls, desktop and touch views, gamepad, interrupted load and disposal | Opus 5.5 High approved 5b2166d3 |

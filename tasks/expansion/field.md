@@ -27,3 +27,4 @@ an older archive, remote restore, small screens and real production.
   assembly, admission limits, verified recovery, Sandbox and cloud transfers.
 - `bx_3zgcdndt` · Check traversal, support, field sites and the simulation-to-save journey.
 - `bx_mkhv22b4` · Review integrated controls, pilot visibility and lifecycle, including the on-foot retry.
+- `bx_jpkygns7` · Verify the field log, sample report and final fixes from the integrated review.

@@ -11,6 +11,7 @@ import type {
   Ship,
   Vec3,
 } from '../core/contracts'
+import { sampleReport } from '../game/fieldSites'
 import { createLandingGear } from '../physics/landingGear'
 import { createLandingMap } from '../planet/landingMap'
 import { thrust } from '../ship/burn'
@@ -67,6 +68,7 @@ export function createLanding(
   computer: ReturnType<typeof createAutopilot> | null,
 ) {
   const map = options.map ?? createLandingMap(surface)
+  const seed = options.seed ?? 1
   const field = createExpedition(surface, map, options)
   const gear = options.gear ?? createLandingGear(ship, surface)
   const pilot = createLandingPilot(sources)
@@ -98,6 +100,10 @@ export function createLanding(
     if (!display)
       display = {
         active: visible,
+        sampleReport: (sample) => {
+          const world = sources.find((s) => s.body.id === sample.bodyId)
+          return world && sampleReport(seed, world.body, sample)
+        },
         reading: ground,
         mode: 'manual',
         vertical: 0,

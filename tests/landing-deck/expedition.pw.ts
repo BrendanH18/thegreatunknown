@@ -345,7 +345,8 @@ test('field log follows a flight from the site through boarding into orbit, incl
     await expect(log.getByRole('listitem').first()).toContainText('Core · moon')
     await expect(log).toContainText('48.302000° N · 123.101000° W')
     await expect(log).toContainText('33.2 m altitude')
-    await expect(log).toContainText('18064.25 s from J2000 TDB')
+    await expect(log).toContainText('2000-01-01 17:01:04 TDB')
+    await expect(log.getByTitle('18064.25 s from J2000 TDB')).toBeVisible()
     await button(page, 'Close field log').tap()
   }
   await publish(page, { phase: 'free', canFly: false })

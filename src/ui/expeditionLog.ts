@@ -9,6 +9,15 @@ const names: Record<SampleKind, string> = {
 }
 const pageSize = 12
 
+// Use the calendar only to lay out simulation seconds from J2000 noon.
+// Very distant epochs can exceed the browser's calendar range.
+function timestamp(seconds: number) {
+  const calendar = new Date(Date.UTC(2000, 0, 1, 12) + Math.floor(seconds) * 1000)
+  if (!Number.isFinite(calendar.getTime())) return seconds.toFixed(2) + ' s from J2000 TDB'
+  const [day, time] = calendar.toISOString().split('T')
+  return day + ' ' + time!.slice(0, 8) + ' TDB'
+}
+
 function coordinates(sample: FieldSample) {
   const { latitude, longitude } = sample
   return (
@@ -71,23 +80,19 @@ export function expeditionLog(deck: HTMLElement) {
         const sample = samples[i]!
         const item = document.createElement('li')
         const title = document.createElement('b')
-        const body = sample.bodyId === display.reading.bodyId ? display.reading.name : sample.bodyId
+        const report = display.sampleReport?.(sample)
+        const body =
+          report?.world ??
+          (sample.bodyId === display.reading.bodyId ? display.reading.name : sample.bodyId)
         title.textContent = `#${i + 1}   ${names[sample.kind]} · ${body}`
         const position = document.createElement('div')
         position.textContent =
           coordinates(sample) + ' · ' + sample.altitude.toFixed(1) + ' m altitude'
         const time = document.createElement('div')
-        time.textContent = sample.time.toFixed(2) + ' s from J2000 TDB'
+        time.textContent = timestamp(sample.time)
+        time.title = sample.time.toFixed(2) + ' s from J2000 TDB'
         item.append(title, position, time)
-        const site =
-          sample.bodyId === excursion?.walker.bodyId &&
-          excursion.sites.find(
-            (s) =>
-              s.kind === sample.kind &&
-              s.latitude === sample.latitude &&
-              s.longitude === sample.longitude,
-          )
-        if (site && site.finding) item.append(site.finding)
+        if (report) item.append(report.finding)
         list.append(item)
       }
       newer.hidden = older.hidden = total <= pageSize
