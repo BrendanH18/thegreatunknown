@@ -258,3 +258,19 @@ continuing the flight when this browser has a pilot selected.
 
 For each stage test the full journey, older guest and account saves, pointer,
 keyboard and touch controls, failure recovery and the published build.
+
+### Next journeys
+
+- In a fresh flight, locate the station, see its orbit and speed, close
+  on a marked port and match attitude and drift. Include a guided approach
+  and manual control. A hard approach must allow an abort and a second
+  attempt. Save at the berth and board the same moving station on reload.
+- Offer visible hull finishes and a choice of equipment with different
+  flight or exploration benefits. Show the effects before fitting. Carry
+  the chosen equipment, supplies and livery through departure, surface
+  flight, interstellar travel and save transfers.
+- Let a pilot pick an assignment, see the next action during flight,
+  complete it through real survey, landing or docking activity and use
+  the reward. Follow-up assignments should give a specific reason to
+  return to a known world. Preserve progress over reload and travel,
+  with clear accounting for rewards already earned.

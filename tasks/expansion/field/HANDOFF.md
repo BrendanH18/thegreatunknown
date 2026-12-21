@@ -34,3 +34,18 @@ does not steer around hazards. The terrain survey checks walkable
 routes at finite intervals. Walking still tests the ground on each
 step. Boarding is required for powered flight and ship photography.
 The field log holds 2,048 samples.
+
+## Browser evidence
+
+The production build passed the 34 deck cases in Chromium and WebKit
+on Boat. Stable Chrome flew the full Moon trip. The first download of
+the controls on the receiving device was interrupted deliberately. Load
+kept the current flight available and the second attempt restored
+the astronaut and the styles. The text of the field entry matched the
+desktop entry. The pilot boarded with the same fuel and launched on
+touch controls. The guest test copies IndexedDB to simulate continuing
+on a smaller viewport. It does not use the account service.
+
+Set `FIELD_CAPTURE=1` when running the
+[Playwright journey](../../../tests/e2e/field-flight.spec.ts) to write
+desktop and small-screen PNGs under `artifacts/expansion/field/live`.
