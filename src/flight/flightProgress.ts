@@ -20,6 +20,9 @@ export function flightProgress(
   let warned = false
   let checkpoints = 0
   let fuel = t.ship.fuel
+  // A landing approach aims the ship and spends fuel to hover before
+  // the pilot has touched a control. Keep that preview clean.
+  let initialHover = t.landing?.hovering
   let hold = t.ship.hold
   let landed = t.ship.landed
   let target = t.nav.target
@@ -43,6 +46,7 @@ export function flightProgress(
   function edited() {
     if (dirty) return
     dirty = true
+    initialHover = false
     window.addEventListener('beforeunload', warn)
     if (!player.autosave.reserved) {
       void player.autosave.prepare()
@@ -98,8 +102,7 @@ export function flightProgress(
     if (
       !milestone &&
       distance === walked &&
-      fuel === t.ship.fuel &&
-      hold === t.ship.hold &&
+      ((initialHover && t.landing?.hovering) || (fuel === t.ship.fuel && hold === t.ship.hold)) &&
       target === t.nav.target &&
       nodes === t.nav.nodes &&
       warp === t.nav.warp

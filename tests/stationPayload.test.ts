@@ -170,7 +170,10 @@ it('restarts a chosen orbit at launch conditions after a manual load or recovery
     const header = { mode: launch.mode, seed: launch.seed, revision: 1, time }
     current.passage.archive.read = async () => record
     const autosave = { id: crypto.randomUUID(), savedAt: Date.now(), record }
-    for (const restore of [{ kind: 'load', header }, { kind: 'recover', autosave }] as const) {
+    for (const restore of [
+      { kind: 'load', header },
+      { kind: 'recover', autosave },
+    ] as const) {
       await current.passage.exchange(restore, signal)
       expect(current.ticks.ship.fuel).toBe(record.voyage.snapshot.ship.fuel)
       expect(current.passage.time).toBe(time)

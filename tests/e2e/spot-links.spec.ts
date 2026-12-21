@@ -92,6 +92,12 @@ test('a shared approach and rejected links leave the existing campaign intact', 
     await expect(page.locator('.landingDeck:visible .ldBody')).toHaveText('Moon', ready)
     await capture(page, 'approach')
     await inspect(page, 'Sandbox', 42)
+    await expect(page).toHaveURL(base + '?seed=42&body=moon&lat=0&lon=0')
+    expect(
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event('beforeunload', { cancelable: true })),
+      ),
+    ).toBe(true)
     await capture(page, 'flights')
     const link = await copy(page)
     expect(link.origin + link.pathname).toBe(base)

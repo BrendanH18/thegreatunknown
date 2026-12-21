@@ -48,7 +48,7 @@ test('resume a unique most recent device save and offer a choice for ambiguous d
 
 afterEach(() => vi.unstubAllGlobals())
 
-function setup() {
+function setup(hovering = false) {
   const doc = Object.assign(new EventTarget(), { hidden: false })
   const win = new EventTarget()
   vi.stubGlobal('document', doc)
@@ -58,6 +58,7 @@ function setup() {
     nav: { target: 'earth', warp: 1, nodes: [] },
     ports: { log: {} },
     missions: { revision: 0 },
+    landing: { hovering, field: { samples: [] } },
   }
   const journal = { discoveries: [], sampled: [], visited: [], upgrades: [] }
   const voyage = {} as FlightRecord
@@ -115,6 +116,20 @@ test('only committed changes arm the warning, and a manual save disarms it', asy
   expect(warn()).toBe(true)
   progress.dispose()
   expect(warn()).toBe(false)
+})
+
+test('a fresh approach stays clean until the pilot leaves the starting hover', () => {
+  const { ticks, progress, warn, hide, autosave } = setup(true)
+  ticks.ship.hold = 'target'
+  ticks.ship.fuel--
+  progress.observe()
+  hide()
+  expect(warn()).toBe(false)
+  expect(autosave.write).not.toHaveBeenCalled()
+  ticks.landing.hovering = false
+  progress.observe()
+  expect(warn()).toBe(true)
+  progress.dispose()
 })
 
 test('a scan, stable landing, docking or mission writes once, and an unsafe snapshot or different pilot cannot replace it', () => {

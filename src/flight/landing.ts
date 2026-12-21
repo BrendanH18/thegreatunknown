@@ -466,6 +466,14 @@ export function createLanding(
     get assisted() {
       return !!controlled()
     },
+    get hovering() {
+      return (
+        display?.mode === 'rate' &&
+        display.vertical === 0 &&
+        display.east === 0 &&
+        display.north === 0
+      )
+    },
     get pace() {
       return display?.pace ?? 1
     },
