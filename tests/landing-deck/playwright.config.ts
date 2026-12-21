@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test'
 const baseURL = 'http://127.0.0.1:5198'
 export default defineConfig({
   testDir: '.',
-  testMatch: 'panel.pw.ts',
+  testMatch: ['panel.pw.ts', 'expedition.pw.ts'],
   workers: 1,
   webServer: {
     cwd: process.cwd(),

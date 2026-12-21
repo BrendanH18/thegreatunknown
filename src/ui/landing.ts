@@ -1,7 +1,9 @@
 import type { GearPhase, LandingCommand, LandingDisplay, LandingMode } from '../core/contracts'
+import { createExpedition } from './expedition'
 import { focusFlight } from './menus'
 import { measure, writeReading } from './readings'
-import './landing.css'
+import landingStyles from './landing.css?inline'
+import expeditionStyles from './expedition.css?inline'
 
 const axes = ['vertical', 'east', 'north'] as const
 type Axis = (typeof axes)[number]
@@ -90,6 +92,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
       <button class="ldAscent">To orbit</button>
       <button class="ldPace" title="Requested simulation ticks per frame"></button>
       <button class="ldRetry">Retry gear</button>
+      <button class="ldStep">Step outside</button>
       <button class="ldLaunch">Launch</button>
     </div>
     <div class="ldAdjust">
@@ -113,7 +116,13 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     </form>
     <div class="ldNote"></div>
     <div class="ldHelp"></div>
+    <button class="ldLog" aria-label="Field log" aria-haspopup="dialog" hidden></button>
     </div>`
+  // A retried module request must also recover its styles. The deck owns
+  // the node, including when a replacement flight retires this panel.
+  const style = document.createElement('style')
+  style.textContent = landingStyles + '\n' + expeditionStyles
+  deck.prepend(style)
   root.append(deck)
   const lifetime = new AbortController()
   const options = { signal: lifetime.signal }
@@ -164,6 +173,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     ascent = button('Ascent'),
     pace = button('Pace')
   const launch = button('Launch')
+  const outside = button('Step')
   const retry = button('Retry')
   const form = find<HTMLFormElement>('form')
   const latitude = find<HTMLInputElement>('[name=latitude]'),
@@ -192,9 +202,17 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     nearGround = false,
     settling = false
   const demand = { vertical: 0, east: 0, north: 0 }
+  const field = createExpedition(
+    deck,
+    (command) => {
+      commands++
+      send(command)
+    },
+    lifetime.signal,
+  )
 
   function issue(command: LandingCommand) {
-    if (deck.hidden || lifetime.signal.aborted) return
+    if (deck.hidden || field.walking || lifetime.signal.aborted) return
     if (command.type !== 'close' && !enabled) return
     commands++
     next = 0
@@ -248,7 +266,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     pace.hidden = !fly || phase === 'offline' || (!settling && !pilot && (!rate || autoMenu))
     pace.disabled = !settling && nearGround
     writeReading(pace, 'Pace ' + ticks + '×')
-    launch.hidden = !enabled || phase !== 'supported' || edit
+    outside.hidden = launch.hidden = !enabled || phase !== 'supported' || edit
     if (!adjust.hidden) syncTrim()
     help.hidden = !fly
     if (phase === 'offline') {
@@ -316,6 +334,9 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     if (deck.contains(document.activeElement)) focusFlight()
   }
   launch.onclick = () => issue({ type: 'launch' })
+  outside.onclick = () => {
+    if (!outside.hidden) issue({ type: 'disembark' })
+  }
   pace.onclick = () => issue({ type: 'pace' })
   retry.onclick = () => issue({ type: 'retry' })
   fold.onclick = () => {
@@ -456,11 +477,25 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     if (lifetime.signal.aborted) return
     if (!visible || !display.active) {
       if (!deck.hidden) {
+        field.hide()
         deck.hidden = true
         next = 0
       }
       return
     }
+    const returning = field.walking
+    if (display.excursion) {
+      phase = display.phase
+      mode = display.mode
+      if (!returning) {
+        deck.hidden = false
+        flying = enabled = false
+        form.hidden = true
+      }
+      if (field.update(display)) samples++
+      return
+    }
+    field.update(display)
     const ground = display.reading
     const ready =
       display.canFly &&
@@ -469,6 +504,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
       display.phase !== 'preparing'
     const now = performance.now()
     const changed =
+      returning ||
       mode !== display.mode ||
       phase !== display.phase ||
       enabled !== ready ||
@@ -495,9 +531,9 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     samples++
     next = now + 100
     if (changed || deck.hidden) {
-      if (deck.hidden || !ready || body !== ground.bodyId || phase !== display.phase) {
+      if (returning || deck.hidden || !ready || body !== ground.bodyId || phase !== display.phase) {
         form.hidden = true
-        if (deck.hidden || phase !== display.phase) tools.hidden = false
+        if (returning || deck.hidden || phase !== display.phase) tools.hidden = false
         tools.scrollTop = 0
       }
       autoMenu = false
@@ -606,8 +642,17 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
 
   return {
     update,
-    stats: () => ({ samples, commands, visible: !deck.hidden, mode, phase }),
+    stats: () => ({
+      samples,
+      commands,
+      visible: !deck.hidden,
+      mode,
+      phase,
+      walking: field.walking,
+      ...field.stats(),
+    }),
     dispose() {
+      field.hide()
       lifetime.abort()
       deck.hidden = true
       deck.remove()
