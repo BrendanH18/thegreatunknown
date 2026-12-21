@@ -57,6 +57,14 @@ Across the standalone panels, 38 walking and landing checks and 30
 docking checks passed. The sound and input suites passed 19 checks.
 Three browser-specific checks only run in Chromium.
 
+Chrome and Chromium on CI reached the two-minute limit in the combined
+pause test. On Boat `bx_5v8xn35d` the original case took about 90 seconds
+per browser on two shared CPU cores. After separating rotation, expanded
+controls and silent flight and checking independent touch targets together,
+all six cases passed in 13.3–27.4 seconds each under the same constraint.
+All seven pause positions are still tested with the original timeout.
+All 24 pause and credits cases passed across Chromium, Chrome and WebKit.
+
 The heating test uses the flight thermal solver with a depleted shield
 and example save headers. The Mars tests use the full flight and archive.
 Existing saves do not contain the original launch selection. Sandbox

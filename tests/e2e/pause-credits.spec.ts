@@ -34,41 +34,45 @@ async function record(page: Page, key: string) {
   }
   return data.errors.map((e) => key + ' ' + e)
 }
-test('the same tap pauses and resumes with the controls and sound choices in reach', async ({
-  page,
-}) => {
+async function roundTrip(page: Page, key: string) {
+  const pause = page.locator('.pause')
+  await expect(pause).toHaveAccessibleName('Pause')
+  const original = (await pause.boundingBox())!
+  const tap = () =>
+    page.touchscreen.tap(original.x + original.width / 2, original.y + original.height / 2)
+  await tap()
+  await expect(pause).toHaveAccessibleName('Resume')
+  expect(await pause.boundingBox(), key).toEqual(original)
+  if (key === 'landscape') {
+    // Leave the clear sky available for dragging the camera while paused.
+    await page.locator('#space').tap({ position: { x: 422, y: 195 }, trial: true })
+  }
+  await Promise.all([touchTarget(pause), touchTarget(page.locator('#credits summary'))])
+  if (capture)
+    await page.screenshot({ path: capture + '/' + test.info().project.name + '-' + key + '.png' })
+  await tap()
+  await expect(pause).toHaveAccessibleName('Pause')
+  expect(await pause.boundingBox(), key).toEqual(original)
+  await expect(page.locator('.factor')).toHaveText('1×')
+}
+
+test('the same tap pauses and resumes on desktop and across phone rotation', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await open(page)
-  const pause = page.locator('.pause')
-  const sound = page.locator('.flight-sound')
-  const controls = page.locator('.controls')
-  async function roundTrip(key: string) {
-    await expect(pause).toHaveAccessibleName('Pause')
-    const original = (await pause.boundingBox())!
-    const tap = () =>
-      page.touchscreen.tap(original.x + original.width / 2, original.y + original.height / 2)
-    await tap()
-    await expect(pause).toHaveAccessibleName('Resume')
-    expect(await pause.boundingBox(), key).toEqual(original)
-    if (key === 'landscape') {
-      // Leave the clear sky available for dragging the camera while paused.
-      await page.locator('#space').tap({ position: { x: 422, y: 195 }, trial: true })
-    }
-    await touchTarget(pause)
-    await touchTarget(page.locator('#credits summary'))
-    if (capture)
-      await page.screenshot({ path: capture + '/' + test.info().project.name + '-' + key + '.png' })
-    await tap()
-    await expect(pause).toHaveAccessibleName('Pause')
-    expect(await pause.boundingBox(), key).toEqual(original)
-    await expect(page.locator('.factor')).toHaveText('1×')
-  }
-  await roundTrip('desktop')
+  await roundTrip(page, 'desktop')
   await page.setViewportSize({ width: 844, height: 390 })
-  await roundTrip('landscape')
+  await roundTrip(page, 'landscape')
   await page.setViewportSize({ width: 390, height: 844 })
-  await roundTrip('phone')
-  await controls.tap()
+  await roundTrip(page, 'phone')
+})
+
+test('the same tap pauses and resumes with the phone controls and sound links in reach', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page)
+  const sound = page.locator('.flight-sound')
+  await page.locator('.controls').tap()
   const pad = page.locator('.axes')
   await expect(pad).toBeVisible()
   for (const height of [720, 844]) {
@@ -77,8 +81,14 @@ test('the same tap pauses and resumes with the controls and sound choices in rea
       await page.screenshot({
         path: capture + '/' + test.info().project.name + '-active-tray-' + height + '.png',
       })
-    for (const button of await sound.locator('button:visible').all()) {
-      await touchTarget(button)
+    // Share a frame for the independent viewport checks. Serial checks wait
+    // for a new rendered frame per button on the software graphics runner.
+    const links = await sound.locator('button:visible').all()
+    const buttons = await pad.locator('button').all()
+    expect(links.length).toBeGreaterThanOrEqual(2)
+    expect(buttons.length).toBeGreaterThan(0)
+    await Promise.all([...links, ...buttons].map(touchTarget))
+    for (const button of links) {
       // A 44px button can still paint its label over its neighbour.
       const fits = await button.evaluate((element) => {
         const range = document.createRange()
@@ -91,9 +101,19 @@ test('the same tap pauses and resumes with the controls and sound choices in rea
       })
       expect(fits, await button.innerText()).toBe(true)
     }
-    for (const button of await pad.locator('button').all()) await touchTarget(button)
-    await roundTrip('tray-' + height)
+    await roundTrip(page, 'tray-' + height)
   }
+})
+
+test('the same tap pauses and resumes after silencing the phone and desktop speaker', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page)
+  const sound = page.locator('.flight-sound')
+  const controls = page.locator('.controls')
+  await controls.tap()
+  await expect(page.locator('.axes')).toBeVisible()
   await page.getByRole('button', { name: 'Fly silent' }).tap()
   await expect(sound).toHaveAttribute('data-phase', 'silent')
   const speaker = sound.getByRole('button', { name: 'Flying silently · Sound options' })
@@ -101,10 +121,10 @@ test('the same tap pauses and resumes with the controls and sound choices in rea
   await speaker.tap()
   await touchTarget(page.getByRole('button', { name: 'Enable sound' }))
   await speaker.tap()
-  await roundTrip('quiet-phone')
+  await roundTrip(page, 'quiet-phone')
   await controls.tap()
   await page.setViewportSize({ width: 1280, height: 800 })
-  await roundTrip('quiet-desktop')
+  await roundTrip(page, 'quiet-desktop')
 })
 
 test('paused cockpit keeps the lesson clear of the canopy display and flight controls', async ({
