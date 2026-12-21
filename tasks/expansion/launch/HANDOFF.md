@@ -124,3 +124,24 @@ Neither size scrolled horizontally. The 23 focused browser and HTTP
 cases passed on Boat. Chromium and Chrome exercise real CSS inset
 values through emulation. WebKit checks the viewport and visible
 navigation without simulated insets.
+
+Opus approved the phone fix at `9429818c` after 12 repeat runs.
+With the same app code on Railway Dev `72d86611`, all five footer
+links cleared the simulated bottom inset in both orientations.
+The address bar install, standalone launch, guest save and restore
+passed again. The lead used Chrome on Boat `bx_svvgh2kj` with a
+fresh profile, then removed the temporary installation.
+
+In a second fresh Chrome profile the lead saved a Sol Campaign guest
+flight in a normal browser tab, installed directly from `/play`, then
+opened and loaded that same flight in the app window. Its seed and
+revision were unchanged. These two tests cover the same Chrome
+profile on one device. They do not establish shared storage between
+different browsers or operating systems.
+
+The release run at `9429818c` passed all 2,538 tests, type checks,
+lint, formatting, production build, notices, local HTTPS, five cold
+starts and 47 browser and HTTP cases on Boat `bx_6j8k3fuk`. The
+largest transfer was 3,619,923 bytes. Railway Dev passed all six
+hosted journeys, including the return to a renamed world and loading
+the mission log after switching flights.

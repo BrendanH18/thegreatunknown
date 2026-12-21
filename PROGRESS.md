@@ -1356,3 +1356,11 @@ across launches of the installed app on Railway Dev `f754ccfa`.
 The reviewer raised the phone status bar as a risk. A simulated
 59 px top inset exposed covered links on the introduction. The
 follow-up protects homepage navigation in portrait and landscape.
+
+LP-R5 approved the final app revision `9429818c`. Boat passed
+2,538 tests across 261 files and 47 focused browser and HTTP checks.
+Five cold starts passed with a largest transfer of 3,619,923 bytes.
+On Railway Dev `72d86611`, the private storage check passed, the
+homepage cleared the simulated status bar and all five footer links
+cleared the bottom inset. The installed game could load a flight
+saved in a normal Chrome tab in the same profile.

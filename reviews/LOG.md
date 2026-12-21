@@ -1474,3 +1474,11 @@ the lead measured all three visible header link centres at y = 34 px.
 The flight HUD already respected the inset. The homepage now uses
 the safe area on all four sides. Native Apple device checks remain
 with the owner.
+
+LP-R5 approved the safe area fix at `9429818c`. On Boat
+`bx_edt6cxx7`, Opus 5.5 High reviewed the before and after geometry,
+checked both phone orientations and ran the install and sharing tests
+twice each in Chromium, Chrome and WebKit. All 12 runs passed. Only
+the two Chromium projects simulate cutouts. The lead also checked
+the bottom inset on Railway Dev and restored an installed guest
+flight after closing its window. No material findings remain.
