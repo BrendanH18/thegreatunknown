@@ -245,7 +245,8 @@ it('distinguishes the two sides of a jump and prior knowledge at the same epoch'
   await verify(input)
   input.ledger = { active: { ...back, proofs: [reading(20)] }, reports: [] }
   await expect(verify(input)).rejects.toThrow('Inconsistent mission evidence')
-  const old = report('baseline', -15, [reading(-15), reading(-15, 'earth', 90)])
+  input.voyage.events[2] = { ...input.voyage.events[2]!, time: -15 }
+  const old = report('return', -15, [reading(-15)])
   const fresh = { ...input.reports[0]!, started: -15 }
   input.ledger = { active: null, reports: [old, fresh] }
   await expect(verify(input)).rejects.toThrow('Inconsistent mission evidence')
@@ -269,6 +270,21 @@ it('restores a near camp, an unfinished field traverse and an ordered discovery 
   await expect(verify(input)).rejects.toThrow('Inconsistent mission evidence')
   input.voyage.snapshot.journal.sampled.shift()
   await verify(input)
+})
+
+it('does not skip a locked discovery or an already recorded docking retry', async () => {
+  const input = trip()
+  const { reports } = input
+  const active = (row: number, count: number) => {
+    input.ledger = { reports: reports.slice(0, row), active: unfiled(reports[row]!, count) }
+    return verify(input)
+  }
+  await expect(active(8, 0)).rejects.toThrow('Inconsistent mission evidence')
+  await expect(active(6, 1)).rejects.toThrow('Inconsistent mission evidence')
+  await expect(active(1, 1)).rejects.toThrow('Inconsistent mission evidence')
+  const first = input.shipLog.calls[0]!
+  input.shipLog = { ...input.shipLog, calls: [{ ...first, last: -10, count: 2 }] }
+  await expect(active(1, 1)).resolves.toBeUndefined()
 })
 
 it('bounds and copies only exact plain fields, before reading any journal or event lists', () => {
@@ -359,6 +375,7 @@ it('rejects duplicate, overlapping, unearned and mismatched work and impossible 
   ])
     change(2, 0, patch)
   change(2, 1, reading(-0, 'earth', 44.999))
+  change(2, 1, { time: -5 })
   change(1, 0, { call: 0 })
   change(1, 0, { call: 1.5 })
   change(1, 1, { payload: 'standard' })
@@ -468,11 +485,11 @@ it('admits a full legacy prefix and 65,536 arrivals with four bounded authority 
     version: 2,
     events,
     prefix: { ...prefix, source: 'v1', time: 0, visits: n, discoveries: n },
-    snapshot: { ...snapshot, journal, time: n + 1 },
+    snapshot: { ...snapshot, journal, time: n + reportLimit },
   }
   const reports = ids
     .slice(-reportLimit)
-    .map((id) => report('baseline', n, [reading(n, id), reading(n, id, 90)], id))
+    .map((id, i) => report('baseline', n + i, [reading(n + i, id), reading(n + i + 1, id, 90)], id))
   const captured = captureMissions({ active: null, reports }, source)
   const bodies = vi.fn(authority.bodies)
   const expedition = { walker: null, samples: [] }

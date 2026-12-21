@@ -166,7 +166,7 @@ export function captureMissions(input: MissionLedger, voyage: VoyageRecord): Mis
         dock = proof.time
       }
       if (proof.type === 'reading' && copy[0]?.type === 'reading')
-        check(readingAngle(copy[0], proof) >= baselineDegrees)
+        check(proof.time > copy[0].time && readingAngle(copy[0], proof) >= baselineDegrees)
       previous = proof.time
       copy.push(proof)
     }
@@ -267,7 +267,12 @@ function checkField(mission: Mission, body: Facts, samples: readonly FieldSample
   return last
 }
 
-function checkDock(proof: Extract<MissionProof, { type: 'dock' }>, shipLog: ShipLog) {
+function checkDock(
+  proof: Extract<MissionProof, { type: 'dock' }>,
+  shipLog: ShipLog,
+  mission: Mission,
+  since: number,
+) {
   const { time, call, bodyId } = proof
   const port = shipLog.calls.find((entry) => entry.bodyId === bodyId)
   requireEvidence(
@@ -279,6 +284,11 @@ function checkDock(proof: Extract<MissionProof, { type: 'dock' }>, shipLog: Ship
         (other) => other.bodyId !== bodyId && (time === other.first || time === other.last),
       ),
   )
+  // A stock departure allows a new try. A pending Sea trials capture
+  // must therefore be the latest one. Other jobs credit the first match.
+  if (mission.kind === 'shakedown') {
+    if (mission.proofs.length === 1) requireEvidence(call === port.count)
+  } else requireEvidence(call === 1 || port.first <= since)
 }
 
 /** Merge the small ordered set of mission actions with verified history.
@@ -366,7 +376,25 @@ function* replay(
       // cannot be credited as a new discovery by a later one.
       lastDiscovery = Math.max(lastDiscovery, anchor.discovery)
     }
-    if (kind === 'voyage') requireEvidence(upgrades.jump > 0)
+    if (kind === 'voyage') {
+      requireEvidence(upgrades.jump > 0)
+      // The tracker locks onto the first new planet or moon, even when
+      // scanned across an SOI. Skip stars, including a binary companion.
+      // Completed voyages occupy disjoint spans of the history.
+      for (let i = cursor; i < events.length; i++) {
+        const event = events[i]!
+        if (
+          event.kind === 'discovery' &&
+          event.systemId !== systemId &&
+          event.bodyId !== event.systemId &&
+          !event.bodyId.endsWith('/binary/b')
+        ) {
+          requireEvidence(proofs[0]?.bodyId === event.bodyId)
+          break
+        }
+        if (i % 1024 === 1023) yield
+      }
+    }
     if (kind === 'survey' && !proofs.length) requireEvidence(anchor.discovery === undefined)
     if (kind === 'survey' || kind === 'voyage')
       requireEvidence(
@@ -375,6 +403,7 @@ function* replay(
       )
     if (kind === 'delivery' || kind === 'field' || kind === 'transect')
       lastSample = checkField(mission, anchor, samples, lastSample)
+    let since = started
     for (const proof of proofs) {
       const { time, type } = proof
       const body = facts.get(proof.bodyId)!
@@ -401,7 +430,7 @@ function* replay(
           break
         case 'dock':
           requireEvidence(body.visited)
-          checkDock(proof, shipLog)
+          checkDock(proof, shipLog, mission, since)
           break
         case 'depart': {
           const dock = proofs[0]!
@@ -435,6 +464,12 @@ function* replay(
           requireEvidence(time <= (shipLog.berth?.time ?? Infinity))
           break
       }
+      since = time
+    }
+    if (missionPlans[kind].steps[proofs.length] === 'dock') {
+      const id = kind === 'circuit' && proofs.length ? nextPort[bodyId as PortId] : bodyId
+      const last = shipLog.calls.find((entry) => entry.bodyId === id)?.last
+      requireEvidence(last === undefined || last <= since)
     }
     merit += missionPlans[kind].reward
   }
