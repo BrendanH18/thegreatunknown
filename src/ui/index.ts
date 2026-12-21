@@ -1,3 +1,4 @@
+import type { FlightSoundControls } from '../audio/flightSound'
 import type { AutopilotDisplay, BurnPhase, Dispatch, Hud, Session } from '../core/contracts'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
@@ -45,6 +46,7 @@ export function createHud(
   accounts = false,
   landing?: () => void,
   station?: () => void,
+  sound?: FlightSoundControls,
 ): Hud & {
   lessonEditor(): LessonEditor
   landingVisible(visible: boolean): void
@@ -533,7 +535,7 @@ export function createHud(
           hud.hidden = true
         }
         if (session.panel === 'settings') {
-          settings ??= createSettings(root, dispatch)
+          settings ??= createSettings(root, dispatch, sound)
           settings.update(session)
         }
         if (

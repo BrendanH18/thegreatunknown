@@ -150,6 +150,7 @@ it.each(['earth', 'moon', 'mars', 'jupiter', 'saturn'] as const)(
     expect(ports.active).toBe(true)
     const outfit = { finish: 'cobalt', payload: 'spectrometer' } as const
     command({ type: 'fit', outfit })
+    expect(ports.display.message).toBe('Fitted · Cobalt · Spectrometer')
     expect(t.present(0.5).outfit).toEqual(outfit)
     a.actions.dispatch({ type: 'control', axis: 'throttle', value: 1 })
     a.step(600)

@@ -326,3 +326,10 @@ Give pilots a visible way to recenter a dragged or framed view while
 keeping their flight controls active. Check orbit, approach and walking,
 including the compact HUD. Use one Settings symbol in flight and in the
 dialog.
+
+### Flight sound and station refits
+
+Keep silent flight clear of prompts. Let pilots enable sound from
+Settings, recognise renamed worlds in Return missions and open the
+save controls directly after a refit. Check keyboard and touch input
+and restore the fitted ship on a second device.

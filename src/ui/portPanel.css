@@ -399,7 +399,9 @@
     background: #071625;
     padding: var(--gap) var(--inset);
     border-top: 1px solid var(--line);
-    color: var(--air);
+    & button {
+      flex: 1;
+    }
   }
   @media (height < 640px), (orientation: portrait) {
     --inset: 7px;

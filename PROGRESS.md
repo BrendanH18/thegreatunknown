@@ -1477,3 +1477,11 @@ registration at both launch points and sign-in in the header. Chrome
 and WebKit kept a typed test address when switching Clerk forms and using
 Back and Forward. New pilots can start the tutorial or fly independently
 from one briefing. A returning pilot can continue with one click.
+
+## 2026-12-21 · Flight sound, missions and refits
+
+Silent flight now leaves a speaker beside Pause on desktop. Pilots can
+enable sound from Settings, search for a renamed world by its catalogue
+name and open Flights from a station refit. A Chromium pilot restored
+the cobalt ship and its spectrometer on a phone, then departed Meridian.
+See the [flight controls handoff](tasks/expansion/flight-ui/HANDOFF.md).

@@ -6,7 +6,6 @@ import type { Key } from '../observatory/contracts'
 import { currentRecord } from '../game/flightRecord'
 import { verifyBerth } from '../physics/ports'
 import type {
-  CockpitAudio,
   Flight,
   VerifiedArchive,
   OpenStoredWorld,
@@ -64,7 +63,7 @@ export interface Passage extends Selection {
   readonly generation: number
   readonly framePrimary?: boolean
   readonly observatory?: Key
-  audio?: CockpitAudio
+  sound?: Pick<FlightSoundTicket, 'audio' | 'controls'>
   system: StarSystem
   ship: Ship
   time: number
@@ -289,7 +288,7 @@ export async function openGame(
       pending.throwIfAborted()
       lease = budget.reserve(display)
       audioTicket = sound.prepare()
-      passage.audio = audioTicket.audio
+      passage.sound = audioTicket
       candidate = await openView('game', pending, loss.report, passage, display, lease)
       if (previous) conceal()
       pending.throwIfAborted()

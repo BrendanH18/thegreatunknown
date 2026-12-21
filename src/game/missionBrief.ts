@@ -302,7 +302,7 @@ export function buildMissionBoard(
     const completed = m?.proofs.length ?? 0
     const done = m && missionDone(m)
     const place = places.get(bodyId)
-    const system = place?.systemId === systemId ? place.system : systemId
+    const system = place?.systemId === systemId ? place.system : systemId === 'sun' ? 'Sol' : ''
     const reference =
       kind !== 'transect'
         ? undefined
@@ -322,6 +322,7 @@ export function buildMissionBoard(
       return step
     })
     const destination = name(bodyId)
+    const catalogueName = place?.catalogueName ?? localNames.get(bodyId)
     let warning = ''
     if (!done && bodyId === flight.primary.body.id && plan.steps[0] === 'sample') {
       if (needsReturnPlan(flight))
@@ -349,6 +350,7 @@ export function buildMissionBoard(
       systemId,
       title: plan.title,
       destination,
+      ...(kind === 'return' && catalogueName && catalogueName !== destination && { catalogueName }),
       system,
       description: purpose[kind] + warning,
       reward: plan.reward,

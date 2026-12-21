@@ -11,6 +11,7 @@ import type {
   StarSystem,
   StationView,
 } from '../core/contracts'
+import { label } from '../core/labels'
 import {
   dockReading,
   emptyShipLog,
@@ -205,7 +206,7 @@ export function createPortControl(
     log = { ...log, calls: next, berth: { bodyId: id, time: clock } }
     reset()
     seatShip(ship, pose)
-    return 'Docked at ' + d.port!.name + ' · save from Flights'
+    return 'Docked at ' + d.port!.name
   }
 
   function handle(
@@ -269,7 +270,7 @@ export function createPortControl(
         payloads.includes(c.outfit.payload)
       ) {
         log = { ...log, outfit: { finish: c.outfit.finish, payload: c.outfit.payload } }
-        d.message = 'Fitted · ' + log.outfit.finish + ' · ' + log.outfit.payload
+        d.message = `Fitted · ${label(log.outfit.finish)} · ${label(log.outfit.payload)}`
       } else if (c.type === 'service') {
         apply(undefined, true)
         d.message = 'Service complete · full tank, hull and shield'

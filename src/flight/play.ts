@@ -141,7 +141,7 @@ export function createPlay({
     passage?.framePrimary ? t.current().primary.body : undefined,
   )
   let walkingCamera: ReturnType<typeof createWalkCamera> | undefined
-  const audio = passage?.audio ?? createAudio(random.fork('sound'))
+  const audio = passage?.sound?.audio ?? createAudio(random.fork('sound'))
   const events = new AbortController()
   let deck: ReturnType<typeof createLandingPanel> | null = null
   let portPanel: PortPanel | undefined
@@ -261,6 +261,10 @@ export function createPlay({
     if (!campaign?.live || !t.ports?.active || events.signal.aborted) return
     if (t.nav.paused || covered() || actions.read().panel !== 'flight' || document.hidden) return
     if (c.type === 'pause') return human({ type: 'pause' })
+    if (c.type === 'flights') {
+      if (t.ports.attached) human({ type: 'panel', panel: 'menu' })
+      return
+    }
     const elapsed = t.portCommand(c, game.journal.upgrades.engine, game.journal.upgrades.shield)
     if (elapsed) game.advance(t.current(), elapsed)
     if (c.type !== 'move') journey?.observe()
@@ -393,6 +397,7 @@ export function createPlay({
     passage?.player?.configured,
     t.landing ? () => landingInput({ type: 'toggle' }) : undefined,
     t.ports ? openPort : undefined,
+    passage?.sound?.controls,
   )
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
     ? null
@@ -421,7 +426,7 @@ export function createPlay({
       showLanding()
     }
     // Lab inputs are for flying. They never grant permission to start sound.
-    if (!isolated && !passage?.audio) {
+    if (!isolated && !passage?.sound) {
       const unlock = () => {
         void audio.unlock()
       }

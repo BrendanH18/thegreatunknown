@@ -61,7 +61,6 @@
     line-height: 1.15;
   }
   & p,
-  & code,
   & footer,
   & .tier span {
     color: var(--ice);
@@ -231,9 +230,6 @@
     & span {
       color: var(--gold);
     }
-    & code {
-      font-size: 12px;
-    }
   }
   & .choices [aria-pressed='true'] {
     background: #19334c;
@@ -260,10 +256,9 @@
       margin: 5px 0;
     }
   }
-  & code {
-    display: block;
+  & .catalogue {
     font-size: 13px;
-    margin-block: 4px;
+    margin-top: 4px;
   }
   & .summary {
     margin-top: 16px;

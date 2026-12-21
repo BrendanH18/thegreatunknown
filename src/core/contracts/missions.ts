@@ -67,6 +67,8 @@ export interface ReturnTarget {
   readonly bodyId: string
   readonly systemId: string
   readonly name: string
+  /** The original world name when the pilot uses an alias. */
+  readonly catalogueName?: string
   readonly system: string
 }
 
@@ -116,6 +118,7 @@ export interface MissionStep {
 export interface MissionBrief extends MissionOrder {
   readonly title: string
   readonly destination: string
+  readonly catalogueName?: string
   readonly system: string
   readonly description: string
   readonly reward: number

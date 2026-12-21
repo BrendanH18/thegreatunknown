@@ -65,11 +65,23 @@ it('keeps the latest aliases, signed discovery order and verified Sol, HYG and g
     const snapshot = structuredClone(game.journal)
     const targets = await resolveReturns(voyage, game.journal, signal)
     expect(targets).toEqual([
-      { bodyId: gas, systemId: pair, name: 'Survey 6', system: 'TGU 11,0,1 1' },
-      { bodyId: moon, systemId: pair, name: 'Earth', system: 'TGU 11,0,1 1' },
-      { bodyId: world, systemId: ran, name: 'Survey 3', system: 'Ran' },
-      { bodyId: 'moon', systemId: 'sun', name: 'Survey 1', system: 'Sol' },
-      { bodyId: 'earth', systemId: 'sun', name: 'Survey 0', system: 'Sol' },
+      {
+        bodyId: gas,
+        systemId: pair,
+        name: 'Survey 6',
+        catalogueName: 'World 6',
+        system: 'TGU 11,0,1 1',
+      },
+      {
+        bodyId: moon,
+        systemId: pair,
+        name: 'Earth',
+        catalogueName: 'World 1 a',
+        system: 'TGU 11,0,1 1',
+      },
+      { bodyId: world, systemId: ran, name: 'Survey 3', catalogueName: 'World 1', system: 'Ran' },
+      { bodyId: 'moon', systemId: 'sun', name: 'Survey 1', catalogueName: 'Moon', system: 'Sol' },
+      { bodyId: 'earth', systemId: 'sun', name: 'Survey 0', catalogueName: 'Earth', system: 'Sol' },
     ])
     expect(before[1]?.name).toBe('Survey 5')
     expect(game.journal).toEqual(snapshot)
@@ -107,7 +119,7 @@ it('resolves a visited assignment without a scan and keeps discovery aliases aut
   ).toEqual([])
   const renamed = log(['earth'], ['earth'])
   expect(await resolveReturns(voyage, renamed, signal, order)).toEqual([
-    { ...target, name: 'Survey 0' },
+    { ...target, name: 'Survey 0', catalogueName: 'Earth' },
   ])
 })
 
@@ -118,7 +130,13 @@ it('knows the Unknown start without a stellar visit and rejects invented slots a
   const ids = [start, home + '/disk/p0', pair + '/disk/p8', 'earth']
   const j = { ...log([pair, ...ids], ids), mode: 'unknown' as const }
   expect(await resolveReturns(voyage, j, signal)).toEqual([
-    { bodyId: start, systemId: home, name: 'Survey 0', system: voyage.home.name },
+    {
+      bodyId: start,
+      systemId: home,
+      name: 'Survey 0',
+      catalogueName: 'World 1',
+      system: voyage.home.name,
+    },
   ])
   await expect(resolveReturns(voyage, { ...j, seed: 1 }, signal)).rejects.toThrow(RangeError)
   await expect(resolveReturns(voyage, { ...j, mode: 'sol' }, signal)).rejects.toThrow(RangeError)

@@ -276,6 +276,7 @@ test('bounded return search preserves the selected world on route refresh', asyn
       systemId: 'star/' + i,
       system: 'Twin suns',
       destination: i < 2 ? 'New Earth' : 'World ' + i,
+      ...(i < 2 && { catalogueName: 'World ' + (i + 1) }),
       description: 'Take a fresh reading.',
       completed: 0,
       reward: 3,
@@ -293,10 +294,15 @@ test('bounded return search preserves the selected world on route refresh', asyn
   const search = page.getByRole('searchbox')
   await search.fill('star/65535/')
   await expect(page.locator('aside')).toContainText('World 65535')
+  await expect(page.locator('aside')).not.toContainText('star/')
+  await search.fill('World 2')
+  await expect(page.getByRole('button', { name: /New Earth.*World 2/ })).toBeVisible()
   await search.fill('World 123')
   await search.fill('new earth')
   await expect(page.locator('aside button:visible')).toHaveCount(2)
-  await page.getByRole('button', { name: /New Earth.*star\/1\// }).tap()
+  await page.getByRole('button', { name: /New Earth.*World 2/ }).tap()
+  await expect(page.locator('article')).toContainText('Catalogue name · World 2')
+  await expect(page.locator('article')).not.toContainText('star/')
   const route = { label: 'Show in atlas', bodyId: 'star/1/p1', systemId: 'star/1' }
   await page.evaluate((route) => {
     const returns = window.board.returns

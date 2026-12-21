@@ -7,6 +7,7 @@ import type {
   PortDisplay,
   PortPanel,
 } from '../core/contracts'
+import { label } from '../core/labels'
 import { finishes, payloads, pilotRange, stagingRange } from '../core/ports'
 import { relayDiscountPercent, spectrometerBonusPercent } from '../game/payload'
 import { portInput } from './portInput'
@@ -31,7 +32,6 @@ const glyphs: Record<Payload, string> = {
   relay:
     '<path d="m10 5 25 25A18 18 0 0 1 10 5Z" fill="#7894a9"/><path d="m10 5 25 25M17 12l14-3-3 14M10 28l-5 7h14l-3-6" stroke="#f5cd8b"/><circle cx="31" cy="9" r="3" fill="#ffca7b"/>',
 }
-const label = (name: string) => name[0]!.toUpperCase() + name.slice(1)
 const modes = ['approach', 'manual', 'brake', 'clear', 'retreat'] as const
 const clearHint = 'Uses fuel to move 125\u00a0m sideways and brake.'
 const bearings = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘']
@@ -186,7 +186,10 @@ export function createPortPanel(
       <div class="dpGamepad" hidden>Pad ↑↓ select · A activate</div>
       <div class="dpPeriod"></div>
     </div>
-    <div class="dpLeave"><span>Save via Flights</span><button class="dpDepart">Depart</button></div>`
+    <div class="dpLeave">
+      <button class="dpFlights" aria-haspopup="dialog">Save in Flights</button>
+      <button class="dpDepart">Depart</button>
+    </div>`
   const style = document.createElement('style')
   style.textContent = styles
   deck.prepend(style)
@@ -301,6 +304,7 @@ export function createPortPanel(
     'cancel',
     'confirm',
     'service',
+    'flights',
     'depart',
     'close',
   ] as const)

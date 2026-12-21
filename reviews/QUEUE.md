@@ -247,3 +247,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | CAM-R1 | Flight camera reset, held input, saved bindings and Settings on desktop and phone | Opus 5.5 High approved c06b5531. |
 | HA-R1 | Homepage, Clerk forms and first flight | Opus 5.5 High found a social sign-in redirect issue in 69a86b9a. |
 | HA-R2 | Social sign-in completion, switching forms and the registration fixture | Opus 5.5 High approved ef85100c with 17ecbb66 and closed HA-R1. |
+| FL-UI-R1 | Silent flight, Settings sound consent, catalogue names and berth saves | Opus 5.5 High approved 9ca82703. |

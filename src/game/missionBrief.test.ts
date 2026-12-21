@@ -298,6 +298,7 @@ it('uses the first port to find the system when the second port is unvisited', (
 it('uses exact local and remote destinations, drops unavailable links and measures time since discovery', () => {
   const s = scene(null, orbit('earth'))
   const [local, distant] = board(s).returns
+  expect(local).toMatchObject({ destination: 'North Ridge', catalogueName: 'Moon' })
   expect(local?.route).toEqual({ label: 'Target North Ridge', bodyId: 'moon', systemId: 'sun' })
   expect(local?.steps[0]?.hint).toContain('Fly to… → Moon')
   expect(local?.steps[0]?.hint).not.toContain('jump')
@@ -310,9 +311,10 @@ it('uses exact local and remote destinations, drops unavailable links and measur
   const order = { ...mission('return'), bodyId: remote.bodyId, systemId: remote.systemId }
   const away = scene(order, s.flight)
   expect(buildMissionBoard(away, [moon], '', true).active?.route).toBeUndefined()
-  const fresh = board(away, [{ ...remote, name: 'West Bay' }]).active!
+  const fresh = board(away, [{ ...remote, name: 'West Bay', catalogueName: 'World 3' }]).active!
   expect(fresh).toMatchObject({
     destination: 'West Bay',
+    catalogueName: 'World 3',
     system: remote.system,
     route: distant?.route,
   })
@@ -329,6 +331,7 @@ it('uses exact local and remote destinations, drops unavailable links and measur
   expect(returned.result).toMatch(/16.0° below.*2 min 0 s since discovery/)
   const report = { ...mission('return', reading), filed: 20 }
   const filed = board({ ...s, ledger: { active: null, reports: [report] } })
+  expect(filed.reports[0]?.catalogueName).toBe('Moon')
   expect(filed.reports[0]?.route).toEqual(local?.route)
   expect(filed.returns.some((j) => j.bodyId === report.bodyId)).toBe(false)
 })

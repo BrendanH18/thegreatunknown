@@ -1445,3 +1445,15 @@ stack. A disconnected client cannot suppress a later storage error.
 Cancelled transfers, expected client errors, stale sessions and conflicts
 stay local.
 No save format, Clerk key or storage authority changes.
+
+## Flight controls and catalogue names
+
+The active flight ticket supplies audio and a separate Settings control
+for the same gate. Only the adopted flight can read its phase or choose
+sound after the first volume update. Settings keeps focus in its dialog.
+The station's `flights` command opens the flight menu while berthed.
+
+`ReturnTarget` and `MissionBrief` can include a verified `catalogueName`
+when a pilot has renamed a world. Search still matches the alias and
+the original IDs. The catalogue label, graphics preset labels and fitted
+equipment names are for display only. Save and settings formats are unchanged.
