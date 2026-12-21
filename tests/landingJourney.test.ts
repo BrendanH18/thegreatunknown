@@ -299,7 +299,12 @@ it.each(['rejection', 'timeout'])(
 )
 
 it('hands the real orbital descent to a low hover and charges the entire round trip', async () => {
-  const { landing, ship, t, until, save } = await flight('moon', undefined, true)
+  const { landing, ship, t, until, save, game, log } = await flight('moon', undefined, true)
+  const tracker = t.missions!
+  const order = { kind: 'field', bodyId: 'moon', systemId: 'sun' } as const
+  expect(tracker.accept(order, t.current(), game.journal, t.ports!.log, [])).toBe(
+    'Ground truth accepted',
+  )
   const fuel = ship.fuel
   landing.command({ type: 'toggle' })
   landing.command({ type: 'mode', mode: 'approach' })
@@ -314,6 +319,22 @@ it('hands the real orbital descent to a low hover and charges the entire round t
   const surfaceFuel = ship.fuel
   expect(surfaceFuel).toBeLessThan(fuel)
   expect(save().voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
+  landing.command({ type: 'disembark' })
+  const walk = landing.field.display!
+  const forward = { type: 'walk', forward: 1, strafe: 0, turn: 0, brisk: true } as const
+  for (const index of [0, 1, -1]) {
+    landing.command({ type: 'guide', index })
+    landing.command({ type: 'face' })
+    landing.command(forward)
+    await until(() => (index === -1 ? walk.canBoard : walk.canSample), 80)
+    landing.command({ ...forward, forward: 0 })
+    if (index < 0) break
+    landing.command({ type: 'sample' })
+    log.observe()
+    expect(tracker.ledger.active!.proofs).toHaveLength(index + 1)
+  }
+  landing.command({ type: 'board' })
+  expect(ship.fuel).toBe(surfaceFuel)
   landing.command({ type: 'launch' })
   await until(() => !landing.local && !ship.landed, 20)
   landing.command({ type: 'mode', mode: 'ascent' })
@@ -324,6 +345,16 @@ it('hands the real orbital descent to a low hover and charges the entire round t
   expect(f.orbit.apoapsis).not.toBeNull()
   expect(ship.fuel).toBeLessThan(surfaceFuel)
   expect(ship.fuel).toBeGreaterThan(0)
+  expect(tracker.ledger.active?.proofs).toMatchObject([
+    { type: 'sample', index: 0 },
+    { type: 'sample', index: 1 },
+    { type: 'orbit' },
+  ])
+  expect(tracker.file(f.time)).toContain('+4 merit')
+  const returned = await throughCloud(save())
+  expect(returned.missions.reports).toMatchObject([{ kind: 'field', bodyId: 'moon' }])
+  expect(returned.expedition.samples).toHaveLength(2)
+  expect(returned.expedition.walker).toBeNull()
 }, 30000)
 
 it.each(['earth', 'mars'])(

@@ -10,9 +10,9 @@ test('the homepage offers a guest launch without loading flight or account code'
   await expect(page.getByRole('heading', { level: 1, name: 'The Great Unknown' })).toBeVisible()
   await expect(page.locator('[data-account]:visible')).toHaveCount(0)
   await expect(page.locator('main .actions a:visible')).toHaveText(['Play now', 'Play now'])
-  await expect(page.locator('#game .feature')).toHaveCount(3)
+  await expect(page.locator('#game .feature')).toHaveCount(5)
   await expect(page.locator('#game img[loading=lazy], #observatory img[loading=lazy]')).toHaveCount(
-    4,
+    6,
   )
   await expect(page.locator('#saves, a[href="#saves"]')).toHaveCount(0)
   await expect(page.locator('canvas, script, iframe')).toHaveCount(0)
@@ -103,6 +103,8 @@ test('game information and privacy are public without scripts or an account', as
           '/home-jupiter.jpg',
           '/home-saturn.jpg',
           '/home-planner.jpg',
+          '/home-field.jpg',
+          '/home-station.jpg',
           '/home-return.jpg',
           '/home-atlas.jpg',
           '/home-lens.jpg',

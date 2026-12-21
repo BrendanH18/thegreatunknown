@@ -128,6 +128,13 @@ flight instruments, catalogue, terrain and Observatory renderer. The
 project MIT license applies to the original work and the source imagery
 and catalogue retain their terms as listed here.
 
+The Moon expedition and the cobalt skiff at Meridian in
+`public/home-{field,station}.jpg` were captured directly at 1280 × 800
+from `8eaabb80` using the high preset on Boat, 21 December 2026.
+The suits, station, skiff fittings and mission and rank emblems are
+original procedural geometry and vector work under the project MIT
+license. The same sky, terrain and catalogue credits apply.
+
 ## Solar System
 
 Orbital elements, orientation and physical parameters use numerical data
