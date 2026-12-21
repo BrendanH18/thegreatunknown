@@ -15,6 +15,7 @@ import type { createActions } from './actions'
 import type { createAtlasRoute } from './atlasRoute'
 import type { Passage } from './journey'
 import { trackFlight } from './journeyRecord'
+import { missionOffice } from './missionOffice'
 import { journeyRecovery, ReviewChanged } from './journeyRecovery'
 import { serviceFlight } from './journeyService'
 import { SceneRefusal } from './sceneBudget'
@@ -102,6 +103,17 @@ export function connectJourney(
   const { archive, voyage, generation } = passage
   const { mode, seed } = voyage.authority
   const log = trackFlight(passage, game, t, actions)
+  const office = missionOffice(
+    root,
+    voyage,
+    t,
+    game,
+    actions,
+    dispatch,
+    atlas,
+    active,
+    () => log.stats().broken,
+  )
   const recovery = journeyRecovery(passage, log.snapshot)
   let panel: Panel = 'flight'
   let menu: ReturnType<typeof createFlightMenu> | undefined
@@ -157,6 +169,7 @@ export function connectJourney(
     if (book && records && (panel === 'codex' || panel === 'upgrades'))
       book.update({
         ...(t.ports && { outfit: t.ports.log.outfit }),
+        merit: t.missions?.merit ?? 0,
         records,
         ...(history && { history }),
         resolve,
@@ -530,16 +543,20 @@ export function connectJourney(
     }
     return false
   }
-  function update(next: Panel) {
+  function update(next: Panel, seconds = 0) {
     if (disposed) return
     log.observe()
+    if (next === 'flight') office?.hint(seconds)
     // A close and a new request may both arrive before the next render.
     // Retire the first menu, including its pending archive inspection.
     if (panel === next && !opening) return
     const incoming = opening
     close()
     panel = next
-    if (panel === 'account') {
+    if (panel === 'missions' && office) {
+      pending = new AbortController()
+      void office.open(pending.signal)
+    } else if (panel === 'account') {
       if (!passage.player?.configured) {
         dispatch({ type: 'panel', panel: 'flight' })
         return
@@ -571,6 +588,8 @@ export function connectJourney(
       if (passage.serviceNotice) actions.note(passage.serviceNotice)
     },
     switched: log.switched,
+    observe: log.observe,
+    missions: office?.stats,
     stats: () => ({
       ...log.stats(),
       ...archive.stats(),
@@ -580,6 +599,7 @@ export function connectJourney(
     dispose() {
       disposed = true
       close()
+      office?.dispose()
       log.dispose()
     },
   }

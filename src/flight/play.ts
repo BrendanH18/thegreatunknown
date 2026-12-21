@@ -16,6 +16,7 @@ import type {
   Stats,
 } from '../core/contracts'
 import { createProgression } from '../game'
+import { createMissionTracker } from '../game/missionTracker'
 import type { Passage } from './journey'
 import { connectJourney } from './journeyPanels'
 import { createOrbitStepper, createForecast } from '../physics'
@@ -79,10 +80,15 @@ export function createPlay({
   const { dynamics: sim, beginPrediction } = createForecast(system, surface)
   const record = passage?.record
   const snapshot = record?.voyage.snapshot
+  const missions =
+    passage && !isolated && !automated
+      ? createMissionTracker(record && 'missions' in record ? record.missions : undefined)
+      : undefined
   const game = createProgression(
     passage?.voyage.authority.mode ?? (isolated ? 'sandbox' : 'sol'),
     seed,
     snapshot?.journal,
+    missions,
   )
   const pilot = createPilot()
   const t = createTicks(
@@ -100,16 +106,18 @@ export function createPlay({
     },
     surface,
     system,
-    passage && !isolated && !automated
+    passage && missions
       ? {
+          missions,
           ...passage.landing,
           seed,
           journal: game.journal,
           legacyLanding: record?.voyage.prefix.landedOn ?? null,
-          ...((record?.version === 5 || record?.version === 6) && {
-            expedition: record.expedition,
-          }),
-          ...(record?.version === 6 && { shipLog: record.shipLog }),
+          ...(record &&
+            'expedition' in record && {
+              expedition: record.expedition,
+            }),
+          ...(record && 'shipLog' in record && { shipLog: record.shipLog }),
         }
       : undefined,
   )
@@ -203,6 +211,7 @@ export function createPlay({
       hud: hud.stats(),
       atlas: atlas?.stats() ?? {},
       journey: journey?.stats() ?? {},
+      ...(journey?.missions && { missions: journey.missions() }),
       ...(photos && { photograph: photos.stats() }),
       ...(observatory && { observatory: observatory.stats() }),
       physics: sim.stats(),
@@ -244,7 +253,7 @@ export function createPlay({
           t.entry.sample().bodyId !== null ||
           t.entry.read().heat > 0.01
         const display = lesson(editor, urgent ? undefined : edge)
-        return urgent ? null : display
+        return urgent || (display === 'offer' && t.missions?.ledger.active) ? null : display
       }
     : undefined
   function portInput(c: PortCommand) {
@@ -253,6 +262,7 @@ export function createPlay({
     if (c.type === 'pause') return human({ type: 'pause' })
     const elapsed = t.portCommand(c, game.journal.upgrades.engine, game.journal.upgrades.shield)
     if (elapsed) game.advance(t.current(), elapsed)
+    if (c.type !== 'move') journey?.observe()
     if (!t.ports.active) {
       actions.release()
       focus()
@@ -328,6 +338,7 @@ export function createPlay({
       return actions.note('Waiting for the surface view · try again in a moment', 'alert')
     if (command.type === 'toggle') retryDeck = false
     t.landing.command(command)
+    if (command.type === 'sample') journey?.observe()
     if (outside !== !!t.landing.field.display) {
       actions.release()
       actions.dispatch({ type: 'view', view: 'chase' })
@@ -436,7 +447,7 @@ export function createPlay({
   }
   function update(alpha: number, seconds: number) {
     const session = actions.present(alpha, seconds)
-    if (campaign?.live) journey?.update(session.panel)
+    if (campaign?.live) journey?.update(session.panel, seconds)
     // Hidden preparation draws must not prime the HUD sample interval.
     if (!campaign || campaign.live) hud.update(session)
     showLanding()

@@ -125,6 +125,7 @@ export function createHud(
     ReturnType<typeof createSystem | typeof createOrbit | typeof createAutopilot> | undefined
   let survey: 'scan' | 'collect' = 'scan'
   let scanning = false
+  let takingReading = false
   let discoveries = 0
   let collected = 0
   function lessonEditor() {
@@ -244,7 +245,8 @@ export function createHud(
   )
   const maps = find<HTMLButtonElement>('.maps')
   const flights = hud.querySelector<HTMLButtonElement>('.flights')
-  if (flights && photo) flights.title = 'New and saved flights, journal, upgrades and photography'
+  if (flights && photo)
+    flights.title = 'New and saved flights, missions, journal, upgrades and photography'
   if (flights && observatory) flights.title += ' · Observatory'
   if (flights && landing) flights.title += ' · Landing controls'
   if (flights && station) flights.title += ' · Space stations'
@@ -397,16 +399,20 @@ export function createHud(
     disable(faster, paused || (auto ? auto.cap : burn ? Infinity : warp) >= 100000)
     write('.cycleView span', view)
     hud.classList.toggle('cockpit', view === 'cockpit')
-    write('.mission small', message ? 'Flight log' : journal.objective ? 'Objective' : '')
+    const objective = session.assignment || journal.objective
+    write(
+      '.mission small',
+      message ? 'Flight log' : session.assignment ? 'Mission' : objective ? 'Objective' : '',
+    )
     // Keep the complete status announcement even when the compact Cancel
     // button already gives the pilot the same instruction.
     const reminder = scanProgress > 0 && message.endsWith(cancelReminder)
     write(
       '.objectiveText',
-      reminder ? message.slice(0, -cancelReminder.length) : message || journal.objective,
+      reminder ? message.slice(0, -cancelReminder.length) : message || objective,
     )
     write('.cancelReminder', reminder ? cancelReminder : '')
-    const empty = !message && (!!offered || !journal.objective)
+    const empty = !message && (!!offered || !objective)
     mission.classList.toggle('feedback', !!message)
     if (mission.hidden !== empty) mission.hidden = empty
     // Progression replaces these lists on discovery, rename and collection.
@@ -451,7 +457,8 @@ export function createHud(
       sampled = journal.sampled.includes(id)
       checked = new WeakSet([journal.sampled])
     }
-    const intent = !active && known && !sampled ? 'collect' : 'scan'
+    takingReading = !!session.reading
+    const intent = !active && known && !sampled && !takingReading ? 'collect' : 'scan'
     // Never reinterpret a pending Scan as Collect or a pending Cancel as
     // a fresh Scan. A change back to the same target also needs a new press.
     if (idChanged || paused || survey !== intent || scanning !== active) cancelSurvey()
@@ -459,7 +466,7 @@ export function createHud(
     scanning = active
     discoveries = journal.discoveries.length
     collected = journal.sampled.length
-    const label = survey === 'collect' ? 'Collect' : known ? 'Inspect' : 'Scan'
+    const label = survey === 'collect' ? 'Collect' : known && !takingReading ? 'Inspect' : 'Scan'
     readSurvey(session, label)
     write('.scan kbd', key(bindings, survey, survey === 'collect' ? 'C' : 'F'))
     picker.shortcuts.orbit = key(bindings, 'orbit', 'M')
@@ -544,6 +551,7 @@ export function createHud(
         displayedView === session.view &&
         firing === Boolean(session.flight.controls.throttle) &&
         scanning === Boolean(session.scanProgress) &&
+        takingReading === !!session.reading &&
         discoveries === session.journal.discoveries.length &&
         collected === session.journal.sampled.length &&
         // A paused replacement or refuel can publish within the same HUD interval.
