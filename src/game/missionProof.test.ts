@@ -287,6 +287,34 @@ it('does not skip a locked discovery or an already recorded docking retry', asyn
   await expect(active(1, 1)).resolves.toBeUndefined()
 })
 
+it('distinguishes accepting before capture from accepting while still berthed', async () => {
+  const input = trip()
+  const { reports, voyage, expedition } = input
+  const { journal, ship } = voyage.snapshot
+  voyage.events.length = 4
+  voyage.snapshot.time = 18
+  ship.frameId = 'moon'
+  ship.hold = 'damp'
+  journal.visited.length = 2
+  journal.discoveries.length = journal.sampled.length = 1
+  journal.resources = 2
+  journal.data = 4
+  input.shipLog = { ...input.shipLog, berth: { bodyId: 'moon', time: 16 } }
+  const { record } = await readHistory(voyage, authority, signal, expedition.samples, input.shipLog)
+  function check(active: MissionLedger['active']) {
+    const ledger = captureMissions({ active, reports: [] }, record)
+    return verifyMissions(ledger, record, expedition, input.shipLog, authority, signal)
+  }
+  const trial = { ...unfiled(reports[1]!, 0), bodyId: 'moon', fromId: 'moon', started: 16 }
+  await check({ ...trial, proofs: [reports[6]!.proofs[1]!] })
+  await expect(check(trial)).rejects.toThrow('Inconsistent mission evidence')
+  await expect(check({ ...trial, started: 17 })).rejects.toThrow('Inconsistent mission evidence')
+  await expect(check({ ...unfiled(reports[2]!, 0), started: 17 })).rejects.toThrow(
+    'Inconsistent mission evidence',
+  )
+  await check({ ...unfiled(reports[7]!, 0), started: 17 })
+})
+
 it('bounds and copies only exact plain fields, before reading any journal or event lists', () => {
   const { voyage, reports, ledger } = trip()
   const trap = vi.fn(() => {

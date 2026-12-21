@@ -368,6 +368,7 @@ function* replay(
       anchor.systemId === systemId &&
         anchor.visited &&
         from.visited &&
+        (!shipLog.berth || started <= shipLog.berth.time || fromId === shipLog.berth.bodyId) &&
         (from.systemId === systemId || upgrades.jump > 0),
     )
     if (kind === 'baseline' || kind === 'return' || kind === 'voyage') {
@@ -469,7 +470,9 @@ function* replay(
     if (missionPlans[kind].steps[proofs.length] === 'dock') {
       const id = kind === 'circuit' && proofs.length ? nextPort[bodyId as PortId] : bodyId
       const last = shipLog.calls.find((entry) => entry.bodyId === id)?.last
-      requireEvidence(last === undefined || last <= since)
+      // A capture at the same epoch may precede acceptance if released.
+      // An occupied berth at the required port cannot be an uncredited call.
+      requireEvidence(shipLog.berth?.bodyId !== id && (last === undefined || last <= since))
     }
     merit += missionPlans[kind].reward
   }
