@@ -1413,3 +1413,17 @@ station strip also left indices pointing at nonexistent vertices.
 The other two changes put the active instruction in the walking
 navigator and check that free flight restores a nonempty instruction
 after gear recovery.
+
+MS-7 approved `c3fbfe49` on `bx_5e69j962`. The reviewer verified
+scan time and cursor handling, triangle order, walking status priority
+and recovery after a Galaxy download fails. TypeScript, focused lint
+and 81 tests passed. On foot the active mission can direct the pilot
+back to the ship even while a site remains selected. Choosing the
+ship, receiving a field finding or encountering a hazard takes priority.
+
+The full run then arrived over uneven lunar terrain during Special
+delivery. The flight coasts between autopilot planning slices. Using a
+repeatable half-millisecond clock for this integration test reproduces
+the hover. The lead verified a sideways move and a second check for
+safe footing before descent. The flight model and terrain limits remain
+unchanged.

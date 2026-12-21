@@ -1296,3 +1296,13 @@ device restore. The two panel suites passed 38 cases.
 The delayed catalogue and both mission route cases passed across all
 three browsers on rerun. One WebKit process exited before creating a
 page on the first run.
+
+MS-7 approved `c3fbfe49`. All five browser delivery checks passed,
+with a maximum of 3,613,113 bytes. Railway Dev passed the storage probe,
+six guest flight journeys and both homepage sizes. In the full Boat
+suite, 2,532 tests passed and one stock lunar delivery stopped at an
+uneven site. The test now fixes the timing of planning slices and
+covers the recovery. The pilot sets 1 m/s east for five seconds and
+zeroes the rates. The site must read clear before descent. The
+delivery returned to Far Lantern with 865 kg left. The hover message
+now points pilots to Rate. All 38 landing pilot and journey tests passed.

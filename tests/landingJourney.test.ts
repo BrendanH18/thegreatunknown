@@ -325,6 +325,10 @@ function expedition({
   game,
   log,
 }: Awaited<ReturnType<typeof flight>>) {
+  // The ship coasts between planning slices. Give the autopilot a repeatable
+  // clock so each trip reaches the same terrain on fast and slow machines.
+  let clock = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => (clock += 0.5))
   const tracker = t.missions!
   const ports = t.ports!
   const { engine, shield } = game.journal.upgrades
@@ -368,8 +372,7 @@ function expedition({
     expect(ports.stats().fenderContacts).toBe(0)
     expect(Math.abs(t.current().altitude - 104000)).toBeLessThan(120)
   }
-  async function roundTrip(indices: readonly number[]) {
-    const fuel = ship.fuel
+  async function approach() {
     landing.command({ type: 'toggle' })
     landing.command({ type: 'mode', mode: 'approach' })
     expect(t.autopilot?.engaged).toBe(true)
@@ -377,6 +380,9 @@ function expedition({
     expect(landing.view()?.mode).toBe('approach')
     await until(() => landing.view()!.message.startsWith('Hover'), 120)
     expect(landing.view()!.reading.gap).toBeCloseTo(8, 0)
+  }
+  async function sampleAndLaunch(indices: readonly number[]) {
+    const fuel = ship.fuel
     expect(landing.view()!.reading.hazard).toBe('')
     landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
     await until(() => ship.landed)
@@ -415,18 +421,30 @@ function expedition({
     expect(ship.fuel).toBeGreaterThan(0)
   }
 
-  return { command, dock, refuelAndLeave, meetFarLantern, lowerOrbit, roundTrip, tracker, ports }
+  return {
+    command,
+    dock,
+    refuelAndLeave,
+    meetFarLantern,
+    lowerOrbit,
+    approach,
+    sampleAndLaunch,
+    tracker,
+    ports,
+  }
 }
 
 it('flies two paid lunar round trips with a refuelling stop and files both field reports', async () => {
   const run = await flight('moon', undefined, 'orbit')
   const { landing, t, save, game } = run
-  const { roundTrip, meetFarLantern, refuelAndLeave, lowerOrbit, tracker, ports } = expedition(run)
+  const { approach, sampleAndLaunch, meetFarLantern, refuelAndLeave, lowerOrbit, tracker, ports } =
+    expedition(run)
   const order = { kind: 'field', bodyId: 'moon', systemId: 'sun' } as const
   expect(tracker.accept(order, t.current(), game.journal, t.ports!.log, [])).toBe(
     'Ground truth accepted',
   )
-  await roundTrip([0, 1])
+  await approach()
+  await sampleAndLaunch([0, 1])
   expect(tracker.ledger.active?.proofs).toMatchObject([
     { type: 'sample', index: 0 },
     { type: 'sample', index: 1 },
@@ -453,7 +471,8 @@ it('flies two paid lunar round trips with a refuelling stop and files both field
   ).toBe('Second camp accepted')
   expect(tracker.ledger.active?.reference).toBe(1)
   await lowerOrbit()
-  await roundTrip([0])
+  await approach()
+  await sampleAndLaunch([0])
   expect(tracker.file(t.current().time)).toContain('+5 merit')
   expect(tracker.merit).toBe(9)
   const secured = await throughCloud(save())
@@ -463,9 +482,18 @@ it('flies two paid lunar round trips with a refuelling stop and files both field
 
 it('delivers a sample to Far Lantern on the stock Sol ship after flying from Meridian', async () => {
   const run = await flight('earth', undefined, 'campaign')
-  const { ship, t, game, until, save } = run
-  const { command, dock, roundTrip, meetFarLantern, refuelAndLeave, lowerOrbit, tracker, ports } =
-    expedition(run)
+  const { ship, t, game, until, save, landing } = run
+  const {
+    command,
+    dock,
+    approach,
+    sampleAndLaunch,
+    meetFarLantern,
+    refuelAndLeave,
+    lowerOrbit,
+    tracker,
+    ports,
+  } = expedition(run)
   function accept(kind: 'shakedown' | 'circuit' | 'delivery') {
     const order = { kind, bodyId: ship.frameId, systemId: 'sun' }
     tracker.accept(order, t.current(), game.journal, ports.log, [])
@@ -494,7 +522,16 @@ it('delivers a sample to Far Lantern on the stock Sol ship after flying from Mer
   await refuelAndLeave()
   accept('delivery')
   await lowerOrbit()
-  await roundTrip([0])
+  await approach()
+  expect(landing.view()!.reading.hazard).toBe('Uneven ground')
+  expect(landing.view()!.message).toContain('Rate')
+  // Translate clear using the same Rate and Zero rates controls as the pilot.
+  const start = t.current().time
+  landing.command({ type: 'rate', vertical: 0, east: 1, north: 0 })
+  await until(() => t.current().time >= start + 5, 6)
+  landing.command({ type: 'rate', vertical: 0, east: 0, north: 0 })
+  await until(() => Math.abs(landing.view()!.reading.east) < 0.01, 20)
+  await sampleAndLaunch([0])
   expect(tracker.ledger.active?.proofs).toMatchObject([{ type: 'sample', index: 0 }])
   await meetFarLantern()
   expect(tracker.file(t.current().time)).toContain('+5 merit')

@@ -245,7 +245,7 @@ Choose **Flights → Missions → Board**. Pick one job and choose **Accept miss
 
 1. In **Sol Campaign**, accept **Sea trials** and dock at Meridian. Fit a Spectrometer or Relay, depart and file. For **Station to station**, accept the mission and make a fresh capture at Meridian.
 2. Choose **Service ship**, **Depart**, **Move clear** and then **Close station** when clear. Use **Autopilot → Fly to… → Moon**. After capture into lunar orbit, use **Space stations → Quote transfer**. Check the fuel, confirm the trip, fly the approach and dock at Far Lantern. File the report.
-3. Service the ship again. Depart, move clear, close the controls and accept **Special delivery**. Use **Autopilot → Change altitude** for a 104 km lunar orbit. **Landing controls → Auto → Approach** can take you to a hover. Check for safe ground and use **Rate → Settle −0.5** or land by hand.
+3. Service the ship again. Depart, move clear, close the controls and accept **Special delivery**. Use **Autopilot → Change altitude** for a 104 km lunar orbit. **Landing controls → Auto → Approach** can take you to a hover. If you see **Uneven ground**, use **Rate** to move sideways at about 1 m/s. Choose **Zero rates**, let drift settle and check for **Clear site**. Then use **Settle −0.5** or land by hand.
 4. Step outside, collect a sample, board and launch. Once the feet clear the ground, choose **Auto → To orbit**. Get another transfer quote, dock at Far Lantern and file the delivery. The three reports bring you to Pathfinder with 13 merit.
 5. To revisit the Moon, try **Second camp**. Check the reference coordinates and use **Mark** to plan another landing. A closer site still adds a field note. A qualifying return adds a comparison between the heights at the two sites.
 

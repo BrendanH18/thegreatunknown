@@ -42,9 +42,11 @@ independent Opus checks.
   transfers to the Moon on the stock engine, docks and services there.
   A 104 km orbit sets up a sample pickup and return to the station.
   The test verifies both station logs, the sample and 13 merit after
-  the same cloud codec round trip. The development flight reached
-  the second berth at Far Lantern with about 900 kg left. Fuel use
-  varies with orbit, timing and the chosen controls.
+  the same cloud codec round trip. The ship coasts while the autopilot
+  plans. The test uses a repeatable planning clock to arrive over uneven
+  ground, moves east under power and stops above a clear site. This
+  flight reached the second berth at Far Lantern with about 865 kg left.
+  Fuel use varies with orbit, timing and the chosen controls.
 - [Interstellar flight](../../../tests/stationPayload.test.ts) prices
   and commits two jumps with earned rank and a Relay. The long way home
   follows an original discovery, collection and reading back at the
