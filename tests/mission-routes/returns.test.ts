@@ -92,6 +92,25 @@ it('keeps the latest aliases, signed discovery order and verified Sol, HYG and g
   }
 })
 
+it('resolves a visited assignment without a scan and keeps discovery aliases authoritative', async () => {
+  const voyage = await open()
+  const order = { kind: 'field', bodyId: 'earth', systemId: 'sun' } as const
+  const journal = log(['earth'], [])
+  const snapshot = structuredClone(journal)
+  const target = { bodyId: 'earth', systemId: 'sun', name: 'Earth', system: 'Sol' }
+  expect(await resolveReturns(voyage, journal, signal, order)).toEqual([target])
+  expect(await resolveReturns(voyage, journal, signal)).toEqual([])
+  expect(journal).toEqual(snapshot)
+  expect(await resolveReturns(voyage, journal, signal, { ...order, bodyId: 'moon' })).toEqual([])
+  expect(
+    await resolveReturns(voyage, log(['earth', ran], []), signal, { ...order, systemId: ran }),
+  ).toEqual([])
+  const renamed = log(['earth'], ['earth'])
+  expect(await resolveReturns(voyage, renamed, signal, order)).toEqual([
+    { ...target, name: 'Survey 0' },
+  ])
+})
+
 it('knows the Unknown start without a stellar visit and rejects invented slots and missing arrivals', async () => {
   const voyage = await open('unknown')
   const home = voyage.home.id

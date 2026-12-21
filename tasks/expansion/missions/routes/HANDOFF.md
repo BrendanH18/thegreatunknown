@@ -6,10 +6,16 @@ state across voyages.
 
 ## Integration
 
-Call `resolveReturns(voyage, game.journal, signal)` on the paused board.
+Call `resolveReturns(voyage, game.journal, signal, anchor)` on the paused board.
 Pass the full journal so the resolver can check its mode and seed. Cancel
 the request when leaving or replacing the board. A replacement discovery
 or visit list invalidates pending results, including during a rename.
+
+When away from the active mission's system, supply that assignment as
+the anchor. The verified, visited home world can then lead the pilot
+back through Galaxy even if the crew landed or docked without scanning.
+Use the canonical world name in that case. Only discoveries grant a
+new Return signal offer. No jump is booked when opening the route.
 
 The result includes eligible local worlds, even the current primary,
 newest discovery first. Pass it to `missionOffers` for the current primary,

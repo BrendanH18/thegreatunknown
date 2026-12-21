@@ -159,10 +159,12 @@ new dependencies. Use the ordinary project package manager directly.
   alter the stock ledger or grant a drive. The lead supplies the tracker
   and the honest merit on committed, visual and departure flights.
 - **routes** owns src/flight/missionRoutes.ts and atlasRoute.ts and tests.
-  Export `resolveReturns(voyage: Voyage, journal: Journal, signal: AbortSignal): Promise<readonly ReturnTarget[]>`.
+  Export `resolveReturns(voyage: Voyage, journal: Journal, signal: AbortSignal, anchor?: MissionOrder | null): Promise<readonly ReturnTarget[]>`.
   Discoveries intersected with visits, canonical system and orbiting
   body, newest first, using journal aliases. Resolve large collections
-  efficiently and honour cancellation. Include local. Add one-shot
+  efficiently and honour cancellation. Include local. An active mission
+  can supply its visited anchor for a route home without a scan. It
+  still takes a discovery to qualify for Return signal. Add one-shot
   `focusSystem(id: string): void` to createAtlasRoute, consumed on next
   open by an exact lookup. Never pre-confirm a jump. The lead supplies
   local targeting, calls focusSystem and opens the galaxy as needed.

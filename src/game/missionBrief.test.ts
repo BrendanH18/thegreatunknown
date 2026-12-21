@@ -274,6 +274,27 @@ it('checks scan conditions, fitted equipment and rank before suggesting a readin
   ).toBe('')
 })
 
+it('uses the first port to find the system when the second port is unvisited', () => {
+  const call = { type: 'dock', bodyId: 'earth', call: 1, time: 1 } as const
+  const circuit = { ...mission('circuit', call), bodyId: 'earth', fromId: 'earth' }
+  const local = scene(circuit, orbit('earth'))
+  const star = local.flight.sources[0]!
+  const away = {
+    ...local,
+    flight: {
+      ...local.flight,
+      sources: [{ ...star, body: { ...star.body, id: remote.systemId, name: remote.system } }],
+    },
+  }
+  expect(board(away, []).active?.route).toBeUndefined()
+  expect(board(away, [earth]).active?.route).toEqual({
+    label: 'Find Sol in Galaxy',
+    bodyId: 'earth',
+    systemId: 'sun',
+  })
+  expect(board(local, [earth]).active?.route?.bodyId).toBe('moon')
+})
+
 it('uses exact local and remote destinations, drops unavailable links and measures time since discovery', () => {
   const s = scene(null, orbit('earth'))
   const [local, distant] = board(s).returns

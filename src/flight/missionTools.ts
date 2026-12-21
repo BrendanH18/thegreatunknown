@@ -79,7 +79,9 @@ export function openOffice(host: Office) {
   }
 
   paint()
-  void resolveReturns(voyage, host.scene().journal, signal).then(
+  const { journal, flight, ledger } = host.scene()
+  const away = ledger.active?.systemId !== flight.sources[0]?.body.id
+  void resolveReturns(voyage, journal, signal, away ? ledger.active : null).then(
     (resolved) => {
       if (signal.aborted) return
       searching = false

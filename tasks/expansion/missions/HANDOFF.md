@@ -52,7 +52,10 @@ independent Opus checks.
   seconds, selects Level and sets full throttle. The coast above 120 km
   has a periapsis inside Earth. Both samples survive validation, but
   flight alone has yet to earn the third proof. Two charged jumps via
-  Ran return the pilot to a bound Earth orbit for four merit.
+  Ran return the pilot to a bound Earth orbit for four merit. The pilot
+  finds Sol from the active mission even without a scan. In this case
+  the Returns list stays empty. A separate browser case checks the link
+  and verifies that opening Galaxy leaves the jump unconfirmed.
 - The [mission office](office/HANDOFF.md), [briefings](brief/HANDOFF.md),
   [insignia](art/HANDOFF.md), [skiff](skiff/HANDOFF.md) and
   [route lookup](routes/HANDOFF.md) have separate focused tests.

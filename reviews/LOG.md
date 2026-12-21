@@ -1380,3 +1380,12 @@ hid the HUD's assignment. The instruments now carry that instruction
 while flying or parked. Warnings stay separate, with critical failures
 taking priority. Running out of fuel below 120 km also changes the
 hint. The walking controls keep their own range and steering advice.
+
+MS-7 rechecked the landing panel at `b6064bd6` and approved it.
+On `bx_k9x5uqfk` Opus 5.5 High ran the same 71 cases plus TypeScript
+and focused lint. The phone capture showed the next step above the
+controls. A critical fault or exhausted fuel takes priority on the
+panel. The browser flight then found a distinct navigation issue at
+Ran. A mission starting with an unscanned world had no route button
+after leaving the system. The route lookup now includes the verified
+mission world even if the pilot has only sampled it on foot.

@@ -1,11 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
 const ready = { timeout: 60_000 }
 
-test('follow a renamed world home, pay for both jumps and file a return reading', async ({
-  page,
-}, info) => {
-  test.setTimeout(290_000)
+async function sandbox(page: Page, info: TestInfo) {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const button = (name: string | RegExp) =>
@@ -45,6 +42,50 @@ test('follow a renamed world home, pay for both jumps and file a return reading'
   await click(/^Sandbox · Earth/)
   await click('Start flight')
   await expect(page.locator('dialog.flight-menu')).toHaveCount(0, ready)
+  async function leaveSol() {
+    await page.locator('#space').focus()
+    await page.keyboard.press('g')
+    await expect(atlas.locator('.sampleBar span')).toContainText('local', ready)
+    const search = atlas.getByRole('searchbox')
+    if (!(await search.isVisible())) await atlas.getByText('Filter list').click()
+    await search.fill('hyg/16496')
+    await search.press('Enter')
+    await expect(atlas.locator('.identity small')).toContainText('hyg/16496')
+    await jump()
+  }
+  return { button, click, office, atlas, panel, capture, jump, leaveSol, errors }
+}
+
+test('an unscanned field assignment can find Sol without earning a return survey', async ({
+  page,
+}, info) => {
+  test.setTimeout(175_000)
+  const { click, button, panel, office, atlas, leaveSol, errors } = await sandbox(page, info)
+  await panel('Missions')
+  await click('Ground truth')
+  await click('Accept mission')
+  await click('Back to flight')
+  await leaveSol()
+  await panel('Missions')
+  await expect(button('Find Sol in Galaxy')).toBeVisible(ready)
+  await expect(office).toContainText('0 of 3 complete')
+  await click('Returns')
+  await expect(office).toContainText('Visit and scan another world')
+  await click('Active')
+  await click('Find Sol in Galaxy')
+  await expect(atlas.locator('.identity small')).toContainText('sun · Visited', ready)
+  await expect(button('Confirm jump')).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('follow a renamed world home, pay for both jumps and file a return reading', async ({
+  page,
+}, info) => {
+  test.setTimeout(290_000)
+  const { button, click, office, atlas, panel, capture, jump, leaveSol, errors } = await sandbox(
+    page,
+    info,
+  )
   await click(/^Scan/)
   await expect(button(/^Collect/)).toBeEnabled(ready)
   // Leave the dust untouched. The return reading must take priority
@@ -58,15 +99,7 @@ test('follow a renamed world home, pay for both jumps and file a return reading'
   await expect(page.getByRole('article', { name: 'Record details' })).toContainText('Blue Lantern')
   await click('Return to flight')
   await expect(button('Select target')).toHaveAccessibleDescription('Blue Lantern')
-  await page.locator('#space').focus()
-  await page.keyboard.press('g')
-  await expect(atlas.locator('.sampleBar span')).toContainText('local', ready)
-  const search = atlas.getByRole('searchbox')
-  if (!(await search.isVisible())) await atlas.getByText('Filter list').click()
-  await search.fill('hyg/16496')
-  await search.press('Enter')
-  await expect(atlas.locator('.identity small')).toContainText('hyg/16496')
-  await jump()
+  await leaveSol()
   await panel('Missions')
   await click('Returns')
   await click(/^Blue Lantern/)

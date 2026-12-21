@@ -251,7 +251,7 @@ Choose **Flights → Missions → Board**. Pick one job and choose **Accept miss
 
 Keep a fuel reserve and save before descent. Transfer costs depend on the orbit. The Moon is a good first choice. Worlds such as Earth need more than one tank for the climb back to orbit. In campaigns those offers wait for a jump drive.
 
-**Ground truth on Earth** — Use **Flights → New & saved flights → Landing** and choose Earth, seed `1` and **Sunlit site**. This starts a fresh Sandbox flight. Settle promptly to conserve fuel, accept the mission, then collect two samples. Board, choose **Launch**, select **Level** once the pads clear and slide the throttle all the way up. Above **120 km**, choose **Cut** and coast at 1×. You can refuel here in Sandbox. Use **Galaxy** to jump to another star, let the drive cool and return to Sol. Budget fuel for both jumps. The report becomes available back in Earth orbit. Simply crossing 120 km still leaves you on a path back to the ground.
+**Ground truth on Earth** — Use **Flights → New & saved flights → Landing** and choose Earth, seed `1` and **Sunlit site**. This starts a fresh Sandbox flight. Settle promptly to conserve fuel, accept the mission, then collect two samples. Board, choose **Launch**, select **Level** once the pads clear and slide the throttle all the way up. Above **120 km**, choose **Cut** and coast at 1×. You can refuel here in Sandbox. Use **Galaxy** to jump to another star, then let the drive cool. Choose **Flights → Missions → Find Sol in Galaxy** and review the return jump. Budget fuel for both jumps. The report becomes available back in Earth orbit. Simply crossing 120 km still leaves you on a path back to the ground.
 
 </details>
 

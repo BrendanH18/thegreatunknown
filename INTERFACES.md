@@ -1314,6 +1314,9 @@ A report also has a filing time. Only a completed assignment can be
 filed. The board rechecks offers at acceptance. A return requires a
 different current primary and a known visited destination. Resolve each
 route against the voyage before selecting the target or opening Galaxy.
+An active assignment can also point home to a visited world the pilot
+has yet to scan. Verify its star and body, then use its canonical name.
+This navigation link earns no discovery or Return signal eligibility.
 The player confirms any jump separately.
 
 The tracker primes its cursors on adoption and observes committed

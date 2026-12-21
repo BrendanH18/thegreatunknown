@@ -1,4 +1,4 @@
-import type { Discovery, Journal, ReturnTarget, Voyage } from '../core/contracts'
+import type { Discovery, Journal, MissionOrder, ReturnTarget, Voyage } from '../core/contracts'
 import { surveyWorld } from '../core/missions'
 import { journalLimit, yieldTask } from '../game/validation'
 
@@ -20,19 +20,21 @@ async function readSystem(
   if (system.star.id !== systemId) return null
   // Landability would exclude gas giants. A parent alone would also admit
   // a binary companion. Check the actual bodies, including moons.
-  const worlds = new Set<string>()
+  const worlds = new Map<string, string>()
   for (const body of system.bodies)
     if (visited.has(body.id) && body.parentId && body.orbit && surveyWorld(body))
-      worlds.add(body.id)
+      worlds.set(body.id, body.name)
   return { name: systemId === 'sun' ? 'Sol' : star.name, worlds }
 }
 
 /** Resolve the paused journal in discovery order, newest first. Only the
- * voyage can identify a world's system. A pilot's alias is for display. */
+ * voyage can identify a world's system. A pilot's alias is for display.
+ * An active assignment may also need a route to an unscanned home world. */
 export async function resolveReturns(
   voyage: Voyage,
   journal: Journal,
   signal: AbortSignal,
+  anchor?: MissionOrder | null,
 ): Promise<readonly ReturnTarget[]> {
   signal.throwIfAborted()
   const { authority } = voyage
@@ -45,7 +47,7 @@ export async function resolveReturns(
     discoveries.length > journalLimit
   )
     throw new RangeError('Journal does not match this voyage')
-  if (!discoveries.length || !visits.length) return []
+  if ((!discoveries.length && !anchor) || !visits.length) return []
 
   function check() {
     signal.throwIfAborted()
@@ -61,17 +63,26 @@ export async function resolveReturns(
     visited.add(visits[i]!)
   }
 
-  // Reuse only small ID sets for this request. Never keep generated systems,
+  // Cache only visited world names by ID. Never keep generated systems,
   // star records or aliases alive across a rename, jump or new voyage.
   const systems = new Map<string, Awaited<ReturnType<typeof readSystem>>>()
   const targets: ReturnTarget[] = []
+  let unscanned = anchor && visited.has(anchor.bodyId) ? anchor : null
   let end = discoveries.length
-  while (end) {
-    const batch: Discovery[] = []
+  while (end || unscanned) {
+    const batch: (Discovery | MissionOrder)[] = []
     const stop = Math.max(0, end - scanBatch)
     while (end > stop && batch.length < lookupBatch) {
       const discovery = discoveries[--end]!
+      if (discovery.bodyId === unscanned?.bodyId) unscanned = null
       if (visited.has(discovery.bodyId)) batch.push(discovery)
+    }
+    // A landing or station call can precede the first scan. After giving
+    // journal aliases priority, verify that route through the same batch.
+    // Return signal eligibility still requires a discovery in missionOffers.
+    if (!end && unscanned && batch.length < lookupBatch) {
+      batch.push(unscanned)
+      unscanned = null
     }
     if (batch.length) {
       const identities = await authority.bodies(
@@ -80,10 +91,12 @@ export async function resolveReturns(
       )
       check()
       if (identities.length !== batch.length) throw new RangeError('Incomplete survey lookup')
-      for (const [i, { bodyId, name }] of batch.entries()) {
+      for (const [i, candidate] of batch.entries()) {
+        const { bodyId } = candidate
         const row = identities[i]
         if (row?.id !== bodyId || row.systemId === bodyId) continue
         const { systemId } = row
+        if ('systemId' in candidate && candidate.systemId !== systemId) continue
         // A voyage starts at home without an arrival entry.
         if (systemId !== authority.homeId && !visited.has(systemId)) continue
         if (!systems.has(systemId)) {
@@ -91,11 +104,12 @@ export async function resolveReturns(
           check()
         }
         const entry = systems.get(systemId)
-        if (entry?.worlds.delete(bodyId))
+        const name = 'name' in candidate ? candidate.name : entry?.worlds.get(bodyId)
+        if (name && entry?.worlds.delete(bodyId))
           targets.push(Object.freeze({ bodyId, systemId, name, system: entry.name }))
       }
     }
-    if (end) {
+    if (end || unscanned) {
       await yieldTask()
       check()
     }

@@ -142,7 +142,9 @@ function instruction(
     case 'orbit':
       return {
         label: 'Return to a bound orbit',
-        hint: 'Guide to ship → Board → Launch. On airless worlds try Auto → To orbit. Keep the entire orbit clear of terrain and air. Hovering or docking won’t count.',
+        hint:
+          travel ||
+          'Guide to ship → Board → Launch. On airless worlds try Auto → To orbit. Keep the entire orbit clear of terrain and air. Hovering or docking won’t count.',
       }
     case 'dock': {
       const port = portNames[stepBody(order, index) as PortId]
@@ -272,7 +274,12 @@ export function buildMissionBoard(
   function route(order: MissionOrder, index: number, first?: MissionProof) {
     if (order.kind === 'voyage' && !index && !('filed' in order)) return
     const id = stepBody(order, index, first)
-    const place = id && places.get(id)
+    // From another star the next station may still be unvisited. The
+    // verified first stop can guide the pilot to the same system.
+    const place =
+      order.kind === 'circuit' && order.systemId !== star?.id
+        ? places.get(order.bodyId)
+        : id && places.get(id)
     if (!place || (place.systemId !== order.systemId && !(order.kind === 'voyage' && index === 1)))
       return
     const { bodyId, systemId } = place
@@ -305,7 +312,10 @@ export function buildMissionBoard(
     const steps = plan.steps.map((type, i) => {
       const proof = m?.proofs[i]
       const id = stepBody(order, i, m?.proofs[0])
-      const travel = id && (type === 'reading' || type === 'dock') ? travelTo(id, systemId) : ''
+      const travel =
+        id && (type === 'reading' || type === 'dock' || (type === 'orbit' && systemId !== star?.id))
+          ? travelTo(id, systemId)
+          : ''
       const step = instruction(order, type, i, id ? name(id) : 'the new world', travel, reference)
       if (proof && m) return { ...step, detail: measurement(proof, scene, name(proof.bodyId), m) }
       if (m && i === completed) return { ...step, detail: missionHint(scene) }

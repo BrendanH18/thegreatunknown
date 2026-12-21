@@ -5,6 +5,8 @@ import { portPose } from '../src/core/ports'
 import { flightSurface } from '../src/flight/journeyOrbit'
 import { currentRecord, verifyFlight } from '../src/game/flightRecord'
 import { createMissionTracker } from '../src/game/missionTracker'
+import { resolveReturns } from '../src/flight/missionRoutes'
+import { buildMissionBoard } from '../src/game/missionBrief'
 import { makePort, seatShip } from '../src/physics/ports'
 import { planMeeting } from '../src/physics/meeting'
 import { createDockPilot } from '../src/ship/dockPilot'
@@ -219,8 +221,38 @@ it('takes two Earth samples, clears the atmosphere and returns via two paid jump
     remote.game.advance(remote.ticks.current(), 21)
     const away = currentRecord(remote.log.snapshot())
     expect(away.missions.active?.proofs).toHaveLength(2)
+    // An astronaut can collect samples without ever scanning from orbit.
+    // The route must still exist when the pilot opens Missions at Ran.
+    const scene = {
+      journal: remote.game.journal,
+      flight: remote.ticks.current(),
+      ledger: away.missions,
+      shipLog: away.shipLog,
+      samples: away.expedition.samples,
+      merit: 0,
+    }
+    expect(scene.journal.discoveries).toHaveLength(0)
+    const targets = await resolveReturns(
+      remote.passage.voyage,
+      scene.journal,
+      signal,
+      away.missions.active,
+    )
+    const board = buildMissionBoard(scene, targets, '', false)
+    expect(board.active).toMatchObject({
+      destination: 'Earth',
+      system: 'Sol',
+      route: { label: 'Find Sol in Galaxy', bodyId: 'earth', systemId: 'sun' },
+    })
+    expect(board.active?.steps[2]?.hint).toContain('Galaxy')
+    expect(board.returns).toHaveLength(0)
     await remote.passage.exchange(
-      { kind: 'jump', id: 'sun', record: away, departure: remote.play.preview },
+      {
+        kind: 'jump',
+        id: board.active!.route!.systemId,
+        record: away,
+        departure: remote.play.preview,
+      },
       signal,
     )
     const home = current

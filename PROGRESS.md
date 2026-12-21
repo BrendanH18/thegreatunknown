@@ -1261,3 +1261,11 @@ five desktop browser delivery checks passed. The next Chrome flight
 exposed a missing reminder during launch. The landing instruments now
 show the assignment while they cover the usual objective. A restored
 field excursion checks the hint again upon boarding on a phone.
+
+The follow-up at `b6064bd6` passed the same 2,528 tests, 36 landing
+panel cases and three browser field journeys. A Chrome flight reached
+open space with two Earth samples and jumped to Ran. The player had
+never scanned Earth, so the mission lacked the shortcut to Sol.
+The resolver now verifies the assignment's world alongside discoveries.
+An unscanned berth or landing provides directions without granting
+Return signal, data or merit.
