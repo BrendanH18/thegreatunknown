@@ -429,13 +429,7 @@ export function createPlay({
       window.addEventListener('keydown', unlock, { ...options, capture: true })
     }
     canvas.addEventListener('pointerdown', focus, options)
-    canvas.addEventListener(
-      'dblclick',
-      () => {
-        actions.dispatch({ type: 'view', view: actions.read().view })
-      },
-      options,
-    )
+    canvas.addEventListener('dblclick', () => human({ type: 'recenter' }), options)
     const target = passage?.observatory
     if (target && observatory) {
       // Reveal the new root before focusing a modal. A link opened in a

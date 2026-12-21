@@ -286,6 +286,9 @@
       top: 8px;
       left: var(--edge);
       transform: none;
+      @media (width < 436px) {
+        top: 53px;
+      }
       & div {
         min-width: 48px;
       }
@@ -331,6 +334,10 @@
         top: 50%;
         transform: translateY(-50%);
         max-width: calc(100vw - 332px - env(safe-area-inset-left) - env(safe-area-inset-right));
+        @media (width < 436px) {
+          left: 52px;
+          max-width: calc(100vw - 340px - env(safe-area-inset-left) - env(safe-area-inset-right));
+        }
       }
       & div {
         line-height: 1.12;
@@ -339,6 +346,13 @@
         letter-spacing: normal;
       }
     }
+  }
+}
+
+/* The guidance heading shares the first row with the six flight tools. */
+@media (471px <= width <= 529px) and (max-height: 510px) {
+  .tgu:has(.flights):has(> section:not([hidden])) > .guidance .phase {
+    max-width: calc(100vw - 402px - env(safe-area-inset-left) - env(safe-area-inset-right));
   }
 }
 

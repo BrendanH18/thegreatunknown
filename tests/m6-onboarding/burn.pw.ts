@@ -160,6 +160,21 @@ test.describe('compact', () => {
     await page.addInitScript(installClock)
     await ready(page)
     await arm(page, true)
+    for (const [width, height] of [
+      [320, 480],
+      [480, 320],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      for (const name of ['Recenter camera', 'Abort burn', 'Skip lesson'])
+        await reachable(button(page, name))
+      const speaker = page.locator('.flight-sound .soundOptions')
+      await reachable((await speaker.isVisible()) ? speaker : button(page, 'Fly silent'))
+      await button(page, 'Recenter camera').tap()
+      await stage(page, 'countdown')
+      await snap(page, 'countdown-' + width)
+    }
+    await page.setViewportSize({ width: 390, height: 720 })
     await advance(page, 80)
     await button(page, 'Abort burn').tap()
     await stage(page, 'stopped')

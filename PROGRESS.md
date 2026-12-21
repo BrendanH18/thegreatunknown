@@ -1456,3 +1456,16 @@ startup crash, two isolated WebKit runs passed all eight cases each.
 The largest initial transfer across five browsers was under 3.7 MB
 with or without reporting. The production-only startup recipe now
 includes the shared reporting module and passed on Boat.
+
+## 2026-12-21 · Flight camera and Settings
+
+Recenter camera sits beside Change view. A tap, the remappable `0` key or
+a double-click on the flight view clears camera offsets and target framing.
+The current view and flight target stay selected. Settings now uses the
+same sliders in the toolbar and dialog.
+
+On Boat, desktop and phone pilots brought Saturn back into view and
+repeated the action after swapping keys. A lunar approach returned to
+the same frame at a fixed simulation time with the landing controls
+unchanged. Compact checks cover the lesson, speaker, burn controls and
+held thrust. See the [camera handoff](tasks/expansion/camera/HANDOFF.md).

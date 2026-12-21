@@ -4,6 +4,7 @@ import type { Action, DeviceAction } from '../core/contracts'
 // Additions to Action must be classified before either route can run.
 const permitted = {
   cycleView: true,
+  recenter: true,
   slower: true,
   faster: true,
   frameTarget: true,

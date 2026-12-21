@@ -1,7 +1,7 @@
 import type { Dispatch, Session, Settings } from '../core/contracts'
 import { createPads } from '../core/input-pads'
 import { editor } from './bindings'
-import { horizon } from './glass'
+import { settingsIcon } from './glass'
 import './settings.css'
 
 const presets = ['low', 'medium', 'high', 'ultra'] as const
@@ -19,7 +19,7 @@ const switches = [
 // Static markup only. Flight messages and key labels are written as text.
 const markup = `
   <header>
-    <h2>${horizon} Settings</h2>
+    <h2>${settingsIcon} Settings</h2>
     <nav aria-label="Settings sections">
       <button aria-pressed="true" autofocus>Preferences</button>
       <button aria-pressed="false">Key bindings</button>

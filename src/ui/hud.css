@@ -551,8 +551,32 @@
     }
   }
 }
-/* Time warp holds the centre. Drop the Autopilot label, then the button,
-   before the tools reach it. The Maps menu always offers the same choice. */
+/* Keep time warp centred when there is room. Let the two tool groups
+   claim their full width before moving warp toward the shorter side. */
+@media (width > 760px) and (height > 510px) {
+  .tgu header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    & .brand {
+      justify-self: start;
+    }
+    & .warp {
+      position: relative;
+      left: auto;
+      transform: none;
+    }
+    & nav {
+      grid-column: 3;
+      justify-self: end;
+    }
+    @media (width < 840px) {
+      & .brand strong {
+        display: none;
+      }
+    }
+  }
+}
+/* The Maps menu always offers the same Autopilot choice. */
 @media (max-width: 1319px) {
   .tgu {
     & .openAutopilot {
@@ -792,12 +816,12 @@
     }
   }
 }
-@media (max-width: 550px) {
-  .tgu:has(.flights) {
-    & nav {
+@media (max-width: 600px) {
+  .tgu {
+    &:has(.flights) nav {
       gap: 0;
     }
-    & .flights {
+    &:has(.flights) .flights {
       width: 58px;
       padding: 0;
     }
@@ -811,13 +835,35 @@
       & .warp {
         left: var(--edge);
       }
+      & .warp div {
+        min-width: 72px;
+      }
     }
-    @media (max-width: 420px) {
+    @media (max-width: 470px) {
       & .brand strong {
         display: none;
       }
+      & .brand {
+        min-width: 0;
+      }
     }
-    @media (max-width: 370px) {
+    /* A collapsed speaker and the account button may share this row. */
+    @media (width < 360px), (width < 388px) and (height <= 600px) {
+      & header {
+        margin-inline: calc(2px - var(--edge));
+        gap: 2px;
+      }
+      &:has(.flights) .flights {
+        width: 44px;
+        font-size: 12px;
+      }
+    }
+    @media (width < 360px) {
+      &:has(.flights) > .guidance {
+        left: 2px;
+      }
+    }
+    @media (max-width: 435px) {
       /* In a short portrait tray Abort shares the top row with navigation. */
       &:has(.controls[aria-expanded='true']) .guidance .abort {
         width: 50px;
@@ -957,7 +1003,7 @@
       & .guidance[hidden] ~ .mission {
         position: absolute;
         top: 4px;
-        max-width: calc(100% - 240px);
+        max-width: calc(100% - 288px);
       }
     }
   }
@@ -1225,7 +1271,7 @@
 
 .tgu.stationOpen {
   & > :is(footer, section, .guidance, .bore, .lesson, .mission),
-  & > header :is(.warp, .cycleView, .openAutopilot, .maps) {
+  & > header :is(.warp, .cycleView, .recenter, .openAutopilot, .maps) {
     display: none !important;
   }
   & > header .brand:has(.account) {

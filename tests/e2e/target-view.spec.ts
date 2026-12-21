@@ -13,6 +13,25 @@ const choose = (page: Page) => page.getByRole('button', { name: 'Select target' 
 const actions = (page: Page) => page.evaluate(() => window.targetView.actions)
 const command = { type: 'frameTarget' }
 
+test('recentering keeps held flight keys and returns keyboard focus to the canvas', async ({
+  page,
+}) => {
+  await page.goto(url)
+  const recenter = page.getByRole('button', { name: 'Recenter camera' })
+  const held = () => page.evaluate(() => window.targetView.read())
+  await page.keyboard.down('Space')
+  await page.keyboard.down('w')
+  await recenter.click()
+  expect(await held()).toMatchObject({ pitch: 1, throttle: 1 })
+  await page.keyboard.press('0')
+  expect(await held()).toMatchObject({ pitch: 1, throttle: 1 })
+  await page.keyboard.up('w')
+  await page.keyboard.up('Space')
+  await recenter.press('Enter')
+  await expect(page.locator('#space')).toBeFocused()
+  expect(await actions(page)).toEqual(Array(3).fill({ type: 'recenter' }))
+})
+
 test('Tab, Enter and Space frame once without firing flight bindings or changing the target', async ({
   page,
 }) => {
@@ -93,6 +112,23 @@ test('a cancelled press does nothing and a mouse click releases held flight keys
 
 test.describe('touch', () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true })
+  test('recenter leaves a captured thrust control and burn guidance alone', async ({ page }) => {
+    await page.goto(url + '?journeys')
+    await page.evaluate(() => window.targetView.burn())
+    await page.getByRole('button', { name: 'Controls' }).tap()
+    await page.getByRole('button', { name: /^Thrust/ }).hover()
+    await page.mouse.down()
+    await page.getByRole('button', { name: 'Recenter camera' }).tap()
+    await expect(page.locator('.held')).toHaveCount(1)
+    await expect(page.locator('.phase')).toHaveText('Guidance · burning')
+    await page.mouse.up()
+    expect(await actions(page)).toEqual([
+      { type: 'control', axis: 'throttle', value: 1 },
+      { type: 'recenter' },
+      { type: 'control', axis: 'throttle', value: 0 },
+    ])
+  })
+
   test('framing releases a captured control, preserves guidance and keeps Abort available', async ({
     page,
   }) => {

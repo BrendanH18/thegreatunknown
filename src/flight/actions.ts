@@ -26,6 +26,7 @@ const defaultKeys = defaultSettings().bindings
 const keys = Object.keys(defaultKeys) as Binding[]
 const axes = Object.keys(zeroControls()) as (keyof Controls)[]
 const maxPitch = (89 * Math.PI) / 180
+const cameraFacing = 'Camera facing '
 
 function applyPatch(before: Settings, patch: Partial<Settings>): Settings | null {
   const next = { ...before, ...patch }
@@ -218,6 +219,7 @@ export function createActions(t: Ticks, io: IO) {
   }
   function view(mode: View) {
     if (mode === 'photo') return note('Photo mode is unavailable in this build', 'alert')
+    if (framing.id && session.message.startsWith(cameraFacing)) session.message = ''
     framing.id = null
     look.yaw = look.pitch = 0
     session.view = mode
@@ -364,10 +366,12 @@ export function createActions(t: Ticks, io: IO) {
         framing.revision++
         look.yaw = look.pitch = 0
         session.view = 'chase'
-        return note('Camera facing ' + target.body.name)
+        return note(cameraFacing + target.body.name)
       }
       case 'cycleView':
         return view(session.view === 'chase' ? 'cockpit' : 'chase')
+      case 'recenter':
+        return view(session.view)
       case 'view':
         return view(a.view)
       case 'slower':

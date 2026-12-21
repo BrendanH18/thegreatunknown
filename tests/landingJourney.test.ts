@@ -179,7 +179,7 @@ it('reuses a paused landing backdrop until the pilot moves the camera', async ()
   const camera = createCamera(tree, ship)
   const protect = createGroundCheck(flightSurface(seed))
   const backdrop = createBackdrop()
-  function skip(alpha: number, yaw = 0) {
+  function skip(alpha: number) {
     const session = play.present(alpha, 0)
     const f = session.flight
     tree.sample(f.time)
@@ -188,8 +188,8 @@ it('reuses a paused landing backdrop until the pilot moves the camera', async ()
       'chase',
       920 / 620,
       session.settings.fov,
-      yaw,
-      0,
+      play.look.yaw,
+      play.look.pitch,
       undefined,
       false,
       f,
@@ -203,8 +203,12 @@ it('reuses a paused landing backdrop until the pilot moves the camera', async ()
     expect(skip(0)).toBe(false)
     expect(skip(0.25)).toBe(true)
     expect(skip(0.7)).toBe(true)
-    expect(skip(0.8, 0.2)).toBe(false)
-    expect(skip(0.9, 0.2)).toBe(true)
+    play.dispatch({ type: 'look', yaw: 0.2, pitch: 0.1 })
+    expect(skip(0.8)).toBe(false)
+    expect(skip(0.9)).toBe(true)
+    play.dispatch({ type: 'recenter' })
+    expect(skip(0.9)).toBe(false)
+    expect(skip(0.9)).toBe(true)
     t.pause(false)
   }
 })
@@ -649,6 +653,12 @@ it('walks to a real site, restores the expedition and returns to a still-support
   expect(out.canSample).toBe(false)
   expect(t.current().excursion).toBe(out)
   expect(t.present(0).excursion).toBe(out)
+  const walker = { ...out.walker }
+  play.dispatch({ type: 'look', yaw: 1, pitch: -0.3 })
+  expect(play.look.yaw).toBe(1)
+  play.dispatch({ type: 'recenter' })
+  expect(play.look).toEqual({ yaw: 0, pitch: 0 })
+  expect(out.walker).toEqual(walker)
   expect(t.warp(100)).toBe(false)
   landing.command({ type: 'sample' })
   expect(landing.field.samples).toHaveLength(0)

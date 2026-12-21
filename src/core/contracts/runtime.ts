@@ -79,6 +79,7 @@ export type Binding =
   | 'system'
   | 'galaxy'
   | 'view'
+  | 'recenter'
   | 'settings'
   | 'pause'
   | 'debug'
@@ -165,7 +166,7 @@ export interface Journal {
 }
 
 export type Action =
-  | { type: 'cycleView' | 'slower' | 'faster' }
+  | { type: 'cycleView' | 'recenter' | 'slower' | 'faster' }
   | { type: 'frameTarget' }
   | { type: 'look'; yaw: number; pitch: number }
   | { type: 'panel'; panel: Panel }

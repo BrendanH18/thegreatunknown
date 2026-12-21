@@ -50,7 +50,7 @@ async function keyboard() {
     Object.values(read()).every((x) => x === 0),
     'opposed and cut',
   )
-  check(actions.pop().value === 0, 'cut dispatch')
+  check(actions.shift().type === 'disengage' && actions.shift().value === 0, 'cut dispatch')
   input.rebind({ pitchUp: 'KeyF' })
   key('KeyW')
   key('KeyW', { repeat: true })
@@ -127,6 +127,7 @@ async function keyboard() {
   }
   for (const [code, type] of [
     ['KeyV', 'cycleView'],
+    ['Digit0', 'recenter'],
     ['BracketLeft', 'slower'],
     ['BracketRight', 'faster'],
     ['KeyB', 'capture'],
@@ -225,8 +226,9 @@ function gamepad() {
   check(roll === 1 && surge === -1 && throttle === 1, 'pad buttons')
   key('Space')
   buttons[1].pressed = true
-  check(!read().throttle && !read().throttle && actions.length === 2, 'edge and cut')
-  check(actions.pop().type === 'control' && actions.pop().type === 'scan', 'pad commands')
+  check(!read().throttle && !read().throttle && actions.length === 3, 'edge and cut')
+  check(actions.map((action) => action.type).join() === 'scan,disengage,control', 'pad commands')
+  actions.length = 0
   pad.connected = false
   check(!read().yaw, 'disconnect')
   pad.connected = true

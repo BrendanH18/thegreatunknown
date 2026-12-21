@@ -14,6 +14,7 @@ const commands: Partial<Record<Binding, Action>> = {
   galaxy: { type: 'panel', panel: 'galaxy' },
   settings: { type: 'panel', panel: 'settings' },
   view: { type: 'cycleView' },
+  recenter: { type: 'recenter' },
   pause: { type: 'pause' },
   scan: { type: 'scan' },
   debug: { type: 'debug' },

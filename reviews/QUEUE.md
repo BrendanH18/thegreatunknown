@@ -244,3 +244,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | CR-R1 | Server and browser errors, release isolation and privacy policy | Opus 5.5 High approved 886ed9ff. |
 | CR-R2 | Startup recovery, IP inference and notice wording | Opus 5.5 High approved 9e53b0ee. |
 | CR-R3 | Late script locations, disconnected saves and HTTPS delivery | Opus 5.5 High approved 0791d3f7. |
+| CAM-R1 | Flight camera reset, held input, saved bindings and Settings on desktop and phone | Opus 5.5 High approved c06b5531. |

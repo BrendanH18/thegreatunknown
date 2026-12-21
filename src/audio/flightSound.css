@@ -111,7 +111,7 @@
       right: calc(env(safe-area-inset-right) + 8px);
       /* On narrow phones time warp takes another toolbar row. */
       --toolbar-offset: 0px;
-      @media (width < 388px) {
+      @media (width < 436px) {
         --toolbar-offset: 44px;
       }
       :has(> div:not([hidden]) > .tgu > .lesson:is([data-stage='offer'], [data-stage='replay']))
