@@ -242,3 +242,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | SP-R1 | Shared flights and Observatory targets, saved voyages, copy feedback, host and indexing | Opus 5.5 High approved 668780d5. |
 | SP-R2 | Slope guard, reload fallback, clipboard and player save isolation | Opus 5.5 High approved 53a36964. |
 | CR-R1 | Server and browser errors, release isolation and privacy policy | Opus 5.5 High approved 886ed9ff. |
+| CR-R2 | Startup recovery, IP inference and notice wording | Opus 5.5 High approved 9e53b0ee. |

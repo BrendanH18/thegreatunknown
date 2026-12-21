@@ -1533,3 +1533,10 @@ check and made no requests for pilot data. Normal signed-in cloud saves
 were tested with an isolated signed identity. Browser resource timings
 can expire during a long flight. When the game cannot verify a script,
 it drops that frame from the report.
+
+CR-R2 approved `9e53b0ee` on Boat `bx_96qh867p`. The reviewer traced
+the SDK's mechanism through event preparation and verified only
+recoverable startup failures use the handled label. Opus 5.5 High
+confirmed the updated provider notice, five focused tests and all
+12 browser reporting cases, including the assertion against IP inference.
+No material findings remain.
