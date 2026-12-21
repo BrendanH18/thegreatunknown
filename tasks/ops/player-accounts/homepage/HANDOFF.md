@@ -1,16 +1,39 @@
 # The Great Unknown homepage
 
 The public page uses [about.html](../../../../public/about.html) and
-[home.css](../../../../public/home.css). The account-enabled host puts
-**Sign in and play** first with **Play as guest** as a text link. Both
-the opening and closing actions change to **Continue playing** and
-**Account** for a selected local pilot. The flight and account pages
-verify the session. A host without accounts offers **Play now**.
+[home.css](../../../../public/home.css). The account-enabled host offers
+**Sign in** in the header and **Get started** with **Play as guest** at
+both launch points. For a selected pilot the header opens **Account**
+and both launch groups offer **Continue playing** first. The flight and
+account pages verify the session. A host without accounts offers **Play now**.
 
 New guests enter the [first flight briefing](../HANDOFF.md#first-flight)
 from either launch group. Returning pilots, direct game links and the
 original Railway root keep the quick route into the game. Detailed save
 instructions live in the game and account screens.
+
+## Account entry · 21 December
+
+See the new header and launch buttons on [desktop](entry-1280.jpg) and
+[mobile](entry-390.jpg) and the [single briefing](../onboarding/welcome-390.jpg).
+
+Boat `bx_c788582w` and the [review follow-up](../../../../reviews/LOG.md)
+on `bx_7evcgtzu` passed formatting, lint, the production build, notices
+and 2,562 unit tests with PostgreSQL and the optional sweeps. All 72
+Playwright checks passed in Chromium, Chrome and WebKit on the corrected
+build. The fixtures cover registration, existing social accounts, both
+first flights, switching pilots and bringing a guest save to a second
+device. The phone views are browser emulations.
+
+Railway Dev served `ef85100c`. Chrome and WebKit opened both real Clerk
+forms and retained an edited email across switches, Back and Forward
+in one account document. The game passes the email in memory using
+Clerk's `identifier` and `emailAddress` fields. Recheck this when changing
+the SDK. On a 360-pixel touch layout, a signed-out visitor could switch
+forms from the management URL and enter the guest briefing. The browsers
+intercepted Google and GitHub authorization requests before provider
+login. No live account was created. The hosted guest tutorial, skip,
+replay, response policies and isolated workers passed.
 
 ## Captures
 
@@ -27,8 +50,8 @@ with the viewport and JPEG output set for the page.
 
 The three files total 587,378 bytes. The thumbnail selectors reuse those
 files. The additional gameplay images were captured on `bx_h2hd282a`
-through the controls of a local build. They load lazily. The planner,
-return and atlas links open the full 1280 × 800 captures in a new tab.
+through the controls of a local build. The six feature images load
+lazily and stay in the page when tapped.
 
 - `home-planner.jpg` shows a Moon transfer draft in the Orbit planner.
 - `home-return.jpg` shows the Earth Return display during descent.
@@ -38,7 +61,7 @@ return and atlas links open the full 1280 × 800 captures in a new tab.
 See the [project credits](../../../../CREDITS.md) for the Earth imagery,
 catalogue and generated materials.
 
-## Verification on Boat
+## Earlier homepage verification on Boat
 
 The frozen install through Socket Firewall, the Vite capture build and
 Prettier checks passed on `bx_8wc7c8ng`. A local HTTP fixture served the
@@ -56,8 +79,8 @@ Following [Fable's review](../../../../reviews/LOG.md), the lead kept
 the opening, replaced the save instructions with examples of play,
 gave the Observatory a full-width image, compacted the three flight modes
 and repeated both launch options above the privacy and credit links.
-The owner chose to keep sign-in primary. Local browser checks on the
-new layout covered Chromium at 320, 768, 980, 1440 and 1920 CSS pixels
+Local browser checks on that layout covered Chromium at 320, 768,
+980, 1440 and 1920 CSS pixels
 and WebKit at 360, 390, 844 and 1300. They checked link order and size,
 image placement, horizontal overflow, gallery controls and the absence
 of requests for player data.

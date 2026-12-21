@@ -52,12 +52,16 @@ try {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     const links = (name: string) => page.getByRole('link', { name, exact: true })
     const play = links(issuer ? 'Play as guest' : 'Play now')
-    const signIn = links('Sign in and play')
+    const signIn = links('Sign in')
+    const signUp = links('Get started')
     assert.equal(await play.count(), 2)
-    assert.equal(await signIn.count(), issuer ? 2 : 0)
+    assert.equal(await signIn.count(), issuer ? 1 : 0)
+    assert.equal(await signUp.count(), issuer ? 2 : 0)
     for (const link of await play.all())
       assert.equal(await link.getAttribute('href'), '/play?intro=1')
     for (const link of await signIn.all()) assert.equal(await link.getAttribute('href'), '/account')
+    for (const link of await signUp.all())
+      assert.equal(await link.getAttribute('href'), '/account?signup')
     await play.first().click()
     await page.getByRole('heading', { name: 'Your first orbit' }).waitFor()
     await page.getByRole('button', { name: 'Fly on my own' }).waitFor()
@@ -159,6 +163,7 @@ try {
     ['/sitemap.xml', 200],
     ['/pilot.css', 200],
     ['/account', issuer ? 200 : 404],
+    ['/account?signup', issuer ? 200 : 404],
     ['/api/saves', issuer ? 401 : 404],
   ] as const) {
     const response = await page.request.get(path, { maxRedirects: 0 })

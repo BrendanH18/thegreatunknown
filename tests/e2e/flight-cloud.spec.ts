@@ -10,6 +10,10 @@ import { issuer, key, listen, signing, testStorage } from '../cloudFixture.ts'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Account & saves', exact: true })
 async function homeLinks(page: Page, selected: boolean) {
+  const header = page.locator('header [data-account]')
+  await expect(header).toBeVisible()
+  await expect(header).toHaveText(selected ? 'Account' : 'Sign in')
+  await expect(header).toHaveAttribute('href', selected ? '/account?manage' : '/account')
   await expect(page.locator('[data-cloud]')).toBeVisible()
   await expect(page.locator('[data-cloud]')).toContainText('Pick up where you left off')
   await expect(page.locator('.launch-note')).toContainText(
@@ -20,9 +24,9 @@ async function homeLinks(page: Page, selected: boolean) {
   for (const group of await groups.all()) {
     const links = group.getByRole('link')
     await expect(links).toHaveText(
-      selected ? ['Continue playing', 'Account'] : ['Sign in and play', 'Play as guest'],
+      selected ? ['Continue playing', 'Account'] : ['Get started', 'Play as guest'],
     )
-    await expect(links.nth(0)).toHaveAttribute('href', selected ? '/play' : '/account')
+    await expect(links.nth(0)).toHaveAttribute('href', selected ? '/play' : '/account?signup')
     await expect(links.nth(1)).toHaveAttribute(
       'href',
       selected ? '/account?manage' : '/play?intro=1',
@@ -186,11 +190,8 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
       'href',
       '/privacy.html',
     )
-    await expect(a.getByRole('link', { name: 'About the game' })).toHaveAttribute(
-      'href',
-      '/about.html',
-    )
-    await button(a, 'Use cloud saves').click()
+    await expect(a.getByRole('link', { name: 'About the game' })).toHaveAttribute('href', '/')
+    await button(a, 'Continue to flight').click()
     await openFlights(a)
     await expect(button(a, 'Load Sol Campaign')).toBeDisabled()
     await expect(entry(a)).toHaveText('Cloud up to date')
@@ -215,8 +216,10 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     })
 
     await b.goto(origin)
-    await b.getByRole('link', { name: 'Sign in and play' }).last().click()
-    await button(b, 'Use cloud saves').click()
+    // This device has a Clerk session but has not selected a pilot yet.
+    await b.getByRole('link', { name: 'Get started' }).last().click()
+    await expect(b).toHaveURL(origin + '/account?signup')
+    await button(b, 'Continue to flight').click()
     await expect(b).toHaveURL(origin + '/play')
     await expect(button(b, 'Account')).toBeVisible({ timeout: 45000 })
     await button(b, 'Account').click()
@@ -333,6 +336,9 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(profile.getByText(/then Delete account/)).toBeVisible()
     await profile.goto(origin)
     await homeLinks(profile, true)
+    await profile.locator('header').getByRole('link', { name: 'Account' }).click()
+    await expect(profile).toHaveURL(origin + '/account?manage')
+    await expect(profile.getByText('Test profile')).toBeVisible()
     await profile.close()
     await a.bringToFront()
     await expect(panel(a)).toBeVisible()

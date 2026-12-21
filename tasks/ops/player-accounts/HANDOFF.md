@@ -25,12 +25,12 @@ temporary `pilot-preview` service. Do not copy production data into it.
    disabled, open **Flights → New & saved flights → Import & restore**.
    Choose **Import file**.
    Confirm the seed and destination and choose **Load** to play.
-3. Signing in is optional. Enable **Use cloud saves** and choose **Copy
-   guest save** to bring a local guest flight into the account. A new
+3. Signing in is optional. Start a flight with your pilot account and
+   choose **Copy guest save** to bring in a local guest flight. A new
    manual save queues only that account's active mode. Existing guest
    files remain on this browser.
-4. On a second browser, choose **Sign in and play**, use the same account
-   and choose **Use cloud saves**. Under **Account** or **Flights →
+4. On a second browser, choose **Sign in**, use the same account
+   and choose **Continue to flight**. Under **Account** or **Flights →
    Account & saves**, choose **Restore from cloud** and confirm the import.
    Use **Saved flights → Load** to fly it. A restore changes a
    saved slot. It never replaces a running flight. Two independent edits
@@ -203,12 +203,12 @@ and notice checks.
 ## First flight
 
 The [homepage](homepage/HANDOFF.md) gives new pilots and guests access
-to the same optional Earth-orbit lesson. New accounts reach [Welcome
-aboard](onboarding/welcome-390.jpg) after registration. Choosing to use
-cloud saves opens [Your first orbit](onboarding/briefing-390.jpg)
-([desktop view](onboarding/briefing-1440.jpg)). Launch confirms that
-the verified session and original device selection still match. Ordinary
-sign-in goes to the account screen and has an optional tutorial link.
+to the same optional Earth-orbit lesson. After registration, [Welcome
+aboard](onboarding/welcome-390.jpg) identifies the pilot, explains cloud
+saves and offers **Start tutorial** and **Fly on my own**. Both actions
+check that the verified session and original device selection still
+match. Ordinary sign-in offers **Continue to flight** and an optional
+tutorial link.
 
 New guests go straight to [the lesson choice](onboarding/guest-390.jpg).
 The tutorial starts in memory. A reload before completion offers the

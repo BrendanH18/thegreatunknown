@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { request, type IncomingHttpHeaders, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -313,6 +321,40 @@ test('only play gets the extra connect destination, never the account page, test
       )
   }
   expect((await send('/play', 'GET', 'legacy.example')).body.toString()).toBe(html)
+})
+
+test('only the configured homepage exposes sign-in and registration before scripts run', async () => {
+  const host = 'game.example'
+  const guest = 'guest.example'
+  const files = readBuild(root)
+  const home = readFileSync('public/about.html')
+  files.set('/about.html', home)
+  writeFileSync(join(root, 'about.html'), home)
+  writeFileSync(inventoryPath(root), inventory(files))
+  const send = await start({
+    hosts: [host, guest],
+    cloud: {
+      host,
+      key: 'pk_test_' + btoa('clerk.example$'),
+      headers: (interactive) => accountHeaders('https://clerk.example', interactive),
+      api: (_req, res) => res.end(),
+    },
+  })
+  const enabled = (await send('/', 'GET', host)).body.toString()
+  expect(enabled).toContain('data-account href="/account">Sign in</a>')
+  expect(enabled.match(/data-account href="\/account\?signup">Get started/g)).toHaveLength(2)
+  expect(enabled.match(/href="\/play\?intro=1">Play as guest/g)).toHaveLength(2)
+  expect(enabled).toContain('/home-session.js')
+  expect((await send('/', 'GET', guest)).body).toEqual(home)
+  expect(home.toString().match(/data-account hidden/g)).toHaveLength(3)
+  expect(home.toString().match(/href="\/play\?intro=1">Play now/g)).toHaveLength(2)
+  const signup = await send('/account?signup', 'GET', host)
+  const signin = await send('/account', 'GET', host)
+  expect(signup.status).toBe(200)
+  expect(signup.body).toEqual(signin.body)
+  for (const [name, value] of Object.entries(accountHeaders('https://clerk.example', true)))
+    expect(signup.headers[name.toLowerCase()]).toBe(value)
+  expect((await send('/account?signup', 'GET', guest)).status).toBe(404)
 })
 
 test('only the game origin receives account configuration, sign-in and API routes', async () => {

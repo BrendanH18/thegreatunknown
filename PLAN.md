@@ -225,7 +225,7 @@ Railway storage. Check the candidate with Clerk Development in Railway
 `Dev` before enabling the production instance. Keep the old game URL
 guest-only and remove the temporary test resources after verification.
 Give each manual account save an explicit upload status. Introduce the
-game at `/` with a choice of sign-in or guest play, a public privacy
+game at `/` with registration, sign-in and guest play, a public privacy
 policy and a direct game link at `/play`. Keep the dashboard's account
 and save controls accessible on phones. Verify profile management,
 sign-out, account deletion and the handling of local copies.
@@ -241,8 +241,10 @@ Give first-time guests the same flight briefing and lesson without
 an account step. Keep direct flight and legacy export links usable.
 
 Keep the opening scene and use gameplay captures to tell the rest of
-the story. Close with another sign-in and guest choice. Lead with
-continuing the flight when this browser has a pilot selected.
+the story. Put sign-in in the header and repeat registration and guest
+play after the gameplay views. Check switching forms with a typed email
+and starting either flight from a single briefing. Lead with continuing
+the flight when this browser has a pilot selected.
 
 ## Gameplay expansion · Before promotion
 

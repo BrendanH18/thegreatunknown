@@ -114,8 +114,7 @@ body.accounts {
     }
   }
   & .options button:focus-visible,
-  & a:focus-visible,
-  & button.home:focus-visible {
+  & a:focus-visible {
     outline: 2px solid white;
     outline-offset: 3px;
   }

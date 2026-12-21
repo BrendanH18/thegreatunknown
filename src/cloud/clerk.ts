@@ -1,10 +1,25 @@
 import { clerkOrigin, clerkUser, playerSelection } from '../core/cloudProtocol'
 
-interface Clerk {
+interface FormOptions {
+  routing: 'hash'
+  initialValues: { emailAddress?: string }
+  forceRedirectUrl: string
+}
+
+export interface Clerk {
   user?: { id: string; primaryEmailAddress?: { emailAddress: string } | null } | null
   session?: { id: string; getToken(): Promise<string | null> } | null
   load(options: object): Promise<void>
-  mountSignIn(root: HTMLElement, options: object): void
+  mountSignIn(
+    root: HTMLElement,
+    options: FormOptions & { signUpUrl: string; signUpForceRedirectUrl: string },
+  ): void
+  mountSignUp(
+    root: HTMLElement,
+    options: FormOptions & { signInUrl: string; signInForceRedirectUrl: string },
+  ): void
+  unmountSignIn(root: HTMLElement): void
+  unmountSignUp(root: HTMLElement): void
   mountUserProfile(root: HTMLElement, options: object): void
   addListener?(listener: (resources: { user?: { id: string } | null }) => void): () => void
   signOut(options: { redirectUrl: string }): Promise<void>
@@ -12,6 +27,8 @@ interface Clerk {
 
 export class SessionChanged extends Error {}
 
+export const signInUrl = '/account'
+export const signUpUrl = '/account?signup'
 // Registration has a separate destination from ordinary sign-in, including
 // when a social sign-in transfers into account creation.
 export const signUpLanding = '/account?welcome=1'
@@ -111,7 +128,9 @@ export function connectClerk(config: AccountConfig, interactive = false) {
             formFieldInput: { minHeight: '44px', fontSize: '16px' },
           },
         },
-        signInForceRedirectUrl: '/account',
+        signInUrl,
+        signUpUrl,
+        signInForceRedirectUrl: signInUrl,
         signUpForceRedirectUrl: signUpLanding,
         afterSignOutUrl: '/',
       }),

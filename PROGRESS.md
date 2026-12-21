@@ -1469,3 +1469,11 @@ repeated the action after swapping keys. A lunar approach returned to
 the same frame at a fixed simulation time with the landing controls
 unchanged. Compact checks cover the lesson, speaker, burn controls and
 held thrust. See the [camera handoff](tasks/expansion/camera/HANDOFF.md).
+
+## 2026-12-21 · Registration and first flight
+
+The [homepage](tasks/ops/player-accounts/homepage/HANDOFF.md) offers
+registration at both launch points and sign-in in the header. Chrome
+and WebKit kept a typed test address when switching Clerk forms and using
+Back and Forward. New pilots can start the tutorial or fly independently
+from one briefing. A returning pilot can continue with one click.

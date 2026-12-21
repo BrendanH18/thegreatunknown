@@ -154,13 +154,16 @@ HTTP 200 and 304, the healthcheck and access to the private API.
 - Open both URLs in a fresh browser. The older host should open a guest
   flight, with exports and imports. The new homepage should offer guest
   play without fetching the game or Clerk. Only the configured origin
-  should offer **Sign in and play**. Check the `/play` shortcut.
+  should offer **Sign in** in the header and **Get started** in both
+  launch groups. Check the `/play` shortcut.
   Check that `/?selftest` neither opens saves nor sends results.
-- Complete registration on the test instance. Check **Welcome aboard**,
-  choose **Use cloud saves** and then **Start tutorial**. Verify the
+- On the test instance, switch between sign-in and registration with an
+  email entered. Check that the address stays filled and the URL stays
+  on `/account`. Complete registration. On **Welcome aboard**, check the
+  pilot and cloud save notice and choose **Start tutorial**. Verify the
   highlighted Scan control and try **Skip** and **Replay lesson**.
-  Verify **Skip tutorial** starts free flight. Ordinary sign-in should
-  open the pilot account without repeating setup. Check both homepage
+  Verify **Fly on my own** starts free flight. Ordinary sign-in should
+  offer **Continue to flight** without repeating setup. Check both homepage
   launch groups on the way back in.
 - In a fresh browser choose **Play as guest**. Check that **Your first
   orbit** offers **Start tutorial** and **Fly on my own** without
@@ -169,7 +172,7 @@ HTTP 200 and 304, the healthcheck and access to the private API.
   After skipping, completing or choosing **Fly on my own**, return through
   the homepage and verify that the briefing no longer blocks flight.
 - Save as a guest and export a JSON backup. Choose **Account & saves**,
-  sign in, select **Use cloud saves** and **Copy guest save**. Verify the
+  sign in, select **Continue to flight** and **Copy guest save**. Verify the
   signed request and successful upload using status codes only. Save a
   flight and check for **Cloud copy confirmed** after the local revision.
 - On another device, sign in, restore and load the same mode. Verify its
