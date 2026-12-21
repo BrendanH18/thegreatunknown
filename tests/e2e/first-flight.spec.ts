@@ -359,7 +359,11 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
       await expect(group.getByRole('link').last()).toHaveCSS('text-decoration-line', 'underline')
     }
     await page.getByRole('link', { name: 'Get started' }).last().click()
-    await expect(page.getByRole('button')).toHaveText(['Create test pilot', 'Play as guest'])
+    await expect(page.getByRole('button')).toHaveText([
+      'Create test pilot',
+      'Continue with existing Google account',
+      'Play as guest',
+    ])
     await press('Create test pilot')
     await expect(page).toHaveURL(origin + '/account?welcome=1')
     await expect(page.getByRole('heading', { name: 'Welcome aboard' })).toBeFocused()
