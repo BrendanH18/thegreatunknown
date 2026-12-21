@@ -230,6 +230,9 @@
   & .dpMessage {
     color: #ffdb9e;
   }
+  & .dpLocal:not([hidden]) ~ .dpMessage {
+    color: var(--light);
+  }
   & .dpAdvice.danger {
     color: #ffae9e;
   }
@@ -390,7 +393,7 @@
       padding-block: 4px;
     }
     & .dpInstruments {
-      grid-template-columns: 68px minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr);
       row-gap: 2px;
       & b {
         font-size: 15px;
@@ -407,6 +410,9 @@
     }
     & .dpLimit {
       order: 1;
+    }
+    & .dpHint {
+      padding-top: 5px;
     }
     & .dpBay > small {
       margin-top: 3px;
@@ -456,7 +462,7 @@
       }
       & .dpInstruments {
         position: sticky;
-        top: -4px;
+        top: 0;
         z-index: 1;
         background: #0d2033;
         box-shadow: 0 0 0 4px #0d2033;
@@ -472,6 +478,12 @@
     & .dpInstruments {
       grid-template-columns: 60px repeat(2, minmax(0, 1fr));
     }
+    & .dpBody {
+      padding-block: 2px;
+    }
+  }
+  @media (orientation: landscape) and (height < 420px) {
+    --gap: 2px;
     & .dpBody {
       padding-block: 2px;
     }

@@ -44,18 +44,28 @@ const seconds = (value: number) => {
 }
 
 function advice(data: PortDisplay, r: Readonly<DockReading>) {
-  if (r.ready) return 'Ready · Capture now to secure the berth.'
+  if (data.mode === 'retreat') return data.message || 'Backing clear and braking.'
+  if (r.ready) return data.message || 'Ready · Capture now to secure the berth.'
   if (data.fuel <= 0) return 'Fuel exhausted · Jets unavailable.'
-  if (data.mode === 'retreat') return 'Aborting · Backing clear and braking.'
   if (r.gap < -0.3) return 'Past the collar · Abort to back away.'
-  if (data.mode === 'approach') return 'Guiding to 0.4 m. Press Capture when ready.'
+  if (data.mode === 'approach') return 'Auto stop at 0.4 m. Press Capture when ready.'
+  if (data.mode === 'brake') return 'Choose Guided approach or Manual to resume.'
   if (r.gap < 5 && r.closing > 0.3) return 'Brake now or Abort to back away.'
-  if (data.mode === 'brake') return 'Matching motion. Choose Guided approach or Manual.'
-  if (r.gap > 5 && r.closing > 0.1) return 'Brake early. Coast in below 0.2 m/s.'
+  if (r.gap > 5 && r.closing > 0.1) return data.message || 'Brake early. Coast in below 0.2 m/s.'
   if (r.gap > 5) return 'Use Guided approach to close, then Capture.'
   return !data.align && r.angle > 5
     ? 'Use Align to point the nose at the port.'
     : 'Centre the diamond. Coast in below 0.2 m/s.'
+}
+
+// The normal closing phase exceeds capture speed. Do not instruct the pilot
+// to brake against an active assist. The capture control still gives the gate.
+function captureCue(mode: PortDisplay['mode'], r: Readonly<DockReading>) {
+  if (mode === 'retreat') return 'Choose Guided approach to try again.'
+  if (r.ready) return 'Aligned · Within capture limits'
+  if (mode === 'approach' && r.gap > 0.85)
+    return (r.aligned ? 'Aligned' : 'Aligning') + ' · The pilot handles braking.'
+  return r.warning ? 'Capture check · ' + r.warning : ''
 }
 
 // +X is screen right. SVG +Y points down. The inner ring marks 65 cm.
@@ -297,12 +307,12 @@ export function createPortPanel(
     writeReading(attitude[0]!, measure(r.range))
     writeReading(attitude[1]!, r.angle.toFixed(1) + '°')
     writeReading(attitude[2]!, r.spin.toFixed(1) + '°/s')
-    writeReading(tip, advice(data, r))
-    writeReading(
-      limit,
-      r.ready ? 'Aligned · Within capture limits' : r.warning ? 'Capture check · ' + r.warning : '',
-    )
-    local.classList.toggle('ready', r.ready)
+    const cue = advice(data, r)
+    writeReading(tip, cue)
+    writeReading(message, cue === data.message ? '' : data.message)
+    writeReading(limit, captureCue(data.mode, r))
+    local.classList.toggle('ready', r.ready && mode !== 'retreat')
+    if (capture.ariaDescription !== r.warning) capture.ariaDescription = r.warning
     tip.classList.toggle(
       'danger',
       !r.ready &&
@@ -393,7 +403,7 @@ export function createPortPanel(
       writeReading(name, port?.name ?? 'Orbital ports')
       const fuel = (data.fuel > 0 && data.fuel < 1 ? '<1' : data.fuel.toFixed(0)) + '\u00a0kg'
       writeReading(state, (berth ? 'Berthed' : (port?.world ?? 'Station')) + ' · Fuel ' + fuel)
-      writeReading(message, data.message)
+      if (!near) writeReading(message, data.message)
       if (controlsChanged) {
         transfer.hidden = berth || (!trip && !canTransfer && near)
         quote.hidden = !!trip
@@ -425,7 +435,10 @@ export function createPortPanel(
         transit.hidden = !canTransfer && !trip
         if (trip) {
           writeReading(values[0]!, seconds(trip.arrival - trip.departure))
-          writeReading(values[1]!, (Math.ceil(trip.fuel * 100) / 100).toFixed(2) + ' kg')
+          writeReading(
+            values[1]!,
+            (trip.fuel > 0 && trip.fuel < 0.01 ? '<0.01' : trip.fuel.toFixed(2)) + ' kg',
+          )
           writeReading(values[2]!, measure(trip.deltaV, true))
         }
       }
