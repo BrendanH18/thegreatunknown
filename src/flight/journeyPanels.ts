@@ -578,7 +578,7 @@ export function connectJourney(
       const spot =
         site || canShareOrbit(passage.system, body)
           ? {
-              url: spotLink(location.origin, { seed, body, ...(site && { site }) }),
+              getLink: () => spotLink(location.origin, { seed, body, ...(site && { site }) }),
               description: site
                 ? 'Share this landing approach in Sandbox'
                 : 'Share an orbit around this body in Sandbox',

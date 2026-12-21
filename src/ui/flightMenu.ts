@@ -176,7 +176,7 @@ export function createFlightMenu(
   dispatch: Dispatch,
   service?: (command: Service) => void,
   transfers?: TransferMenu,
-  spot?: { url: string; description: string },
+  spot?: { getLink: () => string; description: string },
 ): FlightMenu {
   const menu = document.createElement('dialog')
   menu.className = 'flight-menu'
@@ -196,7 +196,7 @@ export function createFlightMenu(
     share.textContent = 'Copy link'
     share.title = share.ariaDescription = spot.description
     atlas.after(share)
-    copy = attachSpotCopy(share, () => spot.url)
+    copy = attachSpotCopy(share, spot.getLink)
   }
   const seed = menu.querySelector('input')!
   const field = menu.querySelector<HTMLFieldSetElement>('.orbits')!
