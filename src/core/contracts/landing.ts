@@ -1,5 +1,6 @@
 import type { Body, Borrowed, Stats, Surface, Vec3 } from './world'
 import type { Controls, Ship } from './runtime'
+import type { ExcursionCommand, ExcursionDisplay, FieldSample } from './expedition'
 
 /** Planetocentric degrees in the rotating frame, east positive. */
 export interface Coordinates {
@@ -104,6 +105,8 @@ export interface LandingPilot {
 }
 
 export interface LandingDisplay extends LandingDemand {
+  readonly excursion?: ExcursionDisplay | null
+  readonly samples?: readonly FieldSample[]
   readonly reading: LandingReading
   readonly phase: GearPhase
   readonly settling: boolean
@@ -120,6 +123,7 @@ export interface LandingDisplay extends LandingDemand {
   readonly canFly: boolean
 }
 export type LandingCommand =
+  | ExcursionCommand
   | { type: 'mode'; mode: LandingMode }
   | { type: 'rate'; vertical: number; east: number; north: number }
   | { type: 'throttle'; value: number }

@@ -1187,3 +1187,11 @@ On Railway Dev, stable Chrome remembered a rejected import even after
 the game retried it. The build now supplies the exact asset for a new
 request. A separate paused-camera issue prevented reuse of the backdrop
 at some hover positions. Both have browser and focused regression coverage.
+
+## 2026-12-21 · Landing release and expeditions
+
+PR #15 merged at `de23a79e`. Its tree matches the approved `e0154b5d`.
+The final Railway Dev run recovered from a gear interruption, landed,
+saved, restored in a phone-sized touch browser and lifted off.
+The [next stage](tasks/expansion/field.md) adds a pilot on foot and a
+persistent field log.

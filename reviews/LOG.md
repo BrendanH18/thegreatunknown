@@ -1140,3 +1140,11 @@ backdrop could never be reused. Transporting the tangent only when
 the ground normal changes let every sampled pause reuse the first
 draw. The regression failed on `3c35f6ba` and passed with the fix.
 It also verifies that explicit camera input immediately forces a draw.
+
+Opus 5.5 High approved the final camera fix at `e0154b5d` on
+`bx_fmrbakyv`. The new test failed on the old code. The reviewer ran
+236 focused cases, 2,180 ordinary tests and all static checks. The lead
+enabled PostgreSQL, Earth data and the extended correction sweep. All
+2,190 cases passed, along with cold delivery in five browsers and four
+landing journeys on Railway Dev. The interrupted view recovered with
+the pilot still paused in stable Chrome. PR #15 merged after 18 checks.
