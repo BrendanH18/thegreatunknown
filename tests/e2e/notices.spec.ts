@@ -26,7 +26,8 @@ test('the homepage offers a guest launch without loading flight or account code'
     'https://github.com/BrendanH18/thegreatunknown',
   )
   await expect(page.locator('#saves, a[href="#saves"]')).toHaveCount(0)
-  await expect(page.locator('canvas, script, iframe')).toHaveCount(0)
+  await expect(page.locator('canvas, script:not([src="/home-session.js"]), iframe')).toHaveCount(0)
+  await expect(page.locator('script[src="/home-session.js"]')).toHaveCount(1)
   await page.getByText('Saturn', { exact: true }).click()
   await expect(page.locator('.scene .saturn')).toBeVisible()
   await expect(page.locator('.scene .earth')).toBeHidden()

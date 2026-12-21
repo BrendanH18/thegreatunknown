@@ -1,0 +1,141 @@
+import type { FlightPlayer } from '../cloud/player'
+import type { Progression } from '../core/contracts'
+import type { trackFlight } from './journeyRecord'
+import type { Ticks } from './ticks'
+
+// Only call after adoption. A candidate scene can be abandoned at any point.
+// Compare committed state, not gestures, draw calls or the ticking clock.
+export function flightProgress(
+  player: FlightPlayer,
+  t: Ticks,
+  { journal }: Progression,
+  log: ReturnType<typeof trackFlight>,
+  failed: () => void,
+  checkpoint: boolean,
+  recovered?: string,
+) {
+  let dirty = false
+  let disposed = false
+  let warned = false
+  let checkpoints = 0
+  let fuel = t.ship.fuel
+  let hold = t.ship.hold
+  let landed = t.ship.landed
+  let target = t.nav.target
+  let nodes = t.nav.nodes
+  let warp = t.nav.warp
+  let ports = t.ports?.log
+  let mission = t.missions?.revision
+  let sites = t.landing?.field.samples.length
+  let distance = t.landing?.field.display?.walker.distance
+  let discoveries = journal.discoveries
+  let visits = journal.visited
+  let samples = journal.sampled
+  let upgrades = journal.upgrades
+
+  function edited() {
+    if (dirty) return
+    dirty = true
+    window.addEventListener('beforeunload', warn)
+    void player.autosave.prepare()
+  }
+
+  function warn(event: BeforeUnloadEvent) {
+    if (player.leaving()) return
+    preserve()
+    event.preventDefault()
+    event.returnValue = true
+  }
+
+  function preserve() {
+    if (!dirty || disposed || !player.current()) return
+    // The exact same flight restrictions apply as for Save flight. Never
+    // replace the last good checkpoint with an impact or an unfinished burn.
+    try {
+      const record = log.snapshot()
+      void player.autosave
+        .write(record)
+        .then(() => {
+          checkpoints++
+        })
+        .catch(() => {
+          if (!disposed && dirty && !warned) {
+            warned = true
+            failed()
+          }
+        })
+    } catch {
+      // No restorable state at this instant. Keep the previous copy.
+    }
+  }
+
+  function visibility() {
+    if (document.hidden) preserve()
+  }
+
+  function observe() {
+    const field = t.landing?.field
+    const walked = field?.display?.walker.distance
+    const milestone =
+      landed !== t.ship.landed ||
+      ports !== t.ports?.log ||
+      mission !== t.missions?.revision ||
+      sites !== field?.samples.length ||
+      discoveries !== journal.discoveries ||
+      upgrades !== journal.upgrades ||
+      samples !== journal.sampled ||
+      visits !== journal.visited
+    if (
+      !milestone &&
+      distance === walked &&
+      fuel === t.ship.fuel &&
+      hold === t.ship.hold &&
+      target === t.nav.target &&
+      nodes === t.nav.nodes &&
+      warp === t.nav.warp
+    )
+      return
+    landed = t.ship.landed
+    ports = t.ports?.log
+    mission = t.missions?.revision
+    sites = field?.samples.length
+    distance = walked
+    fuel = t.ship.fuel
+    hold = t.ship.hold
+    target = t.nav.target
+    nodes = t.nav.nodes
+    warp = t.nav.warp
+    discoveries = journal.discoveries
+    visits = journal.visited
+    samples = journal.sampled
+    upgrades = journal.upgrades
+    edited()
+    if (milestone) preserve()
+  }
+
+  document.addEventListener('visibilitychange', visibility)
+  if (recovered) {
+    player.autosave.claim(recovered, journal.mode)
+    edited()
+  } else if (checkpoint) {
+    edited()
+    preserve()
+  }
+
+  return {
+    observe,
+    preserve,
+    async saved() {
+      dirty = false
+      warned = false
+      window.removeEventListener('beforeunload', warn)
+      await player.autosave.clear(journal.mode).catch(() => {})
+    },
+    stats: () => ({ unsaved: dirty, checkpoints }),
+    dispose() {
+      disposed = true
+      document.removeEventListener('visibilitychange', visibility)
+      window.removeEventListener('beforeunload', warn)
+    },
+  }
+}

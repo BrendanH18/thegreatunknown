@@ -103,16 +103,13 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     await expect(menu.getByRole('heading', { level: 2 })).toHaveText(modes[mode])
     await choose('Save flight')
     if (revision > 1) {
-      await expect(alert).toContainText('Rev ' + (revision - 1))
+      await expect(alert).toContainText(/worlds? surveyed · Saved today/)
       await choose('Cancel')
-      await expect(button('Load ' + modes[mode])).toHaveAccessibleDescription(/Rev 1/)
+      await expect(button('Load ' + modes[mode])).toHaveAccessibleDescription(/Saved today/)
       await choose('Save flight')
       await choose('Replace save')
     }
-    await expect(menu.locator('.notice')).toContainText(
-      'Flight saved on this device · Rev ' + revision,
-      lookup,
-    )
+    await expect(menu.locator('.notice')).toContainText('Flight saved on this device', lookup)
     // The ordinary Export button gives the pilot exact, unrounded evidence.
     const [file] = await Promise.all([
       page.waitForEvent('download', lookup),
@@ -129,10 +126,10 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     record('save ' + mode, { header, fuel: snapshot.ship.fuel, journal: snapshot.journal, events })
     return saved.voyage
   }
-  async function load(mode: Mode, revision: number) {
+  async function load(mode: Mode) {
     await flights()
     await choose('Load ' + modes[mode])
-    await expect(alert).toContainText('Seed ' + seeds[mode] + ' · Rev ' + revision)
+    await expect(alert).toContainText(/worlds? surveyed · Saved today/)
     await choose('Load flight')
   }
 
@@ -274,7 +271,7 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     await expect(page.locator('html')).toHaveAttribute('data-build', build!)
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
     const loadStarted = Date.now()
-    await load('unknown', 1)
+    await load('unknown')
     await flight('restored', away, 17500, 'Basalt Reach')
 
     // Save the loaded flight again, so the fresh export must come from the
@@ -337,7 +334,7 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     await choose('Confirm service')
     await flight('refuelled', sandboxStar, 18000)
 
-    await load('sol', 2)
+    await load('sol')
     await flight('restored-sol', 'sun', 18000, 'Blue Harbour')
     await flights('Flight journal')
     await journal.balance('1 data · 1 resource')

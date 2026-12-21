@@ -3,7 +3,7 @@ import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 import { createGzip, gunzip } from 'node:zlib'
 import type { Mode } from '../../src/core/contracts/runtime.ts'
-import type { CloudHistory, CloudSave } from '../../src/core/cloudProtocol.ts'
+import type { CloudHistory, CloudSave, SavePreview } from '../../src/core/cloudProtocol.ts'
 
 export const retained = 3
 export class RetiredAccount extends Error {}
@@ -14,6 +14,7 @@ export interface Proposal {
   request: string
   seed: number
   time: number
+  preview?: SavePreview
 }
 
 export interface Version extends CloudSave {
@@ -37,8 +38,16 @@ export interface Catalog {
   reap(remove: Objects['remove']): Promise<void>
 }
 
-export function publicVersion({ id, digest, seed, time, size, savedAt }: CloudSave): CloudSave {
-  return { id, digest, seed, time, size, savedAt }
+export function publicVersion({
+  id,
+  digest,
+  seed,
+  time,
+  size,
+  savedAt,
+  preview,
+}: CloudSave): CloudSave {
+  return { id, digest, seed, time, size, savedAt, ...(preview && { preview }) }
 }
 
 export function compare(

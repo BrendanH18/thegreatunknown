@@ -1098,9 +1098,25 @@ identical time. It still owns its own published and staged vectors.
   New guests choosing Unknown or Sandbox may opt into the live
   Sol lesson instead. The page consumes `intro` and `mode`, keeping
   unrelated query parameters and the fragment. Explicit restart
-  retries the chosen opening. Normal reload at `/play` returns to Sol.
-  Direct `/play`, self-tests and the original Railway root keep their
-  direct launch. No guest path needs a Clerk session.
+  retries a failed cold opening. Once in flight, restart checks for
+  recovery. No guest path needs a Clerk session.
+- Both homepages check only guest slot keys when there is no selected
+  account. **Continue playing** opens `/play`. Plain `/play` inspects
+  the selected archive and checks for a different cloud head. An
+  unambiguous latest device save goes through the same verified scene
+  exchange as **Load**. Offer a choice for tied or missing dates,
+  recovery and cloud restores. Replacing a device copy requires review.
+  A mode, briefing, location or test link bypasses this lookup.
+- Keep the four-field `SlotHeader` and original v3–v7 bytes. Each device
+  write stores `{digest, savedAt}` under `['saved-at', mode]` in the same
+  transaction. Ignore dates for other bytes. Use epoch milliseconds
+  for ordering across modes. Derive the location and count from the
+  saved primary, berth, expedition and survey log.
+- `['autosave', 1]` holds one structured clone of `{id, savedAt, record}`
+  in the pilot's own slots store. It has no revision or pending upload.
+  Capture only restorable states of an adopted flight. On recovery,
+  validate the voyage, world and physical state before activating it.
+  A manual save can retire only its own recovery ID.
 - The `account` panel pauses flight. Both it and the transfer menu share
   the same player. `/account?manage` opens Clerk's profile in a separate
   tab. Session changes invalidate cloud access in the flight tab.
@@ -1119,7 +1135,10 @@ identical time. It still owns its own published and staged vectors.
   storage check with `TGU_CHECK_STORAGE=true`. Rollback leaves that off.
 - `GET /api/saves` returns `CloudHistory` newest first. Each record has
   an opaque UUID, SHA-256 digest, byte count, seed, simulation seconds and
-  server time in epoch milliseconds. `GET /api/saves/{mode}/{id}` returns
+  server time in epoch milliseconds. New clients may send a URL-encoded
+  JSON `X-Save-Preview` on upload. Its bounded `location` and `surveyed`
+  fields are optional display hints returned as `preview`. They have no
+  role in validation. `GET /api/saves/{mode}/{id}` returns
   the exact archive bytes and `X-Save-Digest`. A restore choice must match
   the ID and digest in the current history for its mode. The server keeps
   a transfer slot until a download finishes or closes. It closes any

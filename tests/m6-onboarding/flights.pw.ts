@@ -144,9 +144,7 @@ for (const [profile, width, height, touch] of [
       await expect(guide(page)).toBeHidden()
       await expect(back).toBeFocused()
       await press(save)
-      await expect(menu(page).locator('.notice')).toContainText(
-        'Flight saved on this device · Rev 1',
-      )
+      await expect(menu(page).locator('.notice')).toContainText('Flight saved on this device')
       await expect(guide(page)).toBeHidden()
       await expect(button(page, 'Load Sol Campaign')).toBeEnabled()
       await snap(page, 'saved')
@@ -154,7 +152,7 @@ for (const [profile, width, height, touch] of [
       await expect(button(page, 'Replace save')).toBeVisible()
       await choose('Cancel')
       await expect(save).toBeFocused()
-      await expect(menu(page).locator('[data-slot=sol]')).toContainText('Rev 1')
+      await expect(menu(page).locator('[data-slot=sol]')).toContainText('Saved today')
       await press(back)
       await expect(page.locator('#space')).toBeFocused()
       await expect(page.locator('.mass')).toHaveText('18000 kg')

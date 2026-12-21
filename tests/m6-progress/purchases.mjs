@@ -69,7 +69,7 @@ async function run(browser, item) {
     }
     await press('Save flight')
     if (revision === 2) await press('Replace save')
-    await expect(menu.locator('.notice')).toContainText('Rev ' + revision, ready)
+    await expect(menu.locator('.notice')).toContainText('Flight saved on this device', ready)
     const download = page.waitForEvent('download')
     await press('Export ' + slot)
     const file = join(out, item + '-' + revision + '.json')

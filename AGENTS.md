@@ -102,13 +102,18 @@ settings or store knowledge in agent memory.
 * Lead the homepage with the game and real flight views. When accounts
   are available, the header offers **Sign in** and both launch groups
   lead with **Get started** for registration. Offer guest play second.
-  Show **Continue playing** first for a selected pilot. Use real gameplay
+  Show **Continue playing** first for a selected pilot or a guest with
+  a local save. Use real gameplay
   captures for landings, walks, stations, refits and return missions in
   the README and on the homepage. Keep homepage screenshots inline
   without links to image files. Make all three flight modes launchable
   there. Keep a short cloud save note near the launch buttons and a
   GitHub link in the footer. Keep detailed save instructions in the
   account and game UI.
+* Resume the latest flight on ordinary entry. Keep recovery autosaves
+  local to the pilot and separate from manual slots. Show location,
+  survey progress and the real save date when known. Preserve older
+  saves and keep special launch links independent of resume.
 * Use the Earth hero and the canonical root address for social previews
   of the homepage and game. Keep both pages installable, with a standalone
   launch into `/play`, the horizon icon and the dark `#070b11` theme.

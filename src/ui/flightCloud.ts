@@ -1,25 +1,15 @@
 import type { Dispatch, Mode, SlotHeader } from '../core/contracts'
-import { isMode, saveModes, type CloudSave } from '../core/cloudProtocol'
+import { isMode, saveModes } from '../core/cloudProtocol'
 import { statusText, type FlightPlayer, type TransferOffer } from '../cloud/player'
 import { SessionChanged } from '../cloud/clerk'
 import { ArchiveConflict } from '../game/archiveStorage'
 import styles from './flightCloud.css?inline'
 import menuStyles from './flightMenu.css?inline'
+import { modeNames as labels, saveDescription as describe } from './saveDescription'
 
 export interface TransferMenu {
   player: FlightPlayer
   refresh(): void
-}
-
-const labels = { sol: 'Sol Campaign', unknown: 'The Great Unknown', sandbox: 'Sandbox' }
-function describe(save: TransferOffer['source']) {
-  return (
-    'Seed ' +
-    save.seed +
-    ' · ' +
-    Number(save.time).toLocaleString(undefined, { maximumFractionDigits: 1 }) +
-    ' s from J2000'
-  )
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') {
@@ -121,8 +111,7 @@ function openPanel(
   modeSelect.ariaLabel = 'Save mode'
   for (const mode of saveModes) modeSelect.add(new Option(labels[mode], mode))
   modeSelect.value = initial
-  // On a new device the game starts in Sol, even when the only save is
-  // elsewhere. Point to the relevant mode once. Never move a selection
+  // Point to the mode needing attention once. Never move a selection
   // the pilot has made when a later sync finishes.
   let firstLook = true
   function updateModes() {
@@ -250,16 +239,20 @@ function openPanel(
     dialog.scrollTop = 0
   }
 
-  function propose(offer: TransferOffer, latest = false) {
+  async function propose(offer: TransferOffer, latest = false) {
     const { mode, source, revision } = offer
+    const previous = revision && (await player.deviceSlot(mode, signal))
+    signal.throwIfAborted()
+    if (previous && previous.revision !== revision) throw new ArchiveConflict()
     confirm(
       (revision ? 'Replace ' : 'Import ') + labels[mode] + '?',
-      describe(source) +
+      (previous ? 'Incoming · ' : '') +
+        describe(source) +
         '\n\n' +
-        (revision
-          ? 'This replaces local revision ' +
-            revision +
-            '. The previous local save stays available until your next import or restore. '
+        (previous
+          ? 'Replacing · ' +
+            describe(previous) +
+            '\n\nThe previous local save stays available until your next import or restore. '
           : '') +
         (player.signedIn && !latest ? 'This flight will also sync to your account. ' : '') +
         'Your active flight will continue until you load the save.',
@@ -283,9 +276,6 @@ function openPanel(
     )
   }
 
-  function saveLine(save: CloudSave) {
-    return describe(save) + '\n' + new Date(save.savedAt).toLocaleString()
-  }
   function card(heading: string, detail: string) {
     const block = element('div', '', 'transfer-card')
     block.append(element('strong', heading), element('p', detail))
@@ -300,21 +290,26 @@ function openPanel(
     const serial = ++reading
     const valid = () => !signal.aborted && serial === reading && !body.hidden
     try {
-      const [state, backup, guest] = await Promise.all([
+      const [state, backup, guest, slot] = await Promise.all([
         player.state(mode, signal),
         player.hasBackup(mode, signal),
         player.signedIn ? player.guestSlot(mode, signal).catch(() => null) : null,
+        player.deviceSlot(mode, signal).catch(() => null),
       ])
       if (!valid()) return
       const list = player.history(mode)
       const head = list[0]
-      const local = state.revision ? 'Local revision ' + state.revision : 'No local save'
+      const local = slot?.revision
+        ? describe(slot)
+        : state.revision || !slot
+          ? 'Check Saved flights for this device'
+          : 'No local save'
       const result = document.createDocumentFragment()
       if (player.signedIn) {
         const diverged = head && head.id !== state.base
         const choice = diverged && state.pending
         const details = head
-          ? saveLine(head)
+          ? describe(head)
           : player.attention(mode) === 'missing'
             ? state.pending
               ? 'The previous cloud copy is missing. Your device save is still queued.'
@@ -329,23 +324,14 @@ function openPanel(
               ? 'Available from cloud'
               : 'Latest cloud save',
           choice && state.pending
-            ? 'Cloud · ' +
-                details +
-                '\n\nDevice · ' +
-                describe(state.pending) +
-                '\n' +
-                new Date(state.pending.savedAt).toLocaleString()
+            ? 'Cloud · ' + details + '\n\nDevice · ' + describe(state.pending)
             : details,
         )
         if (!head && state.pending && player.attention(mode) === 'missing')
           action(current.controls, 'Create cloud copy', () =>
             confirm(
               'Create a new cloud copy?',
-              labels[mode] +
-                ' · Local revision ' +
-                state.revision +
-                '\n' +
-                describe(state.pending!),
+              labels[mode] + ' · ' + describe(state.pending!),
               'Create cloud copy',
               async () => {
                 await player.keepDevice(mode, state, null, signal)
@@ -365,12 +351,12 @@ function openPanel(
             action(current.controls, 'Keep device save', () =>
               confirm(
                 'Keep device save?',
-                'Upload ' +
+                'Upload the ' +
                   labels[mode] +
-                  ' revision ' +
-                  state.revision +
-                  ' instead of this cloud save?\n\n' +
-                  saveLine(head) +
+                  ' save on this device instead of the cloud save?\n\nDevice · ' +
+                  local +
+                  '\n\nCloud · ' +
+                  describe(head) +
                   '\n\nThe cloud keeps the last three versions.',
                 'Keep device save',
                 async () => {
@@ -386,7 +372,7 @@ function openPanel(
           const previous = element('details')
           previous.append(element('summary', 'Earlier cloud saves (' + (list.length - 1) + ')'))
           for (const save of list.slice(1)) {
-            const row = card(new Date(save.savedAt).toLocaleString(), describe(save))
+            const row = card(labels[mode], describe(save))
             action(row.controls, 'Restore this version', () =>
               perform(async () => propose(player.fromCloud(mode, state, save))),
             )
@@ -410,7 +396,7 @@ function openPanel(
           perform(async () => {
             const offer = await player.fromBackup(mode, signal)
             if (!offer) throw new ArchiveConflict()
-            propose(offer)
+            await propose(offer)
           }),
         )
       result.append(device.block)
@@ -466,7 +452,7 @@ function openPanel(
           'Opening your account ends this flight. Save first to keep any unsaved progress.',
           'Continue',
           async () => {
-            location.assign('/account')
+            player.openAccount()
           },
           true,
         )

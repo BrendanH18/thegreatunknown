@@ -209,7 +209,7 @@ export async function showAccount() {
         throw new SessionChanged()
       localStorage.setItem(config.selection, user.id)
       if (guided !== undefined) firstOrbit(config.origin + '/' + user.id).choose(guided)
-      location.replace('/play')
+      location.replace(guided ? '/play?mode=sol' : '/play')
     }
     if (welcome) {
       const { showBriefing } = await import('./briefing')

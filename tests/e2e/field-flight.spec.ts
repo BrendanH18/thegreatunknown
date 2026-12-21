@@ -30,8 +30,12 @@ test('walk to an outcrop, save outside, restore on a second device and board', a
         }),
       )
     })
-    if (pilot) await pilot.signIn(p)
-    else await p.goto('/play')
+    // Start fresh on the second device to exercise the manual transfer
+    // and Load controls independently of the automatic resume path.
+    if (pilot) {
+      await pilot.signIn(p)
+      if (p !== page) await button(p, 'New flight').click()
+    } else await p.goto(p === page ? '/play' : '/play?mode=sol')
     await expect(p.locator('body')).toHaveAttribute('data-flight', 'active', ready)
   }
   try {

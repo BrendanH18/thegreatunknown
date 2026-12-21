@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { litArea } from './litArea'
+import { flightStorage } from './flightStorage'
 
 const ready = { timeout: 60000 }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -260,6 +261,9 @@ test('a pilot lands a fresh Sandbox flight, saves, resumes on a phone and takes 
   await surface.locator('.ldPace').click()
   await expect(surface.locator('.ldPace')).toHaveText('Pace 4×')
   await expect(button(page, 'Launch')).toBeVisible({ timeout: 160000 })
+  await expect
+    .poll(async () => (await flightStorage(page, 'sandbox'))?.auto, ready)
+    .toMatchObject({ frame: 'moon', landed: true, mode: 'sandbox' })
   if (interrupted) expect(attempts).toBe(2)
   const balance = await surface.locator('.ldFuel').innerText()
   expect(parseFloat(balance)).toBeLessThan(18000)
@@ -272,7 +276,7 @@ test('a pilot lands a fresh Sandbox flight, saves, resumes on a phone and takes 
   await expect(surface).toHaveCount(0)
   await choose('Save flight')
   await expect(page.locator('.flight-menu .notice')).toContainText(
-    'Flight saved on this device · Rev 1',
+    'Flight saved on this device',
     ready,
   )
   const storageState = await page.context().storageState({ indexedDB: true })
@@ -290,11 +294,13 @@ test('a pilot lands a fresh Sandbox flight, saves, resumes on a phone and takes 
     watch(resumed)
     await resumed.goto(url)
     await expect(resumed.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+    await expect(button(resumed, 'Launch')).toBeVisible(ready)
+    await expect(deck(resumed).locator('.ldFuel')).toHaveText(balance)
     const tap = (name: string) => button(resumed, name).tap()
     await tap('Flights')
     await tap('New & saved flights')
     await tap('Load Sandbox')
-    await expect(resumed.getByRole('alertdialog')).toContainText('Seed 1 · Rev 1')
+    await expect(resumed.getByRole('alertdialog')).toContainText(/Landed on Moon .*Saved today/)
     await tap('Load flight')
     await expect(button(resumed, 'Launch')).toBeVisible(ready)
     const panel = deck(resumed)

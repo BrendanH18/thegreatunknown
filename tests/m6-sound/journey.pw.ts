@@ -41,7 +41,7 @@ test('New, jump, service and Load exchange canvases but keep one consent and dev
   await exchange('New', 18000)
   await open()
   await choose('Save flight')
-  await expect(menu.locator('.notice')).toContainText('Flight saved on this device · Rev 1')
+  await expect(menu.locator('.notice')).toContainText('Flight saved on this device')
   await choose('Return to flight')
   await choose('Open map')
   await page.getByRole('button', { name: /^Galaxy/ }).tap()

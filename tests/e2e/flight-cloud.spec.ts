@@ -6,10 +6,11 @@ import { createHost } from '../../tools/host.ts'
 import { saveApi } from '../../tools/cloud/api.ts'
 import { accountHeaders } from '../../tools/cloud/server.ts'
 import { issuer, key, listen, signing, testStorage } from '../cloudFixture.ts'
+import { flightStorage } from './flightStorage'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Account & saves', exact: true })
-async function homeLinks(page: Page, selected: boolean) {
+async function homeLinks(page: Page, selected: boolean, guestSave = false) {
   const header = page.locator('header [data-account]')
   await expect(header).toBeVisible()
   await expect(header).toHaveText(selected ? 'Account' : 'Sign in')
@@ -17,19 +18,30 @@ async function homeLinks(page: Page, selected: boolean) {
   await expect(page.locator('[data-cloud]')).toBeVisible()
   await expect(page.locator('[data-cloud]')).toContainText('Pick up where you left off')
   await expect(page.locator('.launch-note')).toContainText(
-    selected ? 'Open Flights' : 'Sign in to save your sessions to the cloud.',
+    selected
+      ? 'Manual saves sync'
+      : guestSave
+        ? 'guest flight is saved'
+        : 'Sign in to save your sessions to the cloud.',
   )
   const groups = page.locator('.actions')
   await expect(groups).toHaveCount(2)
   for (const group of await groups.all()) {
     const links = group.getByRole('link')
     await expect(links).toHaveText(
-      selected ? ['Continue playing', 'Account'] : ['Get started', 'Play as guest'],
+      selected
+        ? ['Continue playing', 'Account']
+        : guestSave
+          ? ['Continue playing', 'Get started']
+          : ['Get started', 'Play as guest'],
     )
-    await expect(links.nth(0)).toHaveAttribute('href', selected ? '/play' : '/account?signup')
+    await expect(links.nth(0)).toHaveAttribute(
+      'href',
+      selected || guestSave ? '/play' : '/account?signup',
+    )
     await expect(links.nth(1)).toHaveAttribute(
       'href',
-      selected ? '/account?manage' : '/play?intro=1',
+      selected ? '/account?manage' : guestSave ? '/account?signup' : '/play?intro=1',
     )
     await expect(links.first()).toHaveCSS('background-color', 'rgb(255, 195, 123)')
   }
@@ -140,7 +152,8 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(button(a, 'Import & restore')).toBeVisible()
     await button(a, 'Save flight').click()
     await expect(button(a, 'Load Sol Campaign')).toBeEnabled()
-    await expect(receipt(a)).toHaveText('Flight saved on this device · Rev 1')
+    await expect(receipt(a)).toHaveText('Flight saved on this device')
+    expect((await flightStorage(a, 'sol'))?.manual.revision).toBe(1)
     const exportFile = a.waitForEvent('download')
     await button(a, 'Export Sol Campaign').click()
     const original = await readFile(await (await exportFile).path())
@@ -221,6 +234,11 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(b).toHaveURL(origin + '/account?signup')
     await button(b, 'Continue to flight').click()
     await expect(b).toHaveURL(origin + '/play')
+    await expect(button(b, 'Continue Sol Campaign')).toHaveAccessibleDescription(
+      /Cloud · Earth orbit .*Saved today/,
+      { timeout: 20000 },
+    )
+    await button(b, 'New flight').click()
     await expect(button(b, 'Account')).toBeVisible({ timeout: 45000 })
     await button(b, 'Account').click()
     await expect(panel(b)).toContainText('Cloud save available')
@@ -254,7 +272,8 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await a.context().setOffline(true)
     await replace(a)
     await expect(entry(a)).toHaveText(/retry online/)
-    await expect(receipt(a)).toContainText('Flight saved on this device · Rev 2 · Sync paused')
+    await expect(receipt(a)).toContainText('Flight saved on this device · Sync paused')
+    expect((await flightStorage(a, 'sol', true))?.manual.revision).toBe(2)
     // Hold back the write receipt. A previous successful sync must not
     // make the new revision look safe to open on a second device.
     const endpoint = origin + '/api/saves/sol'
@@ -272,17 +291,28 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     )
     try {
       await Promise.all([b.waitForRequest(endpoint, { timeout: 20000 }), replace(b)])
-      await expect(receipt(b)).toContainText('Rev 2 · Checking cloud saves')
+      await expect(receipt(b)).toContainText('Flight saved on this device · Checking cloud saves')
     } finally {
       resume()
     }
-    await expect(receipt(b)).toContainText('Rev 2 · Cloud copy confirmed')
+    await expect(receipt(b)).toContainText('Flight saved on this device · Cloud copy confirmed')
+    expect((await flightStorage(b, 'sol', true))?.manual.revision).toBe(2)
     await evidence(b, 'synced')
     await expect.poll(async () => (await history()).sol.length).toBe(2)
     await a.context().setOffline(false)
     await expect(entry(a)).toHaveText(/choose which to keep/i, { timeout: 15000 })
     await expect(receipt(a)).toContainText('Two saves · Choose which to keep')
     await a.reload()
+    await expect(button(a, 'Review cloud save for Sol Campaign')).toBeVisible({
+      timeout: 20000,
+    })
+    await button(a, 'Review cloud save for Sol Campaign').click()
+    await expect(button(a, 'Cancel')).toBeFocused()
+    await expect(button(a, 'Replace device save')).toHaveAccessibleDescription(
+      /Cloud · Earth orbit/,
+    )
+    await button(a, 'Cancel').click()
+    await button(a, 'Continue Sol Campaign').click()
     await openFlights(a)
     await expect(entry(a)).toHaveText(/choose which to keep/i)
     await button(a, 'Account & saves').click()
@@ -346,16 +376,18 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(button(a, 'Cancel')).toBeFocused()
     await button(a, 'Sign out').click()
     await expect(a).toHaveURL(origin + '/')
-    await homeLinks(a, false)
+    await homeLinks(a, false, true)
     // A returning guest with a save should bypass setup even if their
     // tutorial preference predates this release.
     if (await a.evaluate(() => typeof indexedDB.databases === 'function'))
       await a.evaluate(() => localStorage.removeItem('tgu.firstOrbit.dismissed.v1'))
-    await a.getByRole('link', { name: 'Play as guest' }).last().click()
+    await a.getByRole('link', { name: 'Continue playing' }).last().click()
     await a.setViewportSize({ width: 1050, height: 790 })
     await openFlights(a)
     await expect(entry(a)).toHaveText('Playing as a guest')
-    await expect(a.locator('[data-slot=sol] .record')).toContainText('Rev 1')
+    await expect(a.locator('[data-slot=sol] .record')).toContainText(/Earth orbit .*Saved today/)
+    const guest = (await flightStorage(a, 'sol'))?.manual
+    expect(guest?.revision).toBe(1)
     await button(a, 'Account & saves').click()
     const file = panel(a).locator('input[type=file]')
     await file.setInputFiles({
@@ -373,7 +405,8 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     })
     await button(a, 'Replace local save').click()
     await expect(panel(a)).toContainText('Could not verify')
-    await expect(panel(a)).toContainText('Local revision 1')
+    await expect(panel(a)).toContainText(/Earth orbit .*Saved today/)
+    expect((await flightStorage(a, 'sol'))?.manual).toEqual(guest)
     await file.setInputFiles({
       name: 'flight.json',
       mimeType: 'application/json',
@@ -382,13 +415,15 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await button(a, 'Replace local save').click()
     await expect(panel(a)).toContainText('Go back to Saved flights', { timeout: 20000 })
     await a.keyboard.press('Escape')
-    await expect(a.locator('[data-slot=sol] .record')).toContainText('Rev 2')
+    await expect(a.locator('[data-slot=sol] .record')).toContainText(/Earth orbit .*Saved today/)
+    expect((await flightStorage(a, 'sol'))?.manual.revision).toBe(2)
     await a.goto(oldOrigin + '/play')
     await openFlights(a)
-    await expect(a.locator('[data-slot=sol] .record')).toContainText('Rev 1')
+    expect((await flightStorage(a, 'sol'))?.manual.revision).toBe(1)
+    await expect(a.locator('[data-slot=sol] .record')).toContainText(/Earth orbit .*Saved today/)
     await button(a, 'Import & restore').click()
     await expect(a.getByRole('dialog', { name: 'Import & restore' })).toContainText(
-      'Local revision 1',
+      /Earth orbit .*Saved today/,
     )
     expect(errors).toEqual([])
     expect(requests.filter((status) => status !== 200)).toEqual([])

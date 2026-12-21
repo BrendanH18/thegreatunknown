@@ -14,6 +14,23 @@ export function playerSelection(origin: string) {
   return 'tgu-player.' + origin
 }
 
+/** Display hints only. Never use these to construct or verify a flight. */
+export interface SavePreview {
+  readonly location: string
+  readonly surveyed: number
+}
+
+export function isPreview(value: unknown): value is SavePreview {
+  const preview = value as SavePreview | undefined
+  return (
+    typeof preview?.location === 'string' &&
+    /^[\p{L}\p{N} ,.·'’+()−-]{1,96}$/u.test(preview.location) &&
+    Number.isSafeInteger(preview.surveyed) &&
+    preview.surveyed >= 0 &&
+    preview.surveyed <= 1_000_000
+  )
+}
+
 export interface CloudSave {
   readonly id: string
   readonly digest: string
@@ -21,6 +38,7 @@ export interface CloudSave {
   readonly seed: number
   readonly time: number
   readonly savedAt: number
+  readonly preview?: SavePreview
 }
 
 export type CloudHistory = Record<Mode, CloudSave[]>

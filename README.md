@@ -371,8 +371,18 @@ Players who launch directly at `/play` can choose **Start lesson** in flight.
 <details>
 <summary><b>Save a flight or move it to another device</b></summary>
 
-Open **Flights → New &amp; saved flights → Save flight**. This saves the current
-mode in this browser. Saving is manual. Export a copy before clearing site data.
+Use **Continue playing** or open [the game](https://thegreatunknown.space/play)
+to return to your latest save. If the game offers several flights, check
+the location, survey count and save time before choosing one. Older flights
+may have no recorded date. **New flight** starts at Earth and keeps your saves.
+
+Use **Flights → New &amp; saved flights → Save flight** to keep a flight in
+the manual slot for its mode. The game also keeps one local recovery copy
+per pilot, including a separate one for guests. It tries to save after
+scans, landings, docking and jumps, and when you leave the tab. If you see
+**Recover**, choose it to resume that copy, then save the flight to keep it.
+An interrupted burn or unsafe approach may take you back to the last safe
+checkpoint. Export a copy before clearing site data.
 
 Browser storage belongs to one website. To move a flight from the
 [original Railway address](https://thegreatunknown.up.railway.app), open it
@@ -380,15 +390,16 @@ there in the browser you used to play. Choose **Export** beside the mode.
 On [thegreatunknown.space](https://thegreatunknown.space), enter the game
 and open **Flights → Account &amp; saves** or **New &amp; saved flights →
 Import &amp; restore**. Select **Import file**. Check the
-seed and destination before confirming. Choose **Load** to start the saved flight.
+mode and location before confirming. Choose **Load** to start the saved flight.
 
 With [accounts enabled](ops/PLAYER-ACCOUNTS.md), returning pilots can choose
 **Sign in** at the top of the homepage and then **Continue to flight** to
 enable cloud saves. In flight, open **Account** or **Flights → Account
 &amp; saves**. Guest saves stay separate. **Copy
-guest save** brings a selected flight into your account. Your saved flights
-sync when connected. On another device, choose **Restore from cloud** and
-then **Load**. If both devices saved offline, review the two flights before
+guest save** brings a selected flight into your account. Manual saves sync
+when connected. Autosaves stay on the device. On another device, choose the
+cloud flight at launch or use **Restore from cloud** and then **Load**.
+If both devices saved offline, review the two flights before
 choosing a copy. You can restore either of the two earlier cloud versions.
 
 **Manage account** opens your profile in another tab. Under **Security**

@@ -160,9 +160,15 @@ it.each([3, 4, 5, 6, 7] as const)(
     const { live, transfer, access, row, store, put } = await device(await checkpoint(3))
     const state = { revision: header.revision, base: null, pending: null }
     const bytes = await serialize({ ...header, revision: 80 }, original, signal)
-    const remote = { head: crypto.randomUUID(), latest: true, digest: await checksum(bytes) }
+    const remote = {
+      head: crypto.randomUUID(),
+      latest: true,
+      digest: await checksum(bytes),
+      savedAt: 1704000000000,
+    }
     const restored = await transfer.replace(header.mode, state, bytes, open, signal, remote)
     expect(restored.revision).toBe(9)
+    expect(transfer.details(restored).savedAt).toBe(remote.savedAt)
     const change = access.mock.calls.at(-1)!
     expect(change[3]?.next?.bytes).toEqual(await serialize(restored, original, signal))
     change[4]!.apply(store, row, storage.absent)

@@ -12,6 +12,7 @@ import type {
   VerifiedArchive,
 } from '../core/contracts'
 import { limit, serialize } from './archiveCodec'
+import { saveDetails, type SaveDetails } from './saveDetails'
 import { acceptRemote, backupKey, baseKey, queueSave, syncLog, type SyncState } from './archiveSync'
 import {
   absent,
@@ -23,6 +24,7 @@ import {
   isRow,
   observe,
   scanKeys,
+  stamp,
   transact,
   type Row,
 } from './archiveStorage'
@@ -178,6 +180,11 @@ export function transferHeader(bytes: Uint8Array<ArrayBuffer>) {
   return header(parse(bytes)?.header)
 }
 
+export function transferDetails(bytes: Uint8Array<ArrayBuffer>) {
+  const value = parse(bytes)
+  return { ...header(value?.header), ...saveDetails(value?.record) }
+}
+
 function archive(profile?: PlayerProfile) {
   const lifetime = new AbortController()
   const open = connections(profile?.namespace)
@@ -187,18 +194,21 @@ function archive(profile?: PlayerProfile) {
   const verified = new Map<Mode, Proof & { replace: boolean }>()
   // The root can await world creation between selection and load. Preserve
   // its exact observation without adding fields to the public header.
-  const selections = new WeakMap<SlotHeader, { mark: number; digest?: string }>()
-  function selected(saved: SlotHeader, mark: number, digest?: string) {
+  const selections = new WeakMap<
+    SlotHeader,
+    { mark: number; digest?: string; details?: SaveDetails }
+  >()
+  function selected(saved: SlotHeader, mark: number, digest?: string, details?: SaveDetails) {
     const result = header(saved)
-    selections.set(result, digest === undefined ? { mark } : { mark, digest })
+    selections.set(result, { mark, ...(digest && { digest }), ...(details && { details }) })
     return result
   }
-  function rememberWrite(saved: SlotHeader, digest: string) {
+  function rememberWrite(saved: SlotHeader, digest: string, details: SaveDetails) {
     const mark = saved.revision
     if (!lifetime.signal.aborted)
-      verified.set(saved.mode, { header: saved, mark, digest, replace: true })
+      verified.set(saved.mode, { header: saved, mark, digest, replace: true, details })
     if (profile && !lifetime.signal.aborted) queueMicrotask(profile.changed)
-    return selected(saved, mark, digest)
+    return selected(saved, mark, digest, details)
   }
   let writes = 0
   let reads = 0
@@ -237,7 +247,7 @@ function archive(profile?: PlayerProfile) {
       selection?: SlotHeader
     } = {},
   ) {
-    const { value: raw, mark } = source ?? (await observe(open, mode, signal))
+    const { value: raw, mark, savedAt } = source ?? (await observe(open, mode, signal))
     signal.throwIfAborted()
     const known = verified.get(mode)
     const chosen = selection && selections.get(selection)
@@ -249,6 +259,7 @@ function archive(profile?: PlayerProfile) {
         header: header({ mode, revision: 0, seed: null, time: null }),
         record: null,
         row: absent,
+        details: undefined,
       } as const
     }
     check(isRow(raw) && raw.digest.length === 64 && raw.digest === (await checksum(raw.bytes)))
@@ -262,7 +273,8 @@ function archive(profile?: PlayerProfile) {
         ? { header: known.header, record: null, row: raw }
         : decode(raw, mode)
     checkRevision(slot.header.revision, mark, known, raw.digest)
-    return { ...slot, mark }
+    const details = slot.record ? saveDetails(slot.record, savedAt) : known?.details
+    return { ...slot, mark, details }
   }
 
   // Keep a cold replacement's decoded graph out of the encode and CAS phases.
@@ -371,6 +383,8 @@ function archive(profile?: PlayerProfile) {
             check(updated.mode === mode && updated.seed === authority.seed)
             const bytes = await serialize(updated, record, signal)
             const row = { bytes, digest: await checksum(bytes) }
+            const savedAt = Date.now()
+            const details = saveDetails(record, savedAt)
             const key = preserved(mode, fingerprint)
             const committed = await transact(
               open,
@@ -385,13 +399,14 @@ function archive(profile?: PlayerProfile) {
                 else compareOriginal(attempt, copy, mark)
                 store.put(row, mode)
                 store.put(updated.revision, counter(mode))
-                if (profile) queueSave(store, row, updated)
+                stamp(store, mode, row.digest, savedAt)
+                if (profile) queueSave(store, row, updated, details)
                 return true
               },
             )
             if (committed === absent) conflict()
             writes++
-            return rememberWrite(updated, row.digest)
+            return rememberWrite(updated, row.digest, details)
           })
         } finally {
           dispose()
@@ -405,10 +420,10 @@ function archive(profile?: PlayerProfile) {
       run(mode, caller, (signal) => exportOriginal(open, mode, fingerprint, signal, checksum)),
     inspect: (mode, caller) =>
       run(mode, caller, async (signal) => {
-        const { header: saved, row, mark } = await current(mode, signal)
+        const { header: saved, row, mark, details } = await current(mode, signal)
         if (row !== absent) await access(open, mode, signal, { previous: row, mark })
         signal.throwIfAborted()
-        return selected(saved, mark, row === absent ? undefined : row.digest)
+        return selected(saved, mark, row === absent ? undefined : row.digest, details)
       }),
     async read(input, authority, caller) {
       const expected = header(input)
@@ -421,6 +436,7 @@ function archive(profile?: PlayerProfile) {
           row,
           record: source,
           mark,
+          details,
         } = await current(mode, signal, { read: true, selection: input })
         match(expected, saved)
         if (!source) return null
@@ -428,7 +444,13 @@ function archive(profile?: PlayerProfile) {
         // An authority lookup can span many tasks. Refuse a stale result.
         await access(open, mode, signal, { previous: row, mark })
         signal.throwIfAborted()
-        verified.set(mode, { header: saved, digest: row.digest, mark, replace: true })
+        verified.set(mode, {
+          header: saved,
+          digest: row.digest,
+          mark,
+          replace: true,
+          ...(details && { details }),
+        })
         reads++
         return record.version === latestFlightVersion
           ? record
@@ -467,18 +489,20 @@ function archive(profile?: PlayerProfile) {
         const prior = await previous(expected, authority, signal, await pin(), input)
         const bytes = await serialize(updated, record, signal)
         const row = { bytes, digest: await checksum(bytes) }
+        const savedAt = Date.now()
+        const details = saveDetails(record, savedAt)
         await access(
           open,
           mode,
           signal,
-          { ...prior, next: row, revision: updated.revision },
+          { ...prior, next: row, revision: updated.revision, savedAt },
           profile
-            ? { key: baseKey(mode), apply: (store) => queueSave(store, row, updated) }
+            ? { key: baseKey(mode), apply: (store) => queueSave(store, row, updated, details) }
             : undefined,
         )
         // Never turn a durable commit into an apparent failure on late abort.
         writes++
-        return rememberWrite(updated, row.digest)
+        return rememberWrite(updated, row.digest, details)
       })
     },
     exportCopy: (mode, caller) =>
@@ -539,7 +563,10 @@ function archive(profile?: PlayerProfile) {
       // A menu assessment guards against substitution but does not prime
       // a cross-seed overwrite. Only an ordinary read or write can do that.
       verified.set(mode, { ...proof, replace: !!prior?.replace && prior.digest === proof.digest })
-      return { kind: 'healthy' as const, header: selected(proof.header, proof.mark, proof.digest) }
+      return {
+        kind: 'healthy' as const,
+        header: selected(proof.header, proof.mark, proof.digest, proof.details),
+      }
     })
   }
 
@@ -618,6 +645,14 @@ function archive(profile?: PlayerProfile) {
   const log = syncLog(connections(profile?.namespace))
   const transfer = {
     log,
+    details: (header: SlotHeader) => selections.get(header)?.details ?? {},
+    // Reading a transfer card must not lock the mode or compete for the
+    // three foreground opens used when the pilot returns to Saved flights.
+    async summary(mode: Mode, signal: AbortSignal) {
+      const source = await observe(connections(profile?.namespace), mode, signal)
+      const slot = await current(mode, signal, { source })
+      return { ...slot.header, ...slot.details }
+    },
     async hasBackup(mode: Mode, signal: AbortSignal) {
       let found = false
       await scanKeys(open, IDBKeyRange.only(backupKey(mode)), signal, () => {
@@ -643,9 +678,9 @@ function archive(profile?: PlayerProfile) {
     // original world and validates the entire record before committing.
     source(mode: Mode, caller: AbortSignal) {
       return run(mode, caller, async (signal) => {
-        const { row } = await current(mode, signal)
+        const { row, details } = await current(mode, signal)
         if (row === absent) throw new Error('No guest save for this mode')
-        return row.bytes
+        return { bytes: row.bytes, savedAt: details?.savedAt }
       })
     },
     replace(
@@ -654,7 +689,7 @@ function archive(profile?: PlayerProfile) {
       data: Uint8Array<ArrayBuffer>,
       openWorld: OpenStoredWorld,
       caller: AbortSignal,
-      remote?: { head: string; latest: boolean; digest: string },
+      remote?: { head: string; latest: boolean; digest: string; savedAt?: number },
     ) {
       return run(mode, caller, async (signal) => {
         check(data.byteLength <= limit)
@@ -671,22 +706,25 @@ function archive(profile?: PlayerProfile) {
         check(saved.mode === mode && saved.seed === source.header.seed)
         const encoded = await serialize(saved, record, signal)
         const next = { bytes: encoded, digest: await checksum(encoded) }
+        // Keep the original cloud date when bringing a flight to a new device.
+        const savedAt = remote?.savedAt ?? Date.now()
+        const details = saveDetails(record, savedAt)
         await access(
           open,
           mode,
           signal,
-          { previous: prior.row, mark: prior.mark, next, revision: saved.revision },
+          { previous: prior.row, mark: prior.mark, next, revision: saved.revision, savedAt },
           {
             key: baseKey(mode),
             apply(store, previous, extra) {
               if (previous !== absent) store.put(previous, backupKey(mode))
               if (remote) acceptRemote(store, mode, extra, state, remote.head)
-              if (profile && !remote?.latest) queueSave(store, next, saved)
+              if (profile && !remote?.latest) queueSave(store, next, saved, details)
             },
           },
         )
         writes++
-        return rememberWrite(saved, next.digest)
+        return rememberWrite(saved, next.digest, details)
       })
     },
   }

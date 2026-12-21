@@ -1,0 +1,137 @@
+import type { FlightPlayer } from '../cloud/player'
+import { saveModes } from '../core/cloudProtocol'
+import type { Mode, SlotHeader } from '../core/contracts'
+import type { Autosave } from '../game/autosave'
+import { saveDetails, type SaveDetails } from '../game/saveDetails'
+import { checkCloud, chooseFlight } from '../ui/chooseFlight'
+
+export type SavedFlight =
+  { kind: 'load'; header: SlotHeader } | { kind: 'recover'; autosave: Autosave }
+
+export interface OpeningChoice extends SaveDetails {
+  mode: Mode
+  source: 'device' | 'autosave' | 'cloud'
+  replaces?: boolean
+  load(): Promise<SavedFlight>
+}
+
+// Revision and simulation time are both local to a single voyage. A clock
+// from a different flight, or a higher revision, cannot break a tie.
+export function recentFlights(choices: OpeningChoice[]) {
+  choices.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))
+  const [first, second] = choices
+  if (
+    first?.source === 'device' &&
+    (!second || first.savedAt !== second.savedAt) &&
+    choices.every((choice) => choice.source === 'device')
+  )
+    return first
+}
+
+async function available(player: FlightPlayer, signal: AbortSignal) {
+  const choices: OpeningChoice[] = []
+  let notice = ''
+  function unreadable(error: unknown) {
+    // Private browsing can deny storage outright. Keep guest play usable.
+    if (
+      !(error instanceof DOMException && error.name === 'SecurityError') &&
+      !(error instanceof ReferenceError)
+    )
+      notice = 'Some saves could not be opened. You can export device saves from Flights.'
+    return undefined
+  }
+  const lookup = AbortSignal.any([signal, AbortSignal.timeout(15000)])
+  const checkpoint = player.autosave.read(lookup).catch(unreadable)
+  // Inspect one at a time so three large archives never coexist in memory.
+  for (const mode of saveModes) {
+    const header = await player.archive.inspect(mode, lookup).catch(unreadable)
+    if (!header?.revision) continue
+    choices.push({
+      mode,
+      source: 'device',
+      ...player.details(header),
+      load: async () => ({ kind: 'load', header }),
+    })
+  }
+  const autosave = await checkpoint
+  if (autosave) {
+    const { mode } = autosave.record.voyage.snapshot.journal
+    choices.push({
+      mode,
+      source: 'autosave',
+      ...saveDetails(autosave.record, autosave.savedAt),
+      load: async () => ({ kind: 'recover', autosave }),
+    })
+  }
+  signal.throwIfAborted()
+  const sync = player.initialSync()
+  if (sync && !(await checkCloud(sync, signal))) return { choices, notice }
+  if (
+    player.signedIn &&
+    !choices.length &&
+    ['offline', 'wait', 'signIn', 'pending'].includes(player.status())
+  )
+    notice ||= 'Could not check your cloud saves. Try again or start a new flight on this device.'
+  for (const mode of saveModes) {
+    const head = player.history(mode)[0]
+    if (!head || !['available', 'conflict'].includes(player.attention(mode) ?? '')) continue
+    const state = await player
+      .state(mode, AbortSignal.any([signal, AbortSignal.timeout(5000)]))
+      .catch(unreadable)
+    if (!state || state.base === head.id) continue
+    choices.push({
+      mode,
+      source: 'cloud',
+      savedAt: head.savedAt,
+      ...(head.preview && { preview: head.preview }),
+      replaces: !!state.revision,
+      async load() {
+        if (player.history(mode)[0]?.id !== head.id) throw new Error('Cloud save changed')
+        const offer = player.fromCloud(mode, state, head)
+        return { kind: 'load', header: await offer.apply(signal) }
+      },
+    })
+  }
+  return { choices, notice }
+}
+
+export async function continueFlight(
+  player: FlightPlayer,
+  signal: AbortSignal,
+  exchange: (next: SavedFlight, signal: AbortSignal) => Promise<void>,
+) {
+  const status = document.querySelector<HTMLElement>('#status')!
+  let failed = false
+  while (player.current()) {
+    status.textContent = 'Checking saved flights…'
+    const { choices, notice } = await available(player, signal)
+    signal.throwIfAborted()
+    if (!player.current()) break
+    const message = failed
+      ? 'Could not load that flight. Try again or choose another flight.'
+      : notice
+    if (!message && !choices.length) return false
+    const recent = recentFlights(choices)
+    const choice = (!message && recent) || (await chooseFlight(choices, message, signal))
+    if (!player.current()) break
+    if (choice === 'retry') {
+      failed = false
+      void player.refresh()
+      continue
+    }
+    if (!choice) return false
+    status.textContent =
+      choice.source === 'autosave' ? 'Recovering flight…' : 'Loading saved flight…'
+    try {
+      const next = await choice.load()
+      signal.throwIfAborted()
+      if (!player.current()) break
+      await exchange(next, signal)
+      return true
+    } catch {
+      signal.throwIfAborted()
+      failed = true
+    }
+  }
+  throw new Error('Pilot changed')
+}

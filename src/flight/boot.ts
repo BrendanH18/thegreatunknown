@@ -10,6 +10,7 @@ export async function start(
   fail: (reason: unknown) => void,
   mode: Mode,
   spot?: Spot,
+  resume = false,
 ) {
   const startup = document.querySelector<HTMLElement>('#startup')!
   const status = document.querySelector<HTMLElement>('#status')!
@@ -18,7 +19,7 @@ export async function start(
   const { signal } = lifetime
   let adapter: DeviceAdapter | undefined
   let ui: DeviceTest | undefined
-  let idle: { dispose(): void } | undefined
+  let idle: { dispose(): void; preserve?(): void } | undefined
   let interrupted =
     document.hidden || ('wasDiscarded' in document && document.wasDiscarded === true)
   function changed() {
@@ -43,6 +44,7 @@ export async function start(
   window.addEventListener(
     'pagehide',
     (event) => {
+      idle?.preserve?.()
       if (!event.persisted) stop()
       else changed()
     },
@@ -60,7 +62,9 @@ export async function start(
         : 'Preparing Earth orbit…'
     const lab = testing ? (await import('./deviceScene')).deviceScenes(failed) : undefined
     signal.throwIfAborted()
-    idle = lab ? await lab.prepare('standby', signal) : await openGame(signal, failed, mode, spot)
+    idle = lab
+      ? await lab.prepare('standby', signal)
+      : await openGame(signal, failed, mode, spot, resume)
     signal.throwIfAborted()
     startup.hidden = true
     const mark = performance.mark('flight-ready')

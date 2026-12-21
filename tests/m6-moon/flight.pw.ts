@@ -275,7 +275,7 @@ test('four reviewed finite burns from Sol to a paid Moon sample', async ({ page 
   await click('Flights')
   await click('New & saved flights')
   await click('Save flight')
-  await expect(el('.flight-menu .notice')).toContainText('Rev 1')
+  await expect(el('.flight-menu .notice')).toContainText('Flight saved on this device')
   const download = page.waitForEvent('download')
   await click('Export Sol Campaign')
   const path = info.outputPath('sample.json')

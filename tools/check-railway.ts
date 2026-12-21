@@ -178,7 +178,8 @@ try {
     } else if (path === '/') {
       const html = await response.text()
       assert.match(html, /href="\/privacy\.html"/)
-      assert.equal(html.includes('/home-session.js'), !!issuer)
+      assert.match(html, /\/home-session\.js/)
+      assert.equal(html.includes('data-selection='), !!issuer)
       assert.doesNotMatch(html, /id="space"|flight-account/)
     }
     if (path.endsWith('.html')) {

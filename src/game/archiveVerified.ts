@@ -20,6 +20,7 @@ import {
   type Row,
 } from './archiveStorage'
 import { journalLimit } from './validation'
+import { saveDetails, type SaveDetails } from './saveDetails'
 
 // Only explicit checks in the local archive decoder may raise this verdict.
 // Errors crossing a world, storage or cryptography boundary are never proof.
@@ -36,7 +37,7 @@ interface Verifier {
   verify(record: FlightRecord, authority: Authority, signal: AbortSignal): Promise<FlightRecord>
 }
 
-export type Proof = { header: SlotHeader; digest: string; mark: number }
+export type Proof = { header: SlotHeader; digest: string; mark: number; details?: SaveDetails }
 type Checked = Exclude<RecoveryRefusal, { kind: 'healthy' }> | { kind: 'verified'; proof: Proof }
 type Verdict = Checked | { kind: 'damaged'; review: Review }
 type Finding = Checked | { kind: 'defect'; revision: number }
@@ -168,7 +169,7 @@ async function classify(
     verifier.selection(mode, authority)
     if (authority.seed !== seed) return { kind: 'unverified' }
     await verifier.verify(record, authority, signal)
-    return { kind: 'verified', proof: { header, digest, mark } }
+    return { kind: 'verified', proof: { header, digest, mark, details: saveDetails(record) } }
   } finally {
     world.dispose()
   }
@@ -190,7 +191,7 @@ export async function assess(
   verifier: Verifier,
   signal: AbortSignal,
 ): Promise<Verdict> {
-  const { value, mark } = await observe(db, mode, signal)
+  const { value, mark, savedAt } = await observe(db, mode, signal)
   if (value === absent) {
     checkRevision(0, mark, known)
     return { kind: 'missing' }
@@ -199,8 +200,11 @@ export async function assess(
   let decision: Verdict
   try {
     const finding = await classify(value, mode, mark, known, open, verifier, signal)
-    if (finding.kind !== 'defect') decision = finding
-    else {
+    if (finding.kind !== 'defect') {
+      if (finding.kind === 'verified' && savedAt)
+        finding.proof.details = { ...finding.proof.details, savedAt }
+      decision = finding
+    } else {
       const last = Math.max(finding.revision || 2 ** 52, mark, known?.header.revision ?? 0)
       if (last >= Number.MAX_SAFE_INTEGER) conflict()
       signal.throwIfAborted()

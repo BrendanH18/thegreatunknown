@@ -13,6 +13,7 @@ import { solarSystem } from '../universe'
 import styles from './flightMenu.css?inline'
 import { attachSpotCopy } from './copySpot'
 import { attachTransfers, type TransferMenu } from './flightCloud'
+import { modeNames as names, saveDescription } from './saveDescription'
 import { preservedDialog } from './flightMenuPreserved'
 import {
   matchesFlight,
@@ -50,7 +51,6 @@ const services = [
   ['resetDrive', 'Reset jump drive', 'Clear the cooldown. Your next jump still uses fuel.'],
 ] as const
 type Choice = Action | { type: 'service'; command: Service }
-const names = { sol: 'Sol Campaign', unknown: 'The Great Unknown', sandbox: 'Sandbox' }
 const descriptions = {
   sol: 'Start at Earth. Try the first lesson or chart a Moon course. Earn upgrades by surveying.',
   unknown: 'Your seed picks a distant home. Survey worlds and collect dust to unlock jumps.',
@@ -75,10 +75,6 @@ function slotFor(sample: Pick<MenuSample, 'slots'>, mode: Mode) {
     Number.isFinite(time)
   )
     return slot
-}
-
-function details(slot: SlotHeader) {
-  return `Seed ${slot.seed} · Rev ${slot.revision}\n${slot.time} s from J2000`
 }
 
 // Static orbital diagram. Never interpret a notice or saved value as markup.
@@ -117,7 +113,7 @@ const template = `
   </div>`,
     )
     .join('')}
-  <p>One save per mode on this device. Export a local copy for recovery.</p>
+  <p>One manual save per mode. Autosaves stay on this device in a separate recovery slot. Export a save to keep a backup.</p>
 </section>
 <div class="startOptions" hidden>
   <div class="line"><label>Seed <input inputmode="numeric" autocomplete="off" spellcheck="false"></label>
@@ -434,6 +430,9 @@ export function createFlightMenu(
   function active() {
     return `${names[sample.mode]} · Seed ${sample.seed}`
   }
+  function details(slot: SlotHeader) {
+    return saveDescription(transfers?.player.details(slot) ?? {})
+  }
   click(cancel, dismiss)
   click(accept, () => {
     if (!pending) return
@@ -478,10 +477,10 @@ export function createFlightMenu(
       save,
       { type: 'save' },
       'Replace saved flight?',
-      `${active()} will overwrite this save on your device.\n\n${names[slot.mode]} · ${details(slot)}\n\n` +
+      `Replace your ${names[slot.mode]} save on this device?\n\n${details(slot)}\n\n` +
         (transfers?.player.signedIn
           ? 'The new save will also sync to your account when online.'
-          : 'This cannot be undone.'),
+          : 'To keep both flights, cancel and export your previous save first.'),
       'Replace save',
     )
   })
@@ -540,7 +539,7 @@ export function createFlightMenu(
         load,
         { type: 'resumeVoyage', mode },
         `Load ${names[mode]}?`,
-        `${details(slot)}\n\nYou will lose unsaved progress in ${active()}.`,
+        `${details(slot)}\n\nYou will lose unsaved progress in your current flight.`,
         'Load flight',
       )
     })

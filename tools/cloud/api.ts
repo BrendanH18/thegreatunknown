@@ -4,6 +4,7 @@ import {
   flightLimit,
   isFlightVersion,
   isMode,
+  isPreview,
   sha256,
   transferTimeoutMs,
   uuid,
@@ -24,6 +25,18 @@ class BadRequest extends Error {
   constructor(status: number) {
     super('Invalid save request')
     this.status = status
+  }
+}
+
+// Optional display metadata travels outside the digest-protected v3–v7 file.
+// A missing or malformed hint must never prevent a valid upload.
+function previewHeader(value: string | string[] | undefined) {
+  if (typeof value !== 'string' || value.length > 1024) return
+  try {
+    const hint: unknown = JSON.parse(decodeURIComponent(value))
+    if (isPreview(hint)) return { location: hint.location, surveyed: hint.surveyed }
+  } catch {
+    return
   }
 }
 
@@ -193,6 +206,7 @@ export function saveApi({ origin, issuer, authenticate, storage, onError }: Clou
           throw error
         },
       )
+      const preview = previewHeader(request.headers['x-save-preview'])
       const result = await storage.save(
         owner,
         {
@@ -200,6 +214,7 @@ export function saveApi({ origin, issuer, authenticate, storage, onError }: Clou
           parent: base ?? null,
           request: key,
           ...metadata,
+          ...(preview && { preview }),
         },
         data,
       )

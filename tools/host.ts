@@ -3,7 +3,7 @@ import { createServer, type RequestListener } from 'node:http'
 import { gzipSync } from 'node:zlib'
 import { clerkOrigin, playerSelection } from '../src/core/cloudProtocol.ts'
 import { mimeType, readBuild } from './host-build.ts'
-import { pagePath, previewHeaders } from './server-policy.ts'
+import { homePage, pagePath, previewHeaders } from './server-policy.ts'
 
 const host =
   /^(?:(?:localhost|127\.0\.0\.1)(?::4173)?|[a-z0-9][a-z0-9-]*\.on\.boat\.dev(?::443)?)$/i
@@ -80,25 +80,20 @@ export function createHost(root: string, deployment?: Deployment) {
   const home = files.get('/about.html')!.identity.body
   // A landing visit never loads Clerk or a flight bundle. Offer sign-in only
   // on the configured origin. The small script updates returning-player links.
-  if (cloud) {
-    const selection = playerSelection(clerkOrigin(cloud.key))
-    const body = Buffer.from(
-      home
-        .toString('utf8')
+  function launchPage(selection?: string) {
+    let html = home.toString('utf8')
+    if (selection)
+      html = html
         .replace(/(\bdata-(?:account|cloud))\s+hidden\b/g, '$1')
         .replaceAll('>Play now</a>', '>Play as guest</a>')
-        .replace(
-          '</head>',
-          '<script defer src="/home-session.js" data-selection="' +
-            selection +
-            '"></script></head>',
-        ),
-    )
-    files.set('/', {
+    const body = Buffer.from(homePage(html, selection))
+    return {
       identity: representation(body, false),
       gzip: representation(gzipSync(body, { level: 9 }), false),
-    })
+    }
   }
+  const guestHome = launchPage()
+  const pilotHome = cloud && launchPage(playerSelection(clerkOrigin(cloud.key)))
   const configured =
     cloud &&
     Buffer.from(
@@ -182,7 +177,12 @@ export function createHost(root: string, deployment?: Deployment) {
       })
       return response.end(request.method === 'HEAD' ? undefined : bodyWithConfig)
     }
-    const file = files.get(enabled && path === '/' && page === '/about.html' ? '/' : page)
+    const file =
+      path === '/' && page === '/about.html'
+        ? enabled && pilotHome
+          ? pilotHome
+          : guestHome
+        : files.get(page)
     if (!file) return reject(404)
     const variant = encoding(request.headers['accept-encoding'])
     response.setHeader('Vary', 'Accept-Encoding')

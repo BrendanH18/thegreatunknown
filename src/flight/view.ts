@@ -249,6 +249,7 @@ export async function openView(
 
   function interrupted(reason: unknown) {
     if (stopped) return
+    if (active) player?.preserve()
     dispose()
     if (route === 'game' || route === 'standby') fail(reason)
   }
