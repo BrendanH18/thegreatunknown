@@ -144,9 +144,12 @@
         overscroll-behavior: contain;
         inset: var(--sound-inset, env(safe-area-inset-top)) env(safe-area-inset-right)
           env(safe-area-inset-bottom) env(safe-area-inset-left);
-        /* Allow a swipe between the controls when the tray needs scrolling. */
+        /* Swipe on the instruments to scroll. Leave the open sky available
+           for camera drags on a paused landscape phone. */
         @media (max-height: 610px) {
-          pointer-events: auto;
+          & .tgu :is(.warp, .flight) {
+            pointer-events: auto;
+          }
         }
         & #credits {
           display: flow-root;

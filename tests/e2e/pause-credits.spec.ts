@@ -50,6 +50,10 @@ test('the same tap pauses and resumes with the controls and sound choices in rea
     await tap()
     await expect(pause).toHaveAccessibleName('Resume')
     expect(await pause.boundingBox(), key).toEqual(original)
+    if (key === 'landscape') {
+      // Leave the clear sky available for dragging the camera while paused.
+      await page.locator('#space').tap({ position: { x: 422, y: 195 }, trial: true })
+    }
     await touchTarget(pause)
     await touchTarget(page.locator('#credits summary'))
     if (capture)
