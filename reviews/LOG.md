@@ -1663,3 +1663,10 @@ skips. The rebase onto `706e0605` retained the fix in `7858c045`.
 The recovery screen now warns about the next checkpoint above all the
 choices. Flights distinguishes unavailable storage from a previous
 checkpoint protected by a mode or briefing link.
+
+SR-R3 approved `5d0a2c66` on `706e0605`. Claude Opus 5.5 High ran the
+full suite on Boat `bx_8h2bn5dz`. All 266 files passed with 2,560 tests
+passing and three skipped. The build, focused lint, formatting and all
+13 Chromium launch and recovery checks passed. The reviewer verified
+the corrected station fixture, phone captures, storage messages and
+replacement warning. This closes SR-R2.

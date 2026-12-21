@@ -64,6 +64,11 @@ pilot makes a manual save. The next safe checkpoint can then replace it.
 - The 28-case Chromium run on the same revision passed, including a
   save from the station refit, a phone restore and departure, a surface
   walk and a second-device restore while outside the ship.
+- On `5d0a2c66` the full unit suite again passed 2,560 tests with three
+  skipped. All 19 Chromium, 17 applicable Chrome and 17 applicable
+  WebKit checks for launch, recovery and sync passed. One WebKit process
+  crashed while creating its context. The isolated case and the whole
+  WebKit selection passed on fresh runs.
 - The production build, lint, format check, eight HTTP tests, local HTTPS
   check and delivery checks in Chromium, Chrome, WebKit, Firefox and Edge
   passed. Account tests use isolated identities and storage. Captures
@@ -71,7 +76,11 @@ pilot makes a manual save. The next safe checkpoint can then replace it.
 
 ## Limits
 
-Recovery needs writable browser storage. A browser can kill a tab before
+Recovery needs writable browser storage. A mode or briefing link also
+pauses autosaving if the storage check takes more than three seconds.
+The storage notice can therefore appear on a slow device even when
+storage is enabled. A successful manual save re-enables autosaves.
+A browser can kill a tab before
 the last write completes, suppress a navigation prompt or clear site data.
 Some states, including an active burn, impact or unstable touchdown, cannot
 be saved. The previous safe checkpoint remains available in those cases.
