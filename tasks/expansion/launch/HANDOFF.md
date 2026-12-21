@@ -1,0 +1,46 @@
+# Launch page and flight instruments
+
+Base `4b9b4c82`. Use a fresh browser on the main game address.
+From Flight modes, try Sol Campaign, The Great Unknown or Sandbox.
+A new pilot can choose the live Sol tutorial from any briefing.
+A returning pilot who selected an account sees **Continue playing**
+first. Open **Flights → New & saved flights** to load a saved flight.
+
+## Assignments
+
+| Area | Builder | Boat | Check |
+| --- | --- | --- | --- |
+| [Flight selection](modes/HANDOFF.md) | LP-MODES | `bx_cvgvf8xc` | Guest, selected pilot, blocked storage and restart |
+| [Sound and invitation](sound/HANDOFF.md) | LP-SOUND | `bx_s442agau` | Sound, keyboard access, touch, clear cockpit |
+| [Flight instruments](entry/HANDOFF.md) | LP-ENTRY | `bx_kf8sbf8x` | Heat, warnings, rates and planner status |
+| Integration | Lead | `bx_c3ejvd95`, `bx_tyrbwpvc` | Game captures, homepage, player journeys, combined instruments |
+
+## Integration
+
+The [README](../../../README.md) includes four shots taken through
+ordinary controls on the production game. The Moon pilot took a sample
+and turned back toward the ship. The guided approach closed on Meridian
+from 160 m. The pilot chose Capture, serviced the ship and fitted
+Cobalt and a Spectrometer. In Sandbox, the pilot named Earth Blue
+Lantern, jumped out of Sol, accepted Return signal and came back for
+a second reading. The Unknown briefing is a separate capture made
+with the in-game camera on the matching Dev revision.
+
+The hosted homepage uses a small local preference script. The static
+game information page works without it. No change to the save format,
+account provider, data retention or flight dynamics. The initial
+Unknown and Sandbox flights use seed 1. To choose a custom seed, open
+**Flights → New & saved flights → New flight**.
+
+The first integrated run passed 28 unobstructed-view checks at four
+sizes. The tightest powered view was 480 × 320 with 23,022 occupied
+pixels against a 23,040 limit. A wider sound layout then exposed two
+problems. At 375 px wide the sound choices covered the lesson, and
+in wide landscape the pill crossed the cockpit display. The revised
+layout reserves the extra toolbar row on narrow phones and clears
+the display in landscape.
+
+The lead kept the raw evidence locally in `artifacts/launch`, including
+`web`, `gallery`, `alternates`, `fit`, `masks` and the three builder
+folders. The captures used software WebGL2 on Boat. Touch dimensions
+are emulated. Native Apple measurements remain separate.

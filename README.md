@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge)](LICENSE)
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/BrendanH18)
 
-*Start 400 km above Earth. Plan real orbital transfers, descend through the atmosphere to land, jump across the Milky Way to binary star systems, and study a relativistic black hole — no install required.*
+*Start 400 km above Earth. Fly to the Moon, land by hand and carry a rock sample back to Far Lantern station. Or pick a star, jump there and name the first world you find.*
 
 <br />
 
@@ -33,13 +33,33 @@
 - **Sandbox starting orbits** — Fly over the Moon, Mars, Jupiter or Saturn right away. Earth remains the default. Each start puts a fully fuelled ship into a circular orbit with the normal flight controls.
 - **8-Target Observatory** — Pause flight anytime to study a relativistic **Black Hole** (Doppler-beamed accretion disc & photon ring), **Nebula**, **Pulsar**, **Eyeball World**, **Ringed World**, **Rogue Planet**, **Jupiter**, and the **Sun** — complete with clean PNG photo capture.
 - **Campaigns, Discovery Journal & Upgrades** — Play **Sol Campaign**, **The Great Unknown** (seeded procedural start), or **Sandbox**; scan and sample worlds, name your discoveries, upgrade your engine and jump drive, and export local save backups.
-- **Zero Install · WebGPU + WebGL2** — Built with **Three.js WebGPURenderer & TSL** with automatic **WebGL2** fallback, adaptive procedural audio (opt-in), keyboard + touch controls, and a built-in `/?selftest` device benchmark.
+- **Flight controls and sound** — Fly with a keyboard, gamepad or touchscreen. Enable adaptive audio in flight and try the [device benchmark](https://thegreatunknown.space/?selftest) in your browser.
 
 ---
 
 ## Screenshots
 
 <table>
+  <tr>
+    <td width="50%">
+      <img src="public/home-field.jpg" alt="A suited pilot facing the lander after collecting a sample on the Moon" />
+      <br /><sub><b>On foot</b> · Follow the beacon back to the ship after a lunar walk.</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/evidence/launch/docking.jpg" alt="A guided approach to Meridian above the night side of Earth" />
+      <br /><sub><b>Docking</b> · Match Meridian’s motion and bring the probe within reach.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <img src="public/home-station.jpg" alt="A docked ship with a cobalt finish and a spectrometer mounted on its engine pods" />
+      <br /><sub><b>Refitting</b> · Choose a hull finish and fit a spectrometer or jump relay.</sub>
+    </td>
+    <td>
+      <img src="public/home-mission.jpg" alt="The Return signal mission for a world the pilot named Blue Lantern" />
+      <br /><sub><b>Return survey</b> · Revisit a discovery and file a second reading from orbit.</sub>
+    </td>
+  </tr>
   <tr>
     <td width="50%">
       <img src="docs/evidence/m7-flight/desktop-hole.png" alt="Black Hole Observatory — Relativistic Doppler-beamed accretion disc and photon ring" />
@@ -71,6 +91,20 @@
     </td>
   </tr>
 </table>
+
+---
+
+## How it's built & cloud saves
+
+The game runs in the browser without installation. Three.js WebGPURenderer draws the scene with TSL shaders and falls back to WebGL2.
+The simulation uses double-precision SI units for orbital flight and Rapier WASM for local surface contact.
+Cross-origin isolation lets the terrain workers share tile buffers with the renderer.
+
+Guests can fly immediately and save to IndexedDB in the current browser.
+For cross-device play, sign in through Clerk with Google, GitHub or an email code.
+To bring an existing guest flight along, choose **Flights → Account & saves → Copy guest save** and confirm the import. The original stays in the guest archive.
+The Railway service keeps save metadata in PostgreSQL and private flight archives in object storage, with up to three versions per mode.
+On another device, choose **Restore from cloud**, confirm the import and load the flight.
 
 ---
 

@@ -84,7 +84,7 @@ export function createHost(root: string, deployment?: Deployment) {
     const body = Buffer.from(
       home
         .toString('utf8')
-        .replace(/\bdata-account\s+hidden\b/g, 'data-account')
+        .replace(/(\bdata-(?:account|cloud))\s+hidden\b/g, '$1')
         .replaceAll('>Play now</a>', '>Play as guest</a>')
         .replace(
           '</head>',

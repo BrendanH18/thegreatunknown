@@ -685,3 +685,21 @@ tank could run dry below 120 km after using Settle. Keep some throttle
 margin for the landing, preserve all stored fuel balances and require
 the player to fly the ascent. Crossing into space allows a jump, while
 the assignment still needs an orbit with its low point clear of Earth.
+
+## 21 December 2026 · Choosing a flight from the homepage
+
+A mode card starts a new flight. A pilot with a named save can load it
+from Flights. Keep the selected account and every existing revision
+until the pilot explicitly saves or restores. Selecting a mode should
+cost no API call on the homepage. Use the same Play entry as the rest
+of the game. Onboarding offers the live Earth lesson as an explicit
+choice for pilots who picked a different mode.
+
+Show the game through actual flight captures and keep the account note
+beside the closing launch actions. The guest and account introductions
+share their layout. The Unknown briefing shows its own first orbit.
+
+Keep a 44 px sound target even where the visible pill is smaller.
+Give the cockpit instruments their own space in landscape. Compact
+temperature and shield readings share a line only when a quiet vacuum
+reading fits. Preserve the rates view, full warnings and entry data.

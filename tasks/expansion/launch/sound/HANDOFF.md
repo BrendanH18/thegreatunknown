@@ -1,9 +1,11 @@
 # LP-SOUND · Flight sound and Welcome
 
 Open `/play` with a fresh guest profile. Press **V** for the cockpit.
-The sound choices align with Flight tools on desktops over 960 × 510.
-On tall phones (388–470 CSS px wide, at least 820 px tall), the capsule
-leaves space for survey feedback. The 44 px targets extend beyond the
+The sound choices align with Flight tools on desktops and tablets.
+The integrated layout reserves a second row for time warp on narrower
+phones and clears the overhead display in landscape. On tall phones
+(360–470 CSS px wide, at least 740 px tall), the capsule leaves space
+for survey feedback. The 44 px targets extend beyond the
 glass. Guidance, open flight controls, landing, walking, station and
 pause retain their separate layouts.
 

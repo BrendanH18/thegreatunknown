@@ -1054,7 +1054,9 @@ identical time. It still owns its own published and staged vectors.
 - On the configured origin the homepage shows the account link and loads
   `/home-session.js` with the issuer-specific selection key. The script
   updates both sets of launch links, their keyboard order and the closing
-  note without calling Clerk or the API.
+  note without calling Clerk or the API. Only this configured homepage
+  shows the short cloud save note. The GitHub link and flight mode
+  links are native anchors on both versions of the page.
 - Clerk sends completed registrations to `/account?welcome=1` and ordinary
   sign-ins to `/account`. The briefing is an optional UI step. The launch
   action verifies the session and the original device selection before
@@ -1062,13 +1064,22 @@ identical time. It still owns its own published and staged vectors.
   names the issuer and selected pilot. Only the matching live Sol opening
   starts the lesson. Local dismissal and completion use the same scope.
   Guests keep the existing `tgu.firstOrbit.dismissed.v1` key.
-- The guest launch links use `/play?intro=1`. A selected pilot or a
+- The ordinary guest launch and Sol card use `/play?intro=1`. The other
+  cards add exactly one `mode=unknown` or `mode=sandbox`. The choice
+  starts a fresh flight with seed 1 using the existing archive selection.
+  A missing, repeated or unrecognised mode means Sol. Only ordinary
+  `/play` accepts the mode, with or without the briefing. Keep device
+  tests and the Railway compatibility root independent of these links.
+- With `intro=1`, a selected pilot or a
   remembered tutorial dismissal or completion skips the briefing. An
   existing guest archive also skips it when the browser allows IndexedDB
   database enumeration. Starting the lesson passes the choice to flight
   in memory. Reloading before skipping or finishing offers the lesson
   again. Choosing independent flight dismisses it immediately.
-  The page drops `intro` from the address.
+  New guests choosing Unknown or Sandbox may opt into the live
+  Sol lesson instead. The page consumes `intro` and `mode`, keeping
+  unrelated query parameters and the fragment. Explicit restart
+  retries the chosen opening. Normal reload at `/play` returns to Sol.
   Direct `/play`, self-tests and the original Railway root keep their
   direct launch. No guest path needs a Clerk session.
 - The `account` panel pauses flight. Both it and the transfer menu share

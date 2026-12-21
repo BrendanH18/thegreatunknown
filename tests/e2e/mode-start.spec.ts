@@ -26,6 +26,26 @@ async function activeFlight(page: Page, name: string, seed = 1) {
   await expect(menu.locator('.current')).toHaveText('Active flight · Seed ' + seed)
 }
 
+test('the homepage cards lead to the matching flight briefings', async ({ page, browserName }) => {
+  for (const [mode, name] of Object.entries({ sol: 'Sol Campaign', ...names })) {
+    await page.goto('/#modes')
+    const link = page.locator('#modes').getByRole('link', { name, exact: true })
+    if (browserName === 'webkit') await link.tap()
+    else {
+      await link.focus()
+      await page.keyboard.press('Enter')
+    }
+    const heading = mode === 'sol' ? 'Your first orbit' : name
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeFocused()
+    const image = page.locator('.boarding figure img')
+    await expect(image).toHaveAttribute(
+      'src',
+      mode === 'unknown' ? '/home-unknown.jpg' : '/home-earth.jpg',
+    )
+    await image.evaluate((el: HTMLImageElement) => el.decode())
+  }
+})
+
 for (const [mode, name] of Object.entries(names)) {
   test(`a first guest can launch ${name} from its briefing`, async ({ page, browserName }) => {
     await page.goto('/play?intro=1&mode=' + mode + '&sound=choice#pilot')
@@ -110,7 +130,9 @@ test('a selected pilot skips the guest briefing and keeps the same account', asy
     const account = await selection()
     expect(account).toBeTruthy()
     const origin = new URL(page.url()).origin
-    await page.goto(origin + '/play?intro=1&mode=sandbox')
+    await page.goto(origin + '/#modes')
+    await expect(page.locator('.actions a').first()).toHaveText('Continue playing')
+    await page.locator('#modes').getByRole('link', { name: 'Sandbox' }).click()
     await activeFlight(page, names.sandbox)
     await expect(page).toHaveURL(origin + '/play')
     expect(await selection()).toBe(account)

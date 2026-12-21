@@ -34,14 +34,28 @@ test('sound follows the toolbar while the cockpit invitation clears the instrume
   expect(cockpit.width).toBeLessThan(chase.width)
   // At this aspect the overhead display starts just beyond one third of the screen.
   expect(cockpit.x + cockpit.width).toBeLessThan(1366 / 3)
-  await page.setViewportSize({ width: 390, height: 844 })
-  const invitation = (await lesson.boundingBox())!
-  const phone = (await sound.boundingBox())!
-  expect(phone.height).toBeLessThan(50)
-  expect(phone.y).toBeGreaterThan(invitation.y + invitation.height)
-  expect(phone.y + phone.height).toBeLessThan(844 / 4)
-  await touchTarget(enable)
-  await touchTarget(silent)
+  // A narrow phone puts time warp on a second row. In landscape the
+  // overhead display hangs from the right side of the cockpit.
+  for (const [width, height] of [
+    [768, 1024],
+    [844, 390],
+    [375, 812],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    const invitation = (await lesson.boundingBox())!
+    const bar = (await sound.boundingBox())!
+    expect(bar.height).toBeLessThan(50)
+    if (width < 470) {
+      expect(bar.y).toBeGreaterThan(invitation.y + invitation.height)
+      expect(bar.y + bar.height).toBeLessThan(height / 4)
+    } else {
+      expect(bar.x).toBeGreaterThan(invitation.x + invitation.width)
+      if (height < 510) expect(bar.y).toBeGreaterThan(height * 0.43)
+    }
+    await touchTarget(enable)
+    await touchTarget(silent)
+  }
   await enable.press('Tab')
   await expect(silent).toBeFocused()
   await expect(silent).toHaveCSS('outline-style', 'solid')

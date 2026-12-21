@@ -44,7 +44,7 @@ The after sets include the live WebGL2 flight at Low, scale 0.5, and the
 active flight menu. Both actions also fit without horizontal overflow
 at 320 × 568 and 844 × 390. These are software-rendered browser checks.
 
-The interim Unknown briefing uses the existing atlas capture, whose
-desktop crop cuts through its side panel. The lead will replace the
-image and caption with a flight capture during homepage integration.
+During integration the lead replaced the cropped atlas in the Unknown
+briefing with the starting orbit from a live Unknown flight. The
+homepage test follows all three cards and decodes the matching image.
 Production accounts, hosting and physical devices are outside this check.

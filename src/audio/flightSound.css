@@ -85,7 +85,7 @@
 }
 /* Keep the glass inside the 44px targets. Guidance, the stick and
    specialist decks have their own reservations for the sound controls. */
-@media (width > 960px) and (height > 510px), (388px <= width <= 470px) and (height >= 820px) {
+@media (width > 760px) and (height >= 375px), (360px <= width <= 470px) and (height >= 740px) {
   #hud:has(
       > div:not([hidden])
         > .tgu:not([hidden], .paused, .landingOpen, .stationOpen)
@@ -94,21 +94,32 @@
     )
     > .flight-sound:not([hidden]) {
     --glass-inset: 5px;
-    @media (width > 960px) {
+    @media (width > 760px) {
       top: calc(env(safe-area-inset-top) + min(3vh, 34px) + 48px);
       right: calc(env(safe-area-inset-right) + clamp(18px, 3vw, 64px));
+      @media (height <= 510px) {
+        right: calc(env(safe-area-inset-right) + 14px);
+        top: calc(env(safe-area-inset-top) + 56px);
+        /* In landscape the instrument cluster hangs from the right bow. */
+        :has(> div:not([hidden]) > .tgu.cockpit) > & {
+          top: 44%;
+        }
+      }
     }
     @media (width <= 470px) {
       --glass-inset: 8px;
       right: calc(env(safe-area-inset-right) + 8px);
-      /* Tuck beneath the invitation. Leave two lines for survey
-         feedback when it appears or the mission log returns. */
+      /* On narrow phones time warp takes another toolbar row. */
+      --toolbar-offset: 0px;
+      @media (width < 388px) {
+        --toolbar-offset: 44px;
+      }
       :has(> div:not([hidden]) > .tgu > .lesson:is([data-stage='offer'], [data-stage='replay']))
         > & {
-        top: calc(env(safe-area-inset-top) + 152px);
+        top: calc(env(safe-area-inset-top) + var(--toolbar-offset) + 152px);
       }
       :has(> div:not([hidden]) > .tgu > .lesson[data-stage='offer'] ~ .mission:not(.feedback)) > & {
-        top: calc(env(safe-area-inset-top) + 112px);
+        top: calc(env(safe-area-inset-top) + var(--toolbar-offset) + 112px);
       }
     }
     width: max-content;

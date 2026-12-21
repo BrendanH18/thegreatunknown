@@ -1427,3 +1427,9 @@ repeatable half-millisecond clock for this integration test reproduces
 the hover. The lead verified a sideways move and a second check for
 safe footing before descent. The flight model and terrain limits remain
 unchanged.
+
+MS-7 approved `9d701508` on Boat `bx_x9xu4sq8`. The reviewer flew
+both lunar trips three times and confirmed that the second approach
+uses the game's actual rate controls and ground checks. All 38 focused
+tests passed. The full Boat run passed all 2,533 tests. All 18 PR
+checks passed on that exact revision. The merged tree is `4b9b4c82`.

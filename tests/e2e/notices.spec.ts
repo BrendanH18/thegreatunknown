@@ -10,9 +10,15 @@ test('the homepage offers a guest launch without loading flight or account code'
   await expect(page.getByRole('heading', { level: 1, name: 'The Great Unknown' })).toBeVisible()
   await expect(page.locator('[data-account]:visible')).toHaveCount(0)
   await expect(page.locator('main .actions a:visible')).toHaveText(['Play now', 'Play now'])
-  await expect(page.locator('#game .feature')).toHaveCount(5)
+  await expect(page.locator('#game .feature')).toHaveCount(6)
   await expect(page.locator('#game img[loading=lazy], #observatory img[loading=lazy]')).toHaveCount(
-    6,
+    7,
+  )
+  await expect(page.getByRole('heading', { name: 'Return to a world you named' })).toBeAttached()
+  await expect(page.locator('[data-cloud]')).toBeHidden()
+  await expect(page.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute(
+    'href',
+    'https://github.com/BrendanH18/thegreatunknown',
   )
   await expect(page.locator('#saves, a[href="#saves"]')).toHaveCount(0)
   await expect(page.locator('canvas, script, iframe')).toHaveCount(0)
@@ -83,6 +89,17 @@ test('game information and privacy are public without scripts or an account', as
       if (path === 'about') {
         await expect(page.locator('[data-account]:visible')).toHaveCount(0)
         await expect(page.locator('[data-play][href="/play?intro=1"]:visible')).toHaveCount(2)
+        const modes = page.locator('#modes')
+        await expect(modes.getByRole('link')).toHaveCount(3)
+        for (const [name, mode] of [
+          ['Sol Campaign', ''],
+          ['The Great Unknown', '&mode=unknown'],
+          ['Sandbox', '&mode=sandbox'],
+        ] as const) {
+          const link = modes.getByRole('link', { name, exact: true })
+          await expect(link).toHaveAttribute('href', '/play?intro=1' + mode)
+          await expect(link).toHaveAccessibleDescription(/\w+/)
+        }
         await expect(page.locator('#observatory')).toContainText('black hole')
         await expect(page.locator('footer')).toContainText('Privacy policy')
       } else {
@@ -105,6 +122,7 @@ test('game information and privacy are public without scripts or an account', as
           '/home-planner.jpg',
           '/home-field.jpg',
           '/home-station.jpg',
+          '/home-mission.jpg',
           '/home-return.jpg',
           '/home-atlas.jpg',
           '/home-lens.jpg',

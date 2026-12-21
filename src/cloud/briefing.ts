@@ -37,8 +37,8 @@ export function showBriefing(
   const scene = document.createElement('figure')
   scene.innerHTML =
     mode === 'unknown'
-      ? `<img src="/home-atlas.jpg" alt="" width="1280" height="800">
-       <figcaption>Galaxy atlas <span>Local stars</span></figcaption>`
+      ? `<img src="/home-unknown.jpg" alt="" width="1440" height="1000">
+       <figcaption>The Great Unknown <span>Your first system</span></figcaption>`
       : `<img src="/home-earth.jpg" alt="" width="2080" height="1300">
        <figcaption>${mode === 'sandbox' ? 'Sandbox' : 'Sol Campaign'} <span>Earth orbit · 400 km</span></figcaption>`
   main.prepend(scene)

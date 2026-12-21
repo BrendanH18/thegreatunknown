@@ -1306,3 +1306,11 @@ covers the recovery. The pilot sets 1 m/s east for five seconds and
 zeroes the rates. The site must read clear before descent. The
 delivery returned to Far Lantern with 865 kg left. The hover message
 now points pilots to Rate. All 38 landing pilot and journey tests passed.
+
+MS-7 approved the final lunar recovery at `9d701508`. All 2,533 Boat
+tests and all 18 PR checks passed. The merged tree `4b9b4c82` is
+identical. Railway production deployment `1d0135cb` passed the private
+object write, read and removal probe. Both hostnames passed their
+startup and isolation checks, including the original Railway root.
+The primary site offered Google, GitHub and email login. Checks used
+fresh guests and a separate test identity for account transfers.

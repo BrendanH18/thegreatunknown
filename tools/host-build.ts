@@ -15,6 +15,8 @@ export const publicFiles = new Map([
   ['/home-planner.jpg', 'image/jpeg'],
   ['/home-field.jpg', 'image/jpeg'],
   ['/home-station.jpg', 'image/jpeg'],
+  ['/home-mission.jpg', 'image/jpeg'],
+  ['/home-unknown.jpg', 'image/jpeg'],
   ['/home-return.jpg', 'image/jpeg'],
   ['/home-atlas.jpg', 'image/jpeg'],
   ['/home-lens.jpg', 'image/jpeg'],

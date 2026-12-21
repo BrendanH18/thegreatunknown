@@ -128,9 +128,13 @@ flight instruments, catalogue, terrain and Observatory renderer. The
 project MIT license applies to the original work and the source imagery
 and catalogue retain their terms as listed here.
 
-The Moon expedition and the cobalt skiff at Meridian in
-`public/home-{field,station}.jpg` were captured directly at 1280 × 800
-from `8eaabb80` using the high preset on Boat, 21 December 2026.
+The Moon expedition, the Meridian fitting bay and the return survey in
+`public/home-{field,station,mission}.jpg` and the approach in
+`docs/evidence/launch/docking.jpg` are 1280 × 800 captures from the
+production game at `4b9b4c82`. The first Unknown briefing uses a 1440 × 1000
+photo from the in-game camera at seed 1 (`public/home-unknown.jpg`).
+It came from the same game tree on Railway Dev at `9d701508`.
+All five views used High on Boat on 21 December 2026.
 The suits, station, skiff fittings and mission and rank emblems are
 original procedural geometry and vector work under the project MIT
 license. The same sky, terrain and catalogue credits apply.

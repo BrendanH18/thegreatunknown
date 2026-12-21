@@ -136,9 +136,9 @@
             <p class="eyebrow">Surface expeditions</p>
             <h2>Step onto the Moon</h2>
             <p>
-              Pick your landing site and fly the last few metres by hand. Walk out to collect rock
-              samples, then find your way back to the ship. Return to a different site to compare
-              the terrain.
+              Pick a site on a rocky world and fly the descent by hand. Check the slope before
+              touchdown, walk out to collect samples, then follow your ship’s beacon back for
+              liftoff.
             </p>
           </div>
         </section>
@@ -215,9 +215,35 @@
             <p class="eyebrow">Galaxy atlas</p>
             <h2>Choose your next star</h2>
             <p>
-              Scan worlds and collect orbital dust to unlock the jump drive. Name a world, leave its
-              star behind and take a mission to find it again. File reports to earn ranks that
-              extend your scanner’s reach and cut jump costs.
+              Scan worlds and collect orbital dust to unlock the jump drive. Check the distance and
+              fuel cost in the atlas, then set out for a nearby star or a distant binary system.
+            </p>
+          </div>
+        </section>
+        <section class="feature">
+          <a
+            class="capture"
+            href="/home-mission.jpg"
+            target="_blank"
+            rel="noopener"
+            aria-label="Open the return survey screenshot in a new tab"
+          >
+            <img
+              src="/home-mission.jpg"
+              loading="lazy"
+              decoding="async"
+              width="1280"
+              height="800"
+              alt="A completed orbital scan of Blue Lantern, ready to file for three merit."
+            />
+          </a>
+          <div>
+            <p class="eyebrow">Optional missions</p>
+            <h2>Return to a world you named</h2>
+            <p>
+              Take a second reading from orbit or bring a sample back to a station. File reports to
+              earn new markings for your ship, extend your scanner’s reach and use less fuel on
+              jumps.
             </p>
           </div>
         </section>
@@ -242,9 +268,9 @@
       </section>
       <section id="modes" class="wrap" aria-labelledby="modes-title">
         <p class="eyebrow">Flight modes</p>
-        <h2 id="modes-title">Choose your starting point</h2>
+        <h2 id="modes-title">Start a new flight</h2>
         <div class="routes">
-          <section>
+          <a href="/play?intro=1" aria-labelledby="sol-title" aria-describedby="sol-info">
             <svg viewBox="0 0 72 56" aria-hidden="true">
               <circle cx="33" cy="28" r="18" />
               <path
@@ -253,13 +279,17 @@
               <ellipse cx="33" cy="28" rx="33" ry="9" transform="rotate(-25 33 28)" />
               <circle cx="60" cy="13" r="3" />
             </svg>
-            <h3>Sol Campaign</h3>
-            <p>
+            <h3 id="sol-title">Sol Campaign</h3>
+            <p id="sol-info">
               Learn to steer in Earth orbit, chart a course to the Moon and earn upgrades by
               surveying the Solar System.
             </p>
-          </section>
-          <section>
+          </a>
+          <a
+            href="/play?intro=1&amp;mode=unknown"
+            aria-labelledby="unknown-title"
+            aria-describedby="unknown-info"
+          >
             <svg viewBox="0 0 72 56" aria-hidden="true">
               <path d="M8 38 28 12 42 36 64 17" stroke-dasharray="3 4" />
               <circle cx="8" cy="38" r="3" />
@@ -267,25 +297,29 @@
               <circle cx="64" cy="17" r="3" />
               <path d="m42 23 3 10 9 3-9 3-3 10-3-10-9-3 9-3z" />
             </svg>
-            <h3>The Great Unknown</h3>
-            <p>
+            <h3 id="unknown-title">The Great Unknown</h3>
+            <p id="unknown-info">
               Begin in a distant star system. Name the worlds you discover and collect dust to
               unlock the jump drive.
             </p>
-          </section>
-          <section>
+          </a>
+          <a
+            href="/play?intro=1&amp;mode=sandbox"
+            aria-labelledby="sandbox-title"
+            aria-describedby="sandbox-info"
+          >
             <svg viewBox="0 0 72 56" aria-hidden="true">
               <circle cx="36" cy="28" r="18" />
               <ellipse cx="36" cy="28" rx="34" ry="8" transform="rotate(16 36 28)" />
               <ellipse cx="36" cy="28" rx="30" ry="9" transform="rotate(-48 36 28)" />
               <circle cx="54" cy="5" r="3" />
             </svg>
-            <h3>Sandbox</h3>
-            <p>
-              Start above Earth, the Moon, Mars, Jupiter or Saturn. Try a tricky landing or test a
-              transfer with every upgrade unlocked.
+            <h3 id="sandbox-title">Sandbox</h3>
+            <p id="sandbox-info">
+              Try a landing or a transfer with every upgrade unlocked. Start above Earth and choose
+              another orbit from Flights.
             </p>
-          </section>
+          </a>
         </div>
       </section>
       <section id="launch" aria-labelledby="launch-title">
@@ -293,6 +327,16 @@
           <div>
             <h2 id="launch-title">Ready to fly?</h2>
             <p class="launch-note">Play in your browser. No installation required.</p>
+            <p class="cloud-note" data-cloud hidden>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path
+                  d="M7 18H6a4.5 4.5 0 0 1 .15-9A6.5 6.5 0 0 1 19 10a4 4 0 0 1-.3 8H17M12 12v9m-3-3 3 3 3-3"
+                />
+              </svg>
+              <span
+                ><strong>Cloud saves</strong> · Pick up where you left off on another device.</span
+              >
+            </p>
           </div>
           <div class="actions" role="group" aria-label="Start playing">
             <a data-account hidden href="/account">Sign in and play</a>
@@ -306,6 +350,7 @@
       <a href="/privacy.html">Privacy policy</a>
       <a href="/worlds/earth/CREDITS.md">Earth imagery</a>
       <a href="/catalogue/README.md">Star catalogue</a>
+      <a href="https://github.com/BrendanH18/thegreatunknown">GitHub</a>
       <a href="#title">Back to launch <span aria-hidden="true">↑</span></a>
     </footer>
   </body>

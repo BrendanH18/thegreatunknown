@@ -101,7 +101,11 @@ settings or store knowledge in agent memory.
 * Lead the homepage with the game and real flight views. Keep sign-in
   primary for new visitors when accounts are available. Offer guest play
   as a secondary action and put continuing the flight first for returning
-  pilots. Keep detailed save instructions in the account and game UI.
+  pilots. Use real gameplay captures for landings, walks, stations, refits
+  and return missions in the README and on the homepage. Make all three
+  flight modes launchable there. Keep a short cloud save note near the
+  launch buttons and a GitHub link in the footer. Keep detailed save
+  instructions in the account and game UI.
   Offer new accounts and first-time guests the same skippable, replayable
   first flight tutorial. Guests go straight to the flight briefing with
   no sign-in or cloud setup.
