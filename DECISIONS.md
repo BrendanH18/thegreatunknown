@@ -639,3 +639,15 @@ sample log that survives reboarding, launch and travel. Restore against
 the same deterministic terrain before replacing the live flight. The
 radio boundary is an explicit gameplay assist. A guided turn changes
 the pilot's heading only. The pilot walks the route and boards in reach.
+
+## 21 December 2026 · Ports and ship equipment
+
+The first five orbital stations belong to Sol. Their two-body
+trajectories share the starting orbits and keep their own epochs.
+A quoted transfer can cover a long approach and skips the coast.
+The last kilometre runs through the ordinary pilot, with optional
+alignment, braking and approach. The docking ring accepts a slow,
+centred ship and owns the constrained motion while attached.
+Keep station visits and equipment in the save envelope outside the
+existing survey ledger. The two optional payloads compete for one
+bay and preserve stock mass and flight dynamics.

@@ -1,0 +1,53 @@
+import type { DockReading, PortId, PortPose, ShipLog } from './contracts'
+
+export const portNames: Readonly<Record<PortId, string>> = {
+  earth: 'Meridian',
+  moon: 'Far Lantern',
+  mars: 'Aster Vale',
+  jupiter: 'Stormwatch',
+  saturn: 'Shepherd',
+}
+export const portIds = Object.keys(portNames) as PortId[]
+export const finishes = ['ivory', 'cobalt', 'vermilion', 'graphite'] as const
+export const payloads = ['standard', 'spectrometer', 'relay'] as const
+
+export function emptyShipLog(): ShipLog {
+  return { outfit: { finish: 'ivory', payload: 'standard' }, berth: null, calls: [] }
+}
+
+/** Metres from the origin of the station's receiving collar. */
+export const collarOffset = 8.4
+export const stagingRange = 160
+export const pilotRange = 1000
+export const stationRange = 30_000
+
+export function portPose(): PortPose {
+  return {
+    position: { x: 0, y: 0, z: 0 },
+    velocity: { x: 0, y: 0, z: 0 },
+    attitude: { x: 0, y: 0, z: 0, w: 1 },
+    spin: { x: 0, y: 0, z: 0 },
+    right: { x: 1, y: 0, z: 0 },
+    up: { x: 0, y: 1, z: 0 },
+    out: { x: 0, y: 0, z: 1 },
+  }
+}
+
+export function dockReading(): DockReading {
+  return {
+    range: 0,
+    gap: 0,
+    right: 0,
+    up: 0,
+    closing: 0,
+    across: 0,
+    vertical: 0,
+    drift: 0,
+    offset: 0,
+    angle: 0,
+    spin: 0,
+    aligned: false,
+    ready: false,
+    warning: '',
+  }
+}

@@ -1253,3 +1253,21 @@ additional outcrops within 110 m of the pilot. Refresh this set every
 4 m of walking. Suppress markers under the landing gear and those
 already drawn by the active route. These stakes never receive guide
 indices or collection actions. The archive remains at v5.
+
+## Station flight
+
+Use the [port types](src/core/contracts/ports.ts), [shared
+measurements](src/core/ports.ts) and [integration card](tasks/expansion/stations.md).
+The port pose is inertial relative to its primary at the flight clock.
+Local positive Z points away from the receiving collar. The ship's
+nose is negative Z. Measure range from centre to collar, projected
+gap from the mating plane and speeds relative to the rotating frame.
+
+A v6 FlightRecord extends v5 with a ShipLog for the current outfit,
+optional capture and one chronological call summary per port. Preserve
+the expedition and its samples. A legacy load constructs an empty log
+in memory. The archived voyage and existing cloud versions remain
+untouched until the pilot saves. Verify the inertial berth at the saved
+epoch before admitting a replacement flight. Ordinary flight, landing,
+surface exploration and the other modal tools must not take simultaneous
+control of the ship.

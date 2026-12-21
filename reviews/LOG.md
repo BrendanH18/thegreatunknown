@@ -1207,3 +1207,33 @@ packaged assets, loopback HTTPS and cold delivery in five browsers.
 On `bx_fypcwbtm`, Railway Dev deployment `3548239d` passed the guest
 journey, including an interrupted on-foot restore and a retry. Captures
 and tests used software graphics and simulated phone viewports.
+
+## Surface expeditions · FE-5 · 21 December 2026
+
+Opus 5.5 High approved `fdb05c09` on `bx_4s8p8rvs`. The reviewer
+tested 81 relandings across flat and generated ground, three latitudes
+and offsets of 3 to 160 m. Each eligible sample appeared once. Fresh
+sites stayed more than 5 m from earlier collections. The reviewer also
+passed 271 tests in 23 files and TypeScript. The next commit changed
+only test formatting and the handoff.
+
+On `bx_ve7ew7ta`, the lead passed all 2,287 tests with PostgreSQL,
+the correction sweep and Earth data, plus type checking, lint, format
+and a production build. On `bx_c646xhj2`, the deck passed 34 tests
+in Chromium and WebKit. Railway Dev `a17d1711` served `45cbb710` and
+passed its storage and interrupted restore checks. A separate hosted
+flight marked the original landing, launched, stopped the climb,
+translated west and settled 9.19 m from the mark. The walker could
+see the first stake behind the next target. The deck had four fresh
+sites, the field log still had one entry and the renderer reported one
+additional stake. The capture is `artifacts/expansion/field/live/reland-shifted-stake.png`.
+
+Pilots can read the earlier samples in the log. Only current route
+sites have steering cues. Farther markers in a dense group can be
+hidden by the twelve-stake display limit. A sample under the ship
+becomes visible again after moving the ship clear of it.
+
+The final browser run passed in Chromium with a synthetic signed
+account, in stable Chrome with a forced download interruption, and
+in WebKit as a guest. All three restored the surface walk in a
+phone-sized browser, checked the note, boarded and lifted off.

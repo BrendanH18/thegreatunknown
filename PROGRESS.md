@@ -1210,3 +1210,11 @@ The integrated excursion and orbital field log passed FE-2 through
 FE-4. A follow-up separates recorded stakes from the survey route.
 Moving a landing six metres can create fresh sites while retaining
 the previous outcrop at its saved coordinates.
+
+## 21 December 2026 · Orbital ports
+
+PR #16 merged at `097d4c42`, identical to the approved `45cbb710`
+tree. [FE-5](reviews/LOG.md#surface-expeditions--fe-5--21-december-2026)
+confirmed the return to a previous field site. The next
+[stage](tasks/expansion/stations.md) adds moving stations, docking,
+a fitting bay and flight record v6.

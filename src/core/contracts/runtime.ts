@@ -1,4 +1,5 @@
 import type { AutopilotDisplay, AutopilotRequest } from './autopilot'
+import type { Outfit, StationView } from './ports'
 import type { PracticeApproach } from './landing'
 import type { ExcursionDisplay } from './expedition'
 import type { PlanningDisplay } from './planning'
@@ -194,6 +195,9 @@ export type Dispatch = (action: Action) => void
 
 /** Borrowed, reused snapshots. Consumers never mutate them or retain across ticks. */
 export interface Flight {
+  /** Present on a live voyage. The station pose uses this snapshot's clock. */
+  readonly station?: StationView | null
+  readonly outfit?: Outfit
   /** Set only when the pilot is outside a landed spacecraft. */
   readonly excursion?: ExcursionDisplay | null
   readonly time: number
