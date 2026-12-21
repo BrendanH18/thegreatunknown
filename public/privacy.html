@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <meta
       name="description"
-      content="How The Great Unknown handles guest flights, Google and GitHub sign-in, cloud saves and deletion requests."
+      content="How The Great Unknown handles guest flights, sign-in, cloud saves and error reports. Find out how to export your flights, delete your account or contact the developer."
     />
     <title>Privacy policy · The Great Unknown</title>
     <link rel="canonical" href="https://thegreatunknown.space/privacy.html" />
@@ -26,75 +26,143 @@
     <main class="policy">
       <p class="label">The Great Unknown</p>
       <h1>Privacy policy</h1>
-      <p class="date">Last updated <time datetime="2026-12-20">December 20, 2026</time></p>
+      <p class="date">Last updated <time datetime="2026-12-21">December 21, 2026</time></p>
       <p class="intro">
         You can play without an account. Guest flights stay in this browser unless you export them
         or choose to copy them into an account.
       </p>
+      <p id="contact">
+        I’m the independent developer who runs The Great Unknown. For support or privacy requests,
+        email me at <a href="mailto:b9238156@gmail.com">b9238156@gmail.com</a>. I use your email
+        address and message to respond.
+      </p>
+      <p><a href="#choices">How to access, export or delete your data</a></p>
 
       <h2>What stays on this device</h2>
       <p>
-        The game uses browser storage (IndexedDB, local storage and session storage) for your
-        flights, settings, tutorial choice, selected pilot and pending uploads. Guest and account
-        saves are separate. Signing out leaves local copies on the device.
+        The game uses IndexedDB, local storage and session storage to remember your flights,
+        settings, tutorial choice, selected pilot and pending uploads. Guest and account saves stay
+        separate. Signing out clears the pilot selection but leaves local copies on the device.
+      </p>
+      <p>
+        Links you create with <strong>Copy link</strong> contain only an in-game location or
+        Observatory target. They leave out your identity, discovery names and saved flight.
       </p>
 
-      <h2>Signing in with Google, GitHub or email</h2>
+      <h2>Signing in</h2>
       <p>
-        Where accounts are available, we use Clerk to sign you in. If you choose Google or GitHub,
-        that provider shares an account identifier, your email address and basic profile information
-        such as your name and profile picture with Clerk. You can also sign in with an email code.
+        Clerk manages accounts and uses session cookies to keep you signed in. You can use an email
+        code or sign in with Google or GitHub. These providers may share an account ID, email
+        address, name and profile picture with Clerk.
       </p>
       <p>
-        Clerk stores account details and uses cookies to manage your session. We use this
-        information to identify your pilot account, show which account is connected and restrict
-        access to its saves. The save service checks your session and uses your account identifier
-        to find your flights.
-      </p>
-      <p>
-        We only use Google account data to provide these account features. We do not sell it or use
-        it for advertising. The game does not request access to your Gmail, contacts or Google
-        Drive.
+        The game uses this information only to identify your account, show who’s signed in and
+        connect you to your saves. It doesn’t request access to Gmail, contacts or Google Drive.
       </p>
 
-      <h2>How cloud saves work</h2>
+      <h2>Cloud saves</h2>
       <p>
-        When you choose <strong>Use cloud saves</strong>, saving a flight or importing one into your
-        account queues an upload. The game retries interrupted uploads when it is open and
-        connected. A save includes your ship, progress, flight journal and discovery names. Avoid
-        putting personal details in names.
+        After you choose <strong>Use cloud saves</strong>, the game queues manual saves and account
+        imports for upload. It retries interrupted uploads when the game is open and connected.
+        Saves include your ship, flight journal, discovery names, surface expeditions, docking
+        history, refits and mission progress. Keep personal details out of discovery names.
       </p>
       <p>
-        Railway hosts the game and stores compressed flights in private storage. The database links
-        your account identifier to each save’s mode, seed, simulation time, date, size, checksum and
-        revision details. You can restore the latest three cloud versions per mode. Older versions
-        are scheduled for removal.
+        Railway hosts the game. A private PostgreSQL database indexes saves by account ID, game
+        mode, world seed, flight time, save date, size, checksum and version. Railway’s private
+        object storage holds the compressed files.
       </p>
       <p>
-        Hosting and sign-in services may process technical details such as your IP address, browser,
-        requested page and request time to deliver the service, diagnose errors and prevent abuse.
-      </p>
-
-      <h2>Access and deletion</h2>
-      <p>
-        In <strong>Flights → New &amp; saved flights</strong>, choose <strong>Export</strong> to
-        download a local save. Clearing site data in your browser removes local saves, settings and
-        pending uploads. Downloaded files and cloud copies are separate.
-      </p>
-      <p>
-        To review or delete your account, choose <strong>Account</strong> in the flight dashboard or
-        <strong>Flights → Account &amp; saves</strong>. Open <strong>Manage account</strong> and
-        select <strong>Security → Delete account</strong>. You can also contact support. When Clerk
-        confirms deletion to the game, we remove your cloud save records and queue the private files
-        for deletion. An account fingerprint blocks late uploads for one hour. Removal from backups
-        may take longer.
+        While your account is active, you can restore the latest three cloud versions per mode. The
+        game schedules older versions for deletion after a one-hour grace period.
       </p>
 
-      <h2>Contact</h2>
+      <h2>Connections and error reports</h2>
       <p>
-        For privacy questions or help accessing or deleting your data, contact the developer using
-        the support email shown on Google’s consent screen for The Great Unknown.
+        Cloudflare handles domain lookups. Connecting to a service can reveal your IP address to
+        that provider. Hosting and sign-in logs can include your browser, requested page and time of
+        access to help deliver the game, diagnose problems and prevent abuse.
       </p>
+      <p>
+        When error reporting is enabled, the browser and server send Sentry only a general error
+        type, a location in the game code and the game version. Reports exclude your identity,
+        sign-in tokens, personal content, free-form messages and save data. The game sends no
+        session replays or performance measurements to Sentry.
+      </p>
+      <p>
+        Log history depends on the provider’s plan. For example, Railway shows 7 days of hosting
+        logs on Hobby and 30 days on Pro. Clerk shows 1 day of sign-in and email logs on Hobby, 7
+        days on Pro and 30 days on Business. Sentry normally retains errors for 30 days on Developer
+        and 90 days on paid plans.
+      </p>
+      <p>
+        I don’t sell personal data or work with advertising networks or data brokers. The game
+        doesn’t use behavioral tracking.
+      </p>
+
+      <h2>How the game protects your data</h2>
+      <p>
+        HTTPS encrypts connections. Before granting access to cloud saves, the server verifies your
+        signed Clerk session token (JWT) and the site origin, then limits access to your account. A
+        Content Security Policy restricts which scripts can run. The flight page
+        (<code>/play</code>) uses no inline third-party scripts.
+      </p>
+
+      <h2 id="choices">Access, correction and deletion</h2>
+      <p>
+        Open <strong>Account → Manage account</strong> to review or correct your profile. You can
+        also request access, corrections or deletion using the <a href="#contact">support email</a>.
+      </p>
+      <p>
+        You can revoke the game’s access at any time in your
+        <a href="https://support.google.com/accounts/answer/13533235?hl=en">Google connections</a>
+        or
+        <a
+          href="https://docs.github.com/en/apps/oauth-apps/using-oauth-apps/reviewing-your-authorized-oauth-apps"
+          >GitHub authorized apps</a
+        >. This is separate from deleting your pilot account.
+      </p>
+      <p>
+        To download a local save as JSON, choose
+        <strong>Flights → New &amp; saved flights → Export</strong>. Clearing site data in each
+        browser removes local saves, settings and pending uploads. Cloud saves and downloaded files
+        remain separate.
+      </p>
+      <p>
+        To delete your account and cloud saves, choose
+        <strong>Account → Manage account → Security → Delete account</strong>. Once the server
+        verifies Clerk’s signed deletion notice, it removes your save index entries and queues the
+        private files for deletion. A fingerprint of your account ID blocks late uploads. It expires
+        after one hour and is removed during cleanup.
+      </p>
+      <p>
+        Account deletion leaves local copies and downloads on your devices. As of December 21, 2026,
+        there are no scheduled backups of the production database volume. Copies in any backups may
+        persist until those backups expire.
+      </p>
+
+      <h2>Children under 13</h2>
+      <p>
+        This game isn’t intended for children under 13. I don’t knowingly collect their personal
+        information. If you think a child under 13 has shared personal information, please
+        <a href="#contact">contact me</a> so I can remove it.
+      </p>
+
+      <h2>Policy changes</h2>
+      <p>I’ll post material changes here and update the date at the top of this page.</p>
+
+      <h2 id="providers">Provider privacy policies</h2>
+      <nav aria-labelledby="providers">
+        <a href="https://clerk.com/legal/privacy">Clerk</a>
+        <a href="https://policies.google.com/privacy">Google</a>
+        <a
+          href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
+          >GitHub</a
+        >
+        <a href="https://railway.com/legal/privacy">Railway</a>
+        <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>
+        <a href="https://sentry.io/privacy/">Sentry</a>
+      </nav>
       <a class="back" href="/play">Play the game <span aria-hidden="true">↗</span></a>
     </main>
   </body>

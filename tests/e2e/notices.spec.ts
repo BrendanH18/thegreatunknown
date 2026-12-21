@@ -9,6 +9,8 @@ test('the homepage offers a guest launch without loading flight or account code'
   page.on('request', (request) => requests.push(new URL(request.url())))
   await page.goto('/?utm_source=friend')
   await expect(page.getByRole('heading', { level: 1, name: 'The Great Unknown' })).toBeVisible()
+  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0)
+  await expect(page.locator('body')).not.toContainText(/\S+@\S+/)
   await expect(page.locator('[data-account]:visible')).toHaveCount(0)
   await expect(page.locator('main .actions a:visible')).toHaveText(['Play now', 'Play now'])
   await expect(page.locator('#game .feature')).toHaveCount(6)
@@ -73,10 +75,8 @@ test('game information and privacy are public without scripts or an account', as
         await page.locator('footer').getByRole('link', { name: 'Privacy policy' }).click()
       await expect(page).toHaveURL(origin + '/' + path + '.html')
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
-      await expect(
-        page.locator('script, iframe, form, a[href^="mailto:"], meta[name="flight-account"]'),
-      ).toHaveCount(0)
-      await expect(page.locator('main')).not.toContainText(/\S+@\S+/)
+      await expect(page.locator('script, iframe, form, meta[name="flight-account"]')).toHaveCount(0)
+      const mail = page.locator('a[href^="mailto:"]')
       for (const [width, height] of [
         [1200, 860],
         [360, 740],
@@ -90,6 +90,8 @@ test('game information and privacy are public without scripts or an account', as
           await page.screenshot({ path: dir + '/' + path + '-' + width + '.png', fullPage: true })
       }
       if (path === 'about') {
+        await expect(mail).toHaveCount(0)
+        await expect(page.locator('body')).not.toContainText(/\S+@\S+/)
         await expect(page.locator('[data-account]:visible')).toHaveCount(0)
         await expect(page.locator('[data-play][href="/play?intro=1"]:visible')).toHaveCount(2)
         const modes = page.locator('#modes')
@@ -106,9 +108,55 @@ test('game information and privacy are public without scripts or an account', as
         await expect(page.locator('#observatory')).toContainText('black hole')
         await expect(page.locator('footer')).toContainText('Privacy policy')
       } else {
-        await expect(page.locator('main')).toContainText(
-          'support email shown on Google’s consent screen',
-        )
+        const policy = page.getByRole('main')
+        await expect(policy.locator('time')).toHaveAttribute('datetime', '2026-12-21')
+        await expect(mail).toHaveAccessibleName('b9238156@gmail.com')
+        await expect(mail).toHaveAttribute('href', 'mailto:b9238156@gmail.com')
+        await expect(mail).toBeVisible()
+        await expect(policy).not.toContainText('consent screen')
+        for (const detail of [
+          'Guest flights stay in this browser',
+          'session cookies',
+          'in-game location or Observatory target',
+          'surface expeditions, docking history, refits and mission progress',
+          'latest three cloud versions per mode',
+          'private PostgreSQL database',
+          'private object storage',
+          'browser and server send Sentry only',
+          'sign-in tokens, personal content, free-form messages and save data',
+          'no session replays or performance measurements',
+          'IP address',
+          'advertising networks or data brokers',
+          'Flights → New & saved flights → Export',
+          'Account → Manage account → Security → Delete account',
+          'expires after one hour',
+          'no scheduled backups of the production database volume',
+          'revoke the game’s access',
+          'Children under 13',
+        ])
+          await expect(policy).toContainText(detail)
+        const providers = policy.getByRole('navigation', { name: 'Provider privacy policies' })
+        for (const [name, href] of Object.entries({
+          Clerk: 'https://clerk.com/legal/privacy',
+          Google: 'https://policies.google.com/privacy',
+          GitHub:
+            'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement',
+          Railway: 'https://railway.com/legal/privacy',
+          Cloudflare: 'https://www.cloudflare.com/privacypolicy/',
+          Sentry: 'https://sentry.io/privacy/',
+        }))
+          await expect(providers.getByRole('link', { name, exact: true })).toHaveAttribute(
+            'href',
+            href,
+          )
+        await policy
+          .getByRole('link', { name: 'How to access, export or delete your data' })
+          .click()
+        await expect(
+          policy.getByRole('heading', { name: 'Access, correction and deletion' }),
+        ).toBeInViewport()
+        await policy.getByRole('link', { name: 'support email' }).click()
+        await expect(mail).toBeInViewport()
       }
     }
     for (const request of requests)

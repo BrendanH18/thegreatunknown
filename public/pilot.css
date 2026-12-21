@@ -127,6 +127,19 @@ p {
   margin-top: 0.85rem;
 }
 
+.policy p a {
+  padding-block: 0;
+  overflow-wrap: anywhere;
+}
+
+.policy :target {
+  scroll-margin-top: 1.5rem;
+}
+
+.policy nav {
+  row-gap: 0;
+}
+
 .back {
   margin-top: 1.5rem;
   display: inline-block;
