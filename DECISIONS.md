@@ -703,3 +703,9 @@ Keep a 44 px sound target even where the visible pill is smaller.
 Give the cockpit instruments their own space in landscape. Compact
 temperature and shield readings share a line only when a quiet vacuum
 reading fits. Preserve the rates view, full warnings and entry data.
+
+Keep one app identity per origin. Both the public page and the flight
+document share the Earth preview and installation metadata. Always
+open an installed game at `/play` so normal pilot and briefing rules
+apply. Installing the icon leaves updates, saves and network access
+unchanged. The game still needs a connection.

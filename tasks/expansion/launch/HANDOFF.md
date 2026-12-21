@@ -88,3 +88,22 @@ the diff and the captures. The lead ran the full suite on
 `bx_svvgh2kj`. The private storage probe, all three flight choices
 and the orbit chart checks passed. The first flight and cloud suites
 ran separately against local fixtures in Chrome, Chromium and WebKit.
+
+## Sharing and installation
+
+The public and flight pages advertise the same Earth capture even
+with scripts disabled. The host inventories the manifest and three
+icon files, rejects other names and checks the MIME types and actual
+PNG sizes on HTTPS and Railway. The manifest does not cache a release.
+To try it, use the browser's Install action, then launch The Great
+Unknown from the installed icon. It opens `/play` with a network
+connection. The app uses the archive and session available to that
+browser profile.
+
+On Boat `bx_svvgh2kj` the local build passed 29 host tests, 20 HTTP
+and browser checks, local HTTPS and five cold starts. Chrome reported
+no manifest or installation errors. The automated DevTools install
+defaulted to a browser tab. Using the address bar's Install button
+and reopening the installed game produced a separate standalone
+window, an isolated flight and no account requests. These checks
+did not publish a social post or cover native Apple devices.

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { installFiles } from '../../tools/host-build.ts'
 
 test('the homepage offers a guest launch without loading flight or account code', async ({
   page,
@@ -29,7 +30,9 @@ test('the homepage offers a guest launch without loading flight or account code'
   expect(
     requests.every(
       (url) =>
-        url.origin === origin && /^(?:\/|\/home[-.][\w.]+|\/horizon\.svg)$/.test(url.pathname),
+        url.origin === origin &&
+        (/^(?:\/|\/home[-.][\w.]+|\/horizon\.svg)$/.test(url.pathname) ||
+          installFiles.has(url.pathname)),
     ),
   ).toBe(true)
   await page.getByRole('link', { name: 'The game', exact: true }).click()
@@ -115,6 +118,7 @@ test('game information and privacy are public without scripts or an account', as
           '/privacy.html',
           '/pilot.css',
           '/horizon.svg',
+          ...installFiles.keys(),
           '/home.css',
           '/home-earth.jpg',
           '/home-jupiter.jpg',

@@ -297,3 +297,6 @@ to Meridian, a refit and a return survey. Let each homepage mode open
 its own flight. Keep sign-in optional and the Sol tutorial available.
 Check a fresh launch and a returning pilot, plus the sound offer,
 cockpit welcome, thermal status and orbit planner on desktop and touch.
+Check both public entry points with scripts off. Verify that a shared
+link carries the Earth image and that an installed game launches into
+flight on the same origin. Verify the icon sizes and release headers.

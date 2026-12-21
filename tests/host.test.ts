@@ -72,6 +72,8 @@ test.each([
   'assets/mod.js',
   'assets/.hidden-12345678.js',
   'assets/foo.js.map',
+  'private.webmanifest',
+  'icon-256.png',
   'catalogue/extra.bin',
   'worlds/earth/extra.webp',
 ])('rejects unexpected file %s at boot', (path) => {
@@ -153,6 +155,9 @@ test('serves real split modules, shared code, CSS, a worker and binary assets', 
     if (path.endsWith('.css')) expect(res.headers['content-type']).toBe('text/css; charset=utf-8')
     if (path.endsWith('.bin')) expect(res.headers['content-type']).toBe('application/octet-stream')
     if (path.endsWith('.webp')) expect(res.headers['content-type']).toBe('image/webp')
+    if (path.endsWith('.png')) expect(res.headers['content-type']).toBe('image/png')
+    if (path === '/manifest.webmanifest')
+      expect(res.headers['content-type']).toBe('application/manifest+json')
   }
   const dependency = assets.find((path) => path.includes('/decode-'))!
   rmSync(join(root, dependency))

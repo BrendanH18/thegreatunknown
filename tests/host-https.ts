@@ -66,6 +66,8 @@ try {
     '/.git/HEAD',
     '/src/main.ts',
     '/.vite/manifest.json',
+    '/private.webmanifest',
+    '/icon-256.png',
     '/artifacts/w10/release.json',
     '/host.ts',
     '/node',

@@ -115,13 +115,17 @@ include precautionary entries for build tools and possible dependencies.
 The exact publisher workspace lock and link map remain unavailable.
 This comparison did not rebuild or change the runtime module.
 
-The horizon icon in public/horizon.svg is original project artwork.
+The horizon icon in `public/horizon.svg` is original project artwork.
+The three install icons are PNG exports of that SVG. To reproduce them
+with librsvg 2.58.0, run `rsvg-convert -b '#081222' -w 192 -h 192 public/horizon.svg -o public/icon-192.png`.
+Use 512 for `icon-512.png` and 180 for `apple-touch-icon.png`.
+
 The three homepage images in public/home-{earth,jupiter,saturn}.jpg
 are original in-game captures from `950d0044`. They show the opening Sol
 burn and two Sandbox orbits, with the flight instruments hidden. The
 Earth imagery and stellar catalogue acknowledgements below also apply.
-The first flight briefing reuses the Earth frame. The planner, Earth
-return, galaxy atlas and black hole views in
+The first flight briefing and social previews reuse the Earth frame.
+The planner, Earth return, galaxy atlas and black hole views in
 `public/home-{planner,return,atlas,lens}.jpg` are original gameplay
 captures from the 20 December 2026 build on Boat. They use the game's
 flight instruments, catalogue, terrain and Observatory renderer. The

@@ -97,6 +97,7 @@
 ## How it's built & cloud saves
 
 The game runs in the browser without installation. Three.js WebGPURenderer draws the scene with TSL shaders and falls back to WebGL2.
+On supported browsers, install **The Great Unknown** to open straight into [flight](https://thegreatunknown.space/play) in its own window. It still needs a connection.
 The simulation uses double-precision SI units for orbital flight and Rapier WASM for local surface contact.
 Cross-origin isolation lets the terrain workers share tile buffers with the renderer.
 

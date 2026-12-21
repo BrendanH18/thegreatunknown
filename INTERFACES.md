@@ -1051,6 +1051,12 @@ identical time. It still owns its own published and staged vectors.
   document. The old Railway root, `?selftest`, `?graphics` and `?sound=check`
   keep their flight entry points. Both hosts serve the script-free
   `/about.html` and `/privacy.html` pages from the release inventory.
+- Both entry documents publish the same static Open Graph and Twitter
+  card for `https://thegreatunknown.space/`. The preview uses the
+  2080 × 1300 Earth capture. The host serves `/manifest.webmanifest`
+  as `application/manifest+json`, plus `/icon-192.png`, `/icon-512.png`
+  and `/apple-touch-icon.png` (180 px). The standalone app has origin
+  scope, root identity and a `/play` start URL without a mode or pilot.
 - On the configured origin the homepage shows the account link and loads
   `/home-session.js` with the issuer-specific selection key. The script
   updates both sets of launch links, their keyboard order and the closing

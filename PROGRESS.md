@@ -1342,3 +1342,10 @@ total was 3,614,165 bytes. The launch page and account checks passed
 27 cases in Chromium, Chrome and WebKit with the new stylesheet.
 The [Dev screenshots](tasks/expansion/launch/HANDOFF.md#captures-from-railway-dev)
 show the modes, first flight, phone, cockpit and planner on that build.
+
+Both launch documents now include the Earth share card and the
+standalone app manifest. The Boat release host passed 29 tests,
+20 browser and HTTP cases, local HTTPS and five cold starts. Chrome
+installed the game from the address bar and opened `/play` in a
+separate window. The flight retained isolation and made no account
+requests in the fresh profile.

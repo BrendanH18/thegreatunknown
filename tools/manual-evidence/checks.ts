@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { installFiles } from '../host-build.ts'
 import { importReport, score } from '../../src/diagnostics/report'
 
 export function permitted(method: string, address: string, origin: string) {
@@ -9,6 +10,7 @@ export function permitted(method: string, address: string, origin: string) {
     url.pathname + url.search === '/?selftest' ||
     (!url.search &&
       (url.pathname === '/horizon.svg' ||
+        installFiles.has(url.pathname) ||
         url.pathname === '/catalogue/hyg-4.4.bin' ||
         url.pathname === '/earth-detail.bin' ||
         url.pathname === '/craft.bin' ||
