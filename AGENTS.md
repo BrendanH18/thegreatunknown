@@ -118,9 +118,13 @@ settings or store knowledge in agent memory.
 * Offer new accounts and first-time guests the same skippable, replayable
   first flight tutorial. Guests go straight to the flight briefing with
   no sign-in or cloud setup.
-* For public privacy and support information, direct players to the support
-  email shown on Google's consent screen for The Great Unknown. Keep the
-  address itself off the website.
+* Keep the public privacy policy readable without JavaScript. Publish
+  the owner's chosen support address as a direct email link on that page.
+  Explain the providers, save contents, retention and deletion controls.
+* Enable Sentry error reporting only with a valid public `SENTRY_DSN`.
+  Report code locations and the build revision. Keep accounts, saves,
+  credentials, and free-form messages out of reports. Leave replay,
+  performance tracing, and behavioral tracking off.
 * The root URL is a one-page introduction to the game. Offer sign-in and
   guest play, with the actual game at `/play`. Make player accounts
   accessible directly from the flight dashboard. Keep guest saves local.

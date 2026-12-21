@@ -16,6 +16,7 @@ export interface CloudService {
   issuer: string
   authenticate: Authenticate
   storage: CloudStorage
+  onError?: (error: unknown) => void
 }
 
 class BadRequest extends Error {
@@ -83,7 +84,7 @@ export async function receive(
   return { data, metadata: describe(header.toString('utf8', 0, offset), mode) }
 }
 
-export function saveApi({ origin, issuer, authenticate, storage }: CloudService) {
+export function saveApi({ origin, issuer, authenticate, storage, onError }: CloudService) {
   // Bound concurrent large buffers as well as per-player upload frequency.
   let transfers = 0
   const rates = new Map<string, { until: number; count: number; bytes: number }>()
@@ -155,6 +156,9 @@ export function saveApi({ origin, issuer, authenticate, storage }: CloudService)
         try {
           response.end(value.data)
           await finished(response, { cleanup: true })
+        } catch (error) {
+          // A cancelled or timed-out download is a client disconnect.
+          if (!response.destroyed) throw error
         } finally {
           clearTimeout(deadline)
         }
@@ -183,7 +187,12 @@ export function saveApi({ origin, issuer, authenticate, storage }: CloudService)
         request.headers['content-encoding']
       )
         return reply(415)
-      const { data, metadata } = await receive(request, size, expected, mode)
+      const { data, metadata } = await receive(request, size, expected, mode).catch(
+        (error: unknown) => {
+          if (request.readableAborted && !(error instanceof BadRequest)) throw new BadRequest(400)
+          throw error
+        },
+      )
       const result = await storage.save(
         owner,
         {
@@ -196,15 +205,13 @@ export function saveApi({ origin, issuer, authenticate, storage }: CloudService)
       )
       return result ? reply(200, result) : reply(409)
     } catch (error) {
-      // Never return a database, storage or authentication exception to a client.
-      if (!response.headersSent && !response.destroyed)
-        reply(
-          error instanceof BadRequest
-            ? error.status
-            : error instanceof InvalidSession || error instanceof RetiredAccount
-              ? 401
-              : 503,
-        )
+      // Backend work can fail after the pilot disconnects. Report it even
+      // then, and never send exception details to the client.
+      let status = 503
+      if (error instanceof BadRequest) status = error.status
+      else if (error instanceof InvalidSession || error instanceof RetiredAccount) status = 401
+      else onError?.(error)
+      if (!response.headersSent && !response.destroyed) reply(status)
     } finally {
       if (held) transfers--
     }

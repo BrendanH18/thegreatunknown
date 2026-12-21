@@ -3,13 +3,13 @@ import type { RequestListener } from 'node:http'
 import { expect, type Page } from '@playwright/test'
 import { saveApi } from '../../tools/cloud/api.ts'
 import { accountHeaders } from '../../tools/cloud/server.ts'
-import { createHost } from '../../tools/host.ts'
+import { createHost, type Deployment } from '../../tools/host.ts'
 import { issuer, key, listen, signing, testStorage } from '../cloudFixture.ts'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 // Use an isolated API and a locally signed identity only in the Chromium
 // project. The hosted test and the other browsers exercise a local guest.
-export async function testPilot() {
+export async function testPilot(reporting?: Deployment['reporting']) {
   const auth = await signing()
   const { storage, close } = testStorage()
   const user = 'user_' + randomUUID()
@@ -20,12 +20,13 @@ export async function testPilot() {
     api: ((req, res) => serve(req, res)) as RequestListener,
     headers: (interactive: boolean, agent: string) => accountHeaders(issuer, interactive, agent),
   }
-  const server = createHost('dist', { hosts, cloud })
+  const server = createHost('dist', { hosts, cloud, ...(reporting && { reporting }) })
   const origin = await listen(server)
   cloud.host = new URL(origin).host
   hosts.push(cloud.host)
   const serve = saveApi({ origin, issuer, storage, authenticate: auth.authenticate(origin) })
   return {
+    origin,
     async signIn(page: Page) {
       await page.context().route(issuer + '/**', async (route) => {
         const token = await auth.token(origin, user)

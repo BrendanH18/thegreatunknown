@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { once } from 'node:events'
 import { Webhook } from 'svix'
 import { createServer, request as httpRequest, type ServerResponse } from 'node:http'
 import { gunzipSync } from 'node:zlib'
@@ -213,8 +214,9 @@ describe('same-origin save API', () => {
     const valid = await auth.token(origin, user)
     const { storage, close } = testStorage()
     let verify = auth.authenticate(origin)
+    const onError = vi.fn()
     const server = createServer(
-      saveApi({ issuer, origin, storage, authenticate: (token) => verify(token) }),
+      saveApi({ issuer, origin, storage, onError, authenticate: (token) => verify(token) }),
     )
     const url = (await listen(server)) + '/api/saves'
     async function check(token: string, status: number) {
@@ -231,6 +233,7 @@ describe('same-origin save API', () => {
       await check(await auth.token(origin, user, { exp: 1 }), 401)
       await check(await auth.token(origin, user, { azp: 'https://unrelated.example' }), 401)
       await check(await (await signing()).token(origin, user), 401)
+      expect(onError).not.toHaveBeenCalled()
       for (const issue of [
         new TypeError('network unavailable'),
         new errors.JWKSTimeout(),
@@ -242,12 +245,49 @@ describe('same-origin save API', () => {
           throw issue
         })
         await check(valid, issue instanceof errors.JWKSNoMatchingKey ? 401 : 503)
+        if (!(issue instanceof errors.JWKSNoMatchingKey))
+          expect(onError).toHaveBeenLastCalledWith(issue)
       }
       verify = auth.authenticate(origin)
       vi.spyOn(storage, 'history').mockRejectedValueOnce(new RetiredAccount())
       await check(valid, 401)
       await check(valid, 200)
+      expect(onError).toHaveBeenCalledTimes(4)
     } finally {
+      await server[Symbol.asyncDispose]()
+      await close()
+    }
+  })
+
+  test('a failed history lookup is reported even after the pilot disconnects', async () => {
+    const { storage, close } = testStorage()
+    const user = makeUser()
+    const failure = new Error('history unavailable')
+    const onError = vi.fn()
+    const serve = saveApi({ issuer, origin, storage, onError, authenticate: async () => user })
+    const controller = new AbortController()
+    let pending: Promise<void> | undefined
+    const server = createServer((request, response) => {
+      vi.spyOn(storage, 'history').mockImplementationOnce(async () => {
+        const disconnected = once(response, 'close')
+        controller.abort()
+        await disconnected
+        throw failure
+      })
+      pending = serve(request, response)
+    })
+    const url = (await listen(server)) + '/api/saves'
+    try {
+      await expect(
+        fetch(url, {
+          headers: { Authorization: 'Bearer fixture', 'X-Player': user },
+          signal: controller.signal,
+        }),
+      ).rejects.toMatchObject({ name: 'AbortError' })
+      await pending
+      expect(onError).toHaveBeenCalledExactlyOnceWith(failure)
+    } finally {
+      server.closeAllConnections()
       await server[Symbol.asyncDispose]()
       await close()
     }
@@ -257,9 +297,11 @@ describe('same-origin save API', () => {
     const { storage, close } = testStorage()
     const user = makeUser()
     const data = payload()
+    const onError = vi.fn()
     const serve = saveApi({
       issuer,
       origin,
+      onError,
       authenticate: async () => user,
       storage: { ...storage, read: async () => ({ data, digest: digest(data) }) },
     })
@@ -315,6 +357,7 @@ describe('same-origin save API', () => {
       expect(held.every((response) => response.destroyed)).toBe(true)
       expect(await clients).toEqual([undefined, undefined, undefined, undefined])
       expect(await download()).toBe(200)
+      expect(onError).not.toHaveBeenCalled()
       expect(vi.getTimerCount()).toBe(0)
     } finally {
       vi.useRealTimers()

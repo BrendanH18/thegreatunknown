@@ -38,6 +38,7 @@ export const publicFiles = new Map([
   ['/horizon.svg', 'image/svg+xml'],
   ['/licenses/three.txt', text],
   ['/licenses/rapier.txt', text],
+  ['/licenses/sentry.txt', text],
   ['/catalogue/LICENSE.txt', text],
   ['/catalogue/README.md', text],
   ['/catalogue/hyg-4.4.bin', binary],

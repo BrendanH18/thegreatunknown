@@ -1506,3 +1506,50 @@ startup for rejected locations. The lead separated location preparation
 from graphics failures and exercised an explicit retry. The lead also
 moved URL construction into the click handler after the full test run
 exposed ten failures in a menu fixture without a browser address.
+
+SP-R2 approved `53a36964` after checking the delta from SP-R1 on
+Boat `bx_ukjkbgnj`. Opus 5.5 High passed 55 focused tests, type checks,
+lint, the release build and 15 sharing journeys in Chromium, Chrome
+and WebKit. On a sloping site, the surrounding gear footprints must
+also clear the terrain. Both sharing and opening an approach use that
+rule. The correction leaves ordinary flight physics unchanged. Invalid
+links go to the normal start and stay there after reload. The lead
+confirmed native clipboard, landing and save restoration on Railway Dev
+`2e090fc5`. No material findings remain.
+
+## 2026-12-21 · Optional error reporting
+
+CR-R1 approved `886ed9ff` against `e633e2bf`. Opus 5.5 High inspected
+the two transports, no-DSN path, headers, device and transfer exemptions,
+fatal process handling, production chunks and script-free notice. All
+42 focused host and error tests passed on Boat `bx_tqu9teya`. The
+360 px and 1200 px captures were readable. No material defects.
+
+The lead checked the provider retention references and verified the
+Dev Clerk library with a stale local pilot selection. A local browser
+override simulated the configured DSN and strict embedding policy on
+the Dev document. Both policies loaded Clerk, passed the worker memory
+check and made no requests for pilot data. Normal signed-in cloud saves
+were tested with an isolated signed identity. Browser resource timings
+can expire during a long flight. When the game cannot verify a script,
+it drops that frame from the report.
+
+CR-R2 approved `9e53b0ee` on Boat `bx_96qh867p`. The reviewer traced
+the SDK's mechanism through event preparation and verified only
+recoverable startup failures use the handled label. Opus 5.5 High
+confirmed the updated provider notice, five focused tests and all
+12 browser reporting cases, including the assertion against IP inference.
+No material findings remain.
+
+CR-R3 approved `0791d3f7` against `dc18ac06`. Opus 5.5 High passed 30
+cloud and reporting tests on Boat `bx_653p2bw9`. The database case was
+skipped there and passed on the lead's PostgreSQL 16 instance. The
+reviewer confirmed that cancelling a partial upload or an 8 MiB download
+does not report a server fault. The lead independently verified that
+both a history lookup and a completed upload can report a later storage
+failure after the client disconnects.
+
+The browser now observes matching game scripts as they load, including
+dynamic imports and retries. The reviewer agreed that Node's built-in
+`fetch` provides the required HTTPS delivery and bounded shutdown.
+No material findings remain.

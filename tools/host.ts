@@ -52,6 +52,7 @@ function matches(header: string | undefined, etag: string) {
 
 export interface Deployment {
   hosts: string[]
+  reporting?: { dsn: string; origin: string }
   cloud?: {
     host: string
     key: string
@@ -105,6 +106,14 @@ export function createHost(root: string, deployment?: Deployment) {
         .toString('utf8')
         .replace('<head>', '<head><meta name="flight-account" content="' + cloud.key + '">'),
     )
+  const reporting = deployment?.reporting
+  const monitored =
+    reporting &&
+    Buffer.from(
+      (configured ?? game)
+        .toString('utf8')
+        .replace('<head>', '<head><meta name="flight-errors" content="' + reporting.dsn + '">'),
+    )
   return createServer((request, response) => {
     function reject(status: number) {
       response.writeHead(status, { ...previewHeaders, 'Cache-Control': 'no-store' })
@@ -127,7 +136,8 @@ export function createHost(root: string, deployment?: Deployment) {
 
     // Match raw origin-form paths exactly. Never decode, normalize or fall back to HTML.
     const query = new URLSearchParams(request.url?.slice(path.length))
-    const page = pagePath(path, query, hostname === 'thegreatunknown.up.railway.app')
+    const legacy = hostname === 'thegreatunknown.up.railway.app'
+    const page = pagePath(path, query, legacy)
     const document = page === '/index.html'
     if (deployment && path === '/health') {
       response.writeHead(200, { ...previewHeaders, 'Cache-Control': 'no-store' })
@@ -136,15 +146,41 @@ export function createHost(root: string, deployment?: Deployment) {
     // Match the device-test switch in src/main.ts, including additional
     // query parameters and percent-encoded names.
     const selfTest = document && query.has('selftest')
-    if (enabled && cloud && configured && !selfTest && (document || path === '/account')) {
+    // Never inject a DSN on an account, device check, public information
+    // page or the old transfer host. Keep the unconfigured policy intact.
+    const report =
+      reporting &&
+      path === '/play' &&
+      !legacy &&
+      !selfTest &&
+      !query.has('graphics') &&
+      query.get('sound') !== 'check' &&
+      (!cloud || enabled)
+    const account = enabled && cloud && !selfTest && (document || path === '/account')
+    const bodyWithConfig = report ? monitored : account ? configured : undefined
+    if (bodyWithConfig) {
+      const headers: Record<string, string> = {
+        ...(account && cloud
+          ? cloud.headers(!document, request.headers['user-agent'] ?? '')
+          : previewHeaders),
+      }
+      if (report) {
+        const csp = headers['Content-Security-Policy']!
+        const connect = "; connect-src 'self'"
+        const permitted = connect + ' ' + reporting.origin
+        headers['Content-Security-Policy'] = csp.includes(connect)
+          ? csp.replace(connect, permitted)
+          : csp + permitted
+        headers['Cross-Origin-Embedder-Policy'] = 'require-corp'
+      }
       response.writeHead(200, {
-        ...cloud.headers(!document, request.headers['user-agent'] ?? ''),
+        ...headers,
         Vary: 'User-Agent',
         'Content-Type': mimeType('/index.html'),
-        'Content-Length': configured.length,
+        'Content-Length': bodyWithConfig.length,
         'Cache-Control': 'no-store',
       })
-      return response.end(request.method === 'HEAD' ? undefined : configured)
+      return response.end(request.method === 'HEAD' ? undefined : bodyWithConfig)
     }
     const file = files.get(enabled && path === '/' && page === '/about.html' ? '/' : page)
     if (!file) return reject(404)

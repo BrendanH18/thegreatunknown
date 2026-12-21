@@ -578,7 +578,7 @@ that missing result in a player's browser. Leave other bundles on the CDN.
   payload. Publish only after the digest, length and envelope agree.
 - Use the game's public introduction at `/` for Google's app home page.
   Link to `/privacy.html` there, in the game and on the account screen.
-  Keep the support address on Google's consent screen. The introduction
+  The privacy page now links to the chosen support inbox. The introduction
   uses original flight captures and works without loading Clerk or the
   game. A local preference can highlight **Continue playing**. The game
   still checks the session before accessing cloud data.
@@ -723,3 +723,20 @@ An assisted Unknown home can differ from the ordinary disk at that star.
 Use its existing body ID and the first recorded primary to recognise the
 layout. Check the home against the same bounded seed search used in
 Unknown. Keep Sol as the Sandbox home and preserve save version 7.
+
+## 2026-12-21 · Error reporting and public support
+
+The owner chose a direct support link on the privacy page and optional
+Sentry reporting on Railway. Keep the browser SDK in a separate script.
+Send server error envelopes over HTTPS with Node's built-in `fetch`.
+Reject redirects, cancel the response body and set a two-second
+deadline so a reporting outage cannot stall server shutdown.
+Explicitly select the two browser error handlers and construct new
+events from known fields. Scrubbing free text after collecting it
+would put account details and flight journals at risk. Retain only
+the code positions needed to locate a fault in a known release.
+
+The privacy policy explains what the game sends and what providers can
+observe during a network connection. Keep the contact link off the
+homepage. Review retention periods when service plans or backup
+schedules change.

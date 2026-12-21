@@ -1,5 +1,7 @@
 import { createHost, type Deployment } from '../host.ts'
 import { previewHeaders } from '../server-policy.ts'
+import { publicDsn } from '../../src/core/crash.ts'
+import { serverReporter } from './crash.ts'
 import { clerkOrigin } from '../../src/core/cloudProtocol.ts'
 import { clerkAuth } from './auth.ts'
 import { saveApi } from './api.ts'
@@ -44,7 +46,7 @@ export function accountHeaders(issuer: string, interactive: boolean, agent = '')
   }
 }
 
-export function deployment(env: NodeJS.ProcessEnv) {
+export function deployment(env: NodeJS.ProcessEnv, report = serverReporter(env)) {
   const hosts = [env.RAILWAY_PUBLIC_DOMAIN, env.TGU_LEGACY_HOST].filter(
     (v): v is string => !!v && /^[a-z0-9.-]+$/.test(v),
   )
@@ -59,6 +61,8 @@ export function deployment(env: NodeJS.ProcessEnv) {
       hosts.push('thegreatunknown.space', 'thegreatunknown.up.railway.app')
   }
   const config: Deployment = { hosts }
+  const target = publicDsn(env.SENTRY_DSN)
+  if (target) config.reporting = { dsn: target.dsn, origin: target.origin }
   const key = accountKey(env)
   if (!key) {
     if (!hosts.length) {
@@ -90,7 +94,13 @@ export function deployment(env: NodeJS.ProcessEnv) {
   hosts.push(url.host)
   const { db, bucket } = connectStorage(env)
   const storage = cloudStorage(db.catalog, bucket.objects)
-  const saves = saveApi({ origin, issuer, authenticate: clerkAuth(issuer, origin), storage })
+  const saves = saveApi({
+    origin,
+    issuer,
+    authenticate: clerkAuth(issuer, origin),
+    storage,
+    ...(report && { onError: (error: unknown) => void report(error, 'saves') }),
+  })
   const deletion =
     env.CLERK_WEBHOOK_SIGNING_SECRET &&
     deletionWebhook(issuer, env.CLERK_WEBHOOK_SIGNING_SECRET, db.retire)
@@ -104,7 +114,10 @@ export function deployment(env: NodeJS.ProcessEnv) {
     headers: (interactive, agent) => accountHeaders(issuer, interactive, agent),
   }
   const sweep = setInterval(() => {
-    void storage.reap().catch(() => console.warn('Cloud cleanup deferred'))
+    void storage.reap().catch((error: unknown) => {
+      console.warn('Cloud cleanup deferred')
+      void report?.(error, 'cleanup')
+    })
   }, 60000)
   sweep.unref()
   return {
@@ -118,8 +131,20 @@ export function deployment(env: NodeJS.ProcessEnv) {
 }
 
 if (import.meta.main) {
-  const app = deployment(process.env)
-  const server = createHost('dist', app.config)
+  const report = serverReporter(process.env)
+  let server: ReturnType<typeof createHost> | null = null
+  // Node also promotes an unhandled rejection to an uncaught exception.
+  // Close admission immediately and keep the normal nonzero fatal exit.
+  if (report)
+    process.once('uncaughtException', (error) => {
+      process.exitCode = 1
+      console.error('Fatal server error')
+      setTimeout(() => process.exit(1), 2500)
+      server?.close()
+      void report(error, 'process').finally(() => process.exit(1))
+    })
+  const app = deployment(process.env, report)
+  server = createHost('dist', app.config)
   server.listen(Number(process.env.PORT ?? 4173), '0.0.0.0')
-  process.once('SIGTERM', () => server.close(() => void app.close()))
+  process.once('SIGTERM', () => server?.close(() => void app.close()))
 }

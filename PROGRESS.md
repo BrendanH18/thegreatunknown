@@ -1403,3 +1403,56 @@ the site, reopened the approach and restored the parked flight. A
 separate Chrome regression reproduced a rejected mixed link turning
 into a Sandbox flight on reload. Mode and briefing cleanup now clears
 rejected location keys while retaining unrelated URL options.
+
+SP-R2 approved `53a36964`. All 18 PR checks and the main branch
+workflow passed. Railway deployed the matching tree at `e633e2bf`
+and verified a private write, read and removal. On production Chrome
+checked isolation, the manifest and the icons on both hosts. The
+custom domain served the canonical links, sitemap and crawl policy.
+The Saturn orbit and lunar approach copied through the native clipboard. On
+World 1 the rejected site and mixed URL kept the earlier Sol save. The
+skiff landed at the clear site and the parked save loaded again after a
+fresh shared approach. The phone Observatory shared the black hole and
+Sun. No guest account requests or unhandled errors occurred.
+
+## 2026-12-21 · Optional crash reports
+
+The public policy now explains the independent operator's support
+contact, sign-in and hosting providers, local and account copies,
+retention, access, revocation and deletion. The contact link stays on
+the script-free notice. The lead checked published provider retention
+periods and verified the production database had no scheduled backups.
+
+On Boat `bx_6bgamkwe`, the 2,558-test run included PostgreSQL 16, both
+flight sweeps and the Earth table. Synthetic reports retained build
+and code references, with no raw exception text or pilot data. The
+browser could save when the SDK was unavailable. Retry recovered an
+imagery failure even when reporting was also offline. CR-R1 approved
+`886ed9ff`. Both configured and disabled starts stayed below the
+15 MB allowance in five browsers. On Railway Dev the lead checked
+the Clerk library, guest lesson, worker isolation, private storage,
+public pages, location links and a parked flight. Production
+credentials stayed out of Dev and out of the test fixtures.
+
+CR-R2 approved `9e53b0ee` with the handled startup label and the
+clarification about network metadata. All 2,558 tests and 24
+reporting, notice and indexing browser checks passed. Railway Dev
+`48210c17` verified private storage, guest onboarding and isolation.
+Five cold starts with a synthetic project measured 3,659,131 bytes
+at most. In the same browsers with no DSN the maximum was 3,622,686
+bytes. The browser envelope tests required IP inference to be off.
+The receiver was intercepted before any report could reach Sentry.
+
+CR-R3 approved `0791d3f7` after the lead reproduced a lost script
+location and a lost storage error. A full timing buffer no longer
+hides modules loaded later in the flight. Storage errors still reach
+the reporter when the client has left. Cancelled uploads and downloads
+stay local. A loopback HTTPS receiver verified the two-second timeout,
+redirect refusal and response cancellation.
+
+All 2,559 tests passed with PostgreSQL 16 and both flight sweeps.
+Chromium and Chrome passed the browser cases. After one WebKit
+startup crash, two isolated WebKit runs passed all eight cases each.
+The largest initial transfer across five browsers was under 3.7 MB
+with or without reporting. The production-only startup recipe now
+includes the shared reporting module and passed on Boat.

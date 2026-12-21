@@ -240,3 +240,7 @@ Each review used Opus 5.5 High in a separate worktree and its
 | MS-6 | Integrated mission journeys, station departure, guidance and desktop and phone views | Opus 5.5 High approved 575755f0. |
 | MS-7 | Earth practice, suborbital jump, orbit credit, launch cues and return routes | Opus 5.5 High approved 959b8dbb, b6064bd6, a888120d, 5d056130 and c3fbfe49. |
 | SP-R1 | Shared flights and Observatory targets, saved voyages, copy feedback, host and indexing | Opus 5.5 High approved 668780d5. |
+| SP-R2 | Slope guard, reload fallback, clipboard and player save isolation | Opus 5.5 High approved 53a36964. |
+| CR-R1 | Server and browser errors, release isolation and privacy policy | Opus 5.5 High approved 886ed9ff. |
+| CR-R2 | Startup recovery, IP inference and notice wording | Opus 5.5 High approved 9e53b0ee. |
+| CR-R3 | Late script locations, disconnected saves and HTTPS delivery | Opus 5.5 High approved 0791d3f7. |

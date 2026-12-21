@@ -10,6 +10,7 @@ import { build, type InlineConfig } from 'vite'
 import { inventory, inventoryPath, publicFiles, readBuild } from '../tools/host-build.ts'
 import { releaseManifest } from '../tools/host-manifest.ts'
 import { createHost, type Deployment } from '../tools/host.ts'
+import { accountHeaders, deployment } from '../tools/cloud/server.ts'
 import { previewHeaders } from '../tools/server-policy.ts'
 
 const tables = ['/catalogue/hyg-4.4.bin', '/catalogue/bright-4.4.bin', '/lens.bin', '/v1.r32f']
@@ -20,6 +21,7 @@ const bundle = 'export default 0;'.repeat(200)
 const licenses = [
   '/licenses/three.txt',
   '/licenses/rapier.txt',
+  '/licenses/sentry.txt',
   '/worlds/earth/CREDITS.md',
   '/catalogue/LICENSE.txt',
   '/catalogue/README.md',
@@ -217,6 +219,101 @@ async function start(deployment?: Deployment) {
       },
     )
 }
+
+const ingest = 'https://o42.ingest.de.sentry.io'
+const dsn = 'https://' + 'a'.repeat(32) + '@o42.ingest.de.sentry.io/123'
+
+test.each(['', 'https://private:password@o42.ingest.de.sentry.io/123'])(
+  'an unset or invalid DSN keeps the original game policy',
+  async (value) => {
+    const { config } = deployment(value ? { SENTRY_DSN: value } : {})
+    const send = await start(config)
+    const page = await send('/play')
+    expect(page.body.toString()).toBe(html)
+    expect(page.headers['content-security-policy']).toBe(previewHeaders['Content-Security-Policy'])
+    expect(config.reporting).toBeUndefined()
+  },
+)
+
+test('guest reporting only opens the configured project origin on play', async () => {
+  const host = 'thegreatunknown.space'
+  const { config } = deployment({ SENTRY_DSN: dsn, RAILWAY_PUBLIC_DOMAIN: host })
+  const send = await start(config)
+  const page = await send('/play', 'GET', host)
+  expect(page.body.toString()).toContain('<meta name="flight-errors" content="' + dsn + '">')
+  expect(page.headers['content-security-policy']).toBe(
+    previewHeaders['Content-Security-Policy'] + "; connect-src 'self' " + ingest,
+  )
+  const transfer = await send('/play', 'GET', 'thegreatunknown.up.railway.app')
+  expect(transfer.body.toString()).toBe(html)
+  expect(transfer.headers['content-security-policy']).toBe(
+    previewHeaders['Content-Security-Policy'],
+  )
+})
+
+test('only play gets the extra connect destination, never the account page, tests or transfer site', async () => {
+  const host = 'game.example'
+  const issuer = 'https://clerk.example'
+  const key = 'pk_test_' + btoa('clerk.example$')
+  const { config } = deployment({
+    RAILWAY_PUBLIC_DOMAIN: host,
+    TGU_LEGACY_HOST: 'legacy.example',
+    SENTRY_DSN: dsn,
+    SENTRY_AUTH_TOKEN: 'private-token',
+  })
+  const original = accountHeaders(issuer, false, 'Chrome/140')
+  const interactive = accountHeaders(issuer, true, 'Chrome/140')
+  const send = await start({
+    ...config,
+    cloud: {
+      host,
+      key,
+      headers: (account) => (account ? interactive : original),
+      api: (_req, res) => res.end(),
+    },
+  })
+  const expected = original['Content-Security-Policy'].replace(
+    "connect-src 'self'",
+    "connect-src 'self' " + ingest,
+  )
+  const play = await send('/play?seed=12&body=moon', 'GET', host)
+  expect(play.status).toBe(200)
+  expect(play.body.toString()).toContain('<meta name="flight-errors" content="' + dsn + '">')
+  expect(play.body.toString()).toContain('<meta name="flight-account" content="' + key + '">')
+  expect(play.body.toString()).not.toContain('private-token')
+  expect(play.headers['content-security-policy']).toBe(expected)
+  expect(play.headers['cross-origin-opener-policy']).toBe('same-origin')
+  expect(play.headers['cross-origin-embedder-policy']).toBe('require-corp')
+  expect(play.headers['cache-control']).toBe('no-store')
+  const head = await send('/play', 'HEAD', host)
+  expect(head.body.byteLength).toBe(0)
+  expect(head.headers['content-length']).toBe(String(play.body.byteLength))
+  expect(head.headers['content-security-policy']).toBe(expected)
+  expect(original['Cross-Origin-Embedder-Policy']).toBe('credentialless')
+  for (const path of [
+    '/',
+    '/index.html',
+    '/account',
+    '/privacy.html',
+    '/health',
+    '/play?self%74est',
+    '/play?graphics',
+    '/play?sound=check',
+    '/?selftest',
+    entry,
+    '/licenses/sentry.txt',
+    '/missing',
+  ]) {
+    const response = await send(path, 'GET', host)
+    expect(response.headers['content-security-policy'], path).not.toContain('sentry.io')
+    expect(response.body.toString(), path).not.toContain('flight-errors')
+    if (path === '/account')
+      expect(response.headers['content-security-policy']).toBe(
+        interactive['Content-Security-Policy'],
+      )
+  }
+  expect((await send('/play', 'GET', 'legacy.example')).body.toString()).toBe(html)
+})
 
 test('only the game origin receives account configuration, sign-in and API routes', async () => {
   const key = 'pk_test_' + btoa('clerk.example$')
