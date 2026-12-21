@@ -90,7 +90,7 @@ it.each([
     const verified = await verifiedService(request, passage.voyage, play.read(), signal)
     if (outcome === 'adopt')
       expect(verified).toMatchObject({
-        version: 6,
+        version: 7,
         expedition: { walker: null, samples: [{ bodyId: 'earth', longitude: -121, latitude: -0 }] },
       })
     const record = outcome === 'prepared' ? structuredClone(verified) : verified

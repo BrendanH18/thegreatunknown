@@ -94,11 +94,11 @@ export async function openView(
   let localView: typeof createLandingView | undefined
   const record = passage?.record
   let berthTools: Awaited<ReturnType<typeof loadPortTools>> | undefined
-  if (record?.version === 6 && record.shipLog.berth) {
+  if (record && 'shipLog' in record && record.shipLog.berth) {
     berthTools = await resumeControls(signal, loadPortTools, 'Station controls unavailable')
     signal.throwIfAborted()
   }
-  if ((record?.version === 5 || record?.version === 6) && record.expedition.walker) {
+  if (record && 'expedition' in record && record.expedition.walker) {
     const [view] = await resumeControls(
       signal,
       () => Promise.all([loadLanding(), loadDeck()]),

@@ -2,6 +2,7 @@ import { collect } from '../../tools/flight/return-forecast/prefix'
 import type {
   Forecast,
   Hold,
+  MissionTracker,
   OrbitStepper,
   Pilot,
   PortCommand,
@@ -53,7 +54,7 @@ export function createTicks(
   surface?: Terrain,
   /** Only ordinary flight passes this. Without it there is no autopilot. */
   system?: StarSystem,
-  surfaceFlight?: LandingOptions & { shipLog?: ShipLog },
+  surfaceFlight?: LandingOptions & { shipLog?: ShipLog; missions?: MissionTracker },
 ) {
   if (
     dynamics === preview ||
@@ -70,6 +71,7 @@ export function createTicks(
     nodes: [],
     trajectory: null,
   }
+  const missions = surfaceFlight?.missions
   const ports =
     system && surfaceFlight
       ? createPortControl(system, ship, nav, epoch, surfaceFlight.shipLog, surfaceFlight.journal)
@@ -474,6 +476,7 @@ export function createTicks(
       landing?.field.display,
       visualPort?.(pose.ship.frameId, pose.ship.position, pose.time),
       ports?.log.outfit,
+      missions?.merit,
     )
   }
   return {
@@ -483,6 +486,7 @@ export function createTicks(
     autopilot,
     landing,
     ports,
+    missions,
     openPort,
     portCommand,
     entry,
@@ -501,6 +505,7 @@ export function createTicks(
         landing?.field.display,
         simPort?.(ship.frameId, ship.position, time),
         ports?.log.outfit,
+        missions?.merit,
       ),
     refresh: (level: number) => pilot.refresh(ship, level),
     stats: () => stats,
@@ -512,6 +517,7 @@ export function createTicks(
     },
     dispose() {
       nav.paused = true
+      missions?.dispose()
       ports?.dispose()
       landing?.dispose()
       autopilot?.dispose()

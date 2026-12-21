@@ -84,6 +84,7 @@ export function telemetry(tree: Ephemeris, nav: Navigation, initial: Ship, surfa
   const stock = emptyShipLog().outfit
   const view = {
     outfit: stock,
+    merit: 0,
     station: null as StationView | null,
     excursion: null as ExcursionDisplay | null,
     time: 0,
@@ -115,9 +116,11 @@ export function telemetry(tree: Ephemeris, nav: Navigation, initial: Ship, surfa
     excursion: ExcursionDisplay | null = null,
     station: StationView | null = null,
     outfit: Outfit = stock,
+    merit = 0,
   ): Flight {
     view.station = station
     view.outfit = outfit
+    view.merit = merit
     view.excursion = excursion
     const primary = source(ship.frameId)
     const { x, y, z } = ship.position

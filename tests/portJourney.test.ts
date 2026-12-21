@@ -10,6 +10,7 @@ import { trackFlight } from '../src/flight/journeyRecord'
 import { createTicks } from '../src/flight/ticks'
 import { createProgression } from '../src/game'
 import { currentRecord } from '../src/game/flightRecord'
+import { createMissionTracker } from '../src/game/missionTracker'
 import { createForecast, createOrbitStepper } from '../src/physics'
 import { planMeeting } from '../src/physics/meeting'
 import { makePort, readDock, seatShip, verifyBerth } from '../src/physics/ports'
@@ -36,7 +37,10 @@ function flight(id: PortId = 'earth', record?: FlightRecord, visitOmitted = fals
         )
       : sandboxStart(system, 'sandbox', id)
   const { ship, time } = initial
-  const game = createProgression('sandbox', seed, record?.voyage.snapshot.journal)
+  const missions = createMissionTracker(
+    record && 'missions' in record ? record.missions : undefined,
+  )
+  const game = createProgression('sandbox', seed, record?.voyage.snapshot.journal, missions)
   const surface = flightSurface(seed)
   const sim = createForecast(system, surface)
   const t = createTicks(
@@ -56,8 +60,10 @@ function flight(id: PortId = 'earth', record?: FlightRecord, visitOmitted = fals
     system,
     {
       seed,
+      missions,
       journal: visitOmitted ? { ...game.journal, visited: [] } : game.journal,
-      ...(record?.version === 6 && { shipLog: record.shipLog, expedition: record.expedition }),
+      ...(record &&
+        'shipLog' in record && { shipLog: record.shipLog, expedition: record.expedition }),
     },
   )
   const controls = { read: vi.fn(), rebind: vi.fn(), stats: () => ({}), dispose: vi.fn() }
@@ -93,8 +99,12 @@ function flight(id: PortId = 'earth', record?: FlightRecord, visitOmitted = fals
   function open() {
     expect(t.openPort({ createDockPilot, planMeeting })).toBe('')
   }
-  const command = (c: PortCommand) =>
-    t.portCommand(c, game.journal.upgrades.engine, game.journal.upgrades.shield)
+  function command(c: PortCommand) {
+    const elapsed = t.portCommand(c, game.journal.upgrades.engine, game.journal.upgrades.shield)
+    if (elapsed) game.advance(t.current(), elapsed)
+    log.observe()
+    return elapsed
+  }
   function step(n = 1) {
     for (let i = 0; i < n; i++) actions.step(dt)
     game.advance(t.current(), dt * n)
@@ -188,6 +198,39 @@ it.each(['earth', 'moon', 'mars', 'jupiter', 'saturn'] as const)(
   },
   20000,
 )
+
+it('carries Sea trials through a saved berth and credits exactly one fitted departure', () => {
+  const a = flight()
+  const order = { kind: 'shakedown', bodyId: 'earth', systemId: 'sun' } as const
+  const tracker = a.t.missions!
+  tracker.accept(order, a.t.current(), a.game.journal, a.ports.log, [])
+  expect(tracker.ledger.active).toMatchObject({ ...order, proofs: [] })
+  a.open()
+  a.dock()
+  const docked = currentRecord(a.log.snapshot())
+  expect(docked.missions.active?.proofs).toMatchObject([{ type: 'dock', call: 1 }])
+  const b = flight('earth', docked)
+  b.open()
+  b.command({ type: 'fit', outfit: { finish: 'cobalt', payload: 'relay' } })
+  b.command({ type: 'depart' })
+  b.command({ type: 'close' })
+  const resumed = b.t.missions!
+  expect(resumed.ledger.active?.proofs).toMatchObject([
+    { type: 'dock', call: 1 },
+    { type: 'depart', payload: 'relay' },
+  ])
+  b.step()
+  resumed.file(b.t.current().time)
+  resumed.file(b.t.current().time)
+  expect(b.t.current().merit).toBe(2)
+  expect(b.t.present(0.5).merit).toBe(2)
+  expect(b.log.stats().missionCount).toBe(1)
+  const filed = currentRecord(b.log.snapshot())
+  expect(filed.missions.reports).toHaveLength(1)
+  expect(filed.missions.active).toBeNull()
+  expect(docked.missions.active?.proofs).toHaveLength(1)
+  expect(flight('earth', filed).t.current().merit).toBe(2)
+}, 20000)
 
 function intercept(ship: Ship, time: number, offset: number, gap: number, speed: number) {
   const pose = portPose()
