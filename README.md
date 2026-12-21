@@ -382,8 +382,9 @@ the manual slot for its mode. The game also keeps one local recovery copy
 per pilot, including a separate one for guests. It tries to save after
 scans, landings, docking and jumps, and when you leave the tab. If you see
 **Recover**, choose it to resume that copy, then save the flight to keep it.
-If a mode or briefing link skips this choice, the game protects an existing
-autosave. Save the new flight manually to turn autosaving back on.
+If a mode, briefing or shared location link skips this choice, the game
+protects an existing autosave. Save the new flight manually to turn
+autosaving back on.
 An interrupted burn or unsafe approach may take you back to the last safe
 checkpoint. Export a copy before clearing site data.
 

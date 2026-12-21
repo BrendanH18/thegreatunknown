@@ -15,6 +15,8 @@ export from Flights.
 - [Phone manual saves](phone-saves.png)
 - [Phone replacement confirmation](phone-replace.png)
 - [Phone cloud transfer](phone-cloud.png)
+- [Saved flight after an impact on desktop](after-impact-desktop.png)
+- [Saved flight after an impact on a phone](after-impact-phone.png)
 
 ## Storage and interruption
 
@@ -29,9 +31,9 @@ modes on that device. A safe checkpoint can replace a previous checkpoint.
 It never enters the upload queue or replaces a manual save. A successful
 manual save clears only a matching recovery ID for that mode. A different
 tab's newer checkpoint survives that save. Shared locations, briefings
-and device tests bypass ordinary resume. If a mode or briefing link skips
-the recovery choice, an existing checkpoint pauses autosaving until the
-pilot makes a manual save. The next safe checkpoint can then replace it.
+and device tests bypass ordinary resume. If a mode, briefing or shared link
+skips the recovery choice, an existing checkpoint pauses autosaving until
+the pilot makes a manual save. The next safe checkpoint can then replace it.
 
 ## Boat checks
 
@@ -73,10 +75,25 @@ pilot makes a manual save. The next safe checkpoint can then replace it.
   check and delivery checks in Chromium, Chrome, WebKit, Firefox and Edge
   passed. Account tests use isolated identities and storage. Captures
   come from Chromium on Boat.
+- Before the fixes, Chromium reproduced a guest date changing on import,
+  a skipped undated save, no warning in a shared flight, an orphaned
+  recovery copy after an aborted write and a delayed write replacing a
+  newer copy from another tab. All 32 Chromium checks passed after the
+  fixes. The updated flight controls then landed on main.
+- On `060f9dec` the combined controls and recovery checks passed 50 unit
+  tests, 14 Chromium cases and seven Chrome cases. **Try again** started
+  over at Jupiter after both a manual load and a recovery. **Load save**
+  showed the chosen Earth orbit after an impact on Mars.
+- On `549f4915` all 267 unit test files passed with 2,581 tests passing
+  and three skipped. Type checks, production build, lint and formatting
+  passed. All six targeted Chromium and eight WebKit checks passed.
+  An untouched shared Moon approach kept its original address while
+  the landing assistant held position. Leaving the hover or changing
+  the flight arms the warning.
 
 ## Limits
 
-Recovery needs writable browser storage. A mode or briefing link also
+Recovery needs writable browser storage. A mode, briefing or shared link also
 pauses autosaving if the storage check takes more than three seconds.
 The storage notice can therefore appear on a slow device even when
 storage is enabled. A successful manual save re-enables autosaves.

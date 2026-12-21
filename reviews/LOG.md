@@ -1670,3 +1670,16 @@ passing and three skipped. The build, focused lint, formatting and all
 13 Chromium launch and recovery checks passed. The reviewer verified
 the corrected station fixture, phone captures, storage messages and
 replacement warning. This closes SR-R2.
+
+SR-R4 approved `060f9dec` on `be93c55c`. Claude Opus 5.5 High checked
+missing dates, copying a guest save, failed replacements, delayed writes
+across tabs and shared flight recovery. The reviewer also checked the
+post-impact desktop and phone captures and restarting at the recovered
+body. Boat `bx_rzkbnx4z` passed 41 focused unit tests and 38 Chromium,
+Chrome and WebKit cases with four skips.
+
+The reviewer asked for a passing shared approach test before accepting
+the hover guard. The lead reproduced the initial steering and fuel
+changes in Chromium. The first guard ignored only fuel, so the URL still
+changed. With both effects covered in `549f4915`, the Moon approach
+kept its URL, showed no reload warning and left the saved campaign alone.

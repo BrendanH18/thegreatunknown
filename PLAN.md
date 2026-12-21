@@ -250,6 +250,8 @@ An ordinary launch should return to the last saved flight. Offer a choice
 when there is a recovery copy, a different cloud save or an unclear order.
 Keep one separate device autosave per pilot, honour deliberate new starts
 and check the interruption and restore journeys on desktop and mobile.
+Verify that shared flights can be kept, cross-tab writes preserve newer
+progress and post-crash retries start at the recovered destination.
 
 ## Gameplay expansion · Before promotion
 

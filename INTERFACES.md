@@ -1111,14 +1111,19 @@ identical time. It still owns its own published and staged vectors.
   write stores `{digest, savedAt}` under `['saved-at', mode]` in the same
   transaction. Ignore dates for other bytes. Use epoch milliseconds
   for ordering across modes. Derive the location and count from the
-  saved primary, berth, expedition and survey log.
+  saved primary, berth, expedition and survey log. A guest import carries
+  its verified date into the device slot and pending upload. Only a cloud
+  transfer can acknowledge a remote head.
 - `['autosave', 1]` holds one structured clone of `{id, savedAt, record}`
   in the pilot's own slots store. It has no revision or pending upload.
   Capture only restorable states of an adopted flight. On recovery,
   validate the voyage, world and physical state before activating it.
-  A manual save can retire only its own recovery ID. A fresh mode or
-  briefing launch checks only the recovery key and preserves an existing
-  copy until the pilot manually saves the new flight.
+  A manual save can retire only its own committed or recovered ID.
+  A delayed open compares dates within the write transaction so an older
+  capture cannot replace a newer checkpoint. A warm connection can queue
+  the write and commit inside the page lifecycle event.
+  A mode, briefing or shared launch checks only the recovery key and
+  preserves an existing copy until the pilot manually saves the new flight.
 - The `account` panel pauses flight. Both it and the transfer menu share
   the same player. `/account?manage` opens Clerk's profile in a separate
   tab. Session changes invalidate cloud access in the flight tab.
@@ -1431,7 +1436,10 @@ a sloped site, check adjacent footprints for movement as the gear settles.
 Keep the exact coordinates and the original contact limits. Reject unavailable
 destinations and unsuitable ground before replacing the flight. A
 rejected location falls back to regular startup. Opening a location
-does not load, replace or save a slot.
+does not load, replace or save a slot. Keep the original URL for an
+untouched preview, including the initial automatic hover. Once the
+pilot saves manually or makes a change eligible for autosaving, return
+to the ordinary play URL so a reload can offer recovery.
 
 A remote Sandbox starts its v2 history with an arrival from Sol followed
 by the primary. A first primary under `/start/` selects the assisted
