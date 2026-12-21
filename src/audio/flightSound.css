@@ -83,6 +83,69 @@
     top: calc(max(158px, 25%) + env(safe-area-inset-top));
   }
 }
+/* Keep the glass inside the 44px targets. Guidance, the stick and
+   specialist decks have their own reservations for the sound controls. */
+@media (width > 960px) and (height > 510px), (388px <= width <= 470px) and (height >= 820px) {
+  #hud:has(
+      > div:not([hidden])
+        > .tgu:not([hidden], .paused, .landingOpen, .stationOpen)
+        > .guidance[hidden]
+        ~ section[hidden]
+    )
+    > .flight-sound:not([hidden]) {
+    --glass-inset: 5px;
+    @media (width > 960px) {
+      top: calc(env(safe-area-inset-top) + min(3vh, 34px) + 48px);
+      right: calc(env(safe-area-inset-right) + clamp(18px, 3vw, 64px));
+    }
+    @media (width <= 470px) {
+      --glass-inset: 8px;
+      right: calc(env(safe-area-inset-right) + 8px);
+      /* Tuck beneath the invitation. Leave two lines for survey
+         feedback when it appears or the mission log returns. */
+      :has(> div:not([hidden]) > .tgu > .lesson:is([data-stage='offer'], [data-stage='replay']))
+        > & {
+        top: calc(env(safe-area-inset-top) + 152px);
+      }
+      :has(> div:not([hidden]) > .tgu > .lesson[data-stage='offer'] ~ .mission:not(.feedback)) > & {
+        top: calc(env(safe-area-inset-top) + 112px);
+      }
+    }
+    width: max-content;
+    min-height: 44px;
+    padding-inline: 14px 8px;
+    flex-wrap: nowrap;
+    gap: 2px;
+    font-family: 'Avenir Next', 'Segoe UI', Lato, system-ui, sans-serif;
+    text-shadow: none;
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: var(--glass-inset) 0;
+      border-radius: 999px;
+      border: 1px solid #c5e0ff55;
+      background: linear-gradient(#10293cda, #071523e6);
+      backdrop-filter: blur(6px);
+    }
+    & span {
+      width: auto;
+      color: #d3e5f3;
+      padding-right: 10px;
+    }
+    &:has(button:not([hidden], .soundOptions)) span {
+      border-right: 1px solid #c5e0ff55;
+    }
+    & button {
+      padding: 0 8px;
+      text-decoration: none;
+      color: #a6e8ed;
+      &:is(:hover, :focus-visible) {
+        text-decoration: underline;
+      }
+    }
+  }
+}
 /* The physical camera panel reaches much further right in short
    landscape than it does on desktop. Clear its lower edge. */
 @media (max-width: 960px), (max-height: 510px) {
