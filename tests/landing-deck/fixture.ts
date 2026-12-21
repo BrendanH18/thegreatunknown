@@ -68,13 +68,18 @@ export async function mount({ page }: { page: Page }) {
   })
 }
 
-export const publish = (page: Page, change: Partial<LandingDisplay>, visible = true) =>
+export const publish = (
+  page: Page,
+  change: Partial<LandingDisplay>,
+  visible = true,
+  assignment = '',
+) =>
   page.evaluate(
-    ({ change, visible }) => {
+    ({ change, visible, assignment }) => {
       window.display = { ...window.display, ...change }
-      window.deck.update(window.display, visible)
+      window.deck.update(window.display, visible, assignment)
     },
-    { change, visible },
+    { change, visible, assignment },
   )
 export const last = (page: Page) => page.evaluate(() => window.commands.at(-1))
 export const button = (page: Page, name: string | RegExp) =>

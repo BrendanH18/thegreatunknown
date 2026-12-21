@@ -82,6 +82,19 @@ test('the station builder accepts exactly 40,000 vertices and rejects the next w
   geometry.dispose()
 })
 
+test('a band stopped at the vertex budget only indexes complete segments', () => {
+  const hull = new Hull()
+  expect(() => hull.band(0, 0, 1, 1, 1, 20_000)).toThrow(
+    new RangeError('Station vertex budget exceeded'),
+  )
+  const { geometry } = hull.finish()
+  const count = geometry.getAttribute('position').count
+  const indices = geometry.getIndex()!
+  expect(indices.array.every((i) => i < count)).toBe(true)
+  expect(indices.count).toBe(19_999 * 6)
+  geometry.dispose()
+})
+
 test.each(portIds)(
   '%s uses one bounded draw and a clear approach cylinder on the Low upload budget',
   (id) => {

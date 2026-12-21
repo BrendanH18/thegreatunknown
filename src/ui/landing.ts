@@ -485,6 +485,12 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
       }
       return
     }
+    const critical =
+      display.phase === 'crashed' ||
+      display.phase === 'fault' ||
+      display.phase === 'offline' ||
+      display.fuel <= 0
+    const instruction = critical ? '' : assignment
     const returning = field.walking
     if (display.excursion) {
       phase = display.phase
@@ -494,7 +500,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
         flying = enabled = false
         form.hidden = true
       }
-      if (field.update(display)) samples++
+      if (field.update(display, instruction)) samples++
       return
     }
     field.update(display)
@@ -516,6 +522,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     const hoverUnavailable = !(display.hover >= 0 && display.hover <= 1)
     const refresh =
       changed ||
+      mission.textContent !== instruction ||
       settling !== display.settling ||
       deck.hidden ||
       near !== nearGround ||
@@ -605,8 +612,6 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     vertical.value.classList.toggle('ldCaution', fast)
     motion[2]!.value.classList.toggle('ldCaution', sideways)
     tilt.classList.toggle('ldCaution', tipped)
-    const critical =
-      phase === 'crashed' || phase === 'fault' || phase === 'offline' || display.fuel <= 0
     deck.classList.toggle('ldCritical', critical)
     const advice = fast
       ? 'Slow descent to 0.5 m/s'
@@ -627,7 +632,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     )
     // The normal objective strip is hidden while the landing panel owns the HUD.
     // Keep mission instructions separate from terrain and gear warnings.
-    writeReading(mission, critical ? '' : assignment)
+    writeReading(mission, instruction)
     writeReading(note, display.message === warning.textContent ? '' : display.message)
     writeReading(location, 'Here · ' + coordinates(lat, lon))
     if (remove.hidden !== (display.target === null)) remove.hidden = display.target === null

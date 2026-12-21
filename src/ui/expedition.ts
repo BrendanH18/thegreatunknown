@@ -107,7 +107,7 @@ export function createExpedition(
   sample.onclick = () => command({ type: 'sample' })
   board.onclick = () => command({ type: 'board' })
 
-  function read(display: LandingDisplay, walk: ExcursionDisplay, total: number) {
+  function read(display: LandingDisplay, walk: ExcursionDisplay, full: boolean, message: string) {
     const sites = walk.sites
     selected = walk.selected
     let taken = 0
@@ -137,8 +137,7 @@ export function createExpedition(
     writeReading(shipBearing, bearing(walk.shipBearing))
     ship.ariaPressed = String(selected === -1)
     ship.ariaDescription = shipRange.textContent + ' at bearing ' + shipBearing.textContent
-    const full = total >= sampleLimit
-    writeReading(hint, advice(walk, full))
+    writeReading(hint, message)
     hint.classList.toggle('ldAttention', !!walk.message || full)
     sample.disabled = full || !walk.canSample
     board.disabled = !walk.canBoard
@@ -153,7 +152,7 @@ export function createExpedition(
     deck.ariaLabel = 'Surface flight'
     next = 0
   }
-  function update(display: LandingDisplay) {
+  function update(display: LandingDisplay, assignment = '') {
     const walk = display.excursion
     const total = display.samples?.length ?? 0
     const changed = entries !== total
@@ -172,17 +171,24 @@ export function createExpedition(
       field.hidden = false
       focusFlight()
     }
+    // Keep refusals, sample findings and a deliberately selected route back to
+    // the ship ahead of the assignment. Both views share one live status line.
+    const full = total >= sampleLimit
+    const message =
+      assignment && !walk.message && !full && walk.sites[walk.selected]
+        ? assignment
+        : advice(walk, full)
     const now = performance.now()
     const refresh =
       changed ||
       now >= next ||
       selected !== walk.selected ||
-      sample.disabled === (walk.canSample && total < sampleLimit) ||
+      sample.disabled === (walk.canSample && !full) ||
       board.disabled === walk.canBoard ||
-      hint.textContent !== advice(walk, total >= sampleLimit)
+      hint.textContent !== message
     if (refresh) {
       next = now + 100
-      read(display, walk, total)
+      read(display, walk, full, message)
     }
     input.poll(walk)
     return refresh

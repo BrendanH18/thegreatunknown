@@ -1399,3 +1399,17 @@ The lead's WebKit rerun then caught a shortcut arriving while Missions
 still held focus after Back. The frame trace showed the dialog still
 open. A check in the same browser task reproduced the missed handoff.
 The panel now closes before focus returns to the flight canvas.
+
+MS-7 approved `5d056130` on `bx_d44tqdds`. The reviewer checked the
+dialog close, cancellation, target choice and pause restoration. The
+44 focused tests, TypeScript and ESLint passed. The lead's immediate
+focus check passed twice each on Chromium, Chrome and WebKit.
+
+PR #18 raised four further cases. Scans advance during presentation
+and the current host observes them immediately. A test that delayed
+the observer by one fixed step showed that the tracker itself could
+lose a discovery. It now preserves the original scan time. An interrupted
+station strip also left indices pointing at nonexistent vertices.
+The other two changes put the active instruction in the walking
+navigator and check that free flight restores a nonempty instruction
+after gear recovery.

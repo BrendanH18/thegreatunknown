@@ -55,6 +55,7 @@ test('walk to an outcrop, save outside, restore on a second device and board', a
     await expect(lander.locator('.ldMission')).toBeInViewport()
     await click('Step outside')
     await expect(walking(page)).toBeVisible()
+    await expect(walking(page).locator('.ldHint')).toContainText('Walk within 2.5 m', ready)
     await expect(button(page, 'Launch')).toBeHidden()
     const sample = button(page, 'Collect sample')
     await expect(sample).toBeDisabled()
@@ -68,6 +69,7 @@ test('walk to an outcrop, save outside, restore on a second device and board', a
       await page.keyboard.up('w')
     }
     await expect(button(page, 'Board')).toBeDisabled()
+    await expect(walking(page).locator('.ldHint')).toHaveText('Collect sample', ready)
     await sample.click()
     await expect(sample).toBeDisabled()
     await capture(page, 'sample')

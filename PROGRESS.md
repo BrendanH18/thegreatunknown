@@ -1277,3 +1277,22 @@ flew back and filed Ground truth for four merit. Railway Dev served
 the reviewed revision and passed its private storage probe. A WebKit
 rerun exposed a missed Galaxy shortcut immediately after closing
 Missions. The dialog now releases keyboard focus in the same action.
+
+Opus rechecked and approved `5d056130`. All 2,530 tests and six
+hosted journeys passed. On Railway Dev a manually powered descent from
+25 m over the Moon reached stable support. The saved flight reopened
+on the surface and launched. A guest archive created at Meridian on
+the live v6 release kept its digest when loaded on the v7 build.
+One explicit save advanced the revision once, preserving the calls,
+berth, Cobalt finish and Spectrometer.
+
+The review follow-up covers delayed scan observations, station index
+bounds, changing mission instructions on foot and free flight after
+gear recovery. A second Earth flight exposed a search box that could
+accept Enter while the first list of stars was still loading. The filter
+now waits for those results. The surface journey passed in Chrome,
+Chromium and WebKit, including the walking instructions and a second
+device restore. The two panel suites passed 38 cases.
+The delayed catalogue and both mission route cases passed across all
+three browsers on rerun. One WebKit process exited before creating a
+page on the first run.

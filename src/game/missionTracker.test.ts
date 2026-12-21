@@ -89,10 +89,14 @@ class Journey {
     this.game.advance(this.f, 0)
     this.observe()
   }
-  scan() {
+  finishScan() {
     expect(this.game.act({ type: 'scan' }, this.f).accepted).toBe(true)
     this.f.time++
     this.game.advance(this.f, 1)
+    return this.f.time
+  }
+  scan() {
+    this.finishScan()
     this.observe()
   }
   collect() {
@@ -141,6 +145,29 @@ class Journey {
     expect(this.log.berth).toBeNull()
   }
 }
+
+it('uses the discovery time when the observer arrives a fixed step late', () => {
+  const j = new Journey()
+  j.accept('survey')
+  const scanned = j.finishScan()
+  j.f.time += 1 / 60
+  j.observe()
+  expect(j.proofs).toEqual([{ type: 'discover', bodyId: 'earth', time: scanned }])
+  j.restore()
+  j.collect()
+  j.tracker.file(j.f.time)
+  expect(j.tracker.merit).toBe(2)
+})
+
+it('keeps a discovery pending until its recorded time', () => {
+  const j = new Journey()
+  j.accept('survey')
+  const scanned = j.finishScan()
+  j.observe({ ...j.f, time: scanned - 1 / 60 })
+  expect(j.proofs).toHaveLength(0)
+  j.observe()
+  expect(j.proofs).toEqual([{ type: 'discover', bodyId: 'earth', time: j.f.time }])
+})
 
 it('records a fresh survey and dust once, even with a rename and a restore between actions', () => {
   const j = new Journey()
@@ -523,8 +550,10 @@ it('ties remote dust to a fresh world across a frame boundary and saves the read
     j.f.target = moon
   }
   approachMoon()
-  j.scan()
-  expect(j.proofs).toMatchObject([{ type: 'discover', bodyId: 'hyg/42/p1/m1' }])
+  const scanned = j.finishScan()
+  j.f.time += 1 / 60
+  j.observe()
+  expect(j.proofs).toEqual([{ type: 'discover', bodyId: 'hyg/42/p1/m1', time: scanned }])
   j.restore()
   j.travel('moon')
   j.collect()

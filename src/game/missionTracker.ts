@@ -100,8 +100,13 @@ export function createMissionTracker(saved: MissionLedger = emptyMissions()): Mi
   let berth: PortId | undefined
   const calls: Partial<Record<PortId, number>> = {}
 
-  function advanceCursors(journal: Journal, log: ShipLog, samples: readonly FieldSample[]) {
-    discoveries = Math.max(discoveries, journal.discoveries.length)
+  function advanceCursors(
+    journal: Journal,
+    log: ShipLog,
+    samples: readonly FieldSample[],
+    discoveryEnd = journal.discoveries.length,
+  ) {
+    discoveries = Math.max(discoveries, discoveryEnd)
     dust = Math.max(dust, journal.sampled.length)
     field = Math.max(field, samples.length)
     berth = log.berth?.bodyId
@@ -131,6 +136,7 @@ export function createMissionTracker(saved: MissionLedger = emptyMissions()): Mi
     journal: Journal,
     log: ShipLog,
     samples: readonly FieldSample[],
+    discoveryEnd: number,
   ) {
     const { kind, bodyId, systemId, proofs, reference } = mission
     const { time, primary, ship, target } = f
@@ -147,17 +153,20 @@ export function createMissionTracker(saved: MissionLedger = emptyMissions()): Mi
 
     // The ordinary scanner can reach a moon across a frame boundary.
     if (step === 'discover') {
-      const found = journal.discoveries[discoveries]
-      if (
-        found?.first &&
-        found.time === time &&
-        found.bodyId === target?.body.id &&
-        surveyWorld(target.body) &&
-        (kind === 'voyage'
-          ? system !== systemId && found.bodyId !== bodyId
-          : system === systemId && found.bodyId === bodyId)
-      )
-        record(mission, { type: step, time, bodyId: found.bodyId })
+      if (!target || !surveyWorld(target.body)) return
+      // A proof must retain the scanner's exact timestamp for save verification.
+      for (let i = discoveries; i < discoveryEnd; i++) {
+        const found = journal.discoveries[i]!
+        if (
+          found.first &&
+          found.time >= mission.started &&
+          found.bodyId === target.body.id &&
+          (kind === 'voyage'
+            ? system !== systemId && found.bodyId !== bodyId
+            : system === systemId && found.bodyId === bodyId)
+        )
+          return record(mission, { type: step, time: found.time, bodyId: found.bodyId })
+      }
       return
     }
     if (step === 'dust') {
@@ -284,13 +293,21 @@ export function createMissionTracker(saved: MissionLedger = emptyMissions()): Mi
         restoredAt = f.time
         return advanceCursors(journal, log, samples)
       }
+      // Consume only the part of the ordered journal covered by this flight.
+      let discoveryEnd = discoveries
+      while (
+        discoveryEnd < journal.discoveries.length &&
+        journal.discoveries[discoveryEnd]!.time <= f.time
+      )
+        discoveryEnd++
       const changed =
-        discoveries < journal.discoveries.length ||
+        discoveries < discoveryEnd ||
         dust < journal.sampled.length ||
         field < samples.length ||
         berth !== log.berth?.bodyId
-      if (changed || nextStep(active) === 'orbit') observeStep(active, f, journal, log, samples)
-      if (changed) advanceCursors(journal, log, samples)
+      if (changed || nextStep(active) === 'orbit')
+        observeStep(active, f, journal, log, samples, discoveryEnd)
+      if (changed) advanceCursors(journal, log, samples, discoveryEnd)
     },
     accept(order, f, journal, log, samples) {
       if (disposed) return 'Mission board closed'

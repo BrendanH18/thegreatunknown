@@ -24,7 +24,9 @@ independent Opus checks.
   in seed 42, checks that the original Sol save remains at Cadet and
   recovers the distant world's report and rank.
 - [On foot](../../../tests/e2e/field-flight.spec.ts) checks a ground
-  sample and active assignment across a saved walk. [In port](../../../tests/e2e/port-flight.spec.ts)
+  sample and active assignment across a saved walk. The navigator
+  shows the approach distance, then the collection instruction.
+  [In port](../../../tests/e2e/port-flight.spec.ts)
   restores Sea trials at a berth on a phone. Leaving with a Relay earns
   the report. Departing with Standard keeps the second step open.
   The pilot can abort, move clear on the jets and return to the flight

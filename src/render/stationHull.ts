@@ -146,9 +146,10 @@ export class Hull {
       const a = this.vertices
       this.vertex(paint, r * x, r * y, z, slope * x, slope * y, r - radius, u, 0)
       this.vertex(paint, radius * x, radius * y, end, slope * x, slope * y, r - radius, u, d)
-      if (i === count) break
-      if (r) this.indices.push(a, a + 2, a + 1)
-      if (radius) this.indices.push(a + 1, a + 2, a + 3)
+      // Publish a segment only once both ends exist, even if the next pair overflows.
+      if (!i) continue
+      if (r) this.indices.push(a - 2, a, a - 1)
+      if (radius) this.indices.push(a - 1, a, a + 1)
     }
   }
 

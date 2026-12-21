@@ -174,7 +174,10 @@ test('an active mission stays beside the flight instruments without replacing wa
   )
   await expect(hint).toBeHidden()
   await expect(page.locator('.ldWarn')).toContainText('offline')
-  await publish(page, { phase: 'free' })
+  await publish(page, { phase: 'free' }, true, 'Level · Full throttle past 120 km')
+  await expect(hint).toHaveText('Level · Full throttle past 120 km')
+  await expect(hint).toBeInViewport({ ratio: 1 })
+  await publish(page, {})
   await expect(hint).toBeHidden()
 })
 

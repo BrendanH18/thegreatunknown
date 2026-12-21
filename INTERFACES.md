@@ -1317,10 +1317,13 @@ route against the voyage before selecting the target or opening Galaxy.
 An active assignment can also point home to a visited world the pilot
 has yet to scan. Verify its star and body, then use its canonical name.
 This navigation link earns no discovery or Return signal eligibility.
-The player confirms any jump separately.
+The player confirms any jump separately. Keep the list filter disabled
+while the atlas is still loading its first sample.
 
 The tracker primes its cursors on adoption and observes committed
-steps and actions. Use field-log indices and collection epochs for
+steps and actions. Discoveries use their recorded scan time. Only
+consume rows through the current flight time and keep future rows
+pending. Use field-log indices and collection epochs for
 samples, station call numbers for captures and the actual payload for
 departure. A qualifying orbit is bound to the correct primary with
 periapsis above terrain and air. Readings use the ordinary scanner at
@@ -1334,9 +1337,11 @@ Each kind and anchor earns credit once. Read `Flight.merit` from
 filed reports. Use that same value for ship markings, scanner range
 and speed, quotes, fuel charges and cooldown. Multiply fitted benefits
 by rank benefits. Repeated measurements cannot mint discoveries or
-dust. Show field guidance on the flight display and keep the paused
-office separate from the flight clock. Loading the office or routes
-can fail or be cancelled without replacing a running flight.
+dust. In flight, show the current task beside the active instruments.
+On foot, use the walking hint for site instructions. Terrain warnings,
+field findings and an explicit route to the ship take priority. Keep
+the paused office separate from the flight clock. Loading the office
+or routes can fail or be cancelled without replacing a running flight.
 
 ### Flight record v7
 

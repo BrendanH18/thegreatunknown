@@ -131,6 +131,30 @@ test('egress requires support and switches the deck from flight to the selected 
   await expect(choices).toBeHidden()
 })
 
+test('walking shows the active field instruction and gives priority to warnings', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const hint = page.locator('.ldHint')
+  const task = 'Too close · Sample at least 0.25° away'
+  await publish(page, { phase: 'supported', excursion: walk }, true, task)
+  await expect(hint).toHaveText(task)
+  await expect(hint).toBeInViewport({ ratio: 1 })
+  await publish(page, {}, true, 'Collect sample')
+  await expect(hint).toHaveText('Collect sample')
+  await publish(page, { excursion: { ...walk, message: 'Steep ground' } }, true, task)
+  await expect(hint).toHaveText('Steep ground')
+  await publish(page, { excursion: walk, fuel: 0 }, true, task)
+  await expect(hint).toContainText('Face target')
+  await publish(page, { fuel: 15000, phase: 'offline' }, true, task)
+  await expect(hint).toContainText('Face target')
+  await publish(page, { phase: 'supported', excursion: { ...walk, selected: -1 } }, true, task)
+  await expect(hint).toContainText('to board')
+  await publish(page, { excursion: null }, true, 'Launch')
+  await expect(page.locator('.ldMission')).toHaveText('Launch')
+  await expect(hint).toBeHidden()
+})
+
 test('flight shortcuts cannot take over a walk and held input clears across interruptions', async ({
   page,
 }) => {
