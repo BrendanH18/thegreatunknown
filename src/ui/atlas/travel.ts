@@ -54,6 +54,9 @@ export function preview(sample: AtlasSample, id: string) {
   const cooling = q.cooldownSeconds > 0
   const message =
     block || (cooling ? 'Drive cooling' : q.fuelKg > q.availableKg ? 'Insufficient fuel' : '')
-  const fuel = `Cost ${kg(q.fuelKg)} · Aboard ${kg(q.availableKg)}\nCooldown ${Math.ceil(q.cooldownSeconds)} s now · ${q.afterJumpSeconds} s after jump`
+  const fuel =
+    block && !q.fuelKg
+      ? ''
+      : `Cost ${kg(q.fuelKg)} · Aboard ${kg(q.availableKg)}\nCooldown ${Math.ceil(q.cooldownSeconds)} s now · ${q.afterJumpSeconds} s after jump`
   return { message, fuel, quote: q }
 }

@@ -401,14 +401,23 @@ export function createPlay({
   )
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
     ? null
-    : createAtlasRoute(root, human, system.star, game.journal, random, jobs, actions.preview, () =>
-        t.ports?.active
-          ? 'Leave station controls before jumping'
-          : t.autopilot?.busy
-            ? 'Disengage the autopilot first'
-            : t.planning.display.guidance
-              ? 'Abort the active burn first'
-              : null,
+    : createAtlasRoute(
+        root,
+        human,
+        system.star,
+        game.journal,
+        random,
+        jobs,
+        actions.preview,
+        () => {
+          if (t.ports?.active) return 'Leave station controls before jumping'
+          if (t.autopilot?.busy) return 'Disengage the autopilot first'
+          if (t.planning.display.guidance) return 'Abort the active burn first'
+          if (t.landing?.local) return 'Climb clear of the surface before jumping'
+          if (t.inGas()) return 'Leave the atmosphere before jumping'
+          return null
+        },
+        actions.prepareJump,
       )
   const journey: ReturnType<typeof connectJourney> | undefined =
     passage && connectJourney(root, passage, game, t, actions, atlas!, human)

@@ -749,6 +749,15 @@ and Observatory. This keeps the chase or cockpit view, clears the
 temporary bearing from Frame target and leaves the flight target intact.
 Keep the sliders on Settings and reserve the horizon for the game brand.
 
+## 2026-12-21 · Keeping fuel for a jump
+
+Warn once a pilot has a drive and a plan could leave less than the
+500 kg needed for a basic jump. Show the fitted price when upgrades,
+rank or a relay reduce it. Use the ship's current mass and exhaust speed
+to compare the entire burn plan or the Autopilot quote including margins
+against that reserve. Pilots can still spend it, for example on approach
+to a station in Sol.
+
 ## 2026-12-21 · Joining and returning to flight
 
 Send **Get started** straight to registration. Give existing pilots a

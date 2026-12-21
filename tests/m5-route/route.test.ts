@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { AtlasQuery, AtlasSample, Dispatch, Job } from '../../src/core/contracts'
+import type { AtlasQuery, AtlasSample, Dispatch, Job, Star } from '../../src/core/contracts'
 import { createRandom } from '../../src/core/random'
 import { createAtlasRoute } from '../../src/flight/atlasRoute'
 import { survey } from '../../src/flight/atlasRouteStars'
@@ -42,6 +42,8 @@ async function setup() {
   const { flight: f, journal: j } = sample(400_000).session
   const journal = { ...j, seed: 0, upgrades: { ...j.upgrades, jump: 3 } }
   const flight = { ...f, paused: false, ship: { ...f.ship, frameId: 'earth', fuel: 18000 } }
+  const restriction = vi.fn<() => string | null>(() => null)
+  const prepare = vi.fn(() => Object.assign(flight, { paused: false, warp: 1, rails: false }))
   const route = createAtlasRoute(
     {} as HTMLElement,
     dispatch,
@@ -50,7 +52,8 @@ async function setup() {
     createRandom(0),
     jobs,
     () => flight,
-    () => null,
+    restriction,
+    prepare,
   )
   route.visible(true)
   await vi.waitFor(() => expect(view.inspect).toBeDefined(), wait)
@@ -62,8 +65,102 @@ async function setup() {
   function jump(id: string) {
     send({ type: 'jump', star: view.stars!.find((s) => s.id === id)! })
   }
-  return { route, read: () => view, browse, jump, dispatch, flight, journal }
+  return { route, read: () => view, browse, jump, dispatch, flight, journal, restriction, prepare }
 }
+
+it('classifies the nearest catalogue stars and generated stars like the resolver', async () => {
+  const { route, read, browse } = await setup()
+  try {
+    const view = read()
+    const distance = ({ position: p }: Star) => Math.hypot(p.x, p.y, p.z)
+    const nearest = view
+      .stars!.filter((s) => s.id !== 'sun')
+      .sort((a, b) => distance(a) - distance(b))
+      .slice(0, 31)
+    const generated = view.stars!.filter((s) => s.id.startsWith('gen/'))
+    for (const star of [...nearest, ...generated]) {
+      const { destination } = await view.inspect!(star.id, signal)
+      expect(view.canVisit!(star), star.name).toBe(destination.available)
+    }
+    const ran = view.stars!.find((s) => s.id === 'hyg/16496')!
+    expect(view.canVisit!(ran)).toBe(true)
+    expect(view.canVisit!({ ...ran })).toBe(false)
+    expect(view.canVisit!(view.stars!.find((s) => s.id === 'hyg/32263')!)).toBe(false)
+    const visits = await browse({ kind: 'visits', page: 0 })
+    expect(visits.canVisit!(visits.stars![0]!)).toBe(true)
+  } finally {
+    route.dispose()
+  }
+})
+
+it.each([
+  { paused: true, warp: 1, rails: false },
+  { paused: false, warp: 2, rails: false },
+  { paused: true, warp: 1000, rails: true },
+])('prepares only the reviewed star at $warp× (paused $paused)', async (clock) => {
+  const { route, read, jump, dispatch, flight, prepare } = await setup()
+  try {
+    Object.assign(flight, clock)
+    const view = read()
+    await vi.waitFor(() => expect(view.quote(primary)?.preparation).toContain('1×'), wait)
+    expect(view.quote(primary)?.blocked).toBeNull()
+    view.prepareJump!('sun')
+    jump(primary)
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(prepare).not.toHaveBeenCalled()
+    expect(flight).toMatchObject(clock)
+    view.prepareJump!(primary)
+    view.prepareJump!(primary)
+    expect(prepare).toHaveBeenCalledTimes(1)
+    expect(view.quote(primary)).toMatchObject({ fuelKg: 500 / 3, blocked: null })
+    expect(view.quote(primary)?.preparation).toBeUndefined()
+    expect(dispatch).not.toHaveBeenCalled()
+    jump(primary)
+    expect(route.confirmed(primary)).toBe(true)
+    flight.warp = 2
+    expect(route.confirmed(primary)).toBe(false)
+    expect(prepare).toHaveBeenCalledTimes(1)
+  } finally {
+    route.dispose()
+  }
+})
+
+it('keeps pause and warp when blocked, superseded or no longer safe at review', async () => {
+  const { route, read, browse, flight, journal, prepare, restriction } = await setup()
+  try {
+    flight.paused = true
+    flight.warp = 2
+    const original = read()
+    await vi.waitFor(() => expect(original.quote(primary)?.preparation).toBeTruthy(), wait)
+    const lookup = async () => {
+      const view = await browse({ kind: 'local' })
+      await vi.waitFor(() => expect(view.quote(primary)).toBeTruthy(), wait)
+      return view
+    }
+    const current = await lookup()
+    original.prepareJump!(primary)
+    restriction.mockReturnValue('Abort the active burn first')
+    current.prepareJump!(primary)
+    expect(current.quote(primary)?.blocked).toMatch(/Abort/)
+    restriction.mockReturnValue(null)
+    async function refuses(reason: RegExp) {
+      const view = await lookup()
+      expect(view.quote(primary)?.blocked).toMatch(reason)
+      view.prepareJump!(primary)
+    }
+    flight.ship.landed = true
+    await refuses(/Take off/)
+    flight.ship.landed = false
+    flight.ship.fuel = 0
+    await refuses(/Need/)
+    journal.cooldown = 10
+    await refuses(/cooling/)
+    expect(prepare).not.toHaveBeenCalled()
+    expect(flight).toMatchObject({ paused: true, warp: 2 })
+  } finally {
+    route.dispose()
+  }
+})
 
 it('keeps the signed cell and slot order across reopen and authenticates each system', async () => {
   const { route, read, browse, dispatch } = await setup()

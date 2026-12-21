@@ -409,11 +409,16 @@
   }
   @media (max-width: 640px) and (orientation: portrait) {
     &[open] {
+      --reserve: 0px;
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 1fr) clamp(262px, 46dvh, 400px);
+      grid-template-rows: auto minmax(0, 1fr) clamp(262px + var(--reserve), 46dvh, 400px);
+    }
+    &[open]:has(.jumpReserve:not(:empty)) {
+      /* Keep the route summary in view above the warning on short phones. */
+      --reserve: clamp(0px, 100dvh - 500px, 48px);
     }
     &[open]:has(.running:not([hidden])) {
-      grid-template-rows: auto minmax(0, 1fr) clamp(306px, 50dvh, 440px);
+      grid-template-rows: auto minmax(0, 1fr) clamp(306px + var(--reserve), 50dvh, 440px);
     }
   }
   /* Too short for the running program, the quote and Engage together.

@@ -23,7 +23,7 @@ function region(star: Star) {
 
 // W3 density frame, but with +X from Sol towards l=0°, +Y towards l=90°.
 // Orthographic chart coordinates in light-years. Keep the SI records intact.
-export function marker(star: Star, origin: Star, visited: ReadonlySet<string>) {
+export function marker(star: Star, origin: Star, visited: ReadonlySet<string>, canVisit = true) {
   const { x, y, z } = star.position
   const dx = x - origin.position.x,
     dy = y - origin.position.y,
@@ -31,6 +31,7 @@ export function marker(star: Star, origin: Star, visited: ReadonlySet<string>) {
   const t = star.temperature
   return {
     star,
+    canVisit,
     region: region(star),
     visited: visited.has(star.id),
     search: normalize(name(star) + ' ' + star.id),

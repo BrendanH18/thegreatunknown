@@ -30,22 +30,23 @@ export function quoteJump(star: Star, journal: Journal, f: Flight): JumpQuote {
   else if (star.id.endsWith('/binary/b')) blocked = 'Choose the primary star'
   else if (journal.visited.length >= journalLimit && !journal.visited.includes(star.id))
     blocked = 'Visit journal full'
-  else if (f.paused) blocked = 'Resume flight first'
-  else if (
-    ship.landed ||
-    ship.frameId !== f.primary.body.id ||
-    f.density !== 0 ||
-    !Number.isFinite(f.time) ||
-    !Number.isFinite(f.altitude) ||
-    f.altitude <= 0 ||
-    !(ship.integrity > 0 && ship.integrity <= 1) ||
-    !(ship.heat >= 0 && ship.heat < 1) ||
-    Object.values(controls).some((axis) => axis !== 0) ||
-    f.warp !== 1 ||
-    f.rails
-  )
-    blocked = 'Coast at 1× in open space with a flightworthy ship'
+  else if (!(ship.integrity > 0 && ship.integrity <= 1))
+    blocked = 'Hull compromised · Load a flight or start again'
+  else if (f.excursion) blocked = 'Board the ship and take off before jumping'
+  else if (ship.landed) blocked = 'Take off and reach open space before jumping'
+  else if (ship.frameId !== f.primary.body.id) blocked = 'Wait for the change of primary to finish'
+  else if (!Number.isFinite(f.time) || !Number.isFinite(f.altitude))
+    blocked = 'Flight data unavailable · Reload the flight'
+  else if (f.density !== 0) blocked = 'Leave the atmosphere before jumping'
+  else if (f.altitude <= 0) blocked = 'Climb clear of the surface before jumping'
+  else if (!(ship.heat >= 0 && ship.heat < 1)) blocked = 'Let the ship cool before jumping'
+  else if (controls.throttle !== 0) blocked = 'Cut thrust before jumping'
+  else if (Object.values(controls).some((axis) => axis !== 0))
+    blocked = 'Release the flight controls before jumping'
   else if (availableKg < fuelKg) blocked = `Need ${fuelLabel(fuelKg)} of fuel`
+  else if (f.paused) blocked = 'Resume flight before jumping'
+  else if (f.warp !== 1) blocked = 'Reduce time warp to 1× before jumping'
+  else if (f.rails) blocked = 'Coast briefly at 1× after time warp'
 
   return { fuelKg, availableKg, cooldownSeconds, afterJumpSeconds, blocked }
 }

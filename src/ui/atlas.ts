@@ -44,6 +44,11 @@ const markup = `
   </article>
   <div class="catalogue">
     <div class="actions"><input type="search" aria-label="Star name or ID" placeholder="Star name or ID" autocomplete="off"><button class="back">Back</button></div>
+    <div class="availability" role="group" aria-label="Filter by travel" hidden>
+      <button class="visitable" aria-pressed="true">Can visit</button>
+      <button class="allStars" aria-pressed="false">All stars</button>
+      <button aria-pressed="false">View only</button>
+    </div>
     <div class="pages"><small role="status"></small><button aria-label="Previous results">‹</button><button aria-label="Next results">›</button></div>
     <div class="results" role="group" aria-label="Choose a star"></div>
   </div>
@@ -95,6 +100,10 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
   let includesOrigin = false
   let hasSol = false
   const catalogue = find('.catalogue')
+  const availability = find('.availability')
+  const visitable = button('.visitable')
+  const all = button('.allStars')
+  let scope = visitable
   const browse = button('.browse')
   let approved: JumpQuote | undefined
   const size = 8
@@ -203,7 +212,9 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
       canvas.focus()
     }
     if (fuel.textContent !== text) fuel.textContent = text
-    const feedback = message || (changed ? 'Quote changed · Review again' : 'Eligible for jump')
+    const feedback =
+      message ||
+      (changed ? 'Quote changed · Review again' : (q?.preparation ?? 'Eligible for jump'))
     if (status.textContent !== feedback) status.textContent = feedback
     if (review.disabled !== !!message) {
       const recover = document.activeElement === review
@@ -214,7 +225,8 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
   }
   function identity(m: Mark) {
     const paired = sample?.browse?.query.kind === 'binaries' && (m !== here || includesOrigin)
-    const location = m === here ? 'Here' : m.visited ? 'Visited' : 'Unvisited'
+    const location =
+      m === here ? 'Here' : !m.canVisit ? 'View only' : m.visited ? 'Visited' : 'Unvisited'
     return m.star.id + (paired ? ' · Binary' : '') + ' · ' + location
   }
   function details() {
@@ -261,9 +273,15 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
       star.textContent = group ? group + ' · ' + name(m.star) : name(m.star)
       star.style.setProperty('--body', m.tint)
       const id = document.createElement('small')
-      id.textContent = identity(m)
+      id.textContent = sample?.canVisit && (m === here || !m.canVisit) ? m.star.id : identity(m)
       star.append(id)
       distance.textContent = range(m.distance)
+      if (sample?.canVisit) {
+        const badge = document.createElement('b')
+        badge.textContent = m === here ? 'Here' : m.canVisit ? 'Jump' : 'View only'
+        if (m !== here && m.canVisit) badge.className = 'jump'
+        distance.append(badge)
+      }
       row.dataset.id = m.star.id
       row.ariaPressed = String(m === selected)
       row.append(star, distance)
@@ -277,19 +295,36 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
     next.disabled = start + size >= matches.length
     find('.pages small').textContent = matches.length
       ? `${start + 1}–${start + results.childElementCount} of ${matches.length} · 3D range`
-      : catalogueState || 'No matches'
+      : catalogueState ||
+        (availability.hidden || scope === all ? 'No matches' : 'No matches · Try All stars')
+  }
+  function inScope(m: Mark) {
+    if (availability.hidden || scope === all) return true
+    return m !== here && (scope === visitable ? m.canVisit : !m.canVisit)
   }
   function filter(keepPage = false) {
     const id = search.value.trim()
     const term = normalize(search.value)
     matches = catalogueState
       ? []
-      : points.filter((m) => (includesOrigin || m !== here) && m.search.includes(term))
+      : points.filter(
+          (m) => (includesOrigin || m !== here) && inScope(m) && m.search.includes(term),
+        )
     const exact = matches.findIndex((m) => m.star.id === id)
     if (exact > 0) matches.unshift(...matches.splice(exact, 1))
     page = keepPage ? Math.max(0, Math.min(page, Math.ceil(matches.length / size) - 1)) : 0
     list()
   }
+  function setScope(choice: HTMLButtonElement) {
+    scope = choice
+    for (const item of availability.querySelectorAll('button'))
+      item.ariaPressed = String(item === choice)
+  }
+  for (const item of availability.querySelectorAll('button'))
+    item.onclick = () => {
+      setScope(item)
+      filter()
+    }
   previous.onclick = () => {
     page--
     list()
@@ -381,8 +416,13 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
   )
 
   review.onclick = () => {
-    const quote = refresh()
+    let quote = refresh()
     if (!selected || !quote || disposed || confirm.open) return
+    if (quote.preparation) {
+      sample?.prepareJump?.(selected.star.id)
+      quote = refresh()
+      if (!quote || quote.preparation) return
+    }
     profileView.close()
     approved = { ...quote }
     find('dialog h3').textContent = 'Jump to ' + name(selected.star) + '?'
@@ -477,7 +517,7 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
             invalid = true
             break
           }
-          index.set(star.id, marker(star, value.current, value.visited))
+          index.set(star.id, marker(star, value.current, value.visited, value.canVisit?.(star)))
         }
       if (index.size === limit && !index.has(value.current.id)) invalid = true
       if (invalid) index.clear()
@@ -504,6 +544,8 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
       if (here) index.set(here.star.id, here)
       else canvas.width = 0
       const target = focusReturned ? index.get(focusId) : undefined
+      availability.hidden = !value.canVisit
+      if (target && !inScope(target)) setScope(all)
       if (!pending && (reset || requested || target || value.browse?.busy)) {
         selection = here?.star.id ?? ''
         search.value = ''

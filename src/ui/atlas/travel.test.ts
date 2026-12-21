@@ -44,6 +44,14 @@ it('keeps exact affordability even when displayed costs and balances round toget
   expect(ranked.quote?.fuelKg).toBe(320 / 3)
 })
 
+it('omits a placeholder price and cooldown for observation and locked drives', () => {
+  for (const blocked of ['Observation only', 'Unlock the jump drive first']) {
+    const result = offer({ blocked, fuelKg: 0, cooldownSeconds: 15 })
+    expect(result.message).toBe(blocked)
+    expect(result.fuel).toBe('')
+  }
+})
+
 it('fails closed on malformed prices, durations and empty blocking reasons', () => {
   for (const field of ['fuelKg', 'availableKg', 'cooldownSeconds', 'afterJumpSeconds']) {
     for (const invalid of [NaN, Infinity, -1]) {

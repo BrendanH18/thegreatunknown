@@ -330,6 +330,10 @@ The route ends in the air. **Close → Restart** starts a new orbit.
 - **Explore an unknown system:** Start a new flight with **The Great Unknown** mode (try seed `42`), buy the **Jump drive**, and open **Galaxy Atlas** (`G`) → **Browse stars → Survey targets**.
 - **Visit a binary star:** Start **Sandbox** (seed `0`, all upgrades unlocked), press `G`, explore **Explore regions** across the Milky Way, or choose **Browse stars → Binary stars** (`gen/1/0,10,0/1`), preview the orbital pair, and jump. Return to Sol anytime via **Browse stars → Visits → Sol**.
 
+The Galaxy Atlas opens on **Can visit**. **Jump** marks a star with a playable system. Choose **All stars** or **View only** to inspect stars such as Sirius. If pause or time warp is all that stands in the way, **Review jump** sets flight to resume at 1×. Only **Confirm jump** spends fuel.
+
+Keep **500 kg** for a basic jump. Once you unlock the drive, the Orbit planner and Autopilot warn when a plan could use that reserve. Dock at a Sol station and choose **Service ship** for free refuelling.
+
 </details>
 
 <details>

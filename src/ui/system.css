@@ -84,6 +84,18 @@
     color: var(--accent);
     border: 1px solid;
   }
+  & .jumpReserve:not(:empty) {
+    margin-block: 6px;
+    padding: 5px 8px;
+    border-left: 3px solid;
+    background: #321f1b;
+    color: #ffcca0;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  &.safe .jumpReserve {
+    color: #ffeb80;
+  }
   & header button {
     color: #141e2b;
     background: var(--accent);

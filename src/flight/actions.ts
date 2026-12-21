@@ -585,6 +585,13 @@ export function createActions(t: Ticks, io: IO) {
       ...t.current(),
       paused: session.panel === 'galaxy' ? restorePause : t.nav.paused,
     }),
+    prepareJump() {
+      // The atlas still owns the pause. Closing it will resume at 1×,
+      // even if the pilot cancels the subsequent confirmation.
+      if (disposed || session.panel !== 'galaxy' || !t.nav.paused || !t.warp(1)) return
+      t.nav.rails = false
+      restorePause = false
+    },
     look,
     framing,
     read: (): Session => session,

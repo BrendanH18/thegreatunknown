@@ -97,6 +97,27 @@ it('borrows a quote without changing the paused tick or spending anything', () =
   play.dispose()
 })
 
+it('prepares a jump at 1× without advancing the paused atlas or charging the ship', () => {
+  const { play, dispatch, run, t, ship } = rig()
+  dispatch({ type: 'warp', factor: 1000 })
+  run()
+  expect(t.nav.rails).toBe(true)
+  dispatch({ type: 'pause' })
+  play.prepareJump()
+  expect(play.preview()).toMatchObject({ paused: true, warp: 1000, rails: true })
+  dispatch({ type: 'panel', panel: 'galaxy' })
+  const { time } = play.preview()
+  const { fuel } = ship
+  play.prepareJump()
+  expect(play.preview()).toMatchObject({ paused: false, warp: 1, rails: false, time })
+  expect(run(120).flight).toMatchObject({ paused: true, time })
+  expect(ship.fuel).toBe(fuel)
+  dispatch({ type: 'panel', panel: 'flight' })
+  expect(play.preview()).toMatchObject({ paused: false, warp: 1, rails: false, time })
+  expect(run().flight.time).toBeGreaterThan(time)
+  play.dispose()
+})
+
 it('keeps catalogue navigation out of isolated device measurements', () => {
   const { play, dispatch, run } = rig(true)
   dispatch({ type: 'panel', panel: 'galaxy' })
