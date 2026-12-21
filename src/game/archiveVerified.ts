@@ -7,6 +7,7 @@ import type {
   RecoveryRefusal,
   SlotHeader,
 } from '../core/contracts'
+import { latestFlightVersion } from '../core/cloudProtocol'
 import { compareOriginal, encodeOriginal, equalBytes, type Review } from './archiveRecovery'
 import {
   absent,
@@ -64,7 +65,7 @@ export function futureArchive(value: { version?: number; record?: FlightRecord }
   const save = voyage?.snapshot
   return (
     (value?.version ?? 0) > 3 ||
-    (record?.version ?? 0) > 5 ||
+    (record?.version ?? 0) > latestFlightVersion ||
     (voyage?.version ?? 0) > 2 ||
     (save?.version ?? 0) > 1 ||
     (save?.generatorVersion ?? 0) > 1

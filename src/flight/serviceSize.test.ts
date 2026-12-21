@@ -18,7 +18,7 @@ function list<T>(length: number): readonly T[] {
   return entries
 }
 
-function fixture(events: number, rows = 0, burns = 0, fieldSamples = 0) {
+function fixture(events: number, rows = 0, burns = 0, fieldSamples = 0, portCalls = 0) {
   const journal = {
     visited: list<string>(rows),
     sampled: list<string>(rows),
@@ -26,14 +26,16 @@ function fixture(events: number, rows = 0, burns = 0, fieldSamples = 0) {
   } as Journal
   const nodes = list<Burn>(burns)
   const record = {
-    version: 5,
+    version: 6,
     surface: null,
     expedition: { walker: null, samples: list(fieldSamples) },
+    shipLog: { calls: list(portCalls) },
     voyage: { snapshot: { journal, nodes }, events: list(events) },
   } as FlightRecord
   const stats = {
     events,
     fieldSamples,
+    portCalls,
     remaining: journalLimit - events,
     visits: rows,
     discoveries: rows,
@@ -81,6 +83,21 @@ it('accounts for the field log before snapshot and declines a changed sample cou
   expect(stale.capture()).toContain('reopen Service')
 })
 
+it('sizes the station log separately and checks the captured count', () => {
+  const five = fixture(0, 0, 0, sampleLimit, 5)
+  expect(five.capture()).toBe(five.record)
+  const nearLimit = fixture(600, 600, 0, 0, 1)
+  expect(nearLimit.capture()).toBe(nearLimit.record)
+  const oversized = fixture(600, 600, 0, 0, 2)
+  expect(fitsService(oversized.record)).toBe(false)
+  expect(oversized.capture()).toContain('Journal too large')
+  expect(oversized.log.snapshot).not.toHaveBeenCalled()
+  const stale = fixture(0, 0, 0, 0, 1)
+  stale.stats.portCalls = 0
+  expect(stale.capture()).toContain('reopen Service')
+  expect(fitsService(fixture(0, 0, 0, 0, 6).record)).toBe(false)
+})
+
 it('charges navigation, a legacy prefix and repeat events independently', () => {
   const ok = fixture(1612)
   expect(ok.capture()).toBe(ok.record)
@@ -109,6 +126,10 @@ it.each([
   { fieldSamples: NaN },
   { fieldSamples: -1 },
   { fieldSamples: sampleLimit + 1 },
+  { portCalls: 6 },
+  { portCalls: -1 },
+  { portCalls: 0.5 },
+  { portCalls: NaN },
   { visits: 2 },
   { disposed: true },
   { broken: true },

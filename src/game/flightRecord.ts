@@ -4,9 +4,13 @@ import type {
   FieldSample,
   FlightRecord,
   LandingSite,
+  PortCall,
+  ShipLog,
   WalkPose,
 } from '../core/contracts'
+import { isFlightVersion } from '../core/cloudProtocol'
 import { sampleKinds, sampleLimit } from '../core/field'
+import { emptyShipLog, finishes, payloads, portIds } from '../core/ports'
 import { InvalidEnvelope } from './archiveVerified'
 import { readHistory } from './history'
 import { validId } from './validation'
@@ -27,6 +31,7 @@ function fields(value: object, names: readonly string[]) {
 const base = ['version', 'voyage', 'temperatureK', 'shieldKg']
 const parked = [...base, 'surface']
 const field = [...parked, 'expedition']
+const recordKeys = { 3: base, 4: parked, 5: field, 6: [...field, 'shipLog'] }
 const coordinates = ['bodyId', 'latitude', 'longitude', 'altitude']
 const pose = [...coordinates, 'heading', 'distance']
 const sample = [...coordinates, 'kind', 'time']
@@ -99,14 +104,82 @@ function captureExpedition(
   return Object.freeze({ walker: saved, samples: Object.freeze(log) })
 }
 
+function captureShipLog(source: ShipLog, voyage: FlightRecord['voyage']): ShipLog {
+  fields(source, ['outfit', 'berth', 'calls'])
+  const { outfit, berth, calls } = source
+  fields(outfit, ['finish', 'payload'])
+  const { finish, payload } = outfit
+  check(finishes.includes(finish) && payloads.includes(payload))
+  check(
+    Array.isArray(calls) &&
+      calls.length <= portIds.length &&
+      Object.keys(calls).length === calls.length,
+  )
+  const log: PortCall[] = []
+  const epochs = new Set<number>()
+  const { snapshot, prefix } = voyage
+  let previous = -Infinity
+  let latest = -Infinity
+  for (let i = 0; i < calls.length; i++) {
+    check(Object.hasOwn(calls, i))
+    const row = calls[i]!
+    fields(row, ['bodyId', 'first', 'last', 'count'])
+    const { bodyId, first, last, count } = row
+    // Visits to different ports can interleave. Only the first capture
+    // orders rows, and a single capture cannot belong to two stations.
+    check(
+      portIds.includes(bodyId) &&
+        !log.some((call) => call.bodyId === bodyId) &&
+        Number.isSafeInteger(count) &&
+        count > 0 &&
+        Number.isFinite(first) &&
+        Number.isFinite(last) &&
+        first >= prefix?.time &&
+        first > previous &&
+        (count === 1 ? first === last : first < last) &&
+        last <= snapshot.time &&
+        !epochs.has(first) &&
+        !epochs.has(last),
+    )
+    previous = first
+    latest = Math.max(latest, last)
+    epochs.add(first)
+    epochs.add(last)
+    log.push(Object.freeze({ bodyId, first, last, count }))
+  }
+  let saved: ShipLog['berth'] = null
+  if (berth !== null) {
+    fields(berth, ['bodyId', 'time'])
+    const { bodyId, time } = berth
+    const { ship, nodes, system } = snapshot
+    check(
+      system?.id === 'sun' &&
+        ship.frameId === bodyId &&
+        !ship.landed &&
+        ship.hold === 'damp' &&
+        ship.integrity > 0 &&
+        ship.integrity <= 1 &&
+        nodes?.length === 0 &&
+        time === latest &&
+        log.some((call) => call.bodyId === bodyId && call.last === time),
+    )
+    saved = Object.freeze({ bodyId, time })
+  }
+  return Object.freeze({
+    outfit: Object.freeze({ finish, payload }),
+    berth: saved,
+    calls: Object.freeze(log),
+  })
+}
+
 /** Validate and detach the small mutable part before any asynchronous work.
  * readHistory separately owns the large bounded snapshot and journal lists. */
 export function flightEnvelope(input: FlightRecord): FlightRecord {
-  fields(input, input?.version === 5 ? field : input?.version === 4 ? parked : base)
-  const { version, voyage, temperatureK, shieldKg } = input
+  check(isFlightVersion(input?.version))
+  fields(input, recordKeys[input.version])
+  const { voyage, temperatureK, shieldKg } = input
   check(
-    (version === 3 || version === 4 || version === 5) &&
-      voyage?.version === 2 &&
+    voyage?.version === 2 &&
       voyage.snapshot?.version === 1 &&
       voyage.snapshot.generatorVersion === 1,
   )
@@ -140,7 +213,10 @@ export function flightEnvelope(input: FlightRecord): FlightRecord {
   }
   if (input.version === 4) return { version: 4, voyage, temperatureK, shieldKg, surface }
   const expedition = captureExpedition(input.expedition, surface, voyage)
-  return { version: 5, voyage, temperatureK, shieldKg, surface, expedition }
+  if (input.version === 5)
+    return { version: 5, voyage, temperatureK, shieldKg, surface, expedition }
+  const shipLog = captureShipLog(input.shipLog, voyage)
+  return { version: 6, voyage, temperatureK, shieldKg, surface, expedition, shipLog }
 }
 
 /** Keep the wire version through verification, including the final streamed
@@ -148,20 +224,25 @@ export function flightEnvelope(input: FlightRecord): FlightRecord {
 export async function verifyFlight(input: FlightRecord, authority: Authority, signal: AbortSignal) {
   signal.throwIfAborted()
   const captured = flightEnvelope(input)
-  const samples = captured.version === 5 ? captured.expedition.samples : undefined
-  const { record } = await readHistory(captured.voyage, authority, signal, samples)
+  const samples = 'expedition' in captured ? captured.expedition.samples : undefined
+  const shipLog = captured.version === 6 ? captured.shipLog : undefined
+  const { record } = await readHistory(captured.voyage, authority, signal, samples, shipLog)
   signal.throwIfAborted()
   return Object.freeze(flightEnvelope({ ...captured, voyage: record }))
 }
 
 /** Lazy migration leaves the stored bytes, recovery copy and cloud base alone. */
-export function currentRecord(input: FlightRecord): Extract<FlightRecord, { version: 5 }> {
+export function currentRecord(input: FlightRecord): Extract<FlightRecord, { version: 6 }> {
   const record = flightEnvelope(input)
-  if (record.version === 5) return record
+  if (record.version === 6) return record
   return {
     ...record,
-    version: 5,
+    version: 6,
     surface: record.version === 3 ? null : record.surface,
-    expedition: Object.freeze({ walker: null, samples: Object.freeze([]) }),
+    expedition:
+      record.version === 5
+        ? record.expedition
+        : Object.freeze({ walker: null, samples: Object.freeze([]) }),
+    shipLog: captureShipLog(emptyShipLog(), record.voyage),
   }
 }

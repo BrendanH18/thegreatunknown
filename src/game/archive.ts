@@ -1,4 +1,5 @@
 import { currentRecord, flightEnvelope, verifyFlight as verify } from './flightRecord'
+import { latestFlightVersion } from '../core/cloudProtocol'
 import type {
   Authority,
   DamagedSlot,
@@ -429,7 +430,9 @@ function archive(profile?: PlayerProfile) {
         signal.throwIfAborted()
         verified.set(mode, { header: saved, digest: row.digest, mark, replace: true })
         reads++
-        return record.version === 5 ? record : Object.freeze(currentRecord(record))
+        return record.version === latestFlightVersion
+          ? record
+          : Object.freeze(currentRecord(record))
       })
     },
     async write(input, next, authority, caller) {

@@ -1,5 +1,6 @@
-import type { Discovery, FieldSample, Save } from '../core/contracts'
+import type { Discovery, FieldSample, Save, ShipLog } from '../core/contracts'
 import { sampleLimit } from '../core/field'
+import { portIds } from '../core/ports'
 import { complete } from './guide'
 import { rememberEvents } from './journalCapacity'
 import { loadRecords } from './records'
@@ -174,9 +175,21 @@ export async function readHistory(
   authority: Authority,
   signal: AbortSignal,
   fieldSamples: readonly FieldSample[] = [],
+  shipLog?: ShipLog,
 ) {
   signal.throwIfAborted()
   check(Array.isArray(fieldSamples) && fieldSamples.length <= sampleLimit)
+  const calls = shipLog?.calls ?? []
+  check(Array.isArray(calls) && calls.length <= portIds.length)
+  const berth = shipLog?.berth
+  // A return to a port updates its last visit in place. Replay both
+  // endpoints in time order, including calls spanning a trip outside Sol.
+  const captures: NonNullable<ShipLog['berth']>[] = []
+  for (const { bodyId, first, last } of calls) {
+    captures.push({ bodyId, time: first })
+    if (last !== first) captures.push({ bodyId, time: last })
+  }
+  captures.sort((a, b) => a.time - b.time)
   const record = Object.freeze(capture(input))
   const { snapshot, prefix: p, events } = record
   const identities = await resolve(snapshot, authority, signal)
@@ -245,14 +258,26 @@ export async function readHistory(
   // Merge them with the visits, reusing the exact body identities resolved
   // for this seed. A full event log can omit a landing on a visited body.
   let nextSample = 0
-  function samplesBefore(until: number) {
+  let nextCapture = 0
+  function observationsBefore(until: number) {
     while (nextSample < fieldSamples.length && fieldSamples[nextSample]!.time < until) {
-      const { bodyId } = fieldSamples[nextSample++]!
+      const { bodyId, time } = fieldSamples[nextSample++]!
       const body = identities.get(bodyId)
       check(
-        body?.systemId === current &&
+        (!berth || time <= berth.time) &&
+          body?.systemId === current &&
           body.landable &&
           bodyId !== current &&
+          (visited.has(bodyId) || p.landedOn === bodyId),
+      )
+    }
+    while (nextCapture < captures.length && captures[nextCapture]!.time < until) {
+      const { bodyId } = captures[nextCapture++]!
+      // Primary events only record the first visit. Returning to a
+      // previous world in Sol does not append another primary event.
+      check(
+        current === 'sun' &&
+          identities.get(bodyId)?.systemId === current &&
           (visited.has(bodyId) || p.landedOn === bodyId),
       )
     }
@@ -265,7 +290,9 @@ export async function readHistory(
       signal.throwIfAborted()
     }
     const { bodyId: id, systemId, time, kind } = e
-    if (nextSample < fieldSamples.length) samplesBefore(time)
+    if (nextSample < fieldSamples.length || nextCapture < captures.length) observationsBefore(time)
+    if (berth && time > berth.time)
+      check(kind !== 'arrival' && kind !== 'primary' && kind !== 'landing')
     const body = identities.get(id)
     check(body?.systemId === systemId)
     if (kind === 'arrival') {
@@ -292,7 +319,7 @@ export async function readHistory(
       completion = finish(time)
     }
   }
-  samplesBefore(Infinity)
+  observationsBefore(Infinity)
   // When a first touchdown was recorded, no sample can predate it.
   // A legacy prefix may instead have started already on that surface.
   for (const { bodyId, time } of fieldSamples) {
@@ -301,6 +328,7 @@ export async function readHistory(
   }
   check(
     nextSample === fieldSamples.length &&
+      nextCapture === captures.length &&
       current === snapshot.system.id &&
       visited.size === j.visited.length &&
       nextDiscovery === j.discoveries.length &&

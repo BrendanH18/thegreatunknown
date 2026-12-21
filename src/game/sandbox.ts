@@ -7,6 +7,7 @@ import type {
   ShieldState,
   Star,
 } from '../core/contracts'
+import { emptyShipLog } from '../core/ports'
 import { createPilot, createShield } from '../ship'
 import { flightEnvelope } from './flightRecord'
 import { journalLimit, validateSave } from './validation'
@@ -105,11 +106,15 @@ export function serviceSandbox(
     if (!(f.ship.integrity > 0)) return refuse('A destroyed hull cannot be repaired in flight')
 
     const source = flightEnvelope(record)
+    const shipLog = source.version === 6 ? source.shipLog : emptyShipLog()
+    if (f.station?.docked || shipLog.berth)
+      return refuse('Depart the station before Sandbox service')
     const { voyage, temperatureK, shieldKg } = source
     const { snapshot: s, events, prefix } = voyage
     validateSave(s)
     if (
       (source.version !== 3 && source.surface !== null) ||
+      (f.outfit !== undefined && !sameCheckpoint(f.outfit, shipLog.outfit)) ||
       authority.generatorVersion !== 1 ||
       s.journal.mode !== 'sandbox' ||
       s.journal.seed !== authority.seed ||

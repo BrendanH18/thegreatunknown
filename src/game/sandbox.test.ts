@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import type { FlightRecord, Mode, ShieldState } from '../core/contracts'
+import { portPose } from '../core/ports'
 import { arrive } from '../flight/arrival'
 import { telemetry, zeroControls } from '../flight/telemetry'
 import { createEphemeris } from '../physics'
@@ -281,7 +282,7 @@ it('keeps a detached field log through service and rechecks it before adopting t
   }
   const source = { ...currentRecord(record), expedition: { walker: null, samples: [sample] } }
   const review = reviewSandbox('refuel', source, held)
-  if (!review.accepted || review.record.version !== 5) throw Error('Service unavailable')
+  if (!review.accepted || review.record.version !== 6) throw Error('Service unavailable')
   const prepared = structuredClone(review.record)
   expect(prepared.expedition).toStrictEqual(source.expedition)
   expect(review.record.expedition.samples[0]).not.toBe(sample)
@@ -293,6 +294,62 @@ it('keeps a detached field log through service and rechecks it before adopting t
   expect(review.confirm(source, held, review.record).accepted).toBe(false)
   source.expedition.samples.push(sample)
   expect(reviewSandbox('repair', source, held).accepted).toBe(false)
+})
+
+it('preserves the fitted ship and refuses changed calls, outfitting and docked cheats', () => {
+  const { record, held } = boundary()
+  const outfit = { finish: 'vermilion' as const, payload: 'relay' as const }
+  const call = { bodyId: 'earth' as const, first: -20, last: -20, count: 1 }
+  const source = { ...currentRecord(record), shipLog: { outfit, berth: null, calls: [call] } }
+  const active = { ...held, flight: { ...held.flight, outfit } }
+  const review = reviewSandbox('repair', source, active)
+  if (!review.accepted || review.record.version !== 6) throw Error('Service unavailable')
+  const prepared = structuredClone(review.record)
+  expect(prepared.shipLog).toStrictEqual(source.shipLog)
+  expect(review.record.shipLog.outfit).not.toBe(outfit)
+  expect(review.record.shipLog.calls[0]).not.toBe(call)
+  expect(review.confirm(source, active, prepared).accepted).toBe(true)
+  Object.assign(prepared.shipLog.outfit, { finish: 'ivory' })
+  expect(review.confirm(source, active, prepared).accepted).toBe(false)
+  const changed = {
+    ...active,
+    flight: { ...active.flight, outfit: { ...outfit, payload: 'standard' as const } },
+  }
+  expect(review.confirm(source, changed, review.record).accepted).toBe(false)
+  const docked = {
+    ...active,
+    flight: {
+      ...active.flight,
+      station: {
+        id: 'earth' as const,
+        pose: portPose(),
+        range: 8.4,
+        selected: true,
+        docked: true,
+        ready: false,
+      },
+    },
+  }
+  for (const command of commands)
+    expect(reviewSandbox(command, source, docked).accepted).toBe(false)
+  call.count++
+  expect(review.record.shipLog.calls[0]?.count).toBe(1)
+  expect(review.confirm(source, active, review.record).accepted).toBe(false)
+})
+
+it('refuses Sandbox service for a captured checkpoint even if the station view is unavailable', () => {
+  const { record, context, ship } = setup()
+  ship.hold = 'damp'
+  record.voyage.snapshot.ship.hold = 'damp'
+  const source = currentRecord(record)
+  const berth = { bodyId: 'earth' as const, time: -20 }
+  const calls = [{ bodyId: berth.bodyId, first: berth.time, last: berth.time, count: 1 }]
+  const aboard = { ...source, shipLog: { ...source.shipLog, berth, calls } }
+  expect(serviceSandbox('refuel', source, context).accepted).toBe(true)
+  expect(serviceSandbox('refuel', aboard, context)).toMatchObject({
+    accepted: false,
+    message: expect.stringContaining('station'),
+  })
 })
 
 it('repairs a hot, depleted hull and corrects dry mass and engine range independently of fuel', () => {

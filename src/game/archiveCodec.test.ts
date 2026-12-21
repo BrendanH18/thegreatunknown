@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import type { Authority, FieldSample, FlightRecord } from '../core/contracts'
 import { sampleLimit } from '../core/field'
+import { emptyShipLog } from '../core/ports'
 import { createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { serialize } from './archiveCodec'
@@ -112,7 +113,8 @@ it.each([3, 4] as const)(
     for (const part of pieces(header, original)) graph.append(part)
     const verified = await authorize(header.mode, graph.finish(header), authority, signal)
     const current = currentRecord(verified)
-    expect(current.version).toBe(5)
+    expect(current.version).toBe(6)
+    expect(current.shipLog).toStrictEqual(emptyShipLog())
     expect(current.surface).toBeNull()
     expect(current.expedition).toEqual({ walker: null, samples: [] })
     expect(current.voyage).toEqual(original.voyage)
@@ -134,8 +136,9 @@ it('keeps a parked v4 ship and signed coordinates without inventing a walker', a
   const current = currentRecord(verified)
   expect(current).toStrictEqual({
     ...original,
-    version: 5,
+    version: 6,
     expedition: { walker: null, samples: [] },
+    shipLog: emptyShipLog(),
   })
   expect(current.surface?.latitude).toBe(-0)
   expect(await serialize(header, verified, signal)).toEqual(bytes)
@@ -165,6 +168,7 @@ it('rejects malformed expeditions, detached walkers and later archive versions',
   const record = outing()
   const { walker, samples } = record.expedition
   for (const patch of [
+    { version: 7 },
     { version: 6 },
     { version: 4 },
     { expedition: undefined },
@@ -365,7 +369,7 @@ it.each([0, 1, 512, 513, 1024, 1025, sampleLimit])(
   },
 )
 
-it('requires the extra streamed list exactly for v5 and rejects over-capacity fieldwork', async () => {
+it('requires the samples list for v5 and rejects over-capacity fieldwork', async () => {
   const input = outing()
   const graph = assembler()
   for (const part of pieces(header, flightEnvelope(input))) {
