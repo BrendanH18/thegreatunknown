@@ -44,3 +44,27 @@ The lead kept the raw evidence locally in `artifacts/launch`, including
 `web`, `gallery`, `alternates`, `fit`, `masks` and the three builder
 folders. The captures used software WebGL2 on Boat. Touch dimensions
 are emulated. Native Apple measurements remain separate.
+
+## Release checks
+
+The integrated `bb77f3e3` passed both independent [reviews](../../../reviews/LOG.md).
+Boat `bx_24r26yvt` passed formatting, lint, type checks, the build,
+2,536 tests and ten Chromium journeys. Local HTTPS and five browser
+delivery checks passed on `bx_c3ejvd95`. Further instrument, planner,
+sound, first flight and save checks ran on `bx_tyrbwpvc`.
+
+On Railway Dev the three cards opened their own flight at 1280 × 800
+and 390 × 844. Fresh profiles made no account requests. The Sol
+cockpit, sound and Flights controls also worked at 768 × 1024,
+844 × 390 and 1024 × 768. The flight menu identified the right
+mode and seed after every launch. Six hosted journeys covered
+walking, switching devices, station refits and mission progress
+across star systems. The account tests used a separate test identity.
+The hosted checks stopped at the public Clerk sign-in choices.
+
+The reviewer’s phone capture caught a canvas resize. In Dev the
+ready orbit chart measured 366 × 232 after editing and 530 × 178
+in landscape, matching the displayed dimensions. See
+`artifacts/launch/plot`. A final stylesheet adjustment places the
+cloud icon in the first line of the note. The icon and label stayed
+together at 320, 390, 942 and 1360 px.

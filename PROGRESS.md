@@ -1314,3 +1314,23 @@ object write, read and removal probe. Both hostnames passed their
 startup and isolation checks, including the original Railway root.
 The primary site offered Google, GitHub and email login. Checks used
 fresh guests and a separate test identity for account transfers.
+
+### 21 December 2026 · Launch page and cockpit
+
+The live mission release passed six gameplay journeys on Railway.
+The Moon pilot landed by hand, saved on the pads, reopened and
+launched. Another pilot took two samples on Earth, climbed past
+120 km, jumped away and returned to orbit to file Ground truth.
+
+[Launch checks](tasks/expansion/launch/HANDOFF.md) cover the four
+gameplay captures, playable mode cards, optional Sol lesson and
+flight instruments. LP-R1 and LP-R2 approved `bb77f3e3`. All 2,536
+tests passed on Boat, including the Postgres tests, detailed Earth
+data and lunar and correction sweeps. Five cold starts passed, with
+a largest transfer of 3,614,170 bytes.
+
+Railway Dev `a34278b3` passed the private storage check. Each mode
+opened the requested flight by keyboard and touch. Both homepage
+sign-in actions, public provider choices, the guest path, the device
+lab and all six hosted journeys passed. A final layout change keeps
+the cloud icon beside its label on phones.

@@ -1433,3 +1433,23 @@ both lunar trips three times and confirmed that the second approach
 uses the game's actual rate controls and ground checks. All 38 focused
 tests passed. The full Boat run passed all 2,533 tests. All 18 PR
 checks passed on that exact revision. The merged tree is `4b9b4c82`.
+
+## 21 December 2026 · Launch page and instruments
+
+Two independent Claude Opus 5.5 High reviews approved the changes from
+`4b9b4c82` to `bb77f3e3`.
+
+- LP-R1 on Boat `bx_x85f26b3` checked mode selection, the guest and
+  account paths, interrupted startup, saved revisions, the hosted image
+  list and keyboard access. Type checks, scoped lint, 27 host tests and
+  12 Chromium checks passed. The reviewer noted an isolated cloud icon
+  when the note wrapped on phones. It now flows with the label.
+- LP-R2 on Boat `bx_2rre7w3w` checked the cockpit invitation, sound
+  controls, warnings, status lines and gameplay captures. Types, scoped
+  lint and formatting, build, six sound checks, 18 instrument checks and
+  eight planner checks passed. Two Chromium-only cases skipped on WebKit.
+  The smallest screens retain the compact sound button and wrap the
+  vacuum readout. The reviewer flagged a stretched Earth in a phone
+  capture. On the same Railway Dev build, the lead found the initial
+  canvas still resizing. Its dimensions matched the chart after layout,
+  including after a burn edit and two changes of orientation.

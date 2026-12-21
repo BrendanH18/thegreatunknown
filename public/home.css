@@ -534,16 +534,15 @@ h3 {
 }
 
 .cloud-note {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
   margin-top: 1.1rem;
   font-size: 0.9375rem;
   text-wrap: balance;
 }
 
 .cloud-note svg {
-  flex: none;
+  display: inline-block;
+  margin-inline-end: 0.35rem;
+  vertical-align: -0.27em;
   stroke: var(--gold);
   stroke-width: 1.6;
   stroke-linecap: round;
@@ -709,10 +708,6 @@ footer > span {
   #observatory .wrap {
     max-width: 38rem;
     margin-top: 1rem;
-  }
-
-  .cloud-note {
-    justify-content: center;
   }
 
   #launch .wrap {
