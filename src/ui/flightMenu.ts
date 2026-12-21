@@ -59,7 +59,7 @@ const descriptions = {
 const seedHelp =
   'Reuse a seed for the same galaxy. Reroll picks a new seed without starting a flight.'
 
-function slotFor(sample: MenuSample, mode: Mode) {
+function slotFor(sample: Pick<MenuSample, 'slots'>, mode: Mode) {
   const matches = sample.slots.filter((s) => s.mode === mode)
   const slot = matches[0]
   if (!slot || matches.length !== 1) return
@@ -171,12 +171,87 @@ function degrees(input: HTMLInputElement, limit: number) {
   return valid ? value : undefined
 }
 
+/** A terminal flight has no resumable pause state. Only offer verified slot
+ * headers here. The archive checks the selected revision again before load. */
+export function createFlightEnd(
+  root: HTMLElement,
+  cause: string,
+  body: string,
+  integrity: number,
+  mode: Mode,
+  actions: { retry(): void; load(mode: Mode): void; start(): void },
+) {
+  const card = document.createElement('dialog')
+  card.className = 'flight-menu flight-ended'
+  card.ariaLabel = 'Flight ended'
+  card.innerHTML = `<header>
+    <small></small><h2 tabindex="-1" autofocus>Flight ended</h2>
+    <p></p>
+  </header>
+  <div role="status" class="notice"></div>
+  <div class="choices">
+    <button class="primary">Try again</button>
+    <div class="loadSlot" hidden>
+      <select aria-label="Saved flight"></select>
+      <button>Load save</button>
+    </div>
+    <button>New flight</button>
+  </div>`
+  const style = document.createElement('style')
+  style.textContent = styles
+  card.prepend(style)
+  const reading = `${body} · Hull ${Math.floor(integrity * 100)}%`
+  const reason = cause.replace(/ · flight ended$/i, '')
+  card.querySelector('small')!.textContent = reading
+  card.querySelector('p')!.textContent = reason
+  card.ariaDescription = reading + '. ' + reason
+  const status = card.querySelector<HTMLElement>('.notice')!
+  const row = card.querySelector<HTMLElement>('.loadSlot')!
+  const choice = row.querySelector('select')!
+  const buttons = card.querySelectorAll('button')
+  const lifetime = new AbortController()
+  const { signal } = lifetime
+  buttons[0]!.addEventListener('click', actions.retry, { signal })
+  buttons[1]!.addEventListener(
+    'click',
+    () => {
+      const selected = modes.find((m) => m === choice.value)
+      if (selected) actions.load(selected)
+    },
+    { signal },
+  )
+  buttons[2]!.addEventListener('click', actions.start, { signal })
+  card.addEventListener('cancel', (event) => event.preventDefault(), { signal })
+  root.append(card)
+  card.showModal()
+  return {
+    update(slots: readonly SlotHeader[], busy: boolean, notice: string) {
+      const previous = choice.value
+      choice.replaceChildren()
+      for (const m of modes) {
+        if (slotFor({ slots }, m)?.revision)
+          choice.add(new Option(names[m], m, false, m === (previous || mode)))
+      }
+      row.hidden = !choice.length
+      choice.disabled = busy || choice.length < 2
+      for (const button of buttons) button.disabled = busy
+      status.textContent = notice
+    },
+    dispose() {
+      lifetime.abort()
+      card.close()
+      card.remove()
+    },
+  }
+}
+
 export function createFlightMenu(
   root: HTMLElement,
   dispatch: Dispatch,
   service?: (command: Service) => void,
   transfers?: TransferMenu,
   spot?: { getLink: () => string; description: string },
+  ended = false,
 ): FlightMenu {
   const menu = document.createElement('dialog')
   menu.className = 'flight-menu'
@@ -515,13 +590,24 @@ export function createFlightMenu(
     },
     { signal },
   )
-  menu.querySelectorAll<HTMLButtonElement>('nav button').forEach((tab, index, tabs) =>
+  const tabs = menu.querySelectorAll<HTMLButtonElement>('nav button')
+  function selectTab(index: number) {
+    menu.querySelectorAll<HTMLElement>(':scope > section').forEach((section, i) => {
+      section.hidden = i !== index
+      tabs[i]!.ariaPressed = String(i === index)
+    })
+    find('.startOptions').hidden = find('.newFlight').hidden && find('.practice').hidden
+  }
+  if (ended) {
+    find('header small').textContent = 'Flight ended'
+    back.textContent = 'Back'
+    find('header .line:last-of-type').hidden = true
+    find('.newFlight > p').textContent = 'Starting a new flight keeps your saves.'
+    selectTab(1)
+  }
+  tabs.forEach((tab, index) =>
     click(tab, () => {
-      menu.querySelectorAll<HTMLElement>(':scope > section').forEach((section, i) => {
-        section.hidden = i !== index
-        tabs[i]!.ariaPressed = String(i === index)
-      })
-      find('.startOptions').hidden = find('.newFlight').hidden && find('.practice').hidden
+      selectTab(index)
       tab.focus()
       tab.scrollIntoView({ block: 'start' })
     }),
@@ -633,7 +719,8 @@ export function createFlightMenu(
         labelOrbit()
       }
       find('h2').textContent = names[value.mode]
-      find('.current').textContent = 'Active flight · Seed ' + value.seed
+      find('.current').textContent =
+        (ended ? 'Last flight' : 'Active flight') + ' · Seed ' + value.seed
       const current = slotFor(value, value.mode)
       const busy = value.busy
       seed.disabled = busy

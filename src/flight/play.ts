@@ -167,6 +167,7 @@ export function createPlay({
   const human: Dispatch = (a) => {
     if (automated || covered() || (campaign && !campaign.live)) return
     if (journey?.handle(a)) return
+    if (a.type === 'capture' && photos) return photos.open()
     const plan = a.type === 'burn' ? t.nav.nodes : undefined
     actions.dispatch(a)
     // An accepted edit replaces the list. Spend at most one bounded slice
@@ -287,26 +288,31 @@ export function createPlay({
     portPanel.update(t.ports.display, visible)
   }
   function installPort(tools: PortTools) {
-    portPanel ??= tools.createPortPanel(root, portInput, focus)
+    portPanel ??= tools.createPortPanel(root, portInput, focus, settings)
     portCamera ??= tools.createPortCamera()
     const issue = t.openPort(tools)
     if (issue) return actions.note(issue, 'alert')
-    actions.release()
+    actions.pause(false)
     if (game.scanProgress) game.act({ type: 'pause' }, t.current())
     actions.dispatch({ type: 'view', view: 'chase' })
     showLanding()
     showPorts()
   }
   function openPort() {
-    if (!campaign?.live || portPending || covered() || t.nav.paused || !t.ports) return
-    if (t.ports.active) return showPorts()
+    if (!campaign?.live || portPending || covered() || !t.ports) return
+    if (t.ports.active) {
+      actions.pause(false)
+      return showPorts()
+    }
+    // Keep a paused ship stopped until the tools and approach are available.
+    const paused = t.nav.paused
     portPending = true
     void loadPortTools()
       .then((tools) => {
         if (
           events.signal.aborted ||
           !campaign.live ||
-          t.nav.paused ||
+          t.nav.paused !== paused ||
           document.hidden ||
           covered() ||
           actions.read().panel !== 'flight'
@@ -321,6 +327,17 @@ export function createPlay({
       .finally(() => {
         portPending = false
       })
+  }
+  function toggleLanding() {
+    if (!t.landing || !campaign?.live || covered() || document.hidden) return
+    if (t.ports?.active) return landingInput({ type: 'toggle' })
+    if (t.nav.paused) {
+      actions.pause(false)
+      // On pause the deck is hidden but its trim and selection are retained.
+      if (t.landing.active) return showLanding()
+    }
+    if (t.landing.field.display) return actions.note('Board the ship first', 'alert')
+    landingInput({ type: 'toggle' })
   }
   function landingInput(command: LandingCommand) {
     if (t.ports?.active)
@@ -366,7 +383,7 @@ export function createPlay({
       void loadDeck()
         .then(({ createLandingPanel }) => {
           if (events.signal.aborted) return
-          deck = createLandingPanel(root, landingInput)
+          deck = createLandingPanel(root, landingInput, settings)
           showLanding()
         })
         .catch(() => {
@@ -395,7 +412,7 @@ export function createPlay({
     observatory && (() => observatory.open()),
     refreshChart,
     passage?.player?.configured,
-    t.landing ? () => landingInput({ type: 'toggle' }) : undefined,
+    t.landing ? toggleLanding : undefined,
     t.ports ? openPort : undefined,
     passage?.sound?.controls,
   )

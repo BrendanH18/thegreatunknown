@@ -1106,6 +1106,13 @@
   --gold: #ffeb80;
 }
 .tgu:has(> .lesson) {
+  & > .lesson[data-stage='done'] {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    & .brief {
+      grid-column: 1 / -1;
+    }
+  }
   & > .lesson {
     max-width: 430px;
     margin-top: clamp(14px, 4vh, 50px);
@@ -1220,6 +1227,11 @@
   inset: auto;
   height: 100%;
   min-height: 272px;
+  /* Pausing releases steering. Let swipes reach the attribution links
+     and return to the header even when they begin on the steering pad. */
+  & .axes button:disabled {
+    touch-action: pan-y;
+  }
   @media (min-width: 471px) and (max-height: 510px) {
     &:has(> section[hidden]) > .lesson[data-stage='offer'] {
       display: flex;
@@ -1235,8 +1247,7 @@
     &:has(> section:not([hidden])),
     &:has(> .guidance:not([hidden])) {
       min-height: 340px;
-      /* Leave a way to scroll back from the tray even when the whole
-         disclosure has scrolled away. The canvas owns its own gestures. */
+      /* A swipe can start on the header above the controls. */
       & header {
         pointer-events: auto;
       }

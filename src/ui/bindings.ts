@@ -35,7 +35,7 @@ const labels: Record<Binding, string> = {
   faster: 'Faster',
   settings: 'Settings',
   pause: 'Pause',
-  capture: 'Capture',
+  capture: 'Photograph',
   debug: 'Debug',
 }
 const actions = Object.keys(labels) as Binding[]

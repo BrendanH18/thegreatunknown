@@ -139,7 +139,7 @@ function departure() {
 }
 
 it.each([
-  { primary: earth, expected: 'Track range to the Moon' },
+  { primary: earth, expected: 'Autopilot → Fly to… → Moon' },
   { primary: moon, expected: 'Lunar orbit · Scan the Moon' },
 ])(
   'keeps guidance stable over a full circular orbit of $primary.body.name',
@@ -258,7 +258,7 @@ it('withholds manoeuvre guidance on broken telemetry and ignores a stale path af
   expect(resumed.journal.objective).not.toContain('prograde')
   expect(hint(resumed, { ...planned, time: NaN })).toContain('telemetry')
   expect(hint(resumed, { ...planned, ship: { ...f.ship, velocity: vec() } })).toContain('telemetry')
-  expect(hint(resumed, { ...planned, trajectory: predict(circular(moon)) })).toContain('range')
+  expect(hint(resumed, { ...planned, trajectory: predict(circular(moon)) })).toContain('Autopilot')
   f.orbit.apoapsis = f.orbit.periapsis - 1
   expect(hint(resumed, planned)).toContain('telemetry')
   expect(resumed.journal.sampled).toEqual(['earth'])

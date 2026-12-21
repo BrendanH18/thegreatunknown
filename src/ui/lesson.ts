@@ -48,7 +48,7 @@ const phase: Partial<Record<Hint['stage'], number>> = {
 const phases = ['', 'Survey', 'Plan', 'Fly']
 const invitation = 'Scan Earth and try a short burn, or fly on your own.'
 const moonCourse =
-  'To try the Moon course, save first. Start fresh with the stock engine and a full tank. New flight → Sol Campaign → Select target → Moon → Orbit → Moon course.'
+  'Review a Moon transfer in Autopilot. For advanced manual burns, save first. Start a fresh Sol flight with the stock engine and a full tank. Select Moon, then Orbit → Moon course.'
 
 export function control(hint: Pick<Hint, 'action' | 'stage'>, bindings: Bindings, touch = false) {
   switch (hint.action) {
@@ -90,7 +90,12 @@ export function apsides({ before, predicted, actual }: Hint['values']) {
   return 'Ap (km from centre) · Before ' + km(before) + ' · Preview ' + km(predicted) + result
 }
 
-export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () => LessonEditor) {
+export function lessonView(
+  hud: HTMLElement,
+  observe: LessonAdapter,
+  editor: () => LessonEditor,
+  moonTransfer: () => void,
+) {
   const lifetime = new AbortController()
   const pointer = globalThis.matchMedia?.('(pointer: coarse)')
   const box = document.createElement('div')
@@ -98,7 +103,7 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
   box.setAttribute('role', 'group')
   box.ariaLabel = 'First flight lesson'
   box.innerHTML = `<div class="brief" role="status" aria-atomic="true" tabindex="-1"><small></small><b></b><em></em><span></span><div></div></div>
-  <button class="lessonStart"></button><button class="lessonFind">Show control</button><button class="lessonCompare">I compared Ap</button><button class="lessonSkip" aria-label="Skip lesson">Skip</button>`
+  <button class="lessonStart"></button><button class="lessonFind">Show control</button><button class="lessonCompare">I compared Ap</button><button class="lessonMoon" aria-haspopup="dialog">Fly to the Moon</button><button class="lessonSkip" aria-label="Skip lesson">Skip</button>`
   const brief = box.querySelector<HTMLElement>('.brief')!
   const progress = brief.querySelector('small')!
   const title = brief.querySelector('b')!
@@ -106,6 +111,7 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
   const reason = brief.querySelector('span')!
   const reading = brief.querySelector('div')!
   const start = box.querySelector<HTMLButtonElement>('.lessonStart')!
+  const moon = box.querySelector<HTMLButtonElement>('.lessonMoon')!
   const skip = box.querySelector<HTMLButtonElement>('.lessonSkip')!
   const find = box.querySelector<HTMLButtonElement>('.lessonFind')!
   let destination: HTMLElement | null = null
@@ -177,7 +183,7 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
     reason.textContent = hint?.reason ?? invitation
     if (name === 'consent') {
       reason.textContent =
-        'Arming resumes flight. This burn uses fuel and changes your orbit. The guided Moon course needs a fresh flight. Return to decline.'
+        'Arming resumes flight. This burn uses fuel and changes your orbit. The manual Moon course needs a fresh flight. Return to decline.'
     } else if (name === 'done') {
       title.textContent = 'Lesson complete'
       const result =
@@ -189,7 +195,7 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
       reason.textContent =
         result +
         (host === hud
-          ? 'To save, open Flights → New & saved flights → Save flight. Open Orbit for the Moon course.'
+          ? 'Review the transfer in Autopilot, then choose Engage to depart.'
           : moonCourse)
     }
     cue.textContent = hint
@@ -206,6 +212,7 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
     skip.ariaLabel = name === 'done' ? 'Finish lesson' : 'Skip lesson'
     skip.ariaDescription = 'Fly freely. You can replay the lesson later.'
     compare.hidden = name !== 'compare'
+    moon.hidden = name !== 'done'
     const selector = hint && fields[hint.stage]
     destination = selector
       ? (host.closest('dialog')?.querySelector<HTMLElement>(selector) ?? null)
@@ -230,7 +237,7 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
     }
     render(observe(state, edge))
   }
-  function send(button: HTMLButtonElement, edge: LessonEdge) {
+  function send(button: HTMLButtonElement, edge: LessonEdge, after?: () => void) {
     // A tap's compatibility click can follow a held mouse axis in WebKit.
     return flightPress(
       button,
@@ -239,6 +246,7 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
       () => {
         const focused = document.activeElement === button
         update(edge)
+        if (after) return after()
         if (focused) {
           if (host === hud) focusFlight()
           else if (box.isConnected && !brief.hidden) brief.focus({ preventScroll: true })
@@ -250,10 +258,12 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
   const cancelCompare = send(compare, 'compared')
   const cancelStart = send(start, 'replay')
   const cancelSkip = send(skip, 'dismiss')
+  const cancelMoon = send(moon, 'dismiss', moonTransfer)
   function cancelPresses() {
     cancelCompare()
     cancelStart()
     cancelSkip()
+    cancelMoon()
   }
   return {
     refresh: () => update(),

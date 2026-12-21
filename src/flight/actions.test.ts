@@ -74,6 +74,33 @@ function rig(isolated = false, measured = true, entryInstrument = false) {
   }
 }
 
+it.each(['prograde', 'retrograde', 'target'] as const)(
+  'releases %s only when the pilot actually enters time warp',
+  (hold) => {
+    const { dispatch, play, run, t, ship } = rig()
+    dispatch({ type: 'hold', hold })
+    for (const factor of [1, 27]) {
+      dispatch({ type: 'warp', factor })
+      expect(ship.hold).toBe(hold)
+    }
+    dispatch({ type: 'pause' })
+    dispatch({ type: 'faster' })
+    expect(ship.hold).toBe(hold)
+    dispatch({ type: 'pause' })
+    dispatch({ type: 'faster' })
+    expect(run().message).toContain('Attitude hold released')
+    expect(ship.hold).toBe('manual')
+    expect(t.nav.warp).toBe(2)
+    expect(play.present(1, 5).message).toBe('')
+    dispatch({ type: 'hold', hold })
+    dispatch({ type: 'warp', factor: 1000 })
+    expect(run().message).toContain('Kepler coast')
+    expect(t.nav.warp).toBe(1000)
+    expect(ship.hold).toBe('manual')
+    play.dispose()
+  },
+)
+
 it('borrows a quote without changing the paused tick or spending anything', () => {
   const { play, dispatch, run, keys, ship, game } = rig()
   keys.throttle = 1
@@ -436,8 +463,8 @@ it('aborts a partially delivered burn, preserves manual input and requires a fre
   expect(ship.hold).toBe('manual')
   dispatch({ type: 'hold', hold: 'prograde' })
   dispatch({ type: 'warp', factor: 100000 })
-  expect(play.read().message).toContain('manual or damp')
-  expect(t.current().warp).toBe(1)
+  expect(play.read().message).toContain('Attitude hold released')
+  expect(t.current().warp).toBe(100000)
 })
 
 it('cancels targeting at a frame switch, refuses a collapsed approach and reports scanner range loss', () => {

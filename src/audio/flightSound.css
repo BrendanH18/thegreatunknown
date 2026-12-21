@@ -193,13 +193,8 @@
       }
     }
   }
-  /* Reserve the last toolbar slot without moving the shared sound owner
-     into a HUD that gets replaced on each new flight. */
   @media (width > 760px) and (height > 510px) {
     &:has(> .flight-sound:not([hidden]):is([data-phase='silent'], [data-phase='muted'])) {
-      & .tgu > header nav {
-        padding-right: 50px;
-      }
       & > .flight-sound .soundOptions {
         position: fixed;
         top: calc(env(safe-area-inset-top) + min(3vh, 34px));
@@ -212,6 +207,15 @@
         }
       }
     }
+  }
+}
+/* Keep Pause in the same column when the speaker moves to the footer. */
+@media (width > 760px) and (height > 510px) {
+  #hud:has(> .flight-sound:not([hidden]):is([data-phase='silent'], [data-phase='muted']))
+    .tgu
+    > header
+    nav {
+    padding-right: 50px;
   }
 }
 /* The smallest decks use the same disclosure even for the initial offer. */
@@ -268,23 +272,22 @@
 #hud:has(> div:not([hidden]) > .tgu.paused:not([hidden])):not(:has(dialog[open])):has(
     > .flight-sound:not([hidden])
   ) {
-  grid-template-rows: auto auto minmax(min-content, 1fr);
-  /* In the seat, two full rows above the header push the invitation
-     down onto the physical display. Share one row while there is room
-     and give the credits their full width again on disclosure. */
-  @media (min-width: 471px) {
-    &:has(> #credits:not([open])):has(> div:not([hidden]) > .tgu.cockpit) {
-      grid-template: auto minmax(min-content, 1fr) / minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-rows: minmax(min-content, 1fr) auto auto;
+  /* Share the footer where both groups fit. Give expanded credits the
+     full width for their links. */
+  @media (min-width: 540px) {
+    &:has(> #credits:not([open])) {
+      grid-template: minmax(min-content, 1fr) auto / minmax(0, 0.9fr) minmax(0, 1.1fr);
       & #credits {
         grid-column: 1;
-        grid-row: 1;
+        grid-row: 2;
         justify-self: stretch;
         border-radius: 0;
         background: #0a1522;
       }
       & > .flight-sound:not([hidden]) {
         grid-column: 2;
-        grid-row: 1;
+        grid-row: 2;
         flex-wrap: wrap;
       }
       & > div:has(> .tgu.paused:not([hidden])) {
@@ -292,8 +295,6 @@
       }
     }
   }
-  /* A swipe back from the tray can begin in the gap between the sound
-     row and the flight header. The canvas underneath owns its gestures. */
   &:has(> #credits[open]) {
     pointer-events: auto;
   }

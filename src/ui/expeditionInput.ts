@@ -1,14 +1,15 @@
-import type { ExcursionCommand, ExcursionDisplay, WalkInput } from '../core/contracts'
+import type { ExcursionCommand, ExcursionDisplay, Settings, WalkInput } from '../core/contracts'
 import { axis, createPads } from '../core/input-pads'
 import { focusFlight } from './menus'
+import { movementKeys } from './movementKeys'
 
 const directions = [
-  ['KeyQ', 'Strafe left', 'M4 5v14M21 12H8m6-6-6 6 6 6'],
-  ['KeyW', 'Walk forward', 'M12 21V3m-7 7 7-7 7 7'],
-  ['KeyE', 'Strafe right', 'M20 5v14M3 12h13m-6-6 6 6-6 6'],
-  ['KeyA', 'Turn left', 'M19 19v-5a7 7 0 0 0-7-7H4m5-5L4 7l5 5'],
-  ['KeyS', 'Walk backward', 'M12 3v18m-7-7 7 7 7-7'],
-  ['KeyD', 'Turn right', 'M5 19v-5a7 7 0 0 1 7-7h8m-5-5 5 5-5 5'],
+  ['rollLeft', 'Strafe left', 'M4 5v14M21 12H8m6-6-6 6 6 6'],
+  ['pitchUp', 'Walk forward', 'M12 21V3m-7 7 7-7 7 7'],
+  ['rollRight', 'Strafe right', 'M20 5v14M3 12h13m-6-6 6 6-6 6'],
+  ['yawLeft', 'Turn left', 'M19 19v-5a7 7 0 0 0-7-7H4m5-5L4 7l5 5'],
+  ['pitchDown', 'Walk backward', 'M12 3v18m-7-7 7 7 7-7'],
+  ['yawRight', 'Turn right', 'M5 19v-5a7 7 0 0 1 7-7h8m-5-5 5 5-5 5'],
 ] as const
 const rest: WalkInput = { forward: 0, turn: 0, strafe: 0, brisk: false }
 const clamp = (value: number) => Math.min(1, Math.max(-1, value))
@@ -19,6 +20,7 @@ export function expeditionInput(
   pad: HTMLElement,
   send: (command: ExcursionCommand) => void,
   signal: AbortSignal,
+  settings?: Settings,
 ) {
   const pads = createPads()
   const options = { signal }
@@ -59,9 +61,9 @@ export function expeditionInput(
     return 0
   }
   function apply() {
-    const forward = clamp(ahead + down('KeyW') - down('KeyS'))
-    const strafe = clamp(right + down('KeyE') - down('KeyQ'))
-    const yaw = clamp(turn + down('KeyD') - down('KeyA'))
+    const forward = clamp(ahead + down('pitchUp') - down('pitchDown'))
+    const strafe = clamp(right + down('rollRight') - down('rollLeft'))
+    const yaw = clamp(turn + down('yawRight') - down('yawLeft'))
     const quick = fast || trigger || !!down('ShiftLeft') || !!down('ShiftRight')
     if (
       previous.forward === forward &&
@@ -98,9 +100,7 @@ export function expeditionInput(
   const buttons = directions.map(([code, label, path]) => {
     const button = document.createElement('button')
     button.ariaLabel = label
-    button.title = label + ' (' + code.slice(-1) + ')'
-    button.setAttribute('aria-keyshortcuts', code.slice(-1))
-    button.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg><kbd>${code.slice(-1)}</kbd>`
+    button.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg><kbd></kbd>`
     button.onpointerdown = (e) => {
       if (e.button !== 0 || !available()) return
       e.preventDefault()
@@ -138,6 +138,7 @@ export function expeditionInput(
     pad.insertBefore(button, brisk)
     return button
   })
+  const keys = movementKeys(directions, buttons, settings)
   brisk.onclick = () => {
     if (!available()) return
     fast = !fast
@@ -151,18 +152,15 @@ export function expeditionInput(
     (e) => {
       if (!enabled || e.isComposing || e.defaultPrevented) return
       if (e.ctrlKey || e.metaKey || e.altKey) return clear()
-      if (
-        !(e.key === 'Shift' || directions.some(([key]) => key === e.code)) ||
-        !owns(document.activeElement) ||
-        !available()
-      )
-        return
+      const action = e.key === 'Shift' ? e.code : keys.commands.get(e.code)
+      if (!action || !owns(document.activeElement) || !available()) return
+      if ((e.key === ' ' || e.key === 'Enter') && deck.contains(document.activeElement)) return
       e.preventDefault()
       if (e.repeat) return
       // Walking again returns control to the canvas. Otherwise the button
       // restored by a closed dialog would swallow the next Pause shortcut.
       if (e.key !== 'Shift' && deck.contains(document.activeElement)) focusFlight()
-      held.set(e.code, e.code)
+      held.set(e.code, action)
       apply()
     },
     capture,
@@ -206,6 +204,7 @@ export function expeditionInput(
   // The host presents synchronously after a command. Read a gamepad only
   // once per outer presentation, even when the command changes the deck.
   function poll(walk: ExcursionDisplay) {
+    keys.refresh()
     enabled = true
     if (polling) return
     polling = true

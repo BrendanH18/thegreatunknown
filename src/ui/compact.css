@@ -274,7 +274,7 @@
    Match the next landscape size's full controls and keep the sight gap
    transparent to input. No changes to the closed cockpit. */
 @media (388px <= width <= 470px) and (height < 480px) {
-  .tgu:not(.paused):has(> section:not([hidden])) {
+  .tgu:has(> section:not([hidden])) {
     --edge: 4px;
     & header {
       justify-content: flex-end;
@@ -282,6 +282,8 @@
     & .brand {
       display: none;
     }
+  }
+  .tgu:not(.paused):has(> section:not([hidden])) {
     & .warp {
       top: 8px;
       left: var(--edge);
@@ -369,7 +371,7 @@
    Thrust and Cut share the row with the optional sound choices. */
 @media (350px <= width < 388px) and (400px <= height < 480px),
   (320px <= width < 350px) and (430px <= height < 480px) {
-  .tgu.with-entry:not(.paused):has(> section:not([hidden])) {
+  .tgu.with-entry:has(> section:not([hidden])) {
     --edge: 4px;
     & header {
       justify-content: flex-end;
@@ -377,6 +379,8 @@
     & .brand {
       visibility: hidden;
     }
+  }
+  .tgu.with-entry:not(.paused):has(> section:not([hidden])) {
     & .warp {
       left: 4px;
       top: 50px;

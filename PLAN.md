@@ -340,3 +340,11 @@ Keep silent flight clear of prompts. Let pilots enable sound from
 Settings, recognise renamed worlds in Return missions and open the
 save controls directly after a refit. Check keyboard and touch input
 and restore the fitted ship on a second device.
+
+### Flight controls and recovery
+
+Keep Pause and Resume under the same tap. Open the landing and station
+decks from pause, and use the pilot's steering keys on foot and at a port.
+After a lost ship, show the cause, the hull reading and a choice of a
+fresh attempt, a saved flight or a new destination. Let a pilot who
+finishes the first lesson preview an Autopilot transfer to the Moon.

@@ -1,4 +1,10 @@
-import type { GearPhase, LandingCommand, LandingDisplay, LandingMode } from '../core/contracts'
+import type {
+  GearPhase,
+  LandingCommand,
+  LandingDisplay,
+  LandingMode,
+  Settings,
+} from '../core/contracts'
 import { createExpedition } from './expedition'
 import { focusFlight } from './menus'
 import { measure, writeReading } from './readings'
@@ -42,7 +48,11 @@ function coordinates(lat: number, lon: number) {
   return fixed(lat, 5) + '°, ' + fixed(lon, 5) + '°'
 }
 
-export function createLandingPanel(root: HTMLElement, send: (command: LandingCommand) => void) {
+export function createLandingPanel(
+  root: HTMLElement,
+  send: (command: LandingCommand) => void,
+  settings?: Settings,
+) {
   const deck = document.createElement('section')
   deck.className = 'landingDeck'
   deck.ariaLabel = 'Surface flight'
@@ -211,6 +221,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
       send(command)
     },
     lifetime.signal,
+    settings,
   )
 
   function issue(command: LandingCommand) {

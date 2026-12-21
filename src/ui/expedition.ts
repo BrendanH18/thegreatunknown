@@ -1,4 +1,9 @@
-import type { ExcursionCommand, ExcursionDisplay, LandingDisplay } from '../core/contracts'
+import type {
+  ExcursionCommand,
+  ExcursionDisplay,
+  LandingDisplay,
+  Settings,
+} from '../core/contracts'
 import { boardingRadius, sampleLimit, samplingRadius } from '../core/field'
 import { expeditionInput } from './expeditionInput'
 import { expeditionLog } from './expeditionLog'
@@ -28,6 +33,7 @@ export function createExpedition(
   deck: HTMLElement,
   send: (command: ExcursionCommand) => void,
   signal: AbortSignal,
+  settings?: Settings,
 ) {
   const field = document.createElement('div')
   field.className = 'ldField'
@@ -91,7 +97,7 @@ export function createExpedition(
     if (action.type !== 'walk') next = 0
     send(action)
   }
-  const input = expeditionInput(deck, find('.ldPad'), command, signal)
+  const input = expeditionInput(deck, find('.ldPad'), command, signal, settings)
   onboard.onclick = journal.onclick = (event) => {
     if (!current || deck.hidden || signal.aborted) return
     input.clear()

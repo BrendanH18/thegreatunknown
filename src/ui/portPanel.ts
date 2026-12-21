@@ -6,6 +6,7 @@ import type {
   PortCommand,
   PortDisplay,
   PortPanel,
+  Settings,
 } from '../core/contracts'
 import { label } from '../core/labels'
 import { finishes, payloads, pilotRange, stagingRange } from '../core/ports'
@@ -95,6 +96,7 @@ export function createPortPanel(
   root: HTMLElement,
   issue: (c: PortCommand) => void,
   focus: () => void,
+  settings?: Settings,
 ): PortPanel {
   const deck = document.createElement('section')
   deck.className = 'portPanel'
@@ -283,6 +285,7 @@ export function createPortPanel(
     focus,
     () => send({ type: 'pause' }),
     lifetime.signal,
+    settings,
   )
   function action(target: HTMLButtonElement, command: () => PortCommand) {
     target.onclick = (e) => {

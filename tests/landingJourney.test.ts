@@ -876,6 +876,12 @@ it.each(['moon', 'mars'])('rejects a hard impact on %s without recording support
   const fuel = ship.fuel
   landing.command({ type: 'cut' })
   await until(() => t.contact, 40)
+  expect(t.endCause).toContain('Hard landing')
+  expect(t.destroyed).toBe(true)
+  expect(ship.integrity).toBe(0)
+  expect(t.entry.read()).toMatchObject({ integrity: 0, hullWarning: 'destroyed' })
+  expect(t.present(0).ship.integrity).toBe(0)
+  t.pause(false)
   expect(t.nav.paused).toBe(true)
   expect(ship.fuel).toBe(fuel)
   expect(ship.landed).toBe(false)

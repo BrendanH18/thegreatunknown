@@ -1623,3 +1623,21 @@ catalogue search or opening Flights at the berth.
 The lead clarified the two steps for enabling sound at zero volume.
 While a remote system name is unavailable, the mission keeps its
 destination visible and the system ID searchable.
+
+## 2026-12-21 · Flight controls and recovery
+
+FL-UX-R1 approved `5c94b342` against `d9d58aaa`. Claude Opus 5.5 High
+checked the desktop and phone captures, recovery choices, input and
+warp behaviour, and the Moon quote. On Boat `bx_58nv3vrf` the type,
+lint and formatting checks passed, along with 2,554 tests. Three
+opt-in tests were skipped.
+
+The reviewer raised a possible loss of paused camera input on short
+screens. On Boat `bx_kxysda5k` a drag at 844 × 390 confirmed that the
+overlay intercepted the pointer. Restricting the swipe area to the
+instruments let the canvas capture the same drag.
+
+FL-UX-R2 approved `8183d7b1`. A second independent Claude Opus 5.5 High
+review checked the adjustment and the orbit recovery tests. On Boat
+`bx_37vng43a`, the seven journey and payload tests, focused lint and
+formatting passed.

@@ -148,6 +148,8 @@ it('locks a destroyed ship even after closing a panel and distinguishes mean-sur
   t.tick(dt, 0)
   expect(t.stats().accepted).toBeCloseTo((1e-6 * 20000) / 900, 7)
   expect(t.destroyed).toBe(true)
+  expect(t.endCause).toBe('Hull destroyed by heating')
+  expect(t.entry.read()).toMatchObject({ integrity: 0, hullWarning: 'destroyed' })
   expect(ship.integrity).toBe(0)
   expect(t.contact).toBe(false)
   expect(t.warp(2)).toBe(false)

@@ -389,6 +389,7 @@
       justify-self: start;
     }
     & header .lessonCompare,
+    & header .lessonMoon,
     & header .lessonStart,
     & header .lessonFind {
       grid-area: 2/1;
