@@ -103,6 +103,7 @@ export function entryInstruments(
     if (lastBody === undefined && main.textContent) return
     lastBody = undefined
     detail = false
+    button.classList.remove('vacuum')
     button.ariaPressed = 'false'
     button.title = ratesTitle
     write(hint, 'Rates ›')
@@ -189,6 +190,12 @@ export function entryInstruments(
     const second = detail ? 'Load ' + load + ' · Loss ' + ablation : stock
     if (main.textContent !== first || line.textContent !== second || changed) {
       changes++
+      // Residual warmth can decay towards 300 K indefinitely. Use the
+      // displayed precision and always give entry and alerts the full panel.
+      button.classList.toggle(
+        'vacuum',
+        air.bodyId === null && Math.round(temperatureK) <= 300 && !hullWarning && !shieldWarning,
+      )
       writeReading(main, first)
       writeReading(line, second)
       button.ariaDescription = detail
