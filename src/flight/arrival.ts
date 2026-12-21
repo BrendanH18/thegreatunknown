@@ -226,6 +226,7 @@ function fade(a: number, b: number, v: number) {
 function landingCamera() {
   const radial = new Vector3()
   const fixed = new Vector3()
+  const projectedAt = new Vector3()
   const azimuth = new Vector3()
   const back = new Vector3()
   const spin = new Quaternion()
@@ -262,15 +263,21 @@ function landingCamera() {
     const height = flight.clearance ?? altitude
     const weight = 1 - fade(110, 2400, height)
     if (!weight) return
-    // Start over a shoulder. Looking exactly down +Y hides both rear feet.
-    if (last !== body) {
-      last = body
-      azimuth.set(0.47, 1, 0).applyQuaternion(ship.attitude).applyQuaternion(inverse)
+    // Transport only when the ground normal changes. Reprojecting the
+    // same tangent can alternate between two rounded orientations and
+    // force a paused backdrop to redraw forever. Look input still applies.
+    if (last !== body || !projectedAt.equals(fixed)) {
+      if (last !== body) {
+        // Start over a shoulder. Looking exactly down +Y hides both rear feet.
+        last = body
+        azimuth.set(0.47, 1, 0).applyQuaternion(ship.attitude).applyQuaternion(inverse)
+      }
+      projectedAt.copy(fixed)
+      azimuth.projectOnPlane(fixed)
+      if (azimuth.lengthSq() < 1e-8)
+        azimuth.copy(Math.abs(fixed.x) < 0.8 ? x : y).projectOnPlane(fixed)
+      azimuth.normalize()
     }
-    azimuth.projectOnPlane(fixed)
-    if (azimuth.lengthSq() < 1e-8)
-      azimuth.copy(Math.abs(fixed.x) < 0.8 ? x : y).projectOnPlane(fixed)
-    azimuth.normalize()
     back.copy(azimuth).applyQuaternion(spin).applyAxisAngle(radial, yaw)
     // Open up the foreground as the pads rise. Ease back to a low horizon
     // on contact. The look gesture can orbit but never swing below the feet.

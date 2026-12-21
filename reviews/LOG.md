@@ -1124,3 +1124,19 @@ at startup. After a failure only, another request uses the same asset
 with a fresh query. A repeat of the paused trial passed in both Chrome
 and Chromium. The precision check is now permanent. Photo composition
 also carries the selected bearing through eye clearance.
+
+Opus 5.5 High approved `5ebba14c..3c35f6ba` on `bx_gmbtnq7w`.
+They checked the emitted files, shared dependencies, URLs and host
+paths. Build, lint, formatting and 2,179 tests passed. The existing
+host inventory enforces eight-character asset hashes. The lead ran
+all 32 fixture cases with PostgreSQL 16.16, the Earth detail data and
+the full correction sweep. The packaged game passed loopback HTTPS
+checks and cold delivery in five browsers.
+
+The hosted paused test exposed an intermittent failure before the
+download was interrupted. At 49 of 260 sampled ticks in lunar hover,
+the camera alternated between two rounded orientations. The unchanged
+backdrop could never be reused. Transporting the tangent only when
+the ground normal changes let every sampled pause reuse the first
+draw. The regression failed on `3c35f6ba` and passed with the fix.
+It also verifies that explicit camera input immediately forces a draw.

@@ -9,18 +9,19 @@ import { createProgression } from '../src/game'
 import { serialize } from '../src/game/archiveCodec'
 import { assembler, authorize, pieces } from '../src/game/chunkedCodec'
 import { currentRecord } from '../src/game/flightRecord'
-import { createForecast, createOrbitStepper } from '../src/physics'
+import { createEphemeris, createForecast, createOrbitStepper } from '../src/physics'
 import * as contact from '../src/physics/landingContact'
 import * as terrain from '../src/planet/landingMap'
 import { createPilot } from '../src/ship'
 import { solarSystem } from '../src/universe'
 import { createActions } from '../src/flight/actions'
-import { arrivalTime, circularStart } from '../src/flight/arrival'
+import { arrivalTime, circularStart, createCamera, createGroundCheck } from '../src/flight/arrival'
 import type { Passage } from '../src/flight/journey'
 import { checkOrbit, flightSurface } from '../src/flight/journeyOrbit'
 import { trackFlight } from '../src/flight/journeyRecord'
 import { nearSurfaceStart } from '../src/flight/landingStart'
 import { createTicks } from '../src/flight/ticks'
+import { createBackdrop } from '../src/flight/warm'
 
 const system = solarSystem()
 const seed = 1
@@ -142,6 +143,42 @@ async function flight(bodyId = 'moon', record?: FlightRecord, orbital = false) {
   }
   return { landing, t, ship, log, play, step, until, save, time }
 }
+
+it('reuses a paused landing backdrop until the pilot moves the camera', async () => {
+  const { t, ship, step, play } = await flight()
+  const tree = createEphemeris(system)
+  const camera = createCamera(tree, ship)
+  const protect = createGroundCheck(flightSurface(seed))
+  const backdrop = createBackdrop()
+  function skip(alpha: number, yaw = 0) {
+    const session = play.present(alpha, 0)
+    const f = session.flight
+    tree.sample(f.time)
+    const pose = camera(
+      f.ship,
+      'chase',
+      920 / 620,
+      session.settings.fov,
+      yaw,
+      0,
+      undefined,
+      false,
+      f,
+    )
+    protect(pose, f)
+    return backdrop.skip(session, true, false, pose)
+  }
+  for (let i = 0; i < 6; i++) {
+    step()
+    t.pause(true)
+    expect(skip(0)).toBe(false)
+    expect(skip(0.25)).toBe(true)
+    expect(skip(0.7)).toBe(true)
+    expect(skip(0.8, 0.2)).toBe(false)
+    expect(skip(0.9, 0.2)).toBe(true)
+    t.pause(false)
+  }
+})
 
 it('only reports terrain errors from the current primary and latest preparation', async () => {
   const map = terrain.createLandingMap(flightSurface(seed))

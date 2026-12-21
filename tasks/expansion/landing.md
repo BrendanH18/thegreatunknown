@@ -50,3 +50,4 @@ hosted self-test independent of optional landing resources.
   PR corrections, the precision scene and interactive flight regressions.
 - `bx_gmbtnq7w` · Independent Opus 5.5 High recheck of the stable Chrome
   retry path and the split and standalone builds.
+- `bx_fmrbakyv` · Opus follow-up on idle work during a paused approach.

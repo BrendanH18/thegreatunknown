@@ -1182,3 +1182,8 @@ Opus approved both corrections. The subsequent PR review covered
 lighting from the cockpit, the pilot's explicit choice of camera bearing,
 late terrain errors and a skipped retry while paused. The browser
 regression checks the return of the landing gear with the clock stopped.
+
+On Railway Dev, stable Chrome remembered a rejected import even after
+the game retried it. The build now supplies the exact asset for a new
+request. A separate paused-camera issue prevented reuse of the backdrop
+at some hover positions. Both have browser and focused regression coverage.
