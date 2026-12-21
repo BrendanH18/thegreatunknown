@@ -1094,7 +1094,7 @@ identical time. It still owns its own published and staged vectors.
   the ID and digest in the current history for its mode. The server keeps
   a transfer slot until a download finishes or closes. It closes any
   response still writing after the shared two-minute transfer deadline.
-- `PUT /api/saves/{mode}` takes an uncompressed v3 archive as
+- `PUT /api/saves/{mode}` takes an uncompressed v3–v7 flight archive as
   `application/octet-stream`. The body must match its declared
   `Content-Length` and stay within 128 MiB. Send `Origin`, `Idempotency-Key` (UUID v4),
   `X-Save-Digest` and either `If-None-Match: *` for creation or
@@ -1164,13 +1164,13 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
 
 The v4 flight record adds `surface`, null away from support, otherwise
 the body ID, rotating latitude and longitude and centre altitude. A v3
-flight in free space opens in memory as v4. Local and cloud revisions,
+flight in free space gains a null surface in memory. Local and cloud revisions,
 bytes and conflict bases remain unchanged until the next explicit save.
 The snapshot stays v1 and voyage log v2. Unknown versions are protected
 from automatic replacement. A landed record requires a matching
 landable primary, no pending burns and an intact ship. Restore must
 verify the actual pose and terrain before replacing the live journey.
-Cloud upload accepts both v3 and v4 with the same 128 MiB limit, exact
+Cloud upload accepts versions 3 through 7 with the same 128 MiB limit, exact
 digest, revision, signed zero and per-account retention rules. Check
 the server admission test every time the outer record version changes.
 Additional features will version their own state when introduced.
@@ -1217,7 +1217,7 @@ checkpoint or null, plus an expedition with a walker or null and up to
 versions. Reading v3 or v4 gives a null walker and an empty field log in
 memory. Preserve old bytes, signed zero, digests and revision bases until
 an explicit save. All local, streamed, recovery and account paths must
-round-trip v5 and protect later formats. Validate finite coordinates,
+round-trip v5 through v7 and protect unknown future formats. Validate finite coordinates,
 ground altitude, heading, distance, sample kinds, time, uniqueness and
 body identity. Only a verified landed ship can have a walker. Verify
 the boots against the loaded terrain before exposing the new flight.
@@ -1252,7 +1252,7 @@ left on earlier outings. Saved coordinates anchor the nearest twelve
 additional outcrops within 110 m of the pilot. Refresh this set every
 4 m of walking. Suppress markers under the landing gear and those
 already drawn by the active route. These stakes never receive guide
-indices or collection actions. The archive remains at v5.
+indices or collection actions. Rebuild these marks from the saved samples.
 
 ## Station flight
 
@@ -1287,3 +1287,62 @@ controls before saving in free flight or requesting a jump. The
 spectrometer scales scan range and rate by 1.5. The relay scales
 new jump costs and cooldown by 0.8. The ship still requires a drive.
 Neither fitting changes the stock mass or rewrites purchased levels.
+
+**Move clear** selects `DockMode.clear` during local piloting. Use the
+existing fuelled translation jets to move out past the nearest face and
+away from the axis, targeting 125 m of offset. Hold relative speed near
+zero. The pilot's `clear` flag returns pace to 1×. Closing station controls
+is separate. A free-flight fender deflection at 1× interrupts the active
+burn or flight computer, cuts throttle and releases held controls. It
+retains the ship's deflected path. The fender models the local hull and
+arrays. It cannot check a future manoeuvre or a pass at high warp.
+
+## Missions, rank and return surveys
+
+[Mission types](src/core/contracts/missions.ts) define one ledger per
+flight. The [v7 plans](src/core/missions.ts) define the order of events,
+merit and unlock thresholds. A `MissionOrder` identifies a kind and
+anchor by body and star ID. Preserve these IDs across renames and jumps.
+An active mission stores the origin primary, acceptance time in TDB
+seconds, any reference sample index and up to three ordered proofs.
+A report also has a filing time. Only a completed assignment can be
+filed. The board rechecks offers at acceptance. A return requires a
+different current primary and a known visited destination. Resolve each
+route against the voyage before selecting the target or opening Galaxy.
+The player confirms any jump separately.
+
+The tracker primes its cursors on adoption and observes committed
+steps and actions. Use field-log indices and collection epochs for
+samples, station call numbers for captures and the actual payload for
+departure. A qualifying orbit is bound to the correct primary with
+periapsis above terrain and air. Readings use the ordinary scanner at
+1× in free flight. Recheck the target, primary and range at completion.
+Store inertial unit direction, altitude, speed and elevation of the
+local star. The Two bearings cutoff is 45° in inertial space. Second
+camp measures at least 0.25° on the rotating world from the latest
+sample here at acceptance. Closer samples remain in the field log.
+
+Each kind and anchor earns credit once. Read `Flight.merit` from
+filed reports. Use that same value for ship markings, scanner range
+and speed, quotes, fuel charges and cooldown. Multiply fitted benefits
+by rank benefits. Repeated measurements cannot mint discoveries or
+dust. Show field guidance on the flight display and keep the paused
+office separate from the flight clock. Loading the office or routes
+can fail or be cancelled without replacing a running flight.
+
+### Flight record v7
+
+Extend v6 with `missions: { active, reports }`. The active assignment
+and filed reports occupy at most 1,024 rows together. Reserve 3 KiB
+per row in advance and reconcile the captured count. Stream reports
+in batches of 128. Detach and validate the ledger before reading the
+large lists. Check the evidence against the same verified history,
+expedition, ship log and seeded authority. Reject malformed envelopes.
+Keep contradictory or unverified history out of the live flight.
+Verify rank from the reports rather than trusting a stored balance.
+
+Reading v3 through v6 supplies an empty ledger in memory. Keep old
+bytes and versions on export and upload. A new save writes v7.
+Both local and account paths retain the 128 MiB archive limit, digest
+and conflict checks. An import gets a device-local revision. Keep the
+voyage at v2 and snapshot at v1. Protect unknown newer formats.

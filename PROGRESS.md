@@ -1226,3 +1226,25 @@ approach and manual controls. OP-3 through OP-5 approved the integrated
 save, control and visual paths. The follow-up at `8a11a25c` passed all
 2,415 tests with PostgreSQL, Earth detail and the correction sweep.
 See [station evidence](tasks/expansion/stations/HANDOFF.md).
+
+## 21 December 2026 · Flight assignments and return surveys
+
+PR #17 merged at `9b4c9b37` with the reviewed `b7ba2db7` tree and
+18 passing checks. Production deployment `3be4334d` passed the storage
+probe and both Railway and custom-domain checks. A guest docked at
+Meridian, refitted, saved, restored the berth on a phone viewport and
+departed on the deployed service.
+
+The [fourth expansion stage](tasks/expansion/missions.md) connects nine
+assignments, return routes, six ranks and ship markings. The flight record
+is now v7. Version 3 through 6 saves start with an empty ledger. A repeated
+survey uses the normal scanner and leaves the discovery income unchanged.
+The homepage includes two more real flight views of walking and docking.
+
+[Opus review](reviews/LOG.md#flight-assignments--ms-1--21-december-2026)
+covered the archive, tracker, controls, routes and powered departure.
+The journey tests fly two lunar expeditions with a refuelling stop.
+A second route starts in Sol Campaign, flies from Meridian to Far Lantern
+and delivers a lunar sample with the original engine. The
+[mission handoff](tasks/expansion/missions/HANDOFF.md) describes the
+checks, limits and controls.
