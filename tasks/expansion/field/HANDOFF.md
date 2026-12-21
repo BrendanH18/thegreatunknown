@@ -49,3 +49,12 @@ on a smaller viewport. It does not use the account service.
 Set `FIELD_CAPTURE=1` when running the
 [Playwright journey](../../../tests/e2e/field-flight.spec.ts) to write
 desktop and small-screen PNGs under `artifacts/expansion/field/live`.
+
+## Return to an earlier landing
+
+After a second landing, look for the stake on the old outcrop. It
+still marks the recorded position even if the new route offers four
+fresh stops. The visor shows up to twelve additional stakes near
+the pilot, excluding points under the gear. All entries stay in the
+field log. The six-metre relanding, date-line walk and renderer tests
+passed with the other 56 focused cases on `bx_ve7ew7ta`.

@@ -229,11 +229,12 @@ test('the nearest stakes follow the walker across the date line and clear the ge
     kind: 'ridge' as const,
     time: i,
   }))
-  const stakes = createFieldStakes(moon.radius, ship, [], [
-    ...previous,
-    { ...previous[0]!, bodyId: 'mars' },
-    { ...previous[0]!, ...ship },
-  ])
+  const stakes = createFieldStakes(
+    moon.radius,
+    ship,
+    [],
+    [...previous, { ...previous[0]!, bodyId: 'mars' }, { ...previous[0]!, ...ship }],
+  )
   const walker = { ...ship, ...move(moon, ship, 90, 7), altitude: 0, distance: 0, heading: 90 }
   expect(stakes(walker)).toEqual([])
   const near = { ...walker, ...move(moon, ship, 90, 138), distance: 131 }

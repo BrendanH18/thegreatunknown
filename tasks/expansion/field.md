@@ -28,3 +28,4 @@ an older archive, remote restore, small screens and real production.
 - `bx_3zgcdndt` · Check traversal, support, field sites and the simulation-to-save journey.
 - `bx_mkhv22b4` · Review integrated controls, pilot visibility and lifecycle, including the on-foot retry.
 - `bx_jpkygns7` · Verify the field log, sample report and final fixes from the integrated review.
+- `bx_4s8p8rvs` · FE-5 reviews the position and lifetime of previously logged stakes. The lead checks shifted landings and browser journeys on `bx_ve7ew7ta`.
