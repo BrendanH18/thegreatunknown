@@ -8,12 +8,11 @@ import type {
   PortPanel,
 } from '../core/contracts'
 import { finishes, payloads, pilotRange, stagingRange } from '../core/ports'
+import { relayDiscountPercent, spectrometerBonusPercent } from '../game/payload'
 import { portInput } from './portInput'
 import { measure, writeReading } from './readings'
 import styles from './portPanel.css?inline'
 
-const spectrometerBonusPercent = 50
-const relayDiscountPercent = 20
 const effects: Record<Payload, string> = {
   standard: 'Stock sensors and drive',
   spectrometer: '+' + spectrometerBonusPercent + '% scan speed and range',
