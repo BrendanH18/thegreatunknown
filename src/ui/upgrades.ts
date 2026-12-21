@@ -13,19 +13,19 @@ const labels = {
 const balance = (v: { data: number; resources: number }) =>
   `${v.data} data · ${v.resources} resource${v.resources === 1 ? '' : 's'}`
 
-function effect(item: Upgrade, level: number, outfit?: Outfit) {
+function effect(item: Upgrade, level: number, outfit?: Outfit, merit?: number) {
   switch (item) {
     case 'engine':
       return `${450 + 15 * level} s specific impulse`
     case 'scanner': {
-      const range = scanRange(level, outfit) / 1000
-      const seconds = baseScanSeconds / scannerScale(level, outfit)
+      const range = scanRange(level, outfit, merit) / 1000
+      const seconds = baseScanSeconds / scannerScale(level, outfit, merit)
       return `${range} km range · ${+seconds.toFixed(2)} s per scan`
     }
     case 'shield':
       return `${20 + level * 10} MJ/kg ablation in the thermal model · no refill`
     case 'jump': {
-      const { fuelKg, afterJumpSeconds } = jumpCost(level, outfit)
+      const { fuelKg, afterJumpSeconds } = jumpCost(level, outfit, merit)
       return fuelKg
         ? `${fuelLabel(fuelKg)} per jump · ${afterJumpSeconds} s cooldown`
         : 'Drive locked'
@@ -65,7 +65,7 @@ function purchase(records: Records, item: Upgrade, cost: { data: number; resourc
 
 export function upgrades(
   host: HTMLElement,
-  { records, busy, outfit }: Pick<JournalSample, 'records' | 'busy' | 'outfit'>,
+  { records, busy, outfit, merit }: Pick<JournalSample, 'records' | 'busy' | 'outfit' | 'merit'>,
   ask: (button: HTMLButtonElement, item: Upgrade, title: string, detail: string) => void,
 ) {
   host.replaceChildren()
@@ -76,13 +76,13 @@ export function upgrades(
     const name = labels[item]
     card.querySelector('h3')!.textContent = name
     card.querySelector('strong')!.textContent = 'Level ' + level + ' / 3'
-    card.querySelector('p')!.textContent = effect(item, level, outfit)
+    card.querySelector('p')!.textContent = effect(item, level, outfit, merit)
     const button = card.querySelector('button')!
     const price = card.querySelector('.price')!
     button.disabled = !!busy || !next?.affordable
     button.textContent = 'Maximum level'
     if (next) {
-      const target = effect(item, next.level, outfit)
+      const target = effect(item, next.level, outfit, merit)
       card.querySelector('p:last-of-type')!.textContent = 'Next · ' + target
       price.textContent = 'Cost · ' + balance(next.cost)
       const title = `${name} · Level ${next.level}`

@@ -38,6 +38,10 @@ it('keeps exact affordability even when displayed costs and balances round toget
   const paused = offer({ blocked: 'Paused', cooldownSeconds: 0.01 })
   expect(paused.message).toBe('Paused')
   expect(paused.fuel).toContain('1 s now · 20 s after jump')
+  const ranked = offer({ fuelKg: 320 / 3, afterJumpSeconds: 12.8 })
+  expect(ranked.fuel).toContain('≈106.67 kg')
+  expect(ranked.fuel).toContain('12.8 s after jump')
+  expect(ranked.quote?.fuelKg).toBe(320 / 3)
 })
 
 it('fails closed on malformed prices, durations and empty blocking reasons', () => {

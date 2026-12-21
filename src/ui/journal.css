@@ -282,6 +282,11 @@
   & .store {
     display: block;
     min-height: 200px;
+    & .rank:not(:empty) {
+      margin-top: 8px;
+      color: #f4f9ff;
+      font-weight: 650;
+    }
   }
   & .offers {
     display: grid;

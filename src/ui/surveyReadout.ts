@@ -51,7 +51,9 @@ export function surveyReadout(
       else if (!valid) limit = 'Range unavailable'
       else {
         const max =
-          label === 'Collect' ? 500_000 : scanRange(journal.upgrades.scanner, flight.outfit)
+          label === 'Collect'
+            ? 500_000
+            : scanRange(journal.upgrades.scanner, flight.outfit, flight.merit)
         const state = metres < 0 ? 'Below' : metres > max ? 'Too far' : 'In range'
         limit = state + ' · 0–' + max / 1000 + ' km'
       }

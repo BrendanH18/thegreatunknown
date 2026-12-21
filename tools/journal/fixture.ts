@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 // Private Vite composition. Repeat C907's seed-42 flight through two jumps.
 import { createJobs, createRandom, createInput, defaultSettings } from '../../src/core'
-import type { Action, Mode, VoyageRecord } from '../../src/core/contracts'
+import type { Action, Mode, Payload, VoyageRecord } from '../../src/core/contracts'
 import { createTicks } from '../../src/flight/ticks'
 import { createProgression, indexHistory, indexRecords, readHistory } from '../../src/game'
 import { createOrbitStepper } from '../../src/physics'
@@ -104,6 +104,8 @@ const fixture = {
   },
   reject: () => game.dispose(),
   replace: () => publish({ records: indexRecords(game.journal) }),
+  equipment: (merit: number, payload: Payload) =>
+    publish({ merit, outfit: { finish: 'ivory', payload } }),
   busy: (busy: boolean) => publish({ busy }),
   maximum() {
     // Synthetic scale only. Do not claim these IDs resolve or belong to the journey.

@@ -1,5 +1,5 @@
 import { relativeState } from '../core'
-import type { Flight, Journal, Mode, Outcome, Progression } from '../core/contracts'
+import type { Flight, Journal, MissionScans, Mode, Outcome, Progression } from '../core/contracts'
 import { complete, instruction, milestone } from './guide'
 import { eventFull, primaryFits, remainingEvents, trackCapacity } from './journalCapacity'
 import { fuelLabel, quoteJump as driveQuote } from './jump'
@@ -35,7 +35,12 @@ export const quoteJump: typeof driveQuote = (star, journal, flight) => {
     : quote
 }
 
-export function createProgression(mode: Mode, seed: number, saved?: Journal): Progression {
+export function createProgression(
+  mode: Mode,
+  seed: number,
+  saved?: Journal,
+  scans?: MissionScans,
+): Progression {
   const level = mode === 'sandbox' ? 3 : 0
   const j =
     saved === undefined
@@ -60,6 +65,8 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
   const budget = trackCapacity(j, saved)
   const offset = { position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 } }
   let scanning: string | null = null
+  let reading: MissionScans | undefined
+  let readingFeedback: string | undefined
   let progress = 0
   let disposed = false
 
@@ -95,6 +102,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
 
   function cancel() {
     scanning = null
+    reading = undefined
     progress = 0
   }
 
@@ -155,7 +163,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
     if (changed) goal = milestone(j)
     if (mode === 'sandbox') return
     const field = mode === 'unknown' || !f.sources.some(isEarth)
-    const range = scanRange(j.upgrades.scanner, f.outfit)
+    const range = scanRange(j.upgrades.scanner, f.outfit, f.merit)
     const hint = instruction(
       goal,
       f,
@@ -179,7 +187,11 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
     get scanProgress() {
       return progress
     },
+    get readingFeedback() {
+      return readingFeedback
+    },
     advance(f, seconds) {
+      readingFeedback = undefined
       if (disposed) return
       if (f.paused) {
         if (scanning) {
@@ -202,15 +214,29 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
       if (
         scanning !== f.target?.body.id ||
         !Number.isFinite(f.time) ||
-        !near(f, scanRange(j.upgrades.scanner, f.outfit)) ||
-        scanProblem(f)
+        !near(f, scanRange(j.upgrades.scanner, f.outfit, f.merit)) ||
+        (!reading && scanProblem(f))
       ) {
         cancel()
         return guide(f)
       }
-      progress += (seconds * scannerScale(j.upgrades.scanner, f.outfit)) / baseScanSeconds
-      if (progress >= 1 - 1e-12) discover(f)
-      else guide(f)
+      if (reading) {
+        const problem = reading.requestReading(f)
+        if (problem !== '') {
+          cancel()
+          readingFeedback = problem ?? 'Reading cancelled · mission changed'
+          return guide(f)
+        }
+      }
+      progress += (seconds * scannerScale(j.upgrades.scanner, f.outfit, f.merit)) / baseScanSeconds
+      if (progress < 1 - 1e-12) return guide(f)
+      if (!reading) return discover(f)
+      // A reading belongs to the assignment alone. Retire the scan before
+      // handing over the committed sample, even if the tracker rejects it.
+      const receiver = reading
+      cancel()
+      readingFeedback = receiver.finishReading(f)
+      guide(f)
     },
     act(action, f) {
       if (disposed) return reject('Survey closed')
@@ -233,14 +259,17 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
           if (!body || !validId(body.id)) return reject('Select a survey target')
           const known = j.discoveries.find((d) => d.bodyId === body.id)
           if (action.type === 'scan') {
-            if (known) return reject(`${known.name} · ${body.composition} · already surveyed`)
-            const problem = scanProblem(f)
+            const name = known?.name ?? body.name
+            const problem = known ? (scans?.requestReading(f) ?? null) : scanProblem(f)
+            if (problem === null) return reject(`${name} · ${body.composition} · already surveyed`)
             if (problem) return reject(problem)
-            const range = scanRange(j.upgrades.scanner, f.outfit)
-            if (!near(f, range)) return reject(`Approach within ${range / 1000} km of ${body.name}`)
+            const range = scanRange(j.upgrades.scanner, f.outfit, f.merit)
+            if (!near(f, range)) return reject(`Approach within ${range / 1000} km of ${name}`)
             scanning = body.id
+            reading = known ? scans : undefined
             guide(f)
-            return accept(`Scanning ${body.name} · ${body.kind} · scan again to cancel`)
+            const detail = reading ? 'orbital reading' : body.kind
+            return accept(`Scanning ${name} · ${detail} · scan again to cancel`)
           }
           if (scanning || !known) return reject(`Finish scanning ${body.name} first`)
           if (j.sampled.includes(body.id)) return reject(`${known.name} already sampled`)
@@ -296,6 +325,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
     },
     stats: () => ({
       scanning: scanning ?? '',
+      reading: !!reading,
       goal,
       progress,
       cooldown: j.cooldown,
@@ -304,6 +334,7 @@ export function createProgression(mode: Mode, seed: number, saved?: Journal): Pr
     }),
     dispose() {
       disposed = true
+      readingFeedback = undefined
       cancel()
     },
   }

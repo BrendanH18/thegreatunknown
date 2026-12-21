@@ -14,7 +14,7 @@ export function stationJumpBlock({ station }: Flight) {
 // destination provenance nor a burn in progress is encoded in a Flight.
 export function quoteJump(star: Star, journal: Journal, f: Flight): JumpQuote {
   const { ship, controls } = f
-  const { fuelKg, afterJumpSeconds } = jumpCost(journal.upgrades.jump, f.outfit)
+  const { fuelKg, afterJumpSeconds } = jumpCost(journal.upgrades.jump, f.outfit, f.merit)
   const availableKg = Number.isFinite(ship.fuel) && ship.fuel >= 0 ? ship.fuel : 0
   const cooldownSeconds =
     Number.isFinite(journal.cooldown) && journal.cooldown >= 0 ? journal.cooldown : 0

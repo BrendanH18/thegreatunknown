@@ -200,6 +200,48 @@ it('uses the fitted payload for survey limits and affordable travel advice', () 
   expect(campaignHint(read(journal, { ...fitted, station }), signals)?.reason).toMatch(/station/)
 })
 
+it.each([
+  [1, 1_500_000, 400],
+  [2, 1_725_000, 400],
+  [5, 1_725_000, 360],
+  [10, 1_950_000, 360],
+  [18, 1_950_000, 320],
+  [30, 2_250_000, 320],
+])(
+  'matches first surveys and travel guidance to %i merit on the equipped ship',
+  (merit, limit, fare) => {
+    const p = createProgression('sol', 1)
+    const outfit = { finish: 'graphite', payload: 'spectrometer' } as const
+    const edge = { ...earth(limit), outfit, merit }
+    const far = { ...earth(limit + 1), outfit, merit }
+    const range = limit / 1000 + ' km'
+    expect(campaignHint(read(p.journal, far), signals)?.unmet).toContain(
+      'Within ' + range + ' of Earth',
+    )
+    expect(p.act({ type: 'scan' }, far).accepted).toBe(false)
+    expect(campaignHint(read(p.journal, edge), signals)).toMatchObject({
+      title: 'Scan Earth',
+      reason: expect.stringContaining('within ' + range),
+    })
+    p.advance(edge, 0)
+    expect(p.journal.objective).toBe('Scan Earth')
+    expect(p.act({ type: 'scan' }, edge).accepted).toBe(true)
+    p.advance(edge, 4_000_000 / limit)
+    expect(p.journal.data).toBe(4)
+    expect(p.journal.upgrades.scanner).toBe(0)
+    expect(p.act({ type: 'collect' }, edge).accepted).toBe(false)
+    const { journal } = ready()
+    const fitted = { ...edge, outfit: { finish: 'ivory', payload: 'relay' } } as const
+    const advice = (fuel: number) =>
+      campaignHint(read(journal, { ...fitted, ship: { ...fitted.ship, fuel } }), signals)
+    expect(advice(fare)).toMatchObject({
+      title: 'Browse stars',
+      reason: expect.stringContaining(fare + ' kg'),
+    })
+    expect(advice(fare - 0.001)?.title).toBe('Check fuel reserves')
+  },
+)
+
 it('distinguishes held decisions, loss, guidance, alignment, plans and actual fare', () => {
   const s = read(ready().journal)
   const f = s.flight,

@@ -1,22 +1,27 @@
 import type { Outfit } from '../core/contracts'
+import { rankFor } from '../core/missions'
 
 export const spectrometerBonusPercent = 50
 export const relayDiscountPercent = 20
 export const baseScanSeconds = 4
+const baseScanMetres = 1_000_000
 
-// The spectrometer improves the whole scanner, including its level-zero capability.
-export function scannerScale(level: number, outfit?: Outfit) {
+// Keep both percentages integral until the final division. A limit that
+// displays as 3450 km must include a ship exactly 3,450,000 metres away.
+export function scanRange(level: number, outfit?: Outfit, merit?: number) {
   const bonus = outfit?.payload === 'spectrometer' ? spectrometerBonusPercent : 0
-  return (1 + level) * (1 + bonus / 100)
+  const factor = (100 + bonus) * (100 + rankFor(merit).scanner)
+  return (baseScanMetres * (1 + level) * factor) / 10_000
 }
 
-export function scanRange(level: number, outfit?: Outfit) {
-  return 1_000_000 * scannerScale(level, outfit)
+export function scannerScale(level: number, outfit?: Outfit, merit?: number) {
+  return scanRange(level, outfit, merit) / baseScanMetres
 }
 
-export function jumpCost(level: number, outfit?: Outfit) {
+export function jumpCost(level: number, outfit?: Outfit, merit?: number) {
   if (!Number.isInteger(level) || level < 1 || level > 3) return { fuelKg: 0, afterJumpSeconds: 0 }
   const discount = outfit?.payload === 'relay' ? relayDiscountPercent : 0
-  const factor = 1 - discount / 100
-  return { fuelKg: (500 * factor) / level, afterJumpSeconds: (60 * factor) / level }
+  const factor = (100 - discount) * (100 - rankFor(merit).drive)
+  const divisor = 10_000 * level
+  return { fuelKg: (500 * factor) / divisor, afterJumpSeconds: (60 * factor) / divisor }
 }

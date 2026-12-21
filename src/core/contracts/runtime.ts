@@ -334,6 +334,8 @@ export type Outcome =
 export interface Progression extends Subsystem {
   readonly journal: Journal
   readonly scanProgress: number
+  /** Mission reading result from the latest advance. Cleared on the next advance. */
+  readonly readingFeedback?: string | undefined
   advance(flight: Flight, realSeconds: number): void
   act(action: Action, flight: Flight): Outcome
 }
