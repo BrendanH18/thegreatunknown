@@ -1331,6 +1331,8 @@ both route buttons, including cancellation before the return flight.
 A required reading gets first use of the Scan button. Collect returns
 after the reading. The keyboard still accepts its own Collect binding.
 
+## Flight assignments · MS-4 and MS-5 · 21 December 2026
+
 MS-4 approved the integrated tracker and proof at `0b084847` on
 `bx_dxrtuk2u`. Opus 5.5 High ran 63 tests covering both fixes, the
 landing, station calls and return routes. A sample observed a tick late
@@ -1338,3 +1340,13 @@ now survives the cloud round trip. The reviewer raised the hypothetical
 case of two sites at identical coordinates. Expedition admission rejects
 duplicate sites for the same body before verifying the mission, including
 at the poles and across the date line. No new save rule was needed.
+
+MS-5 approved `2dc6f579` on `bx_j8qed7k9`. Opus 5.5 High ran 60
+tests across the docking pilot and the two journey suites. The new
+departure ended 125 m to the side at all five stations and used
+49.7–49.9 kg from staging. A retrograde burn into Far Lantern stopped on
+the first contact. The reviewer also confirmed the cloud round trip
+with three lunar samples, two reports and nine merit. Follow-up tests
+bound the jet cost below 300 kg. Chromium, WebKit and Chrome each
+restored a berth on a phone viewport, fired Abort, selected Move clear,
+reached matching speed and returned to 1× before leaving the controls.

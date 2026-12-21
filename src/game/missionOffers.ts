@@ -2,7 +2,18 @@ import type { MissionKind, MissionOrder, MissionScene, ReturnTarget } from '../c
 import { sampleLimit } from '../core/field'
 import { fieldWorld, missionPlans, reportLimit, surveyWorld } from '../core/missions'
 import { portIds } from '../core/ports'
+import { engineExhaust } from '../ship/burn'
 import { journalLimit } from './validation'
+
+/** Even a launch from the highest terrain on the equator must reach
+ * orbital speed. Give the ship the benefit of its best engine and a
+ * full tank. This can rule out a climb, never promise one. */
+export function needsReturnPlan({ primary, reliefBound, ship }: MissionScene['flight']) {
+  const { body } = primary
+  const radius = body.radius + (reliefBound ?? 16_000)
+  const ideal = Math.sqrt(body.mu / radius) - Math.abs(body.spinRate) * radius
+  return ideal > engineExhaust(3) * Math.log1p(18_000 / ship.dryMass)
+}
 
 /** Rebuild on the paused board and again when accepting. Only the current
  * primary and destinations resolved by this voyage may issue an order. */
@@ -34,7 +45,13 @@ export function missionOffers(scene: MissionScene, targets: readonly ReturnTarge
     if (!surveyed && room) offer('survey')
     if (surveyed) offer('baseline')
     if (port && !shipLog.berth) offer('shakedown')
-    if (fieldWorld(body)) {
+    // A campaign pilot can return via a jump from above the air.
+    // Sandbox can also request service there. Never strand a new pilot
+    // by advertising a surface round trip that needs either capability.
+    if (
+      fieldWorld(body) &&
+      (journal.mode === 'sandbox' || journal.upgrades.jump > 0 || !needsReturnPlan(flight))
+    ) {
       if (samples.length <= sampleLimit - 2) offer('field')
       if (samples.length < sampleLimit) {
         if (port) offer('delivery')

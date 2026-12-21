@@ -24,7 +24,7 @@ import {
   transectDegrees,
 } from '../core/missions'
 import { pilotRange, portNames } from '../core/ports'
-import { missionOffers } from './missionOffers'
+import { missionOffers, needsReturnPlan } from './missionOffers'
 import { relayDiscountPercent, scanRange, spectrometerBonusPercent } from './payload'
 
 const purpose: Record<MissionKind, string> = {
@@ -312,10 +312,21 @@ export function buildMissionBoard(
       return step
     })
     const destination = name(bodyId)
-    const warning =
-      !done && bodyId === 'earth' && plan.steps[0] === 'sample'
-        ? ' The stock ship cannot reach Earth orbit from the ground on one tank.'
-        : ''
+    let warning = ''
+    if (!done && bodyId === flight.primary.body.id && plan.steps[0] === 'sample') {
+      if (needsReturnPlan(flight))
+        warning =
+          ' The ship cannot return to orbit on one tank. Save before descent. ' +
+          (journal.mode === 'sandbox'
+            ? 'Climb clear of the atmosphere for Sandbox refuelling.'
+            : 'Reserve fuel to climb above the atmosphere and jump away and back.')
+      else if (bodyId === 'moon' && !flight.ship.landed && !completed)
+        warning =
+          ' For a lunar round trip, refuel at Far Lantern, move clear and use Autopilot → Change altitude to reach a 104 km orbit.'
+    }
+    if (!done && bodyId === 'earth' && kind === 'circuit')
+      warning =
+        ' Refuel at Meridian and move clear before flying to the Moon. Lunar field missions are available there.'
     const summary = done ? result(m, scene, discoveries.get(bodyId)?.time) : undefined
     const link =
       done && !('filed' in order) ? undefined : route(order, done ? 0 : completed, m?.proofs[0])
@@ -352,6 +363,10 @@ function fieldHint({ flight, samples }: MissionScene, m: Mission) {
   const camp = m.reference !== null ? samples[m.reference] : undefined
   if (!walk) {
     if (flight.ship.landed) return 'Landing controls → Step outside'
+    if (m.bodyId === 'moon' && flight.altitude > 300_000)
+      return flight.ship.fuel < 14_000
+        ? 'Refuel at Far Lantern before descent'
+        : 'Autopilot → Change altitude to 104 km'
     if (camp) return `Land at least ${transectDegrees}° from camp`
     return 'Land via Flights → Landing controls'
   }
@@ -436,8 +451,11 @@ export function missionHint(scene: MissionScene): string {
       return shipLog.outfit.payload === 'standard'
         ? 'Fit Spectrometer or Relay, then Depart'
         : 'Depart with your instrument'
+    if (next === 'sample' && here && id === 'moon') return 'Service ship → Depart → Move clear'
     return 'Depart the station'
   }
+  if (flight.station?.selected && here && next === 'sample' && id === 'moon')
+    return 'Move clear before lowering orbit'
   if (flight.station?.selected && !(here && (next === 'dock' || next === 'depart')))
     return 'Close station to use flight controls'
   if (next !== 'sample' || !here) {

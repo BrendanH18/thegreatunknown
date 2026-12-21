@@ -236,3 +236,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | MS-2 | Assignment events, history consistency and rank | Opus 5.5 High identified a sample timing bug on 3a003255. |
 | MS-3 | Flight controls, lifecycle, board and player guidance | Opus 5.5 High approved 8eaabb80. |
 | MS-4 | Delayed samples, scanner range and verification after return | Opus 5.5 High approved 0b084847 and closed MS-2. |
+| MS-5 | Lunar round trips, clearing the station and stopping a burn on impact | Opus 5.5 High approved 2dc6f579. |

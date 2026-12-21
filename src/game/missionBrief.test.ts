@@ -146,6 +146,43 @@ it('uses the host offers, shared plan and current search state without issuing c
   ).toContain('one tank')
 })
 
+it('sends early campaign pilots to the Moon for fieldwork until they have a way back from Earth', () => {
+  const initial = scene(null, orbit('earth', 400000))
+  const game = createProgression('sol', 1)
+  const journal = { ...game.journal, visited: ['earth', 'moon'] }
+  const crew = { ...initial, journal }
+  const options = board(crew).offers
+  expect(options.map((j) => j.kind)).toEqual(['survey', 'shakedown', 'circuit'])
+  expect(options.at(-1)?.description).toContain('Lunar field missions')
+  const lunar = { ...crew, flight: orbit('moon', 4378000) }
+  const jobs = board(lunar).offers
+  expect(jobs.find((j) => j.kind === 'delivery')?.description).toContain('104 km')
+  expect(jobs.some((j) => j.kind === 'field')).toBe(true)
+  const expedition = { ...lunar, ledger: { active: mission('field'), reports: [] } }
+  expect(missionHint(expedition)).toContain('104 km')
+  expect(
+    missionHint({
+      ...expedition,
+      flight: { ...lunar.flight, ship: { ...lunar.flight.ship, fuel: 4100 } },
+    }),
+  ).toContain('Far Lantern')
+  expect(
+    missionHint({
+      ...expedition,
+      shipLog: { ...expedition.shipLog, berth: { bodyId: 'moon', time: 20 } },
+    }),
+  ).toContain('Service ship')
+  expect(missionHint({ ...expedition, flight: { ...lunar.flight, station } })).toContain(
+    'Move clear',
+  )
+  const drive = { ...crew, journal: { ...journal, upgrades: { ...journal.upgrades, jump: 1 } } }
+  expect(board(drive).offers.find((j) => j.kind === 'field')?.description).toContain(
+    'jump away and back',
+  )
+  expect(board(initial).offers.find((j) => j.kind === 'field')?.description).toContain('Sandbox')
+  game.dispose()
+})
+
 it('tracks a real first scan and dust, keeping the report separate from filing and later renames', () => {
   const game = createProgression('sol', 1)
   const flight = orbit()
