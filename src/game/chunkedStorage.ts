@@ -171,7 +171,7 @@ export function match(a: Selection, b: Selection) {
     a.root !== b.root ||
     x.mode !== y.mode ||
     x.revision !== y.revision ||
-    x.seed !== y.seed ||
+    !Object.is(x.seed, y.seed) ||
     !Object.is(x.time, y.time) ||
     a.bytes !== b.bytes ||
     a.tableHash !== b.tableHash ||

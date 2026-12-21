@@ -47,6 +47,24 @@ and [rendering](view/HANDOFF.md).
   a second successful fetch, touchdown, a save, phone-sized restore and
   powered launch. No reload was needed to recover either download.
 
+## Production verification
+
+PR #15 passed 18 checks. The squash on main, `de23a79e`, has the same
+tree as `e0154b5d`. Microsoft returned 403 during the WebKit runner's
+Ubuntu setup. The isolated input suite passed on Boat, then the retry
+passed on the hosted runner. All nine jobs on main passed. Railway
+had skipped the initial rollout, so the lead deployed the exact main
+commit with the existing settings. Deployment `8b89f3c5` logged the
+private storage write, read and removal.
+
+The lead checked the build ID, worker isolation, introductory flight
+and self-test over HTTPS at both [the primary site](https://thegreatunknown.space)
+and [the guest address](https://thegreatunknown.up.railway.app).
+On the primary site Chrome verified the failed landing, paused download
+recovery, powered climb on gear failure and the Moon landing with a
+phone-sized touch restore and takeoff. These used a guest in a disposable
+browser profile. The test did not operate a real player account.
+
 ## Reproduce
 
 Use the project checks in the workflow. Focused runs on a built checkout

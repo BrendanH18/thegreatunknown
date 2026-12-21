@@ -10,14 +10,17 @@ import {
   type Scene,
   type Texture,
 } from 'three/webgpu'
+import { positionWorld, screenCoordinate, uniform } from 'three/tsl'
 import { landingGround } from '../../shaders/render/landingGround'
 import { bodyRotation, relativePosition } from '../core/frames'
 import { createRandom } from '../core/random'
 import type { Frame, Session, Surface } from '../core/contracts'
 import { hasFlightGround } from '../planet/flightGround'
+import { createFieldParty } from './fieldParty'
 import { landingFeet } from './landingFeet'
 import { landingStones } from './landingStones'
 import type { createVehicle } from './vehicle'
+import { walkAxes, walkDatum } from './walkAxes'
 
 function fade(low: number, high: number, height: number) {
   const a = Math.max(0, Math.min(1, (height - low) / (high - low)))
@@ -58,8 +61,29 @@ export function createLandingView(
   scene.add(patch)
   const eye = new Vector3()
   const fixed = new Vector3()
+  const centre = new Vector3()
+  const datumEye = new Vector3()
   const inverse = new Quaternion()
   const spin = new Quaternion()
+  let party: ReturnType<typeof createFieldParty> | undefined
+  // The solar vanes overhang the boarding area. Only cut away hardware
+  // crossing the sight line to the suit, with a soft, opaque-sample edge.
+  // The near view, hull, trim and feet all use camera-relative metres.
+  const focus = uniform(new Vector3())
+  const across = uniform(new Vector3())
+  const inverseLength2 = uniform(0)
+  const closest = focus.mul(positionWorld.dot(focus).mul(inverseLength2).saturate())
+  const pixel = screenCoordinate.floor().mod(2)
+  const rank = pixel.x.add(pixel.y).mod(2).mul(2).add(pixel.y)
+  const delta = positionWorld.sub(closest)
+  const clear = delta.dot(delta).add(delta.dot(across).pow2()).greaterThan(rank.mul(0.22).add(1.1))
+  const hull = craft.material.maskNode
+  function sightLine(walking: boolean) {
+    const mask = walking ? clear : hull
+    if (craft.material.maskNode === mask) return
+    craft.material.maskNode = mask
+    craft.material.needsUpdate = true
+  }
   let extension = 0
   let active = false
   let height = Infinity
@@ -76,12 +100,17 @@ export function createLandingView(
     return extension
   }
   function update(session: Session, observer: Frame, terrain: boolean, day?: Texture) {
-    const { primary, time, ship, altitude } = session.flight
+    const { primary, time, ship, altitude, excursion } = session.flight
     const { body } = primary
     const earth = body.id === 'earth'
+    // The pilot and finds have their own lifetime. A cold surface, an
+    // uploaded cut or a hidden scatter batch must not hide the walk.
+    if (excursion) party ??= createFieldParty(scene)
+    party?.update(session, observer, craft.sun)
+    sightLine(!!excursion)
     // Keep the actual rotating ground through every quadtree handoff.
     // A cold start can spend many frames waiting for the first complete
-    // cut. Until then use the measured sub-ship height, including valleys.
+    // cut. Until then use the measured height at the active observer.
     patch.visible = active && height < (earth ? 6000 : 3200) && (earth || !terrain)
     // The day map belongs to Earth. Keep the same binding while this
     // assembly is hidden near the 6 km cutoff, until retirement at 9 km.
@@ -93,7 +122,7 @@ export function createLandingView(
       stones.map(texture)
     }
     const scatter = earth || terrain ? fade(44, 90, height) : 0
-    if (!patch.visible && !scatter) {
+    if (!patch.visible && !scatter && !excursion) {
       stones.hide()
       return
     }
@@ -101,23 +130,44 @@ export function createLandingView(
     inverse.copy(spin).invert()
     relativePosition(observer, primary.frame, eye)
     eye.applyQuaternion(inverse)
-    fixed.copy(ship.position).normalize().applyQuaternion(inverse)
-    const relief = earth
-      ? 0
-      : session.flight.clearance === undefined
-        ? surface.height(body, fixed)
-        : altitude - height
-    stones.update(body, eye, fixed, spin, craft.sun, body.radius + relief, scatter)
+    let relief = 0
+    if (excursion) {
+      walkAxes(excursion.walker, fixed)
+      relief = excursion.walker.altitude
+      focus.value
+        .copy(fixed)
+        .multiplyScalar(body.radius + relief + 1)
+        .sub(eye)
+        .applyQuaternion(spin)
+      across.value.copy(fixed).applyQuaternion(spin).cross(focus.value).normalize()
+      inverseLength2.value = 1 / Math.max(0.01, focus.value.lengthSq())
+    } else {
+      fixed.copy(ship.position).normalize().applyQuaternion(inverse)
+      if (!earth)
+        relief =
+          session.flight.clearance === undefined ? surface.height(body, fixed) : altitude - height
+    }
+    stones.update(body, eye, fixed, spin, craft.sun, body.radius + relief, scatter, !!excursion)
     if (!patch.visible) return
+    let radius = body.radius + relief
+    datumEye.copy(eye)
+    if (excursion && !earth) {
+      centre.copy(ship.position).applyQuaternion(inverse).normalize()
+      const floor =
+        session.flight.clearance === undefined ? surface.height(body, centre) : altitude - height
+      radius = walkDatum(fixed, radius, body.radius + floor, centre)
+      datumEye.sub(centre)
+    }
     ground.update(
       eye,
       craft.sun,
       inverse,
-      body.radius + relief,
+      radius,
       body.color,
       earth ? fade(1600, 6000, height) : fade(800, 3200, height),
+      datumEye,
     )
-    ground.lighting.update(session, craft.root.position, craft.sun, craft.illuminates)
+    ground.lighting.update(session, craft.root.position, craft.sun, craft.illuminates, observer)
   }
   return {
     deploy,
@@ -131,11 +181,15 @@ export function createLandingView(
       landingDatum: patch.visible,
       landingShadow: craft.illuminates && height < 180,
       ...stones.stats(),
+      ...party?.stats(),
     }),
     dispose() {
       if (disposed) return
       disposed = true
+      sightLine(false)
       feet.removeFromParent()
+      party?.dispose()
+      party = undefined
       stones.dispose()
       feet.geometry.dispose()
       patch.removeFromParent()

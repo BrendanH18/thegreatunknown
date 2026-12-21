@@ -63,6 +63,10 @@ function rejection(error: unknown) {
   if (error instanceof SceneRefusal) return error.message
   if (error instanceof Error) {
     if (error.name === 'PracticeError') return error.message
+    if (error.message === 'Inconsistent surface walk')
+      return 'Cannot verify this walk · your current flight is unchanged'
+    if (error.message === 'Surface controls unavailable')
+      return 'Surface download interrupted · retry Load flight'
     if (
       error.message === 'Inconsistent landing site' ||
       error.message === 'No surface in this frame'

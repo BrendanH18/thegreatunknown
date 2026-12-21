@@ -78,7 +78,12 @@ async function flight(bodyId = 'moon', record?: FlightRecord, orbital = false) {
     },
     surface,
     system,
-    start,
+    {
+      ...start,
+      seed,
+      journal: game.journal,
+      ...(record?.version === 5 && { expedition: record.expedition }),
+    },
   )
   const play = createActions(t, {
     settings: defaultSettings(),
@@ -237,7 +242,7 @@ it('flies all 25 metres on manual power with the attitude and rate assists off',
   }, 90)
   expect(landing.view()?.phase).toBe('supported')
   expect(ship.fuel).toBeLessThan(fuel)
-  expect(save()).toMatchObject({ version: 4, surface: { bodyId: 'moon' } })
+  expect(save()).toMatchObject({ version: 5, surface: { bodyId: 'moon' } })
 })
 
 it.each(['rejection', 'timeout'])(
@@ -314,7 +319,7 @@ it('hands the real orbital descent to a low hover and charges the entire round t
 }, 30000)
 
 it.each(['earth', 'mars'])(
-  'holds on %s through cooling, saves in atmosphere and leaves the pads',
+  'holds on %s through cooling, restores a walk in atmosphere and leaves the pads',
   async (body) => {
     vi.stubGlobal('fetch', () =>
       Promise.resolve(new Response(new Uint8Array(readFileSync('public/approach.bin')))),
@@ -324,9 +329,25 @@ it.each(['earth', 'mars'])(
     landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
     await until(() => ship.landed)
     expect(t.entry.sample().bodyId).toBe(body)
+    landing.command({ type: 'disembark' })
+    const outside = landing.field.display!
+    expect(outside.walker.bodyId).toBe(body)
+    expect(outside.sites.length).toBeGreaterThan(0)
+    landing.command({ type: 'face' })
+    landing.command({ type: 'walk', forward: 1, strafe: 0, turn: 0, brisk: true })
+    await until(() => outside.canSample, 30)
+    landing.command({ type: 'sample' })
     const record = save()
     const next = await flight(body, record)
     expect(next.ship.landed).toBe(true)
+    const restored = next.landing.field.display!
+    expect(restored.walker).toEqual(outside.walker)
+    expect(next.landing.field.samples).toHaveLength(1)
+    next.landing.command({ type: 'guide', index: -1 })
+    next.landing.command({ type: 'face' })
+    next.landing.command({ type: 'walk', forward: 1, strafe: 0, turn: 0, brisk: true })
+    await next.until(() => restored.canBoard, 30)
+    next.landing.command({ type: 'board' })
     next.landing.command({ type: 'launch' })
     await next.until(() => !next.landing.local && !next.ship.landed, 20)
     expect(next.t.inGas()).toBe(true)
@@ -336,35 +357,13 @@ it.each(['earth', 'mars'])(
   15000,
 )
 
-it('flies one paid surface journey, checks the archive, and launches into a bound orbit', async () => {
-  const { landing, t, ship, log, until, save, time, step } = await flight()
-  const fuel = ship.fuel
-  expect(landing.view()?.reading.gap).toBeCloseTo(25, 3)
-  expect(landing.view()?.mode).toBe('rate')
-  landing.command({ type: 'rate', vertical: -0.45, east: 0, north: 0 })
-  await until(() => landing.view()!.reading.gap < 5)
-  const hold = landing.view()!.hover
-  landing.command({ type: 'mode', mode: 'manual' })
-  landing.command({ type: 'throttle', value: hold })
-  landing.command({ type: 'close' })
-  await until(() => ship.landed)
-  expect(t.contact || t.destroyed).toBe(false)
-  expect(t.nav.paused).toBe(false)
-  expect(landing.view()?.phase).toBe('supported')
-  expect(ship.fuel).toBeLessThan(fuel)
-  const balance = ship.fuel
-  const before = landing.site()!
-  const position = { ...ship.position }
-  expect(t.warp(100)).toBe(false)
-  for (let i = 0; i < 600; i++) step()
-  expect(t.current().time).toBeCloseTo(time + t.stats().ticks * dt, 5)
-  expect(ship.fuel).toBe(balance)
-  expect(ship.position).not.toEqual(position)
-  expect(landing.site()!.longitude).toBeCloseTo(before.longitude, 5)
-  expect(landing.site()!.latitude).toBeCloseTo(before.latitude, 5)
-  expect(log.problem()).toBe('')
-  const checkpoint = save()
-  const header = { mode: 'sandbox' as const, seed, revision: 1, time: t.current().time }
+async function throughCloud(checkpoint: FlightRecord) {
+  const header = {
+    mode: 'sandbox' as const,
+    seed,
+    revision: 1,
+    time: checkpoint.voyage.snapshot.time,
+  }
   const bytes = await serialize(header, checkpoint, signal)
   const payload = Buffer.from(bytes)
   async function* upload() {
@@ -396,8 +395,154 @@ it('flies one paid surface journey, checks the archive, and launches into a boun
     signal,
   )
   const record = currentRecord(verified)
-  expect(record).toEqual(checkpoint)
+  expect(record).toEqual(currentRecord(checkpoint))
+  return record
+}
+
+it('walks to a real site, restores the expedition and returns to a still-supported ship', async () => {
+  const { landing, play, ship, t, until, step, save } = await flight()
+  landing.command({ type: 'disembark' })
+  expect(landing.field.display).toBeNull()
+  landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+  await until(() => ship.landed)
+  const kg = ship.fuel
+  const parked = save()
+  const station = landing.site()!
+  landing.command({ type: 'disembark' })
+  const out = landing.field.display!
+  expect(out.canBoard).toBe(true)
+  expect(out.sites.length).toBeGreaterThanOrEqual(3)
+  expect(out.canSample).toBe(false)
+  expect(t.current().excursion).toBe(out)
+  expect(t.present(0).excursion).toBe(out)
+  expect(t.warp(100)).toBe(false)
+  landing.command({ type: 'sample' })
+  expect(landing.field.samples).toHaveLength(0)
+  landing.command({ type: 'launch' })
+  landing.command({ type: 'throttle', value: 1 })
+  play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
+  play.dispatch({ type: 'view', view: 'cockpit' })
+  step()
+  expect(play.read().view).toBe('chase')
+  expect(t.nav.controls.throttle).toBe(0)
+  expect(ship.landed).toBe(true)
+  expect(ship.fuel).toBe(kg)
+
+  const forward = { type: 'walk', forward: 1, strafe: 0, turn: 0, brisk: true } as const
+  landing.command({ type: 'face' })
+  landing.command(forward)
+  await until(() => out.canSample, 30)
+  const distance = out.walker.distance
+  expect(distance).toBeGreaterThan(2)
+  expect(out.canBoard).toBe(false)
+  play.pause(true)
+  step()
+  play.pause(false)
+  for (let i = 0; i < 30; i++) step()
+  expect(out.walker.distance).toBe(distance)
+  const selected = out.selected
+  landing.command({ type: 'sample' })
+  landing.command({ type: 'sample' })
+  expect(out.sites[selected]!.sampled).toBe(true)
+  expect(landing.field.samples).toHaveLength(1)
+  expect(landing.field.samples[0]).toMatchObject({
+    bodyId: 'moon',
+    kind: out.sites[selected]!.kind,
+  })
+  landing.command({ type: 'board' })
+  expect(landing.field.display).toBe(out)
+  expect(out.selected).toBe(-1)
+  expect(landing.site()!.latitude).toBeCloseTo(station.latitude, 6)
+  expect(landing.site()!.longitude).toBeCloseTo(station.longitude, 6)
+  expect(parked.version === 5 && parked.expedition.samples).toEqual([])
+  const checkpoint = save()
+  const record = await throughCloud(checkpoint)
+  const wrongBoots = { ...record.expedition.walker!, altitude: 10000 }
+  const altered = { ...record, expedition: { ...record.expedition, walker: wrongBoots } }
+  await expect(nearSurfaceStart(system, seed, undefined, altered, signal)).rejects.toThrow(
+    /surface walk/i,
+  )
+  expect(landing.field.display).toBe(out)
+  const next = await flight('moon', record)
+  const back = next.landing.field.display!
+  expect(back.walker).toEqual(out.walker)
+  expect(back.speed).toBe(0)
+  expect(back.sites[selected]!.sampled).toBe(true)
+  next.landing.command({ type: 'guide', index: selected })
+  next.landing.command({ type: 'sample' })
+  expect(next.landing.field.samples).toHaveLength(1)
+  next.landing.command({ type: 'guide', index: -1 })
+  next.landing.command({ type: 'face' })
+  next.landing.command(forward)
+  await next.until(() => back.canBoard, 30)
+  next.landing.command({ type: 'board' })
+  expect(next.t.current().excursion).toBeNull()
+  expect(next.ship.fuel).toBe(kg)
+  expect(next.save()).toMatchObject({
+    version: 5,
+    expedition: { walker: null, samples: record.expedition.samples },
+  })
+  next.landing.command({ type: 'disembark' })
+  const revisit = next.landing.field.display!
+  expect(revisit.sites[selected]!.sampled).toBe(true)
+  expect(revisit.selected).not.toBe(selected)
+  expect(revisit.canBoard).toBe(true)
+  next.landing.command({ type: 'board' })
+  next.landing.command({ type: 'launch' })
+  await next.until(() => !next.landing.local && !next.ship.landed, 20)
+  expect(next.ship.fuel).toBeLessThan(kg)
+  expect(next.landing.view()!.samples).toEqual(record.expedition.samples)
+  expect(next.landing.view()!.sampleReport!(record.expedition.samples[0]!)).toEqual({
+    world: 'Moon',
+    finding: out.sites[selected]!.finding,
+  })
+  expect(record.expedition.walker).toEqual(out.walker)
+  next.landing.command({ type: 'mode', mode: 'ascent' })
+  await next.until(() => !next.landing.assisted, 900)
+  const orbital = await throughCloud(next.save())
+  expect(orbital.surface).toBeNull()
+  expect(orbital.expedition).toEqual({ walker: null, samples: record.expedition.samples })
+}, 30000)
+
+it('flies one paid surface journey, checks the archive, and launches into a bound orbit', async () => {
+  const { landing, t, ship, log, until, save, time, step } = await flight()
+  const fuel = ship.fuel
+  expect(landing.view()?.reading.gap).toBeCloseTo(25, 3)
+  expect(landing.view()?.mode).toBe('rate')
+  landing.command({ type: 'rate', vertical: -0.45, east: 0, north: 0 })
+  await until(() => landing.view()!.reading.gap < 5)
+  const hold = landing.view()!.hover
+  landing.command({ type: 'mode', mode: 'manual' })
+  landing.command({ type: 'throttle', value: hold })
+  landing.command({ type: 'close' })
+  await until(() => ship.landed)
+  expect(t.contact || t.destroyed).toBe(false)
+  expect(t.nav.paused).toBe(false)
+  expect(landing.view()?.phase).toBe('supported')
+  expect(ship.fuel).toBeLessThan(fuel)
+  const balance = ship.fuel
+  const before = landing.site()!
+  const position = { ...ship.position }
+  expect(t.warp(100)).toBe(false)
+  for (let i = 0; i < 600; i++) step()
+  expect(t.current().time).toBeCloseTo(time + t.stats().ticks * dt, 5)
+  expect(ship.fuel).toBe(balance)
+  expect(ship.position).not.toEqual(position)
+  expect(landing.site()!.longitude).toBeCloseTo(before.longitude, 5)
+  expect(landing.site()!.latitude).toBeCloseTo(before.latitude, 5)
+  expect(log.problem()).toBe('')
+  const checkpoint = save()
+  const record = await throughCloud(checkpoint)
   expect(record.surface?.bodyId).toBe('moon')
+  const { voyage, surface, shieldKg, temperatureK } = record
+  const earlier = { version: 4, voyage, surface, shieldKg, temperatureK } as const
+  const migrated = await throughCloud(earlier)
+  expect(earlier).not.toHaveProperty('expedition')
+  expect(migrated.expedition).toEqual({ walker: null, samples: [] })
+  const returned = await flight('moon', migrated)
+  expect(returned.ship).toEqual(ship)
+  returned.landing.command({ type: 'disembark' })
+  expect(returned.landing.field.display?.canBoard).toBe(true)
   expect(record.voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
   const altered = { ...record, surface: { ...record.surface!, latitude: 20 } }
   await expect(nearSurfaceStart(system, seed, undefined, altered, signal)).rejects.toThrow(
@@ -422,7 +567,7 @@ it('flies one paid surface journey, checks the archive, and launches into a boun
   expect(f.orbit.periapsis).toBeGreaterThan(f.primary.body.radius + 16000)
   expect(f.orbit.apoapsis).not.toBeNull()
   const orbital = second.save()
-  expect(orbital.version === 4 && orbital.surface === null).toBe(true)
+  expect(orbital.version === 5 && orbital.surface === null).toBe(true)
   expect(orbital.voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
   expect(ship.landed).toBe(true)
 }, 30000)

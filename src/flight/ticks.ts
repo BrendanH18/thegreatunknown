@@ -128,6 +128,7 @@ export function createTicks(
     snapshots.reset(ship, time)
   }
   function pause(value: boolean) {
+    if (value) landing?.field.release()
     nav.paused = value || contact || destroyed
     synchronize()
   }
@@ -378,7 +379,7 @@ export function createTicks(
   }
   function present(alpha: number) {
     const pose = snapshots.sample(alpha)
-    return visual.read(pose.ship, pose.time)
+    return visual.read(pose.ship, pose.time, landing?.field.display)
   }
   return {
     ship,
@@ -395,7 +396,7 @@ export function createTicks(
     warp,
     present,
     synchronize,
-    current: () => sim.read(ship, time),
+    current: () => sim.read(ship, time, landing?.field.display),
     refresh: (level: number) => pilot.refresh(ship, level),
     stats: () => stats,
     get contact() {

@@ -1,5 +1,6 @@
 import type { Body, Borrowed, Stats, Surface, Vec3 } from './world'
 import type { Controls, Ship } from './runtime'
+import type { ExcursionCommand, ExcursionDisplay, FieldSample } from './expedition'
 
 /** Planetocentric degrees in the rotating frame, east positive. */
 export interface Coordinates {
@@ -42,11 +43,17 @@ export interface LandingReading extends Coordinates {
   readonly northAxis: Readonly<Vec3>
 }
 
+export interface LandingInspection {
+  height: number
+  slope: number
+  hazard: string
+}
+
 export interface LandingMap {
   /** Reused by the simulation. Call only from the committed tick. */
   read(body: Body, ship: Borrowed<Ship>, time: number): LandingReading
-  /** Validate a coordinate independently of the current reading. */
-  inspect(body: Body, site: Coordinates): { height: number; slope: number; hazard: string }
+  /** Validate independently of the current reading. Reuse out when supplied. */
+  inspect(body: Body, site: Coordinates, out?: LandingInspection): LandingInspection
   /** Load and validate the shared Earth coast data on demand. */
   prepare(body: Body): Promise<void>
   dispose(): void
@@ -104,6 +111,10 @@ export interface LandingPilot {
 }
 
 export interface LandingDisplay extends LandingDemand {
+  readonly excursion?: ExcursionDisplay | null
+  readonly samples?: readonly FieldSample[]
+  /** Resolve a row only when the pilot opens the log. Earlier systems can be unloaded. */
+  readonly sampleReport?: (sample: FieldSample) => { world: string; finding: string } | undefined
   readonly reading: LandingReading
   readonly phase: GearPhase
   readonly settling: boolean
@@ -120,6 +131,7 @@ export interface LandingDisplay extends LandingDemand {
   readonly canFly: boolean
 }
 export type LandingCommand =
+  | ExcursionCommand
   | { type: 'mode'; mode: LandingMode }
   | { type: 'rate'; vertical: number; east: number; north: number }
   | { type: 'throttle'; value: number }

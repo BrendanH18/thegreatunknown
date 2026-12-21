@@ -1,0 +1,378 @@
+/* Keep the flight picker, account, settings and pause in their usual places. */
+.tgu.landingOpen:has(~ .landingDeck.onFoot:not([hidden])) {
+  & > :is(footer, section, .guidance, .bore, .lesson, .mission),
+  & > header :is(.warp, .cycleView, .openAutopilot, .maps) {
+    display: none !important;
+  }
+  /* Compact flight normally spends the account slot on the warp control. */
+  & > header .brand:has(.account) {
+    visibility: visible;
+  }
+}
+@media (width < 760px), (height < 510px) {
+  #hud:has(> div:not([hidden]) > .landingDeck.onFoot:not([hidden])) {
+    & > .flight-sound:not([hidden]):has(.soundOptions) {
+      top: calc(56px + env(safe-area-inset-top));
+      left: auto;
+    }
+  }
+}
+
+.landingDeck.onFoot {
+  --right: max(var(--edge), env(safe-area-inset-right));
+  --available: calc(100dvh - var(--base) - 80px - env(safe-area-inset-top));
+  --pane: linear-gradient(120deg, #10283bf7, #061424fa 80%);
+  width: max(188px, min(344px, 39vw) - var(--side));
+  container-type: normal;
+  overflow: visible;
+  background: none;
+  border: none;
+  box-shadow: none;
+  & > :is(.ldHead, .ldReadings, .ldTools) {
+    display: none;
+  }
+  & .ldField {
+    display: flex;
+    flex-direction: column;
+    max-height: var(--available);
+  }
+  & .ldRoute,
+  & .ldPad {
+    box-sizing: border-box;
+    background: var(--pane);
+    border: 1px solid #a7cce65c;
+    border-radius: 9px;
+    box-shadow: 0 3px 14px #01081044;
+    padding: 6px;
+  }
+  & .ldRoute {
+    container-type: inline-size;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  & .ldPlace,
+  & .ldChoice,
+  & .ldDirection,
+  & .ldActions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  & .ldPlace {
+    justify-content: space-between;
+    padding: 2px 4px 9px;
+    font-size: 13px;
+    color: var(--ice);
+    white-space: nowrap;
+    & b {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: white;
+      font-size: 15px;
+    }
+  }
+  & select,
+  & button {
+    border: 1px solid var(--line);
+    background: #18344b;
+  }
+  & select {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    border-radius: 5px;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 650;
+    color: white;
+    padding-inline: 6px;
+    cursor: pointer;
+    background: #061323;
+    text-overflow: ellipsis;
+  }
+  & .ldChoice button,
+  & .ldDirection button {
+    background: transparent;
+    padding-inline: 8px;
+    color: var(--signal);
+    white-space: nowrap;
+    & small {
+      letter-spacing: 0.035em;
+    }
+  }
+  & .ldDirection {
+    padding-top: 6px;
+    gap: 9px;
+    line-height: 1.25;
+    & svg {
+      margin: 0;
+      color: var(--signal);
+      stroke-width: 1.25;
+    }
+    & circle {
+      stroke: #6890a5;
+    }
+    & .ldNeedle {
+      transform-origin: center;
+      fill: currentColor;
+    }
+    & div {
+      flex: 1;
+      white-space: nowrap;
+      & b {
+        font-size: 21px;
+      }
+    }
+    & span {
+      display: block;
+      color: var(--ice);
+      font-size: 13px;
+    }
+    & button[aria-pressed='true'] {
+      border-color: var(--signal);
+    }
+  }
+  & .ldHint {
+    display: grid;
+    align-items: center;
+    color: var(--ice);
+    font-size: 13px;
+    line-height: 1.25;
+    min-height: 2lh;
+    padding: 4px;
+    overflow-wrap: anywhere;
+    &.ldAttention {
+      color: var(--caution);
+    }
+  }
+  & .ldActions button {
+    flex: 1 1 auto;
+    color: var(--signal);
+    &:enabled:not(:first-child) {
+      background: var(--signal);
+      color: var(--shade);
+      font-weight: 700;
+      &:hover {
+        background: #cefcff;
+      }
+    }
+    &:disabled {
+      background: #0e2232;
+      color: var(--ice);
+      opacity: 0.82;
+    }
+  }
+  & .ldPad {
+    position: fixed;
+    right: var(--right);
+    bottom: var(--base);
+    width: max(190px, min(244px, 39vw) - var(--right));
+    display: grid;
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+    gap: 4px;
+    & button {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      touch-action: none;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      font-size: 13px;
+      &.held {
+        color: var(--shade);
+        background: var(--signal);
+        box-shadow: inset 0 0 0 2px white;
+      }
+      &:last-child {
+        grid-area: 1/4/3/5;
+      }
+    }
+    & svg {
+      margin: 0;
+      width: 21px;
+      height: 21px;
+    }
+    & kbd {
+      font:
+        600 11px/1.1 system-ui,
+        sans-serif;
+      letter-spacing: 0.03em;
+    }
+  }
+  @container (width < 270px) {
+    & .ldPlace,
+    & .ldDirection span,
+    & .ldDirection button,
+    & .ldChoice button,
+    & .ldHint,
+    & .ldActions button {
+      font-size: 12px;
+      padding-inline: 2px;
+    }
+    & .ldDirection {
+      gap: 3px;
+      & div b {
+        font-size: 17px;
+      }
+      & svg {
+        width: 28px;
+      }
+    }
+    & .ldChoice,
+    & .ldActions {
+      gap: 2px;
+    }
+    & .ldChoice button {
+      min-width: 68px;
+    }
+    & .ldChoice select {
+      padding-inline: 2px;
+      font-size: 14px;
+    }
+  }
+  @media (height < 440px), (width < 570px) {
+    & .ldPad,
+    & .ldRoute {
+      padding: 3px;
+      gap: 2px;
+    }
+    & .ldPlace {
+      padding-block: 0 4px;
+    }
+  }
+  /* Match the camera's clear area. The movement pad stays put even when
+     a long terrain refusal needs extra room in the scrollable navigator. */
+  @media (orientation: portrait) and (width < 760px) {
+    --available: calc(38dvh - var(--base));
+    width: min(460px, 100vw - var(--side) - var(--right));
+    pointer-events: none;
+    & .ldField {
+      container: walker / size;
+      height: var(--available);
+      justify-content: flex-end;
+    }
+    & :is(.ldRoute, .ldPad, .ldJournal) {
+      pointer-events: auto;
+    }
+    & .ldRoute {
+      border-radius: 9px 9px 0 0;
+    }
+    & .ldPad {
+      position: static;
+      width: 100%;
+      border-radius: 0 0 9px 9px;
+      border-top: none;
+      flex: none;
+    }
+    /* Use the remaining height after safe-area padding. A home indicator
+       can take an entire row away from an otherwise identical phone. */
+    @container walker (height < 310px) {
+      & .ldPlace {
+        display: none;
+      }
+    }
+    @container walker (height < 286px) {
+      & .ldPad {
+        grid-template-columns: repeat(7, minmax(44px, 1fr));
+        & button:last-child {
+          grid-area: auto;
+          & kbd {
+            display: none;
+          }
+        }
+      }
+    }
+    @media (width < 354px) {
+      --edge: 2px;
+      & .ldPad {
+        padding-inline: 0;
+        gap: 1px;
+      }
+    }
+    @container walker (height < 240px) {
+      & .ldHint {
+        padding-block: 1px;
+        font-size: 12px;
+        min-height: 1.65lh;
+      }
+      & .ldDirection {
+        padding-top: 0;
+      }
+      & .ldRoute,
+      & .ldPad {
+        padding-block: 1px;
+      }
+    }
+  }
+}
+
+.landingDeck .ldJournal {
+  box-sizing: border-box;
+  width: min(445px, 100vw - var(--side) - max(env(safe-area-inset-right), var(--edge)));
+  max-height: calc(100dvh - var(--base) - max(env(safe-area-inset-top), var(--edge)));
+  margin: auto;
+  padding: 0;
+  border: 1px solid #7693a6;
+  border-radius: 9px;
+  background: var(--shade);
+  color: white;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  &::backdrop {
+    background: #01061080;
+  }
+  & header,
+  & footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 12px;
+    background: #10293d;
+    & b {
+      font-size: 20px;
+    }
+    & button {
+      color: var(--signal);
+      padding-inline: 10px;
+    }
+  }
+  & footer {
+    justify-content: space-evenly;
+    min-height: 32px;
+  }
+  & .ldRecords {
+    padding-inline: 14px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    color: var(--ice);
+    line-height: 1.45;
+    user-select: text;
+  }
+  & ol {
+    padding: 0;
+    list-style: none;
+  }
+  & li {
+    padding-block: 10px;
+    border-top: 1px solid var(--line);
+    & b {
+      color: white;
+      font-size: 16px;
+    }
+  }
+  & summary {
+    cursor: pointer;
+    min-height: 44px;
+    line-height: 44px;
+    color: var(--signal);
+    border-top: 1px solid var(--line);
+  }
+}

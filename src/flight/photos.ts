@@ -161,6 +161,8 @@ export function flightPhotos(
   function open() {
     if (panel || events.signal.aborted || document.hidden || actions.read().panel !== 'flight')
       return
+    if (ticks.landing?.field.display)
+      return actions.note('Board the ship to use its photo camera', 'alert')
     if (ticks.autopilot?.busy)
       return actions.note('Disengage the autopilot before taking a photograph', 'alert')
     if (ticks.planning.display.guidance)

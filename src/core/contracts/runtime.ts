@@ -1,5 +1,6 @@
 import type { AutopilotDisplay, AutopilotRequest } from './autopilot'
 import type { PracticeApproach } from './landing'
+import type { ExcursionDisplay } from './expedition'
 import type { PlanningDisplay } from './planning'
 import type {
   Body,
@@ -193,6 +194,8 @@ export type Dispatch = (action: Action) => void
 
 /** Borrowed, reused snapshots. Consumers never mutate them or retain across ticks. */
 export interface Flight {
+  /** Set only when the pilot is outside a landed spacecraft. */
+  readonly excursion?: ExcursionDisplay | null
   readonly time: number
   readonly warp: number
   readonly paused: boolean

@@ -28,7 +28,7 @@ class BadRequest extends Error {
 // Only the game can validate a whole world. Bound the envelope here, extract
 // the descriptive header and keep the signed-zero preserving bytes opaque.
 function describe(prefix: string, mode: string) {
-  const match = /^\{"header":(\{[^{}]{1,220}\}),"record":\{"version":[34],/.exec(prefix)
+  const match = /^\{"header":(\{[^{}]{1,220}\}),"record":\{"version":[345],/.exec(prefix)
   if (!match) throw new BadRequest(422)
   let header
   try {

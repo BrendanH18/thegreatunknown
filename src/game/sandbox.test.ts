@@ -5,6 +5,7 @@ import { telemetry, zeroControls } from '../flight/telemetry'
 import { createEphemeris } from '../physics'
 import { createPilot, createShield } from '../ship'
 import { solarSystem } from '../universe'
+import { currentRecord } from './flightRecord'
 import { createEventLog, createProgression } from './index'
 import { reviewSandbox, serviceSandbox, type Service, type ServiceContext } from './sandbox'
 
@@ -266,6 +267,32 @@ it('refills only the shared tank and derived delta-v without retaining any mutab
   expect(ship.fuel).toBe(0)
   expect(next.journal.visited).not.toBe(record.voyage.snapshot.journal.visited)
   expect(result.record.voyage.events[0]).not.toBe(record.voyage.events[0])
+})
+
+it('keeps a detached field log through service and rechecks it before adopting the result', () => {
+  const { record, held } = boundary()
+  const sample = {
+    bodyId: 'earth',
+    latitude: -0,
+    longitude: 5,
+    altitude: 0,
+    kind: 'vein' as const,
+    time: -20,
+  }
+  const source = { ...currentRecord(record), expedition: { walker: null, samples: [sample] } }
+  const review = reviewSandbox('refuel', source, held)
+  if (!review.accepted || review.record.version !== 5) throw Error('Service unavailable')
+  const prepared = structuredClone(review.record)
+  expect(prepared.expedition).toStrictEqual(source.expedition)
+  expect(review.record.expedition.samples[0]).not.toBe(sample)
+  expect(review.confirm(source, held, prepared).accepted).toBe(true)
+  Object.assign(prepared.expedition.samples[0]!, { latitude: 0 })
+  expect(review.confirm(source, held, prepared).accepted).toBe(false)
+  sample.longitude = 6
+  expect(review.record.expedition.samples[0]?.longitude).toBe(5)
+  expect(review.confirm(source, held, review.record).accepted).toBe(false)
+  source.expedition.samples.push(sample)
+  expect(reviewSandbox('repair', source, held).accepted).toBe(false)
 })
 
 it('repairs a hot, depleted hull and corrects dry mass and engine range independently of fuel', () => {

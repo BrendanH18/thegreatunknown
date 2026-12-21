@@ -1,7 +1,8 @@
 import { Matrix3, Matrix4, Quaternion, Vector3, type Node, type Object3D } from 'three/webgpu'
 import { Fn, If, float, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
-import { bodyRotation } from '../../src/core/frames'
-import type { Session } from '../../src/core/contracts'
+import { bodyRotation, relativePosition } from '../../src/core/frames'
+import type { Frame, Session } from '../../src/core/contracts'
+import { walkAxes } from '../../src/render/walkAxes'
 
 type V = Node<'vec3'>
 
@@ -19,23 +20,69 @@ export function landingLight() {
   const strength = uniform(0)
   const day = uniform(0)
   const power = uniform(0)
+  const lamp = uniform(new Vector3())
+  const beam = uniform(new Vector3())
+  const night = uniform(0)
   const spin = new Quaternion()
   const inverse = new Quaternion()
   const matrix = new Matrix4()
   const up = new Vector3()
-  function update(session: Session, position: Vector3, sun: Vector3, illuminates: boolean) {
+  const eye = new Vector3()
+  function update(
+    session: Session,
+    position: Vector3,
+    sun: Vector3,
+    illuminates: boolean,
+    observer: Frame,
+  ) {
     const { flight } = session
-    const { ship, primary, time } = flight
+    const { ship, primary, time, excursion } = flight
     const height = flight.clearance ?? flight.altitude
     strength.value = illuminates ? Math.max(0, Math.min(1, (180 - height) / 80)) : 0
-    if (!strength.value) return
+    night.value = 0
+    if (!strength.value && !excursion) return
     bodyRotation(primary.body, time, spin)
     origin.value.copy(position).applyQuaternion(inverse.copy(spin).invert())
+    if (excursion) {
+      const { walker } = excursion
+      walkAxes(walker, up, beam.value)
+      relativePosition(observer, primary.frame, eye)
+      eye.applyQuaternion(inverse)
+      lamp.value
+        .copy(up)
+        .multiplyScalar(primary.body.radius + walker.altitude + 1.74)
+        .sub(eye)
+      beam.value.addScaledVector(up, -0.32).normalize()
+      night.value = Math.min(1, Math.max(0, 1 - up.applyQuaternion(spin).dot(sun) * 6))
+    }
+    if (!strength.value) return
     inverse.copy(ship.attitude).invert()
     day.value = Math.max(0, Math.min(1, up.copy(ship.position).normalize().dot(sun) * 24))
     light.value.copy(sun).applyQuaternion(inverse)
     local.value.setFromMatrix4(matrix.makeRotationFromQuaternion(inverse.multiply(spin)))
     power.value = ship.fuel > 0 ? Math.sqrt(flight.controls.throttle) : 0
+  }
+
+  // One combined pool for the two helmet lamps. Ground points and the
+  // light share eye-relative metres in rotating axes, even 1 km from home.
+  function suit(point: V) {
+    return Fn(() => {
+      const energy = float(0).toVar()
+      If(night.greaterThan(0), () => {
+        const delta = point.sub(lamp).toVar()
+        const d2 = delta.dot(delta).max(0.01)
+        const cone = smoothstep(0.68, 0.98, delta.dot(beam).div(d2.sqrt()))
+        const spill = float(0.34).div(d2.mul(0.22).add(1))
+        const spot = cone.mul(0.68).div(d2.mul(0.042).add(1))
+        energy.assign(
+          spill
+            .add(spot)
+            .mul(night)
+            .mul(smoothstep(400, 900, d2).oneMinus()),
+        )
+      })
+      return energy
+    })()
   }
 
   function shade(colour: V, point: V) {
@@ -102,6 +149,7 @@ export function landingLight() {
   }
   const receiver = {
     update,
+    suit,
     shade,
     bind(root: Object3D) {
       receivers.set(root, receiver)

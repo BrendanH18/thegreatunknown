@@ -325,6 +325,18 @@
     color: var(--signal);
     background: #173248;
   }
+  & .ldCommands .ldStep {
+    background: var(--signal);
+    color: var(--shade);
+    &:hover {
+      background: #cefcff;
+    }
+  }
+  & .ldLog {
+    width: 100%;
+    color: var(--signal);
+    border-top: 1px solid var(--line);
+  }
   & .ldCommands,
   & .ldFields,
   & form .ldLine {

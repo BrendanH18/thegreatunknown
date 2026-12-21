@@ -1140,3 +1140,70 @@ backdrop could never be reused. Transporting the tangent only when
 the ground normal changes let every sampled pause reuse the first
 draw. The regression failed on `3c35f6ba` and passed with the fix.
 It also verifies that explicit camera input immediately forces a draw.
+
+Opus 5.5 High approved the final camera fix at `e0154b5d` on
+`bx_fmrbakyv`. The new test failed on the old code. The reviewer ran
+236 focused cases, 2,180 ordinary tests and all static checks. The lead
+enabled PostgreSQL, Earth data and the extended correction sweep. All
+2,190 cases passed, along with cold delivery in five browsers and four
+landing journeys on Railway Dev. The interrupted view recovered with
+the pilot still paused in stable Chrome. PR #15 merged after 18 checks.
+
+## Surface expeditions · FE-1 · 21 December 2026
+
+Opus 5.5 High approved the archive work at `630dd928` on `bx_xunhs9d6`.
+The reviewer ran 448 game, flight and cloud tests and ten independent
+checks. These covered sample timing, invalid bodies and coordinates,
+duplicate sites across the date line, malformed streams, newer formats,
+unmodified v3 bytes and preservation of samples in orbit. TypeScript
+passed. The builder ran the PostgreSQL test in the wider 451-test run.
+The reviewer used the memory fixture. The flight log now reports its
+sample count for Sandbox service sizing. Full physical and browser
+integration have separate checks.
+
+## Surface expeditions · FE-2 · 21 December 2026
+
+Opus 5.5 High approved the simulation at `5b57ff5c` on `bx_3zgcdndt`.
+52 targeted and 490 wider tests passed. The wider run skipped one.
+The reviewer generated 201 landings on the Moon, Mars, Deimos, Io,
+Europa and Mercury and reached 804 sites at normal and brisk pace,
+then returned to boarding range. A separate run saved at the gear
+boundary and restored twice. A save made beside a collected sample
+points back to the ship. The deck shows this selection explicitly.
+The visit log records a new primary on the accepted step that changes
+the frame or landed state, before the pilot can step outside.
+
+## Surface expeditions · FE-3 · 21 December 2026
+
+Opus 5.5 High approved `5b2166d3` on `bx_mkhv22b4`. The reviewer ran
+45 targeted tests with one skip. The lead enabled temporary PostgreSQL,
+the wider trajectory checks and Earth data and passed 2,284 tests.
+Chrome desktop and phone-sized captures and the WebGPU fixtures showed
+readable controls, an unobstructed pilot and a visible sampling target.
+The solar panel above the suit can extend beyond the top edge at egress.
+Opus checked interruption, held keys, gamepad interaction, pause,
+disposal and return to the ship. The account and WebKit browser
+journeys passed in the lead's separate run.
+
+The follow-up moves two constant guidance strings out of the presentation
+loop. It adds calendar time to the log and reconstructs the finding after
+boarding, when the landing sites have already been released.
+
+## Surface expeditions · FE-4 · 21 December 2026
+
+Opus 5.5 High approved the final log change on `97a5a681` in
+`bx_jpkygns7`. The reviewer ran 103 targeted tests, TypeScript and
+focused lint. Reconstructing a finding from the seed and sample
+coordinates leaves the archive unchanged and recovers the note in orbit.
+TDB dates fall back to numeric time outside the calendar range.
+
+The lead repeated all 2,284 tests in 247 files with PostgreSQL, the
+correction sweep and Earth data, the 34 deck checks and the full
+journey in stable Chrome, Chromium and WebKit. The locally signed test
+account restored the same finding into a new browser. Five account and
+landing regression cases passed, including conflict resolution and a
+failed gear download. The build passed checks for third-party notices,
+packaged assets, loopback HTTPS and cold delivery in five browsers.
+On `bx_fypcwbtm`, Railway Dev deployment `3548239d` passed the guest
+journey, including an interrupted on-foot restore and a retry. Captures
+and tests used software graphics and simulated phone viewports.

@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import type { Burn, FlightRecord, Journal } from '../core/contracts'
+import { sampleLimit } from '../core/field'
 import { archiveWeight } from '../game/archivePressure'
 import { journalLimit } from '../game/validation'
 import { fitsService, serviceCheckpoint } from './serviceSize'
@@ -17,16 +18,22 @@ function list<T>(length: number): readonly T[] {
   return entries
 }
 
-function fixture(events: number, rows = 0, burns = 0) {
+function fixture(events: number, rows = 0, burns = 0, fieldSamples = 0) {
   const journal = {
     visited: list<string>(rows),
     sampled: list<string>(rows),
     discoveries: list(rows),
   } as Journal
   const nodes = list<Burn>(burns)
-  const record = { voyage: { snapshot: { journal, nodes }, events: list(events) } } as FlightRecord
+  const record = {
+    version: 5,
+    surface: null,
+    expedition: { walker: null, samples: list(fieldSamples) },
+    voyage: { snapshot: { journal, nodes }, events: list(events) },
+  } as FlightRecord
   const stats = {
     events,
+    fieldSamples,
     remaining: journalLimit - events,
     visits: rows,
     discoveries: rows,
@@ -58,6 +65,22 @@ it('admits exactly one MiB and charges the very next event, sample and burn', ()
   }
 })
 
+it('accounts for the field log before snapshot and declines a changed sample count', () => {
+  const full = fixture(0, 0, 0, sampleLimit)
+  expect(full.capture()).toBe(full.record)
+  const oversized = fixture(600, 600, 0, 1)
+  expect(fitsService(oversized.record)).toBe(false)
+  expect(oversized.capture()).toContain('Journal too large')
+  expect(oversized.log.snapshot).not.toHaveBeenCalled()
+  const corrupt = fixture(1, 0, 0, sampleLimit + 1)
+  expect(fitsService(corrupt.record)).toBe(false)
+  expect(corrupt.capture()).toContain('reopen Service')
+  expect(corrupt.log.snapshot).not.toHaveBeenCalled()
+  const stale = fixture(1, 0, 0, 1)
+  stale.stats.fieldSamples = 0
+  expect(stale.capture()).toContain('reopen Service')
+})
+
 it('charges navigation, a legacy prefix and repeat events independently', () => {
   const ok = fixture(1612)
   expect(ok.capture()).toBe(ok.record)
@@ -83,6 +106,9 @@ it.each([
   { events: undefined },
   { remaining: 10 },
   { discoveries: 2 },
+  { fieldSamples: NaN },
+  { fieldSamples: -1 },
+  { fieldSamples: sampleLimit + 1 },
   { visits: 2 },
   { disposed: true },
   { broken: true },

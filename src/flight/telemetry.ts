@@ -4,6 +4,7 @@ import type {
   Burn,
   Controls,
   Ephemeris,
+  ExcursionDisplay,
   Flight,
   GravitySource,
   Orbit,
@@ -78,6 +79,7 @@ export function telemetry(tree: Ephemeris, nav: Navigation, initial: Ship, surfa
   const offset = translation()
   const direction = vector()
   const view = {
+    excursion: null as ExcursionDisplay | null,
     time: 0,
     warp: 1,
     paused: false,
@@ -101,7 +103,8 @@ export function telemetry(tree: Ephemeris, nav: Navigation, initial: Ship, surfa
     if (!item) throw new RangeError('Unknown primary ' + id)
     return item
   }
-  function read(ship: Ship, time: number): Flight {
+  function read(ship: Ship, time: number, excursion: ExcursionDisplay | null = null): Flight {
+    view.excursion = excursion
     const primary = source(ship.frameId)
     const { x, y, z } = ship.position
     const radius = Math.sqrt(x * x + y * y + z * z)

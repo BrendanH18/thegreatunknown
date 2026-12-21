@@ -192,7 +192,7 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
         (next.kind !== 'new' || next.orbit !== undefined || voyage.authority.mode !== 'sandbox')
       )
         throw new RangeError('Only new Sandbox flights can choose an approach')
-      if (approach || (next.kind === 'load' && record?.version === 4 && record.surface)) {
+      if (approach || (next.kind === 'load' && record && record.version !== 3 && record.surface)) {
         const { nearSurfaceStart } = await import('./landingStart')
         landing = await nearSurfaceStart(system, voyage.authority.seed, approach, record, pending)
         pending.throwIfAborted()

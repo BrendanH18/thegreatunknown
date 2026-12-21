@@ -148,7 +148,7 @@ export function createGroundMaterial(
     phase: uniform(new Vector3()),
   }))
   const point = frame ? varying(meshes.point) : undefined
-  const lit = ground(kind, unit, map, bands, camera, sun, point)
+  const lit = ground(kind, unit, map, bands, camera, sun, point, frame?.surface)
   meshes.material.colorNode = lit
   if (frame?.surface && point) {
     const pass = orbitalApproach(frame.body, point, camera, frame.surface, lit)

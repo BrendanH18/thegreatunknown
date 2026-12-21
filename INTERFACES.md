@@ -1207,3 +1207,49 @@ crash. Retrying arms the gear again. A stored landing still requires
 positive verification before replacing the current flight. Surface
 support uses real time. In the final four metres only loaded, settling
 gear may request extra short steps.
+
+## Surface expeditions
+
+Use the types in [expedition.ts](src/core/contracts/expedition.ts) and
+the limits in [field.ts](src/core/field.ts). A v5 flight has a surface
+checkpoint or null, plus an expedition with a walker or null and up to
+2,048 field samples in collection order. Keep the voyage and snapshot
+versions. Reading v3 or v4 gives a null walker and an empty field log in
+memory. Preserve old bytes, signed zero, digests and revision bases until
+an explicit save. All local, streamed, recovery and account paths must
+round-trip v5 and protect later formats. Validate finite coordinates,
+ground altitude, heading, distance, sample kinds, time, uniqueness and
+body identity. Only a verified landed ship can have a walker. Verify
+the boots against the loaded terrain before exposing the new flight.
+
+Use planetocentric coordinates in the rotating frame. Latitude and east
+longitude are degrees, altitude and distances are metres. Headings and
+bearings run clockwise from north. [footing.ts](src/planet/footing.ts)
+owns the short ground arc, destination and bearing functions. The ship
+stays on the gear in real time. Walking is a constrained ground motion
+model with a 1 km radio limit, a 5.1 m keep-out radius for the feet, an
+8.5 m boarding range and a 2.5 m sampling radius. Do not spend ship fuel,
+apply flight controls or jump during a walk. Pause and overlays clear
+held input. Restoring a walk starts at rest.
+
+The lead owns the excursion lifecycle, target, collection and ship locks.
+Expose a borrowed ExcursionDisplay on Flight while outside, and on the
+landing deck together with the field log. Guide selects a site by index
+or the ship at -1. Face turns the walker without moving. A sample records
+the actual site, body, kind and simulation time. The walker is the
+observer while the ship remains the source for ordinary flight telemetry.
+Render each ground point with the presentation clock's body rotation.
+
+On demand, `LandingDisplay.sampleReport` resolves the world and field
+note from the seed, body, sample kind and coordinates. This works after
+boarding and departure within the same system. Entries from unloaded
+systems retain the body ID and measurements. Calendar labels use the
+simulation's TDB scale with J2000 at noon. The precise numeric time
+remains available even if a date exceeds the browser's calendar range.
+
+The on-foot display keeps current survey sites separate from stakes
+left on earlier outings. Saved coordinates anchor the nearest twelve
+additional outcrops within 110 m of the pilot. Refresh this set every
+4 m of walking. Suppress markers under the landing gear and those
+already drawn by the active route. These stakes never receive guide
+indices or collection actions. The archive remains at v5.

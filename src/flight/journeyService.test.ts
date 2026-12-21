@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createLoop, defaultSettings } from '../core'
 import type { Authority } from '../core/contracts'
 import { createProgression } from '../game'
+import { currentRecord } from '../game/flightRecord'
 import { createOrbitStepper } from '../physics'
 import { createPilot } from '../ship'
 import { solarSystem } from '../universe'
@@ -25,10 +26,11 @@ const authority: Authority = {
   bodies: async (ids) => ids.map((id) => ({ id, systemId: 'sun', landable: true })),
 }
 
-// Exercise the real flight loop and verification. Only the GPU wait and
-// ownership switch are controlled here. Browser tests exercise both views.
+// Exercise the real flight loop and verification with a controlled GPU
+// delay and ownership switch. Browser tests exercise both views.
 it.each([
   'adopt',
+  'unvisited',
   'cancel',
   'hidden',
   'generation',
@@ -86,6 +88,11 @@ it.each([
     await gate
     if (outcome === 'request') Object.assign(request.record.voyage, { events: new Array(65536) })
     const verified = await verifiedService(request, passage.voyage, play.read(), signal)
+    if (outcome === 'adopt')
+      expect(verified).toMatchObject({
+        version: 5,
+        expedition: { walker: null, samples: [{ bodyId: 'earth', longitude: -121, latitude: -0 }] },
+      })
     const record = outcome === 'prepared' ? structuredClone(verified) : verified
     const replacement = restoredShip(system, record)
     if (outcome === 'candidate') replacement.velocity.x++
@@ -119,6 +126,24 @@ it.each([
   const transfer = vi.spyOn(passage, 'exchange')
   const log = trackFlight(passage, game, t, play)
   log.adopt()
+  if (outcome === 'adopt' || outcome === 'unvisited') {
+    // Supply one field observation to both the quote and the final live
+    // comparison. A well-formed sample on an unvisited world must still fail.
+    const { snapshot, stats } = log
+    const sample = {
+      bodyId: outcome === 'adopt' ? 'earth' : 'moon',
+      latitude: -0,
+      longitude: -121,
+      altitude: 0,
+      kind: 'core' as const,
+      time,
+    }
+    log.stats = () => ({ ...stats(), fieldSamples: 1 })
+    log.snapshot = () => ({
+      ...currentRecord(snapshot()),
+      expedition: { walker: null, samples: [{ ...sample }] },
+    })
+  }
   const loop = createLoop({
     step: play.step,
     render(alpha, seconds) {
@@ -207,6 +232,8 @@ it.each([
     advance(120)
     release()
     if (outcome === 'adopt') await expect(service).resolves.toBe('')
+    else if (outcome === 'unvisited')
+      await expect(service).rejects.toThrow('Invalid voyage history')
     else if (outcome === 'cancel')
       await expect(service).rejects.toMatchObject({ name: 'AbortError' })
     else if (

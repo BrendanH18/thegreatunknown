@@ -630,3 +630,12 @@ tracked pre-deploy command and health check. Mirror these settings on the
 service and verify the private save check in the actual deployment log.
 Keep the branch CI gate in place. When Railway skips a revision, confirm
 the checks before explicitly deploying an exact reviewed commit.
+
+## 2026-12-21 · A walker shares the ship's flight
+
+Keep the landed ship in the same simulation during fieldwork. Store
+body-fixed boot coordinates, heading and distance, with an independent
+sample log that survives reboarding, launch and travel. Restore against
+the same deterministic terrain before replacing the live flight. The
+radio boundary is an explicit gameplay assist. A guided turn changes
+the pilot's heading only. The pilot walks the route and boards in reach.

@@ -1187,3 +1187,26 @@ On Railway Dev, stable Chrome remembered a rejected import even after
 the game retried it. The build now supplies the exact asset for a new
 request. A separate paused-camera issue prevented reuse of the backdrop
 at some hover positions. Both have browser and focused regression coverage.
+
+## 2026-12-21 · Landing release and expeditions
+
+PR #15 merged at `de23a79e`. Its tree matches the approved `e0154b5d`.
+The final Railway Dev run recovered from a gear interruption, landed,
+saved, restored in a phone-sized touch browser and lifted off.
+All nine jobs on main passed, including a retry after the package
+repository refused a WebKit setup request. The [release checks](tasks/expansion/landing/HANDOFF.md#production-verification)
+confirmed `de23a79e` on both public addresses, a successful storage probe
+and four live landing journeys on the primary site.
+The [next stage](tasks/expansion/field.md) adds a pilot on foot and a
+persistent field log.
+
+The walking solver follows the rotating ground. Returning within 8.5 m
+allows boarding. A radio link limits the walk to 1 km and field samples
+remain in a flight log on the next launch. Opus approved the v5 save
+migration at `630dd928`. Older slots keep their original bytes and
+cloud history until an explicit save.
+
+The integrated excursion and orbital field log passed FE-2 through
+FE-4. A follow-up separates recorded stakes from the survey route.
+Moving a landing six metres can create fresh sites while retaining
+the previous outcrop at its saved coordinates.

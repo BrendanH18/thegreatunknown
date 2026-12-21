@@ -7,11 +7,14 @@ import {
   type Material,
 } from 'three/webgpu'
 import { expect, test, vi } from 'vitest'
+import type { ExcursionDisplay } from '../core/contracts'
 import { flightGround } from '../planet/flightGround'
 import { sampled } from './admission'
+import * as fieldParty from './fieldParty'
 import { createLandingView } from './landingView'
 import { sample } from './precision/route'
 import { createVehicle } from './vehicle'
+import { walkDatum } from './walkAxes'
 
 function setup() {
   const scene = new Scene()
@@ -26,6 +29,7 @@ function setup() {
     ship,
     altitude: 8,
     clearance: undefined as number | undefined,
+    excursion: null as ExcursionDisplay | null,
   }
   const chase = { ...session, flight, view: 'chase' as const }
   const eye = {
@@ -44,7 +48,7 @@ function setup() {
     view.update(session, eye, terrain, day)
     return view.stats()
   }
-  return { view, craft, feet, datum, stones, flight, draw, eye }
+  return { scene, view, craft, feet, datum, stones, flight, draw, eye }
 }
 
 test('supports the ship on four flat soles, retracts gradually and respects a hidden vehicle', () => {
@@ -145,4 +149,97 @@ test('uses measured clearance through first terrain publication and fixes scatte
   expect(draw(true)).toMatchObject({ landingStones: 0, landingGear: false, landingShadow: false })
   view.dispose()
   craft.dispose()
+})
+
+test('keeps one field party across terrain handoff and boarding, with scatter following the boots', () => {
+  const { scene, view, craft, stones, flight, draw, eye } = setup()
+  const party = { update: vi.fn(), stats: () => ({ fieldTest: true }), dispose: vi.fn() }
+  const create = vi.spyOn(fieldParty, 'createFieldParty').mockReturnValue(party)
+  try {
+    flight.primary = { ...flight.primary, body: { ...flight.primary.body, id: 'moon' } }
+    flight.clearance = 8
+    draw()
+    expect(create).not.toHaveBeenCalled()
+    const walker = {
+      bodyId: 'moon',
+      latitude: 90,
+      longitude: 0,
+      altitude: -26,
+      heading: 0,
+      distance: 0,
+    }
+    const outside = {
+      walker,
+      speed: 0,
+      shipDistance: 7,
+      shipBearing: 180,
+      canBoard: true,
+      sites: [],
+      stakes: [],
+      selected: -1,
+      distance: 7,
+      bearing: 180,
+      canSample: false,
+      message: '',
+    }
+    flight.excursion = outside
+    // A saved preference for the seat must not hide the ship on a walk.
+    expect(draw(false, false, undefined, true)).toMatchObject({
+      landingDatum: true,
+      landingStones: 0,
+      landingGear: true,
+      fieldTest: true,
+    })
+    const cut = craft.material.maskNode
+    expect(cut).toBeTruthy()
+    const version = craft.material.version
+    expect(create).toHaveBeenCalledWith(scene)
+    expect(party.update).toHaveBeenCalledWith(expect.objectContaining({ flight }), eye, craft.sun)
+    view.resolved()
+    expect(draw(true)).toMatchObject({ landingDatum: false, landingRebuilds: 1 })
+    const first = stones.position.clone()
+    walker.latitude = 89.994
+    expect(draw(true).landingRebuilds).toBe(2)
+    expect(first.distanceTo(stones.position)).toBeGreaterThan(600)
+    // Neither local ground path draws, but the field party still needs its update.
+    flight.clearance = 102
+    expect(draw(true)).toMatchObject({ landingDatum: false, landingStones: 0 })
+    expect(party.update).toHaveBeenCalledTimes(4)
+    expect(craft.material.version).toBe(version)
+    flight.excursion = null
+    expect(draw(true, false, undefined, true).landingGear).toBe(false)
+    expect(craft.material.maskNode).toBeNull()
+    expect(party.update).toHaveBeenCalledTimes(5)
+    flight.clearance = 8
+    flight.excursion = outside
+    draw(true)
+    expect(craft.material.maskNode).toBe(cut)
+    expect(create).toHaveBeenCalledTimes(1)
+    view.dispose()
+    view.dispose()
+    expect(craft.material.maskNode).toBeNull()
+    expect(party.dispose).toHaveBeenCalledTimes(1)
+  } finally {
+    create.mockRestore()
+    view.dispose()
+    craft.dispose()
+  }
+})
+
+test('the cold proxy supports both the boots and a distant ship above or below them', () => {
+  const up = new Vector3(1, 2, 3).normalize()
+  const east = new Vector3(-2, 1, 0).normalize()
+  const radius = 1_737_400
+  const boots = up.clone().multiplyScalar(radius)
+  for (const rise of [-34, 0, 58]) {
+    const ship = boots
+      .clone()
+      .addScaledVector(east, 875)
+      .setLength(radius + rise)
+    const centre = ship.clone().normalize()
+    const proxy = walkDatum(up, radius, radius + rise, centre)
+    expect(boots.distanceTo(centre)).toBeCloseTo(proxy, 6)
+    expect(ship.distanceTo(centre)).toBeCloseTo(proxy, 6)
+    if (!rise) expect(centre.length()).toBe(0)
+  }
 })

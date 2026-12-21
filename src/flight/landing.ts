@@ -11,11 +11,13 @@ import type {
   Ship,
   Vec3,
 } from '../core/contracts'
+import { sampleReport } from '../game/fieldSites'
 import { createLandingGear } from '../physics/landingGear'
 import { createLandingMap } from '../planet/landingMap'
 import { thrust } from '../ship/burn'
 import { createLandingPilot } from '../ship/landingPilot'
 import type { createAutopilot } from './autopilot'
+import { createExpedition, type FieldOptions } from './expedition'
 import type { createPlanning } from './planning'
 import { type Navigation, type Terrain, zeroControls } from './telemetry'
 
@@ -25,7 +27,7 @@ const stopped = zeroControls()
 const terrainWarning = 'Terrain data unavailable · reopen to retry'
 const limit = (v: number, max: number) => Math.min(max, Math.max(-max, v))
 
-export interface LandingOptions {
+export interface LandingOptions extends FieldOptions {
   map?: LandingMap
   gear?: LandingGear
   practice?: boolean
@@ -66,6 +68,8 @@ export function createLanding(
   computer: ReturnType<typeof createAutopilot> | null,
 ) {
   const map = options.map ?? createLandingMap(surface)
+  const seed = options.seed ?? 1
+  const field = createExpedition(surface, map, options)
   const gear = options.gear ?? createLandingGear(ship, surface)
   const pilot = createLandingPilot(sources)
   let body = source(ship.frameId).body
@@ -96,6 +100,10 @@ export function createLanding(
     if (!display)
       display = {
         active: visible,
+        sampleReport: (sample) => {
+          const world = sources.find((s) => s.body.id === sample.bodyId)
+          return world && sampleReport(seed, world.body, sample)
+        },
         reading: ground,
         mode: 'manual',
         vertical: 0,
@@ -149,6 +157,25 @@ export function createLanding(
     info = 'Manual control'
   }
   function command(c: LandingCommand) {
+    if (disposed) return
+    if (field.display) {
+      field.command(c, time)
+      if (!field.display) info = 'Back aboard · ready for launch'
+      return
+    }
+    if (c.type === 'disembark') {
+      const shipSite = site()
+      if (!shipSite || ship.integrity <= 0) return
+      setMode('manual')
+      Object.assign(nav.controls, stopped)
+      visible = true
+      try {
+        field.open(body, shipSite)
+      } catch {
+        info = 'No safe exit here · land on clearer ground'
+      }
+      return
+    }
     if (c.type === 'toggle' || c.type === 'close') {
       visible = c.type === 'toggle' && !visible
       if (visible) {
@@ -356,6 +383,7 @@ export function createLanding(
       visible = true
     }
     if (phase() === 'free') launching = false
+    if (accepted && ship.landed && !failure) field.step(dt)
     return accepted
   }
   function site(): LandingSite | null {
@@ -372,7 +400,9 @@ export function createLanding(
     d.active = visible
     d.phase = phase()
     d.settling = d.phase === 'contact' && Boolean(gear.stats().settling)
-    d.canFly = !failure && ship.integrity > 0 && d.reading.eligible
+    d.excursion = field.display
+    d.samples = field.samples
+    d.canFly = !failure && !field.display && ship.integrity > 0 && d.reading.eligible
     d.message =
       failure ||
       (ship.landed && info) ||
@@ -392,8 +422,14 @@ export function createLanding(
   if (ship.landed) {
     read()
     if (!options.gear) gear.enter(body, time)
+    if (options.expedition?.walker) {
+      const parked = site()
+      if (!parked) throw new RangeError('Inconsistent landing site')
+      field.open(body, parked, options.expedition.walker)
+    }
   } else if (options.practice) setMode('rate')
   return {
+    field,
     site,
     command,
     override,
@@ -439,12 +475,14 @@ export function createLanding(
       failure,
     }),
     diagnostics: () => ({
+      expedition: field.stats(),
       landingMap: map.stats(),
       gear: gear.stats(),
       landingPilot: pilot.stats(),
     }),
     dispose() {
       disposed = true
+      field.dispose()
       gear.dispose()
       map.dispose()
       pilot.reset()

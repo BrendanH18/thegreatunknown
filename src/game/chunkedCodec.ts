@@ -1,15 +1,16 @@
-import { flightEnvelope as envelope } from './flightRecord'
 import type { Authority, FlightRecord, Mode, SlotHeader } from '../core/contracts'
+import { sampleLimit } from '../core/field'
 import { limit } from './archiveCodec'
 import { digest, partLimit } from './chunkedDigest'
-import { readHistory } from './history'
+import { verifyFlight } from './flightRecord'
 import { journalLimit, validId } from './validation'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 const batch = 512
-// Five lists (four journal/event lists and nodes), six framing fragments.
-const maxParts = (4 * journalLimit) / batch + 1024 / batch + 6
+// Four journal/event lists, burns and (from v5) samples, with one
+// framing fragment on either side of each list boundary.
+const maxParts = (4 * journalLimit) / batch + 1024 / batch + Math.ceil(sampleLimit / batch) + 7
 export type Entry = [number, string]
 export interface Selection {
   readonly header: SlotHeader
@@ -97,8 +98,7 @@ function shape(obj: object, keys: string[]) {
       keys.every((key) => Object.hasOwn(obj, key)),
   )
 }
-// Same thermal envelope and detached C707 history checks as v3. C707
-// resolves canonical bodies in batches, but requires the entire graph.
+// The same detached checkpoint and batched authority checks as a local save.
 export async function authorize(
   mode: Mode,
   input: FlightRecord,
@@ -115,14 +115,13 @@ export async function authorize(
       validId(homeId) &&
       (mode === 'unknown' || homeId === 'sun'),
   )
-  const captured = envelope(input)
-  const { record } = await readHistory(captured.voyage, authority, signal)
-  signal.throwIfAborted()
-  check(record.snapshot.journal.mode === mode && record.snapshot.journal.seed === seed)
-  return Object.freeze(envelope({ ...captured, voyage: record }))
+  const record = await verifyFlight(input, authority, signal)
+  const { journal } = record.voyage.snapshot
+  check(journal.mode === mode && journal.seed === seed)
+  return record
 }
 
-// Validated lists contain no nested arrays or NULs. Preserve v3 property
+// Validated lists contain no nested arrays or NULs. Preserve wire property
 // order, JSON escaping and signed zero. Each part is independently UTF-8.
 const marker = '\0list'
 function json(value: unknown, lists?: unknown[][]) {
@@ -134,11 +133,46 @@ function json(value: unknown, lists?: unknown[][]) {
     return Object.is(item, -0) ? '\0' : item
   }).replaceAll('"\\u0000"', '-0')
 }
+
+function checkLists(record: FlightRecord, lists: unknown[][]) {
+  check(record?.version === 3 || record?.version === 4 || record?.version === 5)
+  const {
+    events,
+    snapshot: { nodes, journal },
+  } = record.voyage
+  const expected: (readonly unknown[])[] = [
+    journal.visited,
+    journal.sampled,
+    journal.discoveries,
+    events,
+    nodes,
+  ]
+  check(nodes.length <= 1024)
+  if (record.version === 5) {
+    check(record.expedition?.samples?.length <= sampleLimit)
+    expected.push(record.expedition.samples)
+  }
+  check(
+    lists.length === expected.length && expected.every((list) => lists.some((row) => row === list)),
+  )
+}
+
+// Only accept canonical list keys here. Otherwise an escaped key could
+// borrow the much larger journal allowance until the final byte check.
+function listBound(frame: string) {
+  if (frame.endsWith('"samples":')) return sampleLimit
+  if (frame.endsWith('"nodes":')) return 1024
+  check(/"(visited|sampled|discoveries|events)":$/.test(frame))
+  return journalLimit
+}
+
 export function* pieces(header: SlotHeader, record: FlightRecord) {
   const lists: unknown[][] = []
   const frame = json({ header, record }, lists).split(JSON.stringify(marker))
-  check(frame.length === 6 && lists.length === 5)
+  checkLists(record, lists)
+  check(frame.length === lists.length + 1)
   for (const [i, list] of lists.entries()) {
+    check(list.length <= journalLimit)
     yield encoder.encode(frame[i]!)
     if (!list.length) yield encoder.encode('[]')
     for (let j = 0; j < list.length; j += batch) {
@@ -146,7 +180,7 @@ export function* pieces(header: SlotHeader, record: FlightRecord) {
       yield encoder.encode((j ? ',' : '[') + rows + (j + batch >= list.length ? ']' : ''))
     }
   }
-  yield encoder.encode(frame[5]!)
+  yield encoder.encode(frame.at(-1)!)
 }
 
 // Parse only one batch at a time. No whole-archive string or byte buffer.
@@ -155,9 +189,13 @@ export function assembler() {
   const lists: unknown[][] = []
   let frame = '',
     literal = true,
-    start = true
+    start = true,
+    bound = journalLimit,
+    total = 0
   return {
     append(bytes: Uint8Array) {
+      total += bytes.length
+      check(bytes.length > 0 && bytes.length <= partLimit && total <= limit)
       const text = decoder.decode(bytes)
       if (literal) {
         check(text.length <= 16384 && frame.length + text.length <= 16384)
@@ -168,7 +206,8 @@ export function assembler() {
       }
       check(text.startsWith(start ? '[' : ','))
       if (start) {
-        check(lists.length < 5)
+        check(lists.length < 6)
+        bound = listBound(frame)
         lists.push([])
         frame += JSON.stringify(marker)
       }
@@ -179,26 +218,28 @@ export function assembler() {
         Array.isArray(rows) &&
           rows.length <= batch &&
           (literal || rows.length === batch) &&
-          list.length + rows.length <= journalLimit,
+          (start || rows.length > 0) &&
+          list.length + rows.length <= bound,
       )
       list.push(...rows)
       start = false
     },
     finish(expected: SlotHeader): FlightRecord {
-      check(!literal && start && lists.length === 5)
+      check(!literal && start && (lists.length === 5 || lists.length === 6))
       let index = 0
       const payload = JSON.parse(frame, (_, v: unknown) => (v === marker ? lists[index++] : v))
-      check(index === 5)
+      check(index === lists.length)
       shape(payload, ['header', 'record'])
       const { header, record } = payload
+      checkLists(record, lists)
       shape(header, ['mode', 'revision', 'seed', 'time'])
       check(
         header.mode === expected.mode &&
           header.revision === expected.revision &&
-          header.seed === expected.seed &&
+          Object.is(header.seed, expected.seed) &&
           Object.is(header.time, expected.time) &&
           Object.is(record.voyage.snapshot.time, header.time) &&
-          record.voyage.snapshot.journal.seed === header.seed,
+          Object.is(record.voyage.snapshot.journal.seed, header.seed),
       )
       return record
     },
