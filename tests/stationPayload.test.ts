@@ -144,6 +144,38 @@ async function startGame() {
   return { app, signal }
 }
 
+it('restarts a chosen orbit at launch conditions, including after loading a flown save', async () => {
+  const { app, signal } = await startGame()
+  try {
+    const launch = { kind: 'new', mode: 'sandbox', seed: 27, orbit: 'jupiter' } as const
+    await current.passage.exchange(launch, signal)
+    const { passage, ticks, log } = current
+    const ship = structuredClone(ticks.ship)
+    expect(passage.retry).toEqual(launch)
+    ticks.nav.controls.throttle = 1
+    ticks.tick(1 / 60, 0)
+    const record = log.snapshot()
+    const time = record.voyage.snapshot.time
+    expect(time).toBeGreaterThan(passage.time)
+    expect(ticks.ship.fuel).toBeLessThan(ship.fuel)
+    await passage.exchange(passage.retry!, signal)
+    expect(current.ticks.ship).toEqual(ship)
+    expect(current.passage.time).toBe(passage.time)
+
+    const header = { mode: launch.mode, seed: launch.seed, revision: 1, time }
+    current.passage.archive.read = async () => record
+    await current.passage.exchange({ kind: 'load', header }, signal)
+    expect(current.ticks.ship.fuel).toBe(record.voyage.snapshot.ship.fuel)
+    expect(current.passage.time).toBe(time)
+    await current.passage.exchange(current.passage.retry!, signal)
+    expect(current.passage.voyage.authority.seed).toBe(launch.seed)
+    expect(current.ticks.ship).toEqual(ship)
+    expect(current.passage.time).toBe(passage.time)
+  } finally {
+    app.dispose()
+  }
+})
+
 it('takes two Earth samples, clears the atmosphere and returns via two paid jumps', async () => {
   const { app, signal } = await startGame()
   try {
