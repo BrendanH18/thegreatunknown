@@ -1296,3 +1296,14 @@ At `d66c4ba0` the hull builder checks capacity before writing a vertex.
 The boundary case fills all 40,000 slots, then confirms the next write
 fails without changing the geometry. All 33 station, camera and vehicle
 tests passed on `bx_v339c5f9`, along with build, lint and formatting.
+
+## Flight assignments · MS-1 · 21 December 2026
+
+Opus 5.5 High approved the storage portion of `3a003255` on
+`bx_3as9jjte`. All 142 tests in eight files passed. A v6 fixture kept
+its berth and expedition through migration and both encoders. Malformed
+ledgers and a modified stream failed closed. Active missions count towards
+the 1,024-row limit. The reviewer flagged the pending play bridge. In
+`8eaabb80` it now reads field and station state by property presence and
+installs the tracker before resuming a flight. Browser and PostgreSQL
+verification belong to integration.

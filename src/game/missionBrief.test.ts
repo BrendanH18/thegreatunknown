@@ -239,6 +239,9 @@ it('uses exact local and remote destinations, drops unavailable links and measur
     route: distant?.route,
   })
   expect(missionHint(away)).toContain('Galaxy')
+  const cooling = { ...away, journal: { ...away.journal, cooldown: 0.25 } }
+  expect(missionHint(cooling)).toBe('Drive cooling · 1 s in flight')
+  expect(board(cooling).active?.route).toEqual(distant?.route)
   const sameName = { ...moon, name: 'Harbour' }
   expect(board(away, [sameName]).active?.route).toBeUndefined()
   const missing = { ...remote, systemId: 'sun', system: 'Sol' }

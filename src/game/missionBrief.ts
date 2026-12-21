@@ -452,8 +452,11 @@ export function missionHint(scene: MissionScene): string {
     return homeSystem
       ? 'Galaxy → Browse stars → Survey targets'
       : 'Target a new planet or moon · Scan'
-  if (!(m.kind === 'voyage' && next === 'dust') && !homeSystem)
+  if (!(m.kind === 'voyage' && next === 'dust') && !homeSystem) {
+    if (scene.journal.cooldown > 0)
+      return 'Drive cooling · ' + Math.ceil(scene.journal.cooldown) + ' s in flight'
     return 'Missions · Find the return system in Galaxy'
+  }
   if (!here) {
     if (next === 'dock')
       return (
