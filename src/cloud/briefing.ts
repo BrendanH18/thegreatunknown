@@ -1,15 +1,18 @@
+import type { Mode } from '../core/contracts'
 import styles from './briefing.css?inline'
 
 type Button = (text: string, action: () => void | Promise<void>) => HTMLButtonElement
 
-// A new account sees the welcome step first. Guests start on the shared
-// lesson choice. Backing out of either step leaves the archives alone.
+// A new account sees the welcome step first. Guests go straight to
+// their chosen flight. Backing out of either step leaves the archives alone.
 export function showBriefing(
   main: HTMLElement,
   button: Button,
   fly: (guided: boolean) => void | Promise<void>,
-  account?: { pilot: string; guest: () => void; leave: () => Promise<void> },
+  entry: Mode | { pilot: string; guest: () => void; leave: () => Promise<void> },
 ) {
+  const account = typeof entry === 'string' ? undefined : entry
+  const mode = typeof entry === 'string' ? entry : 'sol'
   const style = document.createElement('style')
   style.textContent = styles
   main.prepend(style)
@@ -32,8 +35,12 @@ export function showBriefing(
   const footer = main.querySelector('footer')!
   footer.replaceChildren(footer.querySelector('nav')!)
   const scene = document.createElement('figure')
-  scene.innerHTML = `<img src="/home-earth.jpg" alt="" width="2080" height="1300">
-    <figcaption>Sol Campaign <span>Earth orbit · 400 km</span></figcaption>`
+  scene.innerHTML =
+    mode === 'unknown'
+      ? `<img src="/home-unknown.jpg" alt="" width="1440" height="1000">
+       <figcaption>The Great Unknown <span>Your first system</span></figcaption>`
+      : `<img src="/home-earth.jpg" alt="" width="2080" height="1300">
+       <figcaption>${mode === 'sandbox' ? 'Sandbox' : 'Sol Campaign'} <span>Earth orbit · 400 km</span></figcaption>`
   main.prepend(scene)
   const body = document.createElement('div')
   body.className = 'instructions'
@@ -52,9 +59,13 @@ export function showBriefing(
     if (back) back.hidden = count === 1
     if (access) access.hidden = count !== 1
     manual.hidden = count !== 2
-    main.classList.toggle('lesson-choice', count === 2)
-    step.textContent = account ? 'First flight · ' + count + ' of 2' : 'First flight · Sol Campaign'
-    document.title = label + ' · The Great Unknown'
+    main.classList.toggle('lesson-choice', count === 2 && mode === 'sol')
+    step.textContent = account
+      ? 'First flight · ' + count + ' of 2'
+      : mode === 'sol'
+        ? 'First flight · Sol Campaign'
+        : 'First flight'
+    document.title = mode === 'unknown' ? label : label + ' · The Great Unknown'
     title.textContent = label
     actions.replaceChildren()
     note.textContent = ''
@@ -90,6 +101,20 @@ export function showBriefing(
     main.scrollIntoView({ block: 'start' })
   }
 
+  function launch() {
+    const name = mode === 'unknown' ? 'The Great Unknown' : 'Sandbox'
+    heading(name, 2)
+    body.innerHTML =
+      mode === 'unknown'
+        ? `<p>Start in a distant star system. Scan worlds for data and collect orbital dust to unlock the jump drive.</p>`
+        : `<p>Start above Earth with all upgrades and free repairs. Flying still uses fuel. To start at another world, open <strong>Flights → New &amp; saved flights → New flight</strong> and choose a Sandbox orbit.</p>`
+    button('Launch ' + name, () => fly(false)).className = 'primary'
+    button('Learn the controls in Sol Campaign', () => fly(true))
+    title.focus({ preventScroll: true })
+    main.scrollIntoView({ block: 'start' })
+  }
+
   if (account) welcome()
+  else if (mode !== 'sol') launch()
   else lesson()
 }

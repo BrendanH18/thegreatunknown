@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { checkInstall } from '../../tools/check-install.ts'
 
 const dev = 'http://127.0.0.1:5173'
 
@@ -30,6 +31,10 @@ for (const [name, url] of [
         expect(body.equals(original)).toBe(true)
       }
     }
+  })
+
+  test(`${name} serves the standalone manifest and its icons`, async ({ request, baseURL }) => {
+    await checkInstall(request, new URL(url, baseURL))
   })
 
   test(`${name} isolates the document and module response`, async ({ request }) => {

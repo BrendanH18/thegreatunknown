@@ -5,7 +5,14 @@ import { checkStaticBuild } from './server-policy.ts'
 
 const text = 'text/plain; charset=utf-8'
 const binary = 'application/octet-stream'
+export const installFiles = new Map([
+  ['/manifest.webmanifest', 'application/manifest+json'],
+  ['/apple-touch-icon.png', 'image/png'],
+  ['/icon-192.png', 'image/png'],
+  ['/icon-512.png', 'image/png'],
+])
 export const publicFiles = new Map([
+  ...installFiles,
   ['/about.html', 'text/html; charset=utf-8'],
   ['/home.css', 'text/css; charset=utf-8'],
   ['/home-session.js', 'text/javascript; charset=utf-8'],
@@ -15,6 +22,8 @@ export const publicFiles = new Map([
   ['/home-planner.jpg', 'image/jpeg'],
   ['/home-field.jpg', 'image/jpeg'],
   ['/home-station.jpg', 'image/jpeg'],
+  ['/home-mission.jpg', 'image/jpeg'],
+  ['/home-unknown.jpg', 'image/jpeg'],
   ['/home-return.jpg', 'image/jpeg'],
   ['/home-atlas.jpg', 'image/jpeg'],
   ['/home-lens.jpg', 'image/jpeg'],

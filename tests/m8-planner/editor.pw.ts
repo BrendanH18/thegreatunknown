@@ -96,6 +96,11 @@ for (const palette of ['standard', 'colorblind']) {
     await expect(rows).toHaveCount(7)
     for (const row of await rows.all()) await fullyInEditor(row)
 
+    await page.setViewportSize({ width: 1280, height: 768 })
+    await add.scrollIntoViewIfNeeded()
+    for (const row of await rows.all()) await fullyInEditor(row)
+    await capture(chart, 'laptop-edit')
+
     await chart.getByRole('button', { name: 'Start lesson' }).click()
     const heading = chart.locator('.lesson b')
     await expect(heading).toHaveText('Return to flight')

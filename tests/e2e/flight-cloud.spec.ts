@@ -10,6 +10,11 @@ import { issuer, key, listen, signing, testStorage } from '../cloudFixture.ts'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Account & saves', exact: true })
 async function homeLinks(page: Page, selected: boolean) {
+  await expect(page.locator('[data-cloud]')).toBeVisible()
+  await expect(page.locator('[data-cloud]')).toContainText('Pick up where you left off')
+  await expect(page.locator('.launch-note')).toContainText(
+    selected ? 'Open Flights' : 'Google, GitHub or an email code',
+  )
   const groups = page.locator('.actions')
   await expect(groups).toHaveCount(2)
   for (const group of await groups.all()) {

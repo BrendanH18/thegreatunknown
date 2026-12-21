@@ -1,0 +1,166 @@
+import { expect, test, type Page } from '@playwright/test'
+import { playerSelection } from '../../src/core/cloudProtocol.ts'
+import { issuer } from '../cloudFixture.ts'
+import { testPilot } from './testPilot.ts'
+
+const ready = { timeout: 60_000 }
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const tutorial = 'Learn the controls in Sol Campaign'
+const names = { unknown: 'The Great Unknown', sandbox: 'Sandbox' }
+
+test.use({ hasTouch: async ({ browserName }, use) => use(browserName === 'webkit') })
+test.beforeEach(async ({ page, browserName }) => {
+  test.setTimeout(150_000)
+  await page.setViewportSize(
+    browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1120, height: 750 },
+  )
+})
+
+async function activeFlight(page: Page, name: string, seed = 1) {
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+  await expect(page.locator('.lesson')).toBeHidden()
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  const menu = page.locator('dialog.flight-menu')
+  await expect(menu.locator('h2')).toHaveText(name)
+  await expect(menu.locator('.current')).toHaveText('Active flight · Seed ' + seed)
+}
+
+test('the homepage cards lead to the matching flight briefings', async ({ page, browserName }) => {
+  for (const [mode, name] of Object.entries({ sol: 'Sol Campaign', ...names })) {
+    await page.goto('/#modes')
+    const link = page.locator('#modes').getByRole('link', { name, exact: true })
+    if (browserName === 'webkit') await link.tap()
+    else {
+      await link.focus()
+      await page.keyboard.press('Enter')
+    }
+    const heading = mode === 'sol' ? 'Your first orbit' : name
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeFocused()
+    const image = page.locator('.boarding figure img')
+    await expect(image).toHaveAttribute(
+      'src',
+      mode === 'unknown' ? '/home-unknown.jpg' : '/home-earth.jpg',
+    )
+    await image.evaluate((el: HTMLImageElement) => el.decode())
+  }
+})
+
+for (const [mode, name] of Object.entries(names)) {
+  test(`a first guest can launch ${name} from its briefing`, async ({ page, browserName }) => {
+    await page.goto('/play?intro=1&mode=' + mode + '&sound=choice#pilot')
+    await expect(page.getByRole('heading', { name, exact: true })).toBeFocused()
+    const launch = button(page, 'Launch ' + name)
+    await expect(launch).toBeInViewport({ ratio: 1 })
+    await expect(button(page, tutorial)).toBeInViewport({ ratio: 1 })
+    if (browserName === 'webkit') await launch.tap()
+    else await launch.press('Enter')
+    await expect(page).toHaveURL('/play?sound=choice#pilot')
+    await activeFlight(page, name)
+    await expect(page.locator('.flight-menu .record')).toHaveText(['Empty', 'Empty', 'Empty'])
+  })
+}
+
+test('blocked storage allows both a Sol lesson and a direct mode restart', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 })
+  await page.addInitScript(() => {
+    for (const key of ['localStorage', 'sessionStorage', 'indexedDB'])
+      Object.defineProperty(window, key, {
+        get() {
+          throw new DOMException('Storage blocked', 'SecurityError')
+        },
+      })
+  })
+  // Interrupt a cold boot before a previous lesson can cache the module.
+  const boot = '**/assets/boot-*.js'
+  await page.route(boot, (route) => route.abort())
+  await page.goto('/play?mode=unknown&ref=pilot#start')
+  await expect(page.locator('#retry')).toBeVisible({ timeout: 15_000 })
+  await expect(page).toHaveURL('/play?ref=pilot#start')
+  await page.unroute(boot)
+  await page.locator('#retry').click()
+  await activeFlight(page, names.unknown)
+  await expect(page).toHaveURL('/play?ref=pilot#start')
+
+  await page.goto('/play?intro=1&mode=sandbox')
+  await button(page, tutorial).click()
+  await expect(page).toHaveURL('/play')
+  await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan', ready)
+  await expect(page.locator('.lesson')).toContainText('Earth')
+})
+
+test('a guest archive bypasses the briefing and stays separate from the fresh flight', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'thegreatunknown.settings.v1',
+      JSON.stringify({ preset: 'low', scale: 0.5 }),
+    )
+  })
+  await page.goto('/play?mode=sandbox')
+  await activeFlight(page, names.sandbox)
+  await button(page, 'New flight').click()
+  await page.getByLabel('Seed', { exact: true }).fill('42')
+  await page.locator('.launch[data-mode=unknown]').click()
+  await button(page, 'Start flight').click()
+  await expect(page.locator('dialog.flight-menu')).toHaveCount(0, ready)
+  await activeFlight(page, names.unknown, 42)
+  await button(page, 'Save flight').click()
+  await expect(page.locator('.flight-menu > .notice')).toContainText('Rev 1', ready)
+  const saved = button(page, 'Load The Great Unknown')
+  await expect(saved).toHaveAccessibleDescription(/Seed 42 · Rev 1/)
+  const description = await saved.getAttribute('aria-description')
+  expect(await page.evaluate(() => localStorage.getItem('tgu.firstOrbit.dismissed.v1'))).toBeNull()
+  await page.goto('/play?intro=1&mode=unknown')
+  await activeFlight(page, names.unknown)
+  await expect(page).toHaveURL('/play')
+  await expect(saved).toHaveAttribute('aria-description', description!)
+})
+
+test('a selected pilot skips the guest briefing and keeps the same account', async ({ page }) => {
+  const pilot = await testPilot()
+  const selection = () => page.evaluate((key) => localStorage.getItem(key), playerSelection(issuer))
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/')) requests.push(request.method())
+  })
+  try {
+    await pilot.signIn(page)
+    const account = await selection()
+    expect(account).toBeTruthy()
+    const origin = new URL(page.url()).origin
+    await page.goto(origin + '/#modes')
+    await expect(page.locator('.actions a').first()).toHaveText('Continue playing')
+    await page.locator('#modes').getByRole('link', { name: 'Sandbox' }).click()
+    await activeFlight(page, names.sandbox)
+    await expect(page).toHaveURL(origin + '/play')
+    expect(await selection()).toBe(account)
+    await expect(page.locator('.player-entry')).toContainText('Cloud up to date', ready)
+    expect(requests.length).toBeGreaterThan(0)
+    expect(requests.every((method) => method === 'GET')).toBe(true)
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('invalid and repeated mode values fall back to Sol', async ({ page }) => {
+  for (const value of ['Unknown', 'sandbox%20', 'unknown&mode=unknown', 'unknown&mode=sandbox']) {
+    await page.goto('/play?intro=1&mode=' + value)
+    await expect(page.getByRole('heading', { name: 'Your first orbit' })).toBeFocused()
+  }
+  await button(page, 'Fly on my own').click()
+  await expect(page).toHaveURL('/play')
+  await expect(button(page, 'Replay lesson')).toBeVisible(ready)
+})
+
+test('the original root flight and device lab ignore mode and intro', async ({ page }) => {
+  const root = '/?sound=check&mode=unknown&intro=1'
+  await page.goto(root)
+  await expect(button(page, 'Start lesson')).toBeVisible(ready)
+  await expect(page).toHaveURL(root)
+  const lab = '/play?selftest&mode=unknown&intro=1'
+  await page.goto(lab)
+  await expect(page.locator('.flight-test')).toBeVisible(ready)
+  await expect(page).toHaveURL(lab)
+})

@@ -1,6 +1,7 @@
 // Run from Boat with the HTTPS origin and full deployed revision.
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
+import { checkInstall } from './check-install.ts'
 import { roundTrip } from './isolated-worker.ts'
 import { previewHeaders } from './server-policy.ts'
 import { accountHeaders } from './cloud/server.ts'
@@ -143,6 +144,8 @@ try {
       assert.doesNotMatch(html, /<script\b|flight-account|mailto:/i, path)
     }
   }
+  await checkInstall(page.request, origin)
+  console.log('Standalone manifest and all three icon sizes verified')
   const missing = await page.request.get('/assets/missing.worker-probe.js', { maxRedirects: 0 })
   assert.equal(missing.status(), 404)
   assert.doesNotMatch(

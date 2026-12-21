@@ -1,10 +1,20 @@
+import type { Mode } from './core/contracts'
+
 declare const __BUILD_SHA__: string
 
 const query = new URLSearchParams(location.search)
 const startup = document.querySelector<HTMLElement>('#startup')!
 const status = document.querySelector<HTMLElement>('#status')!
 const retry = document.querySelector<HTMLButtonElement>('#retry')!
-retry.addEventListener('click', () => location.reload())
+let openingMode: Mode = 'sol'
+retry.addEventListener('click', () => {
+  // Only an explicit restart should repeat a consumed mode link.
+  if (openingMode !== 'sol') {
+    const url = new URL(location.href)
+    url.searchParams.set('mode', openingMode)
+    location.replace(url)
+  } else location.reload()
+})
 
 function failed(reason: unknown) {
   console.warn('Flight startup failed', reason)
@@ -46,9 +56,19 @@ if (location.pathname === '/account') {
 }
 
 async function launch() {
-  if (location.pathname === '/play' && query.get('intro') === '1' && !query.has('selftest')) {
-    const { briefGuest } = await import('./cloud/account')
-    await briefGuest()
+  if (
+    location.pathname === '/play' &&
+    !query.has('selftest') &&
+    (query.has('mode') || query.has('intro'))
+  ) {
+    const modes = query.getAll('mode')
+    const mode = modes.length === 1 ? modes[0] : undefined
+    const requested = mode === 'unknown' || mode === 'sandbox' ? mode : 'sol'
+    if (query.get('intro') === '1') {
+      const { briefGuest } = await import('./cloud/account')
+      openingMode = await briefGuest(requested)
+    } else openingMode = requested
+    query.delete('mode')
     query.delete('intro')
     history.replaceState(
       history.state,
@@ -59,5 +79,5 @@ async function launch() {
   document.body.classList.add('flying')
   document.documentElement.dataset.build = __BUILD_SHA__
   const { start } = await import('./flight/boot')
-  await start(__BUILD_SHA__, query.has('selftest'), failed)
+  await start(__BUILD_SHA__, query.has('selftest'), failed, openingMode)
 }

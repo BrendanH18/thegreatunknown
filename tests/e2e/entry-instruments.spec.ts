@@ -198,6 +198,102 @@ function geometry() {
   }
   return { r: r.toJSON(), dpr: devicePixelRatio, problems }
 }
+
+test('a cool vacuum keeps live values together and yields to rates, heat and alerts', async ({
+  page,
+}) => {
+  await page.goto(base + 'mock')
+  const button = page.locator('.entry')
+  const stacked = () =>
+    button.evaluate((node) => {
+      const title = node.querySelector('b')!.getBoundingClientRect()
+      return node.querySelector('span')!.getBoundingClientRect().top >= title.bottom
+    })
+  await expect(button).toContainText('Hot · Ablating')
+  await page.evaluate(() => {
+    const t = window.instruments
+    Object.assign(t.state, {
+      temperatureK: 300,
+      heat: 0,
+      shieldKg: 18.3,
+      shieldKgS: 0,
+      convectiveWm2: 0,
+      integrity: 0.87,
+      hullWarning: '',
+      shieldWarning: '',
+    })
+    t.render()
+  })
+  await expect(button).toContainText('300 K · Air')
+  expect(await stacked()).toBe(true)
+  await page.evaluate(() => {
+    const t = window.instruments
+    Object.assign(t.air, {
+      bodyId: null,
+      density: 0,
+      speed: 0,
+      pressurePa: 0,
+      dynamicPa: 0,
+      dissipationW: 0,
+    })
+    t.render()
+  })
+  await expect(button).toContainText('300 K · Vacuum')
+  await expect(button).toContainText('Shield 18.3 kg · Hull 87%')
+  await expect(button).toHaveAccessibleDescription(/300 K · Vacuum · Shield 18.3 kg · Hull 87%/)
+  for (const [width, height, wraps] of [
+    [320, 480, true],
+    [568, 320, true],
+    [1280, 800, false],
+    [844, 390, false],
+    [375, 667, false],
+    [390, 844, false],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    expect((await page.evaluate(geometry)).problems, String(width)).toEqual([])
+    expect(await stacked(), String(width)).toBe(wraps)
+  }
+  await button.tap()
+  await expect(button).toContainText('Load 0 Pa · Loss 0.0 kg/s')
+  expect(await stacked()).toBe(true)
+  // Temperature changes leave both lines of the Rates page unchanged.
+  for (const [kelvin, compact] of [
+    [300.5, false],
+    [300.49, true],
+  ] as const) {
+    await expect
+      .poll(() =>
+        button.evaluate((node, value) => {
+          const t = window.instruments
+          t.state.temperatureK = value
+          t.render()
+          return node.classList.contains('vacuum')
+        }, kelvin),
+      )
+      .toBe(compact)
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expect(button).toContainText('Load 0 Pa · Loss 0.0 kg/s')
+    await expect(page.locator('.entryWarning')).toBeEmpty()
+  }
+  await button.press('Enter')
+  expect(await stacked()).toBe(false)
+  await page.evaluate(() => {
+    const t = window.instruments
+    t.render('settings')
+    Object.assign(t.state, { temperatureK: 600, heat: 0.25 })
+    t.render()
+  })
+  await expect(button).toContainText('600 K · Vacuum')
+  expect(await stacked()).toBe(true)
+  await page.evaluate(() => {
+    const t = window.instruments
+    Object.assign(t.state, { temperatureK: 300, heat: 0, shieldKg: 2, shieldWarning: 'low' })
+    t.render()
+  })
+  await expect(page.locator('.entryWarning')).toHaveText('Shield low')
+  expect(await stacked()).toBe(true)
+})
+
 for (const dpr of [1, 2]) {
   test.describe('density ' + dpr, () => {
     test.use({ deviceScaleFactor: dpr })

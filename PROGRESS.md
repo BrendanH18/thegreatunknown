@@ -1306,3 +1306,65 @@ covers the recovery. The pilot sets 1 m/s east for five seconds and
 zeroes the rates. The site must read clear before descent. The
 delivery returned to Far Lantern with 865 kg left. The hover message
 now points pilots to Rate. All 38 landing pilot and journey tests passed.
+
+MS-7 approved the final lunar recovery at `9d701508`. All 2,533 Boat
+tests and all 18 PR checks passed. The merged tree `4b9b4c82` is
+identical. Railway production deployment `1d0135cb` passed the private
+object write, read and removal probe. Both hostnames passed their
+startup and isolation checks, including the original Railway root.
+The primary site offered Google, GitHub and email login. Checks used
+fresh guests and a separate test identity for account transfers.
+
+### 21 December 2026 · Launch page and cockpit
+
+The live mission release passed six gameplay journeys on Railway.
+The Moon pilot landed by hand, saved on the pads, reopened and
+launched. Another pilot took two samples on Earth, climbed past
+120 km, jumped away and returned to orbit to file Ground truth.
+
+[Launch checks](tasks/expansion/launch/HANDOFF.md) cover the four
+gameplay captures, playable mode cards, optional Sol lesson and
+flight instruments. LP-R1 and LP-R2 approved `bb77f3e3`. All 2,536
+tests passed on Boat, including the Postgres tests, detailed Earth
+data and lunar and correction sweeps. Five cold starts passed, with
+a largest transfer of 3,614,170 bytes.
+
+Railway Dev `a34278b3` passed the private storage check. Each mode
+opened the requested flight by keyboard and touch. Both homepage
+sign-in actions, public provider choices, the guest path, the device
+lab and all six hosted journeys passed. A final layout change keeps
+the cloud icon beside its label on phones.
+
+LP-R3 approved the follow-up at `debf4116`. The final build passed
+all 2,536 tests, the notices check, local HTTPS and cold delivery
+in Chromium, Chrome, Edge, Firefox and WebKit. The largest response
+total was 3,614,165 bytes. The launch page and account checks passed
+27 cases in Chromium, Chrome and WebKit with the new stylesheet.
+The [Dev screenshots](tasks/expansion/launch/HANDOFF.md#captures-from-railway-dev)
+show the modes, first flight, phone, cockpit and planner on that build.
+
+Both launch documents now include the Earth share card and the
+standalone app manifest. The Boat release host passed 29 tests,
+20 browser and HTTP cases, local HTTPS and five cold starts. Chrome
+installed the game from the address bar and opened `/play` in a
+separate window. The flight retained isolation and made no account
+requests in the fresh profile.
+
+LP-R4 approved `70cb3aab`. The full Boat run passed 2,538 tests,
+the build and five cold starts. A guest flight saved and reloaded
+across launches of the installed app on Railway Dev `f754ccfa`.
+The reviewer raised the phone status bar as a risk. A simulated
+59 px top inset exposed covered links on the introduction. The
+follow-up protects homepage navigation in portrait and landscape.
+
+LP-R5 approved the final app revision `9429818c`. Boat passed
+2,538 tests across 261 files and 47 focused browser and HTTP checks.
+Five cold starts passed with a largest transfer of 3,619,923 bytes.
+On Railway Dev `72d86611`, the private storage check passed, the
+homepage cleared the simulated status bar and all five footer links
+cleared the bottom inset. The installed game could load a flight
+saved in a normal Chrome tab in the same profile.
+
+The Rates page now responds to temperature changes even when heat
+flow and pressure stay constant. The regression failed on the earlier
+layout. All 18 entry instrument cases passed on the corrected build.

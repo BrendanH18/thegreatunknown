@@ -101,8 +101,15 @@ settings or store knowledge in agent memory.
 * Lead the homepage with the game and real flight views. Keep sign-in
   primary for new visitors when accounts are available. Offer guest play
   as a secondary action and put continuing the flight first for returning
-  pilots. Keep detailed save instructions in the account and game UI.
-  Offer new accounts and first-time guests the same skippable, replayable
+  pilots. Use real gameplay captures for landings, walks, stations, refits
+  and return missions in the README and on the homepage. Make all three
+  flight modes launchable there. Keep a short cloud save note near the
+  launch buttons and a GitHub link in the footer. Keep detailed save
+  instructions in the account and game UI.
+* Use the Earth hero and the canonical root address for social previews
+  of the homepage and game. Keep both pages installable, with a standalone
+  launch into `/play`, the horizon icon and the dark `#070b11` theme.
+* Offer new accounts and first-time guests the same skippable, replayable
   first flight tutorial. Guests go straight to the flight briefing with
   no sign-in or cloud setup.
 * For public privacy and support information, direct players to the support

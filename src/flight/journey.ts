@@ -71,7 +71,11 @@ export interface Passage extends Selection {
 
 // One lifetime for a seed and its worker-backed catalogue. New modes and
 // restores use distinct authorities. System changes retain the same one.
-export async function openGame(signal: AbortSignal, fail: (reason: unknown) => void) {
+export async function openGame(
+  signal: AbortSignal,
+  fail: (reason: unknown) => void,
+  mode: Mode = 'sol',
+) {
   // The initial canvas has never drawn. A failed first load must leave
   // only the recovery screen. Later transfers keep a real flight visible.
   document.querySelector<HTMLCanvasElement>('#space')!.style.visibility = 'hidden'
@@ -320,7 +324,7 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
 
   signal.addEventListener('abort', dispose, { once: true })
   try {
-    await exchange({ kind: 'new', mode: 'sol', seed: 1 }, signal)
+    await exchange({ kind: 'new', mode, seed: 1 }, signal)
     return { dispose }
   } catch (error) {
     dispose()

@@ -269,6 +269,13 @@
       margin-top: 6px;
       padding: 6px 0;
     }
+    & .legs select {
+      font-size: 15px;
+    }
+  }
+  /* At laptop heights a stacked editor scrolls the first line of live
+     telemetry under the forecast when Add burn comes into view. */
+  @media (max-width: 760px), (max-height: 810px) {
     & .component {
       display: grid;
       grid-template-columns: minmax(0, 1fr) clamp(44px, 100% - 183px, 35%);
@@ -291,9 +298,6 @@
     & input[type='number'] {
       width: 54%;
       padding: 0 3px;
-    }
-    & .legs select {
-      font-size: 15px;
     }
   }
   @media (max-width: 640px) and (orientation: portrait) {

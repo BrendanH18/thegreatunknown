@@ -1,4 +1,5 @@
 import { clerkUser } from '../core/cloudProtocol'
+import type { Mode } from '../core/contracts'
 import { hasGuestArchive } from '../game/archiveStorage'
 import { firstOrbit, guestOrbit } from '../game/firstOrbit'
 import {
@@ -75,21 +76,26 @@ function entryPage() {
 
 // This entry never initializes Clerk. Reuse the original flight document
 // so guests can choose and fly even with all browser storage blocked.
-export async function briefGuest() {
+export async function briefGuest(mode: Mode) {
   const config = configuration()
   const hasPilot = () => config && selectedPlayer(config)
-  if (hasPilot() || guestOrbit.remembered() || (await hasGuestArchive())) return
+  if (hasPilot() || guestOrbit.remembered() || (await hasGuestArchive())) return mode
   const { showBriefing } = await import('./briefing')
-  if (hasPilot()) return
+  if (hasPilot()) return mode
   const { main, button, close } = entryPage()
   try {
-    await new Promise<void>((resolve) => {
-      showBriefing(main, button, (guided) => {
-        // A different tab may have selected a pilot during the briefing.
-        if (hasPilot()) return location.replace('/')
-        guestOrbit.choose(guided)
-        resolve()
-      })
+    return await new Promise<Mode>((resolve) => {
+      showBriefing(
+        main,
+        button,
+        (guided) => {
+          // A different tab may have selected a pilot during the briefing.
+          if (hasPilot()) return location.replace('/')
+          guestOrbit.choose(guided)
+          resolve(guided ? 'sol' : mode)
+        },
+        mode,
+      )
     })
   } finally {
     close()

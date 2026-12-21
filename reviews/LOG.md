@@ -1427,3 +1427,58 @@ repeatable half-millisecond clock for this integration test reproduces
 the hover. The lead verified a sideways move and a second check for
 safe footing before descent. The flight model and terrain limits remain
 unchanged.
+
+MS-7 approved `9d701508` on Boat `bx_x9xu4sq8`. The reviewer flew
+both lunar trips three times and confirmed that the second approach
+uses the game's actual rate controls and ground checks. All 38 focused
+tests passed. The full Boat run passed all 2,533 tests. All 18 PR
+checks passed on that exact revision. The merged tree is `4b9b4c82`.
+
+## 21 December 2026 · Launch page and instruments
+
+Two independent Claude Opus 5.5 High reviews approved the changes from
+`4b9b4c82` to `bb77f3e3`.
+
+- LP-R1 on Boat `bx_x85f26b3` checked mode selection, the guest and
+  account paths, interrupted startup, saved revisions, the hosted image
+  list and keyboard access. Type checks, scoped lint, 27 host tests and
+  12 Chromium checks passed. The reviewer noted an isolated cloud icon
+  when the note wrapped on phones. It now flows with the label.
+- LP-R2 on Boat `bx_2rre7w3w` checked the cockpit invitation, sound
+  controls, warnings, status lines and gameplay captures. Types, scoped
+  lint and formatting, build, six sound checks, 18 instrument checks and
+  eight planner checks passed. Two Chromium-only cases skipped on WebKit.
+  The smallest screens retain the compact sound button and wrap the
+  vacuum readout. The reviewer flagged a stretched Earth in a phone
+  capture. On the same Railway Dev build, the lead found the initial
+  canvas still resizing. Its dimensions matched the chart after layout,
+  including after a burn edit and two changes of orientation.
+
+LP-R3 approved `debf4116` in a separate Opus 5.5 High review of the
+follow-up. The reviewer checked the stylesheet, the phone and desktop
+captures, the settled planner view and the release notes. The lead
+ran the final Boat and Railway checks. See the [flight views and
+results](../tasks/expansion/launch/HANDOFF.md#captures-from-railway-dev).
+
+LP-R4 approved the installation and sharing changes at `70cb3aab`.
+On Boat `bx_cz72yunn`, Opus 5.5 High checked the canonical Earth
+card, manifest identity, start URL, icons and the production host.
+The build, types, lint, formatting, host tests, four Chromium cases
+and eight HTTP cases passed. The reviewer checked the headers on the
+split server and confirmed that unknown icon and manifest paths return
+404. No new code can access saved flights through the manifest.
+
+The reviewer flagged possible status bar overlap on the introductory
+page when opened inside the app. With a simulated 59 px top inset,
+the lead measured all three visible header link centres at y = 34 px.
+The flight HUD already respected the inset. The homepage now uses
+the safe area on all four sides. Native Apple device checks remain
+with the owner.
+
+LP-R5 approved the safe area fix at `9429818c`. On Boat
+`bx_edt6cxx7`, Opus 5.5 High reviewed the before and after geometry,
+checked both phone orientations and ran the install and sharing tests
+twice each in Chromium, Chrome and WebKit. All 12 runs passed. Only
+the two Chromium projects simulate cutouts. The lead also checked
+the bottom inset on Railway Dev and restored an installed guest
+flight after closing its window. No material findings remain.

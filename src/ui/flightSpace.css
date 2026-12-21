@@ -251,6 +251,21 @@
     margin-top: 6px;
   }
 }
+/* The overhead instrument scales with viewport height. Leave the
+   invitation to its left without changing chase or active lessons. */
+@media (width > 960px) and (height > 510px) {
+  .tgu.cockpit:not(.paused):has(> section[hidden])
+    > .guidance[hidden]
+    ~ .lesson[data-stage='offer'] {
+    max-width: clamp(340px, 50vw - var(--edge) - 30vh - 10px, 396px);
+    & .brief {
+      padding-left: 6px;
+    }
+    & button {
+      padding-inline: 4px;
+    }
+  }
+}
 @media (max-width: 470px) {
   .tgu.paused:has(> section[hidden])
     > .guidance[hidden]
@@ -282,6 +297,14 @@
       }
     }
     @media (min-width: 388px) {
+      /* Back the balanced copy itself, leaving the glass clear between
+         the text and the invitation buttons on tall phones. */
+      @media (min-height: 820px) {
+        &.cockpit .lesson[data-stage='offer'] .brief {
+          max-width: 13em;
+          margin-right: auto;
+        }
+      }
       & .brand {
         visibility: hidden;
       }

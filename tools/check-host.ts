@@ -9,6 +9,7 @@ import {
   type Browser,
   type Response,
 } from '@playwright/test'
+import { checkInstall } from './check-install.ts'
 import { mimeType, readBuild } from './host-build.ts'
 import { roundTrip } from './isolated-worker.ts'
 import { previewHeaders } from './server-policy.ts'
@@ -235,6 +236,7 @@ async function probe(browser: Browser, name: string, backend: string, url: URL, 
     )
   }
   const { transport, supplemental } = await checkResponses(responses, url, page.request)
+  if (name === 'chromium') await checkInstall(page.request, url)
   const conditions = await checkValidators(url, page.request)
   const tls = (await documentResponse?.securityDetails())?.protocol ?? null
   if (url.protocol === 'https:') assert.ok(tls, 'No TLS protocol reported')

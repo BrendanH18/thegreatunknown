@@ -83,6 +83,80 @@
     top: calc(max(158px, 25%) + env(safe-area-inset-top));
   }
 }
+/* Keep the glass inside the 44px targets. Guidance, the stick and
+   specialist decks have their own reservations for the sound controls. */
+@media (width > 760px) and (height >= 375px), (360px <= width <= 470px) and (height >= 740px) {
+  #hud:has(
+      > div:not([hidden])
+        > .tgu:not([hidden], .paused, .landingOpen, .stationOpen)
+        > .guidance[hidden]
+        ~ section[hidden]
+    )
+    > .flight-sound:not([hidden]) {
+    --glass-inset: 5px;
+    @media (width > 760px) {
+      top: calc(env(safe-area-inset-top) + min(3vh, 34px) + 48px);
+      right: calc(env(safe-area-inset-right) + clamp(18px, 3vw, 64px));
+      @media (height <= 510px) {
+        right: calc(env(safe-area-inset-right) + 14px);
+        top: calc(env(safe-area-inset-top) + 56px);
+        /* In landscape the instrument cluster hangs from the right bow. */
+        :has(> div:not([hidden]) > .tgu.cockpit) > & {
+          top: 44%;
+        }
+      }
+    }
+    @media (width <= 470px) {
+      --glass-inset: 8px;
+      right: calc(env(safe-area-inset-right) + 8px);
+      /* On narrow phones time warp takes another toolbar row. */
+      --toolbar-offset: 0px;
+      @media (width < 388px) {
+        --toolbar-offset: 44px;
+      }
+      :has(> div:not([hidden]) > .tgu > .lesson:is([data-stage='offer'], [data-stage='replay']))
+        > & {
+        top: calc(env(safe-area-inset-top) + var(--toolbar-offset) + 152px);
+      }
+      :has(> div:not([hidden]) > .tgu > .lesson[data-stage='offer'] ~ .mission:not(.feedback)) > & {
+        top: calc(env(safe-area-inset-top) + var(--toolbar-offset) + 112px);
+      }
+    }
+    width: max-content;
+    min-height: 44px;
+    padding-inline: 14px 8px;
+    flex-wrap: nowrap;
+    gap: 2px;
+    font-family: 'Avenir Next', 'Segoe UI', Lato, system-ui, sans-serif;
+    text-shadow: none;
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: var(--glass-inset) 0;
+      border-radius: 999px;
+      border: 1px solid #c5e0ff55;
+      background: linear-gradient(#10293cda, #071523e6);
+      backdrop-filter: blur(6px);
+    }
+    & span {
+      width: auto;
+      color: #d3e5f3;
+      padding-right: 10px;
+    }
+    &:has(button:not([hidden], .soundOptions)) span {
+      border-right: 1px solid #c5e0ff55;
+    }
+    & button {
+      padding: 0 8px;
+      text-decoration: none;
+      color: #a6e8ed;
+      &:is(:hover, :focus-visible) {
+        text-decoration: underline;
+      }
+    }
+  }
+}
 /* The physical camera panel reaches much further right in short
    landscape than it does on desktop. Clear its lower edge. */
 @media (max-width: 960px), (max-height: 510px) {

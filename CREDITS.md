@@ -115,25 +115,38 @@ include precautionary entries for build tools and possible dependencies.
 The exact publisher workspace lock and link map remain unavailable.
 This comparison did not rebuild or change the runtime module.
 
-The horizon icon in public/horizon.svg is original project artwork.
+The horizon icon in `public/horizon.svg` is original project artwork.
+The three install icons are PNG exports of that SVG. To reproduce them
+with librsvg 2.58.0, run `rsvg-convert -b '#081222' -w 192 -h 192 public/horizon.svg -o public/icon-192.png`.
+Use 512 for `icon-512.png` and 180 for `apple-touch-icon.png`.
+
 The three homepage images in public/home-{earth,jupiter,saturn}.jpg
 are original in-game captures from `950d0044`. They show the opening Sol
 burn and two Sandbox orbits, with the flight instruments hidden. The
 Earth imagery and stellar catalogue acknowledgements below also apply.
-The first flight briefing reuses the Earth frame. The planner, Earth
-return, galaxy atlas and black hole views in
+The first flight briefing and social previews reuse the Earth frame.
+The planner, Earth return, galaxy atlas and black hole views in
 `public/home-{planner,return,atlas,lens}.jpg` are original gameplay
 captures from the 20 December 2026 build on Boat. They use the game's
 flight instruments, catalogue, terrain and Observatory renderer. The
 project MIT license applies to the original work and the source imagery
 and catalogue retain their terms as listed here.
 
-The Moon expedition and the cobalt skiff at Meridian in
-`public/home-{field,station}.jpg` were captured directly at 1280 × 800
-from `8eaabb80` using the high preset on Boat, 21 December 2026.
+The Moon expedition, the Meridian fitting bay and the return survey in
+`public/home-{field,station,mission}.jpg` and the approach in
+`docs/evidence/launch/docking.jpg` are 1280 × 800 captures from the
+production game at `4b9b4c82`. The first Unknown briefing uses a 1440 × 1000
+photo from the in-game camera at seed 1 (`public/home-unknown.jpg`).
+It came from the same game tree on Railway Dev at `9d701508`.
+All five views used High on Boat on 21 December 2026.
 The suits, station, skiff fittings and mission and rank emblems are
 original procedural geometry and vector work under the project MIT
 license. The same sky, terrain and catalogue credits apply.
+
+The mode cards, first flight briefing, phone, cockpit and planner
+in `docs/evidence/launch` are original screen captures of Railway Dev
+at `debf4116` on Boat, 21 December 2026. The same project license
+and source imagery credits apply.
 
 ## Solar System
 
