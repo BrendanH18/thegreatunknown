@@ -197,8 +197,7 @@ export function createTicks(
   function warp(value: number, releaseHold = false) {
     if (ports?.active) return false
     if (value > 1 && (landing?.assisted || landing?.local)) return false
-    if (value > 1 && (requiresRealTime() || planning.coastLeft(time) <= 0))
-      return false
+    if (value > 1 && (requiresRealTime() || planning.coastLeft(time) <= 0)) return false
     if (!warpRates.some((x) => x === value) || contact || destroyed) return false
     // Only a pilot's accepted warp request can relinquish pointing. A refused
     // rate or a clock probe must leave the ship's attitude control untouched.

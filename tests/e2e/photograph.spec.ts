@@ -36,6 +36,20 @@ test('a running flight returns from either camera without uncovering the pause t
   await page.keyboard.press('v')
   await expect(view.locator('span')).toHaveText('chase')
 
+  await page.keyboard.press('b')
+  await expect(button(page, 'Capture')).toBeFocused()
+  await button(page, 'Close').click()
+  await expect(page.locator('#space')).toBeFocused()
+  await expect(page.locator('.factor')).toHaveText('1×')
+  await page.keyboard.press('p')
+  await expect(page.locator('.state small').last()).toHaveText('prograde')
+  await page.keyboard.press(']')
+  await expect(page.locator('.factor')).toHaveText('2×')
+  await expect(page.locator('.state small').last()).toHaveText('manual')
+  await expect(page.locator('.mission')).toContainText('Attitude hold released')
+  await page.keyboard.press('[')
+  await expect(page.locator('.factor')).toHaveText('1×')
+
   for (const name of ['Photograph', 'Observatory']) {
     await button(page, 'Flights').click()
     await button(page, name).click()

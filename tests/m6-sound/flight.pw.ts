@@ -135,7 +135,7 @@ test('cancelled startup and real tab loss both need another deliberate gesture',
   await expect.poll(() => states(page)).toEqual(['closed', 'closed', 'closed'])
 })
 
-test('a paused swipe starting below the sound row returns to the credits', async ({
+test('a paused swipe on the controls returns from the sound row to the header', async ({
   page,
   browserName,
 }) => {
@@ -146,8 +146,7 @@ test('a paused swipe starting below the sound row returns to the credits', async
   await page.locator('.controls').tap()
   await page.locator('#credits summary').tap()
   const hud = page.locator('#hud')
-  // A fling can stop on the sound status or in the following header gap.
-  // Reproduce both start positions irrespective of compositor timing.
+  // Reproduce two partial scrolls through the tray irrespective of fling timing.
   const protocol = await page.context().newCDPSession(page)
   for (const top of [76, 96]) {
     await hud.evaluate((el, value) => {

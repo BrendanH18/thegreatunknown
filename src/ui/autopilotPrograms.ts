@@ -229,7 +229,8 @@ export interface Choice {
 /** A fresh choice for this flight. Nothing is picked over a running program. */
 export function initialChoice(flight: Local, engaged: boolean, destination?: string): Choice {
   const target = flight.target?.body.id
-  const goal = destination ?? (target === flight.primary.body.id ? target : firstHop(flight)?.body.id)
+  const goal =
+    destination ?? (target === flight.primary.body.id ? target : firstHop(flight)?.body.id)
   const near = destinations(flight).flatMap((group) => group.bodies)
   const apsis = (use: 'circularize' | 'coast'): Apsis =>
     apsisIssue('apoapsis', use, flight) ? 'periapsis' : 'apoapsis'

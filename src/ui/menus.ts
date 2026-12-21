@@ -97,7 +97,10 @@ export function menus(
           'dialog',
         )
       if (landing && !hud.classList.contains('stationOpen') && !hud.classList.contains('walking'))
-        add(hud.classList.contains('landingOpen') ? 'Close landing controls' : 'Landing controls', landing)
+        add(
+          hud.classList.contains('landingOpen') ? 'Close landing controls' : 'Landing controls',
+          landing,
+        )
       if (station && !hud.classList.contains('stationOpen')) add('Space stations', station)
       if (hud.querySelector('.account'))
         add('Account & saves', () => dispatch({ type: 'panel', panel: 'account' })).setAttribute(

@@ -21,7 +21,11 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
     await p.addInitScript(() => {
       localStorage.setItem(
         'thegreatunknown.settings.v1',
-        JSON.stringify({ preset: 'low', scale: 0.5 }),
+        JSON.stringify({
+          preset: 'low',
+          scale: 0.5,
+          bindings: { yawLeft: 'KeyJ', rollRight: 'KeyL' },
+        }),
       )
     })
     if (pilot) await pilot.signIn(p)
@@ -38,11 +42,23 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
     await click('Sea trials')
     await click('Accept mission')
     await click('Back to flight')
+    await click('Pause')
     await click('Flights')
     await click('Space stations')
     await expect(deck(page)).toContainText('Meridian', ready)
     await expect(button(page, 'Flying silently · Sound options')).toBeInViewport()
+    await expect(page.locator('.factor')).toHaveText('1×')
     await expect(button(page, 'Capture')).toBeDisabled()
+    await expect(button(page, 'Move left').locator('kbd')).toHaveText('J')
+    await expect(button(page, 'Move up')).toHaveAttribute('aria-keyshortcuts', 'L')
+    await page.locator('#space').focus()
+    await page.keyboard.down('a')
+    await expect(button(page, 'Move left')).not.toHaveClass(/held/)
+    await page.keyboard.up('a')
+    await page.keyboard.down('j')
+    await expect(button(page, 'Move left')).toHaveClass(/held/)
+    await page.keyboard.up('j')
+    await expect(button(page, 'Move left')).not.toHaveClass(/held/)
     await capture(page, 'manual')
     if (info.project.name === 'chromium') {
       await page.locator('#space').focus()

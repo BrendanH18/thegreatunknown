@@ -27,7 +27,14 @@ import { createVoyage } from '../universe'
 import { earthDecoder } from './earthStream'
 import { arrivalTime } from './arrival'
 import type { nearSurfaceStart } from './landingStart'
-import { frameSandboxOrbit, insertion, restoredShip, sandboxStart, spotOrbit } from './journeyOrbit'
+import {
+  canShareOrbit,
+  frameSandboxOrbit,
+  insertion,
+  restoredShip,
+  sandboxStart,
+  spotOrbit,
+} from './journeyOrbit'
 import { verifiedService, type ServiceTransfer } from './journeyService'
 import { createSceneBudget, retired, type SceneLease } from './sceneBudget'
 import { flightDisplay, openView, taskWorker } from './view'
@@ -37,6 +44,8 @@ class SpotUnavailable extends Error {}
 interface Selection {
   voyage: Voyage
   random: Random
+  /** Launch choices only. Keep them through jumps and refits, never in a save. */
+  retry?: Extract<Transfer, { kind: 'new' }>
 }
 
 type Transfer =
@@ -245,6 +254,25 @@ export async function openGame(
           : insertion(system, destination, time))
       if (next.kind !== 'jump' && record && 'shipLog' in record && record.shipLog.berth)
         verifyBerth(system, ship, time, record.shipLog)
+      if (next.kind === 'new') opened.retry = next
+      else if (next.kind === 'load') {
+        // Saves predate launch choices. Recreate the verified Sandbox body
+        // (or parked site), never the failed trajectory or its fuel balance.
+        const { mode, seed } = voyage.authority
+        const surface = record && 'surface' in record && record.surface
+        const body = ship.frameId
+        const spot =
+          mode === 'sandbox' && (surface || canShareOrbit(system, body))
+            ? {
+                seed,
+                body,
+                ...(surface && {
+                  site: { latitude: surface.latitude, longitude: surface.longitude },
+                }),
+              }
+            : undefined
+        opened.retry = { kind: 'new', mode, seed, ...(spot && { spot }) }
+      }
       let departure: Departure | undefined
       if (next.kind === 'jump') {
         if ('shipLog' in next.record && next.record.shipLog.berth)

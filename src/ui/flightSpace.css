@@ -1150,7 +1150,7 @@
       padding: 0 2px;
     }
   }
-  .tgu.with-entry:not(.paused):is(:has(> section:not([hidden])), :has(> .lesson[data-guidance])) {
+  .tgu.with-entry:is(:has(> section:not([hidden])), :has(> .lesson[data-guidance])) {
     padding-top: 4px;
   }
 }

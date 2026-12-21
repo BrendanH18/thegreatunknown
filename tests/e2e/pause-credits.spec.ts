@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { measure } from '../../tools/flight-access/pause-credits/measure'
+import { touchTarget } from '../m6-sound/listen'
 const paths = [
   '/licenses/three.txt',
   '/licenses/rapier.txt',
@@ -23,6 +24,8 @@ async function open(page: Page) {
   await expect(page.locator('.entry')).toContainText('Vacuum')
 }
 async function record(page: Page, key: string) {
+  const credits = page.locator('#credits')
+  if (await credits.isVisible()) await credits.scrollIntoViewIfNeeded()
   const data = await page.evaluate(measure)
   if (capture) {
     const path = capture + '/' + test.info().project.name + '-' + key
@@ -31,6 +34,57 @@ async function record(page: Page, key: string) {
   }
   return data.errors.map((e) => key + ' ' + e)
 }
+test('the same tap pauses and resumes with the controls and sound choices in reach', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page)
+  const pause = page.locator('.pause')
+  const sound = page.locator('.flight-sound')
+  const controls = page.locator('.controls')
+  async function roundTrip(key: string) {
+    await expect(pause).toHaveAccessibleName('Pause')
+    const original = (await pause.boundingBox())!
+    const tap = () =>
+      page.touchscreen.tap(original.x + original.width / 2, original.y + original.height / 2)
+    await tap()
+    await expect(pause).toHaveAccessibleName('Resume')
+    expect(await pause.boundingBox(), key).toEqual(original)
+    await touchTarget(pause)
+    await touchTarget(page.locator('#credits summary'))
+    if (capture)
+      await page.screenshot({ path: capture + '/' + test.info().project.name + '-' + key + '.png' })
+    await tap()
+    await expect(pause).toHaveAccessibleName('Pause')
+    expect(await pause.boundingBox(), key).toEqual(original)
+    await expect(page.locator('.factor')).toHaveText('1×')
+  }
+  await roundTrip('desktop')
+  await page.setViewportSize({ width: 844, height: 390 })
+  await roundTrip('landscape')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await roundTrip('phone')
+  await controls.tap()
+  const pad = page.locator('.axes')
+  await expect(pad).toBeVisible()
+  for (const height of [720, 844]) {
+    await page.setViewportSize({ width: 390, height })
+    if (capture)
+      await page.screenshot({
+        path: capture + '/' + test.info().project.name + '-active-tray-' + height + '.png',
+      })
+    for (const button of await sound.locator('button:visible').all()) await touchTarget(button)
+    for (const button of await pad.locator('button').all()) await touchTarget(button)
+    await roundTrip('tray-' + height)
+  }
+  await page.getByRole('button', { name: 'Fly silent' }).tap()
+  await expect(sound).toHaveAttribute('data-phase', 'silent')
+  await roundTrip('quiet-phone')
+  await controls.tap()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await roundTrip('quiet-desktop')
+})
+
 test('paused cockpit keeps the lesson clear of the canopy display and flight controls', async ({
   page,
 }) => {
@@ -107,8 +161,8 @@ test('credits, lesson, sight and touch tray stay separate across rotation', asyn
   await summary.tap()
   failures.push(...(await record(page, 'tray')))
   if (test.info().project.name === 'chromium') {
-    // A physical scroll must work even when the pilot's controls own
-    // touch gestures. Start on a link and drag up past the disclosure.
+    // A physical scroll must work from a disabled steering button, in both
+    // directions. The credits now follow the controls in the paused view.
     const cdp = await page.context().newCDPSession(page)
     async function drag(x: number, start: number, dy: number) {
       for (let i = 0; i <= 4; i++) {
@@ -120,9 +174,15 @@ test('credits, lesson, sight and touch tray stay separate across rotation', asyn
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     }
     const offset = () => page.locator('#hud').evaluate((hud) => hud.scrollTop)
-    await drag(90, 68, -16)
+    await page.locator('#hud').evaluate((hud) => (hud.scrollTop = 0))
+    const pad = page.locator('.axes button').first()
+    const point = async () => {
+      const box = (await pad.boundingBox())!
+      return [box.x + box.width / 2, box.y + box.height / 2] as const
+    }
+    await drag(...(await point()), -24)
     await expect.poll(offset).toBeGreaterThan(0)
-    await drag(40, 39, 40)
+    await drag(...(await point()), 48)
     await expect.poll(offset).toBe(0)
     await expect(credits).toHaveJSProperty('open', true)
     await cdp.detach()

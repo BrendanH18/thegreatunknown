@@ -1,4 +1,9 @@
-import type { ExcursionCommand, ExcursionDisplay, LandingDisplay, Settings } from '../core/contracts'
+import type {
+  ExcursionCommand,
+  ExcursionDisplay,
+  LandingDisplay,
+  Settings,
+} from '../core/contracts'
 import { boardingRadius, sampleLimit, samplingRadius } from '../core/field'
 import { expeditionInput } from './expeditionInput'
 import { expeditionLog } from './expeditionLog'

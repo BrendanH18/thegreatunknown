@@ -23,7 +23,11 @@ test('walk to an outcrop, save outside, restore on a second device and board', a
     await p.addInitScript(() => {
       localStorage.setItem(
         'thegreatunknown.settings.v1',
-        JSON.stringify({ preset: 'low', scale: 0.5 }),
+        JSON.stringify({
+          preset: 'low',
+          scale: 0.5,
+          bindings: { pitchUp: 'KeyI', rollLeft: 'KeyU' },
+        }),
       )
     })
     if (pilot) await pilot.signIn(p)
@@ -63,12 +67,15 @@ test('walk to an outcrop, save outside, restore on a second device and board', a
     await expect(sample).toBeDisabled()
     await click('Face target')
     await capture(page, 'egress')
+    await expect(button(page, 'Walk forward').locator('kbd')).toHaveText('I')
+    await expect(button(page, 'Strafe left')).toHaveAttribute('aria-keyshortcuts', 'U')
     await page.locator('#space').focus()
-    await page.keyboard.down('w')
+    await page.keyboard.press('w')
+    await page.keyboard.down('i')
     try {
       await expect(sample).toBeEnabled(ready)
     } finally {
-      await page.keyboard.up('w')
+      await page.keyboard.up('i')
     }
     await expect(button(page, 'Board')).toBeDisabled()
     await expect(walking(page).locator('.ldHint')).toHaveText('Collect sample', ready)

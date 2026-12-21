@@ -10,7 +10,7 @@ import type {
 } from '../core/contracts'
 import { indexHistory, indexRecords, readHistory } from '../game'
 import type { Service } from '../game/sandbox'
-import { createFlightMenu, createJournal, type JournalSample } from '../ui'
+import { createFlightEnd, createFlightMenu, createJournal, type JournalSample } from '../ui'
 import { openFlightAccount } from '../ui/flightCloud'
 import type { createActions } from './actions'
 import type { createAtlasRoute } from './atlasRoute'
@@ -25,7 +25,7 @@ import { mountSurvey, readSurvey } from './surveyGuide'
 import type { Ticks } from './ticks'
 
 const modes: Mode[] = ['sol', 'unknown', 'sandbox']
-type Request = Action | { type: 'service'; command: Service }
+type Request = Action | { type: 'service'; command: Service } | { type: 'retryFlight' }
 
 export async function surveyDetails(voyage: Voyage, id: string, signal: AbortSignal) {
   const body = await voyage.body(id, signal)
@@ -119,6 +119,7 @@ export function connectJourney(
   const recovery = journeyRecovery(passage, log.snapshot)
   let panel: Panel = 'flight'
   let menu: ReturnType<typeof createFlightMenu> | undefined
+  let ended: ReturnType<typeof createFlightEnd> | undefined
   let account: AbortController | undefined
   let opening: { reading: ReturnType<typeof readSurvey> } | undefined
   let request: ReturnType<typeof readSurvey>
@@ -149,14 +150,15 @@ export function connectJourney(
   }
 
   function paint(saved = false) {
+    ended?.update(slots, busy, notice)
     if (menu) {
       menu.update({
         slots,
         mode,
         seed,
-        canSave: !log.problem(),
+        canSave: !t.endCause && !log.problem(),
         ...recovery.sample(busy),
-        canTravel: !t.ports?.active && !t.contact && !t.destroyed && !t.ship.landed,
+        canTravel: !t.ports?.active && !t.endCause && !t.ship.landed,
         busy,
         saved,
         notice,
@@ -188,10 +190,13 @@ export function connectJourney(
   // slots absent so the menu allows a recovery export, never overwrite.
   async function inspect(signal: AbortSignal) {
     const result = await Promise.allSettled(
-      modes.map((m) => (m === mode ? recovery.inspect(signal) : archive.inspect(m, signal))),
+      modes.map((m) =>
+        m === mode && !t.endCause ? recovery.inspect(signal) : archive.inspect(m, signal),
+      ),
     )
     signal.throwIfAborted()
     slots = result.flatMap((s) => (s.status === 'fulfilled' && s.value ? [s.value] : []))
+    if (t.endCause) return slots.length === modes.length ? '' : 'Some saves are unavailable.'
     return slots.length === modes.length
       ? log.problem()
       : 'Some slots unavailable · try Export or start a new flight'
@@ -301,16 +306,21 @@ export function connectJourney(
 
   function run(a?: Request) {
     if (busy || disposed) return
+    // The recovery card can restart immediately, even if device storage
+    // is still opening. An actual transfer continues to own all controls.
+    if (ended) pending?.abort()
     const owner = new AbortController()
     pending = owner
     servicing = a?.type === 'service'
-    busy = true
+    busy = !ended || !!a
     notice =
       a?.type === 'new' && a.approach
         ? 'Checking terrain…'
-        : a?.type === 'new' || a?.type === 'resumeVoyage'
+        : a?.type === 'new' || a?.type === 'resumeVoyage' || a?.type === 'retryFlight'
           ? 'Preparing flight…'
-          : ''
+          : ended
+            ? 'Checking saves…'
+            : ''
     paint()
     const task = settle(owner, draining, a).finally(() => {
       if (draining === task) draining = undefined
@@ -334,7 +344,10 @@ export function connectJourney(
     let saved = false
     try {
       let text: string
-      if (a?.type === 'service') {
+      if (a?.type === 'retryFlight') {
+        await passage.exchange(passage.retry ?? { kind: 'new', mode, seed }, signal)
+        text = ''
+      } else if (a?.type === 'service') {
         const ownsMenu = () => {
           const held = recovery.sample(false)
           return (
@@ -366,8 +379,13 @@ export function connectJourney(
       }
     } catch (error) {
       if (owner.signal.aborted) return
-      notice =
-        a?.type === 'service'
+      notice = ended
+        ? !a
+          ? 'Saves are unavailable.'
+          : a.type === 'retryFlight'
+            ? 'Could not restart. Try again or choose a new flight.'
+            : 'Could not load the save. Check Saved flights or try again.'
+        : a?.type === 'service'
           ? 'Service cancelled · original flight retained'
           : rejection(signal.aborted ? signal.reason : error)
       if (a?.type === 'jump') {
@@ -448,11 +466,13 @@ export function connectJourney(
     opening = undefined
     menu?.dispose()
     menu = undefined
+    ended?.dispose()
+    ended = undefined
     book?.dispose()
     book = records = history = undefined
   }
   function visibility() {
-    if (!menu) return
+    if (!menu && !ended) return
     if (document.hidden) {
       withdraw()
       slots = []
@@ -463,6 +483,8 @@ export function connectJourney(
   function handle(a: Action) {
     if (disposed) return true
     const visible = actions.read().panel
+    if (visible === 'flight' && t.endCause && !(a.type === 'panel' && a.panel === 'menu'))
+      return true
     // Before the first panel frame, Escape still reaches the flight keys.
     // Follow the usual exit path so the previous pause and focus survive.
     // Once presented, the dialog owns Escape (including nested prompts).
@@ -487,7 +509,7 @@ export function connectJourney(
         panel = 'flight'
       }
       if (a.panel === 'menu') {
-        const eligible = visible === 'flight' && mode !== 'sandbox' && active()
+        const eligible = visible === 'flight' && !t.endCause && mode !== 'sandbox' && active()
         opening = {
           reading: eligible ? readSurvey(t, game, actions.read(), voyage, log.problem) : undefined,
         }
@@ -557,11 +579,26 @@ export function connectJourney(
     if (next === 'flight') office?.hint(seconds)
     // A close and a new request may both arrive before the next render.
     // Retire the first menu, including its pending archive inspection.
-    if (panel === next && !opening) return
+    if (panel === next && !opening && !(next === 'flight' && t.endCause && !ended)) return
     const incoming = opening
     close()
     panel = next
-    if (panel === 'missions' && office) {
+    if (panel === 'flight' && t.endCause) {
+      ended = createFlightEnd(
+        root,
+        t.endCause,
+        t.current().primary.body.name,
+        t.ship.integrity,
+        mode,
+        {
+          retry: () => run({ type: 'retryFlight' }),
+          load: (mode) => run({ type: 'resumeVoyage', mode }),
+          start: () => dispatch({ type: 'panel', panel: 'menu' }),
+        },
+      )
+      document.addEventListener('visibilitychange', visibility)
+      void run()
+    } else if (panel === 'missions' && office) {
       pending = new AbortController()
       void office.open(pending.signal)
     } else if (panel === 'account') {
@@ -587,9 +624,10 @@ export function connectJourney(
       menu = createFlightMenu(
         root,
         dispatch,
-        mode === 'sandbox' ? requestService : undefined,
+        mode === 'sandbox' && !t.endCause ? requestService : undefined,
         passage.player ? { player: passage.player, refresh: () => run() } : undefined,
-        spot,
+        t.endCause ? undefined : spot,
+        !!t.endCause,
       )
       document.addEventListener('visibilitychange', visibility)
       void run()

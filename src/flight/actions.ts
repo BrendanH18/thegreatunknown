@@ -386,7 +386,9 @@ export function createActions(t: Ticks, io: IO) {
         const hold = t.ship.hold
         if (t.nav.paused || !t.warp(rate, true)) return note('Warp unavailable', 'alert')
         if (t.ship.hold !== hold)
-          return note('Attitude hold released · ' + (rate >= 1000 ? 'Kepler coast' : 'Manual control'))
+          return note(
+            'Attitude hold released · ' + (rate >= 1000 ? 'Kepler coast' : 'Manual control'),
+          )
         if (rate >= 1000) note('Coasting on Kepler orbits · thrust returns to 1×')
         else audio.cue('select')
         return

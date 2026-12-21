@@ -20,7 +20,7 @@ import './guidance.css'
 import './surveyReadout.css'
 
 export { createAtlas } from './atlas'
-export { createFlightMenu } from './flightMenu'
+export { createFlightEnd, createFlightMenu } from './flightMenu'
 export { createJournal } from './journal'
 export { createPhotoPanel, type PhotoSample } from './photo'
 export type { JournalSample } from './codex'
@@ -137,10 +137,12 @@ export function createHud(
     return panelView && 'samples' in panelView ? panelView.samples : 0
   }
   let transferDestination: string | undefined
-  const guide = lesson && lessonView(hud, lesson, lessonEditor, () => {
-    transferDestination = 'moon'
-    dispatch({ type: 'panel', panel: 'autopilot' })
-  })
+  const guide =
+    lesson &&
+    lessonView(hud, lesson, lessonEditor, () => {
+      transferDestination = 'moon'
+      dispatch({ type: 'panel', panel: 'autopilot' })
+    })
 
   function disable(button: HTMLButtonElement, value: boolean) {
     if (button.disabled !== value) button.disabled = value
@@ -401,7 +403,8 @@ export function createHud(
     const offered = auto ? 'disengage' : burn ? 'abortBurn' : undefined
     // A held press belongs only to the command the pilot saw.
     if (command && command !== offered) cancelAbort()
-    if (command && !offered) picker.close()
+    if ((command && !offered) || ship.integrity <= 0) picker.close()
+    if (ship.integrity <= 0 && !tray.hidden) expand(false)
     command = offered
     phase = burn?.phase
     stage = auto?.phase

@@ -4,7 +4,7 @@ import { createTicks } from '../../src/flight/ticks'
 import { createProgression } from '../../src/game'
 import { createOrbitStepper } from '../../src/physics'
 import { createPilot, createShip } from '../../src/ship'
-import { createHud, createPhotoPanel, type LessonDisplay } from '../../src/ui'
+import { createFlightEnd, createHud, createPhotoPanel, type LessonDisplay } from '../../src/ui'
 import { solarSystem } from '../../src/universe'
 
 const params = new URLSearchParams(location.search)
@@ -103,6 +103,22 @@ function render(panel: Session['panel'] = 'flight') {
 }
 render()
 canvas.focus()
+// Keep real heat and hull readings. Only the archive and flight exchange
+// are absent here. The landing journey exercises both in a full flight.
+const end = ticks.endCause
+  ? createFlightEnd(root, ticks.endCause, body.name, ship.integrity, 'sol', {
+      retry: () => dispatch({ type: 'new', mode: 'sol', seed: 1708 }),
+      load: (mode) => dispatch({ type: 'resumeVoyage', mode }),
+      start: () => dispatch({ type: 'panel', panel: 'menu' }),
+    })
+  : undefined
+end?.update(
+  [
+    { mode: 'sol', seed: 1708, revision: 2, time: 1000 },
+    { mode: 'unknown', seed: null, revision: 0, time: null },
+    { mode: 'sandbox', seed: 11, revision: 1, time: 2000 },
+  ], false, '',
+)
 const instruments = {
   actions,
   air,
@@ -153,6 +169,7 @@ const instruments = {
   dispose() {
     const stale = document.querySelector<HTMLButtonElement>('.entry')!
     const before = reads
+    end?.dispose()
     hud.dispose()
     render()
     stale.click()

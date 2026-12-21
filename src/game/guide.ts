@@ -183,9 +183,9 @@ export function instruction(
   }
 
   const lunarOrbit = target.body.orbit
-  const belowMoon = destination === 'moon' && bound && lunarOrbit && apoapsis < lunarOrbit.periapsis - target.soi
-  if (!forecast && !f.nodes.length && hasFuel && belowMoon)
-    return 'Autopilot → Fly to… → Moon'
+  const belowMoon =
+    destination === 'moon' && bound && lunarOrbit && apoapsis < lunarOrbit.periapsis - target.soi
+  if (!forecast && !f.nodes.length && hasFuel && belowMoon) return 'Autopilot → Fly to… → Moon'
   if (!forecast)
     return destination === 'earth' ? 'Track Earth range for return' : 'Track range to the Moon'
   if (approach && closest.distance < target.soi && end.frameId === destination)

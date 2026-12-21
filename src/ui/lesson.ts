@@ -48,7 +48,7 @@ const phase: Partial<Record<Hint['stage'], number>> = {
 const phases = ['', 'Survey', 'Plan', 'Fly']
 const invitation = 'Scan Earth and try a short burn, or fly on your own.'
 const moonCourse =
-  'Review a Moon transfer in Autopilot. For advanced manual burns, save first, then open Orbit → Moon course in a fresh Sol flight with the stock engine and a full tank.'
+  'Review a Moon transfer in Autopilot. For advanced manual burns, save first. Start a fresh Sol flight with the stock engine and a full tank. Select Moon, then Orbit → Moon course.'
 
 export function control(hint: Pick<Hint, 'action' | 'stage'>, bindings: Bindings, touch = false) {
   switch (hint.action) {
@@ -90,7 +90,12 @@ export function apsides({ before, predicted, actual }: Hint['values']) {
   return 'Ap (km from centre) · Before ' + km(before) + ' · Preview ' + km(predicted) + result
 }
 
-export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () => LessonEditor, moonTransfer: () => void) {
+export function lessonView(
+  hud: HTMLElement,
+  observe: LessonAdapter,
+  editor: () => LessonEditor,
+  moonTransfer: () => void,
+) {
   const lifetime = new AbortController()
   const pointer = globalThis.matchMedia?.('(pointer: coarse)')
   const box = document.createElement('div')

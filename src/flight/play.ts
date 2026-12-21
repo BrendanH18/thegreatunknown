@@ -166,8 +166,8 @@ export function createPlay({
   }
   const human: Dispatch = (a) => {
     if (automated || covered() || (campaign && !campaign.live)) return
-    if (a.type === 'capture' && photos) return photos.open()
     if (journey?.handle(a)) return
+    if (a.type === 'capture' && photos) return photos.open()
     const plan = a.type === 'burn' ? t.nav.nodes : undefined
     actions.dispatch(a)
     // An accepted edit replaces the list. Spend at most one bounded slice

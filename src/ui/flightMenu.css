@@ -1,3 +1,48 @@
+.flight-menu.flight-ended {
+  width: 408px;
+  & header {
+    display: block;
+    padding-block: 20px;
+  }
+  & h2 {
+    margin: 4px 0;
+    outline: none;
+  }
+  & p {
+    margin: 0;
+    font-size: 16px;
+  }
+  & .choices {
+    display: grid;
+    gap: 10px;
+    padding: var(--pad);
+  }
+  & .loadSlot:not([hidden]) {
+    display: flex;
+    gap: 8px;
+    & select {
+      flex: 1;
+      min-width: 0;
+      padding-inline: 6px;
+    }
+    & select:disabled {
+      opacity: 1;
+      color: var(--ice);
+      background: none;
+      border: 0;
+      appearance: none;
+    }
+  }
+  @media (max-height: 375px) {
+    & header,
+    & .choices {
+      padding-block: 10px;
+    }
+  }
+}
+#hud:has(.flight-ended[open]) .tgu :is(.pause, .mission, .bore) {
+  visibility: hidden;
+}
 .flight-menu {
   --gold: #ffc477;
   --ice: #c0d6ea;
@@ -63,6 +108,9 @@
     display: flex;
     align-items: center;
     gap: 10px;
+  }
+  & .line[hidden] {
+    display: none;
   }
   & header .line:last-of-type {
     flex-wrap: wrap;
