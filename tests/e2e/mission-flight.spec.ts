@@ -136,6 +136,8 @@ test('file First light and resume Two bearings on another screen', async ({
       await capture(p, 'phone-rank')
       await p.setViewportSize({ width: 844, height: 390 })
       await tap('Active')
+      await expect(office(p).locator('li[aria-current=step] strong')).toBeInViewport()
+      await expect(button(p, 'Abandon mission')).toBeInViewport()
       await capture(p, 'short-active')
       await tap('Back to flight')
       await p.setViewportSize({ width: 390, height: 844 })

@@ -33,6 +33,11 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
     await open(page)
     const click = (name: string) => button(page, name).click()
     await click('Flights')
+    await click('Missions')
+    await click('Sea trials')
+    await click('Accept mission')
+    await click('Back to flight')
+    await click('Flights')
     await click('Space stations')
     await expect(deck(page)).toContainText('Meridian', ready)
     await expect(button(page, 'Capture')).toBeDisabled()
@@ -100,6 +105,9 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
     )
     if (pilot) {
       const record = await pilot.saved('sol')
+      expect(record.missions).toMatchObject({
+        active: { kind: 'shakedown', proofs: [{ type: 'dock', bodyId: 'earth', call: 1 }] },
+      })
       expect(record.shipLog).toMatchObject({
         berth: { bodyId: 'earth' },
         calls: [{ bodyId: 'earth', count: 1 }],
@@ -161,6 +169,7 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
       await tap('Graphite')
       await tap('Standard')
       await capture(p, 'phone-stock')
+      if (info.project.name !== 'webkit') await tap('Relay')
       await tap('Depart')
       await expect(button(p, 'Capture')).toBeDisabled()
       await tap('Abort')
@@ -168,6 +177,18 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
       await tap('Close station')
       await expect(deck(p)).toBeHidden()
       await expect(button(p, 'Flights')).toBeVisible()
+      await tap('Flights')
+      await tap('Missions')
+      const office = p.getByRole('dialog', { name: 'Missions', exact: true })
+      await expect(office).toContainText('Sea trials')
+      if (info.project.name === 'webkit') {
+        await expect(office).toContainText('1 of 2 complete')
+        await expect(button(p, 'File report')).toHaveCount(0)
+      } else {
+        await tap('File report')
+        await expect(office).toContainText('Surveyor · 2 merit')
+        await capture(p, 'mission')
+      }
       expect(errors).toEqual([])
     } finally {
       await mobile.close()

@@ -365,6 +365,36 @@ it('needs two fresh sites, followed by real orbital clearance above terrain and 
   expect(j.tracker.merit).toBe(4)
 })
 
+it('credits changes to the field log in order, using only samples inside the mission interval', () => {
+  const j = new Journey()
+  j.accept('field')
+  j.f.ship.landed = true
+  const start = j.f.time
+  for (const [offset, longitude] of [
+    [-1, 5],
+    [1, 6],
+    [3, 7],
+    [5, 8],
+  ] as const)
+    j.samples.push({
+      bodyId: 'earth',
+      time: start + offset,
+      kind: 'core',
+      latitude: 0,
+      longitude,
+      altitude: 0,
+    })
+  j.f.time += 4
+  j.observe()
+  expect(j.proofs).toMatchObject([
+    { type: 'sample', time: start + 1, index: 1 },
+    { type: 'sample', time: start + 3, index: 2 },
+  ])
+  j.restore()
+  j.observe()
+  expect(j.proofs).toHaveLength(2)
+})
+
 it('keeps the latest local camp at acceptance, even after close samples and a reload', () => {
   const j = new Journey()
   j.firstLight()

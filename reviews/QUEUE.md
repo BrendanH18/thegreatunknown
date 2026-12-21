@@ -233,5 +233,5 @@ Each review used Opus 5.5 High in a separate worktree and its
 | OP-6 | Rear approaches, Abort, fender and clamp release | Opus 5.5 High approved 8a11a25c and closed OP-2. |
 | OP-7 | Station and refit release, older saves, other modes and play images | Opus 5.5 High approved b7ba2db7. |
 | MS-1 | Version 7 archives, recovery, transfer and size limits | Opus 5.5 High approved 3a003255 for storage. |
-| MS-2 | Assignment events, history consistency and rank | In review on 3a003255. |
-| MS-3 | Flight controls, lifecycle, board and player guidance | In review on 8eaabb80. |
+| MS-2 | Assignment events, history consistency and rank | Opus 5.5 High identified a sample timing bug on 3a003255. |
+| MS-3 | Flight controls, lifecycle, board and player guidance | Opus 5.5 High approved 8eaabb80. |

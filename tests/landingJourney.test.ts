@@ -454,6 +454,14 @@ it('walks to a real site, restores the expedition and returns to a still-support
   const selected = out.selected
   landing.command({ type: 'sample' })
   landing.command({ type: 'sample' })
+  // Delay observing the log until the next physics step. The original
+  // collection time must survive validation and both storage codecs.
+  step()
+  const taken = landing.field.samples[0]!.time
+  expect(t.current().time).toBeGreaterThan(taken)
+  expect(t.missions!.ledger.active?.proofs).toMatchObject([
+    { type: 'sample', index: 0, time: taken },
+  ])
   expect(out.sites[selected]!.sampled).toBe(true)
   expect(landing.field.samples).toHaveLength(1)
   expect(landing.field.samples[0]).toMatchObject({

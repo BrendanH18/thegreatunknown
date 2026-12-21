@@ -394,6 +394,35 @@
       width: clamp(68px, 21vw, 105px);
     }
   }
+  /* A phone held sideways has enough width to keep the live step and
+     the flight controls in view together. Keep one scroll owner. */
+  @media (min-width: 660px) and (max-height: 480px) {
+    & aside[hidden] + article .brief {
+      display: grid;
+      max-width: none;
+      grid-template-columns: minmax(0, 39fr) minmax(0, 61fr);
+      column-gap: 22px;
+      align-items: start;
+      & > * {
+        grid-column: 1;
+      }
+      & ol {
+        grid-column: 2;
+        grid-row: 1 / span 4;
+        margin: 0;
+      }
+      & li {
+        padding-block: 8px;
+      }
+      & li:first-child {
+        padding-top: 0;
+        border-top: 0;
+      }
+      & .summary {
+        margin: 10px 0 14px;
+      }
+    }
+  }
   @media (max-height: 480px) {
     & header {
       padding-block: 4px;

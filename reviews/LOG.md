@@ -1307,3 +1307,26 @@ the 1,024-row limit. The reviewer flagged the pending play bridge. In
 `8eaabb80` it now reads field and station state by property presence and
 installs the tracker before resuming a flight. Browser and PostgreSQL
 verification belong to integration.
+
+## Flight assignments · MS-2 and MS-3 · 21 December 2026
+
+MS-2 requested changes to `3a003255`. Opus 5.5 High ran 62 tests on
+`bx_wsyuqyke` and added a temporary step after taking a field sample.
+Its sample was timestamped 21074275.466666665 s and observed one tick
+later. The sample was missing from the mission, so verification rejected
+the saved flight. The reviewer also confirmed a rounding discrepancy in
+the duplicate scanner range formula.
+
+The integrated path at `8eaabb80` observes a sample immediately.
+`72767f52` uses the shared range function. The tracker also now processes
+unseen entries in order using their original time, bounded by acceptance,
+the last proof and current time. The delayed-step regression and cloud
+round trip passed in the 39-test run on `bx_z9yff8yd`.
+
+MS-3 approved the controls at `8eaabb80`. Opus 5.5 High ran 53 tests
+on `bx_zkew5n3b` and inspected desktop, portrait and short landscape
+captures. Follow-up work puts steps beside the mission on short screens
+and aligns entry conditions with the actual office. `a83f64ab` exercises
+both route buttons, including cancellation before the return flight.
+A required reading gets first use of the Scan button. Collect returns
+after the reading. The keyboard still accepts its own Collect binding.

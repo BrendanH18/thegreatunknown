@@ -173,23 +173,24 @@ export function createMissionTracker(saved: MissionLedger = emptyMissions()): Mi
     }
     if (system !== systemId) return
     if (step === 'sample') {
-      const site = samples[field]
-      if (
-        !site ||
-        site.bodyId !== bodyId ||
-        site.time !== time ||
-        ship.frameId !== bodyId ||
-        !ship.landed
-      )
-        return
-      const first = proofs[0]
-      const index = first?.type === 'sample' ? first.index : reference
-      if (index !== null) {
-        const prior = samples[index]
-        if (!prior || prior.bodyId !== bodyId || !distinct(prior, site)) return
-        if (kind === 'transect' && !(sampleAngle(prior, site) >= transectDegrees)) return
+      if (ship.frameId !== bodyId || !ship.landed) return
+      // The field log owns collection time. A fixed step can run between
+      // taking a sample and the next observation of the committed log.
+      for (let i = field; i < samples.length; i++) {
+        const active = ledger.active!
+        if (nextStep(active) !== 'sample') break
+        const site = samples[i]!
+        const since = active.proofs.at(-1)?.time ?? active.started
+        if (site.bodyId !== bodyId || !(site.time >= since && site.time <= time)) continue
+        const first = active.proofs[0]
+        const index = first?.type === 'sample' ? first.index : reference
+        if (index !== null) {
+          const prior = samples[index]
+          if (!prior || prior.bodyId !== bodyId || !distinct(prior, site)) continue
+          if (kind === 'transect' && !(sampleAngle(prior, site) >= transectDegrees)) continue
+        }
+        record(active, { type: step, bodyId, time: site.time, index: i })
       }
-      record(mission, { type: step, bodyId, time, index: field })
     } else if (step === 'orbit') {
       // A restored checkpoint can be read repeatedly before the next step.
       if (time > restoredAt && ship.frameId === bodyId && !log.berth && inOrbit(f))

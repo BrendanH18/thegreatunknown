@@ -245,8 +245,8 @@ export function createHud(
   )
   const maps = find<HTMLButtonElement>('.maps')
   const flights = hud.querySelector<HTMLButtonElement>('.flights')
-  if (flights && photo)
-    flights.title = 'New and saved flights, missions, journal, upgrades and photography'
+  if (flights && photo) flights.title = 'New and saved flights, journal, upgrades and photography'
+  if (flights && station && landing) flights.title += ' · Missions'
   if (flights && observatory) flights.title += ' · Observatory'
   if (flights && landing) flights.title += ' · Landing controls'
   if (flights && station) flights.title += ' · Space stations'

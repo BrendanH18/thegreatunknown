@@ -146,7 +146,7 @@ export function createActions(t: Ticks, io: IO) {
       name !== 'orbit' &&
       !(name === 'galaxy' && !isolated) &&
       !(name === 'autopilot' && t.autopilot) &&
-      !(name === 'missions' && io.campaign && t.missions) &&
+      !(name === 'missions' && io.campaign && t.missions && t.landing && t.ports) &&
       !(
         io.campaign &&
         (name === 'menu' || name === 'codex' || name === 'upgrades' || name === 'account')
