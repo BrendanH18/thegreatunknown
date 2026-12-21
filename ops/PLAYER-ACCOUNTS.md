@@ -107,19 +107,45 @@ fields in Google Auth Platform under Branding.
 | Application privacy policy link | `https://thegreatunknown.space/privacy.html` |
 | Authorized domain | `thegreatunknown.space` |
 
-The public notice points to the support email selected for the consent
-screen. Keep that inbox monitored. Check the [brand verification
+The public notice links directly to the developer's support inbox.
+Keep it monitored and keep the Google support contact current. Check the [brand verification
 requirements](https://developers.google.com/identity/verification/authentication-verification)
 and verify ownership of the domain. After Google approves a branding
 change, publish the approved branding. The OAuth client keeps the game
 origin and Clerk's exact callback URL. Neither field takes an information
 page URL.
 
+## Optional crash reporting
+
+Set `SENTRY_DSN` on the Railway **game service** to the HTTPS browser
+DSN for the intended Sentry project. Use the hosted public key URL.
+No API key, organization token or upload credential is needed. Never
+copy the production setting into Dev. Remove the variable and redeploy
+to turn reporting off. An invalid address leaves reporting disabled.
+
+Check the project's IP address and data scrubbing settings before
+collecting events. Browser reports go directly to the project. A
+provider can see the network address of an incoming request even when
+the event has no account details. See [Sentry's data scrubbing
+settings](https://docs.sentry.io/security-legal-pii/scrubbing/server-side-scrubbing/)
+and [retention periods](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/).
+The game sends a broad error class, release and code locations. It
+discards messages, account data, page URLs and save payloads. There
+are no automatic sessions, replays, breadcrumbs or performance traces.
+
+To exercise faults, run the `tests/e2e/crash.spec.ts` tests against
+a local build on Boat. They intercept a synthetic project. Never
+trigger a deliberate production crash to check a deployment.
+
 ## Verify a release
 
 On Boat, use `node tools/check-railway.ts <https-origin> <full-commit>`
 with Chrome available. On a host with accounts enabled, append the
 Clerk Frontend API origin (HTTPS, no trailing slash) as the third argument.
+Prefix the command with `TGU_EXPECT_REPORTING=1` when checking the
+custom domain with reporting enabled. The probe checks the configured
+origin, verifies isolation and blocks outbound reports. Leave the
+flag unset for Dev or any host without reporting.
 On the new homepage the probe follows the guest link, starts the lesson,
 skips it and replays it without contacting the account service. On both
 hosts it also checks direct flight, the device test, worker isolation on

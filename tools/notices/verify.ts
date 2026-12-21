@@ -10,7 +10,8 @@ const pkg = 'node_modules/' + name + '/'
 // These pins cover the inspected distribution, not the completeness of its notices.
 // Include the whole frozen lock to catch changes to resolution, overrides and patches.
 const pins = {
-  'pnpm-lock.yaml': '9ae0b3753a8a124289c9865f40546a1cb186e62025d9523838dff7799a202aab',
+  'pnpm-lock.yaml': '5e28dd880e274fbbfc80d735e604466bf8edc72d8ab17680d434644c5614dfd4',
+  'public/licenses/sentry.txt': '016c36fa85ede611746381998b0cbfaf6b9ee1e59730609ec29e425859d8616e',
   'public/approach.bin': 'afcbfce0b009943bb79b9f2cdd907c0dbb53e9957a9697c2f1e7831fde3e5ce8',
   'public/catalogue/hyg-4.4.bin':
     '584af917ceb8254416339b56aa56efc2cec0171f434dc4c4e42bd6601823b06d',
@@ -41,6 +42,8 @@ function verify() {
     return data
   }
   checked('pnpm-lock.yaml')
+  assert.equal(manifest.dependencies['@sentry/browser'], '10.78.2')
+  checked('public/licenses/sentry.txt')
   checked(pkg + 'package.json')
   const build = readBuild('dist')
   for (const path of publicFiles.keys()) {

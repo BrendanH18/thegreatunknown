@@ -308,3 +308,12 @@ a friend. Launch from a clean link with no saved flight or account data.
 Verify both origins, malformed links, guest and signed-in saves, mobile
 copy and clipboard denial. Publish the three public URLs for indexing
 and keep account pages and API routes out of the sitemap.
+
+### Error reports and public privacy policy
+
+Keep the game fully playable without error reporting. With a public
+Sentry DSN, send only code locations, broad failure categories and
+the release ID. Verify the wire payload against fault fixtures, check
+page and worker isolation, and measure the cold download. Keep the
+privacy page readable on a phone without JavaScript and give players
+a direct way to reach the developer about their data.

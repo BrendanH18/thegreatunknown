@@ -5,6 +5,7 @@ import { checkInstall } from './check-install.ts'
 import { roundTrip } from './isolated-worker.ts'
 import { previewHeaders } from './server-policy.ts'
 import { accountHeaders } from './cloud/server.ts'
+import { publicDsn } from '../src/core/crash.ts'
 import { clerkOrigin } from '../src/core/cloudProtocol.ts'
 
 const origin = new URL(process.argv[2]!)
@@ -31,6 +32,12 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ baseURL: origin.href })
   const errors: string[] = []
+  let reports = 0
+  // Never write a real event when verifying a hosted guest flight.
+  await page.route(/^https:\/\/(?:[\w.-]+\.)?sentry\.io\//, (route) => {
+    reports++
+    return route.abort()
+  })
   const accountRequests: string[] = []
   page.on('request', (request) => {
     const url = new URL(request.url())
@@ -72,15 +79,40 @@ try {
     const key = await page
       .locator('meta[name="flight-account"]')
       .evaluateAll((tags) => tags.map((tag) => tag.getAttribute('content')))
+    const errorsConfig = await page
+      .locator('meta[name="flight-errors"]')
+      .evaluateAll((tags) => tags.map((tag) => tag.getAttribute('content')))
+    const monitored = path === '/play' && !legacy && process.env.TGU_EXPECT_REPORTING === '1'
+    assert.equal(
+      errorsConfig.length,
+      monitored ? 1 : 0,
+      'Unexpected reporting configuration on ' + path,
+    )
     if (accounts) {
       assert.equal(key.length, 1)
       assert.equal(clerkOrigin(key[0]!), issuer)
-      const agent = await page.evaluate(() => navigator.userAgent)
-      check(response!.headers(), path, accountHeaders(accounts, false, agent))
     } else {
       assert.equal(key.length, 0, 'Unexpected account configuration on ' + path)
-      check(response!.headers(), path)
     }
+    const agent = await page.evaluate(() => navigator.userAgent)
+    const policy: Record<string, string> = {
+      ...(accounts ? accountHeaders(accounts, false, agent) : previewHeaders),
+    }
+    if (monitored) {
+      const target = publicDsn(errorsConfig[0] ?? undefined)
+      assert.ok(target, 'A public Sentry project is required')
+      const connection = "connect-src 'self' " + target.origin
+      const csp = policy['Content-Security-Policy']!
+      policy['Content-Security-Policy'] = accounts
+        ? csp.replace("connect-src 'self'", connection)
+        : csp + '; ' + connection
+      policy['Cross-Origin-Embedder-Policy'] = 'require-corp'
+      await page.waitForFunction(
+        () =>
+          typeof window.onerror === 'function' && typeof window.onunhandledrejection === 'function',
+      )
+    }
+    check(response!.headers(), path, policy)
     await page.locator(path === '/play' ? 'body[data-flight="active"]' : '.flight-test').waitFor({
       timeout: 60000,
     })
@@ -122,6 +154,7 @@ try {
     ['/home.css', 200],
     ['/about.html', 200],
     ['/privacy.html', 200],
+    ['/licenses/sentry.txt', 200],
     ['/robots.txt', 200],
     ['/sitemap.xml', 200],
     ['/pilot.css', 200],
@@ -147,9 +180,14 @@ try {
       const html = await response.text()
       assert.match(response.headers()['content-type'] ?? '', /^text\/html\b/i, path)
       assert.match(html, /href="\/privacy\.html"/, path)
-      assert.doesNotMatch(html, /<script\b|flight-account|mailto:/i, path)
+      assert.doesNotMatch(html, /<script\b|flight-account|flight-errors/i, path)
+      if (path === '/privacy.html') {
+        assert.match(html, /href="mailto:b9238156@gmail\.com"/)
+        assert.match(html, /href="\/licenses\/sentry\.txt"/)
+      } else assert.doesNotMatch(html, /mailto:/i, path)
     }
   }
+  assert.equal(reports, 0, 'Unexpected error transmission during the guest journey')
   await checkInstall(page.request, origin)
   console.log('Standalone manifest and all three icon sizes verified')
   const missing = await page.request.get('/assets/missing.worker-probe.js', { maxRedirects: 0 })

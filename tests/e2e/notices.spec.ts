@@ -130,11 +130,16 @@ test('game information and privacy are public without scripts or an account', as
           'Flights → New & saved flights → Export',
           'Account → Manage account → Security → Delete account',
           'expires after one hour',
-          'no scheduled backups of the production database volume',
+          'no scheduled backups of the save index',
+          '89 days for monthly copies',
           'revoke the game’s access',
           'Children under 13',
         ])
           await expect(policy).toContainText(detail)
+        await expect(policy.getByRole('link', { name: 'Sentry software license' })).toHaveAttribute(
+          'href',
+          '/licenses/sentry.txt',
+        )
         const providers = policy.getByRole('navigation', { name: 'Provider privacy policies' })
         for (const [name, href] of Object.entries({
           Clerk: 'https://clerk.com/legal/privacy',

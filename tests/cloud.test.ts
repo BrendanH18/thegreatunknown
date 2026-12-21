@@ -213,8 +213,9 @@ describe('same-origin save API', () => {
     const valid = await auth.token(origin, user)
     const { storage, close } = testStorage()
     let verify = auth.authenticate(origin)
+    const onError = vi.fn()
     const server = createServer(
-      saveApi({ issuer, origin, storage, authenticate: (token) => verify(token) }),
+      saveApi({ issuer, origin, storage, onError, authenticate: (token) => verify(token) }),
     )
     const url = (await listen(server)) + '/api/saves'
     async function check(token: string, status: number) {
@@ -231,6 +232,7 @@ describe('same-origin save API', () => {
       await check(await auth.token(origin, user, { exp: 1 }), 401)
       await check(await auth.token(origin, user, { azp: 'https://unrelated.example' }), 401)
       await check(await (await signing()).token(origin, user), 401)
+      expect(onError).not.toHaveBeenCalled()
       for (const issue of [
         new TypeError('network unavailable'),
         new errors.JWKSTimeout(),
@@ -242,11 +244,14 @@ describe('same-origin save API', () => {
           throw issue
         })
         await check(valid, issue instanceof errors.JWKSNoMatchingKey ? 401 : 503)
+        if (!(issue instanceof errors.JWKSNoMatchingKey))
+          expect(onError).toHaveBeenLastCalledWith(issue)
       }
       verify = auth.authenticate(origin)
       vi.spyOn(storage, 'history').mockRejectedValueOnce(new RetiredAccount())
       await check(valid, 401)
       await check(valid, 200)
+      expect(onError).toHaveBeenCalledTimes(4)
     } finally {
       await server[Symbol.asyncDispose]()
       await close()

@@ -84,16 +84,24 @@
         access to help deliver the game, diagnose problems and prevent abuse.
       </p>
       <p>
-        When error reporting is enabled, the browser and server send Sentry only a general error
-        type, a location in the game code and the game version. Reports exclude your identity,
-        sign-in tokens, personal content, free-form messages and save data. The game sends no
-        session replays or performance measurements to Sentry.
+        When error reporting is enabled, the browser and server send Sentry only technical details
+        such as the time, general error type, location in the code and game version. Reports exclude
+        your account, sign-in tokens, personal content, free-form messages and save data. The game
+        sends no session replays or performance measurements to Sentry. See the
+        <a href="/licenses/sentry.txt">Sentry software license</a>.
       </p>
       <p>
-        Log history depends on the provider’s plan. For example, Railway shows 7 days of hosting
-        logs on Hobby and 30 days on Pro. Clerk shows 1 day of sign-in and email logs on Hobby, 7
-        days on Pro and 30 days on Business. Sentry normally retains errors for 30 days on Developer
-        and 90 days on paid plans.
+        How long providers keep these records depends on the service plan.
+        <a href="https://docs.railway.com/observability/logs">Railway’s hosting logs</a>
+        are normally visible for 7 to 30 days on Hobby and Pro.
+        <a href="https://clerk.com/docs/guides/dashboard/logs/overview"
+          >Clerk’s sign-in and email logs</a
+        >
+        are visible for 1 to 30 days on standard plans.
+        <a href="https://docs.sentry.io/security-legal-pii/security/data-retention-periods/"
+          >Sentry</a
+        >
+        keeps error reports for 30 days on Developer and 90 days on paid plans.
       </p>
       <p>
         I don’t sell personal data or work with advertising networks or data brokers. The game
@@ -136,9 +144,12 @@
         after one hour and is removed during cleanup.
       </p>
       <p>
-        Account deletion leaves local copies and downloads on your devices. As of December 21, 2026,
-        there are no scheduled backups of the production database volume. Copies in any backups may
-        persist until those backups expire.
+        Deleting your account leaves local copies and downloads on your devices. There are currently
+        no scheduled backups of the save index. If a backup holds a deleted record, it can remain
+        there until the backup expires.
+        <a href="https://docs.railway.com/volumes/backups">Railway’s scheduled backups</a>
+        expire after 6 days for daily copies, 27 days for weekly copies and 89 days for monthly
+        copies.
       </p>
 
       <h2>Children under 13</h2>

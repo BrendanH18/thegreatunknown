@@ -85,6 +85,10 @@ SHA-256 `2f1cf0d4d407360a6c8bd87a7e74a248ef3864650ee25777967d37cc93abe0d6`.
   (Apache-2.0). Their license files remain with their server packages.
   None is bundled into the browser game.
 
+- [Sentry JavaScript SDK 10.78.2](https://github.com/getsentry/sentry-javascript),
+  [MIT notices](public/licenses/sentry.txt) for the browser, browser utilities,
+  core and conventions (0.16.0) packages. The optional client reports errors
+  only. Replay and feedback integrations are excluded from the game bundle.
 - [Three.js 0.187.0](https://github.com/mrdoob/three.js), [MIT](public/licenses/three.txt).
   Copyright © 2010–2026 three.js authors. Graphics runtime.
 - [Rapier 3D compat 0.21.0](https://registry.npmjs.org/@dimforge/rapier3d-compat/-/rapier3d-compat-0.21.0.tgz),

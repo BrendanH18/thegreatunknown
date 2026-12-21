@@ -399,6 +399,7 @@ Open the [device self-test](https://thegreatunknown.space/?selftest) to test fli
 | **Physics** | Custom SI double-precision orbital mechanics + Rapier WASM (`@dimforge/rapier3d-compat`) for local contact |
 | **Language &amp; Build** | Strict TypeScript 6, Vite 8, pnpm 10, ESLint 10, Prettier 3 |
 | **Saves** | IndexedDB with optional Clerk sign-in, a Node.js API, PostgreSQL and private Railway object storage |
+| **Error reports** | Optional Sentry reporting for browser and server errors. See the [privacy policy](https://thegreatunknown.space/privacy.html) and [server setup](ops/PLAYER-ACCOUNTS.md#optional-crash-reporting). |
 | **Astronomical Data** | NASA Earth Observatory (Blue Marble / Black Marble / MODIS), NASA/JPL ephemeris fits, HYG 4.4 stellar catalogue |
 | **Testing** | Vitest (`1,700+` unit tests) &amp; Playwright (`340+` end-to-end browser tests across Chromium, Firefox, WebKit &amp; Edge) |
 

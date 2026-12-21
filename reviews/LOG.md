@@ -1506,3 +1506,13 @@ startup for rejected locations. The lead separated location preparation
 from graphics failures and exercised an explicit retry. The lead also
 moved URL construction into the click handler after the full test run
 exposed ten failures in a menu fixture without a browser address.
+
+SP-R2 approved `53a36964` after checking the delta from SP-R1 on
+Boat `bx_ukjkbgnj`. Opus 5.5 High passed 55 focused tests, type checks,
+lint, the release build and 15 sharing journeys in Chromium, Chrome
+and WebKit. On a sloping site, the surrounding gear footprints must
+also clear the terrain. Both sharing and opening an approach use that
+rule. The correction leaves ordinary flight physics unchanged. Invalid
+links go to the normal start and stay there after reload. The lead
+confirmed native clipboard, landing and save restoration on Railway Dev
+`2e090fc5`. No material findings remain.

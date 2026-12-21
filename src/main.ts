@@ -7,6 +7,14 @@ const query = new URLSearchParams(location.search)
 const startup = document.querySelector<HTMLElement>('#startup')!
 const status = document.querySelector<HTMLElement>('#status')!
 const retry = document.querySelector<HTMLButtonElement>('#retry')!
+// Never wait on diagnostics to start a flight. Only configured play pages
+// receive the meta tag, and an unavailable SDK must leave Retry usable.
+const dsn = document.querySelector<HTMLMetaElement>('meta[name="flight-errors"]')?.content
+const reporting = dsn
+  ? import('./cloud/crash')
+      .then(({ startReporting }) => startReporting(dsn, __BUILD_SHA__))
+      .catch(() => undefined)
+  : undefined
 let openingMode: Mode = 'sol'
 retry.addEventListener('click', () => {
   // Only an explicit restart should repeat a consumed mode link.
@@ -19,6 +27,7 @@ retry.addEventListener('click', () => {
 
 function failed(reason: unknown) {
   console.warn('Flight startup failed', reason)
+  void reporting?.then((capture) => capture?.(reason)).catch(() => undefined)
   startup.hidden = false
   retry.hidden = false
   let message =

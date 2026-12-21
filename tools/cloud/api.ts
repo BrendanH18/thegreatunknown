@@ -16,6 +16,7 @@ export interface CloudService {
   issuer: string
   authenticate: Authenticate
   storage: CloudStorage
+  onError?: (error: unknown) => void
 }
 
 class BadRequest extends Error {
@@ -83,7 +84,7 @@ export async function receive(
   return { data, metadata: describe(header.toString('utf8', 0, offset), mode) }
 }
 
-export function saveApi({ origin, issuer, authenticate, storage }: CloudService) {
+export function saveApi({ origin, issuer, authenticate, storage, onError }: CloudService) {
   // Bound concurrent large buffers as well as per-player upload frequency.
   let transfers = 0
   const rates = new Map<string, { until: number; count: number; bytes: number }>()
@@ -197,14 +198,12 @@ export function saveApi({ origin, issuer, authenticate, storage }: CloudService)
       return result ? reply(200, result) : reply(409)
     } catch (error) {
       // Never return a database, storage or authentication exception to a client.
-      if (!response.headersSent && !response.destroyed)
-        reply(
-          error instanceof BadRequest
-            ? error.status
-            : error instanceof InvalidSession || error instanceof RetiredAccount
-              ? 401
-              : 503,
-        )
+      if (!response.headersSent && !response.destroyed) {
+        if (error instanceof BadRequest) return reply(error.status)
+        if (error instanceof InvalidSession || error instanceof RetiredAccount) return reply(401)
+        reply(503)
+        onError?.(error)
+      }
     } finally {
       if (held) transfers--
     }

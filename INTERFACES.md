@@ -1407,3 +1407,31 @@ layout even when the current flight uses a different one.
 Both hostnames serve `/robots.txt` as plain text and `/sitemap.xml` as
 XML. Only the root, `/play` and `/privacy.html` on the custom domain
 are canonical. Exclude `/account` and `/api/` from crawling.
+
+## Optional error reports
+
+The server reads `SENTRY_DSN` at runtime. Accept a public HTTPS Sentry
+project URL with a 32-character hexadecimal key, the hosted ingest
+domain and a numeric project. Missing or invalid values leave all
+reporting off. The game build never reads a reporting credential.
+For a configured flight, serve a no-store document with one
+`meta[name="flight-errors"]` containing that public DSN. Add just its
+origin to `connect-src`. Keep COOP `same-origin` and COEP `require-corp`.
+Exclude the Railway transfer address, account and public pages, worker
+scripts and device checks. Keep the previous policy elsewhere.
+
+The game loads its reporting module independently of flight startup.
+Report global errors, unhandled rejections and startup failures. Send
+at most six per minute per page. Only a known error class, fixed
+description, release, time, random event ID and up to 16 code locations
+survive the browser filter. Code locations must be loaded game scripts
+with a release filename. Discard arbitrary messages, request and user
+context, queries, source text, function names and external frames.
+Do not enable session tracking, replay, tracing or client reports.
+
+The Node service emits one error envelope per unexpected save or cleanup
+failure, limited to one per ten seconds. Fatal process errors bypass that
+limit and exit nonzero after a bounded delivery attempt. Only known
+server module paths and line and column numbers can appear in the
+stack. Expected client errors, stale sessions and conflicts stay local.
+No save format, Clerk key or storage authority changes.
