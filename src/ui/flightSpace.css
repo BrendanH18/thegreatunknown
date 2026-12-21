@@ -1010,6 +1010,16 @@
         top: calc(314px + env(safe-area-inset-top));
         flex-wrap: nowrap;
         width: max-content;
+        max-width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px);
+        /* The stacked prompt gives its status a full row. In a single
+           row that would squeeze the links until their text overlaps. */
+        & span {
+          width: auto;
+        }
+        & button {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
       }
     }
   }

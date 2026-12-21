@@ -120,11 +120,16 @@ On another device, choose **Restore from cloud**, confirm the import and load th
 | **Hold Prograde / Retrograde / Target** | `P` / `R` / `T` |
 | **Scan Target / Collect Sample** | `F` / `C` |
 | **Chase ↔ Cockpit Camera** | `V` |
+| **Photograph** | `B` |
 | **Recenter Camera** (keep the current view) | `0` or double-click the flight view |
 | **Orbit Planner / System Chart / Galaxy Atlas** | `M` / `N` / `G` |
 | **Autopilot** | `Y` |
 | **Time Warp** (slower / faster) | `[` / `]` |
 | **Pause / Preferences / Diagnostics** | `Escape` / `,` / `` ` `` |
+
+Change keys in **Settings**. Walking and docking follow the same pitch, yaw and roll keys. Increasing time warp releases prograde, retrograde or target hold and returns you to manual control.
+
+While paused, choose **Flights → Landing controls** or **Flights → Space stations** to resume with that panel open. If an impact or overheating destroys your ship, **Try again** restarts at your original orbit or practice site. **Load save** returns to a saved flight. **New flight** lets you choose another destination.
 
 > **Requirements:** A modern desktop or mobile browser with **WebGPU** or **WebGL2** (floating-point colour targets). Sound stays silent until you click **Enable sound**, and flight cues remain readable without audio.
 
@@ -349,6 +354,11 @@ gather dust and plot a small change to your orbit. Compare the preview
 before you decide whether to fire the engines.
 
 Use **Skip** to leave the lesson or **Finish** after checking the result.
+Choose **Fly to the Moon** to review the transfer in Autopilot. The Moon
+is already selected. Check the fuel estimate and choose **Engage** to fly.
+For a manual transfer, save first, start a fresh Sol Campaign, select
+the Moon and open **Orbit → Moon course**.
+
 **Replay lesson** is available in Sol Campaign around Earth. If you want
 to repeat the whole sequence, save your flight and start a new Sol Campaign.
 You can also open **First flight tutorial** on the pilot account page.

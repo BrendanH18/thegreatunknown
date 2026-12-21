@@ -73,7 +73,20 @@ test('the same tap pauses and resumes with the controls and sound choices in rea
       await page.screenshot({
         path: capture + '/' + test.info().project.name + '-active-tray-' + height + '.png',
       })
-    for (const button of await sound.locator('button:visible').all()) await touchTarget(button)
+    for (const button of await sound.locator('button:visible').all()) {
+      await touchTarget(button)
+      // A 44px button can still paint its label over its neighbour.
+      const fits = await button.evaluate((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        const label = range.getBoundingClientRect()
+        const box = element.getBoundingClientRect()
+        return (
+          range.getClientRects().length === 1 && label.left >= box.left && label.right <= box.right
+        )
+      })
+      expect(fits, await button.innerText()).toBe(true)
+    }
     for (const button of await pad.locator('button').all()) await touchTarget(button)
     await roundTrip('tray-' + height)
   }

@@ -117,7 +117,9 @@ end?.update(
     { mode: 'sol', seed: 1708, revision: 2, time: 1000 },
     { mode: 'unknown', seed: null, revision: 0, time: null },
     { mode: 'sandbox', seed: 11, revision: 1, time: 2000 },
-  ], false, '',
+  ],
+  false,
+  '',
 )
 const instruments = {
   actions,
