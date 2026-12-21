@@ -1248,3 +1248,10 @@ A second route starts in Sol Campaign, flies from Meridian to Far Lantern
 and delivers a lunar sample with the original engine. The
 [mission handoff](tasks/expansion/missions/HANDOFF.md) describes the
 checks, limits and controls.
+
+Opus MS-6 approved `575755f0`. All 2,526 tests passed with PostgreSQL,
+the Earth detail asset and the correction sweep. Follow-up flight testing
+found that the default Earth practice landing could leave too little fuel
+for open space. The added regression takes two samples on Earth and
+makes two paid jumps to regain orbit. New practice starts there carry
+16,000 kg. Saved flights and campaign starts keep their previous balances.

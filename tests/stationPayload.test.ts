@@ -62,10 +62,15 @@ function makeView(passage: Passage) {
     createPilot(),
     game.journal.upgrades.engine,
     undefined,
-    undefined,
+    passage.record && {
+      temperatureK: passage.record.temperatureK,
+      shieldKg: passage.record.shieldKg,
+      integrity: passage.ship.integrity,
+    },
     surface,
     passage.system,
     {
+      ...passage.landing,
       seed,
       missions,
       journal: game.journal,
@@ -117,6 +122,120 @@ function makeView(passage: Passage) {
 
 afterEach(() => vi.unstubAllGlobals())
 
+async function startGame() {
+  vi.stubGlobal(
+    'document',
+    Object.assign(new EventTarget(), {
+      hidden: false,
+      querySelector: () => ({ style: {} }),
+    }),
+  )
+  vi.stubGlobal('fetch', async (path: string) => {
+    expect(['/catalogue/hyg-4.4.bin', '/approach.bin']).toContain(path)
+    return new Response(readFileSync('public' + path))
+  })
+  const signal = new AbortController().signal
+  const app = await openGame(signal, (error) => {
+    throw error
+  })
+
+  return { app, signal }
+}
+
+it('takes two Earth samples, clears the atmosphere and returns via two paid jumps', async () => {
+  const { app, signal } = await startGame()
+  try {
+    await current.passage.exchange(
+      { kind: 'new', mode: 'sandbox', seed: 1, approach: { bodyId: 'earth', site: null } },
+      signal,
+    )
+    const { ticks: t, game, play, passage, log } = current
+    const tracker = t.missions!,
+      deck = t.landing!
+    const order = { kind: 'field', bodyId: 'earth', systemId: 'sun' } as const
+    expect(tracker.accept(order, t.current(), game.journal, t.ports!.log, [])).toBe(
+      'Ground truth accepted',
+    )
+    const dt = 1 / 60
+    async function until(done: () => boolean, seconds = 120) {
+      let waits = 0
+      for (let i = 0; i < seconds / dt && !done() && !t.nav.paused; i++) {
+        play.step(dt)
+        log.switched()
+        if (t.stats().accepted === 0 && deck.local) {
+          if (++waits > 2000) throw Error('Contact solver did not start')
+          await new Promise((resolve) => setTimeout(resolve, 2))
+        }
+      }
+      expect(done(), deck.view()?.message).toBe(true)
+    }
+    // Leave time to find Settle and the throttle in the real controls.
+    const started = t.current().time
+    await until(() => t.current().time >= started + 10)
+    deck.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+    await until(() => t.ship.landed)
+    deck.command({ type: 'disembark' })
+    const walk = deck.field.display!
+    const forward = { type: 'walk', forward: 1, strafe: 0, turn: 0, brisk: true } as const
+    for (const index of [0, 1, -1]) {
+      deck.command({ type: 'guide', index })
+      deck.command({ type: 'face' })
+      deck.command(forward)
+      await until(() => (index < 0 ? walk.canBoard : walk.canSample))
+      deck.command({ ...forward, forward: 0 })
+      if (index >= 0) {
+        deck.command({ type: 'sample' })
+        log.observe()
+      }
+    }
+    deck.command({ type: 'board' })
+    deck.command({ type: 'launch' })
+    await until(() => !deck.local && !t.ship.landed, 20)
+    const lifted = t.current().time
+    await until(() => t.current().time >= lifted + 10)
+    deck.command({ type: 'mode', mode: 'level' })
+    deck.command({ type: 'throttle', value: 1 })
+    const top = t.current().primary.body.atmosphere!.top
+    await until(() => t.current().altitude > top + 500, 420)
+    deck.command({ type: 'cut' })
+    play.step(dt)
+    log.switched()
+    expect(t.current().orbit.periapsis).toBeLessThan(t.current().primary.body.radius)
+    const suborbital = currentRecord(log.snapshot())
+    expect(suborbital.missions.active?.proofs.map((p) => p.type)).toEqual(['sample', 'sample'])
+    await verifyFlight(suborbital, passage.voyage.authority, signal)
+    const before = t.ship.fuel
+    const id = 'hyg/16496'
+    const destination = (await passage.voyage.resolve(id))!
+    const quote = quoteJump(destination.star, game.journal, play.preview())
+    expect(quote.blocked).toBeNull()
+    expect(before).toBeGreaterThan(2 * quote.fuelKg)
+    await passage.exchange(
+      { kind: 'jump', id, record: suborbital, departure: play.preview },
+      signal,
+    )
+    const remote = current
+    for (let i = 0; i < 21 * 60; i++) remote.play.step(dt)
+    remote.game.advance(remote.ticks.current(), 21)
+    const away = currentRecord(remote.log.snapshot())
+    expect(away.missions.active?.proofs).toHaveLength(2)
+    await remote.passage.exchange(
+      { kind: 'jump', id: 'sun', record: away, departure: remote.play.preview },
+      signal,
+    )
+    const home = current
+    home.play.step(dt)
+    home.log.switched()
+    expect(home.ticks.ship.fuel).toBeCloseTo(before - 2 * quote.fuelKg, 2)
+    expect(home.ticks.missions!.file(home.ticks.current().time)).toContain('+4 merit')
+    const verified = currentRecord(home.log.snapshot())
+    expect(verified.expedition.samples).toHaveLength(2)
+    await verifyFlight(verified, home.passage.voyage.authority, signal)
+  } finally {
+    app.dispose()
+  }
+}, 35000)
+
 it.each([
   ['sol', 'relay', 400, 48, false],
   ['sol', 'standard', 500, 60, false],
@@ -126,21 +245,7 @@ it.each([
 ] as const)(
   'charges a %s jump once with the %s payload at %d kg',
   async (mode, payload, fuel, cooldown, ranked) => {
-    vi.stubGlobal(
-      'document',
-      Object.assign(new EventTarget(), {
-        hidden: false,
-        querySelector: () => ({ style: {} }),
-      }),
-    )
-    vi.stubGlobal('fetch', async (path: string) => {
-      expect(path).toBe('/catalogue/hyg-4.4.bin')
-      return new Response(readFileSync('public' + path))
-    })
-    const signal = new AbortController().signal
-    const app = await openGame(signal, (error) => {
-      throw error
-    })
+    const { app, signal } = await startGame()
     try {
       if (mode === 'sandbox') await current.passage.exchange({ kind: 'new', mode, seed: 1 }, signal)
       const { passage, game, ticks, log, play } = current

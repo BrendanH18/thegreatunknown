@@ -679,3 +679,9 @@ level and favourable rotation fall short of orbital speed, defer the
 campaign's round-trip assignments until a jump drive is available.
 Sandbox has a separate in-space refuelling option. The pilot still chooses
 a landing site, manages the return fuel and can explore without a job.
+
+Start a new Earth practice approach with 16,000 kg. The previous half
+tank could run dry below 120 km after using Settle. Keep some throttle
+margin for the landing, preserve all stored fuel balances and require
+the player to fly the ascent. Crossing into space allows a jump, while
+the assignment still needs an orbit with its low point clear of Earth.

@@ -279,7 +279,7 @@ export function createFlightMenu(
       (world.value === 'moon'
         ? 'On the Moon, try −0.5 m/s for touchdown. '
         : world.value === 'earth'
-          ? 'Earth requires dry land away from the coast. The ship can lift off but lacks fuel for Earth orbit. '
+          ? 'Choose dry land away from the coast. One tank cannot reach orbit. Settle promptly to save fuel for the climb above 120 km. '
           : world.value === 'venus' || world.value === 'titan'
             ? 'Dense air prevents an assisted climb to orbit. '
             : '') + 'Once the pads settle, save your flight or lift off again.'

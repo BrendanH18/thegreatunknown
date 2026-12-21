@@ -146,6 +146,24 @@ it('uses the host offers, shared plan and current search state without issuing c
   ).toContain('one tank')
 })
 
+it('guides an Earth field crew through powered ascent to a suborbital jump', () => {
+  const point = { ...sample, bodyId: 'earth' }
+  const field = { ...mission('field', { ...point, index: 0 }, point), bodyId: 'earth' }
+  const deck = orbit('earth', 10)
+  expect(missionHint(scene(field, { ...deck, ship: { ...deck.ship, landed: true } }))).toContain(
+    'Launch → Level',
+  )
+  const top = deck.primary.body.atmosphere!.top
+  expect(missionHint(scene(field, orbit('earth', top)))).toContain('Full throttle past 120 km')
+  const above = orbit('earth', top + 500)
+  const coast = { ...above, orbit: { ...above.orbit, periapsis: 1 } }
+  const thrust = { ...coast, controls: { ...coast.controls, throttle: 1 } }
+  expect(missionHint(scene(field, thrust))).toContain('Cut thrust')
+  const clear = scene(field, coast)
+  expect(missionHint(clear)).toContain('Refuel if needed')
+  expect(missionHint({ ...clear, journal: { ...clear.journal, mode: 'sol' } })).toContain('Galaxy')
+})
+
 it('sends early campaign pilots to the Moon for fieldwork until they have a way back from Earth', () => {
   const initial = scene(null, orbit('earth', 400000))
   const game = createProgression('sol', 1)

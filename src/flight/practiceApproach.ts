@@ -131,8 +131,10 @@ export async function practiceApproach(
   ship.attitude = { x, y, z, w }
   Object.assign(ship.angularVelocity, spin.applyQuaternion(attitude.invert()))
 
-  // A full tank leaves almost no throttle margin under Earth or Venus gravity.
-  if (body.id === 'earth' || body.id === 'venus') ship.fuel = 9_000
+  // Leave throttle margin for landing. On Earth also leave enough
+  // propellant for a prompt launch to open space after the default settle.
+  if (body.id === 'earth') ship.fuel = 16_000
+  if (body.id === 'venus') ship.fuel = 9_000
   const pilot = createPilot()
   pilot.refresh(ship, 3)
   pilot.dispose()

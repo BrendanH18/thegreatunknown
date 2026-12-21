@@ -1153,8 +1153,10 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   `practiceApproach(system: StarSystem, request: PracticeApproach, map: LandingMap,
   signal: AbortSignal): Promise<{ship: Ship; time: number}>`.
   Start aligned over the chosen site, within 40 m of the ground at rest
-  relative to it. The lead activates rate hold there. The Sandbox
-  prescribing the initial state is the only shortcut.
+  relative to it. The lead activates rate hold there. New Earth approaches
+  start with 16,000 kg, Venus with 9,000 kg and the others with 18,000 kg.
+  Only the Sandbox starting state is prescribed. Takeoff uses the remaining
+  fuel. Existing flights retain the fuel stored in the record.
 * The normal view receives the physical ship and primary as before.
   `src/flight/arrival.ts` and the view are responsible for a ground-safe
   chase camera and a readable transition between terrain and orbit.

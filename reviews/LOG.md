@@ -1350,3 +1350,19 @@ with three lunar samples, two reports and nine merit. Follow-up tests
 bound the jet cost below 300 kg. Chromium, WebKit and Chrome each
 restored a berth on a phone viewport, fired Abort, selected Move clear,
 reached matching speed and returned to 1× before leaving the controls.
+
+## Flight assignments · MS-6 · 21 December 2026
+
+Opus 5.5 High approved `575755f0` after 51 tests on `bx_akm9q3wk`.
+The reviewer checked the departure manoeuvre, stock lunar route, return
+links, board and fieldwork captures on desktop, portrait and short
+landscape. Reports keep the body ID below a custom name for search.
+The homepage capture used a local build. Sign-in precedence is part
+of the hosted checks. Native Apple hardware remains unmeasured.
+
+The reviewer asked whether a ship could leave Earth on a suborbital
+path. A jump works in open space before orbit, but the 9,000 kg
+Sandbox practice start ran dry below the atmosphere boundary in the
+default descent and climb. The follow-up gives new Earth approaches
+16,000 kg and exercises both jumps with two samples. Orbit credit waits
+for the return. The ship, level assists and campaign fuel rules are unchanged.

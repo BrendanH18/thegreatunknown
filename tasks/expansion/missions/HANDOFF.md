@@ -47,6 +47,12 @@ independent Opus checks.
   and commits two jumps with earned rank and a Relay. The long way home
   follows an original discovery, collection and reading back at the
   original world. A second survey never duplicates the discovery.
+- The same test suite starts an Earth practice landing with a ten-second
+  hover, settles and walks to two sites. The pilot launches, waits ten
+  seconds, selects Level and sets full throttle. The coast above 120 km
+  has a periapsis inside Earth. Both samples survive validation, but
+  flight alone has yet to earn the third proof. Two charged jumps via
+  Ran return the pilot to a bound Earth orbit for four merit.
 - The [mission office](office/HANDOFF.md), [briefings](brief/HANDOFF.md),
   [insignia](art/HANDOFF.md), [skiff](skiff/HANDOFF.md) and
   [route lookup](routes/HANDOFF.md) have separate focused tests.

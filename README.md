@@ -249,7 +249,9 @@ Choose **Flights → Missions → Board**. Pick one job and choose **Accept miss
 4. Step outside, collect a sample, board and launch. Once the feet clear the ground, choose **Auto → To orbit**. Get another transfer quote, dock at Far Lantern and file the delivery. The three reports bring you to Pathfinder with 13 merit.
 5. To revisit the Moon, try **Second camp**. Check the reference coordinates and use **Mark** to plan another landing. A closer site still adds a field note. A qualifying return adds a comparison between the heights at the two sites.
 
-Keep a fuel reserve and save before descent. Transfer costs depend on the orbit. The Moon is a good first choice. Worlds such as Earth need more than one tank for the climb back to orbit. In campaigns those offers wait for a jump drive. You need fuel to reach open space and jump away and back. In Sandbox you can refuel above the atmosphere.
+Keep a fuel reserve and save before descent. Transfer costs depend on the orbit. The Moon is a good first choice. Worlds such as Earth need more than one tank for the climb back to orbit. In campaigns those offers wait for a jump drive.
+
+**Ground truth on Earth** — Try a new **Sandbox → Landing** flight with Earth, seed `1` and **Sunlit site**. Settle promptly to conserve fuel, accept the mission, then collect two samples. Board, choose **Launch**, select **Level** once the pads clear and slide the throttle all the way up. Above **120 km**, choose **Cut** and coast at 1×. You can refuel here in Sandbox. Use **Galaxy** to jump to another star, let the drive cool and return to Sol. Budget fuel for both jumps. The report becomes available back in Earth orbit. Simply crossing 120 km still leaves you on a path back to the ground.
 
 </details>
 

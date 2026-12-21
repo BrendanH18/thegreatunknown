@@ -317,9 +317,12 @@ export function buildMissionBoard(
       if (needsReturnPlan(flight))
         warning =
           ' The ship cannot return to orbit on one tank. Save before descent. ' +
+          (bodyId === 'earth'
+            ? 'After launch, select Level and use full throttle. Cut thrust above 120 km. '
+            : 'Climb clear of the atmosphere. ') +
           (journal.mode === 'sandbox'
-            ? 'Climb clear of the atmosphere for Sandbox refuelling.'
-            : 'Reserve fuel to climb above the atmosphere and jump away and back.')
+            ? 'Use Sandbox refuelling if needed, then jump away and back.'
+            : 'Reserve enough fuel to jump away and back.')
       else if (bodyId === 'moon' && !flight.ship.landed && !completed)
         warning =
           ' For a lunar round trip, refuel at Far Lantern, move clear and use Autopilot → Change altitude to reach a 104 km orbit.'
@@ -463,8 +466,10 @@ export function missionHint(scene: MissionScene): string {
       return excursion.canBoard
         ? 'Board the ship'
         : `Guide to ship · Board within ${boardingRadius} m`
-    if (ship.landed)
+    if (ship.landed) {
+      if (next === 'orbit' && here && id === 'earth') return 'Launch → Level → Full throttle'
       return primary.body.atmosphere ? 'Launch · Climb clear of air' : 'Launch · Auto → To orbit'
+    }
   }
   if (m.kind === 'voyage' && next === 'discover')
     return homeSystem
@@ -495,6 +500,14 @@ export function missionHint(scene: MissionScene): string {
         ? dockHint(scene, id as PortId)
         : 'Space stations · Dock again to refit'
     case 'orbit':
+      if (id === 'earth') {
+        if (flight.altitude <= (primary.body.atmosphere?.top ?? 0) || flight.density > 0)
+          return 'Level · Full throttle past 120 km'
+        if (flight.controls.throttle > 0) return 'Cut thrust · Coast above the air'
+        return scene.journal.mode === 'sandbox'
+          ? 'Refuel if needed · Jump away and back'
+          : 'Galaxy · Jump away and back'
+      }
       if (flight.orbit.apoapsis === null || flight.orbit.apoapsis >= primary.soi)
         return 'Orbit · Plan a bound path'
       return primary.body.atmosphere
