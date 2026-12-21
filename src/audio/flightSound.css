@@ -193,13 +193,8 @@
       }
     }
   }
-  /* Reserve the last toolbar slot without moving the shared sound owner
-     into a HUD that gets replaced on each new flight. */
   @media (width > 760px) and (height > 510px) {
     &:has(> .flight-sound:not([hidden]):is([data-phase='silent'], [data-phase='muted'])) {
-      & .tgu > header nav {
-        padding-right: 50px;
-      }
       & > .flight-sound .soundOptions {
         position: fixed;
         top: calc(env(safe-area-inset-top) + min(3vh, 34px));
@@ -212,6 +207,15 @@
         }
       }
     }
+  }
+}
+/* Keep Pause in the same column when the speaker moves to the footer. */
+@media (width > 760px) and (height > 510px) {
+  #hud:has(> .flight-sound:not([hidden]):is([data-phase='silent'], [data-phase='muted']))
+    .tgu
+    > header
+    nav {
+    padding-right: 50px;
   }
 }
 /* The smallest decks use the same disclosure even for the initial offer. */

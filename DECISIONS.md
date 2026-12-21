@@ -779,3 +779,14 @@ controls. Its label explains that it applies when dialogue is available.
 
 Save in Flights opens the usual flight menu at the berth. The pilot
 chooses when to save and sees the existing local or cloud confirmation.
+
+## 2026-12-21 · Recovery after losing a ship
+
+An impact or thermal loss ends the flight. Report the cause and committed
+hull reading together. **Try again** repeats the launch with a fresh ship.
+**Load save** checks the selected revision before replacing the view.
+Keep the launch choice in memory so a retry never needs to write a save.
+
+The Moon button opens a quote. The pilot still chooses whether to engage.
+An accepted request for faster time releases a pointing hold and explains
+the change. A refused request leaves the attitude controller alone.

@@ -1494,3 +1494,11 @@ enable sound from Settings, search for a renamed world by its catalogue
 name and open Flights from a station refit. A Chromium pilot restored
 the cobalt ship and its spectrometer on a phone, then departed Meridian.
 See the [flight controls handoff](tasks/expansion/flight-ui/HANDOFF.md).
+
+## 2026-12-21 · Flight controls and recovery
+
+Chromium and WebKit pilots restarted a failed Mars practice flight at
+the same site and loaded a saved Sol orbit from the recovery card. A
+Chromium pilot used remapped controls on foot and at Meridian. The first
+lesson now hands off to a Moon transfer quote while keeping the manual
+course available. See the [verification notes](tasks/expansion/flight-controls/HANDOFF.md).

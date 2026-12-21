@@ -1464,3 +1464,17 @@ The station's `flights` command opens the flight menu while berthed.
 when a pilot has renamed a world. Search still matches the alias and
 the original IDs. The catalogue label, graphics preset labels and fitted
 equipment names are for display only. Save and settings formats are unchanged.
+
+## End of flight and pilot input
+
+`Ticks.endCause` reports a terminal loss separately from a manual pause.
+A destructive impact commits zero hull to both the ship and its instruments
+while retaining the last measured temperature and shield mass. The journey
+keeps its initial launch choices through jumps and service. For a restored
+Sandbox flight it can derive a fresh approach or orbit from the verified
+body and site. Other restores restart their mode and seed.
+
+Only pilot requests opt into releasing a pointing hold on warp. The walking
+and docking decks map pitch, yaw and roll through the live settings. The
+lesson can suggest a destination to the Autopilot panel without changing
+the ship's target. These choices add no save or settings fields.

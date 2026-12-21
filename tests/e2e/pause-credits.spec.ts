@@ -92,6 +92,11 @@ test('the same tap pauses and resumes with the controls and sound choices in rea
   }
   await page.getByRole('button', { name: 'Fly silent' }).tap()
   await expect(sound).toHaveAttribute('data-phase', 'silent')
+  const speaker = sound.getByRole('button', { name: 'Flying silently · Sound options' })
+  await touchTarget(speaker)
+  await speaker.tap()
+  await touchTarget(page.getByRole('button', { name: 'Enable sound' }))
+  await speaker.tap()
   await roundTrip('quiet-phone')
   await controls.tap()
   await page.setViewportSize({ width: 1280, height: 800 })
