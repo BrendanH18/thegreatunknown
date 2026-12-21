@@ -1292,7 +1292,7 @@ phone images showed the berth, service controls and abort. Free-flight
 protection runs at 1×. Older open clients must refresh to read a v6 save.
 
 CodeRabbit identified one optional diagnostic improvement on PR #17.
-At `515ad1c1` the hull builder checks capacity before writing a vertex.
+At `d66c4ba0` the hull builder checks capacity before writing a vertex.
 The boundary case fills all 40,000 slots, then confirms the next write
 fails without changing the geometry. All 33 station, camera and vehicle
 tests passed on `bx_v339c5f9`, along with build, lint and formatting.

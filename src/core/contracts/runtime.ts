@@ -50,6 +50,7 @@ export type Panel =
   | 'settings'
   | 'account'
   | 'menu'
+  | 'missions'
   | 'autopilot'
 export type Upgrade = 'engine' | 'scanner' | 'shield' | 'jump'
 
@@ -195,6 +196,8 @@ export type Dispatch = (action: Action) => void
 
 /** Borrowed, reused snapshots. Consumers never mutate them or retain across ticks. */
 export interface Flight {
+  /** Earned from verified mission reports in the current flight. */
+  readonly merit?: number
   /** Present on a live voyage. The station pose uses this snapshot's clock. */
   readonly station?: StationView | null
   readonly outfit?: Outfit
@@ -221,6 +224,8 @@ export interface Flight {
 }
 
 export interface Session {
+  /** Compact in-flight instruction. Safety, pilot input and tutorial messages take precedence. */
+  readonly assignment?: string
   readonly flight: Flight
   readonly planner?: PlanningDisplay
   /** Absent in fixtures without a flight computer. */
