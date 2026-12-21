@@ -1553,3 +1553,15 @@ The browser now observes matching game scripts as they load, including
 dynamic imports and retries. The reviewer agreed that Node's built-in
 `fetch` provides the required HTTPS delivery and bounded shutdown.
 No material findings remain.
+
+## 2026-12-21 · Flight camera and Settings
+
+CAM-R1 approved `c06b5531` against `e6e2fc35`. Claude Opus 5.5 High
+passed 51 tests, TypeScript and focused lint on Boat `bx_d9h3bytz`.
+The reviewer checked held thrust, target framing, saved bindings, the
+shared Settings icon and the desktop, phone, countdown and approach
+captures. The lead ran the browser checks. No material findings remain.
+
+The lead then corrected the standalone input probe to check both
+commands issued by Cut thrust. The probe passed in Chromium, Chrome
+and WebKit. This follow-up changed no game code.
