@@ -266,6 +266,48 @@ it.each([true, false])('keeps a fast off-centre ship clear with controls open = 
   expect(a.ports.stats().fenderContacts).toBe(1)
 })
 
+it('stops a retrograde burn into Far Lantern on first contact and returns control', () => {
+  const a = flight('moon')
+  a.open()
+  a.dock()
+  a.command({ type: 'depart' })
+  a.command({ type: 'close' })
+  const before = a.ship.fuel
+  a.t.autopilot!.engage({ program: 'altitude', altitude: 104000 }, a.t.current().time)
+  expect(a.t.autopilot!.engaged).toBe(true)
+  for (let i = 0; i < 120 * 60 && a.t.autopilot!.engaged; i++) a.step()
+  expect(a.ports.stats().fenderContacts).toBe(1)
+  expect(a.actions.read().message).toContain('Move clear')
+  expect(a.t.autopilot!.engaged).toBe(false)
+  expect(a.t.planning.display.guidance).toBeNull()
+  expect(a.t.nav.controls.throttle).toBe(0)
+  expect(a.ship.fuel).toBeGreaterThan(before - 500)
+  const fuel = a.ship.fuel
+  a.step(120)
+  expect(a.ship.fuel).toBeCloseTo(fuel, 1)
+  expect(a.ports.stats().fenderContacts).toBe(1)
+}, 15000)
+
+it.each(['earth', 'moon', 'mars', 'jupiter', 'saturn'] as const)(
+  'clears the %s lane under jet power before a retrograde burn',
+  (id) => {
+    const a = flight(id)
+    a.open()
+    a.command({ type: 'mode', mode: 'clear' })
+    a.step(60 * 150)
+    const d = a.ports.display
+    expect(d.message).toBe('Clear of arrays · speed matched')
+    expect(d.reading!.offset).toBeGreaterThan(120)
+    expect(d.reading!.drift).toBeLessThan(0.02)
+    expect(a.ports.stats().fenderContacts).toBe(0)
+    expect(a.ship.fuel).toBeLessThan(18000)
+    a.command({ type: 'mode', mode: 'manual' })
+    a.step()
+    expect(d.mode).toBe('manual')
+  },
+  15000,
+)
+
 it.each([0, 40, -49, 100])(
   'flies around the station from behind at %i m lateral offset',
   (offset) => {

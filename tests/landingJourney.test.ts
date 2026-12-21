@@ -298,64 +298,120 @@ it.each(['rejection', 'timeout'])(
   },
 )
 
-it('hands the real orbital descent to a low hover and charges the entire round trip', async () => {
+it('flies two paid lunar round trips with a refuelling stop and files both field reports', async () => {
   const { landing, ship, t, until, save, game, log } = await flight('moon', undefined, true)
   const tracker = t.missions!
+  const ports = t.ports!
+  async function roundTrip(indices: readonly number[]) {
+    const fuel = ship.fuel
+    landing.command({ type: 'toggle' })
+    landing.command({ type: 'mode', mode: 'approach' })
+    expect(t.autopilot?.engaged).toBe(true)
+    await until(() => !t.autopilot?.engaged, 1200)
+    expect(landing.view()?.mode).toBe('approach')
+    await until(() => landing.view()!.message.startsWith('Hover'), 120)
+    expect(landing.view()!.reading.gap).toBeCloseTo(8, 0)
+    expect(landing.view()!.reading.hazard).toBe('')
+    landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+    await until(() => ship.landed)
+    const surfaceFuel = ship.fuel
+    expect(surfaceFuel).toBeLessThan(fuel)
+    // Voyage records the first landing per world. The surface record
+    // and field log identify the site on each successive visit.
+    const grounded = currentRecord(save())
+    expect(grounded.surface?.bodyId).toBe('moon')
+    expect(grounded.voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
+    landing.command({ type: 'disembark' })
+    const walk = landing.field.display!
+    const forward = { type: 'walk', forward: 1, strafe: 0, turn: 0, brisk: true } as const
+    for (const index of [...indices, -1]) {
+      landing.command({ type: 'guide', index })
+      landing.command({ type: 'face' })
+      landing.command(forward)
+      await until(() => (index === -1 ? walk.canBoard : walk.canSample), 80)
+      landing.command({ ...forward, forward: 0 })
+      if (index < 0) break
+      landing.command({ type: 'sample' })
+      log.observe()
+      expect(tracker.ledger.active!.proofs).toHaveLength(index + 1)
+    }
+    landing.command({ type: 'board' })
+    expect(ship.fuel).toBe(surfaceFuel)
+    landing.command({ type: 'launch' })
+    await until(() => !landing.local && !ship.landed, 20)
+    landing.command({ type: 'mode', mode: 'ascent' })
+    await until(() => !landing.assisted, 900)
+    const f = t.current()
+    checkOrbit(system, ship, f.time)
+    expect(f.orbit.periapsis).toBeGreaterThan(f.primary.body.radius + 16000)
+    expect(f.orbit.apoapsis).not.toBeNull()
+    expect(ship.fuel).toBeLessThan(surfaceFuel)
+    expect(ship.fuel).toBeGreaterThan(0)
+  }
+
   const order = { kind: 'field', bodyId: 'moon', systemId: 'sun' } as const
   expect(tracker.accept(order, t.current(), game.journal, t.ports!.log, [])).toBe(
     'Ground truth accepted',
   )
-  const fuel = ship.fuel
-  landing.command({ type: 'toggle' })
-  landing.command({ type: 'mode', mode: 'approach' })
-  expect(t.autopilot?.engaged).toBe(true)
-  await until(() => !t.autopilot?.engaged, 1200)
-  expect(landing.view()?.mode).toBe('approach')
-  await until(() => landing.view()!.message.startsWith('Hover'), 120)
-  expect(landing.view()!.reading.gap).toBeCloseTo(8, 0)
-  expect(landing.view()!.reading.hazard).toBe('')
-  landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
-  await until(() => ship.landed)
-  const surfaceFuel = ship.fuel
-  expect(surfaceFuel).toBeLessThan(fuel)
-  expect(save().voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
-  landing.command({ type: 'disembark' })
-  const walk = landing.field.display!
-  const forward = { type: 'walk', forward: 1, strafe: 0, turn: 0, brisk: true } as const
-  for (const index of [0, 1, -1]) {
-    landing.command({ type: 'guide', index })
-    landing.command({ type: 'face' })
-    landing.command(forward)
-    await until(() => (index === -1 ? walk.canBoard : walk.canSample), 80)
-    landing.command({ ...forward, forward: 0 })
-    if (index < 0) break
-    landing.command({ type: 'sample' })
-    log.observe()
-    expect(tracker.ledger.active!.proofs).toHaveLength(index + 1)
-  }
-  landing.command({ type: 'board' })
-  expect(ship.fuel).toBe(surfaceFuel)
-  landing.command({ type: 'launch' })
-  await until(() => !landing.local && !ship.landed, 20)
-  landing.command({ type: 'mode', mode: 'ascent' })
-  await until(() => !landing.assisted, 900)
-  const f = t.current()
-  checkOrbit(system, ship, f.time)
-  expect(f.orbit.periapsis).toBeGreaterThan(f.primary.body.radius + 16000)
-  expect(f.orbit.apoapsis).not.toBeNull()
-  expect(ship.fuel).toBeLessThan(surfaceFuel)
-  expect(ship.fuel).toBeGreaterThan(0)
+  await roundTrip([0, 1])
   expect(tracker.ledger.active?.proofs).toMatchObject([
     { type: 'sample', index: 0 },
     { type: 'sample', index: 1 },
     { type: 'orbit' },
   ])
-  expect(tracker.file(f.time)).toContain('+4 merit')
+  expect(tracker.file(t.current().time)).toContain('+4 merit')
   const returned = await throughCloud(save())
   expect(returned.missions.reports).toMatchObject([{ kind: 'field', bodyId: 'moon' }])
   expect(returned.expedition.samples).toHaveLength(2)
   expect(returned.expedition.walker).toBeNull()
-}, 30000)
+
+  // A second landing needs more fuel. Meet Far Lantern, fly the last
+  // 160 m, refuel and leave the lane before making a retrograde burn.
+  expect(t.openPort({ createDockPilot, planMeeting })).toBe('')
+  t.portCommand({ type: 'quote' }, 3)
+  expect(ports.frozen, ports.display.message).toBe(true)
+  const trip = ports.display.quote!
+  const before = ship.fuel
+  const elapsed = t.portCommand({ type: 'confirm' }, 3)
+  game.advance(t.current(), elapsed)
+  log.observe()
+  expect(ship.fuel).toBe(before - trip.fuel)
+  t.portCommand({ type: 'mode', mode: 'approach' }, 3)
+  await until(() => !!ports.display.reading?.ready, 170)
+  t.portCommand({ type: 'capture' }, 3)
+  log.observe()
+  expect(ports.attached).toBe(true)
+  t.portCommand({ type: 'service' }, 3, 3)
+  t.portCommand({ type: 'depart' }, 3)
+  log.observe()
+  expect(ship.fuel).toBe(18000)
+  t.portCommand({ type: 'mode', mode: 'clear' }, 3)
+  await until(() => ports.display.message.startsWith('Clear of arrays'), 220)
+  expect(ports.display.reading!.offset).toBeGreaterThan(120)
+  expect(ship.fuel).toBeLessThan(18000)
+  t.portCommand({ type: 'close' }, 3)
+  expect(
+    tracker.accept(
+      { ...order, kind: 'transect' },
+      t.current(),
+      game.journal,
+      ports.log,
+      landing.field.samples,
+    ),
+  ).toBe('Second camp accepted')
+  expect(tracker.ledger.active?.reference).toBe(1)
+  t.autopilot!.engage({ program: 'altitude', altitude: 104000 }, t.current().time)
+  expect(t.autopilot!.engaged).toBe(true)
+  await until(() => !t.autopilot?.engaged, 2400)
+  expect(ports.stats().fenderContacts).toBe(0)
+  expect(t.current().altitude).toBeCloseTo(104000, -2)
+  await roundTrip([0])
+  expect(tracker.file(t.current().time)).toContain('+5 merit')
+  expect(tracker.merit).toBe(9)
+  const secured = await throughCloud(save())
+  expect(secured.expedition.samples).toHaveLength(3)
+  expect(secured.missions.reports.map((r) => r.kind)).toEqual(['field', 'transect'])
+}, 75000)
 
 it.each(['earth', 'mars'])(
   'holds on %s through cooling, restores a walk in atmosphere and leaves the pads',

@@ -461,6 +461,16 @@ export function createTicks(
     nav.rails = step.rails && nav.warp >= 1000
     contact = step.reason === 'surface'
     if (destroyed) planning.cancel('hull destroyed')
+    if (deflected && !contact && !destroyed && !ports?.active) {
+      // A station impact invalidates both the burn plan and the flight
+      // computer's correction target. Do not spend fuel pushing against
+      // the fender. Leave the pilot on the deflected path with control.
+      stats.reason = 'station contact'
+      computer?.disengage('')
+      planning.cancel('stopped at station')
+      if (landing?.assisted) landing.command({ type: 'cut' })
+      nav.controls.throttle = 0
+    }
     planning.advance(time, changedFrame, contact)
     if (contact || destroyed) {
       computer?.disengage('')

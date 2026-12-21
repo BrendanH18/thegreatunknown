@@ -9,6 +9,9 @@ const waitGap = 0.4
 const backAway = 30
 const rearGap = stationFenderBack - collarOffset
 const bypassRadius = stationFenderRadius + 22
+// At this cross-track distance a straight retrograde burn misses the
+// station and its arrays even with modest steering or orbital drift.
+const clearRadius = 125
 
 // Leave a quarter of the available acceleration for corrections. Solve
 // distance = speed² / (2 * brake) + 3 s * speed, giving a soft stop at
@@ -23,12 +26,13 @@ export function createDockPilot(): DockPilot {
   const controls = { throttle: 0, pitch: 0, yaw: 0, roll: 0, strafe: 0, lift: 0, surge: 0 }
   const aim = { x: 0, y: 0, z: 0 }
   const force = { ...aim }
-  const result: ReturnType<DockPilot['plan']> = { controls, aim: null, message: '' }
+  const result: ReturnType<DockPilot['plan']> = { controls, aim: null, clear: false, message: '' }
   const stats = { mode: 'manual', aligning: false, jets: 0, stoppingDistance: 0 }
   let retreatGap: number | null = null
 
   function idle(message: string) {
     result.aim = null
+    result.clear = false
     result.message = message
     controls.strafe = controls.lift = controls.surge = 0
     stats.aligning = false
@@ -44,6 +48,7 @@ export function createDockPilot(): DockPilot {
 
   const plan: DockPilot['plan'] = (ship, port, reading, mode, input, align) => {
     stats.mode = mode
+    result.clear = false
     if (!(ship.fuel > 0)) return idle('Out of propellant')
     if (ship.landed || !(ship.integrity > 0)) return idle('Docking needs a ship in flight')
     if (mode !== 'retreat') retreatGap = null
@@ -106,6 +111,20 @@ export function createDockPilot(): DockPilot {
           result.message =
             turning || clearance > 0.1 ? 'Approach · lining up' : 'Approach · closing'
         }
+      } else if (mode === 'clear') {
+        // Match closing speed, open a gap on this side of the hull and
+        // slide away from the centreline. Never aim back through an array
+        // or pull a ship already outside the lane back towards the port.
+        const sideError = Math.max(0, clearRadius - offset)
+        const speed = sideError * rateGain(sideError, full)
+        passRight = offset < 1 ? speed : (reading.right / offset) * speed
+        passUp = offset < 1 ? 0 : (reading.up / offset) * speed
+        const axialError = behind ? Math.min(0, rearGap - 20 - gap) : Math.max(0, 20 - gap)
+        outward = axialError * rateGain(Math.abs(axialError), full)
+        result.clear = stopped && sideError < 0.1 && Math.abs(axialError) < 0.1
+        result.message = result.clear
+          ? 'Clear of arrays · speed matched'
+          : 'Moving clear · braking past the arrays'
       } else if (mode === 'retreat') {
         // Latch once per retreat. If already moving away fast, brake
         // beyond the mark instead of commanding a return to the lip.
@@ -135,7 +154,8 @@ export function createDockPilot(): DockPilot {
       }
       if (late) result.message = 'Too fast · braking'
     }
-    if (reading.ready && mode !== 'retreat') result.message = 'Ready · choose Capture'
+    if (reading.ready && mode !== 'retreat' && mode !== 'clear')
+      result.message = 'Ready · choose Capture'
     if (x === 0 && y === 0 && z === 0) {
       controls.strafe = controls.lift = controls.surge = 0
       stats.jets = 0

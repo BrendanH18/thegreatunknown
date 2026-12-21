@@ -261,7 +261,7 @@ export function createPortControl(
         ship.velocity.y += 0.55 * pose.out.y
         ship.velocity.z += 0.55 * pose.out.z
         holdNoticeUntil = clock + 4
-        d.message = 'Released · drifting out at 0.55 m/s'
+        d.message = 'Released · 0.55 m/s out. Move clear before a retrograde burn.'
         apply()
       } else if (
         c.type === 'fit' &&
@@ -362,7 +362,7 @@ export function createPortControl(
     ship.hold = plan.aim ? 'target' : 'damp'
     if (plan.message && (time >= holdNoticeUntil || reading.ready || !ship.fuel))
       d.message = plan.message
-    if (reading.ready && d.mode === 'approach') d.pace = 1
+    if ((reading.ready && d.mode === 'approach') || plan.clear) d.pace = 1
     return plan.aim
   }
   function after(time: number) {

@@ -86,6 +86,8 @@ export interface DockPilot extends Subsystem {
   ): {
     controls: Readonly<Controls>
     aim: Readonly<Vec3> | null
+    /** Stopped outside the departure lane under Move clear guidance. */
+    clear: boolean
     message: string
   }
   reset(): void

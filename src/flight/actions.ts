@@ -476,6 +476,9 @@ export function createActions(t: Ticks, io: IO) {
     if (stopped()) {
       release()
       note(stopped(), 'alert')
+    } else if (t.stats().reason === 'station contact') {
+      release()
+      note('Station contact · Thrust off · Space stations → Move clear', 'alert')
     } else if (supported !== t.ship.landed) {
       note(
         t.ship.landed ? 'Touchdown · stable support · Flights to save' : 'Liftoff · powered ascent',
