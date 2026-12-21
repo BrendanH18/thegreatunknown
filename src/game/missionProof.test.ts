@@ -186,6 +186,11 @@ function verify(input: ReturnType<typeof trip>, world = authority, caller = sign
   return verifyMissions(captureMissions(ledger, voyage), voyage, expedition, shipLog, world, caller)
 }
 
+function unfiled(row: MissionReport, count = row.proofs.length) {
+  const { kind, bodyId, systemId, started, fromId, reference, proofs } = row
+  return { kind, bodyId, systemId, started, fromId, reference, proofs: proofs.slice(0, count) }
+}
+
 it('checks all nine missions on the verified voyage, with equal epochs, a retry and a return jump', async () => {
   const { voyage, ledger, expedition, shipLog, reports } = trip()
   const { record } = await readHistory(voyage, authority, signal, expedition.samples, shipLog)
@@ -205,12 +210,65 @@ it('checks all nine missions on the verified voyage, with equal epochs, a retry 
   ])
     expect(Object.isFrozen(item)).toBe(true)
   expect(captured.reports[2]?.filed).toBe(-0)
-  for (const [i, { filed, ...active }] of captured.reports.entries()) {
-    expect(filed).toBeGreaterThanOrEqual(active.started)
-    const saved = captureMissions({ active, reports: captured.reports.slice(0, i) }, record)
+  for (const [i, row] of captured.reports.entries()) {
+    const saved = captureMissions(
+      { active: unfiled(row), reports: captured.reports.slice(0, i) },
+      record,
+    )
     expect(Object.isFrozen(saved.active)).toBe(true)
     await verifyMissions(saved, record, expedition, shipLog, authority, signal)
   }
+})
+
+it('uses only already filed merit for the scanner and accepts the precise range limit', async () => {
+  const input = trip()
+  input.shipLog = emptyShipLog()
+  const first = input.reports[0]!
+  const baseline = input.reports[2]!
+  input.ledger = { active: null, reports: [first, baseline] }
+  const aim = baseline.proofs[0]!
+  Object.assign(aim, { height: 4_600_000 })
+  await verify(input)
+  Object.assign(aim, { height: 4_600_001 })
+  await expect(verify(input)).rejects.toThrow('Inconsistent mission evidence')
+  input.ledger = { active: null, reports: [baseline] }
+  Object.assign(aim, { height: 4_000_001 })
+  await expect(verify(input)).rejects.toThrow('Inconsistent mission evidence')
+  Object.assign(aim, { height: 4_000_000 })
+  await verify(input)
+})
+
+it('distinguishes the two sides of a jump and prior knowledge at the same epoch', async () => {
+  const input = trip()
+  const back = { ...unfiled(input.reports[7]!), fromId: other, started: 20, proofs: [reading(22)] }
+  input.ledger = { active: back, reports: [] }
+  await verify(input)
+  input.ledger = { active: { ...back, proofs: [reading(20)] }, reports: [] }
+  await expect(verify(input)).rejects.toThrow('Inconsistent mission evidence')
+  const old = report('baseline', -15, [reading(-15), reading(-15, 'earth', 90)])
+  const fresh = { ...input.reports[0]!, started: -15 }
+  input.ledger = { active: null, reports: [old, fresh] }
+  await expect(verify(input)).rejects.toThrow('Inconsistent mission evidence')
+})
+
+it('restores a near camp, an unfinished field traverse and an ordered discovery without a dust claim', async () => {
+  const input = trip()
+  function current(index: number, count: number) {
+    input.ledger = {
+      reports: input.reports.slice(0, index),
+      active: unfiled(input.reports[index]!, count),
+    }
+  }
+  current(4, 0)
+  input.expedition.samples.length = 3
+  await verify(input)
+  current(3, 1)
+  input.expedition.samples.length = 1
+  await verify(input)
+  current(0, 1)
+  await expect(verify(input)).rejects.toThrow('Inconsistent mission evidence')
+  input.voyage.snapshot.journal.sampled.shift()
+  await verify(input)
 })
 
 it('bounds and copies only exact plain fields, before reading any journal or event lists', () => {
@@ -419,7 +477,8 @@ it('admits a full legacy prefix and 65,536 arrivals with four bounded authority 
   const bodies = vi.fn(authority.bodies)
   const expedition = { walker: null, samples: [] }
   const shipLog = emptyShipLog()
-  await verifyMissions(captured, source, expedition, shipLog, { ...authority, bodies }, signal)
+  const { record } = await readHistory(source, authority, signal, expedition.samples, shipLog)
+  await verifyMissions(captured, record, expedition, shipLog, { ...authority, bodies }, signal)
   expect(bodies.mock.calls.map(([ids]) => ids.length)).toEqual([256, 256, 256, 256])
   expect(bodies.mock.calls.flatMap(([ids]) => ids)).toEqual(ids.slice(-reportLimit))
   await verifyMissions(

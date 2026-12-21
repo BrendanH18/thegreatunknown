@@ -17,7 +17,6 @@ import {
   missionKinds,
   missionPlans,
   nextPort,
-  rankFor,
   readingAngle,
   reportLimit,
   sampleAngle,
@@ -197,7 +196,6 @@ interface Facts extends BodyIdentity {
   discovery?: number
   dust?: number
   samples: number[]
-  lastSample: number
 }
 
 async function resolve(rows: readonly Mission[], authority: Authority, signal: AbortSignal) {
@@ -228,14 +226,13 @@ async function resolve(rows: readonly Mission[], authority: Authority, signal: A
         visited: false,
         known: false,
         samples: [],
-        lastSample: -1,
       })
     }
   }
   return facts
 }
 
-function checkField(mission: Mission, body: Facts, samples: readonly FieldSample[]) {
+function checkField(mission: Mission, body: Facts, samples: readonly FieldSample[], last: number) {
   const { kind, reference, proofs, started } = mission
   const needed = kind === 'field' ? 2 : 1
   requireEvidence(
@@ -244,20 +241,17 @@ function checkField(mission: Mission, body: Facts, samples: readonly FieldSample
       (samples[sampleLimit - needed]?.time ?? Infinity) >= started,
   )
   const camp = reference === null ? null : samples[reference]
-  if (reference !== null)
-    requireEvidence(
-      camp?.bodyId === body.id && camp.time <= started && reference >= body.lastSample,
-    )
+  if (reference !== null) requireEvidence(camp?.bodyId === body.id && camp.time <= started)
 
   // At a shared epoch, indices distinguish the old camp and earlier work
   // from new samples. A near miss is still a permanent field note.
   let step = 0
   for (const index of body.samples) {
-    if (index <= (reference ?? body.lastSample)) continue
+    if (index <= (reference ?? last)) continue
     const sample = samples[index]!
     const proof = proofs[step]
     if (camp) {
-      requireEvidence(sample.time >= started)
+      requireEvidence(index > last && sample.time >= started)
       if (sampleAngle(camp, sample) < transectDegrees) continue
     } else if (
       step === 0 &&
@@ -266,10 +260,11 @@ function checkField(mission: Mission, body: Facts, samples: readonly FieldSample
     )
       continue
     requireEvidence(proof?.type === 'sample' && proof.index === index && proof.time === sample.time)
-    body.lastSample = index
+    last = index
     if (++step === needed) break
   }
   requireEvidence(proofs[step]?.type !== 'sample')
+  return last
 }
 
 function checkDock(proof: Extract<MissionProof, { type: 'dock' }>, shipLog: ShipLog) {
@@ -321,6 +316,7 @@ function* replay(
 
   let cursor = 0
   let system = prefix.systemId
+  let movement = -Infinity
   function* at(time: number, expected: string) {
     while (cursor < events.length) {
       const event = events[cursor]!
@@ -330,14 +326,15 @@ function* replay(
       )
         break
       if (event.kind === 'arrival') system = event.systemId
+      if (event.kind === 'arrival' || event.kind === 'primary' || event.kind === 'landing')
+        movement = event.time
       const body = facts.get(event.bodyId)
       if (body) {
+        requireEvidence(body.systemId === event.systemId)
         if (event.kind === 'primary' || event.kind === 'arrival') body.visited = true
         if (event.kind === 'discovery') {
           requireEvidence(
-            body.discovery !== undefined &&
-              discoveries[body.discovery]!.time === event.time &&
-              body.systemId === event.systemId,
+            body.discovery !== undefined && discoveries[body.discovery]!.time === event.time,
           )
           body.known = true
         }
@@ -349,6 +346,7 @@ function* replay(
 
   let lastDiscovery = -1
   let lastDust = -1
+  let lastSample = -1
   let merit = 0
   for (const [index, mission] of rows.entries()) {
     if (index && index % 256 === 0) yield
@@ -362,13 +360,21 @@ function* replay(
         from.visited &&
         (from.systemId === systemId || upgrades.jump > 0),
     )
-    if (kind === 'baseline' || kind === 'return' || kind === 'voyage') requireEvidence(anchor.known)
+    if (kind === 'baseline' || kind === 'return' || kind === 'voyage') {
+      requireEvidence(anchor.known && anchor.discovery !== undefined)
+      // Even at equal TDB, a survey already used to qualify for an order
+      // cannot be credited as a new discovery by a later one.
+      lastDiscovery = Math.max(lastDiscovery, anchor.discovery)
+    }
     if (kind === 'voyage') requireEvidence(upgrades.jump > 0)
     if (kind === 'survey' && !proofs.length) requireEvidence(anchor.discovery === undefined)
     if (kind === 'survey' || kind === 'voyage')
-      requireEvidence((discoveries[journalLimit - 1]?.time ?? Infinity) >= started)
+      requireEvidence(
+        prefix.discoveries < journalLimit &&
+          (discoveries[journalLimit - 1]?.time ?? Infinity) >= started,
+      )
     if (kind === 'delivery' || kind === 'field' || kind === 'transect')
-      checkField(mission, anchor, samples)
+      lastSample = checkField(mission, anchor, samples, lastSample)
     for (const proof of proofs) {
       const { time, type } = proof
       const body = facts.get(proof.bodyId)!
@@ -402,6 +408,7 @@ function* replay(
           const port = shipLog.calls.find((entry) => entry.bodyId === bodyId)!
           requireEvidence(
             dock.type === 'dock' &&
+              movement <= dock.time &&
               (dock.call === port.count || port.last > time) &&
               shipLog.berth?.time !== dock.time &&
               !shipLog.calls.some(
@@ -420,7 +427,7 @@ function* replay(
           const outfit = shipLog.calls.some((entry) => entry.last >= time)
             ? { ...shipLog.outfit, payload: 'spectrometer' as const }
             : shipLog.outfit
-          const maximum = scanRange(upgrades.scanner, outfit) * (1 + rankFor(merit).scanner / 100)
+          const maximum = scanRange(upgrades.scanner, outfit, merit)
           requireEvidence(proof.height <= maximum && time <= (shipLog.berth?.time ?? Infinity))
           break
         }
@@ -450,6 +457,7 @@ export async function verifyMissions(
       journal.seed === authority.seed &&
       generatorVersion === authority.generatorVersion &&
       voyage.events.length <= journalLimit &&
+      voyage.prefix.visits <= journal.visited.length &&
       journal.visited.length <= journalLimit &&
       journal.discoveries.length <= journalLimit &&
       journal.sampled.length <= journalLimit &&
@@ -458,6 +466,10 @@ export async function verifyMissions(
   )
   const rows = ledger.active ? [...ledger.reports, ledger.active] : ledger.reports
   if (!rows.length) return
+  const end = ledger.active
+    ? (ledger.active.proofs.at(-1)?.time ?? ledger.active.started)
+    : ledger.reports.at(-1)!.filed
+  requireEvidence(rows[0]!.started >= voyage.prefix.time && end <= voyage.snapshot.time)
   // An authority may stall or ignore the signal. Stop waiting immediately
   // and let a late result observe cancellation before the next request.
   let abort!: () => void
@@ -465,14 +477,17 @@ export async function verifyMissions(
     abort = () => reject(signal.reason)
     signal.addEventListener('abort', abort, { once: true })
   })
-  try {
-    const facts = await Promise.race([resolve(rows, authority, signal), cancelled])
+  async function verify() {
+    const facts = await resolve(rows, authority, signal)
     signal.throwIfAborted()
     const steps = replay(rows, voyage, expedition.samples, shipLog, facts)
     while (!steps.next().done) {
       await yieldTask()
       signal.throwIfAborted()
     }
+  }
+  try {
+    await Promise.race([verify(), cancelled])
   } finally {
     signal.removeEventListener('abort', abort)
   }
