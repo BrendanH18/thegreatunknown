@@ -119,10 +119,12 @@ jobs:
       - *browser
       - name: Check interrupted controls and sound consent
         run: xvfb-run -a pnpm exec playwright test -c tests/m8-input/playwright.config.ts --project=${{ matrix.browser }} --workers=1
-      - name: Check landing, surface and station controls
+      - name: Check landing, surface, station and mission controls
         run: |
           xvfb-run -a pnpm exec playwright test -c tests/landing-deck/playwright.config.ts --project=${{ matrix.browser }} --workers=1
           xvfb-run -a pnpm exec playwright test -c tests/port-deck/playwright.config.ts --project=${{ matrix.browser }} --workers=1
+          xvfb-run -a pnpm exec playwright test -c tests/mission-art/playwright.config.ts --project=${{ matrix.browser }} --workers=1
+          xvfb-run -a pnpm exec playwright test -c tests/mission-panel/playwright.config.ts --project=${{ matrix.browser }} --workers=1
       - *diagnostics
 
   browser-planner:

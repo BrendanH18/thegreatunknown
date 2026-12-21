@@ -235,3 +235,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | MS-1 | Version 7 archives, recovery, transfer and size limits | Opus 5.5 High approved 3a003255 for storage. |
 | MS-2 | Assignment events, history consistency and rank | Opus 5.5 High identified a sample timing bug on 3a003255. |
 | MS-3 | Flight controls, lifecycle, board and player guidance | Opus 5.5 High approved 8eaabb80. |
+| MS-4 | Delayed samples, scanner range and verification after return | Opus 5.5 High approved 0b084847 and closed MS-2. |

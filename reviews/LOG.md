@@ -1330,3 +1330,11 @@ and aligns entry conditions with the actual office. `a83f64ab` exercises
 both route buttons, including cancellation before the return flight.
 A required reading gets first use of the Scan button. Collect returns
 after the reading. The keyboard still accepts its own Collect binding.
+
+MS-4 approved the integrated tracker and proof at `0b084847` on
+`bx_dxrtuk2u`. Opus 5.5 High ran 63 tests covering both fixes, the
+landing, station calls and return routes. A sample observed a tick late
+now survives the cloud round trip. The reviewer raised the hypothetical
+case of two sites at identical coordinates. Expedition admission rejects
+duplicate sites for the same body before verifying the mission, including
+at the poles and across the date line. No new save rule was needed.

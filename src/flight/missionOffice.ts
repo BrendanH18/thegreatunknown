@@ -2,6 +2,7 @@ import type { Dispatch, MissionPanel, MissionScene, Progression, Voyage } from '
 import { surfaceModule } from '../core/surfaceModule'
 import type { createActions } from './actions'
 import type { createAtlasRoute } from './atlasRoute'
+import type { missionHint } from './missionTools'
 import type { Ticks } from './ticks'
 
 const loadOffice = /* @__PURE__ */ surfaceModule('missionTools', () => import('./missionTools'))
@@ -30,7 +31,7 @@ export function missionOffice(
   })
   const owner = new AbortController()
   let panel: MissionPanel | undefined
-  let describe: typeof import('./missionTools').missionHint | undefined
+  let describe: typeof missionHint | undefined
   let revision = -1
   let next = 0
   let requested = false
