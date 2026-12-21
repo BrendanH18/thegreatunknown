@@ -231,3 +231,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | OP-4 | Controls, flight ownership, restoration and lifecycle | Opus 5.5 High approved c13b65d6. Follow-up for gamepad Start in 8a11a25c. |
 | OP-5 | Station appearance, mobile controls and graphics lifetime | Opus 5.5 High approved fa32a528. |
 | OP-6 | Rear approaches, Abort, fender and clamp release | Opus 5.5 High approved 8a11a25c and closed OP-2. |
+| OP-7 | Station and refit release, older saves, other modes and play images | Opus 5.5 High approved b7ba2db7. |

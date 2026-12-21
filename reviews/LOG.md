@@ -1281,3 +1281,18 @@ approached and aborted from behind and beside the station. None of
 those manoeuvres triggered a fender. When the reviewer deliberately
 started inside braking distance at 3 m/s, the fender stopped the
 collision and returned control to the pilot with a warning.
+
+## Orbital stations · OP-7 · 21 December 2026
+
+Opus 5.5 High approved the integrated release at `b7ba2db7`. All
+67 tests across six files passed on `bx_wmap7vfh`. The review covered
+the surface round trip, five moving stations, two-burn transfer, fittings,
+old records, cloud versions and return to normal flight. Desktop and
+phone images showed the berth, service controls and abort. Free-flight
+protection runs at 1×. Older open clients must refresh to read a v6 save.
+
+CodeRabbit identified one optional diagnostic improvement on PR #17.
+At `515ad1c1` the hull builder checks capacity before writing a vertex.
+The boundary case fills all 40,000 slots, then confirms the next write
+fails without changing the geometry. All 33 station, camera and vehicle
+tests passed on `bx_v339c5f9`, along with build, lint and formatting.

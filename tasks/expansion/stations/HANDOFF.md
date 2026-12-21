@@ -51,3 +51,12 @@ A ship with too little braking distance can still hit the fender.
 The payloads are alternatives and do not unlock a drive or buy upgrades.
 The browser checks used software graphics and emulated phone viewports.
 There is no new native Apple hardware measurement.
+
+## Railway Dev
+
+Release `7b369f2c` served `b7ba2db7` on both the game and the device
+test route. Private object write, read and removal passed. In a live
+Chrome flight on the isolated site, a guest docked, refitted, saved,
+restored on a phone viewport after an interrupted controls download,
+departed and backed away. This took 31 seconds. The captures are
+`artifacts/expansion/stations/live/dev-*.png`.
