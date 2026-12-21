@@ -8,6 +8,7 @@ import type {
   Star,
 } from '../core/contracts'
 import { createPilot, createShield } from '../ship'
+import { flightEnvelope } from './flightRecord'
 import { journalLimit, validateSave } from './validation'
 
 // A button supplies exactly one primitive. Everything else comes from the
@@ -103,14 +104,12 @@ export function serviceSandbox(
       return refuse('Service requires free flight above the atmosphere')
     if (!(f.ship.integrity > 0)) return refuse('A destroyed hull cannot be repaired in flight')
 
-    const { voyage, temperatureK, shieldKg } = record
+    const source = flightEnvelope(record)
+    const { voyage, temperatureK, shieldKg } = source
     const { snapshot: s, events, prefix } = voyage
     validateSave(s)
     if (
-      !(record.version === 3
-        ? Object.keys(record).length === 4
-        : record.version === 4 && record.surface === null && Object.keys(record).length === 5) ||
-      voyage.version !== 2 ||
+      (source.version !== 3 && source.surface !== null) ||
       authority.generatorVersion !== 1 ||
       s.journal.mode !== 'sandbox' ||
       s.journal.seed !== authority.seed ||
@@ -191,7 +190,7 @@ export function serviceSandbox(
         accepted: true,
         message,
         record: {
-          ...record,
+          ...source,
           voyage: { ...copy, snapshot: next },
           shieldKg: command === 'repair' ? 24 : shieldKg,
           temperatureK: command === 'repair' ? 300 : temperatureK,

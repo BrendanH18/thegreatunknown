@@ -1,5 +1,5 @@
 import type { FlightRecord, Progression, Session, StarSystem, Voyage } from '../core/contracts'
-import { readHistory } from '../game'
+import { verifyFlight } from '../game/flightRecord'
 import { reviewSandbox, sameCheckpoint, type Service } from '../game/sandbox'
 import type { createActions } from './actions'
 import type { Passage } from './journey'
@@ -25,9 +25,10 @@ export async function verifiedService(
   if (source !== request.source || voyage !== request.voyage || voyage.authority.mode !== 'sandbox')
     throw Error('Inactive Sandbox flight')
   if (!fitsService(request.record)) throw Error('Service flight changed')
-  const { record } = await readHistory(request.record.voyage, voyage.authority, signal)
+  const record = await verifyFlight(request.record, voyage.authority, signal)
   signal.throwIfAborted()
-  return { ...request.record, voyage: record }
+  if (record.voyage.snapshot.ship.landed) throw Error('Service flight changed')
+  return record
 }
 
 // Only a live journey supplies the passage, log and committed ticks.

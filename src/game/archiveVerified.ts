@@ -58,13 +58,13 @@ export function checkRevision(
     conflict()
 }
 
-function future(value: { version?: number; record?: FlightRecord } | null) {
+export function futureArchive(value: { version?: number; record?: FlightRecord } | null) {
   const record = value?.record
   const voyage = record?.voyage
   const save = voyage?.snapshot
   return (
     (value?.version ?? 0) > 3 ||
-    (record?.version ?? 0) > 4 ||
+    (record?.version ?? 0) > 5 ||
     (voyage?.version ?? 0) > 2 ||
     (save?.version ?? 0) > 1 ||
     (save?.generatorVersion ?? 0) > 1
@@ -129,9 +129,6 @@ async function classify(
   if (!isRow(value)) return { kind: 'defect', revision: 0 }
   const digest = await verifier.checksum(value.bytes)
   signal.throwIfAborted()
-  // A changed digit under a failed checksum is not revision evidence.
-  // Use the unreadable-header floor, even for parseable JSON.
-  if (digest !== value.digest) return { kind: 'defect', revision: 0 }
   const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(value.bytes)
   if (text.includes('\ufffd') && !equalBytes(new TextEncoder().encode(text), value.bytes))
     return { kind: 'defect', revision: 0 }
@@ -142,9 +139,12 @@ async function classify(
     if (error instanceof SyntaxError) return { kind: 'defect', revision: 0 }
     throw error
   }
+  // Even a damaged checksum cannot authorize overwriting a later format.
+  if (futureArchive(payload)) return { kind: 'unverified' }
+  // A changed digit under a failed checksum is not revision evidence.
+  if (digest !== value.digest) return { kind: 'defect', revision: 0 }
   const prior = payload?.header?.revision
   const revision = Number.isSafeInteger(prior) && prior > 0 ? prior : 0
-  if (future(payload)) return { kind: 'unverified' }
   if (revision) checkRevision(revision, mark, known)
   let decoded
   try {

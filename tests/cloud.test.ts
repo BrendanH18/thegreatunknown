@@ -16,9 +16,9 @@ import { issuer, key, listen, memoryCatalog, signing, testStorage } from './clou
 
 const makeUser = () => 'user_' + randomUUID()
 const origin = 'https://thegreatunknown.space'
-const payload = (revision = 1) =>
+const payload = (revision = 1, version = 5) =>
   Buffer.from(
-    `{"header":{"mode":"sol","revision":${revision},"seed":1,"time":-0},"record":{"version":3,"fixture":true}}`,
+    `{"header":{"mode":"sol","revision":${revision},"seed":1,"time":-0},"record":{"version":${version},"fixture":true}}`,
   )
 
 test('guest deployment retains both Railway URLs, with no account surface or network dependency', async () => {
@@ -338,20 +338,16 @@ describe('same-origin save API', () => {
     expect(reserved).toBeLessThan(flightLimit / 4)
   })
 
-  test.each([2, 3, 4, 5, 34])(
+  test.each([2, 3, 4, 5, 6, 34, 50])(
     'accepts only supported archive envelopes during upload (v%i)',
     async (version) => {
-      const data = Buffer.from(
-        payload()
-          .toString()
-          .replace('"version":3,', '"version":' + version + ','),
-      )
+      const data = payload(1, version)
       async function* parts() {
         yield data.subarray(0, 63)
         yield data.subarray(63)
       }
       const receipt = receive(parts(), data.length, digest(data), 'sol')
-      if (version === 3 || version === 4) {
+      if (version === 3 || version === 4 || version === 5) {
         const result = await receipt
         expect(gunzipSync(result.data.compressed)).toEqual(data)
         expect(result.metadata).toEqual({ seed: 1, time: -0 })

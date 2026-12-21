@@ -19,7 +19,7 @@ export function serviceCheckpoint(
   log: Pick<ReturnType<typeof trackFlight>, 'stats' | 'snapshot'>,
 ): FlightRecord | string {
   const { visited, sampled, discoveries } = journal
-  const stats = log.stats()
+  const stats: ReturnType<typeof log.stats> & { fieldSamples?: number } = log.stats()
   // Private recorder events include revisits, and a legacy prefix can
   // contain visits with no events at all. Never derive one from the other.
   if (
@@ -41,6 +41,7 @@ export function serviceCheckpoint(
     sampled: sampled.length,
     discoveries: discoveries.length,
     events: stats.events,
+    fieldSamples: stats.fieldSamples ?? 0,
   }
   const weight = archiveWeight(counts)
   if (!Number.isFinite(weight)) return unknown
@@ -54,6 +55,7 @@ export function serviceCheckpoint(
     actual.visited !== counts.visited ||
     actual.sampled !== counts.sampled ||
     actual.discoveries !== counts.discoveries ||
+    actual.fieldSamples !== counts.fieldSamples ||
     actual.nodes !== counts.nodes
   )
     return unknown

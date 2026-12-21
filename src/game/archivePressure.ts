@@ -9,6 +9,7 @@ import type {
   SlotHeader,
   VerifiedArchive,
 } from '../core/contracts'
+import { sampleLimit } from '../core/field'
 import { absent, connections, isRow, scanKeys, transact } from './archiveStorage'
 import { journalLimit } from './validation'
 
@@ -22,42 +23,59 @@ function budget(profile: Profile) {
 }
 
 // Use the recorder's event count, never infer it from the journal. The live
-// owner can supply all five lengths before making a detached checkpoint.
+// owner can supply the lengths before making a detached checkpoint.
 export interface ArchiveCounts {
   readonly nodes: number
   readonly visited: number
   readonly sampled: number
   readonly discoveries: number
   readonly events: number
+  readonly fieldSamples?: number
 }
 
-export function archiveCounts({
-  voyage: {
+export function archiveCounts(record: FlightRecord): Required<ArchiveCounts> {
+  const {
     events,
     snapshot: { nodes, journal },
-  },
-}: FlightRecord): ArchiveCounts {
+  } = record.voyage
+  const samples = record.version === 5 ? record.expedition?.samples : []
   return {
     nodes: nodes.length,
     visited: journal.visited.length,
     sampled: journal.sampled.length,
     discoveries: journal.discoveries.length,
     events: events.length,
+    fieldSamples: Array.isArray(samples) ? samples.length : Infinity,
   }
 }
 
-// Upper estimate for canonical valid v3 output. IDs use <=256 ASCII bytes,
+// Upper estimate for canonical output. IDs use <=256 ASCII bytes,
 // names <=48 four-byte letters, numbers <=25 bytes. Leave room for keys,
 // delimiters, three 512-unit labels and all fixed fields. Never validate here.
-export function archiveWeight({ nodes, visited, sampled, discoveries, events }: ArchiveCounts) {
+export function archiveWeight({
+  nodes,
+  visited,
+  sampled,
+  discoveries,
+  events,
+  fieldSamples = 0,
+}: ArchiveCounts) {
   if (
     nodes > 1024 ||
-    [nodes, visited, sampled, discoveries, events].some(
+    fieldSamples > sampleLimit ||
+    [nodes, visited, sampled, discoveries, events, fieldSamples].some(
       (n) => !Number.isSafeInteger(n) || n < 0 || n > journalLimit,
     )
   )
     return Infinity
-  return 16 * 1024 + 192 * nodes + 260 * (visited + sampled) + 560 * discoveries + 640 * events
+  return (
+    16 * 1024 +
+    192 * nodes +
+    260 * (visited + sampled) +
+    560 * discoveries +
+    640 * events +
+    448 * fieldSamples
+  )
 }
 
 interface Stage {
@@ -115,7 +133,7 @@ export function createArchivePressure(archive: VerifiedArchive, profile: Profile
     }
   }
 
-  // Explicit foreground operation only. V3 has no sidecar length. Even this
+  // Explicit foreground operation only. The row has no sidecar length. Even this
   // read materializes one structured clone. Release it before any decode.
   // A peer can still grow the slot between requests. Only the real archive
   // may verify headers, authority and the final byte-for-byte CAS.

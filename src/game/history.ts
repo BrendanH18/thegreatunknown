@@ -1,4 +1,5 @@
-import type { Discovery, Save } from '../core/contracts'
+import type { Discovery, FieldSample, Save } from '../core/contracts'
+import { sampleLimit } from '../core/field'
 import { complete } from './guide'
 import { rememberEvents } from './journalCapacity'
 import { loadRecords } from './records'
@@ -172,8 +173,10 @@ export async function readHistory(
   input: Save | History,
   authority: Authority,
   signal: AbortSignal,
+  fieldSamples: readonly FieldSample[] = [],
 ) {
   signal.throwIfAborted()
+  check(Array.isArray(fieldSamples) && fieldSamples.length <= sampleLimit)
   const record = Object.freeze(capture(input))
   const { snapshot, prefix: p, events } = record
   const identities = await resolve(snapshot, authority, signal)
@@ -238,6 +241,23 @@ export async function readHistory(
   }
   if (p.completed) completion = finish(null)
 
+  // The archive has already detached the samples in collection order.
+  // Merge them with the visits, reusing the exact body identities resolved
+  // for this seed. A full event log can omit a landing on a visited body.
+  let nextSample = 0
+  function samplesBefore(until: number) {
+    while (nextSample < fieldSamples.length && fieldSamples[nextSample]!.time < until) {
+      const { bodyId } = fieldSamples[nextSample++]!
+      const body = identities.get(bodyId)
+      check(
+        body?.systemId === current &&
+          body.landable &&
+          bodyId !== current &&
+          (visited.has(bodyId) || p.landedOn === bodyId),
+      )
+    }
+  }
+
   let lastArrival = -Infinity
   for (const e of events) {
     if (e.sequence % 1024 === 0) {
@@ -245,6 +265,7 @@ export async function readHistory(
       signal.throwIfAborted()
     }
     const { bodyId: id, systemId, time, kind } = e
+    if (nextSample < fieldSamples.length) samplesBefore(time)
     const body = identities.get(id)
     check(body?.systemId === systemId)
     if (kind === 'arrival') {
@@ -271,8 +292,16 @@ export async function readHistory(
       completion = finish(time)
     }
   }
+  samplesBefore(Infinity)
+  // When a first touchdown was recorded, no sample can predate it.
+  // A legacy prefix may instead have started already on that surface.
+  for (const { bodyId, time } of fieldSamples) {
+    const landing = landings.get(bodyId)
+    if (landing && p.landedOn !== bodyId) check(time >= landing.time)
+  }
   check(
-    current === snapshot.system.id &&
+    nextSample === fieldSamples.length &&
+      current === snapshot.system.id &&
       visited.size === j.visited.length &&
       nextDiscovery === j.discoveries.length &&
       !!completion === (j.objective === complete),

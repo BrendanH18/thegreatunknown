@@ -1,4 +1,4 @@
-import { flightEnvelope as envelope } from './flightRecord'
+import { currentRecord, flightEnvelope, verifyFlight as verify } from './flightRecord'
 import type {
   Authority,
   DamagedSlot,
@@ -36,12 +36,12 @@ import {
 import {
   assess,
   checkRevision,
+  futureArchive,
   InvalidEnvelope,
   matchesAssessment,
   refused,
   type Proof,
 } from './archiveVerified'
-import { readHistory } from './history'
 import { validId } from './validation'
 
 function check(ok: boolean): asserts ok {
@@ -78,8 +78,8 @@ function match(expected: SlotHeader, actual: SlotHeader) {
   if (
     actual.mode !== expected.mode ||
     actual.revision !== expected.revision ||
-    actual.seed !== expected.seed ||
-    actual.time !== expected.time
+    !Object.is(actual.seed, expected.seed) ||
+    !Object.is(actual.time, expected.time)
   )
     conflict()
 }
@@ -92,15 +92,6 @@ function selection(mode: Mode, authority: Authority) {
       validId(authority.homeId) &&
       (mode === 'unknown' || authority.homeId === 'sun'),
   )
-}
-
-// C707 bounds and detaches the entire history before its first await.
-// Check the captured ship again so only the verified copy reaches storage.
-async function verify(input: FlightRecord, authority: Authority, signal: AbortSignal) {
-  const captured = envelope(input)
-  const { record } = await readHistory(captured.voyage, authority, signal)
-  signal.throwIfAborted()
-  return Object.freeze(envelope({ ...captured, voyage: record }))
 }
 
 function describe(record: FlightRecord, revision: number) {
@@ -130,13 +121,13 @@ function decode(
 ) {
   fields(value, ['header', 'record'])
   const saved = header(value.header)
-  const record = envelope(value.record)
+  const record = flightEnvelope(value.record)
   check(saved.mode === mode && saved.revision > 0)
   const snapshot = record.voyage.snapshot
   check(
-    saved.seed === snapshot.journal?.seed &&
+    Object.is(saved.seed, snapshot.journal?.seed) &&
       saved.mode === snapshot.journal.mode &&
-      saved.time === snapshot.time,
+      Object.is(saved.time, snapshot.time),
   )
   return { header: saved, record, row: raw }
 }
@@ -309,6 +300,7 @@ function archive(profile?: PlayerProfile) {
       let readable = false
       try {
         const payload = parse(value.bytes)
+        if (futureArchive(payload)) throw new Error('Newer archive version. Keep this save.')
         const n = payload?.header?.revision
         if (Number.isSafeInteger(n) && n > 0) prior = n
         decode(value, mode, payload)
@@ -437,7 +429,7 @@ function archive(profile?: PlayerProfile) {
         signal.throwIfAborted()
         verified.set(mode, { header: saved, digest: row.digest, mark, replace: true })
         reads++
-        return record
+        return record.version === 5 ? record : Object.freeze(currentRecord(record))
       })
     },
     async write(input, next, authority, caller) {
