@@ -50,3 +50,29 @@ test('the homepage and flight publish the same share card and install links with
     await expect(touch).toHaveAttribute('sizes', '180x180')
   }
 })
+
+test('phone navigation clears the status bar and camera cutout', async ({ page, browserName }) => {
+  const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : undefined
+  for (const [width, height, top, side] of [
+    [393, 852, 59, 0],
+    [852, 393, 0, 59],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await cdp?.send('Emulation.setSafeAreaInsetsOverride', {
+      insets: { top, left: side, right: side },
+    })
+    await page.goto('/')
+    await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+      'content',
+      /viewport-fit=cover/,
+    )
+    const links = page.locator('header a:visible')
+    await expect(page.getByRole('link', { name: 'Flight modes', exact: true })).toBeVisible()
+    for (const link of await links.all()) {
+      const box = (await link.boundingBox())!
+      expect(box.y).toBeGreaterThanOrEqual(cdp ? top : 0)
+      expect(box.x).toBeGreaterThanOrEqual(cdp ? side : 0)
+      expect(box.x + box.width).toBeLessThanOrEqual(width - (cdp ? side : 0))
+    }
+  }
+})

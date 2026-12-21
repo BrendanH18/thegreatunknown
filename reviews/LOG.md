@@ -1459,3 +1459,18 @@ follow-up. The reviewer checked the stylesheet, the phone and desktop
 captures, the settled planner view and the release notes. The lead
 ran the final Boat and Railway checks. See the [flight views and
 results](../tasks/expansion/launch/HANDOFF.md#captures-from-railway-dev).
+
+LP-R4 approved the installation and sharing changes at `70cb3aab`.
+On Boat `bx_cz72yunn`, Opus 5.5 High checked the canonical Earth
+card, manifest identity, start URL, icons and the production host.
+The build, types, lint, formatting, host tests, four Chromium cases
+and eight HTTP cases passed. The reviewer checked the headers on the
+split server and confirmed that unknown icon and manifest paths return
+404. No new code can access saved flights through the manifest.
+
+The reviewer flagged possible status bar overlap on the introductory
+page when opened inside the app. With a simulated 59 px top inset,
+the lead measured all three visible header link centres at y = 34 px.
+The flight HUD already respected the inset. The homepage now uses
+the safe area on all four sides. Native Apple device checks remain
+with the owner.

@@ -1349,3 +1349,10 @@ standalone app manifest. The Boat release host passed 29 tests,
 installed the game from the address bar and opened `/play` in a
 separate window. The flight retained isolation and made no account
 requests in the fresh profile.
+
+LP-R4 approved `70cb3aab`. The full Boat run passed 2,538 tests,
+the build and five cold starts. A guest flight saved and reloaded
+across launches of the installed app on Railway Dev `f754ccfa`.
+The reviewer raised the phone status bar as a risk. A simulated
+59 px top inset exposed covered links on the introduction. The
+follow-up protects homepage navigation in portrait and landscape.

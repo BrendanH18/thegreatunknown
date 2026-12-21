@@ -107,3 +107,20 @@ defaulted to a browser tab. Using the address bar's Install button
 and reopening the installed game produced a separate standalone
 window, an isolated flight and no account requests. These checks
 did not publish a social post or cover native Apple devices.
+
+LP-R4 approved `70cb3aab`. On Railway Dev `f754ccfa`, the Earth
+image, three icons and manifest matched the original bytes. The
+home, About and Play documents all carried the share card. The
+lead installed through Chrome's address bar and reopened the game.
+From the installed flight, the lead started The Great Unknown with
+seed 42, saved revision 1, closed that window, launched the app
+again and loaded the same seed and revision. No account API requests
+were made. The temporary Chrome install was removed.
+
+The introduction now uses the browser's safe area. On a simulated
+393 × 852 display with a 59 px status bar, the brand link begins
+at 65.8 px. At 852 × 393 the links clear the 59 px side insets.
+Neither size scrolled horizontally. The 23 focused browser and HTTP
+cases passed on Boat. Chromium and Chrome exercise real CSS inset
+values through emulation. WebKit checks the viewport and visible
+navigation without simulated insets.
