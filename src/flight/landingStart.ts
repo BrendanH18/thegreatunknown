@@ -9,6 +9,7 @@ import type {
 } from '../core/contracts'
 import { createEphemeris } from '../physics'
 import { restoreLandingGear } from '../physics/landingGear'
+import { createTraverse } from '../physics/traverse'
 import { createLandingMap } from '../planet/landingMap'
 import { flightSurface } from './journeyOrbit'
 import { practiceApproach, prepareTerrain } from './practiceApproach'
@@ -55,7 +56,8 @@ export async function nearSurfaceStart(
   try {
     if (request)
       return { ...(await practiceApproach(system, request, map, signal)), map, practice: true }
-    if (record?.version !== 4 || !record.surface) throw new RangeError('Missing landing site')
+    if (!record || record.version === 3 || !record.surface)
+      throw new RangeError('Missing landing site')
     const { time, ship, system: star } = record.voyage.snapshot
     if (star.id !== system.star.id) throw new RangeError('Wrong system')
     const primary = createEphemeris(system).sources.find((s) => s.body.id === ship.frameId)
@@ -66,8 +68,28 @@ export async function nearSurfaceStart(
     signal.throwIfAborted()
     const restored = structuredClone(ship)
     verifyParkedShip(primary.body, restored, time, record.surface, map)
+    if (record.version === 5 && record.expedition.walker) {
+      try {
+        createTraverse(
+          primary.body,
+          surface,
+          map,
+          record.surface,
+          record.expedition.walker,
+        ).dispose()
+      } catch {
+        throw new RangeError('Inconsistent surface walk')
+      }
+    }
     const gear = await restoreLandingGear(restored, surface, primary.body, time, signal)
-    return { ship: restored, time, map, gear, practice: false }
+    return {
+      ship: restored,
+      time,
+      map,
+      gear,
+      practice: false,
+      ...(record.version === 5 && { expedition: record.expedition }),
+    }
   } catch (error) {
     map.dispose()
     throw error

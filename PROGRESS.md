@@ -1199,3 +1199,9 @@ confirmed `de23a79e` on both public addresses, a successful storage probe
 and four live landing journeys on the primary site.
 The [next stage](tasks/expansion/field.md) adds a pilot on foot and a
 persistent field log.
+
+The walking solver follows the rotating ground. Returning within 8.5 m
+allows boarding. A radio link limits the walk to 1 km and field samples
+remain in a flight log on the next launch. Opus approved the v5 save
+migration at `630dd928`. Older slots keep their original bytes and
+cloud history until an explicit save.

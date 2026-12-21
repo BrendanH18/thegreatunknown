@@ -115,6 +115,7 @@ export function createActions(t: Ticks, io: IO) {
   }
 
   function release() {
+    t.landing?.field.release()
     for (const axis of axes) extra[axis] = keyboard[axis] = controls[axis] = 0
     pressed = false
     input.rebind(settings.bindings)
@@ -220,6 +221,26 @@ export function createActions(t: Ticks, io: IO) {
 
   const dispatch: Dispatch = (a: Action) => {
     if (disposed) return
+    if (t.landing?.field.display) {
+      switch (a.type) {
+        case 'control':
+          return
+        case 'view':
+          return view('chase')
+        case 'cycleView':
+        case 'frameTarget':
+        case 'hold':
+        case 'warp':
+        case 'faster':
+        case 'slower':
+        case 'scan':
+        case 'collect':
+        case 'execute':
+        case 'engage':
+        case 'burn':
+          return note('Board the ship to use flight controls', 'alert')
+      }
+    }
     if (isolated && !deviceAllowed(a))
       return note('New flights, saves and jumps are disabled during this test', 'alert')
     const planning = t.planning
@@ -410,9 +431,14 @@ export function createActions(t: Ticks, io: IO) {
     // read() may itself dispatch a gamepad pause or open a panel.
     input.read(keyboard)
     if (t.nav.paused) return
-    let override = pressed
+    const outside = !!t.landing?.field.display
+    let override = !outside && pressed
     pressed = false
     for (const axis of axes) {
+      if (outside) {
+        controls[axis] = 0
+        continue
+      }
       const value = extra[axis] + keyboard[axis]
       if (extra[axis] || keyboard[axis]) override = true
       controls[axis] = Math.max(axis === 'throttle' ? 0 : -1, Math.min(1, value))

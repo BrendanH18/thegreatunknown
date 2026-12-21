@@ -81,7 +81,8 @@ export function trackFlight(
     if (!surface) checkOrbit(system, t.ship, time)
     const { temperatureK, shieldKg } = t.entry.read()
     return {
-      version: 4,
+      version: 5,
+      expedition: t.landing?.field.snapshot() ?? { walker: null, samples: [] },
       surface,
       temperatureK,
       shieldKg,
@@ -103,7 +104,7 @@ export function trackFlight(
     switched,
     snapshot,
     problem,
-    stats: () => ({ ...log.stats(), broken }),
+    stats: () => ({ ...log.stats(), broken, fieldSamples: t.landing?.field.samples.length ?? 0 }),
     dispose() {
       log.dispose()
     },

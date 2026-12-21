@@ -220,3 +220,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | ML-5 | Pre-contact recovery, loaded gear and integrated flight | Opus 5.5 High approved 8575a257 |
 | ML-6 | Camera bearing, cockpit lights, asynchronous map preparation and paused redraw | Opus 5.5 High approved 5ebba14c. A subsequent stable Chrome trial found a cached module rejection. |
 | ML-7 | Stable Chrome download recovery, standalone programs and camera regressions | Opus 5.5 High approved 3c35f6ba and the follow-up on idle rendering at e0154b5d. |
+| FE-1 | Guest and cloud save migration, voyage verification and service admission | Opus 5.5 High approved 630dd928 |

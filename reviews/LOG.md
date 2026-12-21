@@ -1148,3 +1148,15 @@ enabled PostgreSQL, Earth data and the extended correction sweep. All
 2,190 cases passed, along with cold delivery in five browsers and four
 landing journeys on Railway Dev. The interrupted view recovered with
 the pilot still paused in stable Chrome. PR #15 merged after 18 checks.
+
+## Surface expeditions · FE-1 · 21 December 2026
+
+Opus 5.5 High approved the archive work at `630dd928` on `bx_xunhs9d6`.
+The reviewer ran 448 game, flight and cloud tests and ten independent
+checks. These covered sample timing, invalid bodies and coordinates,
+duplicate sites across the date line, malformed streams, newer formats,
+unmodified v3 bytes and preservation of samples in orbit. TypeScript
+passed. The builder ran the PostgreSQL test in the wider 451-test run.
+The reviewer used the memory fixture. The flight log now reports its
+sample count for Sandbox service sizing. Full physical and browser
+integration have separate checks.
