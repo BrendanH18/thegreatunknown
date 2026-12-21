@@ -32,5 +32,7 @@
 	header @observations Cache-Control "private, no-cache"
 	@binary path *.bin /v1.r32f
 	header @binary Content-Type "application/octet-stream"
+	header /robots.txt Content-Type "text/plain; charset=utf-8"
+	header /sitemap.xml Content-Type "application/xml"
 	file_server
 }

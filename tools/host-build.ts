@@ -13,6 +13,8 @@ export const installFiles = new Map([
 ])
 export const publicFiles = new Map([
   ...installFiles,
+  ['/robots.txt', text],
+  ['/sitemap.xml', 'application/xml'],
   ['/about.html', 'text/html; charset=utf-8'],
   ['/home.css', 'text/css; charset=utf-8'],
   ['/home-session.js', 'text/javascript; charset=utf-8'],

@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /account
+Disallow: /api/
+Allow: /
+Allow: /play
+Allow: /privacy.html
+
+Sitemap: https://thegreatunknown.space/sitemap.xml

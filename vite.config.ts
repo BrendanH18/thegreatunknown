@@ -14,6 +14,7 @@ const contentTypes: Connect.NextHandleFunction = (request, response, next) => {
   const query = url.slice(path.length)
   request.url = pagePath(path, new URLSearchParams(query)) + query
   if (request.url === '/v1.r32f') response.setHeader('Content-Type', 'application/octet-stream')
+  if (path === '/sitemap.xml') response.setHeader('Content-Type', 'application/xml')
   if (/^\/licenses\/(?:three|rapier)\.txt(?:\?|$)/.test(request.url ?? '')) {
     response.setHeader('Content-Type', 'text/plain; charset=utf-8')
   }

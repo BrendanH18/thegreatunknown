@@ -122,6 +122,8 @@ try {
     ['/home.css', 200],
     ['/about.html', 200],
     ['/privacy.html', 200],
+    ['/robots.txt', 200],
+    ['/sitemap.xml', 200],
     ['/pilot.css', 200],
     ['/account', issuer ? 200 : 404],
     ['/api/saves', issuer ? 401 : 404],
@@ -129,6 +131,10 @@ try {
     const response = await page.request.get(path, { maxRedirects: 0 })
     assert.equal(response.status(), status, path)
     assert.match(response.headers()['cache-control'] ?? '', /\bno-store\b/, path)
+    if (path === '/robots.txt' || path === '/sitemap.xml') {
+      const mime = path === '/robots.txt' ? 'text/plain' : 'application/xml'
+      assert.equal(response.headers()['content-type']?.split(';')[0], mime, path)
+    }
     if (path === '/' && legacy) {
       assert.match(await response.text(), /id="space"/)
     } else if (path === '/') {

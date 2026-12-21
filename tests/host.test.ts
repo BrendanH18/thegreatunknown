@@ -72,6 +72,8 @@ test.each([
   'assets/mod.js',
   'assets/.hidden-12345678.js',
   'assets/foo.js.map',
+  'private.txt',
+  'private.xml',
   'private.webmanifest',
   'icon-256.png',
   'catalogue/extra.bin',
@@ -87,6 +89,8 @@ test.each([
   '/assets/render-00000000.js',
   '/assets/stale.worker-00000000.js',
   '/index.html',
+  '/robots.txt',
+  '/sitemap.xml',
   '/catalogue/hyg-4.4.bin',
   '/catalogue/bright-4.4.bin',
 ])('rejects stale or changed bytes at %s', (path) => {
@@ -236,15 +240,19 @@ test('only the game origin receives account configuration, sign-in and API route
   expect(page.headers['x-interactive']).toBe('false')
   expect(page.headers.vary).toBe('User-Agent')
   for (const domain of [host, legacy]) {
-    for (const path of ['/about.html', '/privacy.html', '/pilot.css']) {
+    for (const [path, mime] of [
+      ['/about.html', 'text/html; charset=utf-8'],
+      ['/privacy.html', 'text/html; charset=utf-8'],
+      ['/pilot.css', 'text/css; charset=utf-8'],
+      ['/robots.txt', 'text/plain; charset=utf-8'],
+      ['/sitemap.xml', 'application/xml'],
+    ] as const) {
       const info = await send(path, 'GET', domain)
       expect(info.status).toBe(200)
       expect(info.body.toString()).toBe('Copyright © ' + path)
       expect(info.headers['x-interactive']).toBeUndefined()
       expect(info.headers['cache-control']).toBe('no-store')
-      expect(info.headers['content-type']).toBe(
-        path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8',
-      )
+      expect(info.headers['content-type']).toBe(mime)
     }
   }
   for (const path of ['/?selftest', '/index.html?selftest=1', '/?device=phone&%73elftest']) {
