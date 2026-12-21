@@ -43,12 +43,37 @@ check passed. Both the guest tutorial and device checks retained worker
 isolation. A separate Clerk library check repeated both embedding
 policies without any sign-in or save API call.
 
+## Review follow-up
+
+On Boat `bx_srt6adfx` the lead reproduced both bugs on `dc18ac06`.
+A full timing buffer hid the late mission module's code location.
+A pilot disconnect hid a later storage failure. CR-R3 approved
+`0791d3f7`. All 68 focused tests and all 2,559 suite tests passed.
+The lead also interrupted six uploads, checked a failed save after
+the upload had finished and tested the documented production-only
+installation with the shared reporting module included.
+
+The local HTTPS receiver saw no follow-up to its redirect. A stalled
+request ended after two seconds. Leaving a response body open did
+not delay completion. The corrected browser tests passed in Chromium
+and Chrome. WebKit crashed while creating a browser context before
+the signed-in case. Two isolated runs of all eight WebKit cases passed.
+The original log and trace are under `artifacts/checks/sentry-r3-*`.
+
+Five cold launches passed with reporting disabled. The configured
+probe checked the dynamic page's byte count against Content-Length.
+Playwright routing hid Firefox's decoder transfer sizes, so the lead
+blocked the synthetic receiver inside Firefox and repeated that
+measurement without request routing. The largest configured transfer
+was below 3.7 MB, including 29,715 compressed bytes for the reporter.
+No launch sent an error report.
+
 ## Limits
 
 No production error was deliberately sent. The receiver and quota in
 the owner's Sentry dashboard are outside the browser tests. Some
-unverified code frames will be dropped, including locations from
-scripts absent from browser resource timings. Network providers still
+unverified code frames will be dropped, including scripts the browser
+never exposed to the observer. Network providers still
 see connection metadata. The notice links to their policies and to the
 owner's chosen support address. Review the notice after provider plan,
 retention or backup changes.

@@ -1442,3 +1442,17 @@ Five cold starts with a synthetic project measured 3,659,131 bytes
 at most. In the same browsers with no DSN the maximum was 3,622,686
 bytes. The browser envelope tests required IP inference to be off.
 The receiver was intercepted before any report could reach Sentry.
+
+CR-R3 approved `0791d3f7` after the lead reproduced a lost script
+location and a lost storage error. A full timing buffer no longer
+hides modules loaded later in the flight. Storage errors still reach
+the reporter when the client has left. Cancelled uploads and downloads
+stay local. A loopback HTTPS receiver verified the two-second timeout,
+redirect refusal and response cancellation.
+
+All 2,559 tests passed with PostgreSQL 16 and both flight sweeps.
+Chromium and Chrome passed the browser cases. After one WebKit
+startup crash, two isolated WebKit runs passed all eight cases each.
+The largest initial transfer across five browsers was under 3.7 MB
+with or without reporting. The production-only startup recipe now
+includes the shared reporting module and passed on Boat.

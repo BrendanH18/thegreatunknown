@@ -1540,3 +1540,16 @@ recoverable startup failures use the handled label. Opus 5.5 High
 confirmed the updated provider notice, five focused tests and all
 12 browser reporting cases, including the assertion against IP inference.
 No material findings remain.
+
+CR-R3 approved `0791d3f7` against `dc18ac06`. Opus 5.5 High passed 30
+cloud and reporting tests on Boat `bx_653p2bw9`. The database case was
+skipped there and passed on the lead's PostgreSQL 16 instance. The
+reviewer confirmed that cancelling a partial upload or an 8 MiB download
+does not report a server fault. The lead independently verified that
+both a history lookup and a completed upload can report a later storage
+failure after the client disconnects.
+
+The browser now observes matching game scripts as they load, including
+dynamic imports and retries. The reviewer agreed that Node's built-in
+`fetch` provides the required HTTPS delivery and bounded shutdown.
+No material findings remain.

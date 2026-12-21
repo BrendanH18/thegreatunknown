@@ -89,7 +89,7 @@ mkdir -p "$stage/tools/cloud" "$stage/src/core"
 cp package.json pnpm-lock.yaml pnpm-workspace.yaml LICENSE CREDITS.md "$stage/"
 cp tools/cloud/*.ts "$stage/tools/cloud/"
 cp tools/{host,host-build,server-policy}.ts "$stage/tools/"
-cp src/core/cloudProtocol.ts "$stage/src/core/"
+cp src/core/{cloudProtocol,crash}.ts "$stage/src/core/"
 cd "$stage"
 pnpm install --prod --frozen-lockfile
 pnpm start
