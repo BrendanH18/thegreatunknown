@@ -66,7 +66,7 @@ export interface DockReading {
   ready: boolean
   warning: string
 }
-export type DockMode = 'manual' | 'brake' | 'approach' | 'retreat'
+export type DockMode = 'manual' | 'brake' | 'approach' | 'retreat' | 'clear'
 export interface DockInput {
   /** [-1,1] port-relative translation demand. Positive inwards, right, up. */
   readonly forward: number

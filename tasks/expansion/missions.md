@@ -97,6 +97,7 @@ new dependencies. Use the ordinary project package manager directly.
 | routes | bx_2ksyfrv7 | Authoritative return destinations and atlas focus |
 | art | bx_fpavyrk7 | Original mission and award insignia for the board |
 | skiff | bx_zw3n2gxg | Earned rank markings on the spacecraft |
+| clear | bx_mxmdtbvg | Station controls for a lateral departure before a retrograde burn |
 
 ### Module boundaries
 
@@ -171,3 +172,18 @@ new dependencies. Use the ordinary project package manager directly.
   survives paint and payload changes. Reuse geometry or materials where
   possible. Verify the Low upload budget, paused craft and teardown.
   Capture at least two distinct ranks in flight or a real vehicle harness.
+
+### Far Lantern departure
+
+In a full Ground truth → Far Lantern → Second camp simulation, an
+immediate retrograde burn after release ran back into the fender.
+The lead owns the pilot, integration, collision handling and real
+round trip. The **clear** builder owns only src/ui/portPanel.ts,
+its styles, tests/port-deck and tasks/expansion/missions/clear/HANDOFF.md.
+Expose an explicit **Move clear** command for nearby undocked flight.
+Send `{type: 'mode', mode: 'clear'}` and keep existing controls and Abort
+available. Use the normal pace settings. This burns translation fuel
+to move sideways past the station and brake. Show the pilot's
+`data.message` during the manoeuvre. Completion reads “Clear of arrays ·
+speed matched”. Close station remains explicit. The command never claims
+that a particular future burn is safe. No persisted state changes.
