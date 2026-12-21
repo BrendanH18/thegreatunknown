@@ -394,6 +394,16 @@ export function createLanding(
       ? null
       : { bodyId: body.id, latitude, longitude, altitude: Math.hypot(p.x, p.y, p.z) - body.radius }
   }
+  function shareSite(): Coordinates | undefined {
+    if (failure || body.id !== ship.frameId) return
+    const { latitude, longitude, gap, eligible, hazard } = map.read(body, ship, time)
+    if (!eligible || hazard || (gap > 5000 && display?.mode !== 'approach')) return
+    // A nearby footprint may have been cached while the ship was moving.
+    // Check the precise position we are about to send.
+    const site = { latitude, longitude }
+    if (!map.inspect(body, site).hazard) return site
+  }
+
   function view(): LandingDisplay | null {
     if (!display && !visible) return null
     const d = visible ? read() : display!
@@ -431,6 +441,7 @@ export function createLanding(
   return {
     field,
     site,
+    shareSite,
     command,
     override,
     prepare,

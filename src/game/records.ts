@@ -1,4 +1,5 @@
 import type { Authority, Save, SaveStore, Star } from '../core/contracts'
+import { starterLayout } from '../core/spot'
 import { importSnapshot } from './storage'
 import { validId, yieldTask } from './validation'
 
@@ -24,6 +25,7 @@ function matches(s: Star, trusted: Star | null) {
 async function resolve(save: Save, authority: Authority, signal: AbortSignal) {
   const { system, journal: j, targetId, ship } = save
   const { homeId } = authority
+  const starter = starterLayout(j)
   requireMatch(
     j.mode === authority.mode &&
       j.seed === authority.seed &&
@@ -44,7 +46,7 @@ async function resolve(save: Save, authority: Authority, signal: AbortSignal) {
 
   async function checkBatch(ids: string[], source: 'local' | 'visit' | 'discovery') {
     signal.throwIfAborted()
-    const rows = await authority.bodies(Object.freeze(ids), signal)
+    const rows = await authority.bodies(Object.freeze(ids), signal, starter)
     signal.throwIfAborted()
     requireMatch(rows.length === ids.length)
     for (const [i, id] of ids.entries()) {

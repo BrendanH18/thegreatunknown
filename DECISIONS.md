@@ -709,3 +709,17 @@ document share the Earth preview and installation metadata. Always
 open an installed game at `/play` so normal pilot and briefing rules
 apply. Installing the icon leaves updates, saves and network access
 unchanged. The game still needs a connection.
+
+## 2026-12-21 · Share locations independently of saves
+
+Use the seed and canonical body ID to recreate a place in a fresh
+Sandbox. Publish the current ground coordinates only when the landing
+map finds a clear site. Do not encode speed, progress, identity or ship
+configuration. An Observatory link selects an instrument over a normal
+flight. Start from the origin on copy so a device test, fragment or
+account parameter cannot leak into the recipient's URL.
+
+An assisted Unknown home can differ from the ordinary disk at that star.
+Use its existing body ID and the first recorded primary to recognise the
+layout. Check the home against the same bounded seed search used in
+Unknown. Keep Sol as the Sandbox home and preserve save version 7.

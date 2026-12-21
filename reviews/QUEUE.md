@@ -239,3 +239,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | MS-5 | Lunar round trips, clearing the station and stopping a burn on impact | Opus 5.5 High approved 2dc6f579. |
 | MS-6 | Integrated mission journeys, station departure, guidance and desktop and phone views | Opus 5.5 High approved 575755f0. |
 | MS-7 | Earth practice, suborbital jump, orbit credit, launch cues and return routes | Opus 5.5 High approved 959b8dbb, b6064bd6, a888120d, 5d056130 and c3fbfe49. |
+| SP-R1 | Shared flights and Observatory targets, saved voyages, copy feedback, host and indexing | Pending Opus 5.5 High. |

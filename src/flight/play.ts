@@ -89,6 +89,7 @@ export function createPlay({
     seed,
     snapshot?.journal,
     missions,
+    system.star.id,
   )
   const pilot = createPilot()
   const t = createTicks(
@@ -387,7 +388,7 @@ export function createPlay({
     visibleLesson,
     photos?.open,
     entryInstrument,
-    observatory?.open,
+    observatory && (() => observatory.open()),
     refreshChart,
     passage?.player?.configured,
     t.landing ? () => landingInput({ type: 'toggle' }) : undefined,
@@ -435,6 +436,18 @@ export function createPlay({
       },
       options,
     )
+    const target = passage?.observatory
+    if (target && observatory) {
+      // Reveal the new root before focusing a modal. A link opened in a
+      // background tab gets the same target on its first visible frame.
+      const show = () => {
+        if (events.signal.aborted || document.hidden) return
+        document.removeEventListener('visibilitychange', show)
+        observatory.open(target)
+      }
+      document.addEventListener('visibilitychange', show, options)
+      queueMicrotask(show)
+    }
     window.addEventListener('blur', actions.release, options)
     document.addEventListener('visibilitychange', actions.release, options)
     document.addEventListener(

@@ -1,3 +1,4 @@
+import { spotLink } from '../core/spot'
 import type {
   Action,
   Dispatch,
@@ -14,6 +15,7 @@ import { openFlightAccount } from '../ui/flightCloud'
 import type { createActions } from './actions'
 import type { createAtlasRoute } from './atlasRoute'
 import type { Passage } from './journey'
+import { canShareOrbit } from './journeyOrbit'
 import { trackFlight } from './journeyRecord'
 import { missionOffice } from './missionOffice'
 import { journeyRecovery, ReviewChanged } from './journeyRecovery'
@@ -571,11 +573,23 @@ export function connectJourney(
       openFlightAccount(root, passage.player, mode, dispatch, account.signal)
     } else if (panel === 'menu') {
       request = incoming?.reading
+      const site = t.landing?.shareSite()
+      const body = t.ship.frameId
+      const spot =
+        site || canShareOrbit(passage.system, body)
+          ? {
+              url: spotLink(location.origin, { seed, body, ...(site && { site }) }),
+              description: site
+                ? 'Share this landing approach in Sandbox'
+                : 'Share an orbit around this body in Sandbox',
+            }
+          : undefined
       menu = createFlightMenu(
         root,
         dispatch,
         mode === 'sandbox' ? requestService : undefined,
         passage.player ? { player: passage.player, refresh: () => run() } : undefined,
+        spot,
       )
       document.addEventListener('visibilitychange', visibility)
       void run()

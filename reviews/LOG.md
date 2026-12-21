@@ -1482,3 +1482,11 @@ twice each in Chromium, Chrome and WebKit. All 12 runs passed. Only
 the two Chromium projects simulate cutouts. The lead also checked
 the bottom inset on Railway Dev and restored an installed guest
 flight after closing its window. No material findings remain.
+
+LP-R6 approved the Rates display correction at `68de5f4f`. The
+regression failed on `597d0cb5` before the fix. Opus 5.5 High reviewed
+the temperature threshold in both directions, unchanged readings and
+warning recovery, then passed 12 Chromium and WebKit checks on Boat
+`bx_x4ywkhn9`. The lead passed 18 cases including Chrome and checked
+the Rates toggle with touch and keyboard on Railway Dev `b5c0c67d` at
+390 × 844 and 1280 × 800. No review issues remain from that pass.

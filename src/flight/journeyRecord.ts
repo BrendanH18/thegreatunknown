@@ -15,7 +15,14 @@ export function trackFlight(
 ) {
   const { system, record, voyage } = passage
   const systemId = system.star.id
-  const log = createEventLog(record?.voyage ?? { time: passage.time, systemId })
+  // A remote Sandbox starts with an assisted arrival from Sol. Preserve
+  // the same arrival-before-primary ordering as an ordinary jump.
+  const log = createEventLog(
+    record?.voyage ?? {
+      time: passage.time,
+      systemId: game.journal.mode === 'sandbox' ? 'sun' : systemId,
+    },
+  )
   let broken = false
   let last = ''
   let landed = false

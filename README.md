@@ -131,6 +131,15 @@ On another device, choose **Restore from cloud**, confirm the import and load th
 
 ## Flight Guides
 
+Open **Flights → New & saved flights → Copy link** to share your current
+world. Try [Saturn’s rings](https://thegreatunknown.space/play?seed=1&body=saturn)
+or [a lunar approach](https://thegreatunknown.space/play?seed=1&body=moon&lat=15&lon=112).
+A friend starts a fresh Sandbox flight. Over safe ground near the surface,
+they begin 25 metres above the site. Your progress stays private. In the
+[Observatory](https://thegreatunknown.space/play?observatory=hole), **Copy link**
+shares the selected instrument. If clipboard access is blocked, select
+the link in the dialog and copy it manually.
+
 <details>
 <summary><b>Photograph Saturn's rings</b></summary>
 

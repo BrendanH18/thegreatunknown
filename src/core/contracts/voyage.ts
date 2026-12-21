@@ -42,7 +42,12 @@ export interface Authority {
   readonly generatorVersion: number
   readonly homeId: string
   star(id: string, signal: AbortSignal): Promise<Star | null>
-  bodies(ids: readonly string[], signal: AbortSignal): Promise<readonly (BodyIdentity | null)[]>
+  /** A stored Sandbox can use the assisted home even when the live one doesn't. */
+  bodies(
+    ids: readonly string[],
+    signal: AbortSignal,
+    starter?: boolean,
+  ): Promise<readonly (BodyIdentity | null)[]>
 }
 
 export interface Voyage extends Neighbourhood {
@@ -57,6 +62,7 @@ export type CreateVoyage = (
   random: Random,
   jobs: JobPool,
   signal: AbortSignal,
+  sandboxStarter?: boolean,
 ) => Promise<Voyage>
 
 export interface JumpQuote {

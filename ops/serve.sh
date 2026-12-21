@@ -23,7 +23,10 @@ trap 'exit 129' HUP
 # the builder's home on Boat, which the service must never be able to enter.
 node tools/host-build.ts "$stage"
 install -m 0555 "$(command -v node)" "$stage/node"
-install -m 0444 tools/{host,host-build,server-policy}.ts "$stage/"
+# Keep the relative import from host.ts to the public cloud protocol.
+install -d -m 0755 "$stage/tools" "$stage/src/core"
+install -m 0444 tools/{host,host-build,server-policy}.ts "$stage/tools/"
+install -m 0444 src/core/cloudProtocol.ts "$stage/src/core/"
 project=$PWD
 cd "$stage"
 chmod -R a=rX dist artifacts
@@ -38,6 +41,6 @@ sudo -n -u nobody -- /bin/sh -ec '
   test ! -w "$2"
   test ! -w .
   exec /usr/bin/env -i /usr/bin/setpriv --no-new-privs \
-    ./node --permission --allow-fs-read="$PWD" host.ts
+    ./node --permission --allow-fs-read="$PWD" tools/host.ts
 ' sh "$HOME" "$project" </dev/null &
 wait "$!"

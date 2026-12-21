@@ -454,10 +454,10 @@ function archive(profile?: PlayerProfile) {
               s.throwIfAborted()
               return authority.star(id, s)
             },
-            async bodies(ids, s) {
+            async bodies(ids, s, starter) {
               await pin()
               s.throwIfAborted()
-              return authority.bodies(ids, s)
+              return authority.bodies(ids, s, starter)
             },
           },
           signal,

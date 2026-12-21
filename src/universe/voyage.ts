@@ -32,18 +32,26 @@ function canonical(id: string) {
 
 const solid = new Set<Body['kind']>(['rocky', 'ice', 'ocean', 'desert', 'volcanic', 'lava'])
 
-export const createVoyage: CreateVoyage = async (mode, seed, random, jobs, signal) => {
+export const createVoyage: CreateVoyage = async (
+  mode,
+  seed,
+  random,
+  jobs,
+  signal,
+  sandboxStarter = false,
+) => {
   signal.throwIfAborted()
   if (mode !== 'sol' && mode !== 'sandbox' && mode !== 'unknown') {
     throw new RangeError('Invalid voyage mode')
   }
-  const { lookup, live, ...sky } = await createNeighbourhood(
+  const { lookup, live, findStarter, ...sky } = await createNeighbourhood(
     checkedRoot(seed, random),
     jobs,
-    mode === 'unknown',
+    mode === 'unknown' || (mode === 'sandbox' && sandboxStarter),
     signal,
   )
   live.throwIfAborted()
+  const home = mode === 'sandbox' ? sky.sol.star : sky.home
   const local = new Set(sky.sol.bodies.map((body) => body.id))
 
   function check(caller?: AbortSignal) {
@@ -61,26 +69,26 @@ export const createVoyage: CreateVoyage = async (mode, seed, random, jobs, signa
 
   // Extract a candidate parent only. Never infer existence from path
   // syntax: formation skips some slots and some entire systems.
-  function root(id: string) {
+  function root(id: string, starterId = sky.home.id) {
     // At most 30 characters for a v1 star and 12 for "/start/p8/m2".
     if (typeof id !== 'string' || id.length > 42) return
     if (local.has(id)) return 'sun'
     if (id.endsWith('/binary/b')) {
       const primary = id.slice(0, -'/binary/b'.length)
-      return primary.startsWith('gen/') && primary !== sky.home.id && canonical(primary)
+      return primary.startsWith('gen/') && primary !== starterId && canonical(primary)
         ? primary
         : undefined
     }
     const suffix = /\/(disk|start)\/p[0-8](?:\/m[0-2])?$/.exec(id)
     const key = suffix ? id.slice(0, suffix.index) : id
     if (key === 'sun' || !canonical(key)) return
-    if (suffix && (suffix[1] === 'start') !== (key === sky.home.id)) return
+    if (suffix && (suffix[1] === 'start') !== (key === starterId)) return
     return key
   }
 
-  async function systemFor(key: string, caller: AbortSignal) {
+  async function systemFor(key: string, caller: AbortSignal, starterId = sky.home.id) {
     if (key === 'sun') return sky.sol
-    return (await lookup(key, caller))?.system
+    return (await lookup(key, caller, starterId))?.system
   }
 
   async function body(id: string, caller: AbortSignal) {
@@ -96,21 +104,26 @@ export const createVoyage: CreateVoyage = async (mode, seed, random, jobs, signa
     mode,
     seed,
     generatorVersion: 1,
-    homeId: sky.home.id,
+    homeId: home.id,
     async star(id, caller) {
       const entry = await resolve(id, caller)
       check(caller)
       return entry?.available ? entry.star : null
     },
-    async bodies(ids, caller) {
+    async bodies(ids, caller, assisted = sandboxStarter) {
       check(caller)
       if (!Array.isArray(ids) || ids.length > 256) throw new RangeError('Invalid body batch')
-      const rows = new Array<BodyIdentity | null>(ids.length).fill(null)
+      // Validate the record's layout without changing the live formation.
+      // Snapshot this bounded batch before the first asynchronous lookup.
+      const captured = mode === 'sandbox' && assisted ? ids.slice() : ids
+      const starterId =
+        mode !== 'sandbox' ? sky.home.id : assisted ? (await findStarter(caller)).id : 'sun'
+      check(caller)
+      const rows = new Array<BodyIdentity | null>(captured.length).fill(null)
       const groups = new Map<string, { id: string; index: number }[]>()
-      // Capture before the first await, retaining only plausible paths.
       for (let index = 0; index < rows.length; index++) {
-        const id = ids[index]!
-        const key = root(id)
+        const id = captured[index]!
+        const key = root(id, starterId)
         if (!key) continue
         const group = groups.get(key) ?? []
         group.push({ id, index })
@@ -120,7 +133,7 @@ export const createVoyage: CreateVoyage = async (mode, seed, random, jobs, signa
       // One system per distinct primary, one outstanding load per batch.
       // Keep only identity rows between systems, with no visit cache.
       for (const [systemId, group] of groups) {
-        const system = await systemFor(systemId, caller)
+        const system = await systemFor(systemId, caller, starterId)
         check(caller)
         if (!system) continue
         for (const { id, index } of group) {
@@ -131,5 +144,5 @@ export const createVoyage: CreateVoyage = async (mode, seed, random, jobs, signa
       return Object.freeze(rows)
     },
   }
-  return Object.freeze({ ...sky, resolve, body, authority: Object.freeze(authority) })
+  return Object.freeze({ ...sky, home, resolve, body, authority: Object.freeze(authority) })
 }

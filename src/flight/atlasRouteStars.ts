@@ -1,4 +1,5 @@
 import type { JobPool, Journal, Random, Star } from '../core/contracts'
+import { starterLayout } from '../core/spot'
 import { createVoyage } from '../universe'
 import { createAtlasCells } from '../universe/atlasCells'
 import { binarySurvey } from './binarySurvey'
@@ -10,7 +11,7 @@ import { surveyDestinations } from './surveyDestinations'
 export async function survey(journal: Journal, random: Random, jobs: JobPool, signal: AbortSignal) {
   signal.throwIfAborted()
   const { mode, seed } = journal
-  const voyage = await createVoyage(mode, seed, random, jobs, signal)
+  const voyage = await createVoyage(mode, seed, random, jobs, signal, starterLayout(journal))
   try {
     const stars: Star[] = [...(await voyage.catalogue(signal))]
     const observed = stars.length

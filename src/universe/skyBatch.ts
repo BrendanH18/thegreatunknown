@@ -202,12 +202,12 @@ export function skyBatches(pool: JobPool) {
 }
 
 /** Private factory only. Public calls and lifetime remain those of C1603. */
-export const createBatchedVoyage: CreateVoyage = (mode, seed, random, pool, signal) => {
+export const createBatchedVoyage: CreateVoyage = (mode, seed, random, pool, signal, starter) => {
   const jobs: CellJobs = {
     submit: (job, owner) => pool.submit(job, owner),
     stats: () => pool.stats(),
     dispose: () => {},
     [skyLane]: skyBatches(pool),
   }
-  return createVoyage(mode, seed, random, jobs, signal)
+  return createVoyage(mode, seed, random, jobs, signal, starter)
 }

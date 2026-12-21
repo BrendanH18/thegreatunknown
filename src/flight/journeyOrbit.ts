@@ -125,8 +125,11 @@ const overlooks = {
 // overlook around these worlds on load and after service. At 2–10 radii
 // the globe spans 11–60 degrees. Keep the usual horizon view during a
 // low pass and don't point away from the flight path for a distant dot.
-export function frameSandboxOrbit(system: StarSystem, mode: Mode, ship: Ship) {
-  if (mode !== 'sandbox' || system.star.id !== 'sun' || !Object.hasOwn(overlooks, ship.frameId))
+export function frameSandboxOrbit(system: StarSystem, mode: Mode, ship: Ship, shared = false) {
+  if (
+    mode !== 'sandbox' ||
+    (!shared && (system.star.id !== 'sun' || !Object.hasOwn(overlooks, ship.frameId)))
+  )
     return false
   const body = system.bodies.find((candidate) => candidate.id === ship.frameId)
   if (!body) return false
@@ -156,6 +159,59 @@ export function sandboxStart(system: StarSystem, mode: Mode, id: SandboxOrbit) {
   // View Saturn from the illuminated side of the rings.
   const lat = body.rings && sun.z < 0 ? -Math.abs(latitude) : latitude
   const ship = circularStart(body, time, body.radius * (radii - 1), lat, lon, heading)
+  checkOrbit(system, ship, time)
+  return { ship, time }
+}
+
+function parkingOrbit(system: StarSystem, id: string) {
+  const tree = createEphemeris(system)
+  const source = tree.sources.find((s) => s.body.id === id)
+  if (!source) return
+  const { body, soi } = source
+  const minimum = body.radius + Math.max(body.atmosphere?.top ?? 0, 16_000)
+  let limit = soi
+  for (const child of tree.sources) {
+    if (child.body.parentId !== id || !child.body.orbit) continue
+    limit = Math.min(limit, child.body.orbit.periapsis - child.soi)
+  }
+  if (!(limit > minimum)) return
+  // Stay inside the innermost moon. If the chosen radius crosses the
+  // rings, move to the middle of a clear band on either side of them.
+  let radius = Math.min(Math.max(minimum + 40_000, 3.5 * body.radius), (minimum + limit) / 2)
+  if (body.rings && radius >= body.rings[0] && radius <= body.rings[1]) {
+    if (body.rings[0] > minimum) radius = (minimum + body.rings[0]) / 2
+    else if (body.rings[1] < limit) radius = (body.rings[1] + limit) / 2
+    else return
+  }
+  return { tree, source, radius }
+}
+
+export function canShareOrbit(system: StarSystem, id: string) {
+  return id === 'earth' || Object.hasOwn(overlooks, id) || !!parkingOrbit(system, id)
+}
+
+/** A shared location is a fresh, circular insertion at a safe radius.
+ * Retain the authored angles and lighting of the five menu presets. */
+export function spotOrbit(system: StarSystem, id: string, destination: Destination) {
+  if (id === 'earth') return { ship: insertion(system, destination), time: arrivalTime }
+  if (id === 'moon' || id === 'mars' || id === 'jupiter' || id === 'saturn')
+    return sandboxStart(system, 'sandbox', id)
+  const orbit = parkingOrbit(system, id)
+  if (!orbit) throw new RangeError('No clear orbit here')
+  const { tree, source, radius } = orbit
+  const { body } = source
+  const time = arrivalTime
+  let longitude = 0
+  if (id !== system.star.id) {
+    tree.sample(time)
+    const light = translation()
+    relativeState(tree.frame(system.star.id), source.frame, light)
+    const rotation = new Quaternion()
+    bodyRotation(body, time, rotation)
+    const sun = new Vector3().copy(light.position).applyQuaternion(rotation.invert())
+    longitude = (Math.atan2(sun.y, sun.x) * 180) / Math.PI + 42
+  }
+  const ship = circularStart(body, time, radius - body.radius, 12, longitude, 47)
   checkOrbit(system, ship, time)
   return { ship, time }
 }

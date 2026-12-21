@@ -11,6 +11,7 @@ import { practiceGap, practiceWorld } from '../flight/practiceWorlds'
 import type { Service } from '../game/sandbox'
 import { solarSystem } from '../universe'
 import styles from './flightMenu.css?inline'
+import { attachSpotCopy } from './copySpot'
 import { attachTransfers, type TransferMenu } from './flightCloud'
 import { preservedDialog } from './flightMenuPreserved'
 import {
@@ -175,6 +176,7 @@ export function createFlightMenu(
   dispatch: Dispatch,
   service?: (command: Service) => void,
   transfers?: TransferMenu,
+  spot?: { url: string; description: string },
 ): FlightMenu {
   const menu = document.createElement('dialog')
   menu.className = 'flight-menu'
@@ -188,6 +190,14 @@ export function createFlightMenu(
   const back = button('.back')
   const save = button('.save')
   const atlas = button('.atlas')
+  let copy: ReturnType<typeof attachSpotCopy> | undefined
+  if (spot) {
+    const share = document.createElement('button')
+    share.textContent = 'Copy link'
+    share.title = share.ariaDescription = spot.description
+    atlas.after(share)
+    copy = attachSpotCopy(share, () => spot.url)
+  }
   const seed = menu.querySelector('input')!
   const field = menu.querySelector<HTMLFieldSetElement>('.orbits')!
   const practice = menu.querySelector<HTMLFieldSetElement>('.practice fieldset')!
@@ -713,6 +723,7 @@ export function createFlightMenu(
     dispose() {
       if (signal.aborted) return
       lifetime.abort()
+      copy?.dispose()
       collection?.dispose()
       collection = undefined
       retire()
