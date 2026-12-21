@@ -37,6 +37,42 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
     await expect(deck(page)).toContainText('Meridian', ready)
     await expect(button(page, 'Capture')).toBeDisabled()
     await capture(page, 'manual')
+    if (info.project.name === 'chromium') {
+      await page.locator('#space').focus()
+      await page.evaluate(() => {
+        const pad = {
+          id: 'station',
+          mapping: 'standard',
+          connected: true,
+          index: 0,
+          axes: [0, 0, 0, 0],
+          buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })),
+        }
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] })
+      })
+      await expect(deck(page).locator('.dpGamepad')).toBeVisible(ready)
+      const start = (pressed: boolean) =>
+        page.evaluate((value) => {
+          Object.assign(navigator.getGamepads()[0]!.buttons[9]!, {
+            pressed: value,
+            value: Number(value),
+          })
+        }, pressed)
+      await start(true)
+      await expect(button(page, 'Resume')).toBeVisible(ready)
+      await start(false)
+      await expect(deck(page)).toBeHidden()
+      await page.evaluate(
+        () =>
+          new Promise<void>((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done())),
+          ),
+      )
+      await start(true)
+      await expect(deck(page)).toBeVisible(ready)
+      await start(false)
+      await page.evaluate(() => Reflect.deleteProperty(navigator, 'getGamepads'))
+    }
     await click('Guided approach')
     await click('Pace')
     await click('Pace')

@@ -1,11 +1,13 @@
 import type { Borrowed, DockReading, PortPose, Ship } from '../core/contracts'
-import { collarOffset } from '../core/ports'
+import {
+  collarOffset,
+  stationFenderRadius as radius,
+  stationFenderBack as back,
+} from '../core/ports'
 
 // The rotating station's keep-out volume encloses the arrays and the
 // swept wings of the approaching ship. The front face is a soft fender,
 // with a small opening for a centred, slow approach to the seal.
-const radius = 66
-const back = -54
 const front = collarOffset
 
 export function portGuard() {
@@ -23,7 +25,9 @@ export function portGuard() {
   // both faces in one accepted step. The station takes the normal impulse.
   function protect(ship: Ship, pose: Borrowed<PortPose>, d: DockReading) {
     const end = d.gap + front
-    if ((z >= front && end >= front) || (z <= back && end <= back)) return false
+    // Subtracting two planet-relative positions can put a ship seated
+    // at the lip a few nanometres inside it. Allow exit, never entry.
+    if ((z >= front - 1e-5 && end >= front) || (z <= back && end <= back)) return false
     if (d.ready && z >= front - 0.3) return false
     const dx = d.right - x
     const dy = d.up - y

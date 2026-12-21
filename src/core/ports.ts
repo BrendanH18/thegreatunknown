@@ -17,6 +17,9 @@ export function emptyShipLog(): ShipLog {
 
 /** Metres from the origin of the station's receiving collar. */
 export const collarOffset = 8.4
+// Protective cylinder in port coordinates, including a swept ship.
+export const stationFenderRadius = 66
+export const stationFenderBack = -54
 export const stagingRange = 160
 export const pilotRange = 1000
 export const stationRange = 30_000

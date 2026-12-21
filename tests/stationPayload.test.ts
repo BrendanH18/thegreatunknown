@@ -2,6 +2,11 @@ import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
 import { defaultSettings } from '../src/core'
 import { portPose } from '../src/core/ports'
+import { flightSurface } from '../src/flight/journeyOrbit'
+import { currentRecord } from '../src/game/flightRecord'
+import { makePort, seatShip } from '../src/physics/ports'
+import { planMeeting } from '../src/physics/meeting'
+import { createDockPilot } from '../src/ship/dockPilot'
 import { createActions } from '../src/flight/actions'
 import { openGame, type Passage } from '../src/flight/journey'
 import { trackFlight } from '../src/flight/journeyRecord'
@@ -43,7 +48,8 @@ let current: ReturnType<typeof makeView>
 function makeView(passage: Passage) {
   const { mode, seed } = passage.voyage.authority
   const game = createProgression(mode, seed, passage.record?.voyage.snapshot.journal)
-  const build = () => createOrbitStepper(passage.system, { height: () => 0 })
+  const surface = flightSurface(seed)
+  const build = () => createOrbitStepper(passage.system, surface)
   const ticks = createTicks(
     passage.ship,
     passage.time,
@@ -51,6 +57,18 @@ function makeView(passage: Passage) {
     build(),
     createPilot(),
     game.journal.upgrades.engine,
+    undefined,
+    undefined,
+    surface,
+    passage.system,
+    {
+      seed,
+      journal: game.journal,
+      ...(passage.record?.version === 6 && {
+        shipLog: passage.record.shipLog,
+        expedition: passage.record.expedition,
+      }),
+    },
   )
   const settings = defaultSettings()
   const play = createActions(ticks, {
@@ -118,7 +136,21 @@ it.each([
     if (mode === 'sandbox') await current.passage.exchange({ kind: 'new', mode, seed: 1 }, signal)
     const { passage, game, ticks, log, play } = current
     const outfit = { finish: 'graphite', payload } as const
-    const departure = () => ({ ...play.preview(), outfit })
+    // Stage at the real lip. The flight has to earn the call, fit the
+    // payload and release before a jump can be quoted.
+    const seat = portPose()
+    makePort(passage.system, 'earth')!.sample(passage.time, seat)
+    seatShip(ticks.ship, seat)
+    ticks.synchronize()
+    expect(ticks.openPort({ createDockPilot, planMeeting })).toBe('')
+    const level = game.journal.upgrades.engine
+    ticks.portCommand({ type: 'capture' }, level)
+    expect(ticks.ports!.attached).toBe(true)
+    ticks.portCommand({ type: 'fit', outfit }, level)
+    ticks.portCommand({ type: 'depart' }, level)
+    ticks.portCommand({ type: 'close' }, level)
+    const departure = play.preview
+    expect(departure().outfit).toEqual(outfit)
     if (mode === 'sol') {
       expect(game.act({ type: 'scan' }, departure()).accepted).toBe(true)
       game.advance(departure(), 4)
@@ -162,7 +194,11 @@ it.each([
       expect(log.snapshot()).toEqual(record)
     }
     await passage.exchange({ kind: 'jump', id, record, departure }, signal)
-    const arrived = current.log.snapshot().voyage
+    const arrival = currentRecord(current.log.snapshot())
+    expect(arrival.shipLog).toEqual(currentRecord(record).shipLog)
+    expect(arrival.shipLog.calls).toMatchObject([{ bodyId: 'earth', count: 1 }])
+    expect(current.play.preview().outfit).toEqual(outfit)
+    const arrived = arrival.voyage
     expect(arrived.snapshot.ship.fuel).toBe(before - quote.fuelKg)
     expect(arrived.snapshot.journal.cooldown).toBe(quote.afterJumpSeconds)
     expect(arrived.events.filter((e) => e.kind === 'arrival')).toHaveLength(1)

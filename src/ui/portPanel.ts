@@ -47,7 +47,10 @@ function advice(data: PortDisplay, r: Readonly<DockReading>) {
   if (data.mode === 'retreat') return data.message || 'Backing clear and braking.'
   if (r.ready) return data.message || 'Ready · Capture now to secure the berth.'
   if (data.fuel <= 0) return 'Fuel exhausted · Jets unavailable.'
-  if (r.gap < -0.3) return 'Past the collar · Abort to back away.'
+  if (r.gap < -0.3)
+    return data.mode === 'approach'
+      ? 'Guidance is taking you around the station.'
+      : 'Behind the port · choose Guided approach to go around.'
   if (data.mode === 'approach') return 'Auto stop at 0.4 m. Press Capture when ready.'
   if (data.mode === 'brake') return 'Choose Guided approach or Manual to resume.'
   if (r.gap < 5 && r.closing > 0.3) return 'Brake now or Abort to back away.'
@@ -63,6 +66,7 @@ function advice(data: PortDisplay, r: Readonly<DockReading>) {
 function captureCue(mode: PortDisplay['mode'], r: Readonly<DockReading>) {
   if (mode === 'retreat') return 'Choose Guided approach to try again.'
   if (r.ready) return 'Aligned · Within capture limits'
+  if (mode === 'approach' && r.gap < -0.3) return 'Wait for the collar to come into view.'
   if (mode === 'approach' && r.gap > 0.85)
     return (r.aligned ? 'Aligned' : 'Aligning') + ' · The pilot handles braking.'
   return r.warning ? 'Capture check · ' + r.warning : ''
@@ -123,7 +127,7 @@ export function createPortPanel(
         <div class="dpOrbit"></div>
         <div class="dpTransit">
           <b>Two-burn transfer</b>
-          <p>Skip the coast to ${stagingRange} m. Fly the last leg with your jets.</p>
+          <p>Two-body assist · skip the coast to ${stagingRange} m. Fly the last leg with your jets.</p>
           <div class="dpCost">
             <div><small>Elapsed time</small><b></b></div>
             <div><small>Fuel cost</small><b></b></div>
@@ -235,6 +239,16 @@ export function createPortPanel(
     rate = 0,
     autoAlign = false
   let moving = false
+  // Some mobile browsers hide the scroll bar between touches. Keep
+  // the same hint for keyboard pilots without reading layout every frame.
+  function scrollHint() {
+    if (!deck.hidden)
+      deck.classList.toggle('moreBelow', body.scrollTop + body.clientHeight < body.scrollHeight - 1)
+  }
+  const overflow = new ResizeObserver(scrollHint)
+  for (const element of [body, tools, bay, limit, tip, message, hint, gamepad, find('Period')])
+    overflow.observe(element)
+  body.addEventListener('scroll', scrollHint, { passive: true, signal: lifetime.signal })
   function send(c: PortCommand) {
     commands++
     if (c.type !== 'move') next = 0
@@ -254,6 +268,7 @@ export function createPortPanel(
       }
     },
     focus,
+    () => send({ type: 'pause' }),
     lifetime.signal,
   )
   function action(target: HTMLButtonElement, command: () => PortCommand) {
@@ -449,7 +464,7 @@ export function createPortPanel(
     if (input.connected && (padChanged || refresh))
       writeReading(
         gamepad,
-        'Pad ↑↓ select · A activate' +
+        'Pad ↑↓ select · A activate · Start pause' +
           (near
             ? ' · B brake' + (mode === 'manual' ? ' · Stick moves ◇ · LB out / RB in' : '')
             : ''),
@@ -460,6 +475,7 @@ export function createPortPanel(
     stats: () => ({ samples, commands, visible: !deck.hidden, view, mode, ...input.stats() }),
     dispose() {
       lifetime.abort()
+      overflow.disconnect()
       input.enable(false)
       input.clear()
       deck.hidden = true

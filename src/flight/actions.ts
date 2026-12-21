@@ -437,7 +437,7 @@ export function createActions(t: Ticks, io: IO) {
   function step(dt: number) {
     if (disposed) return
     // read() may itself dispatch a gamepad pause or open a panel.
-    if (!t.ports?.active) input.read(keyboard)
+    if (!t.ports?.active || t.nav.paused) input.read(keyboard)
     if (t.nav.paused) return
     const outside = !!t.landing?.field.display || !!t.ports?.active
     let override = !outside && pressed

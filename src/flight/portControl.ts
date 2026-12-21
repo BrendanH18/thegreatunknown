@@ -73,6 +73,7 @@ export function createPortControl(
   const guard = portGuard()
   let guarding = false
   let rebounds = 0
+  let holdNoticeUntil = -Infinity
   let disposed = false
   const d: Live<PortDisplay> = {
     port: null,
@@ -128,6 +129,7 @@ export function createPortControl(
   }
 
   function reset() {
+    holdNoticeUntil = -Infinity
     Object.assign(input, neutral)
     Object.assign(nav.controls, idle)
     pilot?.reset()
@@ -258,6 +260,7 @@ export function createPortControl(
         ship.velocity.x += 0.55 * pose.out.x
         ship.velocity.y += 0.55 * pose.out.y
         ship.velocity.z += 0.55 * pose.out.z
+        holdNoticeUntil = clock + 4
         d.message = 'Released · drifting out at 0.55 m/s'
         apply()
       } else if (
@@ -286,6 +289,7 @@ export function createPortControl(
       case 'mode':
         release()
         pilot?.reset()
+        holdNoticeUntil = -Infinity
         d.mode = c.mode
         if (c.mode === 'approach') d.align = true
         d.message = ''
@@ -304,8 +308,10 @@ export function createPortControl(
         d.pace = d.pace === 1 ? 4 : d.pace === 4 ? 16 : 1
         break
       case 'capture':
-        if (!reading.ready) d.message = reading.warning
-        else {
+        if (!reading.ready) {
+          holdNoticeUntil = clock + 3
+          d.message = reading.warning
+        } else {
           d.message = latch()
           apply()
         }
@@ -354,7 +360,8 @@ export function createPortControl(
     const plan = pilot.plan(ship, pose, reading, d.mode, input, d.align)
     Object.assign(nav.controls, plan.controls)
     ship.hold = plan.aim ? 'target' : 'damp'
-    if (plan.message) d.message = plan.message
+    if (plan.message && (time >= holdNoticeUntil || reading.ready || !ship.fuel))
+      d.message = plan.message
     if (reading.ready && d.mode === 'approach') d.pace = 1
     return plan.aim
   }
@@ -367,6 +374,7 @@ export function createPortControl(
     if (contact) {
       if (open) reset()
       rebounds++
+      holdNoticeUntil = time + 5
       d.message = 'Safety fender · clear the port and approach again'
       update(time)
     }

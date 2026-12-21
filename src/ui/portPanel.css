@@ -161,6 +161,10 @@
       border-color: #e5a38d77;
     }
   }
+  &.moreBelow .dpName::after {
+    content: ' ↓';
+    color: var(--ice);
+  }
   & .dpBody {
     display: flex;
     flex-direction: column;

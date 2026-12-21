@@ -18,6 +18,7 @@ export function portInput(
   brake: HTMLButtonElement,
   move: (input: DockInput) => void,
   focus: () => void,
+  pause: () => void,
   signal: AbortSignal,
 ) {
   const pads = createPads()
@@ -193,6 +194,11 @@ export function portInput(
       if (!held.size && !pads.stats.armed && !forward && !right && !up) return
       if (!available()) return clear()
       const { pressed } = pads.state
+      if (pressed & (1 << 9)) {
+        clear()
+        focus()
+        return pause()
+      }
       if (pressed) navigate(pressed)
       // An action can synchronously change the mode, hide the deck or
       // require neutral before accepting another controller sample.

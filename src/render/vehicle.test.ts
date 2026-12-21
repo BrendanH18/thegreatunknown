@@ -12,6 +12,8 @@ import {
   Vector3,
 } from 'three/webgpu'
 import { expect, test, vi } from 'vitest'
+import { portPose } from '../core/ports'
+import { createStation } from './station'
 import { flightGround } from '../planet/flightGround'
 import { createAdmission } from './admission'
 import { createLandingView } from './landingView'
@@ -438,19 +440,35 @@ test('the paired instruments clear the probes, crew and engines and share the la
 })
 
 test.each(['spectrometer', 'relay'] as const)(
-  'Low can reveal a cold %s from the cockpit',
+  'Low can reveal a cold %s from the cockpit near Meridian',
   (payload) => {
     const { craft, chase, eye, scene } = setup(undefined, true)
     const budget = createAdmission(scene, new PerspectiveCamera())
     budget.begin('low', 390, 844)
     chase.settings = { ...chase.settings, preset: 'low' }
     chase.flight.outfit = { finish: 'graphite', payload }
+    const station = createStation(scene)
+    const pose = portPose()
+    Object.assign(pose.position, chase.flight.ship.position)
+    pose.position.z -= 160
+    chase.flight.station = {
+      id: 'earth',
+      range: 160,
+      pose,
+      selected: false,
+      ready: false,
+      docked: false,
+    }
     craft.update({ ...chase, view: 'cockpit' }, eye, 900)
+    station.update(chase, eye, craft.sun)
+    expect(station.stats().station).toBe('Meridian')
     budget.finish(0)
     craft.update(chase, eye, 900)
     budget.finish(0)
     expect(budget.stats().uploadMisses).toBe(0)
     expect(budget.stats().frameUploadBytes).toBeGreaterThan(0)
+    station.update(chase, eye, craft.sun)
+    station.dispose()
     const mesh = craft.root.getObjectByName(payload) as InstancedMesh
     expect(mesh.receiveShadow).toBe(false)
     const panel = mesh.geometry.getAttribute('finish')

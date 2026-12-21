@@ -100,12 +100,12 @@ function flight(id: PortId = 'earth', record?: FlightRecord, visitOmitted = fals
     game.advance(t.current(), dt * n)
     log.switched()
   }
-  function dock() {
+  function dock(limit = 9000) {
     command({ type: 'mode', mode: 'approach' })
     command({ type: 'pace' })
     command({ type: 'pace' })
     let i = 0
-    while (!ports.display.reading!.ready && i++ < 9000) step()
+    while (!ports.display.reading!.ready && i++ < limit) step()
     expect(ports.display.reading!.ready, JSON.stringify(ports.display.reading)).toBe(true)
     step(120)
     expect(ports.pace).toBe(1)
@@ -115,7 +115,7 @@ function flight(id: PortId = 'earth', record?: FlightRecord, visitOmitted = fals
   return { t, ports, open, step, dock, command, log, controls, actions, ship, time, game }
 }
 
-it.each(['earth', 'jupiter'] as const)(
+it.each(['earth', 'moon', 'mars', 'jupiter', 'saturn'] as const)(
   'flies, saves, restores, services and releases a moving %s berth',
   (id) => {
     const a = flight(id)
@@ -171,6 +171,8 @@ it.each(['earth', 'jupiter'] as const)(
     expect(b.ports.display.reading!.closing).toBeCloseTo(-0.55, 4)
     b.step(60)
     expect(b.ports.display.reading!.gap).toBeGreaterThan(0.5)
+    expect(b.ports.stats().fenderContacts).toBe(0)
+    expect(b.ports.display.message).toContain('Released')
     b.command({ type: 'close' })
     expect(b.ports.active).toBe(false)
     expect(b.t.hold('damp')).toBe(true)
@@ -211,10 +213,37 @@ it.each([true, false])('keeps a fast off-centre ship clear with controls open = 
   expect(read.closing).toBeLessThan(-0.3)
   expect(a.t.contact).toBe(false)
   if (!active) a.open()
+  else {
+    a.step(60)
+    expect(a.ports.display.message).toContain('Safety fender')
+  }
   a.command({ type: 'mode', mode: 'retreat' })
   a.step(60 * 50)
   expect(a.ports.display.reading!.gap).toBeGreaterThan(24)
   expect(a.ports.stats().fenderContacts).toBe(1)
+})
+
+it.each([0, 40, -49, 100])(
+  'flies around the station from behind at %i m lateral offset',
+  (offset) => {
+    const a = flight()
+    intercept(a.ship, a.time, offset, -300, 0)
+    a.open()
+    a.dock(60 * 550)
+    expect(a.ports.stats().fenderContacts).toBe(0)
+    expect(a.ship.fuel).toBeLessThan(18000)
+  },
+  20000,
+)
+
+it('aborts away from the rear face and never crosses the station', () => {
+  const a = flight()
+  intercept(a.ship, a.time, 0, -74, 0)
+  a.open()
+  a.command({ type: 'mode', mode: 'retreat' })
+  a.step(60 * 70)
+  expect(a.ports.display.reading!.gap).toBeLessThan(-100)
+  expect(a.ports.stats().fenderContacts).toBe(0)
 })
 
 it('sweeps a full hull crossing between two ticks without capturing', () => {

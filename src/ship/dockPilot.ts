@@ -1,4 +1,5 @@
 import type { DockPilot } from '../core/contracts'
+import { collarOffset, stationFenderBack, stationFenderRadius } from '../core/ports'
 import { rotate } from './attitude'
 
 // Match the pilot's 1,500 N translation jets. The pilot alone applies
@@ -6,6 +7,8 @@ import { rotate } from './attitude'
 const jet = 1500
 const waitGap = 0.4
 const backAway = 30
+const rearGap = stationFenderBack - collarOffset
+const bypassRadius = stationFenderRadius + 22
 
 // Leave a quarter of the available acceleration for corrections. Solve
 // distance = speed² / (2 * brake) + 3 s * speed, giving a soft stop at
@@ -48,7 +51,8 @@ export function createDockPilot(): DockPilot {
     const { gap, offset, closing, across, vertical, drift } = reading
     const full = jet / (ship.dryMass + ship.fuel)
     stats.stoppingDistance = Math.max(0, closing) ** 2 / (2 * full)
-    const late = closing > 0.05 && stats.stoppingDistance > gap
+    const behind = gap < rearGap / 2
+    const late = gap >= -1 && closing > 0.05 && stats.stoppingDistance > gap
 
     stats.aligning = mode === 'approach' || align
     aim.x = -out.x
@@ -63,35 +67,52 @@ export function createDockPilot(): DockPilot {
     let z = -input.forward
     if (mode === 'manual') {
       result.message = 'Manual · release to coast'
-      if (closing > 0.2 && gap < stats.stoppingDistance + 3 * closing + 2)
+      if (gap >= 0 && closing > 0.2 && gap < stats.stoppingDistance + 3 * closing + 2)
         result.message = 'Brake now · slow for the collar'
       if (late) result.message = 'Too fast · brake now'
     } else {
       let lateral = 0
+      let passRight = 0,
+        passUp = 0
       let outward = 0
       const stopped = Math.abs(closing) < 0.01 && drift < 0.01
       if (mode === 'approach') {
-        // Back clear before crossing the face of the port. Gradually
-        // lower the waiting point as cross-track error and drift fall.
-        if (gap >= 0) lateral = rateGain(offset, full)
-        const clearance = Math.min(15, Math.max(0, offset - 0.5) + drift ** 2 / (2 * full))
-        const turning = reading.angle > 5 || reading.spin > 0.9
-        const error = Math.max(turning ? 4 : 0, waitGap + clearance) - gap
-        outward = error * rateGain(Math.abs(error), full)
-        // A pilot may engage Approach from inside the envelope. Trim to
-        // the wait point without commanding a speed that disables Capture.
-        if (reading.ready) {
-          outward = Math.min(outward, 0.06)
-          if (offset > 0) lateral = Math.min(lateral, 0.14 / offset)
+        if (gap < 0 && (behind || offset >= stationFenderRadius)) {
+          // Match axial motion first when we are behind the hull. Fly
+          // around the nearer edge, then pass the arrays before centring.
+          // On the centreline use the port's right-hand side.
+          const sideError = Math.max(0, bypassRadius - offset)
+          const sideSpeed = sideError * rateGain(sideError, full)
+          passRight = offset < 1 ? sideSpeed : (reading.right * sideSpeed) / offset
+          passUp = offset < 1 ? 0 : (reading.up * sideSpeed) / offset
+          const axialError = offset < bypassRadius - 5 ? Math.min(0, rearGap - 10 - gap) : 15 - gap
+          outward = axialError * rateGain(Math.abs(axialError), full)
+          result.message =
+            sideError > 5 ? 'Moving clear of the arrays' : 'Passing the station · hold for approach'
+        } else {
+          // Back clear before crossing the face of the port. Gradually
+          // lower the waiting point as cross-track error and drift fall.
+          if (gap >= 0) lateral = rateGain(offset, full)
+          const clearance = Math.min(15, Math.max(0, offset - 0.5) + drift ** 2 / (2 * full))
+          const turning = reading.angle > 5 || reading.spin > 0.9
+          const error = Math.max(turning ? 4 : 0, waitGap + clearance) - gap
+          outward = error * rateGain(Math.abs(error), full)
+          // A pilot may engage Approach from inside the envelope. Trim to
+          // the wait point without commanding a speed that disables Capture.
+          if (reading.ready) {
+            outward = Math.min(outward, 0.06)
+            if (offset > 0) lateral = Math.min(lateral, 0.14 / offset)
+          }
+          result.message =
+            turning || clearance > 0.1 ? 'Approach · lining up' : 'Approach · closing'
         }
-        result.message = turning || clearance > 0.1 ? 'Approach · lining up' : 'Approach · closing'
       } else if (mode === 'retreat') {
         // Latch once per retreat. If already moving away fast, brake
         // beyond the mark instead of commanding a return to the lip.
-        retreatGap ??= Math.max(0, gap) + backAway
-        const error = Math.max(0, retreatGap - gap)
-        outward = error * rateGain(error, full)
-        result.message = stopped && error < 0.1 ? 'Clear · speed matched' : 'Backing away'
+        retreatGap ??= behind ? Math.min(rearGap, gap) - backAway : Math.max(0, gap) + backAway
+        const error = retreatGap < 0 ? Math.min(0, retreatGap - gap) : Math.max(0, retreatGap - gap)
+        outward = error * rateGain(Math.abs(error), full)
+        result.message = stopped && Math.abs(error) < 0.1 ? 'Clear · speed matched' : 'Backing away'
       } else {
         result.message = stopped ? 'Port speed matched' : 'Braking · matching port speed'
       }
@@ -99,8 +120,8 @@ export function createDockPilot(): DockPilot {
       // The instruments already subtract rotation at the ship centre.
       // Track relative rates with a half-second response.
       const gain = 2 / full
-      x = gain * (-reading.right * lateral - across)
-      y = gain * (-reading.up * lateral - vertical)
+      x = gain * (passRight - reading.right * lateral - across)
+      y = gain * (passUp - reading.up * lateral - vertical)
       z = gain * (outward + closing)
       // A large sideways correction must never steal the thrust needed
       // to stop short of the lip. Brake normally opposes the entire drift.

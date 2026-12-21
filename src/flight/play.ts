@@ -250,6 +250,7 @@ export function createPlay({
   function portInput(c: PortCommand) {
     if (!campaign?.live || !t.ports?.active || events.signal.aborted) return
     if (t.nav.paused || covered() || actions.read().panel !== 'flight' || document.hidden) return
+    if (c.type === 'pause') return human({ type: 'pause' })
     const elapsed = t.portCommand(c, game.journal.upgrades.engine, game.journal.upgrades.shield)
     if (elapsed) game.advance(t.current(), elapsed)
     if (!t.ports.active) {
