@@ -102,6 +102,14 @@ function survey(rate: number, ticks: number) {
     expect(orbit.apoapsis).toBeLessThan(primary.soi)
     expect(lunarPlan(low)?.title).toBe('Sample pass')
     expect(lunarPlan(low)?.burn).toBeUndefined()
+    expect(lunarPlan(low)?.detail).toContain('Scan within 1,000 km and collect within 500 km')
+    const equipped = lunarPlan({
+      ...low,
+      flight: { ...low.flight, merit: 5, outfit: { finish: 'ivory', payload: 'spectrometer' } },
+      journal: { ...low.journal, upgrades: { ...low.journal.upgrades, scanner: 1 } },
+    })
+    expect(equipped?.detail).toContain('Scan within 3,450 km and collect within 500 km')
+    expect(equipped?.burn).toBeUndefined()
     const fuel = ship.fuel
     leave()
     warp(1000)
