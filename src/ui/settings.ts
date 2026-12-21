@@ -26,7 +26,7 @@ const soundChoices: Record<Phase, [string, string]> = {
   enabled: ['Sound plays when you resume flight.', 'Mute sound'],
   interrupted: ['Sound paused', 'Resume sound'],
   retry: ['Sound unavailable', 'Retry sound'],
-  muted: ['Raise the volume to enable sound.', ''],
+  muted: ['Raise the volume, then enable sound.', ''],
   disposed: ['', ''],
 }
 

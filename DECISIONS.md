@@ -760,3 +760,13 @@ For a new account, explain cloud saves beside the tutorial and independent
 flight choices. For a returning pilot, explain them beside **Continue to
 flight**. Only a verified launch selects the account. The guest option
 remains available throughout.
+
+## 2026-12-21 · Sound choices and saved preferences
+
+The speaker and Settings share one sound choice. Adjusting Volume alone
+never starts a device. At zero volume, explain how to get sound back.
+Keep the speech subtitle preference for saved profiles and assistive
+controls. Its label explains that it applies when dialogue is available.
+
+Save in Flights opens the usual flight menu at the berth. The pilot
+chooses when to save and sees the existing local or cloud confirmation.

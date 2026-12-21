@@ -93,8 +93,6 @@ settings or store knowledge in agent memory.
 
 ## Implementation
 
-* Use Canadian/UK spelling in player-facing copy, including “colours”
-  and “metres”.
 * Do not use Supabase in this project.
 * Use the existing always-on Railway service for game hosting and Clerk for
   player authentication with email codes, Google and GitHub. The domain is

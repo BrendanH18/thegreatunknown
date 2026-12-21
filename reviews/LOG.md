@@ -1588,3 +1588,16 @@ assertion missing the fixture's new Google button. One WebKit process
 also exited before opening its test context. With the assertion updated,
 all 18 repeated cases passed across the three browsers. The lead's
 72-case run passed. No material findings remain.
+
+## 2026-12-21 · Flight sound, missions and refits
+
+FL-UI-R1 approved `9ca82703` against `e5f96ded`. Claude Opus 5.5 High
+passed 70 focused tests, type checks and focused lint on Boat
+`bx_5sxvtct5`. The reviewer inspected the desktop, tablet, phone,
+Moon walk, station and Return mission captures. No material issues
+remained with consent, held controls, keyboard access, saved settings,
+catalogue search or opening Flights at the berth.
+
+The lead clarified the two steps for enabling sound at zero volume.
+While a remote system name is unavailable, the mission keeps its
+destination visible and the system ID searchable.

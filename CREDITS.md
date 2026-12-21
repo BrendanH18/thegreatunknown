@@ -139,13 +139,17 @@ and catalogue retain their terms as listed here.
 The Moon expedition, the Meridian fitting bay and the return survey in
 `public/home-{field,station,mission}.jpg` and the approach in
 `docs/evidence/launch/docking.jpg` are 1280 × 800 captures from the
-production game at `4b9b4c82`. The first Unknown briefing uses a 1440 × 1000
+production build at `9ca82703`. The first Unknown briefing uses a 1440 × 1000
 photo from the in-game camera at seed 1 (`public/home-unknown.jpg`).
-It came from the same game tree on Railway Dev at `9d701508`.
+It came from the earlier `4b9b4c82` game tree on Railway Dev at `9d701508`.
 All five views used High on Boat on 21 December 2026.
 The suits, station, skiff fittings and mission and rank emblems are
 original procedural geometry and vector work under the project MIT
 license. The same sky, terrain and catalogue credits apply.
+
+The [phone preferences](tasks/expansion/flight-ui/preferences.png) capture
+shows `9ca82703` at 390 × 844 in Chromium on Boat. The same
+project license and Earth credits apply.
 
 The mode cards, first flight briefing, phone, cockpit and planner
 in `docs/evidence/launch` are original screen captures of Railway Dev
