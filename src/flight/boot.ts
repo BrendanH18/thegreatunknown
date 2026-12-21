@@ -1,5 +1,6 @@
 import { mount } from '../../tools/flight/orbit-transfer/index'
 import type { DeviceAdapter, DeviceTest, Mode } from '../core/contracts'
+import type { Spot } from '../core/spot'
 import { createDevice } from './device'
 import { openGame } from './journey'
 
@@ -8,6 +9,7 @@ export async function start(
   testing: boolean,
   fail: (reason: unknown) => void,
   mode: Mode,
+  spot?: Spot,
 ) {
   const startup = document.querySelector<HTMLElement>('#startup')!
   const status = document.querySelector<HTMLElement>('#status')!
@@ -51,11 +53,14 @@ export async function start(
   if (import.meta.hot) import.meta.hot.dispose(stop)
 
   try {
-    status.textContent =
-      mode === 'unknown' ? 'Preparing a distant orbit…' : 'Preparing Earth orbit…'
+    status.textContent = spot
+      ? 'Checking shared location…'
+      : mode === 'unknown'
+        ? 'Preparing a distant orbit…'
+        : 'Preparing Earth orbit…'
     const lab = testing ? (await import('./deviceScene')).deviceScenes(failed) : undefined
     signal.throwIfAborted()
-    idle = lab ? await lab.prepare('standby', signal) : await openGame(signal, failed, mode)
+    idle = lab ? await lab.prepare('standby', signal) : await openGame(signal, failed, mode, spot)
     signal.throwIfAborted()
     startup.hidden = true
     const mark = performance.mark('flight-ready')

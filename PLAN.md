@@ -300,3 +300,11 @@ cockpit welcome, thermal status and orbit planner on desktop and touch.
 Check both public entry points with scripts off. Verify that a shared
 link carries the Earth image and that an installed game launches into
 flight on the same origin. Verify the icon sizes and release headers.
+
+### Share a spot
+
+Let a pilot send an orbit, dry landing approach or Observatory target to
+a friend. Launch from a clean link with no saved flight or account data.
+Verify both origins, malformed links, guest and signed-in saves, mobile
+copy and clipboard denial. Publish the three public URLs for indexing
+and keep account pages and API routes out of the sitemap.

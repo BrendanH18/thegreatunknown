@@ -1,3 +1,4 @@
+import { starterLayout } from '../core/spot'
 import type {
   Authority,
   BodyIdentity,
@@ -198,7 +199,12 @@ interface Facts extends BodyIdentity {
   samples: number[]
 }
 
-async function resolve(rows: readonly Mission[], authority: Authority, signal: AbortSignal) {
+async function resolve(
+  rows: readonly Mission[],
+  authority: Authority,
+  signal: AbortSignal,
+  starter: boolean,
+) {
   const ids = new Set<string>()
   for (const { bodyId, fromId, proofs } of rows) {
     ids.add(bodyId)
@@ -211,7 +217,7 @@ async function resolve(rows: readonly Mission[], authority: Authority, signal: A
     if (offset) await yieldTask()
     signal.throwIfAborted()
     const batch = Object.freeze(ordered.slice(offset, offset + 256))
-    const found = await authority.bodies(batch, signal)
+    const found = await authority.bodies(batch, signal, starter)
     signal.throwIfAborted()
     requireEvidence(found.length === batch.length)
     for (const [i, id] of batch.entries()) {
@@ -516,7 +522,7 @@ export async function verifyMissions(
     signal.addEventListener('abort', abort, { once: true })
   })
   async function verify() {
-    const facts = await resolve(rows, authority, signal)
+    const facts = await resolve(rows, authority, signal, starterLayout(journal))
     signal.throwIfAborted()
     const steps = replay(rows, voyage, expedition.samples, shipLog, facts)
     while (!steps.next().done) {

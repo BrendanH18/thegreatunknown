@@ -1,6 +1,8 @@
 import { retired as finishJourney, refuseTransfer } from '../../tools/flight/orbit-transfer/index'
 import { mountFlightSound, type FlightSoundTicket } from '../audio/flightSound'
 import { createJobs, createRandom } from '../core'
+import { starterLayout, type Spot, type FlightSpot } from '../core/spot'
+import type { Key } from '../observatory/contracts'
 import { currentRecord } from '../game/flightRecord'
 import { verifyBerth } from '../physics/ports'
 import type {
@@ -26,10 +28,12 @@ import { createVoyage } from '../universe'
 import { earthDecoder } from './earthStream'
 import { arrivalTime } from './arrival'
 import type { nearSurfaceStart } from './landingStart'
-import { frameSandboxOrbit, insertion, restoredShip, sandboxStart } from './journeyOrbit'
+import { frameSandboxOrbit, insertion, restoredShip, sandboxStart, spotOrbit } from './journeyOrbit'
 import { verifiedService, type ServiceTransfer } from './journeyService'
 import { createSceneBudget, retired, type SceneLease } from './sceneBudget'
 import { flightDisplay, openView, taskWorker } from './view'
+
+class SpotUnavailable extends Error {}
 
 interface Selection {
   voyage: Voyage
@@ -38,7 +42,14 @@ interface Selection {
 
 type Transfer =
   | ServiceTransfer
-  | { kind: 'new'; mode: Mode; seed: number; orbit?: SandboxOrbit; approach?: PracticeApproach }
+  | {
+      kind: 'new'
+      mode: Mode
+      seed: number
+      spot?: FlightSpot
+      orbit?: SandboxOrbit
+      approach?: PracticeApproach
+    }
   | { kind: 'load'; header: SlotHeader }
   | { kind: 'jump'; id: string; record: FlightRecord; departure: () => Flight }
 
@@ -52,6 +63,7 @@ export interface Passage extends Selection {
   readonly initial: boolean
   readonly generation: number
   readonly framePrimary?: boolean
+  readonly observatory?: Key
   audio?: CockpitAudio
   system: StarSystem
   ship: Ship
@@ -75,6 +87,7 @@ export async function openGame(
   signal: AbortSignal,
   fail: (reason: unknown) => void,
   mode: Mode = 'sol',
+  spot?: Spot,
 ) {
   // The initial canvas has never drawn. A failed first load must leave
   // only the recovery screen. Later transfers keep a real flight visible.
@@ -109,9 +122,9 @@ export async function openGame(
     finishJourney(signal)
   }
 
-  async function select(mode: Mode, seed: number, caller: AbortSignal) {
+  async function select(mode: Mode, seed: number, caller: AbortSignal, starter = false) {
     const random = createRandom(seed)
-    const voyage = await createVoyage(mode, seed, random, jobs, caller)
+    const voyage = await createVoyage(mode, seed, random, jobs, caller, starter)
     return { random, voyage }
   }
 
@@ -169,29 +182,45 @@ export async function openGame(
     let candidate: typeof view
     let lease: SceneLease | undefined
     let audioTicket: FlightSoundTicket | undefined
+    const location = next.kind === 'new' ? next.spot : undefined
     let landing: Passage['landing']
     try {
-      if (next.kind === 'new') opened = await select(next.mode, next.seed, pending)
+      if (next.kind === 'new')
+        opened = await select(next.mode, next.seed, pending, location?.body.includes('/start/'))
       else if (next.kind === 'load' && next.header.seed !== null)
         opened = await select(next.header.mode, next.header.seed, pending)
       else if (!fresh) opened = origin
       if (!opened) throw new Error('Missing destination')
       let record: FlightRecord | undefined
-      const { voyage } = opened
       if (next.kind === 'load') {
-        const saved = await archive.read(next.header, voyage.authority, pending)
+        const saved = await archive.read(next.header, opened.voyage.authority, pending)
         if (!saved) throw new Error('Save unavailable')
         record = currentRecord(saved)
+        const journal = record.voyage.snapshot.journal
+        if (starterLayout(journal)) {
+          opened.voyage.dispose()
+          opened = await select(journal.mode, journal.seed, pending, true)
+        }
       } else if (next.kind === 'jump') record = next.record
       else if (next.kind === 'service')
-        record = await verifiedService(next, voyage, previous?.play.read(), pending)
+        record = await verifiedService(next, opened.voyage, previous?.play.read(), pending)
+      const { voyage } = opened
+      const identity = location && (await voyage.authority.bodies([location.body], pending))[0]
+      if (location && (!identity || (location.site && !identity.landable)))
+        throw new RangeError('Unknown shared location')
       const key =
-        next.kind === 'jump' ? next.id : (record?.voyage.snapshot.system.id ?? voyage.home.id)
+        next.kind === 'jump'
+          ? next.id
+          : (identity?.systemId ?? record?.voyage.snapshot.system.id ?? voyage.home.id)
       const destination = await voyage.resolve(key, pending)
       if (!destination?.available || destination.star.id !== key)
         throw new Error('Destination unavailable')
       const system = voyage.system(destination.star)
-      const approach = next.kind === 'new' ? next.approach : undefined
+      const approach = location?.site
+        ? { bodyId: location.body, site: location.site }
+        : next.kind === 'new'
+          ? next.approach
+          : undefined
       if (
         approach &&
         (next.kind !== 'new' || next.orbit !== undefined || voyage.authority.mode !== 'sandbox')
@@ -204,9 +233,11 @@ export async function openGame(
       }
       const launch =
         landing ??
-        (next.kind === 'new' && next.orbit !== undefined
-          ? sandboxStart(system, voyage.authority.mode, next.orbit)
-          : undefined)
+        (location
+          ? spotOrbit(system, location.body, destination)
+          : next.kind === 'new' && next.orbit !== undefined
+            ? sandboxStart(system, voyage.authority.mode, next.orbit)
+            : undefined)
       const time = record?.voyage.snapshot.time ?? launch?.time ?? arrivalTime
       const ship =
         launch?.ship ??
@@ -231,9 +262,11 @@ export async function openGame(
       const passage: Passage = {
         ...opened,
         initial: !previous,
+        ...(!previous && spot && 'observatory' in spot && { observatory: spot.observatory }),
         generation: id,
         framePrimary:
-          next.kind !== 'jump' && frameSandboxOrbit(system, voyage.authority.mode, ship),
+          next.kind !== 'jump' &&
+          frameSandboxOrbit(system, voyage.authority.mode, ship, !!location),
         system,
         ship,
         time,
@@ -295,6 +328,12 @@ export async function openGame(
           if (!disposed && view === candidate) fail(error)
         }
       }
+    } catch (error) {
+      // Only location preparation can fall back to Sol. If the renderer
+      // fails after reservation, keep the original error and retry path.
+      if (location && !lease && !pending.aborted)
+        throw new SpotUnavailable('Shared location unavailable', { cause: error })
+      throw error
     } finally {
       caller.removeEventListener('abort', relay)
       document.removeEventListener('visibilitychange', conceal)
@@ -324,7 +363,17 @@ export async function openGame(
 
   signal.addEventListener('abort', dispose, { once: true })
   try {
-    await exchange({ kind: 'new', mode, seed: 1 }, signal)
+    if (spot && 'body' in spot) {
+      try {
+        await exchange({ kind: 'new', mode: 'sandbox', seed: spot.seed, spot }, signal)
+      } catch (error) {
+        signal.throwIfAborted()
+        if (!(error instanceof SpotUnavailable)) throw error
+        // A missed catalogue lookup or unsafe approach owns no archive state.
+        // Start over with the ordinary seed, never the rejected universe.
+        await exchange({ kind: 'new', mode: 'sol', seed: 1 }, signal)
+      }
+    } else await exchange({ kind: 'new', mode, seed: 1 }, signal)
     return { dispose }
   } catch (error) {
     dispose()

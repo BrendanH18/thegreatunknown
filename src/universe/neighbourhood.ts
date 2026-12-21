@@ -121,12 +121,12 @@ export async function createNeighbourhood(
     return star
   }
 
-  function formation(star: Star) {
+  function formation(star: Star, starterId = home.id) {
     live.throwIfAborted()
     const raw = records.get(star)
     if (!raw) throw new RangeError('Resolve this star in the current universe first')
     const result =
-      raw.id === home.id
+      raw.id === starterId
         ? formUnknownStart(raw, random)
         : flightBinary(formSystem(raw, random), random)
     records.set(result.system.star, raw)
@@ -144,7 +144,7 @@ export async function createNeighbourhood(
     return Object.freeze(local.map(project))
   }
 
-  async function lookup(id: string, signal?: AbortSignal) {
+  async function lookup(id: string, signal?: AbortSignal, starterId = home.id) {
     const current = signal ? AbortSignal.any([signal, live]) : live
     current.throwIfAborted()
     if (id !== 'sun') touched()
@@ -161,7 +161,7 @@ export async function createNeighbourhood(
     let result
     if (star !== sol.star) {
       try {
-        result = formation(star)
+        result = formation(star, starterId)
       } catch (error) {
         if (!(error instanceof UnsupportedPrimary)) throw error
       }
@@ -281,20 +281,25 @@ export async function createNeighbourhood(
 
   // Recompute the assisted home from the same seed on every Unknown load.
   // Search in slot order outside HYG, with a hard limit even on empty jobs.
+  let starter: Star | undefined
+  async function findStarter(current: AbortSignal) {
+    current.throwIfAborted()
+    if (starter) return starter
+    for (let i = 10; i < 42; i++) {
+      const stars = await wait(cells.cell(i, -1, 1), current)
+      current.throwIfAborted()
+      const first = stars.find((star) => /^[FGKM] V$/.test(star.spectralClass))
+      if (first) {
+        starter = project(first)
+        return starter
+      }
+    }
+    throw new RangeError('No generated home found')
+  }
   if (unknown) {
     try {
-      const current = startup ?? live
-      for (let i = 10; i < 42; i++) {
-        const stars = await wait(cells.cell(i, -1, 1), current)
-        current.throwIfAborted()
-        const first = stars.find((star) => /^[FGKM] V$/.test(star.spectralClass))
-        if (first) {
-          home = project(first)
-          formation(home)
-          break
-        }
-      }
-      if (home === sol.star) throw new RangeError('No generated home found')
+      home = await findStarter(startup ?? live)
+      formation(home)
     } catch (error) {
       dispose()
       throw error
@@ -326,5 +331,5 @@ export async function createNeighbourhood(
     dispose,
   }
   startup?.addEventListener('abort', dispose, { once: true })
-  return { ...universe, home, resolve, sample, catalogue, lookup, live }
+  return { ...universe, home, resolve, sample, catalogue, lookup, live, findStarter }
 }

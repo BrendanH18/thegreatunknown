@@ -641,6 +641,7 @@ it('walks to a real site, restores the expedition and returns to a still-support
   const kg = ship.fuel
   const parked = save()
   const station = landing.site()!
+  expect(landing.shareSite()).toEqual({ latitude: station.latitude, longitude: station.longitude })
   landing.command({ type: 'disembark' })
   const out = landing.field.display!
   expect(out.canBoard).toBe(true)
@@ -693,6 +694,9 @@ it('walks to a real site, restores the expedition and returns to a still-support
   landing.command({ type: 'board' })
   expect(landing.field.display).toBe(out)
   expect(out.selected).toBe(-1)
+  // Share the landed ship's location even while its pilot is away.
+  expect(landing.shareSite()!.latitude).toBeCloseTo(station.latitude, 6)
+  expect(landing.shareSite()!.longitude).toBeCloseTo(station.longitude, 6)
   expect(landing.site()!.latitude).toBeCloseTo(station.latitude, 6)
   expect(landing.site()!.longitude).toBeCloseTo(station.longitude, 6)
   expect(parked.version === 7 && parked.expedition.samples).toEqual([])

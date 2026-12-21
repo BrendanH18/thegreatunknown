@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest'
+import { targets } from '../observatory/contracts'
+import { parseSpot, spotLink } from './spot'
+
+describe('shared location links', () => {
+  it('builds a clean link from the origin and location alone', () => {
+    const location = {
+      seed: 4294967295,
+      body: 'gen/1/-11,-10,-11/2/disk/p3/m1',
+      site: { latitude: -0.00000002, longitude: 180 },
+    }
+    const url = new URL(
+      spotLink('https://example.com/play?pilot=abc&sound=choice#secret', location),
+    )
+    expect(url.origin + url.pathname).toBe('https://example.com/play')
+    expect(url.hash).toBe('')
+    expect([...url.searchParams.keys()]).toEqual(['seed', 'body', 'lat', 'lon'])
+    expect(url.searchParams.get('lat')).toBe('-0.00000002')
+    expect(parseSpot(url.pathname, url.search)).toEqual(location)
+    expect(spotLink(url.origin, { seed: 0, body: 'moon' })).toBe(
+      'https://example.com/play?seed=0&body=moon',
+    )
+    expect(parseSpot('/play', '?lon=-180&body=earth&lat=90&seed=0')).toEqual({
+      seed: 0,
+      body: 'earth',
+      site: { latitude: 90, longitude: -180 },
+    })
+  })
+
+  it('recognises every published Observatory key', () => {
+    for (const { key } of targets)
+      expect(parseSpot('/play', '?observatory=' + key)).toEqual({ observatory: key })
+  })
+
+  it('ignores other routes, mixed links, repeat keys and malformed values', () => {
+    for (const path of ['/', '/account', '/play/', '/privacy.html']) {
+      expect(parseSpot(path, '?seed=3&body=mars')).toBeUndefined()
+      expect(parseSpot(path, '?observatory=sun')).toBeUndefined()
+    }
+    for (const seed of ['-1', '01', '1.5', '1e2', '+1', '0xff', '4294967296', '1%20', '', 'NaN'])
+      expect(parseSpot('/play', '?seed=' + seed + '&body=moon')).toBeUndefined()
+    const base = '?seed=42&body=moon'
+    for (const query of [
+      '',
+      '?observatory=unknown',
+      '?observatory=Sun',
+      '?observatory=hole&observatory=hole',
+      '?seed=1',
+      '?body=sun',
+      '?seed=1&body=',
+      '?seed=1&body=%00',
+      '?seed=1&body=' + 'a'.repeat(43),
+      '?seed=1&body=%FF',
+      '?seed=1&&body=moon',
+      '?seed=1&body=moon&',
+      '?seed=0&body=earth%0a',
+      ...[
+        'lat=1',
+        'lon=3',
+        'lat=0&lat=0',
+        'lat=91&lon=5',
+        'lat=45&lon=-180.1',
+        'lat=90.000000000001&lon=1',
+        'lat=0x1&lon=0',
+        'lat=NaN&lon=Infinity',
+        'lat=9e1&lon=4',
+        'lat=0&lon=1&x=1',
+        'body=mars',
+        '%73eed=42',
+        'selftest',
+        'graphics',
+        'observatory=sun',
+        'unknown=0',
+        'intro=1',
+        'mode=unknown',
+        'sound=choice',
+      ].map((key) => base + '&' + key),
+    ])
+      expect(parseSpot('/play', query), query).toBeUndefined()
+  })
+})

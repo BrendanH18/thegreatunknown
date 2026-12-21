@@ -109,6 +109,12 @@ settings or store knowledge in agent memory.
 * Use the Earth hero and the canonical root address for social previews
   of the homepage and game. Keep both pages installable, with a standalone
   launch into `/play`, the horizon icon and the dark `#070b11` theme.
+* Share locations as clean `/play` links to a fresh Sandbox orbit, a
+  safe landing approach or an Observatory view. Exclude player and save
+  data. Preserve guest and account slots and existing device test URLs.
+  Publish canonical game, introduction and privacy URLs on the custom
+  domain. Keep account and API paths out of the sitemap and disallow
+  crawling of those paths.
 * Offer new accounts and first-time guests the same skippable, replayable
   first flight tutorial. Guests go straight to the flight briefing with
   no sign-in or cloud setup.

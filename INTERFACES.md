@@ -1376,3 +1376,34 @@ bytes and versions on export and upload. A new save writes v7.
 Both local and account paths retain the 128 MiB archive limit, digest
 and conflict checks. An import gets a device-local revision. Keep the
 voyage at v2 and snapshot at v1. Protect unknown newer formats.
+
+## Shared locations and public discovery
+
+Only `/play` accepts a location query. Use exactly one `observatory`
+key from the instrument catalogue, or an unsigned decimal uint32 `seed`
+and a canonical `body` ID with optional paired `lat` and `lon` in
+body-fixed degrees. Latitude spans −90 to 90 and longitude −180 to 180.
+Accept up to 12 fractional digits. Copy at 10 digits at most. Reject
+duplicate or additional keys, missing halves, mixed modes, exponents
+and queries over 256 characters. Keep mode, intro, sound and self-test
+handling independent. Consuming mode or intro also clears mixed location
+keys so a refresh cannot activate a rejected link. Leave unrelated
+parameters and fragments in place.
+
+Resolve bodies through the seeded authority. Share a circular orbit
+clear of air, rings and child spheres or a validated site 25 m above
+local terrain with the landing controls active. When offering or opening
+a sloped site, check adjacent footprints for movement as the gear settles.
+Keep the exact coordinates and the original contact limits. Reject unavailable
+destinations and unsuitable ground before replacing the flight. A
+rejected location falls back to regular startup. Opening a location
+does not load, replace or save a slot.
+
+A remote Sandbox starts its v2 history with an arrival from Sol followed
+by the primary. A first primary under `/start/` selects the assisted
+home layout for that record only. Resolve identity batches in the saved
+layout even when the current flight uses a different one.
+
+Both hostnames serve `/robots.txt` as plain text and `/sitemap.xml` as
+XML. Only the root, `/play` and `/privacy.html` on the custom domain
+are canonical. Exclude `/account` and `/api/` from crawling.

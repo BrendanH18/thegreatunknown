@@ -10,8 +10,9 @@ import type {
 } from '../core/contracts'
 import { createEphemeris } from '../physics'
 import { createPilot, createShip } from '../ship'
+import { thrust } from '../ship/burn'
 import { arrivalTime } from './arrival'
-import { practiceGap, practiceWorld } from './practiceWorlds'
+import { inspectApproach, practiceGap, practiceWorld } from './practiceWorlds'
 import { translation } from './telemetry'
 
 export class PracticeError extends Error {
@@ -83,8 +84,9 @@ export async function practiceApproach(
   const body = system.bodies.find((candidate) => candidate.id === request.bodyId)
   if (body?.id === 'phobos')
     throw new PracticeError('The sphere of influence of Phobos ends below its surface. Try Deimos.')
-  if (system.star.id !== 'sun' || !body || !practiceWorld(body))
-    throw new PracticeError('Choose a solid planet or moon in the Solar System.')
+  const remote = system.star.id !== 'sun'
+  if (!body || !practiceWorld(body) || (remote && !request.site))
+    throw new PracticeError('Choose a solid planet or moon.')
   const site = request.site === null ? null : { ...request.site }
   if (
     site &&
@@ -102,7 +104,7 @@ export async function practiceApproach(
     await prepareTerrain(body, map, signal)
     signal.throwIfAborted()
     if (site) {
-      const { height, slope, hazard } = map.inspect(body, site)
+      const { height, slope, hazard } = inspectApproach(map, body, site)
       if (hazard) throw new PracticeError(`${body.name} · ${hazard}. Try another site.`)
       if (!Number.isFinite(height) || !Number.isFinite(slope)) throw new Error()
       chosen = { site, height }
@@ -135,6 +137,15 @@ export async function practiceApproach(
   // propellant for a prompt launch to open space after the default settle.
   if (body.id === 'earth') ship.fuel = 16_000
   if (body.id === 'venus') ship.fuel = 9_000
+  if (remote) {
+    const primary = createEphemeris(system).sources.find((s) => s.body.id === body.id)
+    const r = position.length()
+    if (!primary || !(r < primary.soi)) throw new PracticeError('Outside the landing frame.')
+    // Heavy planets can exceed full-tank hover thrust. Leave 10% control authority.
+    const allowance = Math.floor((0.9 * thrust * r * r) / body.mu - ship.dryMass)
+    if (!(allowance > 0)) throw new PracticeError('Too much gravity to hover here.')
+    ship.fuel = Math.min(ship.fuel, allowance)
+  }
   const pilot = createPilot()
   pilot.refresh(ship, 3)
   pilot.dispose()

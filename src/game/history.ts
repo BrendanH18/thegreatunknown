@@ -1,4 +1,11 @@
-import type { Discovery, FieldSample, Save, ShipLog } from '../core/contracts'
+import type {
+  Authority,
+  BodyIdentity as Identity,
+  Discovery,
+  FieldSample,
+  Save,
+  ShipLog,
+} from '../core/contracts'
 import { sampleLimit } from '../core/field'
 import { portIds } from '../core/ports'
 import { complete } from './guide'
@@ -33,16 +40,6 @@ interface History {
   snapshot: Save
   prefix: Readonly<Prefix>
   events: readonly Readonly<HistoryEvent>[]
-}
-
-interface Identity {
-  id: string
-  systemId: string
-  landable: boolean
-}
-
-interface Authority extends Omit<Parameters<typeof loadRecords>[1], 'bodies'> {
-  bodies(ids: readonly string[], signal: AbortSignal): Promise<readonly (Identity | null)[]>
 }
 
 const limit = 65_536
@@ -148,8 +145,8 @@ async function resolve(snapshot: Save, authority: Authority, signal: AbortSignal
     {
       ...authority,
       star: (id, signal) => authority.star(id, signal),
-      async bodies(ids, signal) {
-        const rows = await authority.bodies(ids, signal)
+      async bodies(ids, signal, starter) {
+        const rows = await authority.bodies(ids, signal, starter)
         signal.throwIfAborted()
         check(rows.length === ids.length)
         for (const row of rows) {

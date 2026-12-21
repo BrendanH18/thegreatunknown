@@ -1368,3 +1368,38 @@ saved in a normal Chrome tab in the same profile.
 The Rates page now responds to temperature changes even when heat
 flow and pressure stay constant. The regression failed on the earlier
 layout. All 18 entry instrument cases passed on the corrected build.
+
+## 2026-12-21 · Public launch and location links
+
+Railway released the homepage and flight update at `7bd0cfba` after
+all 18 checks passed on `68de5f4f`. The production private save check
+succeeded. The root guest tutorial, replay, public entry points and
+worker isolation passed on the deployed build. Both hosts returned
+the standalone manifest and three icons. On the custom domain, Chrome
+verified Rates and local saving at 390 × 844 and 1280 × 800 with no
+guest account requests or page errors.
+
+The location work covers fresh Sandbox orbits and approaches, standalone
+Observatory targets, short copy feedback and manual copying. The first
+integrated check passed 135 focused tests. Playwright verified that a
+linked lunar approach, unknown primary, water site and mixed query left
+the original Sol save intact, including a signed-in fixture's cloud copy.
+Loading a second Sandbox link preserved the first slot. Its assisted
+home could be loaded and shared again.
+
+SP-R1 approved the integration at `668780d5`. The full rerun passed
+2,549 tests with both flight sweeps, the Earth table and PostgreSQL.
+All five browsers met the initial transfer budget. The clipboard and
+indexing checks passed in Chromium, Chrome and WebKit. A transient
+graphics failure on a valid link now offers an explicit retry at the
+requested spot. The old build reproduced the failure in Chrome. All
+three browsers passed the corrected retry and approach cases.
+
+On Railway Dev, a controlled descent at seed 42, World 1, 0° N 2° E
+reached uneven ground as the gear settled. The centre reading alone
+missed the hazard. Explicit approaches and Copy link now check the
+surrounding footprints on a slope. At 3° E the skiff landed, shared
+the site, reopened the approach and restored the parked flight. A
+separate Chrome regression reproduced a rejected mixed link turning
+into a Sandbox flight on reload. Mode and briefing cleanup now clears
+rejected location keys while retaining unrelated URL options.

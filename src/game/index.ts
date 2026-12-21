@@ -40,6 +40,7 @@ export function createProgression(
   seed: number,
   saved?: Journal,
   scans?: MissionScans,
+  arrival?: string,
 ): Progression {
   const level = mode === 'sandbox' ? 3 : 0
   const j =
@@ -48,7 +49,7 @@ export function createProgression(
           mode,
           seed,
           discoveries: [],
-          visited: [],
+          visited: mode === 'sandbox' && arrival && arrival !== 'sun' ? [arrival] : [],
           sampled: [],
           data: 0,
           resources: 0,

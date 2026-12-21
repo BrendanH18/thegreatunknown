@@ -64,6 +64,9 @@
     align-items: center;
     gap: 10px;
   }
+  & header .line:last-of-type {
+    flex-wrap: wrap;
+  }
   & .row,
   & .launch,
   & header .line:first-of-type {

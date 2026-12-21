@@ -1,0 +1,218 @@
+import { expect, test, type Page } from '@playwright/test'
+import { testPilot } from './testPilot.ts'
+
+const ready = { timeout: 60_000 }
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const flight = (page: Page) =>
+  expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+const menu = (page: Page) => page.locator('dialog.flight-menu')
+const slots = async (page: Page) =>
+  (await page.context().storageState({ indexedDB: true })).origins
+    .flatMap((origin) =>
+      'indexedDB' in origin && Array.isArray(origin.indexedDB) ? origin.indexedDB : [],
+    )
+    .filter(({ name }) => name.startsWith('thegreatunknown-archive'))
+const primary = 'gen/1/10,-1,1/0/start/p0'
+
+test.use({ reducedMotion: 'reduce' })
+
+test.beforeEach(async ({ page, browserName }) => {
+  test.setTimeout(180_000)
+  await page.setViewportSize(
+    browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1180, height: 770 },
+  )
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'thegreatunknown.settings.v1',
+      JSON.stringify({ preset: 'low', scale: 0.5 }),
+    )
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          if (sessionStorage.getItem('deny'))
+            throw new DOMException('Unavailable', 'NotAllowedError')
+          sessionStorage.setItem('copied', value)
+        },
+      },
+    })
+  })
+})
+
+async function inspect(page: Page, name: string, seed = 1) {
+  await flight(page)
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  await expect(menu(page).locator('h2')).toHaveText(name, ready)
+  await expect(menu(page).locator('.current')).toHaveText('Active flight · Seed ' + seed)
+}
+
+async function copy(page: Page) {
+  await page.evaluate(() => sessionStorage.removeItem('copied'))
+  const copy = button(page, 'Copy link')
+  await expect(copy).toBeInViewport()
+  await copy.click()
+  await expect(page.getByText('Link copied', { exact: true })).toBeVisible()
+  return new URL((await page.evaluate(() => sessionStorage.getItem('copied')))!)
+}
+
+async function capture(page: Page, name: string) {
+  if (process.env.SPOT_CAPTURE)
+    await page.screenshot({
+      path: 'artifacts/spots/' + test.info().project.name + '-' + name + '.png',
+    })
+}
+
+test('a shared approach and rejected links leave the existing campaign intact', async ({
+  page,
+}, info) => {
+  const pilot = info.project.name === 'chromium' ? await testPilot() : null
+  try {
+    if (pilot) await pilot.signIn(page)
+    else await page.goto('/play')
+    const base = new URL(page.url()).origin + '/play'
+    await inspect(page, 'Sol Campaign')
+    await button(page, 'Save flight').click()
+    await expect(menu(page).locator(':scope > .notice')).toContainText(
+      pilot ? 'Cloud copy confirmed' : 'Flight saved on this device',
+      ready,
+    )
+    const original = await slots(page)
+    expect(original.length).toBeGreaterThan(0)
+    const record = await pilot?.saved('sol')
+    const writes: string[] = []
+    page.on('request', (req) => {
+      if (
+        new URL(req.url()).pathname.startsWith('/api/') &&
+        !['GET', 'HEAD'].includes(req.method())
+      )
+        writes.push(req.method())
+    })
+    await page.goto(base + '?seed=42&body=moon&lat=0&lon=0')
+    await expect(page.locator('.landingDeck:visible .ldBody')).toHaveText('Moon', ready)
+    await capture(page, 'approach')
+    await inspect(page, 'Sandbox', 42)
+    await capture(page, 'flights')
+    const link = await copy(page)
+    expect(link.origin + link.pathname).toBe(base)
+    expect(link.searchParams.get('body')).toBe('moon')
+    expect(link.searchParams.get('seed')).toBe('42')
+    for (const key of ['lat', 'lon']) {
+      expect(link.searchParams.has(key)).toBe(true)
+      expect(Number(link.searchParams.get(key))).toBeCloseTo(0, 3)
+    }
+    for (const query of [
+      '?seed=42&body=unknown',
+      '?seed=42&body=' + encodeURIComponent(primary) + '&lat=0&lon=2',
+      '?body=earth&seed=4&lat=0&lon=-150',
+      '?seed=42&body=moon&sound=choice#picture',
+    ]) {
+      await page.goto(base + query)
+      await inspect(page, 'Sol Campaign')
+      await expect(page).toHaveURL(base + query)
+    }
+    expect((await copy(page)).href).toBe(base + '?seed=1&body=earth')
+    expect(await slots(page)).toEqual(original)
+    if (pilot) expect(await pilot.saved('sol')).toEqual(record)
+    expect(writes).toEqual([])
+  } finally {
+    await pilot?.close()
+  }
+})
+
+test('consuming a launch choice cannot turn a mixed link into a location on reload', async ({
+  page,
+}) => {
+  await page.goto('/play?mode=sol&seed=42&body=moon&lat=0&lon=0')
+  await inspect(page, 'Sol Campaign')
+  await page.reload()
+  await inspect(page, 'Sol Campaign')
+  await expect(page).toHaveURL('/play')
+
+  await page.goto('/play?intro=0&observatory=sun&sound=choice#pilot')
+  await flight(page)
+  await expect(page).toHaveURL('/play?sound=choice#pilot')
+})
+
+test('a seeded home shares a fresh orbit and can be explicitly saved and loaded again', async ({
+  page,
+}) => {
+  await page.goto('/play?seed=42&body=' + encodeURIComponent(primary))
+  await inspect(page, 'Sandbox', 42)
+  const url = await copy(page)
+  expect(url.searchParams.get('body')).toBe(primary)
+  expect(url.searchParams.size).toBe(2)
+  await button(page, 'Save flight').click()
+  await expect(menu(page).locator(':scope > .notice')).toContainText(
+    'Flight saved on this device',
+    ready,
+  )
+  const original = await slots(page)
+  await page.goto('/play?seed=7&body=saturn')
+  await inspect(page, 'Sandbox', 7)
+  expect((await copy(page)).search).toBe('?seed=7&body=saturn')
+  expect(await slots(page)).toEqual(original)
+  await button(page, 'Load Sandbox').click()
+  await button(page, 'Load flight').click()
+  await expect(menu(page)).toHaveCount(0, ready)
+  await inspect(page, 'Sandbox', 42)
+  expect((await copy(page)).href).toBe(url.href)
+})
+
+test('an Observatory link opens the exact view and shares the current target without clipboard access', async ({
+  page,
+}) => {
+  await page.goto('/play?observatory=sun')
+  const deck = page.getByRole('dialog', { name: 'Observatory', exact: true })
+  await expect(deck).toHaveAttribute('data-phase', 'ready', ready)
+  await expect(deck).toHaveAttribute('data-target', 'sun')
+  expect((await copy(page)).search).toBe('?observatory=sun')
+  await button(page, 'Jupiter').click()
+  await expect(deck).toHaveAttribute('data-target', 'jupiter')
+  await expect(deck).toHaveAttribute('data-phase', 'ready', ready)
+  await page.evaluate(() => sessionStorage.setItem('deny', '1'))
+  await button(page, 'Copy link').click()
+  const fallback = page.getByRole('dialog', { name: 'Copy link manually' })
+  await expect(fallback.getByRole('textbox')).toHaveValue(
+    new URL(page.url()).origin + '/play?observatory=jupiter',
+  )
+  await capture(page, 'manual')
+  await button(page, 'Done').click()
+  await expect(button(page, 'Copy link')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(deck).toBeHidden()
+  await expect(page.locator('#space')).toBeFocused()
+  await inspect(page, 'Sol Campaign')
+})
+
+test('a failed graphics context keeps the original link for an explicit retry', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('lost-canvas')) return
+    let failed: HTMLCanvasElement | undefined
+    const canvas = HTMLCanvasElement.prototype
+    canvas.getContext = new Proxy(canvas.getContext, {
+      apply(get, target: HTMLCanvasElement, args: unknown[]) {
+        if (
+          target.ariaLabel === 'Spaceflight view' &&
+          (args[0] === 'webgpu' || args[0] === 'webgl2')
+        ) {
+          failed ??= target
+          if (target === failed) {
+            sessionStorage.setItem('lost-canvas', '1')
+            return null
+          }
+        }
+        return Reflect.apply(get, target, args)
+      },
+    })
+  })
+  const path = '/play?seed=42&body=saturn'
+  await page.goto(path)
+  await expect(page.locator('#retry')).toBeVisible(ready)
+  await expect(page).toHaveURL(path)
+  await page.locator('#retry').click()
+  await inspect(page, 'Sandbox', 42)
+  expect((await copy(page)).search).toBe('?seed=42&body=saturn')
+})

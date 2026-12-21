@@ -1,4 +1,5 @@
 import type { Mode } from './core/contracts'
+import { parseSpot } from './core/spot'
 
 declare const __BUILD_SHA__: string
 
@@ -56,6 +57,8 @@ if (location.pathname === '/account') {
 }
 
 async function launch() {
+  // Parse before consuming mode or intro so mixed links never become valid.
+  const spot = parseSpot(location.pathname, location.search)
   if (
     location.pathname === '/play' &&
     !query.has('selftest') &&
@@ -68,8 +71,10 @@ async function launch() {
       const { briefGuest } = await import('./cloud/account')
       openingMode = await briefGuest(requested)
     } else openingMode = requested
-    query.delete('mode')
-    query.delete('intro')
+    // Removing only the launch keys could turn a rejected mixed URL into
+    // a valid location on reload. Keep unrelated options and the fragment.
+    for (const key of ['mode', 'intro', 'seed', 'body', 'lat', 'lon', 'observatory'])
+      query.delete(key)
     history.replaceState(
       history.state,
       '',
@@ -79,5 +84,5 @@ async function launch() {
   document.body.classList.add('flying')
   document.documentElement.dataset.build = __BUILD_SHA__
   const { start } = await import('./flight/boot')
-  await start(__BUILD_SHA__, query.has('selftest'), failed, openingMode)
+  await start(__BUILD_SHA__, query.has('selftest'), failed, openingMode, spot)
 }

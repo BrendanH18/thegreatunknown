@@ -30,6 +30,7 @@ export function mount(
   jobs: JobPool,
   close: () => void,
   sky: StationSky = {},
+  initial: Key = 'hole',
 ) {
   function start(key: Key) {
     return createOwner(
@@ -49,6 +50,6 @@ export function mount(
     owner.dispose()
     owner = start(key)
   }
-  let owner = start('hole')
+  let owner = start(initial)
   return { stats: () => owner.stats(), dispose: () => owner.dispose() }
 }
