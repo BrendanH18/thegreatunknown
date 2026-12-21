@@ -194,12 +194,18 @@ export function createTicks(
     // restore), not last tick's dose or the saturated heat gauge.
     return inGas() || entry.read().temperatureK > 1500
   }
-  function warp(value: number) {
+  function warp(value: number, releaseHold = false) {
     if (ports?.active) return false
     if (value > 1 && (landing?.assisted || landing?.local)) return false
-    if (value > 1 && (pointing() || requiresRealTime() || planning.coastLeft(time) <= 0))
+    if (value > 1 && (requiresRealTime() || planning.coastLeft(time) <= 0))
       return false
     if (!warpRates.some((x) => x === value) || contact || destroyed) return false
+    // Only a pilot's accepted warp request can relinquish pointing. A refused
+    // rate or a clock probe must leave the ship's attitude control untouched.
+    if (value > 1 && pointing()) {
+      if (!releaseHold || planning.display.guidance || autopilot?.engaged) return false
+      ship.hold = 'manual'
+    }
     nav.warp = value
     return true
   }
@@ -288,8 +294,10 @@ export function createTicks(
   }
 
   function impact() {
-    contact = true
-    stats.reason = landing?.failure || 'surface'
+    contact = !!landing?.failure
+    if (landing?.crashed) entry.impact()
+    destroyed = ship.integrity <= 0
+    stats.reason = landing?.failure || 'hull destroyed'
     nav.warp = 1
     nav.rails = false
     autopilot?.disengage('')
@@ -460,6 +468,10 @@ export function createTicks(
     }
     nav.rails = step.rails && nav.warp >= 1000
     contact = step.reason === 'surface'
+    if (contact && landing && !destroyed) {
+      entry.impact()
+      destroyed = true
+    }
     if (destroyed) planning.cancel('hull destroyed')
     if (deflected && !contact && !destroyed && !ports?.active) {
       // A station impact invalidates both the burn plan and the flight
@@ -524,6 +536,11 @@ export function createTicks(
     },
     get destroyed() {
       return destroyed
+    },
+    get endCause() {
+      if (landing?.failure) return landing.failure
+      if (contact) return landing ? 'Surface impact' : 'Surface contact · free flight ended'
+      return destroyed ? 'Hull destroyed by heating' : ''
     },
     dispose() {
       nav.paused = true

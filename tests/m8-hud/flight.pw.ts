@@ -117,7 +117,7 @@ test('Moon course warning precedes the choice to arm or decline', async ({ page 
   await button('I compared Ap').tap()
   const brief = chart.locator('.lesson[data-stage=consent] .brief')
   await expect(brief).toBeInViewport({ ratio: 1 })
-  await expect(brief).toContainText('The guided Moon course needs a fresh flight.')
+  await expect(brief).toContainText('The manual Moon course needs a fresh flight.')
   await expect(brief).toContainText(/Before \d+\.\d{2} · Preview \d+\.\d{2}/)
   await reachable(button('Return to flight'))
   await button('Show control').tap()

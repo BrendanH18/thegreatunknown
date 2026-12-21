@@ -1,13 +1,14 @@
-import type { DockInput } from '../core/contracts'
+import type { DockInput, Settings } from '../core/contracts'
 import { axis, createPads } from '../core/input-pads'
+import { movementKeys } from './movementKeys'
 
 const jets = [
-  ['KeyW', 'In'],
-  ['KeyS', 'Out'],
-  ['KeyA', 'Left'],
-  ['KeyD', 'Right'],
-  ['KeyQ', 'Down'],
-  ['KeyE', 'Up'],
+  ['pitchUp', 'In'],
+  ['pitchDown', 'Out'],
+  ['yawLeft', 'Left'],
+  ['yawRight', 'Right'],
+  ['rollLeft', 'Down'],
+  ['rollRight', 'Up'],
 ] as const
 const clamp = (value: number) => Math.min(1, Math.max(-1, value))
 const modal = 'dialog[open], [aria-modal=true]:not(dialog,[hidden],[aria-hidden=true])'
@@ -20,6 +21,7 @@ export function portInput(
   focus: () => void,
   pause: () => void,
   signal: AbortSignal,
+  settings?: Settings,
 ) {
   const pads = createPads()
   const held = new Map<number | string, string>()
@@ -53,9 +55,9 @@ export function portInput(
     return 0
   }
   function apply() {
-    const z = clamp(forward + down('KeyW') - down('KeyS'))
-    const x = clamp(right + down('KeyD') - down('KeyA'))
-    const y = clamp(up + down('KeyE') - down('KeyQ'))
+    const z = clamp(forward + down('pitchUp') - down('pitchDown'))
+    const x = clamp(right + down('yawRight') - down('yawLeft'))
+    const y = clamp(up + down('rollRight') - down('rollLeft'))
     if (previous.forward === z && previous.right === x && previous.up === y) return
     if (
       Math.sign(previous.forward) !== Math.sign(z) ||
@@ -81,8 +83,7 @@ export function portInput(
   const buttons = jets.map(([code, label]) => {
     const button = document.createElement('button')
     button.ariaLabel = 'Move ' + label.toLowerCase()
-    button.setAttribute('aria-keyshortcuts', code.slice(-1))
-    button.innerHTML = label + '<kbd>' + code.slice(-1) + '</kbd>'
+    button.append(label, document.createElement('kbd'))
     button.onpointerdown = (e) => {
       if (e.button || !manual || signal.aborted) return
       focus()
@@ -121,16 +122,19 @@ export function portInput(
     return button
   })
 
+  const keys = movementKeys(jets, buttons, settings)
   window.addEventListener(
     'keydown',
     (e) => {
       if (!manual || e.isComposing || e.defaultPrevented) return
       if (e.altKey || e.ctrlKey || e.metaKey) return clear()
-      if (!jets.some(([key]) => key === e.code) || !available()) return
+      const action = keys.commands.get(e.code)
+      if (!action || !available()) return
+      if ((e.key === ' ' || e.key === 'Enter') && deck.contains(document.activeElement)) return
       e.preventDefault()
       if (e.repeat) return
       if (deck.contains(document.activeElement)) focus()
-      held.set(e.code, e.code)
+      held.set(e.code, action)
       apply()
     },
     capture,
@@ -187,6 +191,7 @@ export function portInput(
     list[next]?.scrollIntoView({ block: 'nearest' })
   }
   function poll() {
+    keys.refresh()
     if (polling) return
     polling = true
     try {

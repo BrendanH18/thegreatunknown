@@ -144,6 +144,7 @@ export function createAutopilot(
   dispatch: Dispatch,
   close: () => void,
   refresh?: () => void,
+  destination?: string,
 ) {
   dialog.className = 'tgu-system tgu-autopilot'
   dialog.innerHTML = markup
@@ -429,7 +430,7 @@ export function createAutopilot(
         nodes: ownBurns(session.flight.nodes, autopilot),
       }
       const first = !choice
-      choice ??= initialChoice(flight, !!autopilot?.engaged)
+      choice ??= initialChoice(flight, !!autopilot?.engaged, destination)
       dialog.classList.toggle('safe', settings.palette === 'colorblind')
       dialog.classList.toggle('still', settings.reducedMotion)
 

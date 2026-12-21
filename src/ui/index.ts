@@ -136,12 +136,18 @@ export function createHud(
   function chartSamples() {
     return panelView && 'samples' in panelView ? panelView.samples : 0
   }
-  const guide = lesson && lessonView(hud, lesson, lessonEditor)
+  let transferDestination: string | undefined
+  const guide = lesson && lessonView(hud, lesson, lessonEditor, () => {
+    transferDestination = 'moon'
+    dispatch({ type: 'panel', panel: 'autopilot' })
+  })
 
   function disable(button: HTMLButtonElement, value: boolean) {
     if (button.disabled !== value) button.disabled = value
   }
   function openChart(panel: ChartPanel) {
+    const destination = transferDestination
+    transferDestination = undefined
     activeChart = panel
     const [label, name] = charts[panel]
     const dialog = document.createElement('dialog')
@@ -182,6 +188,7 @@ export function createHud(
           dispatch,
           close,
           panel === 'autopilot' ? refresh : guide?.refresh,
+          destination,
         )
         // An editor must have a reference epoch and current values before
         // it can receive input. A busy driver may delay the next frame.
@@ -408,6 +415,7 @@ export function createHud(
     disable(faster, paused || (auto ? auto.cap : burn ? Infinity : warp) >= 100000)
     write('.cycleView span', view)
     hud.classList.toggle('cockpit', view === 'cockpit')
+    hud.classList.toggle('walking', !!flight.excursion)
     const objective = session.assignment || journal.objective
     write(
       '.mission small',
@@ -554,6 +562,7 @@ export function createHud(
         )
         return
       }
+      transferDestination = undefined
       guide?.display(session.settings.bindings, hud)
       instruments?.update(now)
       if (

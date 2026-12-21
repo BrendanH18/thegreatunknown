@@ -182,14 +182,16 @@ export function instruction(
     return 'Unbound · Check fuel reserve'
   }
 
+  const lunarOrbit = target.body.orbit
+  const belowMoon = destination === 'moon' && bound && lunarOrbit && apoapsis < lunarOrbit.periapsis - target.soi
+  if (!forecast && !f.nodes.length && hasFuel && belowMoon)
+    return 'Autopilot → Fly to… → Moon'
   if (!forecast)
     return destination === 'earth' ? 'Track Earth range for return' : 'Track range to the Moon'
   if (approach && closest.distance < target.soi && end.frameId === destination)
     return 'Coast · Monitor closest approach'
   if (!hasFuel) return 'Check fuel reserve'
   if (destination === 'earth') return 'Preview a return to Earth'
-  const lunarOrbit = target.body.orbit
-  if (bound && lunarOrbit && apoapsis < lunarOrbit.periapsis - target.soi)
-    return 'Preview prograde to raise apoapsis'
+  if (belowMoon) return 'Preview prograde to raise apoapsis'
   return 'Check the Moon encounter forecast'
 }

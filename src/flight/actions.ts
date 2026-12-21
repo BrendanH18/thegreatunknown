@@ -110,13 +110,6 @@ export function createActions(t: Ticks, io: IO) {
   let warning = ''
   /** A touch control was pressed since the last tick, if only for a moment. */
   let pressed = false
-  function stopped() {
-    if (t.landing?.failure) return t.landing.failure + ' · open Flights to load or start again'
-    if (t.destroyed) return 'Hull destroyed by heating · flight ended'
-    if (t.contact && t.landing)
-      return 'Impact · free flight ended · open Flights to load or start again'
-    return t.contact ? 'Surface contact · free flight ended' : ''
-  }
 
   function release() {
     t.landing?.field.release()
@@ -345,8 +338,8 @@ export function createActions(t: Ticks, io: IO) {
         return
       }
       case 'pause':
+        if (t.endCause) return
         pause(!t.nav.paused)
-        if (stopped()) return note(stopped(), 'alert')
         audio.cue('select')
         return
       case 'debug':
@@ -386,17 +379,14 @@ export function createActions(t: Ticks, io: IO) {
         }
         if (rate === undefined) return
         if (rate > 1 && t.inGas()) return note('Atmosphere · time warp locked at 1×', 'alert')
-        if (
-          rate > 1 &&
-          (planning.display.guidance ||
-            t.ship.hold === 'target' ||
-            t.ship.hold === 'prograde' ||
-            t.ship.hold === 'retrograde')
-        )
-          return note('Switch to manual or damp before time warp', 'alert')
+        if (rate > 1 && planning.display.guidance)
+          return note('Burn in progress · time warp locked at 1×', 'alert')
         if (rate > 1 && planning.coastLeft(t.current().time) <= 0)
           return note('Approaching burn · execute or clear the plan', 'alert')
-        if (t.nav.paused || !t.warp(rate)) return note('Warp unavailable', 'alert')
+        const hold = t.ship.hold
+        if (t.nav.paused || !t.warp(rate, true)) return note('Warp unavailable', 'alert')
+        if (t.ship.hold !== hold)
+          return note('Attitude hold released · ' + (rate >= 1000 ? 'Kepler coast' : 'Manual control'))
         if (rate >= 1000) note('Coasting on Kepler orbits · thrust returns to 1×')
         else audio.cue('select')
         return
@@ -477,9 +467,9 @@ export function createActions(t: Ticks, io: IO) {
     const thermal = t.entry.read()
     const previousWarning = warning
     warning = thermal.hullWarning === 'damaging' ? 'Hull damage' : thermal.shieldWarning
-    if (stopped()) {
+    if (t.endCause) {
       release()
-      note(stopped(), 'alert')
+      note(t.endCause, 'alert')
     } else if (t.stats().reason === 'station contact') {
       release()
       note('Station contact · Thrust off · Space stations → Move clear', 'alert')
@@ -534,7 +524,7 @@ export function createActions(t: Ticks, io: IO) {
               '%'
         }
       }
-      session.message = stopped() || status || t.landing?.reminder || ''
+      session.message = t.endCause || status || t.landing?.reminder || ''
     }
     if (session.panel === 'settings' && timeout <= 0) session.message = io.qualityNotice?.() ?? ''
     if (game.journal.discoveries.length > count) {

@@ -472,6 +472,10 @@ export function createLanding(
     get failure() {
       return failure
     },
+    get crashed() {
+      // Solver faults stop the flight without claiming a physical impact.
+      return !!failure && phase() !== 'fault'
+    },
     get aim() {
       return aim
     },

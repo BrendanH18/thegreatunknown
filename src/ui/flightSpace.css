@@ -272,9 +272,11 @@
     ~ .lesson:is([data-stage='offer'], [data-stage='replay']) {
     margin-top: 74px;
   }
-  .tgu:not(.paused):has(> section[hidden]):has(> .guidance[hidden]) {
+  .tgu:has(> section[hidden]):has(> .guidance[hidden]) {
     padding-top: 4px;
     --edge: 8px;
+  }
+  .tgu:not(.paused):has(> section[hidden]):has(> .guidance[hidden]) {
     & .warp {
       top: 49px;
     }
@@ -503,22 +505,13 @@
   }
 }
 
-/* The camera uses the entire viewport in flight. On pause the credits
-   and optional sound strip move the lesson down. Anchor the temporary
-   badge to that same scrollable area, clear of the lesson and sight. */
+/* Anchor the temporary badge to the same scrollable area as the paused HUD. */
 #hud > div:has(> .tgu.paused) > [data-scene-quality='temporary'] {
   position: absolute !important;
 }
 
-/* The display hangs from the centre of the canopy on desktop and the
-   right-hand bow on short landscape screens. Reserve that space even
-   when pausing has added credits above the header. */
+/* Keep the invitation clear of the canopy display when paused. */
 @media (min-width: 471px) {
-  @media (max-height: 400px) {
-    #hud:has(> #credits:not([open])) .tgu.cockpit.paused:has(> section[hidden]) {
-      padding-top: 1px;
-    }
-  }
   #hud:has(> #credits:not([open]))
     .tgu.cockpit.paused:has(> section[hidden])
     > .guidance[hidden]

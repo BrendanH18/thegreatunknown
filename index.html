@@ -118,7 +118,7 @@
         justify-self: center;
         pointer-events: auto;
         background: #09192a;
-        border-radius: 0 0 8px 8px;
+        border-radius: 8px 8px 0 0;
         font-size: 0.875rem;
         line-height: 1.25;
       }
@@ -135,26 +135,24 @@
         padding-left: max(8px, env(safe-area-inset-left));
         padding-right: max(8px, env(safe-area-inset-right));
       }
-      /* Size the strip from the actual text, including wrapped links. Only
-         the visible flight participates during a change of vehicle. */
+      /* Keep navigation at the same safe edge. Credits and sound take space
+         from the bottom, with scrolling for wrapped links on short screens. */
       #hud:has(> div:not([hidden]) > .tgu.paused:not([hidden])):not(:has(dialog[open])) {
         display: grid;
-        grid-template: auto minmax(min-content, 1fr) / minmax(0, 1fr);
+        grid-template: minmax(min-content, 1fr) auto / minmax(0, 1fr);
         overflow: auto;
         overscroll-behavior: contain;
         inset: var(--sound-inset, env(safe-area-inset-top)) env(safe-area-inset-right)
           env(safe-area-inset-bottom) env(safe-area-inset-left);
-        /* On a short screen the sound strip can leave the entire header
-           above the scrollport. Allow a return swipe on the instruments. */
+        /* Allow a swipe between the controls when the tray needs scrolling. */
         @media (max-height: 610px) {
-          &:has(> .flight-sound) .tgu :is(.warp, .flight) {
-            pointer-events: auto;
-          }
+          pointer-events: auto;
         }
         & #credits {
           display: flow-root;
         }
         & > div:has(> .tgu.paused:not([hidden])) {
+          grid-row: 1;
           position: relative;
         }
       }

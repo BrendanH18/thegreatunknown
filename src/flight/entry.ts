@@ -1,4 +1,4 @@
-import type { AirReading, ShieldState, Ship, Stats } from '../core/contracts'
+import type { AirReading, ShieldReading, ShieldState, Ship, Stats } from '../core/contracts'
 import { createShield } from '../ship'
 
 function empty(): AirReading {
@@ -18,9 +18,17 @@ export function createEntry(ship: Ship, initial?: ShieldState) {
     throw new RangeError('Inconsistent thermal checkpoint')
   const trial = empty()
   const accepted = empty()
-  const read = () => shield.read()
+  let final: ShieldReading | undefined
+  const read = () => final ?? shield.read()
+  // Physical impact ends the flight outside the heat solver. Retain the
+  // last real temperature, shield mass and rates on the wreck's instruments.
+  function impact() {
+    ship.integrity = 0
+    final = { ...shield.read(), integrity: 0, hullWarning: 'destroyed' }
+  }
   function service() {
     const replacement = createShield()
+    final = undefined
     shield.dispose()
     shield = replacement
     const state = read()
@@ -53,6 +61,7 @@ export function createEntry(ship: Ship, initial?: ShieldState) {
       return shield.trial(trial, seconds, level)
     },
     commit,
+    impact,
     service,
     cancel: () => shield.cancel(),
     stats: (): Stats => ({ ...accepted, bodyId: accepted.bodyId ?? 'vacuum', ...read() }),

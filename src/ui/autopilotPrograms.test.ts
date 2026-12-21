@@ -67,6 +67,15 @@ const names = (flight: Local) =>
   Object.fromEntries(destinations(flight).map((g) => [g.title, g.bodies.map((b) => b.name)]))
 
 describe('destinations one hop away', () => {
+  it('previews the lesson transfer without changing the flight target or future choices', () => {
+    const flight = orbiting('earth', 4e5, 1, 'earth')
+    const choice = initialChoice(flight, false, 'moon')
+    expect(compose(choice, flight).request).toEqual({ program: 'transfer', targetId: 'moon' })
+    expect(flight.target?.body.id).toBe('earth')
+    expect(initialChoice(flight, false).destination).toBeNull()
+    expect(initialChoice(flight, false, 'io').destination).toBeNull()
+  })
+
   it('lists moons and then planets from a planet, without the Sun or the planet itself', () => {
     expect(names(orbiting('earth', 4e5))).toEqual({
       'Moons of Earth': ['Moon'],
