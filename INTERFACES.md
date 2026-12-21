@@ -1246,3 +1246,10 @@ boarding and departure within the same system. Entries from unloaded
 systems retain the body ID and measurements. Calendar labels use the
 simulation's TDB scale with J2000 at noon. The precise numeric time
 remains available even if a date exceeds the browser's calendar range.
+
+The on-foot display keeps current survey sites separate from stakes
+left on earlier outings. Saved coordinates anchor the nearest twelve
+additional outcrops within 110 m of the pilot. Refresh this set every
+4 m of walking. Suppress markers under the landing gear and those
+already drawn by the active route. These stakes never receive guide
+indices or collection actions. The archive remains at v5.

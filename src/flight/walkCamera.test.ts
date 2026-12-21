@@ -49,6 +49,7 @@ function outside(latitude: number, longitude: number, range: number, id = 'moon'
     shipBearing: siteBearing(walker, site),
     canBoard: range <= 8.5,
     sites: [],
+    stakes: [],
     selected: -1,
     distance: range,
     bearing: siteBearing(walker, site),

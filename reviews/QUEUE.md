@@ -223,3 +223,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | FE-1 | Guest and cloud save migration, voyage verification and service admission | Opus 5.5 High approved 630dd928 |
 | FE-2 | Surface travel, support, sample retention, save and launch | Opus 5.5 High approved 5b57ff5c |
 | FE-3 | Walking controls, desktop and touch views, gamepad, interrupted load and disposal | Opus 5.5 High approved 5b2166d3 |
+| FE-4 | Field note lookup from orbit, calendar and restore | Opus 5.5 High approved 97a5a681 |

@@ -1205,3 +1205,8 @@ allows boarding. A radio link limits the walk to 1 km and field samples
 remain in a flight log on the next launch. Opus approved the v5 save
 migration at `630dd928`. Older slots keep their original bytes and
 cloud history until an explicit save.
+
+The integrated excursion and orbital field log passed FE-2 through
+FE-4. A follow-up separates recorded stakes from the survey route.
+Moving a landing six metres can create fresh sites while retaining
+the previous outcrop at its saved coordinates.

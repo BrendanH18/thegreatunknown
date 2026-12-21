@@ -89,6 +89,7 @@ function assemble(scene: Scene) {
   let forward = 1
   let sideways = 0
   let count = 0
+  let previousSites = 0
 
   // Cache terrain slopes in the rotating frame. Heading changes rotate
   // the slope into boot space without another terrain query.
@@ -208,19 +209,21 @@ function assemble(scene: Scene) {
     )
 
     count = field.sites.length
-    for (let i = 0; i < Math.max(count, sites.length); i++) {
-      const point = field.sites[i]
+    previousSites = field.stakes.length
+    for (let i = 0; i < Math.max(count + previousSites, sites.length); i++) {
+      const offer = field.sites[i]
+      const point = offer ?? field.stakes[i - count]
       const site = sites[i] ?? (sites[i] = newSite())
       site.group.visible = !!point
+      site.pole.visible = !!point && (offer?.sampled ?? true)
       site.cue.visible = false
       if (!point) continue
       site.place(site.group, body, point)
       site.sample.geometry = rock[point.kind].geometry
       site.sample.name = rock[point.kind].name
-      site.pole.visible = point.sampled
       const range = site.group.position.length()
       const limit = i === selected ? 58 : 105
-      if (!point.sampled && range < limit) {
+      if (!site.pole.visible && range < limit) {
         const cue = site.cue
         cue.visible = true
         cue.up.copy(vertical).applyQuaternion(site.group.quaternion)
@@ -292,6 +295,7 @@ function assemble(scene: Scene) {
     stats: (): Stats => ({
       fieldParty: root.visible,
       fieldSites: root.visible ? count : 0,
+      fieldPastSites: root.visible ? previousSites : 0,
       fieldLamp: root.visible ? light.lampPower.value : 0,
       fieldGuide: root.visible && guide.visible ? guide.name : 'none',
     }),
@@ -319,7 +323,13 @@ export function createFieldParty(scene: Scene) {
       party.update(session, observer, sun, field)
     },
     stats: (): Stats =>
-      party?.stats() ?? { fieldParty: false, fieldSites: 0, fieldLamp: 0, fieldGuide: 'none' },
+      party?.stats() ?? {
+        fieldParty: false,
+        fieldSites: 0,
+        fieldPastSites: 0,
+        fieldLamp: 0,
+        fieldGuide: 'none',
+      },
     dispose() {
       disposed = true
       party?.dispose()

@@ -7,7 +7,7 @@ import {
   type Material,
 } from 'three/webgpu'
 import { expect, test, vi } from 'vitest'
-import type { ExcursionDisplay, FieldSite } from '../core/contracts'
+import type { ExcursionDisplay, FieldSample, FieldSite } from '../core/contracts'
 import { sampleKinds } from '../core/field'
 import { offsetPoint } from '../planet/footing'
 import { createFieldParty } from './fieldParty'
@@ -52,6 +52,7 @@ function setup() {
     walker,
     speed: 0,
     sites,
+    stakes: [] as FieldSample[],
     shipDistance: 10,
     shipBearing: 0,
     selected: 0,
@@ -203,6 +204,30 @@ test('marks fresh sites optically, plants only logged stakes and lights the fiel
   field.sites.length = 0
   expect(draw().fieldSites).toBe(0)
   expect(cues.some((m) => m.visible)).toBe(false)
+  party.dispose()
+})
+
+test('draws a previous stake at the logged position without adding a survey cue', () => {
+  const { scene, field, walker, draw, party } = setup()
+  field.stakes.push({
+    ...offsetPoint(radius, walker, 90, 36, { latitude: 0, longitude: 0 }),
+    bodyId: walker.bodyId,
+    altitude: 0,
+    kind: 'core',
+    time: 12,
+  })
+  expect(draw()).toMatchObject({ fieldSites: 4, fieldPastSites: 1, fieldGuide: 'Guide · site' })
+  const stakes = scene.getObjectsByProperty('name', 'Sample stake').filter((m) => m.visible)
+  const cues = scene.getObjectsByProperty('name', 'Survey cue').filter((m) => m.visible)
+  expect(stakes).toHaveLength(1)
+  expect(cues).toHaveLength(4)
+  const suit = scene.getObjectByName('Survey suit')!
+  const point = stakes[0]!.parent!
+  expect(point.position.distanceTo(suit.position)).toBeCloseTo(36, 5)
+  expect(point.getObjectByName('Field site · core')).toBeDefined()
+  field.stakes.length = 0
+  expect(draw().fieldPastSites).toBe(0)
+  expect(point.visible).toBe(false)
   party.dispose()
 })
 

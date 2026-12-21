@@ -175,6 +175,7 @@ test('keeps one field party across terrain handoff and boarding, with scatter fo
       shipBearing: 180,
       canBoard: true,
       sites: [],
+      stakes: [],
       selected: -1,
       distance: 7,
       bearing: 180,

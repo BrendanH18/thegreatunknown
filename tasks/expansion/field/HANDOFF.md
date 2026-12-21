@@ -37,8 +37,8 @@ The field log holds 2,048 samples.
 
 ## Browser evidence
 
-The production build passed the 34 deck cases in Chromium and WebKit
-on Boat. Stable Chrome flew the full Moon trip. The first download of
+The deck fixture passed 34 cases in Chromium and WebKit
+on Boat. Stable Chrome flew the full Moon trip on the production build. The first download of
 the controls on the receiving device was interrupted deliberately. Load
 kept the current flight available and the second attempt restored
 the astronaut and the styles. The text of the field entry matched the

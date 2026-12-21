@@ -44,6 +44,7 @@ const sites: ExcursionDisplay['sites'] = [
 const walk: ExcursionDisplay = {
   walker,
   sites,
+  stakes: [],
   speed: 1.8,
   shipDistance: 26.4,
   shipBearing: 193.4,

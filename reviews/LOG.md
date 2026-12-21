@@ -1188,3 +1188,22 @@ journeys passed in the lead's separate run.
 The follow-up moves two constant guidance strings out of the presentation
 loop. It adds calendar time to the log and reconstructs the finding after
 boarding, when the landing sites have already been released.
+
+## Surface expeditions · FE-4 · 21 December 2026
+
+Opus 5.5 High approved the final log change on `97a5a681` in
+`bx_jpkygns7`. The reviewer ran 103 targeted tests, TypeScript and
+focused lint. Reconstructing a finding from the seed and sample
+coordinates leaves the archive unchanged and recovers the note in orbit.
+TDB dates fall back to numeric time outside the calendar range.
+
+The lead repeated all 2,284 tests in 247 files with PostgreSQL, the
+correction sweep and Earth data, the 34 deck checks and the full
+journey in stable Chrome, Chromium and WebKit. The locally signed test
+account restored the same finding into a new browser. Five account and
+landing regression cases passed, including conflict resolution and a
+failed gear download. The build passed checks for third-party notices,
+packaged assets, loopback HTTPS and cold delivery in five browsers.
+On `bx_fypcwbtm`, Railway Dev deployment `3548239d` passed the guest
+journey, including an interrupted on-foot restore and a retry. Captures
+and tests used software graphics and simulated phone viewports.

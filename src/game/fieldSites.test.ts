@@ -9,6 +9,7 @@ import type {
   Traverse,
 } from '../core/contracts'
 import { boardingRadius, sampleKinds, samplingRadius } from '../core/field'
+import { createExpedition } from '../flight/expedition'
 import { practiceApproach } from '../flight/practiceApproach'
 import { createTraverse } from '../physics/traverse'
 import { createWalkGround, findEgress } from '../physics/walkGround'
@@ -16,7 +17,7 @@ import { flightGround } from '../planet/flightGround'
 import { offsetPoint, siteBearing, siteDistance } from '../planet/footing'
 import { createLandingMap } from '../planet/landingMap'
 import { solarSystem } from '../universe/sol'
-import { createFieldSites } from './fieldSites'
+import { createFieldSites, createFieldStakes } from './fieldSites'
 
 const system = solarSystem()
 const bodyOf = (id: string) => system.bodies.find((body) => body.id === id)!
@@ -188,6 +189,59 @@ test.each([90, -90, 89.99999, -89.99999, 0])(
     expect(partial.filter((site) => site.sampled)).toEqual([restored[2]])
   },
 )
+
+test('a 6 m relanding keeps the previous stake and all four new survey slots', () => {
+  const map = terrain(flat)
+  const first = collect(createFieldSites(1, moon, flat, map, origin, [])[0]!)
+  const field = createExpedition(flat, map, { expedition: { walker: null, samples: [first] } })
+  field.open(moon, origin)
+  expect(field.display!.sites[0]!.sampled).toBe(true)
+  expect(field.display!.stakes).toEqual([])
+  field.command({ type: 'board' }, 101)
+  const ship = { ...origin, ...move(moon, origin, 270, 6) }
+  field.open(moon, ship)
+  const outside = field.display!
+  expect(outside.stakes).toEqual([first])
+  expect(outside.sites).toHaveLength(4)
+  for (const site of outside.sites) {
+    expect(site.sampled).toBe(false)
+    expect(siteDistance(moon.radius, first, site)).toBeGreaterThan(2 * samplingRadius)
+  }
+  field.command({ type: 'walk', forward: 1, strafe: 0, turn: 0, brisk: false }, 102)
+  for (let i = 0; i < 600 && siteDistance(moon.radius, outside.walker, first) > 0.1; i++) {
+    field.step(1 / 60)
+  }
+  expect(siteDistance(moon.radius, outside.walker, first)).toBeLessThan(0.2)
+  expect(outside.stakes).toEqual([first])
+  expect(outside.canSample).toBe(false)
+  field.command({ type: 'guide', index: outside.sites.length }, 112)
+  field.command({ type: 'sample' }, 113)
+  expect(field.samples).toEqual([first])
+  field.dispose()
+})
+
+test('the nearest stakes follow the walker across the date line and clear the gear', () => {
+  const ship = { ...origin, longitude: 179.999 }
+  const previous = Array.from({ length: 18 }, (_, i) => ({
+    ...ship,
+    ...move(moon, ship, 90, 240 - i * 6),
+    altitude: 0,
+    kind: 'ridge' as const,
+    time: i,
+  }))
+  const stakes = createFieldStakes(moon.radius, ship, [], [
+    ...previous,
+    { ...previous[0]!, bodyId: 'mars' },
+    { ...previous[0]!, ...ship },
+  ])
+  const walker = { ...ship, ...move(moon, ship, 90, 7), altitude: 0, distance: 0, heading: 90 }
+  expect(stakes(walker)).toEqual([])
+  const near = { ...walker, ...move(moon, ship, 90, 138), distance: 131 }
+  expect(stakes(near)).toEqual(previous.slice(-12).reverse())
+  const far = { ...walker, ...move(moon, ship, 90, 240), distance: 233 }
+  expect(stakes(far)).toEqual(previous.slice(0, 12))
+  expect(stakes({ ...walker, distance: 466 })).toEqual([])
+})
 
 test('a stale neighbour cannot award another sample or replace a closer log entry', () => {
   const map = terrain(flat)

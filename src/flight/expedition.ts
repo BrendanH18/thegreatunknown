@@ -13,7 +13,7 @@ import type {
   WalkPose,
 } from '../core/contracts'
 import { sampleLimit, samplingRadius } from '../core/field'
-import { createFieldSites } from '../game/fieldSites'
+import { createFieldSites, createFieldStakes } from '../game/fieldSites'
 import { createTraverse } from '../physics/traverse'
 import { siteBearing, siteDistance } from '../planet/footing'
 
@@ -39,6 +39,7 @@ export function createExpedition(surface: Surface, map: LandingMap, options: Fie
   let walk: Traverse | undefined
   let display: Live | null = null
   let sites: FieldSite[] = []
+  let stakes: ReturnType<typeof createFieldStakes> | undefined
   let radius = 0
   let message = ''
   let recorded = false
@@ -52,6 +53,7 @@ export function createExpedition(surface: Surface, map: LandingMap, options: Fie
     walk = undefined
     display = null
     sites = []
+    stakes = undefined
     message = ''
   }
   function update() {
@@ -59,6 +61,7 @@ export function createExpedition(surface: Surface, map: LandingMap, options: Fie
     const d = display
     const target = sites[d.selected]
     d.walker = walk.pose
+    if (stakes) d.stakes = stakes(walk.pose)
     d.shipDistance = walk.shipDistance
     d.shipBearing = walk.shipBearing
     d.speed = walk.speed
@@ -83,6 +86,7 @@ export function createExpedition(surface: Surface, map: LandingMap, options: Fie
     try {
       sites = createFieldSites(seed, body, surface, map, ship, samples).slice()
       radius = body.radius
+      stakes = createFieldStakes(radius, ship, sites, samples)
       recorded = !journal || journal.visited.includes(body.id) || legacy === body.id
       let selected = -1
       let nearest = Infinity
@@ -107,6 +111,7 @@ export function createExpedition(surface: Surface, map: LandingMap, options: Fie
         shipBearing: 0,
         canBoard: false,
         sites,
+        stakes: stakes(candidate.pose),
         selected,
         distance: 0,
         bearing: 0,
@@ -116,6 +121,7 @@ export function createExpedition(surface: Surface, map: LandingMap, options: Fie
       update()
     } catch (error) {
       candidate.dispose()
+      stakes = undefined
       walk = undefined
       display = null
       sites = []

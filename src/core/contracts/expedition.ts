@@ -75,6 +75,8 @@ export interface ExcursionDisplay {
   readonly shipBearing: number
   readonly canBoard: boolean
   readonly sites: readonly FieldSite[]
+  /** Nearby logged outcrops outside the current route. Display only. */
+  readonly stakes: readonly FieldSample[]
   /** -1 for the spacecraft, otherwise an index into sites. */
   readonly selected: number
   readonly distance: number

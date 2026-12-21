@@ -4,11 +4,12 @@ import type {
   CreateFieldSites,
   FieldSample,
   FieldSite,
+  LandingSite,
   Random,
   SampleKind,
   WalkPose,
 } from '../core/contracts'
-import { boardingRadius, gearRadius, sampleKinds, samplingRadius } from '../core/field'
+import { boardingRadius, gearRadius, radioRange, sampleKinds, samplingRadius } from '../core/field'
 import { createRandom } from '../core/random'
 import { createWalkGround, findEgress, maxWalkGrade } from '../physics/walkGround'
 import { offsetPoint, siteBearing, siteDistance } from '../planet/footing'
@@ -236,8 +237,8 @@ function turnBetween(from: number, to: number) {
   return ((to - from + 540) % 360) - 180
 }
 
-// A log entry is a point on this body, never an index into a particular
-// outing. Retain its exact coordinates even if the pads settled on reload.
+// Match only sites on this outing's route. Other logged outcrops keep
+// their stakes independently, without taking a slot away from a new site.
 function collected(
   radius: number,
   ship: Coordinates,
@@ -266,6 +267,53 @@ function collected(
     }
   }
   return match
+}
+
+const stakeRange = 110
+const stakeLimit = 12
+
+/** Reuse the logged coordinates when a second landing moves the route.
+ * Keep the closest stakes as the pilot walks, even well away from the ship. */
+export function createFieldStakes(
+  radius: number,
+  ship: LandingSite,
+  sites: readonly FieldSite[],
+  samples: readonly FieldSample[],
+) {
+  const previous = samples.filter((sample) => {
+    if (sample.bodyId !== ship.bodyId) return false
+    const range = siteDistance(radius, ship, sample)
+    if (range <= gearRadius || range > radioRange + stakeRange) return false
+    return !sites.some(
+      (site) =>
+        site.sampled && site.latitude === sample.latitude && site.longitude === sample.longitude,
+    )
+  })
+  const closest: FieldSample[] = []
+  const ranges = new Float64Array(stakeLimit)
+  let refreshed = -Infinity
+  return (walker: WalkPose) => {
+    if (walker.distance - refreshed < 4) return closest
+    refreshed = walker.distance
+    closest.length = 0
+    for (const sample of previous) {
+      const range = siteDistance(radius, walker, sample)
+      if (range > stakeRange) continue
+      let i = closest.length
+      while (i > 0 && ranges[i - 1]! > range) {
+        if (i < stakeLimit) {
+          ranges[i] = ranges[i - 1]!
+          closest[i] = closest[i - 1]!
+        }
+        i--
+      }
+      if (i < stakeLimit) {
+        ranges[i] = range
+        closest[i] = sample
+      }
+    }
+    return closest
+  }
 }
 
 export const createFieldSites: CreateFieldSites = (seed, body, surface, map, ship, samples) => {
