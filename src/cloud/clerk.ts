@@ -95,10 +95,10 @@ function script(url: string, key?: string) {
 
 // Use Clerk's browser entrypoints only after explicit opt-in. Keep sign-in,
 // social redirects and interactive verification outside the flight document.
-export function connectClerk(config: AccountConfig, navigate?: (to: string) => boolean) {
+export function connectClerk(config: AccountConfig, interactive = false) {
   async function load() {
     const sdk = window as Window & { Clerk?: Clerk; __internal_ClerkUICtor?: unknown }
-    if (navigate && !sdk.__internal_ClerkUICtor)
+    if (interactive && !sdk.__internal_ClerkUICtor)
       await script(config.origin + '/npm/@clerk/ui@1/dist/ui.browser.js')
     if (!sdk.Clerk)
       await script(config.origin + '/npm/@clerk/clerk-js@6/dist/clerk.browser.js', config.key)
@@ -106,11 +106,8 @@ export function connectClerk(config: AccountConfig, navigate?: (to: string) => b
     if (!clerk) throw new Error('Missing account service')
     await clerk.load({
       telemetry: { disabled: true },
-      ...(navigate && {
+      ...(interactive && {
         ui: { ClerkUI: sdk.__internal_ClerkUICtor },
-        routerPush(to: string, { windowNavigate }: { windowNavigate(to: string): void }) {
-          if (!navigate(to)) windowNavigate(to)
-        },
         appearance: {
           variables: {
             colorPrimary: '#ffc477',

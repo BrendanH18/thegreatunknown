@@ -54,9 +54,17 @@ async function setup(page: Page, mode: 'account' | 'guest' | 'blocked-guest' = '
       forceRedirectUrl: string
     }
     type Push = (to: string, metadata: { windowNavigate(to: string): void }) => void
-    let push: Push
+    let push: Push | undefined
     function navigate(to: string) {
-      push(to, { windowNavigate: (url) => location.assign(url) })
+      if (push) push(to, { windowNavigate: (url) => location.assign(url) })
+      else location.assign(to)
+    }
+    function complete(to: string) {
+      sessionStorage.setItem('fixture', 'created')
+      // Clerk can navigate before the new session is visible to router callbacks.
+      navigate(to)
+      clerk.user = pilot
+      clerk.session = session
     }
     function form(el: HTMLElement, options: Form, signup: boolean, other: string) {
       el.dataset.routing = options.routing
@@ -73,18 +81,13 @@ async function setup(page: Page, mode: 'account' | 'guest' | 'blocked-guest' = '
       }
       const submit = document.createElement('button')
       submit.textContent = signup ? 'Create test pilot' : 'Sign in test pilot'
-      submit.onclick = () => {
-        sessionStorage.setItem('fixture', 'created')
-        clerk.user = pilot
-        clerk.session = session
-        navigate(options.forceRedirectUrl)
-      }
+      submit.onclick = () => complete(options.forceRedirectUrl)
       el.append(email, submit, change)
     }
     const clerk = {
       user: registered ? pilot : null,
       session: registered ? session : null,
-      async load(options: { signUpForceRedirectUrl?: string; routerPush: Push }) {
+      async load(options: { signUpForceRedirectUrl?: string; routerPush?: Push }) {
         push = options.routerPush
         if (options.signUpForceRedirectUrl)
           sessionStorage.setItem('registration', options.signUpForceRedirectUrl)
@@ -102,6 +105,10 @@ async function setup(page: Page, mode: 'account' | 'guest' | 'blocked-guest' = '
       ) {
         form(el, options, true, options.signInUrl)
         el.dataset.signin = options.signInForceRedirectUrl
+        const existing = document.createElement('button')
+        existing.textContent = 'Continue with existing Google account'
+        existing.onclick = () => complete(options.signInForceRedirectUrl)
+        el.append(existing)
       },
       unmountSignIn(el: HTMLElement) {
         el.replaceChildren()
@@ -155,7 +162,7 @@ test('the header and hero open different Clerk forms and switching keeps the ema
     await expect(panel).toHaveAttribute('data-signup', '/account?welcome=1')
     await expect(link('Sign up')).toHaveAttribute('href', '/account?signup')
     await email.fill('new@example.com')
-    await link('Sign up').click()
+    await link('Sign up').press('Enter')
     await expect(page).toHaveURL(origin + '/account?signup')
     await expect(button('Create test pilot')).toBeVisible()
     await expect(panel).toHaveAttribute('data-routing', 'hash')
@@ -192,6 +199,25 @@ test('the header and hero open different Clerk forms and switching keeps the ema
     await expect(email).toHaveValue('')
     expect(requests).toEqual([])
     expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('an existing social account signing in from registration loads a new document', async ({
+  page,
+}) => {
+  const { origin, button, selected, requests, close } = await setup(page)
+  try {
+    await page.goto(origin + '/account?signup')
+    const landing = page.waitForResponse(origin + '/account')
+    await button('Continue with existing Google account').click()
+    expect((await landing).request().isNavigationRequest()).toBe(true)
+    await expect(page).toHaveURL(origin + '/account')
+    await expect(button('Continue to flight')).toBeVisible()
+    await expect(button('Start tutorial')).toHaveCount(0)
+    expect(await selected()).toBeNull()
+    expect(requests).toEqual([])
   } finally {
     await close()
   }

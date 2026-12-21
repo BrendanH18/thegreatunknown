@@ -144,14 +144,22 @@ function mountForms(clerk: Clerk, panel: HTMLElement, note: HTMLElement) {
   }
   mount()
   window.addEventListener('popstate', changeForm)
-  return (to: string) => {
-    // Leave verification, OAuth and completed sessions to Clerk.
-    const other = signup ? signInUrl : signUpUrl
-    if (clerk.session || new URL(to, location.href).href !== location.origin + other) return false
-    history.pushState(null, '', other)
-    changeForm()
-    return true
-  }
+  // Only intercept the pilot's link click. A completed social sign-in can
+  // redirect to the same URL before Clerk exposes the new session.
+  panel.addEventListener(
+    'click',
+    (event) => {
+      if (event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      const link = event.target instanceof Element && event.target.closest('a')
+      const other = signup ? signInUrl : signUpUrl
+      if (!link || link.href !== location.origin + other || clerk.session) return
+      event.preventDefault()
+      event.stopPropagation()
+      history.pushState(null, '', other)
+      changeForm()
+    },
+    { capture: true },
+  )
 }
 
 export async function showAccount() {
@@ -167,12 +175,11 @@ export async function showAccount() {
     note.textContent = 'Still connecting. You can return to the game at any time.'
   }, 10000)
   try {
-    let switchForm: ((to: string) => boolean) | undefined
-    const clerk = await connectClerk(config, (to) => switchForm?.(to) ?? false)
+    const clerk = await connectClerk(config, true)
     const user = clerk.user
     if (!user || !clerk.session) {
       panel.parentElement!.after(actions)
-      switchForm = mountForms(clerk, panel, note)
+      mountForms(clerk, panel, note)
       return
     }
     if (!clerkUser.test(user.id)) throw new Error('Invalid account')
