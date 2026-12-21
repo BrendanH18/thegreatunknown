@@ -157,6 +157,110 @@ test('guided close, actual capture gate, safe retreat and explicit berth', async
   expect(await last(page)).toEqual({ type: 'capture' })
 })
 
+test('Move clear releases held jets and gives the departure pilot priority over capture cues', async ({
+  page,
+}) => {
+  const clear = button(page, 'Move clear')
+  await expect(clear).toHaveAccessibleDescription(/fuel.*125\s*m sideways.*brake/)
+  await page.keyboard.down('d')
+  await button(page, 'Brake').focus()
+  await page.keyboard.press('Tab')
+  await expect(clear).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.keyboard.up('d')
+  expect(await page.evaluate(() => window.actions)).toEqual([
+    { ...neutral, right: 1 },
+    neutral,
+    { type: 'mode', mode: 'clear' },
+  ])
+  await present(page, { mode: 'clear', reading: ready, message: 'Moving clear of the arrays' })
+  await expect(clear).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, 'Move in')).toBeHidden()
+  await expect(page.getByText(/Ready ·|Within capture limits/)).toHaveCount(0)
+  await expect(button(page, 'Capture')).toBeEnabled()
+  await present(page, { reading: start, fuel: 0, message: 'Out of propellant' })
+  await expect(page.getByRole('status').filter({ hasText: 'Out of propellant' })).toHaveCount(1)
+  await expect(button(page, 'Capture')).toBeDisabled()
+  await button(page, 'Abort').click()
+  expect(await last(page)).toEqual({ type: 'mode', mode: 'retreat' })
+  await present(page, { mode: 'retreat', message: 'Backing away', fuel: 50 })
+  await expect(clear).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByText('Backing away')).toBeVisible()
+})
+
+test('after release the pilot can move clear, change pace and explicitly return to flight', async ({
+  page,
+}) => {
+  const clear = button(page, 'Move clear')
+  const complete = 'Clear of arrays · speed matched'
+  const status = page.getByRole('status')
+  const outbound = { ...dockReading(), gap: 10, warning: 'Reduce drift to 0.16 m/s' }
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [568, 320],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    if (width !== 1280)
+      await page
+        .locator('.portPanel')
+        .evaluate((el: HTMLElement) => el.style.setProperty('--base', '34px'))
+    await present(page, { ...aboard, mode: 'manual', message: 'Berth secured' })
+    await expect(clear).toBeHidden()
+    await button(page, 'Depart').tap()
+    expect(await last(page)).toEqual({ type: 'depart' })
+    await present(page, {
+      berth: false,
+      canPilot: true,
+      reading: { ...ready, ready: false, closing: -0.55, warning: 'Moving away · match speed' },
+      message: 'Released · drifting out at 0.55 m/s',
+      pace: 1,
+    })
+    await expect(clear).toHaveAttribute('aria-pressed', 'false')
+    if (width !== 568) await expect(clear).toBeInViewport({ ratio: 0.95 })
+    await capture(page, 'release-' + width)
+    await clear.tap()
+    expect(await last(page)).toEqual({ type: 'mode', mode: 'clear' })
+    await present(page, {
+      mode: 'clear',
+      message: 'Moving clear of the arrays',
+      reading: { ...outbound, range: 60.85, offset: 58, right: 58, drift: 1.4, across: 1.4 },
+    })
+    await expect(status.filter({ hasText: 'Moving clear of the arrays' })).toHaveCount(1)
+    await expect(page.getByText(/Capture check|Use Guided approach/)).toHaveCount(0)
+    await expect(button(page, 'Abort')).toBeInViewport()
+    await button(page, 'Pace').tap()
+    expect(await last(page)).toEqual({ type: 'pace' })
+    await present(page, { pace: 4 })
+    await expect(button(page, 'Pace')).toHaveText('Pace 4×')
+    await capture(page, 'clearing-' + width)
+    await present(page, {
+      message: complete,
+      reading: {
+        ...outbound,
+        range: 126.35,
+        offset: 125,
+        right: 125,
+        warning: 'Centre within 0.65 m',
+      },
+    })
+    await capture(page, 'complete-' + width)
+    const feedback = status.filter({ hasText: complete })
+    await expect(feedback).toHaveText(complete)
+    expect(
+      await feedback.evaluate((node) => {
+        const { x, y, width, height } = node.getBoundingClientRect()
+        return [y + 2, y + height - 2].every((py) =>
+          node.contains(document.elementFromPoint(x + width / 2, py)),
+        )
+      }),
+    ).toBe(true)
+    expect(await last(page)).toEqual({ type: 'pace' })
+    await button(page, 'Close station').tap()
+    expect(await last(page)).toEqual({ type: 'close' })
+  }
+})
+
 test('quoted time and fuel, refusal and no confirmation on presentation', async ({ page }) => {
   const far = {
     canPilot: false,
@@ -164,6 +268,7 @@ test('quoted time and fuel, refusal and no confirmation on presentation', async 
     reading: { ...start, range: 26344, closing: 1.1 },
   }
   await present(page, far)
+  await expect(button(page, 'Move clear')).toBeHidden()
   await button(page, 'Quote transfer').click()
   const v = { x: 0, y: 0, z: 0 }
   const quote = {
@@ -180,6 +285,7 @@ test('quoted time and fuel, refusal and no confirmation on presentation', async 
   await expect(page.getByText('01:01:28')).toBeVisible()
   await expect(page.getByText('49.25 kg')).toBeVisible()
   await expect(button(page, 'Abort')).toBeHidden()
+  await expect(button(page, 'Move clear')).toBeHidden()
   await capture(page, 'quote')
   await button(page, 'Cancel transfer').tap()
   expect(await last(page)).toEqual({ type: 'cancel' })
@@ -380,6 +486,13 @@ test('standard controllers require neutral, navigate actions and release after b
   const count = await page.evaluate(() => window.actions.length)
   await poll(1)
   expect(await page.evaluate(() => window.actions.length)).toBe(count)
+  await poll()
+  await button(page, 'Brake').focus()
+  await poll(0, 0, 13)
+  await expect(button(page, 'Move clear')).toBeFocused()
+  await poll()
+  await poll(0, 0, 0)
+  expect(await last(page)).toEqual({ type: 'mode', mode: 'clear' })
 })
 
 test('the deck stays in its camera strip with reachable 44 px controls', async ({ page }) => {
@@ -391,9 +504,19 @@ test('the deck stays in its camera strip with reachable 44 px controls', async (
     [568, 320],
   ] as const) {
     await page.setViewportSize({ width, height })
-    for (const berthed of [false, true]) {
-      await present(page, berthed ? aboard : { berth: false, canPilot: true })
-      const label = (berthed ? 'bay-' : 'flight-') + width
+    for (const state of ['flight', 'clear', 'bay'] as const) {
+      await present(
+        page,
+        state === 'bay'
+          ? aboard
+          : {
+              berth: false,
+              canPilot: true,
+              mode: state === 'clear' ? 'clear' : 'manual',
+              message: state === 'clear' ? 'Moving clear of the arrays' : '',
+            },
+      )
+      const label = state + '-' + width
       if (width !== 1280) await capture(page, label)
       const issues = await page.evaluate(() => {
         const panel = document.querySelector('.portPanel')!
