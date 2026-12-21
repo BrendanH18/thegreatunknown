@@ -43,11 +43,17 @@ export interface LandingReading extends Coordinates {
   readonly northAxis: Readonly<Vec3>
 }
 
+export interface LandingInspection {
+  height: number
+  slope: number
+  hazard: string
+}
+
 export interface LandingMap {
   /** Reused by the simulation. Call only from the committed tick. */
   read(body: Body, ship: Borrowed<Ship>, time: number): LandingReading
-  /** Validate a coordinate independently of the current reading. */
-  inspect(body: Body, site: Coordinates): { height: number; slope: number; hazard: string }
+  /** Validate independently of the current reading. Reuse out when supplied. */
+  inspect(body: Body, site: Coordinates, out?: LandingInspection): LandingInspection
   /** Load and validate the shared Earth coast data on demand. */
   prepare(body: Body): Promise<void>
   dispose(): void

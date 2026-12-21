@@ -278,6 +278,21 @@ test('reuses the borrowed reading and footprint, independently inspecting a mark
   map.dispose()
 })
 
+test('inspect reuses an optional result and clears earlier terrain even on invalid input', () => {
+  const map = createLandingMap(terrain)
+  const steep = { latitude: -40, longitude: 80 }
+  const saved = map.inspect(moon, steep)
+  const out = { height: 0, slope: 0, hazard: '' }
+  expect(map.inspect(moon, steep, out)).toBe(out)
+  expect(out).toEqual(saved)
+  expect(map.inspect(moon, { latitude: NaN, longitude: 0 }, out)).toBe(out)
+  expect(out).toEqual({ height: 0, slope: 0, hazard: 'Invalid coordinates' })
+  expect(map.inspect(earth, equator, out)).toBe(out)
+  expect(out).toEqual({ height: 0, slope: 0, hazard: 'Coast map unavailable' })
+  expect(saved.hazard).toMatch(/steep/)
+  map.dispose()
+})
+
 test('rechecks the full footprint on a small lateral correction at contact', () => {
   const ocean = { ...earth, id: 'ocean' }
   const map = createLandingMap({

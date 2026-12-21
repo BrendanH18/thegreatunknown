@@ -188,8 +188,14 @@ export function createLandingMap(surface: Surface): LandingMap {
     return footprint(body, centre, out)
   }
 
-  function inspect(body: Body, { latitude, longitude }: Coordinates) {
-    const result = { height: 0, slope: 0, hazard: 'Invalid coordinates' }
+  function inspect(
+    body: Body,
+    { latitude, longitude }: Coordinates,
+    result = { height: 0, slope: 0, hazard: '' },
+  ) {
+    result.height = 0
+    result.slope = 0
+    result.hazard = 'Invalid coordinates'
     if (
       !Number.isFinite(latitude) ||
       !Number.isFinite(longitude) ||
