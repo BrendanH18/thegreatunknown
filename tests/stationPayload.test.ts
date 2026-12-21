@@ -22,7 +22,12 @@ import { createPilot } from '../src/ship'
 // Keep the real journey, debit, arrival and history checks. No account,
 // audio device, graphics context or server is needed to exchange the flights.
 vi.mock('../src/cloud/player', () => ({
-  createPlayer: () => ({ archive: {}, current: () => true, dispose() {} }),
+  createPlayer: () => ({
+    archive: {},
+    current: () => true,
+    autosave: { protectExisting: vi.fn() },
+    dispose() {},
+  }),
 }))
 vi.mock('../src/audio/flightSound', () => ({
   mountFlightSound: () => ({
