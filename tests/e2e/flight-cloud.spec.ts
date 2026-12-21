@@ -192,6 +192,8 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await button(a, 'Back to flights').click()
     await expect(button(a, 'Load Sol Campaign')).toBeEnabled()
     await button(a, 'Account & saves').click()
+    const originalDate = (await flightStorage(a, 'sol'))?.manual.stamp?.savedAt
+    expect(originalDate).toBeGreaterThan(0)
     expect(scriptRequests).toBe(0)
     expect(requests).toEqual([])
     await evidence(a, 'guest')
@@ -213,6 +215,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await button(a, 'Import save').click()
     await expect(panel(a)).toContainText('Go back to Saved flights', { timeout: 20000 })
     await expect.poll(async () => (await history()).sol.length).toBe(1)
+    expect((await flightStorage(a, 'sol', true))?.manual.stamp?.savedAt).toBe(originalDate)
     await button(a, 'Back to flights').click()
     await expect(button(a, 'Load Sol Campaign')).toBeEnabled()
     await expect(entry(a)).toHaveText('Cloud up to date')

@@ -13,6 +13,7 @@ export function flightProgress(
   failed: () => void,
   checkpoint: boolean,
   recovered?: string,
+  shared = false,
 ) {
   let dirty = false
   let disposed = false
@@ -33,11 +34,20 @@ export function flightProgress(
   let samples = journal.sampled
   let upgrades = journal.upgrades
 
+  // Preserve the original link during a preview or cold retry. Once this
+  // flight can be saved, reloading should offer it instead of a fresh orbit.
+  function consumeSpot() {
+    if (shared && location.search) history.replaceState(history.state, '', '/play' + location.hash)
+  }
+
   function edited() {
     if (dirty) return
     dirty = true
     window.addEventListener('beforeunload', warn)
-    if (!player.autosave.reserved) void player.autosave.prepare()
+    if (!player.autosave.reserved) {
+      void player.autosave.prepare()
+      consumeSpot()
+    }
   }
 
   function warn(event: BeforeUnloadEvent) {
@@ -55,8 +65,8 @@ export function flightProgress(
       const record = log.snapshot()
       void player.autosave
         .write(record)
-        .then(() => {
-          checkpoints++
+        .then((written) => {
+          if (written) checkpoints++
         })
         .catch(() => {
           if (!disposed && dirty && !warned) {
@@ -130,6 +140,7 @@ export function flightProgress(
       warned = false
       window.removeEventListener('beforeunload', warn)
       await player.autosave.clear(journal.mode).catch(() => {})
+      consumeSpot()
     },
     stats: () => ({ unsaved: dirty, checkpoints }),
     dispose() {

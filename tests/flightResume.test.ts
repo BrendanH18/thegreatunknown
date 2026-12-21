@@ -37,7 +37,8 @@ test('resume a unique most recent device save and offer a choice for ambiguous d
   const older: OpeningChoice = { ...device, mode: 'sandbox', savedAt: 100 }
   expect(recentFlights([])).toBeUndefined()
   expect(recentFlights([device])).toBe(device)
-  expect(recentFlights([device, older, later])).toBe(later)
+  expect(recentFlights([older, later])).toBe(later)
+  expect(recentFlights([device, older, later])).toBeUndefined()
   expect(recentFlights([device, { ...device, mode: 'sandbox' }])).toBeUndefined()
   expect(recentFlights([later, { ...older, savedAt: later.savedAt! }])).toBeUndefined()
   expect(recentFlights([later, { ...older, source: 'autosave' }])).toBeUndefined()
@@ -64,7 +65,7 @@ function setup() {
   const autosave = {
     reserved: false,
     prepare: vi.fn(),
-    write: vi.fn().mockResolvedValue(undefined),
+    write: vi.fn().mockResolvedValue(true),
     clear: vi.fn().mockResolvedValue(undefined),
   }
   const player = { autosave, current: vi.fn(() => true), leaving: vi.fn(() => false) }

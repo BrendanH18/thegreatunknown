@@ -20,12 +20,10 @@ export interface OpeningChoice extends SaveDetails {
 export function recentFlights(choices: OpeningChoice[]) {
   choices.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))
   const [first, second] = choices
-  if (
-    first?.source === 'device' &&
-    (!second || first.savedAt !== second.savedAt) &&
-    choices.every((choice) => choice.source === 'device')
-  )
-    return first
+  if (first?.source !== 'device') return
+  if (!second) return first
+  if (choices.some((choice) => choice.source !== 'device' || choice.savedAt === undefined)) return
+  if (first.savedAt !== second.savedAt) return first
 }
 
 async function available(player: FlightPlayer, signal: AbortSignal) {

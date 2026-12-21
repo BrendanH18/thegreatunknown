@@ -75,6 +75,79 @@ test('a stale tab cannot clear a newer checkpoint or share it with another pilot
   })
 })
 
+test('manual saves retire the last committed checkpoint after a failed or unfinished replacement', async ({
+  page,
+}) => {
+  const data = readFileSync('tests/fixtures/archive/flight-v6.txt', 'utf8')
+  const result = await page.evaluate(async (text) => {
+    const path = '/src/game/'
+    const { recoverySlot }: typeof Recovery = await import(path + 'autosave.ts')
+    const record: FlightRecord = JSON.parse(text).record
+    const slot = recoverySlot()
+    const read = () => slot.read(new AbortController().signal)
+    try {
+      await slot.write(record)
+      const original = await read()
+      const commit = IDBTransaction.prototype.commit
+      let aborted = false
+      try {
+        IDBTransaction.prototype.commit = IDBTransaction.prototype.abort
+        await slot.write(record)
+      } catch {
+        aborted = true
+      } finally {
+        IDBTransaction.prototype.commit = commit
+      }
+      const intact = !!original && (await read())?.id === original.id
+      await slot.clear('sandbox')
+      const retired = !(await read())
+      await Promise.all([slot.write(record), slot.clear('sandbox')])
+      return { aborted, intact, retired, clean: !(await read()) }
+    } finally {
+      slot.dispose()
+    }
+  }, data)
+  expect(result).toEqual({ aborted: true, intact: true, retired: true, clean: true })
+})
+
+test('a cold recovery write cannot replace a newer checkpoint from another tab', async ({
+  page,
+}) => {
+  const data = readFileSync('tests/fixtures/archive/flight-v6.txt', 'utf8')
+  const result = await page.evaluate(async (text) => {
+    const path = '/src/game/'
+    const { recoverySlot }: typeof Recovery = await import(path + 'autosave.ts')
+    const record: FlightRecord = JSON.parse(text).record
+    const cold = recoverySlot()
+    const warm = recoverySlot()
+    const read = () => warm.read(new AbortController().signal)
+    const now = Date.now
+    const later = now()
+    try {
+      await warm.prepare()
+      Date.now = () => later - 1000
+      const pending = cold.write(record)
+      Date.now = () => later
+      await Promise.all([pending, warm.write(record)])
+      await cold.clear('sandbox')
+      const retained = (await read())?.savedAt === later
+      await warm.clear('sandbox')
+      const clean = !(await read())
+      // Graphics loss captures and tears down in the same event.
+      const interrupted = recoverySlot()
+      const last = interrupted.write(record)
+      interrupted.dispose()
+      await last
+      return { retained, clean, recovered: !!(await read()) }
+    } finally {
+      Date.now = now
+      cold.dispose()
+      warm.dispose()
+    }
+  }, data)
+  expect(result).toEqual({ retained: true, clean: true, recovered: true })
+})
+
 test('the local slot, counter and pending request commit together even across a reload', async ({
   page,
 }) => {

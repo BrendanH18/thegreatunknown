@@ -160,10 +160,12 @@ test('a recovery-only guest can use Continue playing and special links leave tha
   await page.goto('/play?seed=42&body=mars')
   await opened(page)
   await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
+  expect(await warning(page)).toBe(false)
   await button(page, 'Select target').click()
   await button(page, 'Moon').click()
   await hide(page)
-  expect(await warning(page)).toBe(false)
+  await expect.poll(() => warning(page)).toBe(true)
+  expect(await read()).toEqual(saved)
   // Retry the explicit Sol launch even though the briefing URL has
   // already been consumed. An ordinary reload would offer Sandbox.
   const boot = '**/assets/boot-*.js'
@@ -196,6 +198,37 @@ test('a recovery-only guest can use Continue playing and special links leave tha
   await opened(page)
   await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon')
   expect((await flightStorage(page, 'sandbox'))?.manual.revision).toBeUndefined()
+})
+
+test('a shared flight can be saved and later progress recovered on reload', async ({ page }) => {
+  const link = '/play?seed=42&body=mars'
+  await page.goto(link)
+  await opened(page)
+  await hide(page)
+  expect(await warning(page)).toBe(false)
+  expect((await flightStorage(page, 'sandbox'))?.auto).toBeFalsy()
+  await expect(page).toHaveURL(link)
+  await flights(page)
+  await button(page, 'Save flight').click()
+  await expect(page.locator('.flight-menu > .notice')).toContainText('Flight saved on this device')
+  const manual = (await flightStorage(page, 'sandbox'))!.manual
+  expect(manual.revision).toBe(1)
+  expect(await warning(page)).toBe(false)
+  await button(page, 'Return to flight').click()
+  await button(page, 'Select target').click()
+  await button(page, 'Moon').click()
+  await expect.poll(() => warning(page)).toBe(true)
+  await hide(page)
+  await expect
+    .poll(async () => (await flightStorage(page, 'sandbox'))?.auto, ready)
+    .toMatchObject({ frame: 'mars', target: 'moon' })
+  await expect(page).toHaveURL('/play')
+  page.on('dialog', (dialog) => void dialog.accept())
+  await page.reload()
+  await button(page, 'Recover Sandbox').click()
+  await opened(page)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon')
+  expect((await flightStorage(page, 'sandbox'))?.manual).toEqual(manual)
 })
 
 test('a signed-in pilot continues a cloud-only flight on another device without re-uploading it', async ({
@@ -270,7 +303,7 @@ test('a signed-in pilot continues a cloud-only flight on another device without 
   }
 })
 
-test('let a pilot choose between undated release saves without rewriting them', async ({
+test('let a pilot choose when one release save has no reliable date without rewriting either', async ({
   page,
 }) => {
   const rows = [3, 6].map((version) => {
@@ -296,6 +329,7 @@ test('let a pilot choose between undated release saves without rewriting them', 
       // A previous client overwrote this mode after a newer client saved.
       // Its stale sidecar must not decide which of these saves to resume.
       store.put({ digest: rows[1]!.digest, savedAt: Date.now() }, ['saved-at', 'sol'])
+      store.put({ digest: rows[1]!.digest, savedAt: Date.now() }, ['saved-at', 'sandbox'])
       await new Promise<void>((resolve, reject) => {
         tx.oncomplete = () => resolve()
         tx.onabort = () => reject(tx.error)
@@ -309,7 +343,7 @@ test('let a pilot choose between undated release saves without rewriting them', 
   await page.goto('/')
   await page.getByRole('link', { name: 'Continue playing' }).first().click()
   await expect(button(page, 'Continue Sandbox')).toHaveAccessibleDescription(
-    /Docked at Meridian .*Save date unavailable/,
+    /Docked at Meridian .*Saved today/,
     ready,
   )
   const choice = button(page, 'Continue Sol Campaign')
@@ -321,7 +355,7 @@ test('let a pilot choose between undated release saves without rewriting them', 
   await expect(button(page, /^Inspect/)).toBeEnabled(ready)
   await flights(page)
   await expect(button(page, 'Load Sandbox')).toHaveAccessibleDescription(
-    /Docked at Meridian .*Save date unavailable/,
+    /Docked at Meridian .*Saved today/,
   )
   expect((await flightStorage(page, 'sol'))?.manual).toEqual(sol)
   expect((await flightStorage(page, 'sandbox'))?.manual).toEqual(sandbox)

@@ -689,12 +689,13 @@ function archive(profile?: PlayerProfile) {
       data: Uint8Array<ArrayBuffer>,
       openWorld: OpenStoredWorld,
       caller: AbortSignal,
-      remote?: { head: string; latest: boolean; digest: string; savedAt?: number },
+      origin?: { savedAt?: number; remote?: { head: string; latest: boolean; digest: string } },
     ) {
       return run(mode, caller, async (signal) => {
         check(data.byteLength <= limit)
         const bytes = data.slice()
         const digest = await checksum(bytes)
+        const remote = origin?.remote
         if (remote) check(!!profile && digest === remote.digest)
         const source = decode({ bytes, digest }, mode)
         const record = await verifiedTransfer(source.header, source.record, openWorld, signal)
@@ -706,8 +707,8 @@ function archive(profile?: PlayerProfile) {
         check(saved.mode === mode && saved.seed === source.header.seed)
         const encoded = await serialize(saved, record, signal)
         const next = { bytes: encoded, digest: await checksum(encoded) }
-        // Keep the original cloud date when bringing a flight to a new device.
-        const savedAt = remote?.savedAt ?? Date.now()
+        // A dated guest copy or cloud restore hasn't advanced the flight.
+        const savedAt = origin?.savedAt ?? Date.now()
         const details = saveDetails(record, savedAt)
         await access(
           open,

@@ -254,7 +254,7 @@ export function createPlayer(openWorld: OpenStoredWorld) {
       revision: state.revision,
       async apply(s) {
         checkPlayer()
-        return player.transfer.replace(mode, state, bytes, openWorld, s)
+        return player.transfer.replace(mode, state, bytes, openWorld, s, source)
       },
     }
   }
@@ -348,10 +348,8 @@ export function createPlayer(openWorld: OpenStoredWorld) {
           const bytes = await remote.download(mode, save, s)
           checkPlayer()
           return player.transfer.replace(mode, state, bytes, openWorld, s, {
-            head: head.id,
-            latest: head.id === save.id,
-            digest: save.digest,
             savedAt: save.savedAt,
+            remote: { head: head.id, latest: head.id === save.id, digest: save.digest },
           })
         },
       }

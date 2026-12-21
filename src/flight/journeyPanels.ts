@@ -652,7 +652,7 @@ export function connectJourney(
       const checkpoint = !!(passage.departure || passage.serviceNotice)
       log.adopt()
       adopted = true
-      if (passage.player && !passage.shared)
+      if (passage.player)
         progress = flightProgress(
           passage.player,
           t,
@@ -661,6 +661,7 @@ export function connectJourney(
           () => actions.note('Autosave unavailable · save or export your flight', 'alert'),
           checkpoint,
           passage.recovered,
+          passage.shared,
         )
       if (passage.serviceNotice) actions.note(passage.serviceNotice)
       if (passage.recovered) actions.note('Flight recovered · use Save flight to keep it')

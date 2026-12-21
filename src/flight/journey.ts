@@ -301,7 +301,7 @@ export async function openGame(
       const passage: Passage = {
         ...opened,
         initial: !previous,
-        shared: !previous && !!spot,
+        shared: !!spot,
         ...(next.kind === 'recover' && { recovered: next.autosave.id }),
         resumed: !previous && next.kind === 'load',
         ...(!previous && spot && 'observatory' in spot && { observatory: spot.observatory }),

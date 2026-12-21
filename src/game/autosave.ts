@@ -13,11 +13,47 @@ export interface Autosave {
   readonly record: FlightRecord
 }
 
+interface Owner {
+  id: string
+  mode: Mode
+}
+
+function commit(db: IDBDatabase, checkpoint: Autosave, cold: boolean) {
+  return new Promise<boolean>((resolve, reject) => {
+    const tx = db.transaction('slots', 'readwrite')
+    const store = tx.objectStore('slots')
+    let written = false
+    tx.oncomplete = () => resolve(written)
+    tx.onabort = () => reject(tx.error ?? new Error('Recovery write aborted'))
+    function put() {
+      store.put(checkpoint, recoveryKey)
+      tx.commit()
+      written = true
+    }
+    // Queue a warm write synchronously inside the lifecycle event. Only a
+    // cold open yields before starting the transaction, letting another
+    // tab queue a more recent checkpoint first.
+    if (!cold) return put()
+    const request = store.get(recoveryKey)
+    request.onsuccess = () => {
+      const stored = request.result as Autosave | undefined
+      if (stored && stored.savedAt > checkpoint.savedAt) return
+      try {
+        put()
+      } catch (error) {
+        reject(error)
+        tx.abort()
+      }
+    }
+  })
+}
+
 export function recoverySlot(namespace?: string) {
   const open = connections(namespace)
   let connection: Promise<IDBDatabase | null> | undefined
   let ready: IDBDatabase | undefined
-  let owned: { id: string; mode: Mode } | undefined
+  let waiting: Owner | undefined
+  let owned: Promise<Owner | undefined> = Promise.resolve(undefined)
   let reserved: 'existing' | 'unavailable' | undefined
   let disposed = false
 
@@ -44,7 +80,7 @@ export function recoverySlot(namespace?: string) {
 
   return {
     prepare,
-    // A direct mode or briefing link bypasses the recovery choice. Check
+    // A mode, briefing or shared link bypasses the recovery choice. Check
     // only the key and leave an unseen checkpoint alone until the pilot
     // deliberately saves this flight. Never delay an offline launch for long.
     async protectExisting(signal: AbortSignal) {
@@ -75,41 +111,47 @@ export function recoverySlot(namespace?: string) {
       return { id, savedAt, record: captured }
     },
     claim(id: string, mode: Mode) {
-      owned = { id, mode }
+      waiting = undefined
+      owned = Promise.resolve({ id, mode })
     },
     async write(record: FlightRecord) {
-      if (disposed || reserved) return
+      if (disposed || reserved) return false
       const checkpoint: Autosave = { id: crypto.randomUUID(), savedAt: Date.now(), record }
-      owned = { id: checkpoint.id, mode: record.voyage.snapshot.journal.mode }
-      // On a warm connection issue the put and commit synchronously
-      // inside the lifecycle event, before yielding to the browser.
+      const next = { id: checkpoint.id, mode: record.voyage.snapshot.journal.mode }
+      waiting = next
+      const cold = !ready
       const db = ready ?? (await prepare())
-      if (owned?.id !== checkpoint.id) return
+      if (waiting !== next) return false
+      waiting = undefined
       if (!db) throw new Error('Recovery storage unavailable')
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction('slots', 'readwrite')
-        tx.oncomplete = () => resolve()
-        tx.onabort = () => reject(tx.error)
-        tx.objectStore('slots').put(checkpoint, recoveryKey)
-        tx.commit()
-      })
+      // A manual save can race the transaction. Follow its outcome without
+      // losing the last committed or claimed ID if this replacement fails.
+      const previous = owned
+      const result = commit(db, checkpoint, cold)
+      owned = result.then(
+        (written) => (written ? next : previous),
+        () => previous,
+      )
+      return result
     },
     // A late manual save in a different tab must not clear this tab's
     // checkpoint. Compare the exact copy we recovered or wrote.
     async clear(mode: Mode) {
       reserved = undefined
-      if (owned?.mode !== mode) return
-      const { id } = owned
-      owned = undefined
+      if (waiting?.mode === mode) waiting = undefined
+      const current = owned
+      const copy = await current
+      if (copy?.mode !== mode) return
       await transact(
         open,
         recoveryKey,
         AbortSignal.timeout(5000),
         { write: true },
         (row, store) => {
-          if ((row as Autosave)?.id === id) store.delete(recoveryKey)
+          if ((row as Autosave)?.id === copy.id) store.delete(recoveryKey)
         },
       )
+      if (owned === current) owned = Promise.resolve(undefined)
     },
     dispose() {
       disposed = true
