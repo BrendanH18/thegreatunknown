@@ -27,6 +27,7 @@
 - **Atmospheric Reentry, Landing & Liftoff** — Fly a guided descent through Earth's atmosphere with heat-shield temperature and pressure telemetry, touch down on Rapier WASM contact physics, watch the sunset, and lift off again.
 - **Surface expeditions** — Choose a dry site, fly the last metres yourself, step outside and explore. Collect field samples and follow the bearing back to the ship. Save on the surface and resume your walk on another device with a pilot account.
 - **Orbital stations** — Dock at five moving stations in Sol. Match speed by hand or use guidance, service your ship and fit a spectrometer or jump relay. The hull finish, equipment and berth stay with a saved flight.
+- **Missions and ranks** — Compare readings from two positions in orbit, carry a sample from the Moon to Far Lantern or go back to a world you named. File reports to earn rank markings, extend your scanner's reach and reduce jump costs.
 - **The Milky Way & Binary Stars** — Chart real nearby stars from the **HYG 4.4** catalogue alongside procedural systems across six galactic regions, inspect orbiting binary pairs, and fire your jump drive to visit them.
 - **Orbital photography** — Frame a sunrise from the cockpit, orbit the ship or hide it for a landscape. Adjust the field of view and exposure, then download a full-resolution PNG. Up to 8,114 additional catalogue stars light up the sky in Sol after launch.
 - **Sandbox starting orbits** — Fly over the Moon, Mars, Jupiter or Saturn right away. Earth remains the default. Each start puts a fully fuelled ship into a circular orbit with the normal flight controls.
@@ -210,9 +211,47 @@ Drag or use arrow keys to pan, `+`/`−` to zoom, `0` to recenter, `H` to hide U
 3. For a hands-on approach, choose **Manual** and use **Align** to aim the nose. Hold W/S to move in or out, A/D to slide left or right and Q/E to drop or rise in the port’s frame. You can also hold the corresponding buttons. Release to coast. **Brake** matches motion and **Abort** backs away and brakes.
 4. Aim for less than 0.3 m/s closing speed and centre the diamond. The instruments show the remaining limits on gap, offset, drift, tilt and spin. A fast arrival can push you back out. Try again from clear space.
 5. Once aboard, use **Service ship** for a free refill and repairs. Pick a finish and one payload. The **Spectrometer** improves scan speed and range by 50%. The **Relay** cuts the next jump’s fuel and cooldown by 20% once you have a drive.
-6. Save from **Flights → New & saved flights** to come back to that berth. **Depart** releases the ship at 0.55 m/s. **Close station** gives you the usual flight controls.
+6. Save from **Flights → New & saved flights** to come back to that berth. **Depart** releases the ship at 0.55 m/s. Before lowering your orbit, choose **Move clear** and wait for **Clear of arrays**. The jets spend fuel to move the ship out of the docking lane and match speed. **Close station** gives you the usual flight controls.
 
 Try Far Lantern over the Moon, Aster Vale over Mars, Stormwatch over Jupiter and Shepherd over Saturn from the other Sandbox starts. Beyond one kilometre, **Quote transfer** looks for a safe two-burn route to the nearby station around your current world. Review the fuel and time first. Confirming spends the quoted fuel and skips the coast. You fly the last 160 m.
+
+</details>
+
+<details>
+<summary><b>Take a mission and earn your first rank</b></summary>
+
+Choose **Flights → Missions → Board**. Pick one job and choose **Accept mission** before you start the work. The next step appears in flight. Use **Active** to review the requirements or abandon a job and keep your discoveries. Once every step is done, choose **File report**. The report, merit and active mission stay with this flight when you save.
+
+| Mission | What earns the report | Merit |
+| --- | --- | ---: |
+| First light | Make the first scan of this world and collect its dust within 500 km. | 2 |
+| Sea trials | Dock, fit a Spectrometer or Relay and depart with it. | 2 |
+| Two bearings | Take two new scans of a known world at least 45° apart around its centre. Use warp to coast and return to 1× for each scan. | 3 |
+| Ground truth | Collect samples at two different sites and return to a bound orbit above the air and terrain. | 4 |
+| Return signal | Open **Returns** while away from a previous discovery. Travel back and take a fresh reading. | 3 |
+| Special delivery | Take a new field sample and dock at the station above the same world. | 5 |
+| Second camp | Collect a sample at least 0.25° from your last site here, then regain orbit. | 5 |
+| Station to station | Dock at the two named stations in order. Earlier dockings stay in the log. | 6 |
+| The long way home | Leave a known world, discover another under a different star, collect its dust and come home for a new scan. | 8 |
+
+**First flight** — Try **First light** over Earth. If you've already scanned it, start with **Two bearings** or **Sea trials**. A repeat reading earns mission progress while leaving the ordinary discovery and dust rewards unchanged. Each mission pays once per world. Return reports use your current name for the world. For a return under another star, choose **Find** to review the destination in Galaxy. You still choose whether to spend the fuel.
+
+**Rank** shows all six ranks. Surveyor at 2 merit opens deliveries, second camps and station pairs wherever their starting conditions are met. Navigator at 5 opens **The long way home** for pilots with a drive. Pathfinder, Expedition lead and Fellow follow at 10, 18 and 30. The highest rank improves scan speed and range by 50% and cuts jump fuel and cooldown by 20%. Rank bonuses multiply the fitted equipment's effects.
+
+</details>
+
+<details>
+<summary><b>Fly a sample from the Moon to Far Lantern</b></summary>
+
+1. In **Sol Campaign**, accept **Sea trials** and dock at Meridian. Fit a Spectrometer or Relay, depart and file. For **Station to station**, accept the mission and make a fresh capture at Meridian.
+2. Choose **Service ship**, **Depart**, **Move clear** and then **Close station** when clear. Use **Autopilot → Fly to… → Moon**. After capture into lunar orbit, use **Space stations → Quote transfer**. Check the fuel, confirm the trip, fly the approach and dock at Far Lantern. File the report.
+3. Service the ship again. Depart, move clear, close the controls and accept **Special delivery**. Use **Autopilot → Change altitude** for a 104 km lunar orbit. **Landing controls → Auto → Approach** can take you to a hover. If you see **Uneven ground**, use **Rate** to move sideways at about 1 m/s. Choose **Zero rates**, let drift settle and check for **Clear site**. Then use **Settle −0.5** or land by hand.
+4. Step outside, collect a sample, board and launch. Once the feet clear the ground, choose **Auto → To orbit**. Get another transfer quote, dock at Far Lantern and file the delivery. The three reports bring you to Pathfinder with 13 merit.
+5. To revisit the Moon, try **Second camp**. Check the reference coordinates and use **Mark** to plan another landing. A closer site still adds a field note. A qualifying return adds a comparison between the heights at the two sites.
+
+Keep a fuel reserve and save before descent. Transfer costs depend on the orbit. The Moon is a good first choice. Worlds such as Earth need more than one tank for the climb back to orbit. In campaigns those offers wait for a jump drive.
+
+**Ground truth on Earth** — Use **Flights → New & saved flights → Landing** and choose Earth, seed `1` and **Sunlit site**. This starts a fresh Sandbox flight. Settle promptly to conserve fuel, accept the mission, then collect two samples. Board, choose **Launch**, select **Level** once the pads clear and slide the throttle all the way up. Above **120 km**, choose **Cut** and coast at 1×. You can refuel here in Sandbox. Use **Galaxy** to jump to another star, then let the drive cool. Choose **Flights → Missions → Find Sol in Galaxy** and review the return jump. Budget fuel for both jumps. The report becomes available back in Earth orbit. Simply crossing 120 km still leaves you on a path back to the ground.
 
 </details>
 

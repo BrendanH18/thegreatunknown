@@ -53,16 +53,18 @@ export function landingBuild(): Plugin[] {
     // a cached import error. Listing an entry here triggers no download.
     transformIndexHtml(html, { bundle }) {
       if (!bundle) return html
-      return ['flightTerrain', 'landingView', 'rapier', 'landing', 'portTools'].map((name) => {
-        const entries = Object.values(bundle).filter(
-          (output) => output.type === 'chunk' && output.name === name && output.isDynamicEntry,
-        )
-        if (entries.length !== 1) throw Error('Expected one flight module for ' + name)
-        return {
-          tag: 'meta',
-          attrs: { name: 'flight-module-' + name, content: '/' + entries[0]!.fileName },
-        }
-      })
+      return ['flightTerrain', 'landingView', 'rapier', 'landing', 'portTools', 'missionTools'].map(
+        (name) => {
+          const entries = Object.values(bundle).filter(
+            (output) => output.type === 'chunk' && output.name === name && output.isDynamicEntry,
+          )
+          if (entries.length !== 1) throw Error('Expected one flight module for ' + name)
+          return {
+            tag: 'meta',
+            attrs: { name: 'flight-module-' + name, content: '/' + entries[0]!.fileName },
+          }
+        },
+      )
     },
     async config() {
       const forecast = await bundle('forecast', 'tools/flight/return-forecast/worker.ts')

@@ -262,6 +262,32 @@ it('releases the rotating seat under jet power and forgets the retreat point on 
   expect(f.assist.stats().jets).toBeGreaterThan(0.9)
 })
 
+it.each([
+  { gap: 0.4, right: 0, up: 0, side: 1 },
+  { gap: -63, right: -5, up: 8, side: -1 },
+  { gap: -20, right: 140, up: -3, side: 1 },
+])(
+  'moves away from the closest end of the station from $gap m and brakes clear',
+  ({ gap, right, up, side }) => {
+    const f = flight()
+    f.place({ gap, right, up })
+    for (let i = 0; i < 120 * 60; i++) {
+      const { clear } = f.tick('clear')
+      if (clear) break
+      if (f.r.gap < 0 && f.r.gap > -62.4 && f.r.offset < 66)
+        throw new Error('Guidance cut across the fender')
+    }
+    expect(f.tick('clear').clear).toBe(true)
+    expect(Math.sign(f.r.right)).toBe(side)
+    expect(f.r.offset).toBeGreaterThan(Math.max(124, Math.abs(right) - 1))
+    expect(f.r.drift).toBeLessThan(0.01)
+    expect(Math.abs(f.r.closing)).toBeLessThan(0.01)
+    expect(f.ship.fuel).toBeLessThan(18000)
+    expect(f.tick('manual').clear).toBe(false)
+  },
+  15000,
+)
+
 it('brakes beyond the retreat mark without flying back towards the port', () => {
   const f = flight()
   f.place({ gap: 2, closing: -2.5 })
@@ -279,7 +305,7 @@ it('leaves an exhausted tank empty and clears any previous jet or aim demand', (
   f.ship.fuel = 0.001
   f.tick('approach')
   expect(f.ship.fuel).toBe(0)
-  for (const mode of ['approach', 'brake', 'manual', 'retreat'] as const) {
+  for (const mode of ['approach', 'brake', 'manual', 'retreat', 'clear'] as const) {
     const solution = f.tick(mode, forward, true)
     expect(solution.aim).toBeNull()
     expect(solution.message).toMatch(/propellant/i)

@@ -33,10 +33,15 @@ it('agrees with progression near the Moon while the ship still uses Earth coordi
     classList: { toggle: vi.fn() },
   } as unknown as HTMLButtonElement
   const render = surveyReadout(button, (selector, value) => text.set(selector, value))
-  function show(height: number, action: 'Scan' | 'Collect' | 'Inspect', outfit?: Outfit) {
+  function show(
+    height: number,
+    action: 'Scan' | 'Collect' | 'Inspect',
+    outfit?: Outfit,
+    merit = 0,
+  ) {
     ship.position.x = moon.frame.position.x + moon.body.radius + height
     const session: Session = {
-      flight: { ...view.read(ship, 0), ...(outfit && { outfit }) },
+      flight: { ...view.read(ship, 0), ...(outfit && { outfit }), merit },
       journal: game.journal,
       scanProgress: game.scanProgress,
       view: 'cockpit',
@@ -63,6 +68,13 @@ it('agrees with progression near the Moon while the ship still uses Earth coordi
   show(6_000_000, 'Scan', spectrometer)
   expect(text.get('.scan span')).toBe('Cancel · 75%')
   expect(game.act({ type: 'scan' }, extended).message).toBe('Scan cancelled')
+  const ranked = show(6_900_000, 'Scan', spectrometer, 2)
+  expect(text.get('.surveyLimit')).toBe('In range · 0–6900 km')
+  expect(game.act({ type: 'scan' }, ranked).accepted).toBe(true)
+  const beyond = show(6_900_001, 'Scan', spectrometer, 2)
+  expect(text.get('.surveyLimit')).toBe('Too far · 0–6900 km')
+  game.advance(beyond, 2)
+  expect(game.stats().scanning).toBe('')
   const near = show(3_500_000, 'Scan')
   expect(text.get('.range .centre')).toBe(Math.round((moon.body.radius + 3_500_000) / 1000) + ' km')
   expect(text.get('.range .height')).toBe('3500 km')
@@ -73,7 +85,7 @@ it('agrees with progression near the Moon while the ship still uses Earth coordi
   expect(text.get('.scan span')).toBe('Cancel · 50%')
   expect(bar.style.transform).toBe('scaleX(0.5)')
   game.advance(near, 0.5)
-  const outside = show(500_001, 'Collect', spectrometer)
+  const outside = show(500_001, 'Collect', spectrometer, 30)
   expect(text.get('.surveyLimit')).toBe('Too far · 0–500 km')
   expect(game.act({ type: 'collect' }, outside).accepted).toBe(false)
   const edge = show(500_000, 'Collect')

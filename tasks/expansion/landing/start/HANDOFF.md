@@ -21,8 +21,9 @@ The ordinary starts keep their independent orbit choice.
   preferring safe slopes of 1° or less. Requested coordinates are checked
   once and never moved. The centre begins 33 m above the terrain, giving
   the 8 m pads 25 m of clearance. The ship spins and moves with the world.
-  Local −Z points up. Earth and Venus get 9,000 kg of fuel for throttle
-  margin. All other worlds get 18,000 kg. Delta-v uses the Sandbox engine.
+  Local −Z points up. In the missions update, Earth starts increased
+  from 9,000 kg to 16,000 kg for a return to space. Venus retains 9,000 kg
+  for throttle margin. Other worlds get 18,000 kg. Delta-v uses the Sandbox engine.
 
 ## Evidence
 

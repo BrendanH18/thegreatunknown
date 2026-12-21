@@ -4,11 +4,12 @@ import { receive } from '../tools/cloud/api'
 import { digest } from '../tools/cloud/storage'
 import { afterEach, expect, it, vi } from 'vitest'
 import { defaultSettings } from '../src/core'
-import type { FlightRecord } from '../src/core/contracts'
+import type { FlightRecord, PortCommand } from '../src/core/contracts'
 import { createProgression } from '../src/game'
 import { serialize } from '../src/game/archiveCodec'
 import { assembler, authorize, pieces } from '../src/game/chunkedCodec'
 import { currentRecord } from '../src/game/flightRecord'
+import { createMissionTracker } from '../src/game/missionTracker'
 import { createEphemeris, createForecast, createOrbitStepper } from '../src/physics'
 import * as contact from '../src/physics/landingContact'
 import * as terrain from '../src/planet/landingMap'
@@ -17,7 +18,13 @@ import { planMeeting } from '../src/physics/meeting'
 import { createPilot } from '../src/ship'
 import { solarSystem } from '../src/universe'
 import { createActions } from '../src/flight/actions'
-import { arrivalTime, circularStart, createCamera, createGroundCheck } from '../src/flight/arrival'
+import {
+  arrivalTime,
+  arrive,
+  circularStart,
+  createCamera,
+  createGroundCheck,
+} from '../src/flight/arrival'
 import type { Passage } from '../src/flight/journey'
 import { checkOrbit, flightSurface } from '../src/flight/journeyOrbit'
 import { trackFlight } from '../src/flight/journeyRecord'
@@ -39,30 +46,43 @@ afterEach(() => {
 
 // Use the same pilots, orbit stepper, gear, thermal state and event log as
 // play. Only screen, audio, input device and catalogue I/O are absent here.
-async function flight(bodyId = 'moon', record?: FlightRecord, orbital = false) {
+async function flight(bodyId = 'moon', record?: FlightRecord, opening?: 'orbit' | 'campaign') {
   vi.stubGlobal('document', { hidden: false })
-  const start = orbital
-    ? {
-        time: arrivalTime,
-        ship: circularStart(
-          system.bodies.find((b) => b.id === bodyId)!,
-          arrivalTime,
-          104_000,
-          0,
-          0,
-          90,
-        ),
-        practice: false,
-      }
-    : await nearSurfaceStart(
-        system,
-        seed,
-        record ? undefined : { bodyId, site: null },
-        record,
-        signal,
-      )
+  const mode = opening === 'campaign' ? 'sol' : 'sandbox'
+  const start =
+    opening === 'campaign'
+      ? {
+          ...arrive(
+            system.bodies.find((b) => b.id === 'earth')!,
+            false,
+          ),
+          practice: false,
+        }
+      : opening === 'orbit'
+        ? {
+            time: arrivalTime,
+            ship: circularStart(
+              system.bodies.find((b) => b.id === bodyId)!,
+              arrivalTime,
+              104_000,
+              0,
+              0,
+              90,
+            ),
+            practice: false,
+          }
+        : await nearSurfaceStart(
+            system,
+            seed,
+            record ? undefined : { bodyId, site: null },
+            record,
+            signal,
+          )
   const { ship, time } = start
-  const game = createProgression('sandbox', seed, record?.voyage.snapshot.journal)
+  const missions = createMissionTracker(
+    record && 'missions' in record ? record.missions : undefined,
+  )
+  const game = createProgression(mode, seed, record?.voyage.snapshot.journal, missions)
   const surface = flightSurface(seed)
   const sim = createForecast(system, surface)
   const t = createTicks(
@@ -71,7 +91,7 @@ async function flight(bodyId = 'moon', record?: FlightRecord, orbital = false) {
     sim.dynamics,
     createOrbitStepper(system, surface),
     createPilot(),
-    3,
+    game.journal.upgrades.engine,
     sim.beginPrediction,
     record && {
       temperatureK: record.temperatureK,
@@ -83,9 +103,10 @@ async function flight(bodyId = 'moon', record?: FlightRecord, orbital = false) {
     {
       ...start,
       seed,
+      missions,
       journal: game.journal,
-      ...((record?.version === 5 || record?.version === 6) && { expedition: record.expedition }),
-      ...(record?.version === 6 && { shipLog: record.shipLog }),
+      ...(record && 'expedition' in record && { expedition: record.expedition }),
+      ...(record && 'shipLog' in record && { shipLog: record.shipLog }),
     },
   )
   const play = createActions(t, {
@@ -104,7 +125,7 @@ async function flight(bodyId = 'moon', record?: FlightRecord, orbital = false) {
     time,
     ship,
     record,
-    voyage: { authority: { mode: 'sandbox', seed, generatorVersion: 1 } },
+    voyage: { authority: { mode, seed, generatorVersion: 1 } },
   } as Passage
   const log = trackFlight(passage, game, t, play)
   log.adopt()
@@ -149,7 +170,7 @@ async function flight(bodyId = 'moon', record?: FlightRecord, orbital = false) {
     log.observe()
     return log.snapshot()
   }
-  return { landing, t, ship, log, play, step, until, save, time }
+  return { landing, t, ship, log, play, step, until, save, time, game }
 }
 
 it('reuses a paused landing backdrop until the pilot moves the camera', async () => {
@@ -206,7 +227,7 @@ it('only reports terrain errors from the current primary and latest preparation'
         }),
     )
   vi.spyOn(terrain, 'createLandingMap').mockReturnValueOnce(map)
-  const { landing, ship, time } = await flight('earth', undefined, true)
+  const { landing, ship, time } = await flight('earth', undefined, 'orbit')
   landing.command({ type: 'toggle' })
   expect(landing.view()?.reading.bodyId).toBe('earth')
   ship.frameId = 'moon'
@@ -245,7 +266,7 @@ it('flies all 25 metres on manual power with the attitude and rate assists off',
   }, 90)
   expect(landing.view()?.phase).toBe('supported')
   expect(ship.fuel).toBeLessThan(fuel)
-  expect(save()).toMatchObject({ version: 6, surface: { bodyId: 'moon' } })
+  expect(save()).toMatchObject({ version: 7, surface: { bodyId: 'moon' } })
 })
 
 it.each(['rejection', 'timeout'])(
@@ -293,33 +314,238 @@ it.each(['rejection', 'timeout'])(
   },
 )
 
-it('hands the real orbital descent to a low hover and charges the entire round trip', async () => {
-  const { landing, ship, t, until, save } = await flight('moon', undefined, true)
-  const fuel = ship.fuel
-  landing.command({ type: 'toggle' })
-  landing.command({ type: 'mode', mode: 'approach' })
-  expect(t.autopilot?.engaged).toBe(true)
-  await until(() => !t.autopilot?.engaged, 1200)
-  expect(landing.view()?.mode).toBe('approach')
-  await until(() => landing.view()!.message.startsWith('Hover'), 120)
-  expect(landing.view()!.reading.gap).toBeCloseTo(8, 0)
-  expect(landing.view()!.reading.hazard).toBe('')
-  landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
-  await until(() => ship.landed)
-  const surfaceFuel = ship.fuel
-  expect(surfaceFuel).toBeLessThan(fuel)
-  expect(save().voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
-  landing.command({ type: 'launch' })
-  await until(() => !landing.local && !ship.landed, 20)
-  landing.command({ type: 'mode', mode: 'ascent' })
-  await until(() => !landing.assisted, 900)
-  const f = t.current()
-  checkOrbit(system, ship, f.time)
-  expect(f.orbit.periapsis).toBeGreaterThan(f.primary.body.radius + 16000)
-  expect(f.orbit.apoapsis).not.toBeNull()
-  expect(ship.fuel).toBeLessThan(surfaceFuel)
+// Run the same surface and station procedures on a stock campaign ship
+// and on the fully upgraded Sandbox ship.
+function expedition({
+  landing,
+  ship,
+  t,
+  until,
+  save,
+  game,
+  log,
+}: Awaited<ReturnType<typeof flight>>) {
+  // The ship coasts between planning slices. Give the autopilot a repeatable
+  // clock so each trip reaches the same terrain on fast and slow machines.
+  let clock = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => (clock += 0.5))
+  const tracker = t.missions!
+  const ports = t.ports!
+  const { engine, shield } = game.journal.upgrades
+  function command(c: PortCommand) {
+    const dt = t.portCommand(c, engine, shield)
+    if (dt) game.advance(t.current(), dt)
+    log.observe()
+  }
+  async function dock() {
+    command({ type: 'mode', mode: 'approach' })
+    await until(() => !!ports.display.reading?.ready, 170)
+    command({ type: 'capture' })
+    expect(ports.attached).toBe(true)
+  }
+  async function meetFarLantern() {
+    expect(t.openPort({ createDockPilot, planMeeting })).toBe('')
+    command({ type: 'quote' })
+    expect(ports.frozen, ports.display.message).toBe(true)
+    const trip = ports.display.quote!
+    const before = ship.fuel
+    command({ type: 'confirm' })
+    expect(ship.fuel).toBe(before - trip.fuel)
+    await dock()
+    expect(ports.log.berth?.bodyId).toBe('moon')
+  }
+  async function refuelAndLeave() {
+    command({ type: 'service' })
+    command({ type: 'depart' })
+    expect(ship.fuel).toBe(18000)
+    command({ type: 'mode', mode: 'clear' })
+    await until(() => ports.display.message.startsWith('Clear of arrays'), 220)
+    expect(ports.display.reading!.offset).toBeGreaterThan(120)
+    expect(ship.fuel).toBeLessThan(18000)
+    expect(ship.fuel).toBeGreaterThan(17700)
+    command({ type: 'close' })
+  }
+  async function lowerOrbit() {
+    t.autopilot!.engage({ program: 'altitude', altitude: 104000 }, t.current().time)
+    expect(t.autopilot!.engaged).toBe(true)
+    await until(() => !t.autopilot?.engaged, 2400)
+    expect(ports.stats().fenderContacts).toBe(0)
+    expect(Math.abs(t.current().altitude - 104000)).toBeLessThan(120)
+  }
+  async function approach() {
+    landing.command({ type: 'toggle' })
+    landing.command({ type: 'mode', mode: 'approach' })
+    expect(t.autopilot?.engaged).toBe(true)
+    await until(() => !t.autopilot?.engaged, 1200)
+    expect(landing.view()?.mode).toBe('approach')
+    await until(() => landing.view()!.message.startsWith('Hover'), 120)
+    expect(landing.view()!.reading.gap).toBeCloseTo(8, 0)
+  }
+  async function sampleAndLaunch(indices: readonly number[]) {
+    const fuel = ship.fuel
+    expect(landing.view()!.reading.hazard).toBe('')
+    landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+    await until(() => ship.landed)
+    const surfaceFuel = ship.fuel
+    expect(surfaceFuel).toBeLessThan(fuel)
+    // Voyage records the first landing per world. The surface record
+    // and field log identify the site on each successive visit.
+    const grounded = currentRecord(save())
+    expect(grounded.surface?.bodyId).toBe('moon')
+    expect(grounded.voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
+    landing.command({ type: 'disembark' })
+    const walk = landing.field.display!
+    const forward = { type: 'walk', forward: 1, strafe: 0, turn: 0, brisk: true } as const
+    for (const index of [...indices, -1]) {
+      landing.command({ type: 'guide', index })
+      landing.command({ type: 'face' })
+      landing.command(forward)
+      await until(() => (index === -1 ? walk.canBoard : walk.canSample), 80)
+      landing.command({ ...forward, forward: 0 })
+      if (index < 0) break
+      landing.command({ type: 'sample' })
+      log.observe()
+      expect(tracker.ledger.active!.proofs).toHaveLength(index + 1)
+    }
+    landing.command({ type: 'board' })
+    expect(ship.fuel).toBe(surfaceFuel)
+    landing.command({ type: 'launch' })
+    await until(() => !landing.local && !ship.landed, 20)
+    landing.command({ type: 'mode', mode: 'ascent' })
+    await until(() => !landing.assisted, 900)
+    const f = t.current()
+    checkOrbit(system, ship, f.time)
+    expect(f.orbit.periapsis).toBeGreaterThan(f.primary.body.radius + 16000)
+    expect(f.orbit.apoapsis).not.toBeNull()
+    expect(ship.fuel).toBeLessThan(surfaceFuel)
+    expect(ship.fuel).toBeGreaterThan(0)
+  }
+
+  return {
+    command,
+    dock,
+    refuelAndLeave,
+    meetFarLantern,
+    lowerOrbit,
+    approach,
+    sampleAndLaunch,
+    tracker,
+    ports,
+  }
+}
+
+it('flies two paid lunar round trips with a refuelling stop and files both field reports', async () => {
+  const run = await flight('moon', undefined, 'orbit')
+  const { landing, t, save, game } = run
+  const { approach, sampleAndLaunch, meetFarLantern, refuelAndLeave, lowerOrbit, tracker, ports } =
+    expedition(run)
+  const order = { kind: 'field', bodyId: 'moon', systemId: 'sun' } as const
+  expect(tracker.accept(order, t.current(), game.journal, t.ports!.log, [])).toBe(
+    'Ground truth accepted',
+  )
+  await approach()
+  await sampleAndLaunch([0, 1])
+  expect(tracker.ledger.active?.proofs).toMatchObject([
+    { type: 'sample', index: 0 },
+    { type: 'sample', index: 1 },
+    { type: 'orbit' },
+  ])
+  expect(tracker.file(t.current().time)).toContain('+4 merit')
+  const returned = await throughCloud(save())
+  expect(returned.missions.reports).toMatchObject([{ kind: 'field', bodyId: 'moon' }])
+  expect(returned.expedition.samples).toHaveLength(2)
+  expect(returned.expedition.walker).toBeNull()
+
+  // A second landing needs more fuel. Meet Far Lantern, fly the last
+  // 160 m, refuel and leave the lane before making a retrograde burn.
+  await meetFarLantern()
+  await refuelAndLeave()
+  expect(
+    tracker.accept(
+      { ...order, kind: 'transect' },
+      t.current(),
+      game.journal,
+      ports.log,
+      landing.field.samples,
+    ),
+  ).toBe('Second camp accepted')
+  expect(tracker.ledger.active?.reference).toBe(1)
+  await lowerOrbit()
+  await approach()
+  await sampleAndLaunch([0])
+  expect(tracker.file(t.current().time)).toContain('+5 merit')
+  expect(tracker.merit).toBe(9)
+  const secured = await throughCloud(save())
+  expect(secured.expedition.samples).toHaveLength(3)
+  expect(secured.missions.reports.map((r) => r.kind)).toEqual(['field', 'transect'])
+}, 75000)
+
+it('delivers a sample to Far Lantern on the stock Sol ship after flying from Meridian', async () => {
+  const run = await flight('earth', undefined, 'campaign')
+  const { ship, t, game, until, save, landing } = run
+  const {
+    command,
+    dock,
+    approach,
+    sampleAndLaunch,
+    meetFarLantern,
+    refuelAndLeave,
+    lowerOrbit,
+    tracker,
+    ports,
+  } = expedition(run)
+  function accept(kind: 'shakedown' | 'circuit' | 'delivery') {
+    const order = { kind, bodyId: ship.frameId, systemId: 'sun' }
+    tracker.accept(order, t.current(), game.journal, ports.log, [])
+    expect(tracker.ledger.active).toMatchObject({ ...order, proofs: [] })
+  }
+  expect(game.journal.upgrades.engine).toBe(0)
+  accept('shakedown')
+  expect(t.openPort({ createDockPilot, planMeeting })).toBe('')
+  await dock()
+  command({ type: 'fit', outfit: { finish: 'graphite', payload: 'spectrometer' } })
+  command({ type: 'depart' })
+  expect(tracker.file(t.current().time)).toContain('+2 merit')
+
+  // The earlier visit cannot satisfy the first stop on this new circuit.
+  accept('circuit')
+  await dock()
+  await refuelAndLeave()
+  t.autopilot!.engage({ program: 'transfer', targetId: 'moon' }, t.current().time)
+  expect(t.autopilot!.engaged).toBe(true)
+  await until(() => !t.autopilot?.engaged, 3400)
+  expect(ship.frameId).toBe('moon')
+  expect(t.current().orbit.energy).toBeLessThan(0)
+  await meetFarLantern()
+  expect(tracker.file(t.current().time)).toContain('+6 merit')
+
+  await refuelAndLeave()
+  accept('delivery')
+  await lowerOrbit()
+  await approach()
+  expect(landing.view()!.reading.hazard).toBe('Uneven ground')
+  expect(landing.view()!.message).toContain('Rate')
+  // Translate clear using the same Rate and Zero rates controls as the pilot.
+  const start = t.current().time
+  landing.command({ type: 'rate', vertical: 0, east: 1, north: 0 })
+  await until(() => t.current().time >= start + 5, 6)
+  landing.command({ type: 'rate', vertical: 0, east: 0, north: 0 })
+  await until(() => Math.abs(landing.view()!.reading.east) < 0.01, 20)
+  await sampleAndLaunch([0])
+  expect(tracker.ledger.active?.proofs).toMatchObject([{ type: 'sample', index: 0 }])
+  await meetFarLantern()
+  expect(tracker.file(t.current().time)).toContain('+5 merit')
+  expect(tracker.merit).toBe(13)
   expect(ship.fuel).toBeGreaterThan(0)
-}, 30000)
+  const restored = await throughCloud(save())
+  expect(restored.missions.reports.map((r) => r.kind)).toEqual(['shakedown', 'circuit', 'delivery'])
+  expect(restored.shipLog.calls).toMatchObject([
+    { bodyId: 'earth', count: 2 },
+    { bodyId: 'moon', count: 2 },
+  ])
+  expect(restored.shipLog.berth?.bodyId).toBe('moon')
+  expect(restored.expedition.samples).toHaveLength(1)
+}, 75000)
 
 it.each(['earth', 'mars'])(
   'holds on %s through cooling, restores a walk in atmosphere and leaves the pads',
@@ -361,8 +587,9 @@ it.each(['earth', 'mars'])(
 )
 
 async function throughCloud(checkpoint: FlightRecord) {
+  const { mode } = checkpoint.voyage.snapshot.journal
   const header = {
-    mode: 'sandbox' as const,
+    mode,
     seed,
     revision: 1,
     time: checkpoint.voyage.snapshot.time,
@@ -373,17 +600,17 @@ async function throughCloud(checkpoint: FlightRecord) {
     yield payload.subarray(0, 80)
     yield payload.subarray(80)
   }
-  const received = await receive(upload(), payload.length, digest(payload), 'sandbox')
+  const received = await receive(upload(), payload.length, digest(payload), mode)
   const cloudCopy = gunzipSync(received.data.compressed)
   expect(cloudCopy).toEqual(payload)
   const downloaded = currentRecord(JSON.parse(cloudCopy.toString('utf8')).record)
   const streamed = assembler()
   for (const piece of pieces(header, downloaded)) streamed.append(piece)
   const verified = await authorize(
-    'sandbox',
+    mode,
     streamed.finish(header),
     {
-      mode: 'sandbox',
+      mode,
       seed,
       homeId: 'sun',
       generatorVersion: 1,
@@ -403,7 +630,10 @@ async function throughCloud(checkpoint: FlightRecord) {
 }
 
 it('walks to a real site, restores the expedition and returns to a still-supported ship', async () => {
-  const { landing, play, ship, t, until, step, save } = await flight()
+  const { landing, play, ship, t, until, step, save, game } = await flight()
+  const order = { kind: 'field', bodyId: 'moon', systemId: 'sun' } as const
+  t.missions!.accept(order, t.current(), game.journal, t.ports!.log, [])
+  expect(t.missions!.ledger.active?.kind).toBe('field')
   landing.command({ type: 'disembark' })
   expect(landing.field.display).toBeNull()
   landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
@@ -446,6 +676,14 @@ it('walks to a real site, restores the expedition and returns to a still-support
   const selected = out.selected
   landing.command({ type: 'sample' })
   landing.command({ type: 'sample' })
+  // Delay observing the log until the next physics step. The original
+  // collection time must survive validation and both storage codecs.
+  step()
+  const taken = landing.field.samples[0]!.time
+  expect(t.current().time).toBeGreaterThan(taken)
+  expect(t.missions!.ledger.active?.proofs).toMatchObject([
+    { type: 'sample', index: 0, time: taken },
+  ])
   expect(out.sites[selected]!.sampled).toBe(true)
   expect(landing.field.samples).toHaveLength(1)
   expect(landing.field.samples[0]).toMatchObject({
@@ -457,9 +695,10 @@ it('walks to a real site, restores the expedition and returns to a still-support
   expect(out.selected).toBe(-1)
   expect(landing.site()!.latitude).toBeCloseTo(station.latitude, 6)
   expect(landing.site()!.longitude).toBeCloseTo(station.longitude, 6)
-  expect(parked.version === 6 && parked.expedition.samples).toEqual([])
+  expect(parked.version === 7 && parked.expedition.samples).toEqual([])
   const checkpoint = save()
   const record = await throughCloud(checkpoint)
+  expect(record.missions.active?.proofs).toMatchObject([{ type: 'sample', index: 0 }])
   // Older devices send the original v5 envelope, with all field data
   // present but no ship ledger. Verify both the direct and upgraded path.
   const v5 = {
@@ -475,6 +714,7 @@ it('walks to a real site, restores the expedition and returns to a still-support
     expect(restored.landing.field.display!.walker).toEqual(out.walker)
     const resaved = currentRecord(restored.save())
     expect(resaved.expedition).toEqual(record.expedition)
+    expect(resaved.missions).toEqual({ active: null, reports: [] })
     expect(resaved.shipLog).toEqual({
       berth: null,
       calls: [],
@@ -503,7 +743,7 @@ it('walks to a real site, restores the expedition and returns to a still-support
   expect(next.t.current().excursion).toBeNull()
   expect(next.ship.fuel).toBe(kg)
   expect(next.save()).toMatchObject({
-    version: 6,
+    version: 7,
     expedition: { walker: null, samples: record.expedition.samples },
   })
   next.landing.command({ type: 'disembark' })
@@ -526,6 +766,8 @@ it('walks to a real site, restores the expedition and returns to a still-support
   const orbital = await throughCloud(next.save())
   expect(orbital.surface).toBeNull()
   expect(orbital.expedition).toEqual({ walker: null, samples: record.expedition.samples })
+  // A duplicate measurement and returning to orbit cannot replace the missing second site.
+  expect(orbital.missions).toEqual(record.missions)
 }, 30000)
 
 it('flies one paid surface journey, checks the archive, and launches into a bound orbit', async () => {
@@ -591,7 +833,7 @@ it('flies one paid surface journey, checks the archive, and launches into a boun
   expect(f.orbit.periapsis).toBeGreaterThan(f.primary.body.radius + 16000)
   expect(f.orbit.apoapsis).not.toBeNull()
   const orbital = second.save()
-  expect(orbital.version === 6 && orbital.surface === null).toBe(true)
+  expect(orbital.version === 7 && orbital.surface === null).toBe(true)
   expect(orbital.voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
   const orbit = second.t
   expect(orbit.openPort({ createDockPilot, planMeeting })).toBe('')

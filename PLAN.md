@@ -272,10 +272,20 @@ The [integrated flight](tasks/expansion/stations/HANDOFF.md) covers the two jour
   the chosen equipment, supplies and livery through departure, surface
   flight, interstellar travel and save transfers.
 
-### Next journey
+### Flight assignments and return surveys
+
+The [mission journey](tasks/expansion/missions/HANDOFF.md) connects
+the other three stages. Use the same ledger for each flight mode.
 
 - Let a pilot pick an assignment, see the next action during flight,
   complete it through real survey, landing or docking activity and use
   the reward. Follow-up assignments should give a specific reason to
   return to a known world. Preserve progress over reload and travel,
   with clear accounting for rewards already earned.
+- Fly a stock ship from Meridian to Far Lantern. Refill, descend to the
+  Moon, collect a sample and deliver it to the station. Fly another
+  expedition to a different site, reach a bound orbit and compare heights.
+- Rename a discovery, leave its star and use Returns to come back for a
+  measurement. Verify the fuel price, the completed report and the
+  separate guest and account saves. An Unknown save must retain its
+  own mission history when the pilot switches back to Sol.

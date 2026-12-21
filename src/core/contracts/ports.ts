@@ -66,7 +66,7 @@ export interface DockReading {
   ready: boolean
   warning: string
 }
-export type DockMode = 'manual' | 'brake' | 'approach' | 'retreat'
+export type DockMode = 'manual' | 'brake' | 'approach' | 'retreat' | 'clear'
 export interface DockInput {
   /** [-1,1] port-relative translation demand. Positive inwards, right, up. */
   readonly forward: number
@@ -86,6 +86,8 @@ export interface DockPilot extends Subsystem {
   ): {
     controls: Readonly<Controls>
     aim: Readonly<Vec3> | null
+    /** Stopped outside the departure lane under Move clear guidance. */
+    clear: boolean
     message: string
   }
   reset(): void

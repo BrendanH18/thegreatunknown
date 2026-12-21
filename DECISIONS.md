@@ -658,3 +658,30 @@ Docking collisions do not inflict hull damage. Navigation lights and a
 faint local fill keep the port visible in eclipse. The safety response,
 free ship service, compressed two-burn transfer and optional alignment
 are gameplay assists. They do not change the survey upgrade ledger.
+
+## 21 December 2026 · Missions belong to a flight
+
+Use the same simulation events as ordinary play. A filed report records
+measurements that the player can revisit. Its mission type and world
+identify the credit. Derive rank and bonuses from these credits. Boarding,
+switching screens, renaming a discovery, restoring a save and repeating
+a scan must never pay again. Keep the normal discovery economy separate.
+The board resolves the pilot’s names against this voyage and its seed.
+A route selects a destination and leaves jump approval with the pilot.
+
+A station's departure spring gives a small outward speed. Changing orbit
+immediately can point the main burn back through the arrays. Stop
+guidance on actual fender contact and offer a separate jet manoeuvre.
+Keep its fuel charge and the station-relative speed visible.
+
+Offer early lunar fieldwork. If even a full tank, the highest engine
+level and favourable rotation fall short of orbital speed, defer the
+campaign's round-trip assignments until a jump drive is available.
+Sandbox has a separate in-space refuelling option. The pilot still chooses
+a landing site, manages the return fuel and can explore without a job.
+
+Start a new Earth practice approach with 16,000 kg. The previous half
+tank could run dry below 120 km after using Settle. Keep some throttle
+margin for the landing, preserve all stored fuel balances and require
+the player to fly the ascent. Crossing into space allows a jump, while
+the assignment still needs an orbit with its low point clear of Earth.

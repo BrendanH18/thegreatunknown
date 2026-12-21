@@ -99,7 +99,7 @@ test.describe('compact landing controls', () => {
     await button(page, 'Landing').tap()
     const world = page.getByRole('combobox')
     await world.selectOption('earth')
-    await expect(page.locator('.tip')).toContainText('dry land')
+    await expect(page.locator('.tip')).toContainText(/dry land.*120 km/)
     await capture(page, 'phone-earth')
     await world.selectOption('mars')
     await page.getByRole('radio', { name: 'Coordinates' }).tap()

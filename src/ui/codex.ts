@@ -5,6 +5,7 @@ import { fieldPlate } from './fieldPlate'
 export interface JournalSample {
   readonly records: ReturnType<typeof indexRecords>
   readonly outfit?: Outfit | undefined
+  readonly merit?: number | undefined
   readonly history?: ReturnType<typeof indexHistory>
   readonly notice: string
   readonly busy?: boolean

@@ -43,6 +43,7 @@ export function createAtlasRoute(
   let quotedStar: Star | undefined
   let quote: JumpQuote | null = null
   let revision = 0
+  let nextQuery: AtlasQuery = local
 
   function isOpen() {
     return !!atlas && !atlas.closed
@@ -181,7 +182,7 @@ export function createAtlasRoute(
     })
   }
 
-  function open(result: Survey) {
+  function open(result: Survey, initial: AtlasQuery) {
     const active = (chart = result.open(current.id, journal.visited))
     visited = new Set(active.visits())
     function browse(query: AtlasQuery) {
@@ -209,10 +210,10 @@ export function createAtlasRoute(
         },
       )
     }
-    browse(local)
+    browse(initial)
   }
 
-  async function load(signal: AbortSignal) {
+  async function load(signal: AbortSignal, initial: AtlasQuery) {
     try {
       const { survey } = await import('./atlasRouteStars')
       const result = await survey(journal, random, jobs, signal)
@@ -222,7 +223,7 @@ export function createAtlasRoute(
       }
       snapshot = result
       opening = undefined
-      open(result)
+      open(result, initial)
     } catch {
       if (!signal.aborted) publish('Catalogue unavailable · close and reopen to retry', [])
     }
@@ -241,12 +242,19 @@ export function createAtlasRoute(
   }
 
   return {
+    focusSystem(id: string) {
+      nextQuery = { kind: 'exact', id }
+    },
     visible(show: boolean) {
       // The browser can dismiss a dialog between two galaxy frames. Never
       // reuse its chart, selection or pending fare on an immediate reopen.
       if (show && atlas?.closed) close()
       if (show === !!atlas) return
       if (!show) return close()
+      // Consume before loading. A cancelled opening must not redirect a
+      // later visit, and a search never counts as jump confirmation.
+      const initial = nextQuery
+      nextQuery = local
       // The quote is for display. Only a confirmation emitted by the
       // current panel can start the independent journey transaction.
       const panel: Panel = createAtlas(root, (action) => {
@@ -267,10 +275,13 @@ export function createAtlasRoute(
       })
       atlas = panel
       epoch = preview().time
-      if (snapshot) return open(snapshot)
+      if (snapshot) return open(snapshot, initial)
       opening = new AbortController()
-      publish('Local stars and nearby regions', null)
-      void load(opening.signal)
+      publish(
+        initial.kind === 'exact' ? 'Locating system…' : 'Local stars and nearby regions',
+        null,
+      )
+      void load(opening.signal, initial)
     },
     confirmed(id: string) {
       return isOpen() && !!submitted && submitted === id && selected === id && unchanged(id)
@@ -283,6 +294,7 @@ export function createAtlasRoute(
       revision,
     }),
     dispose() {
+      nextQuery = local
       close()
       snapshot?.voyage.dispose()
       snapshot = undefined

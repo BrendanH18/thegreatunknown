@@ -68,7 +68,7 @@ export async function nearSurfaceStart(
     signal.throwIfAborted()
     const restored = structuredClone(ship)
     verifyParkedShip(primary.body, restored, time, record.surface, map)
-    if ((record.version === 5 || record.version === 6) && record.expedition.walker) {
+    if ('expedition' in record && record.expedition.walker) {
       try {
         createTraverse(
           primary.body,
@@ -88,7 +88,7 @@ export async function nearSurfaceStart(
       map,
       gear,
       practice: false,
-      ...((record.version === 5 || record.version === 6) && { expedition: record.expedition }),
+      ...('expedition' in record && { expedition: record.expedition }),
     }
   } catch (error) {
     map.dispose()

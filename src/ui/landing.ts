@@ -77,6 +77,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
       <div class="ldLine"><span>Tilt <b class="ldTilt"></b></span><span>Slope <b class="ldSlope"></b></span><b class="ldSite"></b></div>
       <div class="ldLine"><span>Throttle <b class="ldPower"></b></span><span>Hover <b class="ldHover"></b></span><span>Fuel <b class="ldFuel"></b></span></div>
       <div class="ldGauge" aria-hidden="true"><i></i><span></span></div>
+      <div class="ldMission" role="status" aria-label="Mission"></div>
       <div class="ldBearing"></div>
     </div>
     <div class="ldTools">
@@ -140,6 +141,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
   const bar = find('.ldGauge i'),
     tick = find('.ldGauge span')
   const warning = find('.ldWarn'),
+    mission = find('.ldMission'),
     bearing = find('.ldBearing')
   const note = find('.ldNote'),
     help = find('.ldHelp')
@@ -473,7 +475,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     writeReading(item.unit, unit ?? '')
   }
 
-  function update(display: LandingDisplay, visible: boolean) {
+  function update(display: LandingDisplay, visible: boolean, assignment = '') {
     if (lifetime.signal.aborted) return
     if (!visible || !display.active) {
       if (!deck.hidden) {
@@ -483,6 +485,12 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
       }
       return
     }
+    const critical =
+      display.phase === 'crashed' ||
+      display.phase === 'fault' ||
+      display.phase === 'offline' ||
+      display.fuel <= 0
+    const instruction = critical ? '' : assignment
     const returning = field.walking
     if (display.excursion) {
       phase = display.phase
@@ -492,7 +500,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
         flying = enabled = false
         form.hidden = true
       }
-      if (field.update(display)) samples++
+      if (field.update(display, instruction)) samples++
       return
     }
     field.update(display)
@@ -514,6 +522,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     const hoverUnavailable = !(display.hover >= 0 && display.hover <= 1)
     const refresh =
       changed ||
+      mission.textContent !== instruction ||
       settling !== display.settling ||
       deck.hidden ||
       near !== nearGround ||
@@ -603,8 +612,6 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     vertical.value.classList.toggle('ldCaution', fast)
     motion[2]!.value.classList.toggle('ldCaution', sideways)
     tilt.classList.toggle('ldCaution', tipped)
-    const critical =
-      phase === 'crashed' || phase === 'fault' || phase === 'offline' || display.fuel <= 0
     deck.classList.toggle('ldCritical', critical)
     const advice = fast
       ? 'Slow descent to 0.5 m/s'
@@ -623,6 +630,9 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
             ? 'Landing gear offline · climb or retry'
             : hazard || (!ground.eligible ? 'Landing unavailable' : advice),
     )
+    // The normal objective strip is hidden while the landing panel owns the HUD.
+    // Keep mission instructions separate from terrain and gear warnings.
+    writeReading(mission, instruction)
     writeReading(note, display.message === warning.textContent ? '' : display.message)
     writeReading(location, 'Here · ' + coordinates(lat, lon))
     if (remove.hidden !== (display.target === null)) remove.hidden = display.target === null

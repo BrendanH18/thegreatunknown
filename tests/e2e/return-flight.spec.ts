@@ -1,0 +1,164 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
+
+const ready = { timeout: 60_000 }
+
+async function sandbox(page: Page, info: TestInfo) {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const button = (name: string | RegExp) =>
+    page.getByRole('button', { name, exact: typeof name === 'string' })
+  const click = (name: string | RegExp) => button(name).click()
+  const office = page.getByRole('dialog', { name: 'Missions', exact: true })
+  const atlas = page.getByRole('dialog', { name: 'Galaxy atlas', exact: true })
+  const panel = async (name: string) => {
+    await click('Flights')
+    await click(name)
+  }
+  const capture = async (name: string) => {
+    if (process.env.FIELD_CAPTURE)
+      await page.screenshot({
+        path: 'artifacts/expansion/missions/live/' + info.project.name + '-' + name + '.png',
+      })
+  }
+  const jump = async () => {
+    await expect(button('Review jump')).toBeEnabled(ready)
+    await click('Review jump')
+    await click('Confirm jump')
+    await expect(atlas).toHaveCount(0, ready)
+    await expect(button('Flights')).toBeVisible(ready)
+  }
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'thegreatunknown.settings.v1',
+      JSON.stringify({ preset: 'low', scale: 0.5 }),
+    )
+  })
+  await page.goto('/play')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+  await panel('New & saved flights')
+  await click('New flight')
+  await page.getByLabel('Seed', { exact: true }).fill('1')
+  await click(/^Sandbox · Earth/)
+  await click('Start flight')
+  await expect(page.locator('dialog.flight-menu')).toHaveCount(0, ready)
+  async function leaveSol() {
+    await page.locator('#space').focus()
+    await page.keyboard.press('g')
+    await expect(atlas.locator('.sampleBar span')).toContainText('local', ready)
+    const search = atlas.getByRole('searchbox')
+    if (!(await search.isVisible())) await atlas.getByText('Filter list').click()
+    await search.fill('hyg/16496')
+    await search.press('Enter')
+    await expect(atlas.locator('.identity small')).toContainText('hyg/16496')
+    await jump()
+  }
+  return { button, click, office, atlas, panel, capture, jump, leaveSol, errors }
+}
+
+test('an unscanned field assignment can find Sol without earning a return survey', async ({
+  page,
+}, info) => {
+  test.setTimeout(175_000)
+  const { click, button, panel, office, atlas, leaveSol, errors } = await sandbox(page, info)
+  await panel('Missions')
+  await click('Ground truth')
+  await click('Accept mission')
+  // A shortcut can follow Back before the next animation frame. Check the
+  // focus handoff in the same task so a fast render cannot hide a missed key.
+  const returned = await button('Back to flight').evaluate((back: HTMLButtonElement) => {
+    back.click()
+    return { focused: document.activeElement?.id, open: !!document.querySelector('dialog[open]') }
+  })
+  expect(returned).toEqual({ focused: 'space', open: false })
+  await leaveSol()
+  await panel('Missions')
+  await expect(button('Find Sol in Galaxy')).toBeVisible(ready)
+  await expect(office).toContainText('0 of 3 complete')
+  await click('Returns')
+  await expect(office).toContainText('Visit and scan another world')
+  await click('Active')
+  await click('Find Sol in Galaxy')
+  await expect(atlas.locator('.identity small')).toContainText('sun · Visited', ready)
+  await expect(button('Confirm jump')).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('follow a renamed world home, pay for both jumps and file a return reading', async ({
+  page,
+}, info) => {
+  test.setTimeout(290_000)
+  const { button, click, office, atlas, panel, capture, jump, leaveSol, errors } = await sandbox(
+    page,
+    info,
+  )
+  await click(/^Scan/)
+  await expect(button(/^Collect/)).toBeEnabled(ready)
+  // Leave the dust untouched. The return reading must take priority
+  // on this one-button HUD, then restore the normal Collect command.
+  await panel('Flight journal')
+  await click('Surveyed 1')
+  await click(/^Earth earth/)
+  await click('Rename')
+  await page.getByLabel('New alias').fill('Blue Lantern')
+  await click('Apply alias')
+  await expect(page.getByRole('article', { name: 'Record details' })).toContainText('Blue Lantern')
+  await click('Return to flight')
+  await expect(button('Select target')).toHaveAccessibleDescription('Blue Lantern')
+  await leaveSol()
+  await panel('Missions')
+  await click('Returns')
+  await click(/^Blue Lantern/)
+  await expect(office).toContainText('Return signal')
+  await capture('returns')
+  await click('Accept mission')
+  await expect(office).toContainText('0 of 1 complete')
+  await click('Find Sol in Galaxy')
+  await expect(atlas.locator('.identity small')).toContainText('sun', ready)
+  await expect(button('Confirm jump')).toBeHidden()
+  await capture('return-route')
+  await page.keyboard.press('Escape')
+  await expect(atlas).toHaveCount(0)
+  await expect(button('Flights')).toBeVisible()
+  // The atlas and the mission office pause flight time. The flight HUD
+  // switches from a live cooldown to the return route when the drive is ready.
+  await expect(page.locator('.tgu:visible .objectiveText')).toContainText(
+    'Find the return system',
+    { timeout: 100000 },
+  )
+  await panel('Missions')
+  await click('Find Sol in Galaxy')
+  await expect(atlas.locator('.identity small')).toContainText('sun', ready)
+  await expect(button('Review jump')).toBeEnabled(ready)
+  await click('Review jump')
+  await atlas.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(atlas.locator('.identity small')).toContainText('sun · Visited')
+  await jump()
+  await panel('Missions')
+  await click('Target Blue Lantern')
+  await expect(button('Select target')).toHaveAccessibleDescription('Blue Lantern')
+  await click(/^Scan/)
+  await expect(button(/^Collect/)).toBeEnabled(ready)
+  await panel('Missions')
+  await expect(office).toContainText('Ready to file')
+  await click('File report')
+  await expect(office).toContainText('Surveyor · 3 merit')
+  await click(/^Return signal/)
+  await expect(office).toContainText('Blue Lantern')
+  await capture('return-report')
+  await click('Back to flight')
+  await panel('New & saved flights')
+  await click('Save flight')
+  await expect(page.locator('.flight-menu > .notice')).toContainText(
+    'Flight saved on this device',
+    ready,
+  )
+  await click('Load Sandbox')
+  await click('Load flight')
+  await expect(page.locator('dialog.flight-menu')).toHaveCount(0, ready)
+  await panel('Missions')
+  await expect(office).toContainText('Surveyor · 3 merit')
+  await click('Reports')
+  await expect(button(/^Return signal/)).toHaveCount(1)
+  expect(errors).toEqual([])
+})

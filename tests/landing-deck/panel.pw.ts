@@ -143,6 +143,44 @@ test('pausing, covering, crashing, closing and disposal leave no active steering
   expect(await page.evaluate(() => window.commands)).toEqual([{ type: 'close' }])
 })
 
+test('an active mission stays beside the flight instruments without replacing warnings', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const hint = page.locator('.ldMission')
+  await expect(hint).toBeHidden()
+  await page.evaluate(() => {
+    window.deck.update(
+      { ...window.display, mode: 'level' },
+      true,
+      'Level · Full throttle past 120 km',
+    )
+  })
+  await expect(hint).toHaveText('Level · Full throttle past 120 km')
+  await expect(hint).toBeInViewport({ ratio: 1 })
+  await page.evaluate(() => {
+    window.deck.update(
+      { ...window.display, reading: { ...window.display.reading, hazard: 'Water' } },
+      true,
+      'Cut thrust · Coast above the air',
+    )
+  })
+  await expect(page.locator('.ldWarn')).toHaveText('Water')
+  await expect(hint).toContainText('Cut thrust')
+  await button(page, 'Cut thrust').tap()
+  expect(await last(page)).toEqual({ type: 'cut' })
+  await page.evaluate(() =>
+    window.deck.update({ ...window.display, phase: 'offline' }, true, 'Launch'),
+  )
+  await expect(hint).toBeHidden()
+  await expect(page.locator('.ldWarn')).toContainText('offline')
+  await publish(page, { phase: 'free' }, true, 'Level · Full throttle past 120 km')
+  await expect(hint).toHaveText('Level · Full throttle past 120 km')
+  await expect(hint).toBeInViewport({ ratio: 1 })
+  await publish(page, {})
+  await expect(hint).toBeHidden()
+})
+
 test('compact screens keep throttle and touchdown actions reachable with a finger', async ({
   page,
 }) => {

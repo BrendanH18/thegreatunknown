@@ -32,7 +32,8 @@ const glyphs: Record<Payload, string> = {
     '<path d="m10 5 25 25A18 18 0 0 1 10 5Z" fill="#7894a9"/><path d="m10 5 25 25M17 12l14-3-3 14M10 28l-5 7h14l-3-6" stroke="#f5cd8b"/><circle cx="31" cy="9" r="3" fill="#ffca7b"/>',
 }
 const label = (name: string) => name[0]!.toUpperCase() + name.slice(1)
-const modes = ['approach', 'manual', 'brake', 'retreat'] as const
+const modes = ['approach', 'manual', 'brake', 'clear', 'retreat'] as const
+const clearHint = 'Uses fuel to move 125\u00a0m sideways and brake.'
 const bearings = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘']
 const point = (x: number, y: number) =>
   Math.hypot(x, y) < 0.005 ? '' : bearings[(Math.round((Math.atan2(y, x) * 4) / Math.PI) + 8) % 8]!
@@ -43,7 +44,9 @@ const seconds = (value: number) => {
     .join(':')
 }
 
-function advice(data: PortDisplay, r: Readonly<DockReading>) {
+function advice(data: PortDisplay, r: Readonly<DockReading>, leaving: boolean) {
+  if (data.mode === 'clear')
+    return data.message || (data.fuel > 0 ? clearHint : 'Out of propellant')
   if (data.mode === 'retreat') return data.message || 'Backing clear and braking.'
   if (r.ready) return data.message || 'Ready · Capture now to secure the berth.'
   if (data.fuel <= 0) return 'Fuel exhausted · Jets unavailable.'
@@ -53,6 +56,7 @@ function advice(data: PortDisplay, r: Readonly<DockReading>) {
       : 'Behind the port · choose Guided approach to go around.'
   if (data.mode === 'approach') return 'Auto stop at 0.4 m. Press Capture when ready.'
   if (data.mode === 'brake') return 'Choose Guided approach or Manual to resume.'
+  if (leaving) return 'Leaving? Choose Move clear to pass the arrays.'
   if (r.gap < 5 && r.closing > 0.3) return 'Brake now or Abort to back away.'
   if (r.gap > 5 && r.closing > 0.1) return data.message || 'Brake early. Coast in below 0.2 m/s.'
   if (r.gap > 5) return 'Use Guided approach to close, then Capture.'
@@ -64,6 +68,7 @@ function advice(data: PortDisplay, r: Readonly<DockReading>) {
 // The normal closing phase exceeds capture speed. Do not instruct the pilot
 // to brake against an active assist. The capture control still gives the gate.
 function captureCue(mode: PortDisplay['mode'], r: Readonly<DockReading>) {
+  if (mode === 'clear') return ''
   if (mode === 'retreat') return 'Choose Guided approach to try again.'
   if (r.ready) return 'Aligned · Within capture limits'
   if (mode === 'approach' && r.gap < -0.3) return 'Wait for the collar to come into view.'
@@ -142,6 +147,10 @@ export function createPortPanel(
           <button class="dpManual">Manual</button>
           <button class="dpBrake" title="Match the port’s motion">Brake</button>
         </div>
+        <div class="dpRow dpClearRow">
+          <button class="dpClear" aria-description="${clearHint}">Move clear</button>
+          <span class="dpClearHint" role="status">${clearHint}</span>
+        </div>
         <div class="dpRow">
           <button class="dpAlign" aria-label="Align" title="Point the nose along the port axis"></button>
           <button class="dpPace" aria-label="Pace" title="Change the number of flight steps per frame"></button>
@@ -195,6 +204,7 @@ export function createPortPanel(
     leave = find('Leave')
   const message = find('Message'),
     tip = find('Advice'),
+    clearNote = find('ClearHint'),
     limit = find('Limit'),
     hint = find('Hint')
   const jets = find('Jets'),
@@ -322,11 +332,17 @@ export function createPortPanel(
     writeReading(attitude[0]!, measure(r.range))
     writeReading(attitude[1]!, r.angle.toFixed(1) + '°')
     writeReading(attitude[2]!, r.spin.toFixed(1) + '°/s')
-    const cue = advice(data, r)
-    writeReading(tip, cue)
+    // Suggest the side step when drifting out beyond the capture speed.
+    const leaving = mode === 'manual' && r.closing < -0.08 && r.gap >= -0.3 && data.fuel > 0
+    const cue = advice(data, r, leaving)
+    const clearing = mode === 'clear'
+    writeReading(tip, clearing ? '' : cue)
+    writeReading(clearNote, clearing ? cue : clearHint)
     writeReading(message, cue === data.message ? '' : data.message)
     writeReading(limit, captureCue(data.mode, r))
-    local.classList.toggle('ready', r.ready && mode !== 'retreat')
+    local.classList.toggle('ready', r.ready && mode !== 'retreat' && !clearing)
+    local.classList.toggle('leaving', leaving)
+    clearNote.classList.toggle('danger', clearing && data.fuel <= 0)
     if (capture.ariaDescription !== r.warning) capture.ariaDescription = r.warning
     tip.classList.toggle(
       'danger',
@@ -339,6 +355,7 @@ export function createPortPanel(
     rate = data.pace
     autoAlign = data.align
     capture.disabled = !data.reading?.ready
+    local.classList.toggle('clearing', mode === 'clear')
     modeButtons.forEach((node, i) => (node.ariaPressed = String(modes[i] === mode)))
     align.disabled = mode === 'approach'
     align.ariaPressed = String(align.disabled || data.align)

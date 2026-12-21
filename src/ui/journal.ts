@@ -1,4 +1,5 @@
 import type { Action, Dispatch } from '../core/contracts'
+import { rankFor } from '../core/missions'
 import { evidence, physical, type JournalSample } from './codex'
 import { upgrades } from './upgrades'
 import styles from './journal.css?inline'
@@ -40,7 +41,8 @@ const template = `
   </article>
 </div>
 <div class="store" role="region" aria-label="Ship upgrades" tabindex="0" hidden>
-  <p>Surveys earn data. Collect orbital dust within 500 km after a scan for 2 resources.<span class="fitted"></span></p>
+  <p>Each body pays once. Scan for data, then collect orbital dust within 500 km for 2 resources.<span class="fitted"></span></p>
+  <p class="rank"></p>
   <div class="offers"></div>
 </div>
 <dialog><h3></h3><p></p>
@@ -232,6 +234,11 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
           : payload === 'relay'
             ? ' Jump figures include your relay.'
             : ''
+      const rank = rankFor(sample.merit)
+      find('.rank').textContent = rank.scanner
+        ? `${rank.name} bonus included · +${rank.scanner}% scan speed and range` +
+          (rank.drive ? ` · −${rank.drive}% jump fuel and cooldown` : '')
+        : ''
       upgrades(find('.offers'), sample, (source, item, title, detail) =>
         ask(source, { type: 'upgrade', item }, title, detail),
       )
@@ -392,7 +399,8 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
       const refitted =
         tab === 2 &&
         (value.outfit?.payload ?? 'standard') !== (sample?.outfit?.payload ?? 'standard')
-      const changed = reset || value.records !== sample?.records || refitted
+      const rankChanged = tab === 2 && rankFor(value.merit) !== rankFor(sample?.merit)
+      const changed = reset || value.records !== sample?.records || refitted || rankChanged
       const stale = pending && (changed || value.busy || value.history !== sample?.history)
       if (stale) dismiss()
       const refresh =
@@ -407,7 +415,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
       tabs[1]!.textContent = 'Visited ' + records.visitedIds.length
       rename.disabled = back.disabled = !!busy
       notice.textContent = [
-        stale && (refitted ? 'Payload changed. Review again.' : 'Record changed. Review again.'),
+        stale && `${refitted ? 'Payload' : rankChanged ? 'Rank' : 'Record'} changed. Review again.`,
         busy && 'Working…',
         value.notice,
       ]

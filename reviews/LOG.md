@@ -1281,3 +1281,149 @@ approached and aborted from behind and beside the station. None of
 those manoeuvres triggered a fender. When the reviewer deliberately
 started inside braking distance at 3 m/s, the fender stopped the
 collision and returned control to the pilot with a warning.
+
+## Orbital stations · OP-7 · 21 December 2026
+
+Opus 5.5 High approved the integrated release at `b7ba2db7`. All
+67 tests across six files passed on `bx_wmap7vfh`. The review covered
+the surface round trip, five moving stations, two-burn transfer, fittings,
+old records, cloud versions and return to normal flight. Desktop and
+phone images showed the berth, service controls and abort. Free-flight
+protection runs at 1×. Older open clients must refresh to read a v6 save.
+
+CodeRabbit identified one optional diagnostic improvement on PR #17.
+At `d66c4ba0` the hull builder checks capacity before writing a vertex.
+The boundary case fills all 40,000 slots, then confirms the next write
+fails without changing the geometry. All 33 station, camera and vehicle
+tests passed on `bx_v339c5f9`, along with build, lint and formatting.
+
+## Flight assignments · MS-1 · 21 December 2026
+
+Opus 5.5 High approved the storage portion of `3a003255` on
+`bx_3as9jjte`. All 142 tests in eight files passed. A v6 fixture kept
+its berth and expedition through migration and both encoders. Malformed
+ledgers and a modified stream failed closed. Active missions count towards
+the 1,024-row limit. The reviewer flagged the pending play bridge. In
+`8eaabb80` it now reads field and station state by property presence and
+installs the tracker before resuming a flight. Browser and PostgreSQL
+verification belong to integration.
+
+## Flight assignments · MS-2 and MS-3 · 21 December 2026
+
+MS-2 requested changes to `3a003255`. Opus 5.5 High ran 62 tests on
+`bx_wsyuqyke` and added a temporary step after taking a field sample.
+Its sample was timestamped 21074275.466666665 s and observed one tick
+later. The sample was missing from the mission, so verification rejected
+the saved flight. The reviewer also confirmed a rounding discrepancy in
+the duplicate scanner range formula.
+
+The integrated path at `8eaabb80` observes a sample immediately.
+`72767f52` uses the shared range function. The tracker also now processes
+unseen entries in order using their original time, bounded by acceptance,
+the last proof and current time. The delayed-step regression and cloud
+round trip passed in the 39-test run on `bx_z9yff8yd`.
+
+MS-3 approved the controls at `8eaabb80`. Opus 5.5 High ran 53 tests
+on `bx_zkew5n3b` and inspected desktop, portrait and short landscape
+captures. Follow-up work puts steps beside the mission on short screens
+and aligns entry conditions with the actual office. `a83f64ab` exercises
+both route buttons, including cancellation before the return flight.
+A required reading gets first use of the Scan button. Collect returns
+after the reading. The keyboard still accepts its own Collect binding.
+
+## Flight assignments · MS-4 and MS-5 · 21 December 2026
+
+MS-4 approved the integrated tracker and proof at `0b084847` on
+`bx_dxrtuk2u`. Opus 5.5 High ran 63 tests covering both fixes, the
+landing, station calls and return routes. A sample observed a tick late
+now survives the cloud round trip. The reviewer raised the hypothetical
+case of two sites at identical coordinates. Expedition admission rejects
+duplicate sites for the same body before verifying the mission, including
+at the poles and across the date line. No new save rule was needed.
+
+MS-5 approved `2dc6f579` on `bx_j8qed7k9`. Opus 5.5 High ran 60
+tests across the docking pilot and the two journey suites. The new
+departure ended 125 m to the side at all five stations and used
+49.7–49.9 kg from staging. A retrograde burn into Far Lantern stopped on
+the first contact. The reviewer also confirmed the cloud round trip
+with three lunar samples, two reports and nine merit. Follow-up tests
+bound the jet cost below 300 kg. Chromium, WebKit and Chrome each
+restored a berth on a phone viewport, fired Abort, selected Move clear,
+reached matching speed and returned to 1× before leaving the controls.
+
+## Flight assignments · MS-6 · 21 December 2026
+
+Opus 5.5 High approved `575755f0` after 51 tests on `bx_akm9q3wk`.
+The reviewer checked the departure manoeuvre, stock lunar route, return
+links, board and fieldwork captures on desktop, portrait and short
+landscape. Reports keep the body ID below a custom name for search.
+The homepage capture used a local build. Sign-in precedence is part
+of the hosted checks. Native Apple hardware remains unmeasured.
+
+The reviewer asked whether a ship could leave Earth on a suborbital
+path. A jump works in open space before orbit, but the 9,000 kg
+Sandbox practice start ran dry below the atmosphere boundary in the
+default descent and climb. The follow-up gives new Earth approaches
+16,000 kg and exercises both jumps with two samples. Orbit credit waits
+for the return. The ship, level assists and campaign fuel rules are unchanged.
+
+## Flight assignments · MS-7 · 21 December 2026
+
+Opus 5.5 High approved `959b8dbb` on `bx_hx6brfee`. The 71 focused
+tests passed. The reviewer measured a 566 kg reserve at 120.5 km in
+the Earth practice regression, with about 429 seconds before falling
+back into air. Longer manual descents can use up that reserve. The
+reviewer also checked campaign gating and existing fuel balances.
+
+A subsequent browser flight showed that opening the landing panel
+hid the HUD's assignment. The instruments now carry that instruction
+while flying or parked. Warnings stay separate, with critical failures
+taking priority. Running out of fuel below 120 km also changes the
+hint. The walking controls keep their own range and steering advice.
+
+MS-7 rechecked the landing panel at `b6064bd6` and approved it.
+On `bx_k9x5uqfk` Opus 5.5 High ran the same 71 cases plus TypeScript
+and focused lint. The phone capture showed the next step above the
+controls. A critical fault or exhausted fuel takes priority on the
+panel. The browser flight then found a distinct navigation issue at
+Ran. A mission starting with an unscanned world had no route button
+after leaving the system. The route lookup now includes the verified
+mission world even if the pilot has only sampled it on foot.
+
+MS-7 approved `a888120d` on `bx_ww93cwvd`. The 44 tests covered
+the unscanned route, aliases, return surveys, paid jumps and landing.
+TypeScript and focused lint passed. A route to a visited world gives
+no survey credit without a discovery.
+
+The lead's WebKit rerun then caught a shortcut arriving while Missions
+still held focus after Back. The frame trace showed the dialog still
+open. A check in the same browser task reproduced the missed handoff.
+The panel now closes before focus returns to the flight canvas.
+
+MS-7 approved `5d056130` on `bx_d44tqdds`. The reviewer checked the
+dialog close, cancellation, target choice and pause restoration. The
+44 focused tests, TypeScript and ESLint passed. The lead's immediate
+focus check passed twice each on Chromium, Chrome and WebKit.
+
+PR #18 raised four further cases. Scans advance during presentation
+and the current host observes them immediately. A test that delayed
+the observer by one fixed step showed that the tracker itself could
+lose a discovery. It now preserves the original scan time. An interrupted
+station strip also left indices pointing at nonexistent vertices.
+The other two changes put the active instruction in the walking
+navigator and check that free flight restores a nonempty instruction
+after gear recovery.
+
+MS-7 approved `c3fbfe49` on `bx_5e69j962`. The reviewer verified
+scan time and cursor handling, triangle order, walking status priority
+and recovery after a Galaxy download fails. TypeScript, focused lint
+and 81 tests passed. On foot the active mission can direct the pilot
+back to the ship even while a site remains selected. Choosing the
+ship, receiving a field finding or encountering a hazard takes priority.
+
+The full run then arrived over uneven lunar terrain during Special
+delivery. The flight coasts between autopilot planning slices. Using a
+repeatable half-millisecond clock for this integration test reproduces
+the hover. The lead verified a sideways move and a second check for
+safe footing before descent. The flight model and terrain limits remain
+unchanged.

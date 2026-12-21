@@ -221,7 +221,7 @@ it('preflights a combined primary and discovery and spends the final event only 
   expect(record.events.length).toBe(limit - 1)
 }, 20000)
 
-it('allows a last discovery, then a first sample and upgrade at the event cap', () => {
+it('allows a last discovery, then a first sample, upgrade and reading at the event cap', () => {
   const { game, j, step, observe, snapshot } = resume(
     history(legacy({ visited: ['sun', star.id, 'earth'] }), limit - 1),
   )
@@ -233,7 +233,18 @@ it('allows a last discovery, then a first sample and upgrade at the event cap', 
   observe()
   expect(j.data).toBe(3)
   expect(j.resources).toBe(2)
-  expect(snapshot().events.at(-1)?.kind).toBe('discovery')
+  const record = snapshot()
+  expect(record.events.at(-1)?.kind).toBe('discovery')
+  const restored = createProgression('sol', 42, record.snapshot.journal, {
+    requestReading: () => '',
+    finishReading: () => 'Recorded',
+  })
+  expect(restored.stats().journalProblem).toMatch(/event log full/)
+  expect(restored.act({ type: 'scan' }, earth).accepted).toBe(true)
+  restored.advance(earth, 4)
+  expect(restored.readingFeedback).toBe('Recorded')
+  expect(restored.journal).toEqual(j)
+  expect(restored.act({ type: 'scan' }, orbit('moon')).message).toMatch(/event log full/)
 })
 
 it('cancels an in-flight scan if a primary switch consumed its last row', () => {

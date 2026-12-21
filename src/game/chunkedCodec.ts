@@ -1,25 +1,36 @@
-import type { Authority, FlightRecord, Mode, SlotHeader } from '../core/contracts'
-import { isFlightVersion } from '../core/cloudProtocol'
+import type { Authority, FlightRecord, Mission, Mode, SlotHeader } from '../core/contracts'
 import { sampleLimit } from '../core/field'
+import { reportLimit } from '../core/missions'
 import { portIds } from '../core/ports'
-import { limit } from './archiveCodec'
+import { limit, reportBatch } from './archiveCodec'
 import { digest, partLimit } from './chunkedDigest'
-import { verifyFlight } from './flightRecord'
+import { checkFlightFields, verifyFlight } from './flightRecord'
 import { journalLimit, validId } from './validation'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 const batch = 512
-// Four journal/event lists, burns, v5 samples and v6 calls, plus the
-// framing fragments between lists and at both ends of the record.
-const maxLists = 7
-const maxParts =
-  (4 * journalLimit) / batch +
-  1024 / batch +
-  Math.ceil(sampleLimit / batch) +
-  Math.ceil(portIds.length / batch) +
-  maxLists +
-  1
+const journalRows = { bound: journalLimit, size: batch }
+const reportRows = { bound: reportLimit, size: reportBatch }
+// An active mission has a separate proofs list. Filed proofs travel
+// inside their report so each part still contains only complete rows.
+const rules = {
+  visited: journalRows,
+  sampled: journalRows,
+  discoveries: journalRows,
+  events: journalRows,
+  nodes: { bound: 1024, size: batch },
+  samples: { bound: sampleLimit, size: batch },
+  calls: { bound: portIds.length, size: batch },
+  proofs: { bound: 3, size: batch },
+  reports: reportRows,
+}
+const maxLists = Object.keys(rules).length
+// One framing fragment between lists and one at each end.
+const maxParts = Object.values(rules).reduce(
+  (parts, { bound, size }) => parts + Math.ceil(bound / size),
+  maxLists + 1,
+)
 export type Entry = [number, string]
 export interface Selection {
   readonly header: SlotHeader
@@ -130,8 +141,8 @@ export async function authorize(
   return record
 }
 
-// Validated lists contain no nested arrays or NULs. Preserve wire property
-// order, JSON escaping and signed zero. Each part is independently UTF-8.
+// Validated fields contain no NULs. Preserve wire property order,
+// JSON escaping and signed zero. Each part is independently UTF-8.
 const marker = '\0list'
 function json(value: unknown, lists?: unknown[][]) {
   return JSON.stringify(value, (_, item: unknown) => {
@@ -143,8 +154,12 @@ function json(value: unknown, lists?: unknown[][]) {
   }).replaceAll('"\\u0000"', '-0')
 }
 
+function checkProofs(row: Mission) {
+  check(Array.isArray(row?.proofs) && row.proofs.length <= rules.proofs.bound)
+}
+
 function checkLists(record: FlightRecord, lists: unknown[][]) {
-  check(isFlightVersion(record?.version))
+  checkFlightFields(record)
   const {
     events,
     snapshot: { nodes, journal },
@@ -156,14 +171,17 @@ function checkLists(record: FlightRecord, lists: unknown[][]) {
     events,
     nodes,
   ]
-  check(nodes.length <= 1024)
-  if (record.version === 5 || record.version === 6) {
-    check(record.expedition?.samples?.length <= sampleLimit)
-    expected.push(record.expedition.samples)
-  }
-  if (record.version === 6) {
-    check(record.shipLog?.calls?.length <= portIds.length)
-    expected.push(record.shipLog.calls)
+  if ('expedition' in record) expected.push(record.expedition.samples)
+  if ('shipLog' in record) expected.push(record.shipLog.calls)
+  if ('missions' in record) {
+    const { active, reports } = record.missions
+    if (active !== null) {
+      checkProofs(active)
+      expected.push(active.proofs)
+    }
+    check(Array.isArray(reports) && reports.length <= reportLimit)
+    for (const report of reports) checkProofs(report)
+    expected.push(reports)
   }
   check(
     lists.length === expected.length && expected.every((list) => lists.some((row) => row === list)),
@@ -172,12 +190,10 @@ function checkLists(record: FlightRecord, lists: unknown[][]) {
 
 // Only accept canonical list keys here. Otherwise an escaped key could
 // borrow the much larger journal allowance until the final byte check.
-function listBound(frame: string) {
-  if (frame.endsWith('"calls":')) return portIds.length
-  if (frame.endsWith('"samples":')) return sampleLimit
-  if (frame.endsWith('"nodes":')) return 1024
-  check(/"(visited|sampled|discoveries|events)":$/.test(frame))
-  return journalLimit
+function listRule(frame: string) {
+  const key = /(?:^|[,{])"([a-z]+)":$/.exec(frame)?.[1]
+  check(key && Object.hasOwn(rules, key))
+  return rules[key as keyof typeof rules]
 }
 
 export function* pieces(header: SlotHeader, record: FlightRecord) {
@@ -186,12 +202,13 @@ export function* pieces(header: SlotHeader, record: FlightRecord) {
   checkLists(record, lists)
   check(frame.length === lists.length + 1)
   for (const [i, list] of lists.entries()) {
-    check(list.length <= journalLimit)
+    const { bound, size } = listRule(frame[i]!)
+    check(list.length <= bound)
     yield encoder.encode(frame[i]!)
     if (!list.length) yield encoder.encode('[]')
-    for (let j = 0; j < list.length; j += batch) {
-      const rows = json(list.slice(j, j + batch)).slice(1, -1)
-      yield encoder.encode((j ? ',' : '[') + rows + (j + batch >= list.length ? ']' : ''))
+    for (let j = 0; j < list.length; j += size) {
+      const rows = json(list.slice(j, j + size)).slice(1, -1)
+      yield encoder.encode((j ? ',' : '[') + rows + (j + size >= list.length ? ']' : ''))
     }
   }
   yield encoder.encode(frame.at(-1)!)
@@ -204,7 +221,7 @@ export function assembler() {
   let frame = '',
     literal = true,
     start = true,
-    bound = journalLimit,
+    rule = journalRows,
     total = 0
   return {
     append(bytes: Uint8Array) {
@@ -221,7 +238,7 @@ export function assembler() {
       check(text.startsWith(start ? '[' : ','))
       if (start) {
         check(lists.length < maxLists)
-        bound = listBound(frame)
+        rule = listRule(frame)
         lists.push([])
         frame += JSON.stringify(marker)
       }
@@ -230,11 +247,12 @@ export function assembler() {
       const list = lists.at(-1)!
       check(
         Array.isArray(rows) &&
-          rows.length <= batch &&
-          (literal || rows.length === batch) &&
+          rows.length <= rule.size &&
+          (literal || rows.length === rule.size) &&
           (start || rows.length > 0) &&
-          list.length + rows.length <= bound,
+          list.length + rows.length <= rule.bound,
       )
+      if (rule === reportRows) for (const row of rows) checkProofs(row)
       list.push(...rows)
       start = false
     },

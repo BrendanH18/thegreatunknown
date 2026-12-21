@@ -17,6 +17,7 @@ import type {
   View,
 } from '../core/contracts'
 import { deviceAllowed } from './deviceAllowed'
+import { missionPlans } from '../core/missions'
 import { flightLesson, type LessonCampaign } from './lesson'
 import { zeroControls } from './telemetry'
 import { warpRates, type Ticks } from './ticks'
@@ -90,6 +91,8 @@ export function createActions(t: Ticks, io: IO) {
     journal: game.journal as Journal,
     scanProgress: 0,
     message: '',
+    assignment: '',
+    reading: false,
     debug: null as Record<string, Stats> | null,
   }
   const lesson =
@@ -143,6 +146,7 @@ export function createActions(t: Ticks, io: IO) {
       name !== 'orbit' &&
       !(name === 'galaxy' && !isolated) &&
       !(name === 'autopilot' && t.autopilot) &&
+      !(name === 'missions' && io.campaign && t.missions && t.landing && t.ports) &&
       !(
         io.campaign &&
         (name === 'menu' || name === 'codex' || name === 'upgrades' || name === 'account')
@@ -472,6 +476,9 @@ export function createActions(t: Ticks, io: IO) {
     if (stopped()) {
       release()
       note(stopped(), 'alert')
+    } else if (t.stats().reason === 'station contact') {
+      release()
+      note('Station contact · Thrust off · Space stations → Move clear', 'alert')
     } else if (supported !== t.ship.landed) {
       note(
         t.ship.landed ? 'Touchdown · stable support · Flights to save' : 'Liftoff · powered ascent',
@@ -495,6 +502,7 @@ export function createActions(t: Ticks, io: IO) {
     const count = game.journal.discoveries.length
     const previousData = game.journal.data
     const progress = game.scanProgress
+    const revision = t.missions?.revision
     if (!io.campaign || io.campaign.live) game.advance(t.current(), t.ports?.frozen ? 0 : seconds)
     lesson?.advanced(seconds)
     timeout -= seconds
@@ -530,7 +538,16 @@ export function createActions(t: Ticks, io: IO) {
       const body = t.current().target?.body
       const detail = body && d.bodyId === body.id ? ' · ' + Math.round(body.temperature) + ' K' : ''
       note(d.name + detail + ' · +' + (game.journal.data - previousData) + ' data', 'discovery')
-    } else if (progress && !game.scanProgress) note('Scan cancelled · out of range', 'alert')
+    } else if (progress && !game.scanProgress) {
+      if (game.readingFeedback)
+        note(game.readingFeedback, revision !== t.missions?.revision ? 'discovery' : 'alert')
+      else note('Scan cancelled · out of range', 'alert')
+    }
+    const order = t.missions?.ledger.active
+    session.reading =
+      !!order &&
+      order.bodyId === t.nav.target &&
+      missionPlans[order.kind].steps[order.proofs.length] === 'reading'
     session.flight = t.present(alpha)
     session.scanProgress = game.scanProgress
     if (!info) session.debug = null
@@ -567,6 +584,9 @@ export function createActions(t: Ticks, io: IO) {
     look,
     framing,
     read: (): Session => session,
+    assign(hint: string) {
+      session.assignment = hint
+    },
     dispose() {
       if (disposed) return
       disposed = true

@@ -130,7 +130,7 @@ export function createLandingPilot(sources?: readonly GravitySource[]): LandingP
       result.outcome = steady ? 'hold' : 'flying'
       if (steady)
         result.message = ground.hazard
-          ? 'Hover · move to a safe site'
+          ? 'Hover · use Rate to move sideways'
           : 'Hover · take control to land'
       else
         result.message = stats.drift > 1 ? 'Approach · slowing drift' : 'Approach · aiming for 8 m'

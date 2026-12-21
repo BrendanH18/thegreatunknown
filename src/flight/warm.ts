@@ -29,6 +29,7 @@ export function createBackdrop() {
   let w = 0
   let fuel = 0
   let thrust = 0
+  let merit: number | undefined
   function matches(session: Session, pose: CameraPose) {
     const flight = session.flight
     const q = pose.attitude
@@ -41,6 +42,7 @@ export function createBackdrop() {
       time === flight.time &&
       fuel === flight.ship.fuel &&
       thrust === flight.controls.throttle &&
+      merit === flight.merit &&
       preset === session.settings.preset &&
       fov === pose.fov &&
       exposure === pose.exposureEV &&
@@ -75,6 +77,7 @@ export function createBackdrop() {
       time = flight.time
       fuel = flight.ship.fuel
       thrust = flight.controls.throttle
+      merit = flight.merit
       preset = session.settings.preset
       fov = pose.fov
       exposure = pose.exposureEV

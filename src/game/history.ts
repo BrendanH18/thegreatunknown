@@ -259,7 +259,7 @@ export async function readHistory(
   // for this seed. A full event log can omit a landing on a visited body.
   let nextSample = 0
   let nextCapture = 0
-  function observationsBefore(until: number) {
+  function observationsBefore(until: number, leavingSol = false) {
     while (nextSample < fieldSamples.length && fieldSamples[nextSample]!.time < until) {
       const { bodyId, time } = fieldSamples[nextSample++]!
       const body = identities.get(bodyId)
@@ -271,7 +271,12 @@ export async function readHistory(
           (visited.has(bodyId) || p.landedOn === bodyId),
       )
     }
-    while (nextCapture < captures.length && captures[nextCapture]!.time < until) {
+    // A jump is instantaneous. A capture and release in the final Sol
+    // tick belong here, even at the exact epoch of the next arrival.
+    while (
+      nextCapture < captures.length &&
+      (captures[nextCapture]!.time < until || (leavingSol && captures[nextCapture]!.time === until))
+    ) {
       const { bodyId } = captures[nextCapture++]!
       // Primary events only record the first visit. Returning to a
       // previous world in Sol does not append another primary event.
@@ -290,7 +295,8 @@ export async function readHistory(
       signal.throwIfAborted()
     }
     const { bodyId: id, systemId, time, kind } = e
-    if (nextSample < fieldSamples.length || nextCapture < captures.length) observationsBefore(time)
+    if (nextSample < fieldSamples.length || nextCapture < captures.length)
+      observationsBefore(time, kind === 'arrival' && current === 'sun')
     if (berth && time > berth.time)
       check(kind !== 'arrival' && kind !== 'primary' && kind !== 'landing')
     const body = identities.get(id)

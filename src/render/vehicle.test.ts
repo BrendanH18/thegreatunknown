@@ -7,11 +7,13 @@ import {
   Mesh,
   PerspectiveCamera,
   Quaternion,
+  Raycaster,
   RenderTarget,
   Scene,
   Vector3,
 } from 'three/webgpu'
 import { expect, test, vi } from 'vitest'
+import { ranks } from '../core/missions'
 import { portPose } from '../core/ports'
 import { createStation } from './station'
 import { flightGround } from '../planet/flightGround'
@@ -439,13 +441,19 @@ test('the paired instruments clear the probes, crew and engines and share the la
   for (const release of [...disposals, finish]) expect(release).toHaveBeenCalledOnce()
 })
 
-test.each(['spectrometer', 'relay'] as const)(
-  'Low can reveal a cold %s from the cockpit near Meridian',
-  (payload) => {
+test.each([
+  ['spectrometer', 0],
+  ['spectrometer', 30],
+  ['relay', 0],
+  ['relay', 30],
+] as const)(
+  'Low can reveal a cold %s at %i merit from the cockpit near Meridian',
+  (payload, merit) => {
     const { craft, chase, eye, scene } = setup(undefined, true)
     const budget = createAdmission(scene, new PerspectiveCamera())
     budget.begin('low', 390, 844)
     chase.settings = { ...chase.settings, preset: 'low' }
+    chase.flight.merit = merit
     chase.flight.outfit = { finish: 'graphite', payload }
     const station = createStation(scene)
     const pose = portPose()
@@ -467,6 +475,10 @@ test.each(['spectrometer', 'relay'] as const)(
     budget.finish(0)
     expect(budget.stats().uploadMisses).toBe(0)
     expect(budget.stats().frameUploadBytes).toBeGreaterThan(0)
+    // Leave the same headroom as the live stream for uniforms and pass setup.
+    expect(budget.stats().frameUploadBytes + 65536).toBeLessThanOrEqual(
+      budget.stats().uploadLimitBytes,
+    )
     station.update(chase, eye, craft.sun)
     station.dispose()
     const mesh = craft.root.getObjectByName(payload) as InstancedMesh
@@ -507,6 +519,115 @@ test('changing payload invalidates a submitted shadow but paint alone keeps it',
     chase.flight.outfit = { finish: 'graphite', payload }
     update()
     expect(shadow.autoUpdate).toBe(false)
+  }
+  craft.dispose()
+})
+
+test.each([false, true])('paused promotions reuse one flight stencil (atlas %s)', (live) => {
+  const { craft, root, chase, eye, scene } = setup(undefined, live)
+  const budget = createAdmission(scene, new PerspectiveCamera())
+  budget.begin('low', 390, 844)
+  chase.settings = { ...chase.settings, preset: 'low' }
+  const draw = () => {
+    craft.update(chase, eye, 900)
+    budget.finish(0)
+    return budget.stats().frameUploadBytes
+  }
+  const { flight } = chase
+  expect(flight.paused).toBe(true)
+  draw()
+  flight.merit = 0
+  expect(draw()).toBe(0)
+  expect(root.getObjectByName('Flight insignia')).toBeUndefined()
+  flight.merit = 2
+  const initial = draw()
+  expect(initial).toBeGreaterThan(0)
+  if (live) expect(initial).toBeLessThan(4096)
+  const marks = root.getObjectByName('Flight insignia') as InstancedMesh
+  expect(marks.material).toBe(craft.material)
+  expect(marks.receiveShadow || marks.castShadow).toBe(false)
+  const { geometry } = marks
+  const select = vi.spyOn(geometry, 'setDrawRange')
+  let count = 0
+  for (const [i, rank] of ranks.entries()) {
+    flight.merit = rank.merit
+    expect(draw()).toBe(0)
+    expect(craft.stats().vehicleRank).toBe(rank.name)
+    expect(marks.visible).toBe(i > 0)
+    if (i > 0) expect(geometry.drawRange.count).toBeGreaterThan(count)
+    count = geometry.drawRange.count
+    flight.merit++
+    expect(draw()).toBe(0)
+    expect(select).toHaveBeenCalledTimes(i + 1)
+  }
+  expect(count).toBe(geometry.index?.count ?? geometry.getAttribute('position').count)
+  delete flight.merit
+  expect(draw()).toBe(0)
+  expect(marks.visible).toBe(false)
+  expect(craft.stats().vehicleRank).toBe('Cadet')
+  const releases = [marks, geometry, craft.material].map((node) => vi.spyOn(node, 'dispose'))
+  craft.dispose()
+  expect(marks.parent).toBeNull()
+  expect(scene.children).toHaveLength(0)
+  for (const release of releases) expect(release).toHaveBeenCalledOnce()
+  budget.dispose()
+})
+
+test('painted insignia follow the five panels, trim visibility and cached shadows', () => {
+  const { craft, root, chase, eye, shadow, renderShadow } = shadowFixture()
+  craft.update(chase, eye, 900)
+  renderShadow()
+  chase.flight.merit = 30
+  craft.update(chase, eye, 900)
+  expect(shadow.autoUpdate).toBe(false)
+  const marks = root.getObjectByName('Flight insignia') as InstancedMesh
+  expect(marks.count).toBe(5)
+  expect(marks.receiveShadow).toBe(true)
+  const hull = root.children[0] as Mesh
+  const positions = marks.geometry.getAttribute('position')
+  const transform = new Matrix4()
+  const ray = new Raycaster()
+  ray.far = 0.02
+  for (let i = 0; i < marks.count; i++) {
+    marks.getMatrixAt(i, transform)
+    transform.premultiply(root.matrixWorld)
+    ray.ray.direction.set(0, 0, -1).transformDirection(transform)
+    // Trace the border back to the stock panel. A lifted corner or a
+    // reversed stencil misses the supporting face.
+    for (let j = 0; j < positions.count; j++) {
+      if (positions.getZ(j) !== 0) continue
+      ray.ray.origin.fromBufferAttribute(positions, j).applyMatrix4(transform)
+      expect(ray.intersectObject(hull, false)[0]?.distance).toBeGreaterThan(0)
+    }
+  }
+  function visible() {
+    let found = false
+    root.traverseVisible((node) => {
+      if (node === marks) found = true
+    })
+    return found
+  }
+  expect(visible()).toBe(true)
+  craft.update(chase, eye, 55)
+  expect(visible()).toBe(false)
+  craft.update({ ...chase, view: 'cockpit' }, eye, 900)
+  expect(visible()).toBe(false)
+  craft.update({ ...chase, view: 'photo' }, eye, 900, true)
+  expect(visible()).toBe(false)
+  for (const [finish, payload] of [
+    ['vermilion', 'spectrometer'],
+    ['cobalt', 'relay'],
+    ['graphite', 'standard'],
+    ['ivory', 'standard'],
+  ] as const) {
+    chase.flight.outfit = { finish, payload }
+    craft.update({ ...chase, view: 'photo' }, eye, 900)
+    expect(visible()).toBe(true)
+    expect(craft.stats()).toMatchObject({
+      vehicleRank: 'Fellow',
+      vehicleFinish: finish,
+      vehiclePayload: payload,
+    })
   }
   craft.dispose()
 })

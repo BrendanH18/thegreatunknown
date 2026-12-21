@@ -209,11 +209,11 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
         (next.kind !== 'jump' && record
           ? restoredShip(system, record)
           : insertion(system, destination, time))
-      if (next.kind !== 'jump' && record?.version === 6 && record.shipLog.berth)
+      if (next.kind !== 'jump' && record && 'shipLog' in record && record.shipLog.berth)
         verifyBerth(system, ship, time, record.shipLog)
       let departure: Departure | undefined
       if (next.kind === 'jump') {
-        if (next.record.version === 6 && next.record.shipLog.berth)
+        if ('shipLog' in next.record && next.record.shipLog.berth)
           throw new Error('Depart the station first')
         const from = next.record.voyage.snapshot
         const cost = quoteJump(destination.star, from.journal, next.departure())

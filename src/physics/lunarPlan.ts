@@ -1,4 +1,5 @@
 import type { Burn, Flight, Session, State, Vec3 } from '../core/contracts'
+import { scanRange } from '../game/payload'
 import { engineExhaust, scheduleBurn } from '../ship/burn'
 import { describe } from './conics'
 import { coast, dot, empty, length } from './integration'
@@ -177,7 +178,7 @@ function brake(f: Flight, time: number, prograde: number, lower: boolean): Sugge
   )
 }
 
-function moon(f: Flight): Suggestion {
+function moon(f: Flight, scanner: number): Suggestion {
   const { time, orbit, primary, ship } = f
   const { mu, radius } = primary.body
   const { periapsis, apoapsis, period } = orbit
@@ -191,11 +192,13 @@ function moon(f: Flight): Suggestion {
   }
   if (!(orbit.energy < 0 && period && periapsis > radius + 16_000 && apoapsis < primary.soi))
     return manual()
-  if (periapsis <= radius + 500_000)
+  if (periapsis <= radius + 500_000) {
+    const rangeKm = scanRange(scanner, f.outfit, f.merit) / 1000
     return {
       title: 'Sample pass',
-      detail: 'Coast toward periapsis. Scan within 1,000 km and collect within 500 km.',
+      detail: `Coast toward periapsis. Scan within ${rangeKm.toLocaleString('en')} km and collect within 500 km.`,
     }
+  }
   if (!fuelFits(ship.fuel, cost(departure) + cost(correction) + braking, 3)) return manual()
 
   // Eccentric anomaly from the live state. atan2 distinguishes inbound and
@@ -255,5 +258,5 @@ export function lunarPlan({ flight: f, journal, planner, panel }: Session): Sugg
     distance(start.velocity, ship.velocity) !== 0
   )
     return { title: 'Check forecast', detail: 'A current flight path is needed to suggest a burn.' }
-  return ship.frameId === 'earth' ? earth(f) : moon(f)
+  return ship.frameId === 'earth' ? earth(f) : moon(f, journal.upgrades.scanner)
 }

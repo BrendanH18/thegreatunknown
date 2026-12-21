@@ -1,11 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import type { Authority, FlightRecord } from '../core/contracts'
+import type { Authority, FlightRecord, MissionLedger } from '../core/contracts'
+import { emptyMissions } from '../core/missions'
 import { createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { checksum, createFlightArchive, createPlayerArchive } from './archive'
 import { serialize } from './archiveCodec'
 import * as storage from './archiveStorage'
-import { currentRecord } from './flightRecord'
+import { currentRecord, flightEnvelope, verifyFlight } from './flightRecord'
 import { createProgression, readHistory } from './index'
 
 afterEach(() => vi.restoreAllMocks())
@@ -22,6 +23,33 @@ const authority: Authority = {
 }
 const open = async () => ({ authority, dispose() {} })
 
+function missions() {
+  const earth = { bodyId: 'earth', systemId: 'sun', fromId: 'earth', reference: null }
+  return {
+    active: {
+      ...earth,
+      kind: 'delivery',
+      started: -38,
+      proofs: [
+        { type: 'sample', bodyId: 'earth', time: -25, index: 0 },
+        { type: 'dock', bodyId: 'earth', time: -0, call: 2 },
+      ],
+    },
+    reports: [
+      {
+        ...earth,
+        kind: 'shakedown',
+        started: -90,
+        proofs: [
+          { type: 'dock', bodyId: 'earth', time: -42, call: 1 },
+          { type: 'depart', bodyId: 'earth', time: -41, payload: 'spectrometer' },
+        ],
+        filed: -40,
+      },
+    ],
+  } satisfies MissionLedger
+}
+
 async function checkpoint(version: FlightRecord['version']) {
   const game = createProgression(header.mode, header.seed)
   const ship = createShip('earth', {
@@ -29,7 +57,7 @@ async function checkpoint(version: FlightRecord['version']) {
     velocity: { x: 0, y: 465, z: 0 },
   })
   ship.landed = version === 4 || version === 5
-  if (version === 6) ship.hold = 'damp'
+  if (version === 6 || version === 7) ship.hold = 'damp'
   const { record: voyage } = await readHistory(
     {
       version: 1,
@@ -49,15 +77,16 @@ async function checkpoint(version: FlightRecord['version']) {
   if (version === 3) return { version, ...base }
   const surface = { bodyId: 'earth', latitude: -0, longitude: 12, altitude: 8 }
   if (version === 4) return { version, ...base, surface }
-  if (version === 6)
-    return {
-      version,
+  if (version === 6 || version === 7) {
+    const fitted = {
       ...base,
       voyage: { ...voyage, prefix: { ...voyage.prefix, time: -100 } },
       surface: null,
       expedition: {
         walker: null,
-        samples: [{ ...surface, altitude: -0, kind: 'core' as const, time: -80 }],
+        samples: [
+          { ...surface, altitude: -0, kind: 'core' as const, time: version === 6 ? -80 : -25 },
+        ],
       },
       shipLog: {
         outfit: { finish: 'cobalt' as const, payload: 'spectrometer' as const },
@@ -65,6 +94,9 @@ async function checkpoint(version: FlightRecord['version']) {
         calls: [{ bodyId: 'earth' as const, first: -42, last: -0, count: 2 }],
       },
     }
+    if (version === 6) return { version, ...fitted }
+    return { version, ...fitted, missions: missions() }
+  }
   return {
     version,
     ...base,
@@ -93,7 +125,7 @@ async function device(record: FlightRecord, damaged = false) {
   return { row, put, add, store, access, live, transfer }
 }
 
-it.each([3, 4, 5, 6] as const)(
+it.each([3, 4, 5, 6, 7] as const)(
   'reads v%i without modifying bytes, digest or revision until save',
   async (version) => {
     const original = await checkpoint(version)
@@ -103,7 +135,10 @@ it.each([3, 4, 5, 6] as const)(
     const selected = await live.inspect(mode, signal)
     const read = await live.read(selected, authority, signal)
     expect(read).toStrictEqual(currentRecord(original))
-    expect(read?.version).toBe(6)
+    expect(read?.version).toBe(7)
+    expect(read && 'missions' in read && read.missions).toStrictEqual(
+      version === 7 ? missions() : emptyMissions(),
+    )
     const copy = await live.exportCopy(mode, signal)
     expect(new Uint8Array(await copy!.arrayBuffer())).toEqual(row.bytes)
     expect(access.mock.calls.every((call) => !call[3]?.next)).toBe(true)
@@ -118,10 +153,10 @@ it.each([3, 4, 5, 6] as const)(
   },
 )
 
-it.each([3, 4, 5, 6] as const)(
+it.each([3, 4, 5, 6, 7] as const)(
   'restores a cloud v%i to the next device revision with its original wire format',
   async (version) => {
-    const original = await checkpoint(version)
+    const original = flightEnvelope(await checkpoint(version))
     const { live, transfer, access, row, store, put } = await device(await checkpoint(3))
     const state = { revision: header.revision, base: null, pending: null }
     const bytes = await serialize({ ...header, revision: 80 }, original, signal)
@@ -154,12 +189,69 @@ it('rejects unverified cloud fieldwork before touching the previous device save'
   live.dispose()
 })
 
-it.each(['guest', 'history'] as const)(
-  'queues the complete v6 %s transfer and backs up the previous v5 slot',
-  async (source) => {
+it('detaches both mission histories before lookup and checks the original sample and call', async () => {
+  const source = await checkpoint(7)
+  if (source.version !== 7) throw Error('Wrong fixture')
+  const before = structuredClone(source)
+  const pending = verifyFlight(source, authority, signal)
+  source.expedition.samples[0]!.time = -24
+  source.shipLog.calls[0]!.first = -43
+  source.missions.reports[0]!.proofs[0]!.time = -43
+  source.missions.active.proofs.length = 0
+  source.missions.reports.length = 0
+  const saved = await pending
+  expect(saved).toStrictEqual(before)
+  if (!('missions' in saved)) throw Error('Missing ledger')
+  const { active, reports } = saved.missions
+  for (const item of [
+    saved.missions,
+    active,
+    reports,
+    reports[0],
+    active?.proofs,
+    reports[0]?.proofs,
+    active?.proofs[0],
+    reports[0]?.proofs[0],
+  ])
+    expect(Object.isFrozen(item)).toBe(true)
+  expect(active?.proofs[1]?.time).toBe(-0)
+})
+
+it.each(['field sample', 'port call'] as const)(
+  'refuses a mission with mismatched %s evidence without replacing the prior slot or its upload',
+  async (mismatch) => {
+    const { live, transfer, access, put, add } = await device(await checkpoint(6))
+    const source = await checkpoint(7)
+    if (source.version !== 7) throw Error('Wrong fixture')
+    if (mismatch === 'field sample') source.expedition.samples[0]!.time = -24
+    else source.shipLog.calls[0]!.first = -43
+    const bytes = await serialize(header, source, signal)
+    const remote = { head: crypto.randomUUID(), latest: true, digest: await checksum(bytes) }
+    const state = { revision: header.revision, base: null, pending: null }
+    const dispose = vi.fn()
+    const world = async () => ({ authority, dispose })
+    await expect(
+      transfer.replace(header.mode, state, bytes, world, signal, remote),
+    ).rejects.toThrow()
+    expect(dispose).toHaveBeenCalledOnce()
+    expect(access).not.toHaveBeenCalled()
+    expect(put).not.toHaveBeenCalled()
+    expect(add).not.toHaveBeenCalled()
+    live.dispose()
+  },
+)
+
+it.each([
+  [6, 'guest'],
+  [6, 'history'],
+  [7, 'guest'],
+  [7, 'history'],
+] as const)(
+  'queues the complete v%i %s transfer and backs up the previous v5 slot',
+  async (version, source) => {
     const { live, transfer, access, row, store, put } = await device(await checkpoint(5))
     const state = { revision: header.revision, base: null, pending: null }
-    const aboard = await checkpoint(6)
+    const aboard = flightEnvelope(await checkpoint(version))
     const bytes = await serialize(header, aboard, signal)
     const remote =
       source === 'history'
@@ -194,7 +286,7 @@ it.each(['abort', 'revision', 'digest', 'visit', 'future'] as const)(
       Object.assign(input.shipLog, { berth: null })
       Object.assign(input.shipLog.calls[0]!, { bodyId: 'moon' })
     }
-    if (failure === 'future') Object.assign(input, { version: 7 })
+    if (failure === 'future') Object.assign(input, { version: 8 })
     const bytes = await serialize(header, input, signal)
     const digest = failure === 'digest' ? '0'.repeat(64) : await checksum(bytes)
     const remote = { head: crypto.randomUUID(), latest: true, digest }
@@ -221,7 +313,7 @@ it.each(['abort', 'revision', 'digest', 'visit', 'future'] as const)(
 it.each([false, true])(
   'protects future versions during recovery (damaged checksum %s)',
   async (damaged) => {
-    const future = Object.assign(await checkpoint(6), { version: 7 })
+    const future = Object.assign(await checkpoint(7), { version: 8 })
     const { live, put, add } = await device(future, damaged)
     const control = createFlightArchive()
     await expect(live.assessSlot(header.mode, open, signal)).resolves.toEqual({
@@ -236,13 +328,14 @@ it.each([false, true])(
   },
 )
 
-it.each([5, 6] as const)(
+it.each([5, 6, 7] as const)(
   'preserves a malformed v%i original before writing a replacement and upload marker',
   async (version) => {
     const good = await checkpoint(version)
     const broken = structuredClone(good)
     if (broken.version === 5) broken.expedition.walker.heading = 360
     else if (broken.version === 6) broken.shipLog.calls[0]!.count = -1
+    else if (broken.version === 7) broken.missions.active.proofs.length = 4
     else throw Error('Wrong fixture')
     const { live, row, add, put } = await device(broken)
     const assessment = await live.assessSlot(header.mode, open, signal)
@@ -252,7 +345,7 @@ it.each([5, 6] as const)(
     const saved = await result.ticket.replace(good, authority, signal)
     expect(saved.revision).toBe(9)
     expect(add).toHaveBeenCalledWith(row, ['preserved', header.mode, assessment.offer.fingerprint])
-    const bytes = await serialize(saved, good, signal)
+    const bytes = await serialize(saved, flightEnvelope(good), signal)
     const digest = await checksum(bytes)
     expect(put).toHaveBeenCalledWith({ bytes, digest }, header.mode)
     expect(put).toHaveBeenCalledWith(expect.objectContaining({ revision: 9, digest }), [

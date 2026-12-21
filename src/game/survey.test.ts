@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import type { Flight, Frame, Journal, Save, Ship } from '../core/contracts'
 import { portPose } from '../core/ports'
 import { solarSystem } from '../universe'
@@ -98,6 +98,134 @@ it('cancels partial scans without rewards or stale progress', () => {
     expect(p.scanProgress).toBe(0)
     expect(p.journal.data).toBe(0)
   }
+})
+
+it('uses fresh committed readings without paying for a discovery or dust twice', () => {
+  const scan = { type: 'scan' } as const
+  const collect = { type: 'collect' } as const
+  const finishReading = vi.fn((f: Flight) => 'Reading at ' + f.time)
+  const requestReading = vi.fn((f: Flight) =>
+    f.target?.body.id === 'earth' && finishReading.mock.calls.length < 2 ? '' : null,
+  )
+  const p = createProgression('sol', 42, undefined, { requestReading, finishReading })
+  const f = { ...flight(), time: -100 }
+  expect(p.act(scan, f).accepted).toBe(true)
+  p.advance(f, 4)
+  expect(requestReading).not.toHaveBeenCalled()
+  expect(finishReading).not.toHaveBeenCalled()
+  p.act({ type: 'rename', id: 'earth', name: 'Blue' }, f)
+  const discovered = structuredClone(p.journal)
+  expect(p.act(scan, f).message).toContain('Blue · orbital reading')
+  expect(p.stats()).toMatchObject({ scanning: 'earth', reading: true })
+  p.advance({ ...f, time: -60 }, 0)
+  expect(p.scanProgress).toBe(0)
+  expect(p.act(collect, f).accepted).toBe(false)
+  p.advance({ ...f, time: -59 }, 3.99)
+  expect(finishReading).not.toHaveBeenCalled()
+  const final = { ...flight(earth, 401_000), time: -58 }
+  p.advance(final, 0.01)
+  expect(finishReading).toHaveBeenCalledExactlyOnceWith(final)
+  expect(p.readingFeedback).toBe('Reading at -58')
+  expect(p.journal).toEqual(discovered)
+  expect(p.stats()).toMatchObject({ scanning: '', reading: false, progress: 0 })
+  p.advance(final, 10)
+  expect(p.readingFeedback).toBeUndefined()
+  expect(finishReading).toHaveBeenCalledTimes(1)
+  expect(p.act(collect, final).accepted).toBe(true)
+  const sampled = structuredClone(p.journal)
+  expect(p.act(scan, final).accepted).toBe(true)
+  p.advance({ ...final, time: -10 }, 4)
+  expect(finishReading).toHaveBeenCalledTimes(2)
+  expect(p.act(scan, final)).toMatchObject({
+    accepted: false,
+    message: expect.stringMatching(/already surveyed/),
+  })
+  expect(p.act(collect, final).accepted).toBe(false)
+  expect(p.journal).toEqual(sampled)
+  expect(p.journal).toMatchObject({ data: 4, resources: 2, sampled: ['earth'] })
+})
+
+it('retires repeat scans on interruptions and never converts them into discoveries', () => {
+  const f = flight()
+  const scan = { type: 'scan' } as const
+  let requested = true
+  const finishReading = vi.fn(() => 'Recorded')
+  const p = createProgression('sol', 42, survey().journal, {
+    requestReading: (flight) => (!requested ? null : flight.warp !== 1 ? 'Return to 1×' : ''),
+    finishReading,
+  })
+  const warped = { ...f, warp: 10 }
+  expect(p.act(scan, warped)).toEqual({ accepted: false, message: 'Return to 1×' })
+  for (const interrupt of [
+    () => p.advance({ ...f, paused: true }, 10),
+    () => p.act({ type: 'pause' }, f),
+    () => p.act({ type: 'target', id: 'moon' }, f),
+    () => p.advance({ ...f, target: null }, 10),
+    () => p.advance({ ...f, target: moon }, 10),
+    () => p.advance({ ...f, time: NaN }, 10),
+    () => p.advance(flight(earth, 1_000_001), 10),
+    () => p.act(scan, f),
+    () => {
+      p.advance(warped, 10)
+      expect(p.readingFeedback).toBe('Return to 1×')
+    },
+    () => {
+      requested = false
+      p.advance(f, 10)
+      requested = true
+    },
+    () => p.dispose(),
+  ]) {
+    expect(p.act(scan, f).accepted).toBe(true)
+    p.advance(f, 1)
+    expect(p.scanProgress).toBe(0.25)
+    interrupt()
+    expect(p.scanProgress).toBe(0)
+    p.advance(f, 10)
+    expect(p.readingFeedback).toBeUndefined()
+    expect(finishReading).not.toHaveBeenCalled()
+    expect(p.journal).toMatchObject({ data: 4, resources: 2, sampled: ['earth'] })
+    expect(p.journal.discoveries).toHaveLength(1)
+  }
+  expect(p.act(scan, f).accepted).toBe(false)
+})
+
+it('uses the equipped scanner and rank for repeats across restore and jump boundaries', () => {
+  const scan = { type: 'scan' } as const
+  const jump = { type: 'jump', star } as const
+  const finishReading = vi.fn(() => 'Coast farther before the next reading')
+  const scans = { requestReading: () => '', finishReading }
+  const saved = survey()
+  for (const item of ['scanner', 'jump'] as const)
+    expect(saved.act({ type: 'upgrade', item }, flight()).accepted).toBe(true)
+  const p = createProgression('sol', 42, saved.journal, scans)
+  const edge = { ...flight(earth, 3_450_000), outfit: spectrometer, merit: 5 }
+  const far = { ...flight(earth, 3_450_001), outfit: spectrometer, merit: 5 }
+  expect(p.act(scan, far).message).toBe('Approach within 3450 km of Earth')
+  for (const next of [far, { ...edge, merit: 0 }, { ...edge, outfit: relay }]) {
+    expect(p.act(scan, edge).accepted).toBe(true)
+    p.advance(edge, 0.5)
+    expect(p.scanProgress).toBe(3.45 / 8)
+    p.advance(next, 5)
+    expect(p.scanProgress).toBe(0)
+  }
+  expect(p.act(scan, edge).accepted).toBe(true)
+  p.advance(edge, 4 / 3.45)
+  expect(p.readingFeedback).toBe('Coast farther before the next reading')
+  expect(p.scanProgress).toBe(0)
+  expect(p.act(scan, edge).accepted).toBe(true)
+  p.advance(edge, 0.5)
+  const restored = createProgression('sol', 42, p.journal, scans)
+  restored.advance(edge, 5)
+  expect(restored.scanProgress).toBe(0)
+  expect(restored.readingFeedback).toBeUndefined()
+  expect(p.act(jump, { ...edge, warp: 2 }).accepted).toBe(false)
+  expect(p.scanProgress).toBe(3.45 / 8)
+  expect(p.act(jump, edge).accepted).toBe(true)
+  p.advance(edge, 5)
+  expect(finishReading).toHaveBeenCalledTimes(1)
+  expect(p.journal.discoveries).toEqual(saved.journal.discoveries)
+  expect(p.journal.upgrades).toEqual(saved.journal.upgrades)
 })
 
 it('applies the spectrometer to live scan range and speed without changing the survey ledger', () => {
@@ -305,6 +433,62 @@ it.each([1, 2, 3])('charges the exact relay fare and cooldown on drive %i', (lev
     cooldownSeconds: cooldownSeconds - 0.5,
     afterJumpSeconds: stock.afterJumpSeconds,
   })
+})
+
+it.each([
+  [1, 1, 400, 48],
+  [2, 2, 200, 24],
+  [5, 1, 360, 43.2],
+  [10, 2, 180, 21.6],
+  [17, 3, 120, 14.4],
+  [18, 1, 320, 38.4],
+  [29, 2, 160, 19.2],
+  [30, 3, 320 / 3, 12.8],
+])(
+  'combines %i merit with a relay and drive %i exactly once',
+  (merit, level, fuelKg, cooldownSeconds) => {
+    const p = drive(level)
+    const f = { ...flight(), merit, outfit: relay }
+    const action = { type: 'jump', star } as const
+    f.ship.fuel = fuelKg
+    const quote = quoteJump(star, p.journal, f)
+    expect(quote).toMatchObject({ fuelKg, afterJumpSeconds: cooldownSeconds, blocked: null })
+    const before = structuredClone(p.journal)
+    f.ship.fuel -= 2 ** (Math.floor(Math.log2(fuelKg)) - 52)
+    expect(quoteJump(star, p.journal, f).blocked).toMatch(/^Need /)
+    expect(p.act(action, f).accepted).toBe(false)
+    f.ship.fuel = fuelKg
+    expect(p.act(action, { ...f, outfit: spectrometer }).accepted).toBe(false)
+    if (merit >= 5) expect(p.act(action, { ...f, merit: 0 }).accepted).toBe(false)
+    expect(p.journal).toEqual(before)
+    expect(p.act(action, f)).toMatchObject({
+      accepted: true,
+      jump: { fuelKg: quote.fuelKg, cooldownSeconds: quote.afterJumpSeconds },
+    })
+    expect(f.ship.fuel).toBe(fuelKg)
+    const restored = createProgression('sol', 42, p.journal)
+    restored.advance({ ...f, merit: 30, paused: true }, 60)
+    expect(restored.journal.cooldown).toBe(cooldownSeconds)
+    expect(restored.journal.upgrades).toEqual(before.upgrades)
+    expect(quoteJump(star, restored.journal, flight())).toMatchObject({
+      fuelKg: 500 / level,
+      afterJumpSeconds: 60 / level,
+      cooldownSeconds,
+    })
+  },
+)
+
+it('keeps the drive locked even at top rank with a relay', () => {
+  const p = createProgression('unknown', 7)
+  const f = { ...flight(), merit: 30, outfit: relay }
+  expect(quoteJump(star, p.journal, f)).toMatchObject({
+    fuelKg: 0,
+    afterJumpSeconds: 0,
+    blocked: 'Unlock the jump drive first',
+  })
+  expect(p.act({ type: 'jump', star }, f).accepted).toBe(false)
+  expect(p.journal.upgrades.jump).toBe(0)
+  expect(p.journal.cooldown).toBe(0)
 })
 
 it('refuses station jumps without disturbing a scan and permits an unselected flyby', () => {

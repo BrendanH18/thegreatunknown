@@ -69,7 +69,7 @@ function height(f: Flight, source: Flight['primary']) {
 
 function survey(f: Flight, j: Journal, needs: string[], atHome: boolean) {
   const { target, primary, sources } = f
-  const limit = scanRange(j.upgrades.scanner, f.outfit)
+  const limit = scanRange(j.upgrades.scanner, f.outfit, f.merit)
   // Prefer an achievable action over a distant selection. Only suggest a
   // longer excursion for a locked drive, using bodies on the current map.
   let approach: CampaignHint | undefined

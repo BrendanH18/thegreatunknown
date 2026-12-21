@@ -91,6 +91,11 @@ export function menus(
     }
     if (kind === 'flights') {
       add('New & saved flights', () => dispatch({ type: 'panel', panel: 'menu' }))
+      if (station && landing)
+        add('Missions', () => dispatch({ type: 'panel', panel: 'missions' })).setAttribute(
+          'aria-haspopup',
+          'dialog',
+        )
       if (landing && !hud.classList.contains('stationOpen')) add('Landing controls', landing)
       if (station && !hud.classList.contains('stationOpen')) add('Space stations', station)
       if (hud.querySelector('.account'))

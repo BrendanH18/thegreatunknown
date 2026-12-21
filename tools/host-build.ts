@@ -13,6 +13,8 @@ export const publicFiles = new Map([
   ['/home-jupiter.jpg', 'image/jpeg'],
   ['/home-saturn.jpg', 'image/jpeg'],
   ['/home-planner.jpg', 'image/jpeg'],
+  ['/home-field.jpg', 'image/jpeg'],
+  ['/home-station.jpg', 'image/jpeg'],
   ['/home-return.jpg', 'image/jpeg'],
   ['/home-atlas.jpg', 'image/jpeg'],
   ['/home-lens.jpg', 'image/jpeg'],

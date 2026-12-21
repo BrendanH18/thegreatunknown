@@ -105,7 +105,7 @@ it.each(system.bodies.filter(practiceWorld))(
       new Vector3().copy(ship.angularVelocity).applyQuaternion(attitude).distanceTo(spin),
     ).toBeLessThan(1e-12)
     expect(spin.cross(position).distanceTo(ship.velocity)).toBeLessThan(1e-9)
-    expect(ship.fuel).toBe(['earth', 'venus'].includes(body.id) ? 9000 : 18000)
+    expect(ship.fuel).toBe(body.id === 'earth' ? 16_000 : body.id === 'venus' ? 9000 : 18000)
     expect(ship.deltaV).toBeCloseTo(495 * 9.80665 * Math.log1p(ship.fuel / ship.dryMass))
     expect(ship.landed).toBe(false)
     expect(ship.frameId).toBe(body.id)

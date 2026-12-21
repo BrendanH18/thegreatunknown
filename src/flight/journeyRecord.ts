@@ -1,4 +1,5 @@
 import type { FlightRecord, Progression } from '../core/contracts'
+import { emptyMissions } from '../core/missions'
 import { emptyShipLog } from '../core/ports'
 import { createEventLog } from '../game'
 import type { createActions } from './actions'
@@ -18,10 +19,15 @@ export function trackFlight(
   let broken = false
   let last = ''
   let landed = false
+  function observeMission() {
+    if (t.missions && t.ports && t.landing)
+      t.missions.observe(t.current(), game.journal, t.ports.log, t.landing.field.samples)
+  }
   function observe() {
     if (broken) return
     try {
       log.observe(systemId, t.current(), game.journal)
+      observeMission()
       last = t.ship.frameId
       landed = t.ship.landed
     } catch {
@@ -35,6 +41,10 @@ export function trackFlight(
       // primary even when the next step leaves its sphere again.
       game.advance(t.current(), 0)
       observe()
+    } else if (t.missions?.ledger.active && !broken) {
+      // A powered ascent can enter and leave a qualifying orbit within
+      // one rendered frame. Test the committed pose, never interpolation.
+      observeMission()
     }
   }
   function adopt() {
@@ -57,6 +67,7 @@ export function trackFlight(
     }
     game.advance(t.current(), 0)
     log.observe(systemId, t.current(), game.journal)
+    observeMission()
     last = t.ship.frameId
     landed = t.ship.landed
     delete passage.record
@@ -76,6 +87,7 @@ export function trackFlight(
     return t.planning.validate(t.current().time)
   }
   function snapshot(): FlightRecord {
+    observe()
     const message = problem()
     if (message) throw new Error(message)
     const time = t.current().time
@@ -83,7 +95,8 @@ export function trackFlight(
     if (!surface) checkOrbit(system, t.ship, time)
     const { temperatureK, shieldKg } = t.entry.read()
     return {
-      version: 6,
+      version: 7,
+      missions: t.missions?.ledger ?? emptyMissions(),
       shipLog: t.ports ? structuredClone(t.ports.log) : emptyShipLog(),
       expedition: t.landing?.field.snapshot() ?? { walker: null, samples: [] },
       surface,
@@ -111,6 +124,7 @@ export function trackFlight(
       ...log.stats(),
       broken,
       portCalls: t.ports?.log.calls.length ?? 0,
+      missionCount: (t.missions?.ledger.reports.length ?? 0) + Number(!!t.missions?.ledger.active),
       fieldSamples: t.landing?.field.samples.length ?? 0,
     }),
     dispose() {

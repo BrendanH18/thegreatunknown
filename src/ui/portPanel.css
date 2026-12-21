@@ -216,6 +216,7 @@
     }
   }
   & .dpLimit,
+  & .dpClearHint,
   & .dpHint,
   & .dpGamepad,
   & .dpBay span {
@@ -237,10 +238,11 @@
   & .dpLocal:not([hidden]) ~ .dpMessage {
     color: var(--light);
   }
-  & .dpAdvice.danger {
+  & .dpAdvice.danger,
+  & .dpClearHint.danger {
     color: #ffae9e;
   }
-  & :is(.dpLimit, .dpMessage):empty {
+  & :is(.dpAdvice, .dpLimit, .dpMessage):empty {
     display: none;
   }
   & .ready {
@@ -265,10 +267,22 @@
     grid-template-columns: 1.35fr 1fr 1fr;
     gap: 4px;
   }
-  & .dpRow + .dpRow {
+  & .dpClearRow + .dpRow {
     grid-template-columns: 1fr 1fr 1.25fr;
   }
-  & .dpLocal:not(.ready) ~ .dpTools .dpApproach:not([aria-pressed='true']) {
+  & .dpClearHint {
+    grid-column: span 2;
+    align-self: center;
+    padding-inline-start: 4px;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  & .dpClear[aria-pressed='true'] + .dpClearHint:not(.danger) {
+    color: var(--ice);
+    font-weight: 600;
+  }
+  & .dpLocal.leaving ~ .dpTools .dpClear,
+  & .dpLocal:not(.ready, .clearing, .leaving) ~ .dpTools .dpApproach:not([aria-pressed='true']) {
     background: var(--ice);
     color: var(--night);
     &:focus {
@@ -464,12 +478,21 @@
       & .dpBody:has(.dpLocal:not([hidden])) {
         scroll-padding-top: 72px;
       }
-      & .dpInstruments {
+      /* Keep the pilot's response in view while scrolling to Pace. */
+      & .dpBody:has(.dpLocal.clearing:not([hidden])) {
+        scroll-padding-top: 116px;
+      }
+      & .dpInstruments,
+      & .dpLocal.clearing ~ .dpTools .dpClearRow {
         position: sticky;
         top: 0;
         z-index: 1;
         background: #0d2033;
         box-shadow: 0 0 0 4px #0d2033;
+      }
+      & .dpLocal.clearing ~ .dpTools .dpClearRow {
+        top: 68px;
+        box-shadow: 0 0 0 1px #0d2033;
       }
     }
   }
@@ -529,6 +552,7 @@
       padding-inline: 2px;
     }
     & .dpAttitude,
+    & .dpClearHint,
     & .dpHint,
     & .dpLimit,
     & .dpBay span {

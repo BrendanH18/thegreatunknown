@@ -9,8 +9,11 @@ import type {
   SlotHeader,
   VerifiedArchive,
 } from '../core/contracts'
+import { isFlightVersion } from '../core/cloudProtocol'
 import { sampleLimit } from '../core/field'
+import { reportLimit } from '../core/missions'
 import { portIds } from '../core/ports'
+import { missionRowBytes } from './archiveCodec'
 import { absent, connections, isRow, scanKeys, transact } from './archiveStorage'
 import { journalLimit } from './validation'
 
@@ -33,6 +36,20 @@ export interface ArchiveCounts {
   readonly events: number
   readonly fieldSamples?: number
   readonly portCalls?: number
+  readonly missionCount?: number
+}
+
+// Charge an entire row even for a newly accepted assignment. Never
+// enumerate reports or proofs to decide whether a capture can start.
+function missionCount(record: FlightRecord) {
+  if (!isFlightVersion(record.version)) return Infinity
+  if (!('missions' in record)) return record.version < 7 ? 0 : Infinity
+  const ledger = record.missions
+  if (!Array.isArray(ledger?.reports)) return Infinity
+  if (ledger.active === null) return ledger.reports.length
+  if (!ledger.active || typeof ledger.active !== 'object' || Array.isArray(ledger.active))
+    return Infinity
+  return ledger.reports.length + 1
 }
 
 export function archiveCounts(record: FlightRecord): Required<ArchiveCounts> {
@@ -40,17 +57,31 @@ export function archiveCounts(record: FlightRecord): Required<ArchiveCounts> {
     events,
     snapshot: { nodes, journal },
   } = record.voyage
-  const samples = record.version === 5 || record.version === 6 ? record.expedition?.samples : []
-  const calls = record.version === 6 ? record.shipLog?.calls : []
+  const samples = 'expedition' in record ? record.expedition?.samples : undefined
+  const calls = 'shipLog' in record ? record.shipLog?.calls : undefined
   return {
     nodes: nodes.length,
     visited: journal.visited.length,
     sampled: journal.sampled.length,
     discoveries: journal.discoveries.length,
     events: events.length,
-    fieldSamples: Array.isArray(samples) ? samples.length : Infinity,
-    portCalls: Array.isArray(calls) ? calls.length : Infinity,
+    fieldSamples: record.version < 5 ? 0 : Array.isArray(samples) ? samples.length : Infinity,
+    portCalls: record.version < 6 ? 0 : Array.isArray(calls) ? calls.length : Infinity,
+    missionCount: missionCount(record),
   }
+}
+
+export function matchesArchiveCounts(expected: ArchiveCounts, actual: Required<ArchiveCounts>) {
+  return (
+    actual.nodes === expected.nodes &&
+    actual.events === expected.events &&
+    actual.visited === expected.visited &&
+    actual.sampled === expected.sampled &&
+    actual.discoveries === expected.discoveries &&
+    actual.fieldSamples === (expected.fieldSamples ?? 0) &&
+    actual.portCalls === (expected.portCalls ?? 0) &&
+    actual.missionCount === (expected.missionCount ?? 0)
+  )
 }
 
 // Upper estimate for canonical output. IDs use <=256 ASCII bytes,
@@ -64,12 +95,14 @@ export function archiveWeight({
   events,
   fieldSamples = 0,
   portCalls = 0,
+  missionCount = 0,
 }: ArchiveCounts) {
   if (
     nodes > 1024 ||
     fieldSamples > sampleLimit ||
     portCalls > portIds.length ||
-    [nodes, visited, sampled, discoveries, events, fieldSamples, portCalls].some(
+    missionCount > reportLimit ||
+    [nodes, visited, sampled, discoveries, events, fieldSamples, portCalls, missionCount].some(
       (n) => !Number.isSafeInteger(n) || n < 0 || n > journalLimit,
     )
   )
@@ -81,7 +114,8 @@ export function archiveWeight({
     560 * discoveries +
     640 * events +
     448 * fieldSamples +
-    128 * portCalls
+    128 * portCalls +
+    missionRowBytes * missionCount
   )
 }
 
@@ -167,7 +201,9 @@ export function createArchivePressure(archive: VerifiedArchive, profile: Profile
     if (prior + archiveWeight(request.counts) > limit) return deferred
     const record = request.capture()
     signal.throwIfAborted()
-    if (prior + archiveWeight(archiveCounts(record)) > limit) return deferred
+    const actual = archiveCounts(record)
+    if (!matchesArchiveCounts(request.counts, actual) || prior + archiveWeight(actual) > limit)
+      return deferred
     const value = await write(record, request.authority, signal)
     admitted.add(value)
     return { kind: 'ok', value }
@@ -201,7 +237,7 @@ export function createArchivePressure(archive: VerifiedArchive, profile: Profile
       }),
     write: (expected: SlotHeader, source: Stage) =>
       run<Result<SlotHeader>>(source.signal, async (signal) => {
-        const request = { ...source }
+        const request = { ...source, counts: { ...source.counts } }
         if (!admitted.has(expected) || archiveWeight(request.counts) > limit) return deferred
         const prior = await measure(expected.mode, signal)
         return stage(request, prior, signal, (record, authority, s) =>
@@ -213,7 +249,7 @@ export function createArchivePressure(archive: VerifiedArchive, profile: Profile
     // preservation. Compact never enters full ticket review.
     repair: (expected: DamagedSlot, openStored: OpenStoredWorld, source: Stage) =>
       run<Result<SlotHeader> | RecoveryRefusal>(source.signal, async (signal) => {
-        const request = { ...source }
+        const request = { ...source, counts: { ...source.counts } }
         const bytes = expected.offer.bytes
         const prior = 4 * bytes
         if (

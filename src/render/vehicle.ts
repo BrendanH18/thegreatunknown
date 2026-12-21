@@ -12,6 +12,7 @@ import {
 import { attribute, mix, positionLocal, mx_noise_float, vec3 } from 'three/tsl'
 import { relativeState } from '../core'
 import type { Finish, Frame, Payload, Session } from '../core/contracts'
+import { rankFor } from '../core/missions'
 import { exhaust } from '../../shaders/render/exhaust'
 import { finishPanels } from '../../shaders/vehicle/finish'
 import { reflections } from '../../shaders/vehicle/reflections'
@@ -20,6 +21,7 @@ import { dressPanels } from './craftPanels'
 import { bells, skiff } from './skiff'
 import { instrument } from './skiffInstruments'
 import { paintPanels } from './skiffPaint'
+import { skiffRank } from './skiffRank'
 
 const sunIntensity = 5.95
 // Display aid for the unlit silhouette, in linear irradiance units.
@@ -76,6 +78,8 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
   let payload: Payload = 'standard'
   const heads: Partial<Record<Exclude<Payload, 'standard'>, ReturnType<typeof instrument>>> = {}
   let fitted: ReturnType<typeof instrument> | undefined
+  let rank = rankFor()
+  let markings: ReturnType<typeof skiffRank> | undefined
   key.target = root
   key.castShadow = true
   key.shadow.mapSize.set(512, 512)
@@ -148,6 +152,15 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
     ) {
       extension = gear
       const { ship, sources, primary, outfit } = flight
+      const nextRank = rankFor(flight.merit)
+      if (rank !== nextRank) {
+        rank = nextRank
+        if (!markings) {
+          markings = skiffRank(material, live)
+          detail.add(markings.mesh)
+        }
+        markings.select(rank)
+      }
       const nextPaint = outfit?.finish ?? 'ivory'
       if (paint !== nextPaint) {
         repaint ??= [paintPanels(body.geometry), paintPanels(detail.geometry)]
@@ -267,6 +280,10 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
       const span = (focal * 17) / root.position.length()
       detail.visible = span > (detail.visible ? 58 : 66)
       frame.visible = span > 12
+      if (markings) {
+        markings.mesh.material = detail.material
+        markings.mesh.receiveShadow = shadows
+      }
       if (fitted) {
         fitted.mesh.material = body.material
         fitted.mesh.visible = frame.visible
@@ -302,6 +319,7 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
       vehicleShadowDraws: shadowDraws,
       vehicleFinish: paint,
       vehiclePayload: payload,
+      vehicleRank: rank.name,
       plume: root.visible && jets.visible,
       confinement: jet.pressure.value,
       vehicle: root.visible ? (detail.visible ? 'full' : 'distant') : 'hidden',
@@ -311,6 +329,11 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
       scene.remove(root, key, fill)
       body.geometry.dispose()
       detail.geometry.dispose()
+      if (markings) {
+        markings.mesh.removeFromParent()
+        markings.mesh.geometry.dispose()
+        markings.mesh.dispose()
+      }
       for (const { mesh } of Object.values(heads)) {
         root.remove(mesh)
         mesh.geometry.dispose()

@@ -131,10 +131,12 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
     if (confirm.open) confirm.close()
   }
   function loading() {
-    return !!waiting || !!sample?.browse?.busy
+    return sample?.stars === null || !!waiting || !!sample?.browse?.busy
   }
   function controls() {
-    catalogue.inert = browse.disabled = !!pending || loading()
+    // A cold atlas opens before its first list arrives. A filter submitted
+    // during that gap has no result for Enter to select.
+    catalogue.inert = search.disabled = browse.disabled = !!pending || loading()
     regions.hidden = !sample?.browse
     regions.disabled = catalogue.inert
     nav[2]!.disabled = !hasSol || catalogue.inert

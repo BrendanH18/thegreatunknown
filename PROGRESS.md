@@ -1226,3 +1226,83 @@ approach and manual controls. OP-3 through OP-5 approved the integrated
 save, control and visual paths. The follow-up at `8a11a25c` passed all
 2,415 tests with PostgreSQL, Earth detail and the correction sweep.
 See [station evidence](tasks/expansion/stations/HANDOFF.md).
+
+## 21 December 2026 · Flight assignments and return surveys
+
+PR #17 merged at `9b4c9b37` with the reviewed `b7ba2db7` tree and
+18 passing checks. Production deployment `3be4334d` passed the storage
+probe and both Railway and custom-domain checks. A guest docked at
+Meridian, refitted, saved, restored the berth on a phone viewport and
+departed on the deployed service.
+
+The [fourth expansion stage](tasks/expansion/missions.md) connects nine
+assignments, return routes, six ranks and ship markings. The flight record
+is now v7. Version 3 through 6 saves start with an empty ledger. A repeated
+survey uses the normal scanner and leaves the discovery income unchanged.
+The homepage includes two more real flight views of walking and docking.
+
+[Opus review](reviews/LOG.md#flight-assignments--ms-1--21-december-2026)
+covered the archive, tracker, controls, routes and powered departure.
+The journey tests fly two lunar expeditions with a refuelling stop.
+A second route starts in Sol Campaign, flies from Meridian to Far Lantern
+and delivers a lunar sample with the original engine. The
+[mission handoff](tasks/expansion/missions/HANDOFF.md) describes the
+checks, limits and controls.
+
+Opus MS-6 approved `575755f0`. All 2,526 tests passed with PostgreSQL,
+the Earth detail asset and the correction sweep. Follow-up flight testing
+found that the default Earth practice landing could leave too little fuel
+for open space. The added regression takes two samples on Earth and
+makes two paid jumps to regain orbit. New practice starts there carry
+16,000 kg. Saved flights and campaign starts keep their previous balances.
+
+MS-7 approved the Earth return at `959b8dbb`. All 2,528 tests and the
+five desktop browser delivery checks passed. The next Chrome flight
+exposed a missing reminder during launch. The landing instruments now
+show the assignment while they cover the usual objective. A restored
+field excursion checks the hint again upon boarding on a phone.
+
+The follow-up at `b6064bd6` passed the same 2,528 tests, 36 landing
+panel cases and three browser field journeys. A Chrome flight reached
+open space with two Earth samples and jumped to Ran. The player had
+never scanned Earth, so the mission lacked the shortcut to Sol.
+The resolver now verifies the assignment's world alongside discoveries.
+An unscanned berth or landing provides directions without granting
+Return signal, data or merit.
+
+MS-7 approved the route fix at `a888120d`. All 2,530 tests passed
+with PostgreSQL. The Earth practice flight in Chrome reached 125.8 km
+with 742 kg remaining, jumped to Ran, used **Find Sol in Galaxy**,
+flew back and filed Ground truth for four merit. Railway Dev served
+the reviewed revision and passed its private storage probe. A WebKit
+rerun exposed a missed Galaxy shortcut immediately after closing
+Missions. The dialog now releases keyboard focus in the same action.
+
+Opus rechecked and approved `5d056130`. All 2,530 tests and six
+hosted journeys passed. On Railway Dev a manually powered descent from
+25 m over the Moon reached stable support. The saved flight reopened
+on the surface and launched. A guest archive created at Meridian on
+the live v6 release kept its digest when loaded on the v7 build.
+One explicit save advanced the revision once, preserving the calls,
+berth, Cobalt finish and Spectrometer.
+
+The review follow-up covers delayed scan observations, station index
+bounds, changing mission instructions on foot and free flight after
+gear recovery. A second Earth flight exposed a search box that could
+accept Enter while the first list of stars was still loading. The filter
+now waits for those results. The surface journey passed in Chrome,
+Chromium and WebKit, including the walking instructions and a second
+device restore. The two panel suites passed 38 cases.
+The delayed catalogue and both mission route cases passed across all
+three browsers on rerun. One WebKit process exited before creating a
+page on the first run.
+
+MS-7 approved `c3fbfe49`. All five browser delivery checks passed,
+with a maximum of 3,613,113 bytes. Railway Dev passed the storage probe,
+six guest flight journeys and both homepage sizes. In the full Boat
+suite, 2,532 tests passed and one stock lunar delivery stopped at an
+uneven site. The test now fixes the timing of planning slices and
+covers the recovery. The pilot sets 1 m/s east for five seconds and
+zeroes the rates. The site must read clear before descent. The
+delivery returned to Far Lantern with 865 kg left. The hover message
+now points pilots to Rate. All 38 landing pilot and journey tests passed.

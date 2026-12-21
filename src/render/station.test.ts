@@ -12,6 +12,7 @@ import {
 import { limits } from '../core/runtime/residency'
 import { radius, sample } from './precision/route'
 import { createStation } from './station'
+import { Hull } from './stationHull'
 
 function setup(id: PortId = 'earth') {
   const scene = new Scene()
@@ -66,6 +67,32 @@ test('places the lip relative to the rebased eye and rotates the whole model wit
   update()
   expect(mesh().position.x).toBeCloseTo(21.001 - eye.position.x, 9)
   renderer.dispose()
+})
+
+test('the station builder accepts exactly 40,000 vertices and rejects the next write', () => {
+  const hull = new Hull()
+  // Each step, including the closing seam, adds one pair of vertices.
+  hull.band(0, 0, 1, 1, 1, 19_999)
+  expect(() => hull.box(0, 0, 0, 0, 1, 1, 1)).toThrow(
+    new RangeError('Station vertex budget exceeded'),
+  )
+  const { geometry } = hull.finish()
+  expect(geometry.getAttribute('position').count).toBe(40_000)
+  expect(geometry.getIndex()!.count).toBe(19_999 * 6)
+  geometry.dispose()
+})
+
+test('a band stopped at the vertex budget only indexes complete segments', () => {
+  const hull = new Hull()
+  expect(() => hull.band(0, 0, 1, 1, 1, 20_000)).toThrow(
+    new RangeError('Station vertex budget exceeded'),
+  )
+  const { geometry } = hull.finish()
+  const count = geometry.getAttribute('position').count
+  const indices = geometry.getIndex()!
+  expect(indices.array.every((i) => i < count)).toBe(true)
+  expect(indices.count).toBe(19_999 * 6)
+  geometry.dispose()
 })
 
 test.each(portIds)(

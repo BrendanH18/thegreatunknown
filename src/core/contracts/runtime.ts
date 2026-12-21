@@ -50,6 +50,7 @@ export type Panel =
   | 'settings'
   | 'account'
   | 'menu'
+  | 'missions'
   | 'autopilot'
 export type Upgrade = 'engine' | 'scanner' | 'shield' | 'jump'
 
@@ -195,6 +196,8 @@ export type Dispatch = (action: Action) => void
 
 /** Borrowed, reused snapshots. Consumers never mutate them or retain across ticks. */
 export interface Flight {
+  /** Earned from verified mission reports in the current flight. */
+  readonly merit?: number
   /** Present on a live voyage. The station pose uses this snapshot's clock. */
   readonly station?: StationView | null
   readonly outfit?: Outfit
@@ -221,6 +224,10 @@ export interface Flight {
 }
 
 export interface Session {
+  /** Compact in-flight instruction. Safety, pilot input and tutorial messages take precedence. */
+  readonly assignment?: string
+  /** Scan takes precedence over collecting dust while this target needs a fresh pass. */
+  readonly reading?: boolean
   readonly flight: Flight
   readonly planner?: PlanningDisplay
   /** Absent in fixtures without a flight computer. */
@@ -327,6 +334,8 @@ export type Outcome =
 export interface Progression extends Subsystem {
   readonly journal: Journal
   readonly scanProgress: number
+  /** Mission reading result from the latest advance. Cleared on the next advance. */
+  readonly readingFeedback?: string | undefined
   advance(flight: Flight, realSeconds: number): void
   act(action: Action, flight: Flight): Outcome
 }

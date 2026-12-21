@@ -1264,3 +1264,26 @@
     }
   }
 }
+
+.mission-wait {
+  color: #eff8ff;
+  background: #091524;
+  border: 1px solid #526a82;
+  border-radius: 8px;
+  padding: 20px;
+  font:
+    16px system-ui,
+    sans-serif;
+  & button {
+    display: block;
+    min-height: 44px;
+    margin-top: 16px;
+    padding: 8px 18px;
+    border: 1px solid #71bcda;
+    border-radius: 4px;
+    color: #def6ff;
+    background: #16324a;
+    font: inherit;
+    cursor: pointer;
+  }
+}
