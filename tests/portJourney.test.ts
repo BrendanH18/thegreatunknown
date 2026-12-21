@@ -301,6 +301,7 @@ it.each(['earth', 'moon', 'mars', 'jupiter', 'saturn'] as const)(
     expect(d.reading!.drift).toBeLessThan(0.02)
     expect(a.ports.stats().fenderContacts).toBe(0)
     expect(a.ship.fuel).toBeLessThan(18000)
+    expect(a.ship.fuel).toBeGreaterThan(17700)
     a.command({ type: 'mode', mode: 'manual' })
     a.step()
     expect(d.mode).toBe('manual')

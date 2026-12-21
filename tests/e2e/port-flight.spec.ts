@@ -7,7 +7,7 @@ const deck = (p: Page) => p.getByRole('region', { name: 'Station controls' })
 const outfit = { finish: 'cobalt', payload: 'spectrometer' }
 
 test('fly to Meridian, refit, restore on a phone and depart', async ({ page, browser }, info) => {
-  test.setTimeout(330000)
+  test.setTimeout(430000)
   const pilot = info.project.name === 'chromium' ? await testPilot() : undefined
   const errors: string[] = []
   async function capture(p: Page, name: string) {
@@ -174,6 +174,14 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
       await expect(button(p, 'Capture')).toBeDisabled()
       await tap('Abort')
       await capture(p, 'phone-abort')
+      await tap('Move clear')
+      await expect(button(p, 'Move clear')).toHaveAttribute('aria-pressed', 'true')
+      await tap('Pace')
+      await tap('Pace')
+      await expect(button(p, 'Pace')).toHaveText('Pace 16×')
+      await expect(deck(p)).toContainText('Clear of arrays', { timeout: 120000 })
+      await expect(button(p, 'Pace')).toHaveText('Pace 1×')
+      await capture(p, 'clear')
       await tap('Close station')
       await expect(deck(p)).toBeHidden()
       await expect(button(p, 'Flights')).toBeVisible()
