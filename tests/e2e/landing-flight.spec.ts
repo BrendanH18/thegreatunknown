@@ -97,6 +97,8 @@ test('load a saved orbit directly after losing a practice flight', async ({ page
   const end = page.getByRole('dialog', { name: 'Flight ended' })
   await expect(end).toBeVisible(ready)
   await expect(end.locator('select')).toHaveValue('sol')
+  await expect(end.locator('.record')).toHaveText(saved)
+  await expect(button(page, 'Load save')).toHaveAccessibleDescription(saved)
   await capture(page, 'ended-desktop')
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(button(page, 'Load save')).toBeInViewport({ ratio: 1 })

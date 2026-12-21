@@ -149,7 +149,7 @@ async function startGame() {
   return { app, signal }
 }
 
-it('restarts a chosen orbit at launch conditions, including after loading a flown save', async () => {
+it('restarts a chosen orbit at launch conditions after a manual load or recovery', async () => {
   const { app, signal } = await startGame()
   try {
     const launch = { kind: 'new', mode: 'sandbox', seed: 27, orbit: 'jupiter' } as const
@@ -169,13 +169,16 @@ it('restarts a chosen orbit at launch conditions, including after loading a flow
 
     const header = { mode: launch.mode, seed: launch.seed, revision: 1, time }
     current.passage.archive.read = async () => record
-    await current.passage.exchange({ kind: 'load', header }, signal)
-    expect(current.ticks.ship.fuel).toBe(record.voyage.snapshot.ship.fuel)
-    expect(current.passage.time).toBe(time)
-    await current.passage.exchange(current.passage.retry!, signal)
-    expect(current.passage.voyage.authority.seed).toBe(launch.seed)
-    expect(current.ticks.ship).toEqual(ship)
-    expect(current.passage.time).toBe(passage.time)
+    const autosave = { id: crypto.randomUUID(), savedAt: Date.now(), record }
+    for (const restore of [{ kind: 'load', header }, { kind: 'recover', autosave }] as const) {
+      await current.passage.exchange(restore, signal)
+      expect(current.ticks.ship.fuel).toBe(record.voyage.snapshot.ship.fuel)
+      expect(current.passage.time).toBe(time)
+      await current.passage.exchange(current.passage.retry!, signal)
+      expect(current.passage.voyage.authority.seed).toBe(launch.seed)
+      expect(current.ticks.ship).toEqual(ship)
+      expect(current.passage.time).toBe(passage.time)
+    }
   } finally {
     app.dispose()
   }

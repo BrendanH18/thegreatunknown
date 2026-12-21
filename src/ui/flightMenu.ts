@@ -176,6 +176,7 @@ export function createFlightEnd(
   integrity: number,
   mode: Mode,
   actions: { retry(): void; load(mode: Mode): void; start(): void },
+  details?: TransferMenu['player']['details'],
 ) {
   const card = document.createElement('dialog')
   card.className = 'flight-menu flight-ended'
@@ -190,6 +191,7 @@ export function createFlightEnd(
     <div class="loadSlot" hidden>
       <select aria-label="Saved flight"></select>
       <button>Load save</button>
+      <div class="record"></div>
     </div>
     <button>New flight</button>
   </div>`
@@ -204,9 +206,19 @@ export function createFlightEnd(
   const status = card.querySelector<HTMLElement>('.notice')!
   const row = card.querySelector<HTMLElement>('.loadSlot')!
   const choice = row.querySelector('select')!
+  const record = row.querySelector<HTMLElement>('.record')!
   const buttons = card.querySelectorAll('button')
   const lifetime = new AbortController()
   const { signal } = lifetime
+  let saves: readonly SlotHeader[] = []
+  function describe() {
+    const slot = saves.find((s) => s.mode === choice.value)
+    const text = slot && details ? saveDescription(details(slot)) : ''
+    record.textContent = text
+    record.hidden = !text
+    choice.ariaDescription = buttons[1]!.ariaDescription = text
+  }
+  choice.addEventListener('change', describe, { signal })
   buttons[0]!.addEventListener('click', actions.retry, { signal })
   buttons[1]!.addEventListener(
     'click',
@@ -228,6 +240,8 @@ export function createFlightEnd(
         if (slotFor({ slots }, m)?.revision)
           choice.add(new Option(names[m], m, false, m === (previous || mode)))
       }
+      saves = slots
+      describe()
       row.hidden = !choice.length
       choice.disabled = busy || choice.length < 2
       for (const button of buttons) button.disabled = busy

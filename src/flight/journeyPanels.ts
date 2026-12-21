@@ -603,6 +603,7 @@ export function connectJourney(
           load: (mode) => run({ type: 'resumeVoyage', mode }),
           start: () => dispatch({ type: 'panel', panel: 'menu' }),
         },
+        passage.player?.details,
       )
       document.addEventListener('visibilitychange', visibility)
       void run()

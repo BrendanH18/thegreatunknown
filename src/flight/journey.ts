@@ -267,7 +267,7 @@ export async function openGame(
       if (next.kind !== 'jump' && record && 'shipLog' in record && record.shipLog.berth)
         verifyBerth(system, ship, time, record.shipLog)
       if (next.kind === 'new') opened.retry = next
-      else if (next.kind === 'load') {
+      else if (restoring) {
         // Saves predate launch choices. Recreate the verified Sandbox body
         // (or parked site), never the failed trajectory or its fuel balance.
         const { mode, seed } = voyage.authority
