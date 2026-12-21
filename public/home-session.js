@@ -30,7 +30,7 @@
     if (note)
       note.textContent = selected
         ? 'Open Flights in the game to load a saved flight.'
-        : 'Play right away or sign in with Google, GitHub or an email code.'
+        : 'Sign in to save your sessions to the cloud.'
   }
   if (key) {
     updateLinks()
