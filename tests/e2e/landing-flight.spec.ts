@@ -83,6 +83,8 @@ test('load a saved orbit directly after losing a practice flight', async ({ page
     'Flight saved on this device',
     ready,
   )
+  await expect(button(page, 'Load Sol Campaign')).toBeEnabled()
+  const saved = await page.locator('[data-slot=sol] .record').innerText()
   await choose('Landing')
   await page.getByLabel('Seed', { exact: true }).fill('1')
   await page.getByRole('combobox', { name: 'World' }).selectOption('mars')
@@ -105,7 +107,8 @@ test('load a saved orbit directly after losing a practice flight', async ({ page
   await choose('Flights')
   await choose('New & saved flights')
   await expect(page.locator('.flight-menu h2')).toHaveText('Sol Campaign')
-  await expect(page.locator('[data-slot=sol] .record')).toContainText('Rev 1')
+  await expect(button(page, 'Load Sol Campaign')).toBeEnabled()
+  await expect(page.locator('[data-slot=sol] .record')).toHaveText(saved)
 })
 
 test('the landing view retries an interrupted load while the pilot stays paused', async ({
