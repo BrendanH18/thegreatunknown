@@ -378,7 +378,7 @@ export function createPlay({
       onDeck = visible
     }
     const display = landing.view()
-    if (display) deck.update(display, visible)
+    if (display) deck.update(display, visible, actions.read().assignment)
   }
   const hud: ReturnType<typeof createHud> = createHud(
     root,

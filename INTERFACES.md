@@ -1142,10 +1142,13 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   check support, retaining the same gear and ship through activation.
 * `src/ui/landing.ts` exports `createLandingPanel(root: HTMLElement,
   send: (command: LandingCommand) => void)` with `update(display: LandingDisplay,
-  visible: boolean)`, `dispose()` and `stats()`. The panel owns its styles
-  and touch/keyboard commands. The host owns its toggle, pause, normal
-  flight inputs, and visibility. The panel is nonmodal. Pilot input takes
-  priority over assists. A marker indicates bearing and distance only.
+  visible: boolean, assignment?: string)`, `dispose()` and `stats()`. While
+  the main HUD objective is hidden, the active assignment appears beside
+  the readings. Terrain and gear warnings remain separate. The panel
+  owns its styles and touch/keyboard commands. The host owns its toggle,
+  pause, normal flight inputs and visibility. The panel is nonmodal. Pilot
+  input takes priority over assists. A marker indicates bearing and distance
+  only.
 * In a fresh Sandbox, an optional `approach` on the `new` action chooses a
   solid body and coordinates instead of a starting orbit. The UI owns the
   choice. The lead passes it through the journey to

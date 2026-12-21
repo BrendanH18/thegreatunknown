@@ -77,6 +77,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
       <div class="ldLine"><span>Tilt <b class="ldTilt"></b></span><span>Slope <b class="ldSlope"></b></span><b class="ldSite"></b></div>
       <div class="ldLine"><span>Throttle <b class="ldPower"></b></span><span>Hover <b class="ldHover"></b></span><span>Fuel <b class="ldFuel"></b></span></div>
       <div class="ldGauge" aria-hidden="true"><i></i><span></span></div>
+      <div class="ldMission" role="status" aria-label="Mission"></div>
       <div class="ldBearing"></div>
     </div>
     <div class="ldTools">
@@ -140,6 +141,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
   const bar = find('.ldGauge i'),
     tick = find('.ldGauge span')
   const warning = find('.ldWarn'),
+    mission = find('.ldMission'),
     bearing = find('.ldBearing')
   const note = find('.ldNote'),
     help = find('.ldHelp')
@@ -473,7 +475,7 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
     writeReading(item.unit, unit ?? '')
   }
 
-  function update(display: LandingDisplay, visible: boolean) {
+  function update(display: LandingDisplay, visible: boolean, assignment = '') {
     if (lifetime.signal.aborted) return
     if (!visible || !display.active) {
       if (!deck.hidden) {
@@ -623,6 +625,9 @@ export function createLandingPanel(root: HTMLElement, send: (command: LandingCom
             ? 'Landing gear offline · climb or retry'
             : hazard || (!ground.eligible ? 'Landing unavailable' : advice),
     )
+    // The normal objective strip is hidden while the landing panel owns the HUD.
+    // Keep mission instructions separate from terrain and gear warnings.
+    writeReading(mission, critical ? '' : assignment)
     writeReading(note, display.message === warning.textContent ? '' : display.message)
     writeReading(location, 'Here · ' + coordinates(lat, lon))
     if (remove.hidden !== (display.target === null)) remove.hidden = display.target === null

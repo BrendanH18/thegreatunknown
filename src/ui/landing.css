@@ -42,7 +42,7 @@
   & [hidden] {
     display: none !important;
   }
-  & :is(.ldHelp, .ldWarn, .ldNote, .ldBearing, .ldError):empty {
+  & :is(.ldHelp, .ldWarn, .ldNote, .ldMission, .ldBearing, .ldError):empty {
     display: none;
   }
   & .ldTools,
@@ -256,6 +256,7 @@
     }
   }
   & .ldWarn,
+  & .ldMission,
   & .ldBearing,
   & .ldError {
     padding-bottom: 5px;

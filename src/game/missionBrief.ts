@@ -502,7 +502,9 @@ export function missionHint(scene: MissionScene): string {
     case 'orbit':
       if (id === 'earth') {
         if (flight.altitude <= (primary.body.atmosphere?.top ?? 0) || flight.density > 0)
-          return 'Level · Full throttle past 120 km'
+          return ship.fuel > 0
+            ? 'Level · Full throttle past 120 km'
+            : 'Out of fuel · Coast clear or reload'
         if (flight.controls.throttle > 0) return 'Cut thrust · Coast above the air'
         return scene.journal.mode === 'sandbox'
           ? 'Refuel if needed · Jump away and back'

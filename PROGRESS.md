@@ -1255,3 +1255,9 @@ found that the default Earth practice landing could leave too little fuel
 for open space. The added regression takes two samples on Earth and
 makes two paid jumps to regain orbit. New practice starts there carry
 16,000 kg. Saved flights and campaign starts keep their previous balances.
+
+MS-7 approved the Earth return at `959b8dbb`. All 2,528 tests and the
+five desktop browser delivery checks passed. The next Chrome flight
+exposed a missing reminder during launch. The landing instruments now
+show the assignment while they cover the usual objective. A restored
+field excursion checks the hint again upon boarding on a phone.

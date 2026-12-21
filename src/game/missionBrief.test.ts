@@ -155,6 +155,8 @@ it('guides an Earth field crew through powered ascent to a suborbital jump', () 
   )
   const top = deck.primary.body.atmosphere!.top
   expect(missionHint(scene(field, orbit('earth', top)))).toContain('Full throttle past 120 km')
+  const empty = { ...deck, ship: { ...deck.ship, fuel: 0 } }
+  expect(missionHint(scene(field, empty))).toContain('Out of fuel')
   const above = orbit('earth', top + 500)
   const coast = { ...above, orbit: { ...above.orbit, periapsis: 1 } }
   const thrust = { ...coast, controls: { ...coast.controls, throttle: 1 } }

@@ -1366,3 +1366,17 @@ Sandbox practice start ran dry below the atmosphere boundary in the
 default descent and climb. The follow-up gives new Earth approaches
 16,000 kg and exercises both jumps with two samples. Orbit credit waits
 for the return. The ship, level assists and campaign fuel rules are unchanged.
+
+## Flight assignments · MS-7 · 21 December 2026
+
+Opus 5.5 High approved `959b8dbb` on `bx_hx6brfee`. The 71 focused
+tests passed. The reviewer measured a 566 kg reserve at 120.5 km in
+the Earth practice regression, with about 429 seconds before falling
+back into air. Longer manual descents can use up that reserve. The
+reviewer also checked campaign gating and existing fuel balances.
+
+A subsequent browser flight showed that opening the landing panel
+hid the HUD's assignment. The instruments now carry that instruction
+while flying or parked. Warnings stay separate, with critical failures
+taking priority. Running out of fuel below 120 km also changes the
+hint. The walking controls keep their own range and steering advice.
