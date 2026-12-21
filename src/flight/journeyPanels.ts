@@ -63,6 +63,13 @@ function rejection(error: unknown) {
   if (error instanceof SceneRefusal) return error.message
   if (error instanceof Error) {
     if (error.name === 'PracticeError') return error.message
+    if (error.message === 'Station controls unavailable')
+      return 'Station download interrupted · retry Load flight'
+    if (
+      error.message === 'Invalid station berth' ||
+      error.message === 'Saved ship does not match the moving berth'
+    )
+      return 'Cannot verify docking · your current flight is unchanged'
     if (error.message === 'Inconsistent surface walk')
       return 'Cannot verify this walk · your current flight is unchanged'
     if (error.message === 'Surface controls unavailable')
@@ -135,7 +142,7 @@ export function connectJourney(
         seed,
         canSave: !log.problem(),
         ...recovery.sample(busy),
-        canTravel: !t.contact && !t.destroyed && !t.ship.landed,
+        canTravel: !t.ports?.active && !t.contact && !t.destroyed && !t.ship.landed,
         busy,
         saved,
         notice,
@@ -148,7 +155,15 @@ export function connectJourney(
       } else guide?.update()
     }
     if (book && records && (panel === 'codex' || panel === 'upgrades'))
-      book.update({ records, ...(history && { history }), resolve, notice, busy, panel })
+      book.update({
+        ...(t.ports && { outfit: t.ports.log.outfit }),
+        records,
+        ...(history && { history }),
+        resolve,
+        notice,
+        busy,
+        panel,
+      })
   }
   function resolve(id: string, signal: AbortSignal) {
     return surveyDetails(voyage, id, signal)
@@ -198,7 +213,8 @@ export function connectJourney(
       )
     else if (a.type === 'jump') {
       const id = a.star.id
-      if (t.ship.landed || !atlas.confirmed(id) || log.problem()) throw new Error('Stale selection')
+      if (t.ports?.active || t.ship.landed || !atlas.confirmed(id) || log.problem())
+        throw new Error('Stale selection')
       const record = log.snapshot()
       const { snapshot } = record.voyage
       // Resolve again with the flight authority. The menu only supplies
@@ -255,6 +271,11 @@ export function connectJourney(
 
   function requestService(command: Service) {
     if (disposed || busy || pending || document.hidden || mode !== 'sandbox') return
+    if (t.ports?.active) {
+      notice = t.ports.attached ? 'Depart the station first' : 'Close station controls first'
+      paint()
+      return
+    }
     if (draining) {
       notice = 'Wait for the previous request to finish'
       paint()

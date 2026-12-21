@@ -12,6 +12,8 @@ import { currentRecord } from '../src/game/flightRecord'
 import { createEphemeris, createForecast, createOrbitStepper } from '../src/physics'
 import * as contact from '../src/physics/landingContact'
 import * as terrain from '../src/planet/landingMap'
+import { createDockPilot } from '../src/ship/dockPilot'
+import { planMeeting } from '../src/physics/meeting'
 import { createPilot } from '../src/ship'
 import { solarSystem } from '../src/universe'
 import { createActions } from '../src/flight/actions'
@@ -82,7 +84,8 @@ async function flight(bodyId = 'moon', record?: FlightRecord, orbital = false) {
       ...start,
       seed,
       journal: game.journal,
-      ...(record?.version === 5 && { expedition: record.expedition }),
+      ...((record?.version === 5 || record?.version === 6) && { expedition: record.expedition }),
+      ...(record?.version === 6 && { shipLog: record.shipLog }),
     },
   )
   const play = createActions(t, {
@@ -242,7 +245,7 @@ it('flies all 25 metres on manual power with the attitude and rate assists off',
   }, 90)
   expect(landing.view()?.phase).toBe('supported')
   expect(ship.fuel).toBeLessThan(fuel)
-  expect(save()).toMatchObject({ version: 5, surface: { bodyId: 'moon' } })
+  expect(save()).toMatchObject({ version: 6, surface: { bodyId: 'moon' } })
 })
 
 it.each(['rejection', 'timeout'])(
@@ -454,9 +457,30 @@ it('walks to a real site, restores the expedition and returns to a still-support
   expect(out.selected).toBe(-1)
   expect(landing.site()!.latitude).toBeCloseTo(station.latitude, 6)
   expect(landing.site()!.longitude).toBeCloseTo(station.longitude, 6)
-  expect(parked.version === 5 && parked.expedition.samples).toEqual([])
+  expect(parked.version === 6 && parked.expedition.samples).toEqual([])
   const checkpoint = save()
   const record = await throughCloud(checkpoint)
+  // Older devices send the original v5 envelope, with all field data
+  // present but no ship ledger. Verify both the direct and upgraded path.
+  const v5 = {
+    version: 5,
+    voyage: record.voyage,
+    surface: record.surface,
+    temperatureK: record.temperatureK,
+    shieldKg: record.shieldKg,
+    expedition: record.expedition,
+  } as const
+  for (const archived of [v5, currentRecord(v5)]) {
+    const restored = await flight('moon', archived)
+    expect(restored.landing.field.display!.walker).toEqual(out.walker)
+    const resaved = currentRecord(restored.save())
+    expect(resaved.expedition).toEqual(record.expedition)
+    expect(resaved.shipLog).toEqual({
+      berth: null,
+      calls: [],
+      outfit: { finish: 'ivory', payload: 'standard' },
+    })
+  }
   const wrongBoots = { ...record.expedition.walker!, altitude: 10000 }
   const altered = { ...record, expedition: { ...record.expedition, walker: wrongBoots } }
   await expect(nearSurfaceStart(system, seed, undefined, altered, signal)).rejects.toThrow(
@@ -479,7 +503,7 @@ it('walks to a real site, restores the expedition and returns to a still-support
   expect(next.t.current().excursion).toBeNull()
   expect(next.ship.fuel).toBe(kg)
   expect(next.save()).toMatchObject({
-    version: 5,
+    version: 6,
     expedition: { walker: null, samples: record.expedition.samples },
   })
   next.landing.command({ type: 'disembark' })
@@ -567,8 +591,27 @@ it('flies one paid surface journey, checks the archive, and launches into a boun
   expect(f.orbit.periapsis).toBeGreaterThan(f.primary.body.radius + 16000)
   expect(f.orbit.apoapsis).not.toBeNull()
   const orbital = second.save()
-  expect(orbital.version === 5 && orbital.surface === null).toBe(true)
+  expect(orbital.version === 6 && orbital.surface === null).toBe(true)
   expect(orbital.voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
+  const orbit = second.t
+  expect(orbit.openPort({ createDockPilot, planMeeting })).toBe('')
+  const ports = orbit.ports!
+  const tank = second.ship.fuel
+  orbit.portCommand({ type: 'quote' }, 3)
+  expect(ports.frozen, ports.display.message).toBe(true)
+  const trip = ports.display.quote!
+  orbit.portCommand({ type: 'confirm' }, 3)
+  expect(orbit.current().time).toBe(trip.arrival)
+  expect(second.ship.fuel).toBe(tank - trip.fuel)
+  orbit.portCommand({ type: 'mode', mode: 'approach' }, 3)
+  await second.until(() => !!ports.display.reading?.ready, 160)
+  orbit.portCommand({ type: 'capture' }, 3)
+  expect(ports.attached).toBe(true)
+  const secured = await throughCloud(second.save())
+  expect(secured.shipLog.berth?.bodyId).toBe('moon')
+  expect(secured.voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
+  expect(secured.voyage.snapshot.ship.fuel).toBeLessThan(tank - trip.fuel)
+
   expect(ship.landed).toBe(true)
 }, 30000)
 

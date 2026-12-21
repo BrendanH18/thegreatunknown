@@ -22,7 +22,7 @@ frame the vehicle and runway lights on a phone. Manual approach,
 braking and back-away remain available. A separate soft capture requires
 position, orientation, spin and relative speed inside the limits. Give
 specific feedback after an unsafe approach. Recovery should leave the
-ship able to back away. Restrict capture to a live undamaged ship on a
+ship able to back away. Restrict capture to a live ship with a functioning hull on a
 valid flight path. During capture the station owns motion. There is no
 free time reversal or resource reset.
 
@@ -105,18 +105,18 @@ payload, finish, negative count, duplicate call or out-of-order epoch.
 
 ## Assignments
 
-| Row | Boat | Work |
-| --- | --- | --- |
-| Lead | bx_qffvtbs5 | Flight integration, station contact response, player commands, time, navigation, rendering hooks, QA and publication |
-| Orbit | bx_7yw79evg | Station trajectory, approach instruments, capture envelope and physical berth restore |
-| Jets | bx_vya67742 | Manual and assisted close maneuvering with the standard pilot |
-| Transfer | bx_paxmq7v7 | Paid, preflighted two-impulse orbital rendezvous |
-| Archive | bx_72ybrrf5 | v6 verification, migration, guest, cloud and Sandbox persistence |
-| Yard | bx_s23jgeve | Five illuminated station models and docking lights |
-| Skiff | bx_7fews6vd | Ship livery and interchangeable visible payloads |
-| Deck | bx_te9ryt59 | Docking, transfer, fitting and service controls for desktop, keyboard, touch and gamepad |
-| Camera | bx_q8jnk5r3 | Approach, capture and berth framing across screen sizes |
-| Payload | bx_zyxjwm45 | Scan and drive advantages, including matching quotes and debits |
+| Row      | Boat        | Work                                                                                                                 |
+| -------- | ----------- | -------------------------------------------------------------------------------------------------------------------- |
+| Lead     | bx_qffvtbs5 | Flight integration, station contact response, player commands, time, navigation, rendering hooks, QA and publication |
+| Orbit    | bx_7yw79evg | Station trajectory, approach instruments, capture envelope and physical berth restore                                |
+| Jets     | bx_vya67742 | Manual and assisted close maneuvering with the standard pilot                                                        |
+| Transfer | bx_paxmq7v7 | Paid, preflighted two-impulse orbital rendezvous                                                                     |
+| Archive  | bx_72ybrrf5 | v6 verification, migration, guest, cloud and Sandbox persistence                                                     |
+| Yard     | bx_s23jgeve | Five illuminated station models and docking lights                                                                   |
+| Skiff    | bx_7fews6vd | Ship livery and interchangeable visible payloads                                                                     |
+| Deck     | bx_te9ryt59 | Docking, transfer, fitting and service controls for desktop, keyboard, touch and gamepad                             |
+| Camera   | bx_q8jnk5r3 | Approach, capture and berth framing across screen sizes                                                              |
+| Payload  | bx_zyxjwm45 | Scan and drive advantages, including matching quotes and debits                                                      |
 
 All shared values and constructors are in `src/core/ports.ts`. Read a
 port-relative speed in the rotating port frame, after subtracting

@@ -203,7 +203,8 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     const copy = await storage.read(issuer + '/' + user, 'sol', first.id)
     expect(copy?.data).toEqual(original)
     expect(JSON.parse(original.toString('utf8')).record).toMatchObject({
-      version: 5,
+      version: 6,
+      shipLog: { berth: null, calls: [], outfit: { finish: 'ivory', payload: 'standard' } },
       surface: null,
       expedition: { walker: null, samples: [] },
     })

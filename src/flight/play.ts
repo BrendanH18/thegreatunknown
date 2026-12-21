@@ -8,6 +8,8 @@ import type {
   Input,
   JobPool,
   LandingCommand,
+  PortCommand,
+  PortPanel,
   Random,
   Settings,
   StarSystem,
@@ -31,7 +33,10 @@ import { createWalkCamera } from './walkCamera'
 
 export const loadDeck = /* @__PURE__ */ surfaceModule('landing', () => import('../ui/landing'))
 
+export const loadPortTools = /* @__PURE__ */ surfaceModule('portTools', () => import('./portTools'))
+type PortTools = Awaited<ReturnType<typeof loadPortTools>>
 interface PlayOptions {
+  berthTools?: PortTools
   surfaceReady?: () => boolean
   canvas: HTMLCanvasElement
   root: HTMLElement
@@ -51,6 +56,7 @@ interface PlayOptions {
 
 export function createPlay({
   surfaceReady,
+  berthTools,
   canvas,
   root,
   settings,
@@ -100,7 +106,10 @@ export function createPlay({
           seed,
           journal: game.journal,
           legacyLanding: record?.voyage.prefix.landedOn ?? null,
-          ...(record?.version === 5 && { expedition: record.expedition }),
+          ...((record?.version === 5 || record?.version === 6) && {
+            expedition: record.expedition,
+          }),
+          ...(record?.version === 6 && { shipLog: record.shipLog }),
         }
       : undefined,
   )
@@ -126,6 +135,10 @@ export function createPlay({
   const audio = passage?.audio ?? createAudio(random.fork('sound'))
   const events = new AbortController()
   let deck: ReturnType<typeof createLandingPanel> | null = null
+  let portPanel: PortPanel | undefined
+  let portCamera: ReturnType<PortTools['createPortCamera']> | undefined
+  let portVisible = false
+  let portPending = false
   let mounting = false
   let retryDeck = false
   let onDeck = false
@@ -196,6 +209,9 @@ export function createPlay({
       pilot: pilot.stats(),
       ...(t.landing && { landing: t.landing.stats(), ...t.landing.diagnostics() }),
       ...(deck && { landingPanel: deck.stats() }),
+      ...(t.ports && { stations: t.ports.stats() }),
+      ...(portPanel && { stationPanel: portPanel.stats() }),
+      ...(portCamera && { stationCamera: portCamera.stats() }),
     }),
   })
   function restoreFlight(paused: boolean) {
@@ -224,13 +240,78 @@ export function createPlay({
           t.contact ||
           t.destroyed ||
           !!t.landing?.field.display ||
+          !!t.ports?.active ||
           t.entry.sample().bodyId !== null ||
           t.entry.read().heat > 0.01
         const display = lesson(editor, urgent ? undefined : edge)
         return urgent ? null : display
       }
     : undefined
+  function portInput(c: PortCommand) {
+    if (!campaign?.live || !t.ports?.active || events.signal.aborted) return
+    if (t.nav.paused || covered() || actions.read().panel !== 'flight' || document.hidden) return
+    const elapsed = t.portCommand(c, game.journal.upgrades.engine, game.journal.upgrades.shield)
+    if (elapsed) game.advance(t.current(), elapsed)
+    if (!t.ports.active) {
+      actions.release()
+      focus()
+    }
+    if (c.type !== 'move') showPorts()
+  }
+  function showPorts() {
+    if (!t.ports || !portPanel || !campaign?.live) return
+    const visible =
+      t.ports.active && !t.nav.paused && !covered() && actions.read().panel === 'flight'
+    if (!visible && !portVisible) return
+    if (visible !== portVisible) {
+      hud.stationVisible(visible)
+      portVisible = visible
+      if (!visible) t.ports.release()
+    }
+    portPanel.update(t.ports.display, visible)
+  }
+  function installPort(tools: PortTools) {
+    portPanel ??= tools.createPortPanel(root, portInput, focus)
+    portCamera ??= tools.createPortCamera()
+    const issue = t.openPort(tools)
+    if (issue) return actions.note(issue, 'alert')
+    actions.release()
+    if (game.scanProgress) game.act({ type: 'pause' }, t.current())
+    actions.dispatch({ type: 'view', view: 'chase' })
+    showLanding()
+    showPorts()
+  }
+  function openPort() {
+    if (!campaign?.live || portPending || covered() || t.nav.paused || !t.ports) return
+    if (t.ports.active) return showPorts()
+    portPending = true
+    void loadPortTools()
+      .then((tools) => {
+        if (
+          events.signal.aborted ||
+          !campaign.live ||
+          t.nav.paused ||
+          document.hidden ||
+          covered() ||
+          actions.read().panel !== 'flight'
+        )
+          return
+        installPort(tools)
+      })
+      .catch(() => {
+        if (!events.signal.aborted)
+          actions.note('Station controls unavailable · open Flights to retry', 'alert')
+      })
+      .finally(() => {
+        portPending = false
+      })
+  }
   function landingInput(command: LandingCommand) {
+    if (t.ports?.active)
+      return actions.note(
+        t.ports.attached ? 'Depart the station first' : 'Close station controls first',
+        'alert',
+      )
     if (
       !t.landing ||
       t.nav.paused ||
@@ -298,15 +379,18 @@ export function createPlay({
     refreshChart,
     passage?.player?.configured,
     t.landing ? () => landingInput({ type: 'toggle' }) : undefined,
+    t.ports ? openPort : undefined,
   )
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
     ? null
     : createAtlasRoute(root, human, system.star, game.journal, random, jobs, actions.preview, () =>
-        t.autopilot?.busy
-          ? 'Disengage the autopilot first'
-          : t.planning.display.guidance
-            ? 'Abort the active burn first'
-            : null,
+        t.ports?.active
+          ? 'Leave station controls before jumping'
+          : t.autopilot?.busy
+            ? 'Disengage the autopilot first'
+            : t.planning.display.guidance
+              ? 'Abort the active burn first'
+              : null,
       )
   const journey: ReturnType<typeof connectJourney> | undefined =
     passage && connectJourney(root, passage, game, t, actions, atlas!, human)
@@ -317,6 +401,7 @@ export function createPlay({
     journey?.adopt()
     if (campaign) {
       campaign.live = true
+      if (berthTools && t.ports?.attached) installPort(berthTools)
       // A newly adopted journey must show its own paid state immediately.
       // Reading the committed tick here has no simulation or audio effects.
       hud.update({ ...actions.read(), flight: t.current() })
@@ -354,6 +439,7 @@ export function createPlay({
     // Hidden preparation draws must not prime the HUD sample interval.
     if (!campaign || campaign.live) hud.update(session)
     showLanding()
+    showPorts()
     atlas?.visible(session.panel === 'galaxy' && !document.hidden)
     if (displayed !== session.debug) {
       displayed = session.debug
@@ -404,11 +490,16 @@ export function createPlay({
       if (covered()) return
       // Pacing repeats real short steps. Contacts, operator takeover and
       // the visit log can all change the permitted rate during this batch.
-      const count = t.landing?.pace ?? 1
+      const count = t.ports?.active ? t.ports.pace : (t.landing?.pace ?? 1)
       for (let i = 0; i < count; i++) {
         actions.step(dt)
         if (campaign?.live) journey?.switched()
-        if (t.nav.paused || (t.landing?.pace ?? 1) < count || t.stats().accepted === 0) break
+        if (
+          t.nav.paused ||
+          (t.ports?.active ? t.ports.pace : (t.landing?.pace ?? 1)) < count ||
+          t.stats().accepted === 0
+        )
+          break
       }
     },
     read: actions.read,
@@ -416,6 +507,8 @@ export function createPlay({
     update,
     pose(aspect: number) {
       const s = actions.read()
+      if (portCamera && s.flight.station?.selected && s.view === 'chase')
+        return portCamera.read(s.flight, aspect)
       const pose = camera(
         s.flight.ship,
         s.view,
@@ -433,6 +526,8 @@ export function createPlay({
     },
     dispose() {
       events.abort()
+      portPanel?.dispose()
+      portCamera?.dispose()
       deck?.dispose()
       observatory?.dispose()
       photos?.dispose()

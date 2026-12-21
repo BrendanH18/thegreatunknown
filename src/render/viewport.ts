@@ -20,6 +20,7 @@ import { createCockpit } from './cockpit'
 import { createSky } from './sky'
 import { bodyTint } from './skyColour'
 import { createLightMeter, createStarlight } from './starlight'
+import { createStation } from './station'
 import { createVehicle } from './vehicle'
 import type { createLandingView } from './landingView'
 import { hasFlightGround } from '../planet/flightGround'
@@ -184,6 +185,7 @@ export function createViewport(
   scene.add(surface)
   const forward = new Vector3()
   const vehicle = createVehicle(scene, pass?.vehicle, !!ticket && !!gpu)
+  let station: ReturnType<typeof createStation> | undefined
   let landing: ReturnType<typeof createLandingView> | undefined
   let retryLanding = 0
   let cockpit: ReturnType<typeof createCockpit> | undefined
@@ -508,6 +510,8 @@ export function createViewport(
       }
       const extension = landing?.deploy(session)
       vehicle.update(session, eye, focal, pose.hideVehicle, extension)
+      if (session.flight.station) station ??= createStation(scene)
+      station?.update(session, eye, vehicle.sun)
       pass?.lighting?.update(session, vehicle.root.position, vehicle.sun, vehicle.illuminates, eye)
       if (
         session.view === 'cockpit' &&
@@ -853,6 +857,7 @@ export function createViewport(
       ...meter.stats(),
       ...visit?.stats(),
       ...vehicle.stats(),
+      ...station?.stats(),
       ...landing?.stats(),
       cockpit: false,
       cockpitGeometryBytes: 0,
@@ -874,6 +879,7 @@ export function createViewport(
       cockpit = undefined
       landing?.dispose()
       landing = undefined
+      station?.dispose()
       vehicle.dispose()
       surface.removeFromParent()
       surface.geometry.dispose()

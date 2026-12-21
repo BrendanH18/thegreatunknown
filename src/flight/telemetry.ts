@@ -1,3 +1,4 @@
+import { emptyShipLog } from '../core/ports'
 import { relativeState } from '../core'
 import type {
   Body,
@@ -8,6 +9,8 @@ import type {
   Flight,
   GravitySource,
   Orbit,
+  Outfit,
+  StationView,
   Ship,
   State,
   Surface,
@@ -78,7 +81,10 @@ export function telemetry(tree: Ephemeris, nav: Navigation, initial: Ship, surfa
   const orbit: Orbit = { periapsis: 0, apoapsis: null, period: null, eccentricity: 0, energy: 0 }
   const offset = translation()
   const direction = vector()
+  const stock = emptyShipLog().outfit
   const view = {
+    outfit: stock,
+    station: null as StationView | null,
     excursion: null as ExcursionDisplay | null,
     time: 0,
     warp: 1,
@@ -103,7 +109,15 @@ export function telemetry(tree: Ephemeris, nav: Navigation, initial: Ship, surfa
     if (!item) throw new RangeError('Unknown primary ' + id)
     return item
   }
-  function read(ship: Ship, time: number, excursion: ExcursionDisplay | null = null): Flight {
+  function read(
+    ship: Ship,
+    time: number,
+    excursion: ExcursionDisplay | null = null,
+    station: StationView | null = null,
+    outfit: Outfit = stock,
+  ): Flight {
+    view.station = station
+    view.outfit = outfit
     view.excursion = excursion
     const primary = source(ship.frameId)
     const { x, y, z } = ship.position

@@ -18,7 +18,7 @@ import { advanceHiddenEarth, nextEarthWake, transferWake } from './earthStream'
 import type { Sample } from './device'
 import type { terrainReplay } from './terrainReplay'
 import type { Passage } from './journey'
-import { createPlay, loadDeck, type Play } from './play'
+import { createPlay, loadDeck, loadPortTools, type Play } from './play'
 import { previewNotice, requireScene, sceneMark, sceneStats, type SceneLease } from './sceneBudget'
 import { flightSky } from './sky'
 import { createQuality, requiredSize, returnMapWidth } from './viewQuality'
@@ -37,20 +37,19 @@ const loadTerrain = /* @__PURE__ */ surfaceModule(
   () => import('../planet/flightTerrain'),
 )
 
-// Verify a saved walk's controls and camera before reserving a canvas.
+// Verify required controls and camera before reserving a canvas.
 // An interrupted import leaves the active flight and its controls intact.
-async function resumeWalk(signal: AbortSignal) {
+async function resumeControls<T>(signal: AbortSignal, load: () => Promise<T>, failure: string) {
   let cancel!: () => void
   const stopped = new Promise<never>((_, reject) => {
     cancel = () => reject(signal.reason)
     signal.addEventListener('abort', cancel, { once: true })
   })
   try {
-    const [view] = await Promise.race([Promise.all([loadLanding(), loadDeck()]), stopped])
-    return view.createLandingView
+    return await Promise.race([load(), stopped])
   } catch {
     signal.throwIfAborted()
-    throw new Error('Surface controls unavailable')
+    throw new Error(failure)
   } finally {
     signal.removeEventListener('abort', cancel)
   }
@@ -93,8 +92,19 @@ export async function openView(
   signal.throwIfAborted()
   const passage = 'archive' in scene ? scene : undefined
   let localView: typeof createLandingView | undefined
-  if (passage?.record?.version === 5 && passage.record.expedition.walker) {
-    localView = await resumeWalk(signal)
+  const record = passage?.record
+  let berthTools: Awaited<ReturnType<typeof loadPortTools>> | undefined
+  if (record?.version === 6 && record.shipLog.berth) {
+    berthTools = await resumeControls(signal, loadPortTools, 'Station controls unavailable')
+    signal.throwIfAborted()
+  }
+  if ((record?.version === 5 || record?.version === 6) && record.expedition.walker) {
+    const [view] = await resumeControls(
+      signal,
+      () => Promise.all([loadLanding(), loadDeck()]),
+      'Surface controls unavailable',
+    )
+    localView = view.createLandingView
     signal.throwIfAborted()
   }
   const ticket = lease.ticket
@@ -297,6 +307,7 @@ export async function openView(
     )
     const play: Play = createPlay({
       surfaceReady: () => !!localView,
+      ...(berthTools && { berthTools }),
       canvas,
       root,
       settings,
