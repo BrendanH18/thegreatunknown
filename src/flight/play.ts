@@ -409,13 +409,17 @@ export function createPlay({
         random,
         jobs,
         actions.preview,
-        () => {
+        (time) => {
           if (t.ports?.active) return 'Leave station controls before jumping'
           if (t.autopilot?.busy) return 'Disengage the autopilot first'
-          if (t.planning.display.guidance) return 'Abort the active burn first'
+          if (t.planning.display.guidance || t.ship.hold === 'pilot')
+            return 'Abort the active burn first'
           if (t.landing?.local) return 'Climb clear of the surface before jumping'
           if (t.inGas()) return 'Leave the atmosphere before jumping'
-          return null
+          // Manual thrust can make a saved plan unaffordable. The departure
+          // record requires a valid plan, even when the jump itself is cheap.
+          const plan = t.planning.validate(time)
+          return plan ? plan + ' · Edit or clear the burns in Orbit' : null
         },
         actions.prepareJump,
       )

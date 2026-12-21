@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { AtlasQuery, AtlasSample, Dispatch, Job, Star } from '../../src/core/contracts'
+import type { AtlasQuery, AtlasSample, Dispatch, Job } from '../../src/core/contracts'
 import { createRandom } from '../../src/core/random'
 import { createAtlasRoute } from '../../src/flight/atlasRoute'
 import { survey } from '../../src/flight/atlasRouteStars'
@@ -68,17 +68,11 @@ async function setup() {
   return { route, read: () => view, browse, jump, dispatch, flight, journal, restriction, prepare }
 }
 
-it('classifies the nearest catalogue stars and generated stars like the resolver', async () => {
+it('matches the resolver for every local catalogue star and generated star', async () => {
   const { route, read, browse } = await setup()
   try {
     const view = read()
-    const distance = ({ position: p }: Star) => Math.hypot(p.x, p.y, p.z)
-    const nearest = view
-      .stars!.filter((s) => s.id !== 'sun')
-      .sort((a, b) => distance(a) - distance(b))
-      .slice(0, 31)
-    const generated = view.stars!.filter((s) => s.id.startsWith('gen/'))
-    for (const star of [...nearest, ...generated]) {
+    for (const star of view.stars!) {
       const { destination } = await view.inspect!(star.id, signal)
       expect(view.canVisit!(star), star.name).toBe(destination.available)
     }
@@ -95,6 +89,7 @@ it('classifies the nearest catalogue stars and generated stars like the resolver
 
 it.each([
   { paused: true, warp: 1, rails: false },
+  { paused: true, warp: 1, rails: true },
   { paused: false, warp: 2, rails: false },
   { paused: true, warp: 1000, rails: true },
 ])('prepares only the reviewed star at $warp× (paused $paused)', async (clock) => {

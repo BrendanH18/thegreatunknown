@@ -34,7 +34,8 @@ export function quoteJump(star: Star, journal: Journal, f: Flight): JumpQuote {
     blocked = 'Hull compromised · Load a flight or start again'
   else if (f.excursion) blocked = 'Board the ship and take off before jumping'
   else if (ship.landed) blocked = 'Take off and reach open space before jumping'
-  else if (ship.frameId !== f.primary.body.id) blocked = 'Wait for the change of primary to finish'
+  else if (ship.frameId !== f.primary.body.id)
+    blocked = 'Return to flight and wait for the change of primary to finish'
   else if (!Number.isFinite(f.time) || !Number.isFinite(f.altitude))
     blocked = 'Flight data unavailable · Reload the flight'
   else if (f.density !== 0) blocked = 'Leave the atmosphere before jumping'

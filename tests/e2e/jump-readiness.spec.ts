@@ -108,6 +108,36 @@ test('an Unknown pilot can budget multiple burns and review a paused, warped jum
   await capture(page, 'arrival')
 })
 
+test('manual thrust that puts a burn over budget blocks review without resuming flight', async ({
+  page,
+}) => {
+  await earnDrive(page)
+  await page.keyboard.press('m')
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  await chart.locator('input[name=prograde]').fill('6117')
+  await button(page, 'Add burn').click()
+  await expect(button(page, 'Clear all burns')).toBeVisible()
+  await button(page, 'Return to flight').click()
+  await expect(chart).toHaveCount(0)
+
+  await page.keyboard.down('Space')
+  const kg = async () => parseFloat(await page.locator('.mass').innerText())
+  await expect.poll(kg, { timeout: 15_000 }).toBeLessThan(17_985)
+  await page.keyboard.up('Space')
+  await expect(page.locator('.thrust')).toHaveText('0%')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.factor')).toHaveText('Paused')
+  await page.keyboard.press('g')
+  const atlas = page.getByRole('dialog', { name: 'Galaxy atlas', exact: true })
+  await atlas.locator('.results button[data-id="hyg/16496"]').click(ready)
+  await expect(atlas.locator('article [role=status]')).toContainText(/Plan exceeds.*Orbit/)
+  await expect(button(page, 'Review jump')).toBeDisabled()
+  await capture(page, 'over-budget')
+  await button(page, 'Return to flight').click()
+  await expect(atlas).toHaveCount(0)
+  await expect(page.locator('.factor')).toHaveText('Paused')
+})
+
 test('Fly to warns before spending the jump reserve and clears stale warnings on a phone', async ({
   page,
 }) => {

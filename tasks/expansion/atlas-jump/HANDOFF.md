@@ -6,17 +6,22 @@ jump fuel reserve. Boat `bx_pu437v4g` ran the browser journeys and
 
 ## Flight checks
 
-* Compare the nearest 31 stars and the generated sample with the voyage
-  resolver. Open Sirius by exact ID and by touch. Its details remain
-  available without a price or a jump action.
+* All 4,076 stars in the seed-0 sample matched the voyage resolver.
+  Five of the nearest 31 stars support travel. Look up
+  [Sirius](../../../docs/evidence/atlas-jump/sirius.png) by ID or touch.
+  Its details remain available without a price or an enabled jump action.
 * In The Great Unknown, seed `42`, earn the drive. Combine 1,000 and
   4,900 m/s burns, then reduce the second burn and check the warning
-  clears. Check an expensive Mars transfer, a refused route and a safe
-  lunar route with the same drive in Sol.
-* Review Sol while paused at 2× and cancel. Flight resumes at 1× with
+  clears. Check an expensive [Mars transfer](../../../docs/evidence/atlas-jump/mars.png),
+  a refused route and a safe lunar route with the same drive in Sol.
+* [Review Sol](../../../docs/evidence/atlas-jump/review.png) while paused
+  at 2× and cancel. Flight resumes at 1× with
   18,000 kg. Review again from warp and confirm. Arrive with 17,500 kg.
   A separate test holds the atlas open at a fixed time through review
   from 1,000× and checks that no fuel is charged.
+* Apply a 6,117 m/s burn, then use manual thrust to put it over budget.
+  The pilot sees how to fix the plan in Orbit. Closing the atlas leaves
+  the pilot's pause intact.
 
 Use `TGU_ATLAS_PROOF=1` with the `atlas-route` and `jump-readiness`
 Playwright specs to save captures under `artifacts/ops/atlas-route`.

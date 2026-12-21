@@ -1566,6 +1566,20 @@ The lead then corrected the standalone input probe to check both
 commands issued by Cut thrust. The probe passed in Chromium, Chrome
 and WebKit. This follow-up changed no game code.
 
+## 2026-12-21 · Galaxy Atlas and jump readiness
+
+AJ-R1 approved `5df40891`. Claude Opus 5.5 High ran 70 tests, TypeScript
+and focused lint on Boat `bx_n5qkx6bt` and checked eight desktop and phone
+captures. The reviewer noted that pausing just after leaving high warp
+could still require a trip back to flight, and suggested clarifying when
+a pilot must leave the atlas to let the flight advance. The Jump badge
+describes a playable destination even while the drive is locked.
+
+After approval the lead reproduced a separate case on `bx_gvncgmt5`.
+Manual thrust left a 6,117 m/s plan with 6,111.5 m/s available. Review
+resumed flight before confirmation failed. The atlas now checks the
+burn plan before changing the clock and directs the pilot to Orbit.
+
 ## 2026-12-21 · Homepage and pilot registration
 
 HA-R1 requested changes to `69a86b9a`. Claude Opus 5.5 High passed

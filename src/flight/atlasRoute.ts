@@ -27,7 +27,7 @@ export function createAtlasRoute(
   random: Random,
   jobs: JobPool,
   preview: () => Flight,
-  restriction: () => string | null,
+  restriction: (time: number) => string | null,
   prepareJump?: () => void,
 ) {
   let atlas: Panel | undefined
@@ -77,7 +77,7 @@ export function createAtlasRoute(
     const prep =
       allowPreparation &&
       prepareJump &&
-      (flight.warp > 1 || (flight.paused && !flight.rails)) &&
+      (flight.warp > 1 || flight.paused) &&
       warpRates.some((rate) => rate === flight.warp)
     const value = quoteJump(
       star,
@@ -86,7 +86,7 @@ export function createAtlasRoute(
     )
     const blocked =
       flight.time === epoch
-        ? (value.blocked ?? restriction())
+        ? (value.blocked ?? restriction(flight.time))
         : 'Flight changed · Reopen the atlas to review'
     return Object.freeze({
       ...value,
