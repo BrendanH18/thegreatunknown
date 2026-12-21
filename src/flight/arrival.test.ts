@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { bodyRotation, relativeState } from '../core'
 import { createEphemeris } from '../physics/ephemeris'
 import { solarSystem } from '../universe'
-import { arrive, arrivalTime, circularStart, createCamera } from './arrival'
+import { photoRig } from './photoPose'
+import { flightGround } from '../planet/flightGround'
+import { sample } from '../render/precision/route'
+import { arrive, arrivalTime, circularStart, createCamera, createGroundCheck } from './arrival'
 
 const sol = solarSystem()
 const earth = sol.bodies.find((b) => b.id === 'earth')!
@@ -158,5 +161,166 @@ describe('insertion at the real Earth', () => {
     ship.frameId = 'moon'
     expect(camera(ship, 'chase', 1, 51, 0, 0).frame).toBe(tree.frame('moon'))
     expect(() => camera(ship, 'chase', 0, 51, 0, 0)).toThrow(RangeError)
+  })
+})
+
+describe('ordinary landing chase', () => {
+  function approach(id: string, lat: number) {
+    const tree = createEphemeris(sol)
+    tree.sample(arrivalTime)
+    const primary = tree.sources.find((s) => s.body.id === id)!
+    const spin = new Quaternion()
+    bodyRotation(primary.body, arrivalTime, spin)
+    const axis = new Vector3(Math.cos(lat), 0, Math.sin(lat))
+    const ground = flightGround(1)
+    const relief = ground.height(primary.body, axis)
+    const radial = axis.applyQuaternion(spin)
+    const ship = circularStart(primary.body, arrivalTime, 8, 0, 0, 0)
+    const { x, y, z, w } = new Quaternion().setFromUnitVectors(new Vector3(0, 0, -1), radial)
+    Object.assign(ship.attitude, { x, y, z, w })
+    const height = (gap: number) => {
+      Object.assign(
+        ship.position,
+        radial.clone().multiplyScalar(primary.body.radius + relief + 8 + gap),
+      )
+      return {
+        ...sample(0).session.flight,
+        primary,
+        ship,
+        time: arrivalTime,
+        altitude: relief + 8 + gap,
+        ...(id !== 'earth' && { clearance: 8 + gap }),
+      }
+    }
+    const flight = height(0)
+    const camera = createCamera(tree, ship)
+    const protect = createGroundCheck(ground)
+    return { flight, camera, protect, height, radial, ground, spin, tree }
+  }
+
+  it('preserves a framed bearing through approach, deck layout and terrain clearance', () => {
+    const { flight, camera, protect, height, tree } = approach('moon', 0.3)
+    const target = { position: new Vector3(), velocity: new Vector3() }
+    relativeState(tree.frame('earth'), flight.primary.frame, target)
+    const frame = { id: 'earth', revision: 1 }
+    const { ship } = flight
+    const above = camera(ship, 'chase', 1.6, 51, 0, 0, frame, false, height(2600))
+    const locked = new Quaternion().copy(above.attitude)
+    for (const gap of [1200, 60, 0]) {
+      const sample = height(gap)
+      const pose = camera(ship, 'chase', 1.6, 51, 0, 0, frame, true, sample)
+      protect(pose, sample)
+      expect(pose.attitude).toEqual(locked)
+    }
+    const near = height(0)
+    frame.revision++
+    const posed = camera(ship, 'chase', 1.6, 51, 0, 0, frame, true, near)
+    protect(posed, near)
+    const direction = target.position.sub(posed.position).normalize()
+    expect(direction.dot(new Vector3(0, 0, -1).applyQuaternion(posed.attitude))).toBeCloseTo(1, 9)
+    expect(camera(ship, 'chase', 1.6, 51, 0, 0, undefined, true, near).keepDirection).toBe(false)
+  })
+
+  it.each([390 / 844, 1.07, 1.6, 2.16])(
+    'keeps the four soles and antenna in the clear area at aspect %s',
+    (aspect) => {
+      for (const lat of [-Math.PI / 2, 0, Math.PI / 2]) {
+        const { flight, camera, protect, radial, height } = approach('moon', lat)
+        const { ship } = flight
+        for (const gap of [0, 5, 34, 102])
+          for (const yaw of [-2.1, 0, 1.7]) {
+            const sample = height(gap)
+            const before = structuredClone(ship)
+            const pose = camera(ship, 'chase', aspect, 51, yaw, 0, undefined, true, sample)
+            protect(pose, sample)
+            const lens = new Quaternion().copy(pose.attitude).invert()
+            const arm = new Vector3().subVectors(pose.position, ship.position)
+            expect(arm.dot(radial)).toBeGreaterThan(2)
+            const centre = arm.clone().negate().applyQuaternion(lens)
+            const span = -2 * centre.z * Math.tan((pose.fov * Math.PI) / 360)
+            expect(0.5 - centre.y / span).toBeCloseTo(aspect < 1 ? 0.385 : 0.46)
+            expect(0.5 + centre.x / (span * aspect)).toBeCloseTo(
+              aspect < 1 ? 0.5 : 0.5 + Math.min(0.09, 105 / (aspect * 844)),
+            )
+            for (const x of [-3, 3])
+              for (const y of [-3, 3])
+                for (const p of [
+                  new Vector3(x, y, 8),
+                  new Vector3(0, 0, -9),
+                  new Vector3(3 * x, 1, 4),
+                ]) {
+                  p.applyQuaternion(ship.attitude).sub(arm).applyQuaternion(lens)
+                  const edge = -2 * p.z * Math.tan((pose.fov * Math.PI) / 360)
+                  const left = 0.5 + p.x / (edge * aspect)
+                  const top = 0.5 - p.y / edge
+                  expect(left).toBeGreaterThan(
+                    aspect < 1 ? 0 : Math.min(0.36, 344 / (aspect * 844)),
+                  )
+                  expect(left).toBeLessThan(1)
+                  expect(top).toBeGreaterThan(0.1)
+                  expect(top).toBeLessThan(aspect < 1 ? 0.556 : 0.88)
+                }
+            expect(ship).toEqual(before)
+          }
+      }
+    },
+  )
+
+  it.each(['earth', 'moon'])(
+    'keeps photo orbits above the rotating floor and out of the hull on %s',
+    (id) => {
+      const { flight, camera, protect, spin, ground, radial } = approach(id, 0.16)
+      const {
+        ship,
+        primary: { body },
+      } = flight
+      const base = camera(ship, 'chase', 1.6, 51, 0, 0, undefined, false, flight)
+      const rig = photoRig(51)
+      const inverse = spin.invert()
+      for (const pitch of [0.5, 1.3, 1.7, 1.8]) {
+        rig.lens.pitch = pitch
+        const pose = rig.compose(base, ship.position)
+        const before = new Vector3()
+          .subVectors(ship.position, pose.position)
+          .normalize()
+          .applyQuaternion(new Quaternion().copy(pose.attitude).invert())
+        protect(pose, flight)
+        const arm = new Vector3().subVectors(ship.position, pose.position)
+        const eye = new Vector3().copy(pose.position)
+        expect(arm.length()).toBeGreaterThan(18)
+        expect(
+          eye.length() -
+            body.radius -
+            ground.height(body, eye.normalize().applyQuaternion(inverse)),
+        ).toBeGreaterThan(1.99)
+        expect(
+          arm
+            .normalize()
+            .applyQuaternion(new Quaternion().copy(pose.attitude).invert())
+            .distanceTo(before),
+        ).toBeLessThan(1e-7)
+      }
+      const cockpit = camera(ship, 'cockpit', 1.6, 51, 0, 0, undefined, true, flight)
+      expect(new Vector3().copy(cockpit.position).distanceTo(ship.position)).toBe(0)
+      expect(new Vector3(0, 0, -1).applyQuaternion(cockpit.attitude).dot(radial)).toBeCloseTo(1)
+    },
+  )
+
+  it('eases back to the existing inertial rig during a climb', () => {
+    const {
+      flight: { ship },
+      camera,
+      height,
+    } = approach('earth', 0.12)
+    let last: Quaternion | undefined
+    for (let gap = 0; gap < 3000; gap += 3) {
+      const pose = camera(ship, 'chase', 1.6, 51, 0, 0, undefined, false, height(gap))
+      if (last) expect(last.angleTo(new Quaternion().copy(pose.attitude))).toBeLessThan(0.065)
+      last = new Quaternion().copy(pose.attitude)
+    }
+    const orbit = structuredClone(camera(ship, 'chase', 1.6, 51, 0, 0))
+    expect(
+      structuredClone(camera(ship, 'chase', 1.6, 51, 0, 0, undefined, false, height(2997))),
+    ).toEqual(orbit)
   })
 })

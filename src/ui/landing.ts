@@ -1,0 +1,616 @@
+import type { GearPhase, LandingCommand, LandingDisplay, LandingMode } from '../core/contracts'
+import { focusFlight } from './menus'
+import { measure, writeReading } from './readings'
+import './landing.css'
+
+const axes = ['vertical', 'east', 'north'] as const
+type Axis = (typeof axes)[number]
+const names = { vertical: 'Vertical', east: 'East', north: 'North' }
+const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+const modes = {
+  manual: 'Manual',
+  level: 'Level assist',
+  rate: 'Rate assist',
+  approach: 'Approach',
+  ascent: 'To orbit',
+}
+const phases = {
+  free: '',
+  preparing: 'Preparing',
+  offline: 'Gear offline',
+  contact: 'Gear down',
+  supported: 'Landed',
+  lifting: 'Liftoff',
+  crashed: 'Crashed',
+  fault: 'Unavailable',
+}
+
+function fixed(value: number, digits = 1) {
+  if (!Number.isFinite(value)) return '—'
+  const text = value.toFixed(digits)
+  return Number(text) === 0 ? Math.abs(value).toFixed(digits) : text
+}
+function signed(value: number) {
+  return (value >= 0.05 ? '+' : '') + fixed(value)
+}
+function percent(value: number) {
+  return fixed(value * 100) + '%'
+}
+function coordinates(lat: number, lon: number) {
+  return fixed(lat, 5) + '°, ' + fixed(lon, 5) + '°'
+}
+
+export function createLandingPanel(root: HTMLElement, send: (command: LandingCommand) => void) {
+  const deck = document.createElement('section')
+  deck.className = 'landingDeck'
+  deck.ariaLabel = 'Surface flight'
+  deck.hidden = true
+  // Only fixed instrument labels and geometry. All flight data is written as text.
+  deck.innerHTML = `
+    <div class="ldHead">
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26">
+        <path d="M13 2v12m-5-5 5 5 5-5M3 14v5h20v-5M6 23h14"/>
+      </svg>
+      <button class="ldFold" aria-label="Surface flight controls" title="Show or hide controls" aria-expanded="true">
+        <span><b class="ldBody"></b><small class="ldStatus" role="status"></small></span>
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="m2 5 5 5 5-5"/></svg>
+      </button>
+      <button class="ldMark" aria-label="Surface mark" title="Coordinates and surface mark">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20">
+          <path d="M5 18V2m0 1c4-4 6 3 11 0v8c-5 3-7-4-11 0"/>
+        </svg><span>Mark</span>
+      </button>
+      <button class="ldCut" aria-label="Cut thrust" title="Cut thrust and cancel assist">Cut</button>
+      <button class="ldClose" aria-label="Close surface flight" title="Close surface flight">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20"><path d="m4 4 12 12m0-12L4 16"/></svg>
+      </button>
+    </div>
+    <div class="ldReadings">
+      <div class="ldMotion">
+        <div><small>Pad gap</small><b></b> <span></span></div>
+        <div><small>Vertical</small><b></b> <span></span></div>
+        <div><small>Drift</small><b></b> <span></span></div>
+      </div>
+      <div class="ldWarn" role="status"></div>
+      <div class="ldLine"><span>Tilt <b class="ldTilt"></b></span><span>Slope <b class="ldSlope"></b></span><b class="ldSite"></b></div>
+      <div class="ldLine"><span>Throttle <b class="ldPower"></b></span><span>Hover <b class="ldHover"></b></span><span>Fuel <b class="ldFuel"></b></span></div>
+      <div class="ldGauge" aria-hidden="true"><i></i><span></span></div>
+      <div class="ldBearing"></div>
+    </div>
+    <div class="ldTools">
+    <div class="ldModes" role="group" aria-label="Flight mode">
+      <button class="ldManual">Manual</button><button class="ldLevel">Level</button>
+      <button class="ldRate">Rate</button><button class="ldAuto">Auto ▾</button>
+    </div>
+    <div class="ldCommands">
+      <button class="ldMatch">Set hover throttle</button>
+      <button class="ldSettle" title="Descend at 0.5 m/s with zero sideways speed">Settle −0.5</button>
+      <button class="ldZero">Zero rates</button>
+      <button class="ldApproach">Approach</button>
+      <button class="ldAscent">To orbit</button>
+      <button class="ldPace" title="Requested simulation ticks per frame"></button>
+      <button class="ldRetry">Retry gear</button>
+      <button class="ldLaunch">Launch</button>
+    </div>
+    <div class="ldAdjust">
+      <button class="ldLess">−</button>
+      <div class="ldAxes" role="group" aria-label="Target velocity in metres per second">
+        ${axes.map((axis) => `<button title="Adjust ${axis} speed target"><small>${names[axis]}</small><b></b> m/s</button>`).join('')}
+      </div>
+      <button class="ldMore">+</button>
+      <input type="range">
+    </div>
+    <form hidden>
+      <div class="ldLocation"></div>
+      <div class="ldFields">
+        <label>Latitude °N<input name="latitude" spellcheck="false"></label>
+        <label>Longitude °E<input name="longitude" spellcheck="false"></label>
+      </div>
+      <div class="ldLine"><button type="button" class="ldHere">Use here</button>
+        <button class="ldSet">Set mark</button><button type="button" class="ldRemove">Remove</button></div>
+      <div class="ldError" role="alert"></div>
+      Negative for south or west. Marks give directions only.
+    </form>
+    <div class="ldNote"></div>
+    <div class="ldHelp"></div>
+    </div>`
+  root.append(deck)
+  const lifetime = new AbortController()
+  const options = { signal: lifetime.signal }
+  const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
+    deck.querySelector<T>(selector)!
+  const button = (key: string) => find<HTMLButtonElement>('.ld' + key)
+  const title = find('.ldBody'),
+    status = find('.ldStatus')
+  const tilt = find('.ldTilt'),
+    slope = find('.ldSlope'),
+    site = find('.ldSite')
+  const thrust = find('.ldPower'),
+    hover = find('.ldHover'),
+    fuel = find('.ldFuel')
+  const bar = find('.ldGauge i'),
+    tick = find('.ldGauge span')
+  const warning = find('.ldWarn'),
+    bearing = find('.ldBearing')
+  const note = find('.ldNote'),
+    help = find('.ldHelp')
+  const motion = [...deck.querySelectorAll('.ldMotion div')].map((node) => ({
+    label: node.querySelector('small')!,
+    value: node.querySelector('b')!,
+    unit: node.querySelector('span')!,
+  }))
+  const mark = button('Mark'),
+    cut = button('Cut'),
+    close = button('Close')
+  const fold = button('Fold'),
+    tools = find('.ldTools')
+  const modeRow = find('.ldModes'),
+    auto = button('Auto')
+  const direct = { manual: button('Manual'), level: button('Level'), rate: button('Rate') }
+  const adjust = find('.ldAdjust'),
+    choices = find('.ldAxes')
+  const targets = [...choices.querySelectorAll('button')].map((node, index) => ({
+    node,
+    axis: axes[index]!,
+    value: node.querySelector('b')!,
+  }))
+  const range = find<HTMLInputElement>('input[type=range]')
+  const less = button('Less'),
+    more = button('More')
+  const match = button('Match'),
+    settle = button('Settle'),
+    zero = button('Zero')
+  const approach = button('Approach'),
+    ascent = button('Ascent'),
+    pace = button('Pace')
+  const launch = button('Launch')
+  const retry = button('Retry')
+  const form = find<HTMLFormElement>('form')
+  const latitude = find<HTMLInputElement>('[name=latitude]'),
+    longitude = find<HTMLInputElement>('[name=longitude]')
+  const location = find('.ldLocation'),
+    error = find('.ldError')
+  const remove = button('Remove')
+  let samples = 0,
+    commands = 0,
+    next = 0
+  let phase: GearPhase = 'free',
+    mode: LandingMode = 'manual',
+    axis: Axis = 'vertical'
+  let flying = false,
+    enabled = false,
+    autoMenu = false
+  let body = '',
+    hazard = '',
+    lat = 0,
+    lon = 0,
+    targetLat = NaN,
+    targetLon = NaN
+  let power = 0,
+    hoverLevel = 0,
+    ticks = 1,
+    nearGround = false,
+    settling = false
+  const demand = { vertical: 0, east: 0, north: 0 }
+
+  function issue(command: LandingCommand) {
+    if (deck.hidden || lifetime.signal.aborted) return
+    if (command.type !== 'close' && !enabled) return
+    commands++
+    next = 0
+    send(command)
+  }
+
+  function syncTrim() {
+    const rate = mode === 'rate'
+    const name = rate ? names[axis] + ' velocity' : 'Throttle'
+    const limit = axis === 'vertical' ? 10 : 5
+    range.ariaLabel = name
+    less.ariaLabel = 'Decrease ' + name.toLowerCase()
+    more.ariaLabel = 'Increase ' + name.toLowerCase()
+    range.min = String(rate ? -limit : 0)
+    range.max = String(rate ? limit : 1)
+    range.step = rate ? '0.1' : '0.001'
+    range.value = String(rate ? demand[axis] : power)
+    range.ariaValueText = rate ? signed(demand[axis]) + ' m/s' : percent(power)
+    for (const target of targets) {
+      target.node.ariaPressed = String(target.axis === axis)
+      writeReading(target.value, signed(demand[target.axis]))
+    }
+  }
+
+  function controls() {
+    const pilot = mode === 'approach' || mode === 'ascent'
+    const guided = pilot || autoMenu
+    const rate = mode === 'rate'
+    const edit = !form.hidden
+    const fly = flying && !edit
+    fold.ariaExpanded = String(!tools.hidden)
+    mark.hidden = !enabled
+    mark.ariaExpanded = String(edit)
+    cut.hidden = !flying
+    modeRow.hidden = !fly
+    for (const key of ['manual', 'level', 'rate'] as const)
+      direct[key].ariaPressed = String(mode === key)
+    auto.ariaExpanded = String(guided)
+    auto.ariaPressed = String(pilot)
+    auto.disabled = pilot
+    adjust.hidden = !fly || guided
+    choices.hidden = !rate
+    match.hidden = adjust.hidden || rate
+    match.disabled = !(hoverLevel >= 0 && hoverLevel <= 1)
+    zero.hidden = adjust.hidden || !rate
+    settle.hidden = zero.hidden || phase === 'offline'
+    approach.hidden = ascent.hidden = !fly || !guided
+    approach.ariaPressed = String(mode === 'approach')
+    ascent.ariaPressed = String(mode === 'ascent')
+    retry.hidden = !fly || phase !== 'offline'
+    pace.hidden = !fly || phase === 'offline' || (!settling && !pilot && (!rate || autoMenu))
+    pace.disabled = !settling && nearGround
+    writeReading(pace, 'Pace ' + ticks + '×')
+    launch.hidden = !enabled || phase !== 'supported' || edit
+    if (!adjust.hidden) syncTrim()
+    help.hidden = !fly
+    if (phase === 'offline') {
+      writeReading(help, 'Keep clear of the ground. Hover uses fuel. Climb away if retry fails.')
+      return
+    }
+    writeReading(
+      help,
+      guided
+        ? 'Approach slows to a low hover. To orbit climbs under power. Neither follows a mark.'
+        : rate
+          ? 'Aim for 0.5 m/s down, drift below 0.5 m/s and tilt below 5°. ↑↓ vertical · ←→ east · Shift ↑↓ north.'
+          : (mode === 'level' ? 'Level keeps you upright. ' : 'Steer with flight controls. ') +
+            '↑↓ trim thrust. Hover balances weight when upright.',
+    )
+  }
+
+  function trim(value: number) {
+    if (!flying || adjust.hidden) return
+    if (mode === 'rate') {
+      demand[axis] = value
+      issue({ type: 'rate', ...demand })
+    } else {
+      power = value
+      issue({ type: 'throttle', value })
+    }
+    syncTrim()
+  }
+  function step(direction: number) {
+    range.stepUp(direction)
+    trim(range.valueAsNumber)
+  }
+  range.addEventListener('input', () => trim(range.valueAsNumber), options)
+  less.onclick = () => step(-1)
+  more.onclick = () => step(1)
+  match.onclick = () => trim(hoverLevel)
+  function preset(vertical: number) {
+    if (mode !== 'rate') return
+    axis = 'vertical'
+    demand.east = demand.north = 0
+    trim(vertical)
+  }
+  settle.onclick = () => preset(-0.5)
+  zero.onclick = () => preset(0)
+  for (const target of targets)
+    target.node.onclick = () => {
+      axis = target.axis
+      syncTrim()
+    }
+  for (const key of ['manual', 'level', 'rate'] as const)
+    direct[key].onclick = () => {
+      autoMenu = false
+      if (key !== mode) issue({ type: 'mode', mode: key })
+      else controls()
+    }
+  auto.onclick = () => {
+    autoMenu = !autoMenu
+    controls()
+  }
+  approach.onclick = () => issue({ type: 'mode', mode: 'approach' })
+  ascent.onclick = () => issue({ type: 'mode', mode: 'ascent' })
+  cut.onclick = () => issue({ type: 'cut' })
+  close.onclick = () => {
+    issue({ type: 'close' })
+    if (deck.contains(document.activeElement)) focusFlight()
+  }
+  launch.onclick = () => issue({ type: 'launch' })
+  pace.onclick = () => issue({ type: 'pace' })
+  retry.onclick = () => issue({ type: 'retry' })
+  fold.onclick = () => {
+    tools.hidden = !tools.hidden
+    form.hidden = true
+    autoMenu = false
+    controls()
+    tools.scrollTop = 0
+  }
+
+  function fill(lat: number, lon: number) {
+    latitude.value = fixed(lat, 7)
+    longitude.value = fixed(lon, 7)
+    writeReading(error, '')
+  }
+  mark.onclick = () => {
+    form.hidden = !form.hidden
+    tools.hidden = false
+    if (!form.hidden)
+      fill(
+        Number.isFinite(targetLat) ? targetLat : lat,
+        Number.isFinite(targetLon) ? targetLon : lon,
+      )
+    controls()
+    tools.scrollTop = 0
+  }
+  button('Here').onclick = () => fill(lat, lon)
+  remove.onclick = () => {
+    form.hidden = true
+    controls()
+    issue({ type: 'mark', site: null })
+  }
+  form.addEventListener(
+    'submit',
+    (event) => {
+      event.preventDefault()
+      if (form.hidden || !enabled) return
+      const parse = (s: string) => (/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(s.trim()) ? Number(s) : NaN)
+      const x = parse(latitude.value),
+        y = parse(longitude.value)
+      if (!(Math.abs(x) <= 90 && Math.abs(y) <= 180)) {
+        writeReading(error, 'Use −90 to 90° latitude and −180 to 180° longitude.')
+        const invalid = Math.abs(x) <= 90 ? longitude : latitude
+        invalid.focus()
+        return
+      }
+      form.hidden = true
+      controls()
+      issue({ type: 'mark', site: { latitude: x, longitude: y } })
+      focusFlight()
+    },
+    options,
+  )
+
+  deck.addEventListener(
+    'click',
+    (event) => {
+      if (
+        event.detail &&
+        event.target instanceof Element &&
+        event.target.closest('button, input[type=range]') &&
+        deck.contains(document.activeElement)
+      )
+        focusFlight()
+    },
+    options,
+  )
+  deck.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Enter' && event.repeat) event.preventDefault()
+      if (event.key !== 'Escape' || event.isComposing) return
+      event.preventDefault()
+      if (!form.hidden) mark.click()
+      else if (autoMenu) auto.click()
+      focusFlight()
+    },
+    options,
+  )
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (
+        !flying ||
+        deck.hidden ||
+        root.hidden ||
+        document.hidden ||
+        adjust.hidden ||
+        tools.hidden ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.metaKey ||
+        event.ctrlKey ||
+        (event.target !== document.body && event.target !== document.getElementById('space'))
+      )
+        return
+      if (
+        event.key !== 'ArrowUp' &&
+        event.key !== 'ArrowDown' &&
+        (mode !== 'rate' || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight'))
+      )
+        return
+      if (
+        document.querySelector(
+          'dialog[open], [aria-modal=true]:not(dialog,[hidden],[aria-hidden=true])',
+        )
+      )
+        return
+      event.preventDefault()
+      if (mode === 'rate') {
+        axis =
+          event.key === 'ArrowRight' || event.key === 'ArrowLeft'
+            ? 'east'
+            : event.shiftKey
+              ? 'north'
+              : 'vertical'
+        syncTrim()
+      }
+      step(event.key === 'ArrowDown' || event.key === 'ArrowLeft' ? -1 : 1)
+    },
+    options,
+  )
+
+  function read(index: number, value: number) {
+    const item = motion[index]!
+    // Keep room for the unit even during a high orbital pass.
+    const [amount, unit] = (
+      Math.abs(value) >= 1e6 && Math.abs(value) < 1e9
+        ? fixed(value / 1e6) + (index ? ' Mm/s' : ' Mm')
+        : measure(value, index > 0)
+    ).split(' ')
+    writeReading(item.value, amount!)
+    writeReading(item.unit, unit ?? '')
+  }
+
+  function update(display: LandingDisplay, visible: boolean) {
+    if (lifetime.signal.aborted) return
+    if (!visible || !display.active) {
+      if (!deck.hidden) {
+        deck.hidden = true
+        next = 0
+      }
+      return
+    }
+    const ground = display.reading
+    const ready =
+      display.canFly &&
+      display.phase !== 'crashed' &&
+      display.phase !== 'fault' &&
+      display.phase !== 'preparing'
+    const now = performance.now()
+    const changed =
+      mode !== display.mode ||
+      phase !== display.phase ||
+      enabled !== ready ||
+      body !== ground.bodyId
+    const near = ground.gap <= 4 || display.phase !== 'free'
+    // Changes to the available controls bypass the telemetry sampling interval.
+    const hoverUnavailable = !(display.hover >= 0 && display.hover <= 1)
+    const refresh =
+      changed ||
+      settling !== display.settling ||
+      deck.hidden ||
+      near !== nearGround ||
+      ticks !== display.pace ||
+      match.disabled !== hoverUnavailable
+    if (
+      !refresh &&
+      now < next &&
+      hazard === ground.hazard &&
+      Boolean(power) === Boolean(display.throttle) &&
+      Object.is(targetLat, display.target?.latitude ?? NaN) &&
+      Object.is(targetLon, display.target?.longitude ?? NaN)
+    )
+      return
+    samples++
+    next = now + 100
+    if (changed || deck.hidden) {
+      if (deck.hidden || !ready || body !== ground.bodyId || phase !== display.phase) {
+        form.hidden = true
+        if (deck.hidden || phase !== display.phase) tools.hidden = false
+        tools.scrollTop = 0
+      }
+      autoMenu = false
+      axis = 'vertical'
+    }
+    if (deck.hidden) deck.hidden = false
+    mode = display.mode
+    phase = display.phase
+    body = ground.bodyId
+    hazard = ground.hazard
+    enabled = ready
+    flying = ready && phase !== 'supported'
+    ticks = display.pace
+    nearGround = near
+    settling = display.settling
+    lat = ground.latitude
+    lon = ground.longitude
+    targetLat = display.target?.latitude ?? NaN
+    targetLon = display.target?.longitude ?? NaN
+    const sync =
+      (display.throttle !== power && mode !== 'rate') ||
+      display.vertical !== demand.vertical ||
+      display.east !== demand.east ||
+      display.north !== demand.north
+    power = display.throttle
+    hoverLevel = display.hover
+    for (const key of axes) demand[key] = display[key]
+    if (refresh) controls()
+    else if (!adjust.hidden && sync) syncTrim()
+
+    const state = settling ? 'Settling' : phases[phase] || (enabled ? modes[mode] : 'Standby')
+    if (refresh || title.textContent !== ground.name)
+      fold.ariaDescription = ground.name + ' · ' + state
+    writeReading(title, ground.name)
+    writeReading(status, state)
+    read(0, ground.gap)
+    const vertical = motion[1]!
+    writeReading(
+      vertical.label,
+      ground.vertical < -0.005 ? 'Down' : ground.vertical > 0.005 ? 'Up' : 'Vertical',
+    )
+    read(1, Math.abs(ground.vertical))
+    const drift = Math.hypot(ground.east, ground.north)
+    const direction = Math.round((4 * Math.atan2(ground.east, ground.north)) / Math.PI)
+    writeReading(
+      motion[2]!.label,
+      drift >= 0.1 ? 'Drift ' + directions[(direction + 8) % 8] : 'Drift',
+    )
+    read(2, drift)
+    writeReading(tilt, fixed(ground.tilt) + '°')
+    writeReading(slope, fixed(ground.slope) + '°')
+    writeReading(site, hazard || !ground.eligible ? 'Check site' : '✓ Clear site')
+    site.classList.toggle('ldCaution', !!hazard || !ground.eligible)
+    writeReading(thrust, percent(power))
+    writeReading(hover, percent(hoverLevel))
+    writeReading(
+      fuel,
+      (display.fuel > 0 && display.fuel < 1 ? '<1' : fixed(display.fuel, 0)) + ' kg',
+    )
+    bar.style.width = percent(power)
+    if (tick.hidden !== match.disabled) tick.hidden = match.disabled
+    tick.style.left = percent(hoverLevel)
+    const final = flying && ground.gap < 40 && ground.vertical <= 0
+    const fast = final && ground.vertical < -0.7,
+      sideways = final && drift >= 0.5
+    const tipped = final && ground.tilt >= 5
+    vertical.value.classList.toggle('ldCaution', fast)
+    motion[2]!.value.classList.toggle('ldCaution', sideways)
+    tilt.classList.toggle('ldCaution', tipped)
+    const critical =
+      phase === 'crashed' || phase === 'fault' || phase === 'offline' || display.fuel <= 0
+    deck.classList.toggle('ldCritical', critical)
+    const advice = fast
+      ? 'Slow descent to 0.5 m/s'
+      : sideways
+        ? 'Reduce drift below 0.5 m/s'
+        : tipped
+          ? 'Level to under 5° tilt'
+          : ''
+    writeReading(
+      warning,
+      phase === 'crashed' || phase === 'fault'
+        ? display.message || phases[phase]
+        : display.fuel <= 0
+          ? 'Fuel exhausted'
+          : phase === 'offline'
+            ? 'Landing gear offline · climb or retry'
+            : hazard || (!ground.eligible ? 'Landing unavailable' : advice),
+    )
+    writeReading(note, display.message === warning.textContent ? '' : display.message)
+    writeReading(location, 'Here · ' + coordinates(lat, lon))
+    if (remove.hidden !== (display.target === null)) remove.hidden = display.target === null
+    writeReading(
+      bearing,
+      display.target
+        ? '⚑ ' +
+            (Number.isFinite(display.bearing)
+              ? String((Math.round(display.bearing) + 360) % 360).padStart(3, '0') + '°'
+              : '—') +
+            ' · ' +
+            measure(display.distance) +
+            ' to mark'
+        : '',
+    )
+  }
+
+  return {
+    update,
+    stats: () => ({ samples, commands, visible: !deck.hidden, mode, phase }),
+    dispose() {
+      lifetime.abort()
+      deck.hidden = true
+      deck.remove()
+    },
+  }
+}

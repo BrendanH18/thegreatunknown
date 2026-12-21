@@ -18,14 +18,24 @@ import type {
 import type { TerrainQueue } from '../core/terrainQueue'
 import type { createVehicle } from './vehicle'
 import type { createTerrainView, terrainBudget, TerrainSample } from '../planet/ground/view'
+import type { landingLight } from '../../shaders/render/landingLight'
+import type { createLandingView } from './landingView'
 
 // A fixed visit can own its own vehicle. Game views instead select a pass
 // for the current primary and reuse the flight's queue across approaches.
-export type SurfaceSource = SurfacePass | ((body: Body) => SurfacePass | undefined)
+export type SurfaceSource =
+  | SurfacePass
+  | (((body: Body) => SurfacePass | undefined) & {
+      landing?: (
+        scene: Scene,
+        craft: ReturnType<typeof createVehicle>,
+      ) => ReturnType<typeof createLandingView> | undefined
+    })
 
 // The root binds one presentation generation and lends two exclusive
 // transfer lanes. A frozen incumbent still owns storage, but writes zero.
 export interface SurfacePass {
+  readonly lighting?: ReturnType<typeof landingLight>
   readonly vehicle?: Parameters<typeof createVehicle>[1]
   readonly body: Body
   readonly seed: number
@@ -132,6 +142,7 @@ export function createSurfacePass(
         refusals++
         return false
       }
+      input.lighting?.bind(visual.root)
       view = input.createTerrainView(
         body,
         seed,
@@ -262,6 +273,9 @@ export function createSurfacePass(
     },
     get globe() {
       return globe
+    },
+    get terrain() {
+      return view?.stats().terrain ?? false
     },
     get geometry() {
       return reserved ? cost.gpu - detailBytes : 0

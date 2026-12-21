@@ -21,6 +21,8 @@ import { createSky } from './sky'
 import { bodyTint } from './skyColour'
 import { createLightMeter, createStarlight } from './starlight'
 import { createVehicle } from './vehicle'
+import type { createLandingView } from './landingView'
+import { hasFlightGround } from '../planet/flightGround'
 import { createSurfacePass, type SurfaceSource, type SurfaceVisit } from './surfacePass'
 import type {
   Belt,
@@ -103,6 +105,7 @@ function disc(body: Body, camera: PerspectiveCamera, forward: Vector3) {
 }
 
 interface Detail {
+  day?: Texture
   tail: 'preview' | 'distant' | undefined
   owner?: SurfaceVisit
   visual: WorldVisual<Object3D>
@@ -181,6 +184,8 @@ export function createViewport(
   scene.add(surface)
   const forward = new Vector3()
   const vehicle = createVehicle(scene, pass?.vehicle, !!ticket && !!gpu)
+  let landing: ReturnType<typeof createLandingView> | undefined
+  let retryLanding = 0
   let cockpit: ReturnType<typeof createCockpit> | undefined
   const belt = debris && createBelt(scene, camera, debris.belt, debris.random)
   let sky = feed && createSky(scene, feed.random)
@@ -347,6 +352,13 @@ export function createViewport(
       const loading = visual.stats().status === 'loading'
       if (loading && earth && !lease) budget.reserve(visual.root, earthMaps(compact))
       const trial: Detail = { visual, compact, tail, loading, lease }
+      if (select?.landing && lease)
+        void lease.ready.then(
+          ({ day }) => {
+            trial.day = day
+          },
+          () => {},
+        )
       const hidden = entry.behind || entry.blend === 1
       if (earth && gpu && (tick > 1 || hidden) && (stream || !loading)) {
         trial.buffers = earthBuffers(visual.root, gpu)
@@ -472,7 +484,31 @@ export function createViewport(
           if (!visit.checkEye(local, range + lift)) return false
         }
       }
-      vehicle.update(session, eye, focal, pose.hideVehicle)
+      if (landing && (session.flight.clearance ?? session.flight.altitude) > 9000) {
+        landing.dispose()
+        landing = undefined
+      }
+      if (!landing && select?.landing && now >= retryLanding) {
+        const {
+          primary: { body },
+          altitude,
+          clearance,
+        } = session.flight
+        if (
+          (body.id === 'earth' || hasFlightGround(body)) &&
+          (clearance ?? altitude) < (body.id === 'earth' ? 7000 : 4000)
+        ) {
+          landing = select.landing(scene, vehicle)
+          if (landing && !budget.admit(surfacePreset, false, relieve)) {
+            landing.dispose()
+            landing = undefined
+            retryLanding = now + 500
+          }
+        }
+      }
+      const extension = landing?.deploy(session)
+      vehicle.update(session, eye, focal, pose.hideVehicle, extension)
+      pass?.lighting?.update(session, vehicle.root.position, vehicle.sun, vehicle.illuminates)
       if (session.view === 'cockpit' && !pose.hideVehicle && sources.length) {
         if (!cockpit) {
           cockpit = createCockpit(vehicle.material, vehicle.cabin)
@@ -710,6 +746,7 @@ export function createViewport(
       if (surface.visible) surfaceFallbackFrames++
       let overlap = 0
       let buffers
+      let day
       earthDetail = 'none'
       earthPromoting = false
       // A paused backdrop may skip every subsequent draw. Remember the
@@ -722,15 +759,21 @@ export function createViewport(
         if (entry.id !== 'earth') continue
         buffers = entry.next?.buffers
         if (!entry.detail) continue
+        day = entry.detail.day
         earthDetail = entry.detail.tail ?? (entry.detail.compact ? 'compact' : 'full')
         earthPromoting =
           entry.detail.tail === 'distant' && !!entry.next && entry.detail.visual.root.visible
         if (entry.next || compactEarth)
           overlap = stream ? stream.resident + stream.reserved : earthMaps(true) + earthMaps(false)
       }
+      landing?.update(session, eye, visit?.terrain ?? false, day)
       const atlas = vehicle.atlas
       if (atlas?.due()) atlas.apply((image) => budget.admitTexture(surfacePreset, atlas.map, image))
-      return budget.finish(overlap, tick, buffers, visit?.update)
+      const submitted = budget.finish(overlap, tick, buffers, visit?.update)
+      // The final upload can publish the first terrain cut in this very
+      // submission. Never let the datum intersect the resolved surface.
+      if (visit?.terrain) landing?.resolved()
+      return submitted
     } finally {
       visit?.end()
       origin.parent = null
@@ -805,6 +848,7 @@ export function createViewport(
       ...meter.stats(),
       ...visit?.stats(),
       ...vehicle.stats(),
+      ...landing?.stats(),
       cockpit: false,
       cockpitGeometryBytes: 0,
       cockpitTextureBytes: 0,
@@ -823,6 +867,8 @@ export function createViewport(
       belt?.dispose()
       cockpit?.dispose()
       cockpit = undefined
+      landing?.dispose()
+      landing = undefined
       vehicle.dispose()
       surface.removeFromParent()
       surface.geometry.dispose()

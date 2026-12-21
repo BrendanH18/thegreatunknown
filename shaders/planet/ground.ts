@@ -15,6 +15,7 @@ import {
 } from 'three/tsl'
 import type { Body } from '../../src/core/contracts'
 import type { OrbitalSurface } from '../../src/planet/orbitalDetail'
+import { receivers } from '../render/landingLight'
 
 type V = Node<'vec3'>
 type S = Node<'float'>
@@ -185,5 +186,6 @@ export function orbitalApproach(body: Body, point: V, camera: V, surface: Orbita
   const start = deck ? deck.scaleHeight * 0.75 : 0.025 * body.radius
   const end = deck ? deck.top * (body.id === 'venus' ? 0.59 : 0.91) : 0.16 * body.radius
   const far = mix(near, surface.shade(up), smoothstep(start, end, altitude))
-  return { near, far, threshold: body.radius + start }
+  const receiver = receivers.get(surface)
+  return { near: receiver?.shade(near, point) ?? near, far, threshold: body.radius + start }
 }

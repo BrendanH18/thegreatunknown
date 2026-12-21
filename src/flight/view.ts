@@ -4,14 +4,16 @@ import {
   submitted as submitOrbit,
 } from '../../tools/flight/orbit-transfer/index'
 import { createLoop, defaultSettings, readSettings } from '../core'
+import { surfaceModule } from '../core/surfaceModule'
 import type { Body, Loop, Renderer, Scenario, Session, Settings } from '../core/contracts'
 import { createWorldFactory } from '../planet'
 import { preparedEarth } from '../planet/earthBake'
-import { hasFlightGround } from '../planet/flightGround'
+import { flightGround, hasFlightGround } from '../planet/flightGround'
 import type { createFlightTerrain } from '../planet/flightTerrain'
 import { createRenderer, retentionDue } from '../render'
 import { presentationQueue } from '../render/pacing'
 import type { FrameTimer } from '../render/frameTimer'
+import type { createLandingView } from '../render/landingView'
 import { advanceHiddenEarth, nextEarthWake, transferWake } from './earthStream'
 import type { Sample } from './device'
 import type { terrainReplay } from './terrainReplay'
@@ -21,9 +23,19 @@ import { previewNotice, requireScene, sceneMark, sceneStats, type SceneLease } f
 import { flightSky } from './sky'
 import { createQuality, requiredSize, returnMapWidth } from './viewQuality'
 import { createBackdrop, plumePreview } from './warm'
+import { createGroundCheck } from './arrival'
 
 type Route = Scenario | 'game' | 'standby'
 type Scene = Pick<Passage, 'voyage' | 'random' | 'jobs' | 'system' | 'decoder' | 'initial'>
+
+const loadLanding = /* @__PURE__ */ surfaceModule(
+  'landingView',
+  () => import('../render/landingView'),
+)
+const loadTerrain = /* @__PURE__ */ surfaceModule(
+  'flightTerrain',
+  () => import('../planet/flightTerrain'),
+)
 
 export function frameSize(route: Route, canvas: HTMLCanvasElement, scale: number) {
   const fixed = requiredSize(route)
@@ -81,6 +93,8 @@ export async function openView(
   const { system, jobs, random, decoder, voyage } = scene
   const { settings, compact } = display
   const seed = voyage.authority.seed
+  const ground = flightGround(seed)
+  const protect = route === 'game' ? createGroundCheck(ground) : undefined
   const worlds = createWorldFactory(jobs, random.fork('worlds'))
   const belt = system.belt
   const sky = flightSky(voyage, random.fork('sky'))
@@ -107,6 +121,32 @@ export async function openView(
   let requesting = false
   let terrainChanged = false
   let retryTerrain = 0
+  let terrainDelay = 2000
+  let localView: typeof createLandingView | undefined
+  let fetchingView = false
+  let retryView = 0
+  let viewDelay = 2000
+  function landing(
+    scene: Parameters<typeof createLandingView>[0],
+    craft: Parameters<typeof createLandingView>[1],
+  ) {
+    if (localView) return localView(scene, craft, ground, seed)
+    if (fetchingView || performance.now() < retryView) return
+    fetchingView = true
+    void loadLanding()
+      .then(({ createLandingView }) => {
+        if (stopped) return
+        localView = createLandingView
+        terrainChanged = true
+      })
+      .catch(() => {
+        retryView = performance.now() + viewDelay
+        viewDelay = Math.min(30_000, viewDelay * 2)
+      })
+      .finally(() => {
+        fetchingView = false
+      })
+  }
   // Keep the terrain renderer out of the opening Sol download. The
   // adopted orbit remains usable throughout a cold or failed import.
   function surface(body: Body) {
@@ -114,14 +154,15 @@ export async function openView(
     if (terrain) return terrain.pass(body)
     if (requesting || performance.now() < retryTerrain) return
     requesting = true
-    void import('../planet/flightTerrain')
+    void loadTerrain()
       .then(({ createFlightTerrain }) => {
         if (stopped) return
         terrain = createFlightTerrain(seed, random.fork('terrain'))
         terrainChanged = true
       })
       .catch(() => {
-        retryTerrain = performance.now() + 2000
+        retryTerrain = performance.now() + terrainDelay
+        terrainDelay = Math.min(30_000, terrainDelay * 2)
       })
       .finally(() => {
         requesting = false
@@ -197,7 +238,11 @@ export async function openView(
       belt ? { belt, random: random.fork('belt/' + system.star.id) } : undefined,
       sky,
       decoder,
-      route === 'game' || route === 'terrain' ? surface : undefined,
+      route === 'game'
+        ? Object.assign(surface, { landing })
+        : route === 'terrain'
+          ? surface
+          : undefined,
       ticket,
     )
     if (stopped) {
@@ -316,9 +361,12 @@ export async function openView(
       return true
     }
     function camera(session: Session) {
-      const base = play.pose(canvas.width / canvas.height)
-      if (!session.flight.paused) return base
-      return play.photos?.rig?.compose(base, session.flight.ship.position) ?? base
+      const aspect = canvas.width / canvas.height
+      const base = play.pose(aspect)
+      const rig = session.flight.paused && play.photos?.rig
+      const pose = rig ? rig.compose(base, session.flight.ship.position) : base
+      if (session.view !== 'cockpit') protect?.(pose, session.flight)
+      return pose
     }
     function draw(session: Session, seconds: number, sample?: Sample) {
       if (stopped) throw new Error('Inactive graphics device')
@@ -351,6 +399,19 @@ export async function openView(
       const starsChanged = sky.changed()
       const waiting = loading || (transfers?.needsDraw(frame.flight.paused) ?? false)
       if (loading && gpu.earth?.stats().status !== 'loading') loading = false
+      // A stationary paused frame can skip GPU submission indefinitely.
+      // Wake it once when a deferred import can be attempted again.
+      if (retryView || retryTerrain) {
+        const now = performance.now()
+        if (retryView && now >= retryView) {
+          retryView = 0
+          terrainChanged = true
+        }
+        if (retryTerrain && now >= retryTerrain) {
+          retryTerrain = 0
+          terrainChanged = true
+        }
+      }
       const refresh =
         changed ||
         terrainChanged ||

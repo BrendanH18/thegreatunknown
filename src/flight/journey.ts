@@ -1,11 +1,13 @@
 import { retired as finishJourney, refuseTransfer } from '../../tools/flight/orbit-transfer/index'
 import { mountFlightSound, type FlightSoundTicket } from '../audio/flightSound'
 import { createJobs, createRandom } from '../core'
+import { currentRecord } from '../game/flightRecord'
 import type {
   CockpitAudio,
   Flight,
   VerifiedArchive,
   OpenStoredWorld,
+  PracticeApproach,
   FlightRecord,
   JobPool,
   MapDecoder,
@@ -22,6 +24,7 @@ import { createPlayer, type FlightPlayer } from '../cloud/player'
 import { createVoyage } from '../universe'
 import { earthDecoder } from './earthStream'
 import { arrivalTime } from './arrival'
+import type { nearSurfaceStart } from './landingStart'
 import { frameSandboxOrbit, insertion, restoredShip, sandboxStart } from './journeyOrbit'
 import { verifiedService, type ServiceTransfer } from './journeyService'
 import { createSceneBudget, retired, type SceneLease } from './sceneBudget'
@@ -34,7 +37,7 @@ interface Selection {
 
 type Transfer =
   | ServiceTransfer
-  | { kind: 'new'; mode: Mode; seed: number; orbit?: SandboxOrbit }
+  | { kind: 'new'; mode: Mode; seed: number; orbit?: SandboxOrbit; approach?: PracticeApproach }
   | { kind: 'load'; header: SlotHeader }
   | { kind: 'jump'; id: string; record: FlightRecord; departure: () => Flight }
 
@@ -53,6 +56,7 @@ export interface Passage extends Selection {
   ship: Ship
   time: number
   record?: FlightRecord
+  landing?: Awaited<ReturnType<typeof nearSurfaceStart>>
   serviceNotice?: string
   departure?: Departure
   archive: VerifiedArchive
@@ -160,6 +164,7 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
     let candidate: typeof view
     let lease: SceneLease | undefined
     let audioTicket: FlightSoundTicket | undefined
+    let landing: Passage['landing']
     try {
       if (next.kind === 'new') opened = await select(next.mode, next.seed, pending)
       else if (next.kind === 'load' && next.header.seed !== null)
@@ -171,7 +176,7 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
       if (next.kind === 'load') {
         const saved = await archive.read(next.header, voyage.authority, pending)
         if (!saved) throw new Error('Save unavailable')
-        record = saved
+        record = currentRecord(saved)
       } else if (next.kind === 'jump') record = next.record
       else if (next.kind === 'service')
         record = await verifiedService(next, voyage, previous?.play.read(), pending)
@@ -181,10 +186,22 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
       if (!destination?.available || destination.star.id !== key)
         throw new Error('Destination unavailable')
       const system = voyage.system(destination.star)
+      const approach = next.kind === 'new' ? next.approach : undefined
+      if (
+        approach &&
+        (next.kind !== 'new' || next.orbit !== undefined || voyage.authority.mode !== 'sandbox')
+      )
+        throw new RangeError('Only new Sandbox flights can choose an approach')
+      if (approach || (next.kind === 'load' && record?.version === 4 && record.surface)) {
+        const { nearSurfaceStart } = await import('./landingStart')
+        landing = await nearSurfaceStart(system, voyage.authority.seed, approach, record, pending)
+        pending.throwIfAborted()
+      }
       const launch =
-        next.kind === 'new' && next.orbit !== undefined
+        landing ??
+        (next.kind === 'new' && next.orbit !== undefined
           ? sandboxStart(system, voyage.authority.mode, next.orbit)
-          : undefined
+          : undefined)
       const time = record?.voyage.snapshot.time ?? launch?.time ?? arrivalTime
       const ship =
         launch?.ship ??
@@ -219,6 +236,7 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
         verifyPrevious,
         openStored,
         ...(record && { record }),
+        ...(landing && { landing }),
         ...(next.kind === 'service' && { serviceNotice: next.message }),
         ...(departure && { departure }),
       }
@@ -273,6 +291,10 @@ export async function openGame(signal: AbortSignal, fail: (reason: unknown) => v
       document.removeEventListener('visibilitychange', conceal)
       if (!candidate || candidate !== view) {
         lifetime.abort()
+        if (!candidate && landing) {
+          if ('gear' in landing) landing.gear?.dispose()
+          landing.map.dispose()
+        }
         candidate?.dispose()
         audioTicket?.audio.dispose()
         if (fresh) opened?.voyage.dispose()

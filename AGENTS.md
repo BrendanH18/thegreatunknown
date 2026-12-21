@@ -23,6 +23,13 @@ settings or store knowledge in agent memory.
   subagents. Have Claude Opus 5.5 High and Gemini Neon review the work as
   it develops. The lead may use RunPod for GPU runs within the existing
   budget and operating limits below.
+* For the gameplay expansion, use up to ten Codex GPT-6.3 Astra builders
+  and seven independent Claude Opus 5.5 High reviewers. Stage them as Pi
+  load and memory allow. Give each an isolated checkout, an explicit task
+  and a short Boat lease. Keep reviews focused on material defects and
+  real player journeys, aiming for 5–15 minutes per pass. Agree on shared
+  types and versioned local and cloud save migrations before splitting work.
+  RunPod remains limited to the approved offline GPU work and budget below.
 * Except for the GPU work below, every project command runs on Boat, including
   installs, linters, builds, tests, servers, browsers, profiling, data generation
   and CI. Use ops/BOAT.md and ops/SANDBOXES.md. Start each fork with an

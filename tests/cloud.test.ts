@@ -338,6 +338,27 @@ describe('same-origin save API', () => {
     expect(reserved).toBeLessThan(flightLimit / 4)
   })
 
+  test.each([2, 3, 4, 5, 34])(
+    'accepts only supported archive envelopes during upload (v%i)',
+    async (version) => {
+      const data = Buffer.from(
+        payload()
+          .toString()
+          .replace('"version":3,', '"version":' + version + ','),
+      )
+      async function* parts() {
+        yield data.subarray(0, 63)
+        yield data.subarray(63)
+      }
+      const receipt = receive(parts(), data.length, digest(data), 'sol')
+      if (version === 3 || version === 4) {
+        const result = await receipt
+        expect(gunzipSync(result.data.compressed)).toEqual(data)
+        expect(result.metadata).toEqual({ seed: 1, time: -0 })
+      } else await expect(receipt).rejects.toMatchObject({ status: 422 })
+    },
+  )
+
   test('checks fragmented headers, final bytes and exact lengths during compression', async () => {
     const data = payload()
     async function* fragmented() {

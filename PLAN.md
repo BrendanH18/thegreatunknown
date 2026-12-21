@@ -243,3 +243,18 @@ an account step. Keep direct flight and legacy export links usable.
 Keep the opening scene and use gameplay captures to tell the rest of
 the story. Close with another sign-in and guest choice. Lead with
 continuing the flight when this browser has a pilot selected.
+
+## Gameplay expansion · Before promotion
+
+1. Fly down to a chosen site on a suitable planet or moon, take control
+   through touchdown, save while supported, then lift off and regain
+   orbit in the same flight. Ground, instruments and contact must agree.
+2. Leave the spacecraft, explore the surrounding terrain on foot, survey
+   distinct sites, find the ship again and board it. Preserve the excursion.
+3. Approach orbiting stations, match motion, dock and depart. Let pilots
+   customize their spacecraft and see and fly their chosen configuration.
+4. Connect discoveries, landings, fieldwork and station visits to missions
+   with persistent progress, useful rewards and new reasons to return.
+
+For each stage test the full journey, older guest and account saves, pointer,
+keyboard and touch controls, failure recovery and the published build.

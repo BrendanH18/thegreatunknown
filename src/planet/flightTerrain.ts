@@ -5,6 +5,7 @@ import type { SurfacePass } from '../render/surfacePass'
 import { flightGround, flightSeeds, hasFlightGround } from './flightGround'
 import { detailBytes } from './ground/material'
 import { createTerrainView, terrainBudget } from './ground/view'
+import { landingLight } from '../../shaders/render/landingLight'
 
 function lane() {
   return createJobs(
@@ -32,6 +33,7 @@ export function createFlightTerrain(seed: number, random: Random, measureCover =
     if (current?.body === body) return current
     current = undefined
     if (!hasFlightGround(body)) return
+    const lighting = !measureCover && landingLight()
     current = {
       body,
       seed: seedFor(body),
@@ -40,6 +42,7 @@ export function createFlightTerrain(seed: number, random: Random, measureCover =
       pool,
       queue,
       measureCover,
+      ...(lighting && { lighting }),
       createTerrainView,
       terrainBudget,
       detailBytes,

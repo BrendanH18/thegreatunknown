@@ -12,6 +12,8 @@ import type {
 } from '../core/contracts'
 import { createAutopilot } from './autopilot'
 import { createEntry } from './entry'
+import { airSample, evaluateAir, publishAir } from '../physics/air'
+import { createLanding, type LandingOptions } from './landing'
 import { createPlanning } from './planning'
 import { createPresentation } from './presentation'
 import {
@@ -48,6 +50,7 @@ export function createTicks(
   surface?: Terrain,
   /** Only ordinary flight passes this. Without it there is no autopilot. */
   system?: StarSystem,
+  surfaceFlight?: LandingOptions,
 ) {
   if (
     dynamics === preview ||
@@ -92,6 +95,21 @@ export function createTicks(
     : null
   pilot.refresh(ship, engine)
   dynamics.sample(time)
+  const landing =
+    surfaceFlight && surface
+      ? createLanding(
+          ship,
+          nav,
+          surface,
+          dynamics.sources,
+          sim.source,
+          epoch,
+          surfaceFlight,
+          planning,
+          autopilot,
+        )
+      : null
+  const gas = airSample()
   const snapshots = createPresentation(
     dynamics.presentation,
     ship,
@@ -116,7 +134,8 @@ export function createTicks(
   /** Why a computer may not take the ship now. */
   function refusal() {
     if (destroyed) return 'Hull destroyed · flight ended'
-    if (contact || ship.landed) return 'Free flight has ended'
+    if (contact || (ship.landed && !landing)) return 'Free flight has ended'
+    if (ship.landed || landing?.local) return 'Take off before using the autopilot'
     if (ship.hold === 'pilot') return 'Another pilot has control'
     if (inGas()) return 'Leave the atmosphere first'
     return requiresRealTime() ? 'Let the hull cool first' : ''
@@ -132,7 +151,9 @@ export function createTicks(
     nav.target = id
   }
   function hold(value: Hold) {
+    if (ship.landed) return false
     if (value === 'pilot' || (value === 'target' && nav.target === null)) return false
+    landing?.override()
     autopilot?.disengage()
     planning.cancel('cancelled by manual hold')
     ship.hold = value
@@ -157,6 +178,7 @@ export function createTicks(
     return inGas() || entry.read().temperatureK > 1500
   }
   function warp(value: number) {
+    if (value > 1 && (landing?.assisted || landing?.local)) return false
     if (value > 1 && (pointing() || requiresRealTime() || planning.coastLeft(time) <= 0))
       return false
     if (!warpRates.some((x) => x === value) || contact || destroyed) return false
@@ -193,11 +215,60 @@ export function createTicks(
     return entry.prepare(dt, shieldLevel).integrity === 0
   }
 
+  function impact() {
+    contact = true
+    stats.reason = landing?.failure || 'surface'
+    nav.warp = 1
+    nav.rails = false
+    autopilot?.disengage('')
+    planning.cancel()
+    pause(true)
+  }
+
+  // Near the pads, Rapier owns one short accepted interval. The orbital
+  // solver and its propulsion profile must never repeat that interval.
+  function localStep(seconds: number, level: number, shield: number) {
+    if (!landing) return
+    const dt = Math.min(seconds, 1 / 60)
+    nav.warp = 1
+    nav.rails = false
+    const body = landing.body
+    evaluateAir(body, ship, ship.dryMass + ship.fuel, gas)
+    publishAir(entry.trial, gas.density ? body.id : null, gas)
+    if (!landing.step(dt, level, sim.aim(ship))) {
+      stats.accepted = 0
+      stats.reason = landing.failure || 'preparing landing gear'
+      if (landing.failure) impact()
+      else synchronize()
+      return
+    }
+    const failed = ship.integrity <= 0
+    entry.prepare(dt, shield)
+    entry.commit()
+    if (failed) ship.integrity = 0
+    pilot.refresh(ship, level)
+    const corrected = dt - rounding
+    const before = time
+    time += corrected
+    rounding = time - before - corrected
+    previousZero = replayRails = false
+    dynamics.sample(time)
+    landing.updateClock(time)
+    stats.ticks++
+    stats.accepted = dt
+    stats.reason = ship.landed ? 'supported' : 'landing gear'
+    destroyed = ship.integrity <= 0
+    if (landing.failure || destroyed) impact()
+    else snapshots.push(ship, time, false)
+  }
   /** The W1 scheduler supplies wall time. Only advance an accepted sim interval.
    * Stage translations away from the ship until every boundary check succeeds. */
   function tick(seconds: number, level: number, shieldLevel = 0) {
     if (nav.paused) return
     if (!(seconds > 0 && Number.isFinite(seconds))) throw new RangeError('Invalid fixed step')
+    landing?.prepare(time, level)
+    if (landing?.failure) return impact()
+    if (landing?.local) return localStep(seconds, level, shieldLevel)
     let nextTime: number
     let nextRounding: number
     let powered: boolean
@@ -213,7 +284,7 @@ export function createTicks(
       const profile = pilot.plan(
         ship,
         nav.controls,
-        trial?.target ?? sim.aim(ship),
+        trial?.target ?? landing?.aim ?? sim.aim(ship),
         level,
         nav.nodes[0] ?? null,
       )
@@ -263,6 +334,7 @@ export function createTicks(
     replayRails = step.rails
     time = nextTime
     rounding = nextRounding
+    landing?.updateClock(time)
     collect(
       ship,
       nav.controls,
@@ -313,6 +385,7 @@ export function createTicks(
     nav,
     planning,
     autopilot,
+    landing,
     entry,
     inGas,
     tick,
@@ -333,6 +406,7 @@ export function createTicks(
     },
     dispose() {
       nav.paused = true
+      landing?.dispose()
       autopilot?.dispose()
       planning.close()
       planning.cancel()

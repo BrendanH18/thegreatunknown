@@ -1,3 +1,73 @@
+.tgu.with-entry.landingOpen {
+  /* The landing deck takes over the real-time flight instruments.
+     Leave the entry warning, flight controls, header and burn abort available. */
+  & > .mission,
+  & > .lesson,
+  &:not(.cockpit) > .bore,
+  & > footer :is(.target, .flight) {
+    display: none;
+  }
+  & > footer {
+    display: flex;
+    justify-content: flex-end;
+    left: auto;
+    right: var(--edge);
+    width: min(38vw, 320px);
+    & .entryBlock {
+      width: 100%;
+      grid-template-columns: 1fr;
+      justify-items: end;
+    }
+    & .entry {
+      max-width: 252px;
+    }
+  }
+  & > .guidance {
+    left: auto;
+    right: var(--edge);
+    transform: none;
+    max-width: 48vw;
+  }
+  & > section {
+    left: auto;
+    right: var(--edge);
+    width: min(50vw, 460px);
+    max-height: calc(100dvh - 204px);
+    bottom: 126px;
+    transform: none;
+    overflow: auto;
+    pointer-events: auto;
+  }
+  @media (orientation: portrait) and (max-width: 760px) {
+    & > footer {
+      width: calc(100% - 2 * var(--edge));
+      bottom: calc(37dvh + 18px);
+      & .entryBlock {
+        grid-template-columns: 1fr auto;
+        align-items: end;
+        justify-items: start;
+      }
+    }
+    & > .guidance {
+      left: var(--edge);
+      max-width: none;
+    }
+    & > section {
+      width: calc(100% - 2 * var(--edge));
+      bottom: calc(37dvh + 94px);
+      max-height: calc(63dvh - 191px);
+    }
+  }
+}
+/* Bright sunlit regolith needs a backing even on compact screens.
+   Preserve the separate amber entry warning and active control styles. */
+#hud
+  .tgu.landingOpen
+  footer
+  :is(.entry:has(strong:empty), .controls[aria-expanded='false']):not(:active, :hover) {
+  background: #081b2cec;
+  border-radius: 5px;
+}
 .tgu {
   --gold: #ffc477;
   --ice: #c0d6ea;

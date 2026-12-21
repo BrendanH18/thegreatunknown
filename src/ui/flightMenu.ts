@@ -7,7 +7,9 @@ import type {
   SandboxOrbit,
   SlotHeader,
 } from '../core/contracts'
+import { practiceGap, practiceWorld } from '../flight/practiceWorlds'
 import type { Service } from '../game/sandbox'
+import { solarSystem } from '../universe'
 import styles from './flightMenu.css?inline'
 import { attachTransfers, type TransferMenu } from './flightCloud'
 import { preservedDialog } from './flightMenuPreserved'
@@ -101,7 +103,7 @@ const template = `
   <div class="line"><button class="save primary">Save flight</button><button class="atlas">Galaxy atlas</button></div>
 </header>
 <div class="notice" tabindex="-1" role="status" aria-atomic="true"></div>
-<nav aria-label="Manage flights"><button aria-pressed="true">Saved flights</button><button aria-pressed="false">New flight</button></nav>
+<nav aria-label="Manage flights"><button aria-pressed="true">Saved flights</button><button aria-pressed="false">New flight</button><button aria-pressed="false">Landing</button></nav>
 <section aria-label="On this device">
   ${modes
     .map(
@@ -116,11 +118,13 @@ const template = `
     .join('')}
   <p>One save per mode on this device. Export a local copy for recovery.</p>
 </section>
-<section class="newFlight" aria-label="Start a new flight" hidden>
+<div class="startOptions" hidden>
   <div class="line"><label>Seed <input inputmode="numeric" autocomplete="off" spellcheck="false"></label>
     <button class="reroll" aria-label="Reroll seed">Reroll</button></div>
   <p class="seedHelp">${seedHelp}</p>
   <div class="validation" role="status"></div>
+</div>
+<section class="newFlight" aria-label="Start a new flight" hidden>
   ${modes
     .map(
       (
@@ -132,10 +136,39 @@ const template = `
     .join('')}
   <p>Save first to keep this flight. Starting over discards unsaved progress and keeps your saves.</p>
 </section>
+<section class="practice" aria-label="Landing practice" hidden>
+  <strong>New Sandbox flight</strong>
+  <p>Start ${practiceGap} m above the ground. Rate hold uses fuel to hover. Set a descent speed or fly manually.</p>
+  <fieldset aria-label="Landing site">
+    <label>World <select></select></label>
+    <div class="siteChoice">
+      <label><input type="radio" name="site" value="sunlit" checked>Sunlit site</label>
+      <label><input type="radio" name="site" value="custom">Coordinates</label>
+    </div>
+    <div class="coordinates" hidden>
+      <div class="line">
+        <label>Latitude (°)<input name="latitude" autocomplete="off" spellcheck="false" placeholder="−90 to 90"></label>
+        <label>Longitude (°)<input name="longitude" autocomplete="off" spellcheck="false" placeholder="−180 to 180"></label>
+      </div>
+      <p>Use negative degrees for south and west. Your site may be in darkness.</p>
+      <div class="validation" role="status"></div>
+    </div>
+  </fieldset>
+  <p class="tip"></p>
+  <button class="primary practiceStart">Practice landing</button>
+</section>
 <dialog role="alertdialog">
   <h3></h3><p></p>
   <div class="line"><button autofocus>Cancel</button><button class="primary accept"></button></div>
 </dialog>`
+
+function degrees(input: HTMLInputElement, limit: number) {
+  const text = input.value.trim().replace('−', '-').replace(',', '.')
+  const value = /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN
+  const valid = Math.abs(value) <= limit
+  input.ariaInvalid = String(!valid)
+  return valid ? value : undefined
+}
 
 export function createFlightMenu(
   root: HTMLElement,
@@ -156,7 +189,21 @@ export function createFlightMenu(
   const save = button('.save')
   const atlas = button('.atlas')
   const seed = menu.querySelector('input')!
-  const field = menu.querySelector('fieldset')!
+  const field = menu.querySelector<HTMLFieldSetElement>('.orbits')!
+  const practice = menu.querySelector<HTMLFieldSetElement>('.practice fieldset')!
+  const practiceStart = button('.practiceStart')
+  const world = practice.querySelector('select')!
+  const custom = practice.querySelector<HTMLInputElement>('[value=custom]')!
+  const lat = practice.querySelector<HTMLInputElement>('[name=latitude]')!
+  const lon = practice.querySelector<HTMLInputElement>('[name=longitude]')!
+  const worlds = solarSystem().bodies.filter(practiceWorld)
+  const order = new Map([
+    ['moon', 0],
+    ['earth', 1],
+    ['mars', 2],
+  ])
+  for (const body of worlds.sort((a, b) => (order.get(a.id) ?? 3) - (order.get(b.id) ?? 3)))
+    world.add(new Option(body.name, body.id))
   const orbitTitle = find('[data-mode=sandbox] strong')
   function selection() {
     const value = field.querySelector<HTMLInputElement>(':checked')?.value
@@ -203,6 +250,22 @@ export function createFlightMenu(
   let collection: ReturnType<typeof preservedDialog> | undefined
   let listSource: HTMLButtonElement | undefined
 
+  function landingSite() {
+    find('.coordinates').hidden = !custom.checked
+    if (!custom.checked) return null
+    const latitude = degrees(lat, 90)
+    const longitude = degrees(lon, 180)
+    const hint =
+      latitude === undefined
+        ? 'Enter a latitude from −90° to 90°.'
+        : longitude === undefined
+          ? 'Enter a longitude from −180° to 180°.'
+          : ''
+    find('.coordinates .validation').textContent = hint
+    if (latitude === undefined || longitude === undefined) return undefined
+    return { latitude, longitude }
+  }
+
   function validate() {
     const valid = /^[0-9]{1,10}$/.test(seed.value) && Number(seed.value) <= 0xffffffff
     const hint = valid ? '' : 'Use 1–10 digits, from 0 to 4294967295.'
@@ -210,7 +273,17 @@ export function createFlightMenu(
     find('.validation').textContent = hint
     seed.ariaDescription = hint || seedHelp
     for (const { launch } of rows) launch.disabled = !valid || sample.busy
-    return valid
+    const site = landingSite()
+    practiceStart.disabled = site === undefined || !valid || sample.busy
+    find('.practice .tip').textContent =
+      (world.value === 'moon'
+        ? 'On the Moon, try −0.5 m/s for touchdown. '
+        : world.value === 'earth'
+          ? 'Earth requires dry land away from the coast. The ship can lift off but lacks fuel for Earth orbit. '
+          : world.value === 'venus' || world.value === 'titan'
+            ? 'Dense air prevents an assisted climb to orbit. '
+            : '') + 'Once the pads settle, save your flight or lift off again.'
+    return { valid, site }
   }
 
   function dismiss() {
@@ -387,7 +460,7 @@ export function createFlightMenu(
       )
     })
     click(launch, () => {
-      if (!validate()) return
+      if (!validate().valid) return
       const orbit = mode === 'sandbox' ? selection() : 'earth'
       const title = mode === 'sandbox' ? 'Sandbox · ' + orbits[orbit] : names[mode]
       ask(
@@ -399,6 +472,31 @@ export function createFlightMenu(
       )
     })
   }
+  click(practiceStart, () => {
+    const { valid, site } = validate()
+    if (!valid || site === undefined) return
+    const where = site ? `Latitude ${site.latitude}° · Longitude ${site.longitude}°` : 'Sunlit site'
+    ask(
+      practiceStart,
+      {
+        type: 'new',
+        mode: 'sandbox',
+        seed: Number(seed.value),
+        approach: { bodyId: world.value, site },
+      },
+      `Practice landing on ${world.selectedOptions[0]!.text}?`,
+      `Sandbox · Seed ${Number(seed.value)}\n${where}\n\nYou will lose unsaved progress in ${active()}. Saved flights stay on this device.`,
+      'Start flight',
+    )
+  })
+  practice.addEventListener(
+    'input',
+    () => {
+      if (pending?.action.type === 'new') dismiss()
+      validate()
+    },
+    { signal },
+  )
   field.addEventListener(
     'change',
     () => {
@@ -409,10 +507,11 @@ export function createFlightMenu(
   )
   menu.querySelectorAll<HTMLButtonElement>('nav button').forEach((tab, index, tabs) =>
     click(tab, () => {
-      menu.querySelectorAll('section').forEach((section, i) => {
+      menu.querySelectorAll<HTMLElement>(':scope > section').forEach((section, i) => {
         section.hidden = i !== index
         tabs[i]!.ariaPressed = String(i === index)
       })
+      find('.startOptions').hidden = find('.newFlight').hidden && find('.practice').hidden
       tab.focus()
       tab.scrollIntoView({ block: 'start' })
     }),
@@ -463,7 +562,7 @@ export function createFlightMenu(
         const layer = collection?.dialog ?? recovery?.dialog ?? (review.open ? review : menu)
         const controls = Array.from(
           layer.querySelectorAll<HTMLElement>(
-            'button:enabled,input:enabled:not([type=radio]),input:enabled:checked',
+            'button:enabled,select:enabled,input:enabled:not([type=radio]),input:enabled:checked',
           ),
         ).filter((node) => node.getClientRects().length)
         const index = controls.indexOf(document.activeElement as HTMLElement)
@@ -518,6 +617,9 @@ export function createFlightMenu(
       if (changed) {
         seed.value = String(value.seed)
         field.querySelector<HTMLInputElement>('[value=earth]')!.checked = true
+        world.value = 'moon'
+        practice.querySelector<HTMLInputElement>('[value=sunlit]')!.checked = true
+        lat.value = lon.value = ''
         labelOrbit()
       }
       find('h2').textContent = names[value.mode]
@@ -526,6 +628,7 @@ export function createFlightMenu(
       const busy = value.busy
       seed.disabled = busy
       field.disabled = busy
+      practice.disabled = busy
       for (const control of menu.querySelectorAll('button')) {
         if (!collection?.dialog.contains(control)) control.disabled = busy
       }

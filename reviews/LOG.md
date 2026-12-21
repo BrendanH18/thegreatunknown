@@ -1038,3 +1038,105 @@ No package step ran in those jobs. At 21:55 UTC, a single release lookup
 from Boat `bx_ptcmepx4` returned HTTP 200 and an unmodified launcher
 with an empty cache passed the startup probe at version 1.16.1.
 The failing runners' HTTP status is unknown.
+
+## 20 December 2026 · Direct dependency installs
+
+Claude Opus 5.5 High approved `840b65a5..d45b608c` on `bx_3xcw5e5u`.
+The independent check passed all 21 CI cases, offline frozen install,
+shell syntax, formatting and focused lint. The required result and the
+five job groups remain intact. The owner retained Socket's GitHub checks.
+
+On `bx_h6xjc8ha` the three optional suites passed 27 cases with disposable
+PostgreSQL 16.16, the real Earth lookup table and the full correction
+sweep. The database stopped cleanly. Railway Dev built `d45b608c` using
+the direct frozen install. Its private test save was written, read and
+removed. The hosted probe passed guest entry, lesson skip and replay,
+isolated game and self-test workers, endpoint access and cache headers.
+
+## 20 December 2026 · Landing checkpoint
+
+Claude Opus 5.5 High requested changes on `ee964db0..989efc19`
+on `bx_mufpg532`. Local migration and site rules passed. A v4 upload
+failed with 422 at the cloud server, which still required v3. The fix
+accepts just v3 and v4. It checks both, rejects 2, 5 and 34, and passes
+a genuine landed archive through the compressor, byte comparison and
+powered restore. Chromium carried a v4 backup across two account sessions
+and recovered an earlier save. All 32 optional tests passed with a
+disposable PostgreSQL 16.16 database, Earth data and the correction sweep.
+The Earth dry test already includes a five-by-five cell mask around the
+site. Dynamic pose verification and a quiet gear contact precede adoption.
+
+Opus 5.5 High rechecked the integrated archive at `8432e0e1` on
+`bx_zzjfwb2h` and approved it. 235 focused tests passed with the optional
+database case skipped in that lease. TypeScript and ESLint passed.
+The follow-up Moon test sends the landing through streamed reconstruction
+and authority checks before launch. It passed. Relief scales at most to
+one, so the 16,050 m record bound includes 16,000 m of terrain and the
+8 m ship offset.
+
+Opus 5.5 High on `bx_fua3g42n` requested a change on `8432e0e1`.
+At 2.996 m of clearance a failed engine import incorrectly ended the
+flight. The reviewer also flew the last eight metres of a lunar descent
+from 104 km by hand, returned to a bound orbit and verified 30 simulated
+minutes on the Moon and Earth with no fuel consumption at rest.
+A second reviewer on `bx_v2hrk32r` approved the integrated game and
+camera at `09028d7e`, including the six live flight captures, TypeScript,
+lint, formatting and 2,169 unit tests. Their minor observations included
+a stepped distant horizon on Low and the 6 km Earth material cutoff.
+
+The recovery change starts fetching at 5 km. An unavailable runtime
+leaves the orbital solver in charge, offers a retry and never pays twice
+for a tick. Only assisted descent changes its target to zero vertical
+speed. Manual pilots can still climb. Rejection and timeout tests passed
+and Chromium climbed from below 3 m with the production module blocked.
+Pace now stays off until there is actual gear load in the last metres.
+The parked state names the Launch control. The Earth shader retains
+its original binding through the cutoff, covered in the rendering tests.
+
+Opus 5.5 High approved `8575a257` after 292 focused tests on
+`bx_3zbe4ggk`. On the Moon and Mars the pilot retained control during
+a 4 m/s descent after a rejected engine download. The lead separately
+restored access to the engine below 3 m, selected **Retry gear** and
+landed in Chromium and WebKit.
+
+The next four review findings on PR #15 concern a late coast error
+after changing worlds, cockpit work lights, deliberate framing near
+the ground and a paused flight missing its second view request. Regression
+coverage now includes a real aborted browser request after the paused
+backdrop has settled. Before the fix Chromium made one request and
+stayed without gear for the full 15-second observation. After the fix
+it made a second request, drew the gear and stayed paused.
+
+Opus 5.5 High approved `8575a257..5ebba14c` on `bx_wngqf4dv`.
+810 flight, rendering and integration tests passed with two optional
+cases skipped. The reviewer also verified the precision camera's
+local frame, a hidden photo and a visible ship in an unknown frame.
+The lead ran all 2,173 standard cases with three optional cases skipped.
+On Railway Dev the cockpit kept its surface lighting and **Frame**
+survived reopening the landing console. Cycling views restored the
+ordinary chase camera.
+
+Stable Chrome 151 on Dev revealed a further issue. The paused view
+woke on time, but Chrome repeated the first import rejection without
+requesting the file again. Chromium had issued a fresh request.
+The build now records the emitted module paths without loading them
+at startup. After a failure only, another request uses the same asset
+with a fresh query. A repeat of the paused trial passed in both Chrome
+and Chromium. The precision check is now permanent. Photo composition
+also carries the selected bearing through eye clearance.
+
+Opus 5.5 High approved `5ebba14c..3c35f6ba` on `bx_gmbtnq7w`.
+They checked the emitted files, shared dependencies, URLs and host
+paths. Build, lint, formatting and 2,179 tests passed. The existing
+host inventory enforces eight-character asset hashes. The lead ran
+all 32 fixture cases with PostgreSQL 16.16, the Earth detail data and
+the full correction sweep. The packaged game passed loopback HTTPS
+checks and cold delivery in five browsers.
+
+The hosted paused test exposed an intermittent failure before the
+download was interrupted. At 49 of 260 sampled ticks in lunar hover,
+the camera alternated between two rounded orientations. The unchanged
+backdrop could never be reused. Transporting the tangent only when
+the ground normal changes let every sampled pause reuse the first
+draw. The regression failed on `3c35f6ba` and passed with the fix.
+It also verifies that explicit camera input immediately forces a draw.

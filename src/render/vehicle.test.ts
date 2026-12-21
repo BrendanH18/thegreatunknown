@@ -32,6 +32,18 @@ function setup(display?: Parameters<typeof createVehicle>[1]) {
   return { scene, craft, root, chase, eye }
 }
 
+test('a local precision seat needs no catalogue frame but an exterior ship does', () => {
+  const { craft } = setup()
+  const { session, pose } = sample(10)
+  const eye = { id: 'eye', parent: pose.frame, position: pose.position, velocity: new Vector3() }
+  craft.update(session, eye, 900)
+  expect(craft.root.visible).toBe(false)
+  expect(craft.illuminates).toBe(false)
+  expect(craft.root.position.length()).toBe(0)
+  expect(() => craft.update({ ...session, view: 'chase' }, eye, 900)).toThrow('Unknown ship frame')
+  craft.dispose()
+})
+
 test('keeps the instrument per scene and the original optical materials and exhaust intact', () => {
   const instrument = createSurfaceNight({
     up: new Vector3(0, 0, 1),

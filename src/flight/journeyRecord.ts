@@ -16,18 +16,20 @@ export function trackFlight(
   const log = createEventLog(record?.voyage ?? { time: passage.time, systemId })
   let broken = false
   let last = ''
+  let landed = false
   function observe() {
     if (broken) return
     try {
       log.observe(systemId, t.current(), game.journal)
       last = t.ship.frameId
+      landed = t.ship.landed
     } catch {
       broken = true
       actions.note('Visit log unavailable · saves and jumps suspended', 'alert')
     }
   }
   function switched() {
-    if (last !== t.ship.frameId && !broken) {
+    if ((last !== t.ship.frameId || landed !== t.ship.landed) && !broken) {
       // One rendered frame may span several fixed steps. Record a
       // primary even when the next step leaves its sphere again.
       game.advance(t.current(), 0)
@@ -55,6 +57,7 @@ export function trackFlight(
     game.advance(t.current(), 0)
     log.observe(systemId, t.current(), game.journal)
     last = t.ship.frameId
+    landed = t.ship.landed
     delete passage.record
     delete passage.departure
   }
@@ -63,7 +66,10 @@ export function trackFlight(
     if (t.autopilot?.busy) return 'Disengage the autopilot first'
     if (t.planning.display.guidance || t.ship.hold === 'pilot')
       return 'Finish or abort the burn first'
-    if (t.contact || t.destroyed || t.ship.landed) return 'Free flight has ended'
+    if (t.contact || t.destroyed) return 'Flight has ended'
+    if (t.ship.landed)
+      return t.landing?.site() && !t.nav.nodes.length ? '' : 'Wait for stable ground support'
+    if (t.landing?.local) return 'Wait for touchdown or reach open space'
     if (t.inGas()) return 'Leave the atmosphere before saving'
     return t.planning.validate(t.current().time)
   }
@@ -71,10 +77,12 @@ export function trackFlight(
     const message = problem()
     if (message) throw new Error(message)
     const time = t.current().time
-    checkOrbit(system, t.ship, time)
+    const surface = t.landing?.site() ?? null
+    if (!surface) checkOrbit(system, t.ship, time)
     const { temperatureK, shieldKg } = t.entry.read()
     return {
-      version: 3,
+      version: 4,
+      surface,
       temperatureK,
       shieldKg,
       voyage: log.snapshot({

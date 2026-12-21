@@ -1,0 +1,495 @@
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { receive } from '../tools/cloud/api'
+import { digest } from '../tools/cloud/storage'
+import { afterEach, expect, it, vi } from 'vitest'
+import { defaultSettings } from '../src/core'
+import type { FlightRecord } from '../src/core/contracts'
+import { createProgression } from '../src/game'
+import { serialize } from '../src/game/archiveCodec'
+import { assembler, authorize, pieces } from '../src/game/chunkedCodec'
+import { currentRecord } from '../src/game/flightRecord'
+import { createEphemeris, createForecast, createOrbitStepper } from '../src/physics'
+import * as contact from '../src/physics/landingContact'
+import * as terrain from '../src/planet/landingMap'
+import { createPilot } from '../src/ship'
+import { solarSystem } from '../src/universe'
+import { createActions } from '../src/flight/actions'
+import { arrivalTime, circularStart, createCamera, createGroundCheck } from '../src/flight/arrival'
+import type { Passage } from '../src/flight/journey'
+import { checkOrbit, flightSurface } from '../src/flight/journeyOrbit'
+import { trackFlight } from '../src/flight/journeyRecord'
+import { nearSurfaceStart } from '../src/flight/landingStart'
+import { createTicks } from '../src/flight/ticks'
+import { createBackdrop } from '../src/flight/warm'
+
+const system = solarSystem()
+const seed = 1
+const dt = 1 / 60
+const signal = new AbortController().signal
+const cleanup: (() => void)[] = []
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  for (const close of cleanup.splice(0)) close()
+  vi.unstubAllGlobals()
+})
+
+// Use the same pilots, orbit stepper, gear, thermal state and event log as
+// play. Only screen, audio, input device and catalogue I/O are absent here.
+async function flight(bodyId = 'moon', record?: FlightRecord, orbital = false) {
+  vi.stubGlobal('document', { hidden: false })
+  const start = orbital
+    ? {
+        time: arrivalTime,
+        ship: circularStart(
+          system.bodies.find((b) => b.id === bodyId)!,
+          arrivalTime,
+          104_000,
+          0,
+          0,
+          90,
+        ),
+        practice: false,
+      }
+    : await nearSurfaceStart(
+        system,
+        seed,
+        record ? undefined : { bodyId, site: null },
+        record,
+        signal,
+      )
+  const { ship, time } = start
+  const game = createProgression('sandbox', seed, record?.voyage.snapshot.journal)
+  const surface = flightSurface(seed)
+  const sim = createForecast(system, surface)
+  const t = createTicks(
+    ship,
+    time,
+    sim.dynamics,
+    createOrbitStepper(system, surface),
+    createPilot(),
+    3,
+    sim.beginPrediction,
+    record && {
+      temperatureK: record.temperatureK,
+      shieldKg: record.shieldKg,
+      integrity: ship.integrity,
+    },
+    surface,
+    system,
+    start,
+  )
+  const play = createActions(t, {
+    settings: defaultSettings(),
+    game,
+    isolated: false,
+    campaign: { live: true },
+    input: { read: () => {}, rebind: vi.fn(), stats: () => ({}), dispose: vi.fn() },
+    audio: { update: vi.fn(), cue: vi.fn(), unlock: vi.fn(), stats: () => ({}), dispose: vi.fn() },
+    focus: vi.fn(),
+    store: () => true,
+    diagnostics: () => ({}),
+  })
+  const passage = {
+    system,
+    time,
+    ship,
+    record,
+    voyage: { authority: { mode: 'sandbox', seed, generatorVersion: 1 } },
+  } as Passage
+  const log = trackFlight(passage, game, t, play)
+  log.adopt()
+  cleanup.push(() => {
+    log.dispose()
+    play.dispose()
+  })
+  const landing = t.landing!
+  const step = () => {
+    play.step(dt)
+    log.switched()
+  }
+  async function until(done: () => boolean, seconds = 120) {
+    let waits = 0
+    for (let i = 0; !done() && i < seconds / dt; i++) {
+      const before = t.current().time
+      const kg = ship.fuel
+      step()
+      if (t.nav.paused) break
+      if (t.stats().accepted === 0 && landing.local) {
+        // Initialising the WASM engine cannot advance the game clock.
+        expect(t.current().time).toBe(before)
+        expect(ship.fuel).toBe(kg)
+        if (++waits > 2000) throw Error('Contact solver did not start')
+        await new Promise((resolve) => setTimeout(resolve, 2))
+      }
+    }
+    expect(
+      done(),
+      JSON.stringify({
+        ...landing.stats(),
+        ...t.stats(),
+        gap: landing.view()?.reading.gap,
+        message: landing.view()?.message,
+        phase: t.autopilot?.display.phase,
+        last: play.read().message,
+      }),
+    ).toBe(true)
+  }
+  function save() {
+    game.advance(t.current(), 0)
+    log.observe()
+    return log.snapshot()
+  }
+  return { landing, t, ship, log, play, step, until, save, time }
+}
+
+it('reuses a paused landing backdrop until the pilot moves the camera', async () => {
+  const { t, ship, step, play } = await flight()
+  const tree = createEphemeris(system)
+  const camera = createCamera(tree, ship)
+  const protect = createGroundCheck(flightSurface(seed))
+  const backdrop = createBackdrop()
+  function skip(alpha: number, yaw = 0) {
+    const session = play.present(alpha, 0)
+    const f = session.flight
+    tree.sample(f.time)
+    const pose = camera(
+      f.ship,
+      'chase',
+      920 / 620,
+      session.settings.fov,
+      yaw,
+      0,
+      undefined,
+      false,
+      f,
+    )
+    protect(pose, f)
+    return backdrop.skip(session, true, false, pose)
+  }
+  for (let i = 0; i < 6; i++) {
+    step()
+    t.pause(true)
+    expect(skip(0)).toBe(false)
+    expect(skip(0.25)).toBe(true)
+    expect(skip(0.7)).toBe(true)
+    expect(skip(0.8, 0.2)).toBe(false)
+    expect(skip(0.9, 0.2)).toBe(true)
+    t.pause(false)
+  }
+})
+
+it('only reports terrain errors from the current primary and latest preparation', async () => {
+  const map = terrain.createLandingMap(flightSurface(seed))
+  let rejectOld!: (error: Error) => void
+  let rejectCurrent!: (error: Error) => void
+  vi.spyOn(map, 'prepare')
+    .mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectOld = reject
+        }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectCurrent = reject
+        }),
+    )
+  vi.spyOn(terrain, 'createLandingMap').mockReturnValueOnce(map)
+  const { landing, ship, time } = await flight('earth', undefined, true)
+  landing.command({ type: 'toggle' })
+  expect(landing.view()?.reading.bodyId).toBe('earth')
+  ship.frameId = 'moon'
+  landing.updateClock(time)
+  expect(landing.view()?.reading.bodyId).toBe('moon')
+  rejectOld(Error('Earth coast offline'))
+  await Promise.resolve()
+  expect(landing.view()?.message).toBe('')
+  rejectCurrent(Error('Current map offline'))
+  await Promise.resolve()
+  expect(landing.view()?.message).toMatch(/Terrain data unavailable/)
+  ship.frameId = 'mars'
+  landing.updateClock(time)
+  expect(landing.view()?.message).toBe('')
+})
+
+it('flies all 25 metres on manual power with the attitude and rate assists off', async () => {
+  const { landing, ship, t, until, save } = await flight()
+  const fuel = ship.fuel
+  landing.command({ type: 'mode', mode: 'manual' })
+  // Coast to walking speed, then tap the displayed hover throttle every
+  // three seconds to account for mass loss. No velocity or attitude target.
+  await until(() => landing.view()!.reading.vertical <= -0.5, 2)
+  let nextTrim = 0
+  await until(() => {
+    if (ship.landed) return true
+    if (t.current().time >= nextTrim) {
+      expect(landing.view()!.mode).toBe('manual')
+      expect(ship.hold).toBe('manual')
+      expect(landing.aim).toBeNull()
+      expect(t.autopilot?.engaged).toBe(false)
+      landing.command({ type: 'throttle', value: landing.view()!.hover })
+      nextTrim = t.current().time + 3
+    }
+    return false
+  }, 90)
+  expect(landing.view()?.phase).toBe('supported')
+  expect(ship.fuel).toBeLessThan(fuel)
+  expect(save()).toMatchObject({ version: 4, surface: { bodyId: 'moon' } })
+})
+
+it.each(['rejection', 'timeout'])(
+  'keeps the ship flyable after a gear download %s',
+  async (kind) => {
+    const runtime = vi.spyOn(contact, 'landingRuntime')
+    if (kind === 'rejection') runtime.mockRejectedValue(Error('Offline'))
+    else runtime.mockReturnValue(new Promise(() => {}))
+    const { landing, ship, t, until, step } = await flight()
+    landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+    step()
+    expect(runtime).toHaveBeenCalledOnce()
+    expect(landing.view()!.reading.gap).toBeGreaterThan(24)
+    await until(() => landing.view()!.reading.gap < 3.2)
+    vi.useFakeTimers()
+    for (let i = 0; i < 60 && !landing.local; i++) step()
+    expect(landing.view()?.phase).toBe('preparing')
+    const fuel = ship.fuel
+    const time = t.current().time
+    await vi.advanceTimersByTimeAsync(10_001)
+    vi.useRealTimers()
+    expect(landing.view()?.phase).toBe('offline')
+    expect(landing.local).toBe(false)
+    expect(t.current().time).toBe(time)
+    expect(ship.fuel).toBe(fuel)
+    for (let i = 0; i < 180; i++) step()
+    expect(landing.view()?.vertical).toBe(0)
+    expect(landing.view()!.reading.gap).toBeGreaterThan(1)
+    expect(t.nav.paused || t.contact || t.destroyed).toBe(false)
+    expect(runtime).toHaveBeenCalledTimes(2)
+    expect(ship.fuel).toBeLessThan(fuel)
+    if (kind === 'timeout') {
+      landing.command({ type: 'mode', mode: 'manual' })
+      landing.command({ type: 'throttle', value: 0.5 })
+      await until(() => landing.view()!.reading.gap > 25)
+      expect(t.contact).toBe(false)
+      expect(runtime).toHaveBeenCalledTimes(2)
+    } else {
+      runtime.mockRestore()
+      landing.command({ type: 'retry' })
+      landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+      await until(() => ship.landed)
+      expect(landing.site()?.bodyId).toBe('moon')
+    }
+  },
+)
+
+it('hands the real orbital descent to a low hover and charges the entire round trip', async () => {
+  const { landing, ship, t, until, save } = await flight('moon', undefined, true)
+  const fuel = ship.fuel
+  landing.command({ type: 'toggle' })
+  landing.command({ type: 'mode', mode: 'approach' })
+  expect(t.autopilot?.engaged).toBe(true)
+  await until(() => !t.autopilot?.engaged, 1200)
+  expect(landing.view()?.mode).toBe('approach')
+  await until(() => landing.view()!.message.startsWith('Hover'), 120)
+  expect(landing.view()!.reading.gap).toBeCloseTo(8, 0)
+  expect(landing.view()!.reading.hazard).toBe('')
+  landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+  await until(() => ship.landed)
+  const surfaceFuel = ship.fuel
+  expect(surfaceFuel).toBeLessThan(fuel)
+  expect(save().voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
+  landing.command({ type: 'launch' })
+  await until(() => !landing.local && !ship.landed, 20)
+  landing.command({ type: 'mode', mode: 'ascent' })
+  await until(() => !landing.assisted, 900)
+  const f = t.current()
+  checkOrbit(system, ship, f.time)
+  expect(f.orbit.periapsis).toBeGreaterThan(f.primary.body.radius + 16000)
+  expect(f.orbit.apoapsis).not.toBeNull()
+  expect(ship.fuel).toBeLessThan(surfaceFuel)
+  expect(ship.fuel).toBeGreaterThan(0)
+}, 30000)
+
+it.each(['earth', 'mars'])(
+  'holds on %s through cooling, saves in atmosphere and leaves the pads',
+  async (body) => {
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(new Response(new Uint8Array(readFileSync('public/approach.bin')))),
+    )
+    const { landing, ship, t, until, save } = await flight(body)
+    expect(t.inGas()).toBe(true)
+    landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+    await until(() => ship.landed)
+    expect(t.entry.sample().bodyId).toBe(body)
+    const record = save()
+    const next = await flight(body, record)
+    expect(next.ship.landed).toBe(true)
+    next.landing.command({ type: 'launch' })
+    await next.until(() => !next.landing.local && !next.ship.landed, 20)
+    expect(next.t.inGas()).toBe(true)
+    expect(next.ship.fuel).toBeLessThan(ship.fuel)
+    expect(next.log.problem()).toMatch(/atmosphere/)
+  },
+  15000,
+)
+
+it('flies one paid surface journey, checks the archive, and launches into a bound orbit', async () => {
+  const { landing, t, ship, log, until, save, time, step } = await flight()
+  const fuel = ship.fuel
+  expect(landing.view()?.reading.gap).toBeCloseTo(25, 3)
+  expect(landing.view()?.mode).toBe('rate')
+  landing.command({ type: 'rate', vertical: -0.45, east: 0, north: 0 })
+  await until(() => landing.view()!.reading.gap < 5)
+  const hold = landing.view()!.hover
+  landing.command({ type: 'mode', mode: 'manual' })
+  landing.command({ type: 'throttle', value: hold })
+  landing.command({ type: 'close' })
+  await until(() => ship.landed)
+  expect(t.contact || t.destroyed).toBe(false)
+  expect(t.nav.paused).toBe(false)
+  expect(landing.view()?.phase).toBe('supported')
+  expect(ship.fuel).toBeLessThan(fuel)
+  const balance = ship.fuel
+  const before = landing.site()!
+  const position = { ...ship.position }
+  expect(t.warp(100)).toBe(false)
+  for (let i = 0; i < 600; i++) step()
+  expect(t.current().time).toBeCloseTo(time + t.stats().ticks * dt, 5)
+  expect(ship.fuel).toBe(balance)
+  expect(ship.position).not.toEqual(position)
+  expect(landing.site()!.longitude).toBeCloseTo(before.longitude, 5)
+  expect(landing.site()!.latitude).toBeCloseTo(before.latitude, 5)
+  expect(log.problem()).toBe('')
+  const checkpoint = save()
+  const header = { mode: 'sandbox' as const, seed, revision: 1, time: t.current().time }
+  const bytes = await serialize(header, checkpoint, signal)
+  const payload = Buffer.from(bytes)
+  async function* upload() {
+    yield payload.subarray(0, 80)
+    yield payload.subarray(80)
+  }
+  const received = await receive(upload(), payload.length, digest(payload), 'sandbox')
+  const cloudCopy = gunzipSync(received.data.compressed)
+  expect(cloudCopy).toEqual(payload)
+  const downloaded = currentRecord(JSON.parse(cloudCopy.toString('utf8')).record)
+  const streamed = assembler()
+  for (const piece of pieces(header, downloaded)) streamed.append(piece)
+  const verified = await authorize(
+    'sandbox',
+    streamed.finish(header),
+    {
+      mode: 'sandbox',
+      seed,
+      homeId: 'sun',
+      generatorVersion: 1,
+      star: async (id) => (id === 'sun' ? system.star : null),
+      bodies: async (ids) =>
+        ids.map((id) =>
+          system.bodies.some((body) => body.id === id)
+            ? { id, systemId: 'sun', landable: id === 'moon' }
+            : null,
+        ),
+    },
+    signal,
+  )
+  const record = currentRecord(verified)
+  expect(record).toEqual(checkpoint)
+  expect(record.surface?.bodyId).toBe('moon')
+  expect(record.voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
+  const altered = { ...record, surface: { ...record.surface!, latitude: 20 } }
+  await expect(nearSurfaceStart(system, seed, undefined, altered, signal)).rejects.toThrow(
+    /landing site/i,
+  )
+  const drift = structuredClone(record)
+  drift.voyage.snapshot.ship.velocity.y += 1
+  await expect(nearSurfaceStart(system, seed, undefined, drift, signal)).rejects.toThrow(
+    /landing site/i,
+  )
+  const second = await flight('moon', record)
+  expect(second.ship).toEqual(ship)
+  expect(second.landing.view()?.phase).toBe('supported')
+  expect(second.t.current().time).toBe(t.current().time)
+  second.landing.command({ type: 'launch' })
+  await second.until(() => !second.landing.local && !second.ship.landed, 20)
+  expect(second.ship.fuel).toBeLessThan(balance)
+  second.landing.command({ type: 'mode', mode: 'ascent' })
+  await second.until(() => !second.landing.assisted, 900)
+  const f = second.t.current()
+  checkOrbit(system, second.ship, f.time)
+  expect(f.orbit.periapsis).toBeGreaterThan(f.primary.body.radius + 16000)
+  expect(f.orbit.apoapsis).not.toBeNull()
+  const orbital = second.save()
+  expect(orbital.version === 4 && orbital.surface === null).toBe(true)
+  expect(orbital.voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
+  expect(ship.landed).toBe(true)
+}, 30000)
+
+it.each(['moon', 'mars'])('rejects a hard impact on %s without recording support', async (body) => {
+  const { t, ship, landing, until, log } = await flight(body)
+  const fuel = ship.fuel
+  landing.command({ type: 'cut' })
+  await until(() => t.contact, 40)
+  expect(t.nav.paused).toBe(true)
+  expect(ship.fuel).toBe(fuel)
+  expect(ship.landed).toBe(false)
+  expect(landing.site()).toBeNull()
+  expect(log.problem()).not.toBe('')
+})
+
+it('steering takes priority over a rate command in the very same tick', async () => {
+  const { t, ship, landing, play, step } = await flight()
+  const fuel = ship.fuel
+  landing.command({ type: 'pace' })
+  expect(landing.pace).toBe(4)
+  play.dispatch({ type: 'control', axis: 'pitch', value: 1 })
+  step()
+  expect(landing.view()?.mode).toBe('manual')
+  expect(landing.pace).toBe(1)
+  expect(t.nav.controls.pitch).toBe(1)
+  expect(t.nav.controls.throttle).toBe(0)
+  expect(ship.fuel).toBeLessThanOrEqual(fuel)
+  expect(ship.landed).toBe(false)
+})
+
+it('allows manual steering while trimmed and cuts even with a hidden panel', async () => {
+  const { t, play, step, landing } = await flight()
+  landing.command({ type: 'mode', mode: 'manual' })
+  landing.command({ type: 'throttle', value: 0.162 })
+  landing.command({ type: 'close' })
+  play.dispatch({ type: 'control', axis: 'pitch', value: 0.25 })
+  step()
+  expect(t.nav.controls.throttle).toBeCloseTo(0.162)
+  expect(t.nav.controls.pitch).toBe(0.25)
+  expect(landing.reminder).toMatch(/Throttle/)
+  play.dispatch({ type: 'control', axis: 'pitch', value: 0 })
+  play.dispatch({ type: 'disengage' })
+  step()
+  expect(t.nav.controls.throttle).toBe(0)
+  expect(landing.assisted).toBe(false)
+  landing.command({ type: 'mode', mode: 'rate' })
+  step()
+  expect(t.nav.controls.throttle).toBeGreaterThan(0)
+  play.dispatch({ type: 'disengage' })
+  step()
+  expect(t.nav.controls.throttle).toBe(0)
+  expect(landing.assisted).toBe(false)
+})
+
+it('keeps an empty ship supported and saveable after a launch refusal', async () => {
+  const { landing, ship, save, until, step, t } = await flight()
+  landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+  await until(() => ship.landed)
+  ship.fuel = 0
+  t.refresh(3)
+  const at = t.current().time
+  landing.command({ type: 'launch' })
+  step()
+  expect(t.current().time).toBeGreaterThan(at)
+  expect(landing.view()?.message).toMatch(/fuel|empty/)
+  expect(landing.view()?.phase).toBe('supported')
+  expect(ship.fuel).toBe(0)
+  expect(save().voyage.snapshot.ship.landed).toBe(true)
+})

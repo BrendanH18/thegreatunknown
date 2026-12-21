@@ -64,14 +64,14 @@ function future(value: { version?: number; record?: FlightRecord } | null) {
   const save = voyage?.snapshot
   return (
     (value?.version ?? 0) > 3 ||
-    (record?.version ?? 0) > 3 ||
+    (record?.version ?? 0) > 4 ||
     (voyage?.version ?? 0) > 2 ||
     (save?.version ?? 0) > 1 ||
     (save?.generatorVersion ?? 0) > 1
   )
 }
 
-// Directly observable contradictions in supported v3 data. A rejection
+// Directly observable contradictions in supported records. A rejection
 // by the full history reader alone cannot distinguish unavailable evidence
 // from a defect. In particular never infer damage from a catalogue mismatch.
 function inconsistent(record: FlightRecord) {

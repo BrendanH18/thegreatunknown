@@ -371,3 +371,33 @@ Verify a real restore on another device. The owner configured Google and
 GitHub in Clerk production. Test the separate production webhook.
 Verify each complete sign-in on the deployed domain. Keep the old
 Railway address available for exports.
+
+## Production verification
+
+PR #14 merged after 18 passing checks at `d45b608c`. All nine push
+checks on `ee964db0a5ebbc6ac8e087ed9b0b8cf7731c122a` passed. The app
+tree at the two commits was identical. Railway skipped the automatic
+deployment. The first direct deployment of the merge served the guest
+game, but the deployment manifest lacked the storage command. Restored
+the pre-deploy command and the 120 second health check on `/health` in
+the service settings. The guest deployment `53ea28cf` and account
+deployment `c001a27a` each logged a successful private test write, read
+and removal. Both feature switches now read false. Dev still uses its
+own credentials and test storage.
+
+On Boat, `tools/check-railway.ts` passed against both origins before and
+after activation, including the deployed SHA, isolated workers, cache
+policy, the first orbit, skip and replay. The canonical save list returned
+401 without a session. The original Railway address served the local game
+and returned 404 for accounts and saves. Chromium followed sign-in from
+the homepage and found the email field and both provider buttons. The
+guest action on that page reached the first orbit briefing. The deployed
+Clerk deletion endpoint rejected an unsigned empty request with 401.
+
+The public checks did not use a real identity. The owner can verify a
+Google or GitHub login, recover a real flight on a second device, and
+confirm an actual signed deletion event in Clerk. The public branding
+links are [About](https://thegreatunknown.space/about.html) and
+[Privacy](https://thegreatunknown.space/privacy.html). Native Safari
+evidence remains with the owner. Railway's automatic deployment may
+still skip future revisions. Inspect each rollout by its served SHA.

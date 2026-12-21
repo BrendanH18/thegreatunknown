@@ -107,8 +107,9 @@ export function serviceSandbox(
     const { snapshot: s, events, prefix } = voyage
     validateSave(s)
     if (
-      record.version !== 3 ||
-      Object.keys(record).length !== 4 ||
+      !(record.version === 3
+        ? Object.keys(record).length === 4
+        : record.version === 4 && record.surface === null && Object.keys(record).length === 5) ||
       voyage.version !== 2 ||
       authority.generatorVersion !== 1 ||
       s.journal.mode !== 'sandbox' ||
@@ -190,7 +191,7 @@ export function serviceSandbox(
         accepted: true,
         message,
         record: {
-          version: 3,
+          ...record,
           voyage: { ...copy, snapshot: next },
           shieldKg: command === 'repair' ? 24 : shieldKg,
           temperatureK: command === 'repair' ? 300 : temperatureK,

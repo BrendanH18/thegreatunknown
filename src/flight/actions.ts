@@ -107,7 +107,10 @@ export function createActions(t: Ticks, io: IO) {
   /** A touch control was pressed since the last tick, if only for a moment. */
   let pressed = false
   function stopped() {
+    if (t.landing?.failure) return t.landing.failure + ' · open Flights to load or start again'
     if (t.destroyed) return 'Hull destroyed by heating · flight ended'
+    if (t.contact && t.landing)
+      return 'Impact · free flight ended · open Flights to load or start again'
     return t.contact ? 'Surface contact · free flight ended' : ''
   }
 
@@ -189,6 +192,8 @@ export function createActions(t: Ticks, io: IO) {
     const { autopilot } = t
     if (!autopilot || (session.panel !== 'flight' && session.panel !== 'autopilot'))
       return note('Use the autopilot panel in free flight', 'alert')
+    if (t.landing?.assisted)
+      return note('Cut landing controls before starting the autopilot', 'alert')
     const issue = autopilot.engage(request, t.current().time)
     if (issue) return note(issue, 'alert')
     if (
@@ -224,6 +229,11 @@ export function createActions(t: Ticks, io: IO) {
     }
     if (a.type === 'engage') return engage(a.request, a.target)
     if (a.type === 'abortBurn' || a.type === 'disengage') {
+      if (t.landing?.assisted) {
+        t.landing.command({ type: 'cut' })
+        extra.throttle = 0
+        return note('Landing controls released · engines off', 'alert')
+      }
       const engaged = t.autopilot?.engaged
       if (engaged || (planning.display.guidance && a.type === 'abortBurn')) {
         if (engaged) t.autopilot!.disengage()
@@ -237,8 +247,15 @@ export function createActions(t: Ticks, io: IO) {
     }
     if (a.type === 'panel') return panel(a.panel)
     if (a.type === 'execute' || a.type === 'burn') {
-      if (session.panel !== 'orbit' || t.contact || t.destroyed)
+      if (
+        session.panel !== 'orbit' ||
+        t.contact ||
+        t.destroyed ||
+        t.ship.landed ||
+        t.landing?.local
+      )
         return note('Use the orbit planner in free flight', 'alert')
+      if (t.landing?.assisted) return note('Cut landing controls before planning a burn', 'alert')
       if (a.type === 'burn') {
         const first = !t.nav.nodes.length && a.nodes.length === 1
         const plan = t.nav.nodes
@@ -400,6 +417,7 @@ export function createActions(t: Ticks, io: IO) {
       if (extra[axis] || keyboard[axis]) override = true
       controls[axis] = Math.max(axis === 'throttle' ? 0 : -1, Math.min(1, value))
     }
+    if (override) t.landing?.override()
     if (override && (t.autopilot?.engaged || t.planning.display.guidance)) {
       const throttle = controls.throttle
       if (t.autopilot?.engaged) t.autopilot.disengage()
@@ -409,6 +427,7 @@ export function createActions(t: Ticks, io: IO) {
     const automatic = t.autopilot?.engaged
     const guiding = t.planning.display.guidance !== null
     const drops = t.stats().warpDrops
+    const supported = t.ship.landed
     t.tick(dt, game.journal.upgrades.engine, game.journal.upgrades.shield)
     if (guiding) lesson?.guidance()
     const message = t.planning.message()
@@ -419,6 +438,11 @@ export function createActions(t: Ticks, io: IO) {
     if (stopped()) {
       release()
       note(stopped(), 'alert')
+    } else if (supported !== t.ship.landed) {
+      note(
+        t.ship.landed ? 'Touchdown · stable support · Flights to save' : 'Liftoff · powered ascent',
+        'select',
+      )
     } else if (message) note(message, message.startsWith('Burn complete') ? 'select' : 'alert')
     else if (report) note(report, t.autopilot!.cue)
     else if (warning && warning !== previousWarning) {
@@ -464,7 +488,7 @@ export function createActions(t: Ticks, io: IO) {
               '%'
         }
       }
-      session.message = stopped() || status
+      session.message = stopped() || status || t.landing?.reminder || ''
     }
     if (session.panel === 'settings' && timeout <= 0) session.message = io.qualityNotice?.() ?? ''
     if (game.journal.discoveries.length > count) {

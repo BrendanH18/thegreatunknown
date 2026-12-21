@@ -17,6 +17,17 @@ function framing(pose: CameraPose, centre: Vec3) {
   return { x: local.x / halfHeight, y: local.y / halfHeight, distance: local.length() }
 }
 
+it('carries a framed bearing into the photo view until the pilot changes view', () => {
+  const { ship } = arrive(earth, false)
+  const camera = createCamera(createEphemeris(sol), ship)
+  const rig = photoRig(51)
+  const frame = { id: 'earth', revision: 1 }
+  const framed = camera(ship, 'chase', 1, 51, 0, 0, frame)
+  expect(rig.compose(framed, ship.position).keepDirection).toBe(true)
+  const plain = camera(ship, 'chase', 1, 51, 0, 0)
+  expect(rig.compose(plain, ship.position).keepDirection).toBe(false)
+})
+
 it('orbits a copy of the live chase pose and keeps the ship framed across zoom and resize', () => {
   const { ship } = arrive(earth, false)
   const before = structuredClone(ship)

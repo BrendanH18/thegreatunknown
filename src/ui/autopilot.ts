@@ -78,7 +78,8 @@ const markup = `
     <p>The hover never touches down. Left alone it lasts until only the fuel for the climb back is
     left, and then returns to orbit. The Δv in its plan covers one minute.
     Taking over cuts the engine, so the ship falls until you throttle up.
-    Landing is part of Earth Return only.</p>
+    To fly the last metres, choose Flights → Landing controls, then Rate or Manual.
+    Watch the pad gap, sideways drift and tilt.</p>
     <p>A save keeps the flight but not its autopilot. Engage again after loading.</p>
   </details>
 </section>

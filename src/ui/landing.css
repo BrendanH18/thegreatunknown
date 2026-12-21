@@ -1,0 +1,519 @@
+.landingDeck {
+  --signal: #a6e8ed;
+  --ice: #c6daed;
+  --line: #b9dcf636;
+  --shade: #081829;
+  --caution: #ffce86;
+  --edge: clamp(6px, 1.25vw, 20px);
+  --base: max(env(safe-area-inset-bottom), var(--edge));
+  --side: max(env(safe-area-inset-left), var(--edge));
+  --available: calc(100dvh - var(--base) - 88px - env(safe-area-inset-top));
+  --pad: 12px;
+  box-sizing: border-box;
+  container-type: inline-size;
+  position: fixed;
+  bottom: var(--base);
+  left: var(--side);
+  width: max(195px, min(344px, 36vw) - var(--side));
+  max-height: var(--available);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  pointer-events: auto;
+  user-select: none;
+  font:
+    500 14px/1.3 'Avenir Next',
+    'Segoe UI',
+    Lato,
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(115deg, #10273afa, #071425fa 75%);
+  color: #f6fbff;
+  border: 1px solid #a7cce65c;
+  border-radius: 9px;
+  box-shadow: 0 4px 20px #01081055;
+  color-scheme: dark;
+  @media (width < 760px) and (orientation: portrait), (width < 540px) {
+    width: min(460px, 100vw - var(--side) - max(env(safe-area-inset-right), var(--edge)));
+    --available: calc(37dvh - var(--base));
+  }
+  &[hidden],
+  & [hidden] {
+    display: none !important;
+  }
+  & :is(.ldHelp, .ldWarn, .ldNote, .ldBearing, .ldError):empty {
+    display: none;
+  }
+  & .ldTools,
+  & .ldReadings {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #89bac9 var(--shade);
+  }
+  & button,
+  & input {
+    box-sizing: border-box;
+    margin: 0;
+    min-height: 44px;
+    min-width: 44px;
+    color: inherit;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    border-radius: 4px;
+    touch-action: manipulation;
+  }
+  & button {
+    cursor: pointer;
+    background: transparent;
+    border: 1px solid transparent;
+    padding: 0 5px;
+    font-weight: 600;
+    -webkit-tap-highlight-color: transparent;
+    &:disabled {
+      opacity: 0.65;
+      cursor: default;
+    }
+    @media (hover: hover) {
+      &:enabled:hover {
+        background: #294558;
+      }
+    }
+    &.ldAuto[aria-expanded='true'] {
+      border-color: var(--signal);
+    }
+    &[aria-pressed='true'],
+    &.ldMark[aria-expanded='true'] {
+      background: #214350;
+      box-shadow: inset 0 -3px var(--signal);
+      color: var(--signal);
+    }
+    &:enabled:active {
+      color: var(--shade);
+      background: var(--signal);
+    }
+  }
+  & :focus-visible {
+    outline: 2px solid white;
+    outline-offset: -2px;
+  }
+  & svg {
+    display: block;
+    margin: auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    flex: none;
+  }
+  & small {
+    display: block;
+    font:
+      600 11px/1.25 system-ui,
+      sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--ice);
+  }
+  & .ldHead,
+  & .ldLine,
+  & .ldAdjust,
+  & .ldCommands,
+  & .ldModes {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  & .ldHead {
+    flex: none;
+    background: var(--shade);
+    padding-left: var(--pad);
+    border-bottom: 1px solid var(--line);
+    color: var(--signal);
+    gap: 4px;
+    & > svg {
+      margin-right: 4px;
+    }
+    & .ldFold {
+      flex: 1;
+      text-align: left;
+      padding: 0;
+      & span {
+        min-width: 0;
+      }
+      & svg {
+        margin: 0;
+      }
+      &[aria-expanded='false'] svg {
+        transform: rotate(180deg);
+      }
+    }
+    & b {
+      display: block;
+      color: white;
+      font-size: 16px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    & small {
+      color: inherit;
+    }
+    & button {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    & .ldCut {
+      color: #ffbaa9;
+      font-weight: 700;
+    }
+    & .ldClose {
+      color: var(--ice);
+    }
+  }
+  & .ldReadings {
+    box-sizing: border-box;
+    flex: none;
+    padding: 10px var(--pad) 0;
+    max-height: max(0px, var(--available) - 47px);
+  }
+  /* Keep a scrollable bank of full-size controls below the live instruments,
+     including when a warning and a bearing wrap onto several lines. */
+  &:has(.ldTools:not([hidden])) .ldReadings {
+    max-height: max(0px, var(--available) - 110px);
+  }
+  /* A short browser window has room for only one full row under the
+     header. Use one scrolling area with Cut pinned above it. */
+  @media (width < 540px) and (height < 550px), (height < 290px) {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-top: 46px;
+    & .ldHead {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    & .ldReadings,
+    &:has(.ldTools:not([hidden])) .ldReadings {
+      max-height: none;
+    }
+  }
+  & .ldMotion,
+  & .ldAxes,
+  & .ldFields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  & .ldMotion {
+    margin-bottom: 6px;
+    white-space: nowrap;
+    color: var(--ice);
+    font-size: 12px;
+    & b {
+      color: white;
+      font-size: clamp(15px, 6.6cqi, 23px);
+      font-weight: 600;
+      letter-spacing: -0.035em;
+    }
+  }
+  & .ldLine {
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ice);
+    & b {
+      color: white;
+    }
+    & .ldSite {
+      color: var(--signal);
+    }
+  }
+  & .ldGauge {
+    position: relative;
+    background: repeating-linear-gradient(
+      to right,
+      #61839866 0 calc(10% - 1px),
+      transparent calc(10% - 1px) 10%
+    );
+    height: 4px;
+    margin: 5px 0 8px;
+    & i {
+      display: block;
+      height: 100%;
+      background: var(--signal);
+    }
+    & span {
+      position: absolute;
+      top: -2px;
+      width: 2px;
+      height: 8px;
+      background: white;
+      box-shadow: 0 0 0 1px var(--shade);
+    }
+  }
+  & .ldWarn,
+  & .ldBearing,
+  & .ldError {
+    padding-bottom: 5px;
+    color: var(--signal);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  & .ldWarn,
+  & .ldError,
+  & .ldMotion .ldCaution,
+  & .ldLine .ldCaution {
+    color: var(--caution);
+  }
+  &.ldCritical :is(.ldWarn, .ldStatus) {
+    color: #ff9b89;
+  }
+  & .ldModes,
+  & .ldAdjust,
+  & .ldCommands {
+    gap: 2px;
+    padding-inline: 6px;
+    & button {
+      flex: 1 1 auto;
+    }
+  }
+  & .ldModes {
+    border-block: 1px solid var(--line);
+    background: #061322a6;
+  }
+  & .ldAxes {
+    flex: 1;
+    gap: 1px;
+    & button {
+      font-size: 12px;
+      padding: 0;
+    }
+    & b {
+      font-size: 15px;
+    }
+    & button[aria-pressed='true'] small {
+      color: inherit;
+    }
+  }
+  & .ldAdjust {
+    flex-wrap: wrap;
+    & > button {
+      font-size: 21px;
+      flex: none;
+    }
+    & input {
+      flex: 1;
+      margin-inline: 5px;
+      accent-color: var(--signal);
+      cursor: pointer;
+      touch-action: pan-y;
+    }
+    &:has(.ldAxes[hidden]) .ldMore {
+      order: 1;
+    }
+    &:has(.ldAxes:not([hidden])) input {
+      flex-basis: 100%;
+    }
+  }
+  & .ldCommands button,
+  & form button {
+    border-color: var(--line);
+    color: var(--signal);
+    background: #173248;
+  }
+  & .ldCommands,
+  & .ldFields,
+  & form .ldLine {
+    gap: 4px;
+  }
+  & .ldCommands:has(button:not([hidden])) {
+    margin-block: 6px;
+  }
+  & .ldNote,
+  & .ldHelp,
+  & form {
+    color: var(--ice);
+    padding: 4px var(--pad) 9px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  & .ldNote {
+    color: white;
+  }
+  & form {
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+    & .ldFields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-top: 6px;
+    }
+    & input {
+      width: 100%;
+      font-size: 16px;
+      padding: 0 5px;
+      border: 1px solid var(--line);
+      background: #04111e;
+      color: white;
+      user-select: text;
+    }
+    & button {
+      flex: auto;
+    }
+    & .ldLine {
+      margin-block: 6px;
+    }
+    & .ldSet:enabled {
+      color: var(--shade);
+      background: var(--signal);
+    }
+  }
+  @media (width < 760px), (height < 550px) {
+    --pad: 8px;
+    & .ldReadings {
+      padding-top: 4px;
+    }
+    & .ldMotion {
+      margin-bottom: 0;
+      line-height: 1.1;
+    }
+    & .ldMotion b {
+      font-size: clamp(14px, 6cqi, 19px);
+    }
+    & .ldLine {
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    & .ldGauge {
+      margin: 3px 0 4px;
+    }
+    & .ldCommands:has(button:not([hidden])) {
+      margin-block: 2px;
+    }
+    & .ldAdjust {
+      row-gap: 0;
+    }
+    & .ldNote {
+      padding-top: 12px;
+    }
+    & .ldHelp {
+      padding-block: 0 4px;
+      line-height: 1.25;
+    }
+    & form {
+      padding-top: 3px;
+    }
+    & form .ldLine {
+      margin-block: 3px;
+    }
+    & .ldFields {
+      margin-top: 3px;
+    }
+    &:has(form:not([hidden])) .ldGauge {
+      display: none;
+    }
+  }
+  @container (width < 295px) {
+    & .ldHead > svg,
+    & .ldMark span {
+      display: none;
+    }
+    & .ldHead {
+      gap: 0;
+    }
+    & .ldHead b {
+      font-size: 14px;
+    }
+    & button,
+    & .ldNote,
+    & .ldHelp,
+    & form {
+      font-size: 12px;
+      padding-inline: 3px;
+    }
+    & .ldMotion,
+    & .ldLine,
+    & .ldAxes button,
+    & form button {
+      font-size: 11px;
+    }
+    & small {
+      letter-spacing: 0.02em;
+      font-size: 10px;
+    }
+    & .ldMotion b {
+      font-size: 14px;
+    }
+    & .ldCommands,
+    & .ldModes,
+    & .ldAdjust {
+      padding-inline: 2px;
+      gap: 1px;
+    }
+    & .ldAxes b {
+      font-size: 12px;
+    }
+    & .ldAxes button {
+      font-size: 10px;
+    }
+  }
+  @container (width < 270px) {
+    & .ldAdjust:has(.ldAxes:not([hidden])) {
+      & .ldAxes {
+        order: -1;
+        flex-basis: 100%;
+      }
+      & input {
+        flex-basis: 44px;
+      }
+      & .ldMore {
+        order: 1;
+      }
+    }
+    & .ldMotion span {
+      display: block;
+    }
+    & .ldHead .ldFold svg {
+      width: 10px;
+    }
+    & .ldReadings {
+      padding-inline: 4px;
+    }
+    & .ldLine {
+      line-height: 1.25;
+    }
+    & .ldLine span b {
+      white-space: nowrap;
+    }
+    & .ldWarn,
+    & .ldBearing {
+      font-size: 12px;
+    }
+  }
+  @container (width < 220px) {
+    & .ldHead {
+      padding-left: 4px;
+    }
+    & .ldHead .ldFold svg {
+      display: none;
+    }
+    & .ldHead .ldFold small {
+      line-height: 1.1;
+    }
+    & .ldLine span b {
+      display: block;
+    }
+    & .ldGauge {
+      display: none;
+    }
+    & .ldCommands button {
+      font-size: 11px;
+    }
+    & .ldModes button {
+      padding-inline: 1px;
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import type { AutopilotDisplay, AutopilotRequest } from './autopilot'
+import type { PracticeApproach } from './landing'
 import type { PlanningDisplay } from './planning'
 import type {
   Body,
@@ -177,7 +178,7 @@ export type Action =
   | { type: 'disengage' }
   | { type: 'settings'; patch: Partial<Settings> }
   | { type: 'control'; axis: keyof Controls; value: number }
-  | { type: 'new'; mode: Mode; seed: number; orbit?: SandboxOrbit }
+  | { type: 'new'; mode: Mode; seed: number; orbit?: SandboxOrbit; approach?: PracticeApproach }
   | { type: 'resumeVoyage' | 'backupVoyage'; mode: Mode }
   | { type: 'prepareRecovery'; mode: Mode }
   | { type: 'recoverVoyage'; mode: Mode; fingerprint: string }
@@ -245,6 +246,8 @@ export interface CameraPose {
   exposureEV?: number
   /** Leave the camera in place for a clear landscape photograph. */
   hideVehicle?: boolean
+  /** A one-shot frame request retains its direction if the eye needs lifting. */
+  keepDirection?: boolean
 }
 
 /** W2 supplies the concrete graphics node type to the W5 factory. */

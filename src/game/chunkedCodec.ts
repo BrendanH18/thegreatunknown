@@ -1,3 +1,4 @@
+import { flightEnvelope as envelope } from './flightRecord'
 import type { Authority, FlightRecord, Mode, SlotHeader } from '../core/contracts'
 import { limit } from './archiveCodec'
 import { digest, partLimit } from './chunkedDigest'
@@ -96,29 +97,6 @@ function shape(obj: object, keys: string[]) {
       keys.every((key) => Object.hasOwn(obj, key)),
   )
 }
-function envelope(input: FlightRecord) {
-  shape(input, ['version', 'voyage', 'temperatureK', 'shieldKg'])
-  const { version, voyage, temperatureK, shieldKg } = input
-  check(
-    version === 3 &&
-      voyage.version === 2 &&
-      voyage.snapshot.version === 1 &&
-      voyage.snapshot.generatorVersion === 1,
-  )
-  const { ship } = voyage.snapshot
-  check(
-    Number.isFinite(shieldKg) &&
-      shieldKg >= 0 &&
-      shieldKg <= 24 &&
-      Number.isFinite(temperatureK) &&
-      temperatureK >= 0 &&
-      temperatureK <= (shieldKg > 0 ? 1200 : 500000) &&
-      ship.dryMass === 5976 + shieldKg &&
-      ship.heat === Math.max(0, Math.min(1, (temperatureK - 300) / 1200)) &&
-      ship.landed === false,
-  )
-  return { version, voyage, temperatureK, shieldKg }
-}
 // Same thermal envelope and detached C707 history checks as v3. C707
 // resolves canonical bodies in batches, but requires the entire graph.
 export async function authorize(
@@ -137,11 +115,11 @@ export async function authorize(
       validId(homeId) &&
       (mode === 'unknown' || homeId === 'sun'),
   )
-  const { version, voyage, temperatureK, shieldKg } = envelope(input)
-  const { record } = await readHistory(voyage, authority, signal)
+  const captured = envelope(input)
+  const { record } = await readHistory(captured.voyage, authority, signal)
   signal.throwIfAborted()
   check(record.snapshot.journal.mode === mode && record.snapshot.journal.seed === seed)
-  return Object.freeze(envelope({ version, voyage: record, temperatureK, shieldKg }))
+  return Object.freeze(envelope({ ...captured, voyage: record }))
 }
 
 // Validated lists contain no nested arrays or NULs. Preserve v3 property

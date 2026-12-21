@@ -1154,3 +1154,36 @@ splits browser tests by project. The first run stopped three jobs during
 firewall startup. The owner retired the launcher for this project.
 CI, Boat and Railway now use the package managers directly. Both Socket
 GitHub checks remain enabled.
+
+## 2026-12-20 · Accounts in production
+
+[PR #14](https://github.com/BrendanH18/thegreatunknown/pull/14)
+passed 18 checks. All nine checks on the squash merge `ee964db0`
+passed too. The [release](tasks/ops/player-accounts/HANDOFF.md#production-verification)
+serves the introduction, sign-in, guest onboarding and game on
+thegreatunknown.space. The old Railway address remains a guest origin
+for visiting and exporting local flights.
+
+The first [gameplay expansion](tasks/expansion/landing.md) adds contact
+and a paid ascent to the ordinary flight loop. It uses the same terrain,
+propellant and elapsed time as the orbit above it.
+
+## 2026-12-20 · Manual landing and ascent
+
+The [pilot guide](README.md#flight-guides) covers a sunlit start or custom
+coordinates, powered descent and return to orbit. The real 104 km lunar
+round trip lands on the actual gear and reaches a bound orbit on the
+same tank. A separate manual test flies every metre of the 25 m approach.
+The [handoff](tasks/expansion/landing/HANDOFF.md) records coverage and
+physical limits. The two [review findings](reviews/LOG.md) involved cloud
+admission for v4 and pre-contact network failure.
+
+Opus approved both corrections. The subsequent PR review covered
+lighting from the cockpit, the pilot's explicit choice of camera bearing,
+late terrain errors and a skipped retry while paused. The browser
+regression checks the return of the landing gear with the clock stopped.
+
+On Railway Dev, stable Chrome remembered a rejected import even after
+the game retried it. The build now supplies the exact asset for a new
+request. A separate paused-camera issue prevented reuse of the backdrop
+at some hover positions. Both have browser and focused regression coverage.

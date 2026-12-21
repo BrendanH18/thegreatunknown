@@ -88,6 +88,8 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
   let shadowDraws = 0
   let shadowDetail = false
   let shadowFrame = false
+  let extension = 0
+  let shadowExtension = 0
   let depth: typeof shadow.map = null
   body.onAfterShadow = (_renderer, _scene, _camera, shadowCamera) => {
     if (shadowCamera !== shadow.camera || !shadowsActive) return
@@ -96,6 +98,7 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
     shadowSun.copy(localSun)
     shadowDetail = detail.visible
     shadowFrame = frame.visible
+    shadowExtension = extension
     depth = shadow.map
   }
   const jets = new Group()
@@ -117,13 +120,26 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
   const offset = { position: root.position, velocity: new Vector3() }
   const lighting = { position: key.position, velocity: new Vector3() }
   const nadir = { position: fill.position, velocity: new Vector3() }
+  let illuminates = false
   root.visible = false
   return {
+    root,
+    get illuminates() {
+      return illuminates
+    },
+    sun: sun.value,
     atlas,
     cabin: atlas && { map: atlas.map, sun, sunlight, down, shine },
     material,
     down: down.value,
-    update({ flight, view, settings }: Session, eye: Frame, focal: number, hideVehicle = false) {
+    update(
+      { flight, view, settings }: Session,
+      eye: Frame,
+      focal: number,
+      hideVehicle = false,
+      gear = 0,
+    ) {
+      extension = gear
       const { ship, sources, primary } = flight
       // Isothermal approximation using the presentation density and
       // reference pressure. 18 kPa is the visual half-confinement pressure.
@@ -134,6 +150,9 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
       // Keep the scene light list stable across view switches. Changing it
       // would recompile even the unlit W5 shaders on WebGL2.
       root.visible = view !== 'cockpit' && !hideVehicle
+      // The cockpit hides the hull and exhaust. The work lights and
+      // plume still illuminate the ground unless the photo omits the ship.
+      illuminates = !hideVehicle && sources.length > 0
       jet.power.value = root.visible && ship.fuel > 0 ? Math.sqrt(flight.controls.throttle) : 0
       jets.visible = jet.power.value > 0
       beacon.value =
@@ -146,7 +165,7 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
         return
       }
       let parent = primary.frame
-      if (root.visible && parent.id !== ship.frameId) {
+      if (illuminates && parent.id !== ship.frameId) {
         for (let i = 0; i < sources.length; i++) {
           const frame = sources[i]!.frame
           if (frame.id === ship.frameId) {
@@ -154,11 +173,15 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
             break
           }
         }
-        if (parent.id !== ship.frameId) throw new RangeError('Unknown ship frame')
+        if (parent.id !== ship.frameId) {
+          if (root.visible) throw new RangeError('Unknown ship frame')
+          // The precision scene seats the viewer in a local frame outside
+          // the gravity catalogue. It only needs the eye-relative sun.
+          illuminates = false
+        }
       }
-      // The seat and a vehicle-free photograph only need an eye-relative light.
-      craft.parent = root.visible ? parent : eye
-      if (root.visible) craft.position.copy(ship.position)
+      craft.parent = illuminates ? parent : eye
+      if (illuminates) craft.position.copy(ship.position)
       else craft.position.setScalar(0)
       try {
         relativeState(craft, eye, offset)
@@ -197,7 +220,11 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
       const peak = Math.max(albedo.r, albedo.g, albedo.b)
       albedo.multiplyScalar(0.54).addScalar(0.46 * peak)
       albedo.multiplyScalar((0.55 * sunIntensity * illumination) / (0.095 + illumination))
-      floor.copy(floorTint).multiplyScalar(1 - 0.52 * sunlight.value)
+      // Light returning from the work lamps makes the gear and hull
+      // readable in darkness, without adding a light to the scene graph.
+      floor
+        .copy(floorTint)
+        .multiplyScalar(1 - 0.52 * sunlight.value + 4.2 * extension * (1 - sunlight.value))
       // HemisphereLight's first colour faces the primary. Allow a weaker
       // secondary scatter toward space only for a wide planetary disc.
       fill.color.copy(albedo).add(floor)
@@ -227,6 +254,7 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
           !shadow.needsUpdate &&
           detail.visible === shadowDetail &&
           frame.visible === shadowFrame &&
+          extension === shadowExtension &&
           localSun.distanceToSquared(shadowSun) < 1e-8
         ) {
           shadow.autoUpdate = false

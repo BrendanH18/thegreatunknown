@@ -97,6 +97,7 @@
     margin-bottom: 16px;
   }
   & button,
+  & select,
   & input {
     box-sizing: border-box;
     border: 1px solid var(--rule);
@@ -185,42 +186,76 @@
     font-size: 16px;
     background: #050e19;
   }
-  & section > .line {
+  & .startOptions {
+    padding-inline: var(--pad);
+  }
+  & .startOptions > .line {
     margin-top: 16px;
   }
   & .seedHelp {
     margin-top: 6px;
   }
   /* Advice belongs to the current flight. Give the start choices their own space. */
-  &:has(> .newFlight:not([hidden])) .survey-guide {
+  &:has(> .startOptions:not([hidden])) .survey-guide,
+  &:has(> .practice:not([hidden])) .seedHelp {
     display: none;
   }
   & .validation:not(:empty) {
     margin-top: 6px;
   }
-  & .orbits {
-    border: 0;
-    padding: 0;
-    margin: 20px 0 0;
-    min-inline-size: 0;
-    & legend {
+  & .practice {
+    margin-top: 16px;
+    & p {
+      margin-top: 6px;
+    }
+    & fieldset {
+      min-inline-size: 0;
+      margin: 14px 0 10px;
       padding: 0;
-      color: var(--ice);
-      font-weight: 600;
-      margin-bottom: 7px;
+      border: 0;
     }
-    & div {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(46px, 1fr));
-      gap: 5px;
+    & select {
+      flex: 1;
+      font-size: 16px;
+      background: #050e19;
     }
+    & .siteChoice {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      & label {
+        flex: 1;
+        min-height: 44px;
+        &:has(:checked) {
+          font-weight: 600;
+        }
+      }
+    }
+    & .coordinates {
+      margin-top: 12px;
+      & label {
+        flex: 1;
+        align-items: stretch;
+        flex-direction: column;
+        gap: 4px;
+      }
+      & input {
+        max-width: none;
+        padding-inline: 8px;
+      }
+      & input[aria-invalid='true'] {
+        border-color: var(--gold);
+      }
+    }
+    & .practiceStart {
+      margin-top: 14px;
+      width: 100%;
+    }
+  }
+  & :is(.orbits, .siteChoice) {
     & label {
       position: relative;
-      flex-direction: column;
       justify-content: center;
-      gap: 6px;
-      padding: 10px 0 6px;
-      font-size: clamp(12px, 3vw, 14px);
       color: var(--ice);
       background: #0d1d30;
       border: 1px solid var(--rule);
@@ -244,6 +279,29 @@
       margin: 0;
       opacity: 0;
       cursor: pointer;
+    }
+  }
+  & .orbits {
+    border: 0;
+    padding: 0;
+    margin: 20px 0 0;
+    min-inline-size: 0;
+    & legend {
+      padding: 0;
+      color: var(--ice);
+      font-weight: 600;
+      margin-bottom: 7px;
+    }
+    & div {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(46px, 1fr));
+      gap: 5px;
+    }
+    & label {
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 0 6px;
+      font-size: clamp(12px, 3vw, 14px);
     }
     & span {
       pointer-events: none;
@@ -336,6 +394,11 @@
     }
     & nav button {
       min-height: 46px;
+      padding-inline: 3px;
+      overflow-wrap: normal;
+    }
+    & nav {
+      padding-inline: 4px;
     }
     & .row {
       padding: 10px 0;

@@ -6,6 +6,7 @@ import type {
   Dispatch,
   Input,
   JobPool,
+  LandingCommand,
   Random,
   Settings,
   StarSystem,
@@ -18,6 +19,7 @@ import { createOrbitStepper, createForecast } from '../physics'
 import { flightSurface } from './journeyOrbit'
 import { createPilot } from '../ship'
 import { createHud, type LessonAdapter } from '../ui'
+import type { createLandingPanel } from '../ui/landing'
 import { createActions } from './actions'
 import { arrive, createCamera } from './arrival'
 import { createAtlasRoute } from './atlasRoute'
@@ -86,6 +88,7 @@ export function createPlay({
     },
     surface,
     system,
+    passage && !isolated && !automated ? (passage.landing ?? {}) : undefined,
   )
   if (passage?.departure) t.select(null)
   else if (snapshot) {
@@ -107,6 +110,9 @@ export function createPlay({
   )
   const audio = passage?.audio ?? createAudio(random.fork('sound'))
   const events = new AbortController()
+  let deck: ReturnType<typeof createLandingPanel> | null = null
+  let mounting = false
+  let onDeck = false
   const options = { signal: events.signal }
   const focus = () => canvas.focus({ preventScroll: true })
   canvas.tabIndex = 0
@@ -172,6 +178,8 @@ export function createPlay({
       ...(observatory && { observatory: observatory.stats() }),
       physics: sim.stats(),
       pilot: pilot.stats(),
+      ...(t.landing && { landing: t.landing.stats(), ...t.landing.diagnostics() }),
+      ...(deck && { landingPanel: deck.stats() }),
     }),
   })
   function restoreFlight(paused: boolean) {
@@ -202,6 +210,51 @@ export function createPlay({
         return urgent ? null : display
       }
     : undefined
+  function landingInput(command: LandingCommand) {
+    if (
+      !t.landing ||
+      t.nav.paused ||
+      events.signal.aborted ||
+      !campaign?.live ||
+      covered() ||
+      actions.read().panel !== 'flight' ||
+      document.hidden
+    )
+      return
+    t.landing.command(command)
+    if (!t.landing.active) focus()
+    showLanding()
+  }
+  function showLanding() {
+    const landing = t.landing
+    if (!landing || !campaign?.live) return
+    // Pause and impact messages belong to the normal HUD. Keep the
+    // landing selection so Resume restores the same panel and trim.
+    const visible =
+      landing.active && !t.nav.paused && !covered() && actions.read().panel === 'flight'
+    if (visible && !deck && !mounting) {
+      mounting = true
+      void import('../ui/landing')
+        .then(({ createLandingPanel }) => {
+          if (events.signal.aborted) return
+          deck = createLandingPanel(root, landingInput)
+          showLanding()
+        })
+        .catch(() => {
+          mounting = false
+          if (events.signal.aborted) return
+          landing.command({ type: 'close' })
+          actions.note('Landing controls unavailable · open Flights to retry', 'alert')
+        })
+    }
+    if (!deck || (!onDeck && !visible)) return
+    if (visible !== onDeck) {
+      hud.landingVisible(visible)
+      onDeck = visible
+    }
+    const display = landing.view()
+    if (display) deck.update(display, visible)
+  }
   const hud: ReturnType<typeof createHud> = createHud(
     root,
     human,
@@ -212,6 +265,7 @@ export function createPlay({
     observatory?.open,
     refreshChart,
     passage?.player?.configured,
+    t.landing ? () => landingInput({ type: 'toggle' }) : undefined,
   )
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
     ? null
@@ -234,6 +288,7 @@ export function createPlay({
       // A newly adopted journey must show its own paid state immediately.
       // Reading the committed tick here has no simulation or audio effects.
       hud.update({ ...actions.read(), flight: t.current() })
+      showLanding()
     }
     // Lab inputs are for flying. They never grant permission to start sound.
     if (!isolated && !passage?.audio) {
@@ -266,6 +321,7 @@ export function createPlay({
     if (campaign?.live) journey?.update(session.panel)
     // Hidden preparation draws must not prime the HUD sample interval.
     if (!campaign || campaign.live) hud.update(session)
+    showLanding()
     atlas?.visible(session.panel === 'galaxy' && !document.hidden)
     if (displayed !== session.debug) {
       displayed = session.debug
@@ -314,8 +370,14 @@ export function createPlay({
     photos,
     step(dt: number) {
       if (covered()) return
-      actions.step(dt)
-      if (campaign?.live) journey?.switched()
+      // Pacing repeats real short steps. Contacts, operator takeover and
+      // the visit log can all change the permitted rate during this batch.
+      const count = t.landing?.pace ?? 1
+      for (let i = 0; i < count; i++) {
+        actions.step(dt)
+        if (campaign?.live) journey?.switched()
+        if (t.nav.paused || (t.landing?.pace ?? 1) < count || t.stats().accepted === 0) break
+      }
     },
     read: actions.read,
     release: actions.release,
@@ -330,10 +392,13 @@ export function createPlay({
         actions.look.yaw,
         actions.look.pitch,
         actions.framing,
+        onDeck,
+        s.flight,
       )
     },
     dispose() {
       events.abort()
+      deck?.dispose()
       observatory?.dispose()
       photos?.dispose()
       journey?.dispose()

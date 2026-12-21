@@ -614,3 +614,19 @@ direct installs for this project. Keep the pinned Node and pnpm versions,
 the frozen lockfile and the same checkout permissions in each browser job.
 Each job reports its own failures. The required `verify` result covers
 all five groups.
+
+## 2026-12-20 · A surface checkpoint is a physical state
+
+Keep the inertial ship as the source of truth. A v4 surface checkpoint
+adds a body-fixed site to check on restore. Load the terrain and verify
+the actual pads on the candidate before replacing a playable flight.
+Keep contact and orbit as mutually exclusive owners of each accepted tick.
+Practice may set an initial position only in a fresh Sandbox. Airless
+descent, rate hold and orbital ascent are pilot choices. The game charges
+propellant and time for them. Faster pacing repeats short steps.
+
+For the accounts release the Railway deployment manifest omitted the
+tracked pre-deploy command and health check. Mirror these settings on the
+service and verify the private save check in the actual deployment log.
+Keep the branch CI gate in place. When Railway skips a revision, confirm
+the checks before explicitly deploying an exact reviewed commit.
