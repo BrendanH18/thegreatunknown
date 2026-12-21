@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import type { FlightRecord, Mode, ShieldState } from '../core/contracts'
+import type { FlightRecord, MissionLedger, Mode, ShieldState } from '../core/contracts'
+import { meritOf } from '../core/missions'
 import { portPose } from '../core/ports'
 import { arrive } from '../flight/arrival'
 import { telemetry, zeroControls } from '../flight/telemetry'
@@ -282,7 +283,7 @@ it('keeps a detached field log through service and rechecks it before adopting t
   }
   const source = { ...currentRecord(record), expedition: { walker: null, samples: [sample] } }
   const review = reviewSandbox('refuel', source, held)
-  if (!review.accepted || review.record.version !== 6) throw Error('Service unavailable')
+  if (!review.accepted || !('expedition' in review.record)) throw Error('Service unavailable')
   const prepared = structuredClone(review.record)
   expect(prepared.expedition).toStrictEqual(source.expedition)
   expect(review.record.expedition.samples[0]).not.toBe(sample)
@@ -303,7 +304,7 @@ it('preserves the fitted ship and refuses changed calls, outfitting and docked c
   const source = { ...currentRecord(record), shipLog: { outfit, berth: null, calls: [call] } }
   const active = { ...held, flight: { ...held.flight, outfit } }
   const review = reviewSandbox('repair', source, active)
-  if (!review.accepted || review.record.version !== 6) throw Error('Service unavailable')
+  if (!review.accepted || !('shipLog' in review.record)) throw Error('Service unavailable')
   const prepared = structuredClone(review.record)
   expect(prepared.shipLog).toStrictEqual(source.shipLog)
   expect(review.record.shipLog.outfit).not.toBe(outfit)
@@ -350,6 +351,56 @@ it('refuses Sandbox service for a captured checkpoint even if the station view i
     accepted: false,
     message: expect.stringContaining('station'),
   })
+})
+
+it('keeps mission progress through Sandbox service and checks merit and both histories at adoption', () => {
+  const { record, held } = boundary()
+  const current = currentRecord(record)
+  const earth = { bodyId: 'earth', fromId: 'earth', systemId: 'sun', reference: null }
+  const missions = {
+    active: { ...earth, kind: 'survey', started: -25, proofs: [] },
+    reports: [
+      {
+        ...earth,
+        kind: 'shakedown',
+        started: -55,
+        filed: -30,
+        proofs: [
+          { type: 'dock', bodyId: 'earth', time: -50, call: 1 },
+          { type: 'depart', bodyId: 'earth', time: -40, payload: 'relay' },
+        ],
+      },
+    ],
+  } satisfies MissionLedger
+  const outfit = { finish: 'cobalt', payload: 'relay' } as const
+  const call = { bodyId: 'earth' as const, first: -50, last: -50, count: 1 }
+  const source = {
+    ...current,
+    missions,
+    shipLog: { outfit, berth: null, calls: [call] },
+    voyage: {
+      ...current.voyage,
+      prefix: { ...current.voyage.prefix, time: -60 },
+      events: current.voyage.events.map((event) => ({ ...event, time: -60 })),
+    },
+  }
+  const active = { ...held, flight: { ...held.flight, outfit, merit: meritOf(missions.reports) } }
+  const review = reviewSandbox('refuel', source, active)
+  if (!review.accepted || !('missions' in review.record)) throw Error('Service unavailable')
+  const prepared = structuredClone(review.record)
+  expect(prepared.missions).toStrictEqual(missions)
+  expect(review.record.missions.reports[0]).not.toBe(missions.reports[0])
+  expect(review.confirm(source, active, prepared).accepted).toBe(true)
+  for (const merit of [0, 99]) {
+    const stale = { ...active, flight: { ...active.flight, merit } }
+    expect(reviewSandbox('repair', source, stale).accepted).toBe(false)
+    expect(review.confirm(source, stale, prepared).accepted).toBe(false)
+  }
+  Object.assign(prepared.missions.active!, { started: -24 })
+  expect(review.confirm(source, active, prepared).accepted).toBe(false)
+  missions.reports[0]!.filed = -29
+  expect(review.record.missions.reports[0]?.filed).toBe(-30)
+  expect(review.confirm(source, active, review.record).accepted).toBe(false)
 })
 
 it('repairs a hot, depleted hull and corrects dry mass and engine range independently of fuel', () => {

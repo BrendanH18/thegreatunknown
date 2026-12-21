@@ -6,23 +6,32 @@ import { yieldTask } from './validation'
 // characters fit. UTF-16 structured clones can exceed Chromium's IDB limit.
 export const limit = flightLimit
 
+// Three 256-byte IDs plus up to three proofs, each with an ID and
+// at most seven numbers. 128 complete rows fit a 384 KiB streamed part.
+export const missionRowBytes = 3 * 1024
+export const reportBatch = 128
+const batch = 1024
+type List = { rows: unknown[]; size: number }
+
 // Only called after C707 capture. Valid fields cannot contain NUL. Keep
 // JSON's own key order, escaping and number formatting except for -0.
-function json(value: unknown, lists?: unknown[][]) {
-  return JSON.stringify(value, (_, item: unknown) => {
-    if (lists && Array.isArray(item) && item.length > batch) {
-      lists.push(item)
-      return '\0list'
+function json(value: unknown, lists?: List[]) {
+  return JSON.stringify(value, (key, item: unknown) => {
+    if (lists && Array.isArray(item)) {
+      const size = key === 'reports' ? reportBatch : batch
+      if (item.length > size) {
+        lists.push({ rows: item, size })
+        return '\0list'
+      }
     }
     return Object.is(item, -0) ? '\0' : item
   }).replaceAll('"\\u0000"', '-0')
 }
 
-const batch = 1024
-
 export async function serialize(header: SlotHeader, record: FlightRecord, signal: AbortSignal) {
+  signal.throwIfAborted()
   const encoder = new TextEncoder()
-  const lists: unknown[][] = []
+  const lists: List[] = []
   const outer = json({ header, record }, lists)
   if (!lists.length) return encoder.encode(outer)
 
@@ -38,14 +47,14 @@ export async function serialize(header: SlotHeader, record: FlightRecord, signal
     if (length > limit) throw new RangeError('Archive too large')
     chunks.push(chunk)
   }
-  for (const [index, list] of lists.entries()) {
+  for (const [index, { rows: list, size }] of lists.entries()) {
     append(parts[index]! + '[')
-    for (let i = 0; i < list.length; i += batch) {
-      if (i % (batch * 8) === 0) {
+    for (let i = 0; i < list.length; i += size) {
+      if (size === reportBatch || i % (size * 8) === 0) {
         await yieldTask()
         signal.throwIfAborted()
       }
-      const rows = json(list.slice(i, i + batch)).slice(1, -1)
+      const rows = json(list.slice(i, i + size)).slice(1, -1)
       append(i ? ',' + rows : rows)
     }
     append(']')

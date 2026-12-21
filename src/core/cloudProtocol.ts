@@ -4,7 +4,7 @@ import type { Mode } from './contracts/runtime'
 // Limits are in uncompressed bytes. The storage codec preserves signed zero.
 export const flightLimit = 128 * 1024 * 1024
 export const transferTimeoutMs = 120_000
-export const latestFlightVersion = 6
+export const latestFlightVersion = 7
 export const saveModes = ['sol', 'unknown', 'sandbox'] as const satisfies readonly Mode[]
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 export const sha256 = /^[a-f0-9]{64}$/
@@ -27,7 +27,7 @@ export type CloudHistory = Record<Mode, CloudSave[]>
 
 // A transfer retains its original wire format, even after a newer client opens it.
 export function isFlightVersion(value: unknown): value is FlightRecord['version'] {
-  return value === 3 || value === 4 || value === 5 || value === latestFlightVersion
+  return value === 3 || value === 4 || value === 5 || value === 6 || value === latestFlightVersion
 }
 
 export function isMode(value: string): value is Mode {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Authority, DamagedSlot, FlightRecord, VerifiedArchive } from '../core/contracts'
+import { reportLimit } from '../core/missions'
 import { createVerifiedArchive } from './archive'
 import { archiveWeight, createArchivePressure } from './archivePressure'
 import { journalLimit } from './validation'
@@ -69,6 +70,41 @@ it('declines before opening storage, capturing or requesting recovery', async ()
   expect(review).not.toHaveBeenCalled()
   expect(assess).not.toHaveBeenCalled()
   compact.dispose()
+})
+
+it('reserves the full ledger before recovery and refuses a stale count before replacement', async () => {
+  const desktop = createArchivePressure(archive, 'desktop')
+  const replace = vi.fn()
+  const dispose = vi.fn()
+  const review = vi.spyOn(archive, 'reviewSlot').mockResolvedValue({
+    kind: 'ready',
+    ticket: { dispose, replace, stats: () => ({}), offer: damaged.offer },
+  })
+  for (const missionCount of [reportLimit + 1, Infinity, -1, 1.5]) {
+    const bad = { ...request, counts: { ...counts, missionCount } }
+    expect(await desktop.repair(damaged, open, bad)).toEqual({ kind: 'deferred' })
+  }
+  expect(review).not.toHaveBeenCalled()
+  expect(capture).not.toHaveBeenCalled()
+  capture.mockReturnValueOnce({
+    version: 7,
+    voyage: {
+      snapshot: {
+        nodes: [{}],
+        journal: { visited: ['earth', 'moon'], discoveries: [], sampled: [] },
+      },
+      events: [{}, {}],
+    },
+    expedition: { walker: null, samples: [] },
+    shipLog: { calls: [] },
+    missions: { active: null, reports: [] },
+  } as unknown as FlightRecord)
+  const stale = { ...request, counts: { ...counts, missionCount: 1 } }
+  expect(await desktop.repair(damaged, open, stale)).toEqual({ kind: 'deferred' })
+  expect(capture).toHaveBeenCalledOnce()
+  expect(dispose).toHaveBeenCalledOnce()
+  expect(replace).not.toHaveBeenCalled()
+  desktop.dispose()
 })
 
 it('propagates unavailable storage without inferring damage or emptiness', async () => {

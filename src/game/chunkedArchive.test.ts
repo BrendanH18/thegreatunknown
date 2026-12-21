@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import { digest, partLimit } from './chunkedDigest'
 import { decodeHead, decodeTable, hashText, headText, pieces, assembler } from './chunkedCodec'
-import { serialize, limit } from './archiveCodec'
+import { serialize, limit, reportBatch } from './archiveCodec'
+import { reportLimit } from '../core/missions'
 import { createProgression } from './index'
 import { createShip } from '../ship'
 import { solarSystem } from '../universe'
@@ -46,7 +47,7 @@ it('binds mode, revision, signed time, seed, length and hash without accepting f
     [5, limit + 1],
     [5, partLimit * 12],
     [6, 10],
-    [6, 528],
+    [6, 539],
     [6, 11.5],
     [7, hash + 'a'],
   ] as const) {
@@ -55,8 +56,28 @@ it('binds mode, revision, signed time, seed, length and hash without accepting f
     expect(() => decodeHead('sandbox', JSON.stringify(row))).toThrow()
   }
   expect(() => decodeHead('sandbox', ' '.repeat(257))).toThrow()
-  expect(decodeHead('sandbox', headText(header, 1000, 527, hash)).count).toBe(527)
+  expect(decodeHead('sandbox', headText(header, 1000, 538, hash)).count).toBe(538)
   expect(() => digest(new Uint8Array(partLimit + 1))).toThrow()
+})
+
+it('caps active proofs, nested report proofs and complete report batches during assembly', () => {
+  const encode = (s: string) => new TextEncoder().encode(s)
+  const active = assembler()
+  active.append(encode('{"proofs":'))
+  expect(() => active.append(encode('[1,2,3,4]'))).toThrow()
+  for (const rows of [
+    [{ proofs: [1, 2, 3, 4] }],
+    new Array(reportBatch + 1).fill({ proofs: [] }),
+  ]) {
+    const graph = assembler()
+    graph.append(encode('{"reports":'))
+    expect(() => graph.append(encode(JSON.stringify(rows)))).toThrow()
+  }
+  const graph = assembler()
+  const part = new Array(reportBatch).fill('{"proofs":[]}').join(',')
+  graph.append(encode('{"reports":'))
+  for (let i = 0; i < reportLimit; i += reportBatch) graph.append(encode((i ? ',' : '[') + part))
+  expect(() => graph.append(encode(',{"proofs":[]}]'))).toThrow()
 })
 
 it('bounds streamed calls, samples and burns before building the complete graph', () => {

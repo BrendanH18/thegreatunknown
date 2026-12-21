@@ -1,11 +1,14 @@
 import { expect, it } from 'vitest'
-import type { Authority, FieldSample, FlightRecord } from '../core/contracts'
+import type { Authority, FieldSample, FlightRecord, MissionLedger } from '../core/contracts'
 import { sampleLimit } from '../core/field'
+import { emptyMissions, reportLimit } from '../core/missions'
 import { emptyShipLog } from '../core/ports'
 import { createShip } from '../ship'
 import { solarSystem } from '../universe'
-import { serialize } from './archiveCodec'
+import { reportBatch, serialize } from './archiveCodec'
+import { archiveCounts, archiveWeight } from './archivePressure'
 import { assembler, authorize, pieces } from './chunkedCodec'
+import { digest, partLimit } from './chunkedDigest'
 import { currentRecord, flightEnvelope, verifyFlight } from './flightRecord'
 import { createProgression } from './index'
 
@@ -113,7 +116,8 @@ it.each([3, 4] as const)(
     for (const part of pieces(header, original)) graph.append(part)
     const verified = await authorize(header.mode, graph.finish(header), authority, signal)
     const current = currentRecord(verified)
-    expect(current.version).toBe(6)
+    expect(current.version).toBe(7)
+    expect(current.missions).toStrictEqual(emptyMissions())
     expect(current.shipLog).toStrictEqual(emptyShipLog())
     expect(current.surface).toBeNull()
     expect(current.expedition).toEqual({ walker: null, samples: [] })
@@ -136,9 +140,10 @@ it('keeps a parked v4 ship and signed coordinates without inventing a walker', a
   const current = currentRecord(verified)
   expect(current).toStrictEqual({
     ...original,
-    version: 6,
+    version: 7,
     expedition: { walker: null, samples: [] },
     shipLog: emptyShipLog(),
+    missions: emptyMissions(),
   })
   expect(current.surface?.latitude).toBe(-0)
   expect(await serialize(header, verified, signal)).toEqual(bytes)
@@ -168,6 +173,7 @@ it('rejects malformed expeditions, detached walkers and later archive versions',
   const record = outing()
   const { walker, samples } = record.expedition
   for (const patch of [
+    { version: 8 },
     { version: 7 },
     { version: 6 },
     { version: 4 },
@@ -200,6 +206,35 @@ it('rejects malformed expeditions, detached walkers and later archive versions',
       flightEnvelope({ ...record, expedition: { walker: { ...walker, ...patch }, samples } }),
     ).toThrow()
   }
+})
+
+it('checks the v7 ledger before traversing fieldwork or voyage lists', async () => {
+  const input = currentRecord(outing())
+  let touched = false
+  const fail = () => {
+    touched = true
+    throw Error('Unexpected traversal')
+  }
+  const samples = Object.defineProperty([{}], 0, { get: fail, enumerable: true })
+  const voyage = Object.defineProperty({ ...input.voyage }, 'events', { get: fail })
+  for (const missions of [
+    null,
+    undefined,
+    { active: null },
+    { active: null, reports: new Array(reportLimit + 1) },
+    { active: null, reports: [], merit: 50 },
+  ]) {
+    const invalid = Object.assign({}, input, {
+      missions,
+      voyage,
+      expedition: { walker: null, samples },
+    })
+    await expect(verifyFlight(invalid, authority, signal)).rejects.toThrow()
+    expect(touched).toBe(false)
+  }
+  const { missions, ...missing } = input
+  expect(() => flightEnvelope(missing as FlightRecord)).toThrow()
+  expect(() => flightEnvelope({ ...missing, version: 6, ...{ missions } })).toThrow()
 })
 
 it('requires a dense, bounded, chronological field log with distinct physical sites', () => {
@@ -428,4 +463,97 @@ it('allows cancellation between capture and encoding a long list', async () => {
   const task = serialize(header, campaign(1025), stop.signal)
   stop.abort()
   await expect(task).rejects.toBe(stop.signal.reason)
+})
+
+function surveys(count: number) {
+  const base = currentRecord(campaign(count))
+  const { voyage } = base
+  const { snapshot } = voyage
+  const time = -10 * (count + 1)
+  const visited = snapshot.journal.visited.map((id) => id.padEnd(256, 'x'))
+  const journal = {
+    ...snapshot.journal,
+    visited,
+    sampled: visited.slice(),
+    discoveries: snapshot.journal.discoveries.map((d, i) => ({ ...d, bodyId: visited[i]!, time })),
+  }
+  const missions: MissionLedger = {
+    active:
+      count === reportLimit
+        ? null
+        : {
+            kind: 'field',
+            bodyId: visited[0]!,
+            fromId: visited[0]!,
+            systemId: 'sun',
+            started: -1,
+            reference: null,
+            proofs: [],
+          },
+    reports: visited.map((bodyId, i) => {
+      const started = time + 10 * i + 1
+      const reading = {
+        type: 'reading' as const,
+        bodyId,
+        height: 200000,
+        speed: 5000,
+        z: -0,
+        elevation: -0,
+      }
+      return {
+        kind: 'baseline',
+        bodyId,
+        systemId: 'sun',
+        fromId: bodyId,
+        reference: null,
+        started,
+        filed: started + 5,
+        proofs: [
+          { ...reading, time: started + 1, x: 1, y: 0 },
+          { ...reading, time: started + 4, x: 0, y: 1 },
+        ],
+      }
+    }),
+  }
+  return {
+    ...base,
+    missions,
+    voyage: {
+      ...voyage,
+      prefix: { ...voyage.prefix, time },
+      snapshot: { ...snapshot, journal },
+      events: [],
+    },
+  }
+}
+
+it.each([1, reportBatch, reportBatch + 1, reportLimit - 1, reportLimit])(
+  'round-trips %i filed missions with long IDs and nested readings in bounded parts',
+  async (length) => {
+    const record = await verifyFlight(surveys(length), authority, signal)
+    const bytes = await serialize(header, record, signal)
+    expect(bytes.length).toBeLessThan(archiveWeight(archiveCounts(record)))
+    const graph = assembler()
+    let offset = 0
+    for (const part of pieces(header, record)) {
+      expect(part.byteLength).toBeLessThanOrEqual(partLimit)
+      expect(digest(part)).toHaveLength(64)
+      expect(part.every((v, i) => v === bytes[offset + i])).toBe(true)
+      graph.append(part)
+      offset += part.length
+    }
+    expect(offset).toBe(bytes.length)
+    const result = await authorize('sandbox', graph.finish(header), authority, signal)
+    expect(result).toStrictEqual(record)
+    if (!('missions' in result)) throw Error('Missing missions')
+    const first = result.missions.reports[0]!.proofs[0]!
+    expect(first.type === 'reading' && first.elevation).toBe(-0)
+  },
+)
+
+it('can cancel a mission-only encoding before it allocates a contiguous archive', async () => {
+  const stop = new AbortController()
+  const pending = serialize(header, surveys(reportBatch + 1), stop.signal)
+  stop.abort()
+  await expect(pending).rejects.toBe(stop.signal.reason)
 })

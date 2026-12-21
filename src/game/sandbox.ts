@@ -7,6 +7,7 @@ import type {
   ShieldState,
   Star,
 } from '../core/contracts'
+import { meritOf } from '../core/missions'
 import { emptyShipLog } from '../core/ports'
 import { createPilot, createShield } from '../ship'
 import { flightEnvelope } from './flightRecord'
@@ -106,7 +107,8 @@ export function serviceSandbox(
     if (!(f.ship.integrity > 0)) return refuse('A destroyed hull cannot be repaired in flight')
 
     const source = flightEnvelope(record)
-    const shipLog = source.version === 6 ? source.shipLog : emptyShipLog()
+    const shipLog = 'shipLog' in source ? source.shipLog : emptyShipLog()
+    const merit = 'missions' in source ? meritOf(source.missions.reports) : 0
     if (f.station?.docked || shipLog.berth)
       return refuse('Depart the station before Sandbox service')
     const { voyage, temperatureK, shieldKg } = source
@@ -114,6 +116,7 @@ export function serviceSandbox(
     validateSave(s)
     if (
       (source.version !== 3 && source.surface !== null) ||
+      (f.merit ?? 0) !== merit ||
       (f.outfit !== undefined && !sameCheckpoint(f.outfit, shipLog.outfit)) ||
       authority.generatorVersion !== 1 ||
       s.journal.mode !== 'sandbox' ||

@@ -3,6 +3,7 @@ import type { Authority, Voyage, VoyageRecord } from './voyage'
 import type { Subsystem } from './world'
 import type { LandingSite } from './landing'
 import type { Expedition } from './expedition'
+import type { MissionLedger } from './missions'
 import type { ShipLog } from './ports'
 
 /** The embedded ship owns hull integrity. Heat and dry mass are derived checks. */
@@ -23,6 +24,13 @@ export type FlightRecord = ArchiveState &
         readonly surface: LandingSite | null
         readonly expedition: Expedition
         readonly shipLog: ShipLog
+      }
+    | {
+        readonly version: 7
+        readonly surface: LandingSite | null
+        readonly expedition: Expedition
+        readonly shipLog: ShipLog
+        readonly missions: MissionLedger
       }
   )
 

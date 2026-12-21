@@ -1,5 +1,5 @@
 import type { Burn, FlightRecord, Journal } from '../core/contracts'
-import { archiveCounts, archiveWeight } from '../game/archivePressure'
+import { archiveCounts, archiveWeight, matchesArchiveCounts } from '../game/archivePressure'
 import { journalLimit } from '../game/validation'
 import type { trackFlight } from './journeyRecord'
 
@@ -19,8 +19,7 @@ export function serviceCheckpoint(
   log: Pick<ReturnType<typeof trackFlight>, 'stats' | 'snapshot'>,
 ): FlightRecord | string {
   const { visited, sampled, discoveries } = journal
-  const stats: ReturnType<typeof log.stats> & { fieldSamples?: number; portCalls?: number } =
-    log.stats()
+  const stats: ReturnType<typeof log.stats> & { missionCount?: number } = log.stats()
   // Private recorder events include revisits, and a legacy prefix can
   // contain visits with no events at all. Never derive one from the other.
   if (
@@ -31,6 +30,7 @@ export function serviceCheckpoint(
     stats?.disposed !== false ||
     stats.broken !== false ||
     !Number.isSafeInteger(stats.events) ||
+    typeof stats.missionCount !== 'number' ||
     stats.visits !== visited.length ||
     stats.discoveries !== discoveries.length ||
     stats.remaining !== journalLimit - stats.events
@@ -42,8 +42,9 @@ export function serviceCheckpoint(
     sampled: sampled.length,
     discoveries: discoveries.length,
     events: stats.events,
-    fieldSamples: stats.fieldSamples ?? 0,
-    portCalls: stats.portCalls ?? 0,
+    fieldSamples: stats.fieldSamples,
+    portCalls: stats.portCalls,
+    missionCount: stats.missionCount,
   }
   const weight = archiveWeight(counts)
   if (!Number.isFinite(weight)) return unknown
@@ -51,16 +52,5 @@ export function serviceCheckpoint(
   if (nodes.length) return 'Finish guidance and clear the burn plan first'
 
   const record = log.snapshot()
-  const actual = archiveCounts(record)
-  if (
-    actual.events !== counts.events ||
-    actual.visited !== counts.visited ||
-    actual.sampled !== counts.sampled ||
-    actual.discoveries !== counts.discoveries ||
-    actual.fieldSamples !== counts.fieldSamples ||
-    actual.portCalls !== counts.portCalls ||
-    actual.nodes !== counts.nodes
-  )
-    return unknown
-  return record
+  return matchesArchiveCounts(counts, archiveCounts(record)) ? record : unknown
 }

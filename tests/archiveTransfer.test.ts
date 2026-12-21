@@ -7,6 +7,7 @@ import { expect, test } from 'vitest'
 import { createRandom } from '../src/core'
 import type { FlightRecord, Mode } from '../src/core/contracts'
 import { isSave } from '../src/core/cloudProtocol'
+import { emptyMissions } from '../src/core/missions'
 import { emptyShipLog } from '../src/core/ports'
 import { transferHeader } from '../src/game/archive'
 import { serialize } from '../src/game/archiveCodec'
@@ -33,13 +34,13 @@ const open = (mode: Mode) =>
     signal,
   )
 
-// Saved by the release codecs on ee964db0 (Earth survey), de23a79e
-// (lunar landing) and 097d4c42 (lunar walk). Keep the original UTF-8 bytes.
-function legacy(version: 3 | 4 | 5) {
+// Saved by the codecs on ee964db0 (Earth survey), de23a79e (lunar landing),
+// 097d4c42 (lunar walk) and 162a7c52 (Earth berth). Keep the original bytes.
+function legacy(version: 3 | 4 | 5 | 6) {
   return readFileSync('tests/fixtures/archive/flight-v' + version + '.txt')
 }
 
-test.each([3, 4, 5] as const)(
+test.each([3, 4, 5, 6] as const)(
   'opens and transfers release v%i without rewriting the archive',
   async (version) => {
     const bytes = legacy(version)
@@ -48,7 +49,16 @@ test.each([3, 4, 5] as const)(
     try {
       const record: FlightRecord = JSON.parse(bytes.toString()).record
       expect(record.version).toBe(version)
-      expect(record).not.toHaveProperty('shipLog')
+      expect(record).not.toHaveProperty('missions')
+      if (version === 6)
+        expect(record).toMatchObject({
+          shipLog: {
+            outfit: { finish: 'cobalt', payload: 'spectrometer' },
+            berth: { bodyId: 'earth' },
+            calls: [{ bodyId: 'earth', count: 1 }],
+          },
+        })
+      else expect(record).not.toHaveProperty('shipLog')
       if (version === 5)
         expect(record).toMatchObject({
           expedition: { walker: { bodyId: 'moon' }, samples: [{ bodyId: 'moon', kind: 'core' }] },
@@ -64,9 +74,10 @@ test.each([3, 4, 5] as const)(
       expect(upgraded).toStrictEqual({
         surface: null,
         expedition: { walker: null, samples: [] },
-        ...record,
-        version: 6,
         shipLog: emptyShipLog(),
+        ...record,
+        version: 7,
+        missions: emptyMissions(),
       })
       expect(await verifyFlight(upgraded, world.authority, signal)).toStrictEqual(upgraded)
       const { data } = await receive(
@@ -82,15 +93,17 @@ test.each([3, 4, 5] as const)(
   },
 )
 
-test('uploads a fitted v6 ship over a v5 expedition and refuses an older device parent', async () => {
+test('uploads a v5 expedition, v6 berth and v7 mission history and refuses stale devices', async () => {
   const original = legacy(5)
   const header = transferHeader(original)
-  const previous = currentRecord(JSON.parse(original.toString()).record)
+  const previous: FlightRecord = JSON.parse(original.toString()).record
+  if (previous.version !== 5) throw Error('Wrong fixture')
   const { snapshot } = previous.voyage
   const time = snapshot.time + 6000
   // An archive fixture. Physical pose verification belongs to flight activation.
   const aboard: FlightRecord = {
     ...previous,
+    version: 6,
     surface: null,
     expedition: { walker: null, samples: previous.expedition.samples },
     voyage: {
@@ -105,6 +118,31 @@ test('uploads a fitted v6 ship over a v5 expedition and refuses an older device 
       outfit: { finish: 'graphite', payload: 'relay' },
       berth: { bodyId: 'moon', time: time - 30 },
       calls: [{ bodyId: 'moon', first: time - 30, last: time - 30, count: 1 }],
+    },
+  }
+  const moon = { bodyId: 'moon', fromId: 'moon', systemId: 'sun', reference: null }
+  const departed: FlightRecord = {
+    ...aboard,
+    version: 7,
+    shipLog: { ...aboard.shipLog, berth: null },
+    voyage: {
+      ...aboard.voyage,
+      snapshot: { ...aboard.voyage.snapshot, time: time + 20 },
+    },
+    missions: {
+      active: { ...moon, kind: 'survey', started: time + 10, proofs: [] },
+      reports: [
+        {
+          ...moon,
+          kind: 'shakedown',
+          started: time - 600,
+          filed: time + 5,
+          proofs: [
+            { type: 'dock', bodyId: 'moon', time: time - 30, call: 1 },
+            { type: 'depart', bodyId: 'moon', time: time + 1, payload: 'relay' },
+          ],
+        },
+      ],
     },
   }
   const world = await open(header.mode)
@@ -140,17 +178,26 @@ test('uploads a fitted v6 ship over a v5 expedition and refuses an older device 
     if (!isSave(head)) throw Error('Missing v6 receipt')
     expect(head.digest).toBe(digest(bytes))
     expect((await upload(original, old.id)).status).toBe(409)
-    expect((await storage.history(issuer + '/' + user)).sandbox).toEqual([head, old])
-    for (const [entry, expected] of [
-      [old, original],
-      [head, bytes],
+    const latest = await verifyFlight(departed, world.authority, signal)
+    const next = { ...saved, revision: 3, time: time + 20 }
+    const payload = Buffer.from(await serialize(next, latest, signal))
+    const receipt = await (await upload(payload, head.id)).json()
+    if (!isSave(receipt)) throw Error('Missing v7 receipt')
+    expect(receipt.digest).toBe(digest(payload))
+    expect((await upload(bytes, head.id)).status).toBe(409)
+    expect((await storage.history(issuer + '/' + user)).sandbox).toEqual([receipt, head, old])
+    for (const [entry, expected, source] of [
+      [old, original, previous],
+      [head, bytes, aboard],
+      [receipt, payload, departed],
     ] as const) {
       const download = await fetch(url + '/' + entry.id, { headers: player })
       const copy = Buffer.from(await download.arrayBuffer())
       expect(download.headers.get('X-Save-Digest')).toBe(digest(copy))
       expect(copy).toEqual(expected)
       const read = await verifyFlight(JSON.parse(copy.toString()).record, world.authority, signal)
-      expect(currentRecord(read)).toStrictEqual(entry === head ? aboard : previous)
+      expect(read).toStrictEqual(source)
+      expect(currentRecord(read)).toStrictEqual(currentRecord(source))
     }
   } finally {
     world.dispose()

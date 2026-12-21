@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest'
 import type { Burn, FlightRecord, Journal } from '../core/contracts'
 import { sampleLimit } from '../core/field'
-import { archiveWeight } from '../game/archivePressure'
+import { reportLimit } from '../core/missions'
+import { archiveCounts, archiveWeight } from '../game/archivePressure'
 import { journalLimit } from '../game/validation'
 import { fitsService, serviceCheckpoint } from './serviceSize'
 
@@ -18,7 +19,15 @@ function list<T>(length: number): readonly T[] {
   return entries
 }
 
-function fixture(events: number, rows = 0, burns = 0, fieldSamples = 0, portCalls = 0) {
+function fixture(
+  events: number,
+  rows = 0,
+  burns = 0,
+  fieldSamples = 0,
+  portCalls = 0,
+  reports = 0,
+  active = false,
+) {
   const journal = {
     visited: list<string>(rows),
     sampled: list<string>(rows),
@@ -26,16 +35,18 @@ function fixture(events: number, rows = 0, burns = 0, fieldSamples = 0, portCall
   } as Journal
   const nodes = list<Burn>(burns)
   const record = {
-    version: 6,
+    version: 7,
     surface: null,
     expedition: { walker: null, samples: list(fieldSamples) },
     shipLog: { calls: list(portCalls) },
+    missions: { active: active ? { proofs: list(3) } : null, reports: list(reports) },
     voyage: { snapshot: { journal, nodes }, events: list(events) },
   } as FlightRecord
   const stats = {
     events,
     fieldSamples,
     portCalls,
+    missionCount: reports + Number(active),
     remaining: journalLimit - events,
     visits: rows,
     discoveries: rows,
@@ -98,6 +109,43 @@ it('sizes the station log separately and checks the captured count', () => {
   expect(fitsService(fixture(0, 0, 0, 0, 6).record)).toBe(false)
 })
 
+it('charges a whole mission for each report and the active assignment before capture', () => {
+  const small = fixture(5, 1, 0, 4, 2, 3, true)
+  expect(archiveCounts(small.record)).toMatchObject({
+    fieldSamples: 4,
+    portCalls: 2,
+    missionCount: 4,
+  })
+  expect(small.capture()).toBe(small.record)
+  for (const large of [
+    fixture(600, 600, 0, 0, 0, 0, true),
+    fixture(600, 600, 0, 0, 0, 1),
+    fixture(0, 0, 0, 0, 0, reportLimit),
+  ]) {
+    expect(fitsService(large.record)).toBe(false)
+    expect(large.capture()).toContain('Journal too large')
+    expect(large.log.snapshot).not.toHaveBeenCalled()
+  }
+  for (const count of [0, 2, 4]) {
+    const changed = fixture(0, 0, 0, 0, 0, 2, true)
+    changed.stats.missionCount = count
+    expect(changed.capture()).toContain('reopen Service')
+    expect(changed.log.snapshot).toHaveBeenCalledOnce()
+  }
+})
+
+it('rejects malformed v7 counts and still admits a v6 checkpoint without missions', () => {
+  const { record } = fixture(0)
+  for (const missions of [null, undefined, {}, { active: null, reports: {} }, { reports: [] }])
+    expect(fitsService(Object.assign({}, record, { missions }))).toBe(false)
+  const legacy = structuredClone(record)
+  Reflect.deleteProperty(legacy, 'missions')
+  expect(fitsService(legacy)).toBe(false)
+  Object.assign(legacy, { version: 6 })
+  expect(archiveCounts(legacy).missionCount).toBe(0)
+  expect(fitsService(legacy)).toBe(true)
+})
+
 it('charges navigation, a legacy prefix and repeat events independently', () => {
   const ok = fixture(1612)
   expect(ok.capture()).toBe(ok.record)
@@ -130,6 +178,13 @@ it.each([
   { portCalls: -1 },
   { portCalls: 0.5 },
   { portCalls: NaN },
+  { missionCount: undefined },
+  { missionCount: null },
+  { missionCount: -1 },
+  { missionCount: 1.5 },
+  { missionCount: NaN },
+  { missionCount: Infinity },
+  { missionCount: reportLimit + 1 },
   { visits: 2 },
   { disposed: true },
   { broken: true },
