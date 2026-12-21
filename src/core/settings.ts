@@ -25,6 +25,7 @@ const layout: Record<Binding, string> = {
   system: 'KeyN',
   galaxy: 'KeyG',
   view: 'KeyV',
+  recenter: 'Digit0',
   settings: 'Comma',
   pause: 'Escape',
   debug: 'Backquote',

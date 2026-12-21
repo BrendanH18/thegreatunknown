@@ -344,12 +344,19 @@ export function createHud(
     if (trigger)
       bindAction(trigger, () => {
         cancelAbort()
+        cancelRecenter()
         cancelSurvey()
         picker.show(kind, choose.value)
       })
   }
   find('.settings').onclick = () => dispatch({ type: 'panel', panel: 'settings' })
   find('.openAutopilot').onclick = () => dispatch({ type: 'panel', panel: 'autopilot' })
+  const cancelRecenter = flightPress(
+    find<HTMLButtonElement>('.recenter'),
+    lifetime.signal,
+    () => !hud.hidden && !picker.dialog.open,
+    () => dispatch({ type: 'recenter' }),
+  )
   const cancelAbort = flightPress(
     find<HTMLButtonElement>('.abort'),
     lifetime.signal,
@@ -476,6 +483,7 @@ export function createHud(
     for (const [selector, title, shortcut] of [
       ['.pause', paused ? 'Resume' : 'Pause', key(bindings, 'pause', 'Escape')],
       ['.cycleView', 'Change view · ' + view, key(bindings, 'view', 'V')],
+      ['.recenter', 'Recenter camera', key(bindings, 'recenter', '0')],
       ['.openAutopilot', 'Autopilot', picker.shortcuts.autopilot],
       ['.settings', 'Settings', key(bindings, 'settings', 'Comma')],
       ['.slower', 'Decrease time warp', key(bindings, 'slower', 'BracketLeft')],
@@ -483,6 +491,7 @@ export function createHud(
     ] as const) {
       const button = find(selector)
       if (button.ariaLabel !== title) button.ariaLabel = title
+      if (button.ariaKeyShortcuts !== shortcut) button.ariaKeyShortcuts = shortcut
       const hint = title + ' (' + shortcut + ')'
       if (button.title !== hint) button.title = hint
     }
@@ -516,6 +525,7 @@ export function createHud(
       if (session.panel !== 'flight') {
         if (!hud.hidden) {
           cancelAbort()
+          cancelRecenter()
           cancelSurvey()
           instruments?.hide()
           picker.close()

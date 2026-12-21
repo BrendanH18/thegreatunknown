@@ -6,7 +6,7 @@ import { swap } from './bindings'
 it('offers every physical key without losing another assignment or changing the source', () => {
   const defaults = Object.freeze(defaultSettings().bindings)
   const actions = Object.keys(defaults) as Binding[]
-  expect(actions).toHaveLength(33)
+  expect(actions).toHaveLength(34)
   for (const first of actions) {
     for (const second of actions) {
       const next = swap(defaults, first, second)

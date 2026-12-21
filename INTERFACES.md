@@ -198,8 +198,9 @@ layout is pitchUp W, pitchDown S, yawLeft A, yawRight D, rollLeft Q,
 rollRight E, strafeLeft J, strafeRight L, liftUp I, liftDown K, forward U,
 backward O, thrust Space (momentary main engine), cut X, holdDamp Z,
 holdPrograde P, holdRetrograde R, holdTarget T, scan F, orbit M, system N,
-galaxy G, view V, settings Comma, pause Escape, debug Backquote, slower
-BracketLeft and faster BracketRight. Rebindings use the same closed keys.
+galaxy G, view V, recenter Digit0, settings Comma, pause Escape, debug
+Backquote, slower BracketLeft and faster BracketRight. Rebindings use
+the same closed keys.
 Roll left, pitch up and yaw left are positive about local +Z, +X and +Y.
 Positive strafe, lift and surge point right, up and forward. Never interpret
 a held key as a repeat toggle. Overlay panels intercept their own close keys.
@@ -213,8 +214,10 @@ KeyW etc. Use holdManual KeyH, execute Enter, collect KeyC and capture KeyB.
 Cut dispatches disengage, then control throttle 0, and releases momentary
 thrust, so it takes over from the autopilot. A steering key tapped between
 two reads still counts in the next one. A hold binding dispatches its named
-hold. The look action pans the chase or photo camera by inertial view
-offsets in radians, independent of ship attitude.
+hold. In flight, look adjusts yaw and pitch in radians, independent of ship
+attitude. The Recenter camera button, its binding and a canvas double-click
+send recenter. Clear the offsets and Frame target bearing, retaining the
+current view, target, flight controls and pause state.
 
 JobPool.submit sends a Job and receives {id, result: Float64Array} or
 {id, error: string} from one handler per Worker. W1 exports

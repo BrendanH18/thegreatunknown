@@ -740,3 +740,11 @@ The privacy policy explains what the game sends and what providers can
 observe during a network connection. Keep the contact link off the
 homepage. Review retention periods when service plans or backup
 schedules change.
+
+## 2026-12-21 · Recenter within the selected view
+
+Use the existing immediate camera reset for the flight button and
+double-click. Give it a remappable `0` shortcut, familiar from Photograph
+and Observatory. This keeps the chase or cockpit view, clears the
+temporary bearing from Frame target and leaves the flight target intact.
+Keep the sliders on Settings and reserve the horizon for the game brand.

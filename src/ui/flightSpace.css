@@ -142,7 +142,7 @@
    Keep the shading on the instruments, clear of the gaps between them. */
 .tgu:where(.cockpit:not(.paused)) {
   @media (width > 1080px) and (height > 510px) {
-    & :is(.cycleView, .openAutopilot, .maps) {
+    & :is(.cycleView, .recenter, .openAutopilot, .maps) {
       background: #071928d9;
       border-radius: 4px;
     }
@@ -296,15 +296,14 @@
         display: none;
       }
     }
-    @media (min-width: 388px) {
-      /* Back the balanced copy itself, leaving the glass clear between
-         the text and the invitation buttons on tall phones. */
-      @media (min-height: 820px) {
-        &.cockpit .lesson[data-stage='offer'] .brief {
-          max-width: 13em;
-          margin-right: auto;
-        }
+    /* Back only the text, leaving the gap to the buttons clear. */
+    @media (min-width: 388px) and (min-height: 820px) {
+      &.cockpit .lesson[data-stage='offer'] .brief {
+        max-width: 13em;
+        margin-right: auto;
       }
+    }
+    @media (min-width: 436px) {
       & .brand {
         visibility: hidden;
       }
@@ -321,18 +320,9 @@
           line-height: 1;
         }
       }
-      /* Leave two full 44px warp targets beside the navigation row
-         even when the multiplier gains its fifth and sixth digits. */
-      @media (max-width: 409px) {
-        & header {
-          margin-right: -4px;
-        }
-        & .warp {
-          left: 4px;
-          & b {
-            font-size: 13px;
-          }
-        }
+      /* Leave two full warp targets beside all six flight tools. */
+      & .warp b {
+        font-size: 13px;
       }
       & .lesson:is([data-stage='offer'], [data-stage='replay']),
       & .mission {
@@ -433,6 +423,10 @@
    the Scan and lesson outlines. Keep Flights and the Rates chevron legible. */
 @media (450px <= width < 600px) and (height <= 350px) {
   .tgu.with-entry:not(.paused):has(> section[hidden]) {
+    /* Keep the multiplier and arrows. Guidance still shows its warp cap. */
+    & > .guidance[hidden] ~ header .warp small {
+      display: none;
+    }
     /* Keep Start and Skip anchored while the flight log takes over from
        the invitation. The full brief stays in the accessibility tree. */
     & > .guidance[hidden] ~ .lesson[data-stage='offer'] {
@@ -928,7 +922,7 @@
   }
   @media (min-width: 471px) and (max-width: 760px) and (min-height: 511px) {
     & .tgu:has(> section:not([hidden])) > .guidance:not([hidden]),
-    & .tgu:has(> .lesson[data-stage='busy']) > .guidance:not([hidden]) {
+    & .tgu:has(> .lesson[data-guidance]) > .guidance:not([hidden]) {
       width: min(420px, 100% - 220px);
       & ~ .mission {
         margin-top: 122px;
@@ -939,7 +933,7 @@
         bottom: calc(4vh + 140px);
       }
     }
-    &:has(.tgu > section[hidden]) .guidance:not([hidden]) ~ .lesson[data-stage='busy'] {
+    &:has(.tgu > section[hidden]) .guidance:not([hidden]) ~ .lesson[data-guidance] {
       margin-top: 128px;
       & ~ .mission {
         margin-top: 4px;
@@ -948,7 +942,7 @@
         }
       }
     }
-    &:has(.tgu > section:not([hidden]), .tgu > .lesson[data-stage='busy']) > .flight-sound {
+    &:has(.tgu > section:not([hidden]), .tgu > .lesson[data-guidance]) > .flight-sound {
       top: calc(72px + env(safe-area-inset-top));
     }
   }
@@ -958,7 +952,7 @@
     }
   }
   @media (min-width: 471px) and (max-height: 510px) {
-    & .tgu > .guidance:not([hidden]) ~ .lesson[data-stage='busy'] {
+    & .tgu > .guidance:not([hidden]) ~ .lesson[data-guidance] {
       margin-top: 4px;
       min-height: 0;
       padding-block: 4px;
@@ -971,18 +965,21 @@
         }
       }
     }
-    &:has(.tgu > section[hidden]):has(.guidance:not([hidden]) ~ .lesson[data-stage='busy'])
+    &:has(.tgu > section[hidden]):has(.guidance:not([hidden]) ~ .lesson[data-guidance])
       > .flight-sound {
       top: calc(144px + env(safe-area-inset-top));
       @media (max-height: 380px) {
-        top: calc(124px + env(safe-area-inset-top));
+        top: calc(138px + env(safe-area-inset-top));
       }
     }
   }
   @media (max-width: 470px) and (min-height: 480px) {
-    &:has(.tgu > section[hidden]):has(.guidance:not([hidden]) ~ .lesson[data-stage='busy']) {
+    &:has(.tgu > section[hidden]):has(.guidance:not([hidden]) ~ .lesson[data-guidance]) {
       & > .flight-sound:not([hidden]) {
         top: calc(180px + env(safe-area-inset-top));
+        @media (width < 388px) and (height <= 560px) {
+          top: calc(210px + env(safe-area-inset-top));
+        }
         left: auto;
         width: max-content;
         flex-wrap: nowrap;
@@ -1030,7 +1027,7 @@
   }
   @media (min-width: 371px) and (max-width: 387px) and (max-height: 600px) {
     & .tgu .brand {
-      margin-left: 48px;
+      margin-left: 52px;
     }
   }
   @media (max-width: 387px) and (min-height: 480px) {
@@ -1055,7 +1052,7 @@
     & > .flight-sound:not([hidden]) {
       top: calc(158px + env(safe-area-inset-top));
     }
-    & .tgu > .guidance:not([hidden]) ~ .lesson[data-stage='busy'] {
+    & .tgu > .guidance:not([hidden]) ~ .lesson[data-guidance] {
       max-width: 42%;
       & ~ .mission {
         top: 216px;
@@ -1063,7 +1060,7 @@
         max-width: 104px;
       }
     }
-    &:has(.tgu > section[hidden]):has(.guidance:not([hidden]) ~ .lesson[data-stage='busy'])
+    &:has(.tgu > section[hidden]):has(.guidance:not([hidden]) ~ .lesson[data-guidance])
       > .flight-sound {
       top: calc(110px + env(safe-area-inset-top));
     }
@@ -1130,7 +1127,7 @@
    the speaker when the lesson declines to replace an existing burn. */
 @media (350px <= width < 388px) and (400px <= height < 480px),
   (320px <= width < 350px) and (430px <= height < 480px) {
-  .tgu.with-entry:not(.paused):is(:has(> section:not([hidden])), :has(> .lesson[data-stage='busy']))
+  .tgu.with-entry:not(.paused):is(:has(> section:not([hidden])), :has(> .lesson[data-guidance]))
     > .guidance:not([hidden]) {
     top: 50px;
     left: 4px;
@@ -1154,16 +1151,13 @@
       width: 54px;
       padding: 0;
     }
-    & ~ .lesson[data-stage='busy'] {
+    & ~ .lesson[data-guidance] {
       margin-top: 46px;
       line-height: 1.14;
       padding: 0 2px;
     }
   }
-  .tgu.with-entry:not(.paused):is(
-      :has(> section:not([hidden])),
-      :has(> .lesson[data-stage='busy'])
-    ) {
+  .tgu.with-entry:not(.paused):is(:has(> section:not([hidden])), :has(> .lesson[data-guidance])) {
     padding-top: 4px;
   }
 }

@@ -96,6 +96,48 @@ function lab() {
   return { canvas, play, jobs }
 }
 
+it('restores the current camera after framing or dragging without moving the ship', () => {
+  const { play, jobs, canvas } = lab()
+  try {
+    play.activate()
+    human({ type: 'target', id: 'moon' })
+    human({ type: 'settings', patch: { fov: 65 } })
+    human({ type: 'pause' })
+    const { ship, time } = play.update(0, 0).flight
+    const before = structuredClone(ship)
+    const pose = () => {
+      const { position, attitude, fov } = play.pose(1.6)
+      return structuredClone({ position, attitude, fov })
+    }
+    for (const view of ['chase', 'cockpit'] as const) {
+      human({ type: 'view', view })
+      const original = pose()
+      if (view === 'chase') {
+        human({ type: 'frameTarget' })
+        expect(pose()).not.toEqual(original)
+      }
+      human({ type: 'look', yaw: 0.7, pitch: -0.4 })
+      expect(pose()).not.toEqual(original)
+      human({ type: 'recenter' })
+      expect(pose()).toEqual(original)
+      human({ type: 'look', yaw: -0.6, pitch: 0.3 })
+      window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Digit0' }))
+      window.dispatchEvent(Object.assign(new Event('keyup'), { code: 'Digit0' }))
+      expect(pose()).toEqual(original)
+      human({ type: 'look', yaw: 1, pitch: 1 })
+      canvas.dispatchEvent(new Event('dblclick'))
+      expect(pose()).toEqual(original)
+      expect(play.update(0, 0)).toMatchObject({
+        view,
+        flight: { paused: true, time, ship: before, target: { body: { id: 'moon' } } },
+      })
+    }
+  } finally {
+    play.dispose()
+    jobs.dispose()
+  }
+})
+
 it('gives ordinary flight an autopilot with the same star system', () => {
   const { play, jobs } = lab()
   try {

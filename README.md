@@ -120,6 +120,7 @@ On another device, choose **Restore from cloud**, confirm the import and load th
 | **Hold Prograde / Retrograde / Target** | `P` / `R` / `T` |
 | **Scan Target / Collect Sample** | `F` / `C` |
 | **Chase ↔ Cockpit Camera** | `V` |
+| **Recenter Camera** (keep the current view) | `0` or double-click the flight view |
 | **Orbit Planner / System Chart / Galaxy Atlas** | `M` / `N` / `G` |
 | **Autopilot** | `Y` |
 | **Time Warp** (slower / faster) | `[` / `]` |

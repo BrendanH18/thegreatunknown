@@ -30,6 +30,7 @@ const labels: Record<Binding, string> = {
   galaxy: 'Galaxy map',
   autopilot: 'Autopilot',
   view: 'Change view',
+  recenter: 'Recenter camera',
   slower: 'Slower',
   faster: 'Faster',
   settings: 'Settings',
@@ -39,7 +40,7 @@ const labels: Record<Binding, string> = {
 }
 const actions = Object.keys(labels) as Binding[]
 const defaults = defaultSettings().bindings
-const keyName = (layout: Bindings, action: Binding) => layout[action]!.replace(/^Key/, '')
+const keyName = (layout: Bindings, action: Binding) => layout[action]!.replace(/^(Key|Digit)/, '')
 
 export function swap(bindings: Bindings, first: Binding, second: Binding): Bindings {
   return {

@@ -25,7 +25,7 @@ it('distinguishes a missing FOV from an explicit previous default', () => {
 it('swaps either side of every pair and round trips the entire permutation', () => {
   const defaults = defaultSettings().bindings
   const names = Object.keys(defaults) as Binding[]
-  expect(names).toHaveLength(33)
+  expect(names).toHaveLength(34)
   for (const name of names) {
     for (const other of names) {
       const changed = { ...defaults, [name]: defaults[other] }
@@ -48,7 +48,7 @@ it('closes cycles and rejects unknown actions and codes even in corrupt storage'
     pitchUp: 'KeyQ',
     rollLeft: 'KeyF',
   })
-  expect(keyMap(resolveBindings({ scan: 'KeyW', thrust: 'KeyW' })).size).toBe(33)
+  expect(keyMap(resolveBindings({ scan: 'KeyW', thrust: 'KeyW' })).size).toBe(34)
   expect(keyMap(resolveBindings({ pause: 'KeyW' })).get('Escape')).toBe('pitchUp')
 })
 
@@ -112,9 +112,10 @@ it('persists the same map on every submission regardless of previous writes', ()
   expect(readSettings().bindings).toEqual(saved)
 })
 
-it('adds the autopilot key to profiles and layouts saved before it existed', () => {
-  const { autopilot, ...older } = defaultSettings().bindings
+it('adds recenter and autopilot to profiles saved before those keys existed', () => {
+  const { autopilot, recenter, ...older } = defaultSettings().bindings
   expect(autopilot).toBe('KeyY')
+  expect(recenter).toBe('Digit0')
   const names = Object.keys(older) as (keyof typeof older)[]
   const codes = Object.values(older)
   // Every key moved, saved in full by a version with 32 actions.
@@ -126,13 +127,20 @@ it('adds the autopilot key to profiles and layouts saved before it existed', () 
       raw = value
     },
   })
-  for (const bindings of [undefined, {}, { scan: 'KeyG' }, older, rotated]) {
+  for (const bindings of [
+    undefined,
+    {},
+    { scan: 'KeyG' },
+    older,
+    rotated,
+    { ...rotated, autopilot },
+  ]) {
     raw = JSON.stringify({ preset: 'low', volume: 0.2, bindings })
     const settings = readSettings()
     expect(settings).toMatchObject({ preset: 'low', volume: 0.2 })
     expect(settings.bindings).toMatchObject(bindings ?? {})
-    expect(settings.bindings.autopilot).toBe('KeyY')
-    expect(keyMap(resolveBindings(settings.bindings)).size).toBe(33)
+    expect(settings.bindings).toMatchObject({ autopilot, recenter })
+    expect(keyMap(resolveBindings(settings.bindings)).size).toBe(34)
     expect(writeSettings(settings)).toBe(true)
     expect(readSettings()).toEqual(settings)
   }
@@ -144,14 +152,14 @@ it('moves the autopilot aside when a stored layout already uses its key', () => 
     for (const stored of [{ [name]: autopilot }, { ...older, [name]: autopilot }]) {
       const resolved = resolveBindings(stored)
       expect(resolved).toEqual({ ...older, [name]: autopilot, autopilot: older[name] })
-      expect(keyMap(resolved).size).toBe(33)
+      expect(keyMap(resolved).size).toBe(34)
       expect(resolveBindings(resolved)).toEqual(resolved)
     }
   }
   // Two actions on the same key: the later one keeps it, as for any other duplicate.
   const twice = resolveBindings({ pitchUp: 'KeyY', scan: 'KeyY' })
   expect(twice).toMatchObject({ scan: 'KeyY', pitchUp: 'KeyF', autopilot: 'KeyW' })
-  expect(keyMap(twice).size).toBe(33)
+  expect(keyMap(twice).size).toBe(34)
 })
 
 it('sanitizes each field, drops extra data and isolates player settings', () => {

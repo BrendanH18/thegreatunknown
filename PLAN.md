@@ -317,3 +317,10 @@ the release ID. Verify the wire payload against fault fixtures, check
 page and worker isolation, and measure the cold download. Keep the
 privacy page readable on a phone without JavaScript and give players
 a direct way to reach the developer about their data.
+
+### Flight camera and Settings
+
+Give pilots a visible way to recenter a dragged or framed view while
+keeping their flight controls active. Check orbit, approach and walking,
+including the compact HUD. Use one Settings symbol in flight and in the
+dialog.

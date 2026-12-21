@@ -127,6 +127,7 @@ async function keyboard() {
   }
   for (const [code, type] of [
     ['KeyV', 'cycleView'],
+    ['Digit0', 'recenter'],
     ['BracketLeft', 'slower'],
     ['BracketRight', 'faster'],
     ['KeyB', 'capture'],

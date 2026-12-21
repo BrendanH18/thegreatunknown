@@ -167,6 +167,8 @@ export function lessonView(hud: HTMLElement, observe: LessonAdapter, editor: () 
     predicted = values?.predicted ?? 0
     actual = values?.actual ?? 0
     box.dataset.stage = stage
+    // Reserve the same space for Abort during the lesson and a pilot's own burn.
+    box.toggleAttribute('data-guidance', name === 'busy' || action === 'abortBurn')
     const replay = value === 'replay'
     brief.hidden = replay
     const part = hint && phase[hint.stage]
