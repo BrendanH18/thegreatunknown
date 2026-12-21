@@ -1,9 +1,14 @@
 import { mount } from '../../tools/flight/orbit-transfer/index'
-import type { DeviceAdapter, DeviceTest } from '../core/contracts'
+import type { DeviceAdapter, DeviceTest, Mode } from '../core/contracts'
 import { createDevice } from './device'
 import { openGame } from './journey'
 
-export async function start(sha: string, testing: boolean, fail: (reason: unknown) => void) {
+export async function start(
+  sha: string,
+  testing: boolean,
+  fail: (reason: unknown) => void,
+  mode: Mode,
+) {
   const startup = document.querySelector<HTMLElement>('#startup')!
   const status = document.querySelector<HTMLElement>('#status')!
   const hud = document.querySelector<HTMLElement>('#hud')!
@@ -46,10 +51,11 @@ export async function start(sha: string, testing: boolean, fail: (reason: unknow
   if (import.meta.hot) import.meta.hot.dispose(stop)
 
   try {
-    status.textContent = 'Preparing Earth orbit…'
+    status.textContent =
+      mode === 'unknown' ? 'Preparing a distant orbit…' : 'Preparing Earth orbit…'
     const lab = testing ? (await import('./deviceScene')).deviceScenes(failed) : undefined
     signal.throwIfAborted()
-    idle = lab ? await lab.prepare('standby', signal) : await openGame(signal, failed)
+    idle = lab ? await lab.prepare('standby', signal) : await openGame(signal, failed, mode)
     signal.throwIfAborted()
     startup.hidden = true
     const mark = performance.mark('flight-ready')
