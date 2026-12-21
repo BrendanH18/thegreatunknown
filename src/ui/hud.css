@@ -1222,3 +1222,45 @@
     }
   }
 }
+
+.tgu.stationOpen {
+  & > :is(footer, section, .guidance, .bore, .lesson, .mission),
+  & > header :is(.warp, .cycleView, .openAutopilot, .maps) {
+    display: none !important;
+  }
+  & > header .brand:has(.account) {
+    visibility: visible !important;
+    display: flex !important;
+  }
+}
+
+/* Keep system notices clear of the receiving collar and the flight deck. */
+#hud:has(> div:not([hidden]) > .tgu.stationOpen:not(.paused, [hidden])) {
+  & [data-scene-quality='temporary'] {
+    top: auto !important;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left)) !important;
+    transform: none !important;
+    @media (orientation: portrait) {
+      bottom: calc(40dvh + 6px);
+    }
+  }
+  &:not(:has(dialog[open])) > .flight-sound:not([hidden]) {
+    @media (orientation: portrait), (height <= 715px) {
+      top: calc(56px + env(safe-area-inset-top)) !important;
+      left: max(8px, env(safe-area-inset-left));
+      right: auto !important;
+      width: max-content;
+      max-width: calc(56vw - env(safe-area-inset-left));
+      padding: 0 3px;
+      background: #07131dcc;
+      border-radius: 6px;
+      @media (orientation: portrait) {
+        max-width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));
+      }
+      & span {
+        width: auto;
+      }
+    }
+  }
+}

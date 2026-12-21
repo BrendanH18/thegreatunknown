@@ -40,7 +40,7 @@ const template = `
   </article>
 </div>
 <div class="store" role="region" aria-label="Ship upgrades" tabindex="0" hidden>
-  <p>Surveys earn data. Collect orbital dust within 500 km after a scan for 2 resources.</p>
+  <p>Surveys earn data. Collect orbital dust within 500 km after a scan for 2 resources.<span class="fitted"></span></p>
   <div class="offers"></div>
 </div>
 <dialog><h3></h3><p></p>
@@ -225,7 +225,14 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
     tabs.forEach((b, i) => (b.ariaPressed = String(i === tab)))
     const { records } = sample
     if (tab === 2) {
-      upgrades(find('.offers'), records, !!sample.busy, (source, item, title, detail) =>
+      const payload = sample.outfit?.payload
+      find('.fitted').textContent =
+        payload === 'spectrometer'
+          ? ' Scanner figures include your spectrometer.'
+          : payload === 'relay'
+            ? ' Jump figures include your relay.'
+            : ''
+      upgrades(find('.offers'), sample, (source, item, title, detail) =>
         ask(source, { type: 'upgrade', item }, title, detail),
       )
       return
@@ -382,7 +389,10 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
       if (signal.aborted || value === sample) return
       const reset =
         !sample || sample.records.mode !== value.records.mode || sample.panel !== value.panel
-      const changed = reset || value.records !== sample?.records
+      const refitted =
+        tab === 2 &&
+        (value.outfit?.payload ?? 'standard') !== (sample?.outfit?.payload ?? 'standard')
+      const changed = reset || value.records !== sample?.records || refitted
       const stale = pending && (changed || value.busy || value.history !== sample?.history)
       if (stale) dismiss()
       const refresh =
@@ -397,7 +407,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
       tabs[1]!.textContent = 'Visited ' + records.visitedIds.length
       rename.disabled = back.disabled = !!busy
       notice.textContent = [
-        stale && 'Record changed. Review again.',
+        stale && (refitted ? 'Payload changed. Review again.' : 'Record changed. Review again.'),
         busy && 'Working…',
         value.notice,
       ]

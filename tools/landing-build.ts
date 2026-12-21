@@ -53,7 +53,7 @@ export function landingBuild(): Plugin[] {
     // a cached import error. Listing an entry here triggers no download.
     transformIndexHtml(html, { bundle }) {
       if (!bundle) return html
-      return ['flightTerrain', 'landingView', 'rapier', 'landing'].map((name) => {
+      return ['flightTerrain', 'landingView', 'rapier', 'landing', 'portTools'].map((name) => {
         const entries = Object.values(bundle).filter(
           (output) => output.type === 'chunk' && output.name === name && output.isDynamicEntry,
         )

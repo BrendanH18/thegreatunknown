@@ -224,3 +224,10 @@ Each review used Opus 5.5 High in a separate worktree and its
 | FE-2 | Surface travel, support, sample retention, save and launch | Opus 5.5 High approved 5b57ff5c |
 | FE-3 | Walking controls, desktop and touch views, gamepad, interrupted load and disposal | Opus 5.5 High approved 5b2166d3 |
 | FE-4 | Field note lookup from orbit, calendar and restore | Opus 5.5 High approved 97a5a681 |
+| FE-5 | Returning to earlier sites and retaining new offers | Opus 5.5 High approved fdb05c09 |
+| OP-1 | Flight record v6 and legacy migration | Opus 5.5 High requested changes to the flight bridge at 44c383d9. Closed by OP-3. |
+| OP-2 | Rendezvous, transfer, contact, capture and release | Opus 5.5 High requested fixes for a false contact and a rear approach at c13b65d6. |
+| OP-3 | Legacy field records, flight persistence and cloud transfers | Opus 5.5 High approved c13b65d6. |
+| OP-4 | Controls, flight ownership, restoration and lifecycle | Opus 5.5 High approved c13b65d6. Follow-up for gamepad Start in 8a11a25c. |
+| OP-5 | Station appearance, mobile controls and graphics lifetime | Opus 5.5 High approved fa32a528. |
+| OP-6 | Rear approaches, Abort, fender and clamp release | Opus 5.5 High approved 8a11a25c and closed OP-2. |

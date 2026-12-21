@@ -11,13 +11,15 @@ import {
 } from 'three/webgpu'
 import { attribute, mix, positionLocal, mx_noise_float, vec3 } from 'three/tsl'
 import { relativeState } from '../core'
-import type { Frame, Session } from '../core/contracts'
+import type { Finish, Frame, Payload, Session } from '../core/contracts'
 import { exhaust } from '../../shaders/render/exhaust'
 import { finishPanels } from '../../shaders/vehicle/finish'
 import { reflections } from '../../shaders/vehicle/reflections'
 import { createCraftAtlas } from './craftAtlas'
 import { dressPanels } from './craftPanels'
 import { bells, skiff } from './skiff'
+import { instrument } from './skiffInstruments'
+import { paintPanels } from './skiffPaint'
 
 const sunIntensity = 5.95
 // Display aid for the unlit silhouette, in linear irradiance units.
@@ -69,6 +71,11 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
     dressPanels(detail.geometry)
   }
   root.add(body, detail, frame)
+  let paint: Finish = 'ivory'
+  let repaint: ReturnType<typeof paintPanels>[] | undefined
+  let payload: Payload = 'standard'
+  const heads: Partial<Record<Exclude<Payload, 'standard'>, ReturnType<typeof instrument>>> = {}
+  let fitted: ReturnType<typeof instrument> | undefined
   key.target = root
   key.castShadow = true
   key.shadow.mapSize.set(512, 512)
@@ -133,14 +140,32 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
     material,
     down: down.value,
     update(
-      { flight, view, settings }: Session,
+      { flight, view, settings, scanProgress, journal }: Session,
       eye: Frame,
       focal: number,
       hideVehicle = false,
       gear = 0,
     ) {
       extension = gear
-      const { ship, sources, primary } = flight
+      const { ship, sources, primary, outfit } = flight
+      const nextPaint = outfit?.finish ?? 'ivory'
+      if (paint !== nextPaint) {
+        repaint ??= [paintPanels(body.geometry), paintPanels(detail.geometry)]
+        for (const apply of repaint) apply(nextPaint)
+        paint = nextPaint
+      }
+      const nextPayload = outfit?.payload ?? 'standard'
+      if (payload !== nextPayload) {
+        if (fitted) fitted.mesh.visible = false
+        payload = nextPayload
+        fitted = undefined
+        if (payload !== 'standard') {
+          fitted = heads[payload] ??= instrument(payload, material, live)
+          if (!fitted.mesh.parent) root.add(fitted.mesh)
+        }
+        // Two updates may precede the first submitted shadow with this fit.
+        depth = null
+      }
       // Isothermal approximation using the presentation density and
       // reference pressure. 18 kPa is the visual half-confinement pressure.
       const gas = primary.body.atmosphere
@@ -242,6 +267,12 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
       const span = (focal * 17) / root.position.length()
       detail.visible = span > (detail.visible ? 58 : 66)
       frame.visible = span > 12
+      if (fitted) {
+        fitted.mesh.material = body.material
+        fitted.mesh.visible = frame.visible
+        fitted.mesh.receiveShadow = shadows
+        fitted.indicate(payload === 'spectrometer' ? scanProgress > 0 : journal.cooldown <= 0)
+      }
       // Private display hooks may add independent casters. In the main
       // view 0.0001 rad across the whole 17 m span is under 0.04 texels
       // on a 22 m / 512 map. Compare to the last draw, never the last tick.
@@ -269,6 +300,8 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
       visibilityFloor: floor.b,
       vehicleShadows: shadowsActive,
       vehicleShadowDraws: shadowDraws,
+      vehicleFinish: paint,
+      vehiclePayload: payload,
       plume: root.visible && jets.visible,
       confinement: jet.pressure.value,
       vehicle: root.visible ? (detail.visible ? 'full' : 'distant') : 'hidden',
@@ -278,6 +311,11 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
       scene.remove(root, key, fill)
       body.geometry.dispose()
       detail.geometry.dispose()
+      for (const { mesh } of Object.values(heads)) {
+        root.remove(mesh)
+        mesh.geometry.dispose()
+        mesh.dispose()
+      }
       atlas?.dispose()
       material.dispose()
       jet.geometry.dispose()

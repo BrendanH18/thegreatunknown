@@ -1,4 +1,5 @@
 import type { FlightRecord, Progression } from '../core/contracts'
+import { emptyShipLog } from '../core/ports'
 import { createEventLog } from '../game'
 import type { createActions } from './actions'
 import type { Passage } from './journey'
@@ -63,6 +64,7 @@ export function trackFlight(
   }
   function problem() {
     if (broken) return 'Visit log unavailable'
+    if (t.ports?.active && !t.ports.attached) return 'Close station controls before saving'
     if (t.autopilot?.busy) return 'Disengage the autopilot first'
     if (t.planning.display.guidance || t.ship.hold === 'pilot')
       return 'Finish or abort the burn first'
@@ -81,7 +83,8 @@ export function trackFlight(
     if (!surface) checkOrbit(system, t.ship, time)
     const { temperatureK, shieldKg } = t.entry.read()
     return {
-      version: 5,
+      version: 6,
+      shipLog: t.ports ? structuredClone(t.ports.log) : emptyShipLog(),
       expedition: t.landing?.field.snapshot() ?? { walker: null, samples: [] },
       surface,
       temperatureK,
@@ -104,7 +107,12 @@ export function trackFlight(
     switched,
     snapshot,
     problem,
-    stats: () => ({ ...log.stats(), broken, fieldSamples: t.landing?.field.samples.length ?? 0 }),
+    stats: () => ({
+      ...log.stats(),
+      broken,
+      portCalls: t.ports?.log.calls.length ?? 0,
+      fieldSamples: t.landing?.field.samples.length ?? 0,
+    }),
     dispose() {
       log.dispose()
     },

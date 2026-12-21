@@ -1,0 +1,485 @@
+import type {
+  DockReading,
+  Finish,
+  Outfit,
+  Payload,
+  PortCommand,
+  PortDisplay,
+  PortPanel,
+} from '../core/contracts'
+import { finishes, payloads, pilotRange, stagingRange } from '../core/ports'
+import { relayDiscountPercent, spectrometerBonusPercent } from '../game/payload'
+import { portInput } from './portInput'
+import { measure, writeReading } from './readings'
+import styles from './portPanel.css?inline'
+
+const effects: Record<Payload, string> = {
+  standard: 'Stock sensors and drive',
+  spectrometer: '+' + spectrometerBonusPercent + '% scan speed and range',
+  relay: '−' + relayDiscountPercent + '% jump fuel and cooldown',
+}
+const paint: Record<Finish, string> = {
+  ivory: '#f7f2de;--trim:#ff6815',
+  cobalt: '#2356ae;--trim:#f1f4ed',
+  vermilion: '#da4025;--trim:#ffcf81',
+  graphite: '#434e5f;--trim:#ecd07b',
+}
+const glyphs: Record<Payload, string> = {
+  standard: '<path d="M6 9h28l4 5v12l-4 5H6l-4-5V14Z M8 13h24v14H8Z M14 17v6m6-6v6m6-6v6"/>',
+  spectrometer:
+    '<path d="M8 8h23l7 7v10l-6 6H8l-6-6V14Z"/><circle cx="14" cy="20" r="8" fill="#235952"/><circle cx="14" cy="20" r="4" fill="#81e5c2"/><circle cx="29" cy="20" r="5" fill="#599ad2"/><path d="M11 5h12" stroke="#81e5c2" stroke-width="3"/>',
+  relay:
+    '<path d="m10 5 25 25A18 18 0 0 1 10 5Z" fill="#7894a9"/><path d="m10 5 25 25M17 12l14-3-3 14M10 28l-5 7h14l-3-6" stroke="#f5cd8b"/><circle cx="31" cy="9" r="3" fill="#ffca7b"/>',
+}
+const label = (name: string) => name[0]!.toUpperCase() + name.slice(1)
+const modes = ['approach', 'manual', 'brake', 'retreat'] as const
+const bearings = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘']
+const point = (x: number, y: number) =>
+  Math.hypot(x, y) < 0.005 ? '' : bearings[(Math.round((Math.atan2(y, x) * 4) / Math.PI) + 8) % 8]!
+const seconds = (value: number) => {
+  const total = Math.ceil(value)
+  return [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
+}
+
+function advice(data: PortDisplay, r: Readonly<DockReading>) {
+  if (data.mode === 'retreat') return data.message || 'Backing clear and braking.'
+  if (r.ready) return data.message || 'Ready · Capture now to secure the berth.'
+  if (data.fuel <= 0) return 'Fuel exhausted · Jets unavailable.'
+  if (r.gap < -0.3)
+    return data.mode === 'approach'
+      ? 'Guidance is taking you around the station.'
+      : 'Behind the port · choose Guided approach to go around.'
+  if (data.mode === 'approach') return 'Auto stop at 0.4 m. Press Capture when ready.'
+  if (data.mode === 'brake') return 'Choose Guided approach or Manual to resume.'
+  if (r.gap < 5 && r.closing > 0.3) return 'Brake now or Abort to back away.'
+  if (r.gap > 5 && r.closing > 0.1) return data.message || 'Brake early. Coast in below 0.2 m/s.'
+  if (r.gap > 5) return 'Use Guided approach to close, then Capture.'
+  return !data.align && r.angle > 5
+    ? 'Use Align to point the nose at the port.'
+    : 'Centre the diamond. Coast in below 0.2 m/s.'
+}
+
+// The normal closing phase exceeds capture speed. Do not instruct the pilot
+// to brake against an active assist. The capture control still gives the gate.
+function captureCue(mode: PortDisplay['mode'], r: Readonly<DockReading>) {
+  if (mode === 'retreat') return 'Choose Guided approach to try again.'
+  if (r.ready) return 'Aligned · Within capture limits'
+  if (mode === 'approach' && r.gap < -0.3) return 'Wait for the collar to come into view.'
+  if (mode === 'approach' && r.gap > 0.85)
+    return (r.aligned ? 'Aligned' : 'Aligning') + ' · The pilot handles braking.'
+  return r.warning ? 'Capture check · ' + r.warning : ''
+}
+
+// +X is screen right. SVG +Y points down. The inner ring marks 65 cm.
+// Keep the diamond at the rim when off scale and retain the metric offset.
+function sight() {
+  return `<svg class="dpScope" viewBox="-48 -48 96 96" aria-hidden="true">
+    <circle r="44" fill="#051320" stroke="#658498"/>
+    <circle r="40" stroke="#83a6b9" stroke-dasharray="1 6.85" stroke-width="3"/>
+    <path d="M-35 0h23m24 0h23M0-35v23M0 12v23" stroke="#526f84"/>
+    <circle r="32" stroke="#cbe1e9" stroke-width="2.5" stroke-dasharray="39 11.265" transform="rotate(10)"/>
+    <path d="M-44 0h12m64 0h12" stroke="#ffbc69" stroke-width="4"/>
+    <circle class="dpRing" r="10"/><path d="M-3 0h6M0-3v6"/>
+    <path class="dpShip" d="m0-6 6 6-6 6-6-6Z" fill="currentColor" stroke="#051320" stroke-width="1.5"/>
+  </svg>`
+}
+
+export function createPortPanel(
+  root: HTMLElement,
+  issue: (c: PortCommand) => void,
+  focus: () => void,
+): PortPanel {
+  const deck = document.createElement('section')
+  deck.className = 'portPanel'
+  deck.ariaLabel = 'Station controls'
+  deck.hidden = true
+  // Only fixed control names and geometry enter this template.
+  deck.innerHTML = `
+    <div class="dpHeader">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="m11 4 10 0 7 7v10l-7 7H11l-7-7V11Z" stroke-width="2"/>
+        <circle cx="16" cy="16" r="7"/><path d="M1 16h7m16 0h7" stroke="#ffbc69" stroke-width="3"/>
+        <path d="M16 1v8m0 14v8"/>
+      </svg>
+      <div><b class="dpName"></b><small class="dpState"></small></div>
+      <button class="dpRetreat" aria-label="Abort" title="Back away from the collar and brake">Abort</button>
+      <button class="dpClose" aria-label="Close station" title="Return to flight">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 12 12m0-12L4 16"/></svg>
+      </button>
+      <span class="dpVisits"></span>
+    </div>
+    <div class="dpBody">
+      <div class="dpLocal">
+        <div class="dpInstruments">
+          ${sight()}
+          <div><small>Probe gap</small><b class="dpGap"></b></div>
+          <div><small class="dpTrend">Closing</small><b class="dpClosing"></b></div>
+          <div><small>Offset <span></span></small><b class="dpOffset"></b></div>
+          <div><small>Drift <span></span></small><b class="dpDrift"></b></div>
+        </div>
+        <div class="dpAttitude"><span>Range <b></b></span><span>Tilt <b></b></span><span>Spin <b></b></span></div>
+        <div class="dpAdvice" role="status"></div>
+        <div class="dpLimit" role="status"></div>
+      </div>
+      <div class="dpRemote">
+        <div class="dpOrbit"></div>
+        <div class="dpTransit">
+          <b>Two-burn transfer</b>
+          <p>Two-body assist · skip the coast to ${stagingRange} m. Fly the last leg with your jets.</p>
+          <div class="dpCost">
+            <div><small>Elapsed time</small><b></b></div>
+            <div><small>Fuel cost</small><b></b></div>
+            <div><small>Δv</small><b></b></div>
+          </div>
+        </div>
+      </div>
+      <div class="dpMessage" role="status"></div>
+      <div class="dpTools">
+        <div class="dpRow" role="group" aria-label="Docking mode">
+          <button class="dpApproach">Guided approach</button>
+          <button class="dpManual">Manual</button>
+          <button class="dpBrake" title="Match the port’s motion">Brake</button>
+        </div>
+        <div class="dpRow">
+          <button class="dpAlign" aria-label="Align" title="Point the nose along the port axis"></button>
+          <button class="dpPace" aria-label="Pace" title="Change the number of flight steps per frame"></button>
+          <button class="dpCapture dpPrimary">Capture</button>
+        </div>
+        <div class="dpJets" role="group" aria-label="Hold to fire jets"></div>
+        <div class="dpHint"></div>
+      </div>
+      <div class="dpTransfer">
+        <button class="dpQuote dpPrimary">Quote transfer</button>
+        <button class="dpCancel">Cancel transfer</button>
+        <button class="dpConfirm dpPrimary">Confirm transfer</button>
+      </div>
+      <div class="dpBay">
+        <div class="dpServiceRow"><button class="dpService dpPrimary">Service ship</button><span>Refill the tank and restore hull and shield at no charge.</span></div>
+        <small>Hull finish</small>
+        <div class="dpPaint" role="group" aria-label="Hull finish">
+          ${finishes.map((id) => `<button class="dp${label(id)}"><i style="--hull:${paint[id]}"></i>${label(id)}</button>`).join('')}
+        </div>
+        <small>Fitting bay · One payload</small>
+        <div class="dpPayload" role="group" aria-label="Payload">
+          ${payloads
+            .map(
+              (
+                id,
+              ) => `<button class="dp${label(id)}" aria-label="${label(id)}" aria-description="${effects[id]}">
+            <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">${glyphs[id]}</svg>
+            <span><b>${label(id)}</b>${effects[id]}</span></button>`,
+            )
+            .join('')}
+        </div>
+      </div>
+      <div class="dpGamepad" hidden>Pad ↑↓ select · A activate</div>
+      <div class="dpPeriod"></div>
+    </div>
+    <div class="dpLeave"><span>Save via Flights</span><button class="dpDepart">Depart</button></div>`
+  const style = document.createElement('style')
+  style.textContent = styles
+  deck.prepend(style)
+  root.append(deck)
+  const lifetime = new AbortController()
+  const find = (selector: string) => deck.querySelector<HTMLElement>('.dp' + selector)!
+  const button = (id: string) => deck.querySelector<HTMLButtonElement>('.dp' + label(id))!
+  const name = find('Name'),
+    state = find('State'),
+    visits = find('Visits')
+  const body = find('Body'),
+    local = find('Local'),
+    tools = find('Tools'),
+    bay = find('Bay'),
+    leave = find('Leave')
+  const message = find('Message'),
+    tip = find('Advice'),
+    limit = find('Limit'),
+    hint = find('Hint')
+  const jets = find('Jets'),
+    gamepad = find('Gamepad')
+  const gap = find('Gap'),
+    closing = find('Closing'),
+    trend = find('Trend'),
+    offset = find('Offset'),
+    drift = find('Drift')
+  const direction = deck.querySelectorAll('.dpInstruments small span')
+  const ship = deck.querySelector('.dpShip')!
+  const attitude = deck.querySelectorAll('.dpAttitude b')
+  const remote = find('Remote'),
+    orbit = find('Orbit'),
+    period = find('Period'),
+    transit = find('Transit')
+  const transfer = find('Transfer'),
+    cost = find('Cost'),
+    values = cost.querySelectorAll('b')
+  const align = button('align'),
+    pace = button('pace'),
+    capture = button('capture')
+  const service = button('service'),
+    depart = button('depart')
+  const quote = button('quote'),
+    cancel = button('cancel'),
+    confirm = button('confirm')
+  const close = button('close'),
+    abort = button('retreat')
+  const modeButtons = modes.map(button)
+  const finishesUI = finishes.map(button),
+    payloadsUI = payloads.map(button)
+  let outfit: Outfit
+  let view = '',
+    station = '',
+    mode = '',
+    lastMessage = '',
+    lastWarning = ''
+  let commands = 0,
+    samples = 0,
+    next = 0,
+    rate = 0,
+    autoAlign = false
+  let moving = false
+  // Some mobile browsers hide the scroll bar between touches. Keep
+  // the same hint for keyboard pilots without reading layout every frame.
+  function scrollHint() {
+    if (!deck.hidden)
+      deck.classList.toggle('moreBelow', body.scrollTop + body.clientHeight < body.scrollHeight - 1)
+  }
+  const overflow = new ResizeObserver(scrollHint)
+  for (const element of [body, tools, bay, limit, tip, message, hint, gamepad, find('Period')])
+    overflow.observe(element)
+  body.addEventListener('scroll', scrollHint, { passive: true, signal: lifetime.signal })
+  function send(c: PortCommand) {
+    commands++
+    if (c.type !== 'move') next = 0
+    issue(c)
+  }
+  const input = portInput(
+    deck,
+    jets,
+    button('brake'),
+    (axes) => {
+      // Sending the final neutral sample may itself synchronously present.
+      moving = true
+      try {
+        send({ type: 'move', ...axes })
+      } finally {
+        moving = false
+      }
+    },
+    focus,
+    () => send({ type: 'pause' }),
+    lifetime.signal,
+  )
+  function action(target: HTMLButtonElement, command: () => PortCommand) {
+    target.onclick = (e) => {
+      if (lifetime.signal.aborted || target.disabled || target.closest('[hidden], [inert]')) return
+      const c = command()
+      if (c.type !== 'align' && c.type !== 'pace') input.clear()
+      send(c)
+      if (e.detail && deck.contains(document.activeElement)) focus()
+      if (e.detail && c.type === 'mode' && c.mode === 'manual' && !jets.hidden)
+        jets.scrollIntoView({ block: 'nearest' })
+    }
+  }
+  modes.forEach((key, i) => action(modeButtons[i]!, () => ({ type: 'mode', mode: key })))
+  for (const type of [
+    'align',
+    'pace',
+    'capture',
+    'quote',
+    'cancel',
+    'confirm',
+    'service',
+    'depart',
+    'close',
+  ] as const)
+    action(button(type), () => ({ type }))
+  finishes.forEach((finish, i) =>
+    action(finishesUI[i]!, () => ({ type: 'fit', outfit: { ...outfit, finish } })),
+  )
+  payloads.forEach((payload, i) =>
+    action(payloadsUI[i]!, () => ({ type: 'fit', outfit: { ...outfit, payload } })),
+  )
+  deck.onkeydown = (event) => {
+    if (event.key === 'Enter' && event.repeat) event.preventDefault()
+    if (event.key === 'Escape' && !event.isComposing) focus()
+  }
+
+  function instruments(data: PortDisplay, r: Readonly<DockReading>) {
+    const scale = 10 / Math.max(0.65, r.offset / 3.6)
+    ship.setAttribute(
+      'transform',
+      'translate(' + (r.right * scale).toFixed(1) + ' ' + (-r.up * scale).toFixed(1) + ')',
+    )
+    writeReading(gap, measure(r.gap))
+    writeReading(trend, r.closing < -0.005 ? 'Opening' : 'Closing')
+    writeReading(closing, measure(Math.abs(r.closing), true))
+    writeReading(direction[0]!, point(r.right, r.up))
+    writeReading(offset, measure(r.offset))
+    writeReading(direction[1]!, point(r.across, r.vertical))
+    writeReading(drift, measure(r.drift, true))
+    writeReading(attitude[0]!, measure(r.range))
+    writeReading(attitude[1]!, r.angle.toFixed(1) + '°')
+    writeReading(attitude[2]!, r.spin.toFixed(1) + '°/s')
+    const cue = advice(data, r)
+    writeReading(tip, cue)
+    writeReading(message, cue === data.message ? '' : data.message)
+    writeReading(limit, captureCue(data.mode, r))
+    local.classList.toggle('ready', r.ready && mode !== 'retreat')
+    if (capture.ariaDescription !== r.warning) capture.ariaDescription = r.warning
+    tip.classList.toggle(
+      'danger',
+      !r.ready &&
+        (data.fuel <= 0 || r.gap < -0.3 || (mode === 'manual' && r.gap < 5 && r.closing > 0.3)),
+    )
+  }
+
+  function controls(data: PortDisplay) {
+    rate = data.pace
+    autoAlign = data.align
+    capture.disabled = !data.reading?.ready
+    modeButtons.forEach((node, i) => (node.ariaPressed = String(modes[i] === mode)))
+    align.disabled = mode === 'approach'
+    align.ariaPressed = String(align.disabled || data.align)
+    writeReading(align, align.disabled ? 'Auto align' : data.align ? 'Align on' : 'Align off')
+    writeReading(pace, 'Pace ' + data.pace + '×')
+    pace.ariaDescription = data.pace + ' steps per frame'
+    jets.hidden = mode !== 'manual'
+    writeReading(
+      hint,
+      jets.hidden
+        ? 'Jets use fuel. Brake matches motion. Abort backs away and brakes.'
+        : 'Hold to accelerate. Release to coast. Align turns the nose. Centre the diamond with short pulses. Brake early, then tap In.',
+    )
+  }
+
+  function update(data: PortDisplay, visible: boolean) {
+    if (moving || lifetime.signal.aborted) return
+    if (!visible) {
+      if (!deck.hidden) {
+        deck.hidden = true
+        input.enable(false)
+        input.clear()
+      }
+      return
+    }
+    const { port, reading, berth, canPilot, canTransfer, quote: trip } = data
+    const near = !!(canPilot && reading && port && !berth && !trip)
+    const phase = berth ? 'berthed' : trip ? 'quote' : near ? 'approach' : 'transfer'
+    const changed = deck.hidden || station !== (port?.bodyId ?? '') || phase !== view
+    const now = performance.now()
+    const controlsChanged =
+      changed ||
+      mode !== data.mode ||
+      (near &&
+        (capture.disabled === reading?.ready || autoAlign !== data.align || rate !== data.pace)) ||
+      (berth &&
+        (service.disabled === data.canService ||
+          depart.disabled === data.canDepart ||
+          outfit.finish !== data.outfit.finish ||
+          outfit.payload !== data.outfit.payload)) ||
+      (!berth && !trip && quote.disabled === canTransfer)
+    const refresh =
+      controlsChanged ||
+      now >= next ||
+      lastMessage !== data.message ||
+      lastWarning !== (reading?.warning ?? '')
+    if (refresh) {
+      samples++
+      next = now + 100
+      if (changed) {
+        input.clear()
+        body.scrollTop = 0
+        deck.hidden = false
+        station = port?.bodyId ?? ''
+        view = phase
+        local.hidden = tools.hidden = abort.hidden = !near
+        bay.hidden = visits.hidden = leave.hidden = !berth
+        close.hidden = berth || !!trip
+        remote.hidden = near || berth
+        cancel.hidden = confirm.hidden = cost.hidden = !trip
+        period.hidden = !port || berth || !!trip
+        if (port)
+          writeReading(
+            period,
+            port.world +
+              ' orbit · ' +
+              measure(Math.sqrt(port.mu / port.radius), true) +
+              ' · ' +
+              Math.round(port.period / 60) +
+              ' min',
+          )
+      }
+      mode = data.mode
+      lastMessage = data.message
+      lastWarning = reading?.warning ?? ''
+      outfit = data.outfit
+      writeReading(name, port?.name ?? 'Orbital ports')
+      const fuel = (data.fuel > 0 && data.fuel < 1 ? '<1' : data.fuel.toFixed(0)) + '\u00a0kg'
+      writeReading(state, (berth ? 'Berthed' : (port?.world ?? 'Station')) + ' · Fuel ' + fuel)
+      if (!near) writeReading(message, data.message)
+      if (controlsChanged) {
+        transfer.hidden = berth || (!trip && !canTransfer && near)
+        quote.hidden = !!trip
+        quote.disabled = !canTransfer
+        if (near) controls(data)
+        input.enable(near && mode === 'manual')
+      }
+      if (near) instruments(data, reading!)
+      else if (berth) {
+        if (controlsChanged) {
+          const count = data.calls.find((call) => call.bodyId === station)?.count
+          writeReading(visits, count ? 'Visit ' + count : '')
+          service.disabled = !data.canService
+          depart.disabled = !data.canDepart
+          finishesUI.forEach(
+            (node, i) => (node.ariaPressed = String(finishes[i] === outfit.finish)),
+          )
+          payloadsUI.forEach(
+            (node, i) => (node.ariaPressed = String(payloads[i] === outfit.payload)),
+          )
+        }
+      } else {
+        writeReading(
+          orbit,
+          port && reading
+            ? 'Range ' + measure(reading.range) + ' · Closing ' + measure(reading.closing, true)
+            : 'Local guidance begins within ' + measure(pilotRange) + '.',
+        )
+        transit.hidden = !canTransfer && !trip
+        if (trip) {
+          writeReading(values[0]!, seconds(trip.arrival - trip.departure))
+          writeReading(
+            values[1]!,
+            (trip.fuel > 0 && trip.fuel < 0.01 ? '<0.01' : trip.fuel.toFixed(2)) + ' kg',
+          )
+          writeReading(values[2]!, measure(trip.deltaV, true))
+        }
+      }
+    }
+    input.poll()
+    const padChanged = gamepad.hidden === input.connected
+    if (padChanged) gamepad.hidden = !input.connected
+    if (input.connected && (padChanged || refresh))
+      writeReading(
+        gamepad,
+        'Pad ↑↓ select · A activate · Start pause' +
+          (near
+            ? ' · B brake' + (mode === 'manual' ? ' · Stick moves ◇ · LB out / RB in' : '')
+            : ''),
+      )
+  }
+  return {
+    update,
+    stats: () => ({ samples, commands, visible: !deck.hidden, view, mode, ...input.stats() }),
+    dispose() {
+      lifetime.abort()
+      overflow.disconnect()
+      input.enable(false)
+      input.clear()
+      deck.hidden = true
+      deck.remove()
+    },
+  }
+}

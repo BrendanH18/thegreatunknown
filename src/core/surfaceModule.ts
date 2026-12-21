@@ -1,4 +1,4 @@
-type SurfaceModule = 'flightTerrain' | 'landingView' | 'rapier' | 'landing'
+type SurfaceModule = 'flightTerrain' | 'landingView' | 'rapier' | 'landing' | 'portTools'
 declare const __STANDALONE_FLIGHT__: boolean
 
 // Some browsers retain a failed module load for the lifetime of this

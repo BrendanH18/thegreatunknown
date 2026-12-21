@@ -1,6 +1,7 @@
 import { relativeState } from '../core'
 import type { Destination, Flight, Journal, Session, Star } from '../core/contracts'
-import { fuelLabel, quoteJump } from './jump'
+import { fuelLabel, quoteJump, stationJumpBlock } from './jump'
+import { scanRange } from './payload'
 import { dataAward, journalLimit, price, validateJournal, validId, validStar } from './validation'
 
 export interface CampaignHint {
@@ -68,7 +69,7 @@ function height(f: Flight, source: Flight['primary']) {
 
 function survey(f: Flight, j: Journal, needs: string[], atHome: boolean) {
   const { target, primary, sources } = f
-  const limit = 1_000_000 * (1 + j.upgrades.scanner)
+  const limit = scanRange(j.upgrades.scanner, f.outfit)
   // Prefer an achievable action over a distant selection. Only suggest a
   // longer excursion for a locked drive, using bodies on the current map.
   let approach: CampaignHint | undefined
@@ -128,6 +129,8 @@ function survey(f: Flight, j: Journal, needs: string[], atHome: boolean) {
 }
 
 function travel(f: Flight, j: Journal, o: Observations, atHome: boolean) {
+  const station = stationJumpBlock(f)
+  if (station) return hint('Return to free flight', station + '.')
   const { destination, home } = o
   const quote = quoteJump(destination?.star ?? home, j, f)
   const fare = fuelLabel(quote.fuelKg)

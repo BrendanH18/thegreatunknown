@@ -116,6 +116,7 @@ export function createActions(t: Ticks, io: IO) {
 
   function release() {
     t.landing?.field.release()
+    t.ports?.release()
     for (const axis of axes) extra[axis] = keyboard[axis] = controls[axis] = 0
     pressed = false
     input.rebind(settings.bindings)
@@ -221,7 +222,7 @@ export function createActions(t: Ticks, io: IO) {
 
   const dispatch: Dispatch = (a: Action) => {
     if (disposed) return
-    if (t.landing?.field.display) {
+    if (t.landing?.field.display || t.ports?.active) {
       switch (a.type) {
         case 'control':
           return
@@ -238,7 +239,14 @@ export function createActions(t: Ticks, io: IO) {
         case 'execute':
         case 'engage':
         case 'burn':
-          return note('Board the ship to use flight controls', 'alert')
+          return note(
+            t.ports?.active
+              ? t.ports.attached
+                ? 'Depart the station first'
+                : 'Close station controls first'
+              : 'Board the ship to use flight controls',
+            'alert',
+          )
       }
     }
     if (isolated && !deviceAllowed(a))
@@ -429,9 +437,9 @@ export function createActions(t: Ticks, io: IO) {
   function step(dt: number) {
     if (disposed) return
     // read() may itself dispatch a gamepad pause or open a panel.
-    input.read(keyboard)
+    if (!t.ports?.active || t.nav.paused) input.read(keyboard)
     if (t.nav.paused) return
-    const outside = !!t.landing?.field.display
+    const outside = !!t.landing?.field.display || !!t.ports?.active
     let override = !outside && pressed
     pressed = false
     for (const axis of axes) {
@@ -487,7 +495,7 @@ export function createActions(t: Ticks, io: IO) {
     const count = game.journal.discoveries.length
     const previousData = game.journal.data
     const progress = game.scanProgress
-    if (!io.campaign || io.campaign.live) game.advance(t.current(), seconds)
+    if (!io.campaign || io.campaign.live) game.advance(t.current(), t.ports?.frozen ? 0 : seconds)
     lesson?.advanced(seconds)
     timeout -= seconds
     if (timeout <= 0) {

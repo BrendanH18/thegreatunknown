@@ -8,7 +8,7 @@ function empty(): AirReading {
 // The ship carries the ablator as dry mass. Its 24 kg is already counted
 // in the 6000 kg launch mass. C807 stores the exact temperature separately.
 export function createEntry(ship: Ship, initial?: ShieldState) {
-  const shield = createShield(initial)
+  let shield = createShield(initial)
   const check = shield.read()
   if (
     ship.dryMass !== 5976 + check.shieldKg ||
@@ -18,7 +18,19 @@ export function createEntry(ship: Ship, initial?: ShieldState) {
     throw new RangeError('Inconsistent thermal checkpoint')
   const trial = empty()
   const accepted = empty()
-  const read = shield.read
+  const read = () => shield.read()
+  function service() {
+    const replacement = createShield()
+    shield.dispose()
+    shield = replacement
+    const state = read()
+    ship.dryMass = 5976 + state.shieldKg
+    ship.integrity = state.integrity
+    ship.heat = state.heat
+    ship.fuel = 18_000
+    Object.assign(accepted, empty())
+    Object.assign(trial, accepted)
+  }
   function commit() {
     const before = read().shieldKg
     shield.commit()
@@ -41,8 +53,9 @@ export function createEntry(ship: Ship, initial?: ShieldState) {
       return shield.trial(trial, seconds, level)
     },
     commit,
-    cancel: shield.cancel,
+    service,
+    cancel: () => shield.cancel(),
     stats: (): Stats => ({ ...accepted, bodyId: accepted.bodyId ?? 'vacuum', ...read() }),
-    dispose: shield.dispose,
+    dispose: () => shield.dispose(),
   }
 }

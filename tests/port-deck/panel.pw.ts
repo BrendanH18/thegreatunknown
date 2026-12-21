@@ -1,0 +1,477 @@
+import { expect, test, type Page } from '@playwright/test'
+import { build } from 'vite'
+import type { PortCommand, PortDisplay, PortPanel } from '../../src/core/contracts'
+import { dockReading } from '../../src/core/ports'
+import type * as Panel from '../../src/ui/portPanel'
+
+declare global {
+  interface Window {
+    Deck: typeof Panel
+    portConsole: PortPanel
+    telemetry: PortDisplay
+    actions: PortCommand[]
+  }
+}
+
+let script: string
+test.beforeAll(async () => {
+  const bundle = await build({
+    configFile: false,
+    publicDir: false,
+    logLevel: 'error',
+    build: { write: false, lib: { entry: 'src/ui/portPanel.ts', name: 'Deck', formats: ['iife'] } },
+  })
+  const result = Array.isArray(bundle) ? bundle[0]! : bundle
+  if (!('output' in result)) throw Error('Expected an in-memory bundle')
+  script = result.output[0].code
+})
+const start = {
+  ...dockReading(),
+  range: 160,
+  gap: 151.6,
+  angle: 179.9,
+  warning: 'Aim within 5° of the port axis',
+}
+const ready = { ...dockReading(), gap: 0.4, range: 8.8, ready: true, aligned: true }
+const aboard = {
+  berth: true,
+  canPilot: false,
+  canService: true,
+  canDepart: true,
+  calls: [{ bodyId: 'earth', first: 6, last: 9, count: 2 }],
+} as const
+const neutral = { type: 'move', forward: 0, right: 0, up: 0 }
+const present = (page: Page, patch: Partial<PortDisplay>, visible = true) =>
+  page.evaluate(
+    ({ patch, visible }) => {
+      window.telemetry = { ...window.telemetry, ...patch }
+      window.portConsole.update(window.telemetry, visible)
+    },
+    { patch, visible },
+  )
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const last = (page: Page) => page.evaluate(() => window.actions.at(-1))
+const capture = async (page: Page, name: string) => {
+  if (process.env.DECK_CAPTURE)
+    await page.screenshot({
+      path: 'artifacts/expansion/stations/deck/' + test.info().project.name + '-' + name + '.png',
+    })
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>body{margin:0;background:#030910}canvas{width:100vw;height:100dvh;display:block;outline:none}
+    main{position:absolute;inset:0;pointer-events:none}</style>
+    <canvas id="space" tabindex="0"></canvas><main></main>`)
+  await page.addScriptTag({ content: script })
+  await page.evaluate((reading) => {
+    const focus = () => document.getElementById('space')!.focus()
+    window.telemetry = {
+      port: {
+        bodyId: 'earth',
+        name: 'Meridian',
+        world: 'Earth',
+        radius: 6.8e6,
+        period: 5600,
+        mu: 3.986e14,
+        sample() {},
+      },
+      reading,
+      mode: 'manual',
+      align: false,
+      canPilot: true,
+      canTransfer: false,
+      canService: false,
+      canDepart: false,
+      berth: false,
+      outfit: { finish: 'ivory', payload: 'standard' },
+      calls: [],
+      pace: 1,
+      fuel: 14981,
+      quote: null,
+      message: '',
+    }
+    window.actions = []
+    window.portConsole = window.Deck.createPortPanel(
+      document.querySelector('main')!,
+      (c) => {
+        window.actions.push(c)
+        // The host can present immediately, even during a controller poll.
+        window.portConsole.update(window.telemetry, true)
+      },
+      focus,
+    )
+    focus()
+    window.portConsole.update(window.telemetry, true)
+  }, start)
+})
+
+test('guided close, actual capture gate, safe retreat and explicit berth', async ({ page }) => {
+  await capture(page, 'manual')
+  await expect(page.getByRole('region', { name: 'Station controls' })).toContainText('Meridian')
+  await expect(button(page, 'Capture')).toBeDisabled()
+  expect(await last(page)).toBeUndefined()
+  await button(page, 'Guided approach').tap()
+  expect(await last(page)).toEqual({ type: 'mode', mode: 'approach' })
+  await present(page, {
+    mode: 'approach',
+    message: 'Approach · closing',
+    pace: 8,
+    reading: {
+      ...start,
+      angle: 0.4,
+      gap: 14.14,
+      range: 22.6,
+      closing: 1.65,
+      right: 0.86,
+      up: -0.6,
+      offset: 1.05,
+      drift: 0.04,
+      across: -0.04,
+      warning: 'Brake to 0.30 m/s or less',
+    },
+  })
+  await expect(button(page, 'Guided approach')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, 'Align')).toBeDisabled()
+  await expect(page.getByText('The pilot handles braking.', { exact: false })).toBeVisible()
+  await expect(button(page, 'Capture')).toHaveAccessibleDescription('Brake to 0.30 m/s or less')
+  await expect(button(page, 'Move in')).toBeHidden()
+  await capture(page, 'guided')
+  await button(page, 'Pace').press('Enter')
+  expect(await last(page)).toEqual({ type: 'pace' })
+  await present(page, {
+    mode: 'manual',
+    message: '',
+    reading: { ...ready, ready: false, closing: 0.96, warning: 'Brake to 0.30 m/s or less' },
+  })
+  await expect(page.getByText('Brake now', { exact: false })).toBeVisible()
+  await button(page, 'Abort').click()
+  expect(await last(page)).toEqual({ type: 'mode', mode: 'retreat' })
+  await present(page, { mode: 'retreat', reading: { ...start, closing: -1.7 } })
+  await expect(page.getByText('Opening')).toBeVisible()
+  await present(page, { reading: ready, mode: 'approach', message: 'Ready · choose Capture' })
+  await expect(button(page, 'Capture')).toBeEnabled()
+  await expect(page.getByRole('status').filter({ hasText: 'Ready' })).toHaveCount(1)
+  await capture(page, 'ready')
+  await button(page, 'Capture').press('Enter')
+  expect(await last(page)).toEqual({ type: 'capture' })
+})
+
+test('quoted time and fuel, refusal and no confirmation on presentation', async ({ page }) => {
+  const far = {
+    canPilot: false,
+    canTransfer: true,
+    reading: { ...start, range: 26344, closing: 1.1 },
+  }
+  await present(page, far)
+  await button(page, 'Quote transfer').click()
+  const v = { x: 0, y: 0, z: 0 }
+  const quote = {
+    departure: 124,
+    arrival: 3812,
+    deltaV: 265.1,
+    fuel: 49.249,
+    periapsis: 6.6e6,
+    position: v,
+    velocity: v,
+  }
+  await present(page, { quote, canTransfer: false })
+  expect(await last(page)).toEqual({ type: 'quote' })
+  await expect(page.getByText('01:01:28')).toBeVisible()
+  await expect(page.getByText('49.25 kg')).toBeVisible()
+  await expect(button(page, 'Abort')).toBeHidden()
+  await capture(page, 'quote')
+  await button(page, 'Cancel transfer').tap()
+  expect(await last(page)).toEqual({ type: 'cancel' })
+  await present(page, { ...far, quote: null })
+  await button(page, 'Quote transfer').tap()
+  await present(page, { quote: { ...quote, fuel: 0.002 }, canTransfer: false })
+  await expect(page.getByText('<0.01 kg')).toBeVisible()
+  await button(page, 'Confirm transfer').click()
+  expect(await last(page)).toEqual({ type: 'confirm' })
+  await present(page, { quote: null, message: 'Insufficient fuel <button>' })
+  await expect(page.getByText('Insufficient fuel <button>')).toBeVisible()
+  await expect(button(page, 'Confirm transfer')).toBeHidden()
+  await expect(button(page, 'Quote transfer')).toBeDisabled()
+})
+
+test('service and one payload preserve the other fitting and respect departure lock', async ({
+  page,
+}) => {
+  await present(page, aboard)
+  await expect(button(page, 'Close station')).toBeHidden()
+  await expect(button(page, 'Ivory')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, 'Standard')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Service ship').tap()
+  expect(await last(page)).toEqual({ type: 'service' })
+  await present(page, {
+    canService: false,
+    canDepart: false,
+    message: 'Service complete',
+    fuel: 15000,
+  })
+  await expect(button(page, 'Service ship')).toBeDisabled()
+  await expect(button(page, 'Depart')).toBeDisabled()
+  await button(page, 'Spectrometer').tap()
+  expect(await last(page)).toEqual({
+    type: 'fit',
+    outfit: { finish: 'ivory', payload: 'spectrometer' },
+  })
+  await present(page, { outfit: { finish: 'ivory', payload: 'spectrometer' } })
+  await button(page, 'Cobalt').press('Enter')
+  expect(await last(page)).toEqual({
+    type: 'fit',
+    outfit: { finish: 'cobalt', payload: 'spectrometer' },
+  })
+  await present(page, {
+    outfit: { finish: 'cobalt', payload: 'spectrometer' },
+    canDepart: true,
+    message: '',
+  })
+  await page.locator('#space').focus()
+  await capture(page, 'berth')
+  await button(page, 'Relay').tap()
+  expect(await last(page)).toEqual({ type: 'fit', outfit: { finish: 'cobalt', payload: 'relay' } })
+  await button(page, 'Depart').tap()
+  expect(await last(page)).toEqual({ type: 'depart' })
+})
+
+test('manual input mixes three axes and releases on interruption, mode change and disposal', async ({
+  page,
+}) => {
+  await page.keyboard.down('w')
+  await page.keyboard.down('a')
+  await page.keyboard.down('e')
+  expect(await last(page)).toEqual({ ...neutral, forward: 1, right: -1, up: 1 })
+  await page.keyboard.down('s')
+  expect(await last(page)).toEqual({ ...neutral, right: -1, up: 1 })
+  await page.keyboard.up('w')
+  expect(await last(page)).toEqual({ ...neutral, forward: -1, right: -1, up: 1 })
+  await present(page, {}, false)
+  expect(await last(page)).toEqual(neutral)
+  await present(page, {})
+  for (const key of ['a', 's', 'e']) await page.keyboard.up(key)
+  await page.keyboard.down('q')
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  expect(await last(page)).toEqual(neutral)
+  await page.keyboard.up('q')
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.keyboard.down('d')
+  expect(await last(page)).toEqual({ ...neutral, right: 1 })
+  await present(page, { mode: 'approach' })
+  expect(await last(page)).toEqual(neutral)
+  await page.keyboard.up('d')
+  await present(page, aboard)
+  const count = await page.evaluate(() => window.actions.length)
+  await page.keyboard.press('w')
+  expect(await page.evaluate(() => window.actions.length)).toBe(count)
+  await present(page, { berth: false, canPilot: true, mode: 'manual' })
+  await page.keyboard.down('w')
+  await page.evaluate(() => {
+    const dialog = document.createElement('dialog')
+    dialog.innerHTML = '<input>'
+    document.body.append(dialog)
+    dialog.showModal()
+  })
+  expect(await last(page)).toEqual(neutral)
+  await page.keyboard.up('w')
+  await page.keyboard.type('wasd')
+  await expect(page.getByRole('textbox')).toHaveValue('wasd')
+  await page.keyboard.press('Escape')
+  await page.keyboard.down('s')
+  expect(await last(page)).toEqual({ ...neutral, forward: -1 })
+  await page.evaluate(() => window.portConsole.dispose())
+  expect(await last(page)).toEqual(neutral)
+  await page.keyboard.up('s')
+  await expect(page.locator('.portPanel')).toHaveCount(0)
+})
+
+test('touch, pointer capture off the button and assistive clicks release the jet', async ({
+  page,
+  browserName,
+}) => {
+  const inward = button(page, 'Move in')
+  await inward.tap()
+  expect(await page.evaluate(() => window.actions)).toEqual([{ ...neutral, forward: 1 }, neutral])
+  const box = (await inward.boundingBox())!
+  await page.mouse.move(box.x + 8, box.y + 10)
+  await page.mouse.down()
+  await page.keyboard.down('a')
+  expect(await last(page)).toEqual({ ...neutral, forward: 1, right: -1 })
+  await page.mouse.move(6, 6)
+  await page.mouse.up()
+  expect(await last(page)).toEqual({ ...neutral, right: -1 })
+  await page.keyboard.up('a')
+  await button(page, 'Move down').focus()
+  await page.keyboard.down('Space')
+  expect(await last(page)).toEqual({ ...neutral, up: -1 })
+  await page.keyboard.up('Space')
+  expect(await last(page)).toEqual(neutral)
+  await button(page, 'Move up').evaluate((node: HTMLButtonElement) => node.click())
+  await expect.poll(() => last(page)).toEqual(neutral)
+  expect(await page.evaluate(() => window.actions.at(-2))).toEqual({ ...neutral, up: 1 })
+  if (browserName === 'chromium') {
+    const device = await page.context().newCDPSession(page)
+    const other = (await button(page, 'Move right').boundingBox())!
+    const touchPoints = [box, other].map(({ x, y }, id) => ({ x: x + 10, y: y + 10, id }))
+    await device.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints })
+    expect(await last(page)).toEqual({ ...neutral, forward: 1, right: 1 })
+    await device.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+    expect(await last(page)).toEqual(neutral)
+    await device.detach()
+  }
+})
+
+test('standard controllers require neutral, navigate actions and release after brake', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const pad = {
+      id: 'test',
+      mapping: 'standard',
+      connected: true,
+      index: 0,
+      axes: [1, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })),
+    }
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
+  })
+  const poll = (x = 0, y = 0, press = -1) =>
+    page.evaluate(
+      ({ x, y, press }) => {
+        const pad = navigator.getGamepads()[0]!
+        Object.assign(pad.axes, [x, y, 0, 0])
+        pad.buttons.forEach((b, i) =>
+          Object.assign(b, { pressed: i === press, value: Number(i === press) }),
+        )
+        window.portConsole.update(window.telemetry, true)
+      },
+      { x, y, press },
+    )
+  await poll(1, -1, 5)
+  expect(await last(page)).toBeUndefined()
+  await poll()
+  await poll(0, 0, 9)
+  expect(await last(page)).toEqual({ type: 'pause' })
+  await poll()
+  await poll(1, -1, 5)
+  expect(await last(page)).toEqual({ ...neutral, forward: 1, up: 1, right: 1 })
+  await poll(0.5, 0, 4)
+  expect(await last(page)).toMatchObject({ forward: -1, up: 0, right: expect.closeTo(0.35 / 0.85) })
+  await poll(0, 0, 1)
+  expect(await page.evaluate(() => window.actions.slice(-2))).toEqual([
+    neutral,
+    { type: 'mode', mode: 'brake' },
+  ])
+  await poll(0, 0, 1)
+  await poll()
+  await present(page, aboard)
+  await poll(0, 0, 13)
+  await expect(button(page, 'Service ship')).toBeFocused()
+  await poll()
+  await poll(0, 0, 0)
+  expect(await last(page)).toEqual({ type: 'service' })
+  await poll(0, 0, 0)
+  expect(
+    await page.evaluate(() => window.actions.filter((c) => c.type === 'service')),
+  ).toHaveLength(1)
+  await present(page, {}, false)
+  await present(page, { berth: false, canPilot: true })
+  const count = await page.evaluate(() => window.actions.length)
+  await poll(1)
+  expect(await page.evaluate(() => window.actions.length)).toBe(count)
+})
+
+test('the deck stays in its camera strip with reachable 44 px controls', async ({ page }) => {
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [844, 390],
+    [320, 568],
+    [568, 320],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    for (const berthed of [false, true]) {
+      await present(page, berthed ? aboard : { berth: false, canPilot: true })
+      const label = (berthed ? 'bay-' : 'flight-') + width
+      if (width !== 1280) await capture(page, label)
+      const issues = await page.evaluate(() => {
+        const panel = document.querySelector('.portPanel')!
+        const body = panel.querySelector('.dpBody')!
+        const issues: string[] = []
+        const { top, left } = panel.getBoundingClientRect()
+        if (
+          top < 69 ||
+          (innerHeight >= innerWidth
+            ? top < innerHeight * 0.6 - 1
+            : left < innerWidth - Math.min(340, innerWidth * 0.4) - 1)
+        )
+          issues.push('Outside camera strip')
+        if (body.scrollWidth > body.clientWidth) issues.push('Horizontal scroll')
+        const hint = panel.querySelector('.dpAdvice')!
+        if (hint.getClientRects().length) {
+          const text = document.createRange()
+          text.selectNodeContents(hint)
+          if (
+            text.getBoundingClientRect().bottom >
+            panel.querySelector('.dpTools')!.getBoundingClientRect().top
+          )
+            issues.push('The controls cover flight instructions')
+        }
+        for (const button of panel.querySelectorAll('button')) {
+          if (!button.getClientRects().length) continue
+          button.scrollIntoView({ block: 'nearest' })
+          const { x, y, width, height } = button.getBoundingClientRect()
+          if (
+            width < 44 ||
+            height < 44 ||
+            !button.contains(document.elementFromPoint(x + width / 2, y + 5)) ||
+            !button.contains(document.elementFromPoint(x + width / 2, y + height - 5))
+          )
+            issues.push(button.ariaLabel || button.textContent || 'button')
+        }
+        return issues
+      })
+      expect.soft(issues, label).toEqual([])
+    }
+  }
+})
+
+test('a phone with a home indicator keeps the sight, jets, abort and exit reachable', async ({
+  page,
+}) => {
+  const deck = page.locator('.portPanel')
+  await deck.evaluate((element: HTMLElement) => element.style.setProperty('--base', '34px'))
+  await expect(deck).toHaveCSS('bottom', '34px')
+  for (const [width, height] of [
+    [390, 844],
+    [568, 320],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await present(page, {
+      canPilot: true,
+      berth: false,
+      mode: 'manual',
+      message: 'Manual · release to coast',
+    })
+    await button(page, 'Manual').tap()
+    await capture(page, 'jets-inset-' + width)
+    for (const name of ['Move in', 'Move up', 'Abort']) {
+      await expect(button(page, name)).toBeInViewport({ ratio: 0.95 })
+      await button(page, name).tap({ trial: true })
+    }
+    await button(page, 'Move up').tap()
+    expect(await page.evaluate(() => window.actions.slice(-2))).toEqual([
+      { ...neutral, up: 1 },
+      neutral,
+    ])
+    await expect(page.locator('.dpScope')).toBeInViewport({ ratio: 0.95 })
+    await button(page, 'Abort').tap()
+    expect(await last(page)).toEqual({ type: 'mode', mode: 'retreat' })
+    await present(page, { ...aboard, message: 'Berth secured' })
+    await button(page, 'Relay').tap()
+    await expect(button(page, 'Depart')).toBeInViewport({ ratio: 0.95 })
+    await button(page, 'Depart').tap()
+    expect(await last(page)).toEqual({ type: 'depart' })
+  }
+})

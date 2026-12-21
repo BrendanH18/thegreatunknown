@@ -44,7 +44,12 @@ export function createHud(
   refreshChart?: (panel: ChartPanel) => void,
   accounts = false,
   landing?: () => void,
-): Hud & { lessonEditor(): LessonEditor; landingVisible(visible: boolean): void } {
+  station?: () => void,
+): Hud & {
+  lessonEditor(): LessonEditor
+  landingVisible(visible: boolean): void
+  stationVisible(visible: boolean): void
+} {
   const hud = document.createElement('div')
   hud.className = 'tgu'
   hud.hidden = true
@@ -95,6 +100,7 @@ export function createHud(
     journeys ? photo : undefined,
     journeys ? observatory : undefined,
     journeys ? landing : undefined,
+    journeys ? station : undefined,
   )
   let targetId: string | undefined
   const scan = find<HTMLButtonElement>('.scan')
@@ -241,6 +247,7 @@ export function createHud(
   if (flights && photo) flights.title = 'New and saved flights, journal, upgrades and photography'
   if (flights && observatory) flights.title += ' · Observatory'
   if (flights && landing) flights.title += ' · Landing controls'
+  if (flights && station) flights.title += ' · Space stations'
   // A primary button tap that becomes a multi-touch gesture is no longer
   // a click, even if the other finger (possibly on the canvas) lifts first.
   let primaryTap: number | undefined
@@ -483,6 +490,10 @@ export function createHud(
 
   return {
     lessonEditor,
+    stationVisible(visible) {
+      if (visible) expand(false)
+      hud.classList.toggle('stationOpen', visible)
+    },
     landingVisible(visible) {
       if (visible) expand(false)
       hud.classList.toggle('landingOpen', visible)

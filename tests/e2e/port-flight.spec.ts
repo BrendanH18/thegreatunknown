@@ -1,0 +1,178 @@
+import { expect, test, type Page } from '@playwright/test'
+import { testPilot } from './testPilot.ts'
+
+const ready = { timeout: 60000 }
+const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+const deck = (p: Page) => p.getByRole('region', { name: 'Station controls' })
+const outfit = { finish: 'cobalt', payload: 'spectrometer' }
+
+test('fly to Meridian, refit, restore on a phone and depart', async ({ page, browser }, info) => {
+  test.setTimeout(330000)
+  const pilot = info.project.name === 'chromium' ? await testPilot() : undefined
+  const errors: string[] = []
+  async function capture(p: Page, name: string) {
+    if (process.env.FIELD_CAPTURE)
+      await p.screenshot({
+        path: 'artifacts/expansion/stations/live/' + info.project.name + '-' + name + '.png',
+      })
+  }
+  async function open(p: Page) {
+    p.on('pageerror', (error) => errors.push(error.message))
+    await p.addInitScript(() => {
+      localStorage.setItem(
+        'thegreatunknown.settings.v1',
+        JSON.stringify({ preset: 'low', scale: 0.5 }),
+      )
+    })
+    if (pilot) await pilot.signIn(p)
+    else await p.goto('/play')
+    await expect(p.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+  }
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await open(page)
+    const click = (name: string) => button(page, name).click()
+    await click('Flights')
+    await click('Space stations')
+    await expect(deck(page)).toContainText('Meridian', ready)
+    await expect(button(page, 'Capture')).toBeDisabled()
+    await capture(page, 'manual')
+    if (info.project.name === 'chromium') {
+      await page.locator('#space').focus()
+      await page.evaluate(() => {
+        const pad = {
+          id: 'station',
+          mapping: 'standard',
+          connected: true,
+          index: 0,
+          axes: [0, 0, 0, 0],
+          buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })),
+        }
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] })
+      })
+      await expect(deck(page).locator('.dpGamepad')).toBeVisible(ready)
+      const start = (pressed: boolean) =>
+        page.evaluate((value) => {
+          Object.assign(navigator.getGamepads()[0]!.buttons[9]!, {
+            pressed: value,
+            value: Number(value),
+          })
+        }, pressed)
+      await start(true)
+      await expect(button(page, 'Resume')).toBeVisible(ready)
+      await start(false)
+      await expect(deck(page)).toBeHidden()
+      await page.evaluate(
+        () =>
+          new Promise<void>((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done())),
+          ),
+      )
+      await start(true)
+      await expect(deck(page)).toBeVisible(ready)
+      await start(false)
+      await page.evaluate(() => Reflect.deleteProperty(navigator, 'getGamepads'))
+    }
+    await click('Guided approach')
+    await click('Pace')
+    await click('Pace')
+    await expect(button(page, 'Pace')).toHaveText('Pace 16×')
+    await capture(page, 'approach')
+    await expect(button(page, 'Capture')).toBeEnabled({ timeout: 155000 })
+    await capture(page, 'ready')
+    await click('Capture')
+    await expect(button(page, 'Depart')).toBeEnabled()
+    await click('Service ship')
+    await click('Vermilion')
+    await click('Relay')
+    await expect(button(page, 'Relay')).toHaveAttribute('aria-pressed', 'true')
+    await capture(page, 'relay')
+    await click('Cobalt')
+    await click('Spectrometer')
+    await expect(button(page, 'Spectrometer')).toHaveAttribute('aria-pressed', 'true')
+    await capture(page, 'fitted')
+    await click('Flights')
+    await click('New & saved flights')
+    await click('Save flight')
+    await expect(page.locator('.flight-menu > .notice')).toContainText(
+      pilot ? 'Cloud copy confirmed' : 'Flight saved on this device',
+      ready,
+    )
+    if (pilot) {
+      const record = await pilot.saved('sol')
+      expect(record.shipLog).toMatchObject({
+        berth: { bodyId: 'earth' },
+        calls: [{ bodyId: 'earth', count: 1 }],
+        outfit,
+      })
+      expect(record.voyage.snapshot.ship.fuel).toBe(18000)
+    }
+    const storageState = pilot ? undefined : await page.context().storageState({ indexedDB: true })
+    const baseURL = new URL(page.url()).origin
+    await page.close()
+    const mobile = await browser.newContext({
+      baseURL,
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 390, height: 844 },
+      ...(storageState && { storageState }),
+    })
+    try {
+      const p = await mobile.newPage()
+      await open(p)
+      const tap = (name: string) => button(p, name).tap()
+      await tap('Flights')
+      if (pilot) {
+        await tap('Account & saves')
+        await expect(p.getByLabel('Save mode')).toHaveValue('sol', ready)
+        await tap('Restore from cloud')
+        await tap('Import save')
+        await expect(p.getByRole('dialog', { name: 'Account & saves' })).toContainText(
+          'Choose Saved flights',
+          ready,
+        )
+        await tap('Saved flights')
+      } else await tap('New & saved flights')
+      if (info.project.name === 'chrome' || info.project.name === 'dev') {
+        await p.route(/\/assets\/portTools-[\w-]+\.js$/, (route) => route.abort(), { times: 1 })
+        await tap('Load Sol Campaign')
+        await tap('Load flight')
+        await expect(p.locator('.flight-menu > .notice')).toContainText(
+          'Station download interrupted',
+          ready,
+        )
+        await expect(deck(p)).toHaveCount(0)
+      }
+      await tap('Load Sol Campaign')
+      await tap('Load flight')
+      await expect(button(p, 'Depart')).toBeEnabled(ready)
+      await expect(button(p, 'Cobalt')).toHaveAttribute('aria-pressed', 'true')
+      await expect(button(p, 'Spectrometer')).toHaveAttribute('aria-pressed', 'true')
+      await expect(p.locator('.flight-sound')).toBeVisible()
+      expect((await p.locator('.flight-sound').boundingBox())!.y).toBeLessThan(120)
+      await expect(p.locator('[data-scene-quality="temporary"]')).toHaveCount(0, ready)
+      if (pilot) await expect(p.locator('.tgu:visible button.account')).toBeVisible()
+      await capture(p, 'phone')
+      await p.setViewportSize({ width: 844, height: 390 })
+      await expect(button(p, 'Depart')).toBeInViewport()
+      await expect(button(p, 'Spectrometer')).toBeInViewport({ ratio: 0.99 })
+      await capture(p, 'short')
+      await p.setViewportSize({ width: 390, height: 844 })
+      await tap('Graphite')
+      await tap('Standard')
+      await capture(p, 'phone-stock')
+      await tap('Depart')
+      await expect(button(p, 'Capture')).toBeDisabled()
+      await tap('Abort')
+      await capture(p, 'phone-abort')
+      await tap('Close station')
+      await expect(deck(p)).toBeHidden()
+      await expect(button(p, 'Flights')).toBeVisible()
+      expect(errors).toEqual([])
+    } finally {
+      await mobile.close()
+    }
+  } finally {
+    await pilot?.close()
+  }
+})

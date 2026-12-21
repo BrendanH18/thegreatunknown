@@ -1,5 +1,7 @@
 import type { Authority, FlightRecord, Mode, SlotHeader } from '../core/contracts'
+import { isFlightVersion } from '../core/cloudProtocol'
 import { sampleLimit } from '../core/field'
+import { portIds } from '../core/ports'
 import { limit } from './archiveCodec'
 import { digest, partLimit } from './chunkedDigest'
 import { verifyFlight } from './flightRecord'
@@ -8,9 +10,16 @@ import { journalLimit, validId } from './validation'
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 const batch = 512
-// Four journal/event lists, burns and (from v5) samples, with one
-// framing fragment on either side of each list boundary.
-const maxParts = (4 * journalLimit) / batch + 1024 / batch + Math.ceil(sampleLimit / batch) + 7
+// Four journal/event lists, burns, v5 samples and v6 calls, plus the
+// framing fragments between lists and at both ends of the record.
+const maxLists = 7
+const maxParts =
+  (4 * journalLimit) / batch +
+  1024 / batch +
+  Math.ceil(sampleLimit / batch) +
+  Math.ceil(portIds.length / batch) +
+  maxLists +
+  1
 export type Entry = [number, string]
 export interface Selection {
   readonly header: SlotHeader
@@ -135,7 +144,7 @@ function json(value: unknown, lists?: unknown[][]) {
 }
 
 function checkLists(record: FlightRecord, lists: unknown[][]) {
-  check(record?.version === 3 || record?.version === 4 || record?.version === 5)
+  check(isFlightVersion(record?.version))
   const {
     events,
     snapshot: { nodes, journal },
@@ -148,9 +157,13 @@ function checkLists(record: FlightRecord, lists: unknown[][]) {
     nodes,
   ]
   check(nodes.length <= 1024)
-  if (record.version === 5) {
+  if (record.version === 5 || record.version === 6) {
     check(record.expedition?.samples?.length <= sampleLimit)
     expected.push(record.expedition.samples)
+  }
+  if (record.version === 6) {
+    check(record.shipLog?.calls?.length <= portIds.length)
+    expected.push(record.shipLog.calls)
   }
   check(
     lists.length === expected.length && expected.every((list) => lists.some((row) => row === list)),
@@ -160,6 +173,7 @@ function checkLists(record: FlightRecord, lists: unknown[][]) {
 // Only accept canonical list keys here. Otherwise an escaped key could
 // borrow the much larger journal allowance until the final byte check.
 function listBound(frame: string) {
+  if (frame.endsWith('"calls":')) return portIds.length
   if (frame.endsWith('"samples":')) return sampleLimit
   if (frame.endsWith('"nodes":')) return 1024
   check(/"(visited|sampled|discoveries|events)":$/.test(frame))
@@ -206,7 +220,7 @@ export function assembler() {
       }
       check(text.startsWith(start ? '[' : ','))
       if (start) {
-        check(lists.length < 6)
+        check(lists.length < maxLists)
         bound = listBound(frame)
         lists.push([])
         frame += JSON.stringify(marker)
@@ -225,7 +239,7 @@ export function assembler() {
       start = false
     },
     finish(expected: SlotHeader): FlightRecord {
-      check(!literal && start && (lists.length === 5 || lists.length === 6))
+      check(!literal && start && lists.length >= 5 && lists.length <= maxLists)
       let index = 0
       const payload = JSON.parse(frame, (_, v: unknown) => (v === marker ? lists[index++] : v))
       check(index === lists.length)

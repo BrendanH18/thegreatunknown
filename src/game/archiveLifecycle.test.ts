@@ -22,13 +22,14 @@ const authority: Authority = {
 }
 const open = async () => ({ authority, dispose() {} })
 
-async function checkpoint(version: 3 | 4 | 5) {
+async function checkpoint(version: FlightRecord['version']) {
   const game = createProgression(header.mode, header.seed)
   const ship = createShip('earth', {
     position: { x: 6371008, y: -0, z: 0 },
     velocity: { x: 0, y: 465, z: 0 },
   })
-  ship.landed = version !== 3
+  ship.landed = version === 4 || version === 5
+  if (version === 6) ship.hold = 'damp'
   const { record: voyage } = await readHistory(
     {
       version: 1,
@@ -48,6 +49,22 @@ async function checkpoint(version: 3 | 4 | 5) {
   if (version === 3) return { version, ...base }
   const surface = { bodyId: 'earth', latitude: -0, longitude: 12, altitude: 8 }
   if (version === 4) return { version, ...base, surface }
+  if (version === 6)
+    return {
+      version,
+      ...base,
+      voyage: { ...voyage, prefix: { ...voyage.prefix, time: -100 } },
+      surface: null,
+      expedition: {
+        walker: null,
+        samples: [{ ...surface, altitude: -0, kind: 'core' as const, time: -80 }],
+      },
+      shipLog: {
+        outfit: { finish: 'cobalt' as const, payload: 'spectrometer' as const },
+        berth: { bodyId: 'earth' as const, time: -0 },
+        calls: [{ bodyId: 'earth' as const, first: -42, last: -0, count: 2 }],
+      },
+    }
   return {
     version,
     ...base,
@@ -76,7 +93,7 @@ async function device(record: FlightRecord, damaged = false) {
   return { row, put, add, store, access, live, transfer }
 }
 
-it.each([3, 4, 5] as const)(
+it.each([3, 4, 5, 6] as const)(
   'reads v%i without modifying bytes, digest or revision until save',
   async (version) => {
     const original = await checkpoint(version)
@@ -86,6 +103,7 @@ it.each([3, 4, 5] as const)(
     const selected = await live.inspect(mode, signal)
     const read = await live.read(selected, authority, signal)
     expect(read).toStrictEqual(currentRecord(original))
+    expect(read?.version).toBe(6)
     const copy = await live.exportCopy(mode, signal)
     expect(new Uint8Array(await copy!.arrayBuffer())).toEqual(row.bytes)
     expect(access.mock.calls.every((call) => !call[3]?.next)).toBe(true)
@@ -100,7 +118,7 @@ it.each([3, 4, 5] as const)(
   },
 )
 
-it.each([3, 4, 5] as const)(
+it.each([3, 4, 5, 6] as const)(
   'restores a cloud v%i to the next device revision with its original wire format',
   async (version) => {
     const original = await checkpoint(version)
@@ -136,17 +154,81 @@ it('rejects unverified cloud fieldwork before touching the previous device save'
   live.dispose()
 })
 
+it.each(['guest', 'history'] as const)(
+  'queues the complete v6 %s transfer and backs up the previous v5 slot',
+  async (source) => {
+    const { live, transfer, access, row, store, put } = await device(await checkpoint(5))
+    const state = { revision: header.revision, base: null, pending: null }
+    const aboard = await checkpoint(6)
+    const bytes = await serialize(header, aboard, signal)
+    const remote =
+      source === 'history'
+        ? { head: crypto.randomUUID(), latest: false, digest: await checksum(bytes) }
+        : undefined
+    const restored = await transfer.replace(header.mode, state, bytes, open, signal, remote)
+    const change = access.mock.calls.at(-1)!
+    const next = change[3]?.next
+    expect(next?.bytes).toEqual(await serialize(restored, aboard, signal))
+    change[4]!.apply(store, row, storage.absent)
+    expect(put).toHaveBeenCalledWith(row, ['before-transfer', header.mode])
+    if (remote) expect(put).toHaveBeenCalledWith(remote.head, ['base', header.mode])
+    expect(put).toHaveBeenCalledWith(
+      expect.objectContaining({
+        revision: 9,
+        digest: next!.digest,
+      }),
+      ['pending', header.mode],
+    )
+    live.dispose()
+  },
+)
+
+it.each(['abort', 'revision', 'digest', 'visit', 'future'] as const)(
+  'leaves the previous save and upload state alone on a rejected v6 import (%s)',
+  async (failure) => {
+    const { live, transfer, access, put, add } = await device(await checkpoint(5))
+    const state = { revision: failure === 'revision' ? 7 : 8, base: null, pending: null }
+    const input = await checkpoint(6)
+    if (input.version !== 6) throw Error('Wrong fixture')
+    if (failure === 'visit') {
+      Object.assign(input.shipLog, { berth: null })
+      Object.assign(input.shipLog.calls[0]!, { bodyId: 'moon' })
+    }
+    if (failure === 'future') Object.assign(input, { version: 7 })
+    const bytes = await serialize(header, input, signal)
+    const digest = failure === 'digest' ? '0'.repeat(64) : await checksum(bytes)
+    const remote = { head: crypto.randomUUID(), latest: true, digest }
+    const cancel = new AbortController()
+    const dispose = vi.fn()
+    const world = async () => {
+      if (failure === 'abort') cancel.abort()
+      return { authority, dispose }
+    }
+    const restore = transfer.replace(header.mode, state, bytes, world, cancel.signal, remote)
+    if (failure === 'abort') {
+      await expect(restore).rejects.toMatchObject({ name: 'AbortError' })
+      expect(dispose).toHaveBeenCalledOnce()
+    } else if (failure === 'revision')
+      await expect(restore).rejects.toThrow(storage.ArchiveConflict)
+    else await expect(restore).rejects.toThrow()
+    expect(access).not.toHaveBeenCalled()
+    expect(put).not.toHaveBeenCalled()
+    expect(add).not.toHaveBeenCalled()
+    live.dispose()
+  },
+)
+
 it.each([false, true])(
   'protects future versions during recovery (damaged checksum %s)',
   async (damaged) => {
-    const future = Object.assign(await checkpoint(5), { version: 6 })
+    const future = Object.assign(await checkpoint(6), { version: 7 })
     const { live, put, add } = await device(future, damaged)
     const control = createFlightArchive()
     await expect(live.assessSlot(header.mode, open, signal)).resolves.toEqual({
       kind: 'unverified',
     })
     await expect(control.prepareRecovery(header.mode, signal)).rejects.toThrow('Newer archive')
-    await expect(live.write(header, await checkpoint(5), authority, signal)).rejects.toThrow()
+    await expect(live.write(header, await checkpoint(6), authority, signal)).rejects.toThrow()
     expect(put).not.toHaveBeenCalled()
     expect(add).not.toHaveBeenCalled()
     live.dispose()
@@ -154,25 +236,29 @@ it.each([false, true])(
   },
 )
 
-it('preserves a malformed v5 original before writing the verified replacement and upload marker', async () => {
-  const good = await checkpoint(5)
-  const broken = structuredClone(good)
-  if (broken.version !== 5) throw Error('Wrong fixture')
-  broken.expedition.walker.heading = 360
-  const { live, row, add, put } = await device(broken)
-  const assessment = await live.assessSlot(header.mode, open, signal)
-  if (assessment.kind !== 'damaged') throw Error('Missing recovery assessment')
-  const result = await live.reviewSlot(assessment, open, signal)
-  if (result.kind !== 'ready') throw Error('Missing recovery ticket')
-  const saved = await result.ticket.replace(good, authority, signal)
-  expect(saved.revision).toBe(9)
-  expect(add).toHaveBeenCalledWith(row, ['preserved', header.mode, assessment.offer.fingerprint])
-  const bytes = await serialize(saved, good, signal)
-  const digest = await checksum(bytes)
-  expect(put).toHaveBeenCalledWith({ bytes, digest }, header.mode)
-  expect(put).toHaveBeenCalledWith(expect.objectContaining({ revision: 9, digest }), [
-    'pending',
-    header.mode,
-  ])
-  live.dispose()
-})
+it.each([5, 6] as const)(
+  'preserves a malformed v%i original before writing a replacement and upload marker',
+  async (version) => {
+    const good = await checkpoint(version)
+    const broken = structuredClone(good)
+    if (broken.version === 5) broken.expedition.walker.heading = 360
+    else if (broken.version === 6) broken.shipLog.calls[0]!.count = -1
+    else throw Error('Wrong fixture')
+    const { live, row, add, put } = await device(broken)
+    const assessment = await live.assessSlot(header.mode, open, signal)
+    if (assessment.kind !== 'damaged') throw Error('Missing recovery assessment')
+    const result = await live.reviewSlot(assessment, open, signal)
+    if (result.kind !== 'ready') throw Error('Missing recovery ticket')
+    const saved = await result.ticket.replace(good, authority, signal)
+    expect(saved.revision).toBe(9)
+    expect(add).toHaveBeenCalledWith(row, ['preserved', header.mode, assessment.offer.fingerprint])
+    const bytes = await serialize(saved, good, signal)
+    const digest = await checksum(bytes)
+    expect(put).toHaveBeenCalledWith({ bytes, digest }, header.mode)
+    expect(put).toHaveBeenCalledWith(expect.objectContaining({ revision: 9, digest }), [
+      'pending',
+      header.mode,
+    ])
+    live.dispose()
+  },
+)

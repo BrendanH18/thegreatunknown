@@ -1,0 +1,373 @@
+import { reserve } from '../autopilot/arrival'
+import { floorRadius, sourceOf } from '../autopilot/orbits'
+import type {
+  Borrowed,
+  GravitySource,
+  Meeting,
+  PlanMeeting,
+  Port,
+  PortPose,
+  State,
+  Vec3,
+} from '../core/contracts'
+import { pilotRange, portIds, portPose, stagingRange, stationRange } from '../core/ports'
+import { engineExhaust } from '../ship/burn'
+import { propagate } from './conics'
+import { createEphemeris } from './ephemeris'
+import { conic, kepler, nextApoapsis, nextPeriapsis, radial, type Conic } from './kepler'
+import { lambert, type Transfer } from './lambert'
+import { add, cross, inner, norm, sub, unit } from './vectors'
+
+const turn = Math.PI * 2
+// Enclose the station's 55 m radius, 42 m deep hull and the approaching ship.
+const keepOut = Math.hypot(55, 42) + 12
+const refuse = (message: string) => ({ ok: false as const, message })
+const validEpoch = (t: number) => Number.isFinite(t) && t + 1 / 60 > t && t - 1 / 60 < t
+
+function staging(pose: PortPose) {
+  return {
+    position: add(pose.position, pose.out, stagingRange),
+    velocity: add(pose.velocity, cross(pose.spin, pose.out), stagingRange),
+  }
+}
+
+const moonGuard = (moon: GravitySource) => Math.max(moon.soi, floorRadius(moon.body, null))
+
+function circular(port: Port, pose: PortPose) {
+  const speed = Math.sqrt(port.mu / port.radius)
+  return (
+    Math.abs(norm(pose.position) - port.radius) < 0.01 &&
+    Math.abs(norm(pose.out) - 1) < 1e-9 &&
+    Math.abs(norm(pose.spin) * port.radius - speed) < 1e-5 &&
+    norm(add(pose.velocity, pose.out, -speed)) < 1e-5 &&
+    norm(sub(pose.velocity, cross(pose.spin, pose.position))) < 1e-5
+  )
+}
+
+/** In near-matching orbits a pilot can save fuel by taking extra turns.
+ * Solve the final Lambert arc with a secant iteration on its allotted
+ * seconds, reserving exactly 'laps' periods of that same ellipse before it.
+ * No extra impulses. A failed iteration simply supplies no candidate. */
+function transfer(
+  mu: number,
+  from: Readonly<Vec3>,
+  to: Readonly<Vec3>,
+  normal: Readonly<Vec3>,
+  seconds: number,
+  laps: number,
+) {
+  let dt = seconds / (laps + 1)
+  let last = 0
+  let previous = 0
+  for (let i = 0; i < 10 && dt > 0 && dt <= seconds; i++) {
+    const arc = lambert(mu, from, to, dt, normal)
+    if (!laps || !arc) return arc
+    const alpha = 2 / norm(from) - inner(arc.departure, arc.departure) / mu
+    if (!(alpha > 0)) return null
+    const error = dt + (laps * turn) / Math.sqrt(mu * alpha ** 3) - seconds
+    if (Math.abs(error) < 1e-7) return arc
+    const slope = i ? (error - previous) / (dt - last) : laps + 1
+    previous = error
+    last = dt
+    dt -= error / slope
+  }
+  return null
+}
+
+/** Swept clearance from a moving obstacle. Two paths in the same inverse
+ * square field have relative acceleration <= 2 GM |separation| / rMin³.
+ * Until the initial gap is used up, their separation is at most d + gap.
+ * A moon has its own extra GM in the ephemeris. Bound travel by v t + a t²/2
+ * so even a fast pass between clear endpoints cannot skip the obstacle. */
+function clearPass(
+  start: Borrowed<State>,
+  epoch: number,
+  seconds: number,
+  low: number,
+  port: Port,
+  moon?: GravitySource,
+) {
+  const pose = portPose()
+  const orbit = moon?.body.orbit
+  const radius = orbit?.periapsis ?? port.radius
+  const extra = moon?.body.mu ?? 0
+  const guard = moon ? moonGuard(moon) : keepOut
+  const gradient = (2 * port.mu) / Math.min(low, radius) ** 3
+  const absolute = port.mu / low ** 2 + (port.mu + extra) / radius ** 2
+  const speed = Math.sqrt((2 * (port.mu + extra)) / radius)
+  const clockError = (Math.abs(epoch) + seconds) * Number.EPSILON * 2 * speed
+  let t = 0
+  for (let i = 0; i < 256; i++) {
+    const ship = t === 0 ? start : kepler(start, port.mu, t)
+    if (orbit) propagate(orbit, port.mu + extra, epoch + t, pose)
+    else port.sample(epoch + t, pose)
+    const distance = norm(sub(ship.position, pose.position))
+    const gap = distance - guard - clockError
+    if (!(gap > 0.1)) return false
+    const v = norm(sub(ship.velocity, pose.velocity))
+    const a = Math.min(absolute, gradient * (distance + gap) + extra / radius ** 2)
+    t += (1.9 * gap) / (v + Math.sqrt(v * v + 2 * a * gap))
+    if (t >= seconds) return true
+  }
+  return false
+}
+
+/** Only count apsides actually flown before the next impulse. A transfer
+ * can start on the outward leg of an ellipse whose unflown side dips low. */
+function clearance(
+  start: Borrowed<State>,
+  end: Borrowed<State>,
+  epoch: number,
+  seconds: number,
+  port: Port,
+  primary: GravitySource,
+  moons: readonly GravitySource[],
+) {
+  const path = conic(start, port.mu)
+  if (path.apoapsis === null) return 0
+  const r = norm(end.position)
+  // The orbit solver has no apse line below this eccentricity.
+  const round = path.eccentricity <= 1e-9
+  const low = round || nextPeriapsis(path)! <= seconds ? path.periapsis : Math.min(path.radius, r)
+  const high = round || nextApoapsis(path)! <= seconds ? path.apoapsis : Math.max(path.radius, r)
+  if (!(low > floorRadius(primary.body, null) && high < primary.soi)) return 0
+  for (const moon of moons) {
+    const { periapsis, eccentricity } = moon.body.orbit!
+    const apoapsis = (periapsis * (1 + eccentricity)) / (1 - eccentricity)
+    const guard = moonGuard(moon)
+    if (high < periapsis - guard || low > apoapsis + guard) continue
+    if (!clearPass(start, epoch, seconds, low, port, moon)) return 0
+  }
+  return clearPass(start, epoch, seconds, low, port) ? low : 0
+}
+
+interface Arc {
+  ignition: number
+  from: Borrowed<State>
+  arrival: number
+  target: State
+  burns: Transfer
+  deltaV: number
+  local: boolean
+}
+
+function routes(
+  ship: Borrowed<State>,
+  orbit: Conic,
+  port: Port,
+  time: number,
+  now: PortPose,
+  range: number,
+  available: number,
+) {
+  const { mu, radius, period } = port
+  const rate = turn / period
+  const shipPeriod = orbit.period!
+  const candidates: Arc[] = []
+  const pose = portPose()
+  function offer(ignition: number, from: Borrowed<State>, arrival: number, laps = 0) {
+    if (!(arrival > ignition && ignition >= time && validEpoch(arrival))) return
+    port.sample(arrival, pose)
+    if (!circular(port, pose)) return
+    const target = staging(pose)
+    const plane = cross(from.position, target.position)
+    // Try both senses if the departure and arrival planes favour different ones.
+    const normals =
+      inner(plane, orbit.normal) * inner(plane, pose.spin) < 0
+        ? [orbit.normal, pose.spin]
+        : [orbit.normal]
+    for (const normal of normals) {
+      const burns = transfer(mu, from.position, target.position, normal, arrival - ignition, laps)
+      if (!burns) continue
+      const launch = norm(sub(burns.departure, from.velocity))
+      const brake = norm(sub(target.velocity, burns.arrival))
+      const deltaV = launch + brake
+      // Avoid turning a local miss into a multi-orbit wait just to save
+      // a few grams. Keep the longer options if the tank or path requires it.
+      const local = range <= stationRange && laps === 0 && deltaV + reserve <= available
+      if (deltaV > 0 && Number.isFinite(deltaV))
+        candidates.push({ ignition, from, arrival, target, burns, deltaV, local })
+    }
+  }
+
+  // Sample immediate transfers and one departure orbit. Scale the coast by
+  // the half-ellipse time between radii. Longer arcs let a missed port lap
+  // the ship without diving through the atmosphere to catch up.
+  const half = (r: number) => Math.PI * Math.sqrt(((r + radius) / 2) ** 3 / mu)
+  const line = cross(orbit.normal, unit(now.spin))
+  const sameTrack =
+    norm(line) < 1e-6 &&
+    inner(orbit.normal, now.spin) > 0 &&
+    orbit.eccentricity < 1e-6 &&
+    Math.abs(shipPeriod / period - 1) < 1e-6
+  for (let i = 0; i < (sameTrack ? 1 : 12); i++) {
+    const ignition = time + (i / 12) * shipPeriod
+    const from = i ? kepler(ship, mu, ignition - time) : ship
+    const scale = half(norm(from.position))
+    for (let j = 1; j <= 32; j++) offer(ignition, from, ignition + (j / 12) * scale)
+    for (let j = 33; j <= 48; j += 3) offer(ignition, from, ignition + (j / 12) * scale)
+  }
+
+  const offset = Math.atan2(stagingRange, radius)
+  const angle = Math.atan2(inner(ship.position, now.out), inner(ship.position, now.up)) - offset
+  const scale = half(orbit.radius)
+  // Time a near-Hohmann departure by relative mean motion. For example a
+  // low ship can need several orbits to line up with a higher station.
+  const relative = turn / shipPeriod - rate
+  if (relative !== 0 && range > stationRange) {
+    const synodic = turn / Math.abs(relative)
+    const alignment = (rate * scale - Math.PI - angle) / relative
+    const delay = ((alignment % synodic) + synodic) % synodic
+    if (delay < 8 * shipPeriod) {
+      const ignition = time + delay
+      const from = kepler(ship, mu, ignition - time)
+      // Exact antipodes have no Lambert plane. Straddle them on both sides.
+      for (const shift of [0.0001, 0.05, 0.1, 0.15, 0.2]) {
+        offer(ignition, from, ignition + scale * (1 - shift))
+        offer(ignition, from, ignition + scale * (1 + shift))
+      }
+    }
+  }
+  // Resolve phasing close to conjunction. In a low orbit the faster
+  // ellipse may enter the atmosphere, so also try letting the port lap us.
+  if (Math.abs(orbit.radius / radius - 1) < 0.2 && inner(orbit.normal, now.spin) > 0) {
+    const ahead = ((angle + turn) % turn) / turn
+    for (const phase of [ahead, ahead - 1]) {
+      for (const laps of [0, 1, 3]) {
+        for (const lead of [0.001, 0.05, 0.09, 0.12, 0.15, 0.2]) {
+          const seconds = (1 + laps + phase - lead) * period
+          if (seconds > 0) offer(time, ship, time + seconds, laps)
+        }
+      }
+    }
+  }
+
+  // After a surface launch the planes can differ greatly. Arriving on
+  // their common line lets the slower, higher burn change planes.
+  if (norm(line) > 1e-6) {
+    const phase = Math.atan2(inner(line, now.out), inner(line, now.up)) - offset
+    const first = ((phase + turn) % Math.PI) / rate
+    const stride = Math.min(shipPeriod / 24, scale / 16)
+    for (let i = 0; i < 4; i++) {
+      const arrival = time + first + (i * period) / 2
+      for (let j = -10; j <= 10; j++) {
+        const ignition = arrival - scale + j * stride
+        if (ignition > time) offer(ignition, kepler(ship, mu, ignition - time), arrival)
+      }
+    }
+  }
+  return candidates.sort(
+    (a, b) => Number(b.local) - Number(a.local) || a.deltaV - b.deltaV || a.arrival - b.arrival,
+  )
+}
+
+/** On demand only. The caller freezes flight while quoting and recomputes
+ * before commit. All coasts, including a wait for a launch window, use the
+ * same two-body approximation and are part of the quoted elapsed time. */
+export const planMeeting: PlanMeeting = (system, port, ship, time, level) => {
+  if (system.star.id !== 'sun' || ship.frameId !== port.bodyId || !portIds.includes(port.bodyId))
+    return refuse('Enter orbit around the station’s world first')
+  if (ship.landed || ship.hold === 'pilot') return refuse('Return to free flight first')
+  if (!(ship.integrity > 0 && ship.integrity <= 1)) return refuse('Hull lost')
+  if (!(
+    ship.dryMass > 0 &&
+    ship.fuel >= 0 &&
+    ship.fuel <= 18_000 &&
+    Number.isFinite(ship.dryMass + ship.fuel) &&
+    Number.isFinite(ship.fuel / ship.dryMass)
+  ))
+    return refuse('Invalid ship mass or fuel')
+  const q = ship.attitude
+  if (!(
+    ship.heat >= 0 &&
+    ship.heat <= 1 &&
+    ship.deltaV >= 0 &&
+    Number.isFinite(ship.deltaV) &&
+    Math.abs(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w - 1) < 1e-6 &&
+    norm(ship.angularVelocity) < 100 &&
+    Number.isFinite(norm(ship.position) + norm(ship.velocity))
+  ))
+    return refuse('Invalid flight state')
+  if (ship.fuel === 0) return refuse('No fuel for transfer')
+  if (!validEpoch(time)) return refuse('Invalid flight time')
+
+  try {
+    const exhaust = engineExhaust(level)
+    const tree = createEphemeris(system)
+    const primary = sourceOf(tree, port.bodyId)
+    const moons = tree.sources.filter(({ body }) => body.parentId === port.bodyId)
+    const { mu, radius, period } = port
+    const floor = floorRadius(primary.body, null)
+    const rate = turn / period
+    const now = portPose()
+    port.sample(time, now)
+    if (!(
+      mu === primary.body.mu &&
+      radius > floor &&
+      radius < primary.soi &&
+      Math.abs(rate * radius - Math.sqrt(mu / radius)) < 1e-5 &&
+      circular(port, now)
+    ))
+      return refuse('Station orbit unavailable')
+    const range = norm(sub(ship.position, now.position))
+    if (range <= pilotRange) return refuse('Within 1 km · use approach controls')
+    if (radial(ship)) return refuse('Establish an orbit before transfer')
+    const orbit = conic(ship, mu)
+    if (orbit.apoapsis === null || !(orbit.apoapsis < primary.soi))
+      return refuse('Escape path · enter a bound orbit first')
+    if (!(orbit.periapsis > floor))
+      return refuse('Raise periapsis above the atmosphere and terrain first')
+    tree.sample(time)
+    for (const moon of moons)
+      if (norm(sub(ship.position, moon.frame.position)) <= moonGuard(moon))
+        return refuse(`Leave ${moon.body.name}’s sphere of influence first`)
+
+    // Verify in preference order, including an independent propagation to
+    // the quoted epoch. An invalid arc never wins on price.
+    const available = exhaust * Math.log1p(ship.fuel / ship.dryMass)
+    const candidates = routes(ship, orbit, port, time, now, range, available)
+    // Every longer wait follows the same initial coast, including any collision.
+    let blocked = Infinity
+    for (const { ignition, from, arrival, target, burns, deltaV } of candidates) {
+      if (ignition >= blocked) continue
+      const coast = { position: from.position, velocity: burns.departure }
+      const seconds = arrival - ignition
+      const end = kepler(coast, mu, seconds)
+      if (!(
+        norm(sub(end.position, target.position)) < 0.05 &&
+        norm(sub(end.velocity, burns.arrival)) < 1e-4
+      ))
+        continue
+      const waiting = conic(target, mu)
+      if (!(
+        waiting.periapsis > floor &&
+        waiting.apoapsis !== null &&
+        waiting.apoapsis < primary.soi
+      ))
+        continue
+      let periapsis = clearance(coast, end, ignition, seconds, port, primary, moons)
+      if (!periapsis) continue
+      if (ignition > time) {
+        const low = clearance(ship, from, time, ignition - time, port, primary, moons)
+        if (!low) {
+          blocked = ignition
+          continue
+        }
+        periapsis = Math.min(periapsis, low)
+      }
+      // Consecutive rocket-equation mass ratios multiply. The approach
+      // reserve must remain aboard and is never part of the debit.
+      const fuel = (ship.dryMass + ship.fuel) * -Math.expm1(-deltaV / exhaust)
+      if (!(deltaV + reserve <= available && fuel > 0 && fuel < ship.fuel))
+        return refuse(
+          `Low fuel · need ${Math.ceil(deltaV + reserve)} m/s including approach · ${Math.floor(available)} left`,
+        )
+      const trip: Meeting = { ...target, departure: time, arrival, fuel, deltaV, periapsis }
+      return { ok: true, trip }
+    }
+    return refuse('No clear transfer found · coast and try again')
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+    return refuse('Unable to verify the flight path · check orbit and engine')
+  }
+}

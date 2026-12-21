@@ -10,6 +10,7 @@ import type {
   VerifiedArchive,
 } from '../core/contracts'
 import { sampleLimit } from '../core/field'
+import { portIds } from '../core/ports'
 import { absent, connections, isRow, scanKeys, transact } from './archiveStorage'
 import { journalLimit } from './validation'
 
@@ -31,6 +32,7 @@ export interface ArchiveCounts {
   readonly discoveries: number
   readonly events: number
   readonly fieldSamples?: number
+  readonly portCalls?: number
 }
 
 export function archiveCounts(record: FlightRecord): Required<ArchiveCounts> {
@@ -38,7 +40,8 @@ export function archiveCounts(record: FlightRecord): Required<ArchiveCounts> {
     events,
     snapshot: { nodes, journal },
   } = record.voyage
-  const samples = record.version === 5 ? record.expedition?.samples : []
+  const samples = record.version === 5 || record.version === 6 ? record.expedition?.samples : []
+  const calls = record.version === 6 ? record.shipLog?.calls : []
   return {
     nodes: nodes.length,
     visited: journal.visited.length,
@@ -46,6 +49,7 @@ export function archiveCounts(record: FlightRecord): Required<ArchiveCounts> {
     discoveries: journal.discoveries.length,
     events: events.length,
     fieldSamples: Array.isArray(samples) ? samples.length : Infinity,
+    portCalls: Array.isArray(calls) ? calls.length : Infinity,
   }
 }
 
@@ -59,11 +63,13 @@ export function archiveWeight({
   discoveries,
   events,
   fieldSamples = 0,
+  portCalls = 0,
 }: ArchiveCounts) {
   if (
     nodes > 1024 ||
     fieldSamples > sampleLimit ||
-    [nodes, visited, sampled, discoveries, events, fieldSamples].some(
+    portCalls > portIds.length ||
+    [nodes, visited, sampled, discoveries, events, fieldSamples, portCalls].some(
       (n) => !Number.isSafeInteger(n) || n < 0 || n > journalLimit,
     )
   )
@@ -74,7 +80,8 @@ export function archiveWeight({
     260 * (visited + sampled) +
     560 * discoveries +
     640 * events +
-    448 * fieldSamples
+    448 * fieldSamples +
+    128 * portCalls
   )
 }
 

@@ -14,6 +14,7 @@ export function menus(
   photo?: () => void,
   observatory?: () => void,
   landing?: () => void,
+  station?: () => void,
 ) {
   const targets = new Map<string, string>()
   const shortcuts = { orbit: '', system: '', galaxy: '', autopilot: '' }
@@ -90,7 +91,8 @@ export function menus(
     }
     if (kind === 'flights') {
       add('New & saved flights', () => dispatch({ type: 'panel', panel: 'menu' }))
-      if (landing) add('Landing controls', landing)
+      if (landing && !hud.classList.contains('stationOpen')) add('Landing controls', landing)
+      if (station && !hud.classList.contains('stationOpen')) add('Space stations', station)
       if (hud.querySelector('.account'))
         add('Account & saves', () => dispatch({ type: 'panel', panel: 'account' })).setAttribute(
           'aria-haspopup',

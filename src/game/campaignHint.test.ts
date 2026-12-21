@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import type { Destination, Flight, Journal, Session } from '../core/contracts'
+import { portPose } from '../core/ports'
 import { telemetry, zeroControls } from '../flight/telemetry'
 import { createEphemeris } from '../physics'
 import { createShip } from '../ship'
@@ -157,6 +158,46 @@ it('checks real frame distances, target membership, disconnected frames and inva
   expect(
     campaignHint(read(g.journal, { ...f, ship: { ...f.ship, fuel: 0 } }), signals)?.targetId,
   ).toBeUndefined()
+})
+
+it('uses the fitted payload for survey limits and affordable travel advice', () => {
+  const survey = createProgression('sol', 1)
+  const outfit = { finish: 'graphite', payload: 'spectrometer' } as const
+  const edge = { ...earth(1_500_000), outfit }
+  expect(campaignHint(read(survey.journal, edge), signals)).toMatchObject({
+    title: 'Scan Earth',
+    reason: expect.stringContaining('within 1500 km'),
+  })
+  survey.advance(edge, 0)
+  expect(survey.journal.objective).toBe('Scan Earth')
+  expect(survey.act({ type: 'scan' }, edge).accepted).toBe(true)
+  survey.advance(edge, 8 / 3)
+  expect(campaignHint(read(survey.journal, edge), signals)?.unmet).toContain(
+    'Within 500 km of Earth',
+  )
+
+  const { journal, flight } = read(ready().journal)
+  const fitted = {
+    ...flight,
+    ship: { ...flight.ship, fuel: 400 },
+    outfit: { finish: 'ivory', payload: 'relay' },
+  } as const
+  expect(campaignHint(read(journal, fitted), signals)).toMatchObject({
+    title: 'Browse stars',
+    reason: expect.stringContaining('400 kg'),
+  })
+  expect(campaignHint(read(journal, { ...fitted, outfit }), signals)?.title).toBe(
+    'Check fuel reserves',
+  )
+  const station = {
+    id: 'earth',
+    pose: portPose(),
+    range: 160,
+    ready: false,
+    selected: true,
+    docked: false,
+  } as const
+  expect(campaignHint(read(journal, { ...fitted, station }), signals)?.reason).toMatch(/station/)
 })
 
 it('distinguishes held decisions, loss, guidance, alignment, plans and actual fare', () => {

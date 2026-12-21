@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { finished } from 'node:stream/promises'
 import {
   flightLimit,
+  isFlightVersion,
   isMode,
   sha256,
   transferTimeoutMs,
@@ -28,8 +29,8 @@ class BadRequest extends Error {
 // Only the game can validate a whole world. Bound the envelope here, extract
 // the descriptive header and keep the signed-zero preserving bytes opaque.
 function describe(prefix: string, mode: string) {
-  const match = /^\{"header":(\{[^{}]{1,220}\}),"record":\{"version":[345],/.exec(prefix)
-  if (!match) throw new BadRequest(422)
+  const match = /^\{"header":(\{[^{}]{1,220}\}),"record":\{"version":([1-9]\d*),/.exec(prefix)
+  if (!match || !isFlightVersion(Number(match[2]))) throw new BadRequest(422)
   let header
   try {
     header = JSON.parse(match[1]!)

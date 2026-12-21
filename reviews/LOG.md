@@ -1207,3 +1207,77 @@ packaged assets, loopback HTTPS and cold delivery in five browsers.
 On `bx_fypcwbtm`, Railway Dev deployment `3548239d` passed the guest
 journey, including an interrupted on-foot restore and a retry. Captures
 and tests used software graphics and simulated phone viewports.
+
+## Surface expeditions · FE-5 · 21 December 2026
+
+Opus 5.5 High approved `fdb05c09` on `bx_4s8p8rvs`. The reviewer
+tested 81 relandings across flat and generated ground, three latitudes
+and offsets of 3 to 160 m. Each eligible sample appeared once. Fresh
+sites stayed more than 5 m from earlier collections. The reviewer also
+passed 271 tests in 23 files and TypeScript. The next commit changed
+only test formatting and the handoff.
+
+On `bx_ve7ew7ta`, the lead passed all 2,287 tests with PostgreSQL,
+the correction sweep and Earth data, plus type checking, lint, format
+and a production build. On `bx_c646xhj2`, the deck passed 34 tests
+in Chromium and WebKit. Railway Dev `a17d1711` served `45cbb710` and
+passed its storage and interrupted restore checks. A separate hosted
+flight marked the original landing, launched, stopped the climb,
+translated west and settled 9.19 m from the mark. The walker could
+see the first stake behind the next target. The deck had four fresh
+sites, the field log still had one entry and the renderer reported one
+additional stake. The capture is `artifacts/expansion/field/live/reland-shifted-stake.png`.
+
+Pilots can read the earlier samples in the log. Only current route
+sites have steering cues. Farther markers in a dense group can be
+hidden by the twelve-stake display limit. A sample under the ship
+becomes visible again after moving the ship clear of it.
+
+The final browser run passed in Chromium with a synthetic signed
+account, in stable Chrome with a forced download interruption, and
+in WebKit as a guest. All three restored the surface walk in a
+phone-sized browser, checked the note, boarded and lifted off.
+
+## Orbital stations · OP-1 to OP-5 · 21 December 2026
+
+Independent Opus 5.5 High passes, each in its own checkout and sandbox.
+
+- **OP-1** reviewed the archive component at `44c383d9` on `bx_2k9fah6w`.
+  Requested changes. The new codec and service checks passed, but four
+  consumers still read a walker or samples only from a v5 record. That
+  would drop the walk when loading the converted record. The integrated
+  bridge and a regression that loads and saves an old walk landed in
+  `c13b65d6`.
+- **OP-2** reviewed `c13b65d6` on `bx_3j4sccd9`. The 24 journey tests
+  passed. The reviewer reproduced an inappropriate fender response on
+  release at Earth and Saturn, then a rear approach steering into the
+  structure. Requested changes. In `8a11a25c` an outward crossing from
+  the seat tolerates coordinate subtraction error. Guidance passes the
+  nearer edge of the arrays. Abort behind the station retreats aft.
+  The new tests measure fender contacts, clearance, the release notice
+  and positive separation.
+- **OP-3** approved data integrity at `c13b65d6` on `bx_whx4mejs` and
+  closed OP-1. The focused integration run passed 53 with one skipped.
+  A second run passed 530. A subsequent test takes a non-stock payload
+  through a real jump and checks the resulting flight record.
+- **OP-4** approved control handling, restore and disposal at `c13b65d6`
+  on `bx_2t8xay39`. The reviewer ran 490 unit and integration tests
+  and 24 station panel browser cases. The reviewer noted gamepad Start
+  was missing. The fix in `8a11a25c` includes a full flight that
+  pauses and resumes from a simulated standard controller.
+- **OP-5** approved the live Chromium frames, five orbit views and
+  graphics lifecycle at `fa32a528` on `bx_f2nb73hy`. All 32 focused
+  tests passed. The review used browser emulation for phone views.
+  Added a scroll cue for details below the viewport and a cold cockpit
+  test for each payload beside Meridian. A small amount of fill light
+  remains in eclipse to keep the port readable.
+
+## Orbital stations · OP-6 · 21 December 2026
+
+Opus 5.5 High approved `8a11a25c` on `bx_tef287er` and closed OP-2.
+All 54 cases passed, including 19 independent journeys. The reviewer
+released, immediately redocked and backed away at each port, then
+approached and aborted from behind and beside the station. None of
+those manoeuvres triggered a fender. When the reviewer deliberately
+started inside braking distance at 3 m/s, the fender stopped the
+collision and returned control to the pilot with a warning.

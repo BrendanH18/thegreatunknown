@@ -16,7 +16,7 @@ import { issuer, key, listen, memoryCatalog, signing, testStorage } from './clou
 
 const makeUser = () => 'user_' + randomUUID()
 const origin = 'https://thegreatunknown.space'
-const payload = (revision = 1, version = 5) =>
+const payload = (revision = 1, version = 6) =>
   Buffer.from(
     `{"header":{"mode":"sol","revision":${revision},"seed":1,"time":-0},"record":{"version":${version},"fixture":true}}`,
   )
@@ -338,7 +338,7 @@ describe('same-origin save API', () => {
     expect(reserved).toBeLessThan(flightLimit / 4)
   })
 
-  test.each([2, 3, 4, 5, 6, 34, 50])(
+  test.each([2, 3, 4, 5, 6, 7, 34, 50, 60])(
     'accepts only supported archive envelopes during upload (v%i)',
     async (version) => {
       const data = payload(1, version)
@@ -347,7 +347,7 @@ describe('same-origin save API', () => {
         yield data.subarray(63)
       }
       const receipt = receive(parts(), data.length, digest(data), 'sol')
-      if (version === 3 || version === 4 || version === 5) {
+      if ([3, 4, 5, 6].includes(version)) {
         const result = await receipt
         expect(gunzipSync(result.data.compressed)).toEqual(data)
         expect(result.metadata).toEqual({ seed: 1, time: -0 })

@@ -58,3 +58,14 @@ fresh stops. The visor shows up to twelve additional stakes near
 the pilot, excluding points under the gear. All entries stay in the
 field log. The six-metre relanding, date-line walk and renderer tests
 passed with the other 56 focused cases on `bx_ve7ew7ta`.
+
+## Release verification
+
+All 18 PR checks passed on `45cbb710`. The production release from
+`097d4c42` passed main CI, Railway's private object write/read/delete,
+and the Chrome hosted checks for both the custom and legacy origins.
+The public guest walk ran in 45.4 s. The same field entry survived a move
+to the phone viewport, an interrupted controls import, another load,
+boarding and powered launch. Production images are under
+`artifacts/expansion/field/prod`. The account journey ran against the
+isolated test service. No production user or cloud save was used.

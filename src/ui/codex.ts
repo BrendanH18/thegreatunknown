@@ -1,9 +1,10 @@
-import type { Body, Star } from '../core/contracts'
+import type { Body, Outfit, Star } from '../core/contracts'
 import type { indexHistory, indexRecords } from '../game'
 import { fieldPlate } from './fieldPlate'
 
 export interface JournalSample {
   readonly records: ReturnType<typeof indexRecords>
+  readonly outfit?: Outfit | undefined
   readonly history?: ReturnType<typeof indexHistory>
   readonly notice: string
   readonly busy?: boolean

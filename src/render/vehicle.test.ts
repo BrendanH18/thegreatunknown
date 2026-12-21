@@ -1,22 +1,29 @@
 import {
+  type BufferAttribute,
   DirectionalLight,
   HemisphereLight,
   InstancedMesh,
   Matrix4,
   Mesh,
+  PerspectiveCamera,
   Quaternion,
   RenderTarget,
   Scene,
   Vector3,
 } from 'three/webgpu'
 import { expect, test, vi } from 'vitest'
+import { portPose } from '../core/ports'
+import { createStation } from './station'
+import { flightGround } from '../planet/flightGround'
+import { createAdmission } from './admission'
+import { createLandingView } from './landingView'
 import { sample } from './precision/route'
 import { createSurfaceNight } from './surfaceNight'
 import { createVehicle } from './vehicle'
 
-function setup(display?: Parameters<typeof createVehicle>[1]) {
+function setup(display?: Parameters<typeof createVehicle>[1], live = false) {
   const scene = new Scene()
-  const craft = createVehicle(scene, display)
+  const craft = createVehicle(scene, display, live)
   const root = scene.getObjectByName('survey craft')!
   const { session, pose } = sample(400000)
   const { primary, ship } = session.flight
@@ -331,5 +338,175 @@ test('photographs without the ship suppress thrust and invalidate any cached sha
   craft.update(photo, eye, 900)
   expect(shadow.autoUpdate).toBe(true)
   expect(craft.stats()).toMatchObject({ plume: true, vehicle: 'full', vehicleShadows: true })
+  craft.dispose()
+})
+
+test.each([false, true])('refits restore every stock colour and finish bit (atlas %s)', (live) => {
+  const { craft, root, chase, eye } = setup(undefined, live)
+  const original = (root.children.slice(0, 2) as Mesh[]).map(({ geometry }) => {
+    const dye = geometry.getAttribute('color') as BufferAttribute
+    const surface = geometry.getAttribute('finish') as BufferAttribute
+    return { dye, surface, rgb: dye.array.slice(), finish: surface.array.slice() }
+  })
+  const update = () => craft.update(chase, eye, 900)
+  update()
+  const hull = original[0]!
+  const colours = new Set<string>()
+  for (const finish of ['ivory', 'cobalt', 'graphite', 'vermilion'] as const) {
+    chase.flight.outfit = { finish, payload: 'standard' }
+    update()
+    colours.add(hull.dye.array.toString())
+    expect(craft.stats().vehicleFinish).toBe(finish)
+    const version = hull.dye.version
+    chase.flight.outfit = { ...chase.flight.outfit }
+    update()
+    expect(hull.dye.version).toBe(version)
+  }
+  expect(colours.size).toBe(4)
+  for (const { dye, surface, rgb, finish } of original) {
+    expect(dye.array).not.toEqual(rgb)
+    expect(surface.array).not.toEqual(finish)
+  }
+  delete chase.flight.outfit
+  update()
+  for (const { dye, surface, rgb, finish } of original) {
+    expect(dye.array).toEqual(rgb)
+    expect(surface.array).toEqual(finish)
+  }
+  expect(root.children).toHaveLength(4)
+  craft.dispose()
+})
+
+test('the paired instruments clear the probes, crew and engines and share the landed hull', () => {
+  const { craft, root, chase, eye, scene } = setup(undefined, true)
+  const landing = createLandingView(scene, craft, flightGround(1), 1)
+  const { flight } = chase
+  flight.ship.landed = true
+  flight.ship.position.set(0, 0, -flight.primary.body.radius - 8)
+  flight.altitude = 8
+  eye.position = flight.ship.position.clone().add(new Vector3(19, 12, -3))
+  const update = () => craft.update(chase, eye, 900, false, landing.deploy(chase))
+  const fitted = new Set<InstancedMesh>()
+  for (const payload of ['relay', 'spectrometer', 'relay'] as const) {
+    flight.outfit = { finish: 'cobalt', payload }
+    update()
+    landing.update(chase, eye, false)
+    expect(landing.stats().landingGear).toBe(true)
+    const mesh = root.getObjectByName(payload) as InstancedMesh
+    fitted.add(mesh)
+    expect(mesh.visible && mesh.castShadow && mesh.receiveShadow).toBe(true)
+    expect(mesh.material).toBe(craft.material)
+    expect([...fitted].filter((head) => head.visible)).toEqual([mesh])
+    const { geometry } = mesh
+    mesh.computeBoundingBox()
+    const { min, max } = mesh.boundingBox!
+    expect(min.x).toBeCloseTo(-max.x)
+    expect(max.x).toBeGreaterThan(4.5)
+    expect(min.y).toBeGreaterThan(0.25)
+    expect(min.z).toBeGreaterThan(-2)
+    expect(max.z).toBeLessThan(0.5)
+    const p = geometry.getAttribute('position')
+    const surface = geometry.getAttribute('finish')
+    const lit = new Set<number>()
+    let inboard = Infinity
+    const matrix = new Matrix4()
+    const point = new Vector3()
+    for (let side = 0; side < mesh.count; side++) {
+      mesh.getMatrixAt(side, matrix)
+      for (let i = 0; i < p.count; i++) {
+        point.fromBufferAttribute(p, i).applyMatrix4(matrix)
+        inboard = Math.min(inboard, Math.abs(point.x))
+        if (surface.getZ(i) > 0.25) lit.add(Math.sign(point.x))
+      }
+    }
+    expect(inboard).toBeGreaterThan(3)
+    expect(lit).toEqual(new Set([-1, 1]))
+  }
+  expect(fitted.size).toBe(2)
+  craft.update({ ...chase, view: 'photo' }, eye, 900, true)
+  expect(root.visible).toBe(false)
+  delete flight.outfit
+  update()
+  expect([...fitted].some((mesh) => mesh.visible)).toBe(false)
+  const disposals = [...fitted].flatMap((mesh) => [
+    vi.spyOn(mesh.geometry, 'dispose'),
+    vi.spyOn(mesh, 'dispose'),
+  ])
+  const finish = vi.spyOn(craft.material, 'dispose')
+  landing.dispose()
+  expect(finish).not.toHaveBeenCalled()
+  craft.dispose()
+  for (const release of [...disposals, finish]) expect(release).toHaveBeenCalledOnce()
+})
+
+test.each(['spectrometer', 'relay'] as const)(
+  'Low can reveal a cold %s from the cockpit near Meridian',
+  (payload) => {
+    const { craft, chase, eye, scene } = setup(undefined, true)
+    const budget = createAdmission(scene, new PerspectiveCamera())
+    budget.begin('low', 390, 844)
+    chase.settings = { ...chase.settings, preset: 'low' }
+    chase.flight.outfit = { finish: 'graphite', payload }
+    const station = createStation(scene)
+    const pose = portPose()
+    Object.assign(pose.position, chase.flight.ship.position)
+    pose.position.z -= 160
+    chase.flight.station = {
+      id: 'earth',
+      range: 160,
+      pose,
+      selected: false,
+      ready: false,
+      docked: false,
+    }
+    craft.update({ ...chase, view: 'cockpit' }, eye, 900)
+    station.update(chase, eye, craft.sun)
+    expect(station.stats().station).toBe('Meridian')
+    budget.finish(0)
+    craft.update(chase, eye, 900)
+    budget.finish(0)
+    expect(budget.stats().uploadMisses).toBe(0)
+    expect(budget.stats().frameUploadBytes).toBeGreaterThan(0)
+    station.update(chase, eye, craft.sun)
+    station.dispose()
+    const mesh = craft.root.getObjectByName(payload) as InstancedMesh
+    expect(mesh.receiveShadow).toBe(false)
+    const panel = mesh.geometry.getAttribute('finish')
+    function peak() {
+      let max = 0
+      for (let i = 0; i < panel.count; i++) max = Math.max(max, panel.getZ(i) * 4)
+      return max
+    }
+    const before = peak()
+    // A scan lights the entrance slit. A jump dims the relay until ready.
+    const working = { ...chase, scanProgress: 0.35, journal: { ...chase.journal, cooldown: 30 } }
+    craft.update(working, eye, 900)
+    if (payload === 'spectrometer') expect(peak()).toBeGreaterThan(before)
+    else expect(peak()).toBeLessThan(before)
+    budget.finish(0)
+    expect(budget.stats().frameUploadBytes).toBe(panel.array.byteLength)
+    craft.update({ ...working, scanProgress: 0.5 }, eye, 900)
+    budget.finish(0)
+    expect(budget.stats().frameUploadBytes).toBe(0)
+    budget.dispose()
+    craft.dispose()
+  },
+)
+
+test('changing payload invalidates a submitted shadow but paint alone keeps it', () => {
+  const { craft, chase, eye, shadow, renderShadow } = shadowFixture()
+  const update = () => craft.update(chase, eye, 900)
+  update()
+  renderShadow()
+  for (const payload of ['spectrometer', 'relay', 'standard'] as const) {
+    chase.flight.outfit = { finish: 'ivory', payload }
+    update()
+    update()
+    expect(shadow.autoUpdate).toBe(true)
+    renderShadow()
+    chase.flight.outfit = { finish: 'graphite', payload }
+    update()
+    expect(shadow.autoUpdate).toBe(false)
+  }
   craft.dispose()
 })

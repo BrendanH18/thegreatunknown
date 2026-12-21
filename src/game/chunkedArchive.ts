@@ -1,4 +1,5 @@
 import type { Authority, FlightRecord, Mode } from '../core/contracts'
+import { latestFlightVersion } from '../core/cloudProtocol'
 import { assembler, authorize, check, pieces, type Selection } from './chunkedCodec'
 import { counters, latest, match, publish, scan, transact } from './chunkedStorage'
 import { currentRecord } from './flightRecord'
@@ -117,7 +118,9 @@ export function createChunkedArchive() {
         })
         signal.throwIfAborted()
         accept(s)
-        return record.version === 5 ? record : Object.freeze(currentRecord(record))
+        return record.version === latestFlightVersion
+          ? record
+          : Object.freeze(currentRecord(record))
       }),
     write: (s: Selection, input: FlightRecord, authority: Authority, caller: AbortSignal) =>
       run(caller, async (signal) => {

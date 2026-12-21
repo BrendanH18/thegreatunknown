@@ -259,7 +259,9 @@ continuing the flight when this browser has a pilot selected.
 For each stage test the full journey, older guest and account saves, pointer,
 keyboard and touch controls, failure recovery and the published build.
 
-### Next journeys
+### Station flight and equipment
+
+The [integrated flight](tasks/expansion/stations/HANDOFF.md) covers the two journeys below.
 
 - In a fresh flight, locate the station, see its orbit and speed, close
   on a marked port and match attitude and drift. Include a guided approach
@@ -269,6 +271,9 @@ keyboard and touch controls, failure recovery and the published build.
   flight or exploration benefits. Show the effects before fitting. Carry
   the chosen equipment, supplies and livery through departure, surface
   flight, interstellar travel and save transfers.
+
+### Next journey
+
 - Let a pilot pick an assignment, see the next action during flight,
   complete it through real survey, landing or docking activity and use
   the reward. Follow-up assignments should give a specific reason to

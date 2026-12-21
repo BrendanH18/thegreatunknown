@@ -3,6 +3,7 @@ import type { Authority, Voyage, VoyageRecord } from './voyage'
 import type { Subsystem } from './world'
 import type { LandingSite } from './landing'
 import type { Expedition } from './expedition'
+import type { ShipLog } from './ports'
 
 /** The embedded ship owns hull integrity. Heat and dry mass are derived checks. */
 interface ArchiveState {
@@ -17,6 +18,12 @@ export type FlightRecord = ArchiveState &
     | { readonly version: 3 }
     | { readonly version: 4; readonly surface: LandingSite | null }
     | { readonly version: 5; readonly surface: LandingSite | null; readonly expedition: Expedition }
+    | {
+        readonly version: 6
+        readonly surface: LandingSite | null
+        readonly expedition: Expedition
+        readonly shipLog: ShipLog
+      }
   )
 
 /** A revision is scoped to one mode. Zero denotes an empty slot. */

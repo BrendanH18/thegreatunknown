@@ -46,7 +46,7 @@ it('binds mode, revision, signed time, seed, length and hash without accepting f
     [5, limit + 1],
     [5, partLimit * 12],
     [6, 10],
-    [6, 526],
+    [6, 528],
     [6, 11.5],
     [7, hash + 'a'],
   ] as const) {
@@ -55,11 +55,11 @@ it('binds mode, revision, signed time, seed, length and hash without accepting f
     expect(() => decodeHead('sandbox', JSON.stringify(row))).toThrow()
   }
   expect(() => decodeHead('sandbox', ' '.repeat(257))).toThrow()
-  expect(decodeHead('sandbox', headText(header, 1000, 525, hash)).count).toBe(525)
+  expect(decodeHead('sandbox', headText(header, 1000, 527, hash)).count).toBe(527)
   expect(() => digest(new Uint8Array(partLimit + 1))).toThrow()
 })
 
-it('bounds streamed samples and burns while assembling, before building the complete graph', () => {
+it('bounds streamed calls, samples and burns before building the complete graph', () => {
   const encode = (s: string) => new TextEncoder().encode(s)
   const batch = new Array(512).fill('0').join(',')
   for (const [field, batches] of [
@@ -72,6 +72,9 @@ it('bounds streamed samples and burns while assembling, before building the comp
     expect(() => graph.append(encode(',1]'))).toThrow()
   }
   expect(() => assembler().append(new Uint8Array(partLimit + 1))).toThrow()
+  const ports = assembler()
+  ports.append(encode('{"calls":'))
+  expect(() => ports.append(encode('[1,2,3,4,5,6]'))).toThrow()
   const disguised = assembler()
   disguised.append(encode('{"sam\\u0070les":'))
   expect(() => disguised.append(encode('[]'))).toThrow()

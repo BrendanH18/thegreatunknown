@@ -4,6 +4,8 @@ import type {
   Hold,
   OrbitStepper,
   Pilot,
+  PortCommand,
+  ShipLog,
   Propulsion,
   ShieldState,
   Ship,
@@ -14,6 +16,7 @@ import { createAutopilot } from './autopilot'
 import { createEntry } from './entry'
 import { airSample, evaluateAir, publishAir } from '../physics/air'
 import { createLanding, type LandingOptions } from './landing'
+import { createPortControl, type PortTools } from './portControl'
 import { createPlanning } from './planning'
 import { createPresentation } from './presentation'
 import {
@@ -50,7 +53,7 @@ export function createTicks(
   surface?: Terrain,
   /** Only ordinary flight passes this. Without it there is no autopilot. */
   system?: StarSystem,
-  surfaceFlight?: LandingOptions,
+  surfaceFlight?: LandingOptions & { shipLog?: ShipLog },
 ) {
   if (
     dynamics === preview ||
@@ -67,6 +70,12 @@ export function createTicks(
     nodes: [],
     trajectory: null,
   }
+  const ports =
+    system && surfaceFlight
+      ? createPortControl(system, ship, nav, epoch, surfaceFlight.shipLog, surfaceFlight.journal)
+      : null
+  const simPort = ports?.sampler()
+  const visualPort = ports?.sampler()
   const planning = createPlanning(ship, nav, dynamics, begin)
   const sim = telemetry(dynamics, nav, ship, surface)
   const entry = createEntry(ship, thermal)
@@ -128,12 +137,17 @@ export function createTicks(
     snapshots.reset(ship, time)
   }
   function pause(value: boolean) {
-    if (value) landing?.field.release()
+    if (value) {
+      landing?.field.release()
+      ports?.release()
+    }
     nav.paused = value || contact || destroyed
     synchronize()
   }
   /** Why a computer may not take the ship now. */
   function refusal() {
+    if (ports?.active)
+      return ports.attached ? 'Depart the station first' : 'Close station controls first'
     if (destroyed) return 'Hull destroyed · flight ended'
     if (contact || (ship.landed && !landing)) return 'Free flight has ended'
     if (ship.landed || landing?.local) return 'Take off before using the autopilot'
@@ -152,7 +166,7 @@ export function createTicks(
     nav.target = id
   }
   function hold(value: Hold) {
-    if (ship.landed) return false
+    if (ship.landed || ports?.active) return false
     if (value === 'pilot' || (value === 'target' && nav.target === null)) return false
     landing?.override()
     autopilot?.disengage()
@@ -179,12 +193,67 @@ export function createTicks(
     return inGas() || entry.read().temperatureK > 1500
   }
   function warp(value: number) {
+    if (ports?.active) return false
     if (value > 1 && (landing?.assisted || landing?.local)) return false
     if (value > 1 && (pointing() || requiresRealTime() || planning.coastLeft(time) <= 0))
       return false
     if (!warpRates.some((x) => x === value) || contact || destroyed) return false
     nav.warp = value
     return true
+  }
+
+  function openPort(tools: PortTools) {
+    if (!ports) return 'Stations unavailable'
+    if (!ports.active) {
+      if (ship.landed || landing?.local || landing?.assisted)
+        return 'Finish the landing or climb to orbit first'
+      const issue = refusal()
+      if (issue) return issue
+      if (autopilot?.busy || planning.display.guidance || nav.nodes.length)
+        return 'Finish guidance and clear the burn plan first'
+      if (landing?.active) landing.command({ type: 'close' })
+    }
+    ports.select(tools, time)
+    return ''
+  }
+  function portCommand(c: PortCommand, level: number, shieldLevel = 0) {
+    const before = time
+    ports?.command(c, level, (arrival, service) => {
+      if (arrival !== undefined) {
+        // Quotes can span several days at an outer planet. Thermal
+        // integration supports at most one day in a vacuum trial.
+        for (let rest = arrival - time; rest > 0; rest -= 86400) {
+          entry.prepare(Math.min(rest, 86400), shieldLevel)
+          entry.commit()
+        }
+        time = arrival
+        rounding = 0
+        dynamics.sample(time)
+        planning.advance(time, false, false)
+        landing?.updateClock(time)
+      }
+      if (service) entry.service()
+      previousZero = replayRails = false
+      pilot.refresh(ship, level)
+      synchronize()
+    })
+    return time - before
+  }
+  function berthed(seconds: number, shieldLevel: number) {
+    const dt = Math.min(1 / 60, seconds)
+    entry.prepare(dt, shieldLevel)
+    entry.commit()
+    const before = time
+    const corrected = dt - rounding
+    time += corrected
+    rounding = time - before - corrected
+    ports!.carry(time)
+    dynamics.sample(time)
+    landing?.updateClock(time)
+    stats.ticks++
+    stats.accepted = dt
+    stats.reason = 'docked'
+    snapshots.push(ship, time, false)
   }
 
   function attempt(
@@ -267,7 +336,14 @@ export function createTicks(
   function tick(seconds: number, level: number, shieldLevel = 0) {
     if (nav.paused) return
     if (!(seconds > 0 && Number.isFinite(seconds))) throw new RangeError('Invalid fixed step')
+    if (ports?.frozen) {
+      stats.accepted = 0
+      stats.reason = 'transfer quote'
+      return
+    }
+    if (ports?.attached) return berthed(seconds, shieldLevel)
     landing?.prepare(time, level)
+    if (ports?.active && (landing?.local || landing?.active || inGas())) ports.close()
     if (landing?.failure) return impact()
     if (landing?.local) return localStep(seconds, level, shieldLevel)
     let nextTime: number
@@ -282,10 +358,11 @@ export function createTicks(
       const trial =
         planning.prepare(time, seconds, level) ?? computer?.prepare(time, seconds, level) ?? null
       if (trial) Object.assign(nav.controls, trial.controls)
+      const dockAim = ports?.prepare(time)
       const profile = pilot.plan(
         ship,
         nav.controls,
-        trial?.target ?? landing?.aim ?? sim.aim(ship),
+        trial?.target ?? dockAim ?? landing?.aim ?? sim.aim(ship),
         level,
         nav.nodes[0] ?? null,
       )
@@ -336,11 +413,22 @@ export function createTicks(
     time = nextTime
     rounding = nextRounding
     landing?.updateClock(time)
+    const deflected = ports?.after(time)
+    if (
+      ports?.active &&
+      (changedFrame ||
+        entry.sample().bodyId !== null ||
+        step.reason === 'surface' ||
+        ship.integrity <= 0)
+    )
+      ports.close()
     collect(
       ship,
       nav.controls,
       stats.ticks,
       !computer &&
+        !deflected &&
+        !ports?.active &&
         level === 0 &&
         shieldLevel === 0 &&
         nav.warp === 1 &&
@@ -375,11 +463,18 @@ export function createTicks(
     if (contact || destroyed) {
       computer?.disengage('')
       pause(true)
-    } else snapshots.push(ship, time, !powered)
+    } else if (deflected) synchronize()
+    else snapshots.push(ship, time, !powered)
   }
   function present(alpha: number) {
     const pose = snapshots.sample(alpha)
-    return visual.read(pose.ship, pose.time, landing?.field.display)
+    return visual.read(
+      pose.ship,
+      pose.time,
+      landing?.field.display,
+      visualPort?.(pose.ship.frameId, pose.ship.position, pose.time),
+      ports?.log.outfit,
+    )
   }
   return {
     ship,
@@ -387,6 +482,9 @@ export function createTicks(
     planning,
     autopilot,
     landing,
+    ports,
+    openPort,
+    portCommand,
     entry,
     inGas,
     tick,
@@ -396,7 +494,14 @@ export function createTicks(
     warp,
     present,
     synchronize,
-    current: () => sim.read(ship, time, landing?.field.display),
+    current: () =>
+      sim.read(
+        ship,
+        time,
+        landing?.field.display,
+        simPort?.(ship.frameId, ship.position, time),
+        ports?.log.outfit,
+      ),
     refresh: (level: number) => pilot.refresh(ship, level),
     stats: () => stats,
     get contact() {
@@ -407,6 +512,7 @@ export function createTicks(
     },
     dispose() {
       nav.paused = true
+      ports?.dispose()
       landing?.dispose()
       autopilot?.dispose()
       planning.close()

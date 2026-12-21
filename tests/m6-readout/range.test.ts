@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { defaultSettings } from '../../src/core'
-import type { Session } from '../../src/core/contracts'
+import type { Outfit, Session } from '../../src/core/contracts'
 import { telemetry, zeroControls, type Navigation } from '../../src/flight/telemetry'
 import { createProgression } from '../../src/game'
 import { createEphemeris } from '../../src/physics'
@@ -33,10 +33,10 @@ it('agrees with progression near the Moon while the ship still uses Earth coordi
     classList: { toggle: vi.fn() },
   } as unknown as HTMLButtonElement
   const render = surveyReadout(button, (selector, value) => text.set(selector, value))
-  function show(height: number, action: 'Scan' | 'Collect' | 'Inspect') {
+  function show(height: number, action: 'Scan' | 'Collect' | 'Inspect', outfit?: Outfit) {
     ship.position.x = moon.frame.position.x + moon.body.radius + height
     const session: Session = {
-      flight: view.read(ship, 0),
+      flight: { ...view.read(ship, 0), ...(outfit && { outfit }) },
       journal: game.journal,
       scanProgress: game.scanProgress,
       view: 'cockpit',
@@ -52,6 +52,17 @@ it('agrees with progression near the Moon while the ship still uses Earth coordi
   const far = show(4_000_001, 'Scan')
   expect(text.get('.surveyLimit')).toBe('Too far · 0–4000 km')
   expect(game.act({ type: 'scan' }, far).accepted).toBe(false)
+  const spectrometer = { finish: 'vermilion', payload: 'spectrometer' } as const
+  const outsideScan = show(6_000_001, 'Scan', spectrometer)
+  expect(text.get('.surveyLimit')).toBe('Too far · 0–6000 km')
+  expect(game.act({ type: 'scan' }, outsideScan).accepted).toBe(false)
+  const extended = show(6_000_000, 'Scan', spectrometer)
+  expect(text.get('.surveyLimit')).toBe('In range · 0–6000 km')
+  expect(game.act({ type: 'scan' }, extended).accepted).toBe(true)
+  game.advance(extended, 0.5)
+  show(6_000_000, 'Scan', spectrometer)
+  expect(text.get('.scan span')).toBe('Cancel · 75%')
+  expect(game.act({ type: 'scan' }, extended).message).toBe('Scan cancelled')
   const near = show(3_500_000, 'Scan')
   expect(text.get('.range .centre')).toBe(Math.round((moon.body.radius + 3_500_000) / 1000) + ' km')
   expect(text.get('.range .height')).toBe('3500 km')
@@ -62,7 +73,7 @@ it('agrees with progression near the Moon while the ship still uses Earth coordi
   expect(text.get('.scan span')).toBe('Cancel · 50%')
   expect(bar.style.transform).toBe('scaleX(0.5)')
   game.advance(near, 0.5)
-  const outside = show(500_001, 'Collect')
+  const outside = show(500_001, 'Collect', spectrometer)
   expect(text.get('.surveyLimit')).toBe('Too far · 0–500 km')
   expect(game.act({ type: 'collect' }, outside).accepted).toBe(false)
   const edge = show(500_000, 'Collect')
