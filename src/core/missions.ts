@@ -117,11 +117,14 @@ function angle(dot: number, threshold: number) {
   return Math.abs(value - threshold) <= 1e-9 ? threshold : value
 }
 
-export function readingAngle(a: OrbitReading, b: OrbitReading) {
+type Direction = Pick<OrbitReading, 'x' | 'y' | 'z'>
+type Location = Pick<FieldSample, 'latitude' | 'longitude'>
+
+export function readingAngle(a: Direction, b: Direction) {
   return angle(a.x * b.x + a.y * b.y + a.z * b.z, baselineDegrees)
 }
 
-export function sampleAngle(a: FieldSample, b: FieldSample) {
+export function sampleAngle(a: Location, b: Location) {
   const x = a.latitude / degrees
   const y = b.latitude / degrees
   const dl = (a.longitude - b.longitude) / degrees
