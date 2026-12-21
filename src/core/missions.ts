@@ -110,8 +110,15 @@ export function fieldWorld(body: Body) {
 
 const degrees = 180 / Math.PI
 
+// At the cutoff, acos(cos(0.25°)) can be 0.24999999999995°.
+// Share a sub-millimetre rounding allowance on Earth with the save reader.
+function angle(dot: number, threshold: number) {
+  const value = Math.acos(Math.max(-1, Math.min(1, dot))) * degrees
+  return Math.abs(value - threshold) <= 1e-9 ? threshold : value
+}
+
 export function readingAngle(a: OrbitReading, b: OrbitReading) {
-  return Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.y * b.y + a.z * b.z))) * degrees
+  return angle(a.x * b.x + a.y * b.y + a.z * b.z, baselineDegrees)
 }
 
 export function sampleAngle(a: FieldSample, b: FieldSample) {
@@ -119,5 +126,5 @@ export function sampleAngle(a: FieldSample, b: FieldSample) {
   const y = b.latitude / degrees
   const dl = (a.longitude - b.longitude) / degrees
   const dot = Math.sin(x) * Math.sin(y) + Math.cos(x) * Math.cos(y) * Math.cos(dl)
-  return Math.acos(Math.max(-1, Math.min(1, dot))) * degrees
+  return angle(dot, transectDegrees)
 }
