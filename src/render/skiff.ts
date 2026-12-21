@@ -39,6 +39,8 @@ const photovoltaic = finish(0x121b29, 0.38, 0.16, 0, 1)
 const port = finish(0xff7020, 0, 0.5, 1.2, -1)
 const starboard = finish(0x66ccff, 0, 0.5, 1.2, -1)
 
+export const stockPaint = { ivory, pearl, orange, carbon } as const
+
 // Flat-cut panels in one batch per detail level. Stations are transverse
 // sections ordered counterclockwise from aft. Duplicate the section at
 // a change of finish so paint boundaries stay sharp under interpolation.
