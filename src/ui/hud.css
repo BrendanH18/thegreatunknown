@@ -1229,7 +1229,8 @@
     display: none !important;
   }
   & > header .brand:has(.account) {
-    visibility: visible;
+    visibility: visible !important;
+    display: flex !important;
   }
 }
 

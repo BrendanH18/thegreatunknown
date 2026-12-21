@@ -484,6 +484,17 @@
   }
   @media (orientation: landscape) and (height < 420px) {
     --gap: 2px;
+    @container (width >= 305px) {
+      /* Leave both lines of each equipment effect above Depart. */
+      & .dpPayload button {
+        gap: 0;
+        padding-block: 2px;
+        & svg {
+          width: 18px;
+          height: 18px;
+        }
+      }
+    }
     & .dpBody {
       padding-block: 2px;
     }
