@@ -1389,3 +1389,13 @@ panel. The browser flight then found a distinct navigation issue at
 Ran. A mission starting with an unscanned world had no route button
 after leaving the system. The route lookup now includes the verified
 mission world even if the pilot has only sampled it on foot.
+
+MS-7 approved `a888120d` on `bx_ww93cwvd`. The 44 tests covered
+the unscanned route, aliases, return surveys, paid jumps and landing.
+TypeScript and focused lint passed. A route to a visited world gives
+no survey credit without a discovery.
+
+The lead's WebKit rerun then caught a shortcut arriving while Missions
+still held focus after Back. The frame trace showed the dialog still
+open. A check in the same browser task reproduced the missed handoff.
+The panel now closes before focus returns to the flight canvas.

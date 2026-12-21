@@ -478,6 +478,12 @@ export function connectJourney(
     // Capture the committed decision before dispatch makes those changes.
     if (a.type === 'panel' && a.panel !== visible) {
       opening = undefined
+      // Back can be followed by a flight shortcut before the next frame.
+      // Close the dialog before restoring keyboard focus to the canvas.
+      if (visible === 'missions' && panel === 'missions' && a.panel === 'flight') {
+        close()
+        panel = 'flight'
+      }
       if (a.panel === 'menu') {
         const eligible = visible === 'flight' && mode !== 'sandbox' && active()
         opening = {

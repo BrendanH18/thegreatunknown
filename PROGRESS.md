@@ -1269,3 +1269,11 @@ never scanned Earth, so the mission lacked the shortcut to Sol.
 The resolver now verifies the assignment's world alongside discoveries.
 An unscanned berth or landing provides directions without granting
 Return signal, data or merit.
+
+MS-7 approved the route fix at `a888120d`. All 2,530 tests passed
+with PostgreSQL. The Earth practice flight in Chrome reached 125.8 km
+with 742 kg remaining, jumped to Ran, used **Find Sol in Galaxy**,
+flew back and filed Ground truth for four merit. Railway Dev served
+the reviewed revision and passed its private storage probe. A WebKit
+rerun exposed a missed Galaxy shortcut immediately after closing
+Missions. The dialog now releases keyboard focus in the same action.

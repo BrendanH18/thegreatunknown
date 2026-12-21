@@ -64,7 +64,13 @@ test('an unscanned field assignment can find Sol without earning a return survey
   await panel('Missions')
   await click('Ground truth')
   await click('Accept mission')
-  await click('Back to flight')
+  // A shortcut can follow Back before the next animation frame. Check the
+  // focus handoff in the same task so a fast render cannot hide a missed key.
+  const returned = await button('Back to flight').evaluate((back: HTMLButtonElement) => {
+    back.click()
+    return { focused: document.activeElement?.id, open: !!document.querySelector('dialog[open]') }
+  })
+  expect(returned).toEqual({ focused: 'space', open: false })
   await leaveSol()
   await panel('Missions')
   await expect(button('Find Sol in Galaxy')).toBeVisible(ready)
