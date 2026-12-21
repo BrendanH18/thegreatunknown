@@ -226,6 +226,8 @@ export interface Flight {
 export interface Session {
   /** Compact in-flight instruction. Safety, pilot input and tutorial messages take precedence. */
   readonly assignment?: string
+  /** Scan takes precedence over collecting dust while this target needs a fresh pass. */
+  readonly reading?: boolean
   readonly flight: Flight
   readonly planner?: PlanningDisplay
   /** Absent in fixtures without a flight computer. */
