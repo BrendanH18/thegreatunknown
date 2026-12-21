@@ -132,9 +132,16 @@ it('only accepts the actual assisted home, and prepares a dry approach above rot
   expect(mismatched).toBeNull()
   const system = voyage.system((await voyage.resolve(home))!.star)
   const body = system.bodies[1]!
-  const site = { latitude: 0, longitude: 2 }
+  // At 2° E the centre reads clear, but a foot reaches rough ground as
+  // the skiff tilts. An actual 0.5 m/s descent failed 17 cm from centre.
+  const edge = { latitude: 0, longitude: 2 }
+  await expect(
+    nearSurfaceStart(system, seed, { bodyId, site: edge }, undefined, signal),
+  ).rejects.toThrow(/Uneven ground/)
+  const site = { latitude: 0, longitude: 3 }
   const start = await nearSurfaceStart(system, seed, { bodyId, site }, undefined, signal)
   try {
+    expect(start.map.inspect(body, edge).hazard).toBe('')
     expect(start.map.read(body, start.ship, start.time)).toMatchObject({
       hazard: '',
       eligible: true,

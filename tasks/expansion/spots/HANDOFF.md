@@ -35,6 +35,16 @@ parked ship. Observatory links select the exact instrument.
   A water site returned to Sol without replacing the earlier guest
   save. The phone Observatory copied the black hole and Sun, then
   restored focus on exit. No page errors or guest account calls.
+- On Railway Dev `1d56d40b`, the private save check passed. At the
+  assisted World 1 on seed 42, descent at 0.5 m/s exposed rough ground
+  just beyond the initial footprint at 0° N 2° E. At 3° E the skiff
+  settled, copied its new position, opened a fresh approach there and
+  loaded the saved parked flight. The new clearance check rejects the
+  first site without moving the target or changing contact limits.
+  All 73 landing, approach and shared-world tests passed on Boat.
+- Chrome reproduced a rejected mixed query opening the Moon instead of
+  Sol on refresh. The browser test also covers an Observatory key mixed
+  with a briefing, an unrelated sound preference and a fragment.
 - [SP-2](observatory/HANDOFF.md) covers the small-screen selection and
   all eight instruments. The lead's captures are in `artifacts/spots`
   and receipts are in `artifacts/checks/spot-*`. See SP-R1 in the

@@ -71,8 +71,10 @@ async function launch() {
       const { briefGuest } = await import('./cloud/account')
       openingMode = await briefGuest(requested)
     } else openingMode = requested
-    query.delete('mode')
-    query.delete('intro')
+    // Removing only the launch keys could turn a rejected mixed URL into
+    // a valid location on reload. Keep unrelated options and the fragment.
+    for (const key of ['mode', 'intro', 'seed', 'body', 'lat', 'lon', 'observatory'])
+      query.delete(key)
     history.replaceState(
       history.state,
       '',

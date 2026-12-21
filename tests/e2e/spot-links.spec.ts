@@ -103,6 +103,7 @@ test('a shared approach and rejected links leave the existing campaign intact', 
     }
     for (const query of [
       '?seed=42&body=unknown',
+      '?seed=42&body=' + encodeURIComponent(primary) + '&lat=0&lon=2',
       '?body=earth&seed=4&lat=0&lon=-150',
       '?seed=42&body=moon&sound=choice#picture',
     ]) {
@@ -117,6 +118,20 @@ test('a shared approach and rejected links leave the existing campaign intact', 
   } finally {
     await pilot?.close()
   }
+})
+
+test('consuming a launch choice cannot turn a mixed link into a location on reload', async ({
+  page,
+}) => {
+  await page.goto('/play?mode=sol&seed=42&body=moon&lat=0&lon=0')
+  await inspect(page, 'Sol Campaign')
+  await page.reload()
+  await inspect(page, 'Sol Campaign')
+  await expect(page).toHaveURL('/play')
+
+  await page.goto('/play?intro=0&observatory=sun&sound=choice#pilot')
+  await flight(page)
+  await expect(page).toHaveURL('/play?sound=choice#pilot')
 })
 
 test('a seeded home shares a fresh orbit and can be explicitly saved and loaded again', async ({

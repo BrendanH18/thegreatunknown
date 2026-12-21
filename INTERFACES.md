@@ -1386,11 +1386,15 @@ body-fixed degrees. Latitude spans −90 to 90 and longitude −180 to 180.
 Accept up to 12 fractional digits. Copy at 10 digits at most. Reject
 duplicate or additional keys, missing halves, mixed modes, exponents
 and queries over 256 characters. Keep mode, intro, sound and self-test
-handling independent.
+handling independent. Consuming mode or intro also clears mixed location
+keys so a refresh cannot activate a rejected link. Leave unrelated
+parameters and fragments in place.
 
 Resolve bodies through the seeded authority. Share a circular orbit
 clear of air, rings and child spheres or a validated site 25 m above
-local terrain with the landing controls active. Reject unavailable
+local terrain with the landing controls active. When offering or opening
+a sloped site, check adjacent footprints for movement as the gear settles.
+Keep the exact coordinates and the original contact limits. Reject unavailable
 destinations and unsuitable ground before replacing the flight. A
 rejected location falls back to regular startup. Opening a location
 does not load, replace or save a slot.

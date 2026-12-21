@@ -12,7 +12,7 @@ import { createEphemeris } from '../physics'
 import { createPilot, createShip } from '../ship'
 import { thrust } from '../ship/burn'
 import { arrivalTime } from './arrival'
-import { practiceGap, practiceWorld } from './practiceWorlds'
+import { inspectApproach, practiceGap, practiceWorld } from './practiceWorlds'
 import { translation } from './telemetry'
 
 export class PracticeError extends Error {
@@ -104,7 +104,7 @@ export async function practiceApproach(
     await prepareTerrain(body, map, signal)
     signal.throwIfAborted()
     if (site) {
-      const { height, slope, hazard } = map.inspect(body, site)
+      const { height, slope, hazard } = inspectApproach(map, body, site)
       if (hazard) throw new PracticeError(`${body.name} · ${hazard}. Try another site.`)
       if (!Number.isFinite(height) || !Number.isFinite(slope)) throw new Error()
       chosen = { site, height }

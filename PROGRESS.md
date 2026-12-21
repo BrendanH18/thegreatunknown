@@ -1394,3 +1394,12 @@ indexing checks passed in Chromium, Chrome and WebKit. A transient
 graphics failure on a valid link now offers an explicit retry at the
 requested spot. The old build reproduced the failure in Chrome. All
 three browsers passed the corrected retry and approach cases.
+
+On Railway Dev, a controlled descent at seed 42, World 1, 0° N 2° E
+reached uneven ground as the gear settled. The centre reading alone
+missed the hazard. Explicit approaches and Copy link now check the
+surrounding footprints on a slope. At 3° E the skiff landed, shared
+the site, reopened the approach and restored the parked flight. A
+separate Chrome regression reproduced a rejected mixed link turning
+into a Sandbox flight on reload. Mode and briefing cleanup now clears
+rejected location keys while retaining unrelated URL options.
