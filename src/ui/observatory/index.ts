@@ -1,4 +1,5 @@
 import { targets, type CreateDeck, type Key, type Reading } from '../../observatory/contracts'
+import { attachSpotCopy } from '../copySpot'
 import { centered, navigation } from './input'
 import { exporter } from './capture'
 import './deck.css'
@@ -32,6 +33,7 @@ export const createDeck: CreateDeck = (host, canvas, send, settings) => {
         <div><strong>Observatory</strong><span>Flight paused</span></div>
       </div>
       <span class="hint">Drag<span> or use arrows</span> to pan · Pinch<span> or ±</span> to zoom<span class="swipe"> · Swipe for targets</span></span>
+      <button class="share" title="Copy link" aria-label="Copy link">${icon('M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7')}<span>Copy link</span></button>
       <button class="capture" title="Capture PNG" aria-label="Capture PNG">${icon('M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0')}</button>
       <div class="exposure" hidden>
         <span role="status"></span><a hidden>Download PNG</a>
@@ -73,14 +75,18 @@ export const createDeck: CreateDeck = (host, canvas, send, settings) => {
   const minus = button('minus')
   const plus = button('plus')
   const aim = centered()
-  let reading: Reading = { phase: 'loading', key: 'hole' }
+  let reading: Reading
+  const copy = attachSpotCopy(button('share'), () => {
+    const url = new URL('/play', location.origin)
+    url.searchParams.set('observatory', reading.key)
+    return url.href
+  })
   let closing = false
   const life = new AbortController()
   const choices = targets.map(({ key, name }) => {
     const item = document.createElement('button')
     item.innerHTML = icon(symbols[key])
     item.append(name)
-    item.autofocus = key === 'hole'
     item.onclick = () => {
       item.focus({ preventScroll: true })
       item.scrollIntoView({ inline: 'center', block: 'nearest' })
@@ -142,6 +148,7 @@ export const createDeck: CreateDeck = (host, canvas, send, settings) => {
   }
   function foldControls(hidden: boolean) {
     photo.clear()
+    copy.clear()
     dialog.classList.toggle('folded', hidden)
     fold.ariaLabel = fold.title = hidden ? 'Show controls' : 'Hide controls'
     fold.innerHTML = hidden
@@ -200,7 +207,8 @@ export const createDeck: CreateDeck = (host, canvas, send, settings) => {
     if (closing) return
     const i = targets.findIndex((t) => t.key === next.key)
     const target = targets[i]!
-    if (next.key !== reading.key || next.phase !== 'ready') {
+    if (next.key !== reading?.key || next.phase !== 'ready') {
+      copy.clear()
       photo.clear()
       cancel()
       Object.assign(aim, centered())
@@ -240,16 +248,21 @@ export const createDeck: CreateDeck = (host, canvas, send, settings) => {
     } else {
       caption.textContent = next.phase === 'loading' ? 'Acquiring view…' : next.message
     }
+    // Wait for the owner's first selection before announcing or focusing a target.
+    if (!dialog.open) {
+      choices[i]!.autofocus = true
+      dialog.showModal()
+      choices[i]!.scrollIntoView({ inline: 'center', block: 'nearest' })
+    }
   }
   canvas.setAttribute('role', 'img')
   dialog.prepend(canvas)
-  update(reading)
   host.append(dialog)
-  dialog.showModal()
   return {
     update,
     dispose() {
       closing = true
+      copy.dispose()
       photo.clear()
       life.abort()
       // The last legend can be a whole instrument, including its scene.

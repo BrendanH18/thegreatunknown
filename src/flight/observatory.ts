@@ -1,4 +1,5 @@
 import type { JobPool, Stats } from '../core/contracts'
+import type { Key } from '../observatory/contracts'
 import type { StationSky } from '../observatory/stationSky'
 import { skyRetention } from '../universe/skyRetention'
 import type { createActions } from './actions'
@@ -38,7 +39,7 @@ export function flightObservatory(
     if (!document.hidden && canvas.isConnected) canvas.focus({ preventScroll: true })
   }
 
-  function open() {
+  function open(key?: Key) {
     if (disposed || panel || document.hidden || actions.read().panel !== 'flight') return
     if (ticks.autopilot?.busy)
       return actions.note('Disengage the autopilot before opening the Observatory', 'alert')
@@ -85,7 +86,7 @@ export function flightObservatory(
         if (panel !== pending) return
         pending.dispose()
         const { preset, reducedMotion, palette } = actions.read().settings
-        panel = mount(root, { preset, reducedMotion, palette }, jobs, close, sky)
+        panel = mount(root, { preset, reducedMotion, palette }, jobs, close, sky, key)
       })
       .catch(() => {
         if (panel !== pending) return

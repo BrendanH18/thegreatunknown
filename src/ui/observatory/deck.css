@@ -125,6 +125,9 @@ dialog.observatory {
     margin-right: 20px;
     font-size: 14px;
   }
+  & .share {
+    white-space: nowrap;
+  }
   & .swipe {
     display: none;
   }
@@ -260,7 +263,7 @@ dialog.observatory {
       justify-content: start;
     }
   }
-  @media (max-width: 600px) {
+  @media (max-width: 700px) {
     & header:has(.exposure:not([hidden])) .hint {
       display: none;
     }
@@ -271,6 +274,9 @@ dialog.observatory {
     }
   }
   @media (max-width: 520px) {
+    & .share svg {
+      display: none;
+    }
     & header {
       gap: 2px;
     }
@@ -299,6 +305,19 @@ dialog.observatory {
       padding-inline: 3px;
       white-space: normal;
       scroll-snap-align: center;
+    }
+  }
+  @media (max-width: 380px) {
+    & .identity svg {
+      display: none;
+    }
+  }
+  @media (max-width: 350px) {
+    & .share svg {
+      display: block;
+    }
+    & .share span {
+      display: none;
     }
   }
   @media (max-height: 520px) {

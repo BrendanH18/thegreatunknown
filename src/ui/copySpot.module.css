@@ -1,0 +1,65 @@
+.toast:not(:empty),
+.manual {
+  position: fixed;
+  z-index: 1;
+  box-sizing: border-box;
+  color: #f6faff;
+  background: #0a1728;
+  border: 1px solid #607c99;
+  border-radius: 10px;
+  box-shadow: 0 6px 32px #0008;
+  font:
+    600 15px/1.4 'Avenir Next',
+    'Segoe UI',
+    Lato,
+    system-ui,
+    sans-serif;
+}
+
+.toast {
+  pointer-events: none;
+  inset: max(96px, env(safe-area-inset-top) + 60px) 0 auto;
+  width: fit-content;
+  margin: auto;
+  &:not(:empty) {
+    padding: 8px 18px;
+  }
+}
+
+.manual {
+  pointer-events: auto;
+  width: min(480px, 100% - 32px);
+  padding: 20px;
+  &::backdrop {
+    background: #010711b8;
+  }
+  & input,
+  & button {
+    display: block;
+    box-sizing: border-box;
+    margin-top: 12px;
+    min-height: 44px;
+    border: 1px solid #607c99;
+    padding-inline: 12px;
+    border-radius: 6px;
+    font: inherit;
+    color: inherit;
+    background: #16293f;
+    &:focus-visible {
+      outline: 2px solid white;
+      outline-offset: 2px;
+    }
+  }
+  & input {
+    width: 100%;
+    font-size: 16px;
+    font-weight: 400;
+    background: #050e19;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  & button {
+    margin-left: auto;
+    cursor: pointer;
+  }
+}
