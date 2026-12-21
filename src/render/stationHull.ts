@@ -76,6 +76,7 @@ export class Hull {
     u: number,
     v: number,
   ) {
+    if (this.vertices >= capacity) throw new RangeError('Station vertex budget exceeded')
     const p = this.point.set(x, y, z).applyMatrix4(this.frame)
     const n = this.normal.set(nx, ny, nz).transformDirection(this.frame)
     const i = this.vertices++
@@ -193,7 +194,6 @@ export class Hull {
 
   finish() {
     const n = this.vertices
-    if (n > capacity) throw new RangeError('Station vertex budget exceeded')
     const geometry = new BufferGeometry()
     geometry.setAttribute(
       'position',
