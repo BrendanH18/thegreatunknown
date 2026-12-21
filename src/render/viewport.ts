@@ -508,8 +508,13 @@ export function createViewport(
       }
       const extension = landing?.deploy(session)
       vehicle.update(session, eye, focal, pose.hideVehicle, extension)
-      pass?.lighting?.update(session, vehicle.root.position, vehicle.sun, vehicle.illuminates)
-      if (session.view === 'cockpit' && !pose.hideVehicle && sources.length) {
+      pass?.lighting?.update(session, vehicle.root.position, vehicle.sun, vehicle.illuminates, eye)
+      if (
+        session.view === 'cockpit' &&
+        !session.flight.excursion &&
+        !pose.hideVehicle &&
+        sources.length
+      ) {
         if (!cockpit) {
           cockpit = createCockpit(vehicle.material, vehicle.cabin)
           scene.add(cockpit.root)

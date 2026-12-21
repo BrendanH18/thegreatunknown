@@ -149,7 +149,7 @@ export function createVehicle(scene: Scene, display?: Display, live = false) {
       jet.phase.value = settings.reducedMotion ? 0 : 0.037 * Math.sin(flight.time * 28)
       // Keep the scene light list stable across view switches. Changing it
       // would recompile even the unlit W5 shaders on WebGL2.
-      root.visible = view !== 'cockpit' && !hideVehicle
+      root.visible = (view !== 'cockpit' || !!flight.excursion) && !hideVehicle
       // The cockpit hides the hull and exhaust. The work lights and
       // plume still illuminate the ground unless the photo omits the ship.
       illuminates = !hideVehicle && sources.length > 0

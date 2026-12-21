@@ -82,7 +82,7 @@ export function landingGround(noise: Texture, dayMap?: Texture) {
   const ripple = ray.dot(radial).negate().saturate().oneMinus().pow(5)
   const water = mix(vec3(0.005, 0.035, 0.083), vec3(0.24, 0.42, 0.56), ripple)
   const albedo = mix(soil, water, sea)
-  const shade = albedo.mul(lit.add(0.009)).mul(grain)
+  const shade = albedo.mul(lit.add(0.009).add(lighting.suit(point))).mul(grain)
   const haze = vec3(0.32, 0.44, 0.55).mul(noon)
   const ground = dayMap ? mix(shade, haze, distance.div(-9500).exp().oneMinus()) : shade
   material.vertexNode = vec4(positionGeometry.xy, 0, 1)
@@ -105,10 +105,11 @@ export function landingGround(noise: Texture, dayMap?: Texture) {
       r: number,
       color: number,
       amount: number,
+      datumEye: Vector3,
     ) {
-      axis.value.copy(eye).normalize()
+      axis.value.copy(datumEye).normalize()
       radius.value = r
-      height.value = Math.max(0.1, eye.length() - r)
+      height.value = Math.max(0.1, datumEye.length() - r)
       phase.value.set(
         (eye.x + eye.z * 0.64) % 8192,
         (eye.y - eye.z * 0.78) % 8192,

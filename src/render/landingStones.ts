@@ -9,7 +9,7 @@ import {
   type Scene,
   type Texture,
 } from 'three/webgpu'
-import { float, normalWorld, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl'
+import { float, mix, normalWorld, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl'
 import { project } from '../../shaders/planet/earthSampling'
 import { oceanTint } from '../../shaders/render/landingGround'
 import type { Body, Surface } from '../core/contracts'
@@ -35,14 +35,31 @@ export function landingStones(scene: Scene, ground: Surface, seed: number) {
   const site = uniform(new Vector3())
   const radial = uniform(new Vector3())
   const visibility = uniform(0)
+  const walking = uniform(0)
+  const night = uniform(0)
   function surface(day?: Texture) {
     const material = new MeshBasicNodeMaterial({ transparent: true })
-    material.colorNode = vec3(normalWorld.dot(light).max(0).mul(1.25).add(0.23))
+    const delta = positionWorld.sub(site)
+    const distance = delta.length()
+    const sun = normalWorld.dot(light).max(0).mul(1.25).add(0.23)
+    const lamps = normalWorld
+      .dot(delta.negate().div(distance.max(0.01)))
+      .max(0)
+      .mul(0.42)
+      .add(0.18)
+    material.colorNode = vec3(mix(sun, lamps, night))
     // Fade out before the edge of the oldest possible lattice. Changing
     // cameras, including switching to the seat, cannot expose a new ring.
-    const distance = positionWorld.sub(site).length()
-    material.opacityNode = smoothstep(32, 52, distance).oneMinus().mul(visibility)
-    if (day) material.maskNode = oceanTint(project(radial).surface(day, float(0)).rgb).lessThan(0.4)
+    const edge = mix(smoothstep(32, 52, distance), smoothstep(5, 15, distance), night)
+    // Fragments are decorative. Fade the nearest ones before they could
+    // cover a planted boot. Discard invisible pixels before writing depth.
+    const clear = mix(1, smoothstep(0.58, 1.1, distance), walking)
+    const opacity = edge.oneMinus().mul(visibility).mul(clear)
+    material.opacityNode = opacity
+    const visible = opacity.greaterThan(0.001)
+    material.maskNode = day
+      ? visible.and(oceanTint(project(radial).surface(day, float(0)).rgb).lessThan(0.4))
+      : visible
     return material
   }
   const rocks = new InstancedMesh(geometry, surface(), capacity)
@@ -124,6 +141,7 @@ export function landingStones(scene: Scene, ground: Surface, seed: number) {
     sun: Vector3,
     radius: number,
     amount: number,
+    onFoot: boolean,
   ) {
     rocks.visible = amount > 0
     if (!rocks.visible) return
@@ -132,8 +150,13 @@ export function landingStones(scene: Scene, ground: Surface, seed: number) {
     radial.value.copy(fixed)
     site.value.copy(fixed).multiplyScalar(radius).sub(eye).applyQuaternion(spin)
     light.value.copy(sun)
-    visibility.value =
-      amount * Math.min(1, Math.max(0, sun.dot(axis.copy(fixed).applyQuaternion(spin)) * 8 + 0.3))
+    const daylight = Math.min(
+      1,
+      Math.max(0, sun.dot(axis.copy(fixed).applyQuaternion(spin)) * 8 + 0.3),
+    )
+    walking.value = onFoot ? 1 : 0
+    night.value = onFoot ? 1 - daylight : 0
+    visibility.value = amount * (onFoot ? 1 : daylight)
     rocks.position.subVectors(anchor, eye).applyQuaternion(spin)
     rocks.quaternion.copy(spin)
   }

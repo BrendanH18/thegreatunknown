@@ -78,6 +78,7 @@ export function ground(
   camera: V,
   sun: V,
   bodyRelative?: V,
+  surface?: OrbitalSurface,
 ) {
   const [sand, rock, high, roughness] = profiles[kind]
   const point = bodyRelative ?? cameraWorldMatrix.mul(vec4(positionView, 0)).xyz
@@ -169,7 +170,9 @@ export function ground(
   // Replace this sky irradiance and direct-beam tint with the atmosphere LUT.
   const fill = air ? vec3(0.09, 0.14, 0.23).mul(smoothstep(-0.08, 0.52, mu)) : vec3(0.022).mul(day)
   const direct = sunlight(n, view, sun, albedo.saturate(), rough.clamp(0.2, 1), f0)
-  return direct.mul(day).mul(tint).add(albedo.mul(fill)).add(sky).add(emission)
+  const lamp = surface && receivers.get(surface)
+  const diffuse = lamp ? fill.add(lamp.suit(point).mul(2.1)) : fill
+  return direct.mul(day).mul(tint).add(albedo.mul(diffuse)).add(sky).add(emission)
 }
 
 // Retain the orbital shading on the new geometry during the high pass.
