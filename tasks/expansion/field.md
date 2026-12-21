@@ -25,3 +25,4 @@ an older archive, remote restore, small screens and real production.
 
 - `bx_xunhs9d6` · Check the v5 envelope, earlier flights, streamed
   assembly, admission limits, verified recovery, Sandbox and cloud transfers.
+- `bx_3zgcdndt` · Check traversal, support, field sites and the simulation-to-save journey.

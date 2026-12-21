@@ -25,6 +25,7 @@
 - **Real Orbital Mechanics** — Double-precision SI physics, finite-time burns, interactive orbit planner, time warp, and manual or guided transfers from low Earth orbit to the Moon.
 - **Autopilot** — Eight programs: fly to a moon, planet or neighbouring world and brake into orbit, circularize, change altitude, match a plane, coast to an apsis, fly your own burn plan, descend to a hover over airless ground, and climb back to orbit. It quotes Δv and time first, warps the coasts for you and hands control back the moment you steer.
 - **Atmospheric Reentry, Landing & Liftoff** — Fly a guided descent through Earth's atmosphere with heat-shield temperature and pressure telemetry, touch down on Rapier WASM contact physics, watch the sunset, and lift off again.
+- **Surface expeditions** — Choose a dry site, fly the last metres yourself, step outside and explore. Collect field samples and follow the bearing back to the ship. Save on the surface and resume your walk on another device with a pilot account.
 - **The Milky Way & Binary Stars** — Chart real nearby stars from the **HYG 4.4** catalogue alongside procedural systems across six galactic regions, inspect orbiting binary pairs, and fire your jump drive to visit them.
 - **Orbital photography** — Frame a sunrise from the cockpit, orbit the ship or hide it for a landscape. Adjust the field of view and exposure, then download a full-resolution PNG. Up to 8,114 additional catalogue stars light up the sky in Sol after launch.
 - **Sandbox starting orbits** — Fly over the Moon, Mars, Jupiter or Saturn right away. Earth remains the default. Each start puts a fully fuelled ship into a circular orbit with the normal flight controls.
@@ -185,6 +186,18 @@ Drag or use arrow keys to pan, `+`/`−` to zoom, `0` to recenter, `H` to hide U
 **Keep your flight** — Use **Save flight** once supported, or choose **Launch** for a powered climb. After the feet clear the ground, choose **Auto → To orbit** for a guided ascent on a suitable world. The Moon is a good first round trip. The stock ship cannot reach orbit from Earth's surface on one tank. The separate **Earth Return** sequence below still offers a guided landing and liftoff.
 
 **Coming from orbit** — Open **Flights → Landing controls** in your current flight. **Mark** gives distance and bearing to the coordinates you choose. Fly toward them yourself. **Auto → Approach** can brake from a suitable airless orbit to a low hover at the site the ship reaches. Switch to Rate or Manual to land. The ship spends fuel throughout each burn and hover.
+
+</details>
+
+<details>
+<summary><b>Take a walk and collect your first field sample</b></summary>
+
+1. Land in ordinary flight or try a **Practice landing** on the Moon. Once the ship rests on its feet, choose **Step outside**.
+2. Pick a destination under **Choose site** and press **Face target**. Follow the bearing until you are within 2.5 m. The first site is a short walk from the lander.
+3. Walk with `W` and `S`, turn with `A` and `D` and step sideways with `Q` and `E`. Hold `Shift` for a brisk pace. On a touchscreen, hold a direction on the movement pad. On a gamepad, use the left stick to move and the right stick to turn.
+4. Choose **Collect sample**. Open **Field log** to see what you brought back. Sites vary by world and landing location. Boots cannot cross water, steep slopes or the ship's landing gear. Stay within 1 km of the ship for radio contact.
+5. To take a break, use **Flights → New & saved flights → Save flight**. Loading that flight puts you back on foot at the same place. A guest save stays in that browser.
+6. Choose **Guide to ship**, then **Face target**. Walk back until **Board** becomes available within 8.5 m. Once aboard, choose **Launch**. Your samples go with you.
 
 </details>
 

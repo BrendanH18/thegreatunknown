@@ -2,6 +2,7 @@ import { supply } from '../../tools/flight/orbit-transfer/index'
 import { bind as bindOrbit } from '../../tools/flight/orbit-hold/index'
 import { createAudio } from '../audio'
 import { createInput, writeSettings } from '../core'
+import { surfaceModule } from '../core/surfaceModule'
 import type {
   Dispatch,
   Input,
@@ -26,8 +27,12 @@ import { createAtlasRoute } from './atlasRoute'
 import { flightObservatory } from './observatory'
 import { flightPhotos, type PhotoView } from './photos'
 import { createTicks } from './ticks'
+import { createWalkCamera } from './walkCamera'
+
+export const loadDeck = /* @__PURE__ */ surfaceModule('landing', () => import('../ui/landing'))
 
 interface PlayOptions {
+  surfaceReady?: () => boolean
   canvas: HTMLCanvasElement
   root: HTMLElement
   settings: Settings
@@ -45,6 +50,7 @@ interface PlayOptions {
 }
 
 export function createPlay({
+  surfaceReady,
   canvas,
   root,
   settings,
@@ -88,7 +94,15 @@ export function createPlay({
     },
     surface,
     system,
-    passage && !isolated && !automated ? (passage.landing ?? {}) : undefined,
+    passage && !isolated && !automated
+      ? {
+          ...passage.landing,
+          seed,
+          journal: game.journal,
+          legacyLanding: record?.voyage.prefix.landedOn ?? null,
+          ...(record?.version === 5 && { expedition: record.expedition }),
+        }
+      : undefined,
   )
   if (passage?.departure) t.select(null)
   else if (snapshot) {
@@ -108,10 +122,12 @@ export function createPlay({
     ship,
     passage?.framePrimary ? t.current().primary.body : undefined,
   )
+  let walkingCamera: ReturnType<typeof createWalkCamera> | undefined
   const audio = passage?.audio ?? createAudio(random.fork('sound'))
   const events = new AbortController()
   let deck: ReturnType<typeof createLandingPanel> | null = null
   let mounting = false
+  let retryDeck = false
   let onDeck = false
   const options = { signal: events.signal }
   const focus = () => canvas.focus({ preventScroll: true })
@@ -205,7 +221,11 @@ export function createPlay({
   const visibleLesson: LessonAdapter | undefined = lesson
     ? (editor, edge) => {
         const urgent =
-          t.contact || t.destroyed || t.entry.sample().bodyId !== null || t.entry.read().heat > 0.01
+          t.contact ||
+          t.destroyed ||
+          !!t.landing?.field.display ||
+          t.entry.sample().bodyId !== null ||
+          t.entry.read().heat > 0.01
         const display = lesson(editor, urgent ? undefined : edge)
         return urgent ? null : display
       }
@@ -221,9 +241,20 @@ export function createPlay({
       document.hidden
     )
       return
+    const outside = !!t.landing.field.display
+    if (command.type === 'disembark' && surfaceReady && !surfaceReady())
+      return actions.note('Waiting for the surface view · try again in a moment', 'alert')
+    if (command.type === 'toggle') retryDeck = false
     t.landing.command(command)
+    if (outside !== !!t.landing.field.display) {
+      actions.release()
+      actions.dispatch({ type: 'view', view: 'chase' })
+      focus()
+    } else if (outside && command.type === 'face') {
+      actions.look.yaw = actions.look.pitch = 0
+    }
     if (!t.landing.active) focus()
-    showLanding()
+    if (command.type !== 'walk') showLanding()
   }
   function showLanding() {
     const landing = t.landing
@@ -232,9 +263,9 @@ export function createPlay({
     // landing selection so Resume restores the same panel and trim.
     const visible =
       landing.active && !t.nav.paused && !covered() && actions.read().panel === 'flight'
-    if (visible && !deck && !mounting) {
+    if (visible && !deck && !mounting && !retryDeck) {
       mounting = true
-      void import('../ui/landing')
+      void loadDeck()
         .then(({ createLandingPanel }) => {
           if (events.signal.aborted) return
           deck = createLandingPanel(root, landingInput)
@@ -243,6 +274,7 @@ export function createPlay({
         .catch(() => {
           mounting = false
           if (events.signal.aborted) return
+          retryDeck = true
           landing.command({ type: 'close' })
           actions.note('Landing controls unavailable · open Flights to retry', 'alert')
         })
@@ -384,7 +416,7 @@ export function createPlay({
     update,
     pose(aspect: number) {
       const s = actions.read()
-      return camera(
+      const pose = camera(
         s.flight.ship,
         s.view,
         aspect,
@@ -395,6 +427,9 @@ export function createPlay({
         onDeck,
         s.flight,
       )
+      if (!s.flight.excursion) return pose
+      walkingCamera ??= createWalkCamera(surface)
+      return walkingCamera(pose, s.flight, aspect, actions.look.yaw, actions.look.pitch)
     },
     dispose() {
       events.abort()

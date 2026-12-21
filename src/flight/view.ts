@@ -18,7 +18,7 @@ import { advanceHiddenEarth, nextEarthWake, transferWake } from './earthStream'
 import type { Sample } from './device'
 import type { terrainReplay } from './terrainReplay'
 import type { Passage } from './journey'
-import { createPlay, type Play } from './play'
+import { createPlay, loadDeck, type Play } from './play'
 import { previewNotice, requireScene, sceneMark, sceneStats, type SceneLease } from './sceneBudget'
 import { flightSky } from './sky'
 import { createQuality, requiredSize, returnMapWidth } from './viewQuality'
@@ -36,6 +36,25 @@ const loadTerrain = /* @__PURE__ */ surfaceModule(
   'flightTerrain',
   () => import('../planet/flightTerrain'),
 )
+
+// Verify a saved walk's controls and camera before reserving a canvas.
+// An interrupted import leaves the active flight and its controls intact.
+async function resumeWalk(signal: AbortSignal) {
+  let cancel!: () => void
+  const stopped = new Promise<never>((_, reject) => {
+    cancel = () => reject(signal.reason)
+    signal.addEventListener('abort', cancel, { once: true })
+  })
+  try {
+    const [view] = await Promise.race([Promise.all([loadLanding(), loadDeck()]), stopped])
+    return view.createLandingView
+  } catch {
+    signal.throwIfAborted()
+    throw new Error('Surface controls unavailable')
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
+}
 
 export function frameSize(route: Route, canvas: HTMLCanvasElement, scale: number) {
   const fixed = requiredSize(route)
@@ -73,6 +92,11 @@ export async function openView(
 ) {
   signal.throwIfAborted()
   const passage = 'archive' in scene ? scene : undefined
+  let localView: typeof createLandingView | undefined
+  if (passage?.record?.version === 5 && passage.record.expedition.walker) {
+    localView = await resumeWalk(signal)
+    signal.throwIfAborted()
+  }
   const ticket = lease.ticket
   const canvas = document.createElement('canvas')
   let old = document.querySelector<HTMLCanvasElement>('#space')
@@ -122,7 +146,6 @@ export async function openView(
   let terrainChanged = false
   let retryTerrain = 0
   let terrainDelay = 2000
-  let localView: typeof createLandingView | undefined
   let fetchingView = false
   let retryView = 0
   let viewDelay = 2000
@@ -273,6 +296,7 @@ export async function openView(
       { signal: events.signal },
     )
     const play: Play = createPlay({
+      surfaceReady: () => !!localView,
       canvas,
       root,
       settings,

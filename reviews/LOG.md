@@ -1160,3 +1160,15 @@ passed. The builder ran the PostgreSQL test in the wider 451-test run.
 The reviewer used the memory fixture. The flight log now reports its
 sample count for Sandbox service sizing. Full physical and browser
 integration have separate checks.
+
+## Surface expeditions · FE-2 · 21 December 2026
+
+Opus 5.5 High approved the simulation at `5b57ff5c` on `bx_3zgcdndt`.
+52 targeted and 490 wider tests passed. The wider run skipped one.
+The reviewer generated 201 landings on the Moon, Mars, Deimos, Io,
+Europa and Mercury and reached 804 sites at normal and brisk pace,
+then returned to boarding range. A separate run saved at the gear
+boundary and restored twice. A save made beside a collected sample
+points back to the ship. The deck shows this selection explicitly.
+The visit log records a new primary on the accepted step that changes
+the frame or landed state, before the pilot can step outside.
