@@ -1,6 +1,6 @@
 import { isMode, uuid } from '../core/cloudProtocol'
 import type { FlightRecord, Mode } from '../core/contracts'
-import { absent, connections, transact } from './archiveStorage'
+import { absent, connections, scanKeys, transact } from './archiveStorage'
 import { flightEnvelope } from './flightRecord'
 
 // This key is never a mode, revision, backup or pending upload. Native
@@ -18,6 +18,7 @@ export function recoverySlot(namespace?: string) {
   let connection: Promise<IDBDatabase | null> | undefined
   let ready: IDBDatabase | undefined
   let owned: { id: string; mode: Mode } | undefined
+  let reserved = false
   let disposed = false
 
   // Open at the first edit. A warmed connection lets the browser commit a
@@ -43,6 +44,24 @@ export function recoverySlot(namespace?: string) {
 
   return {
     prepare,
+    // A direct mode or briefing link bypasses the recovery choice. Check
+    // only the key and leave an unseen checkpoint alone until the pilot
+    // deliberately saves this flight. Never delay an offline launch for long.
+    async protectExisting(signal: AbortSignal) {
+      try {
+        const check = AbortSignal.any([signal, AbortSignal.timeout(3000)])
+        await scanKeys(open, IDBKeyRange.only(recoveryKey), check, () => {
+          reserved = true
+          return false
+        })
+      } catch {
+        signal.throwIfAborted()
+        reserved = true
+      }
+    },
+    get reserved() {
+      return reserved
+    },
     async read(signal: AbortSignal): Promise<Autosave | undefined> {
       const value = await transact(open, recoveryKey, signal, {}, (row) => row)
       if (value === absent) return
@@ -59,7 +78,7 @@ export function recoverySlot(namespace?: string) {
       owned = { id, mode }
     },
     async write(record: FlightRecord) {
-      if (disposed) return
+      if (disposed || reserved) return
       const checkpoint: Autosave = { id: crypto.randomUUID(), savedAt: Date.now(), record }
       owned = { id: checkpoint.id, mode: record.voyage.snapshot.journal.mode }
       // On a warm connection issue the put and commit synchronously
@@ -78,6 +97,7 @@ export function recoverySlot(namespace?: string) {
     // A late manual save in a different tab must not clear this tab's
     // checkpoint. Compare the exact copy we recovered or wrote.
     async clear(mode: Mode) {
+      reserved = false
       if (owned?.mode !== mode) return
       const { id } = owned
       owned = undefined

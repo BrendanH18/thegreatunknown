@@ -72,9 +72,10 @@ export function chooseFlight(options: OpeningChoice[], notice: string, signal: A
       group.querySelector('button')?.focus()
     }
     function list() {
+      const recovery = options.some((item) => item.source === 'autosave')
       status.textContent =
         notice ||
-        (options.some((item) => item.source === 'autosave')
+        (recovery
           ? 'An autosave is available on this device. Recover it or choose another flight.'
           : 'Choose a saved flight to continue, or start a new one.')
       group.replaceChildren()
@@ -95,7 +96,9 @@ export function chooseFlight(options: OpeningChoice[], notice: string, signal: A
       if (notice) button('Check saves again', '', () => finish('retry'))
       button(
         'New flight',
-        'Start Sol Campaign at Earth. Your manual saves stay on this device.',
+        recovery
+          ? 'Start Sol Campaign at Earth. The next autosave replaces this recovery copy. Manual saves stay on this device.'
+          : 'Start Sol Campaign at Earth. Your manual saves stay on this device.',
         () => finish(),
       )
       group.querySelector('button')?.focus()

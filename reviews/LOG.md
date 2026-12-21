@@ -1641,3 +1641,13 @@ FL-UX-R2 approved `8183d7b1`. A second independent Claude Opus 5.5 High
 review checked the adjustment and the orbit recovery tests. On Boat
 `bx_37vng43a`, the seven journey and payload tests, focused lint and
 formatting passed.
+
+## Returning pilots and local recovery
+
+SR-R1 approved `75913c40`. Claude Opus 5.5 High reviewed the device and
+cloud choices, archive compatibility, tab and graphics interruptions,
+account changes and phone and desktop captures. On Boat `bx_adk2ysy5`
+the reviewer passed 42 focused unit tests, TypeScript, focused lint, the
+build and all five Chromium resume journeys. The reviewer suggested
+making replacement of the single recovery copy clearer and preserving
+the explicit Sol mode after a failed cold start.

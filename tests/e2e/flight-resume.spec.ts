@@ -147,6 +147,9 @@ test('a recovery-only guest can use Continue playing and special links leave tha
   await expect(resume).toHaveCount(2)
   await resume.first().click()
   await expect(button(page, 'Recover Sandbox')).toBeVisible(ready)
+  await expect(button(page, 'New flight')).toHaveAccessibleDescription(
+    /The next autosave replaces this recovery copy/,
+  )
   await button(page, 'New flight').click()
   await opened(page)
   await expect(button(page, 'Select target')).toHaveAccessibleDescription('Earth')
@@ -158,9 +161,27 @@ test('a recovery-only guest can use Continue playing and special links leave tha
   await button(page, 'Moon').click()
   await hide(page)
   expect(await warning(page)).toBe(false)
+  // Retry the explicit Sol launch even though the briefing URL has
+  // already been consumed. An ordinary reload would offer Sandbox.
+  const boot = '**/assets/boot-*.js'
+  await page.route(boot, (route) => route.abort())
   await page.goto('/play?intro=1')
+  await expect(page.locator('#retry')).toBeVisible(ready)
+  await page.unroute(boot)
+  await page.locator('#retry').click()
   await opened(page)
   await expect(button(page, 'Select target')).toHaveAccessibleDescription('Earth')
+  await button(page, 'Select target').click()
+  await button(page, 'Moon').click()
+  await expect.poll(() => warning(page)).toBe(true)
+  await hide(page)
+  await flights(page)
+  await expect(page.locator('.flight-menu > .notice')).toContainText('Autosave paused')
+  expect(await read()).toEqual(saved)
+  await button(page, 'Save flight').click()
+  await expect(page.locator('.flight-menu > .notice')).toContainText('Flight saved on this device')
+  await expect(page.locator('.flight-menu > .notice')).not.toContainText('Autosave paused')
+  expect(await warning(page)).toBe(false)
   expect(await read()).toEqual(saved)
   await page.goto('/play?selftest')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'lab', ready)

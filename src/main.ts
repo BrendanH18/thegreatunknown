@@ -15,12 +15,12 @@ const reporting = dsn
       .then(({ startReporting }) => startReporting(dsn, __BUILD_SHA__))
       .catch(() => undefined)
   : undefined
-let openingMode: Mode = 'sol'
+let openingMode: Mode | undefined
 let launched = false
 retry.addEventListener('click', () => {
   // Retry a failed cold boot in the requested mode. Once a flight has
   // started, a graphics interruption must offer its recovery copy.
-  if (!launched && openingMode !== 'sol') {
+  if (!launched && openingMode) {
     const url = new URL(location.href)
     url.searchParams.set('mode', openingMode)
     location.replace(url)
@@ -100,6 +100,6 @@ async function launch() {
   document.body.classList.add('flying')
   document.documentElement.dataset.build = __BUILD_SHA__
   const { start } = await import('./flight/boot')
-  await start(__BUILD_SHA__, query.has('selftest'), failed, openingMode, spot, resume)
+  await start(__BUILD_SHA__, query.has('selftest'), failed, openingMode ?? 'sol', spot, resume)
   launched = document.body.dataset.flight === 'active'
 }

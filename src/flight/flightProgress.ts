@@ -37,7 +37,7 @@ export function flightProgress(
     if (dirty) return
     dirty = true
     window.addEventListener('beforeunload', warn)
-    void player.autosave.prepare()
+    if (!player.autosave.reserved) void player.autosave.prepare()
   }
 
   function warn(event: BeforeUnloadEvent) {
@@ -48,7 +48,7 @@ export function flightProgress(
   }
 
   function preserve() {
-    if (!dirty || disposed || !player.current()) return
+    if (!dirty || disposed || !player.current() || player.autosave.reserved) return
     // The exact same flight restrictions apply as for Save flight. Never
     // replace the last good checkpoint with an impact or an unfinished burn.
     try {

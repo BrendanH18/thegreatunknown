@@ -38,6 +38,11 @@ test('a stale tab cannot clear a newer checkpoint or share it with another pilot
       await first.write(record)
       const a = await second.read(signal)
       if (!a) throw Error('No recovery copy')
+      await second.protectExisting(signal)
+      await second.write(record)
+      const protectedCopy = second.reserved && (await first.read(signal))?.id === a.id
+      await second.clear('sol')
+      const released = !second.reserved && (await first.read(signal))?.id === a.id
       second.claim(a.id, 'sandbox')
       await first.write(record)
       const b = await first.read(signal)
@@ -47,6 +52,8 @@ test('a stale tab cannot clear a newer checkpoint or share it with another pilot
       const state = await syncLog(connections(namespace)).state('sandbox', signal)
       await first.clear('sandbox')
       return {
+        protectedCopy,
+        released,
         replaced: b?.id !== a.id,
         retained: after?.id === b?.id,
         clean: !(await first.read(signal)),
@@ -58,6 +65,8 @@ test('a stale tab cannot clear a newer checkpoint or share it with another pilot
     }
   }, data)
   expect(result).toEqual({
+    protectedCopy: true,
+    released: true,
     replaced: true,
     retained: true,
     clean: true,

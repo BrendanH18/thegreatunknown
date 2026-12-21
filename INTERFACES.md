@@ -1116,7 +1116,9 @@ identical time. It still owns its own published and staged vectors.
   in the pilot's own slots store. It has no revision or pending upload.
   Capture only restorable states of an adopted flight. On recovery,
   validate the voyage, world and physical state before activating it.
-  A manual save can retire only its own recovery ID.
+  A manual save can retire only its own recovery ID. A fresh mode or
+  briefing launch checks only the recovery key and preserves an existing
+  copy until the pilot manually saves the new flight.
 - The `account` panel pauses flight. Both it and the transfer menu share
   the same player. `/account?manage` opens Clerk's profile in a separate
   tab. Session changes invalidate cloud access in the flight tab.

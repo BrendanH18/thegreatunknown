@@ -805,3 +805,6 @@ manual saves, transfer backups, preserved originals and cloud requests.
 Use the same physical safety checks as a manual save. Ask before opening
 an autosave or importing a cloud flight. Arm a reload warning for changed
 flight progress and remove it on manual save or when the view retires.
+If a mode or briefing link bypasses the recovery choice, keep an unseen
+copy until the player makes a manual save. A cold retry of that link
+keeps the requested mode, including Sol Campaign.

@@ -665,6 +665,8 @@ export function connectJourney(
       if (passage.serviceNotice) actions.note(passage.serviceNotice)
       if (passage.recovered) actions.note('Flight recovered · use Save flight to keep it')
       else if (passage.resumed) actions.note('Saved flight resumed')
+      else if (progress && passage.player?.autosave.reserved)
+        actions.note('Autosave paused · use Save flight to keep this flight', 'alert')
     },
     switched: log.switched,
     observe,

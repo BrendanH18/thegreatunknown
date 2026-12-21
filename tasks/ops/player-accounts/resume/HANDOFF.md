@@ -27,8 +27,10 @@ Each pilot, including the guest, has one recovery slot shared across
 modes on that device. A safe checkpoint can replace a previous checkpoint.
 It never enters the upload queue or replaces a manual save. A successful
 manual save clears only a matching recovery ID for that mode. A different
-tab's newer checkpoint survives. Shared locations, briefings and device
-tests bypass ordinary resume.
+tab's newer checkpoint survives that save. Shared locations, briefings
+and device tests bypass ordinary resume. If a mode or briefing link skips
+the recovery choice, an existing checkpoint pauses autosaving until the
+pilot makes a manual save. The next safe checkpoint can then replace it.
 
 ## Boat checks
 
@@ -38,11 +40,19 @@ tests bypass ordinary resume.
   mission and two-device conflict paths. Browser checks inspected the
   recovery and manual records, exercised a lost graphics context and
   tested both deliberate and accidental navigation.
-- WebKit passed the guest recovery and account conflict journeys. The
-  desktop binary-system round trip checked fuel and the destination in both
-  jump checkpoints, resumed the manual flight and returned to Sol.
-- The 8 HTTP checks passed. Account tests use isolated test identities
-  and storage. Captures come from Chromium on Boat.
+- The desktop binary-system round trip checked fuel and the destination
+  in both jump checkpoints, resumed the manual flight and returned to Sol.
+- On `75913c40`, all 24 Chromium and 22 applicable Chrome checks passed.
+  The separate shared-link and options run passed all seven cases.
+  WebKit passed 21 cases, including guest recovery and account conflicts.
+  Chrome and WebKit each skipped two Chromium-only account fixtures.
+- A disposable Chromium profile recovered a Sandbox flight after graphics
+  loss. With a damaged checkpoint the manual flight still loaded. With a
+  damaged manual save Flights still offered an export.
+- The production build, lint, format check, eight HTTP tests, local HTTPS
+  check and delivery checks in Chromium, Chrome, WebKit, Firefox and Edge
+  passed. Account tests use isolated identities and storage. Captures
+  come from Chromium on Boat.
 
 ## Limits
 

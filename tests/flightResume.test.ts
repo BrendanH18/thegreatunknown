@@ -62,6 +62,7 @@ function setup() {
   const voyage = {} as FlightRecord
   const snapshot = vi.fn(() => voyage)
   const autosave = {
+    reserved: false,
     prepare: vi.fn(),
     write: vi.fn().mockResolvedValue(undefined),
     clear: vi.fn().mockResolvedValue(undefined),
@@ -134,6 +135,24 @@ test('a scan, stable landing, docking or mission writes once, and an unsafe snap
   player.current.mockReturnValue(false)
   hide()
   expect(autosave.write).toHaveBeenCalledTimes(4)
+  progress.dispose()
+})
+
+test('a link that skipped recovery still warns, then checkpoints new progress after a manual save', async () => {
+  const { progress, ticks, autosave, snapshot, warn, hide } = setup()
+  autosave.reserved = true
+  ticks.ship.landed = true
+  progress.observe()
+  hide()
+  expect(warn()).toBe(true)
+  expect(autosave.prepare).not.toHaveBeenCalled()
+  expect(snapshot).not.toHaveBeenCalled()
+  await progress.saved()
+  expect(warn()).toBe(false)
+  autosave.reserved = false
+  ticks.ship.landed = false
+  progress.observe()
+  expect(autosave.write).toHaveBeenCalledOnce()
   progress.dispose()
 })
 

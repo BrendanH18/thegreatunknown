@@ -406,6 +406,7 @@ export async function openGame(
 
   signal.addEventListener('abort', dispose, { once: true })
   try {
+    if (!resume) await player.autosave.protectExisting(signal)
     if (spot && 'body' in spot) {
       try {
         await exchange({ kind: 'new', mode: 'sandbox', seed: spot.seed, spot }, signal)

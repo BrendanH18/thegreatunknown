@@ -374,13 +374,16 @@ Players who launch directly at `/play` can choose **Start lesson** in flight.
 Use **Continue playing** or open [the game](https://thegreatunknown.space/play)
 to return to your latest save. If the game offers several flights, check
 the location, survey count and save time before choosing one. Older flights
-may have no recorded date. **New flight** starts at Earth and keeps your saves.
+may have no recorded date. **New flight** starts at Earth and keeps your
+manual saves. The next autosave replaces the previous recovery copy.
 
 Use **Flights → New &amp; saved flights → Save flight** to keep a flight in
 the manual slot for its mode. The game also keeps one local recovery copy
 per pilot, including a separate one for guests. It tries to save after
 scans, landings, docking and jumps, and when you leave the tab. If you see
 **Recover**, choose it to resume that copy, then save the flight to keep it.
+If a mode or briefing link skips this choice, the game protects an existing
+autosave. Save the new flight manually to turn autosaving back on.
 An interrupted burn or unsafe approach may take you back to the last safe
 checkpoint. Export a copy before clearing site data.
 
