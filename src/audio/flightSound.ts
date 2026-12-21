@@ -1,7 +1,14 @@
 import type { CockpitAudio, Random } from '../core/contracts'
 import { createGate, type Phase } from './gate'
 import { createAudio } from './index'
+import { soundPress } from './soundPress'
 import styles from './flightSound.css?inline'
+
+/** Only the active flight's Settings can change the application sound gate. */
+export interface FlightSoundControls {
+  readonly phase: Phase | undefined
+  choose(enable: boolean): void
+}
 
 // One gate per application. Only the active generation forwards borrowed
 // frames and cues. The owner never stores a Session, Play or Passage.
@@ -22,11 +29,18 @@ export function createFlightSoundOwner(
     changed(state, pause, ready)
   })
 
+  function choose(enable: boolean, focus = true) {
+    if (!ready || !canvas || !foreground()) return
+    if (focus) canvas.focus({ preventScroll: true })
+    if (enable) void gate.enable()
+    else gate.silence()
+  }
+
   function prepare() {
     const id = ++latest
     let retired = false
     const audio: CockpitAudio = {
-      async unlock() {}, // The application button alone can grant consent.
+      async unlock() {}, // Only an explicit sound choice can grant consent.
       update(session, seconds) {
         if (active !== id) return
         gate.output.update(session, seconds)
@@ -51,8 +65,18 @@ export function createFlightSoundOwner(
         gate.silence()
       },
     }
+    const controls: FlightSoundControls = {
+      get phase() {
+        return active === id && ready ? phase : undefined
+      },
+      choose(enable) {
+        // The modal owns focus until the pilot closes it.
+        if (active === id) choose(enable, false)
+      },
+    }
     return {
       audio,
+      controls,
       adopt(next: HTMLCanvasElement) {
         if (retired || id !== latest || active === id || phase === 'disposed') return false
         // A pending gesture was for the departing flight. Preserve only
@@ -69,12 +93,7 @@ export function createFlightSoundOwner(
 
   return {
     prepare,
-    choose(enable: boolean) {
-      if (!ready || !canvas || !foreground()) return
-      canvas.focus({ preventScroll: true })
-      if (enable) void gate.enable()
-      else gate.silence()
-    },
+    choose,
     background: gate.background,
     stats: () => ({ ...gate.output.stats(), gate: phase, active, ready }),
     dispose() {
@@ -99,6 +118,7 @@ const labels: Record<Phase, [string, string, string]> = {
 
 export interface FlightSoundTicket {
   audio: CockpitAudio
+  controls: FlightSoundControls
   commit(canvas: HTMLCanvasElement): void
 }
 
@@ -130,12 +150,6 @@ export function mountFlightSound(slot: HTMLElement, random: Random) {
   function canvasFocus() {
     document.getElementById('space')?.focus({ preventScroll: true })
   }
-  let press: { id: number; button: HTMLButtonElement } | undefined
-  let released: HTMLButtonElement | undefined
-  function cancel() {
-    press = undefined
-    released = undefined
-  }
   const owner = createFlightSoundOwner(
     () => createAudio(random.fork('sound'), 'gesture'),
     () => !document.hidden && document.hasFocus(),
@@ -163,7 +177,6 @@ export function mountFlightSound(slot: HTMLElement, random: Random) {
   document.addEventListener(
     'pointerdown',
     (e) => {
-      cancel()
       if (!bar.contains(e.target as Node)) close()
     },
     { ...options, capture: true },
@@ -184,8 +197,10 @@ export function mountFlightSound(slot: HTMLElement, random: Random) {
     },
     options,
   )
-  for (const button of [enable, silent, toggle]) {
-    function activate(keyboard: boolean) {
+  const cancel = soundPress(
+    [enable, silent, toggle],
+    events.signal,
+    (button, keyboard) => {
       if (!button.offsetWidth || document.hidden || !document.hasFocus()) return
       if (button !== toggle) return owner.choose(button === enable)
       const expand = toggle.getAttribute('aria-expanded') !== 'true'
@@ -193,78 +208,11 @@ export function mountFlightSound(slot: HTMLElement, random: Random) {
       if (keyboard && expand && (!enable.hidden || !silent.hidden))
         (enable.hidden ? silent : enable).focus({ preventScroll: true })
       else if (!expand) canvasFocus()
-    }
-    // As in flightPress, commit a touch on release. WebKit can route its
-    // compatibility click to a held mouse capture, and a second finger
-    // may not generate one at all. Leave touchstart available for scrolling.
-    button.addEventListener('touchend', (e) => e.preventDefault(), { ...options, passive: false })
-    function matches(e: PointerEvent) {
-      return e.isTrusted && press?.id === e.pointerId && press.button === button
-    }
-    function inside(e: PointerEvent) {
-      return button.contains(document.elementFromPoint(e.clientX, e.clientY))
-    }
-    button.addEventListener(
-      'pointerdown',
-      (e) => {
-        if (!e.isTrusted || e.button) return
-        e.preventDefault()
-        button.setPointerCapture(e.pointerId)
-        press = { id: e.pointerId, button }
-      },
-      options,
-    )
-    button.addEventListener(
-      'pointerup',
-      (e) => {
-        if (!matches(e)) return
-        cancel()
-        if (e.button !== 0 || !inside(e)) return
-        if (e.pointerType === 'touch') activate(false)
-        else released = button
-      },
-      options,
-    )
-    button.addEventListener(
-      'pointermove',
-      (e) => {
-        if (matches(e) && !inside(e)) cancel()
-      },
-      options,
-    )
-    for (const type of ['pointercancel', 'lostpointercapture'] as const)
-      button.addEventListener(
-        type,
-        (e) => {
-          if (matches(e)) cancel()
-        },
-        options,
-      )
-    button.addEventListener(
-      'keydown',
-      (e) => {
-        if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
-      },
-      options,
-    )
-    button.addEventListener(
-      'click',
-      (e) => {
-        // Cancel and Mute can replace Enable under the same fingertip.
-        // Accept a matched repeat to stop, never to unlock or retry.
-        if (!e.isTrusted) return
-        const stop =
-          button === silent && (bar.dataset.phase === 'starting' || bar.dataset.phase === 'enabled')
-        const matched = released === button && (e.detail === 1 || button === toggle || stop)
-        if (!e.detail || matched) activate(!e.detail)
-        cancel()
-      },
-      options,
-    )
-  }
-  window.addEventListener('blur', cancel, options)
-  window.addEventListener('pagehide', cancel, options)
-  document.addEventListener('visibilitychange', cancel, options)
+    },
+    (button) =>
+      button === toggle ||
+      (button === silent && (bar.dataset.phase === 'starting' || bar.dataset.phase === 'enabled')),
+  )
   window.addEventListener('blur', owner.background, options)
   window.addEventListener('pagehide', owner.background, options)
   let deferred: (() => void) | undefined
@@ -281,6 +229,7 @@ export function mountFlightSound(slot: HTMLElement, random: Random) {
     const ticket = owner.prepare()
     return {
       audio: ticket.audio,
+      controls: ticket.controls,
       commit(canvas: HTMLCanvasElement) {
         // Initial navigation can finish in a background tab. Only attach
         // after reveal. No gesture or pending permission is replayed.

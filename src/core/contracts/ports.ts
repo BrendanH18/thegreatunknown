@@ -137,7 +137,7 @@ export interface PortDisplay {
   readonly message: string
 }
 export type PortCommand =
-  | { type: 'pause' | 'close' | 'align' | 'pace' | 'capture' | 'depart' | 'service' }
+  | { type: 'pause' | 'flights' | 'close' | 'align' | 'pace' | 'capture' | 'depart' | 'service' }
   | { type: 'quote' | 'confirm' | 'cancel' }
   | { type: 'mode'; mode: DockMode }
   | ({ type: 'move' } & DockInput)

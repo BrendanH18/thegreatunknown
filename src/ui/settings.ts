@@ -1,5 +1,9 @@
+import type { FlightSoundControls } from '../audio/flightSound'
+import type { Phase } from '../audio/gate'
+import { soundPress } from '../audio/soundPress'
 import type { Dispatch, Session, Settings } from '../core/contracts'
 import { createPads } from '../core/input-pads'
+import { label } from '../core/labels'
 import { editor } from './bindings'
 import { settingsIcon } from './glass'
 import './settings.css'
@@ -13,8 +17,18 @@ const ranges = [
 const switches = [
   ['palette', 'Colour-safe palette'],
   ['reducedMotion', 'Reduce motion'],
-  ['subtitles', 'Speech subtitles'],
+  ['subtitles', '<span>Speech subtitles<small>When dialogue is available</small></span>'],
 ] as const
+const soundChoices: Record<Phase, [string, string]> = {
+  fresh: ['Music and flight cues', 'Enable sound'],
+  silent: ['Music and flight cues', 'Enable sound'],
+  starting: ['Starting sound…', 'Cancel'],
+  enabled: ['Sound plays when you resume flight.', 'Mute sound'],
+  interrupted: ['Sound paused', 'Resume sound'],
+  retry: ['Sound unavailable', 'Retry sound'],
+  muted: ['Raise the volume to enable sound.', ''],
+  disposed: ['', ''],
+}
 
 // Static markup only. Flight messages and key labels are written as text.
 const markup = `
@@ -30,7 +44,7 @@ const markup = `
   <div class="preferences">
     <div class="quality" role="radiogroup" aria-label="Graphics preset">
       <span>Graphics preset</span>
-      <div>${presets.map((p) => `<label><input type="radio" name="preset" value="${p}">${p}</label>`).join('')}</div>
+      <div>${presets.map((p) => `<label><input type="radio" name="preset" value="${p}">${label(p)}</label>`).join('')}</div>
     </div>
     ${ranges
       .map(
@@ -40,13 +54,16 @@ const markup = `
       <b aria-hidden="true"></b></label>`,
       )
       .join('')}
+    <div class="flightAudio" hidden>
+      <small aria-live="polite" aria-atomic="true"></small>
+      <button type="button"></button>
+    </div>
     ${switches
       .map(
         ([field, label]) => `<label class="${field}">
       ${label}<input name="${field}" type="checkbox" role="switch"><i aria-hidden="true"></i></label>`,
       )
       .join('')}
-    <p>Enable sound in flight to hear music and instruments. This flight has no speech.</p>
   </div>
   <div class="bindings" hidden>
     <div><span role="status" tabindex="-1"></span>
@@ -74,7 +91,7 @@ const markup = `
   <aside role="status"></aside>
 `
 
-export function createSettings(root: HTMLElement, dispatch: Dispatch) {
+export function createSettings(root: HTMLElement, dispatch: Dispatch, sound?: FlightSoundControls) {
   const dialog = document.createElement('dialog')
   dialog.className = 'tgu-settings'
   dialog.setAttribute('aria-label', 'Settings')
@@ -129,6 +146,34 @@ export function createSettings(root: HTMLElement, dispatch: Dispatch) {
     })
   })
   let returning = false
+  const events = new AbortController()
+  const audio = find('.flightAudio')
+  const description = audio.querySelector('small')!
+  const choice = audio.querySelector('button')!
+  let phase: Phase | undefined
+  function showSound(next: Phase | undefined) {
+    if (next === phase) return
+    cancelPress()
+    phase = next
+    audio.hidden = !phase || phase === 'disposed'
+    if (!phase) return
+    const [text, action] = soundChoices[phase]
+    description.textContent = text
+    choice.textContent = action
+    choice.hidden = !action
+  }
+  const canStop = () => phase === 'enabled' || phase === 'starting'
+  const cancelPress = soundPress(
+    [choice],
+    events.signal,
+    () => {
+      if (!dialog.open || returning || preferences.hidden || choice.hidden) return
+      if (!sound || !phase || phase !== sound.phase) return
+      sound.choose(!canStop())
+      showSound(sound.phase)
+    },
+    canStop,
+  )
   function done() {
     if (returning) return
     returning = true
@@ -205,11 +250,13 @@ export function createSettings(root: HTMLElement, dispatch: Dispatch) {
       dialog.classList.toggle('still', settings.reducedMotion)
       dialog.classList.toggle('safe', settings.palette === 'colorblind')
       if (status.textContent !== message) status.textContent = message
+      showSound(sound?.phase)
       for (const apply of sync) apply(settings)
       keys.update(settings.bindings)
       if (!dialog.open) dialog.showModal()
     },
     dispose() {
+      events.abort()
       window.clearInterval(timer)
       dialog.close()
       dialog.remove()

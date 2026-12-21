@@ -183,7 +183,6 @@
   & .quality label {
     flex: 1;
     font-size: 14px;
-    text-transform: capitalize;
     &:has(:checked) {
       background: #3c3229;
       color: var(--gold);
@@ -212,6 +211,20 @@
     text-align: right;
     font-weight: 600;
     color: var(--gold);
+  }
+  & .flightAudio {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    & button {
+      flex: none;
+      color: var(--gold);
+      background: #1b2c40;
+      border: 1px solid var(--rule);
+      font-weight: 650;
+    }
   }
   & .palette {
     border-top: 1px solid var(--rule);
@@ -422,6 +435,9 @@
       min-height: 48px;
     }
     & .quality {
+      grid-column: 1/-1;
+    }
+    & .flightAudio {
       grid-column: 1/-1;
     }
     & .quality div {

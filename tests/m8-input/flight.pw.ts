@@ -1,7 +1,60 @@
 import { expect, test } from '@playwright/test'
-import { button, flight, listen, states } from '../m6-sound/listen'
+import { button, flight, listen, signal, states, touchTarget } from '../m6-sound/listen'
 
 test.beforeEach(async ({ page }) => listen(page))
+
+test('Settings and the speaker share one explicit sound choice, including after interruption', async ({
+  page,
+}, info) => {
+  const sound = await flight(page)
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  const volume = settings.getByRole('slider', { name: 'Volume' })
+  const enable = settings.getByRole('button', { name: 'Enable sound' })
+  await button(page, 'Settings').tap()
+  await volume.press('ArrowLeft')
+  await expect(settings).toHaveCSS('transform', 'none')
+  await touchTarget(enable)
+  await enable.evaluate((b: HTMLButtonElement) => b.click())
+  const { x, y, width, height } = (await enable.boundingBox())!
+  await page.mouse.move(x + width / 2, y + height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x - 20, y)
+  await page.mouse.move(x + width / 2, y + height / 2)
+  await page.mouse.up()
+  expect(await states(page)).toEqual([])
+  await page.screenshot({ path: info.outputPath('sound-preferences.png') })
+  await enable.press('Enter')
+  await expect(button(page, 'Mute sound')).toBeFocused()
+  await expect(page.locator('.flight-sound')).toHaveAttribute('data-phase', 'enabled')
+  await button(page, 'Done').tap()
+  await signal(page, 'enabled in Settings', true)
+  await page.evaluate(() => window.devices[0]!.suspend())
+  await expect(sound).toHaveAttribute('data-phase', 'interrupted')
+  await button(page, 'Settings').tap()
+  await button(page, 'Resume sound').tap()
+  await expect(button(page, 'Mute sound')).toBeVisible()
+  expect(await states(page)).toEqual(['running'])
+  await button(page, 'Mute sound').tap()
+  await expect.poll(() => states(page)).toEqual(['closed'])
+  await volume.press('Home')
+  await expect(enable).toBeHidden()
+  await expect(settings).toContainText('Raise the volume')
+  await button(page, 'Done').tap()
+  const speaker = button(page, 'Volume is zero in Settings · Sound options')
+  await touchTarget(speaker)
+  await speaker.tap()
+  await expect(sound.getByRole('status')).toHaveText('Volume is zero in Settings')
+  await button(page, 'Settings').tap()
+  await volume.press('End')
+  await expect(enable).toBeVisible()
+  expect(await states(page)).toEqual(['closed'])
+  await enable.tap()
+  await expect(button(page, 'Mute sound')).toBeVisible()
+  await button(page, 'Done').tap()
+  await expect(sound).toHaveAttribute('data-phase', 'enabled')
+  await button(page, 'Mute').tap()
+  await expect.poll(() => states(page)).toEqual(['closed', 'closed'])
+})
 
 test('a mouse can hold Thrust through touch consent, interruption, resume and mute', async ({
   page,
@@ -64,10 +117,12 @@ test('leave and return, lost capture and scripted presses cannot grant sound', a
   await enable.tap()
   await expect(sound).toHaveAttribute('data-phase', 'enabled')
   expect(await states(page)).toEqual(['running'])
-  // The second click can land on the new Enable in the old Mute position.
+  // A repeat on the new speaker must never grant consent.
   await button(page, 'Mute').dblclick()
   await expect.poll(() => states(page)).toEqual(['closed'])
   await expect(sound).toHaveAttribute('data-phase', 'silent')
+  if (!(await enable.isVisible()))
+    await sound.getByRole('button', { name: /Sound options/ }).press('Enter')
   await enable.press('Space')
   await expect(sound).toHaveAttribute('data-phase', 'enabled')
   await button(page, 'Mute').press('Enter')
@@ -88,6 +143,7 @@ test('touch keeps a real Space burn and cancellation retires pending permission'
   await page.evaluate(() => {
     window.holdResume = true
   })
+  await sound.getByRole('button', { name: /Sound options/ }).tap()
   await button(page, 'Enable sound').tap()
   await page.waitForFunction(() => !!window.finishResume)
   await sound.getByRole('button', { name: 'Cancel' }).tap()

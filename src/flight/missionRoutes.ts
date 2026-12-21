@@ -104,9 +104,20 @@ export async function resolveReturns(
           check()
         }
         const entry = systems.get(systemId)
-        const name = 'name' in candidate ? candidate.name : entry?.worlds.get(bodyId)
-        if (name && entry?.worlds.delete(bodyId))
-          targets.push(Object.freeze({ bodyId, systemId, name, system: entry.name }))
+        const catalogueName = entry?.worlds.get(bodyId)
+        if (!entry || !catalogueName) continue
+        const name = 'name' in candidate ? candidate.name : catalogueName
+        if (!name) continue
+        entry.worlds.delete(bodyId)
+        targets.push(
+          Object.freeze({
+            bodyId,
+            systemId,
+            name,
+            system: entry.name,
+            ...(name !== catalogueName && { catalogueName }),
+          }),
+        )
       }
     }
     if (end || unscanned) {

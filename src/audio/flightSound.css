@@ -167,8 +167,54 @@
     }
   }
 }
-/* Narrow choices open without pausing flight. The status remains a
-   live region while the speaker reports the current state visually. */
+/* After an explicit dismissal or zero volume, leave only the speaker.
+   The clipped status remains live. Paused flight has a separate sound row. */
+#hud:has(> div:not([hidden]) > .tgu:not(.paused, [hidden])) {
+  & > .flight-sound:is([data-phase='silent'], [data-phase='muted']) {
+    & .soundOptions {
+      display: block;
+      border-radius: 5px;
+      &:hover {
+        color: #a6e8ed;
+        background: #102238;
+      }
+    }
+    &:has([aria-expanded='false']) {
+      width: 44px;
+      & button:not(.soundOptions) {
+        display: none;
+      }
+      & span {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+      }
+    }
+  }
+  /* Reserve the last toolbar slot without moving the shared sound owner
+     into a HUD that gets replaced on each new flight. */
+  @media (width > 760px) and (height > 510px) {
+    &:has(> .flight-sound:not([hidden]):is([data-phase='silent'], [data-phase='muted'])) {
+      & .tgu > header nav {
+        padding-right: 50px;
+      }
+      & > .flight-sound .soundOptions {
+        position: fixed;
+        top: calc(env(safe-area-inset-top) + min(3vh, 34px));
+        right: calc(env(safe-area-inset-right) + clamp(18px, 3vw, 64px));
+      }
+      & > .flight-sound:has(.soundOptions[aria-expanded='false']) {
+        background: none;
+        &::before {
+          content: none;
+        }
+      }
+    }
+  }
+}
+/* The smallest decks use the same disclosure even for the initial offer. */
 @media (max-width: 387px) and (max-height: 600px), (max-width: 529px) and (max-height: 350px) {
   #hud:has(> div:not([hidden]) > .tgu:not(.paused)) > .flight-sound:not([hidden]) {
     & .soundOptions {

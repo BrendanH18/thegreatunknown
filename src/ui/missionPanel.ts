@@ -109,11 +109,12 @@ function briefing(brief: MissionBrief, section: Section) {
   title.append(
     node('small', `${state} · +${reward} merit`),
     node('h3', brief.title),
-    node('p', brief.destination + ' · ' + brief.system),
+    node('p', brief.system ? brief.destination + ' · ' + brief.system : brief.destination),
   )
+  if (brief.catalogueName)
+    title.append(node('p', 'Catalogue name · ' + brief.catalogueName, 'catalogue'))
   hero.append(missionPatch(kind, bodyId), title)
   body.append(hero)
-  if (kind === 'return') body.append(node('code', bodyId))
   if (brief.filed !== undefined) body.append(node('p', 'Filed ' + filed(brief.filed)))
   body.append(node('p', result || brief.description, 'summary'))
   const list = node('ol')
@@ -310,7 +311,10 @@ export function createMissionPanel(
       const text = node('div')
       const revisit = section === 'Returns'
       text.append(node('strong', revisit ? item.destination : item.title))
-      if (revisit) text.append(node('p', item.system), node('code', item.bodyId))
+      if (revisit)
+        text.append(
+          node('p', item.catalogueName ? item.catalogueName + ' · ' + item.system : item.system),
+        )
       else if (section === 'Reports') text.append(node('p', item.destination))
       else {
         choice.ariaLabel = item.title
@@ -356,9 +360,14 @@ export function createMissionPanel(
       for (; index < end; index++) {
         const item = all[index]!
         if (
-          [item.title, item.destination, item.system, item.bodyId, item.systemId].some((value) =>
-            value.toUpperCase().includes(query),
-          )
+          [
+            item.title,
+            item.destination,
+            item.catalogueName,
+            item.system,
+            item.bodyId,
+            item.systemId,
+          ].some((value) => value?.toUpperCase().includes(query))
         )
           matches.push(item)
       }
