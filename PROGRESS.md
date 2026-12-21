@@ -1386,3 +1386,11 @@ linked lunar approach, unknown primary, water site and mixed query left
 the original Sol save intact, including a signed-in fixture's cloud copy.
 Loading a second Sandbox link preserved the first slot. Its assisted
 home could be loaded and shared again.
+
+SP-R1 approved the integration at `668780d5`. The full rerun passed
+2,549 tests with both flight sweeps, the Earth table and PostgreSQL.
+All five browsers met the initial transfer budget. The clipboard and
+indexing checks passed in Chromium, Chrome and WebKit. A transient
+graphics failure on a valid link now offers an explicit retry at the
+requested spot. The old build reproduced the failure in Chrome. All
+three browsers passed the corrected retry and approach cases.

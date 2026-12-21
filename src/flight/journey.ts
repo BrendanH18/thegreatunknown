@@ -33,6 +33,8 @@ import { verifiedService, type ServiceTransfer } from './journeyService'
 import { createSceneBudget, retired, type SceneLease } from './sceneBudget'
 import { flightDisplay, openView, taskWorker } from './view'
 
+class SpotUnavailable extends Error {}
+
 interface Selection {
   voyage: Voyage
   random: Random
@@ -326,6 +328,12 @@ export async function openGame(
           if (!disposed && view === candidate) fail(error)
         }
       }
+    } catch (error) {
+      // Only location preparation can fall back to Sol. If the renderer
+      // fails after reservation, keep the original error and retry path.
+      if (location && !lease && !pending.aborted)
+        throw new SpotUnavailable('Shared location unavailable', { cause: error })
+      throw error
     } finally {
       caller.removeEventListener('abort', relay)
       document.removeEventListener('visibilitychange', conceal)
@@ -360,7 +368,7 @@ export async function openGame(
         await exchange({ kind: 'new', mode: 'sandbox', seed: spot.seed, spot }, signal)
       } catch (error) {
         signal.throwIfAborted()
-        if (view) throw error
+        if (!(error instanceof SpotUnavailable)) throw error
         // A missed catalogue lookup or unsafe approach owns no archive state.
         // Start over with the ordinary seed, never the rejected universe.
         await exchange({ kind: 'new', mode: 'sol', seed: 1 }, signal)

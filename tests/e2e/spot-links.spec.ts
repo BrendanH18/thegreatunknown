@@ -169,3 +169,35 @@ test('an Observatory link opens the exact view and shares the current target wit
   await expect(page.locator('#space')).toBeFocused()
   await inspect(page, 'Sol Campaign')
 })
+
+test('a failed graphics context keeps the original link for an explicit retry', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('lost-canvas')) return
+    let failed: HTMLCanvasElement | undefined
+    const canvas = HTMLCanvasElement.prototype
+    canvas.getContext = new Proxy(canvas.getContext, {
+      apply(get, target: HTMLCanvasElement, args: unknown[]) {
+        if (
+          target.ariaLabel === 'Spaceflight view' &&
+          (args[0] === 'webgpu' || args[0] === 'webgl2')
+        ) {
+          failed ??= target
+          if (target === failed) {
+            sessionStorage.setItem('lost-canvas', '1')
+            return null
+          }
+        }
+        return Reflect.apply(get, target, args)
+      },
+    })
+  })
+  const path = '/play?seed=42&body=saturn'
+  await page.goto(path)
+  await expect(page.locator('#retry')).toBeVisible(ready)
+  await expect(page).toHaveURL(path)
+  await page.locator('#retry').click()
+  await inspect(page, 'Sandbox', 42)
+  expect((await copy(page)).search).toBe('?seed=42&body=saturn')
+})

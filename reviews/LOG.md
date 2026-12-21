@@ -1490,3 +1490,19 @@ warning recovery, then passed 12 Chromium and WebKit checks on Boat
 `bx_x4ywkhn9`. The lead passed 18 cases including Chrome and checked
 the Rates toggle with touch and keyboard on Railway Dev `b5c0c67d` at
 390 × 844 and 1280 × 800. No review issues remain from that pass.
+
+## 2026-12-21 · Shared locations
+
+SP-R1 approved `668780d5` against `7bd0cfba`. On Boat `bx_zyetgx58`,
+Opus 5.5 High passed 40 link and host tests, 409 game and universe
+tests, the main type check and focused lint. The reviewer inspected
+the URL path and rejection cases, assisted home verification, campaign
+isolation, browser journeys and supplied phone and desktop captures.
+No material defects. The signed-in journey uses a synthetic pilot.
+
+The reviewer noted a possible second graphics startup after a valid
+location and a silent fallback for bad locations. Keep the normal
+startup for rejected locations. The lead separated location preparation
+from graphics failures and exercised an explicit retry. The lead also
+moved URL construction into the click handler after the full test run
+exposed ten failures in a menu fixture without a browser address.
