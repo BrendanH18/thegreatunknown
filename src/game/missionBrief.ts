@@ -1,0 +1,487 @@
+import type {
+  Discovery,
+  FieldSample,
+  Mission,
+  MissionBoard,
+  MissionBrief,
+  MissionKind,
+  MissionOrder,
+  MissionProof,
+  MissionReport,
+  MissionScene,
+  MissionStep,
+  PortId,
+  ReturnTarget,
+} from '../core/contracts'
+import { boardingRadius, sampleLimit, samplingRadius } from '../core/field'
+import {
+  baselineDegrees,
+  missionDone,
+  missionPlans,
+  nextPort,
+  readingAngle,
+  sampleAngle,
+  transectDegrees,
+} from '../core/missions'
+import { pilotRange, portNames } from '../core/ports'
+import { missionOffers } from './missionOffers'
+import { relayDiscountPercent, scanRange, spectrometerBonusPercent } from './payload'
+
+const purpose: Record<MissionKind, string> = {
+  survey: 'Start a record of this world. Pair its first scan with a sample of the dust in orbit.',
+  shakedown:
+    'Equip the next survey. The Spectrometer extends scan range. The Relay saves fuel between stars.',
+  baseline: 'How does the star’s height above the horizon change as you travel around this world?',
+  field:
+    'How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit.',
+  return:
+    'Revisit an earlier discovery. Measure the star’s angle to the horizon and the time since your first scan.',
+  delivery:
+    'How quickly can a fresh field sample reach the station above it? Time the trip from collection to docking.',
+  transect:
+    'Does the ground rise or fall farther from camp? Compare a new site with the last sample taken here before this mission.',
+  circuit: 'Time the trip between two stations so crews can plan future sample transfers.',
+  voyage:
+    'How long does a survey under another star take? Bring back dust and mark your return with a scan.',
+}
+
+function coordinates(s: FieldSample) {
+  const lat = Math.abs(s.latitude).toFixed(6) + (s.latitude < 0 ? '° S' : '° N')
+  const lon = Math.abs(s.longitude).toFixed(6) + (s.longitude < 0 ? '° W' : '° E')
+  return lat + ', ' + lon
+}
+
+function elapsed(seconds: number) {
+  if (seconds > 0 && seconds < 0.1) return 'under 0.1 s'
+  if (seconds < 60) return +seconds.toFixed(1) + ' s'
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return minutes + ' min ' + Math.floor(seconds % 60) + ' s'
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return hours + ' h ' + (minutes % 60) + ' min'
+  return Math.floor(hours / 24) + ' d ' + (hours % 24) + ' h'
+}
+
+function elevation(degrees: number) {
+  if (!degrees) return 'on the horizon'
+  const angle = Math.abs(degrees)
+  const label = angle < 0.1 ? 'under 0.1' : angle.toFixed(1)
+  return label + '° ' + (degrees > 0 ? 'above' : 'below') + ' the horizon'
+}
+
+function heightChange(a: FieldSample, b: FieldSample) {
+  const difference = b.altitude - a.altitude
+  const metres = Math.abs(difference)
+  if (metres < 0.1) return 'The two heights differ by less than 0.1 m.'
+  return `The new site is ${metres.toFixed(1)} m ${difference > 0 ? 'higher' : 'lower'}.`
+}
+
+// The second stop on a circuit and the dust on a voyage are away from the anchor.
+function stepBody(order: MissionOrder, index: number, first?: MissionProof) {
+  if (index === 1) {
+    if (order.kind === 'circuit') return nextPort[order.bodyId as PortId]
+    if (order.kind === 'voyage') return first?.bodyId
+  }
+  return order.bodyId
+}
+
+function instruction(
+  order: MissionOrder,
+  type: MissionProof['type'],
+  index: number,
+  name: string,
+  travel: string,
+  reference?: FieldSample,
+): MissionStep {
+  const { kind } = order
+  switch (type) {
+    case 'discover':
+      return kind === 'voyage'
+        ? {
+            label: 'Scan a new world in another system',
+            hint: 'Galaxy → Browse stars → Survey targets. Check fuel for both jumps. After arrival, target an unscanned planet or moon and choose Scan.',
+          }
+        : {
+            label: 'Make the first scan',
+            hint: 'Select this world in Target, then Scan. Stay in range without pausing until the scan finishes.',
+          }
+    case 'dust':
+      return {
+        label:
+          kind === 'voyage'
+            ? 'Collect dust at the new world'
+            : 'Collect orbital dust within 500 km',
+        hint: `Target ${name}. Choose Collect at a height of 0–500 km above its mean surface.`,
+      }
+    case 'reading':
+      if (kind === 'baseline' && index === 1)
+        return {
+          label: `Take a second reading at least ${baselineDegrees}° away`,
+          hint: 'Coast with the engine off. Increase time warp, then slow to 1× and choose Scan. The angle is measured from the world’s centre. Turning the ship won’t count.',
+        }
+      return {
+        label: kind === 'baseline' ? 'Take a first reading' : `Return to ${name} and scan`,
+        hint:
+          travel +
+          'Target this world. In free flight above the atmosphere, choose Scan at 1× and stay in range.',
+      }
+    case 'sample':
+      if (kind === 'transect')
+        return {
+          label: `Sample at least ${transectDegrees}° from camp`,
+          hint: `Reference site ${reference ? coordinates(reference) : 'in Field log'}. Plan a new landing with Mark. Step outside and Collect sample. Closer samples stay in the Field log.`,
+        }
+      return index
+        ? {
+            label: 'Sample a different site',
+            hint: 'Choose another uncollected site. Use Face target, walk to the marker and Collect sample.',
+          }
+        : {
+            label: 'Collect a new field sample',
+            hint: `Flights → Landing controls. Land, Step outside and choose a site. Walk within ${samplingRadius} m and choose Collect sample.`,
+          }
+    case 'orbit':
+      return {
+        label: 'Return to a bound orbit',
+        hint: 'Guide to ship → Board → Launch. On airless worlds try Auto → To orbit. Keep the entire orbit clear of terrain and air. Hovering or docking won’t count.',
+      }
+    case 'dock': {
+      const port = portNames[stepBody(order, index) as PortId]
+      return {
+        label: `Dock at ${port}`,
+        hint:
+          travel +
+          'Flights → Space stations. Use Quote transfer if distant, then Guided approach. Choose Capture when ready.',
+      }
+    }
+    case 'depart':
+      return {
+        label: 'Depart with an instrument',
+        hint: 'In Space stations, fit the Spectrometer or Relay, then Depart. Left with the standard payload? Dock again to refit.',
+      }
+  }
+}
+
+function measurement(proof: MissionProof, scene: MissionScene, name: string, m: Mission) {
+  switch (proof.type) {
+    case 'reading':
+      return `${(proof.height / 1000).toFixed(1)} km up · ${proof.speed.toFixed(1)} m/s · Star ${elevation(proof.elevation)}`
+    case 'sample': {
+      const site = scene.samples[proof.index]!
+      const camp = m.reference === null ? '' : ' · Camp ' + coordinates(scene.samples[m.reference]!)
+      return (
+        `#${proof.index + 1} ${site.kind} · ${coordinates(site)} · Ground height ${site.altitude.toFixed(1)} m` +
+        camp
+      )
+    }
+    case 'dock':
+      return `${portNames[proof.bodyId as PortId]} · Visit ${proof.call}`
+    case 'depart':
+      return proof.payload === 'relay' ? 'Relay fitted' : 'Spectrometer fitted'
+    case 'discover':
+    case 'dust':
+    case 'orbit':
+      return `${name} · ${elapsed(proof.time - m.started)} after acceptance`
+  }
+}
+
+function result(m: Mission, scene: MissionScene, firstScan?: number) {
+  const [a, b, c] = m.proofs
+  if (!a) return
+  switch (m.kind) {
+    case 'survey':
+      return `Collected orbital dust ${elapsed(b!.time - a.time)} after the first scan.`
+    case 'shakedown':
+      if (b?.type === 'depart') {
+        const effect =
+          b.payload === 'relay'
+            ? `The Relay cuts jump fuel and cooldown by ${relayDiscountPercent}% with a drive.`
+            : `The Spectrometer increases scan range and speed by ${spectrometerBonusPercent}%.`
+        return `${elapsed(b.time - a.time)} from capture to departure. ` + effect
+      }
+      return
+    case 'baseline':
+      if (a.type === 'reading' && b?.type === 'reading')
+        return `Readings ${readingAngle(a, b).toFixed(1)}° apart. Star elevation went from ${a.elevation.toFixed(1)}° to ${b.elevation.toFixed(1)}°.`
+      return
+    case 'return':
+      if (a.type === 'reading') {
+        const when =
+          firstScan === undefined ? '' : ' · ' + elapsed(a.time - firstScan) + ' since discovery'
+        return 'Star ' + elevation(a.elevation) + when + '.'
+      }
+      return
+    case 'field':
+      if (a.type === 'sample' && b?.type === 'sample')
+        return (
+          heightChange(scene.samples[a.index]!, scene.samples[b.index]!) +
+          ' Both samples reached orbit.'
+        )
+      return
+    case 'delivery':
+      return `From collection to capture at ${portNames[m.bodyId as PortId]} in ${elapsed(b!.time - a.time)}.`
+    case 'transect':
+      if (a.type === 'sample' && m.reference !== null) {
+        const camp = scene.samples[m.reference]!
+        const site = scene.samples[a.index]!
+        return `${sampleAngle(camp, site).toFixed(3)}° from camp. ${heightChange(camp, site)}`
+      }
+      return
+    case 'circuit':
+      return `${portNames[a.bodyId as PortId]} to ${portNames[b!.bodyId as PortId]} in ${elapsed(b!.time - a.time)} between captures.`
+    case 'voyage':
+      return `Returned with dust. The trip from acceptance to the final scan took ${elapsed(c!.time - m.started)}.`
+  }
+}
+
+/** Index the paused flight once, including while remote names are still arriving. */
+export function buildMissionBoard(
+  scene: MissionScene,
+  targets: readonly ReturnTarget[],
+  notice: string,
+  searching: boolean,
+): MissionBoard {
+  const { flight, journal, ledger, merit } = scene
+  const { local, returns } = missionOffers(scene, targets)
+  const star = flight.sources[0]?.body
+  const discoveries = new Map<string, Discovery>()
+  for (const d of journal.discoveries) discoveries.set(d.bodyId, d)
+  const localNames = new Map<string, string>()
+  const places = new Map<string, ReturnTarget>()
+  if (star) {
+    for (const { body } of flight.sources) {
+      localNames.set(body.id, body.name)
+      places.set(body.id, {
+        bodyId: body.id,
+        name: discoveries.get(body.id)?.name ?? body.name,
+        systemId: star.id,
+        system: star.id === 'sun' ? 'Sol' : star.name,
+      })
+    }
+  }
+  for (const target of targets) places.set(target.bodyId, target)
+  const name = (id: string) => places.get(id)?.name ?? discoveries.get(id)?.name ?? id
+  // Target displays the alias. The flight computer lists the original local name.
+  function travelTo(id: string, systemId: string) {
+    if (systemId !== star?.id) return 'Review the return jump and fuel cost in Galaxy. '
+    if (flight.excursion) return 'Board and launch into orbit. '
+    if (flight.ship.landed) return 'Launch into orbit. '
+    if (id === flight.primary.body.id) return ''
+    const localName = localNames.get(id)
+    return localName ? `Use Autopilot → Fly to… → ${localName}. ` : 'Fly to the selected world. '
+  }
+  function route(order: MissionOrder, index: number, first?: MissionProof) {
+    if (order.kind === 'voyage' && !index && !('filed' in order)) return
+    const id = stepBody(order, index, first)
+    const place = id && places.get(id)
+    if (!place || (place.systemId !== order.systemId && !(order.kind === 'voyage' && index === 1)))
+      return
+    const { bodyId, systemId } = place
+    const nearby = systemId === star?.id
+    if (nearby && !localNames.has(bodyId)) return
+    if (
+      nearby &&
+      bodyId === flight.primary.body.id &&
+      (flight.target?.body.id === bodyId ||
+        !['discover', 'reading', 'dust'].includes(missionPlans[order.kind].steps[index]!))
+    )
+      return
+    const label = nearby ? 'Target ' + place.name : 'Find ' + place.system + ' in Galaxy'
+    return { label, bodyId, systemId }
+  }
+  function brief(order: MissionOrder | Mission | MissionReport): MissionBrief {
+    const { kind, bodyId, systemId } = order
+    const plan = missionPlans[kind]
+    const m = 'proofs' in order ? order : undefined
+    const completed = m?.proofs.length ?? 0
+    const done = m && missionDone(m)
+    const place = places.get(bodyId)
+    const system = place?.systemId === systemId ? place.system : systemId
+    const reference =
+      kind !== 'transect'
+        ? undefined
+        : m
+          ? scene.samples[m.reference!]
+          : scene.samples.findLast((s) => s.bodyId === bodyId)
+    const steps = plan.steps.map((type, i) => {
+      const proof = m?.proofs[i]
+      const id = stepBody(order, i, m?.proofs[0])
+      const travel = id && (type === 'reading' || type === 'dock') ? travelTo(id, systemId) : ''
+      const step = instruction(order, type, i, id ? name(id) : 'the new world', travel, reference)
+      if (proof && m) return { ...step, detail: measurement(proof, scene, name(proof.bodyId), m) }
+      if (m && i === completed) return { ...step, detail: missionHint(scene) }
+      return step
+    })
+    const destination = name(bodyId)
+    const warning =
+      !done && bodyId === 'earth' && plan.steps[0] === 'sample'
+        ? ' The stock ship cannot reach Earth orbit from the ground on one tank.'
+        : ''
+    const summary = done ? result(m, scene, discoveries.get(bodyId)?.time) : undefined
+    const link =
+      done && !('filed' in order) ? undefined : route(order, done ? 0 : completed, m?.proofs[0])
+    return {
+      kind,
+      bodyId,
+      systemId,
+      title: plan.title,
+      destination,
+      system,
+      description: purpose[kind] + warning,
+      reward: plan.reward,
+      steps,
+      completed,
+      ...(summary && { result: summary }),
+      ...('filed' in order && { filed: order.filed }),
+      ...(link && { route: link }),
+    }
+  }
+  return {
+    merit,
+    notice,
+    searching,
+    active: ledger.active && brief(ledger.active),
+    offers: local.map(brief),
+    returns: returns.map(brief),
+    reports: ledger.reports.map(brief).reverse(),
+  }
+}
+
+function fieldHint({ flight, samples }: MissionScene, m: Mission) {
+  if (samples.length >= sampleLimit) return 'Field log full · Check Missions'
+  const walk = flight.excursion
+  const camp = m.reference !== null ? samples[m.reference] : undefined
+  if (!walk) {
+    if (flight.ship.landed) return 'Landing controls → Step outside'
+    if (camp) return `Land at least ${transectDegrees}° from camp`
+    return 'Land via Flights → Landing controls'
+  }
+  const site = walk.sites[walk.selected]
+  // The walking route contains at most four sites, separate from the field log.
+  if (walk.sites.every((s) => s.sampled)) return 'No new sites · Land elsewhere'
+  if (!site || site.sampled) return 'Choose an uncollected field site'
+  if (camp) {
+    const angle = sampleAngle(camp, site)
+    if (angle < transectDegrees) return `Too close · Sample at least ${transectDegrees}° away`
+  }
+  return walk.canSample ? 'Collect sample' : `Face target · Walk within ${samplingRadius} m`
+}
+
+function dockHint({ flight }: MissionScene, id: PortId) {
+  const station = flight.station
+  if (station?.id === id && station.range > pilotRange) return 'Space stations → Quote transfer'
+  if (!station?.selected || station.id !== id) return 'Flights → Space stations · ' + portNames[id]
+  if (station.ready) return 'Capture at ' + portNames[id]
+  return 'Guided approach · Capture when ready'
+}
+
+function scanHint(
+  scene: MissionScene,
+  type: 'discover' | 'dust' | 'reading',
+  first?: MissionProof,
+) {
+  const { flight, journal, shipLog, merit } = scene
+  const { ship, primary, altitude, target } = flight
+  const selected = target?.body.id === primary.body.id
+  if (altitude < 0) return 'Climb above the mean surface'
+  if (type === 'dust') {
+    if (!selected) return 'Target this world to collect dust'
+    return altitude > 500_000
+      ? 'Approach within 500 km for dust'
+      : 'Collect orbital dust · Within 500 km'
+  }
+  let bearing = ''
+  if (type === 'reading') {
+    if (ship.heat >= 1) return 'Let the ship cool before scanning'
+    if (
+      flight.density > 0 ||
+      altitude <= (primary.body.atmosphere?.top ?? 0) ||
+      (flight.clearance ?? altitude) <= 0
+    )
+      return 'Climb clear of terrain and air'
+    if (first?.type === 'reading') {
+      const { x, y, z } = ship.position
+      const r = Math.hypot(x, y, z)
+      const angle = readingAngle(first, { x: x / r, y: y / r, z: z / r })
+      // Don't round an unfinished pass up to the required separation.
+      const shown = +angle.toFixed(1)
+      if (angle < baselineDegrees)
+        return shown === baselineDegrees
+          ? `Keep coasting · Just under ${baselineDegrees}°`
+          : `Coast · ${shown}° of ${baselineDegrees}°`
+      bearing = shown + '° · '
+    }
+    if (flight.warp !== 1 || flight.rails) return bearing + 'Return to 1× to scan'
+  }
+  if (!selected) return bearing + 'Target this world to scan'
+  const limit = scanRange(journal.upgrades.scanner, shipLog.outfit, merit)
+  if (altitude > limit) return bearing + `Approach within ${limit / 1000} km`
+  return bearing + (type === 'discover' ? 'Scan this world' : 'Scan at 1× for a new reading')
+}
+
+/** Called in flight. Only the active proofs, current instruments and one indexed camp are needed. */
+export function missionHint(scene: MissionScene): string {
+  const m = scene.ledger.active
+  if (!m) return ''
+  if (missionDone(m)) return 'Flights → Missions → File report'
+  const { flight, shipLog } = scene
+  const { ship, excursion, primary } = flight
+  if (!(ship.integrity > 0)) return ''
+  const index = m.proofs.length
+  const next = missionPlans[m.kind].steps[index]!
+  const id = stepBody(m, index, m.proofs[0])!
+  const here = id === primary.body.id
+  const homeSystem = flight.sources[0]?.body.id === m.systemId
+  if (shipLog.berth) {
+    if (next === 'depart' && shipLog.berth.bodyId === id)
+      return shipLog.outfit.payload === 'standard'
+        ? 'Fit Spectrometer or Relay, then Depart'
+        : 'Depart with your instrument'
+    return 'Depart the station'
+  }
+  if (flight.station?.selected && !(here && (next === 'dock' || next === 'depart')))
+    return 'Close station to use flight controls'
+  if (next !== 'sample' || !here) {
+    if (excursion)
+      return excursion.canBoard
+        ? 'Board the ship'
+        : `Guide to ship · Board within ${boardingRadius} m`
+    if (ship.landed)
+      return primary.body.atmosphere ? 'Launch · Climb clear of air' : 'Launch · Auto → To orbit'
+  }
+  if (m.kind === 'voyage' && next === 'discover')
+    return homeSystem
+      ? 'Galaxy → Browse stars → Survey targets'
+      : 'Target a new planet or moon · Scan'
+  if (!(m.kind === 'voyage' && next === 'dust') && !homeSystem)
+    return 'Missions · Find the return system in Galaxy'
+  if (!here) {
+    if (next === 'dock')
+      return (
+        'Fly to ' + id[0]!.toUpperCase() + id.slice(1) + ' · Dock at ' + portNames[id as PortId]
+      )
+    if (next === 'dust' && flight.target?.body.id === id) return 'Collect dust within 500 km'
+    if (next === 'discover' && flight.target?.body.id === id) return 'Scan the target when in range'
+    if (next === 'dust' && m.kind === 'voyage') return 'Return to the new world for dust'
+    return flight.target?.body.id === id
+      ? 'Autopilot → Fly to the target'
+      : 'Flights → Missions · Set target'
+  }
+  switch (next) {
+    case 'dock':
+      return dockHint(scene, id as PortId)
+    case 'depart':
+      return flight.station?.selected
+        ? dockHint(scene, id as PortId)
+        : 'Space stations · Dock again to refit'
+    case 'orbit':
+      if (flight.orbit.apoapsis === null || flight.orbit.apoapsis >= primary.soi)
+        return 'Orbit · Plan a bound path'
+      return primary.body.atmosphere
+        ? 'Raise the low point above air and terrain'
+        : 'Auto → To orbit · Clear the terrain'
+    case 'sample':
+      return fieldHint(scene, m)
+    default:
+      return scanHint(scene, next, m.proofs[0])
+  }
+}

@@ -1,0 +1,461 @@
+import { expect, it } from 'vitest'
+import type {
+  ExcursionDisplay,
+  FieldSample,
+  Flight,
+  Mission,
+  MissionKind,
+  MissionProof,
+  MissionReport,
+  MissionScene,
+  OrbitReading,
+  ReturnTarget,
+} from '../core/contracts'
+import { missionKinds, missionPlans, nextPort, reportLimit } from '../core/missions'
+import { emptyShipLog, pilotRange, portIds, portNames, portPose } from '../core/ports'
+import { telemetry, zeroControls } from '../flight/telemetry'
+import { createEphemeris } from '../physics'
+import { createShip } from '../ship'
+import { solarSystem } from '../universe'
+import { createProgression } from './index'
+import { buildMissionBoard, missionHint } from './missionBrief'
+import { missionOffers } from './missionOffers'
+import { journalLimit } from './validation'
+
+const system = solarSystem()
+function orbit(bodyId = 'moon', altitude = 100_000, angle = 0): Flight {
+  const tree = createEphemeris(system)
+  const { body } = tree.sources.find((s) => s.body.id === bodyId)!
+  const r = body.radius + altitude
+  const speed = Math.sqrt(body.mu / r)
+  const c = Math.cos((angle * Math.PI) / 180)
+  const s = Math.sin((angle * Math.PI) / 180)
+  const ship = createShip(bodyId, {
+    position: { x: r * c, y: r * s, z: 0 },
+    velocity: { x: -speed * s, y: speed * c, z: 0 },
+  })
+  return telemetry(
+    tree,
+    {
+      controls: zeroControls(),
+      target: bodyId,
+      warp: 1,
+      paused: false,
+      rails: false,
+      nodes: [],
+      trajectory: null,
+    },
+    ship,
+  ).read(ship, 500)
+}
+
+const moon = { bodyId: 'moon', name: 'North Ridge', systemId: 'sun', system: 'Sol' }
+const earth = { bodyId: 'earth', name: 'Blue', systemId: 'sun', system: 'Sol' }
+const remote = { bodyId: 'hyg/8/1', name: 'Harbour', systemId: 'hyg/8', system: 'Far Sun' }
+const places = [moon, earth, remote]
+const camp: FieldSample = {
+  bodyId: 'moon',
+  time: -20,
+  latitude: 0,
+  longitude: 179.9,
+  altitude: 12.2,
+  kind: 'vein',
+}
+const second = { ...camp, time: 25, longitude: -179.85, altitude: -4.2, kind: 'ridge' } as const
+const reading: OrbitReading = {
+  type: 'reading',
+  bodyId: 'moon',
+  time: 10,
+  x: 1,
+  y: 0,
+  z: 0,
+  height: 125_400,
+  speed: 1634.5,
+  elevation: -16,
+}
+const dock = { type: 'dock', bodyId: 'moon', call: 3, time: 40 } as const
+const station = {
+  id: 'moon',
+  pose: portPose(),
+  range: 160,
+  selected: true,
+  docked: false,
+  ready: false,
+} as const
+const sample = { type: 'sample', index: 1, bodyId: 'moon', time: 25 } as const
+const back = { type: 'orbit', bodyId: 'moon', time: 90 } as const
+function mission(kind: MissionKind, ...proofs: MissionProof[]): Mission {
+  return {
+    kind,
+    bodyId: 'moon',
+    systemId: 'sun',
+    started: 0,
+    fromId: kind === 'return' ? 'earth' : 'moon',
+    reference: kind === 'transect' ? 0 : null,
+    proofs,
+  }
+}
+
+function scene(active: Mission | null = null, flight = orbit()): MissionScene {
+  const game = createProgression('sandbox', 1)
+  const journal = {
+    ...game.journal,
+    visited: places.map((p) => p.bodyId),
+    discoveries: places.map(({ bodyId, name }) => ({ bodyId, name, first: true, time: -110 })),
+  }
+  game.dispose()
+  return {
+    flight,
+    journal,
+    shipLog: emptyShipLog(),
+    samples: [camp, second],
+    merit: 5,
+    ledger: { active, reports: [] },
+  }
+}
+
+function board(s: MissionScene, targets: readonly ReturnTarget[] = places) {
+  return buildMissionBoard(s, targets, '', false)
+}
+
+it('uses the host offers, shared plan and current search state without issuing commands', () => {
+  const s = scene()
+  const { local, returns } = missionOffers(s, places)
+  const notice = 'Keep flying'
+  const b = buildMissionBoard(s, places, notice, true)
+  expect(b).toMatchObject({ active: null, merit: 5, searching: true, notice, reports: [] })
+  expect(b.offers).toMatchObject(local)
+  expect(b.returns).toMatchObject(returns)
+  expect(missionHint(s)).toBe('')
+  const fresh = { ...s, journal: { ...s.journal, discoveries: [] } }
+  const survey = board(fresh, []).offers.find((item) => item.kind === 'survey')!
+  const jobs = [survey, ...b.offers, b.returns[0]!]
+  expect(new Set(jobs.map((j) => j.kind))).toEqual(new Set(missionKinds))
+  expect(new Set(jobs.map((j) => j.description)).size).toBe(missionKinds.length)
+  for (const job of jobs) {
+    const { title, reward, steps } = missionPlans[job.kind]
+    expect(job).toMatchObject({ title, reward, completed: 0 })
+    expect(job.steps).toHaveLength(steps.length)
+    expect(job.steps.every((step) => step.label && step.hint && !step.detail)).toBe(true)
+    expect(job).not.toHaveProperty('result')
+  }
+  expect(survey.steps[0]?.hint).toContain('Scan')
+  expect(survey.steps[1]?.hint).toContain('500 km')
+  expect(
+    board(scene(null, orbit('earth'))).offers.find((j) => j.kind === 'field')?.description,
+  ).toContain('one tank')
+})
+
+it('tracks a real first scan and dust, keeping the report separate from filing and later renames', () => {
+  const game = createProgression('sol', 1)
+  const flight = orbit()
+  game.advance(flight, 0)
+  const live = (active: Mission) => ({ ...scene(active, flight), journal: game.journal, merit: 0 })
+  expect(missionHint(live(mission('survey')))).toContain('Scan')
+  expect(game.act({ type: 'scan' }, flight).accepted).toBe(true)
+  game.advance(flight, 4)
+  const discover = { type: 'discover', bodyId: 'moon', time: 500 } as const
+  const pending = live(mission('survey', discover))
+  expect(missionHint(pending)).toContain('Collect')
+  expect(missionHint({ ...pending, flight: orbit('moon', 500_001) })).toContain('Approach')
+  expect(board(pending, []).active?.completed).toBe(1)
+  expect(game.act({ type: 'collect' }, { ...flight, time: 508 }).accepted).toBe(true)
+  const done = mission('survey', discover, { ...discover, type: 'dust', time: 508 })
+  expect(missionHint(live(done))).toContain('File report')
+  expect(board(live(done), []).active).toMatchObject({
+    completed: 2,
+    result: expect.stringContaining('8 s'),
+  })
+  expect(game.act({ type: 'rename', id: 'moon', name: 'Later name' }, flight).accepted).toBe(true)
+  const filed = board(
+    { ...live(done), ledger: { active: null, reports: [{ ...done, filed: 510 }] } },
+    [],
+  )
+  expect(filed.reports[0]).toMatchObject({ filed: 510, destination: 'Later name' })
+  expect(filed.offers.some((j) => j.kind === 'survey')).toBe(false)
+  game.dispose()
+})
+
+it('shows separation about the primary, keeps raw thresholds and uses recorded readings after flight', () => {
+  const active = mission('baseline', reading)
+  const pass = (angle: number, warp = 1) =>
+    scene(active, { ...orbit('moon', 100_000, angle), warp })
+  expect(missionHint(pass(44.999))).toContain('Just under 45°')
+  expect(missionHint(pass(30))).toContain('30° of 45°')
+  expect(missionHint(pass(45))).toContain('Scan at 1×')
+  expect(missionHint(pass(270, 1000))).toContain('90° · Return to 1×')
+  expect(board(pass(30)).active?.steps[1]).toMatchObject({
+    hint: expect.stringMatching(/Coast.*time warp.*1×.*Scan/),
+    detail: expect.stringContaining('of 45°'),
+  })
+  const next = { ...reading, time: 100, x: 0, y: 0, z: -1, elevation: 4 }
+  const completed = board(scene(mission('baseline', reading, next), orbit('earth'))).active!
+  expect(completed.result).toMatch(/90.0°.*-16.0°.*4.0°/)
+  expect(completed.steps[0]?.detail).toMatch(/125.4 km.*1634.5 m\/s.*16.0° below/)
+  expect(completed.steps[1]?.detail).toContain('4.0° above')
+  expect(completed.route).toBeUndefined()
+})
+
+it('checks scan conditions, fitted equipment and rank before suggesting a reading', () => {
+  const active = mission('baseline')
+  const s = scene(active)
+  const ready = {
+    ...s,
+    shipLog: { ...s.shipLog, outfit: { finish: 'ivory', payload: 'spectrometer' } },
+  } as const
+  expect(missionHint({ ...ready, flight: orbit('moon', 6_900_001) })).toContain('6900 km')
+  expect(missionHint({ ...ready, flight: orbit('moon', 6_900_000) })).toContain('Scan at 1×')
+  for (const patch of [{ density: 1 }, { clearance: 0 }])
+    expect(missionHint(scene(active, { ...s.flight, ...patch }))).toContain('Climb')
+  const top = orbit('earth').primary.body.atmosphere!.top
+  const earthPass = { ...active, bodyId: 'earth', fromId: 'earth' }
+  expect(missionHint(scene(earthPass, orbit('earth', top)))).toContain('Climb')
+  expect(missionHint(scene(active, { ...s.flight, target: null }))).toContain('Target')
+  expect(missionHint(scene(active, { ...s.flight, station }))).toContain('Close station')
+  expect(
+    missionHint(scene(active, { ...s.flight, ship: { ...s.flight.ship, integrity: 0 } })),
+  ).toBe('')
+})
+
+it('uses exact local and remote destinations, drops unavailable links and measures time since discovery', () => {
+  const s = scene(null, orbit('earth'))
+  const [local, distant] = board(s).returns
+  expect(local?.route).toEqual({ label: 'Target North Ridge', bodyId: 'moon', systemId: 'sun' })
+  expect(local?.steps[0]?.hint).toContain('Fly to… → Moon')
+  expect(local?.steps[0]?.hint).not.toContain('jump')
+  expect(distant?.steps[0]?.hint).toContain('Galaxy')
+  expect(distant?.route).toEqual({
+    label: 'Find Far Sun in Galaxy',
+    bodyId: remote.bodyId,
+    systemId: remote.systemId,
+  })
+  const order = { ...mission('return'), bodyId: remote.bodyId, systemId: remote.systemId }
+  const away = scene(order, s.flight)
+  expect(buildMissionBoard(away, [moon], '', true).active?.route).toBeUndefined()
+  const fresh = board(away, [{ ...remote, name: 'West Bay' }]).active!
+  expect(fresh).toMatchObject({
+    destination: 'West Bay',
+    system: remote.system,
+    route: distant?.route,
+  })
+  expect(missionHint(away)).toContain('Galaxy')
+  const sameName = { ...moon, name: 'Harbour' }
+  expect(board(away, [sameName]).active?.route).toBeUndefined()
+  const missing = { ...remote, systemId: 'sun', system: 'Sol' }
+  const stale = scene({ ...order, systemId: 'sun' }, s.flight)
+  expect(board(stale, [missing]).active?.route).toBeUndefined()
+  const returned = board(scene(mission('return', reading))).active!
+  expect(returned.result).toMatch(/16.0° below.*2 min 0 s since discovery/)
+  const report = { ...mission('return', reading), filed: 20 }
+  const filed = board({ ...s, ledger: { active: null, reports: [report] } })
+  expect(filed.reports[0]?.route).toEqual(local?.route)
+  expect(filed.returns.some((j) => j.bodyId === report.bodyId)).toBe(false)
+})
+
+it('directs a capture, handles a stock retry, and logs the instrument at departure', () => {
+  const approach = scene(mission('shakedown'))
+  expect(missionHint(approach)).toContain('Far Lantern')
+  for (const [range, ready, hint] of [
+    [2000, false, 'Quote transfer'],
+    [160, false, 'Guided approach'],
+    [8, true, 'Capture'],
+  ] as const)
+    expect(
+      missionHint({
+        ...approach,
+        flight: {
+          ...approach.flight,
+          station: { ...station, range, ready, selected: range <= pilotRange },
+        },
+      }),
+    ).toContain(hint)
+  const left = scene(mission('shakedown', dock))
+  expect(missionHint(left)).toContain('Dock again')
+  const shipLog = { ...left.shipLog, berth: { bodyId: 'moon', time: 40 } } as const
+  expect(missionHint({ ...left, shipLog })).toContain('Fit Spectrometer or Relay')
+  for (const payload of ['spectrometer', 'relay'] as const) {
+    expect(
+      missionHint({ ...left, shipLog: { ...shipLog, outfit: { ...shipLog.outfit, payload } } }),
+    ).toContain('Depart with')
+    const done = mission('shakedown', dock, { type: 'depart', bodyId: 'moon', payload, time: 44 })
+    const brief = board(scene(done)).active!
+    expect(brief.steps[0]?.detail).toContain('Visit 3')
+    expect(brief.result).toContain(payload === 'relay' ? '20%' : '50%')
+  }
+})
+
+it('follows every ordered port pair and times the two captures independently of filing', () => {
+  for (const id of portIds) {
+    const other = nextPort[id]
+    const first = { ...dock, bodyId: id }
+    const active = { ...mission('circuit', first), bodyId: id, fromId: id }
+    const s = scene(active, orbit(id))
+    expect(board(s).active?.route?.bodyId).toBe(other)
+    expect(missionHint(s)).toContain(portNames[other])
+    const done = { ...active, proofs: [first, { ...dock, bodyId: other, time: 3701 }] }
+    expect(board(scene(done)).active?.result).toContain(
+      `${portNames[id]} to ${portNames[other]} in 1 h 1 min`,
+    )
+  }
+})
+
+function onFoot(longitude: number, patch: Partial<ExcursionDisplay> = {}): Flight {
+  const f = orbit()
+  return {
+    ...f,
+    ship: { ...f.ship, landed: true },
+    excursion: {
+      walker: { ...camp, heading: 0, distance: 15 },
+      speed: 0,
+      shipDistance: 20,
+      shipBearing: 180,
+      canBoard: false,
+      selected: 0,
+      sites: [
+        {
+          ...camp,
+          longitude,
+          name: 'Glass vein',
+          finding: 'Only in the field log',
+          sampled: false,
+        },
+      ],
+      stakes: [],
+      distance: 0,
+      bearing: 0,
+      canSample: true,
+      message: '',
+      ...patch,
+    },
+  }
+}
+
+it('distinguishes nearby sites, a qualifying new camp across the date line and a real return to orbit', () => {
+  const offer = board(scene()).offers.find((j) => j.kind === 'transect')!
+  expect(offer.steps[0]?.hint).toContain('179.850000° W')
+  const active = mission('transect')
+  const close = scene(active, onFoot(-179.9))
+  expect(missionHint(close)).toContain('Too close')
+  const hint = board(close).active?.steps[0]?.hint
+  expect(hint).toMatch(/0.000000° N, 179.900000° E.*Field log/)
+  expect(missionHint(scene(active, onFoot(-179.85)))).toBe('Collect sample')
+  const pending = mission('transect', sample)
+  expect(missionHint(scene(pending, onFoot(-179.85)))).toMatch(/Board within 8.5 m/)
+  expect(missionHint(scene(pending, onFoot(-179.85, { canBoard: true })))).toContain(
+    'Board the ship',
+  )
+  expect(board(scene(pending)).active).not.toHaveProperty('result')
+  const done = board(scene(mission('transect', sample, back))).active!
+  expect(done.result).toMatch(/0.250°.*16.4 m lower/)
+  expect(done.steps[0]?.detail).toMatch(/#2 ridge.*-4.2 m/)
+  expect(done.steps[0]?.detail).toContain('179.900000° E')
+  expect(done.steps[0]?.detail).not.toContain('Only in the field log')
+})
+
+it('uses the two saved site heights for fieldwork and the sample-to-capture interval for delivery', () => {
+  const first = { ...sample, index: 0, time: 5 }
+  const s = scene(mission('field', first), onFoot(60, { canSample: false }))
+  expect(missionHint(s)).toContain('2.5 m')
+  const launch = { ...s.flight, excursion: null }
+  expect(missionHint(scene(mission('field', first, sample), launch))).toContain('Launch')
+  const result = board(scene(mission('field', first, sample, back))).active!
+  expect(result.steps[2]?.hint).toContain('clear of terrain and air')
+  expect(result.result).toMatch(/16.4 m lower.*orbit/)
+  const delivery = board(scene(mission('delivery', sample, dock))).active!
+  expect(delivery.result).toMatch(/Far Lantern.*15 s/)
+})
+
+it('changes the voyage route from an open choice to the new world and then the original anchor', () => {
+  const start = scene(mission('voyage'))
+  expect(board(start).active?.route).toBeUndefined()
+  expect(missionHint(start)).toContain('Survey targets')
+  const discover = { type: 'discover', bodyId: remote.bodyId, time: 30 } as const
+  const dust = { ...discover, type: 'dust', time: 45 } as const
+  const first = board(scene(mission('voyage', discover))).active!
+  expect(first.route?.systemId).toBe(remote.systemId)
+  expect(first.steps[1]?.hint).toContain('Harbour')
+  const returning = scene(mission('voyage', discover, dust), orbit('earth'))
+  expect(board(returning).active?.route).toEqual({
+    label: 'Target North Ridge',
+    systemId: 'sun',
+    bodyId: 'moon',
+  })
+  const home = board(scene(mission('voyage', discover, dust, { ...reading, time: 7510 }))).active!
+  expect(home.result).toContain('2 h 5 min')
+  expect(home.steps[1]?.detail).toContain('Harbour')
+  expect(home.steps[2]?.detail).toContain('1634.5 m/s')
+})
+
+it('keeps hints independent of journal size and reads only the indexed camp on foot', () => {
+  const blocked = {
+    get() {
+      throw Error('History walk in a live hint')
+    },
+  }
+  for (const kind of missionKinds) {
+    const s = scene(mission(kind))
+    const text = missionHint({
+      ...s,
+      ledger: { active: s.ledger.active, reports: new Proxy([], blocked) },
+      journal: {
+        ...s.journal,
+        discoveries: new Proxy([], blocked),
+        sampled: new Proxy([], blocked),
+        visited: new Proxy([], blocked),
+      },
+      samples: new Proxy([camp], {
+        get: (items, key) => (key === 'length' || key === '0' ? items[key] : blocked.get()),
+      }),
+    })
+    expect(text.length).toBeGreaterThan(0)
+    expect(text.length).toBeLessThanOrEqual(48)
+  }
+})
+
+it('indexes long histories once and keeps every eligible return and newest-first report reachable', () => {
+  let reads = 0
+  const s = scene()
+  const targets = Array.from({ length: journalLimit }, (_, i) => {
+    const id = i ? 'world/' + i : 'moon'
+    return {
+      get bodyId() {
+        if (++reads > journalLimit * 24) throw Error('repeated target searches')
+        return id
+      },
+      name: 'Site ' + i,
+      systemId: i ? remote.systemId : 'sun',
+      system: i ? remote.system : 'Sol',
+    }
+  })
+  const visited = targets.map((t) => t.bodyId)
+  const discoveries = targets.map((t) => ({
+    bodyId: t.bodyId,
+    name: t.name,
+    time: -10,
+    first: true,
+  }))
+  const reports = Array.from({ length: reportLimit }, (_, i): MissionReport => {
+    const bodyId = visited[i + 1]!
+    return {
+      ...mission('return', { ...reading, bodyId, time: i }),
+      bodyId,
+      systemId: remote.systemId,
+      fromId: 'moon',
+      started: i,
+      filed: i,
+    }
+  })
+  const journal = { ...s.journal, visited, discoveries }
+  const open = board(
+    { ...s, journal, ledger: { active: null, reports: reports.slice(0, -1) } },
+    targets,
+  )
+  expect(open.returns).toHaveLength(journalLimit - reportLimit)
+  expect(open.returns.at(-1)?.route?.bodyId).toBe(visited.at(-1))
+  const full = board({ ...s, journal, ledger: { active: null, reports } }, targets)
+  expect(full.returns).toHaveLength(0)
+  expect(full.reports).toHaveLength(reportLimit)
+  expect(full.reports[0]?.filed).toBe(reportLimit - 1)
+  expect(full.reports.at(-1)?.filed).toBe(0)
+  expect(reports[0]?.filed).toBe(0)
+})
