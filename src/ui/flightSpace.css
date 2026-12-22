@@ -888,26 +888,35 @@
   }
   @media (max-width: 470px) and (min-height: 480px) and (max-height: 665px) {
     &:has(.tgu > section:not([hidden])) {
+      /* At the minimum phone height, spend the header padding on the
+         fourth row of keys so it stays clear of the thermal controls. */
+      --tray-padding: 8px;
+      @media (max-height: 535px) {
+        --tray-padding: 0px;
+      }
       & > .flight-sound:not([hidden]) {
-        top: calc(env(safe-area-inset-top) + 97px);
+        top: calc(env(safe-area-inset-top) + var(--tray-padding) + 89px);
       }
       & .tgu {
+        padding-top: var(--tray-padding);
         & .warp {
-          top: 52px;
+          top: calc(var(--tray-padding) + 44px);
         }
         & > .guidance {
           width: auto;
           row-gap: 0;
         }
-        & section {
-          bottom: min(100% - 360px, 4vh + 174px);
-        }
-        @media (max-height: 535px) {
+        &:not(.landingOpen) {
           & section {
-            bottom: min(100% - 324px, 174px);
+            bottom: min(100% - 360px, 4vh + 174px);
           }
-          & footer {
-            bottom: 0;
+          @media (max-height: 535px) {
+            & section {
+              bottom: min(100% - 316px, 174px);
+            }
+            & footer {
+              bottom: 0;
+            }
           }
         }
       }
@@ -1014,31 +1023,24 @@
       }
       @media (min-height: 781px) {
         --sound-top: 314px;
-        flex-wrap: nowrap;
-        width: max-content;
-        max-width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px);
-        /* The stacked prompt gives its status a full row. In a single
-           row that would squeeze the links until their text overlaps. */
-        & span {
-          width: auto;
-        }
-        & button {
-          flex-shrink: 0;
-          white-space: nowrap;
-        }
+      }
+      flex-wrap: nowrap;
+      width: max-content;
+      max-width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px);
+      /* The stacked prompt gives its status a full row. In a single
+         row that would squeeze the links until their text overlaps. */
+      & span {
+        width: auto;
+      }
+      & button {
+        flex-shrink: 0;
+        white-space: nowrap;
       }
     }
-  }
-  @media (max-width: 470px) and (min-height: 480px) {
     /* The landing deck lifts the tray further. The lesson is off here,
        so the row immediately below time warp is free for sound. */
     &:has(.tgu.landingOpen > section:not([hidden])) > .flight-sound:not([hidden]) {
       top: calc(env(safe-area-inset-top) + 118px);
-      flex-wrap: nowrap;
-      width: max-content;
-      & span {
-        width: auto;
-      }
     }
   }
   @media (min-width: 388px) and (max-width: 470px) and (max-height: 535px) and (min-height: 480px) {

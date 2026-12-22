@@ -40,7 +40,7 @@
   }
   /* The landing deck replaces the sight. Use its empty centre column
      for the controls and keep opposing commands in the same column. */
-  @media (min-width: 360px) {
+  @media (min-width: 360px), (min-height: 480px) {
     & > section .axes {
       grid-template-columns: repeat(7, minmax(44px, 1fr));
       &::before {
@@ -58,9 +58,12 @@
     }
   }
   @media (orientation: portrait) and (max-width: 760px) {
+    /* The deck starts 37dvh above the viewport bottom. The HUD already
+       ends at the safe edge, so count that inset only once. */
+    --deck-height: calc(37dvh - env(safe-area-inset-bottom));
     & > footer {
       width: calc(100% - 2 * var(--edge));
-      bottom: calc(37dvh + 18px);
+      bottom: calc(var(--deck-height) + 10px);
       & .entryBlock {
         grid-template-columns: 1fr auto;
         align-items: end;
@@ -72,9 +75,21 @@
       max-width: none;
     }
     & > section {
-      width: calc(100% - 2 * var(--edge));
-      bottom: calc(37dvh + 94px);
+      --tray-edge: min(var(--edge), 50% - 160px);
+      right: var(--tray-edge);
+      width: calc(100% - 2 * var(--tray-edge));
+      bottom: calc(var(--deck-height) + 76px);
       max-height: calc(63dvh - 191px);
+      @media (width < 360px) {
+        & .axes {
+          column-gap: 2px;
+        }
+      }
+      @media (max-height: 535px) {
+        &:not([hidden]) {
+          bottom: calc(var(--deck-height) + 64px);
+        }
+      }
     }
   }
 }
