@@ -536,17 +536,13 @@
       font-size: 14px;
     }
   }
+  & .scrollHint {
+    font-size: 13px;
+    color: var(--ice);
+  }
   & .choices {
     overflow: auto;
     overscroll-behavior: contain;
-    /* Local covers scroll away to reveal a shadow only in the direction
-       with more choices. This also works with overlay scrollbars. */
-    background:
-      linear-gradient(#061120 35%, transparent) top / 100% 32px local,
-      linear-gradient(transparent, #061120 65%) bottom / 100% 32px local,
-      linear-gradient(#80cce540, transparent) top / 100% 10px scroll,
-      linear-gradient(transparent, #80cce540) bottom / 100% 10px scroll;
-    background-repeat: no-repeat;
   }
   & button {
     padding: 6px 16px;

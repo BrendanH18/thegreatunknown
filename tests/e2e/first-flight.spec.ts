@@ -131,6 +131,10 @@ async function setup(
     requests,
     errors,
     button: (name: string) => page.getByRole('button', { name, exact: true }),
+    async capture(name: string) {
+      const dir = process.env.TGU_CLOUD_EVIDENCE
+      if (dir) await page.screenshot({ path: dir + '/' + name + '.png' })
+    },
     selected: () =>
       page.evaluate((selection) => localStorage.getItem(selection), playerSelection(issuer)),
     async close() {
@@ -143,15 +147,17 @@ async function setup(
 test('a remembered pilot with an expired session can sign in from Continue playing', async ({
   page,
 }) => {
-  const { origin, button, selected, requests, errors, close } = await setup(page)
+  const { origin, button, selected, requests, errors, capture, close } = await setup(page)
   try {
+    await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(origin)
     await page.evaluate((key) => localStorage.setItem(key, 'user_Pilot'), playerSelection(issuer))
     await page.reload()
     await page.getByRole('link', { name: 'Continue playing' }).first().click()
     await expect(button('Sign in')).toBeVisible({ timeout: 15000 })
     await expect(button('Check saves again')).toHaveCount(0)
-    await expect(button('New flight')).toBeVisible()
+    await expect(button('New flight')).toBeInViewport({ ratio: 1 })
+    await capture('expired-390')
     await button('Sign in').click()
     await expect(page).toHaveURL(origin + '/account')
     await expect(button('Sign in test pilot')).toBeVisible()
@@ -292,7 +298,7 @@ test('Switch to guest keeps the first briefing without creating an archive durin
 test('landscape briefing keeps the launch choices and cloud explanation above the fold', async ({
   page,
 }) => {
-  const { origin, button, close } = await setup(page)
+  const { origin, button, capture, close } = await setup(page)
   try {
     await page.setViewportSize({ width: 844, height: 390 })
     await page.goto(origin + '/account?signup')
@@ -304,8 +310,7 @@ test('landscape briefing keeps the launch choices and cloud explanation above th
       button('Fly on my own'),
     ])
       await expect(choice).toBeInViewport({ ratio: 1 })
-    const dir = process.env.TGU_CLOUD_EVIDENCE
-    if (dir) await page.screenshot({ path: dir + '/welcome-landscape.png' })
+    await capture('welcome-landscape')
   } finally {
     await close()
   }
@@ -313,27 +318,27 @@ test('landscape briefing keeps the launch choices and cloud explanation above th
 
 test('Flights shows all ten choices on desktop and keeps Earth Return in Sol', async ({ page }) => {
   test.setTimeout(120000)
-  const { origin, button, close } = await setup(page)
+  const { origin, button, capture, close } = await setup(page)
   const picker = page.getByRole('dialog', { name: 'Flights', exact: true })
   const choices = picker.locator('.choices')
-  const capture = async (name: string) => {
-    if (process.env.TGU_CLOUD_EVIDENCE)
-      await page.screenshot({ path: process.env.TGU_CLOUD_EVIDENCE + '/' + name + '.png' })
-  }
+  const more = picker.getByText('More ↓')
   try {
     await page.setViewportSize({ width: 1366, height: 768 })
     await page.goto(origin + '/play')
     await button('Flights').click()
     await expect(choices.getByRole('button')).toHaveCount(10)
     await expect(button('Earth Return')).toBeInViewport({ ratio: 1 })
+    await expect(more).toBeHidden()
     expect(await choices.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
     await capture('flights-desktop')
     await page.setViewportSize({ width: 844, height: 390 })
+    await expect(more).toBeVisible()
     expect(await choices.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
     await capture('flights-landscape')
     await page.keyboard.press('End')
     await expect(button('Earth Return')).toBeFocused()
     await expect(button('Earth Return')).toBeInViewport({ ratio: 1 })
+    await expect(more).toBeHidden()
     await page.goto(origin + '/play?mode=unknown')
     await button('Flights').click()
     await expect(button('Observatory')).toBeVisible()
@@ -547,7 +552,7 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
   test.setTimeout(120000)
   const phone = browserName === 'webkit'
   await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1240, height: 800 })
-  const { origin, requests, errors, button, selected, close } = await setup(page)
+  const { origin, requests, errors, button, selected, capture, close } = await setup(page)
   const press = (name: string) => (phone ? button(name).tap() : button(name).press('Enter'))
   const stage = (name: string) =>
     expect(page.locator('.lesson')).toHaveAttribute('data-stage', name, { timeout: 20000 })
@@ -566,10 +571,7 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
         return range.getClientRects().length
       }),
     ).toBe(1)
-    if (process.env.TGU_CLOUD_EVIDENCE)
-      await page.screenshot({
-        path: process.env.TGU_CLOUD_EVIDENCE + '/hero-' + page.viewportSize()!.width + '.png',
-      })
+    await capture('hero-' + page.viewportSize()!.width)
     await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute(
       'href',
       '/account',

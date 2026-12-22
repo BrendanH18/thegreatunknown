@@ -4,21 +4,30 @@ import { createHost } from '../../tools/host.ts'
 import { listen } from '../cloudFixture.ts'
 
 test('return visits fetch current HTML and reuse homepage images and flight assets', async ({
-  page,
+  playwright,
+  browserName,
+  channel,
 }) => {
+  // WebKit's private contexts bypass the network cache for fetch(). An
+  // empty profile path gives each run a fresh, disposable browser profile.
+  const context = await playwright[browserName].launchPersistentContext(
+    '',
+    channel ? { channel } : {},
+  )
   const hosts: string[] = []
   const host = createHost('dist', { hosts })
-  const origin = await listen(host)
-  hosts.push(new URL(origin).host)
   // Playwright routing disables the browser cache. Count actual requests at the origin.
   const requests: string[] = []
   host.prependListener('request', (request) => requests.push(request.url!))
   try {
+    const origin = await listen(host)
+    hosts.push(new URL(origin).host)
+    const page = await context.newPage()
     async function visit() {
       await page.goto(origin)
       await page.locator('.scene .earth').evaluate((image: HTMLImageElement) => image.decode())
       const modelBytes = await page.evaluate(async () => {
-        const response = await fetch('/craft.bin')
+        const response = await fetch('/craft.bin', { credentials: 'omit', redirect: 'error' })
         return (await response.arrayBuffer()).byteLength
       })
       expect(modelBytes).toBeGreaterThan(0)
@@ -33,6 +42,7 @@ test('return visits fetch current HTML and reuse homepage images and flight asse
         path,
       ).toHaveLength(1)
   } finally {
+    await context.close()
     host.closeAllConnections()
     await host[Symbol.asyncDispose]()
   }
