@@ -1,0 +1,66 @@
+# Pre-launch flight and account checks
+
+## Returning to flight
+
+- On `129697f2`, a guest who had surveyed Earth and lost a Mars practice
+  flight could only retry or start a new flight. [**Recover**](crash-844.png)
+  now shows the prior location, survey count and date. The browser test tries the same
+  landing again, loses the second ship and recovers the original survey.
+  A manual save then retires the recovered checkpoint. Further tests
+  cover an immediate retry, a pending write and a copy changed in another
+  tab before recovery or the retry's first autosave.
+- **Start fresh** reaches **Prepare return** from a resumed manual save and
+  a shared lunar orbit. The manual save stays unchanged. The separate
+  root launch test checks that options which select the game survive.
+- The account tests use an isolated Clerk fixture. Switching to guest
+  opens a saved Moon target or offers the guest's autosave. A first-time
+  guest still sees the briefing. A pilot with an expired session and no
+  device save can [sign in directly](expired-390.png). A pilot with a
+  device save can continue offline.
+
+## Screens and input
+
+The original 390 × 844 lunar view put the silent action over Cut. At
+375 × 812 with 44 px above and 34 px below, its centre hit full thrust.
+The 844 × 390 and 1366 × 768 steering grids exceeded their containers by
+54 px and 238 px respectively. The touch tests check button hit targets
+and record pointer events so even a momentary engine command fails.
+
+- Compare [portrait landing](moon-390.png), [landscape landing](moon-844.png)
+  and [desktop steering](moon-1366.png). The inset cases cover
+  [ordinary orbit](orbit-375-safe.png) and the [short lunar approach](moon-375-short-safe.png).
+- [Desktop Flights](flights-desktop.png) shows the tenth row. The
+  [short landscape menu](flights-landscape.png) shows the scroll cue.
+  End brings Earth Return into view. Distant systems omit that action.
+- The configured introduction explains cloud saves at launch on
+  [desktop](hero-1240.png) and [phone](hero-390.png). The
+  [landscape briefing](welcome-landscape.png) keeps both
+  flight choices and the account explanation visible at 844 × 390.
+
+## Release delivery
+
+The Railway service and the HTTPS test use the same release host.
+Successful image responses have a one-day lifetime. Unversioned scripts,
+stylesheets and binary models have an hour. Fingerprinted bundles retain
+their immutable year, and workers retain their private policy. Catalogue
+and lens data still use their own validators. Document, account, API,
+health and error responses stay uncached.
+
+The return-visit test counts origin requests across two visits to the
+same address with a trip to the privacy policy in between. It checks two
+documents and one request each for Earth, the stylesheet, the homepage
+script and the ship model. Disposable browser profiles exercise the
+network cache, which WebKit's private context bypasses for fetches.
+
+When replacing a model or map with a new integrity digest, version its
+URL too. A browser can otherwise use the older bytes until their lifetime
+expires. No shipped model or map bytes changed in this release.
+
+## Scope of the evidence
+
+Tests and screenshots use Boat browsers and software rendering. The safe
+areas are emulated. Expanded controls cover part of the ship on compact
+screens. Lower landing tools scroll within their own panel. These checks
+do not establish performance or touch
+behaviour on physical Apple devices. Account fixtures use synthetic pilots
+and local storage. No live player data or production account is needed.

@@ -1514,3 +1514,17 @@ covered interrupted writes, competing tabs, guest imports and keeping a
 shared flight after a manual save. The flight end screen describes the
 selected save and retry uses the recovered launch site. See the
 [resume handoff](tasks/ops/player-accounts/resume/HANDOFF.md).
+
+## 2026-12-22 · Pre-launch checks
+
+The sound controls and landing steering keys have separate space on
+phones. Flight ended offers local recovery, and trying the launch again
+protects the prior checkpoint. Confirmed Earth Return restarts leave
+the saved or shared orbit. Guests return to their own archive and a
+remembered pilot can sign in again when a cloud session expires.
+
+The configured introduction explains cloud saves under the first launch
+buttons. A short landscape briefing keeps both choices visible. The
+Flights menu shows Earth Return in Sol and indicates when more choices
+are available. Repeat visits reuse public images and flight models.
+See the [pre-launch checks and captures](tasks/ops/prelaunch/HANDOFF.md).

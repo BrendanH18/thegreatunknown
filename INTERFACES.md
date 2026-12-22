@@ -469,9 +469,11 @@ The unpowered alternative ends at 60. The sunset view withdraws the
 publication and re-stages the same ship on exit. Only its preview clock moves.
 
 Restart, Return to menu and Fresh orbit keep the current pathname and
-query, including during transfer recovery. A query can select the game
-at the public root. Only the fragment changes. The orbital display
-consumes `#flights` or `#fresh-orbit` on startup. The public site runs
+unrelated query options, including during transfer recovery. A query
+can select the game at the public root. A confirmed `#fresh-orbit`
+skips ordinary resume and consumes a valid shared location so that
+Sol starts with launch history. The orbital display consumes `#flights`
+or `#fresh-orbit` on startup. The public site runs
 the game at `/play` and the original Railway address still accepts `/`.
 
 ### Ordinary flight near a surface
@@ -1072,8 +1074,8 @@ identical time. It still owns its own published and staged vectors.
   `/home-session.js` uses the issuer-specific selection key to update
   the header, both sets of launch links, their keyboard order and the closing
   note without calling Clerk or the API. Only this configured homepage
-  shows the short cloud save note. The GitHub link and flight mode
-  links are native anchors on both versions of the page.
+  shows the cloud save note below the first launch group. The GitHub link
+  and flight mode links are native anchors on both versions of the page.
 - The two signed-out Clerk forms use hash routing. Switching forms passes
   the email in memory. Clerk sends registrations to `/account?welcome=1`
   for a single tutorial or independent flight choice. Ordinary sign-ins
@@ -1091,8 +1093,10 @@ identical time. It still owns its own published and staged vectors.
   tests and the Railway compatibility root independent of these links.
 - With `intro=1`, a selected pilot or a
   remembered tutorial dismissal or completion skips the briefing. An
-  existing guest archive also skips it when the browser allows IndexedDB
-  database enumeration. Starting the lesson passes the choice to flight
+  existing guest archive also skips it. **Switch to guest** opens plain
+  `/play` for a returning guest. Where enumeration is unavailable, check
+  for an existing guest database without creating one or reading its
+  contents. Starting the lesson passes the choice to flight
   in memory. Reloading before skipping or finishing offers the lesson
   again. Choosing independent flight dismisses it immediately.
   New guests choosing Unknown or Sandbox may opt into the live
@@ -1106,7 +1110,9 @@ identical time. It still owns its own published and staged vectors.
   unambiguous latest device save goes through the same verified scene
   exchange as **Load**. Offer a choice for tied or missing dates,
   recovery and cloud restores. Replacing a device copy requires review.
-  A mode, briefing, location or test link bypasses this lookup.
+  A mode, briefing, location or test link bypasses this lookup. A
+  remembered pilot with no local flight and a `signIn` sync status
+  gets a direct **Sign in** action to `/account` alongside **New flight**.
 - Keep the four-field `SlotHeader` and original v3–v7 bytes. Each device
   write stores `{digest, savedAt}` under `['saved-at', mode]` in the same
   transaction. Ignore dates for other bytes. Use epoch milliseconds
@@ -1124,6 +1130,9 @@ identical time. It still owns its own published and staged vectors.
   the write and commit inside the page lifecycle event.
   A mode, briefing or shared launch checks only the recovery key and
   preserves an existing copy until the pilot manually saves the new flight.
+  **Flight ended** presents a local **Recover** action with the location,
+  survey count and date. Recheck the displayed checkpoint ID before
+  recovery. A retry protects the prior copy even during the initial read.
 - The `account` panel pauses flight. Both it and the transfer menu share
   the same player. `/account?manage` opens Clerk's profile in a separate
   tab. Session changes invalidate cloud access in the flight tab.

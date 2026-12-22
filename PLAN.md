@@ -355,3 +355,11 @@ decks from pause, and use the pilot's steering keys on foot and at a port.
 After a lost ship, show the cause, the hull reading and a choice of a
 fresh attempt, a saved flight or a new destination. Let a pilot who
 finishes the first lesson preview an Autopilot transfer to the Moon.
+
+### Pre-launch checks
+
+Keep every landing command reachable alongside sound and safe areas.
+Verify recovery after a lost ship, a fresh Earth Return, returning guest
+and expired account entry, and the first flight choices on a short phone.
+Confirm that a repeat visit reuses the static images and flight assets
+and that the browser still fetches the latest pages and pilot data.
