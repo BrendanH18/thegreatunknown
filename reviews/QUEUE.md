@@ -260,4 +260,5 @@ Each review used Opus 5.5 High in a separate worktree and its
 | PL-R2 | Crash recovery, guest switching and expired sessions | Opus 5.5 High approved 4abad3a5. The lead verified the empty archive case. |
 | PL-R3 | Integrated pre-launch changes, phone controls and save ownership | Opus 5.5 High approved 2e96a703. No blocking findings. |
 | CI-R1 | Parallel Checks, save transactions, display sizing and Firefox controls | Opus 5.5 High approved c531e2d3. |
-| CI-R2 | Integrated Checks, Ubuntu mirror priority and concurrent first saves | Awaiting independent review. |
+| CI-R2 | Integrated Checks, Ubuntu mirror priority and concurrent first saves | Opus 5.5 High approved 115ec5a0. |
+| CI-R3 | Integrated Checks with queued PostgreSQL saves and headless Firefox audio | Awaiting independent review. |

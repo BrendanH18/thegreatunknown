@@ -135,6 +135,11 @@ jobs:
       - *install
       - *bundle
       - *browser
+      - name: Provide a virtual audio output for Firefox
+        if: matrix.browser == 'firefox'
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio
+          pulseaudio -n --daemonize=yes --exit-idle-time=-1 -L module-native-protocol-unix -L module-null-sink
       - name: Check interrupted input, sound, landing, surface, station and mission controls
         run: |
           xvfb-run -a pnpm exec playwright test -c tests/m8-input/playwright.config.ts --project=${{ matrix.browser }} --workers=1

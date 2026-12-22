@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import postgres from 'postgres'
 import { Webhook } from 'svix'
 import { createServer, request as httpRequest, type ServerResponse } from 'node:http'
 import { gunzipSync } from 'node:zlib'
@@ -206,6 +207,36 @@ test.runIf(process.env.TGU_TEST_DATABASE_URL)(
     }
   },
 )
+
+// Hold the existing slot while both clients get to the database. The second
+// waiter can queue behind the first, so count the whole blocking chain.
+async function raceSaves<T>(owner: string, send: () => Promise<T>) {
+  const url = process.env.TGU_TEST_DATABASE_URL
+  if (!url) return send()
+  const sql = postgres(url, { max: 1 })
+  try {
+    const { pending } = await sql.begin(async (tx) => {
+      await tx`SELECT FROM tgu_save_slots WHERE owner = ${owner} AND mode = 'sol' FOR UPDATE`
+      async function queuedClients() {
+        const [row] = await tx<{ clients: number }[]>`WITH RECURSIVE queue(pid) AS (
+          SELECT pg_backend_pid()
+          UNION
+          SELECT l.pid FROM pg_locks l
+          JOIN queue ON queue.pid = ANY(pg_blocking_pids(l.pid))
+          WHERE NOT l.granted
+        ) SELECT count(*)::int AS clients FROM queue WHERE pid <> pg_backend_pid()`
+        return row!.clients
+      }
+      const pending = send()
+      await expect.poll(queuedClients, { timeout: 4000 }).toBe(2)
+      // Let the transaction commit and release its lock before awaiting the saves.
+      return { pending }
+    })
+    return await pending
+  } finally {
+    await sql.end()
+  }
+}
 
 describe('same-origin save API', () => {
   test('invalid credentials require sign-in, but a failed key lookup is retryable', async () => {
@@ -611,7 +642,8 @@ describe('same-origin save API', () => {
         }
         const a = device(2)
         const b = device(3)
-        const [first, second] = await Promise.all([a.send(), b.send()])
+        const send = () => Promise.all([a.send(), b.send()])
+        const [first, second] = await (parent ? raceSaves(owner, send) : send())
         const winner = (first ?? second)!
         expect(winner).toBeTruthy()
         expect(first ? second : first).toBeNull()

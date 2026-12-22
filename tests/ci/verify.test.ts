@@ -48,13 +48,15 @@ test('the matrix covers every Playwright project and every shard exactly once', 
 test('every input engine runs all five control suites', () => {
   expect(input).toContain('browser: [chromium, webkit, firefox]')
   expect(input).toContain('fail-fast: false')
-  expect(input).not.toMatch(/(?:exclude|include|if):/)
+  expect(input).not.toMatch(/(?:exclude|include):/)
+  const steps = input!.split('\n      - ')
+  const audio = steps.find((step) => step.includes('module-null-sink'))
+  expect(audio).toContain("if: matrix.browser == 'firefox'")
   for (const suite of ['m8-input', 'landing-deck', 'port-deck', 'mission-art', 'mission-panel']) {
-    expect(input).toContain(
-      'playwright test -c tests/' +
-        suite +
-        '/playwright.config.ts --project=${{ matrix.browser }} --workers=1\n',
-    )
+    const command = 'playwright test -c tests/' + suite + '/playwright.config.ts'
+    const step = steps.find((s) => s.includes(command))
+    expect(step).toContain(command + ' --project=${{ matrix.browser }} --workers=1')
+    expect(step).not.toContain('if:')
   }
 })
 

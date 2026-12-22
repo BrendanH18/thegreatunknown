@@ -29,12 +29,22 @@ index and downloaded `fonts-freefont-ttf` through the main archive.
   test uses the Chromium DevTools Protocol and runs in Chromium only.
   Scoping Resume sound to Settings prevents a hidden cockpit button from
   intercepting the test as the dialog opens.
+- In the [first hosted Firefox job](https://github.com/BrendanH18/thegreatunknown/actions/runs/51113430683/job/157839597146),
+  the audio context stayed in the starting phase. Disconnecting the
+  sound server reproduced this on Boat. A PulseAudio null sink gives
+  Firefox a clock and an output on a headless runner. The tests still
+  require a user gesture, running audio, a real signal and a working mute.
 - The normal unit pass includes the packaged Earth tables and both
   extended Moon transfer sweeps. A second pass uses PostgreSQL 16 for
   the save and archive suites. Two clients upload different flights
   before either can publish, first into an empty slot and then with a
   shared parent. Only one new flight becomes readable. Retrying either
   request preserves the result without another upload.
+- For an occupied PostgreSQL slot, a separate transaction holds the row
+  until both writes are waiting. In a disposable checkout the occupied
+  case passed five times with the production lock and failed five times
+  without it. Both clients reported success when the lock was missing.
+  The production storage code is unchanged.
 
 ## Boat verification
 

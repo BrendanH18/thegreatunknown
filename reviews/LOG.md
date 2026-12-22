@@ -1718,3 +1718,10 @@ checks, inspected the screen-fit captures and verified the Firefox input
 and landing cases on Boat. The review flagged runner variability and the
 need to confirm PostgreSQL availability on GitHub. The follow-up adds
 an explicit two-upload barrier for an empty slot as well.
+
+CI-R2 approved `115ec5a0`. Claude Opus 5.5 High passed all 30 CI tests,
+the expanded unit run and 37 PostgreSQL cases. Removing the second
+history comparison made the new race tests fail. Removing the row lock
+alone could still pass because one client could commit while the other
+opened its connection. The follow-up holds the existing slot until both
+database clients are waiting.
