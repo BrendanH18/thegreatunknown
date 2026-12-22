@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { collectDelivery } from '../../tools/perf/release/browser'
+import { collectDelivery, timings } from '../../tools/perf/release/browser'
 import { coldProfile, type Resource, type ResponseBytes } from '../../tools/perf/release/cold'
 
 function sample() {
@@ -40,6 +40,62 @@ function sample() {
   }))
   return { resources, responses }
 }
+
+it('keeps navigation on the page clock and still rejects a negative start', () => {
+  const { resources, responses } = sample()
+  const location = new URL('http://127.0.0.1:4173/play')
+  vi.stubGlobal('location', location)
+  vi.stubGlobal('performance', {
+    get timeOrigin() {
+      throw new Error('The page clock must not be sampled again')
+    },
+    getEntries: () => [
+      {
+        entryType: 'navigation',
+        name: location.href,
+        startTime: 0,
+        responseEnd: 145.12,
+        encodedBodySize: 1000,
+        decodedBodySize: 2000,
+        transferSize: 1300,
+      },
+    ],
+  })
+  try {
+    resources[0] = timings(null)[0]!
+    expect(resources[0]).toMatchObject({ start: 0, end: 145.12 })
+    expect(coldProfile(6000, resources, responses, false).delivery).toBe('pass')
+    resources[0].start = -0.02
+    expect(() => coldProfile(6000, resources, responses, false)).toThrow(
+      'Invalid resource timing /play',
+    )
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('translates worker fetches to the page clock without completing pending responses', () => {
+  const location = new URL('http://127.0.0.1:4173/assets/decode.worker-a.js')
+  vi.stubGlobal('location', location)
+  vi.stubGlobal('performance', {
+    timeOrigin: 1250,
+    getEntries: () =>
+      [5, 0].map((responseEnd) => ({
+        entryType: 'resource',
+        name: location.origin + '/worlds/earth/cloud.webp',
+        startTime: 2,
+        responseEnd,
+      })),
+  })
+  try {
+    expect(timings(1000)).toMatchObject([
+      { source: location.pathname, start: 252, end: 255 },
+      { source: location.pathname, start: 252, end: 0 },
+    ])
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
 
 it('counts an in-flight worker promotion in full and separates subsequent streaming', () => {
   const { resources, responses } = sample()

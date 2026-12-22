@@ -91,8 +91,11 @@ export async function collectDelivery(
   return latest
 }
 
-function timings(origin: number): Resource[] {
-  const offset = performance.timeOrigin - origin
+export function timings(pageOrigin: number | null): Resource[] {
+  // Page entries already share the flight-ready clock. In WebKit, reading
+  // timeOrigin again shifted navigation start from zero to -0.02 ms.
+  // Only workers have a different origin to translate.
+  const offset = pageOrigin === null ? 0 : performance.timeOrigin - pageOrigin
   return performance
     .getEntries()
     .filter(
@@ -219,7 +222,7 @@ async function probe(browser: Browser, name: string, backend: string, sha: strin
       ),
     )
     const { resources, interrupted } = await collectDelivery(responses, async () => {
-      const resources = await page.evaluate(timings, facts.origin)
+      const resources = await page.evaluate(timings, null)
       record.resources = resources
       for (const worker of page.workers())
         resources.push(...(await worker.evaluate(timings, facts.origin)))

@@ -259,3 +259,11 @@ Each review used Opus 5.5 High in a separate worktree and its
 | PL-R1 | Fresh orbit, cache policy, menu, introduction and welcome | Opus 5.5 High approved 4abad3a5. The lead added an explicit scroll cue. |
 | PL-R2 | Crash recovery, guest switching and expired sessions | Opus 5.5 High approved 4abad3a5. The lead verified the empty archive case. |
 | PL-R3 | Integrated pre-launch changes, phone controls and save ownership | Opus 5.5 High approved 2e96a703. No blocking findings. |
+| CI-R1 | Parallel Checks, save transactions, display sizing and Firefox controls | Opus 5.5 High approved c531e2d3. |
+| CI-R2 | Integrated Checks, Ubuntu mirror priority and concurrent first saves | Opus 5.5 High approved 115ec5a0. |
+| CI-R3 | Integrated Checks with queued PostgreSQL saves and headless Firefox audio | Opus 5.5 High approved 7847f9b7. |
+| CI-R4 | Balanced Playwright groups and input failure traces | Opus 5.5 High approved 2abf741b. |
+| CI-R5 | Startup diagnostics and sound consent after a failed download | Opus 5.5 High approved be1341b7. |
+| CI-R6 | Page and worker clocks in the cold release probe | Opus 5.5 High approved 16509c6a. |
+| CI-R7 | Firefox input startup on GitHub-hosted runners | Opus 5.5 High approved a2dc2ea0. |
+| CI-R7 follow-up | Save test cleanup on a rejected write | Opus 5.5 High approved 70ab581e. |

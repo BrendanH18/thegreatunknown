@@ -2,12 +2,14 @@ import { expect, test } from '@playwright/test'
 
 const key = 'thegreatunknown.settings.v1'
 const matrix = process.env.TGU_SCREEN_MATRIX === '1'
+// A live flight reserves 10 MiB for the next view and 2 MiB for the shadow.
+// That leaves 36 MiB on Low and 68 MiB on Medium at 16 bytes per pixel.
 const profiles = [
   ['phone', 430, 932, 3, '', 1, 860, 1864, '2× pixel limit'],
-  ['tablet', 1024, 1366, 2, '', 1, 1503, 2005, 'memory limit'],
-  ['low', 2560, 1440, 1, 'low', 1, 2315, 1302, 'memory limit'],
-  ['medium', 2560, 1440, 1, 'medium', 1.5, 3014, 1695, 'memory limit'],
-  ['high', 2560, 1440, 1, 'high', 1, 2560, 1440, 'memory limit'],
+  ['tablet', 1024, 1366, 2, '', 1, 1329, 1774, 'memory limit'],
+  ['low', 2560, 1440, 1, 'low', 1, 2048, 1152, 'memory limit'],
+  ['medium', 2560, 1440, 1, 'medium', 1.5, 2814, 1583, 'memory limit'],
+  ['high', 2560, 1440, 1, 'high', 1, 2560, 1440, ''],
 ] as const
 
 for (const [name, width, height, dpr, preset, scale, w, h, reason] of profiles) {
@@ -34,10 +36,18 @@ for (const [name, width, height, dpr, preset, scale, w, h, reason] of profiles) 
       await expect(canvas).toHaveAttribute('height', String(h))
       await page.keyboard.press(',')
       const dialog = page.getByRole('dialog', { name: 'Settings' })
+      const resolution = dialog.getByRole('slider', { name: 'Render scale' })
+      await expect(resolution).toHaveAccessibleDescription(`${w} × ${h} px`)
       const notice = dialog.locator('aside')
-      await expect(notice).toContainText(w + '×' + h, { timeout: 30000 })
-      await expect(notice).toContainText(reason)
-      await expect(notice).toContainText(/MSAA|edge filter/)
+      if (reason) {
+        await expect(notice).toContainText(`${w}×${h} (${reason})`, { timeout: 30000 })
+        await expect(notice).toContainText(/MSAA|edge filter/)
+      } else {
+        // High fits at native resolution. Only an AA fallback may need a notice.
+        await expect(notice).toHaveText(
+          /^(?:2560×1440 · (?:2x MSAA|edge filter) \((?:device|memory) limit\))?$/,
+        )
+      }
       if (!preset) await expect(notice).toContainText('Low active')
       await expect(dialog.locator('[value=' + (preset || 'high') + ']')).toBeChecked()
       if (matrix) {
@@ -47,11 +57,12 @@ for (const [name, width, height, dpr, preset, scale, w, h, reason] of profiles) 
         })
       }
       await page.setViewportSize({ width: 640, height: 400 })
-      await expect(canvas).toHaveAttribute('width', String(640 * Math.min(dpr * scale, 2)), {
-        timeout: 30000,
-      })
+      const fit = Math.min(dpr * scale, 2)
+      await expect(canvas).toHaveAttribute('width', String(640 * fit), { timeout: 30000 })
+      await expect(canvas).toHaveAttribute('height', String(400 * fit))
+      await expect(resolution).toHaveAccessibleDescription(`${640 * fit} × ${400 * fit} px`)
       await expect(notice).not.toContainText(w + '×' + h)
-      await expect(dialog.locator('input[name=scale]')).toHaveValue(String(scale))
+      await expect(resolution).toHaveValue(String(scale))
       expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(saved)
     })
   })

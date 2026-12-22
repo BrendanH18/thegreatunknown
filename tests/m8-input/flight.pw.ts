@@ -10,6 +10,8 @@ test('Settings and the speaker share one explicit sound choice, including after 
   const settings = page.getByRole('dialog', { name: 'Settings' })
   const volume = settings.getByRole('slider', { name: 'Volume' })
   const enable = settings.getByRole('button', { name: 'Enable sound' })
+  const mute = settings.getByRole('button', { name: 'Mute sound' })
+  const resume = settings.getByRole('button', { name: 'Resume sound' })
   await button(page, 'Settings').tap()
   await volume.press('ArrowLeft')
   await expect(settings).toHaveCSS('transform', 'none')
@@ -24,17 +26,17 @@ test('Settings and the speaker share one explicit sound choice, including after 
   expect(await states(page)).toEqual([])
   await page.screenshot({ path: info.outputPath('sound-preferences.png') })
   await enable.press('Enter')
-  await expect(button(page, 'Mute sound')).toBeFocused()
+  await expect(mute).toBeFocused()
   await expect(page.locator('.flight-sound')).toHaveAttribute('data-phase', 'enabled')
   await button(page, 'Done').tap()
   await signal(page, 'enabled in Settings', true)
   await page.evaluate(() => window.devices[0]!.suspend())
   await expect(sound).toHaveAttribute('data-phase', 'interrupted')
   await button(page, 'Settings').tap()
-  await button(page, 'Resume sound').tap()
-  await expect(button(page, 'Mute sound')).toBeVisible()
+  await resume.tap()
+  await expect(mute).toBeVisible()
   expect(await states(page)).toEqual(['running'])
-  await button(page, 'Mute sound').tap()
+  await mute.tap()
   await expect.poll(() => states(page)).toEqual(['closed'])
   await volume.press('Home')
   await expect(enable).toBeHidden()
@@ -49,7 +51,7 @@ test('Settings and the speaker share one explicit sound choice, including after 
   await expect(enable).toBeVisible()
   expect(await states(page)).toEqual(['closed'])
   await enable.tap()
-  await expect(button(page, 'Mute sound')).toBeVisible()
+  await expect(mute).toBeVisible()
   await button(page, 'Done').tap()
   await expect(sound).toHaveAttribute('data-phase', 'enabled')
   await button(page, 'Mute').tap()
@@ -241,4 +243,25 @@ test('a second touch can drag away and tap again without losing the first burn',
   await touch('touchEnd', first)
   await expect(gauge).toHaveText('0%')
   await cdp.detach()
+})
+
+test('restarting a flight after an interrupted Earth download never grants sound consent', async ({
+  page,
+}) => {
+  const earth = '**/worlds/earth/**'
+  await page.route(earth, (route) => route.abort())
+  await expect(flight(page)).rejects.toThrow('Earth textures unavailable')
+  await expect(page.getByRole('status')).toContainText('Earth imagery could not load')
+  expect(await states(page)).toEqual([])
+
+  await page.unroute(earth)
+  await button(page, 'Restart flight').tap()
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+  await expect(page.getByRole('group', { name: 'Flight sound' })).toHaveAttribute(
+    'data-phase',
+    'fresh',
+  )
+  expect(await states(page)).toEqual([])
+  await button(page, 'Enable sound').tap()
+  await signal(page, 'after a deliberate tap on the recovered flight', true)
 })

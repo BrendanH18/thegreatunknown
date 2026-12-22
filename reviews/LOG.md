@@ -1708,3 +1708,62 @@ guest lookup paths, and ran the full unit suite, type checks, scoped lint
 and formatting on Boat. The reviewer confirmed all 14 landing controls
 were visible on each requested screen. The lead also corrected the
 existing Canadian spelling of the licence labels and accessible names.
+
+## 2026-12-22 · Faster Checks
+
+CI-R1 approved `c531e2d3`. Claude Opus 5.5 High matched all 683 Playwright
+cases across the matrix and checked the failure gate. The reviewer ran
+the save and archive tests on PostgreSQL 16, repeated the transaction
+checks, inspected the screen-fit captures and verified the Firefox input
+and landing cases on Boat. The review flagged runner variability and the
+need to confirm PostgreSQL availability on GitHub. The follow-up adds
+an explicit two-upload barrier for an empty slot as well.
+
+CI-R2 approved `115ec5a0`. Claude Opus 5.5 High passed all 30 CI tests,
+the expanded unit run and 37 PostgreSQL cases. Removing the second
+history comparison made the new race tests fail. Removing the row lock
+alone could still pass because one client could commit while the other
+opened its connection. The follow-up holds the existing slot until both
+database clients are waiting.
+
+CI-R3 approved `7847f9b7`. Claude Opus 5.5 High verified the full workflow,
+all 30 CI tests and all 37 PostgreSQL cases on Boat. Both save races passed
+five times. With the production lock removed, both devices succeeded in
+the occupied slot and the test failed on the duplicate publication. The
+reviewer confirmed a running Firefox audio context with a measured signal
+on the virtual output. The review singled out the third Chrome group for
+timing checks and asked that the cancelled baseline be reported separately.
+
+CI-R4 approved `2abf741b`. Claude Opus 5.5 High verified that the four
+groups contain 61, 70, 40 and 54 distinct cases apiece for each browser
+and exactly match its unsharded list. Removing a weight failed both
+Playwright and the CI test. The reviewer confirmed the failure trace path
+and zero retries, and flagged the need to check Firefox startup and the
+slowest job across all engines on GitHub.
+
+CI-R5 approved `be1341b7`. Claude Opus 5.5 High verified the recovery
+case with a real audio signal in Chromium, Firefox and WebKit. Creating an
+audio context during failure or making Restart do nothing each failed the
+test independently. The reviewer confirmed that the recovery screen fails
+ordinary launches and that the test reads the underlying browser error.
+The new case covers a restart from ordinary entry. It does not exercise
+the separate mode-link restart path.
+
+CI-R6 approved `16509c6a`. Claude Opus 5.5 High checked the failed
+WebKit measurement, confirmed the release budget and rejection rules
+were unchanged, and verified the worker offset and pending-response
+tests. All 14 release tests and five cold browser probes passed on
+Boat. WebKit reported a navigation start of zero.
+
+CI-R7 approved `a2dc2ea0`. Claude Opus 5.5 High confirmed the hosted
+Firefox WebGL2 refusal in the trace, reproduced it with a fresh profile
+and read back a rendered pixel with the input preference enabled.
+Disabling WebGL entirely still prevented a context. The Firefox input
+suite passed seven cases with the expected Chromium-only skip. All 30
+CI tests passed. Device and release probes keep Firefox's defaults.
+
+The CI-R7 follow-up approved `70ab581e`. Claude Opus 5.5 High ran all
+37 PostgreSQL cases and the 36 in-memory cases. Both tests of concurrent
+saves passed five times. Injecting an upload failure in either slot
+reported the original error with no unhandled rejection. Removing the
+test transaction's row lock still failed the wait for two writers.

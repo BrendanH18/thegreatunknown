@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import postgres from 'postgres'
 import { Webhook } from 'svix'
 import { createServer, request as httpRequest, type ServerResponse } from 'node:http'
 import { gunzipSync } from 'node:zlib'
@@ -206,6 +207,41 @@ test.runIf(process.env.TGU_TEST_DATABASE_URL)(
     }
   },
 )
+
+// Hold the existing slot while both clients get to the database. The second
+// waiter can queue behind the first, so count the whole blocking chain.
+async function raceSaves<T>(owner: string, send: () => Promise<T>) {
+  const url = process.env.TGU_TEST_DATABASE_URL
+  if (!url) return send()
+  const sql = postgres(url, { max: 1 })
+  try {
+    const { pending } = await sql.begin(async (tx) => {
+      await tx`SELECT FROM tgu_save_slots WHERE owner = ${owner} AND mode = 'sol' FOR UPDATE`
+      async function queuedClients() {
+        const [row] = await tx<{ clients: number }[]>`WITH RECURSIVE queue(pid) AS (
+          SELECT pg_backend_pid()
+          UNION
+          SELECT l.pid FROM pg_locks l
+          JOIN queue ON queue.pid = ANY(pg_blocking_pids(l.pid))
+          WHERE NOT l.granted
+        ) SELECT count(*)::int AS clients FROM queue WHERE pid <> pg_backend_pid()`
+        return row!.clients
+      }
+      const pending = send()
+      // A rejected save can't queue. Observe it immediately, then propagate
+      // the original error when we await the saves outside the lock.
+      let rejected = false
+      void pending.catch(() => {
+        rejected = true
+      })
+      await vi.waitUntil(async () => rejected || (await queuedClients()) === 2, { timeout: 4000 })
+      return { pending }
+    })
+    return await pending
+  } finally {
+    await sql.end()
+  }
+}
 
 describe('same-origin save API', () => {
   test('invalid credentials require sign-in, but a failed key lookup is retryable', async () => {
@@ -576,6 +612,68 @@ describe('same-origin save API', () => {
       await close()
     }
   }, 20000)
+
+  test.each(['empty', 'occupied'])(
+    'two devices racing to save in an %s slot publish one flight',
+    async (slot) => {
+      const { storage, objects, close } = testStorage()
+      const owner = makeUser()
+      const save = async (revision: number, parent: string | null, request = randomUUID()) =>
+        storage.save(
+          owner,
+          { mode: 'sol', seed: 1, time: 0, parent, request },
+          await packFlight([payload(revision)]),
+        )
+      const writes: ReturnType<typeof save>[] = []
+      let release!: () => void
+      const uploaded = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      try {
+        const prior = slot === 'occupied' ? [(await save(1, null))!] : []
+        const parent = prior[0]?.id ?? null
+        // Both clients must get past the optimistic history check before either
+        // can publish. Only the comparison inside the write transaction can win.
+        const put = objects.put
+        const uploads: string[] = []
+        vi.spyOn(objects, 'put').mockImplementation(async (id, bytes) => {
+          await put(id, bytes)
+          uploads.push(id)
+          if (uploads.length === 2) release()
+          await uploaded
+        })
+        const device = (revision: number) => {
+          const request = randomUUID()
+          return { data: payload(revision), send: () => save(revision, parent, request) }
+        }
+        const a = device(2)
+        const b = device(3)
+        const send = () => {
+          writes.push(a.send(), b.send())
+          return Promise.all(writes)
+        }
+        const [first, second] = await (parent ? raceSaves(owner, send) : send())
+        const winner = (first ?? second)!
+        expect(winner).toBeTruthy()
+        expect(first ? second : first).toBeNull()
+        expect((await storage.history(owner)).sol).toEqual([winner, ...prior])
+        const [saved, rejected] = first ? [a, b] : [b, a]
+        expect((await storage.read(owner, 'sol', winner.id))?.data).toEqual(saved.data)
+        expect(uploads).toContain(winner.id)
+        const unlisted = uploads.find((id) => id !== winner.id)
+        expect(unlisted).toBeDefined()
+        expect(await storage.read(owner, 'sol', unlisted!)).toBeNull()
+        await expect(saved.send()).resolves.toEqual(winner)
+        await expect(rejected.send()).resolves.toBeNull()
+        expect(uploads).toHaveLength(2)
+      } finally {
+        // If one upload failed, its peer can still be waiting at the barrier.
+        release()
+        await Promise.allSettled(writes)
+        await close()
+      }
+    },
+  )
 
   test('private bucket adapter round-trips compressed bytes over the S3 transport', async () => {
     let saved: Buffer | undefined
