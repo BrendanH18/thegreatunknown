@@ -1,12 +1,60 @@
 # Faster Checks
 
-The target is half the elapsed time of the previous Checks workflow on
-standard GitHub-hosted runners, including setup and the final `verify`
-job. The comparison starts at `04dbae38`. The [first baseline attempt](https://github.com/BrendanH18/thegreatunknown/actions/runs/51105302508/attempts/1)
-on the same branch ended after 35m 26s. Chromium reached its job limit
-and the final gate failed. A [second attempt](https://github.com/BrendanH18/thegreatunknown/actions/runs/51105302508/attempts/2)
-failed its WebKit release measurement. Both are excluded from successful
-timings.
+The [reviewed workflow](https://github.com/BrendanH18/thegreatunknown/actions/runs/51130233076)
+passed all 19 jobs in **10m 56s**, down from
+[33m 43s](https://github.com/BrendanH18/thegreatunknown/actions/runs/51008486964)
+for the original source tree. That saved 22m 47s (68%) while adding 82
+passing cases. The trade-off was 10m 19s more combined runner time.
+
+## GitHub timings
+
+Elapsed time includes queueing, setup and the final `verify` job.
+Combined runner time adds up the duration of each job, including the
+time jobs run together. All jobs use standard `ubuntu-24.04` runners.
+
+| Successful run                                                                                            | Elapsed | Combined runner time |
+| --------------------------------------------------------------------------------------------------------- | ------: | -------------------: |
+| [Original tree, `1b9498ba`](https://github.com/BrendanH18/thegreatunknown/actions/runs/51008486964)       | 33m 43s |              95m 30s |
+| Recent main median                                                                                        | 28m 51s |              90m 43s |
+| [First parallel pass, `2abf741b`](https://github.com/BrendanH18/thegreatunknown/actions/runs/51119233294) | 14m 09s |             120m 50s |
+| [Reviewed changes, `16509c6a`](https://github.com/BrendanH18/thegreatunknown/actions/runs/51130233076)    | 10m 56s |             105m 49s |
+
+The successful original run came from a pull request. All eight jobs
+that checked out the repository used `1b9498ba`, which has the same Git
+tree (`47cbda99039bdd28da2ece41658868c40467cdaa`) as the starting
+commit `04dbae38`. The parallel runs were manual dispatches on the
+feature branch. Each of these comparisons uses a successful first attempt.
+The first parallel pass preceded the three restart cases and the clock
+correction.
+
+All jobs except `verify` had started after 1m 36s on the original run,
+2m 15s on the first parallel pass and 7s on the reviewed run. The
+longest job fell from 31m 58s to 10m 38s even excluding queueing.
+Runner availability and speed vary.
+
+Across jobs, the original run spent 4m 33s on eight full builds. The
+reviewed run spent 1m 08s on one full build and 17 browser bundles.
+The browser installer ran on ten more machines, taking 13m 39s combined,
+up from 5m 51s. That accounts for most of the extra runner time.
+
+For historical context, the five latest main runs that succeeded on their
+first attempt before the change took [28m 51s](https://github.com/BrendanH18/thegreatunknown/actions/runs/50932734682),
+[21m 45s](https://github.com/BrendanH18/thegreatunknown/actions/runs/50926327429),
+[26m 53s](https://github.com/BrendanH18/thegreatunknown/actions/runs/50914060351),
+[32m 16s](https://github.com/BrendanH18/thegreatunknown/actions/runs/50906302663)
+and [32m 06s](https://github.com/BrendanH18/thegreatunknown/actions/runs/50892427934).
+Those earlier commits had fewer tests than the feature-branch baseline.
+
+All three manual replays of `04dbae38` on the feature branch failed.
+The [first attempt](https://github.com/BrendanH18/thegreatunknown/actions/runs/51105302508/attempts/1)
+ended after 35m 26s when Chromium reached its job limit. The
+[second attempt](https://github.com/BrendanH18/thegreatunknown/actions/runs/51105302508/attempts/2)
+ended after 35m 30s. Chromium timed out again and the WebKit release
+measurement failed. The [third attempt](https://github.com/BrendanH18/thegreatunknown/actions/runs/51105302508/attempts/3)
+ended after 24m 01s. All 671 main browser cases had the same outcomes
+as the successful original run, but the separate [Chromium sound test](https://github.com/BrendanH18/thegreatunknown/actions/runs/51105302508/job/157907491890)
+selected a hidden Resume button. The final gate rejected the run.
+All three failures are excluded from the timings above.
 
 ## WebKit release measurement
 
@@ -25,14 +73,17 @@ check that translating a pending worker fetch keeps its end time at zero.
 
 ## Splitting the browser work
 
-In the [first parallel run](https://github.com/BrendanH18/thegreatunknown/actions/runs/51113430683)
-all twelve groups passed. The Chrome tests took 3m 23s in group two
-and 11m 26s in group three. Playwright grouped files by test count,
-putting several long landings and missions in the same group.
+In the [first trial](https://github.com/BrendanH18/thegreatunknown/actions/runs/51113430683)
+all twelve groups passed but Firefox audio failed. The Chrome tests
+took 3m 23s in group two and 11m 26s in group three. Playwright grouped
+files by test count, putting several long landings and missions in the
+same group.
 The pinned runner reads `PWTEST_SHARD_WEIGHTS=4:5:3:4` to shift the
 journal, jump and landing control files into group two. This is an
 internal Playwright setting. Recheck the distribution on upgrades.
 Ignoring the setting falls back to ordinary sharding with full coverage.
+In the reviewed run the four Chrome groups took between 6m 08s and
+6m 53s to run their tests. Chromium group one finished last.
 
 ## Browser setup
 
@@ -46,20 +97,25 @@ index and downloaded `fonts-freefont-ttf` through the main archive.
 
 ## Coverage
 
-- The full Playwright inventory grew from 787 to 844 entries, including
-  the controls, planner and device checks. Comparing project, file, suite
-  and title found all 787 original cases exactly once. Of the 57 additions,
-  one uses a Chromium-only protocol and skips in Firefox.
+The original and reviewed runs passed 3,361 and 3,443 cases respectively.
+That counts each browser project separately and each save scenario once
+across storage implementations. The increase includes existing tests that
+CI now runs, such as the lunar sweeps.
+
+- Playwright grew from 777 passes and 10 skips to 833 passes and 11 skips.
+  Comparing project, file, suite and title found all 787 original entries
+  exactly once among the 844. One new case uses a Chromium-only protocol
+  and skips in Firefox.
 - The original Vitest run exercised 2,584 cases. The expanded run exercises
   2,609, and the PostgreSQL pass adds the deletion test that requires
   a real database. The remaining 36 PostgreSQL cases repeat scenarios
-  against a different storage implementation. This adds 26 cases overall,
-  including 11 lunar trajectories, one Earth data check, three database
-  cases, two timing tests and nine tests of the workflow and installer.
-- The original Playwright list has 671 cases. Comparing sorted project,
-  file and test names preserved every case. With the full display matrix
-  the twelve browser groups and the HTTP project together collect exactly
-  the same 683 entries as one unsharded run.
+  against a different storage implementation. The 26 additional Vitest
+  cases include 11 lunar trajectories, one Earth data check, two save
+  races, one deletion, two timing tests and nine tests of the workflow
+  and installer.
+- The main end-to-end suite grew from 671 cases to 683. The twelve
+  browser groups and the HTTP project together match the unsharded list.
+  The remaining 161 cases cover controls, the planner and device reporting.
 - The expanded display checks account for the live renderer's 10 MiB
   handoff and 2 MiB shadow reservations. They verify both canvas dimensions,
   the resolution announced by Settings and the saved preference after resize.
@@ -67,7 +123,8 @@ index and downloaded `fonts-freefont-ttf` through the main archive.
   390 × 844 touch viewport for the input suite. The simultaneous-contact
   test uses the Chromium DevTools Protocol and runs in Chromium only.
   Scoping Resume sound to Settings prevents a hidden cockpit button from
-  intercepting the test as the dialog opens.
+  intercepting the test as the dialog opens. The [reviewed Chromium job](https://github.com/BrendanH18/thegreatunknown/actions/runs/51130233076/job/157898736060)
+  passed all 43 cases.
 - In the [first hosted Firefox job](https://github.com/BrendanH18/thegreatunknown/actions/runs/51113430683/job/157839597146),
   the audio context stayed in the starting phase. Disconnecting the
   sound server reproduced this on Boat. A PulseAudio null sink gives
@@ -133,6 +190,12 @@ with the combined lists for each workflow project and shard, using
 for each shard. Ignore source line numbers and sort without removing
 duplicates. Keep the original Playwright worker limits, zero retries and
 failure traces.
+
+For Vitest, use `pnpm exec vitest list --no-staticParse --json` with each
+job's environment to expand the parameterized cases. Compare the file and
+test name, retaining repeated names and accounting for the renamed test
+of the locked build in `tests/ci/verify.test.ts`. Only count a case from
+the PostgreSQL pass if the in-memory run didn't already include it.
 
 The lead used Boat sandbox `bx_tky2dd98` and isolated forks of the same
 stopped snapshot for the browser runs. Boat timings use preinstalled

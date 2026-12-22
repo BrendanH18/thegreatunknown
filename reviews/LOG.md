@@ -1748,3 +1748,9 @@ test independently. The reviewer confirmed that the recovery screen fails
 ordinary launches and that the test reads the underlying browser error.
 The new case covers a restart from ordinary entry. It does not exercise
 the separate mode-link restart path.
+
+CI-R6 approved `16509c6a`. Claude Opus 5.5 High checked the failed
+WebKit measurement, confirmed the release budget and rejection rules
+were unchanged, and verified the worker offset and pending-response
+tests. All 14 release tests and five cold browser probes passed on
+Boat. WebKit reported a navigation start of zero.

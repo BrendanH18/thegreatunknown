@@ -1531,7 +1531,10 @@ See the [pre-launch checks and captures](tasks/ops/prelaunch/HANDOFF.md).
 
 ## 2026-12-22 · Faster continuous integration
 
-Checks now distributes the browser journeys across standard runners and
-keeps a single required full build. The expanded suites check saved flight
-conflicts, lunar corrections, the packaged Earth data, display sizing and
-Firefox controls. See the [timing and coverage notes](tasks/ops/ci-halftime/HANDOFF.md).
+All 19 [Checks jobs](https://github.com/BrendanH18/thegreatunknown/actions/runs/51130233076)
+passed in 10m 56s on standard GitHub runners. The original source tree
+took [33m 43s](https://github.com/BrendanH18/thegreatunknown/actions/runs/51008486964)
+and the recent main median was 28m 51s. The suite adds 82 passing cases,
+including concurrent saves, lunar transfers, display sizing and Firefox
+sound recovery. Combined runner time rose from 95m 30s to 105m 49s. See the
+[timing and coverage notes](tasks/ops/ci-halftime/HANDOFF.md).

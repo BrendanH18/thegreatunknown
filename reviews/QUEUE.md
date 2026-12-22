@@ -264,4 +264,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | CI-R3 | Integrated Checks with queued PostgreSQL saves and headless Firefox audio | Opus 5.5 High approved 7847f9b7. |
 | CI-R4 | Balanced Playwright groups and input failure traces | Opus 5.5 High approved 2abf741b. |
 | CI-R5 | Startup diagnostics and sound consent after a failed download | Opus 5.5 High approved be1341b7. |
-| CI-R6 | Page and worker clocks in the cold release probe | Awaiting independent review. |
+| CI-R6 | Page and worker clocks in the cold release probe | Opus 5.5 High approved 16509c6a. |
