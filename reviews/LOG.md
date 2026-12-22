@@ -1761,3 +1761,9 @@ and read back a rendered pixel with the input preference enabled.
 Disabling WebGL entirely still prevented a context. The Firefox input
 suite passed seven cases with the expected Chromium-only skip. All 30
 CI tests passed. Device and release probes keep Firefox's defaults.
+
+The CI-R7 follow-up approved `70ab581e`. Claude Opus 5.5 High ran all
+37 PostgreSQL cases and the 36 in-memory cases. Both tests of concurrent
+saves passed five times. Injecting an upload failure in either slot
+reported the original error with no unhandled rejection. Removing the
+test transaction's row lock still failed the wait for two writers.

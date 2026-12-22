@@ -266,4 +266,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | CI-R5 | Startup diagnostics and sound consent after a failed download | Opus 5.5 High approved be1341b7. |
 | CI-R6 | Page and worker clocks in the cold release probe | Opus 5.5 High approved 16509c6a. |
 | CI-R7 | Firefox input startup on GitHub-hosted runners | Opus 5.5 High approved a2dc2ea0. |
-| CI-R7 follow-up | Save test cleanup on a rejected write | Awaiting independent review. |
+| CI-R7 follow-up | Save test cleanup on a rejected write | Opus 5.5 High approved 70ab581e. |
