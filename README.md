@@ -210,7 +210,7 @@ Save any flight you want to keep, then open **Flights → New &amp; saved flight
 1. Once resting on the pads, choose **Step outside**.
 2. Pick a site under **Choose site** and press **Face target**. Walk with `W`/`S`, turn with `A`/`D`, sidestep with `Q`/`E`, and hold `Shift` to move briskly (or use the touch pad / gamepad sticks).
 3. Move within 2.5 m and choose **Collect sample**. Open **Field log** to review your finds. Stay within 1 km of the lander for radio contact; boots cannot cross water, steep slopes, or landing gear.
-4. Save on the surface (**Flights → New &amp; saved flights → Save flight**) to resume on foot later, even on another device.
+4. Save on the surface (**Flights → New &amp; saved flights → Save flight**) to resume on foot later (guest saves stay in the current browser; resuming on another device requires a pilot account with cloud sync).
 5. Choose **Guide to ship → Face target**, walk within 8.5 m, and choose **Board**.
 
 **Climb back to orbit:**
@@ -254,7 +254,7 @@ Open **Flights → Missions → Board**, pick a job, and choose **Accept mission
 | **Station to station** | Dock at two named stations in order. | 6 |
 | **The long way home** | Leave a known world, discover another under a different star, collect its dust, and return for a new scan. | 8 |
 
-**Six Pilot Ranks:** **Surveyor** (2 merit, unlocks deliveries, second camps, and station pairs), **Navigator** (5 merit, unlocks *The long way home* once you have a jump drive), **Pathfinder** (10), **Expedition lead** (18), and **Fellow** (30). Higher ranks add hull markings and scale up to +50% scan speed/range and −20% jump fuel/cooldown — stacking multiplicatively with fitted station equipment.
+**Six Pilot Ranks:** **Cadet** (0 merit, starting rank), **Surveyor** (2 merit, unlocks deliveries, second camps, and station pairs), **Navigator** (5 merit, unlocks *The long way home* once you have a jump drive), **Pathfinder** (10), **Expedition lead** (18), and **Fellow** (30). Higher ranks add hull markings and scale up to +50% scan speed/range and −20% jump fuel/cooldown — stacking multiplicatively with fitted station equipment.
 
 **Sample Delivery Walkthrough (Moon → Far Lantern):**
 1. In **Sol Campaign**, accept **Sea trials**, dock at Meridian, fit a Spectrometer or Relay, depart, and file.
