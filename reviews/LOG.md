@@ -1708,3 +1708,13 @@ guest lookup paths, and ran the full unit suite, type checks, scoped lint
 and formatting on Boat. The reviewer confirmed all 14 landing controls
 were visible on each requested screen. The lead also corrected the
 existing Canadian spelling of the licence labels and accessible names.
+
+## 2026-12-22 · Faster Checks
+
+CI-R1 approved `c531e2d3`. Claude Opus 5.5 High matched all 683 Playwright
+cases across the matrix and checked the failure gate. The reviewer ran
+the save and archive tests on PostgreSQL 16, repeated the transaction
+checks, inspected the screen-fit captures and verified the Firefox input
+and landing cases on Boat. The review flagged runner variability and the
+need to confirm PostgreSQL availability on GitHub. The follow-up adds
+an explicit two-upload barrier for an empty slot as well.

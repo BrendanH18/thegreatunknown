@@ -1,5 +1,42 @@
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
+
+const azure = 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1'
+const archive = 'https://archive.ubuntu.com/ubuntu/\tpriority:2'
+const security = 'https://security.ubuntu.com/ubuntu/\tpriority:3'
+const hosted = [azure, archive, security].join('\n')
+
+test.each([
+  ['github-hosted', hosted, hosted.replace('priority:1', 'priority:99')],
+  ['github-hosted', azure, azure],
+  ['github-hosted', archive, archive],
+  ['self-hosted', hosted, hosted],
+])('Ubuntu mirror priority on %s with %s', (runner, before, after) => {
+  // Exercise the real sed command against a disposable list without privilege.
+  const installer = readFileSync('tests/ci/install-browsers.sh', 'utf8').replace(
+    '/etc/apt/apt-mirrors.txt',
+    '$fixture',
+  )
+  const script = `
+    set -eu
+    fixture=$(mktemp)
+    trap 'rm -f "$fixture"' EXIT
+    printf '%s' "$BEFORE" > "$fixture"
+    (
+      pnpm() { :; }
+      sudo() { [[ \${!#} == "$fixture" ]] && "$@"; }
+      ${installer}
+    )
+    cat "$fixture"
+  `
+  const result = spawnSync('bash', ['-c', script], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, RUNNER_ENVIRONMENT: runner, BEFORE: before },
+  })
+  expect(result.status, result.stderr).toBe(0)
+  expect(result.stdout).toBe(after)
+})
 
 const call = 'call: pnpm exec playwright install --with-deps chromium webkit chrome firefox msedge'
 const mirror = `Installing dependencies...

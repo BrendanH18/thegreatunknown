@@ -577,50 +577,59 @@ describe('same-origin save API', () => {
     }
   }, 20000)
 
-  test('two devices finishing uploads against one parent publish only one successor', async () => {
-    const { storage, objects, close } = testStorage()
-    const owner = makeUser()
-    const save = async (revision: number, parent: string | null, request = randomUUID()) =>
-      storage.save(
-        owner,
-        { mode: 'sol', seed: 1, time: 0, parent, request },
-        await packFlight([payload(revision)]),
-      )
-    try {
-      const parent = (await save(1, null))!
-      // Both clients must get past the optimistic history check before either
-      // can publish. Only the comparison inside the write transaction can win.
-      let release!: () => void
-      const uploaded = new Promise<void>((resolve) => {
-        release = resolve
-      })
-      const put = objects.put
-      const uploads: string[] = []
-      vi.spyOn(objects, 'put').mockImplementation(async (id, bytes) => {
-        await put(id, bytes)
-        uploads.push(id)
-        if (uploads.length === 2) release()
-        await uploaded
-      })
-      const requests = [randomUUID(), randomUUID()] as const
-      const results = await Promise.all(requests.map((id, i) => save(i + 2, parent.id, id)))
-      expect(results.filter(Boolean)).toHaveLength(1)
-      const index = results[0] ? 0 : 1
-      const winner = results[index]!
-      expect(results[1 - index]).toBeNull()
-      expect((await storage.history(owner)).sol).toEqual([winner, parent])
-      expect((await storage.read(owner, 'sol', winner.id))?.data).toEqual(payload(index + 2))
-      expect(uploads).toContain(winner.id)
-      const unlisted = uploads.find((id) => id !== winner.id)
-      expect(unlisted).toBeDefined()
-      expect(await storage.read(owner, 'sol', unlisted!)).toBeNull()
-      await expect(save(index + 2, parent.id, requests[index])).resolves.toEqual(winner)
-      await expect(save(4, parent.id)).resolves.toBeNull()
-      expect(uploads).toHaveLength(2)
-    } finally {
-      await close()
-    }
-  })
+  test.each(['empty', 'occupied'])(
+    'two devices racing to save in an %s slot publish one flight',
+    async (slot) => {
+      const { storage, objects, close } = testStorage()
+      const owner = makeUser()
+      const save = async (revision: number, parent: string | null, request = randomUUID()) =>
+        storage.save(
+          owner,
+          { mode: 'sol', seed: 1, time: 0, parent, request },
+          await packFlight([payload(revision)]),
+        )
+      try {
+        const prior = slot === 'occupied' ? [(await save(1, null))!] : []
+        const parent = prior[0]?.id ?? null
+        // Both clients must get past the optimistic history check before either
+        // can publish. Only the comparison inside the write transaction can win.
+        let release!: () => void
+        const uploaded = new Promise<void>((resolve) => {
+          release = resolve
+        })
+        const put = objects.put
+        const uploads: string[] = []
+        vi.spyOn(objects, 'put').mockImplementation(async (id, bytes) => {
+          await put(id, bytes)
+          uploads.push(id)
+          if (uploads.length === 2) release()
+          await uploaded
+        })
+        const device = (revision: number) => {
+          const request = randomUUID()
+          return { data: payload(revision), send: () => save(revision, parent, request) }
+        }
+        const a = device(2)
+        const b = device(3)
+        const [first, second] = await Promise.all([a.send(), b.send()])
+        const winner = (first ?? second)!
+        expect(winner).toBeTruthy()
+        expect(first ? second : first).toBeNull()
+        expect((await storage.history(owner)).sol).toEqual([winner, ...prior])
+        const [saved, rejected] = first ? [a, b] : [b, a]
+        expect((await storage.read(owner, 'sol', winner.id))?.data).toEqual(saved.data)
+        expect(uploads).toContain(winner.id)
+        const unlisted = uploads.find((id) => id !== winner.id)
+        expect(unlisted).toBeDefined()
+        expect(await storage.read(owner, 'sol', unlisted!)).toBeNull()
+        await expect(saved.send()).resolves.toEqual(winner)
+        await expect(rejected.send()).resolves.toBeNull()
+        expect(uploads).toHaveLength(2)
+      } finally {
+        await close()
+      }
+    },
+  )
 
   test('private bucket adapter round-trips compressed bytes over the S3 transport', async () => {
     let saved: Buffer | undefined
