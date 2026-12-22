@@ -4,7 +4,24 @@ The target is half the elapsed time of the previous Checks workflow on
 standard GitHub-hosted runners, including setup and the final `verify`
 job. The comparison starts at `04dbae38`. The [first baseline attempt](https://github.com/BrendanH18/thegreatunknown/actions/runs/51105302508/attempts/1)
 on the same branch ended after 35m 26s. Chromium reached its job limit
-and the final gate failed. This is excluded from successful timings.
+and the final gate failed. A [second attempt](https://github.com/BrendanH18/thegreatunknown/actions/runs/51105302508/attempts/2)
+failed its WebKit release measurement. Both are excluded from successful
+timings.
+
+## WebKit release measurement
+
+The [failed release probe](https://github.com/BrendanH18/thegreatunknown/actions/runs/51105302508/job/157871255266)
+recorded the start of `/play` at −0.02001953125 ms. The server sent a
+complete response. Page timings and the flight-ready mark already use
+the same clock. Subtracting two readings of the page's time origin
+introduced the negative offset. Only worker entries need translation.
+The release probe now keeps the page timings unchanged.
+
+Replaying the saved measurements on Boat reproduced all 18 page entries
+with the old calculation. Removing the page offset passed the original
+transfer checks with all five worker entries unchanged. Removing one
+encoded byte failed. Tests also reject a negative navigation start and
+check that translating a pending worker fetch keeps its end time at zero.
 
 ## Splitting the browser work
 
@@ -29,6 +46,16 @@ index and downloaded `fonts-freefont-ttf` through the main archive.
 
 ## Coverage
 
+- The full Playwright inventory grew from 787 to 844 entries, including
+  the controls, planner and device checks. Comparing project, file, suite
+  and title found all 787 original cases exactly once. Of the 57 additions,
+  one uses a Chromium-only protocol and skips in Firefox.
+- The original Vitest run exercised 2,584 cases. The expanded run exercises
+  2,609, and the PostgreSQL pass adds the deletion test that requires
+  a real database. The remaining 36 PostgreSQL cases repeat scenarios
+  against a different storage implementation. This adds 26 cases overall,
+  including 11 lunar trajectories, one Earth data check, three database
+  cases, two timing tests and nine tests of the workflow and installer.
 - The original Playwright list has 671 cases. Comparing sorted project,
   file and test names preserved every case. With the full display matrix
   the twelve browser groups and the HTTP project together collect exactly
@@ -80,10 +107,10 @@ index and downloaded `fonts-freefont-ttf` through the main archive.
 
 The full build and the browser-only bundle produced 98 identical files.
 The eight HTTP tests passed with an empty browser install directory.
-Across three browsers the five control suites initially passed 124 cases,
-with two expected skips. The new recovery case also passed in all three.
-The planner passed eight, and the Firefox and Edge device checks passed 24. All five cold release probes, loopback HTTPS, the graphics checks and
-the warm Observatory visit passed.
+The five control suites passed 127 cases across three browsers, with two
+expected skips. The planner passed eight. The Firefox and Edge device
+checks passed 24. All five cold release probes, loopback HTTPS, the
+graphics checks and the warm Observatory visit passed.
 
 | Browser  | Original job | Longest initial group | Longest weighted group |
 | -------- | -----------: | --------------------: | ---------------------: |

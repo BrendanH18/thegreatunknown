@@ -1740,3 +1740,11 @@ and exactly match its unsharded list. Removing a weight failed both
 Playwright and the CI test. The reviewer confirmed the failure trace path
 and zero retries, and flagged the need to check Firefox startup and the
 slowest job across all engines on GitHub.
+
+CI-R5 approved `be1341b7`. Claude Opus 5.5 High verified the recovery
+case with a real audio signal in Chromium, Firefox and WebKit. Creating an
+audio context during failure or making Restart do nothing each failed the
+test independently. The reviewer confirmed that the recovery screen fails
+ordinary launches and that the test reads the underlying browser error.
+The new case covers a restart from ordinary entry. It does not exercise
+the separate mode-link restart path.
