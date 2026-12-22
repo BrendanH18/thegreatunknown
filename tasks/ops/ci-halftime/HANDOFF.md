@@ -169,6 +169,12 @@ CI now runs, such as the lunar sweeps.
   case passed five times with the production lock and failed five times
   without it. Both clients reported success when the lock was missing.
   The production storage code is unchanged.
+- Injecting a rejected write while the occupied-slot test waited for
+  both writers originally produced a lock timeout and an unhandled
+  rejection. The helper now reports the write error, releases any waiting
+  upload and waits for both clients to finish before closing storage.
+  The same injection on Boat failed just the affected test with the
+  original error.
 
 ## Boat verification
 

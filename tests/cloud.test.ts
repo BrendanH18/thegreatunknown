@@ -228,8 +228,13 @@ async function raceSaves<T>(owner: string, send: () => Promise<T>) {
         return row!.clients
       }
       const pending = send()
-      await expect.poll(queuedClients, { timeout: 4000 }).toBe(2)
-      // Let the transaction commit and release its lock before awaiting the saves.
+      // A rejected save can't queue. Observe it immediately, then propagate
+      // the original error when we await the saves outside the lock.
+      let rejected = false
+      void pending.catch(() => {
+        rejected = true
+      })
+      await vi.waitUntil(async () => rejected || (await queuedClients()) === 2, { timeout: 4000 })
       return { pending }
     })
     return await pending
@@ -619,15 +624,16 @@ describe('same-origin save API', () => {
           { mode: 'sol', seed: 1, time: 0, parent, request },
           await packFlight([payload(revision)]),
         )
+      const writes: ReturnType<typeof save>[] = []
+      let release!: () => void
+      const uploaded = new Promise<void>((resolve) => {
+        release = resolve
+      })
       try {
         const prior = slot === 'occupied' ? [(await save(1, null))!] : []
         const parent = prior[0]?.id ?? null
         // Both clients must get past the optimistic history check before either
         // can publish. Only the comparison inside the write transaction can win.
-        let release!: () => void
-        const uploaded = new Promise<void>((resolve) => {
-          release = resolve
-        })
         const put = objects.put
         const uploads: string[] = []
         vi.spyOn(objects, 'put').mockImplementation(async (id, bytes) => {
@@ -642,7 +648,10 @@ describe('same-origin save API', () => {
         }
         const a = device(2)
         const b = device(3)
-        const send = () => Promise.all([a.send(), b.send()])
+        const send = () => {
+          writes.push(a.send(), b.send())
+          return Promise.all(writes)
+        }
         const [first, second] = await (parent ? raceSaves(owner, send) : send())
         const winner = (first ?? second)!
         expect(winner).toBeTruthy()
@@ -658,6 +667,9 @@ describe('same-origin save API', () => {
         await expect(rejected.send()).resolves.toBeNull()
         expect(uploads).toHaveLength(2)
       } finally {
+        // If one upload failed, its peer can still be waiting at the barrier.
+        release()
+        await Promise.allSettled(writes)
         await close()
       }
     },

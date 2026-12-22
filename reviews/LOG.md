@@ -1754,3 +1754,10 @@ WebKit measurement, confirmed the release budget and rejection rules
 were unchanged, and verified the worker offset and pending-response
 tests. All 14 release tests and five cold browser probes passed on
 Boat. WebKit reported a navigation start of zero.
+
+CI-R7 approved `a2dc2ea0`. Claude Opus 5.5 High confirmed the hosted
+Firefox WebGL2 refusal in the trace, reproduced it with a fresh profile
+and read back a rendered pixel with the input preference enabled.
+Disabling WebGL entirely still prevented a context. The Firefox input
+suite passed seven cases with the expected Chromium-only skip. All 30
+CI tests passed. Device and release probes keep Firefox's defaults.
