@@ -1,7 +1,29 @@
 import { expect, test } from '@playwright/test'
 import { openReturn } from '../m4-flight/menu'
+import { flightStorage } from './flightStorage'
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+test('Earth Return can start a fresh orbit after resuming a manual save', async ({ page }) => {
+  test.setTimeout(150000)
+  const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap()
+  await page.goto('/play')
+  await tap('Flights')
+  await tap('New & saved flights')
+  await tap('Save flight')
+  await expect(page.getByRole('button', { name: 'Load Sol Campaign' })).toBeEnabled()
+  const saved = await flightStorage(page, 'sol')
+  expect(saved?.manual.revision).toBe(1)
+  await page.reload()
+  await tap('Flights')
+  await tap('Earth Return')
+  await expect(page.locator('#return-transfer')).toContainText('Loaded flights')
+  await tap('Fresh orbit')
+  await tap('Start fresh')
+  await expect(page.getByRole('button', { name: 'Prepare return' })).toBeVisible({ timeout: 30000 })
+  await expect(page).toHaveURL('/play')
+  expect(await flightStorage(page, 'sol')).toEqual(saved)
+})
 
 test('backing out of Earth Return leaves the original flight playable', async ({ page }) => {
   test.setTimeout(60_000)

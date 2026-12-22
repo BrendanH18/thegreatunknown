@@ -31,12 +31,31 @@
   & > section {
     left: auto;
     right: var(--edge);
-    width: min(50vw, 460px);
+    width: clamp(332px, 50vw, 460px);
     max-height: calc(100dvh - 204px);
     bottom: 126px;
     transform: none;
     overflow: auto;
     pointer-events: auto;
+  }
+  /* The landing deck replaces the sight. Use its empty centre column
+     for the controls and keep opposing commands in the same column. */
+  @media (min-width: 360px) {
+    & > section .axes {
+      grid-template-columns: repeat(7, minmax(44px, 1fr));
+      &::before {
+        content: none;
+      }
+      & button:nth-child(n) {
+        grid-area: auto;
+        order: 0;
+        flex-direction: column;
+        gap: 2px;
+      }
+      & kbd {
+        max-width: calc(100% - 12px);
+      }
+    }
   }
   @media (orientation: portrait) and (max-width: 760px) {
     & > footer {
@@ -478,7 +497,7 @@
   width: min(270px, 100vw - 2 * var(--edge));
   box-sizing: border-box;
   max-height: min(
-    443px,
+    540px,
     100dvh - 2 * var(--gap) - env(safe-area-inset-top) - env(safe-area-inset-bottom)
   );
   border: 1px solid var(--rule);
@@ -520,6 +539,14 @@
   & .choices {
     overflow: auto;
     overscroll-behavior: contain;
+    /* Local covers scroll away to reveal a shadow only in the direction
+       with more choices. This also works with overlay scrollbars. */
+    background:
+      linear-gradient(#061120 35%, transparent) top / 100% 32px local,
+      linear-gradient(transparent, #061120 65%) bottom / 100% 32px local,
+      linear-gradient(#80cce540, transparent) top / 100% 10px scroll,
+      linear-gradient(transparent, #80cce540) bottom / 100% 10px scroll;
+    background-repeat: no-repeat;
   }
   & button {
     padding: 6px 16px;

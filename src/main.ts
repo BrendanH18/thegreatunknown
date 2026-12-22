@@ -72,6 +72,7 @@ async function launch() {
   const spot = parseSpot(location.pathname, location.search)
   const resume =
     location.pathname === '/play' &&
+    location.hash !== '#fresh-orbit' &&
     !['selftest', 'intro', 'mode', 'seed', 'body', 'lat', 'lon', 'observatory'].some((key) =>
       query.has(key),
     )

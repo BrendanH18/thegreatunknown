@@ -80,10 +80,13 @@ export function recoverySlot(namespace?: string) {
 
   return {
     prepare,
-    // A mode, briefing or shared link bypasses the recovery choice. Check
-    // only the key and leave an unseen checkpoint alone until the pilot
-    // deliberately saves this flight. Never delay an offline launch for long.
+    // A special launch or a retry must not take ownership of an earlier
+    // checkpoint. Let a cold write queue its transaction before checking
+    // the key, then detach even if both flights use the same mode.
     async protectExisting(signal: AbortSignal) {
+      if (waiting) await prepare()
+      signal.throwIfAborted()
+      owned = Promise.resolve(undefined)
       try {
         const check = AbortSignal.any([signal, AbortSignal.timeout(3000)])
         await scanKeys(open, IDBKeyRange.only(recoveryKey), check, () => {
@@ -111,6 +114,7 @@ export function recoverySlot(namespace?: string) {
       return { id, savedAt, record: captured }
     },
     claim(id: string, mode: Mode) {
+      reserved = undefined
       waiting = undefined
       owned = Promise.resolve({ id, mode })
     },

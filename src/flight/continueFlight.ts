@@ -64,12 +64,17 @@ async function available(player: FlightPlayer, signal: AbortSignal) {
   signal.throwIfAborted()
   const sync = player.initialSync()
   if (sync && !(await checkCloud(sync, signal))) return { choices, notice }
-  if (
-    player.signedIn &&
-    !choices.length &&
-    ['offline', 'wait', 'signIn', 'pending'].includes(player.status())
-  )
-    notice ||= 'Could not check your cloud saves. Try again or start a new flight on this device.'
+  if (player.signedIn && !choices.length) {
+    const status = player.status()
+    if (status === 'signIn')
+      return {
+        choices,
+        notice: 'Sign in again to check your cloud saves, or start a new flight on this device.',
+        signIn: player.openAccount,
+      }
+    if (['offline', 'wait', 'pending'].includes(status))
+      notice ||= 'Could not check your cloud saves. Try again or start a new flight on this device.'
+  }
   for (const mode of saveModes) {
     const head = player.history(mode)[0]
     if (!head || !['available', 'conflict'].includes(player.attention(mode) ?? '')) continue
@@ -102,7 +107,7 @@ export async function continueFlight(
   let failed = false
   while (player.current()) {
     status.textContent = 'Checking saved flights…'
-    const { choices, notice } = await available(player, signal)
+    const { choices, notice, signIn } = await available(player, signal)
     signal.throwIfAborted()
     if (!player.current()) break
     const message = failed
@@ -110,7 +115,7 @@ export async function continueFlight(
       : notice
     if (!message && !choices.length) return false
     const recent = recentFlights(choices)
-    const choice = (!message && recent) || (await chooseFlight(choices, message, signal))
+    const choice = (!message && recent) || (await chooseFlight(choices, message, signal, signIn))
     if (!player.current()) break
     if (choice === 'retry') {
       failed = false

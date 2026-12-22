@@ -136,6 +136,113 @@ async function setup(page: Page, mode: 'account' | 'guest' | 'blocked-guest' = '
   }
 }
 
+test('a remembered pilot with an expired session can sign in from Continue playing', async ({
+  page,
+}) => {
+  const { origin, button, selected, close } = await setup(page)
+  try {
+    await page.goto(origin)
+    await page.evaluate((key) => localStorage.setItem(key, 'user_Pilot'), playerSelection(issuer))
+    await page.reload()
+    await page.getByRole('link', { name: 'Continue playing' }).first().click()
+    await expect(button('Sign in')).toBeVisible({ timeout: 15000 })
+    await expect(button('Check saves again')).toHaveCount(0)
+    await expect(button('New flight')).toBeVisible()
+    await button('Sign in').click()
+    await expect(page).toHaveURL(origin + '/account')
+    await expect(button('Sign in test pilot')).toBeVisible()
+    expect(await selected()).toBe('user_Pilot')
+  } finally {
+    await close()
+  }
+})
+
+test('Switch to guest resumes the guest archive even without database enumeration', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const { origin, button, requests, selected, close } = await setup(page)
+  try {
+    await page.addInitScript(() =>
+      Object.defineProperty(indexedDB, 'databases', { value: undefined }),
+    )
+    await page.goto(origin + '/play?mode=sandbox')
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+    await button('Select target').click()
+    await button('Moon').click()
+    await button('Flights').click()
+    await button('New & saved flights').click()
+    await button('Save flight').click()
+    await expect(button('Load Sandbox')).toBeEnabled()
+    await page.evaluate((key) => {
+      sessionStorage.setItem('fixture', 'created')
+      localStorage.setItem(key, 'user_Pilot')
+    }, playerSelection(issuer))
+    await page.goto(origin + '/account')
+    await button('Switch to guest').click()
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+    expect(await selected()).toBeNull()
+    await expect(button('Select target')).toHaveAccessibleDescription('Moon')
+    expect(requests).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('landscape briefing keeps the launch choices and cloud explanation above the fold', async ({
+  page,
+}) => {
+  const { origin, button, close } = await setup(page)
+  try {
+    await page.setViewportSize({ width: 844, height: 390 })
+    await page.goto(origin + '/account?signup')
+    await button('Create test pilot').click()
+    await expect(page.getByRole('heading', { name: 'Welcome aboard' })).toBeVisible()
+    for (const choice of [
+      page.locator('#cloud-choice'),
+      button('Start tutorial'),
+      button('Fly on my own'),
+    ])
+      await expect(choice).toBeInViewport({ ratio: 1 })
+    const dir = process.env.TGU_CLOUD_EVIDENCE
+    if (dir) await page.screenshot({ path: dir + '/welcome-landscape.png' })
+  } finally {
+    await close()
+  }
+})
+
+test('Flights shows all ten choices on desktop and keeps Earth Return in Sol', async ({ page }) => {
+  test.setTimeout(120000)
+  const { origin, button, close } = await setup(page)
+  const picker = page.getByRole('dialog', { name: 'Flights', exact: true })
+  const choices = picker.locator('.choices')
+  const capture = async (name: string) => {
+    if (process.env.TGU_CLOUD_EVIDENCE)
+      await page.screenshot({ path: process.env.TGU_CLOUD_EVIDENCE + '/' + name + '.png' })
+  }
+  try {
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await page.goto(origin + '/play')
+    await button('Flights').click()
+    await expect(choices.getByRole('button')).toHaveCount(10)
+    await expect(button('Earth Return')).toBeInViewport({ ratio: 1 })
+    expect(await choices.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
+    await capture('flights-desktop')
+    await page.setViewportSize({ width: 844, height: 390 })
+    expect(await choices.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+    await capture('flights-landscape')
+    await page.keyboard.press('End')
+    await expect(button('Earth Return')).toBeFocused()
+    await expect(button('Earth Return')).toBeInViewport({ ratio: 1 })
+    await page.goto(origin + '/play?mode=unknown')
+    await button('Flights').click()
+    await expect(button('Observatory')).toBeVisible()
+    await expect(button('Earth Return')).toHaveCount(0)
+  } finally {
+    await close()
+  }
+})
+
 test('the header and hero open different Clerk forms and switching keeps the email in the tab', async ({
   page,
 }) => {
@@ -349,6 +456,7 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     // returning-player script loads.
     await page.route('**/home-session.js', (route) => route.abort())
     await page.goto(origin)
+    await expect(page.locator('.intro .actions + [data-cloud]')).toContainText('Cloud saves')
     await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute(
       'href',
       '/account',

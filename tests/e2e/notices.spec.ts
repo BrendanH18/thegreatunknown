@@ -20,7 +20,7 @@ test('the homepage offers a guest launch without loading flight or account code'
     7,
   )
   await expect(page.getByRole('heading', { name: 'Return to a world you named' })).toBeAttached()
-  await expect(page.locator('[data-cloud]')).toBeHidden()
+  await expect(page.locator('[data-cloud]:visible')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute(
     'href',
     'https://github.com/BrendanH18/thegreatunknown',

@@ -9,6 +9,7 @@ import type {
   Voyage,
 } from '../core/contracts'
 import { indexHistory, indexRecords, readHistory } from '../game'
+import { saveDetails, type SaveDetails } from '../game/saveDetails'
 import type { Service } from '../game/sandbox'
 import { createFlightEnd, createFlightMenu, createJournal, type JournalSample } from '../ui'
 import { openFlightAccount } from '../ui/flightCloud'
@@ -26,7 +27,11 @@ import { mountSurvey, readSurvey } from './surveyGuide'
 import type { Ticks } from './ticks'
 
 const modes: Mode[] = ['sol', 'unknown', 'sandbox']
-type Request = Action | { type: 'service'; command: Service } | { type: 'retryFlight' }
+type Request =
+  | Action
+  | { type: 'service'; command: Service }
+  | { type: 'retryFlight' }
+  | { type: 'recoverFlight' }
 
 export async function surveyDetails(voyage: Voyage, id: string, signal: AbortSignal) {
   const body = await voyage.body(id, signal)
@@ -132,6 +137,7 @@ export function connectJourney(
   let guide: ReturnType<typeof mountSurvey>
   let book: ReturnType<typeof createJournal> | undefined
   let slots: SlotHeader[] = []
+  let checkpoint: (SaveDetails & { id: string; mode: Mode }) | undefined
   let records: JournalSample['records'] | undefined
   let history: JournalSample['history']
   let pending: AbortController | undefined
@@ -156,7 +162,7 @@ export function connectJourney(
   }
 
   function paint(saved = false) {
-    ended?.update(slots, busy, notice)
+    ended?.update(slots, busy, notice, checkpoint)
     if (menu) {
       menu.update({
         slots,
@@ -195,14 +201,25 @@ export function connectJourney(
   // A blocked database must not trap the player in a modal. Keep failed
   // slots absent so the menu allows a recovery export, never overwrite.
   async function inspect(signal: AbortSignal) {
-    const result = await Promise.allSettled(
-      modes.map((m) =>
-        m === mode && !t.endCause ? recovery.inspect(signal) : archive.inspect(m, signal),
+    const [result, copy] = await Promise.all([
+      Promise.allSettled(
+        modes.map((m) =>
+          m === mode && !t.endCause ? recovery.inspect(signal) : archive.inspect(m, signal),
+        ),
       ),
-    )
+      ended && passage.player?.autosave.read(signal).catch(() => null),
+    ])
     signal.throwIfAborted()
     slots = result.flatMap((s) => (s.status === 'fulfilled' && s.value ? [s.value] : []))
-    if (t.endCause) return slots.length === modes.length ? '' : 'Some saves are unavailable.'
+    checkpoint = copy
+      ? {
+          id: copy.id,
+          mode: copy.record.voyage.snapshot.journal.mode,
+          ...saveDetails(copy.record, copy.savedAt),
+        }
+      : undefined
+    if (t.endCause)
+      return slots.length === modes.length && copy !== null ? '' : 'Some saves are unavailable.'
     return slots.length === modes.length
       ? log.problem()
       : 'Some slots unavailable · try Export or start a new flight'
@@ -324,7 +341,10 @@ export function connectJourney(
     notice =
       a?.type === 'new' && a.approach
         ? 'Checking terrain…'
-        : a?.type === 'new' || a?.type === 'resumeVoyage' || a?.type === 'retryFlight'
+        : a?.type === 'new' ||
+            a?.type === 'resumeVoyage' ||
+            a?.type === 'retryFlight' ||
+            a?.type === 'recoverFlight'
           ? 'Preparing flight…'
           : ended
             ? 'Checking saves…'
@@ -352,7 +372,19 @@ export function connectJourney(
     let saved = false
     try {
       let text: string
-      if (a?.type === 'retryFlight') {
+      // Try again can cancel the initial inspection. Protect the copy even
+      // when the pilot leaves the crash card before it finishes opening.
+      if (
+        t.endCause &&
+        (a?.type === 'retryFlight' || a?.type === 'new' || a?.type === 'resumeVoyage')
+      )
+        await passage.player?.autosave.protectExisting(signal)
+      if (a?.type === 'recoverFlight') {
+        const autosave = await passage.player?.autosave.read(signal)
+        if (!autosave || autosave.id !== checkpoint?.id) throw new ReviewChanged()
+        await passage.exchange({ kind: 'recover', autosave }, signal)
+        text = ''
+      } else if (a?.type === 'retryFlight') {
         await passage.exchange(passage.retry ?? { kind: 'new', mode, seed }, signal)
         text = ''
       } else if (a?.type === 'service') {
@@ -392,7 +424,9 @@ export function connectJourney(
           ? 'Saves are unavailable.'
           : a.type === 'retryFlight'
             ? 'Could not restart. Try again or choose a new flight.'
-            : 'Could not load the save. Check Saved flights or try again.'
+            : error instanceof ReviewChanged
+              ? 'Autosave changed. Check the new recovery copy.'
+              : 'Could not load the save. Check Saved flights or try again.'
         : a?.type === 'service'
           ? 'Service cancelled · original flight retained'
           : rejection(signal.aborted ? signal.reason : error)
@@ -407,11 +441,13 @@ export function connectJourney(
         actions.note('Jump cancelled · ' + reason, 'alert')
       } else if (
         a?.type === 'save' ||
+        a?.type === 'recoverFlight' ||
         a?.type === 'resumeVoyage' ||
         a?.type === 'prepareRecovery' ||
         a?.type === 'recoverVoyage'
       ) {
         slots = []
+        checkpoint = undefined
         await inspect(AbortSignal.any([owner.signal, AbortSignal.timeout(15000)])).catch(() => {})
       }
     } finally {
@@ -467,6 +503,7 @@ export function connectJourney(
     account = undefined
     recovery.clear()
     slots = []
+    checkpoint = undefined
     document.removeEventListener('visibilitychange', visibility)
     guide?.dispose()
     guide = undefined
@@ -484,6 +521,7 @@ export function connectJourney(
     if (document.hidden) {
       withdraw()
       slots = []
+      checkpoint = undefined
       recovery.clear()
       paint()
     } else void run()
@@ -600,6 +638,7 @@ export function connectJourney(
         mode,
         {
           retry: () => run({ type: 'retryFlight' }),
+          recover: () => run({ type: 'recoverFlight' }),
           load: (mode) => run({ type: 'resumeVoyage', mode }),
           start: () => dispatch({ type: 'panel', panel: 'menu' }),
         },

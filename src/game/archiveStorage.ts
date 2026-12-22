@@ -4,14 +4,20 @@ const database = 'thegreatunknown-archive'
 const slots = 'slots'
 export const absent = Symbol('empty slot')
 
-// The guest briefing only needs to know whether a local archive exists.
-// Avoid opening, creating or reading a database to make that decision.
+// Some browsers allow the guest archive but restrict database enumeration.
+// In that case check for an existing connection without creating a store or
+// reading flight data. A blocked database must still allow a guest launch.
 export async function hasGuestArchive() {
   try {
     return (await indexedDB.databases()).some(({ name }) => name === database)
   } catch {
-    // Some browsers restrict database enumeration.
-    return false
+    try {
+      const db = await connections()(false, AbortSignal.timeout(3000))
+      db?.close()
+      return !!db
+    } catch {
+      return false
+    }
   }
 }
 

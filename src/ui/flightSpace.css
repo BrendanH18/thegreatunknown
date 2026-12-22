@@ -1002,12 +1002,18 @@
 
   @media (max-width: 470px) and (min-height: 666px) {
     &:has(.tgu > section:not([hidden])) > .flight-sound {
-      top: calc(158px + env(safe-area-inset-top));
+      /* The four-row tray rises from the bottom safe edge. Reserve its
+         188px of keys, detail line and a full sound row above it. */
+      --sound-top: 158px;
+      top: min(
+        env(safe-area-inset-top) + var(--sound-top),
+        100dvh - env(safe-area-inset-bottom) - (4vh + 174px) - 188px - 84px
+      );
       @media (min-height: 741px) {
-        top: calc(245px + env(safe-area-inset-top));
+        --sound-top: 245px;
       }
       @media (min-height: 781px) {
-        top: calc(314px + env(safe-area-inset-top));
+        --sound-top: 314px;
         flex-wrap: nowrap;
         width: max-content;
         max-width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px);
@@ -1020,6 +1026,18 @@
           flex-shrink: 0;
           white-space: nowrap;
         }
+      }
+    }
+  }
+  @media (max-width: 470px) and (min-height: 480px) {
+    /* The landing deck lifts the tray further. The lesson is off here,
+       so the row immediately below time warp is free for sound. */
+    &:has(.tgu.landingOpen > section:not([hidden])) > .flight-sound:not([hidden]) {
+      top: calc(env(safe-area-inset-top) + 118px);
+      flex-wrap: nowrap;
+      width: max-content;
+      & span {
+        width: auto;
       }
     }
   }

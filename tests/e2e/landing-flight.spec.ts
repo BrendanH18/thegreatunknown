@@ -23,13 +23,18 @@ async function open(page: Page) {
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
 }
 
-test('a hard landing offers the same practice site or a new flight without a save', async ({
+test('a hard landing offers a retry without losing an autosave-only guest flight', async ({
   page,
 }) => {
   test.setTimeout(210000)
   await page.setViewportSize({ width: 844, height: 390 })
   await open(page)
   const choose = (name: string) => button(page, name).click()
+  await page.getByRole('button', { name: /^Scan/ }).click()
+  const read = () => flightStorage(page, 'sol')
+  await expect.poll(async () => (await read())?.auto, ready).toMatchObject({ surveys: 1 })
+  const saved = await read()
+  expect(saved?.manual.revision).toBeUndefined()
   await choose('Flights')
   await choose('New & saved flights')
   await choose('Landing')
@@ -51,6 +56,8 @@ test('a hard landing offers the same practice site or a new flight without a sav
   await expect(end).toContainText('Mars · Hull 0%')
   await expect(page.locator('.entry')).toContainText('Hull 0%')
   await expect(button(page, 'Load save')).toHaveCount(0)
+  const recover = end.getByRole('button', { name: 'Recover', exact: true })
+  await expect(recover).toHaveAccessibleDescription(/Sol Campaign · Earth orbit · 1 world surveyed/)
   await page.keyboard.press('Escape')
   await expect(end).toBeVisible()
   await expect(button(page, 'Resume')).toBeHidden()
@@ -60,6 +67,10 @@ test('a hard landing offers the same practice site or a new flight without a sav
   await expect(surface.locator('.ldLocation')).toHaveText(location!)
   await expect(page.locator('.factor')).toHaveText('1×')
   await expect(page.locator('.entry')).toContainText('Hull 100%')
+  await choose('Flights')
+  await choose('New & saved flights')
+  await expect(page.locator('.flight-menu > .notice')).toContainText('Autosave paused to protect')
+  await choose('Return to flight')
   await choose('Manual')
   await choose('Cut thrust')
   await expect(end).toBeVisible(ready)
@@ -70,6 +81,15 @@ test('a hard landing offers the same practice site or a new flight without a sav
   await expect(button(page, 'Practice landing')).toBeEnabled(ready)
   await choose('Back')
   await expect(end).toBeVisible()
+  expect(await read()).toEqual(saved)
+  await recover.click()
+  await expect(end).toHaveCount(0, ready)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Earth')
+  await choose('Flights')
+  await choose('New & saved flights')
+  await choose('Save flight')
+  await expect(button(page, 'Load Sol Campaign')).toHaveAccessibleDescription(/1 world surveyed/)
+  expect((await read())?.auto).toBeNull()
 })
 
 test('load a saved orbit directly after losing a practice flight', async ({ page }) => {

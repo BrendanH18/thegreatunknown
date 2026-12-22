@@ -15,8 +15,8 @@ async function homeLinks(page: Page, selected: boolean, guestSave = false) {
   await expect(header).toBeVisible()
   await expect(header).toHaveText(selected ? 'Account' : 'Sign in')
   await expect(header).toHaveAttribute('href', selected ? '/account?manage' : '/account')
-  await expect(page.locator('[data-cloud]')).toBeVisible()
-  await expect(page.locator('[data-cloud]')).toContainText('Pick up where you left off')
+  await expect(page.locator('.intro [data-cloud]')).toBeVisible()
+  await expect(page.locator('#launch [data-cloud]')).toContainText('Pick up where you left off')
   await expect(page.locator('.launch-note')).toContainText(
     selected
       ? 'Manual saves sync'

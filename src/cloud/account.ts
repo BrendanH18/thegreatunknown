@@ -168,7 +168,12 @@ export async function showAccount() {
   const config = loaded
   document.title = 'Pilot account · The Great Unknown'
   const { main, note, panel, actions, button } = entryPage()
-  const guest = () => playAsGuest(config, true)
+  const guest = async () => {
+    const previous = selectedPlayer(config)
+    const returning = await hasGuestArchive()
+    if (selectedPlayer(config) !== previous) throw new SessionChanged()
+    playAsGuest(config, !returning)
+  }
   button(selectedPlayer(config) ? 'Switch to guest' : 'Play as guest', guest).className =
     'guest-link'
   const timer = window.setTimeout(() => {

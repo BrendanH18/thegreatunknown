@@ -152,16 +152,26 @@ try {
     assert.deepEqual(accountRequests, [], 'A guest or device test contacted the account service')
     console.log({ path, build, isolation, workers: workers.map((worker) => worker.url()) })
   }
+  for (const [path, maxAge] of [
+    ['/home-earth.jpg', 86400],
+    ['/home.css', 3600],
+    ['/home-session.js', 3600],
+    ['/pilot.css', 3600],
+    ['/craft.bin', 3600],
+  ] as const) {
+    const response = await page.request.head(path, { maxRedirects: 0 })
+    assert.equal(response.status(), 200, path)
+    assert.equal(response.headers()['cache-control'], 'public, max-age=' + maxAge, path)
+    check(response.headers(), path)
+  }
   for (const [path, status] of [
     ['/health', 200],
     ['/', 200],
-    ['/home.css', 200],
     ['/about.html', 200],
     ['/privacy.html', 200],
     ['/licenses/sentry.txt', 200],
     ['/robots.txt', 200],
     ['/sitemap.xml', 200],
-    ['/pilot.css', 200],
     ['/account', issuer ? 200 : 404],
     ['/account?signup', issuer ? 200 : 404],
     ['/api/saves', issuer ? 401 : 404],

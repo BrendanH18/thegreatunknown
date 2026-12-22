@@ -75,6 +75,33 @@ test('a stale tab cannot clear a newer checkpoint or share it with another pilot
   })
 })
 
+test('a retry cannot replace its own previous checkpoint until the pilot recovers or saves', async ({
+  page,
+}) => {
+  const data = readFileSync('tests/fixtures/archive/flight-v6.txt', 'utf8')
+  const result = await page.evaluate(async (text) => {
+    const path = '/src/game/'
+    const { recoverySlot }: typeof Recovery = await import(path + 'autosave.ts')
+    const record: FlightRecord = JSON.parse(text).record
+    const slot = recoverySlot()
+    const signal = new AbortController().signal
+    try {
+      await slot.write(record)
+      const original = (await slot.read(signal))!
+      await slot.protectExisting(signal)
+      const replaced = await slot.write(record)
+      await slot.clear('sandbox')
+      const kept = (await slot.read(signal))?.id === original.id
+      await slot.protectExisting(signal)
+      slot.claim(original.id, 'sandbox')
+      return { replaced, kept, resumed: await slot.write(record) }
+    } finally {
+      slot.dispose()
+    }
+  }, data)
+  expect(result).toEqual({ replaced: false, kept: true, resumed: true })
+})
+
 test('manual saves retire the last committed checkpoint after a failed or unfinished replacement', async ({
   page,
 }) => {

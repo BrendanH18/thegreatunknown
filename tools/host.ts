@@ -30,6 +30,15 @@ const revalidate = new Set([
   '/v1.r32f',
 ])
 
+// Only reached for successful, inventoried files. Keep the worker and
+// observation-table validators below independent of public edge caching.
+function cachePolicy(path: string) {
+  if (path.startsWith('/assets/')) return 'public, max-age=31536000, immutable'
+  if (/\.(?:jpg|png|svg|webp|woff2?)$/.test(path)) return 'public, max-age=86400'
+  if (/\.(?:bin|css|js)$/.test(path)) return 'public, max-age=3600'
+  return 'no-store'
+}
+
 function representation(body: Buffer, validate: boolean) {
   const etag = validate ? '"' + createHash('sha256').update(body).digest('hex') + '"' : undefined
   return { body, etag }
@@ -199,13 +208,7 @@ export function createHost(root: string, deployment?: Deployment) {
         response.writeHead(304, previewHeaders)
         return response.end()
       }
-    } else {
-      const hashed = path.startsWith('/assets/')
-      response.setHeader(
-        'Cache-Control',
-        hashed ? 'public, max-age=31536000, immutable' : 'no-store',
-      )
-    }
+    } else response.setHeader('Cache-Control', cachePolicy(page))
     response.setHeader('Content-Type', mimeType(page))
     response.setHeader('Content-Length', body.length)
     response.writeHead(200, previewHeaders)
