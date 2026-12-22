@@ -3,12 +3,16 @@ import { playerSelection } from '../../src/core/cloudProtocol.ts'
 import { accountHeaders } from '../../tools/cloud/server.ts'
 import { createHost, type Deployment } from '../../tools/host.ts'
 import { issuer, key, listen } from '../cloudFixture.ts'
+import { flightStorage } from './flightStorage'
 
 test.use({ hasTouch: async ({ browserName }, use) => use(browserName === 'webkit') })
 
 // Exercise the built app and its actual redirect options. Simulate only
 // the identity provider and an empty remote catalogue.
-async function setup(page: Page, mode: 'account' | 'guest' | 'blocked-guest' = 'account') {
+async function setup(
+  page: Page,
+  mode: 'account' | 'new-guest' | 'guest' | 'blocked-guest' = 'account',
+) {
   const requests: string[] = []
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -44,7 +48,7 @@ async function setup(page: Page, mode: 'account' | 'guest' | 'blocked-guest' = '
       JSON.stringify({ scale: 0.5, preset: 'low' }),
     )
     if (mode === 'guest') return
-    localStorage.setItem('tgu.firstOrbit.dismissed.v1', '1')
+    if (mode === 'account') localStorage.setItem('tgu.firstOrbit.dismissed.v1', '1')
     const registered = sessionStorage.getItem('fixture') === 'created'
     const pilot = { id: 'user_Pilot', primaryEmailAddress: { emailAddress: 'pilot@example.com' } }
     const session = { id: 'sess_test', getToken: async () => 'fixture' }
@@ -139,7 +143,7 @@ async function setup(page: Page, mode: 'account' | 'guest' | 'blocked-guest' = '
 test('a remembered pilot with an expired session can sign in from Continue playing', async ({
   page,
 }) => {
-  const { origin, button, selected, close } = await setup(page)
+  const { origin, button, selected, requests, errors, close } = await setup(page)
   try {
     await page.goto(origin)
     await page.evaluate((key) => localStorage.setItem(key, 'user_Pilot'), playerSelection(issuer))
@@ -152,10 +156,64 @@ test('a remembered pilot with an expired session can sign in from Continue playi
     await expect(page).toHaveURL(origin + '/account')
     await expect(button('Sign in test pilot')).toBeVisible()
     expect(await selected()).toBe('user_Pilot')
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
   } finally {
     await close()
   }
 })
+
+test('an offline pilot can start a flight and resume a device save without signing in again', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const { origin, button, selected, requests, errors, close } = await setup(page)
+  const active = () =>
+    expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+  try {
+    await page.route(origin + '/api/saves**', (route) => route.abort())
+    await page.goto(origin + '/account')
+    await button('Sign in test pilot').click()
+    await button('Continue to flight').click()
+    await expect(button('Check saves again')).toBeVisible({ timeout: 15000 })
+    await expect(button('Sign in')).toHaveCount(0)
+    await button('New flight').click()
+    await active()
+    await button('Select target').click()
+    await button('Moon').click()
+    await button('Flights').click()
+    await button('New & saved flights').click()
+    await button('Save flight').click()
+    await expect(button('Load Sol Campaign')).toBeEnabled()
+    await page.reload()
+    await active()
+    await expect(button('Select target')).toHaveAccessibleDescription('Moon')
+    // Expiry should only prompt for sign-in when there is no local flight.
+    await page.unroute(origin + '/api/saves**')
+    await page.evaluate(() => sessionStorage.removeItem('fixture'))
+    await page.reload()
+    await active()
+    await expect(button('Select target')).toHaveAccessibleDescription('Moon')
+    expect(await selected()).toBe('user_Pilot')
+    expect(await flightStorage(page, 'sol')).toBeNull()
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+async function switchToGuest(page: Page, origin: string) {
+  await page.evaluate((key) => {
+    sessionStorage.setItem('fixture', 'created')
+    localStorage.setItem(key, 'user_Pilot')
+  }, playerSelection(issuer))
+  await page.addInitScript(() =>
+    Object.defineProperty(indexedDB, 'databases', { value: undefined }),
+  )
+  await page.goto(origin + '/account')
+  await page.getByRole('button', { name: 'Switch to guest' }).click()
+}
 
 test('Switch to guest resumes the guest archive even without database enumeration', async ({
   page,
@@ -163,9 +221,6 @@ test('Switch to guest resumes the guest archive even without database enumeratio
   test.setTimeout(120000)
   const { origin, button, requests, selected, close } = await setup(page)
   try {
-    await page.addInitScript(() =>
-      Object.defineProperty(indexedDB, 'databases', { value: undefined }),
-    )
     await page.goto(origin + '/play?mode=sandbox')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
     await button('Select target').click()
@@ -174,16 +229,61 @@ test('Switch to guest resumes the guest archive even without database enumeratio
     await button('New & saved flights').click()
     await button('Save flight').click()
     await expect(button('Load Sandbox')).toBeEnabled()
-    await page.evaluate((key) => {
-      sessionStorage.setItem('fixture', 'created')
-      localStorage.setItem(key, 'user_Pilot')
-    }, playerSelection(issuer))
-    await page.goto(origin + '/account')
-    await button('Switch to guest').click()
+    await switchToGuest(page, origin)
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
     expect(await selected()).toBeNull()
     await expect(button('Select target')).toHaveAccessibleDescription('Moon')
     expect(requests).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('Switch to guest offers an autosave-only flight without database enumeration', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const { origin, button, requests, errors, selected, close } = await setup(page)
+  try {
+    await page.goto(origin + '/play')
+    await page.getByRole('button', { name: /^Scan/ }).click()
+    const read = () => flightStorage(page, 'sol')
+    await expect.poll(async () => (await read())?.auto?.surveys, { timeout: 15000 }).toBe(1)
+    expect((await read())?.manual.revision).toBeUndefined()
+    await switchToGuest(page, origin)
+    const recover = button('Recover Sol Campaign')
+    await expect(recover).toHaveAccessibleDescription(/Autosave · Earth orbit · 1 world surveyed/, {
+      timeout: 15000,
+    })
+    expect(await selected()).toBeNull()
+    await recover.click()
+    await expect(page.getByRole('button', { name: /^Collect/ })).toBeEnabled({ timeout: 60000 })
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('Switch to guest keeps the first briefing without creating an archive during fallback', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const { origin, button, requests, errors, selected, close } = await setup(page, 'new-guest')
+  try {
+    await page.goto(origin)
+    await switchToGuest(page, origin)
+    const briefing = page.getByRole('heading', { name: 'Your first orbit' })
+    await expect(briefing).toBeFocused()
+    expect(await selected()).toBeNull()
+    // The game cannot enumerate databases. Inspect the native list independently.
+    expect(await page.evaluate(() => IDBFactory.prototype.databases.call(indexedDB))).toEqual([])
+    await page.reload()
+    await expect(briefing).toBeFocused()
+    await button('Start tutorial').click()
+    await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan', { timeout: 45000 })
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
   } finally {
     await close()
   }
