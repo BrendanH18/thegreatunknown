@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge)](LICENSE)
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/BrendanH18)
 
-*Start 400 km above Earth. Fly to the Moon, land by hand and carry a rock sample back to Far Lantern station. Or pick a star, jump there and name the first world you find.*
+*Take the controls 400 km above Earth. Time your burns to reach the Moon, land by hand, step onto the surface and bring a sample back to Far Lantern station — or jump to another star and name the first world you find.*
 
 <br />
 
@@ -22,18 +22,16 @@
 
 ## Highlights
 
-- **Real Orbital Mechanics** — Double-precision SI physics, finite-time burns, interactive orbit planner, time warp, and manual or guided transfers from low Earth orbit to the Moon.
-- **Autopilot** — Eight programs: fly to a moon, planet or neighbouring world and brake into orbit, circularize, change altitude, match a plane, coast to an apsis, fly your own burn plan, descend to a hover over airless ground, and climb back to orbit. It quotes Δv and time first, warps the coasts for you and hands control back the moment you steer.
-- **Atmospheric Reentry, Landing & Liftoff** — Fly a guided descent through Earth's atmosphere with heat-shield temperature and pressure telemetry, touch down on Rapier WASM contact physics, watch the sunset, and lift off again.
-- **Surface expeditions** — Choose a dry site, fly the last metres yourself, step outside and explore. Collect field samples and follow the bearing back to the ship. Save on the surface and resume your walk on another device with a pilot account.
-- **Orbital stations** — Dock at five moving stations in Sol. Match speed by hand or use guidance, service your ship and fit a spectrometer or jump relay. The hull finish, equipment and berth stay with a saved flight.
-- **Missions and ranks** — Compare readings from two positions in orbit, carry a sample from the Moon to Far Lantern or go back to a world you named. File reports to earn rank markings, extend your scanner's reach and reduce jump costs.
-- **The Milky Way & Binary Stars** — Chart real nearby stars from the **HYG 4.4** catalogue alongside procedural systems across six galactic regions, inspect orbiting binary pairs, and fire your jump drive to visit them.
-- **Orbital photography** — Frame a sunrise from the cockpit, orbit the ship or hide it for a landscape. Adjust the field of view and exposure, then download a full-resolution PNG. Up to 8,114 additional catalogue stars light up the sky in Sol after launch.
-- **Sandbox starting orbits** — Fly over the Moon, Mars, Jupiter or Saturn right away. Earth remains the default. Each start puts a fully fuelled ship into a circular orbit with the normal flight controls.
-- **8-Target Observatory** — Pause flight anytime to study a relativistic **Black Hole** (Doppler-beamed accretion disc & photon ring), **Nebula**, **Pulsar**, **Eyeball World**, **Ringed World**, **Rogue Planet**, **Jupiter**, and the **Sun** — complete with clean PNG photo capture.
-- **Campaigns, Discovery Journal & Upgrades** — Play **Sol Campaign**, **The Great Unknown** (seeded procedural start), or **Sandbox**; scan and sample worlds, name your discoveries, upgrade your engine and jump drive, and export local save backups.
-- **Flight controls and sound** — Fly with a keyboard, gamepad or touchscreen. Enable adaptive audio in flight and try the [device benchmark](https://thegreatunknown.space/?selftest) in your browser.
+- **Real Orbital Mechanics** — Double-precision SI physics, finite-time burns, an interactive orbit planner with draggable nodes, time warp, and manual or guided transfers across the Solar System.
+- **Eight-Program Autopilot** — Fly to a neighbouring moon or planet and brake into orbit, circularise, change altitude, match a plane, coast to an apsis, execute your own burn plan, descend to a hover over airless ground, or climb back to orbit. Every program quotes Δv and travel time first, warps coasts automatically, and hands control back the moment you steer.
+- **Manual Landings & Surface Expeditions** — Pick a dry site on any of 27 Solar System worlds, fly the final descent on Rapier WASM contact physics, step outside on foot, collect field samples within 1 km radio range, and follow the beacon back to your ship for liftoff.
+- **Orbital Stations & Ship Refits** — Approach and dock at five moving stations in Sol (**Meridian**, **Far Lantern**, **Aster Vale**, **Stormwatch**, and **Shepherd**) by hand or with guidance. Refuel and repair for free, choose a hull finish, and fit a **Spectrometer** or **Jump Relay** that persists with your ship.
+- **Missions, Return Surveys & Pilot Ranks** — Accept nine assignment types — from orbital bearings and station-to-station runs to lunar sample deliveries and interstellar returns. File reports to earn six ranks, ship markings, extended scanner reach, and lower jump costs.
+- **Atmospheric Reentry & Earth Return** — Fly a guided descent through Earth's atmosphere with live heat-shield temperature and dynamic pressure telemetry, settle onto the surface, watch the sunset, and lift off again.
+- **The Milky Way, HYG 4.4 & Binary Stars** — Chart real nearby stars from the **HYG 4.4** catalogue alongside procedural systems across six galactic regions, inspect orbiting binary pairs, and fire your jump drive to visit them. Up to 8,114 additional catalogue stars illuminate the sky in Sol after launch.
+- **8-Target Observatory** — Pause flight at any time to study a relativistic **Black Hole** (Doppler-beamed accretion disc and photon ring), **Nebula**, **Pulsar**, **Eyeball World**, **Ringed World**, **Rogue Planet**, **Jupiter**, and the **Sun** — with full-resolution PNG export.
+- **Orbital Photography & Shareable Links** — Pause in flight to orbit the ship or hide it, adjust field of view and exposure, and save a clean PNG. Copy a clean `/play` link to share a Sandbox orbit, a safe landing approach, or an Observatory view without exposing your save data.
+- **Flexible Controls, Audio & Cross-Device Saves** — Fly with keyboard, gamepad, or touchscreen; remap controls; enable adaptive audio; install as a standalone web app; and play locally as a guest or sync flights across devices with an optional pilot account.
 
 ---
 
@@ -43,69 +41,64 @@
   <tr>
     <td width="50%">
       <img src="public/home-field.jpg" alt="A suited pilot facing the lander after collecting a sample on the Moon" />
-      <br /><sub><b>On foot</b> · Follow the beacon back to the ship after a lunar walk.</sub>
+      <br /><sub><b>Surface Expeditions</b> — Step onto the Moon, collect field samples, and follow the beacon back to your lander.</sub>
     </td>
     <td width="50%">
-      <img src="docs/evidence/launch/docking.jpg" alt="A guided approach to Meridian above the night side of Earth" />
-      <br /><sub><b>Docking</b> · Match Meridian’s motion and bring the probe within reach.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <img src="public/home-station.jpg" alt="A docked ship with a cobalt finish and a spectrometer mounted on its engine pods" />
-      <br /><sub><b>Refitting</b> · Choose a hull finish and fit a spectrometer or jump relay.</sub>
-    </td>
-    <td>
-      <img src="public/home-mission.jpg" alt="The Return signal mission for a world the pilot named Blue Lantern" />
-      <br /><sub><b>Return survey</b> · Revisit a discovery and file a second reading from orbit.</sub>
+      <img src="docs/evidence/launch/docking.jpg" alt="A guided approach to Meridian station above the night side of Earth" />
+      <br /><sub><b>Orbital Docking</b> — Match Meridian's motion above Earth and ease into the docking collar.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/evidence/m7-flight/desktop-hole.png" alt="Black Hole Observatory — Relativistic Doppler-beamed accretion disc and photon ring" />
-      <br /><sub><b>Observatory · Black Hole</b> — Doppler-beamed accretion disc &amp; photon ring</sub>
+      <img src="public/home-station.jpg" alt="A docked ship with a cobalt hull finish and a spectrometer mounted above its engine pods" />
+      <br /><sub><b>Station Refitting</b> — Service your ship, pick a hull finish, and fit a Spectrometer or Jump Relay.</sub>
     </td>
     <td width="50%">
-      <img src="docs/evidence/orbital-light/cockpit.png" alt="Cockpit view with live attitude indicator, altitude, fuel, and throttle HUD" />
-      <br /><sub><b>Cockpit View</b> — Live attitude ball, orbital telemetry &amp; throttle</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="docs/evidence/m5-live/desktop-galaxy.png" alt="Galaxy Atlas showing Milky Way spiral arms and star catalogue" />
-      <br /><sub><b>Galaxy Atlas</b> — Milky Way spiral arms, HYG 4.4 real stars &amp; jump planner</sub>
-    </td>
-    <td width="50%">
-      <img src="docs/evidence/m8-flight/hosted-rings.png" alt="Ringed World in the Observatory with planetary shadow across the rings" />
-      <br /><sub><b>Observatory · Ringed World</b> — Procedural worlds &amp; planetary ring shadows</sub>
+      <img src="public/home-mission.jpg" alt="The Return signal mission for a discovered world named Blue Lantern" />
+      <br /><sub><b>Missions &amp; Return Surveys</b> — Revisit a world you named and file a fresh orbital reading for merit.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/evidence/orbital-light/jupiter.png" alt="The ship over Jupiter's bands and red storm" />
-      <br /><sub><b>Jupiter</b> · A new Sandbox flight above the cloud belts</sub>
+      <img src="public/home-planner.jpg" alt="An interactive orbit planner stretching a circular orbit into a transfer ellipse towards the Moon" />
+      <br /><sub><b>Orbit Planner</b> — Preview finite-time burns and trajectories before spending propellant.</sub>
     </td>
     <td width="50%">
-      <img src="docs/evidence/orbital-light/saturn.png" alt="Saturn casting a shadow across the far side of its rings" />
-      <br /><sub><b>Saturn</b> · A photograph with the ship hidden</sub>
+      <img src="docs/evidence/orbital-light/cockpit.png" alt="Cockpit view with live attitude indicator, altitude, fuel, and throttle telemetry" />
+      <br /><sub><b>Cockpit Telemetry</b> — Live attitude ball, orbital readout, fuel gauge, and throttle instruments.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="public/home-return.jpg" alt="The ship descending through Earth's atmosphere with speed, altitude, and heat-shield readings" />
+      <br /><sub><b>Earth Return</b> — Guided atmospheric reentry, thermal load monitoring, touchdown, and liftoff.</sub>
+    </td>
+    <td width="50%">
+      <img src="public/home-atlas.jpg" alt="The Galaxy Atlas mapping nearby stars including Proxima Centauri and Wolf 359" />
+      <br /><sub><b>Galaxy Atlas</b> — Real HYG 4.4 stars, Milky Way regions, binary pairs, and jump fuel planning.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/evidence/m7-flight/desktop-hole.png" alt="Black Hole Observatory showing a relativistic Doppler-beamed accretion disc and photon ring" />
+      <br /><sub><b>Observatory · Black Hole</b> — Relativistic lensing, Doppler-beamed accretion disc, and photon ring.</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/evidence/orbital-light/saturn.png" alt="Saturn casting a shadow across the far side of its rings with the ship hidden" />
+      <br /><sub><b>Orbital Photography</b> — Frame planets from Sandbox orbits, hide the ship, and export full-resolution PNGs.</sub>
     </td>
   </tr>
 </table>
 
 ---
 
-## How it's built & cloud saves
+## Flight Modes
 
-The game runs in the browser without installation. Three.js WebGPURenderer draws the scene with TSL shaders and falls back to WebGL2.
-On supported browsers, install **The Great Unknown** to open straight into [flight](https://thegreatunknown.space/play) in its own window. It still needs a connection.
-The simulation uses double-precision SI units for orbital flight and Rapier WASM for local surface contact.
-Cross-origin isolation lets the terrain workers share tile buffers with the renderer.
-
-Guests can fly immediately and save to IndexedDB in the current browser.
-For cross-device play, sign in through Clerk with Google, GitHub or an email code.
-To bring an existing guest flight along, choose **Flights → Account & saves → Copy guest save** and confirm the import. The original stays in the guest archive.
-The Railway service keeps save metadata in PostgreSQL and private flight archives in object storage, with up to three versions per mode.
-On another device, choose **Restore from cloud**, confirm the import and load the flight.
+| Mode | Starting Point | Overview |
+| :--- | :--- | :--- |
+| **[Sol Campaign](https://thegreatunknown.space/play?intro=1)** | 400 km above Earth | Learn the controls in the optional first-flight tutorial, survey Earth and the Moon, dock at Solar System stations, and earn upgrades towards your first interstellar jump. |
+| **[The Great Unknown](https://thegreatunknown.space/play?intro=1&mode=unknown)** | Seeded distant star system | Begin around an uncharted world. Scan, land, name your discoveries, gather orbital dust, and unlock the jump drive to chart the wider Galaxy. |
+| **[Sandbox](https://thegreatunknown.space/play?intro=1&mode=sandbox)** | Earth, Moon, Mars, Jupiter, or Saturn | Start with every upgrade unlocked and a full tank. Jump directly to binary stars, practise landings on 27 Solar System bodies, or photograph the gas giants. |
 
 ---
 
@@ -120,66 +113,57 @@ On another device, choose **Restore from cloud**, confirm the import and load th
 | **Hold Prograde / Retrograde / Target** | `P` / `R` / `T` |
 | **Scan Target / Collect Sample** | `F` / `C` |
 | **Chase ↔ Cockpit Camera** | `V` |
-| **Photograph** | `B` |
-| **Recenter Camera** (keep the current view) | `0` or double-click the flight view |
+| **Orbital Photograph** | `B` |
+| **Recentre Camera** (keep current view) | `0` or double-click the flight view |
 | **Orbit Planner / System Chart / Galaxy Atlas** | `M` / `N` / `G` |
 | **Autopilot** | `Y` |
 | **Time Warp** (slower / faster) | `[` / `]` |
-| **Pause / Preferences / Diagnostics** | `Escape` / `,` / `` ` `` |
+| **Pause / Settings / Diagnostics** | `Escape` / `,` / `` ` `` |
 
-Change keys in **Settings**. Walking and docking follow the same pitch, yaw and roll keys. Increasing time warp releases prograde, retrograde or target hold and returns you to manual control.
-
-While paused, choose **Flights → Landing controls** or **Flights → Space stations** to resume with that panel open.
-
-If an impact or overheating destroys your ship, **Try again** repeats the launch with a fresh ship. After loading a save, it restarts the same mode and seed. In Sandbox it uses the saved landing site or a safe orbit around the saved body when available. Choose **Load save** to recover saved progress or **New flight** to start elsewhere.
-
-> **Requirements:** A modern desktop or mobile browser with **WebGPU** or **WebGL2** (floating-point colour targets). Sound stays silent until you click **Enable sound**, and flight cues remain readable without audio.
+- **Remapping & Input:** Rebind keys in **Settings** (`,`). Walking on foot and manual docking follow your pitch, yaw, and roll bindings. Gamepads and touchscreens are supported throughout flight, walking, and docking. Increasing time warp releases attitude holds and returns you to manual control.
+- **Quick Panels from Pause:** While paused, choose **Flights → Landing controls** or **Flights → Space stations** to resume with that deck open.
+- **Crash Recovery:** If an impact or overheating destroys your ship, **Try again** repeats the launch with a fresh ship (restarting the same mode, seed, and saved landing site or safe orbit in Sandbox), **Load save** recovers saved progress, and **New flight** lets you start elsewhere.
+- **Browser Requirements:** Any modern desktop or mobile browser with **WebGPU** or **WebGL2** (floating-point colour targets). Audio stays muted until you enable sound in flight or **Settings**, and all flight cues remain readable without sound.
 
 ---
 
 ## Flight Guides
 
-Open **Flights → New & saved flights → Copy link** to share your current
-world. Try [Saturn’s rings](https://thegreatunknown.space/play?seed=1&body=saturn)
-or [a lunar approach](https://thegreatunknown.space/play?seed=1&body=moon&lat=15&lon=112).
-A friend starts a fresh Sandbox flight. Over safe ground near the surface,
-they begin 25 metres above the site. Your progress stays private. In the
-[Observatory](https://thegreatunknown.space/play?observatory=hole), **Copy link**
-shares the selected instrument. If clipboard access is blocked, select
-the link in the dialog and copy it manually.
+Share your current world anytime from **Flights → New &amp; saved flights → Copy link** — try [Saturn's rings](https://thegreatunknown.space/play?seed=1&body=saturn), [a lunar approach](https://thegreatunknown.space/play?seed=1&body=moon&lat=15&lon=112), or the [Black Hole Observatory](https://thegreatunknown.space/play?observatory=hole). Recipients launch into a fresh Sandbox orbit, a safe 25-metre hover over dry ground, or the selected Observatory instrument without touching their own saves or seeing your progress.
 
 <details>
-<summary><b>Photograph Saturn's rings</b></summary>
+<summary><b>1. First Flight Tutorial</b></summary>
 
-1. Save your current flight if you want to come back to it. Open **Flights → New &amp; saved flights → New flight**.
-2. Under **Sandbox starting orbit**, choose **Saturn**. Select **Sandbox · Saturn** and confirm **Start flight**. Starting a new flight discards unsaved progress.
-3. Open **Flights → Photograph**. The simulation pauses. Drag or use the arrow keys to compose the shot. Pinch, scroll or use `+` and `−` to zoom. On a narrow phone, widen the field of view to fit both ends of the rings.
-4. Select **Hide ship** and adjust **Exposure**. Press `H` to fold the controls away or `0` to reset. **Capture** previews the image. Use **Retake** to adjust it or **Download PNG** to save it locally.
-5. Close the camera to return to the original view and pause state. The camera never steers the ship.
+<br />
 
-<img src="docs/evidence/orbital-light/start.png" alt="Sandbox orbit choices on a phone" width="32%" />
-<img src="docs/evidence/orbital-light/photo.png" alt="Phone camera controls with Saturn in the viewfinder" width="32%" />
-<img src="docs/evidence/orbital-light/mars.png" alt="Mars in a phone-sized flight view" width="32%" />
+Choose **Get started** on the [homepage](https://thegreatunknown.space) to create a pilot account, or **Play now** to fly locally as a guest. In the briefing, choose **Start tutorial** or **Fly on my own**. Both choices enable cloud saves for a signed-in pilot, while guest tutorial preferences stay local to that browser.
+
+1. Starting 400 km above Earth, follow the highlighted controls to scan Earth (`F`), gather orbital dust (`C`), and plot a small orbital manoeuvre.
+2. Compare the predicted orbit before deciding whether to fire the engines.
+3. Choose **Skip** to leave early or **Finish** once you have reviewed the result.
+4. From the end of the lesson, choose **Fly to the Moon** to preview a lunar transfer quote in Autopilot with the Moon already targeted — or save first and open **Orbit → Moon course** in a fresh Sol Campaign for a manual transfer.
+
+You can replay the lesson in Sol Campaign around Earth via **Replay lesson**, from the pilot account page, or by choosing **Start lesson** if you launch directly at `/play`.
 
 </details>
 
 <details>
-<summary><b>Your First Manoeuvre &amp; Transfer to the Moon</b></summary>
+<summary><b>2. Your First Manoeuvre &amp; Transfer to the Moon</b></summary>
 
 <br />
 
-**Quick first burn:**
-Open **Orbit** (`M`), leave the burn time at `60 s`, enter `10 m/s` prograde, and click **Add burn**. Check the projected orbit and fuel, then choose **Execute next burn**. Steering or **Abort** cancels an armed burn (propellant already spent still counts).
+**Quick practice burn:**
+Open **Orbit** (`M`), leave the burn time at `60 s`, enter `10 m/s` prograde, and choose **Add burn**. Inspect the projected orbit and fuel margin, then choose **Execute next burn**. Steering or choosing **Abort** cancels an armed burn (propellant already spent still counts).
 
 **Reach the Moon (stock Sol Campaign):**
 1. Start a fresh **Sol Campaign** with the stock engine (skip the practice burn).
-2. Select **Moon** as your target and open **Orbit** (`M`). Once the forecast is ready, choose **Moon course → Fill draft**, then **Add burn**.
+2. Target **Moon** and open **Orbit** (`M`). Once the forecast is ready, choose **Moon course → Fill draft**, then **Add burn**.
 3. Return to flight and accelerate time (`]`). When the alert drops you back to `1×`, reopen Orbit within ~10 seconds and choose **Execute next burn**.
-4. Repeat for **Correct approach**, coast until the Moon becomes primary, then repeat for **Brake at Moon** and **Lower periapsis** (targets ~300 km altitude).
-5. Scan within `1,000 km` and collect a sample within `500 km`.
+4. Repeat for **Correct approach**, coast until the Moon becomes your primary body, then repeat for **Brake at Moon** and **Lower periapsis** (targeting ~300 km altitude).
+5. Scan within `1,000 km` (`F`) and collect orbital dust within `500 km` (`C`).
 
 **Manual lunar burns (optional):**
-Subtract the current `T₀` (under *Flight model and units*) from the target J2000 TDB epoch to enter `T+ (s)`, planning one burn at a time:
+Subtract your current `T₀` (under *Flight model and units*) from the target J2000 TDB epoch to enter `T+ (s)`, planning one burn at a time:
 
 | Burn | Epoch (s since J2000 TDB) | Prograde (m/s) | Normal (m/s) | Radial (m/s) |
 | :--- | ---: | ---: | ---: | ---: |
@@ -190,272 +174,216 @@ Subtract the current `T₀` (under *Flight model and units*) from the target J20
 </details>
 
 <details>
-<summary><b>Fly with the Autopilot</b></summary>
+<summary><b>3. Fly with the Autopilot</b></summary>
 
 <br />
 
-Press `Y`, or choose **Autopilot** in the HUD or under **Maps**. Flight pauses while you choose.
+Press `Y`, or choose **Autopilot** in the HUD or under **Maps**. Flight pauses while you configure a program.
 
-1. Pick a program. **Fly to…** offers only worlds one hop away: the moons of the body you orbit, its parent planet and its neighbours. For anything further it names the first stop.
-2. Wait for the quote. It lists each burn with its Δv and time, the total against the Δv you have, and the orbit you will end in. A program that can't work says why, for example `Needs 7,200 m/s · 6,062 available after margins`. Margins keep a small reserve and an allowance for corrections.
-3. Choose **Engage**. The guidance box shows the program, the current step and a countdown. Time warp rises and falls on its own. `[` and `]`, or the warp buttons, set the fastest rate it may use. On a narrow portrait phone the guidance box takes the warp row, so the computer picks the rate until you take over.
-4. Steer, cut the engine (`X`), change the attitude hold, or press **Disengage** at any time to take over.
+1. Pick one of the eight programs. **Fly to…** offers worlds one hop away (moons of your current planet, its parent planet, or its neighbours) and names the first stop for farther destinations.
+2. Review the quote: each burn's Δv and timing, total Δv against your available propellant after reserve margins, and the resulting orbit. If a plan cannot succeed, the quote explains why (for example, `Needs 7,200 m/s · 6,062 available after margins`).
+3. Choose **Engage**. The guidance readout displays the active step and countdown while time warp ramps automatically. Use `[` / `]` or the warp buttons to cap maximum warp.
+4. Steer, cut the engine (`X`), change attitude hold, or choose **Disengage** at any time to resume manual flight.
 
-**Fly the burn plan** flies the burns you set in the orbit planner. Its quote keeps 25 m/s for steering and refuses a burn that comes after the path drops into the air or may meet high ground. Where another body may bend the path first it cannot tell, and the quote says so. A burn cut short by a change of sphere of influence stops the plan and reports what is left.
-
-**From the opening orbit:** Fly to the Moon (about 3.9 km/s, 9–10 days to the window, then 5 days), Mars or Venus (all the stock fuel, ending in an elliptical orbit), or change altitude in a few minutes of play.
-
-**How it flies:** The autopilot plans with patched conics and finite burns, then corrects on the way from the state it actually reached. Burns always run at `1×`, after about a minute to turn and settle. **Descend and hover** never touches the ground. It checks the fuel again before it brakes, and stays in orbit if too little is left to hover and return. Choose **Flights → Landing controls** to take the same ship the rest of the way down. Taking over in a hover cuts the engine, and the ship falls until you throttle up. Whenever the autopilot hands back on a path that comes down by itself, its message says so. Left alone, a hover lasts until only the fuel for the climb back is left (about 25 minutes at the Moon with a full tank), and the autopilot then climbs to orbit by itself. The quote shows how long that is, and what each minute costs. A save keeps the flight but not its autopilot, so engage it again after loading.
-
-**Falling back from orbit?** **Circularize** at apoapsis and **Change altitude** burn at once when the next pass would dip into air or ground, as long as you are still high enough. From a hover or a low arc over airless ground, use **Climb to orbit**.
+**Notes on autopilot behaviour:**
+- **Fly the burn plan** executes the burns you created in the Orbit planner, reserving 25 m/s for attitude and refusing burns after an atmospheric or terrain impact.
+- **Descend and hover** brakes from an airless orbit to a low hover without touching down, checking that enough fuel remains to hover and climb back to orbit. Open **Flights → Landing controls** to land by hand. Taking over during a hover cuts the engine, so throttle up promptly. Left unattended, the autopilot automatically climbs back to orbit when only climb fuel remains.
+- **Falling back from orbit?** **Circularise** at apoapsis and **Change altitude** burn immediately if the next pass would dip into air or terrain. From a hover or low suborbital arc over airless ground, use **Climb to orbit**.
+- Saves preserve your ship's trajectory and fuel, not an active autopilot program — re-engage after loading.
 
 </details>
 
 <details>
-<summary><b>Open the Observatory (8 Remote Targets)</b></summary>
+<summary><b>4. Land by Hand, Walk on the Surface &amp; Return to Orbit</b></summary>
 
 <br />
 
-Choose **Flights → Observatory** (flight pauses automatically; using the telescope costs no fuel).
+**Practice or choose a site:**
+Save any flight you want to keep, then open **Flights → New &amp; saved flights → Landing**. Choose the **Moon** and select **Practice landing → Start flight** to begin a Sandbox flight 25 m above a sunlit site, or enter coordinates on any of 27 Solar System bodies (negative angles are south or west; ocean and steep or uneven ground are unsafe). From an existing orbit, open **Flights → Landing controls**, use **Mark** for bearing and distance, or use **Auto → Approach** to brake from an airless orbit to a low hover.
 
-- **Black hole** — Follow the far side of the accretion disc over the shadow, compare Doppler beaming, and toggle **Dark sky** to see lensed background stars. On High/Ultra, the moving disc targets `60 Hz`.
-- **Nebula, Pulsar &amp; Sun** — Toggle **Field lines** on the Pulsar and **Corona** on the Sun.
-- **Eyeball world, Ringed world, Rogue planet &amp; Jupiter** — Compare day/night hemispheres, switch Rogue planet to **Visible light**, or try **Jupiter → Track storm**.
+**Touch down:**
+- Clearance is measured beneath the landing pads.
+- **Rate** mode holds your velocity relative to the rotating surface. Choose **Settle −0.5** to descend at 0.5 m/s, nudge **East** / **North** to move over clear ground if you see **Uneven ground**, then choose **Zero rates** to kill drift. Aim for under 0.5 m/s drift and less than 5° tilt until **Launch** appears.
+- **Manual** mode gives full attitude and throttle control (`↑`/`↓` or the thrust slider). Tap **Set hover throttle** to hold vertical speed when upright (re-trim as fuel burns), toggle **Level** to keep upright, or press `X` / **Cut** to shut down engines immediately.
 
-Drag or use arrow keys to pan, `+`/`−` to zoom, `0` to recenter, `H` to hide UI, and **Capture PNG → Download PNG** for a clean full-resolution frame. Press `Escape` to return to flight.
+**Step outside &amp; collect field samples:**
+1. Once resting on the pads, choose **Step outside**.
+2. Pick a site under **Choose site** and press **Face target**. Walk with `W`/`S`, turn with `A`/`D`, sidestep with `Q`/`E`, and hold `Shift` to move briskly (or use the touch pad / gamepad sticks).
+3. Move within 2.5 m and choose **Collect sample**. Open **Field log** to review your finds. Stay within 1 km of the lander for radio contact; boots cannot cross water, steep slopes, or landing gear.
+4. Save on the surface (**Flights → New &amp; saved flights → Save flight**) to resume on foot later (guest saves stay in the current browser; resuming on another device requires a pilot account with cloud sync).
+5. Choose **Guide to ship → Face target**, walk within 8.5 m, and choose **Board**.
+
+**Climb back to orbit:**
+Choose **Launch** for a powered liftoff. Once the pads clear the ground on a suitable world such as the Moon, choose **Auto → To orbit** for a guided ascent. (The stock ship cannot reach Earth orbit from the ground on a single tank; use **Earth Return** below for a guided Earth landing and takeoff.)
 
 </details>
 
 <details>
-<summary><b>Land by hand and fly back to orbit</b></summary>
+<summary><b>5. Dock at Orbital Stations &amp; Refit Your Ship</b></summary>
 
 <br />
 
-**First landing** — Save any flight you want to keep. Open **Flights → New & saved flights → Landing**, choose the Moon, then **Practice landing → Start flight**. This starts a new Sandbox flight 25 m above a sunlit site. You can also enter coordinates on any of the 27 available Solar System bodies. Negative angles mean south or west. Steep ground, uneven footing and ocean are unsafe.
+Five moving stations orbit worlds in Sol: **Meridian** (Earth), **Far Lantern** (Moon), **Aster Vale** (Mars), **Stormwatch** (Jupiter), and **Shepherd** (Saturn).
 
-**Touch down** — The gap is measured under the pads. **Rate** holds your speed relative to the rotating ground. Choose **Settle −0.5** to descend at half a metre per second. Use **East** and **North** to move over a better spot, then **Zero rates** to stop drifting. Aim for a clear site, under 0.5 m/s of drift and less than 5° of tilt. **Pace** runs extra short steps during the approach. Let the feet settle until **Launch** appears.
-
-**Fly by hand** — In **Manual**, steer with the ordinary flight controls and adjust thrust with the slider, `↑` or `↓`. Reduce thrust just below the hover mark to start down. Tap **Set hover throttle** to hold the current rate when upright. Trim it again as fuel burns. Increase thrust to slow a fall. **Level** keeps the ship upright while you control power. **Cut** or `X` stops thrust immediately. Closing the panel leaves your selected control running.
-
-**Keep your flight** — Use **Save flight** once supported, or choose **Launch** for a powered climb. After the feet clear the ground, choose **Auto → To orbit** for a guided ascent on a suitable world. The Moon is a good first round trip. The stock ship cannot reach orbit from Earth's surface on one tank. The separate **Earth Return** sequence below still offers a guided landing and liftoff.
-
-**Coming from orbit** — Open **Flights → Landing controls** in your current flight. **Mark** gives distance and bearing to the coordinates you choose. Fly toward them yourself. **Auto → Approach** can brake from a suitable airless orbit to a low hover at the site the ship reaches. Switch to Rate or Manual to land. The ship spends fuel throughout each burn and hover.
-
-</details>
-
-<details>
-<summary><b>Take a walk and collect your first field sample</b></summary>
-
-1. Land in ordinary flight or try a **Practice landing** on the Moon. Once the ship rests on its feet, choose **Step outside**.
-2. Pick a destination under **Choose site** and press **Face target**. Follow the bearing until you are within 2.5 m. The first site is a short walk from the lander.
-3. Walk with `W` and `S`, turn with `A` and `D` and step sideways with `Q` and `E`. Hold `Shift` for a brisk pace. On a touchscreen, hold a direction on the movement pad. On a gamepad, use the left stick to move and the right stick to turn.
-4. Choose **Collect sample**. Open **Field log** to see what you brought back. Sites vary by world and landing location. Boots cannot cross water, steep slopes or the ship's landing gear. Stay within 1 km of the ship for radio contact.
-5. To take a break, use **Flights → New & saved flights → Save flight**. Loading that flight puts you back on foot at the same place. A guest save stays in that browser.
-6. Choose **Guide to ship**, then **Face target**. Walk back until **Board** becomes available within 8.5 m. Once aboard, choose **Launch**. Your samples go with you.
+1. From Earth orbit, open **Flights → Space stations** (Meridian begins 160 m away). Beyond 1 km from a station around your current world, choose **Quote transfer** to review a safe two-burn rendezvous; confirming spends the quoted fuel and places you 160 m out for the final approach.
+2. Choose **Guided approach** (use **Pace** up to `16×` to speed up the approach) and click **Capture** when the indicator turns green.
+3. For manual docking, choose **Manual** and **Align** to point the nose at the port. Use `W`/`S` (in/out), `A`/`D` (left/right), and `Q`/`E` (down/up) in the port's frame, release to coast, **Brake** to match motion, or **Abort** to back away. Aim for under 0.3 m/s closing speed with the alignment diamond centred.
+4. Once docked, choose **Service ship** for free refuelling and repairs. Pick a hull finish and fit one payload:
+   - **Spectrometer** — +50% scan speed and range.
+   - **Jump Relay** — −20% fuel cost and cooldown on your next interstellar jump.
+5. Save your flight to return to the same berth later. Choose **Depart** (releases at 0.55 m/s), then **Move clear** and wait for **Clear of arrays** before lowering your orbit or closing the station deck.
 
 </details>
 
 <details>
-<summary><b>Dock at Meridian and refit the ship</b></summary>
-
-1. Start in Earth orbit and open **Flights → Space stations**. Meridian starts 160 m away. Its orbit keeps moving while you fly.
-2. Try **Guided approach**. **Pace** runs the same flight steps at up to 16×. Guidance uses the ship’s jets, spends fuel and stops short of the collar. Choose **Capture** when the light turns green.
-3. For a hands-on approach, choose **Manual** and use **Align** to aim the nose. Hold W/S to move in or out, A/D to slide left or right and Q/E to drop or rise in the port’s frame. You can also hold the corresponding buttons. Release to coast. **Brake** matches motion and **Abort** backs away and brakes.
-4. Aim for less than 0.3 m/s closing speed and centre the diamond. The instruments show the remaining limits on gap, offset, drift, tilt and spin. A fast arrival can push you back out. Try again from clear space.
-5. Once aboard, use **Service ship** for a free refill and repairs. Pick a finish and one payload. The **Spectrometer** improves scan speed and range by 50%. The **Relay** cuts the next jump’s fuel and cooldown by 20% once you have a drive.
-6. Save from **Flights → New & saved flights** to come back to that berth. **Depart** releases the ship at 0.55 m/s. Before lowering your orbit, choose **Move clear** and wait for **Clear of arrays**. The jets spend fuel to move the ship out of the docking lane and match speed. **Close station** gives you the usual flight controls.
-
-Try Far Lantern over the Moon, Aster Vale over Mars, Stormwatch over Jupiter and Shepherd over Saturn from the other Sandbox starts. Beyond one kilometre, **Quote transfer** looks for a safe two-burn route to the nearby station around your current world. Review the fuel and time first. Confirming spends the quoted fuel and skips the coast. You fly the last 160 m.
-
-</details>
-
-<details>
-<summary><b>Take a mission and earn your first rank</b></summary>
-
-Choose **Flights → Missions → Board**. Pick one job and choose **Accept mission** before you start the work. The next step appears in flight. Use **Active** to review the requirements or abandon a job and keep your discoveries. Once every step is done, choose **File report**. The report, merit and active mission stay with this flight when you save.
-
-| Mission | What earns the report | Merit |
-| --- | --- | ---: |
-| First light | Make the first scan of this world and collect its dust within 500 km. | 2 |
-| Sea trials | Dock, fit a Spectrometer or Relay and depart with it. | 2 |
-| Two bearings | Take two new scans of a known world at least 45° apart around its centre. Use warp to coast and return to 1× for each scan. | 3 |
-| Ground truth | Collect samples at two different sites and return to a bound orbit above the air and terrain. | 4 |
-| Return signal | Open **Returns** while away from a previous discovery. Travel back and take a fresh reading. | 3 |
-| Special delivery | Take a new field sample and dock at the station above the same world. | 5 |
-| Second camp | Collect a sample at least 0.25° from your last site here, then regain orbit. | 5 |
-| Station to station | Dock at the two named stations in order. Earlier dockings stay in the log. | 6 |
-| The long way home | Leave a known world, discover another under a different star, collect its dust and come home for a new scan. | 8 |
-
-**First flight** — Try **First light** over Earth. If you've already scanned it, start with **Two bearings** or **Sea trials**. A repeat reading earns mission progress while leaving the ordinary discovery and dust rewards unchanged. Each mission pays once per world. Return reports use your current name for the world. For a return under another star, choose **Find** to review the destination in Galaxy. You still choose whether to spend the fuel.
-
-**Rank** shows all six ranks. Surveyor at 2 merit opens deliveries, second camps and station pairs wherever their starting conditions are met. Navigator at 5 opens **The long way home** for pilots with a drive. Pathfinder, Expedition lead and Fellow follow at 10, 18 and 30. The highest rank improves scan speed and range by 50% and cuts jump fuel and cooldown by 20%. Rank bonuses multiply the fitted equipment's effects.
-
-</details>
-
-<details>
-<summary><b>Fly a sample from the Moon to Far Lantern</b></summary>
-
-1. In **Sol Campaign**, accept **Sea trials** and dock at Meridian. Fit a Spectrometer or Relay, depart and file. For **Station to station**, accept the mission and make a fresh capture at Meridian.
-2. Choose **Service ship**, **Depart**, **Move clear** and then **Close station** when clear. Use **Autopilot → Fly to… → Moon**. After capture into lunar orbit, use **Space stations → Quote transfer**. Check the fuel, confirm the trip, fly the approach and dock at Far Lantern. File the report.
-3. Service the ship again. Depart, move clear, close the controls and accept **Special delivery**. Use **Autopilot → Change altitude** for a 104 km lunar orbit. **Landing controls → Auto → Approach** can take you to a hover. If you see **Uneven ground**, use **Rate** to move sideways at about 1 m/s. Choose **Zero rates**, let drift settle and check for **Clear site**. Then use **Settle −0.5** or land by hand.
-4. Step outside, collect a sample, board and launch. Once the feet clear the ground, choose **Auto → To orbit**. Get another transfer quote, dock at Far Lantern and file the delivery. The three reports bring you to Pathfinder with 13 merit.
-5. To revisit the Moon, try **Second camp**. Check the reference coordinates and use **Mark** to plan another landing. A closer site still adds a field note. A qualifying return adds a comparison between the heights at the two sites.
-
-Keep a fuel reserve and save before descent. Transfer costs depend on the orbit. The Moon is a good first choice. Worlds such as Earth need more than one tank for the climb back to orbit. In campaigns those offers wait for a jump drive.
-
-**Ground truth on Earth** — Use **Flights → New & saved flights → Landing** and choose Earth, seed `1` and **Sunlit site**. This starts a fresh Sandbox flight. Settle promptly to conserve fuel, accept the mission, then collect two samples. Board, choose **Launch**, select **Level** once the pads clear and slide the throttle all the way up. Above **120 km**, choose **Cut** and coast at 1×. You can refuel here in Sandbox. Use **Galaxy** to jump to another star, then let the drive cool. Choose **Flights → Missions → Find Sol in Galaxy** and review the return jump. Budget fuel for both jumps. The report becomes available back in Earth orbit. Simply crossing 120 km still leaves you on a path back to the ground.
-
-</details>
-
-<details>
-<summary><b>Return to Earth, Land &amp; Take Off Again</b></summary>
+<summary><b>6. Missions, Return Surveys &amp; Pilot Ranks</b></summary>
 
 <br />
 
-**Returning from the Moon?** The Sol Campaign survey ends when you get back
-into a bound orbit around Earth after scanning and sampling both worlds.
-You can keep exploring from there. **Earth Return** is a separate guided
-flight from the starting orbit to the ground and back into the air.
+Open **Flights → Missions → Board**, pick a job, and choose **Accept mission** before starting the work. The current objective stays visible in flight; open **Active** to review steps or abandon a job without losing discoveries. Choose **File report** once every step is complete.
 
-1. **Save any flight you want to keep.** Start a fresh **Sol Campaign** with seed `1`. Leave Earth targeted, the throttle off and manual control at `1×`. Open **Flights → Earth Return** within the first minute, before planning a burn or starting a scan. From a loaded or older flight, choose **Fresh orbit → Start fresh** to reset the unsaved flight.
-2. **Prepare return** checks the route from your paused orbit. You can still cancel here. **Transfer** ends ordinary flight. From here you choose when to proceed and guidance steers and throttles the ship.
-3. **Begin return** slows the ship by 300 m/s. That lowers the opposite side of the orbit into the atmosphere. Choose **Brake**, watch the pressure and heat shield, then choose **Approach** for powered descent. Switch between fast assist and real time as you like.
-4. **Descend** holds the ship about 54 m above the terrain. **Lower** brings it to about 16 m. Choose **Land** and let the gear support the ship with the engines off. Use **View** to change cameras or **Sunset** to preview the light without advancing the flight clock.
-5. Choose **Depart → Ascend → Hover** to finish with the landing pads 20 m above the ground. For a shorter ending, choose **Coast** after liftoff to cut thrust for one second.
+| Mission | Requirements | Merit |
+| :--- | :--- | ---: |
+| **First light** | Make the first scan of a world and collect its dust within 500 km. | 2 |
+| **Sea trials** | Dock at a station, fit a Spectrometer or Relay, and depart with it. | 2 |
+| **Two bearings** | Take two new scans of a known world at least 45° apart around its centre (return to `1×` for each scan). | 3 |
+| **Ground truth** | Collect field samples at two different surface sites and return to a bound orbit above air and terrain. | 4 |
+| **Return signal** | Open **Returns** while away from a previous discovery, travel back, and take a fresh orbital reading. | 3 |
+| **Special delivery** | Collect a new field sample and dock at the station orbiting the same world. | 5 |
+| **Second camp** | Collect a sample at least 0.25° from your previous site on that world, then regain orbit. | 5 |
+| **Station to station** | Dock at two named stations in order. | 6 |
+| **The long way home** | Leave a known world, discover another under a different star, collect its dust, and return for a new scan. | 8 |
 
-The route ends in the air. **Close → Restart** starts a new orbit.
-**Return to menu** opens Flights, where you can load your earlier save.
+**Six Pilot Ranks:** **Cadet** (0 merit, starting rank), **Surveyor** (2 merit, unlocks deliveries, second camps, and station pairs), **Navigator** (5 merit, unlocks *The long way home* once you have a jump drive), **Pathfinder** (10), **Expedition lead** (18), and **Fellow** (30). Higher ranks add hull markings and scale up to +50% scan speed/range and −20% jump fuel/cooldown — stacking multiplicatively with fitted station equipment.
+
+**Sample Delivery Walkthrough (Moon → Far Lantern):**
+1. In **Sol Campaign**, accept **Sea trials**, dock at Meridian, fit a Spectrometer or Relay, depart, and file.
+2. Service at Meridian, depart, move clear, and use **Autopilot → Fly to… → Moon**. Once in lunar orbit, open **Space stations → Quote transfer**, dock at **Far Lantern**, and service your ship.
+3. Accept **Special delivery**, use **Autopilot → Change altitude** to enter a 104 km lunar orbit, and use **Landing controls → Auto → Approach** to reach a hover. Shift laterally in **Rate** mode if the ground reads uneven, zero rates, and settle onto a clear site.
+4. Step outside, collect a sample, board, launch, and run **Auto → To orbit**. Quote a transfer back to Far Lantern, dock, and file the delivery.
 
 </details>
 
 <details>
-<summary><b>Discoveries, Upgrades, Unknown Systems &amp; Binary Stars</b></summary>
+<summary><b>7. Earth Return: Reentry, Landing &amp; Takeoff</b></summary>
 
 <br />
 
-- **Scan, name &amp; upgrade:** Select Earth, scan (`F`), and collect a sample (`C`). Open **Flights → Flight journal** to name your discovery and compare it to Earth, then spend survey data and resources in **Flights → Upgrades**. Save or export local backups under **Flights → New &amp; saved flights**.
-- **Explore an unknown system:** Start a new flight with **The Great Unknown** mode (try seed `42`), buy the **Jump drive**, and open **Galaxy Atlas** (`G`) → **Browse stars → Survey targets**.
-- **Visit a binary star:** Start **Sandbox** (seed `0`, all upgrades unlocked), press `G`, explore **Explore regions** across the Milky Way, or choose **Browse stars → Binary stars** (`gen/1/0,10,0/1`), preview the orbital pair, and jump. Return to Sol anytime via **Browse stars → Visits → Sol**.
+The **Sol Campaign** survey completes when you return to a bound Earth orbit after surveying Earth and the Moon. **Earth Return** is a separate guided atmospheric reentry, touchdown, and liftoff sequence from low Earth orbit.
 
-The Galaxy Atlas opens on **Can visit**. **Jump** marks a star with a playable system. Choose **All stars** or **View only** to inspect stars such as Sirius. If pause or time warp is all that stands in the way, **Review jump** sets flight to resume at 1×. Only **Confirm jump** spends fuel.
-
-Keep **500 kg** for a basic jump. Once you unlock the drive, the Orbit planner and Autopilot warn when a plan could use that reserve. Dock at a Sol station and choose **Service ship** for free refuelling.
-
-</details>
-
-<details>
-<summary><b>Take your first guided flight</b></summary>
-
-Choose **Get started** to create a pilot account or **Play as guest** to
-fly locally. In the briefing, choose **Start tutorial** or **Fly on my own**.
-Both choices enable cloud saves for a signed-in pilot. The browser remembers
-guest tutorial choices separately.
-
-You start 400 km above Earth. Follow the highlighted controls to scan Earth,
-gather dust and plot a small change to your orbit. Compare the preview
-before you decide whether to fire the engines.
-
-Use **Skip** to leave the lesson or **Finish** after checking the result.
-Choose **Fly to the Moon** to review the transfer in Autopilot. The Moon
-is already selected. Check the fuel estimate and choose **Engage** to fly.
-For a manual transfer, save first, start a fresh Sol Campaign, select
-the Moon and open **Orbit → Moon course**.
-
-**Replay lesson** is available in Sol Campaign around Earth. If you want
-to repeat the whole sequence, save your flight and start a new Sol Campaign.
-You can also open **First flight tutorial** on the pilot account page.
-Players who launch directly at `/play` can choose **Start lesson** in flight.
+1. Save any flight you want to keep. Start a fresh **Sol Campaign** (seed `1`), keep Earth targeted with throttle off at `1×`, and open **Flights → Earth Return** within the first minute (or choose **Fresh orbit → Start fresh** from a loaded flight).
+2. Choose **Prepare return** to check the trajectory while paused, then **Transfer** to hand over to guided descent.
+3. Choose **Begin return** (a 300 m/s deorbit burn), then **Brake** to monitor dynamic pressure and heat-shield temperature, followed by **Approach** for powered descent.
+4. Choose **Descend** (54 m), **Lower** (16 m), and **Land** to settle onto the gear with engines off. Use **View** to switch cameras or **Sunset** to preview lighting without advancing the flight clock.
+5. Choose **Depart → Ascend → Hover** to finish 20 m above the terrain (or **Coast** after liftoff for a brief engine cut). Choose **Close → Restart** for a fresh orbit or **Return to menu** to load an earlier save.
 
 </details>
 
 <details>
-<summary><b>Save a flight or move it to another device</b></summary>
-
-Use **Continue playing** or open [the game](https://thegreatunknown.space/play)
-to return to your latest save. If the game offers several flights, check
-the location, survey count and save time before choosing one. Older flights
-may have no recorded date. **New flight** starts at Earth and keeps your
-manual saves. The next autosave replaces the previous recovery copy.
-
-Use **Flights → New &amp; saved flights → Save flight** to keep a flight in
-the manual slot for its mode. The game also keeps one local recovery copy
-per pilot, including a separate one for guests. It tries to save after
-scans, landings, docking and jumps, and when you leave the tab. If you see
-**Recover**, choose it to resume that copy, then save the flight to keep it.
-If a mode, briefing or shared location link skips this choice, the game
-protects an existing autosave. Save the new flight manually to turn
-autosaving back on.
-An interrupted burn or unsafe approach may take you back to the last safe
-checkpoint. Export a copy before clearing site data.
-
-Browser storage belongs to one website. To move a flight from the
-[original Railway address](https://thegreatunknown.up.railway.app), open it
-there in the browser you used to play. Choose **Export** beside the mode.
-On [thegreatunknown.space](https://thegreatunknown.space), enter the game
-and open **Flights → Account &amp; saves** or **New &amp; saved flights →
-Import &amp; restore**. Select **Import file**. Check the
-mode and location before confirming. Choose **Load** to start the saved flight.
-
-With [accounts enabled](ops/PLAYER-ACCOUNTS.md), returning pilots can choose
-**Sign in** at the top of the homepage and then **Continue to flight** to
-enable cloud saves. In flight, open **Account** or **Flights → Account
-&amp; saves**. Guest saves stay separate. **Copy
-guest save** brings a selected flight into your account. Manual saves sync
-when connected. Autosaves stay on the device. On another device, choose the
-cloud flight at launch or use **Restore from cloud** and then **Load**.
-If both devices saved offline, review the two flights before
-choosing a copy. You can restore either of the two earlier cloud versions.
-
-**Manage account** opens your profile in another tab. Under **Security**
-you can delete the account and its cloud saves. Browser copies stay on
-the device. **Switch to guest** keeps your session active. Use **Sign out**
-when you're finished on a shared device.
-
-</details>
-
-<details>
-<summary><b>Built-In Device Self-Test (<code>/?selftest</code>)</b></summary>
+<summary><b>8. Discoveries, Upgrades, Unknown Systems &amp; Binary Stars</b></summary>
 
 <br />
 
-Open the [device self-test](https://thegreatunknown.space/?selftest) to test flight controls or run optional performance scenarios (`startup`, `high`, `low`, `terrain`, `heap`) without touching your saved campaigns. All results stay local in your browser tab and can be exported as JSON on request.
+- **Scan, name &amp; upgrade:** Target a world, scan (`F`), and collect orbital dust (`C`). Open **Flights → Flight journal** to name your discovery and compare it against Earth, then spend survey data and resources in **Flights → Upgrades**.
+- **Explore an unknown system:** Start **The Great Unknown** (try seed `42`), unlock the **Jump drive**, and open **Galaxy Atlas** (`G`) → **Browse stars → Survey targets**.
+- **Visit a binary star:** Start **Sandbox** (seed `0`), press `G`, browse **Explore regions** across the Milky Way, or choose **Browse stars → Binary stars** (`gen/1/0,10,0/1`) to preview the orbiting pair and jump. Return to Sol anytime via **Browse stars → Visits → Sol**.
+
+The Galaxy Atlas opens on **Can visit**; stars marked **Jump** host playable systems, while **All stars** and **View only** let you inspect catalogue stars such as Sirius. **Review jump** prepares a paused or warped flight to resume at `1×`, and only **Confirm jump** spends fuel. Keep **500 kg** in reserve for a basic jump — once your drive is unlocked, the Orbit planner and Autopilot warn whenever a manoeuvre would eat into that reserve.
+
+</details>
+
+<details>
+<summary><b>9. Observatory &amp; Orbital Photography</b></summary>
+
+<br />
+
+**Observatory (8 Remote Targets):**
+Open **Flights → Observatory** (pauses flight automatically and costs no fuel) to inspect the **Black Hole** (compare Doppler beaming and toggle **Dark sky** for lensed background stars), **Nebula**, **Pulsar** (toggle **Field lines**), **Sun** (toggle **Corona**), **Eyeball World**, **Ringed World**, **Rogue Planet** (switch to **Visible light**), and **Jupiter** (try **Track storm**). Drag or use arrow keys to pan, `+`/`−` to zoom, `0` to recentre, `H` to hide controls, and **Capture PNG → Download PNG** to save a clean frame.
+
+**Orbital Photography (in flight):**
+1. Start a Sandbox flight around **Saturn** (or fly anywhere you like) via **Flights → New &amp; saved flights → New flight**.
+2. Press `B` or choose **Flights → Photograph** to pause the simulation and frame the shot.
+3. Orbit or zoom with pointer, touch, or keyboard (`+`/`−`), toggle **Hide ship**, adjust **Exposure** and field of view, press `H` to fold controls away or `0` to reset, then choose **Capture** and **Download PNG**. Closing the camera restores your exact view and pause state without steering the ship.
+
+<br />
+
+<img src="docs/evidence/orbital-light/start.png" alt="Sandbox starting orbit choices on a phone" width="32%" />
+<img src="docs/evidence/orbital-light/photo.png" alt="Orbital camera controls with Saturn in the viewfinder on a phone" width="32%" />
+<img src="docs/evidence/orbital-light/mars.png" alt="Mars in a phone-sized flight view" width="32%" />
+
+</details>
+
+<details>
+<summary><b>10. Saves, Recovery, Cloud Sync &amp; Moving Flights</b></summary>
+
+<br />
+
+**Resuming &amp; local recovery:**
+Choosing **Continue playing** or opening [`/play`](https://thegreatunknown.space/play) resumes your latest save and shows location, survey count, and save time whenever multiple flights or a recovery copy are present. Manual saves live in **Flights → New &amp; saved flights → Save flight** (one manual slot per mode). The game also maintains one separate local recovery autosave per pilot after scans, landings, dockings, jumps, and tab exits — choose **Recover** if prompted, then save manually to keep it.
+
+**Cloud saves (optional pilot account):**
+Sign in through Clerk with **Google**, **GitHub**, or an **email code** to sync manual saves across devices (up to three cloud versions per mode; autosaves stay local to each device). To bring an existing guest flight into your account, open **Flights → Account &amp; saves → Copy guest save** and confirm — your guest copy remains intact. On another device, choose the cloud flight at launch or use **Restore from cloud → Load**. Conflicting offline saves always ask you to choose which copy to keep. Manage your profile or delete your account and cloud saves under **Manage account → Security**.
+
+**Moving a flight from the original Railway URL:**
+Browser storage is per origin. To migrate a flight from [`thegreatunknown.up.railway.app`](https://thegreatunknown.up.railway.app), open it in the browser where you played and choose **Export** beside each mode. Then open [`thegreatunknown.space`](https://thegreatunknown.space), enter flight, and choose **Flights → Account &amp; saves → Import file** (or **New &amp; saved flights → Import &amp; restore**).
+
+</details>
+
+<details>
+<summary><b>11. Built-In Device Self-Test (<code>/?selftest</code>)</b></summary>
+
+<br />
+
+Open [`thegreatunknown.space/?selftest`](https://thegreatunknown.space/?selftest) to test flight controls or run optional local benchmarks (`startup`, `high`, `low`, `terrain`, `heap`) without touching your saved campaigns. Results stay inside your browser tab and are exported as JSON only when you click export.
 
 </details>
 
 ---
 
-## Tech Stack
+## Architecture & Tech Stack
+
+The game runs entirely in the browser with no installation required, and can be installed as a standalone web app on supported desktop and mobile browsers (launching directly into [`/play`](https://thegreatunknown.space/play)). Cross-origin isolation (`COOP`/`COEP`) enables `SharedArrayBuffer` so terrain workers stream cube-sphere tiles directly to the renderer.
 
 | Layer | Technology |
 | :--- | :--- |
 | **Rendering** | Three.js `WebGPURenderer` &amp; TSL (`three@0.187`), automatic WebGL2 fallback |
-| **Physics** | Custom SI double-precision orbital mechanics + Rapier WASM (`@dimforge/rapier3d-compat`) for local contact |
+| **Physics &amp; Contact** | Custom float64 SI orbital mechanics + Rapier WASM (`@dimforge/rapier3d-compat`) for local surface contact |
 | **Language &amp; Build** | Strict TypeScript 6, Vite 8, pnpm 10, ESLint 10, Prettier 3 |
-| **Saves** | IndexedDB with optional Clerk sign-in, a Node.js API, PostgreSQL and private Railway object storage |
-| **Error reports** | Optional Sentry reporting for browser and server errors. See the [privacy policy](https://thegreatunknown.space/privacy.html) and [server setup](ops/PLAYER-ACCOUNTS.md#optional-crash-reporting). |
+| **Saves &amp; Accounts** | Local IndexedDB + optional Clerk sign-in, Node.js API, Railway PostgreSQL, and private S3-compatible object storage |
+| **Error Reporting** | Optional Sentry reporting (code locations &amp; build revision only — no accounts, saves, or telemetry). See the [privacy policy](https://thegreatunknown.space/privacy.html) and [server setup](ops/PLAYER-ACCOUNTS.md#optional-crash-reporting). |
 | **Astronomical Data** | NASA Earth Observatory (Blue Marble / Black Marble / MODIS), NASA/JPL ephemeris fits, HYG 4.4 stellar catalogue |
-| **Testing** | Vitest (`1,700+` unit tests) &amp; Playwright (`340+` end-to-end browser tests across Chromium, Firefox, WebKit &amp; Edge) |
+| **Testing** | Vitest (`2,550+` unit tests across `258` files) &amp; Playwright (`68` end-to-end suites across Chromium, Chrome, Firefox, WebKit &amp; Edge) |
 
 ---
 
 ## Local Development
 
-Requires **Node.js 24** and **pnpm 10**.
+Requires **Node.js 24** (`>=24 <25`) and **pnpm 10**.
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm dev          # Start local dev server
-pnpm build        # Typecheck and build production bundle to dist/
-pnpm preview      # Preview the production build locally
-pnpm start        # Serve the verified build, with optional accounts
-pnpm test         # Run unit tests
-pnpm lint         # Run ESLint (zero warnings)
+pnpm dev            # Start local Vite dev server
+pnpm build          # Typecheck and build production bundle to dist/
+pnpm preview        # Preview the production bundle with Vite
+pnpm start          # Serve the built app with the optional Node.js cloud save API
+pnpm typecheck      # Run TypeScript checks (app, worker, and node configs)
+pnpm lint           # Run ESLint with zero warnings allowed
+pnpm format:check   # Verify Prettier formatting
+pnpm test           # Run Vitest unit tests
+pnpm test:e2e       # Run Playwright end-to-end tests
 ```
 
-For architecture notes, milestone history, and asset provenance, see [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md), [CREDITS.md](CREDITS.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
+### Project Documentation
+
+- [PLAN.md](PLAN.md) — Milestone plan, stream boundaries, and acceptance criteria
+- [PROGRESS.md](PROGRESS.md) — Release history, verification logs, and performance records
+- [DECISIONS.md](DECISIONS.md) &amp; [INTERFACES.md](INTERFACES.md) — Architecture decisions and module contracts
+- [ops/PLAYER-ACCOUNTS.md](ops/PLAYER-ACCOUNTS.md) — Deployment guide for Clerk accounts, Railway storage, and optional Sentry reporting
+- [CREDITS.md](CREDITS.md) — Asset provenance, astronomical data sources, and third-party notices
+- [CONTRIBUTING.md](CONTRIBUTING.md) &amp; [SECURITY.md](SECURITY.md) — Contribution guidelines and vulnerability reporting
 
 ---
 
 ## License
 
-Original project code is licensed under the [MIT License](LICENSE). Third-party dependencies, NASA planetary imagery, and stellar catalogue data (including HYG 4.4 under CC BY-SA 4.0) remain under their respective licenses as documented in [CREDITS.md](CREDITS.md).
+Original project code and generated materials are licensed under the [MIT License](LICENSE). Third-party dependencies, NASA planetary imagery, and stellar catalogue data (including HYG 4.4 under CC BY-SA 4.0) remain under their respective licenses as documented in [CREDITS.md](CREDITS.md).
