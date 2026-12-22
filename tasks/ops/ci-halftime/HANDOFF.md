@@ -143,7 +143,17 @@ CI now runs, such as the lunar sweeps.
   the error from the browser when the recovery screen appears. The same
   fault reported the missing graphics context in 1.2 seconds instead of
   waiting for the 60-second startup timeout. This fault was injected to
-  check diagnostics. The original hosted failure remains unexplained.
+  check diagnostics. The first Escape failure had no trace to confirm
+  its cause.
+- The [PR's Firefox trace](https://github.com/BrendanH18/thegreatunknown/actions/runs/51149063553/job/157964422995)
+  showed `AllowWebgl2:false` before the first key press. Firefox refused
+  the WebGL2 context even though the next browser launched successfully.
+  Only the Firefox input project on GitHub-hosted runners now sets
+  `webgl.force-enabled`. The release and device probes retain their defaults.
+  On Boat, blocking WebGL2 in a fresh Firefox profile reproduced the exact
+  warning and Escape failure. With the new setting the same test passed
+  and a separate pixel readback confirmed working software rendering.
+  Disabling WebGL entirely still failed the test.
 - The added recovery case blocks Earth imagery and verifies the startup
   failure. After the pilot taps Restart, the new flight still needs sound
   consent. No audio context exists until the pilot enables sound, and a
