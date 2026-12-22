@@ -9,7 +9,8 @@
   "scripts": {
     "start": "node tools/cloud/server.ts",
     "dev": "vite",
-    "build": "pnpm run typecheck && vite build",
+    "build": "pnpm run typecheck && pnpm run bundle",
+    "bundle": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json",
     "lint": "eslint . --max-warnings 0",

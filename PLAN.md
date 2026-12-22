@@ -363,3 +363,11 @@ Verify recovery after a lost ship, a fresh Earth Return, returning guest
 and expired account entry, and the first flight choices on a short phone.
 Confirm that a repeat visit reuses the static images and flight assets
 and that the browser still fetches the latest pages and pilot data.
+
+### Faster continuous integration
+
+Halve elapsed time from starting Checks to the final verification on
+standard public runners. Preserve the existing test inventory and failure
+gate. Exercise real save transactions, more flight trajectories, screen
+sizes and Firefox controls. Compare the old and new workflows on the same
+branch and record runner time separately from elapsed time.

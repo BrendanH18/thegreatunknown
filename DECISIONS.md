@@ -833,3 +833,15 @@ models for an hour. Only successful responses from the release inventory
 qualify. Preserve the longer immutable lifetime for versioned bundles,
 private worker caching and conditional checks for observation tables.
 Documents, account data, health checks and failed requests stay uncached.
+
+## 2026-12-22 · Parallel browser checks
+
+Run the three TypeScript checks once in the full build. Each browser job
+can build the same Vite bundle immediately without waiting for an artifact
+transfer. Split Chromium, Chrome and WebKit by Playwright file groups so
+new specs join automatically. Keep HTTP in one job and WebKit at one
+worker per runner. Give failure artifacts distinct browser and shard names.
+
+Keep the fast in-memory save tests and repeat the save and archive suites
+in a disposable local PostgreSQL cluster. The test bucket stays in memory.
+No deployed database, bucket or account credentials enter Checks.

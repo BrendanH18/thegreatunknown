@@ -28,9 +28,20 @@ jobs:
         run: pnpm install --frozen-lockfile
       - run: pnpm run format:check
       - run: pnpm run lint
-      - run: pnpm run test
-      - &build
-        run: pnpm run build
+      - name: Run unit tests with the Earth tables and full lunar flight sweeps
+        env:
+          EARTH_DETAIL: public/earth-detail.bin
+          LUNAR_SWEEP: '1'
+          CORRECTION_SWEEP: '1'
+        run: pnpm run test
+      - name: Repeat save and archive tests against a disposable PostgreSQL database
+        run: |
+          pg_virtualenv -v 16 bash -eu -c '
+            export TGU_TEST_DATABASE_URL="postgresql://127.0.0.1:$PGPORT/$PGDATABASE"
+            pnpm exec vitest run tests/cloud.test.ts tests/archiveTransfer.test.ts
+          '
+      # Type-check all three targets once. Each browser builds the same Vite bundle.
+      - run: pnpm run build
       - name: Verify third-party notices against the built game
         run: node tools/notices/verify.ts
       - name: Check packaged material, atmosphere and spectral tables
@@ -40,40 +51,21 @@ jobs:
           python3 -IB tools/bake/lens/verify.py dist/lens.bin
       - name: Show outstanding native release evidence
         run: node tools/perf/release/evidence.ts --coverage
-
-  e2e:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - browser: chromium
-            projects: --project=http --project=chromium
-          - browser: chrome
-            projects: --project=chrome
-          - browser: webkit
-            projects: --project=webkit
-    steps:
-      - *checkout
-      - *toolchain
-      - *install
-      - *build
-      - &browser
-        run: bash tests/ci/install-browsers.sh "${{ matrix.browser }}"
-      - run: pnpm run test:e2e ${{ matrix.projects }}
+      - name: Check HTTP responses from the development and production servers
+        run: pnpm run test:e2e --project=http
       - &diagnostics
         name: Preserve browser failure diagnostics
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-failure-${{ github.job }}-${{ matrix.browser || 'all' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: browser-failure-${{ github.job }}-${{ env.DIAGNOSTIC_LABEL || 'all' }}-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 7
           if-no-files-found: ignore
           path: |
             test-results/**/trace.zip
             test-results/**/error-context.md
             test-results/**/*.png
+            artifacts/ops/screen-fit/*.png
             artifacts/w2/empty/*.png
             artifacts/w10/flight-host/tls/*.png
             artifacts/w10/flight-host/tls/*.json
@@ -82,6 +74,30 @@ jobs:
             artifacts/w10/revisit/*.json
             artifacts/w10/revisit/*.png
 
+  e2e:
+    name: e2e (${{ matrix.browser }}, ${{ matrix.shard }}/4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, chrome, webkit]
+        shard: [1, 2, 3, 4]
+    env:
+      DIAGNOSTIC_LABEL: ${{ matrix.browser }}-${{ matrix.shard }}
+    steps:
+      - *checkout
+      - *toolchain
+      - *install
+      - &bundle
+        run: pnpm run bundle
+      - &browser
+        run: bash tests/ci/install-browsers.sh "${{ matrix.browser }}"
+      - run: pnpm run test:e2e --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4
+        env:
+          TGU_SCREEN_MATRIX: '1'
+      - *diagnostics
+
   browser-release:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -89,7 +105,7 @@ jobs:
       - *checkout
       - *toolchain
       - *install
-      - *build
+      - *bundle
       - name: Install all five test browsers
         run: bash tests/ci/install-browsers.sh
       - name: Verify graphics pixels, idle work, cleanup, resume and context recovery
@@ -110,17 +126,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
+        browser: [chromium, webkit, firefox]
+    env:
+      DIAGNOSTIC_LABEL: ${{ matrix.browser }}
     steps:
       - *checkout
       - *toolchain
       - *install
-      - *build
+      - *bundle
       - *browser
-      - name: Check interrupted controls and sound consent
-        run: xvfb-run -a pnpm exec playwright test -c tests/m8-input/playwright.config.ts --project=${{ matrix.browser }} --workers=1
-      - name: Check landing, surface, station and mission controls
+      - name: Check interrupted input, sound, landing, surface, station and mission controls
         run: |
+          xvfb-run -a pnpm exec playwright test -c tests/m8-input/playwright.config.ts --project=${{ matrix.browser }} --workers=1
           xvfb-run -a pnpm exec playwright test -c tests/landing-deck/playwright.config.ts --project=${{ matrix.browser }} --workers=1
           xvfb-run -a pnpm exec playwright test -c tests/port-deck/playwright.config.ts --project=${{ matrix.browser }} --workers=1
           xvfb-run -a pnpm exec playwright test -c tests/mission-art/playwright.config.ts --project=${{ matrix.browser }} --workers=1
@@ -134,7 +151,7 @@ jobs:
       - *checkout
       - *toolchain
       - *install
-      - *build
+      - *bundle
       - run: bash tests/ci/install-browsers.sh chromium webkit
       - name: Check the first burn editor on desktop and short screens
         run: xvfb-run -a pnpm exec playwright test -c tests/m8-planner/playwright.config.ts editor.pw.ts --workers=1

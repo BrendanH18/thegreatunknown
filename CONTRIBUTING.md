@@ -18,22 +18,39 @@ Socket checks dependency changes on GitHub through Project Report and Pull Reque
 
 ## Checks Before Opening a Pull Request
 
-Run the standard checks locally and make sure everything passes cleanly:
+The full build checks the app, worker and Node types before bundling.
+To reproduce the main CI checks, run
 
 ```bash
 pnpm run format:check
 pnpm run lint
-pnpm run typecheck
-pnpm run test
+EARTH_DETAIL=public/earth-detail.bin LUNAR_SWEEP=1 CORRECTION_SWEEP=1 pnpm run test
 pnpm run build
 ```
 
-For browser end-to-end tests (requires Chromium, Chrome, and WebKit):
+The unit run uses an in-memory catalogue. To repeat the cloud save and
+archive tests against a temporary PostgreSQL 16 cluster on Ubuntu, use
 
 ```bash
-bash tests/ci/install-browsers.sh
-pnpm run test:e2e
+pg_virtualenv -v 16 bash -eu -c '
+  export TGU_TEST_DATABASE_URL="postgresql://127.0.0.1:$PGPORT/$PGDATABASE"
+  pnpm exec vitest run tests/cloud.test.ts tests/archiveTransfer.test.ts
+'
 ```
+
+For the full end-to-end suite, including all screen sizes, run
+
+```bash
+bash tests/ci/install-browsers.sh chromium chrome webkit
+TGU_SCREEN_MATRIX=1 pnpm run test:e2e
+```
+
+CI runs the HTTP project once and splits each browser into four groups.
+For example, to reproduce Chrome's third group after a build, run
+`TGU_SCREEN_MATRIX=1 pnpm run test:e2e --project=chrome --shard=3/4`.
+The browser jobs use `pnpm run bundle` to build the same production files
+while the separate `checks` job runs the full build. The [workflow](.github/workflows/checks.yml)
+also runs the control, planner and five-browser release checks.
 
 ## Coding Standards
 

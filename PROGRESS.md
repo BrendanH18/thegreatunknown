@@ -1528,3 +1528,10 @@ buttons. A short landscape briefing keeps both choices visible. The
 Flights menu shows Earth Return in Sol and indicates when more choices
 are available. Repeat visits reuse public images and flight models.
 See the [pre-launch checks and captures](tasks/ops/prelaunch/HANDOFF.md).
+
+## 2026-12-22 · Faster continuous integration
+
+Checks now distributes the browser journeys across standard runners and
+keeps a single required full build. The expanded suites check saved flight
+conflicts, lunar corrections, the packaged Earth data, display sizing and
+Firefox controls. See the [timing and coverage notes](tasks/ops/ci-halftime/HANDOFF.md).
