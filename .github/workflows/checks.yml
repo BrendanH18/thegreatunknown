@@ -96,6 +96,9 @@ jobs:
       - run: pnpm run test:e2e --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4
         env:
           TGU_SCREEN_MATRIX: '1'
+          # Leave more room for the long landing and mission flights in group 3.
+          # If Playwright drops the weight hint, --shard still runs every file.
+          PWTEST_SHARD_WEIGHTS: '4:5:3:4'
       - *diagnostics
 
   browser-release:

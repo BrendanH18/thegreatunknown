@@ -39,6 +39,12 @@ test('the matrix covers every Playwright project and every shard exactly once', 
   const shards: number[] = JSON.parse(e2e!.match(/shard: (\[.+\])/)![1]!)
   expect(shards.length).toBeGreaterThan(1)
   expect(shards).toEqual(Array.from({ length: shards.length }, (_, i) => i + 1))
+  const weights = e2e!
+    .match(/PWTEST_SHARD_WEIGHTS: '([\d:]+)'/)![1]!
+    .split(':')
+    .map(Number)
+  expect(weights).toHaveLength(shards.length)
+  expect(weights.every((weight) => weight > 0)).toBe(true)
   const command =
     'run: pnpm run test:e2e --project=${{ matrix.browser }} --shard=${{ matrix.shard }}'
   expect(e2e).toContain(command + '/' + shards.length + '\n')

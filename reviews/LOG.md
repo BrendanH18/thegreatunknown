@@ -1725,3 +1725,11 @@ history comparison made the new race tests fail. Removing the row lock
 alone could still pass because one client could commit while the other
 opened its connection. The follow-up holds the existing slot until both
 database clients are waiting.
+
+CI-R3 approved `7847f9b7`. Claude Opus 5.5 High verified the full workflow,
+all 30 CI tests and all 37 PostgreSQL cases on Boat. Both save races passed
+five times. With the production lock removed, both devices succeeded in
+the occupied slot and the test failed on the duplicate publication. The
+reviewer confirmed a running Firefox audio context with a measured signal
+on the virtual output. The review singled out the third Chrome group for
+timing checks and asked that the cancelled baseline be reported separately.

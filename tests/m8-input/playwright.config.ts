@@ -9,5 +9,11 @@ export default defineConfig({
     // Firefox supports a touch viewport without mobile viewport emulation.
     { name: 'firefox', use: { browserName: 'firefox', isMobile: false } },
   ],
-  use: { ...pilot.use, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+  use: {
+    ...pilot.use,
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    trace: 'retain-on-first-failure',
+  },
 })

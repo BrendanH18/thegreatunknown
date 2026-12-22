@@ -46,8 +46,14 @@ TGU_SCREEN_MATRIX=1 pnpm run test:e2e
 ```
 
 CI runs the HTTP project once and splits each browser into four groups.
-For example, to reproduce Chrome's third group after a build, run
-`TGU_SCREEN_MATRIX=1 pnpm run test:e2e --project=chrome --shard=3/4`.
+The pinned Playwright version takes shard weights from the environment.
+These give the group containing longer landing and mission flights fewer
+tests. To reproduce Chrome's third group after a build, run
+
+```bash
+TGU_SCREEN_MATRIX=1 PWTEST_SHARD_WEIGHTS=4:5:3:4 pnpm run test:e2e --project=chrome --shard=3/4
+```
+
 The browser jobs use `pnpm run bundle` to build the same production files
 while the separate `checks` job runs the full build. The [workflow](.github/workflows/checks.yml)
 also runs the control, planner and five-browser release checks.

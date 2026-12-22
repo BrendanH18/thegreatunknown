@@ -2,8 +2,20 @@
 
 The target is half the elapsed time of the previous Checks workflow on
 standard GitHub-hosted runners, including setup and the final `verify`
-job. The comparison starts at `04dbae38`. The [baseline run](https://github.com/BrendanH18/thegreatunknown/actions/runs/51105302508)
-uses the original workflow on the same feature branch.
+job. The comparison starts at `04dbae38`. The [first baseline attempt](https://github.com/BrendanH18/thegreatunknown/actions/runs/51105302508/attempts/1)
+on the same branch ended after 35m 26s. Chromium reached its job limit
+and the final gate failed. This is excluded from successful timings.
+
+## Splitting the browser work
+
+In the [first parallel run](https://github.com/BrendanH18/thegreatunknown/actions/runs/51113430683)
+all twelve groups passed. The Chrome tests took 3m 23s in group two
+and 11m 26s in group three. Playwright grouped files by test count,
+putting several long landings and missions in the same group.
+The pinned runner reads `PWTEST_SHARD_WEIGHTS=4:5:3:4` to shift the
+journal, jump and landing control files into group two. This is an
+internal Playwright setting. Recheck the distribution on upgrades.
+Ignoring the setting falls back to ordinary sharding with full coverage.
 
 ## Browser setup
 
@@ -34,6 +46,12 @@ index and downloaded `fonts-freefont-ttf` through the main archive.
   sound server reproduced this on Boat. A PulseAudio null sink gives
   Firefox a clock and an output on a headless runner. The tests still
   require a user gesture, running audio, a real signal and a working mute.
+- [All four Firefox sound cases passed](https://github.com/BrendanH18/thegreatunknown/actions/runs/51116244589/job/157849573445)
+  on the next run. The first Escape case saw the startup recovery screen
+  before pressing a key. Its screenshot and error context did not identify
+  the cause. Ten new Firefox launches with empty caches passed on Boat.
+  The input suite now retains a trace on failure, including console and
+  network events. No retries were added.
 - The normal unit pass includes the packaged Earth tables and both
   extended Moon transfer sweeps. A second pass uses PostgreSQL 16 for
   the save and archive suites. Two clients upload different flights
