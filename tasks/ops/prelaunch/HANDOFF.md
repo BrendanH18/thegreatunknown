@@ -16,9 +16,12 @@
 - The account tests use an isolated Clerk fixture. Switching to guest
   opens a saved Moon target or offers the guest's autosave. A first-time
   guest still sees the briefing, even if an empty archive exists.
-  A pilot with an expired session and no
-  device save can [sign in directly](expired-390.png). A pilot with a
-  device save can continue offline.
+  A pilot with an expired session and no device save can
+  [sign in directly](expired-390.png). A pilot with a device save can
+  resume offline. The test then leaves the flight before restoring the
+  network so the old session cannot retry a sync. After expiry,
+  **Continue playing** restores the Moon target. The account panel
+  reports paused sync and the server receives no save requests.
 
 ## Screens and input
 

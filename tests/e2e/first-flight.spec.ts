@@ -194,12 +194,18 @@ test('an offline pilot can start a flight and resume a device save without signi
     await page.reload()
     await active()
     await expect(button('Select target')).toHaveAccessibleDescription('Moon')
-    // Expiry should only prompt for sign-in when there is no local flight.
-    await page.unroute(origin + '/api/saves**')
+    // Leave the offline flight before reconnecting. Its live Clerk session
+    // can still retry a sync until the flight document is gone.
+    await page.goto(origin)
     await page.evaluate(() => sessionStorage.removeItem('fixture'))
-    await page.reload()
+    await page.unroute(origin + '/api/saves**')
+    await page.getByRole('link', { name: 'Continue playing' }).first().click()
     await active()
     await expect(button('Select target')).toHaveAccessibleDescription('Moon')
+    await button('Account').click()
+    await expect(page.getByRole('dialog', { name: 'Account & saves' })).toContainText(
+      'Sync paused · Sign in again',
+    )
     expect(await selected()).toBe('user_Pilot')
     expect(await flightStorage(page, 'sol')).toBeNull()
     expect(requests).toEqual([])
