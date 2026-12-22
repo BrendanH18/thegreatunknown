@@ -262,4 +262,5 @@ Each review used Opus 5.5 High in a separate worktree and its
 | CI-R1 | Parallel Checks, save transactions, display sizing and Firefox controls | Opus 5.5 High approved c531e2d3. |
 | CI-R2 | Integrated Checks, Ubuntu mirror priority and concurrent first saves | Opus 5.5 High approved 115ec5a0. |
 | CI-R3 | Integrated Checks with queued PostgreSQL saves and headless Firefox audio | Opus 5.5 High approved 7847f9b7. |
-| CI-R4 | Balanced Playwright groups and input failure traces | Awaiting independent review. |
+| CI-R4 | Balanced Playwright groups and input failure traces | Opus 5.5 High approved 2abf741b. |
+| CI-R5 | Startup diagnostics and sound consent after a failed download | Awaiting independent review. |

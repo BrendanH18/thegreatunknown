@@ -63,7 +63,19 @@ export const button = (page: Page, name: string) => page.getByRole('button', { n
 
 export async function flight(page: Page, search = '') {
   await page.goto('/play' + search)
-  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+  // A startup failure leaves the recovery button visible until the pilot restarts.
+  const active = page.locator('body[data-flight="active"]')
+  const restart = page.locator('#retry:visible')
+  await expect(active.or(restart)).toHaveCount(1, { timeout: 60000 })
+  if (await restart.isVisible()) {
+    const failure = (await page.consoleMessages()).findLast((m) =>
+      m.text().startsWith('Flight startup failed'),
+    )
+    const reason = await failure
+      ?.args()[1]
+      ?.evaluate((error) => (error instanceof Error ? error.message : String(error)))
+    throw new Error(reason ?? (await page.locator('#status').innerText()))
+  }
   const sound = page.getByRole('group', { name: 'Flight sound' })
   await expect(sound).toHaveAttribute('data-phase', 'fresh')
   expect(await states(page)).toEqual([])

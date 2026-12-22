@@ -36,7 +36,7 @@ index and downloaded `fonts-freefont-ttf` through the main archive.
 - The expanded display checks account for the live renderer's 10 MiB
   handoff and 2 MiB shadow reservations. They verify both canvas dimensions,
   the resolution announced by Settings and the saved preference after resize.
-- Firefox joins Chromium and WebKit for 42 control cases. It uses a
+- Firefox joins Chromium and WebKit for 43 control cases. It uses a
   390 × 844 touch viewport for the input suite. The simultaneous-contact
   test uses the Chromium DevTools Protocol and runs in Chromium only.
   Scoping Resume sound to Settings prevents a hidden cockpit button from
@@ -46,12 +46,24 @@ index and downloaded `fonts-freefont-ttf` through the main archive.
   sound server reproduced this on Boat. A PulseAudio null sink gives
   Firefox a clock and an output on a headless runner. The tests still
   require a user gesture, running audio, a real signal and a working mute.
-- [All four Firefox sound cases passed](https://github.com/BrendanH18/thegreatunknown/actions/runs/51116244589/job/157849573445)
-  on the next run. The first Escape case saw the startup recovery screen
-  before pressing a key. Its screenshot and error context did not identify
-  the cause. Ten new Firefox launches with empty caches passed on Boat.
+- In the [next Firefox job](https://github.com/BrendanH18/thegreatunknown/actions/runs/51116244589/job/157849573445)
+  all four sound cases passed. The job failed on the Escape case, which
+  saw the startup recovery screen before pressing a key. Its screenshot
+  and error context did not identify the cause. Ten new Firefox launches
+  with empty caches passed on Boat.
   The input suite now retains a trace on failure, including console and
-  network events. No retries were added.
+  network events. No retries were added. The [next Firefox run](https://github.com/BrendanH18/thegreatunknown/actions/runs/51119233294/job/157860113293)
+  passed Escape, the sound checks and all four other control suites.
+- With graphics deliberately unavailable on Boat, the trace recorded
+  the underlying error as `JSHandle@object`. The input tests now read
+  the error from the browser when the recovery screen appears. The same
+  fault reported the missing graphics context in 1.2 seconds instead of
+  waiting for the 60-second startup timeout. This fault was injected to
+  check diagnostics. The original hosted failure remains unexplained.
+- The added recovery case blocks Earth imagery and verifies the startup
+  failure. After the pilot taps Restart, the new flight still needs sound
+  consent. No audio context exists until the pilot enables sound, and a
+  meter checks the signal after the tap.
 - The normal unit pass includes the packaged Earth tables and both
   extended Moon transfer sweeps. A second pass uses PostgreSQL 16 for
   the save and archive suites. Two clients upload different flights
@@ -68,30 +80,32 @@ index and downloaded `fonts-freefont-ttf` through the main archive.
 
 The full build and the browser-only bundle produced 98 identical files.
 The eight HTTP tests passed with an empty browser install directory.
-Across three browsers the five control suites passed 124 cases, with two
-expected skips. The planner passed eight, and the Firefox and Edge device checks
-passed 24. All five cold release probes, loopback HTTPS, the graphics
-checks and the warm Observatory visit passed.
+Across three browsers the five control suites initially passed 124 cases,
+with two expected skips. The new recovery case also passed in all three.
+The planner passed eight, and the Firefox and Edge device checks passed 24. All five cold release probes, loopback HTTPS, the graphics checks and
+the warm Observatory visit passed.
 
-| Browser | Original job | Longest of four groups |
-| --- | ---: | ---: |
-| Chromium | 16m 21s | 7m 29s |
-| Chrome | 17m 23s | 18m 11s |
-| WebKit | 20m 14s | 7m 23s |
+| Browser  | Original job | Longest initial group | Longest weighted group |
+| -------- | -----------: | --------------------: | ---------------------: |
+| Chromium |      16m 21s |                7m 29s |                10m 39s |
+| Chrome   |      17m 23s |               18m 11s |                14m 36s |
+| WebKit   |      20m 14s |                7m 23s |                 7m 23s |
 
-All twelve groups passed. Chrome's third group ran on a host with heavy
-CPU contention. It passed again in 8m 44s on a fresh fork with the same
-command and in 9m 02s with one worker. Keep two Chrome workers and judge
-the elapsed-time target on the actual GitHub workflow.
+All twelve groups passed. Only groups two and three changed. All six
+changed groups passed on fresh forks. The initial Chrome group three ran
+on a host with heavy CPU contention. It passed again in 8m 44s on a fresh
+fork with the same command and in 9m 02s with one worker. Keep two Chrome
+workers and judge the elapsed-time target on the actual GitHub workflow.
 
 ## Reproduction
 
 See [CONTRIBUTING.md](../../../CONTRIBUTING.md) for the build, database
 and browser commands. Compare the output of `pnpm exec playwright test --list`
 with the combined lists for each workflow project and shard, using
-`TGU_SCREEN_MATRIX=1` for the expanded cases. Ignore source line numbers
-and sort without removing duplicates. Keep the original Playwright
-worker limits, zero retries and failure traces.
+`TGU_SCREEN_MATRIX=1` for the expanded cases and `PWTEST_SHARD_WEIGHTS=4:5:3:4`
+for each shard. Ignore source line numbers and sort without removing
+duplicates. Keep the original Playwright worker limits, zero retries and
+failure traces.
 
 The lead used Boat sandbox `bx_tky2dd98` and isolated forks of the same
 stopped snapshot for the browser runs. Boat timings use preinstalled

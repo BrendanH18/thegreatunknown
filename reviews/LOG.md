@@ -1733,3 +1733,10 @@ the occupied slot and the test failed on the duplicate publication. The
 reviewer confirmed a running Firefox audio context with a measured signal
 on the virtual output. The review singled out the third Chrome group for
 timing checks and asked that the cancelled baseline be reported separately.
+
+CI-R4 approved `2abf741b`. Claude Opus 5.5 High verified that the four
+groups contain 61, 70, 40 and 54 distinct cases apiece for each browser
+and exactly match its unsharded list. Removing a weight failed both
+Playwright and the CI test. The reviewer confirmed the failure trace path
+and zero retries, and flagged the need to check Firefox startup and the
+slowest job across all engines on GitHub.

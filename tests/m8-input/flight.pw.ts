@@ -244,3 +244,24 @@ test('a second touch can drag away and tap again without losing the first burn',
   await expect(gauge).toHaveText('0%')
   await cdp.detach()
 })
+
+test('restarting a flight after an interrupted Earth download never grants sound consent', async ({
+  page,
+}) => {
+  const earth = '**/worlds/earth/**'
+  await page.route(earth, (route) => route.abort())
+  await expect(flight(page)).rejects.toThrow('Earth textures unavailable')
+  await expect(page.getByRole('status')).toContainText('Earth imagery could not load')
+  expect(await states(page)).toEqual([])
+
+  await page.unroute(earth)
+  await button(page, 'Restart flight').tap()
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+  await expect(page.getByRole('group', { name: 'Flight sound' })).toHaveAttribute(
+    'data-phase',
+    'fresh',
+  )
+  expect(await states(page)).toEqual([])
+  await button(page, 'Enable sound').tap()
+  await signal(page, 'after a deliberate tap on the recovered flight', true)
+})
