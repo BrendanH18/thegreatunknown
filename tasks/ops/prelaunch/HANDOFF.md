@@ -55,6 +55,13 @@ documents and one request each for Earth, the stylesheet, the homepage
 script and the ship model. Disposable browser profiles exercise the
 network cache, which WebKit's private context bypasses for fetches.
 
+On a cold launch, Chrome and Edge reused the CSS image for the favicon
+after its 249-byte download finished. Firefox shared the same download
+while it was in progress. The release check now verifies the page and
+both image sizes against the original transfer and counts the bytes once.
+The original failure and the fix were reproduced on Boat. All five
+browsers passed the cold delivery and control checks.
+
 When replacing a model or map with a new integrity digest, version its
 URL too. A browser can otherwise use the older bytes until their lifetime
 expires. No shipped model or map bytes changed in this release.
