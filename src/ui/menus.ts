@@ -20,14 +20,24 @@ export function menus(
   const shortcuts = { orbit: '', system: '', galaxy: '', autopilot: '' }
   const dialog = document.createElement('dialog')
   dialog.className = 'picker'
-  dialog.innerHTML =
-    '<div class="heading"><small></small><button>Cancel</button></div><div class="choices"></div>'
+  dialog.innerHTML = `<div class="heading">
+    <small></small><span class="scrollHint" hidden>More ↓</span><button>Cancel</button>
+  </div><div class="choices"></div>`
   const title = dialog.querySelector('small')!
+  const hint = dialog.querySelector<HTMLElement>('.scrollHint')!
   const list = dialog.querySelector<HTMLElement>('.choices')!
   const guidance = hud.querySelector<HTMLElement>('.guidance')!
 
+  // Overlay scrollbars can disappear even when the last row is out of view.
+  function scrollHint() {
+    hint.hidden = list.scrollTop + list.clientHeight >= list.scrollHeight - 1
+  }
+  const overflow = new ResizeObserver(scrollHint)
+  list.addEventListener('scroll', scrollHint, { passive: true })
+
   function close() {
     if (!dialog.open) return
+    overflow.disconnect()
     dialog.close()
     if (dialog.contains(guidance)) hud.prepend(guidance)
     list.replaceChildren()
@@ -111,7 +121,7 @@ export function menus(
       add('Upgrades', () => dispatch({ type: 'panel', panel: 'upgrades' }))
       if (photo) add('Photograph', photo).setAttribute('aria-haspopup', 'dialog')
       if (observatory) add('Observatory', observatory).setAttribute('aria-haspopup', 'dialog')
-      if (earthReturn) {
+      if (earthReturn && targets.has('sun')) {
         const entry = add('Earth Return', () => earthReturn?.(dispatch))
         entry.id = 'earth-return'
         entry.setAttribute('aria-controls', 'return-transfer')
@@ -138,6 +148,8 @@ export function menus(
       list.querySelector<HTMLButtonElement>('[aria-current]') ?? list.querySelector('button')!
     selected.focus()
     selected.scrollIntoView({ block: 'nearest' })
+    scrollHint()
+    overflow.observe(list)
   }
   return { targets, shortcuts, show, close, dialog }
 }

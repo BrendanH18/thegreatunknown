@@ -169,6 +169,12 @@ nav [data-account]:hover {
   padding-block: clamp(3rem, 6vh, 6rem) 2rem;
 }
 
+.hero-note {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  text-wrap: balance;
+}
+
 .eyebrow,
 legend {
   display: flex;

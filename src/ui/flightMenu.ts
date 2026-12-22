@@ -8,6 +8,7 @@ import type {
   SlotHeader,
 } from '../core/contracts'
 import { practiceGap, practiceWorld } from '../flight/practiceWorlds'
+import type { SaveDetails } from '../game/saveDetails'
 import type { Service } from '../game/sandbox'
 import { solarSystem } from '../universe'
 import styles from './flightMenu.css?inline'
@@ -167,15 +168,14 @@ function degrees(input: HTMLInputElement, limit: number) {
   return valid ? value : undefined
 }
 
-/** A terminal flight has no resumable pause state. Only offer verified slot
- * headers here. The archive checks the selected revision again before load. */
+/** The journey checks the selected revision or checkpoint ID again before load. */
 export function createFlightEnd(
   root: HTMLElement,
   cause: string,
   body: string,
   integrity: number,
   mode: Mode,
-  actions: { retry(): void; load(mode: Mode): void; start(): void },
+  actions: { retry(): void; recover?(): void; load(mode: Mode): void; start(): void },
   details?: TransferMenu['player']['details'],
 ) {
   const card = document.createElement('dialog')
@@ -187,13 +187,14 @@ export function createFlightEnd(
   </header>
   <div role="status" class="notice"></div>
   <div class="choices">
-    <button class="primary">Try again</button>
+    <button class="primary retry">Try again</button>
+    <button class="recover" aria-label="Recover" hidden>Recover<span></span></button>
     <div class="loadSlot" hidden>
       <select aria-label="Saved flight"></select>
       <button>Load save</button>
       <div class="record"></div>
     </div>
-    <button>New flight</button>
+    <button class="start">New flight</button>
   </div>`
   const style = document.createElement('style')
   style.textContent = styles
@@ -208,6 +209,8 @@ export function createFlightEnd(
   const choice = row.querySelector('select')!
   const record = row.querySelector<HTMLElement>('.record')!
   const buttons = card.querySelectorAll('button')
+  const recover = card.querySelector<HTMLButtonElement>('.recover')!
+  const load = row.querySelector('button')!
   const lifetime = new AbortController()
   const { signal } = lifetime
   let saves: readonly SlotHeader[] = []
@@ -216,11 +219,12 @@ export function createFlightEnd(
     const text = slot && details ? saveDescription(details(slot)) : ''
     record.textContent = text
     record.hidden = !text
-    choice.ariaDescription = buttons[1]!.ariaDescription = text
+    choice.ariaDescription = load.ariaDescription = text
   }
   choice.addEventListener('change', describe, { signal })
-  buttons[0]!.addEventListener('click', actions.retry, { signal })
-  buttons[1]!.addEventListener(
+  card.querySelector('.retry')!.addEventListener('click', actions.retry, { signal })
+  if (actions.recover) recover.addEventListener('click', actions.recover, { signal })
+  load.addEventListener(
     'click',
     () => {
       const selected = modes.find((m) => m === choice.value)
@@ -228,12 +232,21 @@ export function createFlightEnd(
     },
     { signal },
   )
-  buttons[2]!.addEventListener('click', actions.start, { signal })
+  card.querySelector('.start')!.addEventListener('click', actions.start, { signal })
   card.addEventListener('cancel', (event) => event.preventDefault(), { signal })
   root.append(card)
   card.showModal()
   return {
-    update(slots: readonly SlotHeader[], busy: boolean, notice: string) {
+    update(
+      slots: readonly SlotHeader[],
+      busy: boolean,
+      notice: string,
+      copy?: SaveDetails & { mode: Mode },
+    ) {
+      recover.hidden = !copy || !actions.recover
+      recover.querySelector('span')!.textContent = recover.ariaDescription = copy
+        ? names[copy.mode] + ' · ' + saveDescription(copy)
+        : ''
       const previous = choice.value
       choice.replaceChildren()
       for (const m of modes) {

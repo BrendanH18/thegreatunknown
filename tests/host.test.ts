@@ -119,7 +119,7 @@ test('requires complete notices and serves UTF-8 without immutable caching', asy
   }
   const icon = await send('/horizon.svg')
   expect(icon.headers['content-type']).toBe('image/svg+xml')
-  expect(icon.headers['cache-control']).toBe('no-store')
+  expect(icon.headers['cache-control']).toBe('public, max-age=86400')
   writeFileSync(join(root, 'licenses', 'extra.txt'), 'private')
   expect(() => readBuild(root)).toThrow('Unexpected')
   expect((await send('/licenses/extra.txt')).status).toBe(404)
@@ -345,15 +345,18 @@ test('only the configured homepage exposes sign-in and registration before scrip
   expect(enabled.match(/data-account href="\/account\?signup">Get started/g)).toHaveLength(2)
   expect(enabled.match(/href="\/play\?intro=1">Play as guest/g)).toHaveLength(2)
   expect(enabled).toContain('/home-session.js')
+  expect(enabled).toContain('class="hero-note" data-cloud>Cloud saves')
   const local = (await send('/', 'GET', guest)).body.toString()
   expect(local).toContain('<script defer src="/home-session.js"></script>')
   expect(local).not.toContain('data-selection=')
+  expect(local).toContain('class="hero-note" data-cloud hidden>')
   expect((await send('/about.html', 'GET', guest)).body).toEqual(home)
   expect(home.toString().match(/data-account hidden/g)).toHaveLength(3)
   expect(home.toString().match(/href="\/play\?intro=1">Play now/g)).toHaveLength(2)
   const signup = await send('/account?signup', 'GET', host)
   const signin = await send('/account', 'GET', host)
   expect(signup.status).toBe(200)
+  expect(signup.headers['cache-control']).toBe('no-store')
   expect(signup.body).toEqual(signin.body)
   for (const [name, value] of Object.entries(accountHeaders('https://clerk.example', true)))
     expect(signup.headers[name.toLowerCase()]).toBe(value)
@@ -393,7 +396,9 @@ test('only the game origin receives account configuration, sign-in and API route
       expect(info.status).toBe(200)
       expect(info.body.toString()).toBe('Copyright © ' + path)
       expect(info.headers['x-interactive']).toBeUndefined()
-      expect(info.headers['cache-control']).toBe('no-store')
+      expect(info.headers['cache-control']).toBe(
+        path === '/pilot.css' ? 'public, max-age=3600' : 'no-store',
+      )
       expect(info.headers['content-type']).toBe(mime)
     }
   }
@@ -406,7 +411,9 @@ test('only the game origin receives account configuration, sign-in and API route
   for (const path of ['/', '/?next=selftest', '/?utm_source=game']) {
     expect((await send(path, 'GET', host)).body.toString()).toContain('Copyright © /about.html')
   }
-  expect((await send('/health', 'GET', host)).status).toBe(200)
+  const health = await send('/health', 'GET', host)
+  expect(health.status).toBe(200)
+  expect(health.headers['cache-control']).toBe('no-store')
   expect((await send('/account?code=test', 'GET', host)).headers['x-interactive']).toBe('true')
   expect((await send('/api/saves', 'GET', host)).status).toBe(401)
   expect((await send('/api/saves', 'GET', 'untrusted.example')).status).toBe(403)
@@ -590,22 +597,32 @@ test('retains validators across restarts and replaces them for same-length chang
   expect(same.headers.etag).toBe(stable.headers.etag)
 })
 
-test('limits validation to the three exact paths after access and encoding checks', async () => {
+test('caches release assets while leaving documents, notices and failures uncached', async () => {
   const send = await start()
-  for (const path of ['/', '/?selftest', ...readBuild(root).keys()]) {
+  for (const path of ['/', '/play', '/?selftest', ...readBuild(root).keys()]) {
     if (tables.includes(path)) continue
     const res = await send(path, 'GET', 'localhost', 'gzip', '*')
     expect(res.status).toBe(200)
     expect(res.headers.etag).toBeUndefined()
-    expect(res.headers['cache-control']).toBe(
-      path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-store',
-    )
+    const type = res.headers['content-type']!
+    const policy = path.startsWith('/assets/')
+      ? 'public, max-age=31536000, immutable'
+      : type.startsWith('image/')
+        ? 'public, max-age=86400'
+        : /^(?:text\/(?:css|javascript)|application\/octet-stream)/.test(type)
+          ? 'public, max-age=3600'
+          : 'no-store'
+    expect(res.headers['cache-control'], path).toBe(policy)
+    const head = await send(path + (path.includes('?') ? '&' : '?') + 'visit=2', 'HEAD')
+    expect(head.headers['cache-control'], path).toBe(policy)
   }
   for (const [path, method, host, encoding, status] of [
     ['/lens.bin', 'GET', 'invalid.test', 'gzip', 403],
     ['/lens.bin', 'POST', 'localhost', 'gzip', 405],
     ['/lens.bin', 'GET', 'localhost', '*;q=0', 406],
     ['/lens.bin/', 'GET', 'localhost', 'gzip', 404],
+    ['/home-earth.jpg', 'GET', 'localhost', '*;q=0', 406],
+    ['/home-missing.jpg', 'GET', 'localhost', 'gzip', 404],
     ['/catalogue/%68yg-4.4.bin', 'GET', 'localhost', 'gzip', 404],
     ['/.git/HEAD', 'HEAD', 'localhost', 'identity', 404],
   ] as const) {

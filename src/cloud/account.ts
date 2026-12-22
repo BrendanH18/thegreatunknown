@@ -1,6 +1,6 @@
 import { clerkUser } from '../core/cloudProtocol'
 import type { Mode } from '../core/contracts'
-import { hasGuestArchive } from '../game/archiveStorage'
+import { hasGuestFlight } from '../game/archiveStorage'
 import { firstOrbit, guestOrbit } from '../game/firstOrbit'
 import {
   type Clerk,
@@ -82,7 +82,7 @@ function entryPage() {
 export async function briefGuest(mode: Mode) {
   const config = configuration()
   const hasPilot = () => config && selectedPlayer(config)
-  if (hasPilot() || guestOrbit.remembered() || (await hasGuestArchive())) return mode
+  if (hasPilot() || guestOrbit.remembered() || (await hasGuestFlight())) return mode
   const { showBriefing } = await import('./briefing')
   if (hasPilot()) return mode
   const { main, button, close } = entryPage()
@@ -168,7 +168,12 @@ export async function showAccount() {
   const config = loaded
   document.title = 'Pilot account · The Great Unknown'
   const { main, note, panel, actions, button } = entryPage()
-  const guest = () => playAsGuest(config, true)
+  const guest = async () => {
+    const previous = selectedPlayer(config)
+    const returning = await hasGuestFlight()
+    if (selectedPlayer(config) !== previous) throw new SessionChanged()
+    playAsGuest(config, !returning)
+  }
   button(selectedPlayer(config) ? 'Switch to guest' : 'Play as guest', guest).className =
     'guest-link'
   const timer = window.setTimeout(() => {

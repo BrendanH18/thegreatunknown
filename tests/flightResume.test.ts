@@ -1,12 +1,20 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FlightPlayer } from '../src/cloud/player'
-import type { FlightRecord, Progression } from '../src/core/contracts'
+import type { FlightRecord, Mode, Progression } from '../src/core/contracts'
 import { isPreview } from '../src/core/cloudProtocol'
 import { recentFlights, type OpeningChoice } from '../src/flight/continueFlight'
 import { flightProgress } from '../src/flight/flightProgress'
+import type { Passage } from '../src/flight/journey'
+import { connectJourney } from '../src/flight/journeyPanels'
 import type { Ticks } from '../src/flight/ticks'
 import type { trackFlight } from '../src/flight/journeyRecord'
+import { createFlightEnd } from '../src/ui'
 import { saveDescription } from '../src/ui/saveDescription'
+
+vi.mock('../src/ui', () => ({ createFlightEnd: vi.fn() }))
+vi.mock('../src/flight/journeyRecord', () => ({
+  trackFlight: () => ({ observe() {}, dispose() {} }),
+}))
 
 test('save descriptions use the local calendar and omit invalid or unavailable details', () => {
   const now = new Date(2026, 11, 21, 19, 35)
@@ -46,7 +54,99 @@ test('resume a unique most recent device save and offer a choice for ambiguous d
   expect(recentFlights([{ ...later, source: 'cloud' }, older])).toBeUndefined()
 })
 
-afterEach(() => vi.unstubAllGlobals())
+let disposeCard: (() => void) | undefined
+afterEach(() => {
+  disposeCard?.()
+  disposeCard = undefined
+  vi.unstubAllGlobals()
+})
+
+// Drive the real crash-card controller without waiting on a renderer or IndexedDB.
+function crashCard(read: FlightPlayer['autosave']['read']) {
+  vi.stubGlobal('document', new EventTarget())
+  vi.stubGlobal('window', globalThis)
+  const update = vi.fn<ReturnType<typeof createFlightEnd>['update']>()
+  let buttons!: Parameters<typeof createFlightEnd>[5]
+  vi.mocked(createFlightEnd).mockImplementationOnce(
+    (_root, _cause, _body, _hull, _mode, actions) => {
+      buttons = actions
+      return { update, dispose() {} }
+    },
+  )
+  const protectExisting = vi.fn<FlightPlayer['autosave']['protectExisting']>()
+  const exchange = vi.fn<Passage['exchange']>().mockResolvedValue(undefined)
+  const passage = {
+    voyage: { authority: { mode: 'sandbox', seed: 7 } },
+    archive: { inspect: async (mode: Mode) => ({ mode, revision: 0, seed: null, time: 0 }) },
+    player: { autosave: { read, protectExisting } },
+    exchange,
+  }
+  const ticks = {
+    endCause: 'Hard landing',
+    current: () => ({ primary: { body: { name: 'Mars' } } }),
+    ship: { integrity: 0 },
+  }
+  const journey = connectJourney(
+    {} as HTMLElement,
+    passage as unknown as Passage,
+    {} as Progression,
+    ticks as unknown as Ticks,
+    {} as Parameters<typeof connectJourney>[4],
+    {} as Parameters<typeof connectJourney>[5],
+    vi.fn(),
+  )
+  disposeCard = journey.dispose
+  journey.update('flight')
+  return { buttons, update, exchange, protectExisting }
+}
+
+test('immediate retry cancels inspection and protects storage before restarting', async () => {
+  const read = vi.fn(
+    (signal: AbortSignal) =>
+      new Promise<undefined>((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      }),
+  )
+  const card = crashCard(read)
+  let finish!: () => void
+  card.protectExisting.mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      finish = resolve
+    }),
+  )
+  card.buttons.retry()
+  expect(read.mock.calls[0]![0].aborted).toBe(true)
+  await vi.waitFor(() => expect(card.protectExisting).toHaveBeenCalledOnce())
+  expect(card.exchange).not.toHaveBeenCalled()
+  finish()
+  await vi.waitFor(() =>
+    expect(card.exchange).toHaveBeenCalledWith(
+      { kind: 'new', mode: 'sandbox', seed: 7 },
+      expect.any(AbortSignal),
+    ),
+  )
+})
+
+test('a changed recovery copy requires a fresh choice and a removed one disappears', async () => {
+  const record = { voyage: { snapshot: { journal: { mode: 'sol' } } } } as FlightRecord
+  const first = { id: 'first', savedAt: 1, record }
+  const next = { id: 'next', savedAt: 2, record }
+  const read = vi
+    .fn<FlightPlayer['autosave']['read']>()
+    .mockResolvedValueOnce(first)
+    .mockResolvedValue(next)
+  const card = crashCard(read)
+  const shown = () => card.update.mock.lastCall?.[3]
+  await vi.waitFor(() => expect(shown()?.savedAt).toBe(first.savedAt))
+  card.buttons.recover!()
+  await vi.waitFor(() => expect(shown()?.savedAt).toBe(next.savedAt))
+  expect(card.exchange).not.toHaveBeenCalled()
+  read.mockResolvedValue(undefined)
+  card.buttons.recover!()
+  await vi.waitFor(() => expect(shown()).toBeUndefined())
+  expect(card.exchange).not.toHaveBeenCalled()
+  expect(card.update.mock.lastCall?.[2]).toMatch(/Autosave changed/)
+})
 
 function setup(hovering = false) {
   const doc = Object.assign(new EventTarget(), { hidden: false })

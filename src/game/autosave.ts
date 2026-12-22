@@ -1,12 +1,10 @@
 import { isMode, uuid } from '../core/cloudProtocol'
 import type { FlightRecord, Mode } from '../core/contracts'
-import { absent, connections, scanKeys, transact } from './archiveStorage'
+import { absent, connections, recoveryKey, scanKeys, transact } from './archiveStorage'
 import { flightEnvelope } from './flightRecord'
 
-// This key is never a mode, revision, backup or pending upload. Native
-// structured cloning preserves signed zero and avoids encoding a large
+// Native structured cloning preserves signed zero and avoids encoding a large
 // journal or waiting for a catalogue worker while the page is going away.
-const recoveryKey = ['autosave', 1]
 export interface Autosave {
   readonly id: string
   readonly savedAt: number
@@ -18,22 +16,28 @@ interface Owner {
   mode: Mode
 }
 
-function commit(db: IDBDatabase, checkpoint: Autosave, cold: boolean) {
+function commit(db: IDBDatabase, checkpoint: Autosave, cold: boolean, insert: boolean) {
   return new Promise<boolean>((resolve, reject) => {
     const tx = db.transaction('slots', 'readwrite')
     const store = tx.objectStore('slots')
     let written = false
+    let addition: IDBRequest<IDBValidKey> | undefined
     tx.oncomplete = () => resolve(written)
-    tx.onabort = () => reject(tx.error ?? new Error('Recovery write aborted'))
+    tx.onabort = () => {
+      // WebKit can report the conflict only on the add request.
+      if (addition?.error?.name === 'ConstraintError') resolve(false)
+      else reject(tx.error ?? new Error('Recovery write aborted'))
+    }
     function put() {
-      store.put(checkpoint, recoveryKey)
+      if (insert) addition = store.add(checkpoint, recoveryKey)
+      else store.put(checkpoint, recoveryKey)
       tx.commit()
       written = true
     }
     // Queue a warm write synchronously inside the lifecycle event. Only a
     // cold open yields before starting the transaction, letting another
     // tab queue a more recent checkpoint first.
-    if (!cold) return put()
+    if (!cold || insert) return put()
     const request = store.get(recoveryKey)
     request.onsuccess = () => {
       const stored = request.result as Autosave | undefined
@@ -55,6 +59,9 @@ export function recoverySlot(namespace?: string) {
   let waiting: Owner | undefined
   let owned: Promise<Owner | undefined> = Promise.resolve(undefined)
   let reserved: 'existing' | 'unavailable' | undefined
+  // After an empty launch check, another tab can still save while the
+  // scene loads. Use an atomic add for the first checkpoint only.
+  let first: 'empty' | Promise<boolean> | undefined
   let disposed = false
 
   // Open at the first edit. A warmed connection lets the browser commit a
@@ -80,16 +87,27 @@ export function recoverySlot(namespace?: string) {
 
   return {
     prepare,
-    // A mode, briefing or shared link bypasses the recovery choice. Check
-    // only the key and leave an unseen checkpoint alone until the pilot
-    // deliberately saves this flight. Never delay an offline launch for long.
+    // A special launch or a retry must not take ownership of an earlier
+    // checkpoint. Let a cold write queue its transaction before checking
+    // the key, then detach even if both flights use the same mode.
     async protectExisting(signal: AbortSignal) {
+      if (waiting) {
+        await prepare()
+        if (first && first !== 'empty') await owned
+      }
+      signal.throwIfAborted()
+      owned = Promise.resolve(undefined)
       try {
         const check = AbortSignal.any([signal, AbortSignal.timeout(3000)])
+        let found = false
         await scanKeys(open, IDBKeyRange.only(recoveryKey), check, () => {
-          reserved = 'existing'
+          found = true
           return false
         })
+        signal.throwIfAborted()
+        // Another tab may have retired the copy since the previous retry.
+        reserved = found ? 'existing' : undefined
+        first = found ? undefined : 'empty'
       } catch {
         signal.throwIfAborted()
         reserved = 'unavailable'
@@ -111,6 +129,8 @@ export function recoverySlot(namespace?: string) {
       return { id, savedAt, record: captured }
     },
     claim(id: string, mode: Mode) {
+      reserved = undefined
+      first = undefined
       waiting = undefined
       owned = Promise.resolve({ id, mode })
     },
@@ -121,16 +141,29 @@ export function recoverySlot(namespace?: string) {
       waiting = next
       const cold = !ready
       const db = ready ?? (await prepare())
+      // Back-to-back edits must not mistake our own insert for a conflict.
+      if (first && first !== 'empty') await owned
       if (waiting !== next) return false
       waiting = undefined
+      if (reserved) return false
       if (!db) throw new Error('Recovery storage unavailable')
       // A manual save can race the transaction. Follow its outcome without
       // losing the last committed or claimed ID if this replacement fails.
       const previous = owned
-      const result = commit(db, checkpoint, cold)
+      const result = commit(db, checkpoint, cold, first === 'empty')
+      if (first === 'empty') first = result
       owned = result.then(
-        (written) => (written ? next : previous),
-        () => previous,
+        (written) => {
+          if (first === result) {
+            first = undefined
+            if (!written) reserved = 'existing'
+          }
+          return written ? next : previous
+        },
+        () => {
+          if (first === result) first = 'empty'
+          return previous
+        },
       )
       return result
     },
@@ -138,6 +171,7 @@ export function recoverySlot(namespace?: string) {
     // checkpoint. Compare the exact copy we recovered or wrote.
     async clear(mode: Mode) {
       reserved = undefined
+      first = undefined
       if (waiting?.mode === mode) waiting = undefined
       const current = owned
       const copy = await current

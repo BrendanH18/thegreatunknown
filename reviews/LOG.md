@@ -1683,3 +1683,28 @@ the hover guard. The lead reproduced the initial steering and fuel
 changes in Chromium. The first guard ignored only fuel, so the URL still
 changed. With both effects covered in `549f4915`, the Moon approach
 kept its URL, showed no reload warning and left the saved campaign alone.
+
+## 2026-12-22 · Pre-launch checks
+
+PL-R1 approved `4abad3a5` for Earth Return, the home and welcome screens,
+the Flights menu and cache headers. Claude Opus 5.5 High checked the
+captures, built the release and verified 66 unit tests, 24 header probes
+and ten browser cases on Boat. The reviewer found the scroll shadow hard
+to see. The menu now says **More ↓** until the last choice comes into
+view. The lead verified its appearance and removal in Chromium, Chrome
+and WebKit. The handoff records how to replace digest-checked assets.
+
+PL-R2 approved `4abad3a5` for guest switching, expired sessions, recovery
+and retry. Claude Opus 5.5 High ran 101 unit tests, type checks and scoped
+lint on Boat. The reviewer requested coverage of the crash card. The
+two-crash journey is in `landing-flight.spec.ts`. Further tests exercise
+an immediate retry and a changed or removed checkpoint. The lead also
+reproduced the reviewer's empty guest archive case. Entry now checks the
+manual and recovery keys before skipping the briefing.
+
+PL-R3 approved the integrated changes in `2e96a703`. Claude Opus 5.5 High
+reviewed the ten fixes and the captures, checked the save ownership and
+guest lookup paths, and ran the full unit suite, type checks, scoped lint
+and formatting on Boat. The reviewer confirmed all 14 landing controls
+were visible on each requested screen. The lead also corrected the
+existing Canadian spelling of the licence labels and accessible names.

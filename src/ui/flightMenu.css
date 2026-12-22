@@ -17,6 +17,13 @@
     gap: 10px;
     padding: var(--pad);
   }
+  & .recover span {
+    display: block;
+    margin-top: 3px;
+    color: var(--ice);
+    font-size: 14px;
+    font-weight: 400;
+  }
   & .loadSlot:not([hidden]) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

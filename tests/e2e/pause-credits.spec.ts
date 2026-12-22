@@ -172,7 +172,7 @@ test('credits, lesson, sight and touch tray stay separate across rotation', asyn
   failures.push(...(await record(page, 'active-320')))
   await page.keyboard.press('Escape')
   await expect(summary).toBeVisible()
-  await expect(summary).toHaveAccessibleName('Credits and licenses')
+  await expect(summary).toHaveAccessibleName('Credits and licences')
   await expect(page.locator('.factor')).toHaveText('Paused')
   await page.addStyleTag({ content: '#space {filter: brightness(0) invert(1)}' })
   for (const [width, height, safe = '0'] of [
@@ -190,7 +190,7 @@ test('credits, lesson, sight and touch tray stay separate across rotation', asyn
       document.querySelector<HTMLElement>('#hud')!.scrollTop = 0
     }, safe)
     for (const state of ['closed', 'open']) {
-      await expect(summary).toHaveAccessibleName('Credits and licenses')
+      await expect(summary).toHaveAccessibleName('Credits and licences')
       await expect(credits).toHaveJSProperty('open', state === 'open')
       failures.push(...(await record(page, width + '-' + state)))
       await summary.tap()

@@ -147,6 +147,31 @@ it('requires decoder timings and distinct transfers while retaining shared uses'
   expect(coldProfile(6000, result.resources, responses, false).initial).toHaveLength(14)
 })
 
+it('counts the cold icon transfer once when the favicon later reuses the CSS image', () => {
+  const { resources, responses } = sample()
+  const icon = { ...resources[0]!, path: '/horizon.svg', start: 10, end: 20 }
+  const favicon = { ...icon, start: 100, end: 101, transfer: 0 }
+  const row = { ...responses[0]!, path: icon.path }
+  const profile = coldProfile(6000, [...resources, icon, favicon], [...responses, row], false)
+  expect(profile.initial.filter((r) => r.path === icon.path)).toHaveLength(1)
+  expect(profile.wireBytes).toBe(13 * 1500)
+  expect(() => coldProfile(6000, [...resources, favicon], responses, false)).toThrow()
+  expect(() =>
+    coldProfile(6000, [...resources, icon, favicon], [...responses, row, row], false),
+  ).toThrow('Missing resource timing')
+  for (const patch of [
+    { decoded: 1999 },
+    { serviceWorker: true },
+    { source: '/worker.js' },
+    { timingStatus: 304 },
+    { end: 0 },
+  ]) {
+    expect(() =>
+      coldProfile(6000, [...resources, icon, { ...favicon, ...patch }], [...responses, row], false),
+    ).toThrow()
+  }
+})
+
 it('propagates a failed worker read immediately and retains interrupted evidence', async () => {
   const { resources, responses } = promoted()
   let reads = 0

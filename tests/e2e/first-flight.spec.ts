@@ -3,12 +3,16 @@ import { playerSelection } from '../../src/core/cloudProtocol.ts'
 import { accountHeaders } from '../../tools/cloud/server.ts'
 import { createHost, type Deployment } from '../../tools/host.ts'
 import { issuer, key, listen } from '../cloudFixture.ts'
+import { flightStorage } from './flightStorage'
 
 test.use({ hasTouch: async ({ browserName }, use) => use(browserName === 'webkit') })
 
 // Exercise the built app and its actual redirect options. Simulate only
 // the identity provider and an empty remote catalogue.
-async function setup(page: Page, mode: 'account' | 'guest' | 'blocked-guest' = 'account') {
+async function setup(
+  page: Page,
+  mode: 'account' | 'new-guest' | 'guest' | 'blocked-guest' = 'account',
+) {
   const requests: string[] = []
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -44,7 +48,7 @@ async function setup(page: Page, mode: 'account' | 'guest' | 'blocked-guest' = '
       JSON.stringify({ scale: 0.5, preset: 'low' }),
     )
     if (mode === 'guest') return
-    localStorage.setItem('tgu.firstOrbit.dismissed.v1', '1')
+    if (mode === 'account') localStorage.setItem('tgu.firstOrbit.dismissed.v1', '1')
     const registered = sessionStorage.getItem('fixture') === 'created'
     const pilot = { id: 'user_Pilot', primaryEmailAddress: { emailAddress: 'pilot@example.com' } }
     const session = { id: 'sess_test', getToken: async () => 'fixture' }
@@ -127,6 +131,10 @@ async function setup(page: Page, mode: 'account' | 'guest' | 'blocked-guest' = '
     requests,
     errors,
     button: (name: string) => page.getByRole('button', { name, exact: true }),
+    async capture(name: string) {
+      const dir = process.env.TGU_CLOUD_EVIDENCE
+      if (dir) await page.screenshot({ path: dir + '/' + name + '.png' })
+    },
     selected: () =>
       page.evaluate((selection) => localStorage.getItem(selection), playerSelection(issuer)),
     async close() {
@@ -135,6 +143,229 @@ async function setup(page: Page, mode: 'account' | 'guest' | 'blocked-guest' = '
     },
   }
 }
+
+test('a remembered pilot with an expired session can sign in from Continue playing', async ({
+  page,
+}) => {
+  const { origin, button, selected, requests, errors, capture, close } = await setup(page)
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(origin)
+    await page.evaluate((key) => localStorage.setItem(key, 'user_Pilot'), playerSelection(issuer))
+    await page.reload()
+    await page.getByRole('link', { name: 'Continue playing' }).first().click()
+    await expect(button('Sign in')).toBeVisible({ timeout: 15000 })
+    await expect(button('Check saves again')).toHaveCount(0)
+    await expect(button('New flight')).toBeInViewport({ ratio: 1 })
+    await capture('expired-390')
+    await button('Sign in').click()
+    await expect(page).toHaveURL(origin + '/account')
+    await expect(button('Sign in test pilot')).toBeVisible()
+    expect(await selected()).toBe('user_Pilot')
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('an offline pilot can start a flight and resume a device save without signing in again', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const { origin, button, selected, requests, errors, close } = await setup(page)
+  const active = () =>
+    expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+  try {
+    await page.route(origin + '/api/saves**', (route) => route.abort())
+    await page.goto(origin + '/account')
+    await button('Sign in test pilot').click()
+    await button('Continue to flight').click()
+    await expect(button('Check saves again')).toBeVisible({ timeout: 15000 })
+    await expect(button('Sign in')).toHaveCount(0)
+    await button('New flight').click()
+    await active()
+    await button('Select target').click()
+    await button('Moon').click()
+    await button('Flights').click()
+    await button('New & saved flights').click()
+    await button('Save flight').click()
+    await expect(button('Load Sol Campaign')).toBeEnabled()
+    await page.reload()
+    await active()
+    await expect(button('Select target')).toHaveAccessibleDescription('Moon')
+    // Leave the offline flight before reconnecting. Its live Clerk session
+    // can still retry a sync until the flight document is gone.
+    await page.goto(origin)
+    await page.evaluate(() => sessionStorage.removeItem('fixture'))
+    await page.unroute(origin + '/api/saves**')
+    await page.getByRole('link', { name: 'Continue playing' }).first().click()
+    await active()
+    await expect(button('Select target')).toHaveAccessibleDescription('Moon')
+    await button('Account').click()
+    await expect(page.getByRole('dialog', { name: 'Account & saves' })).toContainText(
+      'Sync paused · Sign in again',
+    )
+    expect(await selected()).toBe('user_Pilot')
+    expect(await flightStorage(page, 'sol')).toBeNull()
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+async function switchToGuest(page: Page, origin: string) {
+  await page.evaluate((key) => {
+    sessionStorage.setItem('fixture', 'created')
+    localStorage.setItem(key, 'user_Pilot')
+  }, playerSelection(issuer))
+  await page.addInitScript(() =>
+    Object.defineProperty(indexedDB, 'databases', { value: undefined }),
+  )
+  await page.goto(origin + '/account')
+  await page.getByRole('button', { name: 'Switch to guest' }).click()
+}
+
+test('Switch to guest resumes the guest archive even without database enumeration', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const { origin, button, requests, selected, close } = await setup(page)
+  try {
+    await page.goto(origin + '/play?mode=sandbox')
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+    await button('Select target').click()
+    await button('Moon').click()
+    await button('Flights').click()
+    await button('New & saved flights').click()
+    await button('Save flight').click()
+    await expect(button('Load Sandbox')).toBeEnabled()
+    await switchToGuest(page, origin)
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+    expect(await selected()).toBeNull()
+    await expect(button('Select target')).toHaveAccessibleDescription('Moon')
+    expect(requests).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('Switch to guest offers an autosave-only flight without database enumeration', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const { origin, button, requests, errors, selected, close } = await setup(page)
+  try {
+    await page.goto(origin + '/play')
+    await page.getByRole('button', { name: /^Scan/ }).click()
+    const read = () => flightStorage(page, 'sol')
+    await expect.poll(async () => (await read())?.auto?.surveys, { timeout: 15000 }).toBe(1)
+    expect((await read())?.manual.revision).toBeUndefined()
+    await switchToGuest(page, origin)
+    const recover = button('Recover Sol Campaign')
+    await expect(recover).toHaveAccessibleDescription(/Autosave · Earth orbit · 1 world surveyed/, {
+      timeout: 15000,
+    })
+    expect(await selected()).toBeNull()
+    await recover.click()
+    await expect(page.getByRole('button', { name: /^Collect/ })).toBeEnabled({ timeout: 60000 })
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('Switch to guest keeps the first briefing for absent and empty archives', async ({ page }) => {
+  test.setTimeout(120000)
+  const { origin, button, requests, errors, selected, close } = await setup(page, 'new-guest')
+  try {
+    await page.goto(origin)
+    await switchToGuest(page, origin)
+    const briefing = page.getByRole('heading', { name: 'Your first orbit' })
+    await expect(briefing).toBeFocused()
+    expect(await selected()).toBeNull()
+    // The game cannot enumerate databases. Inspect the native list independently.
+    expect(await page.evaluate(() => IDBFactory.prototype.databases.call(indexedDB))).toEqual([])
+    await page.reload()
+    await expect(briefing).toBeFocused()
+    // An interrupted first flight can leave a database with no saved slots.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const request = indexedDB.open('thegreatunknown-archive', 1)
+          request.onupgradeneeded = () => request.result.createObjectStore('slots')
+          request.onerror = () => reject(request.error)
+          request.onsuccess = () => {
+            request.result.close()
+            resolve()
+          }
+        }),
+    )
+    await switchToGuest(page, origin)
+    await expect(briefing).toBeFocused()
+    await button('Start tutorial').click()
+    await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan', { timeout: 45000 })
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('landscape briefing keeps the launch choices and cloud explanation above the fold', async ({
+  page,
+}) => {
+  const { origin, button, capture, close } = await setup(page)
+  try {
+    await page.setViewportSize({ width: 844, height: 390 })
+    await page.goto(origin + '/account?signup')
+    await button('Create test pilot').click()
+    await expect(page.getByRole('heading', { name: 'Welcome aboard' })).toBeVisible()
+    for (const choice of [
+      page.locator('#cloud-choice'),
+      button('Start tutorial'),
+      button('Fly on my own'),
+    ])
+      await expect(choice).toBeInViewport({ ratio: 1 })
+    await capture('welcome-landscape')
+  } finally {
+    await close()
+  }
+})
+
+test('Flights shows all ten choices on desktop and keeps Earth Return in Sol', async ({ page }) => {
+  test.setTimeout(120000)
+  const { origin, button, capture, close } = await setup(page)
+  const picker = page.getByRole('dialog', { name: 'Flights', exact: true })
+  const choices = picker.locator('.choices')
+  const more = picker.getByText('More ↓')
+  try {
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await page.goto(origin + '/play')
+    await button('Flights').click()
+    await expect(choices.getByRole('button')).toHaveCount(10)
+    await expect(button('Earth Return')).toBeInViewport({ ratio: 1 })
+    await expect(more).toBeHidden()
+    expect(await choices.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
+    await capture('flights-desktop')
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect(more).toBeVisible()
+    expect(await choices.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+    await capture('flights-landscape')
+    await page.keyboard.press('End')
+    await expect(button('Earth Return')).toBeFocused()
+    await expect(button('Earth Return')).toBeInViewport({ ratio: 1 })
+    await expect(more).toBeHidden()
+    await page.goto(origin + '/play?mode=unknown')
+    await button('Flights').click()
+    await expect(button('Observatory')).toBeVisible()
+    await expect(button('Earth Return')).toHaveCount(0)
+  } finally {
+    await close()
+  }
+})
 
 test('the header and hero open different Clerk forms and switching keeps the email in the tab', async ({
   page,
@@ -340,7 +571,7 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
   test.setTimeout(120000)
   const phone = browserName === 'webkit'
   await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1240, height: 800 })
-  const { origin, requests, errors, button, selected, close } = await setup(page)
+  const { origin, requests, errors, button, selected, capture, close } = await setup(page)
   const press = (name: string) => (phone ? button(name).tap() : button(name).press('Enter'))
   const stage = (name: string) =>
     expect(page.locator('.lesson')).toHaveAttribute('data-stage', name, { timeout: 20000 })
@@ -349,6 +580,17 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     // returning-player script loads.
     await page.route('**/home-session.js', (route) => route.abort())
     await page.goto(origin)
+    const note = page.locator('.intro .actions + [data-cloud]')
+    await expect(note).toContainText('Cloud saves')
+    await expect(note).toBeInViewport({ ratio: 1 })
+    expect(
+      await note.evaluate((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        return range.getClientRects().length
+      }),
+    ).toBe(1)
+    await capture('hero-' + page.viewportSize()!.width)
     await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute(
       'href',
       '/account',

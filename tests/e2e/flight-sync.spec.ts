@@ -75,6 +75,79 @@ test('a stale tab cannot clear a newer checkpoint or share it with another pilot
   })
 })
 
+test('a retry cannot replace its own previous checkpoint until the pilot recovers or saves', async ({
+  page,
+}) => {
+  const data = readFileSync('tests/fixtures/archive/flight-v6.txt', 'utf8')
+  const result = await page.evaluate(async (text) => {
+    const path = '/src/game/'
+    const { recoverySlot }: typeof Recovery = await import(path + 'autosave.ts')
+    const record: FlightRecord = JSON.parse(text).record
+    const slot = recoverySlot()
+    const signal = new AbortController().signal
+    try {
+      await slot.write(record)
+      const original = (await slot.read(signal))!
+      await slot.protectExisting(signal)
+      const replaced = await slot.write(record)
+      await slot.clear('sandbox')
+      const kept = (await slot.read(signal))?.id === original.id
+      await slot.protectExisting(signal)
+      slot.claim(original.id, 'sandbox')
+      return { replaced, kept, resumed: await slot.write(record) }
+    } finally {
+      slot.dispose()
+    }
+  }, data)
+  expect(result).toEqual({ replaced: false, kept: true, resumed: true })
+})
+
+test('an immediate retry protects an opening write and rechecks a copy retired in another tab', async ({
+  page,
+}) => {
+  const data = readFileSync('tests/fixtures/archive/flight-v6.txt', 'utf8')
+  const result = await page.evaluate(async (text) => {
+    const path = '/src/game/'
+    const { recoverySlot }: typeof Recovery = await import(path + 'autosave.ts')
+    const record: FlightRecord = JSON.parse(text).record
+    const slot = recoverySlot()
+    const other = recoverySlot()
+    const signal = new AbortController().signal
+    try {
+      const pending = slot.write(record)
+      await slot.protectExisting(signal)
+      const protectedCopy = slot.reserved
+      const original = (await other.read(signal))!
+      other.claim(original.id, 'sandbox')
+      await other.clear('sandbox')
+      await slot.protectExisting(signal)
+      const resumed = await Promise.all([slot.write(record), slot.write(record)])
+      await slot.clear('sandbox')
+      await slot.protectExisting(signal)
+      await other.write(record)
+      const latest = (await other.read(signal))!
+      const replaced = await slot.write(record)
+      return {
+        committed: await pending,
+        protectedCopy,
+        resumed,
+        replaced,
+        kept: slot.reserved === 'existing' && (await slot.read(signal))?.id === latest.id,
+      }
+    } finally {
+      slot.dispose()
+      other.dispose()
+    }
+  }, data)
+  expect(result).toEqual({
+    committed: true,
+    protectedCopy: 'existing',
+    resumed: [true, true],
+    replaced: false,
+    kept: true,
+  })
+})
+
 test('manual saves retire the last committed checkpoint after a failed or unfinished replacement', async ({
   page,
 }) => {

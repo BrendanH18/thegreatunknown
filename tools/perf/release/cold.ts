@@ -51,19 +51,32 @@ export function coldProfile(
   const streamed = []
   for (const resource of timings.toSorted((a, b) => a.start - b.start)) {
     const { path, source, start, end, encoded, transfer, serviceWorker } = resource
-    // Firefox coalesces the favicon and CSS image on a fresh navigation.
-    // Both uses must share the same completed, independently counted transfer.
+    assert.ok(
+      !serviceWorker &&
+        (resource.timingStatus === undefined || resource.timingStatus === 200) &&
+        Number.isFinite(start) &&
+        start >= 0 &&
+        Number.isFinite(end) &&
+        end > 0 &&
+        // Chromium can expose a worker module's start as the time it
+        // became available to the page, after its own fetch completed.
+        (end >= start || /\.worker-.*\.js$/.test(path)),
+      'Invalid resource timing ' + path,
+    )
+    // Firefox can coalesce the CSS image and favicon. Chrome and Edge can
+    // reuse the image after it finishes. Count the full transfer below and
+    // require a matching one from this page even for a zero-byte reuse.
     if (
       path === '/horizon.svg' &&
       transfer === 0 &&
-      !serviceWorker &&
       timings.some(
         (r) =>
           r.path === path &&
+          r.source === source &&
           r.encoded === encoded &&
+          r.decoded === resource.decoded &&
           r.transfer > 0 &&
           r.start <= end &&
-          r.end >= start &&
           r.start <= readyMs,
       )
     )
@@ -72,18 +85,9 @@ export function coldProfile(
     assert.ok(i >= 0, 'Missing cold response ' + path)
     const response = remaining.splice(i, 1)[0]!
     assert.ok(
-      !serviceWorker &&
-        !response.conditional &&
+      !response.conditional &&
         response.status === 200 &&
-        (resource.timingStatus === undefined || resource.timingStatus === 200) &&
         response.gzip &&
-        Number.isFinite(start) &&
-        start >= 0 &&
-        Number.isFinite(end) &&
-        end > 0 &&
-        // Chromium can expose a worker module's start as the time it
-        // became available to the page, after its own fetch completed.
-        (end >= start || /\.worker-.*\.js$/.test(path)) &&
         Number.isSafeInteger(encoded) &&
         encoded > 0 &&
         encoded === response.body &&

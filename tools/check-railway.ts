@@ -57,6 +57,7 @@ try {
     assert.equal(await play.count(), 2)
     assert.equal(await signIn.count(), issuer ? 1 : 0)
     assert.equal(await signUp.count(), issuer ? 2 : 0)
+    assert.equal(await page.locator('.intro .actions + [data-cloud]').isVisible(), !!issuer)
     for (const link of await play.all())
       assert.equal(await link.getAttribute('href'), '/play?intro=1')
     for (const link of await signIn.all()) assert.equal(await link.getAttribute('href'), '/account')
@@ -117,6 +118,20 @@ try {
       )
     }
     check(response!.headers(), path, policy)
+    assert.match(response!.headers()['cache-control'] ?? '', /\bno-store\b/, path)
+    const modulePath = await page
+      .locator('script[type="module"][src^="/assets/"]')
+      .first()
+      .getAttribute('src')
+    assert.ok(modulePath)
+    const module = await page.request.head(modulePath, { maxRedirects: 0 })
+    assert.equal(module.status(), 200, modulePath)
+    assert.equal(
+      module.headers()['cache-control'],
+      'public, max-age=31536000, immutable',
+      modulePath,
+    )
+    check(module.headers(), modulePath)
     await page.locator(path === '/play' ? 'body[data-flight="active"]' : '.flight-test').waitFor({
       timeout: 60000,
     })
@@ -152,16 +167,26 @@ try {
     assert.deepEqual(accountRequests, [], 'A guest or device test contacted the account service')
     console.log({ path, build, isolation, workers: workers.map((worker) => worker.url()) })
   }
+  for (const [path, maxAge] of [
+    ['/home-earth.jpg', 86400],
+    ['/home.css', 3600],
+    ['/home-session.js', 3600],
+    ['/pilot.css', 3600],
+    ['/craft.bin', 3600],
+  ] as const) {
+    const response = await page.request.head(path, { maxRedirects: 0 })
+    assert.equal(response.status(), 200, path)
+    assert.equal(response.headers()['cache-control'], 'public, max-age=' + maxAge, path)
+    check(response.headers(), path)
+  }
   for (const [path, status] of [
     ['/health', 200],
     ['/', 200],
-    ['/home.css', 200],
     ['/about.html', 200],
     ['/privacy.html', 200],
     ['/licenses/sentry.txt', 200],
     ['/robots.txt', 200],
     ['/sitemap.xml', 200],
-    ['/pilot.css', 200],
     ['/account', issuer ? 200 : 404],
     ['/account?signup', issuer ? 200 : 404],
     ['/api/saves', issuer ? 401 : 404],

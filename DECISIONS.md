@@ -813,3 +813,23 @@ and navigation protection as the pilot makes progress.
 Keep a guest flight's recorded save time when copying it to a pilot's
 device slot. An import does not establish a cloud revision. When several
 local saves compete and any date is missing, let the pilot choose.
+
+## 2026-12-22 · Starting over after a loss
+
+Keep the last restorable flight available on the crash card. The pilot
+can try the launch again before the card finishes reading their saves.
+Check the recovery slot at the point of leaving the lost ship, and
+release the previous flight's ownership even when the mode stays the
+same. Only a deliberate recovery takes ownership of that checkpoint.
+
+**Earth Return** is a Sol manoeuvre. Show it where Sol is the current
+system. A confirmed **Start fresh** exits a shared location and skips
+resume once so the return planner gets its initial launch history.
+
+## 2026-12-22 · Repeat visits
+
+Keep public images for a day and unversioned scripts, styles and flight
+models for an hour. Only successful responses from the release inventory
+qualify. Preserve the longer immutable lifetime for versioned bundles,
+private worker caching and conditional checks for observation tables.
+Documents, account data, health checks and failed requests stay uncached.

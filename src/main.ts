@@ -69,9 +69,17 @@ if (location.pathname === '/account') {
 
 async function launch() {
   // Parse before consuming mode or intro so mixed links never become valid.
-  const spot = parseSpot(location.pathname, location.search)
+  const freshOrbit = location.hash === '#fresh-orbit'
+  let spot = parseSpot(location.pathname, location.search)
+  if (freshOrbit && spot) {
+    // Start fresh leaves the shared location. A valid spot owns the whole
+    // query, so unrelated options and root entry points are never removed.
+    history.replaceState(history.state, '', '/play' + location.hash)
+    spot = undefined
+  }
   const resume =
     location.pathname === '/play' &&
+    !freshOrbit &&
     !['selftest', 'intro', 'mode', 'seed', 'body', 'lat', 'lon', 'observatory'].some((key) =>
       query.has(key),
     )

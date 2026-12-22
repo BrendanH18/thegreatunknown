@@ -31,7 +31,12 @@ export async function checkCloud(sync: Promise<void>, signal: AbortSignal) {
   }
 }
 
-export function chooseFlight(options: OpeningChoice[], notice: string, signal: AbortSignal) {
+export function chooseFlight(
+  options: OpeningChoice[],
+  notice: string,
+  signal: AbortSignal,
+  signIn?: () => void,
+) {
   const status = document.querySelector<HTMLElement>('#status')!
   const group = document.createElement('div')
   group.className = 'flight-choices'
@@ -94,7 +99,8 @@ export function chooseFlight(options: OpeningChoice[], notice: string, signal: A
           option.replaces ? confirm(option) : finish(option),
         )
       }
-      if (notice) button('Check saves again', '', () => finish('retry'))
+      if (signIn) button('Sign in', '', signIn)
+      else if (notice) button('Check saves again', '', () => finish('retry'))
       button(
         'New flight',
         'Start Sol Campaign at Earth. Your manual saves stay on this device.',

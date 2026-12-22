@@ -54,11 +54,15 @@ function checkPolicy(headers: Record<string, string>, path: string, url: URL, st
     return
   }
   assert.equal(headers.etag, undefined, path)
-  assert.equal(
-    headers['cache-control'],
-    path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-store',
-    path,
-  )
+  const type = mimeType(path).split(';')[0]!
+  const cache = path.startsWith('/assets/')
+    ? 'public, max-age=31536000, immutable'
+    : /^(?:image|font)\//.test(type)
+      ? 'public, max-age=86400'
+      : ['text/css', 'text/javascript', 'application/octet-stream'].includes(type)
+        ? 'public, max-age=3600'
+        : 'no-store'
+  assert.equal(headers['cache-control'], cache, path)
 }
 
 async function checkValidators(url: URL, request: APIRequestContext) {

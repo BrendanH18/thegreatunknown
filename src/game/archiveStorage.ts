@@ -1,16 +1,30 @@
 import type { Mode } from '../core/contracts'
+import { saveModes } from '../core/cloudProtocol'
 
 const database = 'thegreatunknown-archive'
 const slots = 'slots'
 export const absent = Symbol('empty slot')
+export const recoveryKey = ['autosave', 1]
 
-// The guest briefing only needs to know whether a local archive exists.
-// Avoid opening, creating or reading a database to make that decision.
-export async function hasGuestArchive() {
+// Match the homepage's key-only check, including autosave-only guests.
+// No database enumeration, creation, pilot archive or flight data required.
+export async function hasGuestFlight() {
   try {
-    return (await indexedDB.databases()).some(({ name }) => name === database)
+    const found = await transaction<boolean>(
+      connections(),
+      AbortSignal.timeout(3000),
+      {},
+      (store, done) => {
+        const manual = saveModes.map((mode) => store.getKey(mode))
+        const copy = store.getKey(recoveryKey)
+        // Requests in the same transaction finish in submission order.
+        copy.onsuccess = () =>
+          done(copy.result !== undefined || manual.some((request) => request.result !== undefined))
+      },
+    )
+    return found === true
   } catch {
-    // Some browsers restrict database enumeration.
+    // Guest play stays available with storage blocked.
     return false
   }
 }

@@ -1,5 +1,52 @@
 import { expect, test } from '@playwright/test'
 import { installFiles } from '../../tools/host-build.ts'
+import { createHost } from '../../tools/host.ts'
+import { listen } from '../cloudFixture.ts'
+
+test('return visits fetch current HTML and reuse homepage images and flight assets', async ({
+  playwright,
+  browserName,
+  channel,
+}) => {
+  // WebKit's private contexts bypass the network cache for fetch(). An
+  // empty profile path gives each run a fresh, disposable browser profile.
+  const context = await playwright[browserName].launchPersistentContext(
+    '',
+    channel ? { channel } : {},
+  )
+  const hosts: string[] = []
+  const host = createHost('dist', { hosts })
+  // Playwright routing disables the browser cache. Count actual requests at the origin.
+  const requests: string[] = []
+  host.prependListener('request', (request) => requests.push(request.url!))
+  try {
+    const origin = await listen(host)
+    hosts.push(new URL(origin).host)
+    const page = await context.newPage()
+    async function visit() {
+      await page.goto(origin)
+      await page.locator('.scene .earth').evaluate((image: HTMLImageElement) => image.decode())
+      const modelBytes = await page.evaluate(async () => {
+        const response = await fetch('/craft.bin', { credentials: 'omit', redirect: 'error' })
+        return (await response.arrayBuffer()).byteLength
+      })
+      expect(modelBytes).toBeGreaterThan(0)
+    }
+    await visit()
+    await page.goto(origin + '/privacy.html')
+    await visit()
+    expect(requests.filter((url) => url === '/')).toHaveLength(2)
+    for (const path of ['/home-earth.jpg', '/home.css', '/home-session.js', '/craft.bin'])
+      expect(
+        requests.filter((url) => url === path),
+        path,
+      ).toHaveLength(1)
+  } finally {
+    await context.close()
+    host.closeAllConnections()
+    await host[Symbol.asyncDispose]()
+  }
+})
 
 test('the homepage offers a guest launch without loading flight or account code', async ({
   page,
@@ -20,7 +67,7 @@ test('the homepage offers a guest launch without loading flight or account code'
     7,
   )
   await expect(page.getByRole('heading', { name: 'Return to a world you named' })).toBeAttached()
-  await expect(page.locator('[data-cloud]')).toBeHidden()
+  await expect(page.locator('[data-cloud]:visible')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute(
     'href',
     'https://github.com/BrendanH18/thegreatunknown',
@@ -141,7 +188,7 @@ test('game information and privacy are public without scripts or an account', as
           'Children under 13',
         ])
           await expect(policy).toContainText(detail)
-        await expect(policy.getByRole('link', { name: 'Sentry software license' })).toHaveAttribute(
+        await expect(policy.getByRole('link', { name: 'Sentry software licence' })).toHaveAttribute(
           'href',
           '/licenses/sentry.txt',
         )
@@ -197,7 +244,7 @@ test('game information and privacy are public without scripts or an account', as
 
 test('software notices are reachable and decoded correctly', async ({ page }) => {
   await page.goto('/?graphics')
-  const notices = page.getByRole('navigation', { name: 'Software licenses' })
+  const notices = page.getByRole('navigation', { name: 'Software licences' })
   const rapier = notices.getByRole('link', { name: 'Rapier' })
   await expect(rapier).toHaveAttribute('href', '/licenses/rapier.txt')
   await rapier.press('Enter')
