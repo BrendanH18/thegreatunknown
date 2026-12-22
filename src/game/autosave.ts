@@ -1,12 +1,10 @@
 import { isMode, uuid } from '../core/cloudProtocol'
 import type { FlightRecord, Mode } from '../core/contracts'
-import { absent, connections, scanKeys, transact } from './archiveStorage'
+import { absent, connections, recoveryKey, scanKeys, transact } from './archiveStorage'
 import { flightEnvelope } from './flightRecord'
 
-// This key is never a mode, revision, backup or pending upload. Native
-// structured cloning preserves signed zero and avoids encoding a large
+// Native structured cloning preserves signed zero and avoids encoding a large
 // journal or waiting for a catalogue worker while the page is going away.
-const recoveryKey = ['autosave', 1]
 export interface Autosave {
   readonly id: string
   readonly savedAt: number

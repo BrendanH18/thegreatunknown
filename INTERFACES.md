@@ -1093,10 +1093,10 @@ identical time. It still owns its own published and staged vectors.
   tests and the Railway compatibility root independent of these links.
 - With `intro=1`, a selected pilot or a
   remembered tutorial dismissal or completion skips the briefing. An
-  existing guest archive also skips it. **Switch to guest** opens plain
-  `/play` for a returning guest. Where enumeration is unavailable, check
-  for an existing guest database without creating one or reading its
-  contents. Starting the lesson passes the choice to flight
+  existing guest manual save or autosave also skips it. **Switch to guest**
+  opens plain `/play` for a returning guest. Check only the four guest
+  slot keys without creating a database or reading saved flights. An empty
+  database still permits the briefing. Starting the lesson passes the choice to flight
   in memory. Reloading before skipping or finishing offers the lesson
   again. Choosing independent flight dismisses it immediately.
   New guests choosing Unknown or Sandbox may opt into the live

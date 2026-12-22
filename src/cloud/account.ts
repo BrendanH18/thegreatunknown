@@ -1,6 +1,6 @@
 import { clerkUser } from '../core/cloudProtocol'
 import type { Mode } from '../core/contracts'
-import { hasGuestArchive } from '../game/archiveStorage'
+import { hasGuestFlight } from '../game/archiveStorage'
 import { firstOrbit, guestOrbit } from '../game/firstOrbit'
 import {
   type Clerk,
@@ -82,7 +82,7 @@ function entryPage() {
 export async function briefGuest(mode: Mode) {
   const config = configuration()
   const hasPilot = () => config && selectedPlayer(config)
-  if (hasPilot() || guestOrbit.remembered() || (await hasGuestArchive())) return mode
+  if (hasPilot() || guestOrbit.remembered() || (await hasGuestFlight())) return mode
   const { showBriefing } = await import('./briefing')
   if (hasPilot()) return mode
   const { main, button, close } = entryPage()
@@ -170,7 +170,7 @@ export async function showAccount() {
   const { main, note, panel, actions, button } = entryPage()
   const guest = async () => {
     const previous = selectedPlayer(config)
-    const returning = await hasGuestArchive()
+    const returning = await hasGuestFlight()
     if (selectedPlayer(config) !== previous) throw new SessionChanged()
     playAsGuest(config, !returning)
   }

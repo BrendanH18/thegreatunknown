@@ -271,9 +271,7 @@ test('Switch to guest offers an autosave-only flight without database enumeratio
   }
 })
 
-test('Switch to guest keeps the first briefing without creating an archive during fallback', async ({
-  page,
-}) => {
+test('Switch to guest keeps the first briefing for absent and empty archives', async ({ page }) => {
   test.setTimeout(120000)
   const { origin, button, requests, errors, selected, close } = await setup(page, 'new-guest')
   try {
@@ -285,6 +283,21 @@ test('Switch to guest keeps the first briefing without creating an archive durin
     // The game cannot enumerate databases. Inspect the native list independently.
     expect(await page.evaluate(() => IDBFactory.prototype.databases.call(indexedDB))).toEqual([])
     await page.reload()
+    await expect(briefing).toBeFocused()
+    // An interrupted first flight can leave a database with no saved slots.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const request = indexedDB.open('thegreatunknown-archive', 1)
+          request.onupgradeneeded = () => request.result.createObjectStore('slots')
+          request.onerror = () => reject(request.error)
+          request.onsuccess = () => {
+            request.result.close()
+            resolve()
+          }
+        }),
+    )
+    await switchToGuest(page, origin)
     await expect(briefing).toBeFocused()
     await button('Start tutorial').click()
     await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan', { timeout: 45000 })

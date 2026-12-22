@@ -4,8 +4,9 @@
 
 - On `129697f2`, a guest who had surveyed Earth and lost a Mars practice
   flight could only retry or start a new flight. [**Recover**](crash-844.png)
-  now shows the prior location, survey count and date. The browser test tries the same
-  landing again, loses the second ship and recovers the original survey.
+  now shows the prior location, survey count and date. The browser test
+  tries the same landing again, loses the second ship and recovers the
+  original survey.
   A manual save then retires the recovered checkpoint. Further tests
   cover an immediate retry, a pending write and a copy changed in another
   tab before recovery or the retry's first autosave.
@@ -14,7 +15,8 @@
   root launch test checks that options which select the game survive.
 - The account tests use an isolated Clerk fixture. Switching to guest
   opens a saved Moon target or offers the guest's autosave. A first-time
-  guest still sees the briefing. A pilot with an expired session and no
+  guest still sees the briefing, even if an empty archive exists.
+  A pilot with an expired session and no
   device save can [sign in directly](expired-390.png). A pilot with a
   device save can continue offline.
 
@@ -30,8 +32,9 @@ and record pointer events so even a momentary engine command fails.
   and [desktop steering](moon-1366.png). The inset cases cover
   [ordinary orbit](orbit-375-safe.png) and the [short lunar approach](moon-375-short-safe.png).
 - [Desktop Flights](flights-desktop.png) shows the tenth row. The
-  [short landscape menu](flights-landscape.png) shows the scroll cue.
-  End brings Earth Return into view. Distant systems omit that action.
+  [short landscape menu](flights-landscape.png) shows **More ↓**.
+  End brings Earth Return into view and hides the cue. Distant systems
+  omit that action.
 - The configured introduction explains cloud saves at launch on
   [desktop](hero-1240.png) and [phone](hero-390.png). The
   [landscape briefing](welcome-landscape.png) keeps both
@@ -56,11 +59,29 @@ When replacing a model or map with a new integrity digest, version its
 URL too. A browser can otherwise use the older bytes until their lifetime
 expires. No shipped model or map bytes changed in this release.
 
+## Boat verification
+
+- On `ef295c83` the build, type checks, lint, formatting and licence
+  verification passed. All 267 unit test files passed with 2,583 tests
+  passing and three skipped. The updated menu passed in Chromium, Chrome
+  and WebKit.
+- The six Chromium landing and sound tests passed. The four WebKit cases
+  passed on a single-worker run after one browser process crashed during
+  startup. The two Chromium-only safe-area tests use the DevTools protocol.
+  A separate WebKit run supplied the same insets through CSS.
+- Chrome and WebKit passed all 18 targeted recovery, guest, pilot and
+  cache checks together. Chromium, Chrome and WebKit each passed the
+  manual, shared and root-link Earth Return cases. All three passed the
+  HTTPS host checks and two repeat-visit tests per browser.
+- The warm Observatory check returned 304 with zero body bytes on all
+  nine repeat catalogue and lens requests. Its four graphics readbacks
+  passed. No page or worker isolation policy changed.
+
 ## Scope of the evidence
 
 Tests and screenshots use Boat browsers and software rendering. The safe
 areas are emulated. Expanded controls cover part of the ship on compact
 screens. Lower landing tools scroll within their own panel. These checks
-do not establish performance or touch
-behaviour on physical Apple devices. Account fixtures use synthetic pilots
-and local storage. No live player data or production account is needed.
+do not establish performance or touch behaviour on physical Apple devices.
+Account fixtures use synthetic pilots and local storage. No live player
+data or production account is needed.
