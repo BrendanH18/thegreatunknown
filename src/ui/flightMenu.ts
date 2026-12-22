@@ -187,14 +187,14 @@ export function createFlightEnd(
   </header>
   <div role="status" class="notice"></div>
   <div class="choices">
-    <button class="primary">Try again</button>
+    <button class="primary retry">Try again</button>
     <button class="recover" aria-label="Recover" hidden>Recover<span></span></button>
     <div class="loadSlot" hidden>
       <select aria-label="Saved flight"></select>
       <button>Load save</button>
       <div class="record"></div>
     </div>
-    <button>New flight</button>
+    <button class="start">New flight</button>
   </div>`
   const style = document.createElement('style')
   style.textContent = styles
@@ -222,7 +222,7 @@ export function createFlightEnd(
     choice.ariaDescription = load.ariaDescription = text
   }
   choice.addEventListener('change', describe, { signal })
-  buttons[0]!.addEventListener('click', actions.retry, { signal })
+  card.querySelector('.retry')!.addEventListener('click', actions.retry, { signal })
   if (actions.recover) recover.addEventListener('click', actions.recover, { signal })
   load.addEventListener(
     'click',
@@ -232,7 +232,7 @@ export function createFlightEnd(
     },
     { signal },
   )
-  buttons[3]!.addEventListener('click', actions.start, { signal })
+  card.querySelector('.start')!.addEventListener('click', actions.start, { signal })
   card.addEventListener('cancel', (event) => event.preventDefault(), { signal })
   root.append(card)
   card.showModal()

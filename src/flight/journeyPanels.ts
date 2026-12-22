@@ -425,7 +425,7 @@ export function connectJourney(
           : a.type === 'retryFlight'
             ? 'Could not restart. Try again or choose a new flight.'
             : error instanceof ReviewChanged
-              ? 'Autosave changed. Check the new recovery copy.'
+              ? 'Autosave changed. Review the available flights.'
               : 'Could not load the save. Check Saved flights or try again.'
         : a?.type === 'service'
           ? 'Service cancelled · original flight retained'
