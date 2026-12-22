@@ -265,7 +265,10 @@ async function journey(browser, mode, seed, id, name) {
     await capture('collected')
     await menu()
     await press('Save flight')
-    await expect(page.locator('.flight-menu .notice')).toContainText('Rev 1', ready)
+    await expect(page.locator('.flight-menu .notice')).toContainText(
+      'Flight saved on this device',
+      ready,
+    )
     const download = page.waitForEvent('download')
     await press(touch ? 'Export The Great Unknown' : 'Export Sandbox')
     await (await download).saveAs(path('saved.json'))

@@ -1,6 +1,8 @@
 import type { Mode, OpenStoredWorld, SlotHeader } from '../core/contracts'
 import { flightLimit, saveModes, type CloudHistory, type CloudSave } from '../core/cloudProtocol'
-import { createPlayerArchive, transferHeader } from '../game/archive'
+import { createPlayerArchive, transferDetails } from '../game/archive'
+import { recoverySlot } from '../game/autosave'
+import type { SaveDetails } from '../game/saveDetails'
 import { ArchiveConflict, conflict } from '../game/archiveStorage'
 import { firstOrbit, guestOrbit } from '../game/firstOrbit'
 import type { SyncState } from '../game/archiveSync'
@@ -39,8 +41,8 @@ export const statusText: Record<SyncStatus, string> = {
 export interface TransferOffer {
   mode: Mode
   revision: number
-  source: Pick<SlotHeader, 'seed' | 'time'>
-  apply(signal: AbortSignal): Promise<void>
+  source: Pick<SlotHeader, 'seed' | 'time'> & SaveDetails
+  apply(signal: AbortSignal): Promise<SlotHeader>
 }
 
 export function createPlayer(openWorld: OpenStoredWorld) {
@@ -51,6 +53,15 @@ export function createPlayer(openWorld: OpenStoredWorld) {
   const session = config && owner ? playerSession(config, owner) : undefined
   const remote = session && remoteSaves(session)
   const namespace = config && owner ? config.origin + '/' + owner : undefined
+  const autosave = recoverySlot(namespace)
+  let leaving = false
+  window.addEventListener(
+    'pageshow',
+    () => {
+      leaving = false
+    },
+    { signal },
+  )
   const player = createPlayerArchive(
     namespace
       ? {
@@ -141,7 +152,14 @@ export function createPlayer(openWorld: OpenStoredWorld) {
         const duplicate = head?.digest === row.digest
         const result = duplicate
           ? head
-          : await remote.upload(mode, row, state.base, state.pending.request, signal)
+          : await remote.upload(
+              mode,
+              row,
+              state.base,
+              state.pending.request,
+              signal,
+              state.pending.preview,
+            )
         checkPlayer()
         const after = await log.acknowledge(mode, state, result.id, signal)
         if (after.pending) again = true
@@ -224,9 +242,10 @@ export function createPlayer(openWorld: OpenStoredWorld) {
   async function offer(
     bytes: Uint8Array<ArrayBuffer>,
     caller: AbortSignal,
+    savedAt?: number,
   ): Promise<TransferOffer> {
     checkPlayer()
-    const source = transferHeader(bytes)
+    const source = { ...transferDetails(bytes), ...(savedAt && { savedAt }) }
     const { mode } = source
     const state = await log.state(mode, caller)
     return {
@@ -235,12 +254,27 @@ export function createPlayer(openWorld: OpenStoredWorld) {
       revision: state.revision,
       async apply(s) {
         checkPlayer()
-        await player.transfer.replace(mode, state, bytes, openWorld, s)
+        return player.transfer.replace(mode, state, bytes, openWorld, s, source)
       },
     }
   }
   return {
     archive: player.live,
+    details: player.transfer.details,
+    autosave,
+    current: () => !signal.aborted && (!config || owner === selectedPlayer(config)),
+    leaving: () => leaving,
+    // Reuse the in-flight confirmation. A cancelled or failed sign-out
+    // must immediately restore the accidental-navigation warning.
+    openAccount() {
+      leaving = true
+      try {
+        location.assign('/account')
+      } catch (error) {
+        leaving = false
+        throw error
+      }
+    },
     firstOrbit: namespace ? firstOrbit(namespace) : guestOrbit,
     configured: !!config,
     signedIn: !!session,
@@ -248,10 +282,16 @@ export function createPlayer(openWorld: OpenStoredWorld) {
     async leaveAccount(signingOut: boolean, caller: AbortSignal) {
       caller.throwIfAborted()
       if (!session || !config) throw new SessionChanged()
-      if (signingOut) return session.signOut(caller)
-      // Another tab may already have selected a different pilot.
-      if (!session.current() && selectedPlayer(config)) throw new SessionChanged()
-      playAsGuest(config)
+      leaving = true
+      try {
+        if (signingOut) return await session.signOut(caller)
+        // Another tab may already have selected a different pilot.
+        if (!session.current() && selectedPlayer(config)) throw new SessionChanged()
+        playAsGuest(config)
+      } catch (error) {
+        leaving = false
+        throw error
+      }
     },
     status: () => status,
     confirmed: (slot: SlotHeader) => confirmed.get(slot.mode) === slot.revision,
@@ -260,14 +300,16 @@ export function createPlayer(openWorld: OpenStoredWorld) {
       until.addEventListener('abort', () => listeners.delete(fn), { once: true })
     },
     refresh,
+    initialSync: () => active,
     history: (mode: Mode) => history[mode],
     attention: (mode: Mode) => attention.get(mode),
     state: log.state,
+    deviceSlot: player.transfer.summary,
     hasBackup: player.transfer.hasBackup,
     async guestSlot(mode: Mode, caller: AbortSignal) {
       const guest = createPlayerArchive()
       try {
-        return await guest.live.inspect(mode, caller)
+        return await guest.transfer.summary(mode, caller)
       } finally {
         guest.live.dispose()
       }
@@ -280,7 +322,8 @@ export function createPlayer(openWorld: OpenStoredWorld) {
       if (!session) throw new SessionChanged()
       const guest = createPlayerArchive()
       try {
-        return await offer(await guest.transfer.source(mode, caller), caller)
+        const { bytes, savedAt } = await guest.transfer.source(mode, caller)
+        return await offer(bytes, caller, savedAt)
       } finally {
         guest.live.dispose()
       }
@@ -304,10 +347,9 @@ export function createPlayer(openWorld: OpenStoredWorld) {
           checkPlayer()
           const bytes = await remote.download(mode, save, s)
           checkPlayer()
-          await player.transfer.replace(mode, state, bytes, openWorld, s, {
-            head: head.id,
-            latest: head.id === save.id,
-            digest: save.digest,
+          return player.transfer.replace(mode, state, bytes, openWorld, s, {
+            savedAt: save.savedAt,
+            remote: { head: head.id, latest: head.id === save.id, digest: save.digest },
           })
         },
       }
@@ -323,6 +365,7 @@ export function createPlayer(openWorld: OpenStoredWorld) {
       lifetime.abort()
       clearTimeout(timer)
       listeners.clear()
+      autosave.dispose()
       player.live.dispose()
     },
   }

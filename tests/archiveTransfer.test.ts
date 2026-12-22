@@ -13,6 +13,8 @@ import { transferHeader } from '../src/game/archive'
 import { serialize } from '../src/game/archiveCodec'
 import { assembler, authorize, pieces } from '../src/game/chunkedCodec'
 import { currentRecord, verifyFlight } from '../src/game/flightRecord'
+import { previewFlight, saveDetails } from '../src/game/saveDetails'
+import { saveDescription } from '../src/ui/saveDescription'
 import { createVoyage } from '../src/universe'
 import { receive, saveApi } from '../tools/cloud/api'
 import { digest } from '../tools/cloud/storage'
@@ -39,6 +41,21 @@ const open = (mode: Mode) =>
 function legacy(version: 3 | 4 | 5 | 6) {
   return readFileSync('tests/fixtures/archive/flight-v' + version + '.txt')
 }
+
+test.each([
+  [3, 'Earth orbit'],
+  [4, 'Landed on Moon'],
+  [5, 'Exploring Moon'],
+  [6, 'Docked at Meridian'],
+] as const)('describes v%i without inventing a save date', (version, location) => {
+  const record: FlightRecord = JSON.parse(legacy(version).toString()).record
+  const details = saveDetails(record)
+  expect(details.preview).toEqual({
+    location,
+    surveyed: record.voyage.snapshot.journal.discoveries.length,
+  })
+  expect(saveDescription(details)).toMatch(/worlds? surveyed · Save date unavailable$/)
+})
 
 test.each([3, 4, 5, 6] as const)(
   'opens and transfers release v%i without rewriting the archive',
@@ -155,7 +172,7 @@ test('uploads a v5 expedition, v6 berth and v7 mission history and refuses stale
     saveApi({ issuer, origin, storage, authenticate: auth.authenticate(origin) }),
   )
   const url = (await listen(server)) + '/api/saves/sandbox'
-  const upload = (body: Buffer<ArrayBuffer>, parent?: string) =>
+  const upload = (body: Buffer<ArrayBuffer>, parent?: string, preview?: unknown) =>
     fetch(url, {
       method: 'PUT',
       headers: {
@@ -164,6 +181,9 @@ test('uploads a v5 expedition, v6 berth and v7 mission history and refuses stale
         'Content-Type': 'application/octet-stream',
         'Idempotency-Key': randomUUID(),
         'X-Save-Digest': digest(body),
+        ...(preview !== undefined && {
+          'X-Save-Preview': encodeURIComponent(JSON.stringify(preview)),
+        }),
         ...(parent ? { 'If-Match': '"' + parent + '"' } : { 'If-None-Match': '*' }),
       },
       body,
@@ -171,19 +191,26 @@ test('uploads a v5 expedition, v6 berth and v7 mission history and refuses stale
   try {
     const old = await (await upload(original)).json()
     if (!isSave(old)) throw Error('Missing v5 receipt')
+    expect(old.preview).toBeUndefined()
     const verified = await verifyFlight(aboard, world.authority, signal)
     const saved = { ...header, revision: 2, time }
     const bytes = Buffer.from(await serialize(saved, verified, signal))
-    const head = await (await upload(bytes, old.id)).json()
+    const head = await (await upload(bytes, old.id, { location: '<img>', surveyed: -1 })).json()
     if (!isSave(head)) throw Error('Missing v6 receipt')
     expect(head.digest).toBe(digest(bytes))
+    expect(head.preview).toBeUndefined()
     expect((await upload(original, old.id)).status).toBe(409)
     const latest = await verifyFlight(departed, world.authority, signal)
     const next = { ...saved, revision: 3, time: time + 20 }
     const payload = Buffer.from(await serialize(next, latest, signal))
-    const receipt = await (await upload(payload, head.id)).json()
+    const label = previewFlight(departed)
+    const receipt = await (
+      await upload(payload, head.id, { ...label, extra: 'not an index field' })
+    ).json()
     if (!isSave(receipt)) throw Error('Missing v7 receipt')
     expect(receipt.digest).toBe(digest(payload))
+    expect(receipt.preview).toEqual(label)
+    expect(receipt.preview?.location).toBe('Moon orbit')
     expect((await upload(bytes, head.id)).status).toBe(409)
     expect((await storage.history(issuer + '/' + user)).sandbox).toEqual([receipt, head, old])
     for (const [entry, expected, source] of [

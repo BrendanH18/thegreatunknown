@@ -160,9 +160,18 @@ it.each([3, 4, 5, 6, 7] as const)(
     const { live, transfer, access, row, store, put } = await device(await checkpoint(3))
     const state = { revision: header.revision, base: null, pending: null }
     const bytes = await serialize({ ...header, revision: 80 }, original, signal)
-    const remote = { head: crypto.randomUUID(), latest: true, digest: await checksum(bytes) }
-    const restored = await transfer.replace(header.mode, state, bytes, open, signal, remote)
+    const remote = {
+      head: crypto.randomUUID(),
+      latest: true,
+      digest: await checksum(bytes),
+    }
+    const savedAt = 1704000000000
+    const restored = await transfer.replace(header.mode, state, bytes, open, signal, {
+      remote,
+      savedAt,
+    })
     expect(restored.revision).toBe(9)
+    expect(transfer.details(restored).savedAt).toBe(savedAt)
     const change = access.mock.calls.at(-1)!
     expect(change[3]?.next?.bytes).toEqual(await serialize(restored, original, signal))
     change[4]!.apply(store, row, storage.absent)
@@ -182,7 +191,9 @@ it('rejects unverified cloud fieldwork before touching the previous device save'
   bad.expedition.samples[0]!.bodyId = 'moon'
   const bytes = await serialize(header, bad, signal)
   const remote = { head: crypto.randomUUID(), latest: true, digest: await checksum(bytes) }
-  await expect(transfer.replace(header.mode, state, bytes, open, signal, remote)).rejects.toThrow()
+  await expect(
+    transfer.replace(header.mode, state, bytes, open, signal, { remote }),
+  ).rejects.toThrow()
   expect(access).not.toHaveBeenCalled()
   expect(put).not.toHaveBeenCalled()
   expect(add).not.toHaveBeenCalled()
@@ -231,7 +242,7 @@ it.each(['field sample', 'port call'] as const)(
     const dispose = vi.fn()
     const world = async () => ({ authority, dispose })
     await expect(
-      transfer.replace(header.mode, state, bytes, world, signal, remote),
+      transfer.replace(header.mode, state, bytes, world, signal, { remote }),
     ).rejects.toThrow()
     expect(dispose).toHaveBeenCalledOnce()
     expect(access).not.toHaveBeenCalled()
@@ -257,15 +268,22 @@ it.each([
       source === 'history'
         ? { head: crypto.randomUUID(), latest: false, digest: await checksum(bytes) }
         : undefined
-    const restored = await transfer.replace(header.mode, state, bytes, open, signal, remote)
+    const savedAt = 1704000000000
+    const restored = await transfer.replace(header.mode, state, bytes, open, signal, {
+      savedAt,
+      ...(remote && { remote }),
+    })
+    expect(transfer.details(restored).savedAt).toBe(savedAt)
     const change = access.mock.calls.at(-1)!
     const next = change[3]?.next
     expect(next?.bytes).toEqual(await serialize(restored, aboard, signal))
     change[4]!.apply(store, row, storage.absent)
     expect(put).toHaveBeenCalledWith(row, ['before-transfer', header.mode])
     if (remote) expect(put).toHaveBeenCalledWith(remote.head, ['base', header.mode])
+    else expect(put).not.toHaveBeenCalledWith(expect.anything(), ['base', header.mode])
     expect(put).toHaveBeenCalledWith(
       expect.objectContaining({
+        savedAt,
         revision: 9,
         digest: next!.digest,
       }),
@@ -296,7 +314,7 @@ it.each(['abort', 'revision', 'digest', 'visit', 'future'] as const)(
       if (failure === 'abort') cancel.abort()
       return { authority, dispose }
     }
-    const restore = transfer.replace(header.mode, state, bytes, world, cancel.signal, remote)
+    const restore = transfer.replace(header.mode, state, bytes, world, cancel.signal, { remote })
     if (failure === 'abort') {
       await expect(restore).rejects.toMatchObject({ name: 'AbortError' })
       expect(dispose).toHaveBeenCalledOnce()

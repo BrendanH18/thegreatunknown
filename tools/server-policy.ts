@@ -1,6 +1,16 @@
 import { lstatSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
+// Keep the information document script-free. Both launch pages can check
+// for guest slots, and only a configured origin gets a pilot-selection key.
+export function homePage(html: string, selection?: string) {
+  const account = selection ? ' data-selection="' + selection + '"' : ''
+  return html.replace(
+    '</head>',
+    '<script defer src="/home-session.js"' + account + '></script></head>',
+  )
+}
+
 // Keep the existing graphics, sound and device-test links usable. Marketing
 // parameters on the public root should never boot the flight simulation.
 export function pagePath(path: string, query: URLSearchParams, legacy = false) {

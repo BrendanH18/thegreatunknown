@@ -103,6 +103,36 @@
       .flying #status {
         margin-top: 0.35rem;
       }
+      .flight-choices {
+        display: grid;
+        gap: 0.65rem;
+        margin-bottom: 1rem;
+      }
+      .flight-choices button {
+        padding: 0.85rem 1rem;
+        color: #f4f9ff;
+        background: #11243a;
+        border: 1px solid #405872;
+        border-radius: 0.6rem;
+        font: inherit;
+        font-weight: 600;
+        text-align: left;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+      }
+      .flight-choices span {
+        display: block;
+        margin-top: 0.18rem;
+        color: #c0d6ea;
+        font-size: 0.9rem;
+        font-weight: 400;
+      }
+      .flight-choices button:hover,
+      .flight-choices button:focus-visible {
+        border-color: #ffc477;
+        outline: 2px solid #ffc477;
+        outline-offset: 1px;
+      }
       #retry {
         pointer-events: auto;
         font: inherit;

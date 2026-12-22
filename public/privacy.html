@@ -42,7 +42,9 @@
       <p>
         The game uses IndexedDB, local storage and session storage to remember your flights,
         settings, tutorial choice, selected pilot and pending uploads. Guest and account saves stay
-        separate. Signing out clears the pilot selection but leaves local copies on the device.
+        separate. The game keeps a separate recovery autosave on this device for each pilot and for
+        guest play. Autosaves never upload. Signing out clears the pilot selection but leaves local
+        copies on the device.
       </p>
       <p>
         Links you create with <strong>Copy link</strong> contain only an in-game location or
@@ -69,8 +71,8 @@
       </p>
       <p>
         Railway hosts the game. A private PostgreSQL database indexes saves by account ID, game
-        mode, world seed, flight time, save date, size, checksum and version. Railway’s private
-        object storage holds the compressed files.
+        mode, world seed, flight time, in-game location, survey count, save date, size, checksum and
+        version. Railway’s private object storage holds the compressed files.
       </p>
       <p>
         While your account is active, you can restore the latest three cloud versions per mode. The

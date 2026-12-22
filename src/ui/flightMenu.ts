@@ -13,6 +13,7 @@ import { solarSystem } from '../universe'
 import styles from './flightMenu.css?inline'
 import { attachSpotCopy } from './copySpot'
 import { attachTransfers, type TransferMenu } from './flightCloud'
+import { modeNames as names, saveDescription } from './saveDescription'
 import { preservedDialog } from './flightMenuPreserved'
 import {
   matchesFlight,
@@ -50,7 +51,6 @@ const services = [
   ['resetDrive', 'Reset jump drive', 'Clear the cooldown. Your next jump still uses fuel.'],
 ] as const
 type Choice = Action | { type: 'service'; command: Service }
-const names = { sol: 'Sol Campaign', unknown: 'The Great Unknown', sandbox: 'Sandbox' }
 const descriptions = {
   sol: 'Start at Earth. Try the first lesson or chart a Moon course. Earn upgrades by surveying.',
   unknown: 'Your seed picks a distant home. Survey worlds and collect dust to unlock jumps.',
@@ -75,10 +75,6 @@ function slotFor(sample: Pick<MenuSample, 'slots'>, mode: Mode) {
     Number.isFinite(time)
   )
     return slot
-}
-
-function details(slot: SlotHeader) {
-  return `Seed ${slot.seed} · Rev ${slot.revision}\n${slot.time} s from J2000`
 }
 
 // Static orbital diagram. Never interpret a notice or saved value as markup.
@@ -117,7 +113,7 @@ const template = `
   </div>`,
     )
     .join('')}
-  <p>One save per mode on this device. Export a local copy for recovery.</p>
+  <p>One manual save per mode. Autosaves stay on this device in a separate recovery slot. Export a save to keep a backup.</p>
 </section>
 <div class="startOptions" hidden>
   <div class="line"><label>Seed <input inputmode="numeric" autocomplete="off" spellcheck="false"></label>
@@ -180,6 +176,7 @@ export function createFlightEnd(
   integrity: number,
   mode: Mode,
   actions: { retry(): void; load(mode: Mode): void; start(): void },
+  details?: TransferMenu['player']['details'],
 ) {
   const card = document.createElement('dialog')
   card.className = 'flight-menu flight-ended'
@@ -194,6 +191,7 @@ export function createFlightEnd(
     <div class="loadSlot" hidden>
       <select aria-label="Saved flight"></select>
       <button>Load save</button>
+      <div class="record"></div>
     </div>
     <button>New flight</button>
   </div>`
@@ -208,9 +206,19 @@ export function createFlightEnd(
   const status = card.querySelector<HTMLElement>('.notice')!
   const row = card.querySelector<HTMLElement>('.loadSlot')!
   const choice = row.querySelector('select')!
+  const record = row.querySelector<HTMLElement>('.record')!
   const buttons = card.querySelectorAll('button')
   const lifetime = new AbortController()
   const { signal } = lifetime
+  let saves: readonly SlotHeader[] = []
+  function describe() {
+    const slot = saves.find((s) => s.mode === choice.value)
+    const text = slot && details ? saveDescription(details(slot)) : ''
+    record.textContent = text
+    record.hidden = !text
+    choice.ariaDescription = buttons[1]!.ariaDescription = text
+  }
+  choice.addEventListener('change', describe, { signal })
   buttons[0]!.addEventListener('click', actions.retry, { signal })
   buttons[1]!.addEventListener(
     'click',
@@ -232,6 +240,8 @@ export function createFlightEnd(
         if (slotFor({ slots }, m)?.revision)
           choice.add(new Option(names[m], m, false, m === (previous || mode)))
       }
+      saves = slots
+      describe()
       row.hidden = !choice.length
       choice.disabled = busy || choice.length < 2
       for (const button of buttons) button.disabled = busy
@@ -434,6 +444,9 @@ export function createFlightMenu(
   function active() {
     return `${names[sample.mode]} · Seed ${sample.seed}`
   }
+  function details(slot: SlotHeader) {
+    return saveDescription(transfers?.player.details(slot) ?? {})
+  }
   click(cancel, dismiss)
   click(accept, () => {
     if (!pending) return
@@ -478,10 +491,10 @@ export function createFlightMenu(
       save,
       { type: 'save' },
       'Replace saved flight?',
-      `${active()} will overwrite this save on your device.\n\n${names[slot.mode]} · ${details(slot)}\n\n` +
+      `Replace your ${names[slot.mode]} save on this device?\n\n${details(slot)}\n\n` +
         (transfers?.player.signedIn
           ? 'The new save will also sync to your account when online.'
-          : 'This cannot be undone.'),
+          : 'To keep both flights, cancel and export your previous save first.'),
       'Replace save',
     )
   })
@@ -540,7 +553,7 @@ export function createFlightMenu(
         load,
         { type: 'resumeVoyage', mode },
         `Load ${names[mode]}?`,
-        `${details(slot)}\n\nYou will lose unsaved progress in ${active()}.`,
+        `${details(slot)}\n\nYou will lose unsaved progress in your current flight.`,
         'Load flight',
       )
     })
@@ -761,6 +774,10 @@ export function createFlightMenu(
       notice.textContent = [
         busy && 'Working…',
         stale && 'Flight or save changed. Review again.',
+        transfers?.player.autosave.reserved === 'unavailable'
+          ? 'Autosave paused. Allow browser storage and save manually to resume autosaving.'
+          : transfers?.player.autosave.reserved &&
+            'Autosave paused to protect an earlier flight. Save manually to resume autosaving.',
         value.notice,
       ]
         .filter(Boolean)

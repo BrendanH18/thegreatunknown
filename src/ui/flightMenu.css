@@ -18,10 +18,13 @@
     padding: var(--pad);
   }
   & .loadSlot:not([hidden]) {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
+    & .record {
+      grid-column: 1 / -1;
+    }
     & select {
-      flex: 1;
       min-width: 0;
       padding-inline: 6px;
     }

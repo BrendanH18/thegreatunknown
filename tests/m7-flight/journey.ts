@@ -59,9 +59,7 @@ test('cancel an acquisition, tour eight remote models and fly the original ship'
     await flights('New & saved flights')
     await choose('Save flight')
     if (revision > 1) await choose('Replace save')
-    await expect(page.locator('.notice')).toContainText(
-      'Flight saved on this device · Rev ' + revision,
-    )
+    await expect(page.locator('.notice')).toContainText('Flight saved on this device')
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       choose('Export Sol Campaign'),

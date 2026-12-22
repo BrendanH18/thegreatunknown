@@ -3,7 +3,7 @@ import { mountFlightSound, type FlightSoundTicket } from '../audio/flightSound'
 import { createJobs, createRandom } from '../core'
 import { starterLayout, type Spot, type FlightSpot } from '../core/spot'
 import type { Key } from '../observatory/contracts'
-import { currentRecord } from '../game/flightRecord'
+import { currentRecord, verifyFlight } from '../game/flightRecord'
 import { verifyBerth } from '../physics/ports'
 import type {
   Flight,
@@ -38,6 +38,7 @@ import {
 import { verifiedService, type ServiceTransfer } from './journeyService'
 import { createSceneBudget, retired, type SceneLease } from './sceneBudget'
 import { flightDisplay, openView, taskWorker } from './view'
+import { continueFlight, type SavedFlight } from './continueFlight'
 
 class SpotUnavailable extends Error {}
 
@@ -58,7 +59,7 @@ type Transfer =
       orbit?: SandboxOrbit
       approach?: PracticeApproach
     }
-  | { kind: 'load'; header: SlotHeader }
+  | SavedFlight
   | { kind: 'jump'; id: string; record: FlightRecord; departure: () => Flight }
 
 export interface Departure {
@@ -69,6 +70,9 @@ export interface Departure {
 
 export interface Passage extends Selection {
   readonly initial: boolean
+  readonly recovered?: string
+  readonly resumed?: boolean
+  readonly shared?: boolean
   readonly generation: number
   readonly framePrimary?: boolean
   readonly observatory?: Key
@@ -96,6 +100,7 @@ export async function openGame(
   fail: (reason: unknown) => void,
   mode: Mode = 'sol',
   spot?: Spot,
+  resume = false,
 ) {
   // The initial canvas has never drawn. A failed first load must leave
   // only the recovery screen. Later transfers keep a real flight visible.
@@ -177,7 +182,8 @@ export async function openGame(
     caller.throwIfAborted()
     const previous = view
     const origin = current
-    const fresh = next.kind === 'load' || next.kind === 'new'
+    const restoring = next.kind === 'load' || next.kind === 'recover'
+    const fresh = restoring || next.kind === 'new'
     const lifetime = new AbortController()
     const relay = () => lifetime.abort(caller.reason)
     const conceal = () => {
@@ -197,11 +203,17 @@ export async function openGame(
         opened = await select(next.mode, next.seed, pending, location?.body.includes('/start/'))
       else if (next.kind === 'load' && next.header.seed !== null)
         opened = await select(next.header.mode, next.header.seed, pending)
-      else if (!fresh) opened = origin
+      else if (next.kind === 'recover') {
+        const { mode, seed } = next.autosave.record.voyage.snapshot.journal
+        opened = await select(mode, seed, pending)
+      } else if (!fresh) opened = origin
       if (!opened) throw new Error('Missing destination')
       let record: FlightRecord | undefined
-      if (next.kind === 'load') {
-        const saved = await archive.read(next.header, opened.voyage.authority, pending)
+      if (restoring) {
+        const saved =
+          next.kind === 'load'
+            ? await archive.read(next.header, opened.voyage.authority, pending)
+            : await verifyFlight(next.autosave.record, opened.voyage.authority, pending)
         if (!saved) throw new Error('Save unavailable')
         record = currentRecord(saved)
         const journal = record.voyage.snapshot.journal
@@ -234,7 +246,7 @@ export async function openGame(
         (next.kind !== 'new' || next.orbit !== undefined || voyage.authority.mode !== 'sandbox')
       )
         throw new RangeError('Only new Sandbox flights can choose an approach')
-      if (approach || (next.kind === 'load' && record && record.version !== 3 && record.surface)) {
+      if (approach || (restoring && record && record.version !== 3 && record.surface)) {
         const { nearSurfaceStart } = await import('./landingStart')
         landing = await nearSurfaceStart(system, voyage.authority.seed, approach, record, pending)
         pending.throwIfAborted()
@@ -255,7 +267,7 @@ export async function openGame(
       if (next.kind !== 'jump' && record && 'shipLog' in record && record.shipLog.berth)
         verifyBerth(system, ship, time, record.shipLog)
       if (next.kind === 'new') opened.retry = next
-      else if (next.kind === 'load') {
+      else if (restoring) {
         // Saves predate launch choices. Recreate the verified Sandbox body
         // (or parked site), never the failed trajectory or its fuel balance.
         const { mode, seed } = voyage.authority
@@ -289,6 +301,9 @@ export async function openGame(
       const passage: Passage = {
         ...opened,
         initial: !previous,
+        shared: !!spot,
+        ...(next.kind === 'recover' && { recovered: next.autosave.id }),
+        resumed: !previous && next.kind === 'load',
         ...(!previous && spot && 'observatory' in spot && { observatory: spot.observatory }),
         generation: id,
         framePrimary:
@@ -321,6 +336,7 @@ export async function openGame(
       if (previous) conceal()
       pending.throwIfAborted()
       if (id !== serial || disposed || !loss.ready(candidate)) throw new Error('Flight changed')
+      if (restoring && !player.current()) throw new Error('Pilot changed')
       if (next.kind === 'service' || next.kind === 'jump') {
         if (!previous?.ready() || previous !== view || current !== origin)
           throw Error('Flight changed')
@@ -390,6 +406,7 @@ export async function openGame(
 
   signal.addEventListener('abort', dispose, { once: true })
   try {
+    if (!resume) await player.autosave.protectExisting(signal)
     if (spot && 'body' in spot) {
       try {
         await exchange({ kind: 'new', mode: 'sandbox', seed: spot.seed, spot }, signal)
@@ -400,8 +417,10 @@ export async function openGame(
         // Start over with the ordinary seed, never the rejected universe.
         await exchange({ kind: 'new', mode: 'sol', seed: 1 }, signal)
       }
-    } else await exchange({ kind: 'new', mode, seed: 1 }, signal)
-    return { dispose }
+    } else if (!resume || !(await continueFlight(player, signal, exchange))) {
+      await exchange({ kind: 'new', mode, seed: 1 }, signal)
+    }
+    return { dispose, preserve: () => view?.play.preserve() }
   } catch (error) {
     dispose()
     throw error

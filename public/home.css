@@ -271,7 +271,7 @@ p {
   }
 }
 
-.actions [data-account][href$='?manage'] {
+.actions [data-play] + [data-account] {
   background: #081321af;
   border-color: #a7bbd391;
   color: var(--paper);

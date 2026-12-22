@@ -558,6 +558,7 @@ export function createPlay({
     },
     read: actions.read,
     release: actions.release,
+    preserve: () => journey?.preserve(),
     update,
     pose(aspect: number) {
       const s = actions.read()

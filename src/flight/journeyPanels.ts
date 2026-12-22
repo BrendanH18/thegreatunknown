@@ -17,6 +17,7 @@ import type { createAtlasRoute } from './atlasRoute'
 import type { Passage } from './journey'
 import { canShareOrbit } from './journeyOrbit'
 import { trackFlight } from './journeyRecord'
+import { flightProgress } from './flightProgress'
 import { missionOffice } from './missionOffice'
 import { journeyRecovery, ReviewChanged } from './journeyRecovery'
 import { serviceFlight } from './journeyService'
@@ -105,6 +106,11 @@ export function connectJourney(
   const { archive, voyage, generation } = passage
   const { mode, seed } = voyage.authority
   const log = trackFlight(passage, game, t, actions)
+  let progress: ReturnType<typeof flightProgress> | undefined
+  function observe() {
+    log.observe()
+    progress?.observe()
+  }
   const office = missionOffice(
     root,
     voyage,
@@ -207,9 +213,10 @@ export function connectJourney(
       return ''
     } else if (a.type === 'recoverVoyage') {
       const written = await recovery.replace(a, signal)
+      await progress?.saved()
       signal.throwIfAborted()
       slots = slots.filter((s) => s.mode !== mode).concat(written)
-      return 'Original preserved · Flight saved on this device · Rev ' + written.revision
+      return 'Original preserved · Flight saved on this device'
     } else if (a.type === 'listPreserved') {
       await recovery.list(a, signal)
       return ''
@@ -280,10 +287,11 @@ export function connectJourney(
         const record = log.snapshot()
         await passage.verifyPrevious(expected, signal)
         const written = await archive.write(expected, record, voyage.authority, signal)
+        await progress?.saved()
         signal.throwIfAborted()
         slots = slots.map((s) => (s === expected ? written : s))
         const left = t.autopilot?.display.engaged ? ' · autopilot not saved' : ''
-        return 'Flight saved on this device · Rev ' + written.revision + left
+        return 'Flight saved on this device' + left
       }
     }
     return ''
@@ -523,7 +531,7 @@ export function connectJourney(
       // The next event can change target or pause before the next frame.
       // Attribute the sample while the accepted action is still current.
       actions.dispatch(a)
-      log.observe()
+      observe()
       return true
     }
     if (a.type === 'panel' && visible === 'menu' && a.panel === 'menu') {
@@ -564,7 +572,7 @@ export function connectJourney(
         notice = 'Finish or abort the burn before upgrading'
       else {
         actions.dispatch(a)
-        log.observe()
+        observe()
         notice = actions.read().message
         records = indexRecords(game.journal)
       }
@@ -575,7 +583,7 @@ export function connectJourney(
   }
   function update(next: Panel, seconds = 0) {
     if (disposed) return
-    log.observe()
+    observe()
     if (next === 'flight') office?.hint(seconds)
     // A close and a new request may both arrive before the next render.
     // Retire the first menu, including its pending archive inspection.
@@ -595,6 +603,7 @@ export function connectJourney(
           load: (mode) => run({ type: 'resumeVoyage', mode }),
           start: () => dispatch({ type: 'panel', panel: 'menu' }),
         },
+        passage.player?.details,
       )
       document.addEventListener('visibilitychange', visibility)
       void run()
@@ -641,21 +650,40 @@ export function connectJourney(
     handle,
     update,
     adopt() {
+      const checkpoint = !!(passage.departure || passage.serviceNotice)
       log.adopt()
       adopted = true
+      if (passage.player)
+        progress = flightProgress(
+          passage.player,
+          t,
+          game,
+          log,
+          () => actions.note('Autosave unavailable · save or export your flight', 'alert'),
+          checkpoint,
+          passage.recovered,
+          passage.shared,
+        )
       if (passage.serviceNotice) actions.note(passage.serviceNotice)
+      if (passage.recovered) actions.note('Flight recovered · use Save flight to keep it')
+      else if (passage.resumed) actions.note('Saved flight resumed')
+      else if (progress && passage.player?.autosave.reserved)
+        actions.note('Autosave paused · use Save flight to keep this flight', 'alert')
     },
     switched: log.switched,
-    observe: log.observe,
+    observe,
+    preserve: () => progress?.preserve(),
     missions: office?.stats,
     stats: () => ({
       ...log.stats(),
       ...archive.stats(),
+      ...progress?.stats(),
       busy,
       ...(passage.player && { sync: passage.player.status() }),
     }),
     dispose() {
       disposed = true
+      progress?.dispose()
       close()
       office?.dispose()
       log.dispose()

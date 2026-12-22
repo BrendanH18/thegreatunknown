@@ -244,7 +244,14 @@ Keep the opening scene and use gameplay captures to tell the rest of
 the story. Put sign-in in the header and repeat registration and guest
 play after the gameplay views. Check switching forms with a typed email
 and starting either flight from a single briefing. Lead with continuing
-the flight when this browser has a pilot selected.
+the flight when this browser has a pilot selected or a guest save.
+
+An ordinary launch should return to the last saved flight. Offer a choice
+when there is a recovery copy, a different cloud save or an unclear order.
+Keep one separate device autosave per pilot, honour deliberate new starts
+and check the interruption and restore journeys on desktop and mobile.
+Verify that shared flights can be kept, cross-tab writes preserve newer
+progress and post-crash retries start at the recovered destination.
 
 ## Gameplay expansion · Before promotion
 

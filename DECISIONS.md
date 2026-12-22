@@ -790,3 +790,26 @@ Keep the launch choice in memory so a retry never needs to write a save.
 The Moon button opens a quote. The pilot still chooses whether to engage.
 An accepted request for faster time releases a pointing hold and explains
 the change. A refused request leaves the attitude controller alone.
+
+## 2026-12-21 · Continuing a flight and recovering an interruption
+
+A seed, simulation time and per-mode revision cannot tell pilots which
+flight they saved most recently. Keep a wall-clock date beside each
+device save, tied to its digest. Keep the archive and exported files
+compatible with existing clients. Give new cloud entries an optional
+location and survey count so the launch screen can describe a flight
+without downloading it. Omit discovery names from the index.
+
+Give each pilot one local recovery slot. Keep it separate from all three
+manual saves, transfer backups, preserved originals and cloud requests.
+Use the same physical safety checks as a manual save. Ask before opening
+an autosave or importing a cloud flight. Arm a reload warning for changed
+flight progress and remove it on manual save or when the view retires.
+If a mode, briefing or shared location bypasses the recovery choice,
+keep an unseen copy until the player makes a manual save. A cold retry
+keeps the requested launch. A shared flight gains the usual recovery
+and navigation protection as the pilot makes progress.
+
+Keep a guest flight's recorded save time when copying it to a pilot's
+device slot. An import does not establish a cloud revision. When several
+local saves compete and any date is missing, let the pilot choose.

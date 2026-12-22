@@ -252,3 +252,7 @@ Each review used Opus 5.5 High in a separate worktree and its
 | FL-UI-R1 | Silent flight, Settings sound consent, catalogue names and berth saves | Opus 5.5 High approved 9ca82703. |
 | FL-UX-R1 | Pause, recovery after impact or heating, the Moon quote and remapped controls | Opus 5.5 High approved 5c94b342. |
 | FL-UX-R2 | Paused camera input, swipe areas and orbit retry after loading | Opus 5.5 High approved 8183d7b1. |
+| SR-R1 | Returning pilots, autosaves, interruption warnings and readable flight summaries | Opus 5.5 High approved 75913c40 with recovery and retry suggestions. |
+| SR-R2 | Explicit launch protection and Sol retries | Opus 5.5 High requested changes to 2d0f42bf for a stale station test fixture. |
+| SR-R3 | Rebased station fixture, recovery choices and storage notices | Opus 5.5 High approved 5d0a2c66 and closed SR-R2. |
+| SR-R4 | Shared flights, save dates, checkpoint races and post-impact retry | Opus 5.5 High approved 060f9dec. The lead verified the hover guard on 549f4915. |

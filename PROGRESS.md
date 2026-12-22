@@ -1502,3 +1502,15 @@ the same site and loaded a saved Sol orbit from the recovery card. A
 Chromium pilot used remapped controls on foot and at Meridian. The first
 lesson now hands off to a Moon transfer quote while keeping the manual
 course available. See the [verification notes](tasks/expansion/flight-controls/HANDOFF.md).
+
+## 2026-12-21 · Flight resume and recovery
+
+Ordinary entry resumes a guest or pilot save and offers a choice for
+recovery, cloud restores and ambiguous dates. Manual save descriptions
+use the ship's location, survey count and local calendar. Boat browser
+checks covered a lost graphics context, a phone landing and takeoff,
+docking at Meridian and a round trip to a binary system. They also
+covered interrupted writes, competing tabs, guest imports and keeping a
+shared flight after a manual save. The flight end screen describes the
+selected save and retry uses the recovered launch site. See the
+[resume handoff](tasks/ops/player-accounts/resume/HANDOFF.md).

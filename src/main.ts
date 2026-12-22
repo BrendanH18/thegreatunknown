@@ -15,10 +15,12 @@ const reporting = dsn
       .then(({ startReporting }) => startReporting(dsn, __BUILD_SHA__))
       .catch(() => undefined)
   : undefined
-let openingMode: Mode = 'sol'
+let openingMode: Mode | undefined
+let launched = false
 retry.addEventListener('click', () => {
-  // Only an explicit restart should repeat a consumed mode link.
-  if (openingMode !== 'sol') {
+  // Retry a failed cold boot in the requested mode. Once a flight has
+  // started, a graphics interruption must offer its recovery copy.
+  if (!launched && openingMode) {
     const url = new URL(location.href)
     url.searchParams.set('mode', openingMode)
     location.replace(url)
@@ -41,7 +43,7 @@ function failed(reason: unknown) {
     else if (reason.message === 'Earth textures unavailable')
       message = 'Earth imagery could not load. Check your connection and restart flight.'
     else if (reason.message === 'Simulation stopped')
-      message = 'The flight simulation stopped. Restart to return to a fresh orbit.'
+      message = 'The flight simulation stopped. Restart to check for a saved flight.'
   }
   status.textContent = message
   retry.focus({ preventScroll: true })
@@ -68,6 +70,11 @@ if (location.pathname === '/account') {
 async function launch() {
   // Parse before consuming mode or intro so mixed links never become valid.
   const spot = parseSpot(location.pathname, location.search)
+  const resume =
+    location.pathname === '/play' &&
+    !['selftest', 'intro', 'mode', 'seed', 'body', 'lat', 'lon', 'observatory'].some((key) =>
+      query.has(key),
+    )
   if (
     location.pathname === '/play' &&
     !query.has('selftest') &&
@@ -93,5 +100,6 @@ async function launch() {
   document.body.classList.add('flying')
   document.documentElement.dataset.build = __BUILD_SHA__
   const { start } = await import('./flight/boot')
-  await start(__BUILD_SHA__, query.has('selftest'), failed, openingMode, spot)
+  await start(__BUILD_SHA__, query.has('selftest'), failed, openingMode ?? 'sol', spot, resume)
+  launched = document.body.dataset.flight === 'active'
 }

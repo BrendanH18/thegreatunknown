@@ -1,10 +1,12 @@
 import type { Mode } from '../core/contracts'
 import {
+  isPreview,
   isSave,
   saveModes,
   transferTimeoutMs,
   type CloudHistory,
   type CloudSave,
+  type SavePreview,
 } from '../core/cloudProtocol'
 import type { Row } from '../game/archiveStorage'
 import { SessionChanged, type PlayerSession } from './clerk'
@@ -91,6 +93,7 @@ export function remoteSaves(session: PlayerSession) {
       parent: string | null,
       request: string,
       signal: AbortSignal,
+      preview?: SavePreview,
     ) {
       const result = await json(
         await send('/' + mode, signal, {
@@ -100,6 +103,9 @@ export function remoteSaves(session: PlayerSession) {
             'Content-Type': 'application/octet-stream',
             'Idempotency-Key': request,
             'X-Save-Digest': row.digest,
+            ...(isPreview(preview) && {
+              'X-Save-Preview': encodeURIComponent(JSON.stringify(preview)),
+            }),
             ...(parent ? { 'If-Match': '"' + parent + '"' } : { 'If-None-Match': '*' }),
           },
         }),

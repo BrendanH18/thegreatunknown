@@ -81,6 +81,8 @@ test('blocked storage allows both a Sol lesson and a direct mode restart', async
   await page.locator('#retry').click()
   await activeFlight(page, names.unknown)
   await expect(page).toHaveURL('/play?ref=pilot#start')
+  await expect(page.locator('.flight-menu > .notice')).toContainText('Allow browser storage')
+  await expect(page.locator('.flight-menu > .notice')).not.toContainText('an earlier flight')
 
   await page.goto('/play?intro=1&mode=sandbox')
   await button(page, tutorial).click()
@@ -100,6 +102,18 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
   })
   await page.goto('/play?mode=sandbox')
   await activeFlight(page, names.sandbox)
+  await button(page, 'Save flight').click()
+  await expect(button(page, 'Load Sandbox')).toHaveAccessibleDescription(
+    /Earth orbit .*Saved today/,
+    ready,
+  )
+  // A higher revision in a different mode must not win over a newer save.
+  await button(page, 'Save flight').click()
+  await button(page, 'Replace save').click()
+  await expect(page.locator('.flight-menu > .notice')).toContainText(
+    'Flight saved on this device',
+    ready,
+  )
   await button(page, 'New flight').click()
   await page.getByLabel('Seed', { exact: true }).fill('42')
   await page.locator('.launch[data-mode=unknown]').click()
@@ -107,15 +121,27 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
   await expect(page.locator('dialog.flight-menu')).toHaveCount(0, ready)
   await activeFlight(page, names.unknown, 42)
   await button(page, 'Save flight').click()
-  await expect(page.locator('.flight-menu > .notice')).toContainText('Rev 1', ready)
+  await expect(page.locator('.flight-menu > .notice')).toContainText(
+    'Flight saved on this device',
+    ready,
+  )
   const saved = button(page, 'Load The Great Unknown')
-  await expect(saved).toHaveAccessibleDescription(/Seed 42 · Rev 1/)
+  await expect(saved).toHaveAccessibleDescription(/World 1 orbit .*0 worlds surveyed · Saved today/)
   const description = await saved.getAttribute('aria-description')
   expect(await page.evaluate(() => localStorage.getItem('tgu.firstOrbit.dismissed.v1'))).toBeNull()
   await page.goto('/play?intro=1&mode=unknown')
   await activeFlight(page, names.unknown)
   await expect(page).toHaveURL('/play')
   await expect(saved).toHaveAttribute('aria-description', description!)
+  await page.goto('/')
+  const resume = page.getByRole('link', { name: 'Continue playing' })
+  await expect(resume).toHaveCount(2)
+  await resume.first().click()
+  await activeFlight(page, names.unknown, 42)
+  await expect(saved).toHaveAttribute('aria-description', description!)
+  await expect(button(page, 'Load Sandbox')).toHaveAccessibleDescription(
+    /Earth orbit .*Saved today/,
+  )
 })
 
 test('a selected pilot skips the guest briefing and keeps the same account', async ({ page }) => {

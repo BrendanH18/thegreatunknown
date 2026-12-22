@@ -171,11 +171,16 @@ HTTP 200 and 304, the healthcheck and access to the private API.
   finishing it. Check that **Start lesson** is still available in flight.
   After skipping, completing or choosing **Fly on my own**, return through
   the homepage and verify that the briefing no longer blocks flight.
-- Save as a guest and export a JSON backup. Choose **Account & saves**,
+- Save as a guest and export a JSON backup. Reopen the homepage and use
+  **Continue playing** to check the target and the flight journal.
+  Scan a world, hide the tab and reload. Verify **Recover** restores
+  the scan while the manual slot keeps the original flight. A deliberate
+  save should clear the recovered copy and the browser warning.
+  Choose **Account & saves**,
   sign in, select **Continue to flight** and **Copy guest save**. Verify the
   signed request and successful upload using status codes only. Save a
-  flight and check for **Cloud copy confirmed** after the local revision.
-- On another device, sign in, restore and load the same mode. Verify its
+  flight and check for **Cloud copy confirmed** after the device save.
+- On another device, sign in and continue the cloud flight. Verify its
   seed, time and journal. Interrupt a connection, save on each device and
   reconnect. Both copies should be offered. Try an earlier cloud version
   and the previous local copy. Sign out and verify the guest save remains.

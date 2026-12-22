@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import type * as Recovery from '../../src/game/autosave'
 import type * as Storage from '../../src/game/archiveStorage'
 import type * as Ledger from '../../src/game/archiveSync'
 import type * as Archive from '../../src/game/archive'
@@ -6,7 +8,7 @@ import type * as Clerk from '../../src/cloud/clerk'
 import type * as Account from '../../src/cloud/account'
 import type * as Player from '../../src/cloud/player'
 import type * as Menu from '../../src/ui/flightCloud'
-import type { Mode } from '../../src/core/contracts'
+import type { FlightRecord, Mode } from '../../src/core/contracts'
 import type { Row } from '../../src/game/archiveStorage'
 
 test.beforeEach(async ({ page }) => {
@@ -14,6 +16,136 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ contentType: 'text/html', body: '<main></main>' }),
   )
   await page.goto('http://127.0.0.1:5173/__sync')
+})
+
+test('a stale tab cannot clear a newer checkpoint or share it with another pilot', async ({
+  page,
+}) => {
+  const data = readFileSync('tests/fixtures/archive/flight-v6.txt', 'utf8')
+  const result = await page.evaluate(async (text) => {
+    const source = (name: string) => import('/src/game/' + name + '.ts')
+    const { recoverySlot }: typeof Recovery = await source('autosave')
+    const { connections }: typeof Storage = await source('archiveStorage')
+    const { syncLog }: typeof Ledger = await source('archiveSync')
+    const record: FlightRecord = JSON.parse(text).record
+    const namespace = 'test-issuer/user_A'
+    const first = recoverySlot(namespace)
+    const second = recoverySlot(namespace)
+    const other = recoverySlot('test-issuer/user_B')
+    const guest = recoverySlot()
+    const signal = new AbortController().signal
+    try {
+      await first.write(record)
+      const a = await second.read(signal)
+      if (!a) throw Error('No recovery copy')
+      await second.protectExisting(signal)
+      await second.write(record)
+      const protectedCopy = second.reserved && (await first.read(signal))?.id === a.id
+      await second.clear('sol')
+      const released = !second.reserved && (await first.read(signal))?.id === a.id
+      second.claim(a.id, 'sandbox')
+      await first.write(record)
+      const b = await first.read(signal)
+      await second.clear('sandbox')
+      await first.clear('sol')
+      const after = await first.read(signal)
+      const state = await syncLog(connections(namespace)).state('sandbox', signal)
+      await first.clear('sandbox')
+      return {
+        protectedCopy,
+        released,
+        replaced: b?.id !== a.id,
+        retained: after?.id === b?.id,
+        clean: !(await first.read(signal)),
+        isolated: !(await other.read(signal)) && !(await guest.read(signal)),
+        state,
+      }
+    } finally {
+      for (const slot of [first, second, other, guest]) slot.dispose()
+    }
+  }, data)
+  expect(result).toEqual({
+    protectedCopy: true,
+    released: true,
+    replaced: true,
+    retained: true,
+    clean: true,
+    isolated: true,
+    state: { revision: 0, base: null, pending: null },
+  })
+})
+
+test('manual saves retire the last committed checkpoint after a failed or unfinished replacement', async ({
+  page,
+}) => {
+  const data = readFileSync('tests/fixtures/archive/flight-v6.txt', 'utf8')
+  const result = await page.evaluate(async (text) => {
+    const path = '/src/game/'
+    const { recoverySlot }: typeof Recovery = await import(path + 'autosave.ts')
+    const record: FlightRecord = JSON.parse(text).record
+    const slot = recoverySlot()
+    const read = () => slot.read(new AbortController().signal)
+    try {
+      await slot.write(record)
+      const original = await read()
+      const commit = IDBTransaction.prototype.commit
+      let aborted = false
+      try {
+        IDBTransaction.prototype.commit = IDBTransaction.prototype.abort
+        await slot.write(record)
+      } catch {
+        aborted = true
+      } finally {
+        IDBTransaction.prototype.commit = commit
+      }
+      const intact = !!original && (await read())?.id === original.id
+      await slot.clear('sandbox')
+      const retired = !(await read())
+      await Promise.all([slot.write(record), slot.clear('sandbox')])
+      return { aborted, intact, retired, clean: !(await read()) }
+    } finally {
+      slot.dispose()
+    }
+  }, data)
+  expect(result).toEqual({ aborted: true, intact: true, retired: true, clean: true })
+})
+
+test('a cold recovery write cannot replace a newer checkpoint from another tab', async ({
+  page,
+}) => {
+  const data = readFileSync('tests/fixtures/archive/flight-v6.txt', 'utf8')
+  const result = await page.evaluate(async (text) => {
+    const path = '/src/game/'
+    const { recoverySlot }: typeof Recovery = await import(path + 'autosave.ts')
+    const record: FlightRecord = JSON.parse(text).record
+    const cold = recoverySlot()
+    const warm = recoverySlot()
+    const read = () => warm.read(new AbortController().signal)
+    const now = Date.now
+    const later = now()
+    try {
+      await warm.prepare()
+      Date.now = () => later - 1000
+      const pending = cold.write(record)
+      Date.now = () => later
+      await Promise.all([pending, warm.write(record)])
+      await cold.clear('sandbox')
+      const retained = (await read())?.savedAt === later
+      await warm.clear('sandbox')
+      const clean = !(await read())
+      // Graphics loss captures and tears down in the same event.
+      const interrupted = recoverySlot()
+      const last = interrupted.write(record)
+      interrupted.dispose()
+      await last
+      return { retained, clean, recovered: !!(await read()) }
+    } finally {
+      Date.now = now
+      cold.dispose()
+      warm.dispose()
+    }
+  }, data)
+  expect(result).toEqual({ retained: true, clean: true, recovered: true })
 })
 
 test('the local slot, counter and pending request commit together even across a reload', async ({

@@ -1,25 +1,43 @@
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { defineConfig, type Connect } from 'vite'
 import { landingBuild } from './tools/landing-build.ts'
 import {
   checkStaticBuild,
+  homePage,
   isolationHeaders,
   pagePath,
   previewHeaders,
 } from './tools/server-policy.ts'
 
-const contentTypes: Connect.NextHandleFunction = (request, response, next) => {
-  const url = request.url ?? ''
-  const path = url.split('?', 1)[0]!
-  const query = url.slice(path.length)
-  request.url = pagePath(path, new URLSearchParams(query)) + query
-  if (request.url === '/v1.r32f') response.setHeader('Content-Type', 'application/octet-stream')
-  if (path === '/sitemap.xml') response.setHeader('Content-Type', 'application/xml')
-  if (/^\/licenses\/(?:three|rapier|sentry)\.txt(?:\?|$)/.test(request.url ?? '')) {
-    response.setHeader('Content-Type', 'text/plain; charset=utf-8')
+const contentTypes =
+  (directory: string): Connect.NextHandleFunction =>
+  (request, response, next) => {
+    const url = request.url ?? ''
+    const path = url.split('?', 1)[0]!
+    const query = url.slice(path.length)
+    const page = pagePath(path, new URLSearchParams(query))
+    if (
+      path === '/' &&
+      page === '/about.html' &&
+      (request.method === 'GET' || request.method === 'HEAD')
+    ) {
+      response.writeHead(200, {
+        ...isolationHeaders,
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+      })
+      response.end(homePage(readFileSync(directory + page, 'utf8')))
+      return
+    }
+    request.url = page + query
+    if (request.url === '/v1.r32f') response.setHeader('Content-Type', 'application/octet-stream')
+    if (path === '/sitemap.xml') response.setHeader('Content-Type', 'application/xml')
+    if (/^\/licenses\/(?:three|rapier|sentry)\.txt(?:\?|$)/.test(request.url ?? '')) {
+      response.setHeader('Content-Type', 'text/plain; charset=utf-8')
+    }
+    next()
   }
-  next()
-}
 
 function resolveBuildSha(): string {
   try {
@@ -60,7 +78,7 @@ export default defineConfig({
     {
       name: 'static-preview',
       configureServer(server) {
-        server.middlewares.use(contentTypes)
+        server.middlewares.use(contentTypes('public'))
       },
       configurePreviewServer(server) {
         checkStaticBuild('dist')
@@ -71,7 +89,7 @@ export default defineConfig({
             response.setHeader(name, value)
           next()
         })
-        server.middlewares.use(contentTypes)
+        server.middlewares.use(contentTypes('dist'))
       },
     },
   ],

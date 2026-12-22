@@ -115,6 +115,14 @@ export function counter(mode: Mode) {
   return ['revision', mode]
 }
 
+// Leave the four-field transfer header and its digest unchanged. A previous
+// client can still write a slot, so only trust a date bound to these bytes.
+const dateKey = (mode: Mode) => ['saved-at', mode]
+
+export function stamp(store: IDBObjectStore, mode: Mode, digest: string, savedAt: number) {
+  store.put({ digest, savedAt }, dateKey(mode))
+}
+
 // Start requests synchronously. Cancellation rolls back the entire batch.
 async function transaction<T>(
   open: ReturnType<typeof connections>,
@@ -246,11 +254,25 @@ export async function observe(
   open: ReturnType<typeof connections>,
   mode: Mode,
   signal: AbortSignal,
-) {
-  const snapshot = await transact(open, mode, signal, { track: mode }, (value, _, mark) => ({
-    value,
-    mark,
-  }))
+): Promise<{ value: unknown; mark: number; savedAt?: number }> {
+  const snapshot = await transact(
+    open,
+    mode,
+    signal,
+    { track: mode, copy: dateKey(mode) },
+    (value, _, mark, copy) => {
+      const stamp = copy as { digest?: string; savedAt?: number } | null
+      const savedAt = isRow(value) && stamp?.digest === value.digest ? stamp.savedAt : undefined
+      return {
+        value,
+        mark,
+        ...(savedAt &&
+          Number.isSafeInteger(savedAt) &&
+          savedAt > 0 &&
+          savedAt < 8.64e15 && { savedAt }),
+      }
+    },
+  )
   signal.throwIfAborted()
   return snapshot === absent ? { value: absent, mark: 0 } : snapshot
 }
@@ -259,7 +281,13 @@ export async function access(
   open: ReturnType<typeof connections>,
   mode: Mode,
   signal: AbortSignal,
-  compare?: { previous: Row | typeof absent; mark: number; next?: Row; revision?: number },
+  compare?: {
+    previous: Row | typeof absent
+    mark: number
+    next?: Row
+    revision?: number
+    savedAt?: number
+  },
   commit?: {
     key: IDBValidKey
     apply(store: IDBObjectStore, previous: Row | typeof absent, extra: unknown): void
@@ -289,6 +317,7 @@ export async function access(
       if (!revision || revision <= mark) conflict()
       store.put(next, mode)
       store.put(revision, counter(mode))
+      if (compare.savedAt) stamp(store, mode, next.digest, compare.savedAt)
       release(next)
     }
     return true

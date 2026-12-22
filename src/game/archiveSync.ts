@@ -1,5 +1,6 @@
 import type { Mode, SlotHeader } from '../core/contracts'
-import { sha256, uuid } from '../core/cloudProtocol'
+import { sha256, uuid, type SavePreview } from '../core/cloudProtocol'
+import type { SaveDetails } from './saveDetails'
 import { absent, conflict, type connections, isRow, transact, type Row } from './archiveStorage'
 
 const pendingKey = (mode: Mode) => ['pending', mode]
@@ -13,6 +14,7 @@ interface Pending {
   seed: number | null
   time: number | null
   savedAt: number
+  preview?: SavePreview
 }
 
 export interface SyncState {
@@ -33,6 +35,7 @@ export function queueSave(
   store: IDBObjectStore,
   row: Row,
   { mode, revision, seed, time }: SlotHeader,
+  details?: SaveDetails,
 ) {
   const pending: Pending = {
     digest: row.digest,
@@ -40,7 +43,8 @@ export function queueSave(
     revision,
     seed,
     time,
-    savedAt: Date.now(),
+    savedAt: details?.savedAt ?? Date.now(),
+    ...(details?.preview && { preview: details.preview }),
   }
   store.put(pending, pendingKey(mode))
 }

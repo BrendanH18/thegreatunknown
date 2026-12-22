@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { expect, test, type Locator } from '@playwright/test'
+import { flightStorage } from '../e2e/flightStorage'
 
 const primary = 'gen/1/0,10,0/1'
 const ready = { timeout: 60000 }
@@ -163,13 +164,15 @@ test('Sandbox seed 0 · Sol to a binary, save, reload and fly home', async ({ pa
     await capture('cooling', await quote.innerText())
     await choose('Return to flight')
     await checkFlight(primary, 17833, 'arrival')
+    await expect
+      .poll(async () => (await flightStorage(page, 'sandbox'))?.auto, ready)
+      .toMatchObject({ system: primary, mode: 'sandbox', fuel: expect.closeTo(18000 - 500 / 3, 6) })
     await menuOpen()
     await choose('Save flight')
-    await expect(menu.locator('.notice')).toContainText(
-      'Flight saved on this device · Rev 1',
-      survey,
-    )
+    await expect(menu.locator('.notice')).toContainText('Flight saved on this device', survey)
     await page.reload()
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+    await checkFlight(primary, 17833, 'resumed')
     await menuOpen()
     await choose('Load Sandbox')
     await choose('Load flight')
@@ -196,6 +199,9 @@ test('Sandbox seed 0 · Sol to a binary, save, reload and fly home', async ({ pa
     await expect(review).toBeEnabled()
     await confirm('sun')
     await checkFlight('sun', 17667, 'returned')
+    await expect
+      .poll(async () => (await flightStorage(page, 'sandbox'))?.auto, ready)
+      .toMatchObject({ system: 'sun', mode: 'sandbox', fuel: expect.closeTo(18000 - 1000 / 3, 6) })
     await galaxy('sun')
     await choose('Browse stars')
     await choose('Visits')

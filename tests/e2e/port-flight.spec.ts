@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { testPilot } from './testPilot.ts'
+import { flightStorage } from './flightStorage'
 
 const ready = { timeout: 60000 }
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -28,8 +29,12 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
         }),
       )
     })
-    if (pilot) await pilot.signIn(p)
-    else await p.goto('/play')
+    // Start fresh on the second device to exercise the manual transfer
+    // and Load controls independently of the automatic resume path.
+    if (pilot) {
+      await pilot.signIn(p)
+      if (p !== page) await button(p, 'New flight').click()
+    } else await p.goto(p === page ? '/play' : '/play?mode=sol')
     await expect(p.locator('body')).toHaveAttribute('data-flight', 'active', ready)
   }
   try {
@@ -105,6 +110,9 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
     await capture(page, 'ready')
     await click('Capture')
     await expect(button(page, 'Depart')).toBeEnabled()
+    await expect
+      .poll(async () => (await flightStorage(page, 'sol', !!pilot))?.auto, ready)
+      .toMatchObject({ berth: 'earth', mode: 'sol' })
     await click('Service ship')
     await click('Vermilion')
     await click('Relay')

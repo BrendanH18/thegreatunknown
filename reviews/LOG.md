@@ -1641,3 +1641,45 @@ FL-UX-R2 approved `8183d7b1`. A second independent Claude Opus 5.5 High
 review checked the adjustment and the orbit recovery tests. On Boat
 `bx_37vng43a`, the seven journey and payload tests, focused lint and
 formatting passed.
+
+## Returning pilots and local recovery
+
+SR-R1 approved `75913c40`. Claude Opus 5.5 High reviewed the device and
+cloud choices, archive compatibility, tab and graphics interruptions,
+account changes and phone and desktop captures. On Boat `bx_adk2ysy5`
+the reviewer passed 42 focused unit tests, TypeScript, focused lint, the
+build and all five Chromium resume journeys. The reviewer suggested
+making replacement of the single recovery copy clearer and preserving
+the explicit Sol mode after a failed cold start.
+
+SR-R2 requested changes to `2d0f42bf`. The reviewer verified the
+recovery protection, tab checks and explicit Sol retry on Boat
+`bx_32brv7ge`. All 11 Chromium cases, the build and focused lint passed.
+Both the lead and reviewer found that the station test's stand-in player
+lacked the new recovery check. All six station cases passed after the
+fixture was updated. The full run then passed 2,559 tests with three
+skips. The rebase onto `706e0605` retained the fix in `7858c045`.
+
+The recovery screen now warns about the next checkpoint above all the
+choices. Flights distinguishes unavailable storage from a previous
+checkpoint protected by a mode or briefing link.
+
+SR-R3 approved `5d0a2c66` on `706e0605`. Claude Opus 5.5 High ran the
+full suite on Boat `bx_8h2bn5dz`. All 266 files passed with 2,560 tests
+passing and three skipped. The build, focused lint, formatting and all
+13 Chromium launch and recovery checks passed. The reviewer verified
+the corrected station fixture, phone captures, storage messages and
+replacement warning. This closes SR-R2.
+
+SR-R4 approved `060f9dec` on `be93c55c`. Claude Opus 5.5 High checked
+missing dates, copying a guest save, failed replacements, delayed writes
+across tabs and shared flight recovery. The reviewer also checked the
+post-impact desktop and phone captures and restarting at the recovered
+body. Boat `bx_rzkbnx4z` passed 41 focused unit tests and 38 Chromium,
+Chrome and WebKit cases with four skips.
+
+The reviewer asked for a passing shared approach test before accepting
+the hover guard. The lead reproduced the initial steering and fuel
+changes in Chromium. The first guard ignored only fuel, so the URL still
+changed. With both effects covered in `549f4915`, the Moon approach
+kept its URL, showed no reload warning and left the saved campaign alone.

@@ -84,7 +84,10 @@ try {
     await shot('arrived')
     await menu()
     await press('Save flight')
-    await expect(page.locator('.flight-menu .notice')).toContainText('Rev 1', timeout)
+    await expect(page.locator('.flight-menu .notice')).toContainText(
+      'Flight saved on this device',
+      timeout,
+    )
     const download = page.waitForEvent('download')
     await press('Export Sandbox')
     const file = join(out, 'sandbox.json')

@@ -76,7 +76,7 @@ test('a new Saturn Sandbox keeps its orbit and chosen target across a fresh sess
   await choose('New & saved flights')
   await choose('Save flight')
   await expect(page.locator('.flight-menu .notice')).toContainText(
-    'Flight saved on this device · Rev 1',
+    'Flight saved on this device',
     ready,
   )
   const storageState = await page.context().storageState({ indexedDB: true })
@@ -93,12 +93,13 @@ test('a new Saturn Sandbox keeps its orbit and chosen target across a fresh sess
     const restored = await phone.newPage()
     watch(restored)
     await restored.goto(url)
-    await expect(button(restored, 'Select target')).toHaveAccessibleDescription('Earth', ready)
+    await expect(button(restored, 'Select target')).toHaveAccessibleDescription('Titan', ready)
+    await saturn(restored, 'Titan')
     const tap = (name: string) => button(restored, name).tap()
     await tap('Flights')
     await tap('New & saved flights')
     await tap('Load Sandbox')
-    await expect(restored.getByRole('alertdialog')).toContainText('Seed 42 · Rev 1')
+    await expect(restored.getByRole('alertdialog')).toContainText(/Saturn orbit .*Saved today/)
     await tap('Load flight')
     await saturn(restored, 'Titan')
     await restored.keyboard.down('Space')
