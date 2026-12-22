@@ -613,7 +613,7 @@ test('caches release assets while leaving documents, notices and failures uncach
           ? 'public, max-age=3600'
           : 'no-store'
     expect(res.headers['cache-control'], path).toBe(policy)
-    const head = await send(path + '?visit=2', 'HEAD')
+    const head = await send(path + (path.includes('?') ? '&' : '?') + 'visit=2', 'HEAD')
     expect(head.headers['cache-control'], path).toBe(policy)
   }
   for (const [path, method, host, encoding, status] of [

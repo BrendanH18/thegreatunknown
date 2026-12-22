@@ -57,6 +57,7 @@ try {
     assert.equal(await play.count(), 2)
     assert.equal(await signIn.count(), issuer ? 1 : 0)
     assert.equal(await signUp.count(), issuer ? 2 : 0)
+    assert.equal(await page.locator('.intro .actions + [data-cloud]').isVisible(), !!issuer)
     for (const link of await play.all())
       assert.equal(await link.getAttribute('href'), '/play?intro=1')
     for (const link of await signIn.all()) assert.equal(await link.getAttribute('href'), '/account')
@@ -117,6 +118,20 @@ try {
       )
     }
     check(response!.headers(), path, policy)
+    assert.match(response!.headers()['cache-control'] ?? '', /\bno-store\b/, path)
+    const modulePath = await page
+      .locator('script[type="module"][src^="/assets/"]')
+      .first()
+      .getAttribute('src')
+    assert.ok(modulePath)
+    const module = await page.request.head(modulePath, { maxRedirects: 0 })
+    assert.equal(module.status(), 200, modulePath)
+    assert.equal(
+      module.headers()['cache-control'],
+      'public, max-age=31536000, immutable',
+      modulePath,
+    )
+    check(module.headers(), modulePath)
     await page.locator(path === '/play' ? 'body[data-flight="active"]' : '.flight-test').waitFor({
       timeout: 60000,
     })

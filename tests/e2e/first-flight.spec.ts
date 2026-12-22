@@ -456,7 +456,20 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     // returning-player script loads.
     await page.route('**/home-session.js', (route) => route.abort())
     await page.goto(origin)
-    await expect(page.locator('.intro .actions + [data-cloud]')).toContainText('Cloud saves')
+    const note = page.locator('.intro .actions + [data-cloud]')
+    await expect(note).toContainText('Cloud saves')
+    await expect(note).toBeInViewport({ ratio: 1 })
+    expect(
+      await note.evaluate((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        return range.getClientRects().length
+      }),
+    ).toBe(1)
+    if (process.env.TGU_CLOUD_EVIDENCE)
+      await page.screenshot({
+        path: process.env.TGU_CLOUD_EVIDENCE + '/hero-' + page.viewportSize()!.width + '.png',
+      })
     await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute(
       'href',
       '/account',

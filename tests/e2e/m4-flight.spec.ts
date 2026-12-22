@@ -41,6 +41,19 @@ test('backing out of Earth Return leaves the original flight playable', async ({
   await expect(page.locator('#return-transfer')).toBeHidden()
 })
 
+test('Start fresh leaves a shared Sandbox orbit for the Earth Return launch', async ({ page }) => {
+  test.setTimeout(120000)
+  await page.goto('/play?seed=42&body=moon')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+  const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap()
+  await tap('Flights')
+  await tap('Earth Return')
+  await tap('Fresh orbit')
+  await tap('Start fresh')
+  await expect(page.getByRole('button', { name: 'Prepare return' })).toBeVisible({ timeout: 30000 })
+  await expect(page).toHaveURL('/play')
+})
+
 test('a fresh Earth orbit keeps the query that opened the game at the root', async ({ page }) => {
   test.setTimeout(90_000)
   // Only the exact ?sound=check opens the sound test. Extra fields start flight.

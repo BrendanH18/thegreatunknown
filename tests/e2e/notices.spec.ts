@@ -1,5 +1,42 @@
 import { expect, test } from '@playwright/test'
 import { installFiles } from '../../tools/host-build.ts'
+import { createHost } from '../../tools/host.ts'
+import { listen } from '../cloudFixture.ts'
+
+test('return visits fetch current HTML and reuse homepage images and flight assets', async ({
+  page,
+}) => {
+  const hosts: string[] = []
+  const host = createHost('dist', { hosts })
+  const origin = await listen(host)
+  hosts.push(new URL(origin).host)
+  // Playwright routing disables the browser cache. Count actual requests at the origin.
+  const requests: string[] = []
+  host.prependListener('request', (request) => requests.push(request.url!))
+  try {
+    async function visit() {
+      await page.goto(origin)
+      await page.locator('.scene .earth').evaluate((image: HTMLImageElement) => image.decode())
+      const modelBytes = await page.evaluate(async () => {
+        const response = await fetch('/craft.bin')
+        return (await response.arrayBuffer()).byteLength
+      })
+      expect(modelBytes).toBeGreaterThan(0)
+    }
+    await visit()
+    await page.goto(origin + '/privacy.html')
+    await visit()
+    expect(requests.filter((url) => url === '/')).toHaveLength(2)
+    for (const path of ['/home-earth.jpg', '/home.css', '/home-session.js', '/craft.bin'])
+      expect(
+        requests.filter((url) => url === path),
+        path,
+      ).toHaveLength(1)
+  } finally {
+    host.closeAllConnections()
+    await host[Symbol.asyncDispose]()
+  }
+})
 
 test('the homepage offers a guest launch without loading flight or account code', async ({
   page,
