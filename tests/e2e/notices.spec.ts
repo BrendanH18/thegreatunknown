@@ -188,7 +188,7 @@ test('game information and privacy are public without scripts or an account', as
           'Children under 13',
         ])
           await expect(policy).toContainText(detail)
-        await expect(policy.getByRole('link', { name: 'Sentry software license' })).toHaveAttribute(
+        await expect(policy.getByRole('link', { name: 'Sentry software licence' })).toHaveAttribute(
           'href',
           '/licenses/sentry.txt',
         )
@@ -244,7 +244,7 @@ test('game information and privacy are public without scripts or an account', as
 
 test('software notices are reachable and decoded correctly', async ({ page }) => {
   await page.goto('/?graphics')
-  const notices = page.getByRole('navigation', { name: 'Software licenses' })
+  const notices = page.getByRole('navigation', { name: 'Software licences' })
   const rapier = notices.getByRole('link', { name: 'Rapier' })
   await expect(rapier).toHaveAttribute('href', '/licenses/rapier.txt')
   await rapier.press('Enter')

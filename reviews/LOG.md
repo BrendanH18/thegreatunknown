@@ -1701,3 +1701,10 @@ two-crash journey is in `landing-flight.spec.ts`. Further tests exercise
 an immediate retry and a changed or removed checkpoint. The lead also
 reproduced the reviewer's empty guest archive case. Entry now checks the
 manual and recovery keys before skipping the briefing.
+
+PL-R3 approved the integrated changes in `2e96a703`. Claude Opus 5.5 High
+reviewed the ten fixes and the captures, checked the save ownership and
+guest lookup paths, and ran the full unit suite, type checks, scoped lint
+and formatting on Boat. The reviewer confirmed all 14 landing controls
+were visible on each requested screen. The lead also corrected the
+existing Canadian spelling of the licence labels and accessible names.

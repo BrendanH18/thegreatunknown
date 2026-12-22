@@ -61,10 +61,12 @@ expires. No shipped model or map bytes changed in this release.
 
 ## Boat verification
 
-- On `ef295c83` the build, type checks, lint, formatting and licence
+- On `2e96a703` the build, type checks, lint, formatting and licence
   verification passed. All 267 unit test files passed with 2,583 tests
-  passing and three skipped. The updated menu passed in Chromium, Chrome
-  and WebKit.
+  passing and three conditional tests skipped. Each passed separately
+  using a disposable PostgreSQL 16 database, the packaged Earth data and
+  the extended correction cases. The updated menu passed in Chromium,
+  Chrome and WebKit.
 - The six Chromium landing and sound tests passed. The four WebKit cases
   passed on a single-worker run after one browser process crashed during
   startup. The two Chromium-only safe-area tests use the DevTools protocol.
@@ -73,9 +75,16 @@ expires. No shipped model or map bytes changed in this release.
   cache checks together. Chromium, Chrome and WebKit each passed the
   manual, shared and root-link Earth Return cases. All three passed the
   HTTPS host checks and two repeat-visit tests per browser.
+- The empty guest database reproduced the skipped briefing before the
+  key check. All 15 guest checks then passed across Chromium, Chrome
+  and WebKit, including manual, autosave-only and blocked storage.
 - The warm Observatory check returned 304 with zero body bytes on all
   nine repeat catalogue and lens requests. Its four graphics readbacks
   passed. No page or worker isolation policy changed.
+- The combined Chromium run passed all 25 journeys, including a landing,
+  a phone resume and takeoff, and all seven sound and input cases. After
+  the spelling correction the release built again and all ten Chromium
+  and WebKit checks of notices, privacy, pause and credits passed.
 
 ## Scope of the evidence
 

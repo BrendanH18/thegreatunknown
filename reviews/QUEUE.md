@@ -258,3 +258,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | SR-R4 | Shared flights, save dates, checkpoint races and post-impact retry | Opus 5.5 High approved 060f9dec. The lead verified the hover guard on 549f4915. |
 | PL-R1 | Fresh orbit, cache policy, menu, introduction and welcome | Opus 5.5 High approved 4abad3a5. The lead added an explicit scroll cue. |
 | PL-R2 | Crash recovery, guest switching and expired sessions | Opus 5.5 High approved 4abad3a5. The lead verified the empty archive case. |
+| PL-R3 | Integrated pre-launch changes, phone controls and save ownership | Opus 5.5 High approved 2e96a703. No blocking findings. |
