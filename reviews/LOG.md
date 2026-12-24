@@ -1775,3 +1775,12 @@ and the briefing, planner, abort and result screenshots. The build,
 11 lesson tests, 22 Chromium entry, indexing and recovery checks and a
 WebKit touch abort and retry passed. Two Chromium cases required isolated
 reruns after concurrent test runs shared a results directory.
+
+## FO-R2 · Cold restart and concurrent saves
+
+Claude Opus 5.5 High requested changes on `61e78809`. Build, lint,
+formatting, six Chromium and five WebKit checks passed. The returning
+guest test missed the intended network failure in WebKit three times.
+The reviewer confirmed zero intercepted boot requests and a successful
+Sandbox resume. Leaving the flight document before intercepting the
+request exercised Restart successfully with the original save intact.

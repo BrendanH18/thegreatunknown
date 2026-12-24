@@ -116,11 +116,12 @@ test('a save made during the briefing cannot replace a chosen tutorial', async (
   await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan', ready)
   expect((await flightStorage(page, 'sandbox'))?.manual).toEqual(saved)
 
-  // The next ordinary visit has no briefing choice. A cold boot failure
-  // must still retry the saved Sandbox flight, not a fresh Sol campaign.
+  // Leave the tutorial document so WebKit cannot reuse its boot module
+  // from memory. The next ordinary launch must retry the saved Sandbox.
+  await page.goto('about:blank')
   const boot = '**/assets/boot-*.js'
   await page.route(boot, (route) => route.abort())
-  await page.goto('/play?ref=return')
+  await Promise.all([page.waitForRequest(boot), page.goto('/play?ref=return')])
   await expect(page.locator('#retry')).toBeVisible(ready)
   await page.unroute(boot)
   await page.locator('#retry').click()

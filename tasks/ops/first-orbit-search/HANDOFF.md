@@ -51,11 +51,18 @@ within the delivery and software rendering targets on the first pass.
 A later Firefox software run took 8.59 seconds against the six-second
 target. The same build took 4.05 seconds on an isolated rerun.
 
-Chromium and WebKit passed all 52 entry, launch mode, search and install
-checks and all six first-burn flights. Seven further Chromium cases
-covered reporting failures, recovery copies and account navigation.
+On `3a6a8240`, Chromium and WebKit passed the original 52 entry, launch
+mode, search and install checks and all six first-burn flights. Seven
+further Chromium cases covered reporting failures, recovery copies and
+account navigation.
 The short landscape check exercised a deliberate return without ignition.
 The existing planner CI job now flies all six burn cases on every change.
+
+The two launch regressions above were added in `61e78809`. In the first
+independent run, 11 of 12 focused checks passed. WebKit reused the boot
+module and resumed the saved Sandbox without encountering the intended
+network failure. Leaving the tutorial document first made the retry
+check pass in isolation. The revised test also waits for the request.
 
 Run on Boat after a frozen install and production build.
 

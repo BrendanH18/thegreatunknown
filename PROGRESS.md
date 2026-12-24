@@ -1554,3 +1554,5 @@ the plan. See the [first orbit checks](tasks/ops/first-orbit-search/HANDOFF.md).
 The launch follow-up keeps the selected lesson through a failed Earth
 download. A save made in a second tab while the briefing is open remains
 available for the next ordinary entry without taking over this flight.
+WebKit reused the previous launch's code in the first retry test. The
+test now leaves that document and verifies a new download was attempted.
