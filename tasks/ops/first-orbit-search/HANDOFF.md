@@ -15,6 +15,12 @@ Tests and performance tools that need an immediate fresh Sol flight
 use `/play?mode=sol`. The cold delivery probe uses ordinary `/play` and
 includes the briefing in its measurements.
 
+Two regression cases cover a guest's explicit choice. Interrupt the
+Earth download with browser storage blocked, then restart and verify the
+scan step. In a second tab save a Sandbox flight while the first tab
+shows the briefing. Start the tutorial and verify the untouched Sandbox
+save still resumes after a failed ordinary launch.
+
 Compare the [guest briefing](guest-webkit.jpg) and
 [new pilot briefing](account-webkit.jpg) in WebKit. Both lead to the
 [first survey](scan-webkit.jpg). The signed-in view identifies a test
@@ -41,7 +47,9 @@ It skipped the one case that requires a disposable PostgreSQL cluster.
 CI runs that case with the save and archive tests. All eight HTTP checks
 and the loopback HTTPS probe passed. The cold release probe included
 the briefing in Chromium, Chrome, WebKit, Firefox and Edge. Each stayed
-within the delivery and software rendering targets.
+within the delivery and software rendering targets on the first pass.
+A later Firefox software run took 8.59 seconds against the six-second
+target. The same build took 4.05 seconds on an isolated rerun.
 
 Chromium and WebKit passed all 52 entry, launch mode, search and install
 checks and all six first-burn flights. Seven further Chromium cases

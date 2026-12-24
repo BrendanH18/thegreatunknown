@@ -1096,8 +1096,12 @@ identical time. It still owns its own published and staged vectors.
   existing guest manual save or autosave also skips it. **Switch to guest**
   opens plain `/play` for a returning guest. Check only the four guest
   slot keys without creating a database or reading saved flights. An empty
-  database still permits the briefing. Starting the lesson passes the
-  choice to flight in memory. Once the flight is active, mark that history
+  database still permits the briefing. An explicit guest choice starts a
+  fresh flight even if another tab saved while the briefing was open.
+  On a failed first launch, Restart stores the choice on this history
+  entry for one reload. Consume it before starting, recheck the selected
+  pilot and keep the choice out of shared URLs. An entry without a choice
+  keeps its ordinary save lookup. Once the flight is active, mark that history
   entry with `flightStarted`. A reload can offer the lesson in flight
   without showing a second briefing. Choosing independent flight
   dismisses it immediately.

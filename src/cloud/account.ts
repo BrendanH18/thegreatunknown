@@ -1,4 +1,4 @@
-import { clerkUser } from '../core/cloudProtocol'
+import { clerkUser, isMode } from '../core/cloudProtocol'
 import type { Mode } from '../core/contracts'
 import { hasGuestFlight } from '../game/archiveStorage'
 import { firstOrbit, guestOrbit } from '../game/firstOrbit'
@@ -77,17 +77,24 @@ function entryPage() {
   return { main, note, panel, actions, button, close }
 }
 
-// This entry never initializes Clerk. Reuse the original flight document
-// so guests can choose and fly even with all browser storage blocked.
-export async function briefGuest(mode: Mode) {
+// Only an explicit choice starts a new flight. An absent choice leaves
+// the caller's normal save lookup or an explicit launch URL in charge.
+export type GuestChoice = 'tutorial' | Mode
+
+export async function briefGuest(mode: Mode, retry?: unknown): Promise<GuestChoice | undefined> {
   const config = configuration()
   const hasPilot = () => config && selectedPlayer(config)
-  if (hasPilot() || guestOrbit.remembered() || (await hasGuestFlight())) return mode
+  if (hasPilot()) return
+  if (typeof retry === 'string' && (retry === 'tutorial' || isMode(retry))) {
+    guestOrbit.choose(retry === 'tutorial')
+    return retry
+  }
+  if (guestOrbit.remembered() || (await hasGuestFlight())) return
   const { showBriefing } = await import('./briefing')
-  if (hasPilot()) return mode
+  if (hasPilot()) return
   const { main, button, close } = entryPage()
   try {
-    return await new Promise<Mode>((resolve) => {
+    return await new Promise<GuestChoice>((resolve) => {
       showBriefing(
         main,
         button,
@@ -95,7 +102,7 @@ export async function briefGuest(mode: Mode) {
           // A different tab may have selected a pilot during the briefing.
           if (hasPilot()) return location.replace('/')
           guestOrbit.choose(guided)
-          resolve(guided ? 'sol' : mode)
+          resolve(guided ? 'tutorial' : mode)
         },
         mode,
       )

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { playerSelection } from '../../src/core/cloudProtocol.ts'
 import { issuer } from '../cloudFixture.ts'
+import { flightStorage } from './flightStorage'
 import { testPilot } from './testPilot.ts'
 
 const ready = { timeout: 60_000 }
@@ -89,6 +90,43 @@ test('blocked storage allows both a Sol lesson and a direct mode restart', async
   await expect(page).toHaveURL('/play')
   await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan', ready)
   await expect(page.locator('.lesson')).toContainText('Earth')
+})
+
+test('a save made during the briefing cannot replace a chosen tutorial', async ({ page }) => {
+  await page.context().addInitScript(() => {
+    localStorage.setItem(
+      'thegreatunknown.settings.v1',
+      JSON.stringify({ preset: 'low', scale: 0.5 }),
+    )
+  })
+  await page.goto('/play')
+  await expect(button(page, 'Start tutorial')).toBeVisible()
+  const other = await page.context().newPage()
+  try {
+    await other.goto('/play?mode=sandbox')
+    await activeFlight(other, names.sandbox)
+    await button(other, 'Save flight').click()
+    await expect(button(other, 'Load Sandbox')).toBeEnabled(ready)
+  } finally {
+    await other.close()
+  }
+  const saved = (await flightStorage(page, 'sandbox'))?.manual
+  expect(saved?.revision).toBe(1)
+  await button(page, 'Start tutorial').click()
+  await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan', ready)
+  expect((await flightStorage(page, 'sandbox'))?.manual).toEqual(saved)
+
+  // The next ordinary visit has no briefing choice. A cold boot failure
+  // must still retry the saved Sandbox flight, not a fresh Sol campaign.
+  const boot = '**/assets/boot-*.js'
+  await page.route(boot, (route) => route.abort())
+  await page.goto('/play?ref=return')
+  await expect(page.locator('#retry')).toBeVisible(ready)
+  await page.unroute(boot)
+  await page.locator('#retry').click()
+  await activeFlight(page, names.sandbox)
+  await expect(page).toHaveURL('/play?ref=return')
+  expect((await flightStorage(page, 'sandbox'))?.manual).toEqual(saved)
 })
 
 test('a guest archive bypasses the briefing and stays separate from the fresh flight', async ({

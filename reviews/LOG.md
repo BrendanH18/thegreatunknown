@@ -1767,3 +1767,11 @@ The CI-R7 follow-up approved `70ab581e`. Claude Opus 5.5 High ran all
 saves passed five times. Injecting an upload failure in either slot
 reported the original error with no unhandled rejection. Removing the
 test transaction's row lock still failed the wait for two writers.
+
+## FO-R1 · Search and the first orbit
+
+Claude Opus 5.5 High approved `3a6a8240` after reviewing the full diff
+and the briefing, planner, abort and result screenshots. The build,
+11 lesson tests, 22 Chromium entry, indexing and recovery checks and a
+WebKit touch abort and retry passed. Two Chromium cases required isolated
+reruns after concurrent test runs shared a results directory.

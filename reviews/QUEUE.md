@@ -267,4 +267,5 @@ Each review used Opus 5.5 High in a separate worktree and its
 | CI-R6 | Page and worker clocks in the cold release probe | Opus 5.5 High approved 16509c6a. |
 | CI-R7 | Firefox input startup on GitHub-hosted runners | Opus 5.5 High approved a2dc2ea0. |
 | CI-R7 follow-up | Save test cleanup on a rejected write | Opus 5.5 High approved 70ab581e. |
-| FO-R1 | Search directives, first flight, burn credit and retry | Awaiting independent review. |
+| FO-R1 | Search directives, first flight, burn credit and retry | Opus 5.5 High approved 3a6a8240. |
+| FO-R2 | Guest choice on cold restart and concurrent saves | Awaiting independent review. |

@@ -1550,3 +1550,7 @@ briefing. Pilots can correct a single draft value, check the predicted
 height, fly the verified burn with or without opening its review and
 compare the measured result. After an abort, the pilot keeps control of
 the plan. See the [first orbit checks](tasks/ops/first-orbit-search/HANDOFF.md).
+
+The launch follow-up keeps the selected lesson through a failed Earth
+download. A save made in a second tab while the briefing is open remains
+available for the next ordinary entry without taking over this flight.

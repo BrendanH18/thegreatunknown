@@ -535,6 +535,33 @@ test('a direct guest gets the same briefing once, without contacting Clerk or cr
   }
 })
 
+test('a direct tutorial survives an Earth download failure without storage', async ({ page }) => {
+  test.setTimeout(150_000)
+  const { origin, button, requests, errors, close } = await setup(page, 'blocked-guest')
+  try {
+    await page.setViewportSize({ width: 390, height: 740 })
+    const link = origin + '/play?ref=guide#orbit'
+    const earth = '**/worlds/earth/**'
+    await page.route(earth, (route) => route.abort())
+    await page.goto(link)
+    await button('Start tutorial').click()
+    await expect(page.locator('#status')).toContainText('Earth imagery could not load', {
+      timeout: 45_000,
+    })
+    await page.unroute(earth)
+    await page.locator('#retry').click()
+    await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan', { timeout: 60_000 })
+    await expect(page).toHaveURL(link)
+    // An ordinary reload after flight must not reapply the failed launch.
+    await page.reload()
+    await expect(button('Start lesson')).toBeVisible({ timeout: 60_000 })
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
 test('a pilot selected in another tab cannot inherit the guest’s launch', async ({ page }) => {
   const { origin, button, requests, errors, selected, close } = await setup(page, 'guest')
   const other = await page.context().newPage()

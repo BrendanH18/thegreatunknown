@@ -1,3 +1,4 @@
+import type { GuestChoice } from './cloud/account'
 import type { Mode } from './core/contracts'
 import { parseSpot } from './core/spot'
 
@@ -16,11 +17,17 @@ const reporting = dsn
       .catch(() => undefined)
   : undefined
 let openingMode: Mode | undefined
+let guestChoice: GuestChoice | undefined
 let launched = false
 retry.addEventListener('click', () => {
   // Retry a failed cold boot in the requested mode. Once a flight has
   // started, a graphics interruption must offer its recovery copy.
-  if (!launched && openingMode) {
+  if (!launched && guestChoice) {
+    // Carry only the pilot's explicit choice across this one restart,
+    // including when local and session storage are both disabled.
+    history.replaceState({ ...history.state, guestRetry: guestChoice }, '')
+    location.reload()
+  } else if (!launched && openingMode) {
     const url = new URL(location.href)
     url.searchParams.set('mode', openingMode)
     location.replace(url)
@@ -87,7 +94,9 @@ async function launch() {
     // A bookmark, an installed app and a guest launch deserve the same
     // introduction. Keep ordinary resume (including cloud recovery) intact.
     const { briefGuest } = await import('./cloud/account')
-    await briefGuest('sol')
+    const { guestRetry, ...entry } = history.state ?? {}
+    if (guestRetry !== undefined) history.replaceState(entry, '')
+    guestChoice = await briefGuest('sol', guestRetry)
   } else if (
     location.pathname === '/play' &&
     !query.has('selftest') &&
@@ -95,11 +104,11 @@ async function launch() {
   ) {
     const modes = query.getAll('mode')
     const mode = modes.length === 1 ? modes[0] : undefined
-    const requested = mode === 'unknown' || mode === 'sandbox' ? mode : 'sol'
+    openingMode = mode === 'unknown' || mode === 'sandbox' ? mode : 'sol'
     if (query.get('intro') === '1') {
       const { briefGuest } = await import('./cloud/account')
-      openingMode = await briefGuest(requested)
-    } else openingMode = requested
+      guestChoice = await briefGuest(openingMode)
+    }
     // Removing only the launch keys could turn a rejected mixed URL into
     // a valid location on reload. Keep unrelated options and the fragment.
     for (const key of ['mode', 'intro', 'seed', 'body', 'lat', 'lon', 'observatory'])
@@ -113,7 +122,8 @@ async function launch() {
   document.body.classList.add('flying')
   document.documentElement.dataset.build = __BUILD_SHA__
   const { start } = await import('./flight/boot')
-  await start(__BUILD_SHA__, query.has('selftest'), failed, openingMode ?? 'sol', spot, resume)
+  const mode = guestChoice === 'tutorial' ? 'sol' : (guestChoice ?? openingMode ?? 'sol')
+  await start(__BUILD_SHA__, query.has('selftest'), failed, mode, spot, resume && !guestChoice)
   launched = document.body.dataset.flight === 'active'
   // Refreshing a live flight keeps the in-flight lesson invitation, even
   // before the first autosave. This flag belongs only to this history entry.

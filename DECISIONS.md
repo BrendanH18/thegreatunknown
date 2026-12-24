@@ -861,3 +861,8 @@ who executes the verified burn directly has made the same flight as a
 pilot who also opened the review. Credit the resulting change in orbit.
 Use altitude above Earth throughout the lesson so the opening, preview
 and measured result share a reference point.
+
+Treat a skipped briefing and an explicit choice of Sol as separate
+outcomes. Only a guest who chose a flight may retry that choice after a
+failed launch. Keep it on the current history entry for one reload so
+Restart works with storage blocked and a shared link stays independent.
