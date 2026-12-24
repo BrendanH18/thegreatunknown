@@ -15,62 +15,103 @@ export interface LessonSignals {
 // No command, binding, input callback or player reference enters this module.
 const hints = {
   unsafe: ['dismiss', 'Leave the lesson', 'Start in a stable Earth orbit above the atmosphere.'],
-  busy: ['dismiss', 'Keep your own plan', 'The lesson needs an empty chart and idle guidance.'],
+  busy: ['dismiss', 'Lesson on hold', 'Finish your plan or clear it in Maps → Orbit to resume.'],
   pause: ['pause', 'Resume when ready', 'Pausing stops the clock and cancels a scan.'],
   flight: ['flight', 'Return to flight', 'Survey controls work in flight.'],
   target: ['target', 'Select Earth', 'The scanner follows your target.'],
   range: ['dismiss', 'Return within 500 km', 'Dust collection needs a close pass.'],
   scan: ['scan', 'Scan Earth', 'A survey records Earth in your journal.'],
-  scanning: ['wait', 'Keep Earth selected', 'Scan again to cancel.'],
-  collect: ['collect', 'Collect orbital dust', 'Samples supply resources for upgrades.'],
+  scanning: ['wait', 'Scanning Earth', 'Keep Earth selected until the scan finishes.'],
+  collect: ['collect', 'Collect orbital dust', 'Earth surveyed. Collect dust for upgrades.'],
   coast: ['wait', 'Coast at 1×', 'Release flight controls before planning.'],
   fuel: ['dismiss', 'Leave the lesson', 'Keep 20 m/s available for thrust and steering.'],
-  orbit: ['orbit', 'Open the Orbit planner', 'The chart pauses flight while you plan.'],
+  orbit: ['orbit', 'Open the Orbit planner', 'Dust collected. Flight pauses while you plan.'],
   computing: ['wait', 'Wait for the forecast', 'Check the whole path before deciding.'],
   invalid: [
     'flight',
     'Return without executing',
     'This forecast cannot confirm a safe lesson orbit.',
   ],
-  edit: ['prograde', 'Set Prograde to 10 m/s', 'Push along your motion to raise the far side.'],
-  correct: [
-    'draft',
-    'Use T+60 s and +10 m/s prograde',
-    'Leave Normal and Radial at zero for this lesson.',
+  edit: [
+    'prograde',
+    'Set Prograde to 10 m/s',
+    'Prograde means forward along your orbit. Speeding up raises the far side.',
   ],
-  add: ['addBurn', 'Choose Add burn', 'This previews the orbit without firing.'],
-  compare: [
-    'compare',
-    'Compare apoapsis (Ap)',
-    'An instant push would raise the orbit’s farthest point.',
+  correct: ['draft', 'Check the highlighted field', 'Change one value at a time.'],
+  add: [
+    'addBurn',
+    'Choose Add burn',
+    'T+60 means 60 seconds from now. This previews the burn without using fuel.',
   ],
+  compare: ['compare', 'Compare the two orbits', 'Apoapsis (Ap) is the point farthest from Earth.'],
   consent: [
     'execute',
-    'Execute next burn only if ready',
-    'This arms thrust and resumes flight. Return to decline.',
+    'Choose Execute next burn when ready',
+    'Flight resumes with a countdown. This burn uses fuel and changes your orbit. The manual Moon course needs a fresh flight. Return to decline.',
   ],
-  countdown: [
-    'abortBurn',
-    'Watch ignition time',
-    'Abort cancels guidance. Steering also takes over.',
-  ],
+  countdown: ['abortBurn', 'Coast to ignition', 'The ship fires at zero. Steer to cancel.'],
   frozen: ['abortBurn', 'Review the paused burn', 'Resume continues guidance. Abort cancels it.'],
-  firing: ['abortBurn', 'Watch Δv left', 'Abort stops guidance. Thrust already applied remains.'],
+  firing: [
+    'abortBurn',
+    'Engines firing',
+    'Δv left is the speed change still to come. Abort stops thrust.',
+  ],
   stopped: [
     'orbit',
     'Inspect your orbit',
     'Guidance ended. Check for partial thrust before replanning.',
   ],
-  review: ['dismiss', 'Check the current Ap', 'Replan any interrupted burn from this orbit.'],
-  check: ['orbit', 'Open Orbit to check Ap', 'Compare the measured orbit with the preview.'],
+  review: ['clear', 'Burn stopped', 'Keep your plan or choose Clear all burns to try again.'],
+  reset: [
+    'reset',
+    'You have unsaved edits',
+    'Choose Reset to discard just the draft before retrying.',
+  ],
+  retry: [
+    'replay',
+    'Plan another burn',
+    'Start from your current orbit. Your survey and any thrust already applied are kept.',
+  ],
+  check: ['orbit', 'Burn complete', 'Open Orbit to compare your result with the forecast.'],
   done: ['dismiss', 'Compare the new apoapsis', 'Finite thrust can differ from the ideal preview.'],
 } as const
 
 type Stage = keyof typeof hints
 const lead = 60
 const speed = 10
+// The editor displays time relative to the paused flight. Keep the
+// suggested input and the exact, absolute-time recipe in agreement.
+const adjustments = {
+  time: {
+    field: 'time',
+    value: lead,
+    title: 'Set T+ to 60 s',
+    reason: 'Schedule the push 60 seconds after flight resumes.',
+  },
+  prograde: { field: 'prograde', value: speed, title: hints.edit[1], reason: hints.edit[2] },
+  normal: {
+    field: 'normal',
+    value: 0,
+    title: 'Set Normal to 0 m/s',
+    reason: 'Keep the same orbital plane for this burn.',
+  },
+  radial: {
+    field: 'radial',
+    value: 0,
+    title: 'Set Radial to 0 m/s',
+    reason: 'Push forward only, without pushing towards or away from Earth.',
+  },
+} as const
+
+function adjustment(n: Readonly<Burn>, now: number) {
+  if (n.time !== now + lead) return adjustments.time
+  if (n.prograde !== speed) return adjustments.prograde
+  if (n.normal !== 0) return adjustments.normal
+  if (n.radial !== 0) return adjustments.radial
+}
+
 function recipe(n: Readonly<Burn>, now: number) {
-  return n.time === now + lead && n.prograde === speed && n.normal === 0 && n.radial === 0
+  return !adjustment(n, now)
 }
 
 function same(a: Vec3, b: Vec3) {
@@ -160,12 +201,13 @@ export function createTutorial() {
   let known = false
   let sampled = false
   // Borrowed readout. All apsides are radii from Earth's centre in metres.
-  const values = { before: 0, predicted: 0, actual: 0, seconds: 0 }
+  const values = { radius: 0, before: 0, predicted: 0, actual: 0, seconds: 0 }
   let hint: {
     stage: Stage
     action: (typeof hints)[Stage][0]
     title: string
     reason: string
+    adjustment: ReturnType<typeof adjustment>
     values: Readonly<typeof values>
   } | null = null
 
@@ -177,7 +219,7 @@ export function createTutorial() {
     hint = null
     stage = null
     surveys = samples = -1
-    values.before = values.predicted = values.actual = values.seconds = 0
+    values.radius = values.before = values.predicted = values.actual = values.seconds = 0
   }
 
   function next(s: Session, signal: LessonSignals): Stage {
@@ -230,14 +272,20 @@ export function createTutorial() {
     if (outcome) {
       if (g) return 'busy'
       if (!earth) return 'unsafe'
-      if (outcome === 'stopped') return panel === 'orbit' ? 'review' : 'stopped'
+      if (outcome === 'stopped') {
+        if (panel !== 'orbit') return 'stopped'
+        if (signal.draft) return 'reset'
+        return nodes.length ? 'review' : 'retry'
+      }
       if (nodes.length || signal.draft) return 'busy'
       if (panel === 'orbit') outcome = 'done'
       return outcome
     }
     if (g) {
       if (
-        stage !== 'consent' ||
+        // Execute is itself an explicit pilot command. The comparison
+        // button is optional, but the verified forecast and plan are not.
+        (stage !== 'compare' && stage !== 'consent') ||
         signal.event !== 'armed' ||
         !earth ||
         f.time !== epoch ||
@@ -315,6 +363,7 @@ export function createTutorial() {
       values.before === orbit.apoapsis &&
       values.predicted === predicted &&
       (stage === 'consent' || (stage === 'compare' && signal.event === 'compared'))
+    values.radius = primary.body.radius
     values.before = orbit.apoapsis!
     values.predicted = predicted
     return compared ? 'consent' : 'compare'
@@ -356,9 +405,22 @@ export function createTutorial() {
         if (outcome !== 'check' && outcome !== 'done')
           values.before = values.predicted = values.actual = 0
       }
-      if (hint?.stage !== stage) {
+      const change =
+        stage === 'edit'
+          ? adjustments.prograde
+          : stage === 'correct' && signal.draft
+            ? adjustment(signal.draft, s.flight.time)
+            : undefined
+      if (hint?.stage !== stage || hint.adjustment !== change) {
         const [action, title, reason] = hints[stage]
-        hint = { stage, action, title, reason, values }
+        hint = {
+          stage,
+          action,
+          title: change?.title ?? title,
+          reason: change?.reason ?? reason,
+          adjustment: change,
+          values,
+        }
       }
       return hint
     },

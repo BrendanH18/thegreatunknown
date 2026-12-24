@@ -10,7 +10,7 @@ async function openControls(page: Page, landing: boolean) {
       JSON.stringify({ preset: 'low', scale: 0.5 }),
     )
   })
-  await page.goto(landing ? '/play?seed=42&body=moon&lat=0&lon=0' : '/play')
+  await page.goto(landing ? '/play?seed=42&body=moon&lat=0&lon=0' : '/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
   if (landing) await expect(page.locator('.landingDeck:visible .ldBody')).toHaveText('Moon')
   await page.getByRole('button', { name: 'Controls', exact: true }).tap()

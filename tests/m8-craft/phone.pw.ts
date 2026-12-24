@@ -65,7 +65,7 @@ for (const mode of ['unheld', 'paced', 'corrupt']) {
       expect(requests).toBe(flights)
       await page.keyboard.press('Backquote')
     }
-    await page.goto('/play')
+    await page.goto('/play?mode=sol')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
     await expect(page.locator('#space')).toHaveAttribute('data-backend', 'webgl2')
     if (mode === 'paced') {

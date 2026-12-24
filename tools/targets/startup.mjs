@@ -40,7 +40,7 @@ async function check(browser, mode, [id, width, height, dpr, preset, scale = 1])
     },
     { mode, key, settings },
   )
-  await page.goto('http://127.0.0.1:4199/play')
+  await page.goto('http://127.0.0.1:4199/play?mode=sol')
   await page.waitForFunction(
     () => document.body.dataset.flight === 'active' || !document.querySelector('#retry').hidden,
     null,

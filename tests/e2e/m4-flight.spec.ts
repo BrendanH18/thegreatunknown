@@ -7,7 +7,7 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 test('Earth Return can start a fresh orbit after resuming a manual save', async ({ page }) => {
   test.setTimeout(150000)
   const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap()
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await tap('Flights')
   await tap('New & saved flights')
   await tap('Save flight')
@@ -27,7 +27,7 @@ test('Earth Return can start a fresh orbit after resuming a manual save', async 
 
 test('backing out of Earth Return leaves the original flight playable', async ({ page }) => {
   test.setTimeout(60_000)
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   const panel = await openReturn(page, true)
   await panel.getByRole('button', { name: 'Back' }).tap()
   await expect(panel).toBeHidden()

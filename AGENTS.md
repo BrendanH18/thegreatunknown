@@ -120,13 +120,15 @@ settings or store knowledge in agent memory.
 * Share locations as clean `/play` links to a fresh Sandbox orbit, a
   safe landing approach or an Observatory view. Exclude player and save
   data. Preserve guest and account slots and existing device test URLs.
-  Publish canonical game, introduction and privacy URLs on the custom
-  domain. Keep account and API paths out of the sitemap and disallow
-  crawling of those paths.
+  Keep the game and shared links crawlable with a static `noindex`
+  directive. List only the canonical introduction and privacy URLs on
+  the custom domain in the sitemap. Disallow crawling of account and API paths.
 * Offer new accounts and first-time guests the same skippable, replayable
   first flight tutorial in a single briefing. Explain cloud saves before
-  a signed-in pilot chooses a flight. Guests go straight to the flight
-  briefing with no sign-in or cloud setup.
+  a signed-in pilot chooses a flight. First-time guests go straight to the
+  flight briefing from the homepage or plain `/play`, without sign-in or
+  cloud setup. Guide mistakes at the affected control and recognise a
+  correctly flown tutorial burn even if the pilot skips the comparison.
 * Keep the public privacy policy readable without JavaScript. Publish
   the owner's chosen support address as a direct email link on that page.
   Explain the providers, save contents, retention and deletion controls.

@@ -63,7 +63,7 @@ try {
     w.epoch = 0
     w.requestAnimationFrame = (callback) => schedule(() => callback(w.epoch))
   }, preset)
-  await page.goto(server.resolvedUrls.local[0] + 'play')
+  await page.goto(server.resolvedUrls.local[0] + 'play?mode=sol')
   await page.waitForSelector('body[data-flight=active]')
   const report = page.locator('.telemetry')
   try {

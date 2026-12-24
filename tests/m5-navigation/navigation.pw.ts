@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => {
     throw error
   })
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
   await expect(page.locator('#space')).toBeFocused()
 })

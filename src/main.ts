@@ -83,7 +83,12 @@ async function launch() {
     !['selftest', 'intro', 'mode', 'seed', 'body', 'lat', 'lon', 'observatory'].some((key) =>
       query.has(key),
     )
-  if (
+  if (resume && !history.state?.flightStarted) {
+    // A bookmark, an installed app and a guest launch deserve the same
+    // introduction. Keep ordinary resume (including cloud recovery) intact.
+    const { briefGuest } = await import('./cloud/account')
+    await briefGuest('sol')
+  } else if (
     location.pathname === '/play' &&
     !query.has('selftest') &&
     (query.has('mode') || query.has('intro'))
@@ -110,4 +115,8 @@ async function launch() {
   const { start } = await import('./flight/boot')
   await start(__BUILD_SHA__, query.has('selftest'), failed, openingMode ?? 'sol', spot, resume)
   launched = document.body.dataset.flight === 'active'
+  // Refreshing a live flight keeps the in-flight lesson invitation, even
+  // before the first autosave. This flag belongs only to this history entry.
+  if (launched && location.pathname === '/play' && !history.state?.flightStarted)
+    history.replaceState({ ...history.state, flightStarted: true }, '')
 }

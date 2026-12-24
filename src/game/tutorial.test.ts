@@ -340,11 +340,11 @@ it('returns to stopped review after a temporary warning and never credits interr
   expect(read()).toBe('stopped')
   act({ type: 'panel', panel: 'orbit' })
   const chart = ready()
-  expect(read(chart)).toBe('review')
+  expect(read(chart)).toBe('retry')
   const draft = { time: chart.flight.time + 60, prograde: 10, normal: 0, radial: 0 }
-  expect(read(chart, { draft })).toBe('review')
+  expect(read(chart, { draft })).toBe('reset')
   expect(read({ ...chart, flight: { ...chart.flight, altitude: 0 } })).toBe('unsafe')
-  expect(read(chart, { event: 'complete' })).toBe('review')
+  expect(read(chart, { event: 'complete' })).toBe('retry')
   expect(guide.observe(chart, idle)?.values.actual).toBe(0)
   guide.replay()
   expect(read(chart)).toBe('edit')
@@ -384,7 +384,7 @@ it('isolates a new Sol journal even with the same seed and identical survey coun
   finished.dispose()
 })
 
-it('keeps the I121 result across editor changes without synthesizing any guidance events', () => {
+it.each([true, false])('keeps earned burn credit (reviewed %s)', (review) => {
   const campaign = { live: false }
   const { render, act, advance, ready, sample, dispose } = setup(
     'sol',
@@ -408,7 +408,8 @@ it('keeps the I121 result across editor changes without synthesizing any guidanc
   ready()
   const editor = { draft: null, canExecute: true }
   expect(render(editor)).toMatchObject({ stage: 'compare' })
-  expect(render(editor, 'compared')).toMatchObject({ stage: 'consent' })
+  if (review) expect(render(editor, 'compared')).toMatchObject({ stage: 'consent' })
+  expect(sample().planner?.guidance).toBeNull()
   act({ type: 'execute' })
   // No HUD sample during firing. I121 must supply its own tick edges.
   advance(3720)
@@ -421,7 +422,9 @@ it('keeps the I121 result across editor changes without synthesizing any guidanc
   const time = ready().flight.time + 60
   expect(render(idle)).toMatchObject({ stage: 'done', values: measured })
   for (const prograde of [12, 10])
-    expect(render({ ...idle, draft: { ...node, time, prograde } })).toMatchObject({ stage: 'busy' })
+    expect(render({ ...idle, draft: { ...node, time, prograde } })).toMatchObject({
+      stage: 'busy',
+    })
   expect(render(idle)).toMatchObject({ stage: 'done', values: measured })
   expect(sample().planner?.guidance).toBeNull()
   expect(render(idle, 'dismiss')).toBe('replay')

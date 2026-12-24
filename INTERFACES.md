@@ -1091,19 +1091,29 @@ identical time. It still owns its own published and staged vectors.
   A missing, repeated or unrecognised mode means Sol. Only ordinary
   `/play` accepts the mode, with or without the briefing. Keep device
   tests and the Railway compatibility root independent of these links.
-- With `intro=1`, a selected pilot or a
+- On an ordinary `/play` visit or with `intro=1`, a selected pilot or a
   remembered tutorial dismissal or completion skips the briefing. An
   existing guest manual save or autosave also skips it. **Switch to guest**
   opens plain `/play` for a returning guest. Check only the four guest
   slot keys without creating a database or reading saved flights. An empty
-  database still permits the briefing. Starting the lesson passes the choice to flight
-  in memory. Reloading before skipping or finishing offers the lesson
-  again. Choosing independent flight dismisses it immediately.
+  database still permits the briefing. Starting the lesson passes the
+  choice to flight in memory. Once the flight is active, mark that history
+  entry with `flightStarted`. A reload can offer the lesson in flight
+  without showing a second briefing. Choosing independent flight
+  dismisses it immediately.
   New guests choosing Unknown or Sandbox may opt into the live
   Sol lesson instead. The page consumes `intro` and `mode`, keeping
   unrelated query parameters and the fragment. Explicit restart
   retries a failed cold opening. Once in flight, restart checks for
   recovery. No guest path needs a Clerk session.
+- The lesson may highlight and fill one draft component at a time.
+  Only **Add burn** commits the plan and only **Execute next burn** arms
+  guidance. **Review burn** is optional. The measured result requires
+  the matching safe forecast, accepted commands, firing, fuel use and
+  successful completion. The planner reports radii in metres internally.
+  The lesson subtracts Earth's radius to display heights in kilometres.
+  An aborted burn keeps any thrust applied. The pilot decides whether to
+  discard a draft or clear the plan before retrying from that orbit.
 - Both homepages check only guest slot keys when there is no selected
   account. **Continue playing** opens `/play`. Plain `/play` inspects
   the selected archive and checks for a different cloud head. An
@@ -1456,8 +1466,11 @@ home layout for that record only. Resolve identity batches in the saved
 layout even when the current flight uses a different one.
 
 Both hostnames serve `/robots.txt` as plain text and `/sitemap.xml` as
-XML. Only the root, `/play` and `/privacy.html` on the custom domain
-are canonical. Exclude `/account` and `/api/` from crawling.
+XML. The sitemap lists only the custom domain root and `/privacy.html`.
+The game document keeps its canonical `/play` URL and permits crawling,
+but serves `<meta name="robots" content="noindex">` before any scripts
+run. This also covers shared URLs and `/index.html`. Exclude `/account`
+and `/api/` from crawling.
 
 ## Optional error reports
 

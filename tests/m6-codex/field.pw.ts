@@ -41,7 +41,7 @@ test('visit, survey and rename the actual Sol and Unknown starting worlds', asyn
   const plate = comparison(page)
   const facts = record.locator('.facts')
   const log = record.locator('.log')
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
   console.log('Build', await page.locator('html').getAttribute('data-build'))
   for (const mode of ['sol', 'unknown']) {

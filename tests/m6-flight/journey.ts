@@ -182,12 +182,13 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
 
   try {
     await page.goto('/play')
+    await page.getByRole('button', { name: 'Fly on my own' }).click()
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
     const root = page.url()
     expect(root).toBe(new URL('/play', info.project.use.baseURL).href)
     const build = await page.locator('html').getAttribute('data-build')
     expect(build).toMatch(/^[0-9a-f]{40}$/)
     record('build', { root, build, viewport: page.viewportSize(), touch })
-    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
     await flight('opening', 'sun', 18000)
 
     await survey(earth)

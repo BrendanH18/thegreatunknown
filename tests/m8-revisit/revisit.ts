@@ -95,7 +95,7 @@ export async function revisit(url: URL, host: Server, spki: string) {
       await expect(page.locator('#space')).toBeFocused()
     }
     try {
-      await page.goto(new URL('/play', url).href)
+      await page.goto(new URL('/play?mode=sol', url).href)
       await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
       assert.equal(await page.evaluate(() => document.documentElement.dataset.build), sha)
       assert.ok(await page.evaluate(() => crossOriginIsolated))

@@ -82,7 +82,7 @@ try {
       const errors = []
       page.on('pageerror', (error) => errors.push(error.message))
       await page.addInitScript(instrument)
-      await page.goto('http://127.0.0.1:4173/play')
+      await page.goto('http://127.0.0.1:4173/play?mode=sol')
       await page.waitForSelector('body[data-flight="active"]')
       await page.keyboard.down('Space')
       await page.waitForFunction(() => document.querySelector('.thrust').textContent === '100%')

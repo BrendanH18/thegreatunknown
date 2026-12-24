@@ -8,7 +8,7 @@ test('real orbit, controlled burn, chart selection and recovery', async ({ page 
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('request', (request) => requests.push(request.url()))
   await page.setViewportSize({ width: 500, height: 380 })
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
   await expect(page.locator('html')).toHaveAttribute('data-build', sha)
@@ -80,7 +80,7 @@ test('real orbit, controlled burn, chart selection and recovery', async ({ page 
 test('missing map leaves a readable retry and no live flight', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 650 })
   await page.route('**/worlds/earth/**', (route) => route.abort())
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('#retry')).toBeVisible({ timeout: 25000 })
   await expect(page.locator('#space')).toBeHidden()
   await expect(page.locator('.tgu')).toHaveCount(0)
@@ -130,7 +130,7 @@ test('discard retires the live image worker even with a held layer', async ({ pa
   })
   try {
     const requested = page.waitForRequest(cloud)
-    await page.goto('/play', { waitUntil: 'domcontentloaded' })
+    await page.goto('/play?mode=sol', { waitUntil: 'domcontentloaded' })
     await requested
     expect(page.workers().length).toBeGreaterThan(0)
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))

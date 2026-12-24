@@ -12,6 +12,7 @@ const origin = new URL(process.argv[2]!)
 const build = process.argv[3]!
 const issuer = process.argv[4]
 const legacy = origin.hostname === 'thegreatunknown.up.railway.app'
+const noindex = /<meta\s+name="robots"\s+content="noindex"\s*\/?>/i
 assert.equal(origin.protocol, 'https:')
 assert.equal(origin.href, origin.origin + '/')
 assert.match(build, /^[0-9a-f]{40}$/)
@@ -80,6 +81,9 @@ try {
     const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
     assert.equal(response?.status(), 200)
     assert.equal(page.url(), new URL(path, origin).href)
+    assert.ok(noindex.test(await response!.text()), path + ' must serve noindex before scripts run')
+    if (legacy && path === '/play')
+      await page.getByRole('button', { name: 'Fly on my own' }).click()
     const accounts = path === '/play' && issuer
     const key = await page
       .locator('meta[name="flight-account"]')
@@ -182,6 +186,7 @@ try {
   for (const [path, status] of [
     ['/health', 200],
     ['/', 200],
+    ['/play?seed=42&body=moon', 200],
     ['/about.html', 200],
     ['/privacy.html', 200],
     ['/licenses/sentry.txt', 200],
@@ -197,6 +202,14 @@ try {
     if (path === '/robots.txt' || path === '/sitemap.xml') {
       const mime = path === '/robots.txt' ? 'text/plain' : 'application/xml'
       assert.equal(response.headers()['content-type']?.split(';')[0], mime, path)
+      if (path === '/sitemap.xml') assert.doesNotMatch(await response.text(), /\/play/)
+      else assert.match(await response.text(), /^Allow: \/play$/m)
+    }
+    if (path.startsWith('/play?') || (path === '/' && legacy)) {
+      assert.ok(noindex.test(await response.text()), path + ' must serve noindex')
+    } else if (path === '/' || path.endsWith('.html')) {
+      assert.doesNotMatch(response.headers()['x-robots-tag'] ?? '', /noindex/i, path)
+      assert.ok(!noindex.test(await response.text()), path + ' must remain indexable')
     }
     if (path === '/' && legacy) {
       assert.match(await response.text(), /id="space"/)

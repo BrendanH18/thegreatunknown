@@ -163,6 +163,8 @@ jobs:
       - run: bash tests/ci/install-browsers.sh chromium webkit
       - name: Check the first burn editor on desktop and short screens
         run: xvfb-run -a pnpm exec playwright test -c tests/m8-planner/playwright.config.ts editor.pw.ts --workers=1
+      - name: Fly the first lesson and recover from an aborted burn
+        run: xvfb-run -a pnpm exec playwright test -c tests/m6-onboarding/playwright.config.ts burn.pw.ts --workers=1
       - *diagnostics
 
   # A skipped dependency must not turn the required check into a skipped pass.

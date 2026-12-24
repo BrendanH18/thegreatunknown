@@ -2,9 +2,10 @@ import { expect, test } from '@playwright/test'
 
 test.use({ javaScriptEnabled: false })
 
-test('the crawl policy, sitemap and public pages agree without scripts', async ({ page }) => {
+test('crawlers can read the game’s noindex while the introduction and privacy stay searchable', async ({
+  page,
+}) => {
   const site = 'https://thegreatunknown.space'
-  const pages = ['/', '/play', '/privacy.html']
   const robots = await page.request.get('/robots.txt', { maxRedirects: 0 })
   expect(robots.status()).toBe(200)
   expect(robots.headers()['content-type']?.split(';')[0]).toBe('text/plain')
@@ -12,7 +13,9 @@ test('the crawl policy, sitemap and public pages agree without scripts', async (
     'User-agent: *',
     'Disallow: /account',
     'Disallow: /api/',
-    ...pages.map((path) => 'Allow: ' + path),
+    'Allow: /',
+    'Allow: /play',
+    'Allow: /privacy.html',
     'Sitemap: ' + site + '/sitemap.xml',
   ])
 
@@ -30,7 +33,7 @@ test('the crawl policy, sitemap and public pages agree without scripts', async (
     await sitemap.text(),
   )
   expect(entries.namespace).toBe('http://www.sitemaps.org/schemas/sitemap/0.9')
-  expect(entries.urls).toEqual(pages.map((path) => site + path))
+  expect(entries.urls).toEqual([site + '/', site + '/privacy.html'])
 
   for (const [path, canonical] of [
     ['/', '/'],
@@ -38,9 +41,18 @@ test('the crawl policy, sitemap and public pages agree without scripts', async (
     ['/play', '/play'],
     ['/index.html', '/play'],
     ['/play?intro=1&mode=sandbox', '/play'],
+    ['/play?seed=42&body=moon', '/play'],
+    ['/play?observatory=sun', '/play'],
     ['/privacy.html', '/privacy.html'],
   ] as const) {
-    await page.goto(path, { waitUntil: 'domcontentloaded' })
+    const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
+    expect(response?.status()).toBe(200)
+    const robots = page.locator('head meta[name="robots"]')
+    if (canonical === '/play') await expect(robots).toHaveAttribute('content', 'noindex')
+    else {
+      await expect(robots).toHaveCount(0)
+      expect(response?.headers()['x-robots-tag'] ?? '').not.toContain('noindex')
+    }
     await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute(
       'href',
       site + canonical,

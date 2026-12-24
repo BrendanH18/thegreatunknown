@@ -976,6 +976,28 @@
     }
   }
   @media (max-width: 470px) and (min-height: 480px) {
+    /* Reserve one row under the toolbar. The instruction and the flight
+       log can now wrap together without moving under the sound buttons. */
+    @media (min-height: 601px) {
+      &:has(.tgu > section[hidden]):has(
+          .guidance[hidden] ~ .lesson:not([data-stage='offer'], [data-stage='replay'])
+        ) {
+        & > .flight-sound:not([hidden]) {
+          top: calc(env(safe-area-inset-top) + 98px);
+          width: max-content;
+          flex-wrap: nowrap;
+          & span {
+            width: auto;
+          }
+        }
+        & .tgu > .lesson {
+          margin-top: 100px;
+          & ~ .mission {
+            margin-top: 8px;
+          }
+        }
+      }
+    }
     &:has(.tgu > section[hidden]):has(.guidance:not([hidden]) ~ .lesson[data-guidance]) {
       & > .flight-sound:not([hidden]) {
         top: calc(180px + env(safe-area-inset-top));

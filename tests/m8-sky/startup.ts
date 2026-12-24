@@ -87,7 +87,7 @@ async function cold(label: string) {
   page.on('pageerror', (error) => errors.push(error.message))
   try {
     if (profile) await page.addInitScript(instrument)
-    await page.goto('http://127.0.0.1:4177/play')
+    await page.goto('http://127.0.0.1:4177/play?mode=sol')
     await page.locator('body[data-flight=active]').waitFor({ timeout: 60000 })
     const facts = await page.evaluate(() => {
       const mark = (name: string) => performance.getEntriesByName(name)[0] as PerformanceMark

@@ -66,7 +66,7 @@ async function probe(backend: 'webgpu' | 'webgl2', hideExtension = false) {
           return original.call(this, descriptor)
         }
       })
-    await page.goto('http://127.0.0.1:4192/play')
+    await page.goto('http://127.0.0.1:4192/play?mode=sol')
     await page.waitForFunction(() => document.body.dataset.observations, undefined, {
       timeout: 120000,
     })

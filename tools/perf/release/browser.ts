@@ -168,6 +168,8 @@ async function probe(browser: Browser, name: string, backend: string, sha: strin
     const response = await page.goto(url)
     assert.equal(response?.status(), 200)
     assert.equal(page.url(), url)
+    // Include the entire guest briefing in cold delivery and time to flight.
+    await page.getByRole('button', { name: 'Fly on my own' }).click()
     await flight(page)
     const facts = await page.evaluate(() => {
       const canvas = document.querySelector<HTMLCanvasElement>('#space')!
@@ -281,6 +283,7 @@ async function recovery(browser: Browser) {
   try {
     await page.route('**/worlds/earth/**', (route) => route.abort())
     await page.goto(url)
+    await page.getByRole('button', { name: 'Fly on my own' }).tap()
     await expect(page.locator('#retry')).toBeVisible({ timeout: 30000 })
     await expect(page.locator('#status')).toContainText('Earth imagery could not load')
     await expect(page.locator('#space')).toBeHidden()

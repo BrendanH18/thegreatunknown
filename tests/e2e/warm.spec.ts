@@ -7,7 +7,7 @@ test('the initial coast is clean and the paused planner reuses its background', 
   await page.setViewportSize({ width: 740, height: 490 })
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   await expect(page.locator('.thrust')).toHaveText('0%')
   await expect(page.locator('.fuel')).toContainText('18000')

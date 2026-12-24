@@ -9,7 +9,7 @@ for (const palette of ['standard', 'colorblind']) {
     await page.addInitScript((palette) => {
       localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify({ palette }))
     }, palette)
-    await page.goto('/play')
+    await page.goto('/play?mode=sol')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
     await page.keyboard.press('m')
     const chart = page.getByRole('dialog', { name: 'Orbit planner' })

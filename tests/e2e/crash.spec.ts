@@ -36,6 +36,7 @@ test('no DSN leaves flight policy unchanged and downloads no reporter', async ({
   test.setTimeout(90_000)
   const { reports, scripts } = await observe(page)
   const response = await page.goto('/play')
+  await page.getByRole('button', { name: 'Fly on my own' }).click()
   expect(response!.headers()['content-security-policy']).toBe(
     previewHeaders['Content-Security-Policy'],
   )
@@ -196,6 +197,7 @@ test('a missing reporter cannot block a guest from launching and saving', async 
   try {
     await page.route(chunk, (route) => route.abort())
     await page.goto(pilot.origin + '/play')
+    await page.getByRole('button', { name: 'Fly on my own' }).click()
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await button('Flights').click()
@@ -222,6 +224,7 @@ test('a startup fault still offers Retry while the reporting service is unreacha
     const missing = '**/worlds/earth/**'
     await page.route(missing, (route) => route.abort())
     await page.goto(pilot.origin + '/play')
+    await page.getByRole('button', { name: 'Fly on my own' }).click()
     await expect(page.locator('#retry')).toBeVisible(ready)
     await expect(page.locator('#status')).toContainText('Earth imagery could not load')
     await expect.poll(() => reports.length).toBe(1)

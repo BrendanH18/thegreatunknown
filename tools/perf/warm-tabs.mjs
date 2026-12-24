@@ -71,7 +71,7 @@ try {
     }
     throw new Error('Flight condition not observed ' + expression)
   }
-  await tab('Page.navigate', { url: 'http://127.0.0.1:4173/play' })
+  await tab('Page.navigate', { url: 'http://127.0.0.1:4173/play?mode=sol' })
   await until("document.body?.dataset.flight === 'active'")
   await read(
     'window.changes = []; document.onvisibilitychange = () => changes.push(document.visibilityState); true',

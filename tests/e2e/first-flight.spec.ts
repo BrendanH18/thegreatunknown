@@ -503,6 +503,38 @@ test('guests can restart an interrupted lesson and replay after skipping without
   }
 })
 
+test('a direct guest gets the same briefing once, without contacting Clerk or creating saves', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const { origin, button, requests, errors, selected, close } = await setup(page, 'guest')
+  try {
+    await page.setViewportSize({ width: 375, height: 667 })
+    const link = origin + '/play?ref=guide#orbit'
+    await page.goto(link)
+    await expect(page.getByRole('heading', { name: 'Your first orbit' })).toBeFocused()
+    await expect(page.getByRole('listitem')).toHaveCount(3)
+    await expect(page.locator('.manual')).toContainText('in this browser')
+    await expect(button('Start tutorial')).toBeInViewport({ ratio: 1 })
+    await expect(button('Fly on my own')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('canvas')).toHaveCount(0)
+    await expect(page.getByText(/Cloud saves/)).toHaveCount(0)
+    expect(await page.evaluate(() => indexedDB.databases())).toEqual([])
+    await button('Fly on my own').click()
+    await expect(button('Replay lesson')).toBeVisible({ timeout: 45000 })
+    await expect(page).toHaveURL(link)
+    await page.goto(origin + '/play')
+    await expect(button('Replay lesson')).toBeVisible({ timeout: 45000 })
+    await button('Replay lesson').click()
+    await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan')
+    expect(await selected()).toBeNull()
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
 test('a pilot selected in another tab cannot inherit the guest’s launch', async ({ page }) => {
   const { origin, button, requests, errors, selected, close } = await setup(page, 'guest')
   const other = await page.context().newPage()
@@ -644,6 +676,25 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     await expect(page.locator('.lesson em')).toHaveText(
       phone ? 'Tap Maps → Orbit' : 'Maps → Orbit · M',
     )
+    if (phone) {
+      await page.locator('.tgu .maps').tap()
+      await page.locator('dialog[open] .choices button').filter({ hasText: /Orbit/ }).tap()
+    } else await page.keyboard.press('m')
+    await stage('edit')
+    const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+    const speed = chart.locator('[name=prograde]')
+    await speed.fill('11')
+    await stage('correct')
+    await press('Show control')
+    await expect(speed).toBeFocused()
+    await press('Use 10 m/s')
+    await expect(speed).toHaveValue('10')
+    await stage('add')
+    await expect(chart.locator('.execute')).toBeDisabled()
+    await press('Reset')
+    await stage('edit')
+    await press('Return to flight')
+    await stage('orbit')
     await press('Skip lesson')
     await stage('replay')
     await press('Replay lesson')

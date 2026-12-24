@@ -1,4 +1,7 @@
 .tgu-system.tgu-orbit {
+  &:not(:has(.lesson[data-stage='done'])) .manualMoon {
+    display: none;
+  }
   & section {
     grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
     padding: 12px var(--pad) 18px;
@@ -339,6 +342,10 @@
     order: 2;
     flex: none;
   }
+  & header:has(.lesson button:not([hidden], .lessonSkip)) > button:not(:hover, :active) {
+    background: #162d42;
+    color: var(--ice);
+  }
   @media (max-width: 1110px), (max-height: 740px) {
     & header {
       padding-block: 5px;
@@ -399,6 +406,25 @@
     & header > button {
       grid-area: 2/2;
       padding-inline: 6px;
+    }
+    & header:has(.lessonSet:not([hidden])) {
+      grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
+      & .lessonSet {
+        grid-area: 2/2;
+      }
+      & .lessonFind {
+        grid-area: 2/3;
+        margin: 0;
+        justify-self: stretch;
+      }
+      & > button {
+        grid-area: 2/4;
+      }
+      & button {
+        font-size: 13px;
+        padding-inline: 4px;
+        white-space: normal;
+      }
     }
     & .orbitNotes {
       display: block;

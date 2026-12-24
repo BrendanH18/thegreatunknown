@@ -73,7 +73,7 @@ test('Moon course respects manual edits, cancelled drafts and existing burns', a
     await expect(forecast).not.toContainText('burns covered')
   }
 
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 90_000 })
   await chart()
   await expect(course).toBeHidden()

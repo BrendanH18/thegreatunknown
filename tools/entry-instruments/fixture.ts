@@ -131,9 +131,10 @@ const instruments = {
       ? {
           stage: 'firing',
           action: 'abortBurn',
-          title: 'Watch Δv left',
-          reason: 'Abort stops guidance. Thrust already applied remains.',
-          values: { seconds: 0, before: 0, predicted: 0, actual: 0 },
+          title: 'Engines firing',
+          reason: 'Δv left is the speed change still to come. Abort stops thrust.',
+          adjustment: undefined,
+          values: { radius: 0, seconds: 0, before: 0, predicted: 0, actual: 0 },
         }
       : 'offer'
     render()
