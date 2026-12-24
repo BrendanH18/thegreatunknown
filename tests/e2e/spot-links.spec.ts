@@ -69,7 +69,7 @@ test('a shared approach and rejected links leave the existing campaign intact', 
   const pilot = info.project.name === 'chromium' ? await testPilot() : null
   try {
     if (pilot) await pilot.signIn(page)
-    else await page.goto('/play')
+    else await page.goto('/play?mode=sol')
     const base = new URL(page.url()).origin + '/play'
     await inspect(page, 'Sol Campaign')
     await button(page, 'Save flight').click()

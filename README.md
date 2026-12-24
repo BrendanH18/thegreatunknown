@@ -136,14 +136,14 @@ Share your current world anytime from **Flights → New &amp; saved flights → 
 
 <br />
 
-Choose **Get started** on the [homepage](https://thegreatunknown.space) to create a pilot account, or **Play now** to fly locally as a guest. In the briefing, choose **Start tutorial** or **Fly on my own**. Both choices enable cloud saves for a signed-in pilot, while guest tutorial preferences stay local to that browser.
+Choose **Get started** on the [homepage](https://thegreatunknown.space) to create a pilot account, or **Play as guest** to fly locally. First-time guests opening [the game directly](https://thegreatunknown.space/play) get the same briefing. Choose **Start tutorial** or **Fly on my own**. A signed-in pilot’s manual saves sync across devices. Guest saves stay in this browser.
 
 1. Starting 400 km above Earth, follow the highlighted controls to scan Earth (`F`), gather orbital dust (`C`), and plot a small orbital manoeuvre.
-2. Compare the predicted orbit before deciding whether to fire the engines.
-3. Choose **Skip** to leave early or **Finish** once you have reviewed the result.
-4. From the end of the lesson, choose **Fly to the Moon** to preview a lunar transfer quote in Autopilot with the Moon already targeted — or save first and open **Orbit → Moon course** in a fresh Sol Campaign for a manual transfer.
+2. Open **Maps → Orbit**. Set **Prograde** to 10 m/s by hand or choose **Use 10 m/s**. **Add burn** previews the change without firing. Compare the farthest point of your orbit (Ap) before choosing **Execute next burn**.
+3. After the countdown and burn, open **Orbit** again to compare the preview with your measured altitude at Ap. If you abort, check the remaining plan first. Choose **Clear all burns** only if you want to discard that plan, then **Try again**.
+4. Choose **Finish** to return to free flight or **Preview Moon trip** to review a lunar transfer in Autopilot. Only **Engage** starts the trip. For a manual transfer, save first and open **Orbit → Moon course** in a fresh Sol Campaign.
 
-You can replay the lesson in Sol Campaign around Earth via **Replay lesson**, from the pilot account page, or by choosing **Start lesson** if you launch directly at `/play`.
+Choose **Skip** to leave early. You can replay the lesson in Sol Campaign around Earth via **Replay lesson** or from the pilot account page. If you reload an interrupted first lesson, look for **Start lesson** in flight.
 
 </details>
 

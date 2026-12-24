@@ -46,7 +46,7 @@ test('world relief stays detailed through motion and retargeting', async ({ page
   const canvas = deck.locator('canvas')
   const ready = { timeout: 60000 }
   try {
-    await page.goto('/play')
+    await page.goto('/play?mode=sol')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
     record('build', await page.locator('html').getAttribute('data-build'))
     await choose('Fly silent')

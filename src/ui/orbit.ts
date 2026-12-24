@@ -31,6 +31,10 @@ const markup = `
   <div class="editor">
   <div class="live"></div>
   <div class="apsides"></div>
+  <details class="manualMoon">
+    <summary>How to fly a manual Moon course</summary>
+    <p>For advanced manual burns, save first. Start a fresh Sol flight with the stock engine and a full tank. Select Moon, then Orbit → Moon course.</p>
+  </details>
   <div class="lunar" hidden></div>
   <div class="pick"><select aria-label="Planned burn"></select><button>+ New</button></div>
   <div class="clock"></div>
@@ -47,7 +51,7 @@ const markup = `
   <div class="jumpReserve" id="burn-reserve" role="status"></div>
   <div class="validation" role="status"></div>
   <div class="actions"><button class="remove">Delete</button><button class="apply" aria-describedby="burn-reserve"></button>
-  <div class="model">Plan assumes instant burns. Thrust runs at 1×.</div>
+  <div class="model">Plan assumes instant burns. Execute uses fuel at 1×.</div>
   <button class="execute" aria-describedby="burn-reserve">Execute next burn</button></div>
   <button class="clearPlan" hidden>Clear all burns</button>
   <div class="message" role="status"></div>
@@ -413,7 +417,7 @@ export function createOrbit(
       )
       write(
         find('.apsides'),
-        `Current Pe ${measure(orbit.periapsis)} · Ap ${orbit.apoapsis === null ? 'unbound' : measure(orbit.apoapsis)}`,
+        `From centre · Pe ${measure(orbit.periapsis)} · Ap ${orbit.apoapsis === null ? 'unbound' : measure(orbit.apoapsis)}`,
       )
       write(find('.message'), message)
       const closest = trajectory?.closest

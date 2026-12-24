@@ -16,7 +16,7 @@ test('a planner regains focus, aborts and recovers after renderer loss', async (
 }, info) => {
   const failures: string[] = []
   page.on('pageerror', (error) => failures.push(error.message))
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   const active = () =>
     expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   await active()

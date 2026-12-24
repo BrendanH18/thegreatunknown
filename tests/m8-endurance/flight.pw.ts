@@ -121,7 +121,7 @@ test('ordinary Sol flight returns from repeated observations with one ship', asy
 
   try {
     await page.addInitScript(probe)
-    await page.goto('/play')
+    await page.goto('/play?mode=sol')
     await expect(page.locator('html')).toHaveAttribute('data-build', sha)
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
     await expect(flight).toHaveAttribute('data-backend', 'webgl2')

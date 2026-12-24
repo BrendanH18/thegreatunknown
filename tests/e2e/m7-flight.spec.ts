@@ -13,7 +13,7 @@ test('open the remote black hole and return to the paused Earth flight', async (
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const deck = page.getByRole('dialog', { name: 'Observatory', exact: true })
   await page.setViewportSize({ width: 800, height: 600 })
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   await button('Pause').click()
   await expect(page.locator('.factor')).toHaveText('Paused')

@@ -75,7 +75,7 @@ test('Sandbox seed 0 · Sol to a binary, save, reload and fly home', async ({ pa
     await choose('Confirm jump')
   }
   try {
-    await page.goto('/play')
+    await page.goto('/play?mode=sol')
     record('build', await page.locator('html').getAttribute('data-build'))
     await menuOpen()
     await choose('New flight')

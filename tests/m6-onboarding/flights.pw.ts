@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { flightStorage } from '../e2e/flightStorage'
 import { advance, installClock } from '../lunar/clock'
 import { opening, reachable, snap } from './view'
 
@@ -11,7 +12,7 @@ test.beforeEach(async ({ page }) => {
     throw error
   })
   await page.addInitScript(installClock)
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
   await expect(page.locator('#space')).toBeFocused()
   await advance(page, 8)
@@ -46,7 +47,21 @@ for (const [profile, width, height, touch] of [
       if (touch) await skip.tap()
       else await skip.click()
       await expect(replay).toBeVisible()
+      // Manual thrust makes a recovery copy eligible. Wait for the real
+      // save to land so the reload does not race the browser's unload.
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event('beforeunload', { cancelable: true })),
+      )
+      await expect
+        .poll(async () => (await flightStorage(page, 'sol'))?.auto)
+        .toMatchObject({
+          mode: 'sol',
+        })
+      page.on('dialog', (dialog) => void dialog.accept())
       await page.reload()
+      const recover = button(page, 'Recover Sol Campaign')
+      if (touch) await recover.tap()
+      else await recover.click()
       await expect(page.locator('#space')).toBeFocused({ timeout: 60_000 })
       await reachable(replay)
       await page.keyboard.down('Space')

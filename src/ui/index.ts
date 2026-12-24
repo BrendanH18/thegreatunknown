@@ -139,9 +139,9 @@ export function createHud(
   let transferDestination: string | undefined
   const guide =
     lesson &&
-    lessonView(hud, lesson, lessonEditor, () => {
-      transferDestination = 'moon'
-      dispatch({ type: 'panel', panel: 'autopilot' })
+    lessonView(hud, lesson, lessonEditor, (panel) => {
+      if (panel === 'autopilot') transferDestination = 'moon'
+      dispatch({ type: 'panel', panel })
     })
 
   function disable(button: HTMLButtonElement, value: boolean) {

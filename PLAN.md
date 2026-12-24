@@ -238,7 +238,9 @@ independent flight. Link the briefing to the live Sol lesson. Keep
 the choice to use cloud saves explicit, support skipping and replay,
 and keep guest preferences separate on shared devices.
 Give first-time guests the same flight briefing and lesson without
-an account step. Keep direct flight and legacy export links usable.
+an account step, including on a direct visit to `/play`. Guide corrections
+in the planner and recognise a valid first burn with or without an explicit
+comparison. Keep direct flight and legacy export links usable.
 
 Keep the opening scene and use gameplay captures to tell the rest of
 the story. Put sign-in in the header and repeat registration and guest
@@ -322,8 +324,9 @@ flight on the same origin. Verify the icon sizes and release headers.
 Let a pilot send an orbit, dry landing approach or Observatory target to
 a friend. Launch from a clean link with no saved flight or account data.
 Verify both origins, malformed links, guest and signed-in saves, mobile
-copy and clipboard denial. Publish the three public URLs for indexing
-and keep account pages and API routes out of the sitemap.
+copy and clipboard denial. Publish only the introduction and privacy
+page for indexing. Keep the game crawlable so search engines can read
+its `noindex` directive, including on shared links.
 
 ### Error reports and public privacy policy
 

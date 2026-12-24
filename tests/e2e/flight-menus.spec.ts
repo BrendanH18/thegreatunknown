@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify({ scale: 0.5 }))
   })
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
 })
 

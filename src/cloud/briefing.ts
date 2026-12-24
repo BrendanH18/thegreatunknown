@@ -22,7 +22,7 @@ export function showBriefing(
   const actions = main.querySelector<HTMLElement>('.options')!
   const manual = document.createElement('p')
   manual.className = 'manual'
-  const save = account ? 'To keep your flight' : 'To keep your flight in this browser'
+  const save = account ? 'To save your progress' : 'Guest saves stay in this browser. To save'
   manual.innerHTML = `${save}, open <strong>Flights → New &amp; saved flights → Save flight</strong>.`
   actions.after(manual)
   const footer = main.querySelector('footer')!
@@ -45,11 +45,11 @@ export function showBriefing(
   if (mode === 'sol') {
     main.classList.add('lesson-choice')
     title.textContent = account ? 'Welcome aboard' : 'Your first orbit'
-    body.innerHTML = `<p>You’re 400 km above Earth. You can skip the tutorial at any time.</p>
+    body.innerHTML = `<p>You’re 400 km above Earth. Learn to raise your orbit. Skip or replay anytime.</p>
       <ol>
-        <li><strong>Survey Earth</strong>Scan and gather dust for upgrades.</li>
-        <li><strong>Plan a burn</strong>Preview your orbit before firing.</li>
-        <li><strong>Fly the plan</strong>Compare your orbit with the forecast.</li>
+        <li><strong>Survey Earth</strong>Scan the planet and collect dust for upgrades.</li>
+        <li><strong>Plan a burn</strong>Preview a short push from your engines.</li>
+        <li><strong>Fly the plan</strong>Measure how much higher you’ll fly.</li>
       </ol>`
     const guided = button('Start tutorial', () => fly(true))
     guided.className = 'primary'
@@ -60,8 +60,7 @@ export function showBriefing(
       pilot.textContent = 'Signed in as ' + account.pilot
       const sync = document.createElement('p')
       sync.id = 'cloud-choice'
-      sync.textContent =
-        'Cloud saves are ready. Both flight options sync your manual saves across devices.'
+      sync.textContent = 'Cloud saves are ready. Both choices sync manual saves across devices.'
       body.append(pilot, sync)
       for (const choice of [guided, solo]) choice.setAttribute('aria-describedby', sync.id)
       const access = document.createElement('div')

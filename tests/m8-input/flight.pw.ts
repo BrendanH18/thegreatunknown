@@ -250,7 +250,7 @@ test('restarting a flight after an interrupted Earth download never grants sound
 }) => {
   const earth = '**/worlds/earth/**'
   await page.route(earth, (route) => route.abort())
-  await expect(flight(page)).rejects.toThrow('Earth textures unavailable')
+  await expect(flight(page, '')).rejects.toThrow('Earth textures unavailable')
   await expect(page.getByRole('status')).toContainText('Earth imagery could not load')
   expect(await states(page)).toEqual([])
 

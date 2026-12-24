@@ -8,7 +8,7 @@ async function start(page: Page) {
   const downloads: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('download', (file) => downloads.push(file.suggestedFilename()))
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('#space')).toBeFocused({ timeout: 60_000 })
   return () => {
     expect(errors).toEqual([])

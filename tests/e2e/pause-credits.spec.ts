@@ -18,7 +18,7 @@ async function open(page: Page) {
       JSON.stringify({ scale: 0.5, preset: 'low' }),
     ),
   )
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   await expect(page.locator('#space')).toBeFocused()
   await expect(page.locator('.entry')).toContainText('Vacuum')

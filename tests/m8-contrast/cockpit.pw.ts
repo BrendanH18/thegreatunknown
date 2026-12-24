@@ -25,7 +25,7 @@ test('the cockpit lesson stays in view from sunlight to eclipse', async ({ page 
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.addInitScript(installClock)
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
   await advance(page, 8)
   if (touch) await page.locator('.cycleView').tap()

@@ -845,3 +845,24 @@ worker per runner. Give failure artifacts distinct browser and shard names.
 Keep the fast in-memory save tests and repeat the save and archive suites
 in a disposable local PostgreSQL cluster. The test bucket stays in memory.
 No deployed database, bucket or account credentials enter Checks.
+
+## 2026-12-24 · Search and the first orbit
+
+Send search visitors to the introduction. Keep `/play` accessible to
+crawlers so they can read the game document's static `noindex`. Omit the
+game from the sitemap. Share links and installed launches still go
+straight to the game. Index removal depends on a fresh crawl.
+
+Give a new guest who opens the game directly the same choice as one
+who arrives from the homepage. A returning pilot keeps the usual save
+lookup. The lesson uses the real editor and engine. Its shortcuts fill
+individual draft values without committing or arming anything. A pilot
+who executes the verified burn directly has made the same flight as a
+pilot who also opened the review. Credit the resulting change in orbit.
+Use altitude above Earth throughout the lesson so the opening, preview
+and measured result share a reference point.
+
+Treat a skipped briefing and an explicit choice of Sol as separate
+outcomes. Only a guest who chose a flight may retry that choice after a
+failed launch. Keep it on the current history entry for one reload so
+Restart works with storage blocked and a shared link stays independent.

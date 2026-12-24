@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 test.use({ reducedMotion: 'reduce', viewport: { width: 900, height: 650 } })
 
 async function openDeck(page: Page) {
-  await page.goto('/play?unrelated=private#omit')
+  await page.goto('/play?mode=sol&unrelated=private#omit')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await button('Flights').click()

@@ -10,7 +10,7 @@ async function open(page: Page) {
   // As in the lunar replay, keep the submitted frame still for each
   // live/mask pair. The separate readout suite runs at natural speed.
   await page.addInitScript(installClock)
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
   await advance(page, 8)
 }
@@ -114,11 +114,11 @@ test('Moon course warning precedes the choice to arm or decline', async ({ page 
   await prograde.fill('10')
   await expect(chart.locator('.lesson')).toHaveAttribute('data-stage', 'add')
   await button('Add burn').tap()
-  await button('I compared Ap').tap()
+  await button('Review burn').tap()
   const brief = chart.locator('.lesson[data-stage=consent] .brief')
   await expect(brief).toBeInViewport({ ratio: 1 })
   await expect(brief).toContainText('The manual Moon course needs a fresh flight.')
-  await expect(brief).toContainText(/Before \d+\.\d{2} · Preview \d+\.\d{2}/)
+  await expect(brief).toContainText('Before 400.0 · Preview 435.4')
   await reachable(button('Return to flight'))
   await button('Show control').tap()
   await expect(chart.locator('.model')).toBeFocused()

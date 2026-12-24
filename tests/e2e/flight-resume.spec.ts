@@ -53,6 +53,7 @@ test('recover a guest scan and hidden-tab target without overwriting the manual 
 }) => {
   await page.setViewportSize({ width: 1050, height: 760 })
   await page.goto('/play')
+  await button(page, 'Fly on my own').click()
   await opened(page)
   await flights(page)
   await button(page, 'Save flight').click()
@@ -374,6 +375,7 @@ test('confirmed account navigation bypasses the unsaved-flight prompt', async ({
       route.fulfill({ contentType: 'text/html', body: 'Pilot account' }),
     )
     await page.goto(pilot.origin + '/play')
+    await button(page, 'Fly on my own').click()
     await opened(page)
     await button(page, 'Select target').click()
     await button(page, 'Moon').click()

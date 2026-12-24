@@ -37,7 +37,7 @@ test('Unknown reports stay with the discovered system when switching flights', a
       JSON.stringify({ preset: 'low', scale: 0.5 }),
     )
   })
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
   await panel('New & saved flights')
   await save()

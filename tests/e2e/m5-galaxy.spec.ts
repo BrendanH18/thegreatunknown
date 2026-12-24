@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('the Sol pilot can inspect a catalogue star without unlocking travel', async ({ page }) => {
   test.setTimeout(150_000)
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await expect(page.locator('#space')).toBeFocused()

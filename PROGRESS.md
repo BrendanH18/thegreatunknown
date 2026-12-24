@@ -1538,3 +1538,21 @@ and the recent main median was 28m 51s. The suite adds 82 passing cases,
 including concurrent saves, lunar transfers, display sizing and Firefox
 sound recovery. Combined runner time rose from 95m 30s to 105m 49s. See the
 [timing and coverage notes](tasks/ops/ci-halftime/HANDOFF.md).
+
+## 2026-12-24 · Search and the first orbit
+
+The game document now requests `noindex` while remaining available to
+crawlers, shared links and installed apps. The sitemap lists only the
+introduction and privacy page. Google processes the change on recrawl.
+
+Direct first visits and homepage guest launches share the flight
+briefing. Pilots can correct a single draft value, check the predicted
+height, fly the verified burn with or without opening its review and
+compare the measured result. After an abort, the pilot keeps control of
+the plan. See the [first orbit checks](tasks/ops/first-orbit-search/HANDOFF.md).
+
+The launch follow-up keeps the selected lesson through a failed Earth
+download. A save made in a second tab while the briefing is open remains
+available for the next ordinary entry without taking over this flight.
+WebKit reused the previous launch's code in the first retry test. The
+test now leaves that document and verifies a new download was attempted.

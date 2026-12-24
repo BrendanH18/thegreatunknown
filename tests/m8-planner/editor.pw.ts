@@ -7,7 +7,7 @@ async function open(page: Page, palette: string, target: 'Earth' | 'Moon') {
   await page.addInitScript((palette) => {
     localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify({ palette }))
   }, palette)
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 90_000 })
   const chart = page.getByRole('dialog', { name: 'Orbit planner' })
   if (target === 'Moon') {

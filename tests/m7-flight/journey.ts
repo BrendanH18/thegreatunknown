@@ -211,6 +211,7 @@ test('cancel an acquisition, tour eight remote models and fly the original ship'
   let failure: string | undefined
   try {
     await page.goto('/play')
+    await page.getByRole('button', { name: 'Fly on my own' }).click()
     expect(page.url()).toBe(new URL('/play', info.project.use.baseURL).href)
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
     await expect(flight).toHaveAttribute('data-backend', backend)

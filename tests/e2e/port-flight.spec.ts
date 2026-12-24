@@ -34,7 +34,7 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
     if (pilot) {
       await pilot.signIn(p)
       if (p !== page) await button(p, 'New flight').click()
-    } else await p.goto(p === page ? '/play' : '/play?mode=sol')
+    } else await p.goto('/play?mode=sol')
     await expect(p.locator('body')).toHaveAttribute('data-flight', 'active', ready)
   }
   try {

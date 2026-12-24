@@ -61,8 +61,9 @@ export async function signal(page: Page, stage: string, audible: boolean) {
 
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
-export async function flight(page: Page, search = '') {
+export async function flight(page: Page, search = '?mode=sol') {
   await page.goto('/play' + search)
+  if (!new URLSearchParams(search).has('mode')) await button(page, 'Fly on my own').click()
   // A startup failure leaves the recovery button visible until the pilot restarts.
   const active = page.locator('body[data-flight="active"]')
   const restart = page.locator('#retry:visible')

@@ -11,7 +11,7 @@ test('edits a real projection on pause, arms explicitly and takes control back',
   await page.setViewportSize(
     info.project.name === 'webkit' ? { width: 350, height: 680 } : { width: 740, height: 496 },
   )
-  await page.goto('/play')
+  await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   const proof = await page.evaluateHandle(observeBurn)
   if (await page.locator('.fuel').isHidden()) {
