@@ -2,7 +2,7 @@ import type { Live, Publication } from '../flying-return'
 import { same } from '../earth-support/rig'
 import { prefix } from './prefix'
 import { forecastLimit } from './size'
-import type { Request, Answer } from './route'
+import type { Request, Answer, Failure } from './route'
 
 export type Program = Readonly<{ url: string; size: number; sha: string }>
 type Read = (stream: ReadableStream<Uint8Array>, size: number) => Promise<Uint8Array>
@@ -14,7 +14,8 @@ export function register(live: Live, picture: Publication) {
   if (offered.has(picture) || !Object.isFrozen(picture)) throw Error('Duplicate picture')
   offered.set(picture, live)
 }
-function decision(reply: Answer, source: Publication, id: number) {
+export function decision(reply: Answer | Failure, source: Publication, id: number) {
+  if (reply?.failure !== undefined) throw Error(reply.failure)
   if (
     !reply ||
     reply.id !== id ||

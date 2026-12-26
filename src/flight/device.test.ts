@@ -125,8 +125,11 @@ it('keeps every heap loop in the same session and detects a missing view', () =>
   let view = session.view,
     count = 0,
     scan = 0
+  let yaw = 0
   const replay = createReplay('heap', (a) => {
+    if (a.type === 'look') yaw += a.yaw
     if (a.type === 'view') {
+      yaw = 0
       view = a.view
       count++
     }
@@ -143,12 +146,22 @@ it('keeps every heap loop in the same session and detects a missing view', () =>
   let valid = true
   for (let i = 1; i <= 36900; ++i) {
     replay.step()
-    if (i % 6 === 0) valid &&= replay.check({ ...evidence, view })
+    if (i % 6 === 0) valid &&= replay.check({ ...evidence, view }, yaw)
   }
   expect([valid, replay.complete, replay.loopIndex, count, scan]).toEqual([true, true, 9, 20, 10])
   const broken = createReplay('low', player.dispatch)
   for (let i = 1; i <= 3300; i++) broken.step()
-  expect(broken.check({ ...evidence, view: 'chase' })).toBe(false)
+  expect(broken.check({ ...evidence, view: 'chase' }, 0)).toBe(false)
+  // Neither half of the pan can go missing.
+  for (const [tick, wrong] of [
+    [900 + 1799, 0],
+    [900 + 2399, Math.PI / 4],
+  ] as const) {
+    const still = createReplay('low', () => {})
+    for (let i = 1; i <= tick; i++) still.step()
+    expect(still.check({ ...evidence, view: 'chase' }, Math.PI / 4 - wrong)).toBe(true)
+    expect(still.check({ ...evidence, view: 'chase' }, wrong)).toBe(false)
+  }
   dispose()
 })
 it('rejects a missing, conflicting, or aborted scene and cleans up late arrivals exactly once', async () => {
@@ -179,6 +192,11 @@ it('will not downscale a High pass or certify an incomplete scene', async () => 
   }))
   await expect(d.begin('high')).rejects.toMatchObject({ name: 'IndexSizeError' })
   expect(dispose).toHaveBeenCalledTimes(1)
+  const { flight: full, dispose: drop, hasFrame } = harness()
+  const unready = createDevice(startup, async () => ({ ...full, ready: () => false }))
+  await expect(unready.begin('high')).rejects.toThrow('Flight not prepared')
+  expect(drop).toHaveBeenCalledTimes(1)
+  expect(hasFrame()).toBe(false)
 })
 it('retains the callback that experienced frame loss', async () => {
   const { flight, advance, hasFrame } = harness()
@@ -405,7 +423,7 @@ it('keeps terrain at epoch zero and reads delayed GPU results during drain witho
   expect(dispose).toHaveBeenCalledTimes(1)
 })
 
-it('advances all ten heap laps on one real orbital simulation without writing a save', async () => {
+it('advances all ten heap laps on one real orbital simulation without changing the journal or settings', async () => {
   const { flight, advance, store } = harness()
   const d = createDevice(startup, async () => flight)
   await d.begin('heap')

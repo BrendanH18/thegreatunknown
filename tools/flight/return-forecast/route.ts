@@ -16,7 +16,10 @@ export type Answer = {
   phase: 'gate' | 'refused'
   choices: string[]
   notice: string
+  failure?: undefined
 }
+/** The worker reports any fault as text, without the request ID. */
+export type Failure = { failure: string }
 
 function replay(live: Live, x: Publication, inputs: Float64Array) {
   const t = live.t

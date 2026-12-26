@@ -101,7 +101,7 @@ it.each(['prograde', 'retrograde', 'target'] as const)(
   },
 )
 
-it('borrows a quote without changing the paused tick or spending anything', () => {
+it('previews the paused tick for the atlas and leaves a stray jump command alone', () => {
   const { play, dispatch, run, keys, ship, game } = rig()
   keys.throttle = 1
   run()
@@ -270,22 +270,23 @@ it('integrates the last millisecond of real W6 fuel through W4', () => {
 
 it('keeps all diagnostics and sterile changes in memory, including reset and manual controls', () => {
   const { dispatch, play, run, store } = rig(true)
-  for (const type of ['save', 'load'] as const) {
-    dispatch({ type })
-    expect(play.read().message).toContain('disabled')
+  const fingerprint = 'a'.repeat(64)
+  for (const action of [
+    { type: 'save' },
+    { type: 'load' },
+    { type: 'resumeVoyage', mode: 'sol' },
+    { type: 'backupVoyage', mode: 'sol' },
+    { type: 'prepareRecovery', mode: 'sol' },
+    { type: 'recoverVoyage', mode: 'sol', fingerprint },
+    { type: 'listPreserved', mode: 'sol', after: null },
+    { type: 'exportPreserved', mode: 'sol', fingerprint },
+    { type: 'new', mode: 'sol', seed: 7 },
+    { type: 'jump', star: system.star },
+  ] as const) {
+    play.note('', 'alert')
+    dispatch(action)
+    expect(play.read().message, action.type).toContain('disabled')
   }
-  for (const type of ['resumeVoyage', 'backupVoyage', 'prepareRecovery'] as const) {
-    dispatch({ type, mode: 'sol' })
-    expect(play.read().message).toContain('disabled')
-  }
-  dispatch({ type: 'recoverVoyage', mode: 'sol', fingerprint: 'a'.repeat(64) })
-  expect(play.read().message).toContain('disabled')
-  dispatch({ type: 'listPreserved', mode: 'sol', after: null })
-  expect(play.read().message).toContain('disabled')
-  dispatch({ type: 'exportPreserved', mode: 'sol', fingerprint: 'a'.repeat(64) })
-  expect(play.read().message).toContain('disabled')
-  dispatch({ type: 'new', mode: 'sol', seed: 7 })
-  dispatch({ type: 'jump', star: system.star })
   expect(play.read().journal.mode).toBe('sandbox')
   expect(play.read().journal.seed).toBe(1)
   dispatch({ type: 'settings', patch: { volume: 0.25, bindings: { pitchUp: 'KeyS' } } })
@@ -314,7 +315,7 @@ it('routes camera changes without changing attitude and remembers a manual pause
   expect(run(10).flight.time).toBe(0)
   dispatch({ type: 'pause' })
   dispatch({ type: 'scan' })
-  run(40)
+  expect(run(40).scanProgress).toBeGreaterThan(0)
   dispatch({ type: 'target', id: 'moon' })
   dispatch({ type: 'hold', hold: 'target' })
   expect(run().scanProgress).toBe(0)
@@ -368,7 +369,9 @@ it('replaces projected impulses on edit and retarget and never executes stale, l
   dispatch({ type: 'target', id: 'moon' })
   expect(t.planning.stats.cancellations).toBe(2)
   expect(t.current().trajectory).toBeNull()
-  expect(settle(r).flight.trajectory?.closest).not.toBeNull()
+  const retargeted = settle(r)
+  expect(retargeted.planner?.state).toBe('ready')
+  expect(retargeted.flight.trajectory?.closest?.distance).toBeGreaterThan(0)
   dispatch({ type: 'burn', nodes: [burn(0.1, 50)] })
   expect(t.current().trajectory).toBeNull()
   settle(r)

@@ -138,7 +138,7 @@ it('restores the current camera after framing or dragging without moving the shi
   }
 })
 
-it('gives ordinary flight an autopilot with the same star system', () => {
+it('gives the lab an autopilot with its own key', () => {
   const { play, jobs } = lab()
   try {
     play.activate()

@@ -116,7 +116,8 @@ it('yields to a new task without the scheduler API', async () => {
   vi.stubGlobal('scheduler', undefined)
   const done = vi.fn()
   const next = nextEarthWake(true).then(done)
-  await Promise.resolve()
+  // Only a real task can follow this many microtasks.
+  for (let i = 0; i < 32; i++) await Promise.resolve()
   expect(done).not.toHaveBeenCalled()
   await next
   expect(done).toHaveBeenCalledOnce()
