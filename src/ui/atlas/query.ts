@@ -1,4 +1,5 @@
 import type { AtlasQuery } from '../../core/contracts'
+import { canonical } from '../../universe/starSchema'
 
 export function validAxis(input: string) {
   const n = Number(input)
@@ -14,33 +15,5 @@ export function cellQuery(axes: string[]): AtlasQuery | undefined {
 // Syntax only. The active voyage determines existence and travel eligibility.
 export function exactQuery(input: string): AtlasQuery | undefined {
   const id = input.trim()
-  if (id.length > 30) return
-  if (id !== 'sun' && !/^hyg\/[1-9]\d{0,5}$/.test(id)) {
-    const parts = /^gen\/1\/([^/]+)\/(0|[1-9]\d{0,2})$/.exec(id)
-    if (!parts || Number(parts[2]) >= 640) return
-    const cell = cellQuery(parts[1]!.split(','))
-    if (cell?.kind !== 'cell' || cell.centre.join(',') !== parts[1]) return
-  }
-  return { kind: 'exact', id }
-}
-
-export function address(query: AtlasQuery) {
-  switch (query.kind) {
-    case 'local':
-      return 'Local stars'
-    case 'binaries':
-      return 'Binary stars'
-    case 'surveys':
-      return 'Survey targets'
-    case 'regions':
-      return 'Regions'
-    case 'nearby':
-      return 'Nearby'
-    case 'visits':
-      return 'Visits'
-    case 'cell':
-      return 'Cell ' + query.centre.join(', ')
-    case 'exact':
-      return 'ID ' + query.id
-  }
+  if (canonical(id)) return { kind: 'exact', id }
 }

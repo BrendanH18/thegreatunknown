@@ -1,3 +1,4 @@
+import { brush } from '../chartSurface'
 import { centre, name, type AtlasView, type Mark } from './geometry'
 import { galaxyLayer, opacity } from './galaxy'
 
@@ -36,16 +37,7 @@ export function plot(canvas: HTMLCanvasElement, view: AtlasView, schedule = () =
     }
     return stamp
   }
-  function line(x: number, y: number, a: number, b: number) {
-    ctx.beginPath()
-    ctx.moveTo(x, y)
-    ctx.lineTo(a, b)
-    ctx.stroke()
-  }
-  function circle(x: number, y: number, r: number) {
-    ctx.beginPath()
-    ctx.arc(x, y, r, 0, Math.PI * 2)
-  }
+  const { line, circle } = brush(ctx)
   function draw(
     points: Mark[],
     here: Mark,

@@ -178,8 +178,7 @@
     background: #2b2623;
     outline-offset: -3px;
   }
-  & .browse,
-  & .store {
+  & .browse {
     flex: 1;
     min-height: 220px;
     display: grid;
@@ -280,7 +279,7 @@
     color: var(--ice);
   }
   & .store {
-    display: block;
+    flex: 1;
     min-height: 200px;
     & .rank:not(:empty) {
       margin-top: 8px;

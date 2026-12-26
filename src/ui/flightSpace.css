@@ -17,16 +17,13 @@
   --ice: #d3e5f3;
   --signal: #a6e8ed;
   --key: #020914;
+  --outline: 1px 0 var(--key), -1px 0 var(--key), 0 1px var(--key), 0 -1px var(--key);
   &.safe {
     --signal: #bcf2ff;
   }
   & :is(header, footer, .mission, .lesson[data-stage='offer'], .lesson[data-stage='replay']) {
     --gold: var(--signal);
-    text-shadow:
-      1px 0 var(--key),
-      -1px 0 var(--key),
-      0 1px var(--key),
-      0 -1px var(--key);
+    text-shadow: var(--outline);
     & svg {
       filter: drop-shadow(1px 0 var(--key)) drop-shadow(-1px 0 var(--key))
         drop-shadow(0 1px var(--key)) drop-shadow(0 -1px var(--key));
@@ -585,7 +582,6 @@
    the target in cockpit. Give Controls the outer lane below the speaker. */
 @media (min-width: 450px) and (max-width: 470px) and (max-height: 350px) {
   .tgu.with-entry:not(.paused) footer {
-    bottom: 2px;
     grid-template-columns: 144px minmax(0, 1fr) 128px 52px;
     column-gap: 4px;
     & .flight {

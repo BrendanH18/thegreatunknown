@@ -59,7 +59,6 @@
     }
     &:has(strong:not(:empty)) {
       border-color: var(--gold);
-      background: #2a2118f7;
     }
     &[aria-disabled] {
       cursor: default;
@@ -131,13 +130,7 @@
     & .flight {
       grid-template-columns: repeat(2, 92px);
     }
-    & .entryBlock {
-      gap: 2px;
-    }
     @media (max-width: 580px) {
-      & .target {
-        width: 135px;
-      }
       & .entry {
         padding-inline: 3px;
       }

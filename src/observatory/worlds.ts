@@ -1,8 +1,9 @@
-import { ACESFilmicToneMapping, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
+import { PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
 import { createRandom } from '../core'
 import { createAnomaly, observe, type Finding } from '../planet/anomaly'
 import { createSky } from '../render/sky'
 import type { Legend, OpenInstrument } from './contracts'
+import { drawFilmic } from './draw'
 
 function legend(f: Finding): Legend {
   switch (f.kind) {
@@ -132,15 +133,7 @@ export const open: OpenInstrument = async ({ target, proof, voyage, signal, chec
         const mode = rogue && !alternate ? 'altimeter' : 'visible'
         const centre = pass.update(time, eye, camera, mode)
         sky.update(observer.copy(centre).add(eye), camera, height, rogue ? 0 : 1)
-        const { toneMapping, toneMappingExposure } = renderer
-        try {
-          renderer.toneMapping = ACESFilmicToneMapping
-          renderer.toneMappingExposure = rogue ? 1 : 0.75
-          renderer.render(scene, camera)
-        } finally {
-          renderer.toneMapping = toneMapping
-          renderer.toneMappingExposure = toneMappingExposure
-        }
+        drawFilmic(renderer, scene, camera, rogue ? 1 : 0.75)
       },
     }
   } catch (error) {

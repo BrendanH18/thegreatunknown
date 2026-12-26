@@ -116,7 +116,6 @@ export function preservedDialog(
       const save = button('Export copy', 'exportPreserved', () => {
         send({ type: 'exportPreserved', mode, fingerprint })
       })
-      save.dataset.fingerprint = fingerprint
       save.ariaLabel = 'Export copy · ' + name + ' · ' + fingerprint
       row.append(code, save)
       rows.append(row)

@@ -12,8 +12,6 @@
         650 11px/1.35 system-ui,
         sans-serif;
       text-transform: uppercase;
-      color: #a2e6e0;
-      background: #0d2835f5;
       box-shadow: 0 0 0 3px #0d2835f5;
     }
     & .mass {
@@ -21,9 +19,7 @@
         650 14px/1.35 Lato,
         system-ui,
         sans-serif;
-      font-variant-numeric: tabular-nums;
       text-transform: none;
-      color: #fff;
     }
   }
 }
@@ -33,7 +29,6 @@
 @media (max-width: 470px), (max-width: 529px) and (max-height: 510px) {
   .tgu {
     & .flight {
-      display: grid;
       grid-template-columns: minmax(0, 1fr);
       min-width: 0;
       width: min(100%, 190px);
@@ -43,14 +38,7 @@
       line-height: 1.1;
     }
     & .state {
-      gap: 5px;
       padding-bottom: 2px;
-    }
-    & .state small:last-child {
-      padding-left: 5px;
-    }
-    & .state small {
-      letter-spacing: 0.05em;
     }
     & .flight small {
       line-height: 1.2;
@@ -180,14 +168,6 @@
       transform: translateX(-55%);
     }
     &.with-entry {
-      & footer {
-        grid-template-columns: 128px minmax(0, 1fr) auto;
-      }
-      & .entryBlock {
-        grid-area: auto;
-        grid-template-columns: 1fr;
-        gap: 2px;
-      }
       & .entry {
         padding-inline: 3px;
       }

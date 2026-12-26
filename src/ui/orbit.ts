@@ -5,7 +5,7 @@ import { jumpReserve, reserveWarning } from './jumpReserve'
 import { lunarDraft } from './lunarDraft'
 import { assess, burnName, cost, delay, edit, problem } from './orbitPlan'
 import { orbitPlot, timeAt, type Track } from './orbitPlot'
-import { measure } from './readings'
+import { disable, measure, write } from './readings'
 import type { LessonEditor } from './lesson'
 import './system.css'
 import './orbit.css'
@@ -58,17 +58,6 @@ const markup = `
   <details><summary>Flight model and units</summary><p><span class="epochNote"></span> T+ is measured from the paused flight time. Velocity components in m/s. Forecast uses instantaneous burns, without drag or manual thrust. Pe and Ap mark sampled periapsis and apoapsis. All radii from centre. Each patched conic is shown face-on in the direction of travel. The chart preserves sample radii and swept angles, omitting tilt between planes. Drag a square along the existing forecast or use the time field or slider. Ticks mark planned burns. The ring shows the draft until you apply it. ≈ marks interpolation between samples.</p></details>
   </div>
 </aside>`
-
-function write(node: Element, text: string) {
-  if (node.textContent !== text) node.textContent = text
-}
-
-function disable(
-  control: HTMLButtonElement | HTMLInputElement | HTMLSelectElement,
-  value: boolean,
-) {
-  if (control.disabled !== value) control.disabled = value
-}
 
 function samePlan(nodes: readonly Burn[], plan: Burn[]) {
   if (nodes.length !== plan.length) return false

@@ -36,6 +36,17 @@ export function measure(value: number, rate = false) {
   return (value / 1e9).toPrecision(4) + ' Gm' + suffix
 }
 
+export function write(node: Element, text: string) {
+  if (node.textContent !== text) node.textContent = text
+}
+
+export function disable(
+  control: HTMLButtonElement | HTMLInputElement | HTMLSelectElement,
+  value: boolean,
+) {
+  if (control.disabled !== value) control.disabled = value
+}
+
 /** Replace the digits in place. Removing and adding children on every
  * sample also wakes the modal observer and invalidates ancestor styles. */
 export function writeReading(node: Element, value: string) {

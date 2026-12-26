@@ -1,5 +1,5 @@
 import type { Vec3 } from '../core/contracts'
-import type { ChartSurface } from './chartSurface'
+import { brush, type ChartSurface } from './chartSurface'
 import { measure } from './readings'
 import { type Projection, trace, type ellipse } from './systemGeometry'
 
@@ -46,16 +46,7 @@ export function plot(surface: ChartSurface, view: Projection) {
   const labels: Marker[] = []
   const ice = '#bdd5ed'
   let accent = ''
-  function line(x: number, y: number, endX: number, endY: number) {
-    g.beginPath()
-    g.moveTo(x, y)
-    g.lineTo(endX, endY)
-    g.stroke()
-  }
-  function circle(x: number, y: number, r: number) {
-    g.beginPath()
-    g.arc(x, y, r, 0, Math.PI * 2)
-  }
+  const { line, circle } = brush(g)
 
   function grid() {
     const { width, height, scale } = view

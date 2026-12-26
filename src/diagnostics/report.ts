@@ -211,13 +211,7 @@ function validate(mode: Scenario, r: Exclude<Result, string>) {
 function refresh(c: Calibration) {
   if (c === null) return { hz: -1, stable: false }
   fields(c, 'intervals ms median p95')
-  check(
-    integer(c.intervals) &&
-      c.intervals >= 2 &&
-      c.intervals <= 4096 &&
-      number(c.ms, 6000) &&
-      c.ms >= 5000,
-  )
+  check(integer(c.intervals) && c.intervals <= 4096 && number(c.ms, 6000) && c.ms >= 5000)
   check(positive(c.median) && number(c.p95, 1000) && c.median <= c.p95)
   check(c.median * Math.ceil(c.intervals / 2) <= c.ms && c.ms <= c.intervals * 1000)
   return { hz: (c.intervals * 1000) / c.ms, stable: c.p95 <= c.median * 1.5 }
