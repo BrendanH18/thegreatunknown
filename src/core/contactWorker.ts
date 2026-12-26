@@ -42,8 +42,7 @@ function complete(p: Patch, site: ContactSite) {
     p.indices.length === 32768 * 3 &&
     p.excluded instanceof Uint8Array &&
     p.excluded.length === 32768 &&
-    arrays.every((a) => a.buffer instanceof ArrayBuffer && a.byteLength === a.buffer.byteLength) &&
-    new Set(arrays.map((a) => a.buffer)).size === 3
+    arrays.every((a) => a.buffer instanceof ArrayBuffer && a.byteLength === a.buffer.byteLength)
   )
 }
 
@@ -61,8 +60,7 @@ export function createContactWorker(start = startContactWorker) {
   let serial = 0,
     generation = 0
   let watchdog: ReturnType<typeof setTimeout> | undefined
-  let suspended = false,
-    disposed = false
+  let disposed = false
   let cancelAt: number | undefined
   const counters = {
     workers: 0,
@@ -196,7 +194,7 @@ export function createContactWorker(start = startContactWorker) {
   }
 
   function request(input: ContactSite) {
-    if (disposed || suspended) throw Error('Contact preparation unavailable')
+    if (disposed) throw Error('Contact preparation unavailable')
     const site = snapshot(input)
     if (site.generation < generation) throw RangeError('Stale generation')
     generation = site.generation
@@ -231,14 +229,9 @@ export function createContactWorker(start = startContactWorker) {
 
   return {
     request,
-    suspend(value: boolean) {
-      suspended = value
-      if (value) revoke()
-    },
     stats() {
       return {
         ...counters,
-        suspended,
         disposed,
         running: !!writer,
         queued: !!writer && !!latest && latest !== writer,

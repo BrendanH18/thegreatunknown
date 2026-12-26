@@ -251,7 +251,6 @@ export function mountFlightSound(slot: HTMLElement, random: Random) {
   }
   return {
     prepare,
-    stats: owner.stats,
     dispose() {
       deferred = undefined
       owner.dispose()

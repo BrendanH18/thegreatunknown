@@ -1,6 +1,6 @@
 import type { FieldSample } from './expedition'
 import type { Payload, ShipLog } from './ports'
-import type { Discovery, Flight, Journal } from './runtime'
+import type { Flight, Journal } from './runtime'
 import type { Subsystem } from './world'
 
 export type MissionKind =
@@ -149,9 +149,3 @@ export type MissionCommand =
 export interface MissionPanel extends Subsystem {
   update(board: MissionBoard): void
 }
-
-/** The resolver can be cancelled without touching the active flight. */
-export type ResolveReturns = (
-  journal: Pick<Journal, 'visited'> & { readonly discoveries: readonly Discovery[] },
-  signal: AbortSignal,
-) => Promise<readonly ReturnTarget[]>

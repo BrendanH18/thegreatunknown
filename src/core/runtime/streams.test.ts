@@ -32,7 +32,17 @@ function fixture(capacity = 4, concurrency = 2) {
     expect(texture?.key).toBe(key)
     return texture
   }
-  return { ledger, ops, stream, load }
+  function stall() {
+    let finish!: (value: { byteLength: number }) => void
+    ops.decode.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    )
+    return (value: { byteLength: number }) => finish(value)
+  }
+  return { ledger, ops, stream, load, stall }
 }
 
 it('shares one immutable identity through promotion and last release, never by size alone', async () => {
@@ -96,14 +106,8 @@ it('prioritizes visible loads and writes, including priority changes and sharing
 })
 
 it('counts an uncooperative decoder until settlement and discards its late result', async () => {
-  const { stream, ops, ledger } = fixture(2, 1)
-  let finish!: (value: { byteLength: number }) => void
-  ops.decode.mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        finish = resolve
-      }),
-  )
+  const { stream, ops, ledger, stall } = fixture(2, 1)
+  const finish = stall()
   const stale = stream.request('a', map())
   const queued = stream.request('b', map())
   await turn()
@@ -128,7 +132,7 @@ it('counts an uncooperative decoder until settlement and discards its late resul
 })
 
 it('rejects stale grants even between commit and delivery and cleans up out-of-order decodes', async () => {
-  const { stream, ops, load, ledger } = fixture()
+  const { stream, ops, load, ledger, stall } = fixture()
   const old = await load('day', map())
   const stale = stream.request('day', map())
   await turn()
@@ -136,13 +140,7 @@ it('rejects stale grants even between commit and delivery and cleans up out-of-o
   stream.cancel('day')
   await expect(stale).rejects.toMatchObject({ name: 'AbortError' })
   expect(stream.get('day')).toBe(old)
-  let finish!: (value: { byteLength: number }) => void
-  ops.decode.mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        finish = resolve
-      }),
-  )
+  const finish = stall()
   const key = map()
   const late = stream.request('day', key)
   await turn()
@@ -230,19 +228,13 @@ it('preserves old detail on admission, decode, allocation and upload failure, th
 })
 
 it('tears down mid-transfer with live, queued and abandoned work, even inside upload', async () => {
-  const { stream, ops, ledger, load } = fixture(5, 1)
+  const { stream, ops, ledger, load, stall } = fixture(5, 1)
   await load('a', map())
   const one = stream.request('b', map(9 * MiB))
   await turn()
   ledger.beginFrame(0)
   stream.flush()
-  let finish!: (value: { byteLength: number }) => void
-  ops.decode.mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        finish = resolve
-      }),
-  )
+  const finish = stall()
   const two = stream.request('c', map())
   const three = stream.request('d', map())
   await turn()

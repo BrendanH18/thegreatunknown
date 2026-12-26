@@ -83,6 +83,7 @@
   opacity: 0.5;
   cursor: default;
 }
+.owner-check :focus-visible,
 .sound-check :focus-visible {
   outline: 3px solid #92e8fd;
   outline-offset: 3px;

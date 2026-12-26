@@ -1,4 +1,4 @@
-import type { Dispatch, Mode } from './runtime'
+import type { Mode } from './runtime'
 import type { Authority, Voyage, VoyageRecord } from './voyage'
 import type { Subsystem } from './world'
 import type { LandingSite } from './landing'
@@ -145,5 +145,3 @@ export interface MenuSample {
 export interface FlightMenu extends Subsystem {
   update(sample: MenuSample): void
 }
-
-export type CreateFlightMenu<Root> = (root: Root, dispatch: Dispatch) => FlightMenu
