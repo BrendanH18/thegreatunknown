@@ -93,7 +93,7 @@ function rejection(error: unknown) {
     if (error.message.startsWith('Voyage changed.'))
       return 'Save changed in another window · review the updated slot'
     if (error.name === 'TimeoutError') return 'No response · check your storage and connection'
-    if (error.message === 'Choose a flight in open space') return 'Reach open space before saving'
+    if (error.message === 'Choose a flight in open space') return 'Reach open space to continue'
     if (error.message === 'No safe parking orbit') return 'No safe parking orbit at this star'
   }
   return 'Could not verify this flight · keep flying or export a backup'
@@ -161,7 +161,7 @@ export function connectJourney(
     )
   }
 
-  function paint(saved = false) {
+  function paint() {
     ended?.update(slots, busy, notice, checkpoint)
     if (menu) {
       menu.update({
@@ -172,7 +172,7 @@ export function connectJourney(
         ...recovery.sample(busy),
         canTravel: !t.ports?.active && !t.endCause && !t.ship.landed,
         busy,
-        saved,
+        ...(progress && { autosave: progress.status() }),
         notice,
       })
       if (request && !busy && active()) {
@@ -211,6 +211,8 @@ export function connectJourney(
     ])
     signal.throwIfAborted()
     slots = result.flatMap((s) => (s.status === 'fulfilled' && s.value ? [s.value] : []))
+    const current = slots.find((s) => s.mode === mode)
+    if (current) progress?.inspected(current)
     checkpoint = copy
       ? {
           id: copy.id,
@@ -222,7 +224,9 @@ export function connectJourney(
       return slots.length === modes.length && copy !== null ? '' : 'Some saves are unavailable.'
     return slots.length === modes.length
       ? log.problem()
-      : 'Some slots unavailable · try Export or start a new flight'
+      : slots.length === 0
+        ? 'Allow browser storage to autosave your flights'
+        : 'Some slots unavailable · try Export or start a new flight'
   }
   async function command(a: Action, signal: AbortSignal) {
     if (a.type === 'prepareRecovery') {
@@ -230,10 +234,10 @@ export function connectJourney(
       return ''
     } else if (a.type === 'recoverVoyage') {
       const written = await recovery.replace(a, signal)
-      await progress?.saved()
+      await progress?.saved(written)
       signal.throwIfAborted()
       slots = slots.filter((s) => s.mode !== mode).concat(written)
-      return 'Original preserved · Flight saved on this device'
+      return 'Original preserved · Autosave restored'
     } else if (a.type === 'listPreserved') {
       await recovery.list(a, signal)
       return ''
@@ -244,10 +248,12 @@ export function connectJourney(
       return 'Preserved copy requested · check your downloads'
     }
     recovery.retire()
-    if (a.type === 'new')
+    if (a.type === 'new') {
+      const previous = slots.find((s) => s.mode === a.mode)
       await passage.exchange(
         {
           kind: 'new',
+          ...(previous && { previous }),
           mode: a.mode,
           seed: a.seed,
           ...(a.orbit !== undefined && { orbit: a.orbit }),
@@ -255,7 +261,7 @@ export function connectJourney(
         },
         signal,
       )
-    else if (a.type === 'jump') {
+    } else if (a.type === 'jump') {
       const id = a.star.id
       if (t.ports?.active || t.ship.landed || !atlas.confirmed(id) || log.problem())
         throw new Error('Stale selection')
@@ -294,22 +300,10 @@ export function connectJourney(
       if (!blob) return 'No backup available'
       download(blob, a.mode)
       return 'Export requested · check your downloads'
-    } else if (a.type === 'save' || a.type === 'resumeVoyage') {
-      const selected = a.type === 'resumeVoyage' ? a.mode : mode
-      const expected = slots.find((s) => s.mode === selected)
+    } else if (a.type === 'resumeVoyage') {
+      const expected = slots.find((s) => s.mode === a.mode)
       if (!expected) throw new Error('Unknown slot')
-      if (a.type === 'resumeVoyage')
-        await passage.exchange({ kind: 'load', header: expected }, signal)
-      else {
-        const record = log.snapshot()
-        await passage.verifyPrevious(expected, signal)
-        const written = await archive.write(expected, record, voyage.authority, signal)
-        await progress?.saved()
-        signal.throwIfAborted()
-        slots = slots.map((s) => (s === expected ? written : s))
-        const left = t.autopilot?.display.engaged ? ' · autopilot not saved' : ''
-        return 'Flight saved on this device' + left
-      }
+      await passage.exchange({ kind: 'load', header: expected }, signal)
     }
     return ''
   }
@@ -369,8 +363,13 @@ export function connectJourney(
       a ? 60000 : 15000,
     )
     const signal = AbortSignal.any([owner.signal, deadline.signal])
-    let saved = false
     try {
+      // Let the last verified write release the per-mode archive before
+      // inspecting it or exchanging scenes. Never wait for the network.
+      if (progress) {
+        await progress.wait(signal)
+        signal.throwIfAborted()
+      }
       let text: string
       // Try again can cancel the initial inspection. Protect the copy even
       // when the pilot leaves the crash card before it finishes opening.
@@ -385,7 +384,10 @@ export function connectJourney(
         await passage.exchange({ kind: 'recover', autosave }, signal)
         text = ''
       } else if (a?.type === 'retryFlight') {
-        await passage.exchange(passage.retry ?? { kind: 'new', mode, seed }, signal)
+        await passage.exchange(
+          { ...(passage.retry ?? { kind: 'new', mode, seed }), retry: true },
+          signal,
+        )
         text = ''
       } else if (a?.type === 'service') {
         const ownsMenu = () => {
@@ -413,10 +415,7 @@ export function connectJourney(
           signal,
         )
       } else text = a ? await command(a, signal) : await inspect(signal)
-      if (!owner.signal.aborted) {
-        notice = text
-        saved = a?.type === 'save' || a?.type === 'recoverVoyage'
-      }
+      if (!owner.signal.aborted) notice = text
     } catch (error) {
       if (owner.signal.aborted) return
       notice = ended
@@ -440,7 +439,6 @@ export function connectJourney(
             : 'No fuel spent · review the route again'
         actions.note('Jump cancelled · ' + reason, 'alert')
       } else if (
-        a?.type === 'save' ||
         a?.type === 'recoverFlight' ||
         a?.type === 'resumeVoyage' ||
         a?.type === 'prepareRecovery' ||
@@ -459,7 +457,7 @@ export function connectJourney(
         busy = false
         if (cancelled) notice = 'Service cancelled · original flight retained'
         if (cancelled && !document.hidden && !slots.length) run()
-        else paint(saved)
+        else paint()
       }
     }
   }
@@ -586,8 +584,7 @@ export function connectJourney(
     }
     if (
       (visible === 'menu' &&
-        (a.type === 'save' ||
-          a.type === 'resumeVoyage' ||
+        (a.type === 'resumeVoyage' ||
           a.type === 'backupVoyage' ||
           a.type === 'prepareRecovery' ||
           a.type === 'recoverVoyage' ||
@@ -655,7 +652,16 @@ export function connectJourney(
         return
       }
       account = new AbortController()
-      openFlightAccount(root, passage.player, mode, dispatch, account.signal)
+      const { signal } = account
+      const player = passage.player
+      const show = () => {
+        if (!signal.aborted && actions.read().panel === 'account')
+          openFlightAccount(root, player, mode, dispatch, signal)
+      }
+      // Account controls remain reachable even if local storage stalls.
+      void Promise.resolve(
+        progress?.wait(AbortSignal.any([signal, AbortSignal.timeout(5000)])),
+      ).then(show, show)
     } else if (panel === 'menu') {
       request = incoming?.reading
       const site = t.landing?.shareSite()
@@ -689,25 +695,31 @@ export function connectJourney(
     handle,
     update,
     adopt() {
-      const checkpoint = !!(passage.departure || passage.serviceNotice)
+      const checkpoint = !!(
+        passage.departure ||
+        passage.serviceNotice ||
+        (!passage.initial &&
+          !passage.record &&
+          !passage.preview &&
+          !passage.shared &&
+          !passage.landing)
+      )
       log.adopt()
       adopted = true
-      if (passage.player)
+      if (passage.player && passage.progress)
         progress = flightProgress(
           passage.player,
           t,
           game,
           log,
-          () => actions.note('Autosave unavailable · save or export your flight', 'alert'),
+          (message) => actions.note(message, 'alert'),
+          passage,
+          passage.progress,
           checkpoint,
-          passage.recovered,
-          passage.shared,
         )
       if (passage.serviceNotice) actions.note(passage.serviceNotice)
-      if (passage.recovered) actions.note('Flight recovered · use Save flight to keep it')
+      if (passage.recovered) actions.note('Flight recovered')
       else if (passage.resumed) actions.note('Saved flight resumed')
-      else if (progress && passage.player?.autosave.reserved)
-        actions.note('Autosave paused · use Save flight to keep this flight', 'alert')
     },
     switched: log.switched,
     observe,

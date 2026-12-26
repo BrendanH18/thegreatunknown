@@ -216,15 +216,15 @@ without another transfer, including after a one-use handover.
 ### Optional player accounts
 
 Keep existing flights accessible on the original Railway address. Support
-verified file transfers to the new domain and explicit guest copies into
-an account. A manual save must work while the network is unavailable.
+verified file transfers to the new domain and a bulk guest transfer at
+signup and in account settings. Autosaving must work while offline.
 Test a second device, concurrent edits, account changes and rollback to
 an earlier flight. See the [task card](tasks/ops/player-accounts.md) and
 [deployment checks](ops/PLAYER-ACCOUNTS.md). Use the approved private
 Railway storage. Check the candidate with Clerk Development in Railway
 `Dev` before enabling the production instance. Keep the old game URL
 guest-only and remove the temporary test resources after verification.
-Give each manual account save an explicit upload status. Introduce the
+Show when an autosave is still waiting for cloud confirmation. Introduce the
 game at `/` with registration, sign-in and guest play, a public privacy
 policy and a direct game link at `/play`. Keep the dashboard's account
 and save controls accessible on phones. Verify profile management,
@@ -235,7 +235,7 @@ checks the identity on screen.
 
 Give new accounts a first flight briefing and a choice of guided or
 independent flight. Link the briefing to the live Sol lesson. Keep
-the choice to use cloud saves explicit, support skipping and replay,
+cloud saving automatic for signed-in players, support skipping and replay,
 and keep guest preferences separate on shared devices.
 Give first-time guests the same flight briefing and lesson without
 an account step, including on a direct visit to `/play`. Guide corrections
@@ -249,8 +249,8 @@ and starting either flight from a single briefing. Lead with continuing
 the flight when this browser has a pilot selected or a guest save.
 
 An ordinary launch should return to the last saved flight. Offer a choice
-when there is a recovery copy, a different cloud save or an unclear order.
-Keep one separate device autosave per pilot, honour deliberate new starts
+when conflicting progress or unclear dates need a decision. Keep a
+verified autosave per mode and pilot, honour deliberate new starts
 and check the interruption and restore journeys on desktop and mobile.
 Verify that shared flights can be kept, cross-tab writes preserve newer
 progress and post-crash retries start at the recovered destination.
@@ -258,7 +258,7 @@ progress and post-crash retries start at the recovered destination.
 ## Gameplay expansion · Before promotion
 
 1. Fly down to a chosen site on a suitable planet or moon, take control
-   through touchdown, save while supported, then lift off and regain
+   through touchdown, autosave while supported, then lift off and regain
    orbit in the same flight. Ground, instruments and contact must agree.
 2. Leave the spacecraft, explore the surrounding terrain on foot, survey
    distinct sites, find the ship again and board it. Preserve the excursion.
@@ -277,7 +277,7 @@ The [integrated flight](tasks/expansion/stations/HANDOFF.md) covers the two jour
 - In a fresh flight, locate the station, see its orbit and speed, close
   on a marked port and match attitude and drift. Include a guided approach
   and manual control. A hard approach must allow an abort and a second
-  attempt. Save at the berth and board the same moving station on reload.
+  attempt. Autosave at the berth and board the same moving station on reload.
 - Offer visible hull finishes and a choice of equipment with different
   flight or exploration benefits. Show the effects before fitting. Carry
   the chosen equipment, supplies and livery through departure, surface
@@ -347,8 +347,8 @@ dialog.
 ### Flight sound and station refits
 
 Keep silent flight clear of prompts. Let pilots enable sound from
-Settings, recognise renamed worlds in Return missions and open the
-save controls directly after a refit. Check keyboard and touch input
+Settings, recognise renamed worlds in Return missions and resume the
+automatically saved flight after a refit. Check keyboard and touch input
 and restore the fitted ship on a second device.
 
 ### Flight controls and recovery

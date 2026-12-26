@@ -470,10 +470,7 @@ export function createActions(t: Ticks, io: IO) {
       release()
       note('Station contact · Thrust off · Space stations → Move clear', 'alert')
     } else if (supported !== t.ship.landed) {
-      note(
-        t.ship.landed ? 'Touchdown · stable support · Flights to save' : 'Liftoff · powered ascent',
-        'select',
-      )
+      note(t.ship.landed ? 'Touchdown · stable support' : 'Liftoff · powered ascent', 'select')
     } else if (message) note(message, message.startsWith('Burn complete') ? 'select' : 'alert')
     else if (report) note(report, t.autopilot!.cue)
     else if (warning && warning !== previousWarning) {

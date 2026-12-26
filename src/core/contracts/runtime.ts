@@ -191,7 +191,7 @@ export type Action =
   | { type: 'rename'; id: string; name: string }
   | { type: 'upgrade'; item: Upgrade }
   | { type: 'jump'; star: Star }
-  | { type: 'pause' | 'scan' | 'save' | 'load' | 'collect' | 'capture' | 'debug' | 'execute' }
+  | { type: 'pause' | 'scan' | 'load' | 'collect' | 'capture' | 'debug' | 'execute' }
 
 export type Dispatch = (action: Action) => void
 

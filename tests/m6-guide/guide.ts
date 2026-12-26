@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { expect, test, type Locator } from '@playwright/test'
+import { autosaved } from '../e2e/flightAutosave'
 
 test('Flights offers advice for this pilot, target and saved voyage only', async ({
   page,
@@ -108,9 +109,7 @@ test('Flights offers advice for this pilot, target and saved voyage only', async
     await open('Review Scanner 1')
     await jump(ran, 18000)
     await away('06-arrival')
-    await choose('Save flight')
-    await choose('Replace save')
-    await expect(menu.locator('.notice')).toContainText('Flight saved on this device', ready)
+    expect(await autosaved(page, 'sol')).toMatchObject({ system: ran, fuel: 17500 })
     await choose('Load Sol Campaign')
     await choose('Load flight')
     await expect(menu).toBeHidden(ready)
@@ -163,8 +162,7 @@ test('Flights offers advice for this pilot, target and saved voyage only', async
     await choose('Dismiss survey guide')
     await expect(guide).toBeHidden()
     await expect(button('Return to flight')).toBeFocused()
-    await choose('Save flight')
-    await expect(menu.locator('.notice')).toContainText('Flight saved on this device')
+    expect(await autosaved(page, 'sol')).toMatchObject({ frame: 'earth', target: 'moon' })
     await expect(guide).toBeHidden()
     await choose('Galaxy atlas')
     await expect(page.getByRole('dialog', { name: 'Galaxy atlas' })).toBeVisible(ready)

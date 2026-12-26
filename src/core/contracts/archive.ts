@@ -13,7 +13,7 @@ interface ArchiveState {
   readonly shieldKg: number
 }
 
-/** Older versions remain readable in place until the next explicit save. */
+/** Older versions remain readable in place until the flight progresses. */
 export type FlightRecord = ArchiveState &
   (
     | { readonly version: 3 }
@@ -51,6 +51,7 @@ export interface FlightArchive extends Subsystem {
     next: FlightRecord,
     authority: Authority,
     signal: AbortSignal,
+    options?: { preservePrevious?: boolean; deferSync?: boolean },
   ): Promise<SlotHeader>
   /** Best effort JSON for recovery, including rejected records. Never interpret it as HTML. */
   exportCopy(mode: Mode, signal: AbortSignal): Promise<Blob | null>
@@ -135,8 +136,8 @@ export interface MenuSample {
   readonly seed: number
   readonly slots: readonly SlotHeader[]
   readonly busy: boolean
-  /** The current notice confirms a committed local save or recovery. */
-  readonly saved?: boolean
+  /** Persistence status for this flight, independent of account-wide sync. */
+  readonly autosave?: string
   readonly notice: string
   readonly canSave: boolean
   readonly canTravel: boolean

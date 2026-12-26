@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator } from '@playwright/test'
 import type { FlightRecord, SlotHeader } from '../../src/core/contracts'
 import { targets, type Key } from '../../src/observatory/contracts'
+import { autosaved, loadableSlot } from '../e2e/flightAutosave'
 import { pan, sample } from './optics'
 import { evidence } from './receipt'
 
@@ -55,27 +56,27 @@ test('cancel an acquisition, tour eight remote models and fly the original ship'
     await expect(button('Select target')).toHaveAccessibleDescription('Earth')
   }
 
-  async function checkpoint(revision: number) {
+  async function checkpoint(stage: 'before' | 'after') {
     await flights('New & saved flights')
-    await choose('Save flight')
-    if (revision > 1) await choose('Replace save')
-    await expect(page.locator('.notice')).toContainText('Flight saved on this device')
+    const { revision, version } = await (stage === 'before' ? autosaved : loadableSlot)(page, 'sol')
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       choose('Export Sol Campaign'),
     ])
-    const path = info.outputPath('sol-' + revision + '.json')
+    const path = info.outputPath('sol-' + stage + '.json')
     await download.saveAs(path)
     const { header, record: saved }: { header: SlotHeader; record: FlightRecord } = JSON.parse(
       await readFile(path, 'utf8'),
     )
     const { snapshot } = saved.voyage
+    expect(saved.version).toBe(version)
     expect(header).toEqual({ mode: 'sol', seed: 1, revision, time: snapshot.time })
+    expect(snapshot.targetId).toBe('earth')
     expect(snapshot.ship.fuel).toBe(18000)
     record('export', { header, kg: snapshot.ship.fuel })
     await choose('Return to flight')
     await returned(true)
-    return saved
+    return { header, saved }
   }
 
   async function interrupt() {
@@ -260,9 +261,9 @@ test('cancel an acquisition, tour eight remote models and fly the original ship'
     record('sound', 'off until consent, enabled, muted')
     await choose('Pause')
     await expect(factor).toHaveText('Paused')
-    const before = await checkpoint(1)
+    const before = await checkpoint('before')
     await tour()
-    const after = await checkpoint(2)
+    const after = await checkpoint('after')
     expect(after).toEqual(before)
     await expect(sound).toHaveAttribute('data-phase', 'silent')
     await choose('Resume')

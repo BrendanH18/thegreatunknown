@@ -59,7 +59,13 @@ for (const [mode, name] of Object.entries(names)) {
     else await launch.press('Enter')
     await expect(page).toHaveURL('/play?sound=choice#pilot')
     await activeFlight(page, name)
-    await expect(page.locator('.flight-menu .record')).toHaveText(['Empty', 'Empty', 'Empty'])
+    await expect(button(page, 'Load ' + name)).toBeEnabled(ready)
+    await expect
+      .poll(
+        async () => (await flightStorage(page, mode === 'sandbox' ? mode : 'unknown'))?.slot,
+        ready,
+      )
+      .toMatchObject({ mode, revision: 1 })
   })
 }
 
@@ -104,16 +110,15 @@ test('a save made during the briefing cannot replace a chosen tutorial', async (
     await button(other, 'Select target').click()
     await button(other, 'Moon').click()
     await activeFlight(other, names.sandbox)
-    await button(other, 'Save flight').click()
     await expect(button(other, 'Load Sandbox')).toBeEnabled(ready)
   } finally {
     await other.close()
   }
-  const saved = (await flightStorage(page, 'sandbox'))?.manual
+  const saved = (await flightStorage(page, 'sandbox'))?.slot
   expect(saved?.revision).toBe(1)
   await button(page, 'Start tutorial').click()
   await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan', ready)
-  expect((await flightStorage(page, 'sandbox'))?.manual).toEqual(saved)
+  expect((await flightStorage(page, 'sandbox'))?.slot).toEqual(saved)
 
   // Leave the tutorial document so WebKit cannot reuse its boot module
   // from memory. The next ordinary launch must retry the saved Sandbox.
@@ -127,7 +132,7 @@ test('a save made during the briefing cannot replace a chosen tutorial', async (
   await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
   await activeFlight(page, names.sandbox)
   await expect(page).toHaveURL('/play?ref=return')
-  expect((await flightStorage(page, 'sandbox'))?.manual).toEqual(saved)
+  expect((await flightStorage(page, 'sandbox'))?.slot).toEqual(saved)
 })
 
 test('a guest archive bypasses the briefing and stays separate from the fresh flight', async ({
@@ -136,27 +141,26 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
   await lowDetail(page)
   await page.goto('/play?mode=sandbox')
   await activeFlight(page, names.sandbox)
-  await button(page, 'Save flight').click()
   await expect(button(page, 'Load Sandbox')).toHaveAccessibleDescription(
     /Earth orbit .*Saved today/,
     ready,
   )
   // A higher revision in a different mode must not win over a newer save.
-  await button(page, 'Save flight').click()
-  await button(page, 'Replace save').click()
-  await expect(page.locator('.flight-menu > .notice')).toContainText(
-    'Flight saved on this device',
-    ready,
-  )
+  await button(page, 'Return to flight').click()
+  await button(page, 'Select target').click()
+  await button(page, 'Moon').click()
+  await activeFlight(page, names.sandbox)
+  await expect
+    .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
+    .toMatchObject({ revision: 2, target: 'moon' })
   await button(page, 'New flight').click()
   await page.getByLabel('Seed', { exact: true }).fill('42')
   await page.locator('.launch[data-mode=unknown]').click()
   await button(page, 'Start flight').click()
   await expect(page.locator('dialog.flight-menu')).toHaveCount(0, ready)
   await activeFlight(page, names.unknown, 42)
-  await button(page, 'Save flight').click()
-  await expect(page.locator('.flight-menu > .notice')).toContainText(
-    'Flight saved on this device',
+  await expect(page.locator('.flight-menu .autosave')).toContainText(
+    'Autosaved on this device',
     ready,
   )
   const saved = button(page, 'Load The Great Unknown')

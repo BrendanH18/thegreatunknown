@@ -1,12 +1,15 @@
 import { writeFile } from 'node:fs/promises'
 import { expect, test, type Locator } from '@playwright/test'
+import { autosaved } from '../e2e/flightAutosave'
 import { flightStorage } from '../e2e/flightStorage'
 
 const primary = 'gen/1/0,10,0/1'
 const ready = { timeout: 60000 }
 const survey = { timeout: 20000 }
 
-test('Sandbox seed 0 · Sol to a binary, save, reload and fly home', async ({ page }, info) => {
+test('Sandbox seed 0 · resume at a binary, reload the autosave and fly home', async ({
+  page,
+}, info) => {
   const started = Date.now()
   const steps: unknown[] = []
   const errors: string[] = []
@@ -165,11 +168,16 @@ test('Sandbox seed 0 · Sol to a binary, save, reload and fly home', async ({ pa
     await choose('Return to flight')
     await checkFlight(primary, 17833, 'arrival')
     await expect
-      .poll(async () => (await flightStorage(page, 'sandbox'))?.auto, ready)
-      .toMatchObject({ system: primary, mode: 'sandbox', fuel: expect.closeTo(18000 - 500 / 3, 6) })
+      .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
+      .toMatchObject({
+        version: 7,
+        system: primary,
+        mode: 'sandbox',
+        fuel: expect.closeTo(18000 - 500 / 3, 6),
+      })
     await menuOpen()
-    await choose('Save flight')
-    await expect(menu.locator('.notice')).toContainText('Flight saved on this device', survey)
+    const binary = await autosaved(page, 'sandbox')
+    expect(binary.system).toBe(primary)
     await page.reload()
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
     await checkFlight(primary, 17833, 'resumed')
@@ -200,8 +208,14 @@ test('Sandbox seed 0 · Sol to a binary, save, reload and fly home', async ({ pa
     await confirm('sun')
     await checkFlight('sun', 17667, 'returned')
     await expect
-      .poll(async () => (await flightStorage(page, 'sandbox'))?.auto, ready)
-      .toMatchObject({ system: 'sun', mode: 'sandbox', fuel: expect.closeTo(18000 - 1000 / 3, 6) })
+      .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
+      .toMatchObject({
+        version: 7,
+        system: 'sun',
+        mode: 'sandbox',
+        fuel: expect.closeTo(18000 - 1000 / 3, 6),
+      })
+    expect((await flightStorage(page, 'sandbox'))?.slot.revision).toBeGreaterThan(binary.revision!)
     await galaxy('sun')
     await choose('Browse stars')
     await choose('Visits')

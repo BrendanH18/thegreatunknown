@@ -94,15 +94,20 @@ export function remoteSaves(session: PlayerSession) {
       request: string,
       signal: AbortSignal,
       preview?: SavePreview,
+      earlier?: { history: readonly CloudSave[]; position: number },
     ) {
       const result = await json(
-        await send('/' + mode, signal, {
+        await send('/' + mode + (earlier ? '/earlier' : ''), signal, {
           method: 'PUT',
           body: row.bytes,
           headers: {
             'Content-Type': 'application/octet-stream',
             'Idempotency-Key': request,
             'X-Save-Digest': row.digest,
+            ...(earlier && {
+              'X-Save-History': earlier.history.map((save) => save.id).join(','),
+              'X-Save-Position': String(earlier.position),
+            }),
             ...(isPreview(preview) && {
               'X-Save-Preview': encodeURIComponent(JSON.stringify(preview)),
             }),

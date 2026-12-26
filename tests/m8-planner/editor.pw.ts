@@ -91,7 +91,7 @@ for (const palette of ['standard', 'colorblind']) {
     await expect(add).toBeEnabled()
     await add.scrollIntoViewIfNeeded()
     await capture(chart, 'first-edit')
-    await expect(chart.locator('.validation')).toHaveText('Unsaved changes')
+    await expect(chart.locator('.validation')).toHaveText('Draft burn')
     const rows = chart.locator('.live, .component, .validation, .apply')
     await expect(rows).toHaveCount(7)
     for (const row of await rows.all()) await fullyInEditor(row)

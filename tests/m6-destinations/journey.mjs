@@ -2,6 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect } from '@playwright/test'
+import { autosaved } from '../e2e/flightAutosave.ts'
 import { out, probe } from '../fixtures/preview.mjs'
 
 await probe(4175, async (browser) => {
@@ -51,7 +52,7 @@ async function reopen(browser) {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   try {
-    await page.goto('http://127.0.0.1:4175/')
+    await page.goto('http://127.0.0.1:4175/play?mode=sol')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
     await key('g')
     for (const source of ['Binary stars', 'Survey targets']) {
@@ -160,7 +161,7 @@ async function journey(browser, mode, seed, id, name) {
     await press('New & saved flights')
   }
   try {
-    await page.goto('http://127.0.0.1:4175/')
+    await page.goto('http://127.0.0.1:4175/play?mode=sol')
     await expect(page.locator('#space')).toHaveAttribute('data-backend', 'webgl2', ready)
     await menu()
     await press('New flight')
@@ -246,15 +247,14 @@ async function journey(browser, mode, seed, id, name) {
     await collect()
     await capture('collected')
     await menu()
-    await press('Save flight')
-    await expect(page.locator('.flight-menu .notice')).toContainText(
-      'Flight saved on this device',
-      ready,
-    )
+    const slot = await autosaved(page, mode)
+    expect(slot.system).toBe(id)
     const download = page.waitForEvent('download')
     await press(touch ? 'Export The Great Unknown' : 'Export Sandbox')
     await (await download).saveAs(path('saved.json'))
     const saved = JSON.parse(await readFile(path('saved.json'), 'utf8'))
+    expect(saved.header).toMatchObject({ mode, seed, revision: slot.revision })
+    expect(saved.record.version).toBe(slot.version)
     const { snapshot, events } = saved.record.voyage
     const body = id + '/disk/p0'
     expect(snapshot.system.id).toBe(id)

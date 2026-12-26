@@ -189,7 +189,7 @@ export function createPortPanel(
       <div class="dpPeriod"></div>
     </div>
     <div class="dpLeave">
-      <button class="dpFlights" aria-haspopup="dialog">Save in Flights</button>
+      <button class="dpFlights" aria-haspopup="dialog" aria-description="Open new and saved flights">Flights</button>
       <button class="dpDepart">Depart</button>
     </div>`
   const style = document.createElement('style')

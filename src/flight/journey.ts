@@ -4,6 +4,7 @@ import { createJobs, createRandom } from '../core'
 import { starterLayout, type Spot, type FlightSpot } from '../core/spot'
 import type { Key } from '../observatory/contracts'
 import { currentRecord, verifyFlight } from '../game/flightRecord'
+import { ArchiveConflict } from '../game/archiveStorage'
 import { verifyBerth } from '../physics/ports'
 import type {
   Flight,
@@ -45,8 +46,19 @@ class SpotUnavailable extends Error {}
 interface Selection {
   voyage: Voyage
   random: Random
+  /** A jump or refit continues the same flight and its compare-and-swap history. */
+  progress?: FlightSlot
   /** Launch choices only. Keep them through jumps and refits, never in a save. */
   retry?: Extract<Transfer, { kind: 'new' }>
+}
+
+export interface FlightSlot {
+  revision: number
+  /** A blocked read must not grant permission to replace an existing flight. */
+  unreadable?: boolean
+  header?: SlotHeader
+  /** Keep one backup when the first real change takes over another flight. */
+  replacing: boolean
 }
 
 type Transfer =
@@ -58,6 +70,8 @@ type Transfer =
       spot?: FlightSpot
       orbit?: SandboxOrbit
       approach?: PracticeApproach
+      previous?: SlotHeader
+      retry?: boolean
     }
   | SavedFlight
   | { kind: 'jump'; id: string; record: FlightRecord; departure: () => Flight }
@@ -73,6 +87,7 @@ export interface Passage extends Selection {
   readonly recovered?: string
   readonly resumed?: boolean
   readonly shared?: boolean
+  readonly preview?: boolean
   readonly generation: number
   readonly framePrimary?: boolean
   readonly observatory?: Key
@@ -149,11 +164,11 @@ export async function openGame(
   const archive = player.archive
 
   async function verifyPrevious(header: SlotHeader, caller: AbortSignal) {
-    if (header.seed === null || current?.voyage.authority.seed === header.seed) return
+    if (header.seed === null) return
     const previous = await select(header.mode, header.seed, caller)
     try {
       if (!(await archive.read(header, previous.voyage.authority, caller)))
-        throw new Error('Saved slot changed')
+        throw new ArchiveConflict()
     } finally {
       previous.voyage.dispose()
     }
@@ -266,8 +281,12 @@ export async function openGame(
           : insertion(system, destination, time))
       if (next.kind !== 'jump' && record && 'shipLog' in record && record.shipLog.berth)
         verifyBerth(system, ship, time, record.shipLog)
-      if (next.kind === 'new') opened.retry = next
-      else if (restoring) {
+      if (next.kind === 'new') {
+        // A retry must never inherit the original launch's stale slot selection.
+        const retry = { ...next }
+        delete retry.previous
+        opened.retry = retry
+      } else if (restoring) {
         // Saves predate launch choices. Recreate the verified Sandbox body
         // (or parked site), never the failed trajectory or its fuel balance.
         const { mode, seed } = voyage.authority
@@ -298,10 +317,44 @@ export async function openGame(
         ship.integrity = from.ship.integrity
         ship.heat = from.ship.heat
       }
+      if (fresh) {
+        // Pin the revision before the new scene can start. A later import or
+        // another running tab must never become this flight's write target.
+        const chosen = next.kind === 'load' ? next.header : next.previous
+        // A legacy slot can predate the revision counter. Retain the exact
+        // observed header, including the archive's digest and revision proof.
+        const header =
+          chosen ??
+          (await archive
+            .inspect(voyage.authority.mode, AbortSignal.any([pending, AbortSignal.timeout(5000)]))
+            .catch(() => undefined))
+        pending.throwIfAborted()
+        const revision = header?.revision ?? 0
+        opened.progress = {
+          revision,
+          ...(!header && { unreadable: true }),
+          ...(header?.revision && { header }),
+          replacing:
+            !!revision &&
+            (next.kind === 'new' ||
+              (next.kind === 'recover' &&
+                (next.autosave.replacing || next.autosave.baseRevision !== revision))),
+        }
+      }
       const passage: Passage = {
         ...opened,
         initial: !previous,
-        shared: !!spot,
+        shared: !!location || !!(spot && 'observatory' in spot && !previous),
+        preview:
+          next.kind === 'new' &&
+          !!(
+            next.retry ||
+            opened.progress?.revision ||
+            opened.progress?.unreadable ||
+            location ||
+            (!previous && spot) ||
+            (player.signedIn && (player.status() !== 'synced' || (!previous && !resume)))
+          ),
         ...(next.kind === 'recover' && { recovered: next.autosave.id }),
         resumed: !previous && next.kind === 'load',
         ...(!previous && spot && 'observatory' in spot && { observatory: spot.observatory }),
@@ -409,7 +462,7 @@ export async function openGame(
 
   signal.addEventListener('abort', dispose, { once: true })
   try {
-    if (!resume) await player.autosave.protectExisting(signal)
+    await player.autosave.protectExisting(signal)
     if (spot && 'body' in spot) {
       try {
         await exchange({ kind: 'new', mode: 'sandbox', seed: spot.seed, spot }, signal)

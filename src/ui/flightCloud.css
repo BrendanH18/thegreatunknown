@@ -55,6 +55,10 @@
     & .transfer-buttons button {
       flex: auto;
     }
+    & .transfer-buttons .transfer-browser {
+      color: var(--gold);
+      flex-basis: 100%;
+    }
     & .pilot-profile {
       padding: 0 0 12px;
       border-bottom: 1px solid var(--rule);

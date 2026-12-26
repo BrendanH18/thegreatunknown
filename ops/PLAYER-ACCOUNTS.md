@@ -171,17 +171,19 @@ HTTP 200 and 304, the healthcheck and access to the private API.
   finishing it. Check that **Start lesson** is still available in flight.
   After skipping, completing or choosing **Fly on my own**, return through
   the homepage and verify that the briefing no longer blocks flight.
-- Save as a guest and export a JSON backup. Reopen the homepage and use
-  **Continue playing** to check the target and the flight journal.
-  Scan a world, hide the tab and reload. Verify **Recover** restores
-  the scan while the manual slot keeps the original flight. A deliberate
-  save should clear the recovered copy and the browser warning.
-  Choose **Account & saves**,
-  sign in, select **Continue to flight** and **Copy guest save**. Verify the
-  signed request and successful upload using status codes only. Save a
-  flight and check for **Cloud copy confirmed** after the device save.
+- Fly in each guest mode, change targets and export a JSON backup.
+  Scan a world, hide the tab and reload. Verify the scan resumes without a
+  prompt. Reopen the homepage and use **Continue playing** to check it.
+  Confirm no account API requests were made while flying as a guest.
+- On **Welcome aboard**, choose **Transfer browser flights**. Verify all
+  three flights reached the same account and the guest originals remain
+  available. Use **Continue playing** to resume the newest flight. Repeat
+  from account settings and check for duplicates. Verify
+  that a different account flight requires confirmation. Inspect status
+  codes only. Start flying and check for **Cloud up to date** after the
+  device autosave.
 - On another device, sign in and continue the cloud flight. Verify its
-  seed, time and journal. Interrupt a connection, save on each device and
+  seed, time and journal. Interrupt a connection, fly on each device and
   reconnect. Both copies should be offered. Try an earlier cloud version
   and the previous local copy. Sign out and verify the guest save remains.
 - If the service loses a previously acknowledged cloud slot, check the
@@ -208,7 +210,8 @@ HTTP 200 and 304, the healthcheck and access to the private API.
 ## What stays on each system
 
 - The browser retains guest and account saves in different IndexedDB
-  databases. Guest saves stay local unless explicitly copied or imported.
+  databases. Guest flights stay local until the player chooses to transfer
+  them. The transfer leaves the original guest copies in the browser.
   The game stores a local profile selection for offline play. Sign-out
   clears that selection. Local copies can persist on shared devices.
   Export needed saves before clearing site data.
@@ -218,7 +221,7 @@ HTTP 200 and 304, the healthcheck and access to the private API.
   the issuer and user. PostgreSQL stores identifiers, hashes, sizes, seed,
   simulation time and save timestamps. The private bucket stores compressed
   archive bytes, including the flight journal and custom discovery names.
-- A save updates the local slot and queue together. A failed upload retries
+- A pilot autosave updates the local slot and queue together. A failed upload retries
   while the game is open or the next time that account opens. Offline saving
   requires a loaded game and working browser storage. No background worker
   downloads a full game for offline startup.
@@ -227,6 +230,11 @@ HTTP 200 and 304, the healthcheck and access to the private API.
   and network usage. Each service process permits four concurrent transfers,
   90 requests and 384 MiB of combined save traffic per player per minute.
   The process-local limits reset on restart.
+- Release the client and server together. When transferring a backup,
+  the browser uses `PUT /api/saves/{mode}/earlier` with the current head
+  and ordered history. An older server can accept the current flight but
+  cannot store these backups. Retry the transfer once both are updated.
+  A backup older than all three retained versions stays in the browser.
 - The first database operation creates `tgu_save_slots`, `tgu_save_garbage`
   and `tgu_retired_accounts`. A minute timer removes up to 32 expired
   objects. Unpublished uploads and displaced versions get one hour of

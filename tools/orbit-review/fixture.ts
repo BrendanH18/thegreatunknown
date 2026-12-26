@@ -27,6 +27,7 @@ const play = createPlay({
   random: createRandom(408),
   diagnostics: () => ({}),
 })
+play.activate()
 play.dispatch({ type: 'target', id: 'moon' })
 const timings: number[] = []
 function draw() {

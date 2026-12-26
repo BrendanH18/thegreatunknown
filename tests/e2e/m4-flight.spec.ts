@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openReturn } from '../m4-flight/menu'
+import { autosaved } from './flightAutosave'
 import { flightStorage } from './flightStorage'
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
@@ -14,20 +15,26 @@ async function freshOrbit(page: Page, loaded = false) {
   await expect(page.getByRole('button', { name: 'Prepare return' })).toBeVisible({ timeout: 30000 })
 }
 
-test('Earth Return can start a fresh orbit after resuming a manual save', async ({ page }) => {
+test('Earth Return can start a fresh orbit after resuming an autosaved flight', async ({
+  page,
+}) => {
   test.setTimeout(150000)
   const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap()
   await page.goto('/play?mode=sol')
+  await tap('Select target')
+  await tap('Moon')
   await tap('Flights')
   await tap('New & saved flights')
-  await tap('Save flight')
-  await expect(page.getByRole('button', { name: 'Load Sol Campaign' })).toBeEnabled()
-  const saved = await flightStorage(page, 'sol')
-  expect(saved?.manual.revision).toBe(1)
+  const saved = await autosaved(page, 'sol')
+  expect(saved).toMatchObject({ frame: 'earth', target: 'moon' })
   await page.reload()
+  await expect(page.getByRole('button', { name: 'Select target' })).toHaveAccessibleDescription(
+    'Moon',
+    { timeout: 60_000 },
+  )
   await freshOrbit(page, true)
   await expect(page).toHaveURL('/play')
-  expect(await flightStorage(page, 'sol')).toEqual(saved)
+  expect((await flightStorage(page, 'sol'))?.slot).toEqual(saved)
 })
 
 test('backing out of Earth Return leaves the original flight playable', async ({ page }) => {

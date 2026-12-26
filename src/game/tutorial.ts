@@ -64,7 +64,7 @@ const hints = {
   review: ['clear', 'Burn stopped', 'Keep your plan or choose Clear all burns to try again.'],
   reset: [
     'reset',
-    'You have unsaved edits',
+    'You have a draft burn',
     'Choose Reset to discard just the draft before retrying.',
   ],
   retry: [

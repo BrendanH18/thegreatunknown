@@ -19,6 +19,8 @@ settings or store knowledge in agent memory.
   lease. Stage launches only while the Pi load and swap checks are clear.
   Completed verdicts stand. The default
   for other runs remains Claude Fable 5.2 (`claude-fable-5-2`) at high effort.
+* For the autosave and browser transfer update, split implementation
+  across subagents and have Gemini Neon review as the work develops.
 * For the December 19 orbital graphics update, split implementation across
   subagents. Have Claude Opus 5.5 High and Gemini Neon review the work as
   it develops. The lead may use RunPod for GPU runs within the existing
@@ -110,10 +112,15 @@ settings or store knowledge in agent memory.
   there. Keep a short cloud save note near the launch buttons and a
   GitHub link in the footer. Keep detailed save instructions in the
   account and game UI.
-* Resume the latest flight on ordinary entry. Keep recovery autosaves
-  local to the pilot and separate from manual slots. Show location,
-  survey progress and the real save date when known. Preserve older
-  saves and keep special launch links independent of resume.
+* Save flight progress automatically. Guests stay in this browser.
+  A signed-in pilot's flights sync automatically to their account,
+  including progress made offline once the connection returns. Keep
+  manual saving out of the game. At signup and in account settings,
+  offer to transfer all existing browser flights to the cloud.
+  Keep the originals and protect conflicting progress on other devices.
+  Resume the latest flight on ordinary entry. Show location, survey
+  progress and the real save date when known. Preserve older saves and
+  keep special launch links independent of resume.
 * Use the Earth hero and the canonical root address for social previews
   of the homepage and game. Keep both pages installable, with a standalone
   launch into `/play`, the horizon icon and the dark `#070b11` theme.

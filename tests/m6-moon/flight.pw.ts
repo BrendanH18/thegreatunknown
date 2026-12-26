@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import type { FlightRecord } from '../../src/core/contracts'
+import type { FlightRecord, SlotHeader } from '../../src/core/contracts'
+import { autosaved } from '../e2e/flightAutosave'
 
 // Fly the production route in real time. No clock shim, input injection
 // into the simulation, imported flight or direct access to the game state.
@@ -272,13 +273,17 @@ test('four reviewed finite burns from Sol to a paid Moon sample', async ({ page 
 
   await click('Flights')
   await click('New & saved flights')
-  await click('Save flight')
-  await expect(el('.flight-menu .notice')).toContainText('Flight saved on this device')
+  const slot = await autosaved(page, 'sol')
+  expect(slot).toMatchObject({ frame: 'moon', target: 'moon', surveys: 2 })
   const download = page.waitForEvent('download')
   await click('Export Sol Campaign')
   const path = info.outputPath('sample.json')
   await (await download).saveAs(path)
-  const { record } = JSON.parse(readFileSync(path, 'utf8')) as { record: FlightRecord }
+  const { header, record }: { header: SlotHeader; record: FlightRecord } = JSON.parse(
+    readFileSync(path, 'utf8'),
+  )
+  expect(header).toMatchObject({ mode: 'sol', revision: slot.revision })
+  expect(record.version).toBe(slot.version)
   const { ship, journal, nodes, targetId, time } = record.voyage.snapshot
   expect(nodes).toEqual([])
   expect(targetId).toBe('moon')

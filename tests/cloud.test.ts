@@ -573,6 +573,119 @@ describe('same-origin save API', () => {
     }
   }, 20000)
 
+  test('earlier uploads preserve the head and bind retries to the full order and position', async () => {
+    const { storage, bucket, objects, retire, close } = testStorage()
+    const user = makeUser()
+    const owner = issuer + '/' + user
+    const server = createServer(
+      saveApi({ issuer, origin, storage, authenticate: async (token) => token }),
+    )
+    const url = (await listen(server)) + '/api/saves'
+    const session = { Authorization: 'Bearer ' + user, 'X-Player': user }
+    const get = (path = '') => fetch(url + path, { headers: session })
+    const put = (revision: number, headers: Record<string, string>, path = '/earlier') => {
+      const body = payload(revision)
+      return fetch(url + '/sol' + path, {
+        method: 'PUT',
+        body,
+        headers: {
+          ...session,
+          Origin: origin,
+          'Content-Type': 'application/octet-stream',
+          'X-Save-Digest': digest(body),
+          'Idempotency-Key': randomUUID(),
+          ...headers,
+        },
+      })
+    }
+    async function receipt(request: Promise<Response>) {
+      const response = await request
+      expect(response.status).toBe(200)
+      const save: unknown = await response.json()
+      if (!isSave(save)) throw new Error('Invalid save receipt')
+      expect(Object.keys(save).sort()).toEqual(['digest', 'id', 'savedAt', 'seed', 'size', 'time'])
+      return save
+    }
+    try {
+      const create = { 'If-None-Match': '*', 'Idempotency-Key': randomUUID() }
+      const head = await receipt(put(4, create, ''))
+      const match = { 'If-Match': '"' + head.id + '"' }
+      const one = { 'X-Save-History': head.id, 'X-Save-Position': '1' }
+      const insert = { ...match, ...one }
+      expect((await get('/sol/earlier')).status).toBe(405)
+      expect((await put(1, { ...one, 'If-None-Match': '*' })).status).toBe(428)
+      expect((await put(1, { ...insert, Origin: 'https://other.example' })).status).toBe(403)
+      expect((await put(1, { ...insert, 'X-Player': makeUser() })).status).toBe(403)
+      expect((await put(1, { ...insert, Authorization: '' })).status).toBe(401)
+      expect((await put(1, { ...insert, 'X-Save-Digest': digest(payload(4)) })).status).toBe(422)
+      expect((await put(1, { ...match, 'X-Save-Position': '1' })).status).toBe(400)
+      expect((await put(1, { ...match, 'X-Save-History': head.id })).status).toBe(400)
+      for (const position of ['0', '01', '2', '3', '-1']) {
+        expect((await put(1, { ...insert, 'X-Save-Position': position })).status).toBe(400)
+      }
+      for (const history of [
+        'invalid',
+        head.id + ',',
+        head.id + ', ' + randomUUID(),
+        head.id + ',' + head.id,
+        [head.id, randomUUID(), randomUUID(), randomUUID()].join(','),
+      ]) {
+        expect((await put(1, { ...insert, 'X-Save-History': history })).status).toBe(400)
+      }
+      expect(bucket.size).toBe(1)
+      const oldest = await receipt(put(1, insert))
+      expect((await put(3, insert)).status).toBe(409)
+      expect(bucket.size).toBe(2)
+      const middle = await receipt(
+        put(3, { ...insert, 'X-Save-History': [head.id, oldest.id].join(',') }),
+      )
+      const request = {
+        ...match,
+        'X-Save-History': [head.id, middle.id, oldest.id].join(','),
+        'X-Save-Position': '2',
+        'Idempotency-Key': randomUUID(),
+      }
+      const reordered = { ...request, 'X-Save-History': [head.id, oldest.id, middle.id].join(',') }
+      expect((await put(2, reordered)).status).toBe(409)
+      const earlier = await receipt(put(2, request))
+      expect(await (await get()).json()).toEqual({
+        sol: [head, middle, earlier],
+        sandbox: [],
+        unknown: [],
+      })
+      expect((await get('/sol/' + oldest.id)).status).toBe(404)
+      expect(Buffer.from(await (await get('/sol/' + earlier.id)).arrayBuffer())).toEqual(payload(2))
+      expect(await receipt(put(4, create, ''))).toEqual(head)
+      expect(await receipt(put(2, request))).toEqual(earlier)
+      expect((await put(2, reordered)).status).toBe(409)
+      expect((await put(2, { ...request, 'X-Save-Position': '1' })).status).toBe(409)
+      expect((await put(2, request, '')).status).toBe(409)
+      expect((await put(5, request)).status).toBe(409)
+      expect(bucket.size).toBe(4)
+      const fresh = await receipt(put(5, match, ''))
+      expect(await (await get()).json()).toEqual({
+        sol: [fresh, head, middle],
+        sandbox: [],
+        unknown: [],
+      })
+      const putObject = objects.put
+      vi.spyOn(objects, 'put').mockImplementationOnce(async (id, bytes) => {
+        await putObject(id, bytes)
+        await retire(owner)
+      })
+      const late = {
+        'If-Match': '"' + fresh.id + '"',
+        'X-Save-History': [fresh.id, head.id, middle.id].join(','),
+        'X-Save-Position': '1',
+      }
+      expect((await put(6, late)).status).toBe(401)
+      expect((await put(6, late)).status).toBe(401)
+    } finally {
+      await server[Symbol.asyncDispose]()
+      await close()
+    }
+  })
+
   test('concurrent first writes, retries, stale parents, failed uploads and retention', async () => {
     const { storage, objects, close } = testStorage()
     const owner = makeUser()
@@ -613,15 +726,22 @@ describe('same-origin save API', () => {
     }
   }, 20000)
 
-  test.each(['empty', 'occupied'])(
-    'two devices racing to save in an %s slot publish one flight',
+  test.each(['empty', 'occupied', 'earlier'])(
+    'two devices racing to save publish one flight (%s)',
     async (slot) => {
       const { storage, objects, close } = testStorage()
       const owner = makeUser()
       const save = async (revision: number, parent: string | null, request = randomUUID()) =>
         storage.save(
           owner,
-          { mode: 'sol', seed: 1, time: 0, parent, request },
+          {
+            mode: 'sol',
+            seed: 1,
+            time: 0,
+            parent,
+            request,
+            ...(slot === 'earlier' && parent && { earlier: { history: parent, position: 1 } }),
+          },
           await packFlight([payload(revision)]),
         )
       const writes: ReturnType<typeof save>[] = []
@@ -630,7 +750,7 @@ describe('same-origin save API', () => {
         release = resolve
       })
       try {
-        const prior = slot === 'occupied' ? [(await save(1, null))!] : []
+        const prior = slot === 'empty' ? [] : [(await save(1, null))!]
         const parent = prior[0]?.id ?? null
         // Both clients must get past the optimistic history check before either
         // can publish. Only the comparison inside the write transaction can win.
@@ -656,7 +776,9 @@ describe('same-origin save API', () => {
         const winner = (first ?? second)!
         expect(winner).toBeTruthy()
         expect(first ? second : first).toBeNull()
-        expect((await storage.history(owner)).sol).toEqual([winner, ...prior])
+        expect((await storage.history(owner)).sol).toEqual(
+          slot === 'earlier' ? [...prior, winner] : [winner, ...prior],
+        )
         const [saved, rejected] = first ? [a, b] : [b, a]
         expect((await storage.read(owner, 'sol', winner.id))?.data).toEqual(saved.data)
         expect(uploads).toContain(winner.id)

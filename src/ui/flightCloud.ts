@@ -1,7 +1,7 @@
-import type { Dispatch, Mode, SlotHeader } from '../core/contracts'
+import type { Dispatch, Mode } from '../core/contracts'
 import { isMode, saveModes } from '../core/cloudProtocol'
 import { statusText, type FlightPlayer, type TransferOffer } from '../cloud/player'
-import { SessionChanged } from '../cloud/clerk'
+import { configuration, connectClerk, selectedPlayer, SessionChanged } from '../cloud/clerk'
 import { ArchiveConflict } from '../game/archiveStorage'
 import styles from './flightCloud.css?inline'
 import menuStyles from './flightMenu.css?inline'
@@ -29,42 +29,18 @@ export function attachTransfers(
   const { player } = controls
   const entry = element('div', '', 'player-entry')
   const status = element('span')
-  const receipt = element('span')
-  let saved: SlotHeader | undefined
   status.setAttribute('role', 'status')
   const button = element('button', player.configured ? 'Account & saves' : 'Import & restore')
   const style = element('style', styles)
   entry.append(style, status, button)
   section.prepend(entry)
-  function updateReceipt() {
-    if (!saved) return
-    const state = player.status()
-    const detail = player.confirmed(saved)
-      ? 'Cloud copy confirmed'
-      : state === 'pending'
-        ? 'Upload pending'
-        : state === 'synced'
-          ? 'A different revision is current'
-          : statusText[state]
-    receipt.textContent = ' · ' + detail
-  }
   function update() {
     status.textContent = statusText[player.status()]
-    updateReceipt()
   }
   player.watch(update, lifetime)
   update()
   return {
     button,
-    showReceipt(target: HTMLElement, slot?: SlotHeader) {
-      // Only the save confirmation should announce sync changes while it's visible.
-      saved = player.signedIn ? slot : undefined
-      status.ariaLive = saved ? 'off' : 'polite'
-      if (saved) {
-        updateReceipt()
-        target.append(receipt)
-      }
-    },
     open(mode: Mode) {
       openPanel(root, player, mode, lifetime, { button, refresh: controls.refresh })
     },
@@ -254,7 +230,7 @@ function openPanel(
         (previous
           ? 'Replacing · ' +
             describe(previous) +
-            '\n\nThe previous local save stays available until your next import or restore. '
+            '\n\nYou can restore one previous flight per mode on this device. '
           : '') +
         (player.signedIn && !latest ? 'This flight will also sync to your account. ' : '') +
         'Your active flight will continue until you load the save.',
@@ -292,10 +268,9 @@ function openPanel(
     const serial = ++reading
     const valid = () => !signal.aborted && serial === reading && !body.hidden
     try {
-      const [state, backup, guest, slot] = await Promise.all([
+      const [state, backup, slot] = await Promise.all([
         player.state(mode, signal),
         player.hasBackup(mode, signal),
-        player.signedIn ? player.guestSlot(mode, signal).catch(() => null) : null,
         player.deviceSlot(mode, signal).catch(() => null),
       ])
       if (!valid()) return
@@ -305,7 +280,7 @@ function openPanel(
       const empty = !head && [player.status(), player.attention(mode)]
       // "Saved today" changes at midnight.
       const day = new Date().toDateString()
-      const next = JSON.stringify([mode, state, backup, guest, slot, list, empty, day])
+      const next = JSON.stringify([mode, state, backup, slot, list, empty, day])
       if (next === drawn) return
       const local = slot?.revision
         ? describe(slot)
@@ -321,10 +296,10 @@ function openPanel(
           : player.attention(mode) === 'missing'
             ? state.pending
               ? 'The previous cloud copy is missing. Your device save is still queued.'
-              : 'The previous cloud copy is missing. Save a flight on this device before uploading again.'
+              : 'The previous cloud copy is missing. Your local flight stays on this device.'
             : ['synced', 'available', 'conflict', 'inspect', 'missing'].includes(player.status())
               ? 'No cloud save yet.'
-              : 'Check your connection or sync again.'
+              : 'Waiting for the cloud. Sync resumes automatically when connected.'
         const current = card(
           choice
             ? 'Which flight should you keep?'
@@ -394,15 +369,6 @@ function openPanel(
         }
       }
       const device = card('On this device', local + (state.pending ? ' · Upload pending' : ''))
-      if (guest?.revision) {
-        device.block.insertBefore(
-          element('p', 'Guest flight · ' + describe(guest)),
-          device.controls,
-        )
-        action(device.controls, 'Copy guest save', () =>
-          perform(async () => propose(await player.fromGuest(mode, signal))),
-        )
-      }
       if (backup)
         action(device.controls, 'Restore previous local save', () =>
           perform(async () => {
@@ -442,7 +408,7 @@ function openPanel(
       action(controls, label, () =>
         confirm(
           label + '?',
-          'This ends your flight. Save first to keep unsaved progress. Local saves stay on this device.' +
+          'This ends your flight. Local saves stay on this device.' +
             (signingOut ? '' : ' Your account will stay signed in.'),
           label,
           () => player.leaveAccount(signingOut, signal),
@@ -465,7 +431,7 @@ function openPanel(
       () => {
         confirm(
           'Open pilot account?',
-          'Opening your account ends this flight. Save first to keep any unsaved progress.',
+          'Opening your account ends this flight. Your guest flights stay in this browser.',
           'Continue',
           async () => {
             player.openAccount()
@@ -477,17 +443,47 @@ function openPanel(
     )
   if ('dispatch' in origin)
     action(actions, 'Saved flights', () => origin.dispatch({ type: 'panel', panel: 'menu' }))
-  if (player.signedIn)
-    action(
-      actions,
-      'Sync now',
-      () =>
-        perform(async () => {
-          await player.refresh()
-          report(statusText[player.status()])
-        }),
-      true,
+  let retry: HTMLButtonElement | undefined
+  if (player.signedIn) {
+    const transfer = action(actions, 'Transfer browser flights', async () => {
+      await perform(async () => {
+        const config = configuration()
+        const pilot = config && selectedPlayer(config)
+        if (!config || !pilot || !player.current()) throw new SessionChanged()
+        const { showTransfer } = await import('../cloud/transferDialog')
+        const clerk = await connectClerk(config)
+        if (!clerk.session || !player.current() || clerk.user?.id !== pilot)
+          throw new SessionChanged()
+        let transferred = false
+        await showTransfer(
+          { config, clerk, session: clerk.session, owner: pilot, previous: pilot },
+          signal,
+          () => {
+            transferred = changed = true
+            if (signal.aborted && !owner.aborted && 'refresh' in origin) origin.refresh()
+          },
+        )
+        if (signal.aborted) return
+        report(
+          transferred
+            ? 'dispatch' in origin
+              ? 'Your current flight is still open. Choose Saved flights, then Load to play a transferred flight.'
+              : 'Your current flight is still open. Go back to Saved flights and choose Load to play a transferred flight.'
+            : '',
+        )
+        void player.refresh()
+        void showSaves()
+      })
+      if (!signal.aborted) transfer.focus()
+    })
+    transfer.className = 'transfer-browser'
+    retry = action(actions, 'Retry sync', () =>
+      perform(async () => {
+        await player.refresh()
+        report(statusText[player.status()])
+      }),
     )
+  }
   action(actions, 'Import file', () => file.click())
   file.onchange = () => {
     const picked = file.files?.[0]
@@ -497,8 +493,8 @@ function openPanel(
   const help = element(
     'p',
     player.signedIn
-      ? 'Each time you save, this account syncs across devices. Guest saves stay separate.'
-      : 'Import an exported flight (.json) from another browser or address. Guest saves stay on this device.',
+      ? 'Flights save and sync automatically across devices. Transfer copies guest flights and backups to this account. The originals stay in this browser.'
+      : 'Guest flights save automatically in this browser. Import a flight file (.json) from another browser or address.',
   )
   const info = element('footer')
   for (const [name, path] of [
@@ -535,6 +531,7 @@ function openPanel(
   }
   function update() {
     status.textContent = statusText[player.status()]
+    if (retry) retry.hidden = player.status() !== 'offline'
     identity.textContent =
       player.email() ?? (player.status() === 'signIn' ? 'Sign in again to sync' : 'Pilot account')
     updateModes()

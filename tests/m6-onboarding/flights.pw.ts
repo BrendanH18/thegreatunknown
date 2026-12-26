@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { autosaved } from '../e2e/flightAutosave'
 import { flightStorage } from '../e2e/flightStorage'
 import { advance, installClock } from '../lunar/clock'
 import { opening, reachable, snap } from './view'
@@ -47,22 +48,17 @@ for (const [profile, width, height, touch] of [
       if (touch) await skip.tap()
       else await skip.click()
       await expect(replay).toBeVisible()
-      // Manual thrust makes a recovery copy eligible. Wait for the real
-      // save to land so the reload does not race the browser's unload.
-      await page.evaluate(() =>
-        window.dispatchEvent(new Event('beforeunload', { cancelable: true })),
-      )
-      await expect
-        .poll(async () => (await flightStorage(page, 'sol'))?.auto)
-        .toMatchObject({
-          mode: 'sol',
-        })
-      page.on('dialog', (dialog) => void dialog.accept())
+      const fuel = await page.locator('.mass').innerText()
+      const choose = (name: string) =>
+        touch ? button(page, name).tap() : button(page, name).click()
+      await choose('Flights')
+      await choose('New & saved flights')
+      const slot = await autosaved(page, 'sol')
+      expect(slot.fuel).toBeLessThan(18000)
+      expect(Math.round(slot.fuel!) + ' kg').toBe(fuel)
       await page.reload()
-      const recover = button(page, 'Recover Sol Campaign')
-      if (touch) await recover.tap()
-      else await recover.click()
       await expect(page.locator('#space')).toBeFocused({ timeout: 60_000 })
+      await expect(page.locator('.mass')).toHaveText(fuel)
       await reachable(replay)
       await page.keyboard.down('Space')
       await advance(page, 16)
@@ -78,7 +74,9 @@ for (const [profile, width, height, touch] of [
       await opening(page, 'return-cockpit-coast', touch)
     })
 
-    test('fly freely, review advice and save without switching flights', async ({ page }) => {
+    test('fly freely, review advice and keep the autosave after cancelling Load', async ({
+      page,
+    }) => {
       const press = (node: Locator) => (touch ? node.tap() : node.click())
       const choose = (label: string) => press(button(page, label))
       const silent = button(page, 'Fly silent')
@@ -87,7 +85,7 @@ for (const [profile, width, height, touch] of [
       const skip = button(page, 'Skip lesson')
       const controls = page.locator('.tgu .controls')
       const back = button(page, 'Return to flight')
-      const save = button(page, 'Save flight')
+      const load = button(page, 'Load Sol Campaign')
       const dismiss = button(page, 'Dismiss survey guide')
       const guideBody = menu(page).locator('.sg-body')
       for (const node of [start, skip, silent, controls]) await reachable(node)
@@ -125,11 +123,25 @@ for (const [profile, width, height, touch] of [
       await reachable(silent)
       await snap(page, 'active')
       await press(skip)
+      // A real target change makes the mode link eligible. Return to Earth
+      // to check the original advice with the lesson dismissed.
+      await choose('Select target')
+      await choose('Moon')
+      await advance(page, 8)
+      await expect
+        .poll(async () => (await flightStorage(page, 'sol'))?.slot.target, { timeout: 60_000 })
+        .toBe('moon')
+      await choose('Select target')
+      await choose('Earth')
+      await advance(page, 8)
       await choose('Flights')
       await choose('New & saved flights')
+      const slot = await autosaved(page, 'sol')
+      expect(slot).toMatchObject({ target: 'earth', fuel: 18000 })
       await expect(guide(page)).toHaveAccessibleDescription('Scan Earth')
       await expect(guide(page)).toHaveAttribute('aria-expanded', 'false')
-      for (const node of [save, back, guide(page), dismiss]) await reachable(node)
+      for (const node of [button(page, 'Galaxy atlas'), back, guide(page), dismiss])
+        await reachable(node)
       await snap(page, 'folded')
       await press(guide(page))
       await expect(guideBody).toContainText('within 1000 km')
@@ -149,7 +161,10 @@ for (const [profile, width, height, touch] of [
       await snap(page, 'modes')
       const other = menu(page).locator('[data-mode=unknown]')
       await press(other)
-      await expect(page.getByRole('alertdialog')).toContainText(/Seed 42.*unsaved progress/s)
+      await expect(page.getByRole('alertdialog')).toHaveAccessibleName('Start The Great Unknown?')
+      await expect(page.getByRole('alertdialog')).toContainText(
+        /Seed 42.*may replace the autosave for The Great Unknown.*ends your current flight/s,
+      )
       await expect(button(page, 'Cancel')).toBeFocused()
       await page.keyboard.press('Escape')
       await expect(other).toBeFocused()
@@ -158,15 +173,13 @@ for (const [profile, width, height, touch] of [
       await press(dismiss)
       await expect(guide(page)).toBeHidden()
       await expect(back).toBeFocused()
-      await press(save)
-      await expect(menu(page).locator('.notice')).toContainText('Flight saved on this device')
-      await expect(guide(page)).toBeHidden()
-      await expect(button(page, 'Load Sol Campaign')).toBeEnabled()
+      await expect(load).toBeEnabled()
       await snap(page, 'saved')
-      await press(save)
-      await expect(button(page, 'Replace save')).toBeVisible()
+      await press(load)
+      await expect(button(page, 'Load flight')).toBeVisible()
       await choose('Cancel')
-      await expect(save).toBeFocused()
+      await expect(load).toBeFocused()
+      expect((await flightStorage(page, 'sol'))?.slot).toEqual(slot)
       await expect(menu(page).locator('[data-slot=sol]')).toContainText('Saved today')
       await press(back)
       await expect(page.locator('#space')).toBeFocused()

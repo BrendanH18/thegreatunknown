@@ -338,7 +338,9 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       if (document.hidden) return clear()
       if (!ready) {
         if (!displayFailed()) return failed()
-        return unavailable('Descent view unavailable. Save in Flights before restarting.')
+        return unavailable(
+          'Descent view unavailable. Check your autosave in Flights before restarting.',
+        )
       }
       info.textContent = 'Checking maps and flight systems…'
       await root.checkAssets(publication, c.signal, owner.signal)
@@ -455,7 +457,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       if (stage === 'unavailable') {
         show(
           'restart',
-          'Leave this unsaved flight for a new Earth orbit? Saved flights stay on this device.',
+          'Start a new Earth orbit? This may replace the autosave for Sol Campaign.',
           'Start fresh',
         )
         return
@@ -537,7 +539,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     else
       show(
         'prepared',
-        'Transfer ends this orbit and starts guided descent. Cancel to save in Flights first.',
+        'Transfer ends this orbit and starts guided descent. Cancel to check your autosave in Flights.',
         'Transfer',
       )
   }

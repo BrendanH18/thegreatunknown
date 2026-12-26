@@ -1,0 +1,393 @@
+import { createJobs, createRandom } from '../core'
+import { saveModes, type CloudSave } from '../core/cloudProtocol'
+import type { FlightRecord, Mode, OpenStoredWorld, SlotHeader } from '../core/contracts'
+import { checksum, createPlayerArchive, transferHeader } from '../game/archive'
+import { serialize } from '../game/archiveCodec'
+import { ArchiveConflict, conflict, connections, hasKey, transact } from '../game/archiveStorage'
+import { browserKey, type SyncState } from '../game/archiveSync'
+import { check, fields } from '../game/archiveVerified'
+import { recoverySlot } from '../game/autosave'
+import { verifyFlight } from '../game/flightRecord'
+import { saveDetails, type SaveDetails } from '../game/saveDetails'
+import { createVoyage } from '../universe'
+import { SessionChanged } from './clerk'
+import { RateLimit, StaleSave, type remoteSaves } from './remote'
+
+type Source = { kind: 'recovery' } | { kind: 'slot' | 'backup'; mode: Mode }
+interface Flight extends SaveDetails {
+  mode: Mode
+  source: Source
+  digest: string
+  fingerprint: string
+  checkpoint?: string
+  equivalents?: Flight[]
+}
+
+function matches(save: CloudSave, flight: Flight) {
+  return (
+    save.digest === flight.digest ||
+    save.digest === flight.fingerprint ||
+    flight.equivalents?.some((copy) => copy.digest === save.digest)
+  )
+}
+
+export interface Replacement {
+  mode: Mode
+  incoming: Flight
+  uploads: { flight: Flight; position: number }[]
+  earlierOnly: boolean
+  device?: SaveDetails
+  cloud?: CloudSave
+}
+interface Plan extends Replacement {
+  state: SyncState
+  history: CloudSave[]
+  adopt: boolean
+  fingerprints: string[]
+}
+
+export interface TransferReport {
+  uploaded: number
+  existing: number
+  unverified: number
+  outsideHistory: number
+  blocked: Mode[]
+  failed: Mode[]
+  history: boolean
+}
+
+// Keep only descriptions between the scan and confirmation. A browser can
+// have seven large records. Reopen and compare each before sending its bytes.
+function guestFlights(openWorld: OpenStoredWorld, signal: AbortSignal) {
+  const guest = createPlayerArchive()
+  const recovery = recoverySlot()
+  const open = connections()
+
+  async function read(source: Source, remoteDigest?: string) {
+    let record: FlightRecord
+    let revision = 1
+    let savedAt: number | undefined
+    let checkpoint: string | undefined
+    if (source.kind === 'recovery') {
+      const copy = await recovery.read(signal)
+      if (!copy) return
+      record = copy.record
+      savedAt = copy.savedAt
+      checkpoint = copy.id
+    } else {
+      const { mode } = source
+      let data: Uint8Array<ArrayBuffer>
+      if (source.kind === 'slot') {
+        if (!(await hasKey(open, mode, signal))) return
+        const slot = await guest.transfer.source(mode, signal)
+        data = slot.bytes
+        savedAt = slot.savedAt
+      } else {
+        const backup = await guest.transfer.backup(mode, signal)
+        if (!backup) return
+        data = new Uint8Array(await backup.arrayBuffer())
+      }
+      // source() has already checked the slot's header, watermark and
+      // record. A backup is a standalone file with only a verified digest.
+      const backup = source.kind === 'backup' ? transferHeader(data) : undefined
+      const value: { header: SlotHeader; record: FlightRecord } = JSON.parse(
+        new TextDecoder('utf-8', { fatal: true }).decode(data),
+      )
+      fields(value, ['header', 'record'])
+      const header = backup ?? value.header
+      record = value.record
+      revision = header.revision
+      const snapshot = record.voyage.snapshot
+      check(
+        revision > 0 &&
+          mode === header.mode &&
+          mode === snapshot.journal.mode &&
+          Object.is(header.time, snapshot.time) &&
+          Object.is(header.seed, snapshot.journal.seed),
+      )
+    }
+    const {
+      time,
+      journal: { mode, seed },
+    } = record.voyage.snapshot
+    const world = await openWorld(mode, seed, signal)
+    try {
+      const verified = await verifyFlight(record, world.authority, signal)
+      const header = { mode, revision, seed, time }
+      const bytes = await serialize(header, verified, signal)
+      const digest = await checksum(bytes)
+      // A recovery copy has no revision. Match the same flight in a mode
+      // slot even when its device-local revision is greater than one.
+      const normalized =
+        revision === 1 ? bytes : await serialize({ ...header, revision: 1 }, verified, signal)
+      const fingerprint = revision === 1 ? digest : await checksum(normalized)
+      const flight: Flight = {
+        mode,
+        source,
+        digest,
+        fingerprint,
+        ...saveDetails(verified, savedAt),
+        ...(checkpoint && { checkpoint }),
+      }
+      // An earlier import may already have uploaded this as revision one.
+      // Adopt that exact head without publishing a second copy.
+      const row =
+        remoteDigest === fingerprint
+          ? { bytes: normalized, digest: fingerprint }
+          : { bytes, digest }
+      return { flight, row }
+    } finally {
+      world.dispose()
+    }
+  }
+
+  return {
+    async scan(report: TransferReport) {
+      const sources: Source[] = []
+      for (const mode of saveModes) sources.push({ kind: 'backup', mode }, { kind: 'slot', mode })
+      sources.push({ kind: 'recovery' })
+      const flights: Flight[] = []
+      for (const source of sources) {
+        try {
+          const item = await read(source)
+          if (item) flights.push(item.flight)
+        } catch (error) {
+          signal.throwIfAborted()
+          if (
+            error instanceof SessionChanged ||
+            (error instanceof DOMException && error.name === 'SecurityError')
+          )
+            throw error
+          report.unverified++
+        }
+      }
+      // Keep the newest source last for each mode. Backups have no date.
+      // On a tie the recovery checkpoint takes precedence over the slot.
+      flights.sort((a, b) => (a.savedAt ?? 0) - (b.savedAt ?? 0))
+      const unique = new Map<string, Flight>()
+      for (const flight of flights) {
+        const other = unique.get(flight.fingerprint)
+        if (other) {
+          // Keep the newest source and date, but recognise an older slot's
+          // exact revision if that was the version previously uploaded.
+          flight.equivalents = [other, ...(other.equivalents ?? [])]
+          unique.delete(flight.fingerprint)
+        }
+        unique.set(flight.fingerprint, flight)
+      }
+      return [...unique.values()]
+    },
+    async reopen(expected: Flight, remoteDigest?: string) {
+      expected = expected.equivalents?.find((copy) => copy.digest === remoteDigest) ?? expected
+      const item = await read(expected.source, remoteDigest)
+      if (
+        !item ||
+        item.flight.digest !== expected.digest ||
+        item.flight.checkpoint !== expected.checkpoint ||
+        item.flight.savedAt !== expected.savedAt
+      )
+        conflict()
+      return item.row
+    },
+    dispose() {
+      guest.live.dispose()
+      recovery.dispose()
+    },
+  }
+}
+
+export async function transferFlights(
+  namespace: string,
+  remote: ReturnType<typeof remoteSaves>,
+  signal: AbortSignal,
+  report: TransferReport,
+  ui: {
+    checkSession(): void
+    review(replacements: Replacement[]): Promise<void>
+    progress(mode: Mode): void
+    changed(): void
+  },
+) {
+  // The account document has no flight, renderer or active universe.
+  const jobs = createJobs(
+    () => new Worker(new URL('../workers/stars.worker.ts', import.meta.url), { type: 'module' }),
+  )
+  const openWorld: OpenStoredWorld = (mode, seed, caller) => {
+    ui.checkSession()
+    return createVoyage(mode, seed, createRandom(seed), jobs, caller)
+  }
+  const guest = guestFlights(openWorld, signal)
+  const account = createPlayerArchive({ namespace, changed: ui.changed })
+  const checkpoint = recoverySlot(namespace)
+  const { transfer } = account
+  const open = connections(namespace)
+  async function available(mode: Mode, previous?: SyncState) {
+    const state = await transfer.log.state(mode, signal)
+    if (
+      state.pending ||
+      (previous && (state.revision !== previous.revision || state.base !== previous.base))
+    )
+      conflict()
+    if ((await checkpoint.read(signal))?.record.voyage.snapshot.journal.mode === mode) conflict()
+    ui.checkSession()
+    return state
+  }
+
+  async function plan(
+    mode: Mode,
+    flights: Flight[],
+    history: CloudSave[],
+  ): Promise<Plan | undefined> {
+    ui.checkSession()
+    const state = await available(mode)
+    const head = history[0]
+    if (state.base && !head) conflict()
+    const last = await transact(open, browserKey(mode), signal, {}, (value) => value)
+    const incoming = flights.at(-1)!
+    const uploads: Plan['uploads'] = []
+    const fingerprints: string[] = []
+    // Start with the newest guest flight. Insert other flights *behind*
+    // the newest matching version, even if another device has played on.
+    // A lost response can never make an older backup the active flight.
+    const planned: (CloudSave | undefined)[] = [...history]
+    let position = 0
+    for (const flight of flights.toReversed()) {
+      const index = planned.findIndex((save) => save && matches(save, flight))
+      if (index >= 0 || (head && Array.isArray(last) && last.includes(flight.fingerprint))) {
+        position = Math.max(position, index >= 0 ? index + 1 : 1)
+      } else if (position >= 3) {
+        continue
+      } else {
+        uploads.push({ flight, position })
+        planned.splice(position, 0, undefined)
+        planned.length = Math.min(3, planned.length)
+        position++
+      }
+      fingerprints.push(flight.fingerprint)
+    }
+    const earlierOnly = uploads[0]?.position !== 0
+    const adopt = !earlierOnly || !!(head && state.base !== head.id && matches(head, incoming))
+    const unchanged =
+      !adopt &&
+      !uploads.length &&
+      Array.isArray(last) &&
+      fingerprints.length === last.length &&
+      fingerprints.every((key) => last.includes(key))
+    const prior = unchanged ? undefined : await account.live.assessSlot(mode, openWorld, signal)
+    if (
+      prior &&
+      (prior.kind === 'healthy'
+        ? prior.header.revision !== state.revision
+        : prior.kind !== 'missing' || state.revision)
+    )
+      conflict()
+    report.existing += fingerprints.length - uploads.length
+    report.outsideHistory += flights.length - fingerprints.length
+    if (!prior) return
+    return {
+      mode,
+      state,
+      history,
+      uploads,
+      incoming,
+      earlierOnly,
+      adopt,
+      fingerprints,
+      ...(adopt && prior.kind === 'healthy' && { device: transfer.details(prior.header) }),
+      ...(head && (!earlierOnly || history.length + uploads.length > 3) && { cloud: head }),
+    }
+  }
+
+  async function apply({ mode, state, history, uploads, incoming, adopt, fingerprints }: Plan) {
+    ui.checkSession()
+    ui.progress(mode)
+    // The API compares the full ordered history under the slot lock before
+    // adding an earlier version. An intervening autosave prompts a retry.
+    for (const { flight, position } of uploads) {
+      const row = await guest.reopen(flight)
+      await available(mode, state)
+      const published = await remote.upload(
+        mode,
+        row,
+        history[0]?.id ?? null,
+        crypto.randomUUID(),
+        signal,
+        flight.preview,
+        position ? { history, position } : undefined,
+      )
+      history.splice(position, 0, published)
+      history.length = Math.min(3, history.length)
+      report.uploaded++
+      if (position) report.history = true
+    }
+    const head = history[0]
+    if (!head || (await remote.list(signal))[mode][0]?.id !== head.id) conflict()
+    await available(mode, state)
+    if (adopt) {
+      const row = await guest.reopen(incoming, head.digest)
+      ui.checkSession()
+      // The receipt, confirmed head, previous account slot and verified
+      // browser flight are all committed in the same IndexedDB transaction.
+      await transfer.replace(mode, state, row.bytes, openWorld, signal, {
+        savedAt: incoming.savedAt ?? head.savedAt,
+        remote: { head: head.id, latest: true, digest: head.digest },
+        browserFingerprints: fingerprints,
+      })
+    } else {
+      // A retry may find the whole batch already in cloud history, with
+      // the pilot having flown on. Remember it without changing that flight.
+      await transact(
+        open,
+        browserKey(mode),
+        signal,
+        { write: true, create: true, protectRecovery: mode },
+        (_, store) => {
+          store.put(fingerprints, browserKey(mode))
+        },
+      )
+    }
+    if (fingerprints.length > 1) report.history = true
+  }
+
+  try {
+    ui.checkSession()
+    const flights = await guest.scan(report)
+    if (!flights.length) return
+    // Authenticate the displayed pilot before opening any account archive.
+    const history = await remote.list(signal)
+    const plans: Plan[] = []
+    for (const mode of saveModes) {
+      const group = flights.filter((flight) => flight.mode === mode)
+      if (!group.length) continue
+      try {
+        const next = await plan(mode, group, history[mode])
+        if (next) plans.push(next)
+      } catch (error) {
+        signal.throwIfAborted()
+        if (error instanceof SessionChanged) throw error
+        report.blocked.push(mode)
+      }
+    }
+    const replacements = plans.filter((item) => item.device || item.cloud)
+    ui.checkSession()
+    if (replacements.length) await ui.review(replacements)
+    // Server timestamps determine ordinary resume on a different device.
+    plans.sort((a, b) => (a.incoming.savedAt ?? 0) - (b.incoming.savedAt ?? 0))
+    for (const item of plans) {
+      try {
+        await apply(item)
+      } catch (error) {
+        signal.throwIfAborted()
+        if (error instanceof SessionChanged || error instanceof RateLimit) throw error
+        if (error instanceof StaleSave || error instanceof ArchiveConflict)
+          report.blocked.push(item.mode)
+        else report.failed.push(item.mode)
+      }
+    }
+  } finally {
+    guest.dispose()
+    checkpoint.dispose()
+    account.live.dispose()
+    jobs.dispose()
+  }
+}

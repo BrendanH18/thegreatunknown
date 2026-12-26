@@ -6,12 +6,15 @@ import { saveDetails, type SaveDetails } from '../game/saveDetails'
 import { checkCloud, chooseFlight } from '../ui/chooseFlight'
 
 export type SavedFlight =
-  { kind: 'load'; header: SlotHeader } | { kind: 'recover'; autosave: Autosave }
+  | { kind: 'load'; header: SlotHeader }
+  | { kind: 'recover'; autosave: Autosave; previous?: SlotHeader }
 
 export interface OpeningChoice extends SaveDetails {
   mode: Mode
   source: 'device' | 'autosave' | 'cloud'
   replaces?: boolean
+  /** A stale recovery, unrelated device flight or offline fork needs a choice. */
+  review?: boolean
   load(): Promise<SavedFlight>
 }
 
@@ -20,15 +23,16 @@ export interface OpeningChoice extends SaveDetails {
 export function recentFlights(choices: OpeningChoice[]) {
   choices.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))
   const [first, second] = choices
-  if (first?.source !== 'device') return
+  if (!first || choices.some((choice) => choice.review)) return
   if (!second) return first
-  if (choices.some((choice) => choice.source !== 'device' || choice.savedAt === undefined)) return
+  if (choices.some((choice) => choice.savedAt === undefined)) return
   if (first.savedAt !== second.savedAt) return first
 }
 
 async function available(
   player: FlightPlayer,
   signal: AbortSignal,
+  afterFailure = false,
   retried = false,
 ): Promise<{ choices: OpeningChoice[]; notice: string; signIn?: () => void }> {
   const choices: OpeningChoice[] = []
@@ -44,11 +48,18 @@ async function available(
   }
   const lookup = AbortSignal.any([signal, AbortSignal.timeout(15000)])
   const checkpoint = player.autosave.read(lookup).catch(unreadable)
-  const inspected = new Map<Mode, number>()
+  const inspected = new Map<Mode, SlotHeader>()
+  // A linked interruption supersedes its parent even when the system
+  // clock moved backwards. Keep all copies available on failed verification.
+  function supersede(mode: Mode) {
+    if (afterFailure) return
+    const local = choices.findIndex((choice) => choice.mode === mode && choice.source === 'device')
+    if (local >= 0) choices.splice(local, 1)
+  }
   // Inspect one at a time so three large archives never coexist in memory.
   for (const mode of saveModes) {
     const header = await player.archive.inspect(mode, lookup).catch(unreadable)
-    if (header) inspected.set(mode, header.revision)
+    if (header) inspected.set(mode, header)
     if (!header?.revision) continue
     choices.push({
       mode,
@@ -60,9 +71,16 @@ async function available(
   const autosave = await checkpoint
   if (autosave) {
     const { mode } = autosave.record.voyage.snapshot.journal
+    const previous = inspected.get(mode)
+    const review =
+      autosave.baseRevision === undefined
+        ? !!previous?.revision
+        : autosave.baseRevision !== previous?.revision
+    if (!review) supersede(mode)
     choices.push({
       mode,
       source: 'autosave',
+      review,
       ...saveDetails(autosave.record, autosave.savedAt),
       // Another tab can replace or clear the copy while the choices are open.
       async load() {
@@ -70,7 +88,7 @@ async function available(
           AbortSignal.any([signal, AbortSignal.timeout(15000)]),
         )
         if (current?.id !== autosave.id) throw new Error('Autosave changed')
-        return { kind: 'recover', autosave: current }
+        return { kind: 'recover', autosave: current, ...(previous && { previous }) }
       },
     })
   }
@@ -96,14 +114,24 @@ async function available(
       .catch(unreadable)
     if (!state || state.base === head.id) continue
     // Another tab saved during the check. Review that copy, not the older one.
-    if (!retried && inspected.has(mode) && inspected.get(mode) !== state.revision)
-      return available(player, signal, true)
+    if (!retried && inspected.has(mode) && inspected.get(mode)?.revision !== state.revision)
+      return available(player, signal, afterFailure, true)
+    // A clean device based on an older cloud receipt can follow its next
+    // version. Offline changes or unrelated copies always need a decision.
+    const review =
+      !!state.pending ||
+      (!!state.revision && !state.base) ||
+      choices.some((choice) => choice.mode === mode && choice.source === 'autosave')
+    // Keep the local flight visible if the cloud version could not be
+    // downloaded or verified. A failed fetch never consumes the device copy.
+    if (!review) supersede(mode)
     choices.push({
       mode,
       source: 'cloud',
+      review,
       savedAt: head.savedAt,
       ...(head.preview && { preview: head.preview }),
-      replaces: !!state.revision,
+      replaces: !!state.revision && (review || afterFailure),
       async load() {
         if (player.history(mode)[0]?.id !== head.id) throw new Error('Cloud save changed')
         const offer = player.fromCloud(mode, state, head)
@@ -123,7 +151,7 @@ export async function continueFlight(
   let failed = false
   while (player.current()) {
     status.textContent = 'Checking saved flights…'
-    const { choices, notice, signIn } = await available(player, signal)
+    const { choices, notice, signIn } = await available(player, signal, failed)
     signal.throwIfAborted()
     if (!player.current()) break
     const message = failed

@@ -8,6 +8,10 @@ import { flightEnvelope } from './flightRecord'
 export interface Autosave {
   readonly id: string
   readonly savedAt: number
+  /** Absent on older recovery copies. Only promote over the same observed revision. */
+  readonly baseRevision?: number
+  /** A fresh launch was taking over an occupied mode when the tab closed. */
+  readonly replacing?: true
   readonly record: FlightRecord
 }
 
@@ -63,9 +67,16 @@ export function recoverySlot(namespace?: string) {
   // scene loads. Use an atomic add for the first checkpoint only.
   let first: 'empty' | Promise<boolean> | undefined
   let disposed = false
+  let starting = 0
 
-  // Open at the first edit. A warmed connection lets the browser commit a
-  // final put on pagehide without a round trip to open the database first.
+  function closeWhenIdle() {
+    // IndexedDB lets an open transaction finish after close(), but a write
+    // waiting for the first insert still needs to start its transaction.
+    if (disposed && !starting) void connection?.then((db) => db?.close())
+  }
+
+  // An adopted flight warms its connection before the pilot takes over.
+  // This lets pagehide queue a final put without waiting for IndexedDB.
   function prepare() {
     return (connection ??= open(true, AbortSignal.timeout(5000))
       .then((db) => {
@@ -115,14 +126,23 @@ export function recoverySlot(namespace?: string) {
     async read(signal: AbortSignal): Promise<Autosave | undefined> {
       const value = await transact(open, recoveryKey, signal, {}, (row) => row)
       if (value === absent) return
-      const { id, savedAt, record } = value as Autosave
+      const { id, savedAt, record, baseRevision, replacing } = value as Autosave
       if (!uuid.test(id) || !Number.isSafeInteger(savedAt) || savedAt <= 0 || savedAt >= 8.64e15)
         throw new Error('Invalid recovery slot')
       const captured = flightEnvelope(record)
       const { mode, seed } = captured.voyage.snapshot.journal
       if (!isMode(mode) || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)
         throw new Error('Invalid recovery flight')
-      return { id, savedAt, record: captured }
+      if (baseRevision !== undefined && (!Number.isSafeInteger(baseRevision) || baseRevision < 0))
+        throw new Error('Invalid recovery revision')
+      if (replacing !== undefined && replacing !== true) throw new Error('Invalid recovery launch')
+      return {
+        id,
+        savedAt,
+        record: captured,
+        ...(baseRevision !== undefined && { baseRevision }),
+        ...(replacing && { replacing }),
+      }
     },
     claim(id: string, mode: Mode) {
       reserved = undefined
@@ -130,51 +150,66 @@ export function recoverySlot(namespace?: string) {
       waiting = undefined
       owned = Promise.resolve({ id, mode })
     },
-    async write(record: FlightRecord) {
+    async write(record: FlightRecord, baseRevision?: number, replacing = false) {
       if (disposed || reserved) return false
-      const checkpoint: Autosave = { id: crypto.randomUUID(), savedAt: Date.now(), record }
-      const next = { id: checkpoint.id, mode: record.voyage.snapshot.journal.mode }
-      waiting = next
-      let delayed = !ready
-      const db = ready ?? (await prepare())
-      // Back-to-back edits must not mistake our own insert for a conflict.
-      if (first && first !== 'empty') {
-        delayed = true
-        await owned
+      starting++
+      try {
+        const checkpoint: Autosave = {
+          id: crypto.randomUUID(),
+          savedAt: Date.now(),
+          record,
+          ...(baseRevision !== undefined && { baseRevision }),
+          ...(replacing && { replacing }),
+        }
+        const next = { id: checkpoint.id, mode: record.voyage.snapshot.journal.mode }
+        waiting = next
+        let delayed = !ready
+        const db = ready ?? (await prepare())
+        // Back-to-back edits must not mistake our own insert for a conflict.
+        if (first && first !== 'empty') {
+          delayed = true
+          await owned
+        }
+        if (waiting !== next) return false
+        waiting = undefined
+        if (reserved) return false
+        if (!db) throw new Error('Recovery storage unavailable')
+        // A verified write can race the transaction. Follow its outcome without
+        // losing the last committed or claimed ID if this replacement fails.
+        const previous = owned
+        const result = commit(db, checkpoint, delayed, first === 'empty')
+        if (first === 'empty') first = result
+        owned = result.then(
+          (written) => {
+            if (first === result) {
+              first = undefined
+              if (!written) reserved = 'existing'
+            }
+            return written ? next : previous
+          },
+          () => {
+            if (first === result) first = 'empty'
+            return previous
+          },
+        )
+        return result
+      } finally {
+        starting--
+        closeWhenIdle()
       }
-      if (waiting !== next) return false
-      waiting = undefined
-      if (reserved) return false
-      if (!db) throw new Error('Recovery storage unavailable')
-      // A manual save can race the transaction. Follow its outcome without
-      // losing the last committed or claimed ID if this replacement fails.
-      const previous = owned
-      const result = commit(db, checkpoint, delayed, first === 'empty')
-      if (first === 'empty') first = result
-      owned = result.then(
-        (written) => {
-          if (first === result) {
-            first = undefined
-            if (!written) reserved = 'existing'
-          }
-          return written ? next : previous
-        },
-        () => {
-          if (first === result) first = 'empty'
-          return previous
-        },
-      )
-      return result
     },
-    // A late manual save in a different tab must not clear this tab's
+    // A late archive commit in a different tab must not clear this tab's
     // checkpoint. Compare the exact copy we recovered or wrote.
     async clear(mode: Mode) {
+      if (reserved) first = 'empty'
       reserved = undefined
-      first = undefined
       if (waiting?.mode === mode) waiting = undefined
       const current = owned
       const copy = await current
-      if (copy?.mode !== mode) return
+      if (copy?.mode !== mode) {
+        if (owned === current) first = 'empty'
+        return
+      }
       await transact(
         open,
         recoveryKey,
@@ -184,11 +219,17 @@ export function recoverySlot(namespace?: string) {
           if ((row as Autosave)?.id === copy.id) store.delete(recoveryKey)
         },
       )
-      if (owned === current) owned = Promise.resolve(undefined)
+      // A new edit can arrive while we delete the last checkpoint. Until
+      // deletion commits it must be able to replace our own copy. Only
+      // compete for an empty key again if no newer write took ownership.
+      if (owned === current) {
+        owned = Promise.resolve(undefined)
+        first = 'empty'
+      }
     },
     dispose() {
       disposed = true
-      void connection?.then((db) => db?.close())
+      closeWhenIdle()
     },
   }
 }

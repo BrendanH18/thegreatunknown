@@ -30,7 +30,6 @@ const permitted = {
   debug: true,
   execute: true,
   new: false,
-  save: false,
   load: false,
   jump: false,
   resumeVoyage: false,

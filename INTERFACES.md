@@ -1059,9 +1059,24 @@ identical time. It still owns its own published and staged vectors.
   original database. Each selected account has its own archive namespace.
   A verified write stores one pending request alongside the new slot and
   revision. A receipt can advance the base without clearing a newer write.
-- `MenuSample.saved` marks a successful device write or recovery. The
-  save notice follows the server confirmation for that mode and device
-  revision. The account status still reports issues across all modes.
+  `['uploading', mode]` records the last attempted request and its parent
+  so a lost response can be reconciled even after the next edit. Match the
+  uploaded digest, parent and earlier revision before advancing the base.
+  Routine uploads are spaced by 20 seconds during continuous flight.
+  Milestones and pauses flush the queue. Honour retry and rate limits.
+- `MenuSample.autosave` reports local progress. The account status
+  reports cloud progress and issues across modes. Only an adopted scene
+  can write. It pins the revision before launch, carries it across jumps
+  and refits, and advances it only after a verified commit. Another tab
+  or an import changing the slot stops the stale writer.
+- The first eligible edit schedules a write after 900 ms. Continuous
+  manoeuvres trigger a write roughly every four seconds and an advancing
+  coast every 30 seconds. Pause, a hidden tab, an accepted mission,
+  journal changes, landing, docking, refits and jumps flush eligible progress.
+  Keep the last safe copy through an unfinished burn, approach or loss.
+  A failed storage request leaves changes pending and reports the problem.
+  Changing flights preserves one displaced version under
+  `['before-transfer', mode]` when the first new autosave commits.
 - `pagePath` maps `/` to the public introduction and `/play` to the flight
   document. The old Railway root, `?selftest`, `?graphics` and `?sound=check`
   keep their flight entry points. Both hosts serve the script-free
@@ -1096,7 +1111,7 @@ identical time. It still owns its own published and staged vectors.
   tests and the Railway compatibility root independent of these links.
 - On an ordinary `/play` visit or with `intro=1`, a selected pilot or a
   remembered tutorial dismissal or completion skips the briefing. An
-  existing guest manual save or autosave also skips it. **Switch to guest**
+  existing guest slot or recovery copy also skips it. **Switch to guest**
   opens plain `/play` for a returning guest. Check only the four guest
   slot keys without creating a database or reading saved flights. An empty
   database still permits the briefing. An explicit guest choice starts a
@@ -1126,9 +1141,11 @@ identical time. It still owns its own published and staged vectors.
 - Both homepages check only guest slot keys when there is no selected
   account. **Continue playing** opens `/play`. Plain `/play` inspects
   the selected archive and checks for a different cloud head. An
-  unambiguous latest device save goes through the same verified scene
-  exchange as **Load**. Offer a choice for tied or missing dates,
-  recovery and cloud restores. Replacing a device copy requires review.
+  unambiguous latest flight goes through the same verified scene exchange
+  as **Load**. A clean device can follow a newer cloud head at launch.
+  An interrupted download leaves the device copy available. Offer a choice
+  for tied or missing dates, unrelated copies and conflicts. A remote head
+  never replaces an offline edit without an explicit resolution.
   A mode, briefing, location or test link bypasses this lookup. A
   remembered pilot with no local flight and a `signIn` sync status
   gets a direct **Sign in** action to `/account` alongside **New flight**.
@@ -1136,26 +1153,40 @@ identical time. It still owns its own published and staged vectors.
   write stores `{digest, savedAt}` under `['saved-at', mode]` in the same
   transaction. Ignore dates for other bytes. Use epoch milliseconds
   for ordering across modes. Derive the location and count from the
-  saved primary, berth, expedition and survey log. A guest import carries
-  its verified date into the device slot and pending upload. Only a cloud
-  transfer can acknowledge a remote head.
-- `['autosave', 1]` holds one structured clone of `{id, savedAt, record}`
-  in the pilot's own slots store. It has no revision or pending upload.
-  Capture only restorable states of an adopted flight. On recovery,
-  validate the voyage, world and physical state before activating it.
-  A manual save can retire only its own committed or recovered ID.
+  saved primary, berth, expedition and survey log. A guest transfer carries
+  its verified date into the account's device slot. Commit the matching
+  cloud receipt directly. A file import instead queues a new upload.
+- `['autosave', 1]` holds a structured clone of
+  `{id, savedAt, record, baseRevision?, replacing?}` in the pilot's own slots store.
+  This interruption copy has no upload queue of its own. The game can
+  resume it automatically over the observed revision. Older copies without
+  a parent need a choice if a slot already exists. Verify and adopt a
+  recovered state before committing it as the current flight. A successful
+  writer can retire only its own committed or recovered ID. A new flight
+  that interrupted its first edit sets `replacing` to preserve the prior
+  version on recovery.
   A delayed open, or a write that waited for an earlier insert, compares
   dates within the write transaction so an older capture cannot replace a
   newer checkpoint. A warm connection can queue
   the write and commit inside the page lifecycle event.
-  A mode, briefing or shared launch checks only the recovery key and
-  preserves an existing copy until the pilot manually saves the new flight.
+  A mode, briefing or shared launch reserves an existing recovery copy
+  for its original flight.
   **Flight ended** presents a local **Recover** action with the location,
   survey count and date. Recheck the displayed checkpoint ID when
   it is chosen and again before adopting the flight. A retry protects the prior copy even during the initial read.
 - The `account` panel pauses flight. Both it and the transfer menu share
   the same player. `/account?manage` opens Clerk's profile in a separate
   tab. Session changes invalidate cloud access in the flight tab.
+  **Transfer browser flights** is optional at registration and in account
+  settings. Verify the active pilot, guest data and expected account
+  versions before replacement. Keep the original guest archive intact.
+  Scan current flights, backups and the interruption record. Compare
+  both the verified archive digest and a revision-one fingerprint.
+  Skip modes with pending account work or their own recovery record.
+  Commit `['browser-transfer', 1, mode]` fingerprints alongside the new
+  account slot and cloud receipt. Remember batches already in the cloud
+  without changing newer account progress. Keep at most three fingerprints
+  per mode. Import the latest guest mode last for cross-device resume.
 - Only the configured game origin serves `/account` and the save API.
   Requests require a Clerk session bearer token and a matching `X-Player`.
   The server derives ownership from the configured issuer and verified
@@ -1186,6 +1217,13 @@ identical time. It still owns its own published and staged vectors.
   `If-Match: "<current UUID>"` for replacement. A 409 means refresh the
   list and let the player choose. A 429 delays retries. The database
   publishes the version only after object storage acknowledges the upload.
+- `PUT /api/saves/{mode}/earlier` adds a browser backup behind the current
+  flight. Use the same body, receipt and authentication, with `If-Match`
+  for the current head. `X-Save-History` gives the full ordered list of
+  comma-separated version UUIDs. `X-Save-Position` is 1 or 2, counting
+  from the head at 0. Check history again under the slot lock. Retain
+  three versions including the unchanged head. If other play moved a
+  flight beyond this history, leave its older backups in the browser.
 - `POST /api/clerk` is a separate webhook. When configured it checks
   the original request bytes, signature and timestamp with Svix. A verified
   `user.deleted` retires the matching issuer and account before scheduling
@@ -1255,7 +1293,7 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
 The v4 flight record adds `surface`, null away from support, otherwise
 the body ID, rotating latitude and longitude and centre altitude. A v3
 flight in free space gains a null surface in memory. Local and cloud revisions,
-bytes and conflict bases remain unchanged until the next explicit save.
+bytes and conflict bases remain unchanged until the next verified change.
 The snapshot stays v1 and voyage log v2. Unknown versions are protected
 from automatic replacement. A landed record requires a matching
 landable primary, no pending burns and an intact ship. Restore must
@@ -1316,7 +1354,7 @@ checkpoint or null, plus an expedition with a walker or null and up to
 2,048 field samples in collection order. Keep the voyage and snapshot
 versions. Reading v3 or v4 gives a null walker and an empty field log in
 memory. Preserve old bytes, signed zero, digests and revision bases until
-an explicit save. All local, streamed, recovery and account paths must
+the next verified change. All local, streamed, recovery and account paths must
 round-trip v5 through v7 and protect unknown future formats. The streamed
 codec serves parity tests only. Validate finite coordinates,
 ground altitude, heading, distance, sample kinds, time, uniqueness and
@@ -1368,7 +1406,7 @@ A v6 FlightRecord extends v5 with a ShipLog for the current outfit,
 optional capture and one chronological call summary per port. Preserve
 the expedition and its samples. A legacy load constructs an empty log
 in memory. The archived voyage and existing cloud versions remain
-untouched until the pilot saves. Verify the inertial berth at the saved
+untouched until the next verified change. Verify the inertial berth at the saved
 epoch before admitting a replacement flight. Ordinary flight, landing,
 surface exploration and the other modal tools must not take simultaneous
 control of the ship.
@@ -1478,8 +1516,8 @@ destinations and unsuitable ground before replacing the flight. A
 rejected location falls back to regular startup. Opening a location
 does not load, replace or save a slot. Keep the original URL for an
 untouched preview, including the initial automatic hover. Once the
-pilot saves manually or makes a change eligible for autosaving, return
-to the ordinary play URL so a reload can offer recovery.
+pilot makes a change eligible for autosaving, return to the ordinary
+play URL so a reload can resume the flight.
 
 A remote Sandbox starts its v2 history with an arrival from Sol followed
 by the primary. A first primary under `/start/` selects the assisted

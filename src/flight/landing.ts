@@ -484,7 +484,7 @@ export function createLanding(
     get reminder() {
       if (visible || descending) return ''
       if (gear.phase === 'offline') return 'Landing gear offline · open Flights to retry'
-      if (ship.landed) return 'Landed · open Flights for landing controls or to save'
+      if (ship.landed) return 'Landed · open Flights for landing controls'
       if (manual > 0) return 'Throttle set · open Flights for landing controls'
       if (controlled()) return 'Surface assist on · open Flights for landing controls'
       return ''

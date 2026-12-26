@@ -3,6 +3,7 @@ import console from 'node:console'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect } from '@playwright/test'
+import { autosaved } from '../e2e/flightAutosave.ts'
 import { out, probe } from '../fixtures/preview.mjs'
 
 await probe(4175, async (browser) => {
@@ -30,7 +31,7 @@ await probe(4175, async (browser) => {
     await expect(atlas.locator('.identity small')).toContainText(id, timeout)
   }
   try {
-    await page.goto('http://127.0.0.1:4175/')
+    await page.goto('http://127.0.0.1:4175/play?mode=sol')
     const canvas = page.locator('#space')
     await expect(canvas).toHaveAttribute('data-backend', 'webgl2', timeout)
     await menu()
@@ -71,16 +72,16 @@ await probe(4175, async (browser) => {
     expect(await origin.evaluate((el) => el.isConnected)).toBe(false)
     await shot('arrived')
     await menu()
-    await press('Save flight')
-    await expect(page.locator('.flight-menu .notice')).toContainText(
-      'Flight saved on this device',
-      timeout,
-    )
+    const slot = await autosaved(page, 'sandbox')
+    expect(slot.system).toBe(address)
     const download = page.waitForEvent('download')
     await press('Export Sandbox')
     const file = join(out, 'sandbox.json')
     await (await download).saveAs(file)
-    const { snapshot, events } = JSON.parse(await readFile(file, 'utf8')).record.voyage
+    const { header, record } = JSON.parse(await readFile(file, 'utf8'))
+    expect(header).toMatchObject({ mode: 'sandbox', revision: slot.revision })
+    expect(record.version).toBe(slot.version)
+    const { snapshot, events } = record.voyage
     expect(snapshot.system.id).toBe(address)
     expect(snapshot.ship.frameId).toBe(address + '/disk/p0')
     expect(snapshot.ship.fuel).toBe(18000 - 500 / 3)

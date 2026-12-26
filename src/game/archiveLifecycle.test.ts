@@ -183,12 +183,43 @@ it.each([3, 4, 5, 6, 7] as const)(
       [row, ['before-transfer', header.mode]],
       [remote.head, ['base', header.mode]],
     ])
-    // The replaced flight must not stay queued behind the new revision.
-    expect(store.delete).toHaveBeenCalledExactlyOnceWith(['pending', header.mode])
+    // Neither an old queued flight nor a lost response for that flight
+    // may change the base after we adopt a cloud version.
+    expect(store.delete).toHaveBeenCalledTimes(2)
+    expect(store.delete).toHaveBeenCalledWith(['pending', header.mode])
+    expect(store.delete).toHaveBeenCalledWith(['uploading', header.mode])
     expect(observe).toHaveBeenCalled()
     live.dispose()
   },
 )
+
+it('records a verified guest batch in the same transaction as the account slot and base', async () => {
+  const { live, transfer, access, row, store, put } = await device(await checkpoint(3))
+  const bytes = await serialize({ ...header, revision: 1 }, await checkpoint(7), signal)
+  const remote = { head: crypto.randomUUID(), latest: true, digest: await checksum(bytes) }
+  const batch = [remote.digest, row.digest]
+  await transfer.replace(
+    header.mode,
+    { revision: header.revision, pending: null, base: null },
+    bytes,
+    open,
+    signal,
+    {
+      remote,
+      browserFingerprints: batch,
+    },
+  )
+  const change = access.mock.calls.at(-1)!
+  expect(change[3]?.revision).toBe(header.revision + 1)
+  expect(change[4]?.protectRecovery).toBe(true)
+  change[4]!.apply(store, row, storage.absent)
+  expect(put.mock.calls).toEqual([
+    [row, ['before-transfer', header.mode]],
+    [remote.head, ['base', header.mode]],
+    [batch, ['browser-transfer', 1, header.mode]],
+  ])
+  live.dispose()
+})
 
 it('rejects unverified cloud fieldwork before touching the previous device save', async () => {
   const { live, transfer, access, observe, put, add } = await device(await checkpoint(3))

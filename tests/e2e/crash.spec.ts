@@ -83,11 +83,11 @@ test('a signed-in flight sends only scrubbed exceptions, with no session or repl
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await button('Flights').click()
     await button('New & saved flights').click()
-    await button('Save flight').click()
-    await expect(page.locator('.flight-menu > .notice')).toContainText(
-      'Cloud copy confirmed',
+    await expect(page.locator('.flight-menu .autosave')).toContainText(
+      'Autosaved on this device',
       ready,
     )
+    await expect(page.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
     expect(reports).toEqual([])
     const lateModule = await page.evaluate(async () => {
       // Load a real split module after Resource Timing has run out of space.
@@ -202,9 +202,8 @@ test('a missing reporter cannot block a guest from launching and saving', async 
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await button('Flights').click()
     await button('New & saved flights').click()
-    await button('Save flight').click()
-    await expect(page.locator('.flight-menu > .notice')).toContainText(
-      'Flight saved on this device',
+    await expect(page.locator('.flight-menu .autosave')).toContainText(
+      'Autosaved on this device',
       ready,
     )
     expect(scripts.length).toBeGreaterThan(0)

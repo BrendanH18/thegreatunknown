@@ -1,4 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { autosaved } from './flightAutosave'
+import { flightStorage } from './flightStorage'
 import { open } from './lowDetail'
 
 const ready = { timeout: 60_000 }
@@ -21,12 +23,15 @@ async function sandbox(page: Page, info: TestInfo) {
         path: 'artifacts/expansion/missions/live/' + info.project.name + '-' + name + '.png',
       })
   }
-  const jump = async () => {
+  const jump = async (system: string, fuel: number) => {
     await expect(button('Review jump')).toBeEnabled(ready)
     await click('Review jump')
     await click('Confirm jump')
     await expect(atlas).toHaveCount(0, ready)
     await expect(button('Flights')).toBeVisible(ready)
+    await expect
+      .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
+      .toMatchObject({ version: 7, mode: 'sandbox', system, fuel: expect.closeTo(fuel, 2) })
   }
   await page.setViewportSize({ width: 1280, height: 800 })
   await open(page)
@@ -45,7 +50,7 @@ async function sandbox(page: Page, info: TestInfo) {
     await search.fill('hyg/16496')
     await search.press('Enter')
     await expect(atlas.locator('.identity small')).toContainText('hyg/16496')
-    await jump()
+    await jump('hyg/16496', 18000 - 500 / 3)
   }
   return { button, click, office, atlas, panel, capture, jump, leaveSol, errors }
 }
@@ -137,7 +142,7 @@ test('follow a renamed world home, pay for both jumps and file a return reading'
   await atlas.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(atlas.locator('.identity small')).toContainText('sun · Visited')
   await expect(atlas.locator('.fuel')).toHaveText(quote, { useInnerText: true })
-  await jump()
+  await jump('sun', 18000 - 1000 / 3)
   await expect(mass).toHaveText('17667 kg')
   await panel('Missions')
   await click('Target Blue Lantern')
@@ -154,14 +159,13 @@ test('follow a renamed world home, pay for both jumps and file a return reading'
   await capture('return-report')
   await click('Back to flight')
   await panel('New & saved flights')
-  await click('Save flight')
-  await expect(page.locator('.flight-menu > .notice')).toContainText(
-    'Flight saved on this device',
-    ready,
-  )
+  const slot = await autosaved(page, 'sandbox')
+  expect(slot).toMatchObject({ system: 'sun', frame: 'earth', target: 'earth', surveys: 1 })
   await click('Load Sandbox')
   await click('Load flight')
   await expect(page.locator('dialog.flight-menu')).toHaveCount(0, ready)
+  await expect(button('Select target')).toHaveAccessibleDescription('Blue Lantern')
+  await expect(mass).toHaveText('17667 kg')
   await panel('Missions')
   await expect(office).toContainText('Surveyor · 3 merit')
   await click('Reports')

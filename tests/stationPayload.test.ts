@@ -25,7 +25,7 @@ const device = vi.hoisted(() => ({ autosave: undefined as { id: string } | undef
 // audio device, graphics context or server is needed to exchange the flights.
 vi.mock('../src/cloud/player', () => ({
   createPlayer: () => ({
-    archive: {},
+    archive: { inspect: async () => ({ revision: 0 }) },
     current: () => true,
     autosave: { protectExisting: vi.fn(), read: async () => device.autosave },
     dispose() {},
@@ -152,7 +152,7 @@ async function startGame() {
   return { app, signal }
 }
 
-it('restarts a chosen orbit at launch conditions after a manual load or recovery', async () => {
+it('restarts a chosen orbit at launch conditions after a saved flight or recovery', async () => {
   const { app, signal } = await startGame()
   try {
     const launch = { kind: 'new', mode: 'sandbox', seed: 27, orbit: 'jupiter' } as const

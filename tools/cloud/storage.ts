@@ -8,19 +8,22 @@ import type { CloudHistory, CloudSave, SavePreview } from '../../src/core/cloudP
 export const retained = 3
 export class RetiredAccount extends Error {}
 
-export interface Proposal {
-  mode: Mode
+interface SaveRequest {
   parent: string | null
   request: string
+  // Keep the original ordered precondition for retries, even after eviction
+  // of the oldest entry. Ordinary writes and existing records omit this.
+  earlier?: { history: string; position: 1 | 2 }
+}
+
+export interface Proposal extends SaveRequest {
+  mode: Mode
   seed: number
   time: number
   preview?: SavePreview
 }
 
-export interface Version extends CloudSave {
-  parent: string | null
-  request: string
-}
+export type Version = CloudSave & SaveRequest
 
 export interface Objects {
   put(key: string, data: Buffer): Promise<void>
@@ -54,13 +57,26 @@ export function publicVersion({
 
 export function compare(
   versions: readonly Version[],
-  proposal: Pick<Version, 'parent' | 'request' | 'digest'>,
+  proposal: SaveRequest & Pick<CloudSave, 'digest'>,
 ) {
   const retry = versions.find((v) => v.request === proposal.request)
   if (retry)
-    return retry.digest === proposal.digest && retry.parent === proposal.parent ? retry : null
+    return retry.digest === proposal.digest &&
+      retry.parent === proposal.parent &&
+      retry.earlier?.history === proposal.earlier?.history &&
+      retry.earlier?.position === proposal.earlier?.position
+      ? retry
+      : null
   if ((versions[0]?.id ?? null) !== proposal.parent) return null
+  if (proposal.earlier && versions.map((v) => v.id).join(',') !== proposal.earlier.history)
+    return null
   return undefined
+}
+
+export function insertVersion(versions: readonly Version[], next: Version) {
+  const history = [...versions]
+  history.splice(next.earlier?.position ?? 0, 0, next)
+  return history
 }
 
 export function digest(data: Buffer) {

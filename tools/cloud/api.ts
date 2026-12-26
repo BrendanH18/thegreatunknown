@@ -9,7 +9,7 @@ import {
   transferTimeoutMs,
   uuid,
 } from '../../src/core/cloudProtocol.ts'
-import { packFlight, RetiredAccount, type CloudStorage } from './storage.ts'
+import { packFlight, retained, RetiredAccount, type CloudStorage } from './storage.ts'
 import { InvalidSession, type Authenticate } from './auth.ts'
 
 export interface CloudService {
@@ -26,6 +26,22 @@ class BadRequest extends Error {
     super('Invalid save request')
     this.status = status
   }
+}
+
+function historyHeaders(headers: IncomingMessage['headers']) {
+  const history = headers['x-save-history']
+  const index = headers['x-save-position']
+  if (typeof history !== 'string' || (index !== '1' && index !== '2')) throw new BadRequest(400)
+  const ids = history.split(',')
+  const position = index === '1' ? 1 : 2
+  if (
+    ids.length > retained ||
+    position > ids.length ||
+    ids.some((id) => !uuid.test(id)) ||
+    new Set(ids).size !== ids.length
+  )
+    throw new BadRequest(400)
+  return { history, position } as const
 }
 
 // Optional display metadata travels outside the digest-protected v3–v7 file.
@@ -125,10 +141,13 @@ export function saveApi({ origin, issuer, authenticate, storage, onError }: Clou
     }
     let held = false
     try {
-      const route = /^\/api\/saves(?:\/([a-z]+)(?:\/([a-f0-9-]+))?)?$/.exec(request.url ?? '')
+      const route = /^\/api\/saves(?:\/([a-z]+)(?:\/(earlier|[a-f0-9-]+))?)?$/.exec(
+        request.url ?? '',
+      )
       if (!route) return reply(404)
-      const mode = route[1],
-        id = route[2]
+      const mode = route[1]
+      const earlier = route[2] === 'earlier'
+      const id = earlier ? undefined : route[2]
       if ((mode !== undefined && !isMode(mode)) || (id && !uuid.test(id))) return reply(404)
       const upload = request.method === 'PUT'
       if (upload ? !mode || id : request.method !== 'GET' || (!!mode && !id)) return reply(405)
@@ -181,10 +200,11 @@ export function saveApi({ origin, issuer, authenticate, storage, onError }: Clou
       const base = parent?.slice(1, -1)
       if (
         parent === undefined
-          ? initial !== '*'
+          ? earlier || initial !== '*'
           : initial !== undefined || !base || !uuid.test(base) || parent !== '"' + base + '"'
       )
         return reply(428)
+      const insertion = earlier ? historyHeaders(request.headers) : undefined
       const key = request.headers['idempotency-key']
       const expected = request.headers['x-save-digest']
       if (
@@ -212,6 +232,7 @@ export function saveApi({ origin, issuer, authenticate, storage, onError }: Clou
           mode,
           parent: base ?? null,
           request: key,
+          ...(insertion && { earlier: insertion }),
           ...metadata,
           ...(preview && { preview }),
         },

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
+import { autosaved } from './flightAutosave'
 import { lowDetail } from './lowDetail'
-import { enter, openPhone, restore, saved, testPilot } from './testPilot.ts'
+import { enter, openPhone, restore, testPilot } from './testPilot.ts'
 
 const ready = { timeout: 60_000 }
 const button = (p: Page, name: string | RegExp) =>
@@ -80,10 +81,10 @@ test('file First light and resume Two bearings on another screen', async ({
     await expect(hud(page)).toContainText('Coast at least 45°')
     await click('Flights')
     await click('New & saved flights')
-    await click('Save flight')
-    await saved(page, pilot)
+    const first = await autosaved(page, 'sol', !!pilot)
+    expect(first).toMatchObject({ frame: 'earth', surveys: 1 })
     if (pilot) {
-      const record = await pilot.saved('sol')
+      const record = await pilot.saved('sol', first.digest)
       expect(record.version).toBe(7)
       expect(record.missions).toMatchObject({
         reports: [{ kind: 'survey' }],
@@ -96,7 +97,12 @@ test('file First light and resume Two bearings on another screen', async ({
       const p = await mobile.newPage()
       const tap = (name: string | RegExp) => button(p, name).tap()
       await open(p)
-      await restore(p, 'sol', pilot)
+      const active = await restore(p, 'sol', pilot)
+      if (!pilot) expect(active.digest).toBe(first.digest)
+      await expect(button(p, 'Load Sol Campaign')).toHaveAccessibleDescription(
+        /Earth orbit · 1 world surveyed/,
+        ready,
+      )
       await tap('Load Sol Campaign')
       await tap('Load flight')
       await expect(p.locator('dialog.flight-menu')).toHaveCount(0, ready)
@@ -136,14 +142,11 @@ test('file First light and resume Two bearings on another screen', async ({
       await tap('Return to flight')
       await tap('Flights')
       await tap('New & saved flights')
-      await tap('Save flight')
-      await tap('Replace save')
-      await expect(p.locator('.flight-menu > .notice')).toContainText(
-        pilot ? 'Cloud copy confirmed' : 'Flight saved on this device',
-        ready,
-      )
+      const filed = await autosaved(p, 'sol', !!pilot)
+      expect(filed.revision).toBeGreaterThan(active.revision!)
+      expect(filed.digest).not.toBe(active.digest)
       if (pilot) {
-        const stored = await pilot.saved('sol')
+        const stored = await pilot.saved('sol', filed.digest)
         expect(stored.missions.active).toBeNull()
         expect(stored.missions.reports).toMatchObject([
           { kind: 'survey' },
