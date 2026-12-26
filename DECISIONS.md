@@ -867,6 +867,18 @@ outcomes. Only a guest who chose a flight may retry that choice after a
 failed launch. Keep it on the current history entry for one reload so
 Restart works with storage blocked and a shared link stays independent.
 
+## 2026-12-26 · First flight across restarts and pilot changes
+
+Use the current history entry to recognise a restart within the same
+flight. A guest who started from a mode link can leave Earth Return
+without going through the first-flight briefing. Keep the usual save
+lookup and recovery choices on reload.
+
+Browsers differ on whether replacing `/play` with the same URL retains
+history state. Reset the pilot's flight flag when switching to guest.
+The guest's own archive and lesson preference determine what opens.
+No save format changes.
+
 ## 2026-12-26 · Code retired after the source audit
 
 The audit read every source and test file at `7b29d3fb`. These private

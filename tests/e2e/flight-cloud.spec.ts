@@ -364,6 +364,11 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(panel(b).locator('summary')).toHaveCount(0)
     await button(b, 'Switch to guest').click()
     await button(b, 'Switch to guest').click()
+    // Device B has flown only as a pilot. Its first guest flight gets
+    // the same choice as a new guest arriving from the homepage.
+    await expect(b.getByRole('heading', { name: 'Your first orbit' })).toBeFocused()
+    await evidence(b, 'first-guest')
+    await button(b, 'Fly on my own').click()
     await expect(button(b, 'Account')).toBeVisible({ timeout: 45000 })
     await button(b, 'Account').click()
     await expect(panel(b)).toContainText('Playing as a guest')

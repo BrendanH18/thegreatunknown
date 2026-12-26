@@ -374,3 +374,12 @@ standard public runners. Preserve the existing test inventory and failure
 gate. Exercise real save transactions, more flight trajectories, screen
 sizes and Firefox controls. Compare the old and new workflows on the same
 branch and record runner time separately from elapsed time.
+
+### Public release verification
+
+Check the exact revision on both hosts. Follow a first-time guest from
+the homepage to a saved flight, open a shared approach and resume the
+original flight. Verify that leaving Earth Return keeps an existing guest
+in the game and that switching away from a pilot respects the guest's
+own briefing and saves. Record hardware results separately from the
+[Boat and production checks](tasks/ops/public-release/HANDOFF.md).

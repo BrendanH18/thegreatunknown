@@ -85,7 +85,10 @@ for (const engine of [chromium, webkit]) {
       for (const command of ['restart', 'menu']) {
         await page.goto(origin + path)
         await page.addScriptTag({ content })
-        await page.evaluate(() => window.deck.finish())
+        await page.evaluate(() => {
+          window.history.replaceState({ flightStarted: true }, '')
+          window.deck.finish()
+        })
         const link = page.getByRole('link', { name: 'Return to menu' })
         assert.equal(await button('restart').evaluate((b) => b === document.activeElement), true)
         assert.equal(await link.getAttribute('href'), path + '#flights')
@@ -93,6 +96,7 @@ for (const engine of [chromium, webkit]) {
         const action = command === 'restart' ? button('restart') : link
         await Promise.all([page.waitForEvent('domcontentloaded'), action.click()])
         assert.equal(page.url(), origin + path + (command === 'menu' ? '#flights' : ''))
+        assert.equal(await page.evaluate(() => window.history.state?.flightStarted), true)
       }
     }
   } finally {

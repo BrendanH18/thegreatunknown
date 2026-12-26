@@ -468,13 +468,16 @@ ascent stops for input at 60 ticks. Hover ends after 1,800 ticks total.
 The unpowered alternative ends at 60. The sunset view withdraws the
 publication and re-stages the same ship on exit. Only its preview clock moves.
 
-Restart, Return to menu and Fresh orbit keep the current pathname and
-unrelated query options, including during transfer recovery. A query
-can select the game at the public root. A confirmed `#fresh-orbit`
-skips ordinary resume and consumes a valid shared location so that
-Sol starts with launch history. The orbital display consumes `#flights`
-or `#fresh-orbit` on startup. The public site runs
-the game at `/play` and the original Railway address still accepts `/`.
+Restart, Return to menu and Fresh orbit keep the pathname and unrelated
+query options, including during transfer recovery. The restart helper
+carries `flightStarted` through reload so the briefing check recognises
+the active flight. A confirmed `#fresh-orbit` skips ordinary resume and
+consumes a valid shared location so that Sol starts with launch history.
+The orbital display clears the history state when it consumes `#flights`
+or `#fresh-orbit`. Once flight is active at `/play`, startup sets
+`flightStarted` again. The original Railway address also accepts `/`,
+where ordinary resume is disabled. A query can select the game at the
+public root.
 
 ### Ordinary flight near a surface
 
@@ -1103,8 +1106,10 @@ identical time. It still owns its own published and staged vectors.
   pilot and keep the choice out of shared URLs. An entry without a choice
   keeps its ordinary save lookup. Once the flight is active, mark that history
   entry with `flightStarted`. A reload can offer the lesson in flight
-  without showing a second briefing. Choosing independent flight
-  dismisses it immediately.
+  without showing a second briefing. **Switch to guest** clears the
+  pilot's active-flight flag before navigating, including when the new
+  URL is identical. Choosing independent flight dismisses the lesson
+  invitation immediately.
   New guests choosing Unknown or Sandbox may opt into the live
   Sol lesson instead. The page consumes `intro` and `mode`, keeping
   unrelated query parameters and the fragment. Explicit restart
