@@ -159,6 +159,8 @@ it('gives ordinary flight an autopilot with the same star system', () => {
 })
 
 it('cuts a burn the pilot has already armed', () => {
+  // A frozen clock lets one planning slice finish on a busy host.
+  const timer = vi.spyOn(performance, 'now').mockReturnValue(0)
   const { play, jobs } = lab()
   try {
     play.activate()
@@ -170,6 +172,7 @@ it('cuts a burn the pilot has already armed', () => {
     window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyX' }))
     expect(play.update(0, 0).planner!.guidance).toBeNull()
   } finally {
+    timer.mockRestore()
     play.dispose()
     jobs.dispose()
   }
