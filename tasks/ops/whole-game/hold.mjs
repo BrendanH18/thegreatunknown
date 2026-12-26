@@ -68,7 +68,7 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript(observe, preset)
-  await page.goto(server.resolvedUrls.local[0])
+  await page.goto(server.resolvedUrls.local[0] + 'play?mode=sol')
   await page.waitForSelector('body[data-flight=active]')
   await page.evaluate(() => globalThis.sampleClock())
   await page.keyboard.press('Backquote')

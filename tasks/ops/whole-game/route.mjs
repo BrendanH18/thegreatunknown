@@ -121,7 +121,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript(measure, preset)
   const t = performance.now()
-  await page.goto(server.resolvedUrls.local[0])
+  await page.goto(server.resolvedUrls.local[0] + 'play?mode=sol')
   await page.waitForSelector('body[data-flight=active]')
   const ready = performance.now() - t
   const startFuel = await page.locator('.fuel').textContent()

@@ -59,6 +59,7 @@ test('the homepage offers a guest launch without loading flight or account code'
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0)
   await expect(page.locator('body')).not.toContainText(/\S+@\S+/)
   await expect(page.locator('[data-account]:visible')).toHaveCount(0)
+  await expect(page.locator('header').getByRole('link', { name: 'TGU' })).toBeVisible()
   await expect(page.locator('header').getByRole('link', { name: 'Sign in' })).toHaveCount(0)
   await expect(page.locator('main .actions a:visible')).toHaveText(['Play now', 'Play now'])
   await expect(page.locator('.actions a[href="/play?intro=1"]:visible')).toHaveCount(2)
