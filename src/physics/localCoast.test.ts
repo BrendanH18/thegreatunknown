@@ -117,6 +117,15 @@ it('reuses only coefficients of the prepared elements and the matching GM', () =
   const orbit = { ...earth.orbit! }
   const fixed = conics.fixedOrbit(orbit, mu)
   const input = structuredClone(orbit)
+  const cosine = vi.spyOn(Math, 'cos')
+  const cost = (elements: typeof orbit, gm: number) => {
+    cosine.mockClear()
+    conics.propagate(elements, gm, epoch, structuredClone(departure))
+    return cosine.mock.calls.length
+  }
+  expect(cost(fixed, mu)).toBe(cost(input, mu) - 3)
+  expect(cost(fixed, mu / 2)).toBe(cost(input, mu / 2))
+  cosine.mockRestore()
   orbit.inclination += 1
   const inherited: typeof fixed = Object.create(fixed)
   Object.defineProperty(inherited, 'inclination', { value: NaN })
@@ -230,7 +239,7 @@ it('keeps the original substeps, exact end stamps and fuel cutoffs during rail c
     expect(b.rails).toBe(true)
     expect(ship).toStrictEqual(reference)
     expect(fast.stats()).toStrictEqual(control.stats())
-    expect(fast.stats().steps).toBeGreaterThan(4)
+    expect(fast.stats().steps).toBe(i === 3 ? 8 : 6)
   }
   expect(fast.sources).toStrictEqual(control.sources)
   control.dispose()

@@ -48,7 +48,8 @@ it('shares only coincident stage epochs, restamping retries and independent tria
   expect(retries).toBeGreaterThan(0)
   expect(probes).toBe(0)
   expect(evaluations).toBe(11 * (steps + retries))
-  expect(stamps.length).toBeLessThanOrEqual(2 + 4 * steps + 5 * retries)
+  // Five for a rejected trial, including its shared start. Four per accepted one.
+  expect(stamps).toHaveLength(2 + 4 * steps + 5 * retries)
   expect(stamps.at(-1)).toBe(end)
   tree.sample(-epoch)
   sim.advance(initial, 'io', coast, 0, end, false, out)

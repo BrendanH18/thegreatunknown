@@ -67,12 +67,15 @@ it('keeps the original image until a matching arrival and requires four new subm
   step()
   await publish()
   const old = scene.children.slice()
+  const shown = () => scene.children.filter((m) => m.visible).map((m) => m.name)
+  expect(shown()).toEqual(['Galactic continuum and hydrogen', 'Extincted stars'])
   const p = away.clone()
   const close = sky.review(p, ran.id)!
   p.setScalar(0)
   await ready()
   expect(step()).toBe(true)
   expect(scene.children).toEqual(old)
+  expect(shown()).toHaveLength(2)
   expect(sky.stats()).toMatchObject({
     primary: 'sun',
     review: ran.id,
@@ -130,22 +133,25 @@ it('rejects coordinate mismatches, drift, hide and loss during submission', asyn
   expect(step(shifted, ran.id)).toBe(false)
   expect(sky.stats()).toMatchObject({ adopted: 0, discarded: 1, pending: true })
   await publish(shifted, ran.id)
-  sky.review(home, 'sun')
+  expect(sky.review(home, 'sun')).toBeDefined()
+  expect(sky.stats()).toMatchObject({ review: 'sun', discarded: 1 })
   shifted.y += sky.stats().refreshRadius * 0.6
   expect(step(shifted, ran.id)).toBe(true)
-  expect(sky.stats().review).toBeNull()
+  expect(sky.stats()).toMatchObject({ review: null, discarded: 2 })
   sky.hide()
   expect(scene.children).toHaveLength(0)
   step()
   await ready()
   step()
+  expect(sky.stats().stage).toBe(0)
+  expect(scene.children.filter((m) => m.visible).map((m) => m.name)).toEqual(['Prewarm sky'])
   life.abort()
   expect(scene.children).toHaveLength(0)
   expect(step()).toBe(false)
 })
 
 it('keeps an incumbent through failed evidence and clears on a nonfinite observer', async () => {
-  const { step, sky, publish, sample, life } = setup()
+  const { step, sky, publish, sample, scene, life } = setup()
   step()
   await publish()
   sample.mockRejectedValueOnce(Error('lost sample'))
@@ -154,6 +160,8 @@ it('keeps an incumbent through failed evidence and clears on a nonfinite observe
   expect(step()).toBe(true)
   expect(sky.stats()).toMatchObject({ review: null, publications: 1, error: 'Error: lost sample' })
   expect(step(new Vector3(NaN, 0, 0))).toBe(false)
+  expect(scene.children).toHaveLength(0)
+  expect(sky.stats()).toMatchObject({ ready: false, primary: '', textureBytes: 0 })
   life.abort()
 })
 
