@@ -22,10 +22,11 @@ function display() {
   vi.stubGlobal('navigator', {})
   vi.stubGlobal('window', { devicePixelRatio: 1 })
   const loseContext = vi.fn()
+  let fences = 0
   const gl = {
     SYNC_GPU_COMMANDS_COMPLETE: 37143,
     TIMEOUT_EXPIRED: 37147,
-    fenceSync: vi.fn(() => ({})),
+    fenceSync: vi.fn(() => ({ id: ++fences })),
     flush: vi.fn(),
     clientWaitSync: vi.fn(() => 37147),
     deleteSync: vi.fn(),

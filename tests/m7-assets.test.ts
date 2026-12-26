@@ -28,6 +28,9 @@ test('all three release bakes reach their intended readers', async () => {
   const map = earth.clouds()
   expect(map.image.data).toHaveLength(256 * 256 * 4)
   const pending = orbitTextures()
+  const { direct, diffuse, strata } = pending.tables
+  expect(pending.maps).toHaveLength(3)
+  for (const [i, map] of [direct, diffuse, strata].entries()) expect(pending.maps[i]).toBe(map)
   const allocations = pending.maps.map((t) => [t, t.width, t.height, t.version] as const)
   pending.fill(earth)
   const expected = [tables.direct, tables.diffuse, map.image.data!]
@@ -38,7 +41,7 @@ test('all three release bakes reach their intended readers', async () => {
     expect(texture.version).toBe(version + 1)
     const pixels = texture.image.data!
     expect(pixels).not.toBe(expected[i])
-    expect(Buffer.from(pixels.buffer).equals(Buffer.from(expected[i]!.buffer))).toBe(true)
+    expect(pixels).toEqual(expected[i])
     texture.dispose()
   }
   map.dispose()

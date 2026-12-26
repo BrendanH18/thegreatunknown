@@ -81,6 +81,10 @@ test('live clock and Abort leave the pending node safe before ignition', async (
   await expect(dialog.locator('.apply')).toBeDisabled()
   await expect(dialog.locator('.execute')).toBeDisabled()
   await plan(page, 120, 25)
+  const epoch = async () =>
+    reference(await dialog.locator('.epochNote').innerText()) +
+    Number(await dialog.locator('input[name=time]').inputValue())
+  const planned = await epoch()
   await arm(page)
   const time = page.locator('.ignition')
   await expect(time).toHaveText(/^\d+\.\d s$/)
@@ -91,7 +95,12 @@ test('live clock and Abort leave the pending node safe before ignition', async (
   await expect(page.locator('.thrust')).toHaveText('0%')
   await page.screenshot({ path: info.outputPath('abort.png') })
   await chart(page)
-  await expect(orbit(page).locator('input[name=prograde]')).toHaveValue('25')
+  expect(await epoch()).toBeCloseTo(planned, 3)
+  await expect(dialog.locator('input[name=prograde]')).toHaveValue('25')
+  await expect(dialog.locator('input[name=normal]')).toHaveValue('0')
+  await expect(dialog.locator('input[name=radial]')).toHaveValue('0')
+  await expect(dialog.locator('.forecast')).toContainText('1 of 1 burns covered')
+  await expect(dialog.locator('.execute')).toBeEnabled()
 })
 
 test('three explicit finite burns capture the Moon and remain there for an orbit', async ({

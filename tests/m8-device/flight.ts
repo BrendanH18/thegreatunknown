@@ -134,6 +134,7 @@ test('manual flight opens a real touch cockpit without access to the player arch
     data: { scenario: 'native', scenarioVersion: 2, sha: first.build, manualConfirmed: true },
   })
   const retired = await receipt(page)
+  expect(retired.storage).toBeUndefined()
   const released = retired.marks.find((m) => m.name === 'scene-retired')
   expect(released?.detail).toMatchObject({ resourceBytes: 0, mapLayers: 0, skyCpuBytes: 0 })
   await writeFile(

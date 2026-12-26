@@ -42,17 +42,15 @@ it('parks at Sol, Ran and a generated primary at the accepted epoch', async () =
     expect(await voyage.resolve(child, signal)).toBeUndefined()
     expect(await voyage.authority.star(child, signal)).toBeNull()
     expect(() => insertion(disk, { ...primary, startId: child }, epoch)).toThrow()
-    const companion = disk.companions[0]
-    if (companion) {
-      expect(companion.id).toBe(child)
-      const lookup = vi.fn(voyage.authority.star)
-      const observed = { ...voyage, authority: { ...voyage.authority, star: lookup } }
-      expect(await surveyDetails(observed, child, signal)).toMatchObject({
-        star: companion,
-        body: { id: child, parentId: id, kind: 'star' },
-      })
-      expect(lookup).not.toHaveBeenCalled()
-    }
+    const companion = disk.companions[0]!
+    expect(companion.id).toBe(child)
+    const lookup = vi.fn(voyage.authority.star)
+    const observed = { ...voyage, authority: { ...voyage.authority, star: lookup } }
+    expect(await surveyDetails(observed, child, signal)).toMatchObject({
+      star: companion,
+      body: { id: child, parentId: id, kind: 'star' },
+    })
+    expect(lookup).not.toHaveBeenCalled()
     const tree = createEphemeris(voyage.sol)
     tree.sample(epoch)
     const ship = insertion(voyage.sol, (await voyage.resolve('sun'))!, epoch)
@@ -66,8 +64,7 @@ it('parks at Sol, Ran and a generated primary at the accepted epoch', async () =
       trajectory: null,
     }
     const source = telemetry(tree, nav, ship).read(ship, epoch)
-    const secondary = companion ?? { ...primary.star, id: child }
-    expect(quoteJump(secondary, game.journal, source).blocked).toBe('Choose the primary star')
+    expect(quoteJump(companion, game.journal, source).blocked).toBe('Choose the primary star')
     expect(quoteJump(primary.star, game.journal, source)).toMatchObject({
       blocked: null,
       fuelKg: 500 / 3,
