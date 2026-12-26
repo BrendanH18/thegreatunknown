@@ -130,10 +130,23 @@ include restoring an undated backup and receiving an upload after a
 server clock adjustment. The two regression cases failed before the
 queue and receipt corrections.
 
+The full suite on `22ffb31d` passed 2,586 tests across 269 files. The
+PostgreSQL case ran in the focused pass above. A separate Chromium
+check restored an undated backup, opened the same account in a clean
+browser and verified that the pilot could choose between the dated
+and undated flights. The second browser recovered the original flight
+without inventing a save date.
+
+Railway Dev served `22ffb31d` and passed the release probe. A browser
+with three guest flights from `71ace040` resumed the latest target from
+the homepage and kept all three originals. In a fresh browser a scan
+and a target change survived a reload and a new tab at phone width.
+Neither guest journey requested an account or contacted the save API.
+
 ## Reviews
 
 Gemini Neon High approved the transfer and cloud history work and then
-the gameplay recheck. Claude Opus 5.5 High approved the integrated
+the gameplay and date fixes. Claude Opus 5.5 High approved the integrated
 candidate. The [review log](../../../reviews/LOG.md#as-r5--recovery-and-upload-recheck)
 records the findings and fixes. The final copy directs players to
 **Import & restore** or **Account & saves** to recover a replaced flight.

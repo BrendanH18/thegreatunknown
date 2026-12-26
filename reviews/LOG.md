@@ -1886,3 +1886,16 @@ the receipt. Both failed in regression tests before the correction.
 The queue now preserves an unknown date. The server caps device dates
 at the same instant used for the receipt. Tests also check ties, invalid
 metadata and retrying the original request.
+
+## AS-R8 · Restoring an undated backup
+
+Gemini Neon High approved `22ffb31d` on 26 December. Restoring an
+undated backup preserves its unknown date on the device and in the
+cloud. If another flight has a known date, a new device offers both
+flights. A change to the server clock during upload can no longer put
+the flight date after its receipt.
+
+All three TypeScript targets, lint, formatting, the production bundle
+and 153 tests passed on `bx_8b7av8x3`. The reviewer confirmed shutdown.
+The lead ran the PostgreSQL case separately and verified the choice
+between dated and undated flights in two Chromium sessions.
