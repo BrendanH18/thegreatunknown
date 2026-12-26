@@ -508,6 +508,7 @@ export function createTicks(
       visualPort?.(pose.ship.frameId, pose.ship.position, pose.time),
       ports?.log.outfit,
       missions?.merit,
+      landing?.nightRings,
     )
   }
   return {
@@ -537,6 +538,7 @@ export function createTicks(
         simPort?.(ship.frameId, ship.position, time),
         ports?.log.outfit,
         missions?.merit,
+        landing?.nightRings,
       ),
     refresh: (level: number) => pilot.refresh(ship, level),
     stats: () => stats,

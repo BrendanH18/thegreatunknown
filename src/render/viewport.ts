@@ -512,7 +512,16 @@ export function createViewport(
       vehicle.update(session, eye, focal, pose.hideVehicle, extension)
       if (session.flight.station) station ??= createStation(scene)
       station?.update(session, eye, vehicle.sun)
-      pass?.lighting?.update(session, vehicle.root.position, vehicle.sun, vehicle.illuminates, eye)
+      // A photograph shows the actual light, without the pilot's overlay.
+      const rings = pose.exposureEV === undefined ? session.flight.nightRings : 0
+      pass?.lighting?.update(
+        session,
+        vehicle.root.position,
+        vehicle.sun,
+        vehicle.illuminates,
+        eye,
+        rings,
+      )
       if (
         session.view === 'cockpit' &&
         !session.flight.excursion &&
@@ -775,7 +784,7 @@ export function createViewport(
         if (entry.next || compactEarth)
           overlap = stream ? stream.resident + stream.reserved : earthMaps(true) + earthMaps(false)
       }
-      landing?.update(session, eye, visit?.terrain ?? false, day)
+      landing?.update(session, eye, visit?.terrain ?? false, day, rings)
       const atlas = vehicle.atlas
       if (atlas?.due()) atlas.apply((image) => budget.admitTexture(surfacePreset, atlas.map, image))
       const submitted = budget.finish(overlap, tick, buffers, visit?.update)
@@ -856,6 +865,7 @@ export function createViewport(
       ...budget.stats(),
       ...meter.stats(),
       ...visit?.stats(),
+      ...pass?.lighting?.stats(),
       ...vehicle.stats(),
       ...station?.stats(),
       ...landing?.stats(),

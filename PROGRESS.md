@@ -1570,3 +1570,11 @@ Delayed autosaves can no longer replace newer ones, and an old cloud
 version asks before replacing the latest. Cut stops a planned burn.
 Thrust and Cut answer click-only input. Atlas panels follow the
 colour-safe setting and Earth Return follows Reduce motion.
+
+## 2026-12-26 · Night view
+
+Pilots landing in darkness can turn on **Night view** in the surface
+flight panel. It draws the ground's relief with range rings below the
+ship and works on every world with a surface, including Earth. Browser
+checks use it over Mercury's night side in Chromium and WebKit. Frame
+times on real graphics hardware are still to be measured.

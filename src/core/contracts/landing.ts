@@ -129,6 +129,10 @@ export interface LandingDisplay extends LandingDemand {
   readonly bearing: number
   readonly distance: number
   readonly canFly: boolean
+  /** The pilot's choice. It draws only while `nightRings` is above zero. */
+  readonly night?: boolean
+  /** Ring spacing in metres over dark ground below 2 km, otherwise zero. */
+  readonly nightRings?: number
 }
 export type LandingCommand =
   | ExcursionCommand
@@ -136,4 +140,4 @@ export type LandingCommand =
   | { type: 'rate'; vertical: number; east: number; north: number }
   | { type: 'throttle'; value: number }
   | { type: 'mark'; site: Coordinates | null }
-  | { type: 'launch' | 'cut' | 'close' | 'toggle' | 'pace' | 'retry' }
+  | { type: 'launch' | 'cut' | 'close' | 'toggle' | 'pace' | 'retry' | 'night' }

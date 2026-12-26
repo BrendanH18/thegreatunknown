@@ -884,5 +884,23 @@ trials had no caller in the game and their owning threads had moved on.
   Later GPU jobs ran from controller copies beside the private ledger.
   The shared accounting and cleanup helpers stay.
 
-Keep the night terrain overlay and the private weather pass. The owner
-wants them, though neither is drawn in flight yet.
+Keep the private weather pass. The owner wants it, though it is not
+drawn in flight yet. The night terrain overlay is now in the game.
+
+## 2026-12-26 · Night view
+
+The owner asked for the night terrain overlay in flight. **Night view**
+in the surface flight panel turns it on over dark ground below 2 km.
+It is off on every new flight and is not saved.
+
+- The panel offers it once the Sun is within about 2° of the horizon
+  or lower. The overlay also goes away with the panel, on a walk and in
+  photographs, so it never appears without its control.
+- Rings centre on the point below the ship at 5, 25 or 100 metres. The
+  button shows the current spacing. A spoke points north.
+- It shares the terrain's landing light shader, so the measured ground
+  and the terrain use the same rings. Relief comes from the drawn
+  surface. It does not judge a site. **Slope** and **Check site** do.
+- The December 13 prototype also recoloured the hull and marked the pads.
+  The shipped landing gear and work lights now show both, so those parts
+  are retired.

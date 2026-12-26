@@ -219,6 +219,8 @@ export interface Flight {
   /** Signed body-fixed clearance inside the terrain envelope, in metres. */
   readonly clearance?: number | undefined
   readonly reliefBound?: number
+  /** Ring spacing in metres while the night view is on over dark ground, otherwise zero. */
+  readonly nightRings?: number
   readonly density: number
   readonly nodes: readonly Readonly<Burn>[]
   readonly trajectory: Borrowed<Trajectory> | null

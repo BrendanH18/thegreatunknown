@@ -98,6 +98,7 @@ export function telemetry(tree: Ephemeris, nav: Navigation, initial: Ship, surfa
     altitude: 0,
     clearance: undefined as number | undefined,
     reliefBound: 0,
+    nightRings: 0,
     density: 0,
     nodes: nav.nodes,
     trajectory: nav.trajectory,
@@ -115,10 +116,12 @@ export function telemetry(tree: Ephemeris, nav: Navigation, initial: Ship, surfa
     station: StationView | null = null,
     outfit: Outfit = stock,
     merit = 0,
+    nightRings = 0,
   ): Flight {
     view.station = station
     view.outfit = outfit
     view.merit = merit
+    view.nightRings = nightRings
     view.excursion = excursion
     const primary = source(ship.frameId)
     const { x, y, z } = ship.position
