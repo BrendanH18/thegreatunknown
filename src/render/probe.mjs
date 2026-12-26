@@ -6,16 +6,10 @@ import { log } from 'node:console'
 import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from '@playwright/test'
 import { preview } from 'vite'
+import { softwareGpu } from '../../tools/browser-probe.ts'
 
 const output = 'artifacts/w2/empty'
 const url = 'http://127.0.0.1:4173/?graphics'
-const args = [
-  '--enable-unsafe-webgpu',
-  '--enable-unsafe-swiftshader',
-  '--use-angle=swiftshader',
-  '--enable-features=Vulkan',
-  '--use-vulkan=swiftshader',
-]
 
 function instrument() {
   const counts = (window.counts = { frames: 0, submissions: 0, destroyed: 0, resources: {} })
@@ -195,7 +189,7 @@ await mkdir(output, { recursive: true })
 const server = await preview()
 try {
   for (const [name, engine, options, backend, viewport, dpr] of [
-    ['chromium', chromium, { args }, 'WebGPU', { width: 1280, height: 720 }, 1],
+    ['chromium', chromium, { args: softwareGpu }, 'WebGPU', { width: 1280, height: 720 }, 1],
     ['chrome', chromium, { channel: 'chrome' }, 'WebGL2', { width: 1440, height: 900 }, 1],
     ['webkit', webkit, {}, 'WebGL2', { width: 390, height: 844 }, 3],
   ]) {

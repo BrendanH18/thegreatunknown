@@ -1,4 +1,4 @@
-import { mix, smoothstep, uniform, vec2, vec3 } from 'three/tsl'
+import { mix, smoothstep, vec2, vec3 } from 'three/tsl'
 import { meadow } from '../low-relief/index.mjs'
 import { locate } from './chart.mjs'
 
@@ -18,6 +18,5 @@ function colour({ grain, wind, footprint, pigment, seam, value, rock, fleck, gri
 }
 
 export function createGateRelief(scene) {
-  const phase = uniform(1)
-  return meadow(scene, { phase, locate: (p) => locate(p, phase), colour })
+  return meadow(scene, { locate, colour })
 }

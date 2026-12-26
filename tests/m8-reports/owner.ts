@@ -4,6 +4,7 @@ import { chromium, webkit } from '@playwright/test'
 import { preview } from 'vite'
 import { mesa, useMesa, verifyMesa } from '../m8-device/software.ts'
 import { importPacket, score } from '../../src/diagnostics/report.ts'
+import { softwareGpu } from '../../tools/browser-probe.ts'
 
 // Run against an unmodified dist on Boat only. No replacement clock,
 // performance entries, renderer hooks, replay controls or synthetic owners.
@@ -16,13 +17,7 @@ try {
   const mesaTouch = touch && engine === chromium && useMesa
   const args = touch
     ? ['--disable-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-    : [
-        '--enable-unsafe-webgpu',
-        '--enable-unsafe-swiftshader',
-        '--use-angle=swiftshader',
-        '--enable-features=Vulkan',
-        '--use-vulkan=swiftshader',
-      ]
+    : softwareGpu
   const browser = await engine.launch(engine === webkit ? {} : mesaTouch ? mesa : { args })
   try {
     if (mesaTouch) await verifyMesa(browser)

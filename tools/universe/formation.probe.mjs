@@ -54,28 +54,11 @@ async function probe(label) {
     }
     const bytes = new TextEncoder().encode(JSON.stringify(records))
     const sha = await hash(bytes)
-    // M4 6d33d803 changed exactly four surface fields on flexed moons.
-    // Independently recover the old digest without changing any live body.
-    let lava = 0
-    const prior = JSON.stringify(records, (_, value) => {
-      if (value?.kind !== 'lava') return value
-      if (!/\/m\d+$/.test(value.id)) throw Error('Unexpected lava body ' + value.id)
-      lava++
-      return {
-        ...value,
-        kind: 'rocky',
-        composition: 'Iron core and silicate mantle',
-        color: 0xb39b86,
-        features: ['Fictional companion'],
-      }
-    })
     const home = records.find((r) => r.startId)
     return {
       systems: records.length,
       bytes: bytes.length,
       sha,
-      lava,
-      prior: await hash(new TextEncoder().encode(prior)),
       ms,
       totals,
       example: {
@@ -118,7 +101,6 @@ async function probe(label) {
 const server = await createServer({ configFile: false, server: { host: '127.0.0.1', hmr: false } })
 await server.listen()
 try {
-  const prior = '37706b532ca510c63d6f94e320894b51f0c03a74e2e63b52dc5aa3a7247cd6b3'
   const expected = '8c2a020ec35fdf8d617a200767b3c23508c6b03072dcf01c188bc834b59e83d2'
   for (const engine of [chromium, firefox, webkit]) {
     const browser = await engine.launch()
@@ -138,8 +120,6 @@ try {
       log(label, JSON.stringify(result))
       assert.deepEqual(errors, [])
       assert.equal(result.forward.systems, 1602)
-      assert(result.forward.lava > 0)
-      assert.equal(result.forward.prior, prior)
       assert.equal(result.forward.sha, expected)
       await page.screenshot({ path: 'artifacts/w3/formation/' + engine.name() + '.png' })
     } finally {

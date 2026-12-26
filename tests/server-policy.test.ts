@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { preview } from 'vite'
 import { expect, test } from 'vitest'
-import { checkStaticBuild, previewHeaders } from '../tools/server-policy'
+import { checkStaticBuild } from '../tools/server-policy'
 import config from '../vite.config'
 
 test('dev and preview isolate pages and only the static preview accepts Boat hosts', () => {
@@ -22,24 +22,6 @@ test('dev and preview isolate pages and only the static preview accepts Boat hos
     allowedHosts: ['.on.boat.dev'],
     cors: false,
   })
-})
-
-test('Railway applies the full preview policy without a path matcher', () => {
-  const caddy = readFileSync('Caddyfile', 'utf8')
-  const block = caddy.match(/^\s*header \{([^{}]*)\}/m)?.[1]
-  expect(block).toBeDefined()
-  const fields = [...block!.matchAll(/^\s*([\w-]+)\s+"([^"]+)"\s*$/gm)]
-  expect(Object.fromEntries(fields.map(([, key, value]) => [key, value]))).toEqual(previewHeaders)
-  expect(caddy).toContain('root * /app/dist')
-  expect(caddy).toContain(':{$PORT:8080}')
-})
-
-test('only successful worker loads and revalidations get the private immutable cache rule', () => {
-  const caddy = readFileSync('Caddyfile', 'utf8')
-  expect(caddy).toMatch(/^\s*@workers path \*\.worker-\*$/m)
-  const block = caddy.match(/^\s*header @workers \{([^{}]*)\}/m)?.[1]
-  expect(block).toMatch(/^\s*match status 2xx 304$/m)
-  expect(block).toMatch(/^\s*Cache-Control "private, max-age=31536000, immutable"$/m)
 })
 
 test('preview rejects symlinks at the root and inside the build', ({ onTestFinished }) => {

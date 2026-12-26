@@ -273,8 +273,8 @@ The page and a worker must exchange a shared buffer and read back 42.
 The positive loopback rehearsal used an ephemeral HTTPS certificate on
 Boat. The public probe uses the normal browser trust store.
 
-Railpack detects this Vite site and accepts the root
-[Caddyfile](../../../Caddyfile) in its [static deployment step](https://github.com/railwayapp/railpack/blob/main/core/providers/node/spa.go).
+Railpack detected this Vite site and accepted the root Caddyfile,
+since removed, in its [static deployment step](https://github.com/railwayapp/railpack/blob/main/core/providers/node/spa.go).
 No new runtime dependency is needed. A local attempt to obtain Caddy
 with `sfw apt-get download caddy` on Boat returned HTTP 405. APT is
 outside Socket Firewall Free coverage. The install stopped there.

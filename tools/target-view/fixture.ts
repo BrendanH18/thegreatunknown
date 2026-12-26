@@ -87,13 +87,6 @@ const fixture = {
     session = { ...session, message, planner: { state: 'idle', reason: '', impulses: 0, guidance } }
     hud.update(session)
   },
-  measure() {
-    const start = performance.now()
-    for (let i = 0; i < 3600; i++) hud.update(session)
-    const idle = performance.now()
-    for (let i = 0; i < 120; i++) select(i % 2 ? 'moon' : 'earth')
-    return { idle3600Ms: idle - start, selections120Ms: performance.now() - idle, ...hud.stats() }
-  },
 }
 Object.assign(window, { targetView: fixture })
 export type TargetView = typeof fixture

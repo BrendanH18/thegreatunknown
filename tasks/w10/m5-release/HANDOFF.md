@@ -35,7 +35,7 @@ sfw pnpm exec playwright test -c tests/m5-flight/playwright.config.ts --output=a
   The probe checks stellar estimates, original disks, lookup identity and
   companion orbits. The old formation digest initially failed. Reversing
   four M4 surface fields on 153 lava moons in a comparison copy recovered
-  the old digest across 1,602 systems. Both digests are enforced. The first
+  the old digest across 1,602 systems. Both digests were enforced. The first
   worker fixture lacked isolation headers and failed. Corrected and reran.
 - The first desktop and touch flights reached the binary but expected
   Sol to be marked visited. Both showed **sun · Unvisited**. Starting near

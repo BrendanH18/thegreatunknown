@@ -13,6 +13,7 @@ import { checkInstall } from './check-install.ts'
 import { mimeType, readBuild } from './host-build.ts'
 import { roundTrip } from './isolated-worker.ts'
 import { previewHeaders } from './server-policy.ts'
+import { softwareGpu } from './browser-probe.ts'
 
 const release = readBuild('dist')
 const validators = new Map<string, { gzip: string; identity: string }>()
@@ -272,15 +273,8 @@ export async function checkHost(url: URL, fixture = false) {
   )
   // Only the loopback TLS fixture has an ephemeral self-signed certificate.
   if (fixture) assert.ok(url.protocol === 'https:' && url.hostname === '127.0.0.1')
-  const args = [
-    '--enable-unsafe-webgpu',
-    '--enable-unsafe-swiftshader',
-    '--use-angle=swiftshader',
-    '--enable-features=Vulkan',
-    '--use-vulkan=swiftshader',
-  ]
   for (const [name, engine, options, backend] of [
-    ['chromium', chromium, { args }, 'WebGPU'],
+    ['chromium', chromium, { args: softwareGpu }, 'WebGPU'],
     ['chrome', chromium, { channel: 'chrome' }, 'WebGL2'],
     ['webkit', webkit, {}, 'WebGL2'],
   ] as const) {

@@ -17,7 +17,8 @@ Review its own source and this note directly.
 
 ## Reproduce on Boat
 
-Use a clean detached full checkout with the private input objects. Use
+Use a clean detached full checkout of `33bac4b` with the private input
+objects. Later revisions omit `verify.py`. Use
 an isolated loopback for local servers. Record every exit separately.
 A failure of the firewall launcher or screening stops the install.
 
