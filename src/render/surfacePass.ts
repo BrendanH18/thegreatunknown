@@ -71,6 +71,7 @@ export function createSurfacePass(
   let lastFrame = '',
     lastTime = NaN
   let wasLinked = false
+  let lastView: Session['view'] | undefined
   let view: ReturnType<typeof createTerrainView> | undefined
   let globe: Object3D | undefined
   let sample: TerrainSample | undefined
@@ -105,12 +106,18 @@ export function createSurfacePass(
     const linked = pose.frame.id === ship.frameId
     arm.copy(pose.position)
     if (linked) arm.sub(ship.position)
-    if (time > lastTime && lastFrame === pose.frame.id && linked === wasLinked)
+    if (
+      time > lastTime &&
+      lastFrame === pose.frame.id &&
+      linked === wasLinked &&
+      lastView === session.view
+    )
       velocity.subVectors(arm, previous).divideScalar(time - lastTime)
     else velocity.set(0, 0, 0)
     if (linked) velocity.add(ship.velocity)
     previous.copy(arm)
     wasLinked = linked
+    lastView = session.view
     lastTime = time
     lastFrame = pose.frame.id
     return true
