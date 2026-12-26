@@ -84,7 +84,7 @@ export function createExpedition(
   const face = actions[0]!,
     sample = actions[1]!,
     board = actions[2]!
-  const book = expeditionLog(deck)
+  const book = expeditionLog(deck, settings)
   const onboard = deck.querySelector<HTMLButtonElement>('.ldLog')!
   let current: LandingDisplay | undefined
   let next = 0,

@@ -5,6 +5,7 @@ import {
   issues,
   lunarDepth,
   lunarFrames,
+  rank,
   crossingLimit,
   type Calibration,
   type Result,
@@ -94,15 +95,18 @@ function validate(mode: Scenario, r: Exclude<Result, string>) {
         r.intervalP95 === -1 &&
         r.longestMs === -1,
     )
-  else
+  else {
+    const gaps = r.frames - 1
+    const typical = rank(gaps)
     check(
       positive(r.elapsedMs) &&
         positive(r.intervalP95) &&
         number(r.longestMs, partial ? 1e12 : 1000) &&
         r.intervalP95 <= r.longestMs &&
         r.longestMs <= r.elapsedMs &&
-        r.elapsedMs <= r.longestMs * (r.frames - 1) + 1e-6,
+        r.elapsedMs <= r.intervalP95 * typical + r.longestMs * (gaps - typical) + 1e-6,
     )
+  }
   check(reading(r.simulationP95) && reading(r.submissionP95) && reading(r.gpuP95))
   check(flag(r.gpuInvalid) && Number.isInteger(r.gpuSamples) && number(r.gpuSamples, r.frames))
   check((r.gpuP95 === -1) === (r.gpuInvalid || r.gpuSamples * 100 < r.frames * 95))
@@ -174,8 +178,15 @@ function validate(mode: Scenario, r: Exclude<Result, string>) {
       if (windows.has(start)) check(ms === windows.get(start))
       windows.set(start, ms)
     }
-    const from = e.atMs - e.intervals[0]!
-    check(from >= last - 1e-6 && (e.frame !== frame + 1 || Math.abs(from - last) <= 1e-6))
+    let known = 0
+    let unknown = 0
+    for (let start = frame; start < e.frame; start++) {
+      const ms = windows.get(start)
+      if (ms === undefined) unknown++
+      else known += ms
+    }
+    const passed = e.atMs - last
+    check(passed >= known - 1e-6 && passed <= known + unknown * r.longestMs + 1e-6)
     if (e.frame + 2 < r.frames)
       check(e.atMs + e.intervals[1]! + e.intervals[2]! <= r.elapsedMs + 1e-6)
     check(
