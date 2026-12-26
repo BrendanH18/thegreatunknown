@@ -32,7 +32,7 @@ function fake() {
       },
     })
   const deliver = (event = reply()) => last().onmessage!(event)
-  const load = (warm = async () => {}) => queue.replace(body(), undefined, warm)
+  const load = (warm = async () => {}) => queue.replace(body(), warm)
   function gated() {
     let resume!: () => void
     const held = new Promise<void>((resolve) => {
@@ -63,7 +63,7 @@ it('rejects late messages and profile changes before staging', async () => {
   deliver(reply('mars'))
   await expect(next).rejects.toThrow(/Invalid/)
   const changed = body()
-  const job = queue.replace(changed, undefined, async () => {})
+  const job = queue.replace(changed, async () => {})
   changed.radius++
   deliver()
   await expect(job).rejects.toThrow(/Stale/)
@@ -111,7 +111,7 @@ it('drains cancelled staging even if its replacement also gets cancelled', async
   deliver()
   await ready
   const controller = new AbortController()
-  const waiting = queue.replace(body(), undefined, async () => {}, controller.signal)
+  const waiting = queue.replace(body(), async () => {}, controller.signal)
   controller.abort()
   await expect(waiting).rejects.toMatchObject({ name: 'AbortError' })
   const closed = queue.dispose()
@@ -166,6 +166,6 @@ it('times out a lost worker and handles a blocked constructor', async () => {
   const blocked = createSkyQueue(() => {
     throw Error('blocked')
   })
-  await expect(blocked.replace(body(), undefined, async () => {})).rejects.toThrow('blocked')
+  await expect(blocked.replace(body(), async () => {})).rejects.toThrow('blocked')
   expect(blocked.stats().working).toBe(false)
 })

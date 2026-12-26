@@ -1,4 +1,4 @@
-import { insertion, type Live } from '../flying-return/owner'
+import type { Live } from '../flying-return/owner'
 import { bodyRotation, relativeState } from '../../../src/core'
 import { empty, length, dot } from '../../../src/physics/integration'
 import { earthGround, earthRadius, maskBytes, maskHash } from '../../../src/planet/ground/earth'
@@ -90,11 +90,6 @@ export async function prepareHeld(input: Uint8Array) {
     const owner = Object.freeze({ generation: ++generation, sample: flight.sample })
     return Object.freeze(Object.assign(flight, { owner }))
   }
-}
-// Only earth-support/flight.ts still opens a flight of its own.
-export async function earthGate(input: Uint8Array) {
-  const start = await prepareHeld(input)
-  return () => start(insertion())
 }
 function connect(ground: ReturnType<typeof earthGround>, live: Live) {
   const flight = continueReturn(ground, live)

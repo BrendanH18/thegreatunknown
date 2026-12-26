@@ -18,7 +18,7 @@ stalled worker after 30 minutes, correct its card and restart if necessary.
 | Stream | Exclusive path | First deliverable | Later work |
 | --- | --- | --- | --- |
 | W1 engine | src/core except contracts | 60 Hz loop, hierarchy, seeded random | ECS, events, input, settings, loader, job pool |
-| W2 render | src/render, shaders/render | WebGPURenderer, WebGL2, log depth | HDR, ACES, bloom, exposure, TAA, sky, ship, shader reload |
+| W2 render | src/render, shaders/render | WebGPURenderer, WebGL2, log depth | HDR, ACES, bloom, exposure, sky, ship, shader reload |
 | W3 universe | src/universe, public/catalogue | dated Solar System elements | licensed local stars, cell streaming, stars, planets, anomalies |
 | W4 physics | src/physics | ellipse, parabola and hyperbola solver | gravity, rails, SOI, drag, predictions and contact |
 | W5 worlds | src/planet, shaders/planet, public/worlds | real scale Earth and atmospheric limb | terrain, climate, stars, lensing, ocean, clouds |

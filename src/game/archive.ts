@@ -20,9 +20,9 @@ import {
   conflict,
   connections,
   counter,
+  hasKey,
   isRow,
   observe,
-  scanKeys,
   stamp,
   transact,
   type Row,
@@ -639,14 +639,7 @@ function archive(profile?: PlayerProfile) {
       const slot = await current(mode, signal, { source })
       return { ...slot.header, ...slot.details }
     },
-    async hasBackup(mode: Mode, signal: AbortSignal) {
-      let found = false
-      await scanKeys(open, IDBKeyRange.only(backupKey(mode)), signal, () => {
-        found = true
-        return false
-      })
-      return found
-    },
+    hasBackup: (mode: Mode, signal: AbortSignal) => hasKey(open, backupKey(mode), signal),
     async queued(mode: Mode, state: SyncState, signal: AbortSignal) {
       if (!state.pending) conflict()
       const row = await log.read(mode, state.pending, signal)

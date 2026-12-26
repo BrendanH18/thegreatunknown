@@ -75,13 +75,7 @@ export function createSkyQueue(start = launch) {
     staged = false,
     working = false
   const bytes = () => ((current ? 1 : 0) + (staged ? 1 : 0)) * tableBytes
-  async function replace(
-    body: Body,
-    _maps: undefined,
-    warm: Warm,
-    external?: AbortSignal,
-    bake?: EarthBake,
-  ) {
+  async function replace(body: Body, warm: Warm, external?: AbortSignal, bake?: EarthBake) {
     if (closed) throw Error('Sky queue closed')
     external?.throwIfAborted()
     const p = profile(body)

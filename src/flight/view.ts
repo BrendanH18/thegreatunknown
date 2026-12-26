@@ -5,6 +5,7 @@ import {
 } from '../../tools/flight/orbit-transfer/index'
 import { createLoop, defaultSettings, readSettings } from '../core'
 import { surfaceModule } from '../core/surfaceModule'
+import { untilAborted } from '../core/untilAborted'
 import type { Body, Loop, Renderer, Scenario, Session, Settings } from '../core/contracts'
 import { createWorldFactory } from '../planet'
 import { preparedEarth } from '../planet/earthBake'
@@ -40,18 +41,11 @@ const loadTerrain = /* @__PURE__ */ surfaceModule(
 // Verify required controls and camera before reserving a canvas.
 // An interrupted import leaves the active flight and its controls intact.
 async function resumeControls<T>(signal: AbortSignal, load: () => Promise<T>, failure: string) {
-  let cancel!: () => void
-  const stopped = new Promise<never>((_, reject) => {
-    cancel = () => reject(signal.reason)
-    signal.addEventListener('abort', cancel, { once: true })
-  })
   try {
-    return await Promise.race([load(), stopped])
+    return await untilAborted(signal, load)
   } catch {
     signal.throwIfAborted()
     throw new Error(failure)
-  } finally {
-    signal.removeEventListener('abort', cancel)
   }
 }
 

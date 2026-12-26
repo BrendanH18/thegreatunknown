@@ -29,7 +29,6 @@ const maxLists = Object.keys(rules).length
 function check(value: unknown): asserts value {
   if (!value) throw new RangeError('Invalid experimental archive')
 }
-}
 // The same detached checkpoint and batched authority checks as a local save.
 export async function authorize(
   mode: Mode,
