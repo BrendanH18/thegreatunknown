@@ -67,14 +67,13 @@ function height(f: Flight, source: Flight['primary']) {
   return Math.sqrt(x * x + y * y + z * z) - source.body.radius
 }
 
-function survey(f: Flight, j: Journal, needs: string[], atHome: boolean) {
+function survey(f: Flight, j: Journal, needs: string[]) {
   const { target, primary, sources } = f
   const limit = scanRange(j.upgrades.scanner, f.outfit, f.merit)
   // Prefer an achievable action over a distant selection. Only suggest a
   // longer excursion for a locked drive, using bodies on the current map.
   let approach: CampaignHint | undefined
   const alternative =
-    atHome &&
     !j.upgrades.jump &&
     sources.find(({ body }) =>
       j.mode === 'sol'
@@ -241,7 +240,7 @@ export function campaignHint(
     const next = offer(j, 'jump', 'Reserve this amount for paid travel before buying other gear.')
     if (!next.unmet.length) return next.review
     return (
-      survey(f, j, next.unmet, atHome) ??
+      survey(f, j, next.unmet) ??
       hint(
         'Check other survey targets',
         'Only new surveys and unsampled bodies can add funds.',
@@ -252,7 +251,7 @@ export function campaignHint(
   // An available local survey still matters at home, e.g. a lunar pass
   // after buying a drive. A resolved jump selection always gets its recheck.
   if (o.destination) return travel(f, j, o, atHome)
-  const localSurvey = survey(f, j, [], atHome)
+  const localSurvey = survey(f, j, [])
   if (localSurvey) return localSurvey
   if (atHome) {
     // A visit to the Sun alone need not be a return from another star.

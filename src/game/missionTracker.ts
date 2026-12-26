@@ -143,7 +143,6 @@ export function createMissionTracker(saved: MissionLedger = emptyMissions()): Mi
     const system = f.sources[0]?.body.id
     const step = nextStep(mission)
     if (
-      !step ||
       !system ||
       ship.frameId !== primary.body.id ||
       !Number.isFinite(time) ||
@@ -356,8 +355,6 @@ export function createMissionTracker(saved: MissionLedger = emptyMissions()): Mi
     file(time) {
       const { active, reports } = ledger
       if (!active || !missionDone(active)) return 'No completed report to file'
-      if (reports.length >= reportLimit) return 'Report log full'
-      if (filed(active)) return 'Report already filed'
       if (!Number.isFinite(time) || time < active.proofs.at(-1)!.time) return 'Check flight time'
       const report = Object.freeze({ ...active, filed: time })
       replace(null, Object.freeze([...reports, report]))

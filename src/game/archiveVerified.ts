@@ -8,11 +8,12 @@ import type {
   SlotHeader,
 } from '../core/contracts'
 import { latestFlightVersion } from '../core/cloudProtocol'
-import { compareOriginal, encodeOriginal, equalBytes, type Review } from './archiveRecovery'
+import { compareOriginal, encodeOriginal, type Review } from './archiveRecovery'
 import {
   absent,
   ArchiveConflict,
   conflict,
+  equalBytes,
   isRow,
   observe,
   transact,
