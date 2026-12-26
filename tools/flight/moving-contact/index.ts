@@ -1,9 +1,9 @@
 import type { EarthFrame, EarthSequence, OpenEarthSequence } from '../earth-link'
-import type { createOrbit } from '../flying-return'
+import type { own } from '../flying-return/owner'
 import type { ReturnSample } from '../return-guidance'
 import { check, same } from '../earth-support/rig'
 
-export type Session = ReturnType<ReturnType<typeof createOrbit>['claim']>
+export type Session = ReturnType<ReturnType<typeof own>['claim']>
 const spent = new WeakSet<object>()
 const registered = new WeakSet<Session>()
 

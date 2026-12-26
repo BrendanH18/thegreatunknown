@@ -1,5 +1,6 @@
-import { expect, test, type Page, type Locator } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import type { Shutter } from '../../tools/shutter/fixture'
+import { contacts, point } from './touch'
 
 declare global {
   interface Window {
@@ -129,10 +130,6 @@ test('invalid and superseded images, hidden previews and stale buttons cannot do
   expect(await events(page)).toEqual(['open', 'capture', 'close'])
 })
 
-async function point(locator: Locator, id: number) {
-  const { x, y, width, height } = (await locator.boundingBox())!
-  return { id, x: x + width / 2, y: y + height / 2 }
-}
 test.describe('touch', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
   test('held throttle and multi-touch cannot trigger a photograph or download', async ({
@@ -160,11 +157,7 @@ test.describe('touch', () => {
       ])
       return
     }
-    const cdp = await page.context().newCDPSession(page)
-    const touch = (
-      type: 'touchStart' | 'touchEnd' | 'touchCancel',
-      ...touchPoints: Awaited<ReturnType<typeof point>>[]
-    ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+    const touch = await contacts(page)
     const thrust = await point(throttle, 1)
     const flights = await point(button(page, 'Flights'), 2)
     await touch('touchStart', thrust)

@@ -1,6 +1,7 @@
 import type { Action, Dispatch } from '../core/contracts'
 import { rankFor } from '../core/missions'
 import { evidence, physical, type JournalSample } from './codex'
+import { tabCycle } from './tabCycle'
 import { upgrades } from './upgrades'
 import styles from './journal.css?inline'
 import plateStyles from './fieldPlate.css?inline'
@@ -375,12 +376,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
         if (!e.repeat) accept.click()
       } else if (e.key === 'Tab') {
         const layer = review.open ? review : menu
-        const controls = [
-          ...layer.querySelectorAll<HTMLElement>('button:enabled,input:enabled,[tabindex="0"]'),
-        ].filter((c) => c.getClientRects().length)
-        const i = controls.indexOf(document.activeElement as HTMLElement)
-        e.preventDefault()
-        controls.at(e.shiftKey ? (i <= 0 ? -1 : i - 1) : (i + 1) % controls.length)?.focus()
+        tabCycle(e, layer, 'button:enabled,input:enabled,[tabindex="0"]')
       } else if (
         e.repeat &&
         (e.key === 'Enter' || (e.key === ' ' && !(e.target instanceof HTMLInputElement)))

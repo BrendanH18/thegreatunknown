@@ -1,5 +1,4 @@
 import {
-  ACESFilmicToneMapping,
   Color,
   Mesh,
   MeshBasicNodeMaterial,
@@ -10,6 +9,7 @@ import {
   type Object3D,
 } from 'three/webgpu'
 import type { Instrument, Legend, ObservationContext, View } from './contracts'
+import { drawFilmic } from './draw'
 
 export function plate(color: Node<'vec3'>) {
   const material = new MeshBasicNodeMaterial()
@@ -71,16 +71,7 @@ export function instrument(
       camera.bottom = y - height / diameter
       camera.updateProjectionMatrix()
       model.update(view, diameter)
-      const mapping = renderer.toneMapping
-      const exposure = renderer.toneMappingExposure
-      try {
-        renderer.toneMapping = ACESFilmicToneMapping
-        renderer.toneMappingExposure = 1
-        renderer.render(scene, camera)
-      } finally {
-        renderer.toneMapping = mapping
-        renderer.toneMappingExposure = exposure
-      }
+      drawFilmic(renderer, scene, camera)
     },
     dispose,
   }

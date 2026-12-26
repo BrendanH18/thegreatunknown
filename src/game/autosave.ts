@@ -1,6 +1,6 @@
 import { isMode, uuid } from '../core/cloudProtocol'
 import type { FlightRecord, Mode } from '../core/contracts'
-import { absent, connections, recoveryKey, scanKeys, transact } from './archiveStorage'
+import { absent, connections, hasKey, recoveryKey, transact } from './archiveStorage'
 import { flightEnvelope } from './flightRecord'
 
 // Native structured cloning preserves signed zero and avoids encoding a large
@@ -99,11 +99,7 @@ export function recoverySlot(namespace?: string) {
       owned = Promise.resolve(undefined)
       try {
         const check = AbortSignal.any([signal, AbortSignal.timeout(3000)])
-        let found = false
-        await scanKeys(open, IDBKeyRange.only(recoveryKey), check, () => {
-          found = true
-          return false
-        })
+        const found = await hasKey(open, recoveryKey, check)
         signal.throwIfAborted()
         // Another tab may have retired the copy since the previous retry.
         reserved = found ? 'existing' : undefined

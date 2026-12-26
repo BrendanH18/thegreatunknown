@@ -4,7 +4,7 @@ import type { AirborneGate, Crossing, GuideReturn } from '../earth-link/waypoint
 import { canAdvance, verifyPicture } from '../low-flight/publication'
 import type { ReturnSample } from '../return-guidance'
 
-type Eye = Parameters<typeof verifyPicture>[2]
+type Eye = Parameters<typeof verifyPicture>[1]
 export type Display = Readonly<{
   picture: ReturnSample | EarthFrame
   paused: boolean
@@ -80,7 +80,7 @@ export function createMission(
     if (contact && local) {
       if (shown.picture !== local.frame || !contact.publish(local, eye)) return false
     } else {
-      verifyPicture(undefined, shown.picture, eye, false)
+      verifyPicture(shown.picture, eye)
       if (guide.sample() !== shown.picture) return false
     }
     published = current(shown)

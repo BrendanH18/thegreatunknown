@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { build } from 'vite'
 import { missionKinds, missionPlans, ranks } from '../../src/core/missions'
 import type * as Art from '../../src/ui/missionArt'
+import { bundle } from '../fixtures/bundle'
 
 declare global {
   interface Window {
@@ -9,20 +9,9 @@ declare global {
   }
 }
 
-let bundle: string
+let script: string
 test.beforeAll(async () => {
-  const output = await build({
-    configFile: false,
-    publicDir: false,
-    logLevel: 'error',
-    build: {
-      write: false,
-      lib: { entry: 'src/ui/missionArt.ts', name: 'Insignia', formats: ['iife'] },
-    },
-  })
-  const result = Array.isArray(output) ? output[0]! : output
-  if (!('output' in result)) throw Error('Expected an in-memory bundle')
-  bundle = result.output[0].code
+  script = await bundle('src/ui/missionArt.ts', 'Insignia')
 })
 
 test('every mission and rank can coexist at board sizes without external or dangling references', async ({
@@ -43,7 +32,7 @@ test('every mission and rank can coexist at board sizes without external or dang
     main section+section {grid-template-columns:repeat(2,1fr); border-left:1px solid #425672}
     svg {width:var(--size);height:var(--size)}
   </style><main><section></section><section></section></main>`)
-  await page.addScriptTag({ content: bundle })
+  await page.addScriptTag({ content: script })
   const report = await page.evaluate(
     ({ missionKinds, missionPlans, ranks }) => {
       const { missionPatch, rankPatch } = window.Insignia
@@ -99,7 +88,7 @@ test('every mission and rank can coexist at board sizes without external or dang
 test('anchor identity is inert and repeatable, badges advance only at the shared thresholds', async ({
   page,
 }) => {
-  await page.addScriptTag({ content: bundle })
+  await page.addScriptTag({ content: script })
   const result = await page.evaluate(
     ({ missionKinds, ranks }) => {
       const { missionPatch, rankPatch } = window.Insignia

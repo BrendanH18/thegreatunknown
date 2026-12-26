@@ -1,6 +1,7 @@
 import type { MissionBoard, MissionBrief, MissionCommand, MissionPanel } from '../core/contracts'
 import { missionPlans, rankFor, ranks, reportLimit, sameMission } from '../core/missions'
 import { missionPatch, rankPatch } from './missionArt'
+import { tabCycle } from './tabCycle'
 import styles from './missionPanel.css?inline'
 
 const sections = ['Active', 'Board', 'Returns', 'Reports', 'Rank'] as const
@@ -326,10 +327,7 @@ export function createMissionPanel(
       choices.append(choice)
       if (focused && sameMission(item, focused)) choice.focus()
     }
-    if (!batch.length) {
-      choices.append(node('p', noResults()))
-      modal.classList.remove('detail')
-    }
+    if (!batch.length) choices.append(node('p', noResults()))
     pager.hidden = rows.length <= pageSize
     prev!.disabled = page === 0
     next!.disabled = start + batch.length >= rows.length
@@ -443,17 +441,8 @@ export function createMissionPanel(
     if (event.key === 'Escape') {
       event.preventDefault()
       if (!event.repeat) escape()
-    } else if (event.key === 'Tab') {
-      // Include buttons on platforms that omit them from the default tab order.
-      const controls = [
-        ...modal.querySelectorAll<HTMLElement>('button:enabled,input,article'),
-      ].filter((item) => item.getClientRects().length)
-      const index = controls.indexOf(document.activeElement as HTMLElement)
-      event.preventDefault()
-      controls
-        .at(event.shiftKey ? (index <= 0 ? -1 : index - 1) : (index + 1) % controls.length)
-        ?.focus()
-    } else if (event.repeat && event.target !== search && ['Enter', ' '].includes(event.key))
+    } else if (event.key === 'Tab') tabCycle(event, modal, 'button:enabled,input,article')
+    else if (event.repeat && event.target !== search && ['Enter', ' '].includes(event.key))
       event.preventDefault()
   }
   return {
@@ -474,8 +463,7 @@ export function createMissionPanel(
       if (opening) {
         root.append(modal)
         modal.showModal()
-      } else if (changed) activeTab().focus()
-      else if (!modal.contains(document.activeElement)) activeTab().focus()
+      } else if (changed || !modal.contains(document.activeElement)) activeTab().focus()
     },
     stats: () => ({ open: modal.open, section, page, count: rows.length }),
     dispose() {

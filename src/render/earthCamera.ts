@@ -140,10 +140,6 @@ export async function openEarthCamera(canvas: HTMLCanvasElement, options: EarthC
   function cancel() {
     void dispose()
   }
-  function stopLoop() {
-    // Three r187 starts a perpetual bookkeeping RAF on render.
-    ;(gpu as WebGPURenderer & { _animation: { stop(): void } })._animation.stop()
-  }
   async function finish() {
     if (device) await Promise.race([device.queue.onSubmittedWorkDone(), device.lost])
     if (gl && !gl.isContextLost()) gl.finish()
@@ -170,11 +166,9 @@ export async function openEarthCamera(canvas: HTMLCanvasElement, options: EarthC
     }
     const stars = createDeepSky(far, voyage, lifetime.signal, { catalogueBoundary: true })
     const sky = new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false })
-    let craft!: Group
-    const vehicle = createVehicle(scene, (root) => {
-      craft = root
-      return () => {}
-    })
+    // A display hook, even an empty one, turns off shadow caching.
+    const vehicle = createVehicle(scene, () => () => {})
+    const craft = vehicle.root
     const geometry = vehicleBytes(craft)
     const buffers = rows ? earthBuffers(craft, gpu) : undefined
     let pass: Pass | undefined,
@@ -479,7 +473,7 @@ export async function openEarthCamera(canvas: HTMLCanvasElement, options: EarthC
       fail(error)
       return hold(String(error))
     } finally {
-      stopLoop()
+      monitor.stopLoop()
     }
   }
   return {

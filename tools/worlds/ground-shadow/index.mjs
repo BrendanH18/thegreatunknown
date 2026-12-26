@@ -8,7 +8,6 @@ export function createGroundDisplay(scene, createDisplay) {
   let first = true,
     selected,
     side,
-    enabled = true,
     ms = 0
   function stage(s, eye, grant) {
     const status = base.stage(s, eye, grant)
@@ -21,7 +20,7 @@ export function createGroundDisplay(scene, createDisplay) {
   function present() {
     if (selected) {
       const start = performance.now()
-      caster.project(selected, side && enabled)
+      caster.project(selected, side)
       ms = performance.now() - start
     }
     const shown = base.present()
@@ -48,9 +47,6 @@ export function createGroundDisplay(scene, createDisplay) {
     present,
     cancel,
     dispose,
-    shadow(value) {
-      enabled = value
-    },
     stats: () => ({ ...base.stats(), solar: { ...caster.stats, ms } }),
   }
 }

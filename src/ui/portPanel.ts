@@ -505,7 +505,6 @@ export function createPortPanel(
     dispose() {
       lifetime.abort()
       overflow.disconnect()
-      input.enable(false)
       input.clear()
       deck.hidden = true
       deck.remove()

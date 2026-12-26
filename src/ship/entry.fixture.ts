@@ -56,7 +56,6 @@ export function runEntry(
   hz = 60,
   order: Order = 'midpoint',
   budgetSeconds = 1200,
-  sampleHeap?: () => void,
 ) {
   const { id, path, level, fuelKg, initial } = input
   const body = sol.bodies.find((b) => b.id === id)
@@ -181,7 +180,6 @@ export function runEntry(
   }
 
   while (steps < budgetSeconds * hz) {
-    if (sampleHeap && steps % 256 === 0) sampleHeap()
     // Reject unresolved grazes rather than miss a crossing and return within
     // one tick. Near a radial turn, gravity plus v_t²/r changes radial speed
     // by < 3 m/s per tick here. Drag damps radial motion (C604 caps k h).
@@ -256,7 +254,6 @@ export function runEntry(
         gas: sample.gas,
         startKg,
         endKg,
-        fuelKg,
         shieldKg,
         lostKg,
         integrity,
@@ -269,15 +266,12 @@ export function runEntry(
         dissipatedJ,
         shedJ,
         shedSpinJ,
-        workErrorJ: deltaE - inertialJ,
         dissipationErrorJ: deltaSpin - deltaE - dissipatedJ,
         convectiveJ,
         radiatedJ,
         latentJ,
         storedJ,
         doseKs,
-        heatErrorJ: convectiveJ - radiatedJ - latentJ - storedJ,
-        doseErrorKs: doseKs - (initial.integrity - integrity) * 20_000,
       }
     }
   }

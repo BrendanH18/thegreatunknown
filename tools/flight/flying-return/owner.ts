@@ -5,7 +5,7 @@ import { createForecast, createOrbitStepper } from '../../../src/physics'
 import { surface } from '../../../src/planet'
 import { createPilot } from '../../../src/ship'
 import { solarSystem } from '../../../src/universe/sol'
-import { check, same } from '../earth-support/rig'
+import { check, freeze, same } from '../earth-support/rig'
 import type { AirborneGate, Waypoints } from '../earth-link/waypoints'
 import type { ReturnSample } from '../return-guidance'
 import { prepareHeld } from '../return-guidance'
@@ -36,14 +36,6 @@ export function insertion() {
 }
 export type Live = ReturnType<typeof insertion>
 type Prepare = typeof prepareHeld
-
-function freeze<T>(x: T): T {
-  if (x && typeof x === 'object') {
-    for (const value of Object.values(x)) freeze(value)
-    Object.freeze(x)
-  }
-  return x
-}
 
 function inspect(live: Live) {
   const { t, ship, pilot, dynamics, earth, epoch } = live
@@ -159,18 +151,11 @@ function matches(x: Publication, s: ReturnSample) {
   )
 }
 type Ticket = Readonly<{ publication: Publication }>
-let serial = 0
 // The worker owns a separate insertion. A live owner can be acquired only
 // from an already paused orbit with its controls released.
-export function createOrbit() {
-  return own(insertion())
-}
-
 export function own(live: Live, releaseDisplay?: () => void) {
-  const { t, pilot } = live
-  const generation = ++serial
+  const { t } = live
   let disposed = false,
-    hidden = false,
     committed = false
   let held: Publication | undefined, prepared: Ticket | undefined
   let pending: object | undefined
@@ -197,7 +182,7 @@ export function own(live: Live, releaseDisplay?: () => void) {
     else t.dispose()
   }
   function active() {
-    return !committed && !disposed && !hidden
+    return !committed && !disposed
   }
   function current(x: Publication) {
     return active() && x === held && !!held && eligible(held) && same(held, inspect(live))
@@ -214,13 +199,6 @@ export function own(live: Live, releaseDisplay?: () => void) {
     held = inspect(live)
     return held
   }
-  function resume() {
-    if (!active() || !held) return false
-    held = undefined
-    clear()
-    t.pause(false)
-    return true
-  }
   function advance(throttle = 0, pitch = 0) {
     if (!active() || held || t.nav.paused) return false
     check(
@@ -236,34 +214,6 @@ export function own(live: Live, releaseDisplay?: () => void) {
     t.tick(dt, 0, 0)
     check(t.stats().ticks === n + 1, 'Stalled ordinary tick')
     return true
-  }
-  function telemetry() {
-    check(!disposed, 'Retired flight')
-    const f = t.current()
-    return structuredClone({
-      generation,
-      ...t.stats(),
-      time: f.time,
-      ship: t.ship,
-      controls: t.nav.controls,
-      target: t.nav.target,
-      paused: t.nav.paused,
-      warp: t.nav.warp,
-      shield: t.entry.read(),
-      air: t.entry.sample(),
-      pilot: pilot.stats(),
-      nodes: t.nav.nodes,
-      guidance: t.planning.display.guidance,
-      projections: t.planning.stats.projections,
-    })
-  }
-  function visibility(value: boolean) {
-    if (disposed || hidden === value) return
-    hidden = value
-    clear()
-    held = undefined
-    if (committed) retire()
-    else t.pause(true)
   }
   async function prepare(x: Publication, bits: Uint8Array, signal: AbortSignal) {
     check(current(x) && !pending && !prepared, 'Unavailable hold')
@@ -316,7 +266,6 @@ export function own(live: Live, releaseDisplay?: () => void) {
         source: flight,
         owner: flight.owner,
         guide,
-        telemetry,
         dispose: retire,
       })
     } catch (error) {
@@ -329,11 +278,8 @@ export function own(live: Live, releaseDisplay?: () => void) {
     prepared: (ticket: Ticket) => ticket === prepared,
     advance,
     hold,
-    resume,
     prepare,
     claim,
-    telemetry,
-    visibility,
     dispose: retire,
   })
 }

@@ -116,12 +116,12 @@ test('counts shared geometry, interleaved views, instances, mip tails and dirty 
   expect(ledger.stats().resourceBytes).toBe(0)
 })
 
-// Fixture-only injection. No W1 runtime implementation enters the viewport.
-function compare(makeLedger: typeof createResidency) {
+// The W1 ledger is the independent C601 reference, never used by the viewport.
+test('compares the managed HDR working set and limits with C601', () => {
   const budget = createAdmission(new Scene(), new PerspectiveCamera())
   for (const preset of ['low', 'medium', 'high', 'ultra'] as const) {
     const [width, height] = preset === 'low' ? ([1920, 1080] as const) : ([2560, 1440] as const)
-    const w1 = makeLedger(preset, width, height)
+    const w1 = createResidency(preset, width, height)
     const shape = { width, height }
     const samples = targetSamples(preset, width, height, 4)
     const batch = w1.reserve([
@@ -151,8 +151,7 @@ function compare(makeLedger: typeof createResidency) {
     w1.dispose()
   }
   budget.dispose()
-}
-test('compares the managed HDR working set and limits with C601', () => compare(createResidency))
+})
 
 test('includes the retained shadow at both Low thresholds and honours device capabilities', () => {
   expect(targetSamples('low', 1024, 736, 4)).toBe(4)
@@ -453,9 +452,8 @@ test.each([30, 60, 120])(
         .copy(pose.attitude)
         .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI)),
     }
-    const factory = vi.fn((body: Body) => ({
+    const factory = vi.fn<Parameters<typeof createViewport>[2]>(() => ({
       root: new Group(),
-      id: body.id,
       stats: () => ({}),
       update: vi.fn(),
       dispose: vi.fn(),

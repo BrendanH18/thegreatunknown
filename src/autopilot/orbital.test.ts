@@ -61,9 +61,8 @@ interface Flown {
   readonly outcome: string
   readonly state: State
   readonly time: number
-  readonly burns: { label: string; size: number; time: number }[]
+  readonly burns: { label: string; time: number }[]
   readonly spent: number
-  readonly coasts: number
 }
 
 /** The whole closed loop around a point mass. Steering burns a little fuel
@@ -76,7 +75,6 @@ function fly(program: AutopilotProgram, first: Situation, noise = 0): Flown {
   const ship = structuredClone(first.ship) as Ship
   let { time } = first
   const burns: Flown['burns'] = []
-  let coasts = 0
   let spent = 0
   const jolt = (v: Vec3) => {
     const kick = vec(random.next() - 0.5, random.next() - 0.5, random.next() - 0.5)
@@ -91,7 +89,6 @@ function fly(program: AutopilotProgram, first: Situation, noise = 0): Flown {
       ship.position = end.position
       ship.velocity = jolt(end.velocity)
       time = leg.until
-      coasts++
     } else if (leg.kind === 'burn') {
       const deltaV = burnVector(leg.node, leg.before)
       ship.fuel -= 3
@@ -105,10 +102,10 @@ function fly(program: AutopilotProgram, first: Situation, noise = 0): Flown {
       expect(ship.fuel).toBeGreaterThan(0)
       time = end.time
       spent += norm(deltaV)
-      burns.push({ label: leg.label, size: norm(deltaV), time: leg.node.time })
+      burns.push({ label: leg.label, time: leg.node.time })
     } else {
       const outcome = leg.kind === 'done' ? leg.message : leg.kind === 'stop' ? leg.reason : ''
-      return { quote: result.quote, outcome, state: ship, time, burns, spent, coasts }
+      return { quote: result.quote, outcome, state: ship, time, burns, spent }
     }
   }
   throw new Error('The program never finished')

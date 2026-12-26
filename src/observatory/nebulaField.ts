@@ -1,5 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu'
 import type { Star } from '../core/contracts'
+import { band } from '../render/skyColour'
 import type { Complex } from '../universe/nebulae'
 import type { NebulaPacket } from '../universe/nebulaWindow'
 import { cataloguePoint } from '../universe/skyBoundary'
@@ -22,11 +23,6 @@ export function station(cloud: Complex) {
     new Matrix4().makeBasis(along, up, back),
   )
   return { eye, host, along, up, back, orientation }
-}
-
-// Approximate camera response at 610, 550 and 465 nm relative to a 6600 K white.
-function band(nm: number, temperature: number) {
-  return Math.expm1(14387769 / nm / 6600) / Math.expm1(14387769 / nm / temperature)
 }
 
 export function starlight(packet: NebulaPacket, sample: readonly Star[], cloud: Complex) {

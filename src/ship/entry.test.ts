@@ -41,7 +41,6 @@ test.each(['midpoint', 'trapezoid', 'split'] as const)(
     expect(a.lastSeconds).toBeLessThan(1 / 60)
     expect(a.startKg).toBe(8675)
     expect(a.endKg).toBe(8651)
-    expect(a.fuelKg).toBe(pass.fuelKg)
     expect(a.latentJ).toBe(480e6)
     expect(a.integrity).toBeCloseTo(0.62803, 4)
     expect(a.peakDragG).toBeCloseTo(0.57408, 4)
@@ -91,7 +90,6 @@ test('upgrading a used shield changes latent cost only, with no free mass or rep
   const b = runEntry({ ...trial, level: 3 })
   for (const result of [a, b]) {
     expect(result.startKg).toBe(8663)
-    expect(result.fuelKg).toBe(2675)
     expect(result.endKg).toBeCloseTo(8651 + result.shieldKg, 9)
     expect(result.integrity).toBeLessThanOrEqual(0.9)
   }

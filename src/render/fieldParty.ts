@@ -53,7 +53,6 @@ function assemble(scene: Scene) {
   const pointer = hint(light.material)
   const shade = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadow.stone)
   shade.scale.set(1.8, 1, 1.15)
-  shade.position.y = 0.015
   shade.renderOrder = 1
   const guides = {
     site: pin('site', light.guide),

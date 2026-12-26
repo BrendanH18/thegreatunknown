@@ -14,7 +14,8 @@ import {
 } from './deepSkySet'
 
 // C1703's conservative 0.0038 ly travel threshold dominates C1803's
-// parsec. Refresh early, retaining at most one still-valid incumbent.
+// parsec, and is at most 1% of the minimum knot radius. Refresh early,
+// retaining at most one still-valid incumbent.
 const tolerance = sideMetres * 0.00038
 type Report = Readonly<Awaited<ReturnType<typeof prepareBoundary>>['boundary']>
 type Light = ReturnType<typeof mountLight> & { boundary?: Report }

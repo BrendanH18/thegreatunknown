@@ -1,14 +1,11 @@
 import {
   Data3DTexture,
-  DataTexture,
   DataUtils,
-  HalfFloatType,
   LinearFilter,
   Mesh,
   PlaneGeometry,
   RedFormat,
   RepeatWrapping,
-  RGBAFormat,
   Vector2,
   Vector3,
   type Texture,
@@ -24,6 +21,7 @@ import {
   rows,
   width,
 } from '../scattering/tables'
+import { lut } from '../scattering'
 import { weatherMaterial } from '../../../shaders/planet/weather'
 import { wind } from './wind'
 
@@ -69,18 +67,7 @@ export function detail(random: Random) {
   return volume
 }
 
-function lut(data: Float32Array, w: number, h: number) {
-  const map = new DataTexture(
-    Uint16Array.from(data, DataUtils.toHalfFloat),
-    w,
-    h,
-    RGBAFormat,
-    HalfFloatType,
-  )
-  map.magFilter = map.minFilter = LinearFilter
-  map.needsUpdate = true
-  return map
-}
+const half = (data: Float32Array) => Uint16Array.from(data, DataUtils.toHalfFloat)
 
 export const budgets = {
   low: { air: 5, cloud: 8, light: 2 },
@@ -99,8 +86,9 @@ export function weather(
   if (body.id !== 'earth') throw RangeError('Earth maps required')
   const p = profile(body)
   const data = directTable(p)
-  const direct = lut(data, width, rows)
-  const diffuse = lut(diffuseTable(p, data, diffuseTable(p, data)), diffuseWidth, diffuseRows)
+  const direct = lut(half(data), width, rows)
+  const bounced = diffuseTable(p, data, diffuseTable(p, data))
+  const diffuse = lut(half(bounced), diffuseWidth, diffuseRows)
   const noise = detail(random)
   const view = {
     radial: uniform(new Vector3()),

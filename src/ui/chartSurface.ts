@@ -45,3 +45,16 @@ export function chartSurface(canvas: HTMLCanvasElement) {
 }
 
 export type ChartSurface = ReturnType<typeof chartSurface>
+
+export const brush = (g: CanvasRenderingContext2D) => ({
+  line(x: number, y: number, endX: number, endY: number) {
+    g.beginPath()
+    g.moveTo(x, y)
+    g.lineTo(endX, endY)
+    g.stroke()
+  },
+  circle(x: number, y: number, r: number) {
+    g.beginPath()
+    g.arc(x, y, r, 0, Math.PI * 2)
+  },
+})

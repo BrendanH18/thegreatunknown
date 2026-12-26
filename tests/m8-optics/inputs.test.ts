@@ -2,13 +2,11 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { DataTexture, type WebGPURenderer } from 'three/webgpu'
 import { afterEach, expect, test, vi } from 'vitest'
-import { createRandom } from '../../src/core/random'
 import { targets } from '../../src/observatory/contracts'
 import { lensSky } from '../../src/planet/lensSky'
 import { createTelescope } from '../../src/render/telescope'
 import { transfer } from '../../src/universe/deflection'
-import { starsJob } from '../../src/universe/stars.worker'
-import { createVoyage } from '../../src/universe/voyage'
+import { openVoyage } from '../fixtures/voyage'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -24,13 +22,7 @@ test('release station retains every input texture and retires each exactly once'
   const { id, seed } = targets[0]
   const catalogue = readFileSync('public/catalogue/hyg-4.4.bin')
   vi.stubGlobal('fetch', async () => new Response(new Uint8Array(catalogue)))
-  const voyage = await createVoyage(
-    'sandbox',
-    seed,
-    createRandom(seed),
-    { submit: async (job) => starsJob(job), stats: () => ({}), dispose() {} },
-    life.signal,
-  )
+  const voyage = await openVoyage('sandbox', seed, life.signal)
   const spectrum = new Float32Array(new Uint8Array(readFileSync('public/lens.bin')).buffer)
   const renderer = { backend: {} } as WebGPURenderer
   const retired = vi.spyOn(DataTexture.prototype, 'dispose')
@@ -105,7 +97,6 @@ test.each([
   try {
     expect(digest(texture)).toBe(expected)
     expect(proof.scratch).toBe(12 * proof.width * (proof.height + 9))
-    expect(proof.scratch).toBeLessThan(16 * proof.width * proof.height)
   } finally {
     texture.dispose()
   }

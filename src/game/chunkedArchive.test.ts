@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { digest, partLimit } from './chunkedDigest'
-import { decodeHead, decodeTable, hashText, headText, pieces, assembler } from './chunkedCodec'
-import { serialize, limit, reportBatch } from './archiveCodec'
+import { pieces, assembler } from './chunkedCodec'
+import { serialize, reportBatch } from './archiveCodec'
 import { reportLimit } from '../core/missions'
 import { createProgression } from './index'
 import { createShip } from '../ship'
@@ -9,8 +9,7 @@ import { solarSystem } from '../universe'
 import type { FlightRecord } from '../core/contracts'
 
 const header = { mode: 'sandbox', seed: 7, time: -0, revision: 2 } as const
-const hash = hashText('table')
-const raw = headText(header, 1000, 11, hash)
+const encode = (s: string) => new TextEncoder().encode(s)
 
 it.each([0, 1, 55, 56, 63, 64, 65, 128, 513, partLimit])(
   'SHA-256 agrees with Web Crypto at %i bytes',
@@ -23,45 +22,11 @@ it.each([0, 1, 55, 56, 63, 64, 65, 128, 513, partLimit])(
   },
 )
 
-it('binds mode, revision, signed time, seed, length and hash without accepting future versions', () => {
-  const s = decodeHead('sandbox', raw)
-  expect(s.header).toEqual(header)
-  expect(s.root).toEqual(hashText(raw))
-  expect(
-    Object.is(
-      decodeHead('sandbox', headText({ ...header, seed: -0 }, 1000, 11, hash)).header.seed,
-      -0,
-    ),
-  ).toBe(true)
-  expect(() => decodeHead('sol', raw)).toThrow()
-  for (const [index, value] of [
-    [0, 2],
-    [1, 'unknown'],
-    [2, 0],
-    [2, Number.MAX_SAFE_INTEGER + 1],
-    [3, -1],
-    [3, 2 ** 32],
-    [4, 'Infinity'],
-    [4, '1e0'],
-    [5, 0],
-    [5, limit + 1],
-    [5, partLimit * 12],
-    [6, 10],
-    [6, 539],
-    [6, 11.5],
-    [7, hash + 'a'],
-  ] as const) {
-    const row = JSON.parse(raw)
-    row[index] = value
-    expect(() => decodeHead('sandbox', JSON.stringify(row))).toThrow()
-  }
-  expect(() => decodeHead('sandbox', ' '.repeat(257))).toThrow()
-  expect(decodeHead('sandbox', headText(header, 1000, 538, hash)).count).toBe(538)
+it('refuses to digest more than one part', () => {
   expect(() => digest(new Uint8Array(partLimit + 1))).toThrow()
 })
 
 it('caps active proofs, nested report proofs and complete report batches during assembly', () => {
-  const encode = (s: string) => new TextEncoder().encode(s)
   const active = assembler()
   active.append(encode('{"proofs":'))
   expect(() => active.append(encode('[1,2,3,4]'))).toThrow()
@@ -81,7 +46,6 @@ it('caps active proofs, nested report proofs and complete report batches during 
 })
 
 it('bounds streamed calls, samples and burns before building the complete graph', () => {
-  const encode = (s: string) => new TextEncoder().encode(s)
   const batch = new Array(512).fill('0').join(',')
   for (const [field, batches] of [
     ['samples', 4],
@@ -105,17 +69,6 @@ it('bounds streamed calls, samples and burns before building the complete graph'
   const disguised = assembler()
   disguised.append(encode('{"sam\\u0070les":'))
   expect(() => disguised.append(encode('[]'))).toThrow()
-})
-it('checks the ordered table, total and every part bound before fetching data', () => {
-  const table = Array.from({ length: 11 }, (_, i) => [i ? 90 : 100, hash])
-  const encoded = JSON.stringify(table)
-  const s = decodeHead('sandbox', headText(header, 1000, 11, hashText(encoded)))
-  expect(decodeTable(s, encoded)).toEqual(table)
-  expect(() => decodeTable(s, JSON.stringify(table.toReversed()))).toThrow()
-  for (const n of [0, 101, -1, 1.5, partLimit + 1]) {
-    const bad = JSON.stringify([[n, hash], ...table.slice(1)])
-    expect(() => decodeTable({ ...s, tableHash: hashText(bad) }, bad)).toThrow()
-  }
 })
 
 it.each([0, 1, 511, 512, 513, 1024, 1025])(

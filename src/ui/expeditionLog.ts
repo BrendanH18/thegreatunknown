@@ -1,5 +1,5 @@
-import type { Binding, FieldSample, LandingDisplay, SampleKind, Settings } from '../core/contracts'
-import { boardingRadius, radioRange, sampleLimit, samplingRadius } from '../core/field'
+import type { Binding, LandingDisplay, SampleKind, Settings } from '../core/contracts'
+import { boardingRadius, coordinates, radioRange, sampleLimit, samplingRadius } from '../core/field'
 import { defaultSettings } from '../core/settings'
 import { key } from './readings'
 
@@ -18,17 +18,6 @@ function timestamp(seconds: number) {
   if (!Number.isFinite(calendar.getTime())) return seconds.toFixed(2) + ' s from J2000 TDB'
   const [day, time] = calendar.toISOString().split('T')
   return day + ' ' + time!.slice(0, 8) + ' TDB'
-}
-
-function coordinates(sample: FieldSample) {
-  const { latitude, longitude } = sample
-  return (
-    Math.abs(latitude).toFixed(6) +
-    (latitude < 0 ? '° S' : '° N') +
-    ' · ' +
-    Math.abs(longitude).toFixed(6) +
-    (longitude < 0 ? '° W' : '° E')
-  )
 }
 
 /** Build just the requested page on demand. A flight can hold 2,048 samples. */
@@ -99,7 +88,7 @@ export function expeditionLog(
         title.textContent = `#${i + 1}   ${names[sample.kind]} · ${body}`
         const position = document.createElement('div')
         position.textContent =
-          coordinates(sample) + ' · ' + sample.altitude.toFixed(1) + ' m altitude'
+          coordinates(sample, ' · ') + ' · ' + sample.altitude.toFixed(1) + ' m altitude'
         const time = document.createElement('div')
         time.textContent = timestamp(sample.time)
         time.title = sample.time.toFixed(2) + ' s from J2000 TDB'

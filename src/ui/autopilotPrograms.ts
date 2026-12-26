@@ -12,6 +12,7 @@ import {
   descentRadius,
   escaping,
   floorRadius,
+  hazardRadius,
   parkingRadius,
   strays,
 } from '../autopilot/orbits'
@@ -24,15 +25,7 @@ import { cost } from './orbitPlan'
 
 export type Local = Pick<
   Flight,
-  | 'time'
-  | 'ship'
-  | 'primary'
-  | 'sources'
-  | 'target'
-  | 'orbit'
-  | 'altitude'
-  | 'reliefBound'
-  | 'nodes'
+  'time' | 'ship' | 'primary' | 'sources' | 'target' | 'orbit' | 'reliefBound' | 'nodes'
 >
 
 export interface Range {
@@ -141,7 +134,7 @@ export function suggestAltitude(flight: Local, program: 'altitude' | 'ascend') {
 /** Why this end of the orbit is no use, or an empty string. A coast only has to
  * get there. A circular orbit has to last. */
 export function apsisIssue(at: Apsis, program: 'circularize' | 'coast', flight: Local) {
-  const { ship, primary, orbit, reliefBound = 0 } = flight
+  const { ship, primary, orbit } = flight
   const { body, soi } = primary
   const stay = program === 'circularize'
   if (at === 'apoapsis') {
@@ -150,9 +143,7 @@ export function apsisIssue(at: Apsis, program: 'circularize' | 'coast', flight: 
     if (stay && orbit.apoapsis > ceilingRadius(primary)) return 'Apoapsis is too far out to stay'
   } else if (orbit.apoapsis === null && inner(ship.position, ship.velocity) >= 0)
     return 'Periapsis is behind you'
-  const floor = stay
-    ? floorRadius(body, terrainOf(flight))
-    : body.radius + Math.max(body.atmosphere?.top ?? 0, reliefBound)
+  const floor = (stay ? floorRadius : hazardRadius)(body, terrainOf(flight))
   if (orbit[at]! >= floor) return ''
   return (at === 'periapsis' ? 'Periapsis' : 'Apoapsis') + ' is below a safe height'
 }
@@ -204,7 +195,6 @@ export function blocked(program: AutopilotProgramId, flight: Local): string {
   }
 }
 
-/** Moons whose orbital plane the ship can join from here. */
 export function planes({ primary, sources }: Pick<Local, 'primary' | 'sources'>) {
   return sources
     .filter(({ body }) => body.parentId === primary.body.id && body.kind !== 'star' && body.orbit)
@@ -251,8 +241,7 @@ export function initialChoice(flight: Local, engaged: boolean, destination?: str
   }
 }
 
-const grouped = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 })
-export const count = (value: number) => grouped.format(value)
+export const count = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 }).format
 
 export function span({ min, max }: Range, unit: string) {
   return Number.isFinite(max)

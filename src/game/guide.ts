@@ -34,10 +34,8 @@ function thrustHint({ ship }: Flight) {
   const speed = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
   const along =
     -2 * (x * z + w * y) * v.x - 2 * (y * z - w * x) * v.y + (2 * (x * x + y * y) - 1) * v.z
-  if (speed > 0 && Number.isFinite(speed)) {
-    if (along > 0.984808 * speed) return 'Prograde · Monitor orbital speed'
-    if (along < -0.984808 * speed) return 'Retrograde · Monitor orbital speed'
-  }
+  if (along > 0.984808 * speed) return 'Prograde · Monitor orbital speed'
+  if (along < -0.984808 * speed) return 'Retrograde · Monitor orbital speed'
   return 'Check thrust direction against velocity'
 }
 

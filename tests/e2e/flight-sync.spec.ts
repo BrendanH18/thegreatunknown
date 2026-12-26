@@ -11,6 +11,31 @@ import type * as Menu from '../../src/ui/flightCloud'
 import type { FlightRecord, Mode } from '../../src/core/contracts'
 import type { Row } from '../../src/game/archiveStorage'
 
+const cloudSave = () => ({
+  id: 'aaaaaaab-1111-4111-8111-bbbbbbbbbbbb',
+  digest: 'f'.repeat(64),
+  size: 14,
+  seed: 42,
+  time: 100,
+  savedAt: Date.now(),
+})
+
+// Runs in the page before it creates the player.
+function signIn() {
+  const key = document.createElement('meta')
+  key.name = 'flight-account'
+  key.content = 'pk_test_' + btoa('clerk.example$')
+  document.head.append(key)
+  localStorage.setItem('tgu-player.https://clerk.example', 'user_A')
+  Object.assign(window, {
+    Clerk: {
+      user: { id: 'user_A' },
+      session: { id: 'sess_A', getToken: async () => 'local-test' },
+      load: async () => {},
+    },
+  })
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route('**/__sync', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<main></main>' }),
@@ -312,14 +337,6 @@ test('the local slot, counter and pending request commit together even across a 
     damaged: true,
   })
   await page.reload()
-  const pending = await page.evaluate(async () => {
-    const path = '/src/game/'
-    const { connections }: typeof Storage = await import(path + 'archiveStorage.ts')
-    const { syncLog }: typeof Ledger = await import(path + 'archiveSync.ts')
-    const log = syncLog(connections('test-issuer/user_A'))
-    return (await log.state('sol', new AbortController().signal)).pending?.revision
-  })
-  expect(pending).toBe(2)
   const acknowledged = await page.evaluate(async () => {
     const path = '/src/game/'
     const { connections }: typeof Storage = await import(path + 'archiveStorage.ts')
@@ -335,6 +352,7 @@ test('the local slot, counter and pending request commit together even across a 
     const first = await log.acknowledge('sol', observed, next, signal)
     const repeated = await log.acknowledge('sol', observed, next, signal)
     return {
+      pending: before.pending!.revision,
       parent: observed.base === id,
       rotated: observed.pending!.request !== request,
       retained: Object.entries(upload).every(
@@ -343,21 +361,20 @@ test('the local slot, counter and pending request commit together even across a 
       duplicate: !first.pending && !repeated.pending && repeated.base === next,
     }
   })
-  expect(acknowledged).toEqual({ parent: true, rotated: true, retained: true, duplicate: true })
+  expect(acknowledged).toEqual({
+    pending: 2,
+    parent: true,
+    rotated: true,
+    retained: true,
+    duplicate: true,
+  })
 })
 
 test('a new pilot finds a Sandbox save and reviews a missing cloud copy before creating it', async ({
   page,
 }) => {
   const posted: string[] = []
-  const save = {
-    id: 'aaaaaaab-1111-4111-8111-bbbbbbbbbbbb',
-    digest: 'f'.repeat(64),
-    size: 14,
-    seed: 42,
-    time: 100,
-    savedAt: Date.now(),
-  }
+  const save = cloudSave()
   await page.route('**/api/saves', (route) =>
     route.fulfill({ json: { sol: [], unknown: [], sandbox: [save] } }),
   )
@@ -372,22 +389,11 @@ test('a new pilot finds a Sandbox save and reviews a missing cloud copy before c
       },
     })
   })
+  await page.evaluate(signIn)
   await page.evaluate(async () => {
     const path = '/src/'
     const { createPlayer }: typeof Player = await import(path + 'cloud/player.ts')
     const { attachTransfers }: typeof Menu = await import(path + 'ui/flightCloud.ts')
-    const key = document.createElement('meta')
-    key.name = 'flight-account'
-    key.content = 'pk_test_' + btoa('clerk.example$')
-    document.head.append(key)
-    localStorage.setItem('tgu-player.https://clerk.example', 'user_A')
-    Object.assign(window, {
-      Clerk: {
-        user: { id: 'user_A' },
-        session: { id: 'sess_A', getToken: async () => 'local-test' },
-        load: async () => {},
-      },
-    })
     const player = createPlayer(async () => {
       throw new Error('No world should open')
     })
@@ -458,14 +464,7 @@ test('a new pilot finds a Sandbox save and reviews a missing cloud copy before c
 test('an issuer outage retries and an unchanged restore survives a history refresh', async ({
   page,
 }) => {
-  const save = {
-    id: 'aaaaaaab-1111-4111-8111-bbbbbbbbbbbb',
-    digest: 'f'.repeat(64),
-    size: 14,
-    seed: 42,
-    time: 100,
-    savedAt: Date.now(),
-  }
+  const save = cloudSave()
   let requests = 0
   await page.route('**/api/saves', (route) =>
     ++requests === 1
@@ -474,21 +473,10 @@ test('an issuer outage retries and an unchanged restore survives a history refre
   )
   await page.clock.install({ time: new Date('2026-12-20T12:00:00Z') })
   await page.clock.pauseAt(new Date('2026-12-20T12:01:00Z'))
+  await page.evaluate(signIn)
   const player = await page.evaluateHandle(async () => {
     const path = '/src/cloud/player.ts'
     const { createPlayer }: typeof Player = await import(path)
-    const key = document.createElement('meta')
-    key.name = 'flight-account'
-    key.content = 'pk_test_' + btoa('clerk.example$')
-    document.head.append(key)
-    localStorage.setItem('tgu-player.https://clerk.example', 'user_A')
-    Object.assign(window, {
-      Clerk: {
-        user: { id: 'user_A' },
-        session: { id: 'sess_A', getToken: async () => 'local-test' },
-        load: async () => {},
-      },
-    })
     return createPlayer(async () => {
       throw new Error('No world should open')
     })

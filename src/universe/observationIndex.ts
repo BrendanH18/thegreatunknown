@@ -2,7 +2,7 @@ import type { Voyage } from '../core/contracts'
 import { createAtlasCells } from './atlasCells'
 import { createExceptionalRoutes } from './exceptionalRoutes'
 import { examples, observationSources, type ObservationRow } from './observationIndexSources'
-import { cellKey, sideMetres } from './starSchema'
+import { cellKey } from './starSchema'
 
 export type { ObservationRow }
 export type ObservationQuery =
@@ -14,16 +14,9 @@ type Sources = ReturnType<typeof observationSources>
 export type Observation = Awaited<ReturnType<Sources['verify']>>
 const pageSize = 12
 const exampleSize = 4
-export const observationGuide = Object.freeze({
-  axes: 'Sol-relative J2000 ecliptic, right-handed. Station states use parallel axes relative to frameId.',
-  units:
-    'm, m/s, s from J2000 TDB, kg, K, rad, W/m². Telescope span and aim in Schwarzschild radii.',
-  cellMetres: sideMetres,
-  pageSize,
-  exampleSize,
-  limits:
-    'One signed 10 ly cell or one sample of example addresses. No survey completeness, travel or credit.',
-})
+// Sol-relative J2000 ecliptic axes, right-handed and in SI. Station states use
+// parallel axes relative to frameId. Covers one signed 10 ly cell or one page
+// of example addresses. No survey completeness, travel or credit.
 
 // Voyage cell reads cannot be withdrawn. Across close/reopen, keep just
 // one draining operation and the latest waiting callback for this Voyage.
@@ -121,7 +114,6 @@ export function createObservationIndex(voyage: Voyage, seed: number, lifetime: A
         reject(signal.reason)
       }
       async function start() {
-        if (lane.busy || lane.next !== start) return
         delete lane.next
         lane.busy = true
         try {

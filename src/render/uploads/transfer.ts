@@ -45,7 +45,7 @@ function plan({ format, width, height, levels }: Source, max: number) {
 }
 
 // r187 private fields. Keep the GL state cache in sync with direct writes.
-interface Backend {
+export interface Backend {
   isWebGPUBackend?: boolean
   isWebGLBackend?: boolean
   device?: GPUDevice
@@ -59,6 +59,14 @@ interface Backend {
     textureGPU?: WebGLTexture
     glInternalFormat?: number
   }
+}
+
+export function tightRows(gl: WebGL2RenderingContext, state: NonNullable<Backend['state']>) {
+  state.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+  state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0)
+  state.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0)
+  for (const field of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS])
+    state.pixelStorei(field, 0)
 }
 
 function driver(renderer: WebGPURenderer) {
@@ -111,11 +119,7 @@ function driver(renderer: WebGPURenderer) {
       if (!textureGPU || glInternalFormat !== (red ? gl.R8 : srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8))
         throw new Error('Invalid GL storage')
       state.bindTexture(gl.TEXTURE_2D, textureGPU)
-      state.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
-      state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0)
-      state.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0)
-      for (const field of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS])
-        state.pixelStorei(field, 0)
+      tightRows(gl, state)
       gl.texSubImage2D(
         gl.TEXTURE_2D,
         level,

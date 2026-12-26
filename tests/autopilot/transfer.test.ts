@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { arrivalTime } from '../../src/flight/arrival'
 import { cockpit } from './flight'
 import {
-  ask,
   body,
   day,
   deltaVLeft,
@@ -159,7 +158,7 @@ describe('transfers through the real flight', { timeout: 60_000 }, () => {
     // pass over Tethys, above every orbit that would hold.
     const c = cockpit(parked('dione', arrivalTime))
     const request = { program: 'transfer', targetId: 'tethys' } as const
-    expect(ask(c, request).draft.state).toBe('ready')
+    expect(c.quote(request).state).toBe('ready')
     c.dispatch({ type: 'engage', request })
     for (let i = 0; i < 50_000 && c.ship.frameId === 'dione'; i++) c.step()
     expect(c.ship.frameId).toBe('saturn')
@@ -229,7 +228,7 @@ describe('refusals through the dialog', { timeout: 20_000 }, () => {
     const c = cockpit(start)
     const { fuel } = c.ship
     const request = { program: 'transfer', targetId: to } as const
-    const { draft } = ask(c, request)
+    const draft = c.quote(request)
     expect(draft.state).toBe('refused')
     expect(draft.reason).toMatch(reason)
     expect(draft.quote).toBeNull()

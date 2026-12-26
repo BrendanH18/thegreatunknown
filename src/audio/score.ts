@@ -1,12 +1,7 @@
-import type { CockpitAudio } from '../core/contracts'
-
-type Cue = Parameters<CockpitAudio['cue']>[0]
+type Cue = 'scan' | 'jump'
 
 const signals = {
-  select: [24],
-  alert: [20, 14],
   scan: [19, 26],
-  discovery: [16, 23, 26, 31],
   jump: [12, 7, 0],
 }
 
@@ -48,7 +43,7 @@ export function createCues(ctx: BaseAudioContext, output: AudioNode) {
     cue(event: Cue, now: number) {
       if (now < nextCue) return false
       nextCue = now + 0.09
-      const length = event === 'select' ? 0.16 : event === 'jump' ? 1.2 : 0.48
+      const length = event === 'jump' ? 1.2 : 0.48
       for (const step of signals[event]) {
         note(step, now, length)
         now += 0.095

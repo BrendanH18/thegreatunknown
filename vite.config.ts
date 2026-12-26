@@ -44,12 +44,7 @@ function resolveBuildSha(): string {
   try {
     return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
   } catch {
-    const envSha = (
-      process.env.RAILWAY_GIT_COMMIT_SHA ??
-      process.env.GITHUB_SHA ??
-      process.env.VERCEL_GIT_COMMIT_SHA ??
-      ''
-    ).trim()
+    const envSha = (process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? '').trim()
     return /^[0-9a-f]{40}$/i.test(envSha) ? envSha.toLowerCase() : '0'.repeat(40)
   }
 }

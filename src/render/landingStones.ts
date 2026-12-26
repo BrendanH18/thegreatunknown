@@ -10,8 +10,7 @@ import {
   type Texture,
 } from 'three/webgpu'
 import { float, mix, normalWorld, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl'
-import { project } from '../../shaders/planet/earthSampling'
-import { oceanTint } from '../../shaders/render/landingGround'
+import { oceanTint, project } from '../../shaders/planet/earthSampling'
 import type { Body, Surface } from '../core/contracts'
 import { flightSeeds } from '../planet/flightGround'
 import { lattice, scramble } from '../planet/ground/noise'

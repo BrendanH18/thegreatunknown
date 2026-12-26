@@ -5,7 +5,6 @@ import {
   MeshBasicNodeMaterial,
   Vector3,
   Vector4,
-  type Node,
   type Quaternion,
   type Texture,
 } from 'three/webgpu'
@@ -26,15 +25,8 @@ import {
   vec4,
   viewZToLogarithmicDepth,
 } from 'three/tsl'
-import { project } from '../planet/earthSampling'
+import { oceanTint, project } from '../planet/earthSampling'
 import { landingLight } from './landingLight'
-
-// Presentation only. Shoreline safety belongs to the landing map.
-export function oceanTint(base: Node<'vec3'>) {
-  return smoothstep(0.001, 0.004, base.b.sub(base.r.max(base.g))).mul(
-    smoothstep(0.008, 0.055, base.r).oneMinus(),
-  )
-}
 
 /** The orbital triangles fall hundreds of metres below Earth's datum.
  * Intersect the real sphere in metres, factoring the discriminant to

@@ -15,6 +15,7 @@ import styles from './flightMenu.css?inline'
 import { attachSpotCopy } from './copySpot'
 import { attachTransfers, type TransferMenu } from './flightCloud'
 import { modeNames as names, saveDescription } from './saveDescription'
+import { tabCycle } from './tabCycle'
 import { preservedDialog } from './flightMenuPreserved'
 import {
   matchesFlight,
@@ -687,18 +688,11 @@ export function createFlightMenu(
         if (!e.repeat) escape()
       } else if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
       else if (e.key === 'Tab') {
-        // Also cycle on browsers that skip buttons in the system tab order.
-        const layer = collection?.dialog ?? recovery?.dialog ?? (review.open ? review : menu)
-        const controls = Array.from(
-          layer.querySelectorAll<HTMLElement>(
-            'button:enabled,select:enabled,input:enabled:not([type=radio]),input:enabled:checked',
-          ),
-        ).filter((node) => node.getClientRects().length)
-        const index = controls.indexOf(document.activeElement as HTMLElement)
-        e.preventDefault()
-        controls
-          .at(e.shiftKey ? (index <= 0 ? -1 : index - 1) : (index + 1) % controls.length)
-          ?.focus()
+        tabCycle(
+          e,
+          collection?.dialog ?? recovery?.dialog ?? (review.open ? review : menu),
+          'button:enabled,select:enabled,input:enabled:not([type=radio]),input:enabled:checked',
+        )
       }
     },
     { signal },

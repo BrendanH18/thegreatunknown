@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { button, flight, listen, signal, states, touchTarget } from '../m6-sound/listen'
+import {
+  button,
+  flight,
+  listen,
+  signal,
+  simulatePad,
+  states,
+  touchTarget,
+} from '../m6-sound/listen'
 
 test.beforeEach(async ({ page }) => listen(page))
 
@@ -164,21 +172,7 @@ test('touch keeps a real Space burn and cancellation retires pending permission'
 test('a held pad must centre after reconnect and never releases a physical key', async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    const pad = {
-      connected: true,
-      id: 'standard fixture',
-      index: 0,
-      mapping: 'standard',
-      axes: [0, 0, 0, 0],
-      buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })),
-    }
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
-  })
-  const trigger = (value: number) =>
-    page.evaluate((v) => {
-      Object.assign(navigator.getGamepads()[0]!.buttons[7]!, { value: v, pressed: v > 0.5 })
-    }, value)
+  const trigger = await simulatePad(page)
   const connect = (connected: boolean) =>
     page.evaluate((connected) => {
       const gamepad = navigator.getGamepads()[0]!

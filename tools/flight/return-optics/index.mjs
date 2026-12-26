@@ -2,7 +2,7 @@ import { localSky } from '../../universe/return-catalogue/hold'
 import Decode from '../../../src/core/images/decode.worker?worker&inline'
 import Stars from '../../../src/workers/stars.worker?worker&inline'
 import Relief from '../../../src/planet/ground/earthRelief.worker?worker&inline'
-/* global AbortController,fetch,requestAnimationFrame,cancelAnimationFrame,document,performance */
+/* global AbortController,requestAnimationFrame,cancelAnimationFrame,document,performance */
 import * as T from 'three/webgpu'
 import { texture } from 'three/tsl'
 import { createJobs, createRandom } from '../../../src/core'
@@ -17,7 +17,6 @@ import { createDeepSky } from '../../../src/render/deepSky'
 import { atmosphericDaylight, daylight } from '../../../src/render/sky'
 import { monitorGraphics } from '../../../src/render/monitorGraphics'
 import { createEarthLoans } from '../../../src/render/uploads/earthLoans'
-import { createApproachRelief } from '../../worlds/approach-relief/adapter.mjs'
 import { camera } from '../../worlds/approach-relief/camera.mjs'
 import { budget, grant, terrainGrant } from './budget'
 
@@ -108,11 +107,11 @@ export async function returnOptics({
   signal,
   visit,
   observe,
-  createDisplay = createApproachRelief,
+  createDisplay,
   readStars,
   loadMaps,
   mapWidth,
-  loadCoast = (request) => fetch('/land.bin', { signal: request }),
+  loadCoast,
 }) {
   let detail = loadMaps?.takeDetail?.()
   const bytes = budget(width, height, mapWidth, !!detail)
@@ -229,7 +228,6 @@ export async function returnOptics({
       tables = await loan.input.tables
     if (maps.cloud.anisotropy !== (mapWidth === 8192 ? 4 : 1))
       throw Error('Invalid return cloud sampler')
-    observe?.('loaded', loans.stats())
     check()
     if (detail) {
       // A separate interval after the final loan write. Never overlap
@@ -298,22 +296,11 @@ export async function returnOptics({
     await loan.warm(async () => {
       while (true) {
         await turn(life.signal)
-        const before = performance.now()
-        const ready = bounded.stage(first, start) === 'ready'
-        observe?.('warmStage', {
-          ms: performance.now() - before,
-          ready,
-          sky: live.stats().uploadBytes,
-          terrain: cut.stats().upload,
-        })
-        if (ready) break
+        if (bounded.stage(first, start) === 'ready') break
       }
-      const before = performance.now()
       if (bounded.present()?.tick !== first.tick) throw Error('Invalid private frame')
-      const submitted = performance.now()
       await finish()
       check()
-      observe?.('warmDraw', { ms: submitted - before, drain: performance.now() - submitted })
     })
     check()
     await loan.commit()

@@ -31,7 +31,7 @@ export function createThruster() {
     controls.throttle = Math.min(1, Math.max(0, (part / full) * ready))
   }
 
-  return { trial, aim, push, throttle: () => controls.throttle }
+  return { trial, aim, push }
 }
 
 export function budget({ dryMass, fuel }: Borrowed<Ship>, level: number) {

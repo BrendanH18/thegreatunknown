@@ -2,15 +2,12 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { DataTexture, type WebGPURenderer } from 'three/webgpu'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { Job } from '../../src/core/contracts'
-import { createRandom } from '../../src/core/random'
 import { targets, type ObservationContext } from '../../src/observatory/contracts'
 import { prepare } from '../../src/observatory/hole'
 import { stationSky, type StationSky } from '../../src/observatory/stationSky'
 import { transfer } from '../../src/universe/deflection'
 import { createObservationIndex } from '../../src/universe/observationIndex'
-import { starsJob } from '../../src/universe/stars.worker'
-import { createVoyage } from '../../src/universe/voyage'
+import { openVoyage } from '../fixtures/voyage'
 
 const target = targets[0]
 const catalogue = '/catalogue/hyg-4.4.bin'
@@ -27,8 +24,7 @@ afterEach(() => {
 
 async function select(life: AbortController) {
   const { signal } = life
-  const jobs = { submit: async (job: Job) => starsJob(job), stats: () => ({}), dispose() {} }
-  const voyage = await createVoyage('sandbox', 0, createRandom(0), jobs, signal)
+  const voyage = await openVoyage('sandbox', 0, signal)
   const index = createObservationIndex(voyage, 0, signal)
   const page = await index.page({ kind: 'exact', id: target.id }, null, signal)
   const proof = await index.select(page.rows[0]!, 0, signal)

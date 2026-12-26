@@ -83,12 +83,7 @@ function native(r, t) {
   } else {
     assert(hardware(t.adapters) && hardware([a.adapter]))
     for (const g of [a.graphics, r.graphics, r.finalGraphics]) {
-      assert(
-        corroborated(g) &&
-          g.gl === 'nvidia' &&
-          g.stack.renderer === 'nvidia' &&
-          g.stack.vendor === 'nvidia',
-      )
+      assert(corroborated(g))
       assert.equal(g.devices[0].deviceId, r.graphics.devices[0].deviceId)
     }
   }

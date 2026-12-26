@@ -20,7 +20,6 @@ export function publicDsn(raw: string | undefined) {
 }
 
 const kinds = new Set([
-  'Error',
   'TypeError',
   'RangeError',
   'SyntaxError',

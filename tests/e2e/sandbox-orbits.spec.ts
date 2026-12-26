@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { litArea } from './litArea'
+import { open } from './lowDetail'
+import { openPhone, saved } from './testPilot.ts'
 
 const ready = { timeout: 60_000 }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -35,14 +37,7 @@ test('a new Saturn Sandbox keeps its orbit and chosen target across a fresh sess
   watch(page)
   await page.setViewportSize({ width: 920, height: 620 })
   // Keep the full flight and HUD but limit software rendering work in CI.
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'thegreatunknown.settings.v1',
-      JSON.stringify({ preset: 'low', scale: 0.5 }),
-    )
-  })
-  await page.goto('/play?mode=sol')
-  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+  await open(page)
   const choose = (name: string) => button(page, name).click()
   await choose('Flights')
   await choose('New & saved flights')
@@ -75,20 +70,9 @@ test('a new Saturn Sandbox keeps its orbit and chosen target across a fresh sess
   await choose('Flights')
   await choose('New & saved flights')
   await choose('Save flight')
-  await expect(page.locator('.flight-menu .notice')).toContainText(
-    'Flight saved on this device',
-    ready,
-  )
-  const storageState = await page.context().storageState({ indexedDB: true })
+  await saved(page)
   const url = page.url()
-  await page.close()
-
-  const phone = await browser.newContext({
-    storageState,
-    viewport: { width: 390, height: 844 },
-    isMobile: true,
-    hasTouch: true,
-  })
+  const phone = await openPhone(page, browser)
   try {
     const restored = await phone.newPage()
     watch(restored)

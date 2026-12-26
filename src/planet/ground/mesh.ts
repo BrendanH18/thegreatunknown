@@ -267,7 +267,6 @@ export function createMeshes(radius: number, frame?: TerrainFrame) {
     // Cancel superseded staging even if the old selector objects were recycled.
     for (const slot of pool.values()) {
       if (!slot.wanted && !slot.live) retire(slot)
-      else slot.mesh.visible = slot.live
     }
     // Camera motion can reorder priorities without changing any tile or
     // seam. There is no new cover to dissolve to in that case.
@@ -368,6 +367,9 @@ export function createMeshes(radius: number, frame?: TerrainFrame) {
     material,
     staging,
     point,
+    quantum,
+    // Borrowed. Rewritten for the eye of each update.
+    origin: origin as Readonly<Vector3>,
     setApproach,
     update,
     clear,

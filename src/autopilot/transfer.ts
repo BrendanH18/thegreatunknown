@@ -50,7 +50,7 @@ import {
   sourceOf,
   strays,
 } from './orbits'
-import { hopBetween, type RoutePlan } from './route'
+import { firstHop, hopBetween, type RoutePlan } from './route'
 
 export type TransferRequest = Extract<AutopilotRequest, { program: 'transfer' }>
 
@@ -71,22 +71,6 @@ const stop = (reason: string): AutopilotLeg => ({ kind: 'stop', reason })
 const leave = ({ body }: { body: { kind: string; name: string } }, to: string) =>
   body.kind === 'star' ? 'Depart for ' + to : 'Leave ' + body.name
 const refuse = (reason: string): QuoteResult => ({ ok: false, reason })
-
-/** The neighbour to visit first when the target is more than one hop away. */
-export function firstHop(
-  sources: readonly GravitySource[],
-  from: GravitySource,
-  to: GravitySource,
-): GravitySource | null {
-  const parentOf = ({ body }: GravitySource) =>
-    sources.find((source) => source.body.id === body.parentId) ?? null
-  // Climb from the target until beside or just below the present primary.
-  for (let step: GravitySource | null = to; step; step = parentOf(step)) {
-    const hop = hopBetween(from, step)
-    if (hop === 'child' || hop === 'sibling') return step
-  }
-  return parentOf(from)
-}
 
 /** Whether a coast of this length stays above the lowest safe radius. */
 function clears(state: State, { body }: GravitySource, seconds: number, floor: number) {

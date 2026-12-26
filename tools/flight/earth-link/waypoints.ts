@@ -1,6 +1,6 @@
-import type { earthGate, ReturnSample } from '../return-guidance'
+import type { prepareHeld, ReturnSample } from '../return-guidance'
 
-export type AirborneGate = ReturnType<Awaited<ReturnType<typeof earthGate>>>
+export type AirborneGate = ReturnType<Awaited<ReturnType<typeof prepareHeld>>>
 export type Crossing = 'brake' | 'approach'
 
 /** An optional pilot aid. It can hold a decision, never authorize power. */

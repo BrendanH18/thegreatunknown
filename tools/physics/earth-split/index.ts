@@ -5,8 +5,9 @@ import { arrivalTime } from '../../../src/flight/arrival'
 import type { Patch } from '../../../src/planet/ground/contact'
 import { earthPatch } from '../../../src/planet/ground/earthContact'
 import { engineExhaust, thrust } from '../../../src/ship/burn'
+import { dryPatch } from '../../flight/earth-final/envelope'
 import type { ReturnSample } from '../../flight/return-guidance'
-import { check, earth, fixed, omega, rotation, v, type Ground } from '../earth-envelope/frame'
+import { check, earth, fixed, rotation, v, type Ground } from '../earth-envelope/frame'
 import { field } from '../earth-envelope/motion'
 import { footprint, inspect, terrain } from '../earth-envelope/terrain'
 
@@ -143,18 +144,7 @@ export function margin(
   g: Ground,
   s: Pick<ReturnSample, 'bodyFixedUp' | 'relativeSpeed' | 'clearance'>,
 ) {
-  const { x, y, z } = s.bodyFixedUp
-  const cell = Math.PI / 4096
-  check(g.seed === 596 && Math.hypot(x, y) > 0.5 && g.dry(x, y, z), 'Wet or polar')
-  for (let i = -1; i <= 1; i++)
-    for (let j = -1; j <= 1; j++) {
-      const lon = (Math.floor(Math.atan2(y, x) / cell) + i + 0.5) * cell
-      const lat = (Math.floor(Math.asin(z) / cell) + j + 0.5) * cell
-      check(
-        g.dry(Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)),
-        'Wet stencil',
-      )
-    }
+  check(dryPatch(g, s.bodyFixedUp), 'Wet or polar')
   const radius = 12 + s.relativeSpeed / 60 + 100 / 3600
   const lower = s.clearance - radius * 1.063
   check(s.relativeSpeed >= 0 && s.relativeSpeed < 12 && lower > 3, 'Unsafe sweep')
@@ -214,7 +204,7 @@ function qualify(g: Ground, s: ReturnSample) {
       a.spin.length() < 0.005,
     'Frame or terrain',
   )
-  const swept = margin(g, s)
+  margin(g, s)
   const load = power(s)
   const f = field(a.position, a.velocity, load.mass)
   const engine = v(s.acceleration).applyQuaternion(rotation(s.time - s.accepted / 2).invert())
@@ -230,12 +220,6 @@ function qualify(g: Ground, s: ReturnSample) {
   return {
     kind: low ? ('gate' as const) : ('checkpoint' as const),
     contact: false as const,
-    tick: s.tick,
-    time: s.time,
-    swept,
-    load,
-    net,
-    transport: omega.clone().cross(a.position).length(),
   }
 }
 
@@ -276,7 +260,7 @@ export async function earthSplit(bits: Uint8Array) {
         check(same(patch, candidate), 'Patch mismatch')
         check(same(local, pose), 'Local pose mismatch')
         live(current)
-        return { ...report, mesh, pads }
+        return report
       },
     }
   }

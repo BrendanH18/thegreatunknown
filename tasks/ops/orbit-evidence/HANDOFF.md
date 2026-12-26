@@ -14,7 +14,6 @@ Run from a clean checkout with previous output preserved elsewhere.
 
 ```sh
 node tools/check-host.ts https://box-node-0347c799cd00aea3-4173.on.boat.dev/
-python3 -IB tasks/ops/first-flight/verify.py
 python3 -IB src/physics/oracle.py
 CORRECTION_SWEEP=1 pnpm exec vitest run tools/flight/correction.test.ts
 node tools/precision/probe.mjs

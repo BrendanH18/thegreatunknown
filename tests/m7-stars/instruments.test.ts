@@ -9,14 +9,12 @@ import {
   type Scene,
   type WebGPURenderer,
 } from 'three/webgpu'
-import { createRandom } from '../../src/core/random'
 import { sampled } from '../../src/render/admission'
 import { targets, type ObservationContext, type Target } from '../../src/observatory/contracts'
 import { open as pulsar } from '../../src/observatory/pulsar'
 import { open as sol } from '../../src/observatory/sol'
 import { createObservationIndex } from '../../src/universe/observationIndex'
-import { starsJob } from '../../src/universe/stars.worker'
-import { createVoyage } from '../../src/universe/voyage'
+import { openVoyage } from '../fixtures/voyage'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -27,13 +25,7 @@ async function observe(target: Target) {
   const { signal } = controller
   const bytes = readFileSync('public/catalogue/hyg-4.4.bin')
   vi.stubGlobal('fetch', async () => new Response(Uint8Array.from(bytes)))
-  const voyage = await createVoyage(
-    'sandbox',
-    0,
-    createRandom(0),
-    { submit: async (job) => starsJob(job), stats: () => ({}), dispose() {} },
-    signal,
-  )
+  const voyage = await openVoyage('sandbox', 0, signal)
   const index = createObservationIndex(voyage, 0, signal)
   const proof =
     target.key === 'pulsar'

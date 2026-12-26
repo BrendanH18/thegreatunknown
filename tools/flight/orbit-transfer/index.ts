@@ -1,12 +1,13 @@
 import { TerrainError } from '../return-coast/terrain'
 import { arrivalTime } from '../../../src/flight/arrival'
 import { limit, prefix, watch } from '../return-forecast/prefix'
-import { evaluate, register, type Program } from '../return-forecast/check'
+import { evaluate, type Program } from '../return-forecast/check'
 import './transfer.css'
 import '../orbit-notice/notice.css'
 import type { Session } from '../../../src/core/contracts'
 import type { Width } from '../../../src/render/uploads/earthLoansBudget'
-import { listen, submitted as observe } from '../orbit-hold'
+import { read } from '../orbit-hold'
+import { same } from '../earth-support/rig'
 import * as receiver from '../flying-return'
 import type { Live, Publication } from '../flying-return'
 import { installReturn } from '../../../src/ui/menuReturn'
@@ -17,7 +18,7 @@ declare const __FORECAST__: Program
 type Root = ReturnType<typeof receiver.connect>
 type Ticket = Awaited<ReturnType<Root['prepare']>>
 type Transferred = ReturnType<Root['claim']>
-type Stamp = NonNullable<ReturnType<Parameters<Parameters<typeof listen>[0]>[0]>>
+type Stamp = NonNullable<ReturnType<typeof read>>
 type Offer = {
   original: Stamp
   owner: Source
@@ -28,7 +29,6 @@ type Offer = {
   bytes?: Uint8Array
 }
 type Source = { live: Live; signal: AbortSignal; loaded: boolean; slow: number }
-const { connect } = receiver
 const sources = new WeakMap<HTMLCanvasElement, Source>()
 let controller: ReturnType<typeof install> | undefined
 let release:
@@ -102,17 +102,7 @@ export function submitted(
   if (source && frame.panel === 'flight' && !frame.flight.paused && seconds > 0) {
     source.slow = Math.max(0, Math.min(6, source.slow + (seconds > 0.1 ? 1 : -1)))
   }
-  let stamp: Stamp | undefined
-  if (frame.flight.paused) {
-    const unlisten = listen((take) => {
-      stamp = take()
-    })
-    try {
-      observe(canvas, frame, current)
-    } finally {
-      unlisten()
-    }
-  }
+  const stamp = frame.flight.paused ? read(canvas, frame, current) : undefined
   controller.update(stamp, source, frame, mapWidth)
 }
 
@@ -142,11 +132,7 @@ async function bounded(stream: ReadableStream<Uint8Array>, size: number) {
     reader.releaseLock()
   }
 }
-function same(a: unknown, b: unknown) {
-  return JSON.stringify(a) === JSON.stringify(b)
-}
 function install(stop: (() => void) | undefined, signal: AbortSignal) {
-  if (!stop) throw Error('Missing source owner')
   const panel = document.createElement('section')
   panel.id = 'return-transfer'
   panel.setAttribute('aria-label', 'Earth Return')
@@ -310,14 +296,13 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     show('unavailable', reason, 'Fresh orbit')
   }
   async function prepare(original: Stamp, owner: Source, mapWidth: Width | undefined) {
-    if (!connect || !owner.live.t.nav.paused || owner.signal.aborted) return failed()
+    if (!owner.live.t.nav.paused || owner.signal.aborted) return failed()
     if (!mapWidth)
       return show('unsupported', 'Earth maps need 4096 px textures. Your orbit is paused.', '')
     let attempt: Offer | undefined
     try {
-      const root = connect(owner.live, mapWidth)
+      const root = receiver.connect(owner.live, mapWidth)
       const publication = root.hold()
-      register(owner.live, publication)
       if (
         !receiver.eligible(publication) ||
         publication.ticks !== original.tick ||
@@ -467,7 +452,6 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         document.hidden
       )
         return
-      if (session) return
       if (stage === 'unavailable') {
         show(
           'restart',

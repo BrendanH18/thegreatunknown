@@ -3,18 +3,15 @@ import assert from 'node:assert/strict'
 import { log } from 'node:console'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
-import { build, preview } from 'vite'
+import { build } from 'vite'
+import { isolatedPreview, softwareGpu } from '../browser-probe.ts'
 
 const out = 'artifacts/w2/admission-r2'
 const outDir = out + '-site'
 const input = 'tools/admission/index.html'
 await mkdir(out, { recursive: true })
 await build({ configFile: false, build: { outDir, rolldownOptions: { input } } })
-const server = await preview({
-  configFile: false,
-  build: { outDir },
-  preview: { host: '127.0.0.1', port: 4196, strictPort: true },
-})
+const server = await isolatedPreview(outDir, 4196)
 async function check(browser, backend) {
   const page = await browser.newPage({ viewport: { width: 800, height: 450 } })
   const errors = [],
@@ -156,13 +153,7 @@ async function check(browser, backend) {
 try {
   for (const backend of ['webgpu', 'webgl2']) {
     const browser = await chromium.launch({
-      args: [
-        '--enable-unsafe-webgpu',
-        '--enable-unsafe-swiftshader',
-        '--use-angle=swiftshader',
-        '--enable-features=Vulkan',
-        '--use-vulkan=swiftshader',
-      ],
+      args: softwareGpu,
     })
     try {
       await check(browser, backend)

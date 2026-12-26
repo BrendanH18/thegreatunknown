@@ -9,16 +9,18 @@ const dt = 1 / 60,
   time = 21074220
 const earth = solarSystem().bodies.find((b) => b.id === 'earth')!
 const top = earth.atmosphere!.top
+const orbiter = (altitude = 400000, radial = 0) =>
+  createShip('earth', {
+    position: { x: earth.radius + altitude, y: 0, z: 0 },
+    velocity: { x: radial, y: 7700, z: 0 },
+  })
 function start(
   numerical = true,
   altitude = 400000,
   radial = 0,
   thermal: ShieldState = { temperatureK: 300, shieldKg: 24, integrity: 1 },
 ) {
-  const ship = createShip('earth', {
-    position: { x: earth.radius + altitude, y: 0, z: 0 },
-    velocity: { x: radial, y: 7700, z: 0 },
-  })
+  const ship = orbiter(altitude, radial)
   ship.dryMass = 5976 + thermal.shieldKg
   ship.integrity = thermal.integrity
   ship.heat = Math.min(1, (thermal.temperatureK - 300) / 1200)
@@ -64,9 +66,7 @@ it('never repays dropped scheduler time, including across a warp stop and restar
   t.warp(100000)
   const loop = createLoop({
     step: (s) => t.tick(s, 0),
-    render: (a) => {
-      t.present(a)
-    },
+    render: t.present,
   })
   loop.tick(0)
   loop.tick(1000)
@@ -239,10 +239,7 @@ it('lets guidance cancel after an engine change and leaves the unused node with 
 })
 
 it('uses stock warp when the option is omitted and rejects unrecognised requests', () => {
-  const first = start()
-  const ship = structuredClone(first.ticks.ship)
-  first.ticks.dispose()
-  const { ticks: t, status } = createTidalClock({ ship, time, engineLevel: 0 })
+  const { ticks: t, status } = createTidalClock({ ship: orbiter(), time, engineLevel: 0 })
   expect(t.warp(999)).toBe(false)
   expect(t.warp(100000)).toBe(true)
   t.tick(dt, 0)
@@ -256,10 +253,7 @@ it('uses stock warp when the option is omitted and rejects unrecognised requests
 })
 
 it('keeps a rejected numerical epoch outside the live trial', () => {
-  const first = start()
-  const ship = structuredClone(first.ticks.ship)
-  first.ticks.dispose()
-  const clock = createTidalClock({ ship, time: 1e10, engineLevel: 0, numerical: true })
+  const clock = createTidalClock({ ship: orbiter(), time: 1e10, engineLevel: 0, numerical: true })
   expect(() => clock.ticks.tick(dt, 0)).toThrow('epoch')
   expect(clock.ticks.stats().ticks).toBe(0)
   expect(clock.status().accepted).toBe(0)

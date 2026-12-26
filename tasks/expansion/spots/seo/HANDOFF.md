@@ -9,8 +9,8 @@ excludes `/account` and `/api/` and points to the public sitemap.
 The release inventory in `tools/host-build.ts` now requires both files.
 Railway's Node entry and the release preview share this inventory and
 MIME lookup. Vite initially returned `text/xml`, so the middleware now
-selects `application/xml` for the exact sitemap path. The Caddy fallback
-declares both types. The Railway verification script checks both paths.
+selects `application/xml` for the exact sitemap path. The Caddy fallback,
+since removed, declared both types. The Railway verification script checks both paths.
 
 ## Boat verification
 

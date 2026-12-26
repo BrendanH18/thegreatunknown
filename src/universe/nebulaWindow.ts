@@ -32,13 +32,6 @@ function separation(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 }
 
-/** Conservative travel policy, not an error guarantee. Rotation costs nothing. */
-export function needsRefresh(packet: NebulaPacket, eye: Point) {
-  cell(eye)
-  // At most 1% of the minimum knot radius, including just outside support.
-  return separation(packet.eye, eye) >= range * 0.00038
-}
-
 function local(eye: Point, sources: readonly Complex[]): Field {
   const gas: Field['gas'] = [],
     dust: Field['dust'] = []

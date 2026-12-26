@@ -3,9 +3,9 @@ import { sampleLimit } from '../core/field'
 import { reportLimit } from '../core/missions'
 import { portIds } from '../core/ports'
 import { limit, reportBatch } from './archiveCodec'
-import { digest, partLimit } from './chunkedDigest'
+import { partLimit } from './chunkedDigest'
 import { checkFlightFields, verifyFlight } from './flightRecord'
-import { journalLimit, validId } from './validation'
+import { exact, journalLimit, validId } from './validation'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
@@ -26,97 +26,8 @@ const rules = {
   reports: reportRows,
 }
 const maxLists = Object.keys(rules).length
-// One framing fragment between lists and one at each end.
-const maxParts = Object.values(rules).reduce(
-  (parts, { bound, size }) => parts + Math.ceil(bound / size),
-  maxLists + 1,
-)
-export type Entry = [number, string]
-export interface Selection {
-  readonly header: SlotHeader
-  readonly root: string
-  readonly bytes: number
-  readonly count: number
-  readonly tableHash: string
-}
-export function check(value: unknown): asserts value {
+function check(value: unknown): asserts value {
   if (!value) throw new RangeError('Invalid experimental archive')
-}
-export function hashText(value: string) {
-  return digest(encoder.encode(value))
-}
-function hash(value: unknown) {
-  return typeof value === 'string' && value.length === 64 && /^[0-9a-f]+$/.test(value)
-}
-function positive(n: number, max: number) {
-  return Number.isSafeInteger(n) && n > 0 && n <= max
-}
-function decimal(n: number) {
-  return Object.is(n, -0) ? '-0' : String(n)
-}
-export function headText(h: SlotHeader, bytes: number, count: number, tableHash: string) {
-  check(h.time !== null && h.seed !== null)
-  return JSON.stringify([
-    1,
-    h.mode,
-    h.revision,
-    decimal(h.seed),
-    decimal(h.time),
-    bytes,
-    count,
-    tableHash,
-  ])
-}
-export function decodeHead(mode: Mode, raw: unknown): Selection {
-  check(typeof raw === 'string' && raw.length <= 256)
-  const fields = JSON.parse(raw)
-  check(Array.isArray(fields) && fields.length === 8)
-  const [version, key, revision, seedText, epoch, bytes, count, tableHash] = fields
-  const seed = Number(seedText)
-  const time = Number(epoch)
-  check(
-    version === 1 &&
-      key === mode &&
-      ['sol', 'sandbox', 'unknown'].includes(mode) &&
-      positive(revision, Number.MAX_SAFE_INTEGER) &&
-      Number.isInteger(seed) &&
-      seed >= 0 &&
-      seed <= 0xffffffff &&
-      Number.isFinite(time) &&
-      time + 1 / 60 > time &&
-      time - 1 / 60 < time &&
-      positive(bytes, limit) &&
-      positive(count, maxParts) &&
-      count >= 11 &&
-      count <= bytes &&
-      bytes <= count * partLimit &&
-      hash(tableHash),
-  )
-  const header = Object.freeze({ mode, revision, seed, time })
-  check(headText(header, bytes, count, tableHash) === raw)
-  return Object.freeze({ header, bytes, count, tableHash, root: hashText(raw) })
-}
-export function decodeTable(selection: Selection, raw: unknown): Entry[] {
-  check(
-    typeof raw === 'string' && raw.length <= maxParts * 80 && hashText(raw) === selection.tableHash,
-  )
-  const table = JSON.parse(raw)
-  check(Array.isArray(table) && table.length === selection.count)
-  let total = 0
-  for (const row of table) {
-    check(Array.isArray(row) && row.length === 2 && positive(row[0], partLimit) && hash(row[1]))
-    total += row[0]
-  }
-  check(total === selection.bytes)
-  return table
-}
-function shape(obj: object, keys: string[]) {
-  check(
-    obj &&
-      Object.getPrototypeOf(obj) === Object.prototype &&
-      Object.keys(obj).length === keys.length &&
-      keys.every((key) => Object.hasOwn(obj, key)),
-  )
 }
 // The same detached checkpoint and batched authority checks as a local save.
 export async function authorize(
@@ -261,10 +172,10 @@ export function assembler() {
       let index = 0
       const payload = JSON.parse(frame, (_, v: unknown) => (v === marker ? lists[index++] : v))
       check(index === lists.length)
-      shape(payload, ['header', 'record'])
+      check(exact(payload, ['header', 'record']))
       const { header, record } = payload
       checkLists(record, lists)
-      shape(header, ['mode', 'revision', 'seed', 'time'])
+      check(exact(header, ['mode', 'revision', 'seed', 'time']))
       check(
         header.mode === expected.mode &&
           header.revision === expected.revision &&

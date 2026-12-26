@@ -1,5 +1,5 @@
 import type { Body, Flight, PathPoint, Vec3 } from '../core/contracts'
-import { chartSurface, type ChartSurface } from './chartSurface'
+import { brush, chartSurface, type ChartSurface } from './chartSurface'
 import { burnName, cross, norm, type Leg } from './orbitPlan'
 import { measure } from './readings'
 
@@ -190,16 +190,7 @@ function plot(
     v.y = cy + scale * v.y
   }
 
-  function circle(x: number, y: number, r: number) {
-    g.beginPath()
-    g.arc(x, y, r, 0, Math.PI * 2)
-  }
-  function line(x: number, y: number, u: number, v: number) {
-    g.beginPath()
-    g.moveTo(x, y)
-    g.lineTo(u, v)
-    g.stroke()
-  }
+  const { line, circle } = brush(g)
   const unit = Math.min(110, w / 4) / scale
   const base = 10 ** Math.floor(Math.log10(unit))
   const metres = base * (unit >= base * 5 ? 5 : unit >= base * 2 ? 2 : 1)

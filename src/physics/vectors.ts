@@ -1,7 +1,7 @@
 import type { Vec3 } from '../core/contracts'
 
-// Small allocating helpers for course planning. Never use these inside an
-// integration stage or a render callback. The flight solver stays scalar.
+// Small helpers for course planning. All but inner and norm allocate. Never use
+// those inside an integration stage or a render callback.
 type Coordinates = Readonly<Vec3>
 
 export const vec = (x = 0, y = 0, z = 0): Vec3 => ({ x, y, z })

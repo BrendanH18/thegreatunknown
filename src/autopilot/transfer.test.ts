@@ -45,8 +45,7 @@ function travel(from: Situation, targetId: string, faults?: Faults) {
 const total = ({ burns }: Outcome) => burns.reduce((sum, { deltaV }) => sum + deltaV, 0)
 
 function parked(id: string, time: number, fuel = 18_000) {
-  const blank = situationAt(id, { position: vec(1), velocity: vec(1) }, time)
-  const source = sourceOf(blank.tree, id)
+  const source = sourceOf(start.tree, id)
   const r = parkingRadius(source, terrain)!
   const speed = Math.sqrt(source.body.mu / r)
   const state: State = { position: vec(r), velocity: vec(0, speed * 0.98, speed * 0.199) }
@@ -154,9 +153,8 @@ describe('whole flights', () => {
   })
 
   it('crosses between moons, with rough burns and coasts cut short', () => {
-    let burns = 0
     const { flight } = travel(parked('europa', 3e7), 'ganymede', {
-      miss: (_, velocity) => add(velocity, vec(4, -3, 2), burns++ ? 0 : 1),
+      miss: (burn, velocity) => add(velocity, vec(4, -3, 2), burn ? 0 : 1),
       patience: 20_000,
     })
     expect(flight.end.kind).toBe('done')

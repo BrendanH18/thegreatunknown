@@ -108,13 +108,15 @@ export function isRow(value: unknown): value is Row {
   )
 }
 
+export function equalBytes(a: Uint8Array, b: Uint8Array) {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
+
 function equal(a: Row, b: Row) {
   if (Object.keys(a)[0] !== Object.keys(b)[0]) return false
-  if (a.digest !== b.digest || a.bytes.length !== b.bytes.length) return false
-  for (let i = 0; i < a.bytes.length; i++) {
-    if (a.bytes[i] !== b.bytes[i]) return false
-  }
-  return true
+  return a.digest === b.digest && equalBytes(a.bytes, b.bytes)
 }
 
 // Only archive-owned buffers. Detach large payloads after their last use
@@ -260,6 +262,19 @@ export function scanKeys(
       }
     }
   })
+}
+
+export async function hasKey(
+  open: ReturnType<typeof connections>,
+  key: IDBValidKey,
+  signal: AbortSignal,
+) {
+  let found = false
+  await scanKeys(open, IDBKeyRange.only(key), signal, () => {
+    found = true
+    return false
+  })
+  return found
 }
 
 // Track both observations from the same readonly snapshot. Export deliberately

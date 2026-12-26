@@ -1,12 +1,9 @@
+import type { CampaignHint as SurveyHint } from '../../game/campaignHint'
+import { write as text } from '../readings'
 import css from './guide.css?inline'
 
 // Read-only advice from the current flight. Never retain its journal.
-export interface SurveyHint {
-  readonly title: string
-  readonly reason: string
-  readonly unmet: readonly string[]
-  readonly targetId?: string
-}
+export type { SurveyHint }
 
 /** Mount once per paused menu. The caller supplies the last observed step
  * and any pilot note, and withdraws obsolete offers by passing null. */
@@ -47,9 +44,6 @@ export function createSurveyGuidance(host: HTMLElement, returnTo: HTMLElement) {
   function expand(open: boolean) {
     body.hidden = !open
     toggle.ariaExpanded = String(open)
-  }
-  function text(element: Element, value: string) {
-    if (element.textContent !== value) element.textContent = value
   }
   function visible(element: HTMLElement, show: boolean) {
     if (element.hidden === show) element.hidden = !show
@@ -124,12 +118,5 @@ export function createSurveyGuidance(host: HTMLElement, returnTo: HTMLElement) {
   return {
     update,
     dispose,
-    get state() {
-      if (disposed) return 'disposed'
-      if (dismissed) return 'dismissed'
-      if (root.hidden) return 'empty'
-      if (toggle.hidden) return 'note'
-      return body.hidden ? 'folded' : 'open'
-    },
   }
 }

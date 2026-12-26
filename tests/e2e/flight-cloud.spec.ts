@@ -1,12 +1,9 @@
-import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import type { RequestListener } from 'node:http'
 import { expect, test, type Page } from '@playwright/test'
 import { createHost } from '../../tools/host.ts'
-import { saveApi } from '../../tools/cloud/api.ts'
-import { accountHeaders } from '../../tools/cloud/server.ts'
-import { issuer, key, listen, signing, testStorage } from '../cloudFixture.ts'
+import { issuer, listen } from '../cloudFixture.ts'
 import { flightStorage } from './flightStorage'
+import { pilotHost } from './testPilot.ts'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Account & saves', exact: true })
@@ -92,9 +89,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
   browser,
 }) => {
   test.setTimeout(240000)
-  const auth = await signing()
-  const { storage, close, bucket } = testStorage()
-  const user = 'user_' + randomUUID()
+  const { origin, hosts, storage, bucket, user, token: sign, close } = await pilotHost()
   const history = () => storage.history(issuer + '/' + user)
   const record = async (id: string) => {
     const copy = await storage.read(issuer + '/' + user, 'sol', id)
@@ -102,18 +97,6 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
   }
   const errors: string[] = []
   const requests: number[] = []
-  const cloud = {
-    host: '',
-    key,
-    api: ((req, res) => serve(req, res)) as RequestListener,
-    headers: (interactive: boolean, agent: string) => accountHeaders(issuer, interactive, agent),
-  }
-  const hosts: string[] = []
-  const server = createHost('dist', { hosts, cloud })
-  const origin = await listen(server)
-  cloud.host = new URL(origin).host
-  hosts.push(cloud.host)
-  const serve = saveApi({ origin, issuer, storage, authenticate: auth.authenticate(origin) })
   let scriptRequests = 0
   async function device() {
     const page = await browser.newPage({ viewport: { width: 1050, height: 790 } })
@@ -126,7 +109,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     })
     await page.context().route(issuer + '/**', async (route) => {
       scriptRequests++
-      const token = await auth.token(origin, user)
+      const token = await sign()
       const body = route.request().url().endsWith('ui.browser.js')
         ? 'window.__internal_ClerkUICtor=class{}'
         : `window.Clerk={
@@ -402,8 +385,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await homeLinks(a, false, true)
     // A returning guest with a save should bypass setup even if their
     // tutorial preference predates this release.
-    if (await a.evaluate(() => typeof indexedDB.databases === 'function'))
-      await a.evaluate(() => localStorage.removeItem('tgu.firstOrbit.dismissed.v1'))
+    await a.evaluate(() => localStorage.removeItem('tgu.firstOrbit.dismissed.v1'))
     await a.getByRole('link', { name: 'Continue playing' }).last().click()
     await a.setViewportSize({ width: 1050, height: 790 })
     await openFlights(a)
@@ -452,8 +434,6 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await Promise.all([a.close(), b.close()])
     legacy.closeAllConnections()
     await legacy[Symbol.asyncDispose]()
-    server.closeAllConnections()
-    await server[Symbol.asyncDispose]()
     await close()
   }
 })

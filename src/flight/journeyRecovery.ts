@@ -71,7 +71,6 @@ export function journeyRecovery(
         }
       }
     }
-    return
   }
 
   async function prepare(requested: string, signal: AbortSignal) {

@@ -10,12 +10,10 @@ import {
   mix,
   smoothstep,
   texture,
-  textureLoad,
   uniform,
   uv,
   vec2,
   vec3,
-  vec4,
 } from 'three/tsl'
 import { critical, guard, limit } from '../../src/universe/deflection'
 
@@ -77,9 +75,7 @@ export function trace(table: Texture, xy: XY, R: S, k: V) {
     .lessThan(1e-5)
     .and(vec2(k.z, tangent).length().greaterThanEqual(1e-4))
     .and(rho.greaterThan(0).or(k.z.notEqual(0)))
-  let valid = resolved.and(poleSafe)
   const hits = []
-  let intensity: S = float(0)
   for (let order = 0; order < 4; order++) {
     const phi = crossing.add(order * pi)
     const q = phi.add(A).div(H.max(1e-12))
@@ -88,7 +84,6 @@ export function trace(table: Texture, xy: XY, R: S, k: V) {
     const u = mix(cell(j.add(1)), cell(j.add(2)), y.sub(j))
     const before = phi.lessThan(total)
     const rim = u.sub(1 / 12).min(float(1 / 3).sub(u))
-    valid = valid.and(before.not().or(rim.abs().greaterThanEqual(0.0003)))
     const hit = before.and(rim.greaterThanEqual(0))
     const omega = u.pow(3).mul(0.5).sqrt()
     const g = u
@@ -98,18 +93,12 @@ export function trace(table: Texture, xy: XY, R: S, k: V) {
       .div(R.reciprocal().oneMinus())
       .sqrt()
       .div(omega.mul(lambda).oneMinus().max(1e-5))
-    const weight = g.pow(4).mul(u.mul(3).pow(3)).mul(float(hit))
-    intensity = intensity.add(weight)
     const p = vec3(t.mul(edgeOn.select(0, phi.sin())), phi.cos())
-    hits.push({ u, hit, rim, g, weight, p, omega })
+    hits.push({ u, hit, rim, g, p, omega })
   }
   return {
     hits,
-    total,
-    lambda,
     caught,
-    intensity,
-    valid,
     resolved,
     direction,
     delta,
@@ -124,32 +113,6 @@ export function trace(table: Texture, xy: XY, R: S, k: V) {
 
 type Ray = ReturnType<typeof trace>
 
-// Quantitative output, before exposure, gas texture or display filtering.
-export function diagnostic(ray: Ray, mode: 'hits' | 'transfer' | 'direction') {
-  const { valid, hits, total, lambda, caught, intensity, direction } = ray
-  const values = hits.map(({ hit, u }) => hit.select(u, 0))
-  const data =
-    mode === 'hits'
-      ? vec4(values[0]!, values[1]!, values[2]!, values[3]!)
-      : mode === 'transfer'
-        ? vec4(total, lambda, intensity, caught.select(1, 0))
-        : vec4(direction, caught.select(1, 0))
-  return valid.select(data, vec4(-1))
-}
-
-// Three isolated reference sources at infinity. No disc, haze or glare.
-export function beacons(d: V) {
-  const spot = (x: number, y: number, z: number) =>
-    d
-      .sub(vec3(x, y, z).normalize())
-      .length()
-      .div(0.008)
-      .pow(2)
-      .negate()
-      .exp()
-  return vec3(spot(0.27, 0, -1), spot(-0.13, 0.22, -1), spot(0.06, -0.18, -1))
-}
-
 // Sol-relative ecliptic axes. Row zero is south. Wrap longitude gradients
 // before mip selection, including for rays straddling the antimeridian.
 function catalogue(map: Texture, d: V) {
@@ -159,35 +122,6 @@ function catalogue(map: Texture, d: V) {
   const p = vec2(u, v)
   const grad = (s: XY) => vec2(s.x.sub(s.x.round()), s.y)
   return texture(map, p).grad(grad(p.dFdx()), grad(p.dFdy())).rgb
-}
-
-function sky(map: Texture, d: V) {
-  const a = vec2(
-    atan(d.x, d.xz.length().equal(0).select(1, d.z.negate())),
-    atan(d.y, d.xz.length()),
-  ).div(tau)
-  const dust = texture(map, d.xy.mul(0.62).add(d.z.mul(vec2(0.17, 0.29)))).g
-  const ribbon = d.y.add(d.x.mul(0.36)).sub(d.z.mul(0.067)).add(dust.sub(0.5).mul(0.13)).abs()
-  const haze = ribbon.mul(-19).exp().mul(dust.pow(2))
-  let light = vec3(0.000045, 0.00012, 0.00036).add(vec3(0.0021, 0.0038, 0.008).mul(haze))
-  for (const scale of [384, 1024]) {
-    const p = a.mul(scale)
-    const seed = textureLoad(map, ivec2(p.div(512).fract().mul(512)))
-    const r = p.fract().sub(seed.ba.mul(0.58).add(0.21)).length()
-    const key = dot(seed.ba, vec2(137.31, 43.12)).fract()
-    const size = key.pow(30).mul(0.046).add(0.014)
-    const pixel = p.fwidth().length()
-    const area = size.pow(2).add(pixel.pow(2).mul(0.13))
-    const spot = r.pow(2).negate().div(area).exp().mul(size.pow(2)).div(area)
-    const colour = mix(vec3(0.34, 0.62, 1), vec3(1, 0.65, 0.36), seed.a)
-    light = light.add(
-      colour
-        .mul(spot)
-        .mul(key.pow(27))
-        .mul(smoothstep(0.14, 0.55, pixel).oneMinus()),
-    )
-  }
-  return light
 }
 
 // Use the actual frequency shift at each image order, including subpixel
@@ -230,7 +164,7 @@ export function radiance(
   clock: S,
   mode: S,
   pixel: S,
-  stellarField?: Texture,
+  stellarField: Texture,
   spectrum?: Texture,
   analyticSubpixels = false,
 ) {
@@ -239,8 +173,7 @@ export function radiance(
   const curveSteps = uniform(24, 'int')
   return Fn(() => {
     const { caught, delta, resolved, hits } = ray
-    const background = stellarField ? catalogue(stellarField, d) : sky(map, d)
-    const backdrop = background.mul(float(caught.not())).toVar()
+    const backdrop = catalogue(stellarField, d).mul(float(caught.not())).toVar()
     let light: V = vec3(0)
     let rimCoverage: S = float(0)
     const gains: S[] = []
@@ -295,9 +228,7 @@ export function radiance(
     // The rim exclusion is per crossing. An unresolved secondary image
     // must never cut a dark line through an independently resolved sheet.
     const display = backdrop.add(mode.equal(0).and(ray.poleSafe).select(light, vec3(0)))
-    const output = resolved
-      .select(mode.equal(2).select(caught.select(vec3(0), beacons(d)), display), vec3(0))
-      .toVar()
+    const output = resolved.select(display, vec3(0)).toVar()
     // Around B the outer images can cross a pixel several times. Integrate
     // radial subrays, reusing filtered gas and sky from the centre. Unresolved
     // fractions of the footprint stay dark. No derivatives inside the branch.
@@ -348,7 +279,7 @@ export function radiance(
   })()
 }
 
-export function develop(map: Texture, exposure: S, mode: S, stellarField?: Texture) {
+export function develop(map: Texture, exposure: S, mode: S) {
   const image = texture(map, uv()).level(float(0)).rgb
   // Blur adjacent mip texels to avoid projecting a square mip cell
   // onto the shadow. Kernel radius is in output pixels.
@@ -364,8 +295,6 @@ export function develop(map: Texture, exposure: S, mode: S, stellarField?: Textu
   }
   const bloom = halo(2).mul(0.039).add(halo(4).mul(0.019)).add(halo(5).mul(0.009))
   // No image-plane halo across captured or unresolved stellar rays.
-  const x = (stellarField ? mode.equal(1).select(image, image.add(bloom)) : image.add(bloom)).mul(
-    exposure,
-  )
-  return mode.equal(2).select(image, x.div(x.add(1)))
+  const x = mode.equal(1).select(image, image.add(bloom)).mul(exposure)
+  return x.div(x.add(1))
 }

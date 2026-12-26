@@ -1,9 +1,10 @@
 import { type Mesh, Vector3 } from 'three/webgpu'
 import { expect, test } from 'vitest'
 import { createRandom } from '../../core/index'
+import { terrainJob } from '../terrain.worker'
 import { createLod } from './lod'
 import { createGroundMaterial, detailBytes, litReservation, litSlotBytes } from './material'
-import { cells, header, stride, tileLength, writeTile } from './tile'
+import { cells, header, stride } from './tile'
 
 const radius = 6371008.4
 const seed = 596
@@ -27,11 +28,7 @@ test('row interpolation preserves the seeded detail texture byte for byte', asyn
 test('signed bed survives staging retries, camera rebases and slot reuse at a wet cube join', async () => {
   const lod = createLod(
     {
-      submit: async ({ key, seed, params }) => {
-        const data = new Float64Array(tileLength)
-        writeTile(key, seed, params, data)
-        return data
-      },
+      submit: async (job) => terrainJob(job),
       stats: () => ({}),
       dispose: () => {},
     },

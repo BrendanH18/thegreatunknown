@@ -3,6 +3,7 @@ import type { Ship, Vec3 } from '../../../src/core/contracts'
 import type { LocalPose } from '../../../src/core/localPose'
 import { earthGround } from '../../../src/planet/ground/earth'
 import { earthPatch } from '../../../src/planet/ground/earthContact'
+import { dryPatch } from '../../flight/earth-final/envelope'
 import { frames } from '../../flight/earth-support/forces'
 import { check } from '../../flight/earth-support/rig'
 import type { EarthFrame } from '../../flight/earth-link'
@@ -11,7 +12,6 @@ import { padDistances } from '../solver-distance/geometry'
 
 export const rate = v(earth.pole).normalize().multiplyScalar(earth.spinRate)
 export const kg = (s: Ship) => s.dryMass + s.fuel
-export const nozzle = (q: Ship['attitude']) => new Vector3(0, 0, -1).applyQuaternion(q)
 export function radians(a: Ship['attitude'], b: Ship['attitude']) {
   const q = new Quaternion().copy(a).invert().multiply(new Quaternion().copy(b))
   return 2 * Math.atan2(Math.hypot(q.x, q.y, q.z), Math.abs(q.w))
@@ -27,17 +27,7 @@ export function site(bits: Uint8Array, up: Vec3, epoch: number) {
   for (let i = 2; i < patch.vertices.length; i += 3) ceiling = Math.max(ceiling, patch.vertices[i]!)
   // Same dry 3 x 3 mask stencil as C2404. Bound the continuous field
   // separately from the triangle ceiling and the mean orbital sphere.
-  const cell = Math.PI / 4096
-  check(Math.hypot(up.x, up.y) > 0.5, 'Polar')
-  for (let i = -1; i <= 1; i++)
-    for (let j = -1; j <= 1; j++) {
-      const lon = (Math.floor(Math.atan2(up.y, up.x) / cell) + i + 0.5) * cell
-      const lat = (Math.floor(Math.asin(up.z) / cell) + j + 0.5) * cell
-      check(
-        ground.dry(Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)),
-        'Wet stencil',
-      )
-    }
+  check(dryPatch(ground, up), 'Polar or wet')
   function sample(ship: Ship, time: number, accepted?: EarthFrame) {
     const { position: p, velocity: u, attitude: q, angularVelocity: w } = ship
     const a = enu(time)
@@ -93,22 +83,12 @@ export function site(bits: Uint8Array, up: Vec3, epoch: number) {
       )
     }
     return {
-      time,
       local: l,
       enu: a,
-      gravity,
-      altitude,
       clearance,
-      gaps,
       gap,
       relative,
-      transport,
-      spin,
       up: relative.dot(radial),
-      orbitalL: v(p).cross(u).multiplyScalar(kg(ship)),
-      spinL: spin.clone().multiplyScalar(36000),
-      forward,
-      reverse,
     }
   }
   function sweep(s: ReturnType<typeof sample>, dt: number) {
@@ -130,9 +110,5 @@ export function site(bits: Uint8Array, up: Vec3, epoch: number) {
     sample,
     sweep,
     gravity,
-    enu,
-    anchor: { epoch, up: patch.up, height: patch.height, radius, ceiling, grade: patch.peakGrade },
   }
 }
-export type Site = ReturnType<typeof site>
-export type Point = ReturnType<Site['sample']>

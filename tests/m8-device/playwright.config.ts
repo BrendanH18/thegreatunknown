@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig } from '@playwright/test'
 import { mesa, useMesa } from './software'
+import { softwareGpu } from '../../tools/browser-probe'
 
 const baseURL = 'http://127.0.0.1:4183'
 if (!process.env.OUT) throw Error('Set OUT to a fresh evidence directory')
@@ -30,13 +31,7 @@ export default defineConfig({
       use: {
         viewport: { width: 1280, height: 800 },
         launchOptions: {
-          args: [
-            '--enable-unsafe-webgpu',
-            '--enable-unsafe-swiftshader',
-            '--use-angle=swiftshader',
-            '--enable-features=Vulkan',
-            '--use-vulkan=swiftshader',
-          ],
+          args: softwareGpu,
         },
       },
     },

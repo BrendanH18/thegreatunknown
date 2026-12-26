@@ -7,6 +7,10 @@ const au = 149597870700
 
 export class UnsupportedPrimary extends RangeError {}
 
+export function dwarfColor(t: number) {
+  return t < 3900 ? 0xffb380 : t < 5300 ? 0xffd3a6 : t < 6050 ? 0xfff3dd : 0xf4f5ff
+}
+
 // C303 ranges. Reject mismatched classes instead of extrapolating a dwarf.
 function generated(star: Star) {
   const {
@@ -133,14 +137,7 @@ function primary(input: Star, start: boolean) {
     primeMeridian: 0,
     temperature,
     composition: 'Hydrogen and helium',
-    color:
-      temperature < 3900
-        ? 0xffb380
-        : temperature < 5300
-          ? 0xffd3a6
-          : temperature < 6050
-            ? 0xfff3dd
-            : 0xf4f5ff,
+    color: dwarfColor(temperature),
     features: Object.freeze([
       hyg ? 'HYG observation, estimated mass and temperature' : 'Synthetic dwarf',
       'Estimated radius, luminosity, lifetime and rotation',

@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { litArea } from './litArea'
 import { flightStorage } from './flightStorage'
+import { open } from './lowDetail'
+import { openPhone, saved } from './testPilot.ts'
 
 const ready = { timeout: 60000 }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -12,15 +14,17 @@ async function capture(page: Page, view: string) {
       path: 'artifacts/expansion/landing/live/' + test.info().project.name + '-' + view + '.png',
     })
 }
-async function open(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'thegreatunknown.settings.v1',
-      JSON.stringify({ preset: 'low', scale: 0.5 }),
-    )
-  })
-  await page.goto('/play?mode=sol')
-  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+async function practise(page: Page, world?: 'mars', opened = false) {
+  const choose = (name: string) => button(page, name).click()
+  if (!opened) {
+    await choose('Flights')
+    await choose('New & saved flights')
+  }
+  await choose('Landing')
+  await page.getByLabel('Seed', { exact: true }).fill('1')
+  if (world) await page.getByRole('combobox', { name: 'World' }).selectOption(world)
+  await choose('Practice landing')
+  await choose('Start flight')
 }
 
 test('a hard landing offers a retry without losing an autosave-only guest flight', async ({
@@ -35,13 +39,7 @@ test('a hard landing offers a retry without losing an autosave-only guest flight
   await expect.poll(async () => (await read())?.auto, ready).toMatchObject({ surveys: 1 })
   const saved = await read()
   expect(saved?.manual.revision).toBeUndefined()
-  await choose('Flights')
-  await choose('New & saved flights')
-  await choose('Landing')
-  await page.getByLabel('Seed', { exact: true }).fill('1')
-  await page.getByRole('combobox', { name: 'World' }).selectOption('mars')
-  await choose('Practice landing')
-  await choose('Start flight')
+  await practise(page, 'mars')
   const surface = deck(page)
   await expect(surface.locator('.ldBody')).toHaveText('Mars', ready)
   const location = await surface.locator('.ldLocation').textContent()
@@ -108,11 +106,7 @@ test('load a saved orbit directly after losing a practice flight', async ({ page
   )
   await expect(button(page, 'Load Sol Campaign')).toBeEnabled()
   const saved = await page.locator('[data-slot=sol] .record').innerText()
-  await choose('Landing')
-  await page.getByLabel('Seed', { exact: true }).fill('1')
-  await page.getByRole('combobox', { name: 'World' }).selectOption('mars')
-  await choose('Practice landing')
-  await choose('Start flight')
+  await practise(page, 'mars', true)
   await expect(deck(page).locator('.ldBody')).toHaveText('Mars', ready)
   await choose('Manual')
   await choose('Cut thrust')
@@ -158,13 +152,7 @@ test('the landing view retries an interrupted load while the pilot stays paused'
   try {
     await page.setViewportSize({ width: 920, height: 620 })
     await open(page)
-    const choose = (name: string) => button(page, name).click()
-    await choose('Flights')
-    await choose('New & saved flights')
-    await choose('Landing')
-    await page.getByLabel('Seed', { exact: true }).fill('1')
-    await choose('Practice landing')
-    await choose('Start flight')
+    await practise(page)
     await expect(deck(page).locator('.ldBody')).toHaveText('Moon', ready)
     await expect.poll(() => attempts).toBe(1)
     await page.keyboard.press('Backquote')
@@ -215,12 +203,7 @@ test('an unavailable contact engine leaves time and flight controls working', as
   await page.setViewportSize({ width: 920, height: 620 })
   await open(page)
   const choose = (name: string) => button(page, name).click()
-  await choose('Flights')
-  await choose('New & saved flights')
-  await choose('Landing')
-  await page.getByLabel('Seed', { exact: true }).fill('1')
-  await choose('Practice landing')
-  await choose('Start flight')
+  await practise(page)
   const surface = deck(page)
   await expect(surface.locator('.ldBody')).toHaveText('Moon', ready)
   await expect.poll(() => blocked).toBeGreaterThan(0)
@@ -264,12 +247,7 @@ test('a pilot lands a fresh Sandbox flight, saves, resumes on a phone and takes 
   await choose('Flights')
   await choose('Close landing controls')
   await expect(deck(page)).toHaveCount(0)
-  await choose('Flights')
-  await choose('New & saved flights')
-  await choose('Landing')
-  await page.getByLabel('Seed', { exact: true }).fill('1')
-  await choose('Practice landing')
-  await choose('Start flight')
+  await practise(page)
   const surface = deck(page)
   await expect(surface.locator('.ldBody')).toHaveText('Moon', ready)
   await expect(surface.locator('.ldRate')).toHaveAttribute('aria-pressed', 'true')
@@ -300,20 +278,9 @@ test('a pilot lands a fresh Sandbox flight, saves, resumes on a phone and takes 
   await choose('New & saved flights')
   await expect(surface).toHaveCount(0)
   await choose('Save flight')
-  await expect(page.locator('.flight-menu .notice')).toContainText(
-    'Flight saved on this device',
-    ready,
-  )
-  const storageState = await page.context().storageState({ indexedDB: true })
+  await saved(page)
   const url = page.url()
-  await page.close()
-
-  const phone = await browser.newContext({
-    storageState,
-    hasTouch: true,
-    isMobile: true,
-    viewport: { width: 390, height: 844 },
-  })
+  const phone = await openPhone(page, browser)
   try {
     const resumed = await phone.newPage()
     watch(resumed)

@@ -12,8 +12,7 @@ import { earth, rotation, v } from '../earth-envelope/frame'
 import { kg, site } from '../earth-handoff/site'
 
 // A085 is synchronous. Commit to the concatenated lowercase SHA-256 hex
-// digests of successive 384 KiB slices of the verified C905 bytes. The
-// independent probe checks both this construction and the whole-file hash.
+// digests of successive 384 KiB slices of the verified C905 bytes.
 export const root = 'a362941f22377a6b5e44d90bd25028c6799261e617cc127d090684d7046022cc'
 
 // At this exit C904 has taken four equal substeps. Its last mass is

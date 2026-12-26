@@ -20,6 +20,8 @@ import type {
 import { describe } from '../physics'
 import { createEncounterReader, snapshot } from '../physics/encounter'
 
+export { zeroControls } from '../ship/controls'
+
 export interface Terrain extends Surface {
   reliefBound(body: Body): number
 }
@@ -39,10 +41,6 @@ export function copyTranslation(out: State, from: State) {
   out.velocity.x = from.velocity.x
   out.velocity.y = from.velocity.y
   out.velocity.z = from.velocity.z
-}
-
-export function zeroControls(): Controls {
-  return { throttle: 0, pitch: 0, yaw: 0, roll: 0, strafe: 0, lift: 0, surge: 0 }
 }
 
 // A radial trajectory is a degenerate conic. describe deliberately rejects

@@ -7,34 +7,12 @@ import { freeze } from '../earth-sequence/picture'
 import { sequence } from '../earth-sequence/sequence'
 import { check, same } from '../earth-support/rig'
 
-// The candidate belongs to the attempt that staged it. A late promise or
-// retained object must never acquire (or dispose) another attempt's grant.
-const staged = new WeakSet<object>()
 function discard(candidate: AirFlight) {
   try {
     candidate.dispose()
   } catch {
     // Disposal cannot roll back a cancelled permission.
   }
-}
-function rejectAsync(candidate: AirFlight) {
-  if (typeof Reflect.get(candidate, 'then') !== 'function') return
-  // Observe native promises without invoking an arbitrary thenable.
-  try {
-    Promise.prototype.then.call(
-      candidate,
-      (late: AirFlight | undefined) => {
-        if (late && typeof late === 'object' && !staged.has(late)) {
-          staged.add(late)
-          discard(late)
-        }
-      },
-      () => {},
-    )
-  } catch {
-    // Ordinary thenables are never adopted.
-  }
-  throw Error('Asynchronous preparation')
 }
 const active = (signal: AbortSignal) => !Reflect.get(AbortSignal.prototype, 'aborted', signal)
 function matches(a: Uint8Array, b: Uint8Array) {
@@ -188,10 +166,8 @@ function bind(
       const anchor = freeze({ bodyFixedUp: gate.bodyFixedUp, time: gate.time })
       const terrain = new Uint8Array(mask)
       const candidate = prepare(exit, policy, anchor, terrain, signal, permission.committed)
-      if (!candidate || typeof candidate !== 'object' || staged.has(candidate)) return
-      staged.add(candidate)
+      if (!candidate) return
       cleanup = candidate
-      rejectAsync(candidate)
       if (
         candidate.exit !== exit ||
         candidate.policy !== policy ||
@@ -202,13 +178,7 @@ function bind(
       )
         return
       const receiver = permission.receiver(candidate, exit, policy)
-      if (
-        candidate.exit !== exit ||
-        candidate.policy !== policy ||
-        !matches(mask, terrain) ||
-        !ready()
-      )
-        return
+      if (!matches(mask, terrain) || !ready()) return
       retire()
       if (!current() || interrupted) return
       permission.grant()

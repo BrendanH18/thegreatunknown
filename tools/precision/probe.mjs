@@ -4,9 +4,10 @@ import { Buffer } from 'node:buffer'
 import { log } from 'node:console'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium, webkit } from '@playwright/test'
-import { build, preview } from 'vite'
+import { build } from 'vite'
 import { check } from './check.mjs'
 import { execFileSync } from 'node:child_process'
+import { isolatedPreview, softwareGpu } from '../browser-probe.ts'
 
 const output = 'artifacts/w10/precision-r2',
   outDir = 'artifacts/w10/probe-site'
@@ -23,22 +24,11 @@ await writeFile(
   outDir + '/index.html',
   '<!doctype html><link rel="icon" href="data:,"><body style="margin:0"><canvas style="display:block"></canvas><script type="module" src="/run.js"></script>',
 )
-const server = await preview({
-  configFile: false,
-  build: { outDir },
-  preview: { host: '127.0.0.1', port: 4198, strictPort: true },
-})
-const args = [
-  '--enable-unsafe-webgpu',
-  '--enable-unsafe-swiftshader',
-  '--use-angle=swiftshader',
-  '--enable-features=Vulkan',
-  '--use-vulkan=swiftshader',
-]
+const server = await isolatedPreview(outDir, 4198)
 try {
   for (const name of ['webgpu', 'webgl2', 'webkit']) {
     const phone = name === 'webkit'
-    const browser = await (phone ? webkit : chromium).launch(phone ? {} : { args })
+    const browser = await (phone ? webkit : chromium).launch(phone ? {} : { args: softwareGpu })
     try {
       const page = await browser.newPage({
         viewport: phone ? { width: 390, height: 640 } : { width: 768, height: 432 },

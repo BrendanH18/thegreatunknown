@@ -1,10 +1,11 @@
 import { Matrix3, type Mesh, Vector3 } from 'three/webgpu'
 import { expect, test } from 'vitest'
+import { terrainJob } from '../terrain.worker'
 import { createLod } from './lod'
 import { createMeshes, reservation, slotBytes, type TerrainFrame } from './mesh'
 import { floorHeight } from './relief'
 import { patterns } from './stitch'
-import { cells, maxLevel, tileLength, writeTile } from './tile'
+import { cells, maxLevel } from './tile'
 
 test('each border combination triangulates the square without folds or zero area', () => {
   for (const [mask, index] of patterns.entries()) {
@@ -51,11 +52,7 @@ const drain = 10_000
 function fixture(frame?: TerrainFrame) {
   const lod = createLod(
     {
-      submit: async ({ key, seed, params }) => {
-        const out = new Float64Array(tileLength)
-        writeTile(key, seed, params, out)
-        return out
-      },
+      submit: async (job) => terrainJob(job),
       stats: () => ({}),
       dispose: () => {},
     },

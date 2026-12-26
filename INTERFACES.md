@@ -1307,7 +1307,8 @@ checkpoint or null, plus an expedition with a walker or null and up to
 versions. Reading v3 or v4 gives a null walker and an empty field log in
 memory. Preserve old bytes, signed zero, digests and revision bases until
 an explicit save. All local, streamed, recovery and account paths must
-round-trip v5 through v7 and protect unknown future formats. Validate finite coordinates,
+round-trip v5 through v7 and protect unknown future formats. The streamed
+codec serves parity tests only. Validate finite coordinates,
 ground altitude, heading, distance, sample kinds, time, uniqueness and
 body identity. Only a verified landed ship can have a walker. Verify
 the boots against the loaded terrain before exposing the new flight.

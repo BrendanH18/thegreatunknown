@@ -14,7 +14,7 @@ or provider credential in the game.
 ## Checking the assembly
 
 Use the full private clone and fetch origin so the cited objects exist.
-From the repository root in the clean detached checkout, run
+From the repository root in a clean detached checkout of `b0bceae`, run
 `python3 -IB tasks/ops/first-flight/verify.py`. The script checks the
 base, all 279 mapped paths in sources.tsv, source revisions and corresponding
 Git object IDs. It rejects deletions, unexpected paths and altered inputs.

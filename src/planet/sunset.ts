@@ -1,5 +1,4 @@
-import { Mesh, PlaneGeometry, Quaternion, Vector3, type Texture } from 'three/webgpu'
-import { relativeState } from '../core/frames'
+import { Mesh, PlaneGeometry, Quaternion, type Texture } from 'three/webgpu'
 import type { Body, EarthMaps } from '../core/contracts'
 import { createTerrainPose, type TerrainSample } from './ground/view'
 import { earthRadius } from './ground/earth'
@@ -39,7 +38,6 @@ export function createSunset(
     throw RangeError('Earth only')
   const pose = createTerrainPose(body)
   const cameraRotation = new Quaternion()
-  const light = { position: new Vector3(), velocity: new Vector3() }
   const cancel = new AbortController()
   const { signal } = cancel
   let live: ReturnType<typeof build> | undefined
@@ -56,12 +54,10 @@ export function createSunset(
     function update(frame: TerrainSample) {
       signal.throwIfAborted()
       root.visible = false
-      const { camera, source, primary } = frame
-      pose.update(frame)
+      const { camera, source } = frame
+      const distance = pose.update(frame)
       const { position, direction, verticalFov, aspect } = pose.view
       const height = position.length() - p.radius
-      relativeState(source, primary, light)
-      const distance = light.position.length()
       if (
         source.id !== 'sun' ||
         !(

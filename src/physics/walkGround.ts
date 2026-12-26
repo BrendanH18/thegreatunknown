@@ -36,8 +36,7 @@ export function createWalkGround(body: Body, surface: Surface, map: LandingMap) 
 
   return (site: Coordinates) => {
     try {
-      const reading = map.inspect(body, site, result)
-      if (reading !== result) Object.assign(result, reading)
+      map.inspect(body, site, result)
       const { height, slope, hazard } = result
       if (hazard && hazard !== 'Slope too steep' && hazard !== 'Uneven ground') return result
       if (!(Number.isFinite(height) && body.radius + height > 0 && slope >= 0)) {

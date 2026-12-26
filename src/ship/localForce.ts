@@ -1,15 +1,11 @@
 import type { Borrowed, Controls, Quaternion, Ship, Vec3 } from '../core/contracts'
-import { guidance, normalize, rotate } from './attitude.ts'
-import { engineExhaust, thrust } from './burn.ts'
+import { copyAttitude, guidance, normalize, rotate } from './attitude.ts'
+import { arm, engineExhaust, inertia, jet, jetExhaust, maxAlpha, thrust } from './burn.ts'
+import { validControls } from './controls.ts'
 
-// Mirror C206's private jet layout and isotropic inertia. A steering pulse
-// lasts at least one tick, so only exhaustion can change flow within a plan.
+// A steering pulse lasts at least one tick, so only exhaustion can change
+// flow within a plan.
 const tick = 1 / 60
-const jet = 1500
-const arm = 3
-const inertia = 36_000
-const maxAlpha = (2 * jet * arm) / inertia
-const jetExhaust = 300 * 9.80665
 const zero = { x: 0, y: 0, z: 0 }
 
 /** Private A015 sampler for one ship. The contact solver owns all motion.
@@ -30,10 +26,7 @@ export function createLocalForce(ship: Ship) {
   let cutoff = 0
 
   function orient(q: Readonly<Quaternion>) {
-    attitude.x = q.x
-    attitude.y = q.y
-    attitude.z = q.z
-    attitude.w = q.w
+    copyAttitude(attitude, q)
     normalize(attitude)
   }
 
@@ -48,14 +41,7 @@ export function createLocalForce(ship: Ship) {
       fuel >= 0 &&
       Number.isFinite(dry + fuel) &&
       Number.isFinite(w.x * w.x + w.y * w.y + w.z * w.z) &&
-      c.throttle >= 0 &&
-      c.throttle <= 1 &&
-      Math.abs(c.pitch) <= 1 &&
-      Math.abs(c.yaw) <= 1 &&
-      Math.abs(c.roll) <= 1 &&
-      Math.abs(c.strafe) <= 1 &&
-      Math.abs(c.lift) <= 1 &&
-      Math.abs(c.surge) <= 1
+      validControls(c)
     ))
       throw new RangeError('Invalid local propulsion trial')
     orient(ship.attitude)

@@ -8,6 +8,7 @@ import {
   RGBAFormat,
 } from 'three/webgpu'
 import type { Star, Vec3 } from '../core/contracts'
+import { band } from '../render/skyColour'
 
 const tenPc = 3.085677581491367e17
 const pi = Math.PI
@@ -35,8 +36,6 @@ export async function lensSky(
   const field = new Float32Array(w * h * 3)
   const offsets = new Uint32Array(9 * w)
   const weights = new Float64Array(offsets.length)
-  const band = (nm: number, t: number) =>
-    Math.expm1(14387769 / nm / 6600) / Math.expm1(14387769 / nm / t)
   let skipped = 0,
     catalogue = 0,
     flux = 0

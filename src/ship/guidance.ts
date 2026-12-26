@@ -1,23 +1,8 @@
-import type { Borrowed, Burn, Controls, Propulsion, Ship, State, Vec3 } from '../core/contracts'
+import type { Borrowed, Burn, Propulsion, Ship, State } from '../core/contracts'
+import type { BurnPhase as Phase, BurnTrial as Trial } from '../core/contracts'
 import { copyAttitude, normalize, rotate } from './attitude.ts'
 import { burnVector, engineExhaust, scheduleBurn, thrust } from './burn.ts'
-
-type Phase =
-  | 'aligning'
-  | 'waiting'
-  | 'burning'
-  | 'complete'
-  | 'cancelled'
-  | 'fuel'
-  | 'late'
-  | 'drift'
-  | 'residual'
-
-interface Trial {
-  readonly controls: Readonly<Controls>
-  readonly target: Readonly<Vec3>
-  readonly seconds: number
-}
+import { zeroControls } from './controls.ts'
 
 const tick = 1 / 60
 const axisTolerance = 1e-8 // m/s
@@ -44,15 +29,7 @@ export function createBurnGuidance(
   const epoch = node.time
   const frame = ship.frameId
   const exhaust = engineExhaust(level)
-  const controls: Controls = {
-    throttle: 0,
-    pitch: 0,
-    yaw: 0,
-    roll: 0,
-    strafe: 0,
-    lift: 0,
-    surge: 0,
-  }
+  const controls = zeroControls()
   const trial = { controls, target, seconds: 0 }
   const q = { x: 0, y: 0, z: 0, w: 1 }
   const a = { x: 0, y: 0, z: 0 }

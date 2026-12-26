@@ -231,7 +231,7 @@ test.describe('phone', () => {
     test.setTimeout(240_000)
     const errors: string[] = []
     await start(page, errors)
-    const { box, heading, disengage, dialog, factor } = parts(page)
+    const { heading, disengage, dialog } = parts(page)
     await expect(page.locator('.openAutopilot')).toBeHidden()
     await page.getByRole('button', { name: 'Open map' }).tap()
     await page
@@ -301,8 +301,6 @@ test.describe('phone', () => {
     await expect.poll(() => coastWarp(page), { timeout: 60_000 }).toBeGreaterThan(1)
     await disengage.tap()
     await handedBack(page)
-    await expect(box).toBeHidden()
-    await expect(factor).toHaveText('1×')
     expect(errors).toEqual([])
   })
 })

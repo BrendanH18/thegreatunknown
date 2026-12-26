@@ -6,6 +6,7 @@ import { ArchiveConflict } from '../game/archiveStorage'
 import styles from './flightCloud.css?inline'
 import menuStyles from './flightMenu.css?inline'
 import { modeNames as labels, saveDescription as describe } from './saveDescription'
+import { tabCycle } from './tabCycle'
 
 export interface TransferMenu {
   player: FlightPlayer
@@ -330,9 +331,7 @@ function openPanel(
             : diverged
               ? 'Available from cloud'
               : 'Latest cloud save',
-          choice && state.pending
-            ? 'Cloud · ' + details + '\n\nDevice · ' + describe(state.pending)
-            : details,
+          choice ? 'Cloud · ' + details + '\n\nDevice · ' + describe(choice) : details,
         )
         if (!head && state.pending && player.attention(mode) === 'missing')
           action(current.controls, 'Create cloud copy', () =>
@@ -523,14 +522,8 @@ function openPanel(
       event.preventDefault()
       if (!event.repeat) back()
     }
-    if (event.key === 'Tab') {
-      const buttons = Array.from(
-        dialog.querySelectorAll<HTMLElement>('button:enabled,select:enabled,summary,a[href]'),
-      ).filter((n) => n.getClientRects().length)
-      const i = buttons.indexOf(document.activeElement as HTMLElement)
-      event.preventDefault()
-      buttons.at(event.shiftKey ? (i <= 0 ? -1 : i - 1) : (i + 1) % buttons.length)?.focus()
-    }
+    if (event.key === 'Tab')
+      tabCycle(event, dialog, 'button:enabled,select:enabled,summary,a[href]')
   }
   owner.addEventListener('abort', end, { once: true })
   modeSelect.onchange = () => {

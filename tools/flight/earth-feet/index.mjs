@@ -8,9 +8,6 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { finish } from '../../../src/render/skiff'
 import { createSkiffDisplay } from '../return-skiff/index.mjs'
-import { createGateRelief } from '../../worlds/gate-relief/index.mjs'
-import { createSolarDisplay } from '../../worlds/solar-shadow/index.mjs'
-export { skiffEye } from '../return-skiff/index.mjs'
 
 // One static indexed batch in the pressure hull's coordinate system.
 // Borrow the hull shader, including its illumination and exposure correction.
@@ -68,13 +65,8 @@ export function landingGear(material) {
 }
 
 export function createFootDisplay(scene) {
-  // I154 owns the legacy R8 caster. For a depth-aware receiver the
-  // caller wraps this factory in createGroundDisplay exactly once.
-  const solar = scene.cut.solar
-  const base =
-    solar && !solar.map.depthTexture
-      ? createSolarDisplay(scene)
-      : createSkiffDisplay(scene, createGateRelief)
+  // The caller wraps this factory in createGroundDisplay exactly once.
+  const base = createSkiffDisplay(scene)
   const root = scene.main.getObjectByName('survey craft')
   const gear = landingGear(root.children[0].material)
   const g = gear.geometry

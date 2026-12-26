@@ -1,17 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import { reachable } from '../m6-onboarding/view'
+import { open } from './lowDetail'
 
 test.use({ hasTouch: true })
 
 async function openControls(page: Page, landing: boolean) {
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'thegreatunknown.settings.v1',
-      JSON.stringify({ preset: 'low', scale: 0.5 }),
-    )
-  })
-  await page.goto(landing ? '/play?seed=42&body=moon&lat=0&lon=0' : '/play?mode=sol')
-  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+  await open(page, landing ? '/play?seed=42&body=moon&lat=0&lon=0' : undefined)
   if (landing) await expect(page.locator('.landingDeck:visible .ldBody')).toHaveText('Moon')
   await page.getByRole('button', { name: 'Controls', exact: true }).tap()
   await expect(page.locator('.axes:visible button')).toHaveCount(14)

@@ -6,10 +6,9 @@ import { arrivalTime } from '../../src/flight/arrival'
 import { survey } from '../../src/flight/atlasRouteStars'
 import { insertion } from '../../src/flight/journeyOrbit'
 import { surveyDestinations } from '../../src/flight/surveyDestinations'
-import { telemetry, zeroControls } from '../../src/flight/telemetry'
 import { createProgression, quoteJump } from '../../src/game'
-import { createEphemeris } from '../../src/physics'
 import { starsJob } from '../../src/universe/stars.worker'
+import { reading } from '../fixtures/telemetry'
 
 const catalogue = readFileSync('public/catalogue/hyg-4.4.bin')
 const jobs = { submit: async (job: Job) => starsJob(job), stats: () => ({}), dispose() {} }
@@ -23,18 +22,7 @@ async function park(voyage: Voyage, id: string) {
   const destination = (await voyage.resolve(id, signal))!
   const system = voyage.system(destination.star)
   const ship = insertion(system, destination, time)
-  const tree = createEphemeris(system)
-  tree.sample(time)
-  const nav = {
-    warp: 1,
-    paused: false,
-    rails: false,
-    target: ship.frameId,
-    controls: zeroControls(),
-    nodes: [],
-    trajectory: null,
-  }
-  return telemetry(tree, nav, ship).read(ship, time)
+  return reading(system, ship, time, ship.frameId)
 }
 
 const voyages = [

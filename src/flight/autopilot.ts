@@ -61,8 +61,6 @@ interface Cockpit {
   rates: readonly number[]
   /** Why no computer may fly now. Empty when it may. */
   refusal(): string
-  create?: typeof createProgram
-  now?: () => number
 }
 
 function same(a: AutopilotRequest, b: AutopilotRequest) {
@@ -102,7 +100,6 @@ function sound({ deltaV, arrival, legs }: AutopilotQuote) {
   )
 }
 
-// Called every tick. The pilot module throws on anything outside these limits.
 function flyable({ controls: c, target: v, seconds }: BurnTrial, longest: number) {
   return (
     seconds > 0 &&
@@ -128,17 +125,7 @@ function reason(error: unknown) {
 /** The flight computer. It asks one program for one leg at a time, always
  * from the state actually reached, and flies it through the same pilot,
  * guidance and clock as everyone else. It owns no physics. */
-export function createAutopilot({
-  ship,
-  nav,
-  planning,
-  system,
-  terrain,
-  rates,
-  refusal,
-  create = createProgram,
-  now = () => performance.now(),
-}: Cockpit) {
+export function createAutopilot({ ship, nav, planning, system, terrain, rates, refusal }: Cockpit) {
   const fastest = rates[rates.length - 1]!
   const display: Writable<AutopilotDisplay> = {
     engaged: false,
@@ -207,17 +194,17 @@ export function createAutopilot({
 
   /** One bounded slice of a search. At least one step, whatever the clock says. */
   function slice<T>(job: Generator<void, T, void>, budget: number): IteratorReturnResult<T> | null {
-    const started = now()
+    const started = performance.now()
     stats.slices++
     try {
       for (let i = 0; i < 4096; i++) {
         const step = job.next()
         if (step.done) return step
-        if (now() - started >= budget) break
+        if (performance.now() - started >= budget) break
       }
       return null
     } finally {
-      stats.lastMs = now() - started
+      stats.lastMs = performance.now() - started
       stats.worstMs = Math.max(stats.worstMs, stats.lastMs)
     }
   }
@@ -510,7 +497,7 @@ export function createAutopilot({
     display.draft = view
     if (issue) return refuse(view, issue)
     try {
-      draft.program = create(view.request, system.bodies)
+      draft.program = createProgram(view.request, system.bodies)
       draft.work = draft.program.quote(situation(time, level, draft.ship))
     } catch (error) {
       refuse(view, 'Autopilot fault · ' + reason(error))
@@ -558,7 +545,7 @@ export function createAutopilot({
     let chosen: AutopilotProgram
     try {
       // The same instance still knows what it searched for the estimate.
-      chosen = ready?.program ?? create(request, system.bodies)
+      chosen = ready?.program ?? createProgram(request, system.bodies)
     } catch (error) {
       return 'Autopilot unavailable · ' + reason(error)
     }

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { open } from './lowDetail'
 
 test('Unknown reports stay with the discovered system when switching flights', async ({
   page,
@@ -31,14 +32,7 @@ test('Unknown reports stay with the discovered system when switching flights', a
   }
 
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'thegreatunknown.settings.v1',
-      JSON.stringify({ preset: 'low', scale: 0.5 }),
-    )
-  })
-  await page.goto('/play?mode=sol')
-  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+  await open(page)
   await panel('New & saved flights')
   await save()
   await click('New flight')

@@ -2,8 +2,7 @@ import { expect, it } from 'vitest'
 import { createEphemeris } from '../physics'
 import { solarSystem } from '../universe'
 import { sourceOf } from './orbits'
-import { hopBetween } from './route'
-import { firstHop } from './transfer'
+import { firstHop, hopBetween } from './route'
 
 const tree = createEphemeris(solarSystem())
 const at = (id: string) => sourceOf(tree, id)

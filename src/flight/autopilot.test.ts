@@ -177,6 +177,13 @@ function rig({ isolated = false, computer = true } = {}) {
   }
 }
 
+function drain(r: ReturnType<typeof rig>, limit = 5000) {
+  for (let i = 0; r.t.planning.display.state === 'computing'; i++) {
+    r.play.present(1, dt)
+    if (i > limit) throw Error('Stuck')
+  }
+}
+
 let clock = 0
 beforeEach(() => {
   // A slow machine: half a millisecond between any two readings.
@@ -636,10 +643,7 @@ it.each(phases)('gives way at once to the pilot while %s', (phase, legs) => {
   r.dispatch({ type: 'burn', nodes: [node] })
   expect(r.display().engaged).toBe(false)
   expect(r.t.nav.nodes).toEqual([node])
-  for (let i = 0; r.t.planning.display.state === 'computing'; i++) {
-    r.play.present(1, dt)
-    if (i > 5000) throw Error('Stuck')
-  }
+  drain(r)
   r.dispatch({ type: 'execute' })
   expect(r.t.planning.display.guidance?.phase).toBe('aligning')
   // And the other way round: a manual burn gives way to the computer.
@@ -942,10 +946,7 @@ it('leaves a burn armed by the pilot in charge', () => {
   r.dispatch({ type: 'execute' })
   expect(r.message()).toContain('current projection')
   expect(r.display().phase).toBe('coasting')
-  for (let i = 0; r.t.planning.display.state === 'computing'; i++) {
-    r.play.present(1, dt)
-    if (i > 5000) throw Error('Stuck')
-  }
+  drain(r)
   r.dispatch({ type: 'execute' })
   expect(r.message()).toBe('Burn armed · steer to cancel')
   expect(r.display().engaged).toBe(false)
@@ -1069,10 +1070,7 @@ it('flies the pilot plan in order and leaves what it did not fly', () => {
   ]
   r.dispatch({ type: 'panel', panel: 'orbit' })
   r.dispatch({ type: 'burn', nodes })
-  for (let i = 0; r.t.planning.display.state === 'computing'; i++) {
-    r.play.present(1, dt)
-    if (i > 50_000) throw Error('Stuck')
-  }
+  drain(r, 50_000)
   // The chart's own patched-conic forecast is the independent reference.
   const path = r.play.read().flight.trajectory!.points
   const after = path.findLast((p) => p.time === nodes[1]!.time)!

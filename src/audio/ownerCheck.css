@@ -6,9 +6,8 @@
 }
 .owner-check h1 {
   margin: 0 0 0.75rem;
-  font-size: 0.875rem;
-  color: #b3c8d8;
 }
+.owner-check h1,
 .owner-check > section {
   color: #b3c8d8;
   font-size: 0.875rem;
@@ -38,8 +37,4 @@
   border-radius: 0.5rem;
   padding: 0.5rem;
   resize: none;
-}
-.owner-check :focus-visible {
-  outline: 3px solid #92e8fd;
-  outline-offset: 3px;
 }

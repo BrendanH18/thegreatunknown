@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import { reachable } from '../m6-onboarding/view'
 
 declare global {
   interface Window {
@@ -84,20 +85,23 @@ export async function flight(page: Page, search = '?mode=sol') {
 }
 
 // A visible icon does not establish which button receives a touch.
-export async function touchTarget(control: Locator) {
-  await expect(control).toBeInViewport({ ratio: 1 })
-  const result = await control.evaluate((el) => {
-    const { x, y, width, height } = el.getBoundingClientRect()
-    const clear = [
-      [width / 2, height / 2],
-      [4, 4],
-      [width - 4, 4],
-      [4, height - 4],
-      [width - 4, height - 4],
-    ].every(([dx, dy]) => el.contains(document.elementFromPoint(x + dx!, y + dy!)))
-    return { x, y, width, height, clear }
+export const touchTarget = (control: Locator) => reachable(control, 1)
+
+/** Install one idle standard gamepad. Returns its right trigger. */
+export async function simulatePad(page: Page) {
+  await page.addInitScript(() => {
+    const pad = {
+      id: 'simulated',
+      index: 0,
+      connected: true,
+      mapping: 'standard',
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })),
+    }
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
   })
-  expect(result.width).toBeGreaterThanOrEqual(44)
-  expect(result.height).toBeGreaterThanOrEqual(44)
-  expect(result, String(control)).toMatchObject({ clear: true })
+  return (value: number) =>
+    page.evaluate((v) => {
+      Object.assign(navigator.getGamepads()[0]!.buttons[7]!, { value: v, pressed: v > 0.5 })
+    }, value)
 }

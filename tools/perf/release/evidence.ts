@@ -97,13 +97,6 @@ export async function verify(files: string[], sha: string) {
   if (!files.length) return assess([], () => ({}))
   if (files.length > 64) throw Error('Too many packets')
   const reports = await import('../../../src/diagnostics/report.ts')
-  if (
-    !('importPacket' in reports) ||
-    typeof reports.importPacket !== 'function' ||
-    !('packetLimit' in reports) ||
-    typeof reports.packetLimit !== 'number'
-  )
-    throw Error('Missing scenario v2 reader')
   const passes: Evidence[] = []
   for (const file of files) {
     const stat = statSync(file)

@@ -1,28 +1,25 @@
 import type { Borrowed, Controls, Pilot, Propulsion, Ship, State, Vec3 } from '../core/contracts'
 import { copyAttitude, guidance, integrate, normalize, rotate } from './attitude.ts'
+import {
+  arm,
+  engineExhaust as exhaust,
+  inertia,
+  jet,
+  jetExhaust,
+  maxAlpha,
+  thrust as mainThrust,
+} from './burn.ts'
+import { validControls } from './controls.ts'
 
 export { createBurnGuidance } from './guidance.ts'
 export { createShield } from './shield.ts'
 
-const g0 = 9.80665
-const mainThrust = 240_000
-const jet = 1500
-const arm = 3
-const inertia = 36_000
-const maxAlpha = (2 * jet * arm) / inertia
-const jetExhaust = 300 * g0
 const zero = { x: 0, y: 0, z: 0 }
 
 function copyVector(out: Vec3, v: Vec3) {
   out.x = v.x
   out.y = v.y
   out.z = v.z
-}
-
-function exhaust(level: number) {
-  if (!Number.isInteger(level) || level < 0 || level > 3)
-    throw new RangeError('Invalid engine level')
-  return (450 + 15 * level) * g0
 }
 
 function checkMass({ dryMass, fuel }: Borrowed<Ship>) {
@@ -33,21 +30,6 @@ function checkMass({ dryMass, fuel }: Borrowed<Ship>) {
 
 function checkTime(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError('Invalid elapsed seconds')
-}
-
-function checkControls(c: Controls) {
-  if (!(
-    c.throttle >= 0 &&
-    c.throttle <= 1 &&
-    Math.abs(c.pitch) <= 1 &&
-    Math.abs(c.yaw) <= 1 &&
-    Math.abs(c.roll) <= 1 &&
-    Math.abs(c.strafe) <= 1 &&
-    Math.abs(c.lift) <= 1 &&
-    Math.abs(c.surge) <= 1
-  )) {
-    throw new RangeError('Invalid flight control')
-  }
 }
 
 function refresh(ship: Ship, level: number) {
@@ -171,7 +153,7 @@ export function createPilot(): Pilot {
     plan(ship, c, target, level) {
       pending = null
       checkMass(ship)
-      checkControls(c)
+      if (!validControls(c)) throw new RangeError('Invalid flight control')
       burn.ve = exhaust(level)
       burn.dry = ship.dryMass
       burn.fuel = ship.fuel
