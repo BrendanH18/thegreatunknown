@@ -5,8 +5,8 @@ export function snap(page: Page, name: string) {
   return page.screenshot({ path: test.info().outputPath(name + '.png') })
 }
 
-export async function reachable(control: Locator) {
-  await expect(control).toBeInViewport({ ratio: 0.99 })
+export async function reachable(control: Locator, ratio = 0.99) {
+  await expect(control).toBeInViewport({ ratio })
   const hit = await control.evaluate((node) => {
     const { x, y, width, height } = node.getBoundingClientRect()
     const clear = (u: number, v: number) => node.contains(document.elementFromPoint(x + u, y + v))

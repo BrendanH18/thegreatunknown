@@ -3,7 +3,6 @@ import pilot from '../m7-pilot/playwright.config'
 
 export default defineConfig({
   ...pilot,
-  testDir: '.',
   projects: [
     ...pilot.projects!,
     // Firefox supports a touch viewport without mobile viewport emulation.

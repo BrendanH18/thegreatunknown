@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test'
+import { mesa, useMesa } from '../m8-device/software'
 
 const baseURL = 'http://127.0.0.1:4186'
 
@@ -16,16 +17,9 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
     actionTimeout: 20000,
     launchOptions: {
-      args:
-        process.env.LIBGL_ALWAYS_SOFTWARE === '1'
-          ? [
-              '--disable-webgpu',
-              '--use-gl=angle',
-              '--use-angle=gl',
-              '--ignore-gpu-blocklist',
-              '--ozone-platform=x11',
-            ]
-          : ['--disable-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+      args: useMesa
+        ? mesa.args
+        : ['--disable-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
     },
   },
   webServer: {

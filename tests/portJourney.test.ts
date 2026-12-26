@@ -1,23 +1,14 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { defaultSettings } from '../src/core'
 import type { FlightRecord, PortId, PortCommand, Ship, ShipLog } from '../src/core/contracts'
 import { dockReading, portPose } from '../src/core/ports'
-import { createActions } from '../src/flight/actions'
 import { arrive } from '../src/flight/arrival'
-import type { Passage } from '../src/flight/journey'
-import { flightSurface, restoredShip, sandboxStart } from '../src/flight/journeyOrbit'
-import { trackFlight } from '../src/flight/journeyRecord'
-import { createLanding } from '../src/flight/landing'
-import { createTicks } from '../src/flight/ticks'
-import { createProgression } from '../src/game'
+import { restoredShip, sandboxStart } from '../src/flight/journeyOrbit'
 import { currentRecord } from '../src/game/flightRecord'
-import { createMissionTracker } from '../src/game/missionTracker'
-import { createForecast, createOrbitStepper } from '../src/physics'
 import { planMeeting } from '../src/physics/meeting'
 import { makePort, readDock, seatShip, verifyBerth } from '../src/physics/ports'
-import { createPilot } from '../src/ship'
 import { createDockPilot } from '../src/ship/dockPilot'
 import { solarSystem } from '../src/universe'
+import { openJourney } from './fixtures/journey'
 
 const system = solarSystem()
 const seed = 1
@@ -28,7 +19,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 function flight(id: PortId = 'earth', record?: FlightRecord, visitOmitted = false) {
-  vi.stubGlobal('document', { hidden: false })
   const initial = record
     ? { ship: restoredShip(system, record), time: record.voyage.snapshot.time }
     : id === 'earth'
@@ -37,66 +27,17 @@ function flight(id: PortId = 'earth', record?: FlightRecord, visitOmitted = fals
           false,
         )
       : sandboxStart(system, 'sandbox', id)
-  const { ship, time } = initial
-  const missions = createMissionTracker(
-    record && 'missions' in record ? record.missions : undefined,
-  )
-  const game = createProgression('sandbox', seed, record?.voyage.snapshot.journal, missions)
-  const surface = flightSurface(seed)
-  const sim = createForecast(system, surface)
-  const t = createTicks(
+  const {
+    t,
     ship,
     time,
-    sim.dynamics,
-    createOrbitStepper(system, surface),
-    createPilot(),
-    game.journal.upgrades.engine,
-    sim.beginPrediction,
-    record && {
-      temperatureK: record.temperatureK,
-      shieldKg: record.shieldKg,
-      integrity: ship.integrity,
-    },
-    surface,
-    system,
-    {
-      createLanding,
-      seed,
-      missions,
-      journal: visitOmitted ? { ...game.journal, visited: [] } : game.journal,
-      ...(record &&
-        'shipLog' in record && { shipLog: record.shipLog, expedition: record.expedition }),
-    },
-  )
-  const controls = { read: vi.fn(), rebind: vi.fn(), stats: () => ({}), dispose: vi.fn() }
-  const actions = createActions(t, {
-    settings: defaultSettings(),
     game,
-    isolated: false,
-    campaign: { live: true },
-    input: controls,
-    audio: { update: vi.fn(), cue: vi.fn(), unlock: vi.fn(), stats: () => ({}), dispose: vi.fn() },
-    focus: vi.fn(),
-    store: () => true,
-    diagnostics: () => ({}),
-  })
-  const log = trackFlight(
-    {
-      ship,
-      system,
-      time,
-      record,
-      voyage: { authority: { seed, mode: 'sandbox', generatorVersion: 1 } },
-    } as Passage,
-    game,
-    t,
-    actions,
-  )
-  log.adopt()
-  cleanup.push(() => {
-    log.dispose()
-    actions.dispose()
-  })
+    controls,
+    play: actions,
+    log,
+    close,
+  } = openJourney(system, seed, 'sandbox', initial, record, visitOmitted)
+  cleanup.push(close)
   const ports = t.ports!
   function open() {
     expect(t.openPort({ createDockPilot, planMeeting })).toBe('')

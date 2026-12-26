@@ -7,12 +7,10 @@ import {
   type Scene,
   type WebGPURenderer,
 } from 'three/webgpu'
-import { createRandom } from '../../src/core'
 import { targets, type ObservationContext, type Target } from '../../src/observatory/contracts'
 import { open } from '../../src/observatory/worlds'
-import { createVoyage } from '../../src/universe'
 import { createObservationIndex } from '../../src/universe/observationIndex'
-import { starsJob } from '../../src/universe/stars.worker'
+import { openVoyage } from '../fixtures/voyage'
 
 const home = { x: 0, y: 0, zoom: 1, alternate: false, seconds: 0 }
 
@@ -20,13 +18,7 @@ async function survey(target: Target) {
   const life = new AbortController()
   const { signal } = life
   const { id, seed } = target
-  const voyage = await createVoyage(
-    'sandbox',
-    seed,
-    createRandom(seed),
-    { submit: async (job) => starsJob(job), stats: () => ({}), dispose() {} },
-    signal,
-  )
+  const voyage = await openVoyage('sandbox', seed, signal)
   const index = createObservationIndex(voyage, seed, signal)
   const page = await index.page({ kind: 'exact', id })
   const proof = await index.select(page.rows[0]!, 0)

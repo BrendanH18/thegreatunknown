@@ -22,8 +22,7 @@ import { starsJob } from '../../src/universe/stars.worker'
 
 afterEach(() => vi.unstubAllGlobals())
 
-// C2407's C2207 replay, now also using the seeded Unknown voyage and
-// the game's terrain. Only the renderer exchange and job transport are local.
+// C2407 replay. Only the renderer exchange and job transport are local.
 async function launch(mode: 'sol' | 'unknown' = 'sol') {
   const seed = mode === 'sol' ? 1 : 42
   const surface = flightSurface(seed)
