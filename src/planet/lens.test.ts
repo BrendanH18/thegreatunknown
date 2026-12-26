@@ -1,4 +1,4 @@
-import { Vector3, type WebGPURenderer } from 'three/webgpu'
+import { Texture, Vector3, type WebGPURenderer } from 'three/webgpu'
 import { expect, test } from 'vitest'
 import { createRandom } from '../core'
 import { transfer, width, height, critical } from '../universe/deflection'
@@ -105,7 +105,9 @@ test('bad poses, invalid tables and unsupported fallback are rejected', () => {
     backend: { isWebGLBackend: true },
     getContext: () => ({ getExtension: () => null }),
   } as unknown as WebGPURenderer
-  expect(() => createLens(gpu, rs, bytes, createRandom(1), 'compact')).toThrow(/floating-point/)
+  expect(() => createLens(gpu, rs, bytes, createRandom(1), 'compact', new Texture())).toThrow(
+    /floating-point/,
+  )
 })
 test('account every texel, including odd mip chains, and refuse overcommit', () => {
   expect(lensBytes(64, 64)).toBe(2113536 + 1398100 + 60 + 8 * 5461)

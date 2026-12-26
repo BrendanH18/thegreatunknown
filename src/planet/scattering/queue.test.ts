@@ -33,7 +33,22 @@ function fake() {
     })
   const deliver = (event = reply()) => last().onmessage!(event)
   const load = (warm = async () => {}) => queue.replace(body(), undefined, warm)
-  return { workers, queue, last, reply, deliver, load }
+  function gated() {
+    let resume!: () => void
+    const held = new Promise<void>((resolve) => {
+      resume = resolve
+    })
+    let entered!: () => void
+    const ready = new Promise<void>((resolve) => {
+      entered = resolve
+    })
+    const job = load(async () => {
+      entered()
+      await held
+    })
+    return { job, ready, resume }
+  }
+  return { workers, queue, last, reply, deliver, load, gated }
 }
 
 it('rejects late messages and profile changes before staging', async () => {
@@ -57,22 +72,11 @@ it('rejects late messages and profile changes before staging', async () => {
 })
 
 it('reserves at most two pairs until the last hidden compile drains', async () => {
-  const { workers, queue, load, deliver, last } = fake()
+  const { workers, queue, load, deliver, last, gated } = fake()
   const first = load()
   deliver()
   const active = await first
-  let resume!: () => void
-  const held = new Promise<void>((resolve) => {
-    resume = resolve
-  })
-  let entered!: () => void
-  const ready = new Promise<void>((resolve) => {
-    entered = resolve
-  })
-  const second = load(async () => {
-    entered()
-    await held
-  })
+  const { job: second, ready, resume } = gated()
   deliver()
   await ready
   expect(queue.stats().bytes).toBe(tableBytes * 2)
@@ -102,19 +106,8 @@ it('reserves at most two pairs until the last hidden compile drains', async () =
 })
 
 it('drains cancelled staging even if its replacement also gets cancelled', async () => {
-  const { queue, load, deliver, workers } = fake()
-  let resume!: () => void
-  const held = new Promise<void>((resolve) => {
-    resume = resolve
-  })
-  let entered!: () => void
-  const ready = new Promise<void>((resolve) => {
-    entered = resolve
-  })
-  const pending = load(async () => {
-    entered()
-    await held
-  })
+  const { queue, deliver, workers, gated } = fake()
+  const { job: pending, ready, resume } = gated()
   deliver()
   await ready
   const controller = new AbortController()

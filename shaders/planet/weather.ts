@@ -17,6 +17,7 @@ import {
   vec3,
 } from 'three/tsl'
 import type { EarthMaps } from '../../src/core/contracts'
+import { oceanTint } from './earthSampling'
 import {
   width,
   rows,
@@ -313,9 +314,7 @@ export function weatherMaterial(
     const wrap = (d: Node<'vec2'>) => vec2(d.x.sub(d.x.round()), d.y)
     const sample = (map: Texture) => texture(map, uv).grad(wrap(uv.dFdx()), wrap(uv.dFdy()))
     const albedo = sample(maps.day).rgb
-    const sea = smoothstep(0.001, 0.004, albedo.b.sub(albedo.r.max(albedo.g))).mul(
-      smoothstep(0.008, 0.055, albedo.r).oneMinus(),
-    )
+    const sea = oceanTint(albedo)
     const water = vec3(0.002, 0.015, 0.042).add(albedo.mul(0.46))
     const mu = dot(n, sun)
     const { beam, sky } = light(float(0), mu)

@@ -1,29 +1,21 @@
 import { AdditiveBlending, BackSide, MeshBasicNodeMaterial, type Node } from 'three/webgpu'
 import {
   color,
-  cos,
   float,
   dot,
   length,
   mix,
   normalize,
   positionLocal,
-  sin,
   smoothstep,
   vec2,
   vec3,
 } from 'three/tsl'
 import type { Body } from '../../src/core/contracts'
-import { granulation, type Field } from './detail'
+import { granulation, rotate, type Field } from './detail'
 
 type Direction = Node<'vec3'>
 type Scalar = Node<'float'>
-
-function rotate(p: Node<'vec2'>, a: Scalar) {
-  const c = cos(a)
-  const s = sin(a)
-  return vec2(p.x.mul(c).sub(p.y.mul(s)), p.x.mul(s).add(p.y.mul(c)))
-}
 
 // Venus and Titan have deep, optically thick decks. Use a narrow
 // high-altitude band on Titan and sweeping chevrons on Venus.

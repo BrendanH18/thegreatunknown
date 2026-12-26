@@ -87,6 +87,45 @@ function noise(n: V, k: number, periodic = false, footprint = n) {
   )
 }
 
+export function tableLight(p: Profile, tables: SunsetMaps['tables'], angular: F) {
+  const R = p.radius
+  // Same inverse table coordinates and finite stellar shadow as C1505.
+  return (h: F, mu: F) => {
+    const low = h
+      .mul(h.add(2 * R))
+      .sqrt()
+      .negate()
+      .div(h.add(R))
+    const x = mu.sub(low).div(low.oneMinus()).max(0).mul(1.1).add(0.0025).sqrt().sub(0.05)
+    const y = h.div(p.top).sqrt()
+    const s = mu.abs().sqrt().mul(mu.sign()).mul(0.5).add(0.5)
+    const read = (m: Texture, u: F, w: number, l: number) =>
+      texture(
+        m,
+        vec2(u, y)
+          .mul(vec2(w - 1, l - 1))
+          .add(0.5)
+          .div(vec2(w, l)),
+      ).level(float(0)).rgb
+    const sine = mu
+      .mul(R)
+      .div(h.add(R))
+      .sub(low.mul(mu.pow2().oneMinus().max(0).sqrt()))
+    return {
+      beam: read(tables.direct, x, width, rows).mul(smoothstep(angular.negate(), angular, sine)),
+      sky: read(tables.diffuse, s, diffuseWidth, diffuseRows),
+    }
+  }
+}
+
+export function lampLight(lamps: F, mu: F, flux: F) {
+  return vec3(1, 0.39, 0.11)
+    .mul(lamps.pow2())
+    .mul(0.14)
+    .mul(smoothstep(-0.13, 0, mu).oneMinus())
+    .div(flux)
+}
+
 export function sunsetMaterial(
   p: Profile,
   { earth, coast, tables, strata }: SunsetMaps,
@@ -138,33 +177,7 @@ export function sunsetMaterial(
     ),
   )()
 
-  // Same inverse table coordinates and finite stellar shadow as C1505.
-  function light(h: F, mu: F) {
-    const low = h
-      .mul(h.add(2 * R))
-      .sqrt()
-      .negate()
-      .div(h.add(R))
-    const x = mu.sub(low).div(low.oneMinus()).max(0).mul(1.1).add(0.0025).sqrt().sub(0.05)
-    const y = h.div(p.top).sqrt()
-    const s = mu.abs().sqrt().mul(mu.sign()).mul(0.5).add(0.5)
-    const read = (m: Texture, u: F, w: number, l: number) =>
-      texture(
-        m,
-        vec2(u, y)
-          .mul(vec2(w - 1, l - 1))
-          .add(0.5)
-          .div(vec2(w, l)),
-      ).level(float(0)).rgb
-    const sine = mu
-      .mul(R)
-      .div(h.add(R))
-      .sub(low.mul(mu.pow2().oneMinus().max(0).sqrt()))
-    return {
-      beam: read(tables.direct, x, width, rows).mul(smoothstep(angular.negate(), angular, sine)),
-      sky: read(tables.diffuse, s, diffuseWidth, diffuseRows),
-    }
-  }
+  const light = tableLight(p, tables, angular)
 
   function weather(n: V) {
     const base = mix(sample(earth.cloud, n).r, 0.43, smoothstep(0.997, 0.99998, n.z))
@@ -212,13 +225,7 @@ export function sunsetMaterial(
     const land = albedo
       .mul(noise(n, 3800).mul(0.38).add(1))
       .mul(direct.mul(mu.max(0).div(Math.PI)).add(sky))
-      .add(
-        vec3(1, 0.39, 0.11)
-          .mul(lamps.pow2())
-          .mul(0.14)
-          .mul(smoothstep(-0.13, 0, mu).oneMinus())
-          .div(flux),
-      )
+      .add(lampLight(lamps, mu, flux))
 
     // Surface waves change only the specular response. The long path through
     // near-horizontal air attenuates reflected sunlight a second time.

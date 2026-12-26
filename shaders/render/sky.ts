@@ -55,6 +55,41 @@ function column(
   return peak.mul(path).mul(0.88623).div(speed)
 }
 
+// Materials and uniforms for one sky, with the projection and pixel
+// profile of its stars. Each owner keeps its own sources, flux and depth.
+export function starPass() {
+  const travel = uniform(new Vector3())
+  const exposure = uniform(1)
+  const focal = uniform(1)
+  const pixel = uniform(new Vector2())
+  const field = new MeshBasicNodeMaterial({ depthWrite: false })
+  const points = new MeshBasicNodeMaterial({
+    depthWrite: false,
+    transparent: true,
+    blending: AdditiveBlending,
+  })
+  function project(source: Node<'vec4'>) {
+    const relative = source.xyz.sub(travel)
+    const distance = relative.length().max(1e-15)
+    const direction = relative.div(distance)
+    const ratio = source.xyz.length().div(distance)
+    const apparent = source.w.mul(ratio.mul(ratio))
+    const clip = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(direction, 0)))
+    return { distance, direction, apparent, clip }
+  }
+  // Rasterization snaps quad corners to a subpixel grid. Evaluate the
+  // footprint at pixel centres relative to the unsnapped optical centre.
+  function footprint(clip: Node<'vec4'>, variance: Node<'float'>) {
+    const centre = varying(clip.xy.mul(vec2(1, -1)).div(clip.w.max(1e-6)).add(1).div(pixel))
+    const offset = screenCoordinate.sub(centre)
+    return offset
+      .dot(offset)
+      .mul(varying(float(-0.5).div(variance)))
+      .exp()
+  }
+  return { travel, exposure, focal, pixel, field, points, project, footprint }
+}
+
 export function skyMaterials(
   axes: Matrix3,
   dust: Data3DTexture,
@@ -64,18 +99,10 @@ export function skyMaterials(
 ) {
   const galactic = uniform(axes)
   const eye = uniform(new Vector3())
-  const travel = uniform(new Vector3())
-  const exposure = uniform(1)
+  const pass = starPass()
+  const { field, points, exposure, focal, pixel, travel } = pass
   const firstDistant = uniform(0)
   const distantFade = uniform(1)
-  const focal = uniform(1)
-  const pixel = uniform(new Vector2())
-  const field = new MeshBasicNodeMaterial({ depthWrite: false })
-  const points = new MeshBasicNodeMaterial({
-    depthWrite: false,
-    transparent: true,
-    blending: AdditiveBlending,
-  })
   // z = w puts both layers at depth 1 on either backend. Skip Three's
   // log-depth fragment write so opaque geometry can reject sky work early.
   field.setupDepth = points.setupDepth = () => {}
@@ -106,12 +133,7 @@ export function skyMaterials(
   const { index, texel, corner: vertex } = sprite(rays.image.width, selection)
   const source = textureLoad(rays, texel)
   const light = textureLoad(colours, texel)
-  const relative = source.xyz.sub(travel)
-  const distance = relative.length().max(1e-15)
-  const direction = relative.div(distance)
-  const ratio = source.xyz.length().div(distance)
-  const apparent = source.w.mul(ratio.mul(ratio))
-  const clip = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(direction, 0)))
+  const { distance, direction, apparent, clip } = pass.project(source)
   const extinction = column(eye, galactic.mul(direction), 7, 0.12, distance)
   const sourceFlux = apparent.mul(extinction.mul(-0.36).exp())
   const received = sourceFlux.mul(exposure).min(pointFluxLimit)
@@ -134,15 +156,6 @@ export function skyMaterials(
   const energy = flux.mul(pointGain).div(variance.mul(2 * Math.PI))
   const visibility = index.toFloat().lessThan(firstDistant).select(1, distantFade)
   const tint = varying(light.rgb.mul(energy.mul(visibility)))
-  // Rasterization snaps quad corners to a subpixel grid. Evaluate the
-  // footprint at pixel centres relative to the unsnapped optical centre.
-  const centre = varying(clip.xy.mul(vec2(1, -1)).div(clip.w.max(1e-6)).add(1).div(pixel))
-  const offset = screenCoordinate.sub(centre)
-  points.colorNode = tint.mul(
-    offset
-      .dot(offset)
-      .mul(varying(float(-0.5).div(variance)))
-      .exp(),
-  )
+  points.colorNode = tint.mul(pass.footprint(clip, variance))
   return { field, points, eye, exposure, focal, pixel, travel, firstDistant, distantFade }
 }

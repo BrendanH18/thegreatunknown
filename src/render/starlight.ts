@@ -8,6 +8,7 @@ import {
 } from 'three/webgpu'
 import { stellarGlare } from '../../shaders/render/glare'
 import type { Body, Flight } from '../core/contracts'
+import { smooth } from '../core/smooth'
 import { bodyTint } from './skyColour'
 
 interface Sightline {
@@ -17,11 +18,6 @@ interface Sightline {
 
 function clamp(x: number) {
   return Math.max(0, Math.min(1, x))
-}
-
-function smooth(x: number) {
-  const u = clamp(x)
-  return u * u * (3 - 2 * u)
 }
 
 function angularStrength(star: Body, radiusRatio: number) {

@@ -1,7 +1,6 @@
 import type { Body } from '../../core/contracts'
 import type { EarthBake } from '../earthBake'
 import SkyWorker from './sky.worker?worker&inline'
-import type { Maps } from '../../../shaders/planet/scattering'
 import { preparedScattering, type Packed } from './index'
 import { width, rows, diffuseWidth, diffuseRows, profile, type Profile } from './tables'
 
@@ -78,7 +77,7 @@ export function createSkyQueue(start = launch) {
   const bytes = () => ((current ? 1 : 0) + (staged ? 1 : 0)) * tableBytes
   async function replace(
     body: Body,
-    maps: Maps | undefined,
+    _maps: undefined,
     warm: Warm,
     external?: AbortSignal,
     bake?: EarthBake,
@@ -122,7 +121,7 @@ export function createSkyQueue(start = launch) {
       const data = bake ? bake.tables() : await build(p, signal, start)
       check()
       working = false
-      candidate = preparedScattering(p, data, maps)
+      candidate = preparedScattering(data)
       staged = true
       peakBytes = Math.max(peakBytes, bytes())
       const next = candidate

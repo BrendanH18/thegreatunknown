@@ -44,7 +44,6 @@ export const terrainBudget = {
   gpu: geometry + detailBytes,
   // Keep these reservations even during a cancelled writer's drain.
   mirror: geometry + 256 ** 2 * 4,
-  outstanding: 2 * reservedTileBytes,
   decoded: (6 + flightSplits * 4) * reservedTileBytes,
   upload: 1048576,
 } as const
@@ -59,8 +58,8 @@ export function createTerrainPose(body: Body) {
     if (primary.id !== body.id || !Number.isFinite(time)) throw RangeError('Invalid terrain epoch')
     relativeState(observer, primary, state)
     relativePosition(source, primary, sun)
-    if (!(sun.lengthSq() > 0 && Number.isFinite(sun.lengthSq())))
-      throw RangeError('Invalid terrain light')
+    const range = sun.length()
+    if (!(range > 0 && Number.isFinite(range))) throw RangeError('Invalid terrain light')
     bodyRotation(body, time, spin)
     inverse.copy(spin).invert()
     sun.applyQuaternion(inverse).normalize()
@@ -73,6 +72,7 @@ export function createTerrainPose(body: Body) {
     view.verticalFov = camera.getEffectiveFOV()
     view.aspect = camera.aspect
     view.pixelHeight = pixelHeight
+    return range
   }
   return { update, view, spin, sun }
 }
