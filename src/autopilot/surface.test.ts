@@ -83,6 +83,8 @@ function hover(flight: Flight, steer: Steering, height: number, seconds: number)
     expect(Math.abs(clearance - height)).toBeLessThan(3)
     return age >= seconds
   })
+  expect(steer.outcome).toBe('flying')
+  expect(flight.time - start.time).toBeGreaterThanOrEqual(seconds)
   return { ...seen, deltaV: start.deltaV - ship.deltaV }
 }
 
@@ -106,7 +108,10 @@ describe('ground', () => {
     const body = bodyOf('moon')
     const ground = createGround(body, terrain)
     for (let i = 0; i < 40; i++) {
-      const flight = inOrbit('moon', 3_000 + 900 * i, 4 * i - 80, 37 * i, 20 * i)
+      // A sidereal month in all.
+      const time = 21_074_220 + 59_000 * i
+      const place = [4 * i - 80, 37 * i, 20 * i] as const
+      const flight = inOrbit('moon', 3_000 + 900 * i, ...place, 18_000, 0, terrain, time)
       const now = ground.read(flight.ship, flight.time)
       expect(now.clearance).toBeCloseTo(flight.clearance(), 5)
       expect(now.vertical).toBeCloseTo(0, 8)
@@ -117,6 +122,18 @@ describe('ground', () => {
       const { x, y, z } = flight.ship.velocity
       expect(now.lateral).toBeCloseTo(norm(vec(x - below.x, y - below.y, z - below.z)), 8)
     }
+  })
+
+  it('flies no trial that the flight computer would reject', () => {
+    const controls = { throttle: 0, pitch: 0, yaw: 0, roll: 0, strafe: 0, lift: 0, surge: 0 }
+    const lost: Steering = {
+      outcome: 'flying',
+      message: '',
+      plan: () => ({ controls, target: vec(NaN, 1, 0), seconds: 1 / 60 }),
+      status: () => ({ phase: '', clearance: 0, vertical: 0, lateral: 0 }),
+    }
+    const flight = inOrbit('moon', 104e3, 0, 0, 90)
+    expect(() => flight.steer(lost, () => true)).toThrow('Target is not a unit vector')
   })
 })
 
@@ -190,6 +207,8 @@ describe('descend', () => {
     const { ship } = flight
     const normal = conic(ship, bodyOf('moon').mu).normal
     const program = createSurface({ program: 'descend', clearance: 250 })
+    const { legs } = quoted(flight, program)
+    expect(legs.map(({ label }) => label)).toContain('Hover · each minute')
     const descent = steering(flight.toSteering(program))
     settle(flight, descent, 250)
     const started = flight.time

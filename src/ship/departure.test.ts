@@ -142,6 +142,7 @@ it('keeps live fuel, thrust, spin and attitude vetoes through separation and wil
       contactSeconds: 0,
     })
     expect(f.guide.plan(f.ground, neutral, 0)).not.toBeNull()
+    const healthy = { fuel: f.ship.fuel, attitude: f.ship.attitude, ticks: f.clock.ticks }
     if (fault === 'spin') f.ship.angularVelocity.y = 0.051
     if (fault === 'tilt') f.ship.attitude = { ...zero, x: Math.cos(0.041), w: Math.sin(0.041) }
     if (fault === 'fuel') f.ship.fuel = 1
@@ -152,6 +153,10 @@ it('keeps live fuel, thrust, spin and attitude vetoes through separation and wil
     expect(command.controls.throttle).toBe(0)
     f.ground.engineOnline = true
     f.load.firstLoad = -1
+    f.ship.angularVelocity.y = 0
+    f.ship.fuel = healthy.fuel
+    f.ship.attitude = healthy.attitude
+    f.clock.ticks = healthy.ticks
     expect(f.guide.plan(f.ground, neutral, 0)).toBeNull()
   }
 })

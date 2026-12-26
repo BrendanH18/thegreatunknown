@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { AutopilotRequest, Burn } from '../../src/core/contracts'
+import type { AutopilotRequest, Burn, Ship } from '../../src/core/contracts'
 import { arrive, circularStart } from '../../src/flight/arrival'
 import { flightSurface } from '../../src/flight/journeyOrbit'
 import { cockpit, earth } from './flight'
@@ -359,7 +359,8 @@ describe('with the pilot', () => {
   it('hands the ship straight back to any input of the pilot', slow, () => {
     const c = cockpit(eccentric())
     const request: AutopilotRequest = { program: 'circularize', at: 'apoapsis' }
-    const handed = (hold = c.ship.hold) => {
+    // Damped while it still turns, otherwise left alone.
+    const handed = (hold: Ship['hold']) => {
       expect(c.display()).toMatchObject({ engaged: false, phase: 'idle' })
       expect(guidance(c)).toBeNull()
       expect(c.t.nav.nodes).toEqual([])
@@ -377,14 +378,14 @@ describe('with the pilot', () => {
     }
 
     // A steering axis while coasting under warp, and while aligning.
-    for (const [start, axis] of [
-      [coasting, 'yaw'],
-      [aligning, 'pitch'],
+    for (const [start, axis, hold] of [
+      [coasting, 'yaw', 'manual'],
+      [aligning, 'pitch', 'damp'],
     ] as const) {
       start()
       c.dispatch({ type: 'control', axis, value: 0.4 })
       c.step()
-      handed()
+      handed(hold)
       expect(c.t.nav.controls[axis]).toBe(0.4)
       expect(c.last()).toBe('Autopilot off · you have control')
       c.dispatch({ type: 'control', axis, value: 0 })
@@ -398,18 +399,18 @@ describe('with the pilot', () => {
     c.dispatch({ type: 'hold', hold: 'manual' })
     aligning()
     c.dispatch({ type: 'abortBurn' })
-    handed()
+    handed('damp')
     expect(c.play.read().message).toBe('Autopilot off · you have control')
     coasting()
     c.dispatch({ type: 'disengage' })
-    handed()
+    handed('manual')
 
     // The pilot's own throttle in the middle of the computer's burn.
     c.engage(request)
     until(c, () => guidance(c)?.phase === 'burning')
     c.dispatch({ type: 'control', axis: 'throttle', value: 0.3 })
     c.step()
-    handed()
+    handed('manual')
     expect(c.t.nav.controls.throttle).toBe(0.3)
     const fuel = c.ship.fuel
     c.step(10)

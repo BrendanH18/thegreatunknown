@@ -42,8 +42,11 @@ it('reaches every planet and moon by repeated first hops', () => {
     for (const to of worlds) {
       let here = from
       let hops = 0
-      while (here !== to && hops++ < 5)
-        here = hopBetween(here, to) ? to : firstHop(tree.sources, here, to)!
+      while (here !== to && hops++ < 5) {
+        const next = hopBetween(here, to) ? to : firstHop(tree.sources, here, to)!
+        expect(hopBetween(here, next), here.body.id + ' to ' + next.body.id).not.toBeNull()
+        here = next
+      }
       expect(here.body.id, from.body.id + ' to ' + to.body.id).toBe(to.body.id)
       expect(hops).toBeLessThanOrEqual(3)
     }
