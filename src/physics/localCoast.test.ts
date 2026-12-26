@@ -4,6 +4,7 @@ import { flightSurface } from '../flight/journeyOrbit'
 import { solarSystem } from '../universe'
 import * as conics from './conics'
 import { createForecast, createOrbitStepper } from './index'
+import * as local from './localCoast'
 import { capture, departure, epoch } from './lunar.fixture'
 
 const sol = solarSystem()
@@ -13,6 +14,14 @@ const surface = flightSurface(1)
 const full = { height: () => 0 }
 const idle = { active: false, accelerationAt() {} }
 const earth = sol.bodies.find((b) => b.id === 'earth')!
+const quick = () => createOrbitStepper(sol, surface)
+// The same terrain bounds with every shortcut disabled.
+function searched() {
+  const shortcut = vi.spyOn(local, 'localCoasts').mockReturnValue(() => null)
+  const stepper = quick()
+  shortcut.mockRestore()
+  return stepper
+}
 
 it('matches the full forecast at every point and closest approach, including patches', () => {
   const control = createForecast(sol, full)
@@ -189,8 +198,7 @@ it.each(['earth', 'mars', 'moon'])(
 
 it('rejects a speculative numerical endpoint that crossed the atmospheric guard', () => {
   const r = earth.radius + 400_000
-  function plunge(terrain: typeof full | typeof surface) {
-    const stepper = createOrbitStepper(sol, terrain)
+  function plunge(stepper: ReturnType<typeof quick>) {
     const ship = { position: { x: r, y: 0, z: 0 }, velocity: { x: -180_000, y: 1, z: 0 } }
     const result: StepResult = { frameId: '', reason: 'normal', seconds: 0, rails: false }
     stepper.advance(ship, 'earth', idle, epoch, 2, false, result)
@@ -198,15 +206,15 @@ it('rejects a speculative numerical endpoint that crossed the atmospheric guard'
     stepper.dispose()
     return { ship, result, stats }
   }
-  const actual = plunge(surface)
+  const actual = plunge(quick())
   expect(actual.result.reason).toBe('atmosphere')
   expect(actual.result.seconds).toBeLessThan(2)
-  expect(actual).toStrictEqual(plunge(full))
+  expect(actual).toStrictEqual(plunge(searched()))
 })
 
 it('keeps the original substeps, exact end stamps and fuel cutoffs during rail coasts', () => {
-  const control = createOrbitStepper(sol, full)
-  const fast = createOrbitStepper(sol, surface)
+  const control = searched()
+  const fast = quick()
   const ship = structuredClone(departure)
   const reference = structuredClone(departure)
   const interval = 100_000 / 60
@@ -232,8 +240,7 @@ it('keeps the original substeps, exact end stamps and fuel cutoffs during rail c
 it('restarts the full search when a later rail arc descends into air', () => {
   const r = earth.radius + 600_000
   const initial = { position: { x: r, y: 0, z: 0 }, velocity: { x: 0, y: 7000, z: 0 } }
-  function drop(terrain: typeof full | typeof surface) {
-    const sim = createOrbitStepper(sol, terrain)
+  function drop(sim: ReturnType<typeof quick>) {
     const ship: State = structuredClone(initial)
     const result: StepResult = { frameId: '', reason: 'normal', seconds: 0, rails: false }
     sim.advance(ship, 'earth', idle, epoch, 100_000 / 60, true, result)
@@ -241,8 +248,8 @@ it('restarts the full search when a later rail arc descends into air', () => {
     sim.dispose()
     return { result, ship, stats }
   }
-  const actual = drop(surface)
-  expect(actual).toStrictEqual(drop(full))
+  const actual = drop(quick())
+  expect(actual).toStrictEqual(drop(searched()))
   expect(actual.result.reason).toBe('atmosphere')
   expect(actual.stats.steps).toBeGreaterThan(1)
 })

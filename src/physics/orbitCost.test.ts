@@ -8,6 +8,7 @@ import { createPropagation } from './stepper'
 
 const sol = solarSystem()
 const sphere = { height: () => 0 }
+const level = { ...sphere, reliefBound: () => 0 }
 const earth = sol.bodies.find((b) => b.id === 'earth')!
 const top = earth.radius + earth.atmosphere!.top
 const epoch = 800000000
@@ -32,7 +33,7 @@ it('shares only coincident stage epochs, restamping retries and independent tria
         tree.sample(t)
       },
     },
-    sphere,
+    level,
     'flight',
   )
   const io = tree.sources.find((s) => s.body.id === 'io')!.body
