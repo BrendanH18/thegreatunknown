@@ -894,8 +894,8 @@ in the surface flight panel turns it on over dark ground below 2 km.
 It is off on every new flight and is not saved.
 
 - The panel offers it once the Sun is within about 2° of the horizon
-  or lower. The overlay also goes away with the panel, on a walk and in
-  photographs, so it never appears without its control.
+  or lower. Closing the panel, a walk, a crash and photographs all hide
+  the overlay. A pause or another menu leaves the view as the pilot set it.
 - Rings centre on the point below the ship at 5, 25 or 100 metres. The
   button shows the current spacing. A spoke points north.
 - It shares the terrain's landing light shader, so the measured ground

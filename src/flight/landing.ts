@@ -451,7 +451,7 @@ export function createLanding(
         ? nav.controls.throttle
         : 0
     d.night = night
-    d.nightRings = visible && !field.display ? rings(d.reading) : 0
+    d.nightRings = visible && d.canFly ? rings(d.reading) : 0
     if (visible) bearing(d, body)
     return d
   }
@@ -478,7 +478,8 @@ export function createLanding(
       return visible
     },
     get nightRings() {
-      return (visible && night && !field.display && display?.nightRings) || 0
+      // An impact pauses before the next view can clear the last spacing.
+      return (visible && night && !failure && !field.display && display?.nightRings) || 0
     },
     get reminder() {
       if (visible || descending) return ''

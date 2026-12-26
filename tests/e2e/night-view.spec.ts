@@ -4,6 +4,9 @@ import { open } from './lowDetail'
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: true })
 
+// One capture and count can take five seconds on a CI runner.
+const drawn = (page: Page) => expect.poll(() => relief(page), { timeout: 30_000 })
+
 /** Share of a patch of open ground drawn in the night view's blue green. */
 async function relief(page: Page) {
   const image = await page.screenshot({ clip: { x: 900, y: 480, width: 320, height: 160 } })
@@ -21,7 +24,7 @@ async function relief(page: Page) {
 }
 
 test('the night view reveals dark ground and stays out of photographs', async ({ page }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(240_000)
   await page.setViewportSize({ width: 1280, height: 800 })
   await open(page, '/play?seed=1&body=mercury&lat=0&lon=160')
   const night = button(page, 'Night view')
@@ -32,15 +35,20 @@ test('the night view reveals dark ground and stays out of photographs', async ({
   const active = button(page, /^Night 5\sm$/)
   await expect(active).toHaveAttribute('aria-pressed', 'true')
   await expect(active).toHaveAccessibleDescription('Range rings every 5 metres')
-  await expect.poll(() => relief(page)).toBeGreaterThan(0.9)
+  await drawn(page).toBeGreaterThan(0.9)
 
   await page.keyboard.press('b')
   await expect(button(page, 'Capture')).toBeFocused()
-  await expect.poll(() => relief(page)).toBeLessThan(0.02)
+  await drawn(page).toBeLessThan(0.02)
   await button(page, 'Close').click()
-  await expect.poll(() => relief(page)).toBeGreaterThan(0.9)
+  await drawn(page).toBeGreaterThan(0.9)
+
+  await page.keyboard.press('Escape')
+  await expect(active).toBeHidden()
+  await drawn(page).toBeGreaterThan(0.9)
+  await page.keyboard.press('Escape')
 
   await active.click()
   await expect(night).toHaveAttribute('aria-pressed', 'false')
-  await expect.poll(() => relief(page)).toBeLessThan(0.02)
+  await drawn(page).toBeLessThan(0.02)
 })

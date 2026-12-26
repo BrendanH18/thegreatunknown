@@ -15,7 +15,7 @@ afterEach(() => {
 async function approach(bodyId: string, site: Coordinates | null) {
   const { signal } = new AbortController()
   const start = await nearSurfaceStart(system, 1, { bodyId, site }, undefined, signal)
-  const { t, ship, close } = openJourney(system, 1, 'sandbox', start)
+  const { t, ship, play, close } = openJourney(system, 1, 'sandbox', start)
   cleanup.push(close)
   const landing = t.landing!
   const { x, y, z } = ship.position
@@ -28,7 +28,7 @@ async function approach(bodyId: string, site: Coordinates | null) {
     const { nightRings } = landing.view()!
     return [nightRings, t.current().nightRings]
   }
-  return { landing, rings }
+  return { t, play, landing, rings }
 }
 
 it('offers the night view over dark ground and draws it only when chosen', async () => {
@@ -52,6 +52,19 @@ it('offers the night view over dark ground and draws it only when chosen', async
   walk.mockRestore()
   landing.command({ type: 'night' })
   expect(rings(25)).toEqual([5, 0])
+})
+
+it('clears the view when the flight ends and keeps it through a pause', async () => {
+  const { t, play, landing, rings } = await approach('mercury', { latitude: 0, longitude: 160 })
+  landing.command({ type: 'night' })
+  expect(rings(25)).toEqual([5, 5])
+  t.pause(true)
+  expect(t.current().nightRings).toBe(5)
+  t.pause(false)
+  landing.command({ type: 'cut' })
+  for (let i = 0; i < 600 && !t.nav.paused; i++) play.step(1 / 60)
+  expect(landing.failure).toContain('Hard landing')
+  expect(t.current().nightRings).toBe(0)
 })
 
 it('leaves sunlit ground alone', async () => {

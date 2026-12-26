@@ -1274,8 +1274,8 @@ rotating pose and the checked footprint determine support.
 
 `{ type: 'night' }` toggles the night view. `LandingDisplay.nightRings`
 is the ring spacing available over dark ground and `Flight.nightRings`
-the spacing to draw, zero while the view is off, the panel is closed or
-the pilot is outside. The viewport drops it for photographs.
+the spacing to draw, zero while the view is off, the panel is closed,
+the pilot is outside or the flight has ended. The viewport drops it for photographs.
 
 An explicit **Frame** preserves the pilot's chosen bearing until a view
 change. The clearance check can raise the eye without rotating that

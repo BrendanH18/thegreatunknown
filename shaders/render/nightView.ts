@@ -77,7 +77,7 @@ export function nightView() {
     scan,
     /** Ring spacing in metres, or zero to hide the view. Vectors use body axes. */
     update(rings: number, clearance: number, radial: Readonly<Vec3>) {
-      amount.value = rings > 0 ? Math.max(0, Math.min(1, (2000 - clearance) / 400)) : 0
+      amount.value = rings > 0 ? Math.max(0, Math.min(1, (2100 - clearance) / 200)) : 0
       if (!amount.value) return
       spacing.value = rings
       height.value = clearance
