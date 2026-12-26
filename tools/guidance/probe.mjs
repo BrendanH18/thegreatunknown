@@ -76,7 +76,7 @@ async function run(browser, mobile, palette) {
   const start = async () => {
     await publish()
     await expect(execute).toBeEnabled()
-    await expect(page.locator('.model')).toContainText('ideal impulses')
+    await expect(page.locator('.model')).toContainText('instant burns')
     await press('Execute next burn')
     await expect(abort).toBeVisible()
     await expect(page.locator('.phase')).toContainText('aligning')

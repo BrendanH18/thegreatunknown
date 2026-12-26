@@ -114,7 +114,7 @@ async function probe(engine) {
 
 await server.listen()
 try {
-  // Unreleased v1 trailing arms, then merged JSON including C403 HYG estimates.
+  // Released v1 trailing arms, then merged JSON including C403 HYG estimates.
   // Changing either requires checking save compatibility.
   const expected = [
     '3af5ec012e23c6d35b8b65b2c6b53e88ca821c57d62bd37d81bc8e10a1e09666',
