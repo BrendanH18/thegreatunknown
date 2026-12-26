@@ -1871,3 +1871,18 @@ captures, clarified the single previous flight per mode and replaced
 export advice with the name of the menu that restores that flight.
 The production planner and a separate orbit probe passed after the lead
 kept the draft time visible as Moon course advice reappeared.
+
+## AS-R7 · Retry order and overlapping uploads
+
+Gemini Neon High requested changes on `7a644fe3` on 26 December.
+The reviewer confirmed the retry order, slow-upload timing and hover
+fixes. The build, lint, formatting, 150 unit tests and the Chromium
+retry journey passed on `bx_8b7av8x3`. The reviewer confirmed shutdown.
+The lead ran the database case separately.
+
+The reviewer found that restoring an undated backup put a new date on
+the queued copy, and a clock correction during storage could invalidate
+the receipt. Both failed in regression tests before the correction.
+The queue now preserves an unknown date. The server caps device dates
+at the same instant used for the receipt. Tests also check ties, invalid
+metadata and retrying the original request.

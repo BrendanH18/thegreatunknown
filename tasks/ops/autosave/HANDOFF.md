@@ -100,6 +100,36 @@ pg_virtualenv -v 16 bash -eu -c '
 '
 ```
 
+## Pull request checks
+
+Before the retry fix, a clean browser resumed Sol after its delayed upload
+even though Sandbox was played last. The two-device regression passed in
+Chrome, Chromium and WebKit after keeping the device date separately.
+Eight API cases checked valid, unknown, missing, malformed and future dates,
+including a repeated request and a fresh history read. The new retry case
+and the other 16 transfer cases passed against PostgreSQL 16.
+
+A five-second upload overlapped by a routine edit used to send another
+request immediately. The next upload now starts at 25 seconds with the
+latest revision. Pauses and milestones still flush. An untouched approach
+previously wrote twice in one minute when the preview flag was off. The
+coast timer now leaves that hover alone. All 85 focused unit checks passed
+with PostgreSQL enabled. The isolated timing pass used `bx_s9td3xd9`.
+
+The lead used `bx_a5h6d8tz` and `bx_wvx6ztq9` for the combined checks.
+All 24 launch, recovery and policy checks passed across the three browsers.
+The warm renderer loss and planner recovery test also passed in Chromium.
+The stale-tab test pauses each flight to establish which tab has the newer
+revision. The two-device test checks the acknowledged digest and compares
+the restored record with the chosen version in the retained history. Both
+journeys passed in Chrome, WebKit and Chromium, with PostgreSQL 16 for
+the Chromium run.
+
+After AS-R7, 98 focused checks passed with PostgreSQL enabled. They
+include restoring an undated backup and receiving an upload after a
+server clock adjustment. The two regression cases failed before the
+queue and receipt corrections.
+
 ## Reviews
 
 Gemini Neon High approved the transfer and cloud history work and then

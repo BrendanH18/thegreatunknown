@@ -268,6 +268,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await b.setViewportSize({ width: 1050, height: 790 })
     await button(b, 'Return to flight').click()
     await openFlights(b)
+    await expect(entry(b)).toHaveText('Cloud up to date', { timeout: 30000 })
     const beforeSun = (await flightStorage(b, 'sol', true))!.slot.revision!
 
     await a.context().setOffline(true)
@@ -277,6 +278,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     // Hold back the write receipt. A previous successful sync must not
     // make the new revision look safe to open on a second device.
     const endpoint = origin + '/api/saves/sol'
+    let held = false
     let resume!: () => void
     const release = new Promise<void>((resolve) => {
       resume = resolve
@@ -284,13 +286,15 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await b.route(
       endpoint,
       async (route) => {
+        held = true
         await release
         await route.continue()
       },
       { times: 1 },
     )
     try {
-      await Promise.all([b.waitForRequest(endpoint, { timeout: 20000 }), fly(b, 'Sun')])
+      await fly(b, 'Sun')
+      await expect.poll(() => held, { timeout: 30000 }).toBe(true)
       await expect(entry(b)).toContainText('Checking cloud saves')
       expect((await flightStorage(b, 'sol', true))?.slot.pending).toBeTruthy()
     } finally {

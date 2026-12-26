@@ -146,11 +146,16 @@ export function cloudStorage(catalog: Catalog, objects: Objects) {
       const id = randomUUID()
       await catalog.reserve(owner, id)
       await objects.put(id, data.compressed)
+      // Cap a fast device clock at the actual receipt time, even if the
+      // server clock changed while the file was being uploaded.
+      const savedAt = Date.now()
+      if (proposal.sourceSavedAt != null)
+        proposal.sourceSavedAt = Math.min(proposal.sourceSavedAt, savedAt)
       const result = await catalog.publish(owner, mode, {
         ...proposal,
         id,
         size: data.size,
-        savedAt: Date.now(),
+        savedAt,
       })
       return result && publicVersion(result)
     },

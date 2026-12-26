@@ -1064,7 +1064,9 @@ identical time. It still owns its own published and staged vectors.
   uploaded digest, parent and earlier revision before advancing the base.
   During continuous flight, wait 20 seconds after a successful upload
   before sending another routine change. Coalesce edits made while that
-  upload was in flight. Milestones and pauses flush the queue. Honour retry and rate limits.
+  upload was in flight. Milestones and pauses flush the queue. Honour
+  retry and rate limits. An undated backup restored from earlier cloud
+  versions stays undated in both the device slot and its pending upload.
 - `MenuSample.autosave` reports local progress. The account status
   reports cloud progress and issues across modes. Only an adopted scene
   can write. It pins the revision before launch, carries it across jumps

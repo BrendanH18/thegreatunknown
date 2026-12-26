@@ -56,11 +56,10 @@ function previewHeader(value: string | string[] | undefined) {
   }
 }
 
-// A device clock can be ahead. Never let it pin a flight above future play.
 function sourceDate(value: string | string[] | undefined) {
   if (value === 'unknown') return { sourceSavedAt: null }
   if (typeof value === 'string' && /^[1-9]\d{0,15}$/.test(value) && Number(value) < 8.64e15)
-    return { sourceSavedAt: Math.min(Number(value), Date.now()) }
+    return { sourceSavedAt: Number(value) }
   return {}
 }
 

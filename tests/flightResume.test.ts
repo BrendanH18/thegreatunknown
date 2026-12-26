@@ -102,6 +102,23 @@ const flightCopy = (id: string, savedAt: number) => ({
   } as unknown as FlightRecord,
 })
 
+test('later receipts cannot break a tie or supply a missing flight date on a clean device', async () => {
+  for (const sourceSavedAt of [null, 100]) {
+    const sol = { id: 'a', savedAt: 200, sourceSavedAt: 100 }
+    const sandbox = { id: 'b', savedAt: 300, sourceSavedAt }
+    const { flown, offers, exchange } = resume({
+      signedIn: true,
+      history: (mode: Mode) => (mode === 'sol' ? [sol] : mode === 'sandbox' ? [sandbox] : []),
+      state: async () => ({ revision: 0, pending: null, base: null }),
+      attention: () => 'available',
+    })
+    expect(await flown).toBe(false)
+    expect(exchange).not.toHaveBeenCalled()
+    expect(offers[0]?.map((item) => item.savedAt)).toEqual([100, sourceSavedAt ?? undefined])
+    if (sourceSavedAt === null) expect(saveDescription(sandbox)).toBe('Save date unavailable')
+  }
+})
+
 test('a recovery choice left open never adopts a copy that another tab replaced or cleared', async () => {
   for (const next of [flightCopy('newer', 2), undefined]) {
     // This interrupted writer saw a different device revision, so the first

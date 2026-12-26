@@ -296,6 +296,7 @@ it.each([
   [6, 'history'],
   [7, 'guest'],
   [7, 'history'],
+  [7, 'undated history'],
 ] as const)(
   'queues the complete v%i %s transfer and backs up the previous v5 slot',
   async (version, source) => {
@@ -304,12 +305,12 @@ it.each([
     const aboard = flightEnvelope(await checkpoint(version))
     const bytes = await serialize(header, aboard, signal)
     const remote =
-      source === 'history'
+      source !== 'guest'
         ? { head: crypto.randomUUID(), latest: false, digest: await checksum(bytes) }
         : undefined
-    const savedAt = 1704000000000
+    const savedAt = source === 'undated history' ? undefined : 1704000000000
     const restored = await transfer.replace(header.mode, state, bytes, open, signal, {
-      savedAt,
+      ...(savedAt && { savedAt }),
       ...(remote && { remote }),
     })
     expect(transfer.details(restored).savedAt).toBe(savedAt)
@@ -320,14 +321,9 @@ it.each([
     expect(put).toHaveBeenCalledWith(row, ['before-transfer', header.mode])
     if (remote) expect(put).toHaveBeenCalledWith(remote.head, ['base', header.mode])
     else expect(put).not.toHaveBeenCalledWith(expect.anything(), ['base', header.mode])
-    expect(put).toHaveBeenCalledWith(
-      expect.objectContaining({
-        savedAt,
-        revision: 9,
-        digest: next!.digest,
-      }),
-      ['pending', header.mode],
-    )
+    const pending = put.mock.calls.find(([, key]) => key[0] === 'pending' && key[1] === header.mode)
+    expect(pending?.[0]).toMatchObject({ revision: 9, digest: next!.digest })
+    expect(pending?.[0].savedAt).toBe(savedAt)
     live.dispose()
   },
 )

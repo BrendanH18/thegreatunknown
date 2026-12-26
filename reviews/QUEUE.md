@@ -277,3 +277,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | AS-R4 | Integrated transfer and cloud history recheck after AS-R2 | Gemini Neon High approved a7ae6b30. |
 | AS-R5 | Recovery cleanup, connection lifetime and upload cadence | Gemini Neon High approved b172c1f6. |
 | AS-R6 | Integrated autosave, account transfer and UI | Claude Opus 5.5 High approved b172c1f6. |
+| AS-R7 | Transfer retries, cloud dates, slow uploads and hover | Gemini Neon High requested changes on 7a644fe3. |

@@ -106,6 +106,9 @@ test('a stale tab cannot overwrite a later flight even after automatic retries',
   await button(page, 'Moon').click()
   const read = async () => (await flightStorage(page, 'sandbox'))?.slot
   await expect.poll(read, ready).toMatchObject({ target: 'moon' })
+  // Keep the first tab at this revision while the other one boots.
+  // Both pages can remain visible to the browser's coast timer.
+  await flights(page)
   const other = await context.newPage()
   try {
     await lowDetail(other)
@@ -114,9 +117,11 @@ test('a stale tab cannot overwrite a later flight even after automatic retries',
     await expect(button(other, 'Select target')).toHaveAccessibleDescription('Moon')
     await button(other, 'Select target').click()
     await button(other, 'Mars').click()
+    await flights(other)
     await expect.poll(read, ready).toMatchObject({ target: 'mars' })
     const newer = await read()
     await page.bringToFront()
+    await button(page, 'Return to flight').click()
     await button(page, 'Select target').click()
     await button(page, 'Sun').click()
     await flights(page)

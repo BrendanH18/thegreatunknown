@@ -686,6 +686,56 @@ describe('same-origin save API', () => {
     }
   })
 
+  test('the receipt bounds the device date even if the server clock moves back during upload', async () => {
+    const { storage, objects, close } = testStorage()
+    const user = makeUser()
+    const server = createServer(
+      saveApi({ issuer, origin, storage, authenticate: async (token) => token }),
+    )
+    const url = (await listen(server)) + '/api/saves'
+    const body = payload()
+    const headers = { Authorization: 'Bearer ' + user, 'X-Player': user }
+    const request = randomUUID()
+    const put = (date: string) =>
+      fetch(url + '/sol', {
+        method: 'PUT',
+        body,
+        headers: {
+          ...headers,
+          Origin: origin,
+          'Content-Type': 'application/octet-stream',
+          'If-None-Match': '*',
+          'X-Save-Digest': digest(body),
+          'X-Save-Date': date,
+          'Idempotency-Key': request,
+        },
+      })
+    const now = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+    const write = objects.put
+    vi.spyOn(objects, 'put').mockImplementationOnce(async (id, data) => {
+      await write(id, data)
+      clock.mockReturnValue(now - 1000)
+    })
+    try {
+      const saved = await (await put(String(now + 60000))).json()
+      expect(isSave(saved)).toBe(true)
+      expect(saved.sourceSavedAt).toBe(now - 1000)
+      for (const sourceSavedAt of [now, 0, -1, 0.5, 'unknown'])
+        expect(isSave({ ...saved, sourceSavedAt })).toBe(false)
+      expect(await (await put('unknown')).json()).toEqual(saved)
+      expect(await (await fetch(url, { headers })).json()).toEqual({
+        sol: [saved],
+        unknown: [],
+        sandbox: [],
+      })
+    } finally {
+      clock.mockRestore()
+      await server[Symbol.asyncDispose]()
+      await close()
+    }
+  })
+
   test('concurrent first writes, retries, stale parents, failed uploads and retention', async () => {
     const { storage, objects, close } = testStorage()
     const owner = makeUser()

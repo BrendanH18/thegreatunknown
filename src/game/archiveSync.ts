@@ -1,5 +1,5 @@
 import type { Mode, SlotHeader } from '../core/contracts'
-import { sha256, uuid, type SavePreview } from '../core/cloudProtocol'
+import { sha256, uuid } from '../core/cloudProtocol'
 import type { SaveDetails } from './saveDetails'
 import { absent, conflict, type connections, isRow, transact, type Row } from './archiveStorage'
 
@@ -9,14 +9,12 @@ export const baseKey = (mode: Mode) => ['base', mode]
 export const backupKey = (mode: Mode) => ['before-transfer', mode]
 export const browserKey = (mode: Mode) => ['browser-transfer', 1, mode]
 
-interface Pending {
+interface Pending extends SaveDetails {
   digest: string
   request: string
   revision: number
   seed: number | null
   time: number | null
-  savedAt: number
-  preview?: SavePreview
 }
 
 export interface SyncState {
@@ -37,16 +35,16 @@ export function queueSave(
   store: IDBObjectStore,
   row: Row,
   { mode, revision, seed, time }: SlotHeader,
-  details?: SaveDetails,
+  details: SaveDetails = { savedAt: Date.now() },
 ) {
+  // Restoring an undated backup queues the same undated flight for upload.
   const pending: Pending = {
+    ...details,
     digest: row.digest,
     request: crypto.randomUUID(),
     revision,
     seed,
     time,
-    savedAt: details?.savedAt ?? Date.now(),
-    ...(details?.preview && { preview: details.preview }),
   }
   store.put(pending, pendingKey(mode))
 }
@@ -70,7 +68,7 @@ function decode(previous: unknown, mark: number, head: unknown): SyncState {
     previous !== absent &&
     (!pending ||
       !uuid.test(pending.request) ||
-      !Number.isFinite(pending.savedAt) ||
+      (pending.savedAt !== undefined && !Number.isFinite(pending.savedAt)) ||
       !Number.isSafeInteger(pending.seed) ||
       !Number.isFinite(pending.time) ||
       !sha256.test(pending.digest) ||
