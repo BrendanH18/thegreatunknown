@@ -24,7 +24,7 @@ test('positive time carries the registered field east without a date-line reset'
   }
 })
 
-test('seeded volume is independent of parent consumption and renderer lifetime', () => {
+test('seeded volume is independent of parent consumption and texture lifetime', () => {
   const stream = createRandom(1)
   const a = detail(stream)
   stream.next()
@@ -36,6 +36,10 @@ test('seeded volume is independent of parent consumption and renderer lifetime',
   expect(values(a).every((byte, i) => byte === second[i])).toBe(true)
   expect(values(a).some((byte, i) => byte !== different[i])).toBe(true)
   for (const v of [a, b, c]) v.dispose()
+  const again = detail(createRandom(1))
+  expect(again.image.data).not.toBe(b.image.data)
+  expect(values(again)).toEqual(second)
+  again.dispose()
 })
 
 test('clouds clear both the flight sphere and signed coastal relief', () => {

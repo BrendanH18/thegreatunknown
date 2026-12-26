@@ -174,7 +174,7 @@ export function createCockpit(material: MeshStandardNodeMaterial, lighting?: Cab
     },
     stats: () => ({
       ...seat.stats(),
-      cockpitTextureBytes: 1_398_108, // 1024 × 256 RGBA8, 11 mips through 1 × 1
+      cockpitTextureBytes: 0, // no canvas
       ...display.stats(),
     }),
   }

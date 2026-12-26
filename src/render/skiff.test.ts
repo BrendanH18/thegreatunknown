@@ -1,4 +1,4 @@
-import { type Mesh, Scene } from 'three/webgpu'
+import { Mesh, MeshBasicMaterial, Raycaster, Scene, Triangle, Vector3 } from 'three/webgpu'
 import { expect, test } from 'vitest'
 import { arrayLayout } from './skiff'
 import { createVehicle } from './vehicle'
@@ -64,6 +64,29 @@ test('the mirrored solar banks keep their conductors planar and above the spar',
     )
   }
   expect(banks).toEqual(new Set([-2, -1, 1, 2]))
+  // No spar may cover a cell, right out to its corners. Start just above
+  // the tallest spar, inside the struts that pass farther below the root.
+  const hull = new Mesh(geometry, new MeshBasicMaterial())
+  const index = geometry.getIndex()!
+  const face = new Triangle()
+  const centre = new Vector3()
+  const ray = new Raycaster()
+  let cells = 0
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [0, 1, 2].map((j) => index.getX(i + j))
+    if (corners.some((j) => paint.getW(j) !== 1 || Math.abs(n.getY(j)) < 0.7)) continue
+    cells++
+    face.setFromAttributeAndIndices(p, corners[0]!, corners[1]!, corners[2]!)
+    face.getMidpoint(centre)
+    const side = Math.sign(n.getY(corners[0]!))
+    for (const corner of [face.a, face.b, face.c]) {
+      ray.ray.origin.lerpVectors(corner, centre, 0.02)
+      ray.ray.origin.y += 0.15 * side
+      ray.ray.direction.set(0, -side, 0)
+      expect(ray.intersectObject(hull)[0]?.distance).toBeCloseTo(0.15, 4)
+    }
+  }
+  expect(cells).toBe(32)
   expect(error).toBeLessThan(0.00001)
   ship.dispose()
 })

@@ -52,10 +52,9 @@ test('each preset draws its full prefix and grows the two orbit tables only as n
     expect(batch.stats()).toMatchObject({ beltParticles: count, beltTextureBytes: resident * 32 })
     expect(mesh.geometry.drawRange.count).toBe(count * 6)
   }
-  const dispose = vi.fn()
-  for (const map of maps) map.addEventListener('dispose', dispose)
+  const release = maps.map((map) => vi.spyOn(map, 'dispose'))
   batch.dispose()
-  expect(dispose).toHaveBeenCalledTimes(2)
+  for (const dispose of release) expect(dispose).toHaveBeenCalledOnce()
   expect(batch.stats()).toMatchObject({ beltTextureBytes: 0, beltSourceBytes: 0 })
   ledger.dispose()
 })
@@ -73,6 +72,7 @@ test('repeats complete orbit buffers from the same fork and changes them for a d
 
 test('all preset prefixes cover the annulus with prograde circular bases and the supplied RMS', () => {
   const { p, q, radii } = population(belt, random())
+  expect([p.count, q.count]).toEqual([16384, 16384])
   const a = new Vector3()
   const b = new Vector3()
   const normal = new Vector3()
@@ -148,10 +148,6 @@ function setup(parentId = 'sun') {
 test('hides stale instances on parent loss, culls distant and rear views and disposes both buffers and material', () => {
   const { scene, viewport, session, polar } = setup()
   const mesh = scene.getObjectByName('asteroid belt') as Mesh
-  const dispose = vi.fn()
-  mesh.geometry.addEventListener('dispose', dispose)
-  if (Array.isArray(mesh.material)) throw new Error('Expected a single batch')
-  mesh.material.addEventListener('dispose', dispose)
   expect(mesh.visible).toBe(false)
   viewport.update(session, polar, 900)
   expect(viewport.stats()).toMatchObject({ beltParticles: 8192, beltDraws: 1 })
@@ -167,8 +163,12 @@ test('hides stale instances on parent loss, culls distant and rear views and dis
     viewport.update(session, polar, 900)
     expect(mesh.visible).toBe(false)
   }
+  if (Array.isArray(mesh.material)) throw new Error('Expected a single batch')
+  const maps = sampled(mesh.material)
+  expect(maps).toHaveLength(2)
+  const release = [mesh.geometry, mesh.material, ...maps].map((node) => vi.spyOn(node, 'dispose'))
   viewport.dispose()
-  expect(dispose).toHaveBeenCalledTimes(2)
+  for (const dispose of release) expect(dispose).toHaveBeenCalledOnce()
   expect(scene.children).toHaveLength(0)
 })
 

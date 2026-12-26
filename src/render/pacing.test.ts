@@ -20,11 +20,12 @@ function observe(backend: TimingSource['backend'], draws = 0) {
 }
 
 function context() {
+  let id = 0
   return {
     SYNC_GPU_COMMANDS_COMPLETE: 37143,
     TIMEOUT_EXPIRED: 37147,
     WAIT_FAILED: 37149,
-    fenceSync: vi.fn((): object | null => ({})),
+    fenceSync: vi.fn((): object | null => ({ id: id++ })),
     deleteSync: vi.fn(),
     flush: vi.fn(),
     clientWaitSync: vi.fn(() => 37147),
@@ -50,6 +51,7 @@ it('never waits for GL, bounds the queue and releases finished and pending fence
   expect(gl.deleteSync).toHaveBeenCalledTimes(1)
   q.dispose()
   q.dispose()
+  expect(gl.deleteSync.mock.calls.flat()).toEqual(gl.fenceSync.mock.results.map((r) => r.value))
   expect(gl.deleteSync).toHaveBeenCalledTimes(4)
   expect(q.stats().pending).toBe(0)
 })
@@ -280,7 +282,9 @@ it('reopens a WebGPU slot on completion and ignores late work after retirement',
   let lost!: (error: Error) => void
   const a = new Promise<void>((resolve) => (finish = resolve))
   const b = new Promise<void>((_, reject) => (lost = reject))
-  const done = vi.fn().mockReturnValueOnce(a).mockReturnValue(b)
+  let settle!: () => void
+  const late = new Promise<void>((resolve) => (settle = resolve))
+  const done = vi.fn().mockReturnValueOnce(a).mockReturnValueOnce(late).mockReturnValue(b)
   const q = observe({ device: { queue: { onSubmittedWorkDone: done } } as unknown as GPUDevice })
   q.submitted()
   q.submitted()
@@ -291,6 +295,9 @@ it('reopens a WebGPU slot on completion and ignores late work after retirement',
   expect(q.ready()).toBe(true)
   expect(q.stats().pending).toBe(2)
   q.dispose()
+  settle()
+  await late
+  expect(q.stats()).toMatchObject({ pending: 0, enabled: false })
   lost(Error('retired'))
   await Promise.resolve()
   expect(q.stats().pending).toBe(0)

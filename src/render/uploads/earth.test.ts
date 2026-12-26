@@ -98,8 +98,9 @@ test('starts only the admitted day layer early, once, and aborts it on retiremen
   stream.dispose()
 })
 
-test('a late catalogue and first cockpit draw stay together when the Low ticket fits', () => {
+test('a late catalogue and first cockpit draw stay together when the Low ticket fits', async () => {
   const { stream } = setup(source)
+  const lease = stream.acquire(true)
   const result = createReservations().reserve('low')
   if (!result.ok) throw Error(result.reason)
   const { ticket } = result
@@ -110,6 +111,8 @@ test('a late catalogue and first cockpit draw stay together when the Low ticket 
   const ledger = createAdmission(scene, new PerspectiveCamera(), stream, undefined, ticket, gpu)
   ledger.begin('low', 390, 844)
   ledger.finish(0)
+  await settle()
+  expect(stream.stats().mapDecodedBytes).toBeGreaterThan(0)
   // Reproduce the late arrival transfer measured on the phone. No
   // Earth rows fit the remaining slice. The cockpit must still draw.
   const geometry = new BufferGeometry()
@@ -125,6 +128,9 @@ test('a late catalogue and first cockpit draw stay together when the Low ticket 
     uploadMisses: 0,
   })
   expect(initTexture).not.toHaveBeenCalled()
+  expect(ledger.finish(0)).toBe(true)
+  expect(ledger.stats().mapUploadBytes).toBeGreaterThan(0)
+  lease.release()
   ledger.dispose()
   ticket.retire(Promise.resolve())
   map.dispose()
