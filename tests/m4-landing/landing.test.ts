@@ -110,6 +110,7 @@ it.each([
         if (action) check(guide.send(action, x), action)
       }
       const gate = guide.sample()
+      expect(live.t.ports!.stats()).toMatchObject({ port: 'Meridian', fenderContacts: 0 })
       expect(gate.phase, gate.notice).toBe('gate')
       const world = await land(bits, owner, gate, life.signal)
       try {

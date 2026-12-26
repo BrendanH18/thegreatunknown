@@ -16,7 +16,7 @@ import type {
 import { createAutopilot } from './autopilot'
 import { createEntry } from './entry'
 import { airSample, evaluateAir, publishAir } from '../physics/air'
-import { createLanding, type LandingOptions } from './landing'
+import type { createLanding, LandingOptions } from './landing'
 import { createPortControl, type PortTools } from './portControl'
 import { createPlanning } from './planning'
 import { createPresentation } from './presentation'
@@ -52,9 +52,15 @@ export function createTicks(
   begin?: Forecast['beginPrediction'],
   thermal?: ShieldState,
   surface?: Terrain,
-  /** Only ordinary flight passes this. Without it there is no autopilot. */
+  /** Without it there is no autopilot. */
   system?: StarSystem,
-  surfaceFlight?: LandingOptions & { shipLog?: ShipLog; missions?: MissionTracker },
+  /** With a system this opens its stations. A flight that never touches
+   * down, like the Earth Return forecast, passes no landing or its Rapier. */
+  surfaceFlight?: LandingOptions & {
+    createLanding: typeof createLanding | null
+    shipLog?: ShipLog
+    missions?: MissionTracker
+  },
 ) {
   if (
     dynamics === preview ||
@@ -107,8 +113,8 @@ export function createTicks(
   pilot.refresh(ship, engine)
   dynamics.sample(time)
   const landing =
-    surfaceFlight && surface
-      ? createLanding(
+    surfaceFlight?.createLanding && surface
+      ? surfaceFlight.createLanding(
           ship,
           nav,
           surface,

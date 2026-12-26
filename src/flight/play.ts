@@ -27,6 +27,7 @@ import type { createLandingPanel } from '../ui/landing'
 import { createActions } from './actions'
 import { arrive, createCamera } from './arrival'
 import { createAtlasRoute } from './atlasRoute'
+import { createLanding } from './landing'
 import { flightObservatory } from './observatory'
 import { flightPhotos, type PhotoView } from './photos'
 import { createTicks } from './ticks'
@@ -109,6 +110,7 @@ export function createPlay({
     system,
     passage && missions
       ? {
+          createLanding,
           missions,
           ...passage.landing,
           seed,

@@ -19,7 +19,7 @@ test('type-check once and build the same locked production bundle in every brows
   expect(checks).not.toContain('always()')
   expect(quality).toContain('run: pnpm run build')
   expect(e2e).toContain('&bundle\n        run: pnpm run bundle')
-  expect(browsers).toHaveLength(4)
+  expect(browsers).toHaveLength(5)
   for (const job of browsers) {
     const setup = 'steps:\n      - *checkout\n      - *toolchain\n      - *install'
     expect(job).toContain(setup + '\n      - ' + (job === e2e ? '&bundle' : '*bundle'))
@@ -96,12 +96,12 @@ test('verify waits for every job and runs even when a dependency fails', () => {
 })
 
 test.each([
-  ['success success success success success', 0],
-  ['success failure success success success', 1],
-  ['success success skipped success success', 1],
-  ['success success success success cancelled', 1],
-  ['success success success success', 1],
-  ['success success success success success success', 1],
+  ['success success success success success success', 0],
+  ['success failure success success success success', 1],
+  ['success success skipped success success success', 1],
+  ['success success success success success cancelled', 1],
+  ['success success success success success', 1],
+  ['success success success success success success success', 1],
   ['', 1],
 ])('verify checks all job results (%s)', (results, status) => {
   const script = gate!.split('run: |\n')[1]!

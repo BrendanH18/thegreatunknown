@@ -14,6 +14,7 @@ import { createActions } from '../src/flight/actions'
 import { openGame, type Passage } from '../src/flight/journey'
 import { trackFlight } from '../src/flight/journeyRecord'
 import type { SceneLease } from '../src/flight/sceneBudget'
+import { createLanding } from '../src/flight/landing'
 import { createTicks } from '../src/flight/ticks'
 import { createProgression, quoteJump, readHistory } from '../src/game'
 import { createOrbitStepper } from '../src/physics'
@@ -77,6 +78,7 @@ function makeView(passage: Passage) {
     surface,
     passage.system,
     {
+      createLanding,
       ...passage.landing,
       seed,
       missions,

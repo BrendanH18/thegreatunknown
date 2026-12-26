@@ -29,6 +29,7 @@ import type { Passage } from '../src/flight/journey'
 import { checkOrbit, flightSurface } from '../src/flight/journeyOrbit'
 import { trackFlight } from '../src/flight/journeyRecord'
 import { nearSurfaceStart } from '../src/flight/landingStart'
+import { createLanding } from '../src/flight/landing'
 import { createTicks } from '../src/flight/ticks'
 import { createBackdrop } from '../src/flight/warm'
 
@@ -101,6 +102,7 @@ async function flight(bodyId = 'moon', record?: FlightRecord, opening?: 'orbit' 
     surface,
     system,
     {
+      createLanding,
       ...start,
       seed,
       missions,
