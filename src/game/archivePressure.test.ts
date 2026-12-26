@@ -39,6 +39,42 @@ afterEach(() => {
   capture.mockClear()
 })
 
+// Every slot reads as absent. No value is ever cloned.
+function emptyStorage() {
+  const open = vi.fn<(name: string) => unknown>(() => {
+    const later = (request: Partial<IDBOpenDBRequest>, tx?: Partial<IDBTransaction>) => {
+      queueMicrotask(() => {
+        request.onsuccess!.call(request as IDBOpenDBRequest, new Event('success'))
+        tx?.oncomplete!.call(tx as IDBTransaction, new Event('complete'))
+      })
+      return request
+    }
+    const transaction = () => {
+      const cursor = () => later({ result: null as never }, tx)
+      const tx = { objectStore: () => ({ openCursor: cursor, openKeyCursor: cursor }) as never }
+      return tx
+    }
+    return later({ result: { transaction, close() {} } as never })
+  })
+  vi.stubGlobal('indexedDB', { open })
+  vi.stubGlobal('IDBKeyRange', { only: (key: unknown) => key })
+  return open
+}
+
+it('checks the size of a pilot slot in the pilot archive', async () => {
+  const opened = emptyStorage()
+  vi.spyOn(archive, 'inspect').mockResolvedValue(empty)
+  for (const namespace of [undefined, 'test-issuer/user_A']) {
+    const compact = createArchivePressure(archive, 'compact', namespace)
+    for (const cold of ['keys', 'measure'] as const)
+      expect((await compact.inspect('sandbox', signal, cold)).kind).toBe('ok')
+    compact.dispose()
+  }
+  const guest = 'thegreatunknown-archive'
+  const pilot = guest + '/test-issuer/user_A'
+  expect(opened.mock.calls.map(([name]) => name)).toEqual([guest, guest, pilot, pilot])
+})
+
 it('charges the independent event log and the full C807 maximum', () => {
   const full = {
     nodes: 1024,

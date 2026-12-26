@@ -3,6 +3,7 @@ import { sampleLimit } from '../core/field'
 import { fieldWorld, missionPlans, reportLimit, surveyWorld } from '../core/missions'
 import { portIds } from '../core/ports'
 import { engineExhaust } from '../ship/burn'
+import { remainingEvents } from './journalCapacity'
 import { journalLimit } from './validation'
 
 /** Even a launch from the highest terrain on the equator must reach
@@ -40,7 +41,9 @@ export function missionOffers(scene: MissionScene, targets: readonly ReturnTarge
   }
   const surveyed = journal.discoveries.some((d) => d.bodyId === bodyId)
   const port = systemId === 'sun' && portIds.some((id) => id === bodyId)
-  const room = journal.discoveries.length < journalLimit
+  // A survey, and every jump, must append to the event log.
+  const events = remainingEvents(journal)
+  const room = journal.discoveries.length < journalLimit && events > 0
   if (surveyWorld(body)) {
     if (!surveyed && room) offer('survey')
     if (surveyed) offer('baseline')
@@ -59,7 +62,8 @@ export function missionOffers(scene: MissionScene, targets: readonly ReturnTarge
       }
     }
     if (port && !shipLog.berth) offer('circuit')
-    if (surveyed && journal.upgrades.jump > 0 && room) offer('voyage')
+    // Arrive, scan the new world, then arrive back.
+    if (surveyed && journal.upgrades.jump > 0 && room && events >= 3) offer('voyage')
   }
   if (targets.length) {
     const known = new Set(journal.discoveries.map((d) => d.bodyId))
@@ -69,7 +73,7 @@ export function missionOffers(scene: MissionScene, targets: readonly ReturnTarge
         t.bodyId === bodyId ||
         !known.has(t.bodyId) ||
         !visited.has(t.bodyId) ||
-        (t.systemId !== systemId && !journal.upgrades.jump) ||
+        (t.systemId !== systemId && !(journal.upgrades.jump && events)) ||
         done.has('return ' + t.bodyId)
       )
         continue

@@ -119,6 +119,12 @@ export function postgresCatalog(url: string) {
       >`SELECT versions FROM tgu_save_slots WHERE owner = ${owner} AND mode = ${mode}`
       return slot?.versions ?? []
     },
+    async requireActive(owner) {
+      await ready()
+      const retired = await sql`SELECT 1 FROM tgu_retired_accounts
+        WHERE fingerprint = ${digest(Buffer.from(owner))}`
+      if (retired.length) throw new RetiredAccount()
+    },
     async reserve(owner, id) {
       await ready()
       const fingerprint = digest(Buffer.from(owner))
