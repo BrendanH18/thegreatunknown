@@ -147,6 +147,7 @@ it('commits only the first vacuum hull failure and locks the clock', () => {
   let elapsed = 0
   for (let tick = 1; tick <= 27; tick++) {
     expect(t.warp(100000)).toBe(false)
+    expect(clock.warpMessage()).toContain('hull too hot')
     t.tick(dt, 0)
     control.tick(dt, 0)
     const { accepted, rate } = clock.status()

@@ -222,7 +222,8 @@ export function createTicks(
         return 'Finish the landing or climb to orbit first'
       const issue = refusal()
       if (issue) return issue
-      if (autopilot?.busy || planning.display.guidance || nav.nodes.length)
+      // Even a coasting computer still sets the warp rate.
+      if (autopilot?.engaged || planning.display.guidance || nav.nodes.length)
         return 'Finish guidance and clear the burn plan first'
       if (landing?.active) landing.command({ type: 'close' })
     }
@@ -231,6 +232,7 @@ export function createTicks(
   }
   function portCommand(c: PortCommand, level: number, shieldLevel = 0) {
     const before = time
+    const frozen = ports?.frozen
     ports?.command(c, level, (arrival, service) => {
       if (arrival !== undefined) {
         // Quotes can span several days at an outer planet. Thermal
@@ -250,6 +252,7 @@ export function createTicks(
       pilot.refresh(ship, level)
       synchronize()
     })
+    if (!frozen && ports?.frozen) synchronize()
     return time - before
   }
   function berthed(seconds: number, shieldLevel: number) {
@@ -387,6 +390,7 @@ export function createTicks(
       // A selected rate must be safe before the first solver request.
       realTime = requiresRealTime()
       const rate = powered || trial || margin <= 0 || pointing() || realTime ? 1 : nav.warp
+      if (rate === 1) ports?.guard(time)
       const canUseRails = !powered && rate >= 1000
       braking = nav.warp > 1 && margin <= seconds * rate
       const interval = trial?.seconds ?? (rate > 1 ? Math.min(margin, seconds * rate) : seconds)

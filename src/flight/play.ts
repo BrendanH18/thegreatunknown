@@ -172,6 +172,8 @@ export function createPlay({
     if (a.type === 'capture' && photos) return photos.open()
     const plan = a.type === 'burn' ? t.nav.nodes : undefined
     actions.dispatch(a)
+    // The page can close before the next frame marks this edit unsaved.
+    journey?.observe()
     // An accepted edit replaces the list. Spend at most one bounded slice
     // on the new path while handling that gesture. Resample the paused
     // view immediately, without advancing time, audio or the pilot.
@@ -268,8 +270,9 @@ export function createPlay({
       if (t.ports.attached) human({ type: 'panel', panel: 'menu' })
       return
     }
-    const elapsed = t.portCommand(c, game.journal.upgrades.engine, game.journal.upgrades.shield)
-    if (elapsed) game.advance(t.current(), elapsed)
+    // The drive cooldown and scans count real seconds, not the transfer coast.
+    if (t.portCommand(c, game.journal.upgrades.engine, game.journal.upgrades.shield))
+      game.advance(t.current(), 0)
     if (c.type !== 'move') journey?.observe()
     if (!t.ports.active) {
       actions.release()
@@ -295,7 +298,7 @@ export function createPlay({
     const issue = t.openPort(tools)
     if (issue) return actions.note(issue, 'alert')
     actions.pause(false)
-    if (game.scanProgress) game.act({ type: 'pause' }, t.current())
+    game.act({ type: 'pause' }, t.current())
     actions.dispatch({ type: 'view', view: 'chase' })
     showLanding()
     showPorts()

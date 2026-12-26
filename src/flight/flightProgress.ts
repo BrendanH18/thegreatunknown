@@ -32,6 +32,7 @@ export function flightProgress(
   let mission = t.missions?.revision
   let sites = t.landing?.field.samples.length
   let distance = t.landing?.field.display?.walker.distance
+  let heading = t.landing?.field.display?.walker.heading
   let discoveries = journal.discoveries
   let visits = journal.visited
   let samples = journal.sampled
@@ -89,7 +90,7 @@ export function flightProgress(
 
   function observe() {
     const field = t.landing?.field
-    const walked = field?.display?.walker.distance
+    const walker = field?.display?.walker
     const milestone =
       landed !== t.ship.landed ||
       ports !== t.ports?.log ||
@@ -101,7 +102,8 @@ export function flightProgress(
       visits !== journal.visited
     if (
       !milestone &&
-      distance === walked &&
+      distance === walker?.distance &&
+      heading === walker?.heading &&
       ((initialHover && t.landing?.hovering) || (fuel === t.ship.fuel && hold === t.ship.hold)) &&
       target === t.nav.target &&
       nodes === t.nav.nodes &&
@@ -112,7 +114,8 @@ export function flightProgress(
     ports = t.ports?.log
     mission = t.missions?.revision
     sites = field?.samples.length
-    distance = walked
+    distance = walker?.distance
+    heading = walker?.heading
     fuel = t.ship.fuel
     hold = t.ship.hold
     target = t.nav.target

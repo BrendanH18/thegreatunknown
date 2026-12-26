@@ -18,9 +18,12 @@ const axes: [keyof Controls, string, Binding, string, number][] = [
   ['throttle', 'Cut', 'cut', 'X', 0],
 ]
 
+const contacts: Partial<Record<string, number>> = { ' ': -1, Enter: -2 }
+
 export function controls(container: HTMLElement, dispatch: Dispatch, signal: AbortSignal) {
   // Each contact owns exactly one command. Opposing contacts cancel.
   const held = new Map<number, number>()
+  let pulse = 0
   const buttons = axes.map(([axis, label, , , value], index) => {
     const button = document.createElement('button')
     button.append(label, document.createElement('kbd'))
@@ -32,8 +35,8 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
     }
     function start(id: number) {
       if (!value) {
-        // Cut takes over from the autopilot. A released button sends 0 too.
-        dispatch({ type: 'disengage' })
+        // Cut takes over from any computer. A released button sends 0 too.
+        dispatch({ type: 'abortBurn' })
         for (const [contact, i] of held) if (axes[i]![0] === axis) stop(contact)
       } else {
         held.set(id, index)
@@ -51,13 +54,25 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
       button.onpointercancel =
       button.onpointerup =
         (e) => stop(e.pointerId)
-    button.onkeydown = (e) => {
-      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) start(-1)
+    button.onkeydown = button.onkeyup = (e) => {
+      const id = contacts[e.key]
+      if (!id) return
+      e.preventDefault()
+      if (e.type === 'keyup') stop(id)
+      else if (!e.repeat) start(id)
     }
-    button.onkeyup = (e) => {
-      if (e.key === ' ' || e.key === 'Enter') stop(-1)
+    button.onblur = () => {
+      stop(-1)
+      stop(-2)
     }
-    button.onblur = () => stop(-1)
+    // Assistive switches can send a click without a release. Bound the pulse.
+    button.onclick = (e) => {
+      if (e.detail) return
+      clearTimeout(pulse)
+      stop(-3)
+      start(-3)
+      pulse = window.setTimeout(stop, 100, -3)
+    }
     return { button, send }
   })
   function stop(id: number) {
@@ -69,6 +84,7 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
     send()
   }
   function clear() {
+    clearTimeout(pulse)
     if (!held.size) return
     const active = new Set(held.values())
     for (const [id, index] of held) {

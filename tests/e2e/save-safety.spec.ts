@@ -1,0 +1,167 @@
+import { expect, test, type Page } from '@playwright/test'
+import type * as Player from '../../src/cloud/player'
+import type * as Archive from '../../src/game/archive'
+import type * as Storage from '../../src/game/archiveStorage'
+import type * as Ledger from '../../src/game/archiveSync'
+import type * as Menu from '../../src/ui/flightCloud'
+import type * as Flights from '../../src/ui/flightMenu'
+import type { CloudSave } from '../../src/core/cloudProtocol'
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/__saves', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<main></main>' }),
+  )
+  await page.goto('http://127.0.0.1:5173/__saves')
+})
+
+const save = (id: number): CloudSave => ({
+  id: 'aaaaaaab-1111-4111-8111-00000000000' + id,
+  digest: String(id).repeat(64),
+  size: 14,
+  seed: 42,
+  time: 100 * id,
+  savedAt: Date.UTC(2026, 11, 20 + id),
+})
+
+// A signed-in pilot whose session and account service belong to the test.
+const pilot = (page: Page) =>
+  page.evaluateHandle(async () => {
+    const path = '/src/cloud/player.ts'
+    const { createPlayer }: typeof Player = await import(path)
+    const key = document.createElement('meta')
+    key.name = 'flight-account'
+    key.content = 'pk_test_' + btoa('clerk.example$')
+    document.head.append(key)
+    localStorage.setItem('tgu-player.https://clerk.example', 'user_A')
+    Object.assign(window, {
+      Clerk: {
+        user: { id: 'user_A' },
+        session: { id: 'sess_A', getToken: async () => 'local-test' },
+        load: async () => {},
+      },
+    })
+    return createPlayer(async () => {
+      throw new Error('No world should open')
+    })
+  })
+
+test('a failed upload still offers other cloud saves, and an expired session withdraws them', async ({
+  page,
+}) => {
+  let expired = false
+  let uploads = 0
+  await page.route('**/api/saves', (route) =>
+    expired
+      ? route.fulfill({ status: 401 })
+      : route.fulfill({ json: { sol: [], unknown: [], sandbox: [save(1)] } }),
+  )
+  await page.route('**/api/saves/sol', (route) => {
+    uploads++
+    return route.fulfill({ status: 503 })
+  })
+  await page.evaluate(async () => {
+    const path = '/src/game/'
+    const storage: typeof Storage = await import(path + 'archiveStorage.ts')
+    const { queueSave, baseKey }: typeof Ledger = await import(path + 'archiveSync.ts')
+    const { checksum }: typeof Archive = await import(path + 'archive.ts')
+    const bytes = new TextEncoder().encode('queued device flight')
+    const next = { bytes, digest: await checksum(bytes) }
+    await storage.access(
+      storage.connections('https://clerk.example/user_A'),
+      'sol',
+      new AbortController().signal,
+      { previous: storage.absent, mark: 0, next, revision: 1 },
+      {
+        key: baseKey('sol'),
+        apply: (store) => queueSave(store, next, { mode: 'sol', revision: 1, seed: 42, time: 100 }),
+      },
+    )
+  })
+  const player = await pilot(page)
+  const view = () =>
+    player.evaluate((p) => [p.status(), p.attention('sandbox'), p.history('sandbox').length])
+  await expect.poll(view).toEqual(['offline', 'available', 1])
+  expect(uploads).toBe(1)
+  expired = true
+  await player.evaluate((p) => p.refresh())
+  expect(await view()).toEqual(['signIn', undefined, 0])
+  await player.evaluate((p) => p.dispose())
+})
+
+test('a quiet sync keeps the pilot’s place, and a newer save retires the restore button', async ({
+  page,
+}) => {
+  let list = [save(2), save(1)]
+  await page.route('**/api/saves', (route) =>
+    route.fulfill({ json: { sol: list, unknown: [], sandbox: [] } }),
+  )
+  const player = await pilot(page)
+  await player.evaluate(async (player) => {
+    const path = '/src/ui/flightCloud.ts'
+    const { attachTransfers }: typeof Menu = await import(path)
+    const menu = attachTransfers(
+      document.body,
+      document.querySelector('main')!,
+      { player, refresh() {} },
+      new AbortController().signal,
+    )
+    menu.open('sol')
+  })
+  const history = page.locator('.flight-cloud details')
+  const restore = page.getByRole('button', { name: 'Restore from cloud', exact: true })
+  await expect(restore).toBeVisible()
+  await history.locator('summary').click()
+  await expect(history).toHaveAttribute('open')
+  await player.evaluate((p) => p.refresh())
+  // Outlast the storage reads that follow a finished sync.
+  await page.waitForTimeout(500)
+  await expect(history).toHaveAttribute('open')
+  await expect(history.locator('summary')).toBeFocused()
+  // Press the old button in the gap between a sync and its redraw.
+  list = [save(3), ...list]
+  await player.evaluate(async (player) => {
+    const old = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Restore from cloud',
+    )!
+    const watching = new AbortController()
+    player.watch(() => {
+      if (player.history('sol').length < 3) return
+      watching.abort()
+      old.click()
+    }, watching.signal)
+    await player.refresh()
+  })
+  await expect(page.getByText('A save changed. Review the latest copies')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Import save' })).toHaveCount(0)
+  await player.evaluate((p) => p.dispose())
+})
+
+test('the crash menu remembers the chosen save while its list is empty', async ({ page }) => {
+  const shown = await page.evaluate(async () => {
+    const path = '/src/ui/flightMenu.ts'
+    const { createFlightEnd }: typeof Flights = await import(path)
+    const end = createFlightEnd(document.body, 'Hard landing', 'Mars', 0, 'sol', {
+      retry() {},
+      load() {},
+      start() {},
+    })
+    const slots = (['sol', 'sandbox'] as const).map((mode) => ({
+      mode,
+      revision: 1,
+      seed: 1,
+      time: 0,
+    }))
+    const select = document.querySelector<HTMLSelectElement>('.flight-ended select')!
+    end.update(slots, false, '')
+    const values = [select.value]
+    select.value = 'sandbox'
+    select.dispatchEvent(new Event('change'))
+    // Hiding the tab empties the list. Returning fills it again.
+    end.update([], false, '')
+    end.update(slots, false, '')
+    values.push(select.value)
+    end.dispose()
+    return values
+  })
+  expect(shown).toEqual(['sol', 'sandbox'])
+})
