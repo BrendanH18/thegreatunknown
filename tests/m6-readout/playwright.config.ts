@@ -4,7 +4,6 @@ const baseURL = 'http://127.0.0.1:4178'
 const touch = { hasTouch: true, isMobile: true }
 
 export default defineConfig({
-  testDir: '.',
   testMatch: 'flight.ts',
   workers: 1,
   timeout: 240_000,

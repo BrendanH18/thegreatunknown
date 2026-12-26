@@ -92,8 +92,3 @@ export function parkingRadius(source: GravitySource, terrain: Situation['terrain
   const r = radius + clear
   return r <= ceilingRadius(source) ? r : null
 }
-
-/** Speed at radius r on a path with this excess speed at infinity. */
-export function excessSpeed(mu: number, r: number, excess: number) {
-  return Math.sqrt(excess * excess + (2 * mu) / r)
-}

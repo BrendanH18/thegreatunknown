@@ -4,6 +4,7 @@ import type { AutopilotDisplay, AutopilotDraft, Vec3 } from '../../src/core/cont
 import { createEphemeris } from '../../src/physics'
 import { empty } from '../../src/physics/integration'
 import { conic } from '../../src/physics/kepler'
+import { cross, unit } from '../../src/physics/vectors'
 import { engineExhaust } from '../../src/ship/burn'
 import { system, type cockpit } from './flight'
 
@@ -139,15 +140,6 @@ export function planeOf(id: string, time: number): Vec3 {
   const state = empty()
   relativeState(tree.frame(id), tree.frame(parent), state)
   return unit(cross(state.position, state.velocity))
-}
-
-export function cross(a: Readonly<Vec3>, b: Readonly<Vec3>): Vec3 {
-  return { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }
-}
-
-export function unit(a: Readonly<Vec3>): Vec3 {
-  const size = Math.hypot(a.x, a.y, a.z)
-  return { x: a.x / size, y: a.y / size, z: a.z / size }
 }
 
 /** Degrees between two planes given by their normals, either sense. */

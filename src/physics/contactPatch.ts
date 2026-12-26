@@ -1,4 +1,4 @@
-import type { Quaternion, Vec3 } from '../core/contracts'
+import type { Vec3 } from '../core/contracts'
 
 export interface Patch {
   kind: string
@@ -63,46 +63,6 @@ export function prepare(p: Patch, radius: number) {
     vertices: v.slice(),
     indices: t.slice(),
   }
-}
-
-// Frozen epoch change between two co-rotating frames on the same body.
-// Both rates are already ground-relative. No second transport subtraction.
-export function basisChange(a: Patch, b: Patch) {
-  if (a.kind !== b.kind || a.seed !== b.seed || a.radius !== b.radius)
-    throw RangeError('Different terrain')
-  const column = (d: Vec3) => ({ x: dot(d, b.east), y: dot(d, b.north), z: dot(d, b.up) })
-  const e = column(a.east),
-    n = column(a.north),
-    u = column(a.up)
-  const w = Math.sqrt(1 + e.x + n.y + u.z) / 2
-  if (!(w > 0.99)) throw RangeError('Discontinuous patch axes')
-  const x = (n.z - u.y) / (4 * w),
-    y = (u.x - e.z) / (4 * w),
-    z = (e.y - n.x) / (4 * w)
-  function vector(v: Vec3) {
-    return {
-      x: v.x * e.x + v.y * n.x + v.z * u.x,
-      y: v.x * e.y + v.y * n.y + v.z * u.y,
-      z: v.x * e.z + v.y * n.z + v.z * u.z,
-    }
-  }
-  function position(p: Vec3) {
-    const r = a.radius + a.height
-    const d = vector(p)
-    d.x += r * u.x
-    d.y += r * u.y
-    d.z += r * u.z - (b.radius + b.height)
-    return d
-  }
-  function attitude(q: Quaternion) {
-    return {
-      x: w * q.x + x * q.w + y * q.z - z * q.y,
-      y: w * q.y + y * q.w + z * q.x - x * q.z,
-      z: w * q.z + z * q.w + x * q.y - y * q.x,
-      w: w * q.w - x * q.x - y * q.y - z * q.z,
-    }
-  }
-  return { position, vector, attitude }
 }
 
 // Uniform spin around body +Z, isotropic inertia. Gravity is specified at

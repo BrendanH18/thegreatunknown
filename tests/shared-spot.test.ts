@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
-import { createRandom } from '../src/core'
-import type { Job, Voyage } from '../src/core/contracts'
+import type { Voyage } from '../src/core/contracts'
 import { starterLayout } from '../src/core/spot'
 import { canShareOrbit, checkOrbit, flightSurface, spotOrbit } from '../src/flight/journeyOrbit'
 import { nearSurfaceStart } from '../src/flight/landingStart'
@@ -9,8 +8,7 @@ import { createTicks } from '../src/flight/ticks'
 import { createEventLog, createProgression, readHistory } from '../src/game'
 import { createOrbitStepper } from '../src/physics'
 import { createPilot } from '../src/ship'
-import { createVoyage } from '../src/universe'
-import { starsJob } from '../src/universe/stars.worker'
+import { openVoyage } from './fixtures/voyage'
 
 const signal = new AbortController().signal
 const active: Voyage[] = []
@@ -18,18 +16,7 @@ const seed = 42
 const home = 'gen/1/10,-1,1/0'
 async function world(starter = false) {
   vi.stubGlobal('fetch', async (path: string) => new Response(readFileSync('public' + path)))
-  const voyage = await createVoyage(
-    'sandbox',
-    seed,
-    createRandom(seed),
-    {
-      submit: async (job: Job) => starsJob(job),
-      stats: () => ({}),
-      dispose() {},
-    },
-    signal,
-    starter,
-  )
+  const voyage = await openVoyage('sandbox', seed, signal, starter)
   active.push(voyage)
   return voyage
 }

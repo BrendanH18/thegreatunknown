@@ -3,21 +3,16 @@ import { gunzipSync } from 'node:zlib'
 import { receive } from '../tools/cloud/api'
 import { digest } from '../tools/cloud/storage'
 import { afterEach, expect, it, vi } from 'vitest'
-import { defaultSettings } from '../src/core'
 import type { FlightRecord, PortCommand } from '../src/core/contracts'
-import { createProgression } from '../src/game'
 import { serialize } from '../src/game/archiveCodec'
 import { assembler, authorize, pieces } from '../src/game/chunkedCodec'
 import { currentRecord } from '../src/game/flightRecord'
-import { createMissionTracker } from '../src/game/missionTracker'
-import { createEphemeris, createForecast, createOrbitStepper } from '../src/physics'
+import { createEphemeris } from '../src/physics'
 import * as contact from '../src/physics/landingContact'
 import * as terrain from '../src/planet/landingMap'
 import { createDockPilot } from '../src/ship/dockPilot'
 import { planMeeting } from '../src/physics/meeting'
-import { createPilot } from '../src/ship'
 import { solarSystem } from '../src/universe'
-import { createActions } from '../src/flight/actions'
 import {
   arrivalTime,
   arrive,
@@ -25,13 +20,10 @@ import {
   createCamera,
   createGroundCheck,
 } from '../src/flight/arrival'
-import type { Passage } from '../src/flight/journey'
 import { checkOrbit, flightSurface } from '../src/flight/journeyOrbit'
-import { trackFlight } from '../src/flight/journeyRecord'
 import { nearSurfaceStart } from '../src/flight/landingStart'
-import { createLanding } from '../src/flight/landing'
-import { createTicks } from '../src/flight/ticks'
 import { createBackdrop } from '../src/flight/warm'
+import { openJourney } from './fixtures/journey'
 
 const system = solarSystem()
 const seed = 1
@@ -45,10 +37,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// Use the same pilots, orbit stepper, gear, thermal state and event log as
-// play. Only screen, audio, input device and catalogue I/O are absent here.
 async function flight(bodyId = 'moon', record?: FlightRecord, opening?: 'orbit' | 'campaign') {
-  vi.stubGlobal('document', { hidden: false })
   const mode = opening === 'campaign' ? 'sol' : 'sandbox'
   const start =
     opening === 'campaign'
@@ -79,62 +68,8 @@ async function flight(bodyId = 'moon', record?: FlightRecord, opening?: 'orbit' 
             record,
             signal,
           )
-  const { ship, time } = start
-  const missions = createMissionTracker(
-    record && 'missions' in record ? record.missions : undefined,
-  )
-  const game = createProgression(mode, seed, record?.voyage.snapshot.journal, missions)
-  const surface = flightSurface(seed)
-  const sim = createForecast(system, surface)
-  const t = createTicks(
-    ship,
-    time,
-    sim.dynamics,
-    createOrbitStepper(system, surface),
-    createPilot(),
-    game.journal.upgrades.engine,
-    sim.beginPrediction,
-    record && {
-      temperatureK: record.temperatureK,
-      shieldKg: record.shieldKg,
-      integrity: ship.integrity,
-    },
-    surface,
-    system,
-    {
-      createLanding,
-      ...start,
-      seed,
-      missions,
-      journal: game.journal,
-      ...(record && 'expedition' in record && { expedition: record.expedition }),
-      ...(record && 'shipLog' in record && { shipLog: record.shipLog }),
-    },
-  )
-  const play = createActions(t, {
-    settings: defaultSettings(),
-    game,
-    isolated: false,
-    campaign: { live: true },
-    input: { read: () => {}, rebind: vi.fn(), stats: () => ({}), dispose: vi.fn() },
-    audio: { update: vi.fn(), cue: vi.fn(), unlock: vi.fn(), stats: () => ({}), dispose: vi.fn() },
-    focus: vi.fn(),
-    store: () => true,
-    diagnostics: () => ({}),
-  })
-  const passage = {
-    system,
-    time,
-    ship,
-    record,
-    voyage: { authority: { mode, seed, generatorVersion: 1 } },
-  } as Passage
-  const log = trackFlight(passage, game, t, play)
-  log.adopt()
-  cleanup.push(() => {
-    log.dispose()
-    play.dispose()
-  })
+  const { t, ship, time, game, play, log, close } = openJourney(system, seed, mode, start, record)
+  cleanup.push(close)
   const landing = t.landing!
   const step = () => {
     play.step(dt)

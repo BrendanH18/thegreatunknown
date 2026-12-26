@@ -276,10 +276,7 @@ function createView(
       if (targets) targets.render(scene, camera, warmCockpit)
       else gpu.render(scene, camera)
     } finally {
-      // r187 render() starts a perpetual RAF even with setAnimationLoop(null).
-      // Stop its internal bookkeeping too, until the next explicit draw.
-      const three = gpu as WebGPURenderer & { _animation: { stop(): void } }
-      three._animation.stop()
+      monitor.stopLoop()
     }
     submitMs = performance.now() - start
     draws++

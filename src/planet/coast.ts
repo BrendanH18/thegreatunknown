@@ -5,9 +5,8 @@ import {
   RedFormat,
   RepeatWrapping,
 } from 'three/webgpu'
+import { readExact } from '../core/images/encoded'
 import { checkCaps, maskBytes, maskHash } from './ground/earth'
-
-export { coastEarth } from '../../shaders/planet/coast'
 
 export interface CoastMaps {
   bits: DataTexture
@@ -56,34 +55,13 @@ async function read(
   hash: string,
   signal: AbortSignal,
 ) {
-  const reader = stream.getReader()
-  const stop = () => {
-    void reader.cancel().catch(() => {})
-  }
-  signal.addEventListener('abort', stop, { once: true })
-  const data = new Uint8Array(limit)
-  try {
-    let size = 0
-    for (;;) {
-      signal.throwIfAborted()
-      const next = await reader.read()
-      signal.throwIfAborted()
-      if (next.done) break
-      if (size + next.value.length > limit) throw RangeError('Oversized mask')
-      data.set(next.value, size)
-      size += next.value.length
-    }
-    if (size !== limit) throw RangeError('Truncated mask')
-    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
-    signal.throwIfAborted()
-    if (Array.from(digest, (v) => v.toString(16).padStart(2, '0')).join('') !== hash)
-      throw Error('Incorrect mask digest')
-    return data
-  } finally {
-    signal.removeEventListener('abort', stop)
-    stop()
-    reader.releaseLock()
-  }
+  const data = await readExact(stream, limit, signal)
+  signal.throwIfAborted()
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
+  signal.throwIfAborted()
+  if (Array.from(digest, (v) => v.toString(16).padStart(2, '0')).join('') !== hash)
+    throw Error('Incorrect mask digest')
+  return data
 }
 
 // A single owner per visual. Abort or dispose before releasing its renderer.

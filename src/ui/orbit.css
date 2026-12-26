@@ -31,7 +31,6 @@
   }
   & canvas {
     cursor: default;
-    touch-action: none;
     min-width: 0;
     min-height: 0;
   }
@@ -368,15 +367,6 @@
     }
   }
   @media (max-width: 760px), (max-height: 510px) {
-    & .lesson {
-      flex-wrap: wrap;
-      & .brief {
-        flex-basis: 100%;
-      }
-      & button {
-        flex: auto;
-      }
-    }
     & header {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;

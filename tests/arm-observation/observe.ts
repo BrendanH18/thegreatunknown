@@ -147,13 +147,7 @@ export function observeBurn() {
           first = s
           // Steering uses the same tank after activation. Check the first
           // reading, then require all 24 m/s still outstanding up to KeyW.
-          // Main's narrow HUD exposes fuel only in the Controls tray.
-          const trayOnly = matchMedia('(max-width: 470px)').matches && !fuel.querySelector('.mass')
-          if (
-            s.fuel !== frames[0]!.fuel ||
-            (s.fuel === null ? !trayOnly : s.fuel !== 'Fuel 18000 kg')
-          )
-            fail('Fuel changed on arm')
+          if (s.fuel !== frames[0]!.fuel || s.fuel !== 'Fuel 18000 kg') fail('Fuel changed on arm')
         }
         if (
           previous === arm &&

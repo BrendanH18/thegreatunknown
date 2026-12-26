@@ -104,7 +104,6 @@
 }
 .tgu {
   --gold: #ffc477;
-  --ice: #c0d6ea;
   --rule: #c5e0ff55;
   --edge: clamp(18px, 3vw, 64px);
   overflow: clip;
@@ -246,7 +245,6 @@
     border: 1px solid var(--rule);
     border-radius: 4px;
     background: #0b1b2c;
-    color: var(--gold);
     font-weight: 650;
     -webkit-tap-highlight-color: transparent;
     &:active {
@@ -329,7 +327,6 @@
     & b {
       margin-right: 5px;
       font-size: clamp(26px, 2.2vw, 38px);
-      font-weight: 450;
       letter-spacing: -0.04em;
       color: white;
     }
@@ -347,12 +344,6 @@
     border-bottom: 1px solid var(--rule);
     padding-bottom: 8px;
     max-width: 320px;
-  }
-  & .state small,
-  & .name {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   & .cancelReminder:empty {
     display: none;
@@ -398,7 +389,6 @@
     }
   }
   & .controls {
-    color: var(--ice);
     padding: 0 10px;
   }
   & .controls[aria-expanded='true'] {
@@ -436,15 +426,12 @@
     flex-direction: column;
     gap: 1px;
     font-size: 12px;
-    color: var(--ice);
     border: 1px solid var(--rule);
     background: #0b1b2cd9;
     border-radius: 4px;
   }
   & .range {
-    margin: 9px 0;
     color: var(--ice);
-    font-size: 14px;
   }
   & .scan {
     width: 100%;
@@ -452,7 +439,6 @@
     border: 1px solid var(--gold);
     color: var(--gold);
     font-weight: 650;
-    border-radius: 4px;
   }
   & .scan:enabled:active,
   & .frameTarget:enabled:active,
@@ -630,10 +616,9 @@
     display: none;
   }
 }
-@media (max-width: 1080px) {
+@media (max-width: 1080px), (max-height: 510px) {
   .tgu {
-    & nav span,
-    & .dial {
+    & nav span {
       display: none;
     }
     & .flight {
@@ -652,12 +637,8 @@
   .tgu {
     --edge: 14px;
     padding-top: 8px;
-    & :is(.brand strong, .dial, nav span, .axes kbd) {
+    & :is(.brand strong, .axes kbd) {
       display: none;
-    }
-    & .cycleView,
-    & .maps {
-      padding: 0;
     }
     & .warp {
       left: 65px;
@@ -676,7 +657,6 @@
       font-size: 18px;
     }
     & .state {
-      grid-column: 1/-1;
       max-width: 224px;
     }
     & .target {
@@ -687,15 +667,8 @@
     & .choose {
       gap: 4px;
     }
-    & .choose svg:first-child {
-      display: none;
-    }
     & .target b {
       font-size: 16px;
-    }
-    & .range {
-      margin: 4px 0;
-      font-size: 12px;
     }
     & .scan kbd {
       display: none;
@@ -767,12 +740,6 @@
 }
 @media (max-width: 470px) {
   .tgu {
-    & .brand strong {
-      display: block;
-      width: 90px;
-      font-size: 10px;
-      letter-spacing: 0.13em;
-    }
     & .warp {
       left: 50%;
       transform: translateX(-50%);
@@ -791,9 +758,6 @@
   }
 }
 @media (max-width: 360px) {
-  .tgu .brand strong {
-    display: none;
-  }
   .tgu .target {
     width: 135px;
   }
@@ -878,9 +842,6 @@
       }
     }
     @media (max-width: 470px) {
-      & .brand strong {
-        display: none;
-      }
       & .brand {
         min-width: 0;
       }
@@ -1218,15 +1179,8 @@
     &:has(> section[hidden]) > .guidance:not([hidden]) {
       width: 49%;
       padding: 5px;
-      grid-template-columns: auto auto max-content;
       gap: 3px;
       font-size: 13px;
-      & .phase {
-        grid-column: 1/-1;
-      }
-      & .abort {
-        grid-area: 2/3/4;
-      }
     }
     & .mission {
       max-width: calc(100% - 165px);

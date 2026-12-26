@@ -6,11 +6,6 @@
   width: min(330px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
   max-width: none;
 }
-@media (max-width: 480px) and (orientation: portrait) {
-  #return-transfer:not([data-transferred]) {
-    bottom: max(24%, calc(178px + env(safe-area-inset-bottom)));
-  }
-}
 @media (max-width: 480px) and (max-height: 600px) and (orientation: portrait),
   (max-height: 460px) and (orientation: landscape) {
   #return-transfer:not([data-transferred]) {
@@ -21,9 +16,6 @@
   }
   #return-transfer:not([data-transferred]) p {
     margin: 0 0 4px;
-  }
-  #return-transfer[data-phase='loaded'] p {
-    margin: 4px;
   }
   #return-transfer:not([data-transferred]) button {
     font:

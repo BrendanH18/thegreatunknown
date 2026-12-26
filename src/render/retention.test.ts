@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { Body, Session } from '../core/contracts'
 import { createBackdrop } from '../flight/warm'
 import { sample } from './precision/route'
-import { createReservations } from './reservations'
+import { pair } from './reservations.fixture'
 import { createViewport } from './viewport'
 
 afterEach(() => {
@@ -13,17 +13,7 @@ afterEach(() => {
 // Real reservations, visibility and release. The ready world is only a
 // lifecycle double so the test can step the retention deadline precisely.
 function fixture() {
-  const ledger = createReservations()
-  function reserve() {
-    const result = ledger.reserve('low')
-    if (!result.ok) throw Error(result.reason)
-    result.ticket.bind()
-    return result.ticket
-  }
-  const previous = reserve()
-  previous.presented(true)
-  expect(previous.adopt().ok).toBe(true)
-  const ticket = reserve()
+  const { ledger, previous, ticket } = pair()
   const released = vi.fn()
   const factory = (body: Body) => ({
     root: new Group(),
@@ -97,7 +87,6 @@ test.each(['rearward', 'point'])('one due draw for %s preview, then idle', async
   expect(paint(start + 4999.99, false, height)).toBe(false)
   expect(view.retainsPreview()).toBe(true)
   clock.mockReturnValue(start + 5000)
-  expect(view.retentionDue()).toBe(true)
   expect(view.retentionDue()).toBe(true)
   expect(released).not.toHaveBeenCalled()
   expect(paint(start + 5000, false, height)).toBe(true)

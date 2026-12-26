@@ -5,17 +5,14 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium, webkit } from '@playwright/test'
 import { build, preview } from 'vite'
 import { measureSamples } from './samples.mjs'
+import { isolatedPreview, softwareGpu } from '../browser-probe.ts'
 
 const out = 'artifacts/w2/targets-r2'
 const outDir = out + '-site'
 const input = 'tools/targets/index.html'
 await mkdir(out, { recursive: true })
 await build({ configFile: false, build: { outDir, rolldownOptions: { input } } })
-const server = await preview({
-  configFile: false,
-  build: { outDir },
-  preview: { host: '127.0.0.1', port: 4197, strictPort: true },
-})
+const server = await isolatedPreview(outDir, 4197)
 
 // Independent API trace of full-size colour/depth attachments. Exclude
 // the browser's canvas, W5 sampled textures and the fixed 512 px shadow.
@@ -337,13 +334,7 @@ try {
     const browser = mode.startsWith('webkit')
       ? await webkit.launch()
       : await chromium.launch({
-          args: [
-            '--enable-unsafe-webgpu',
-            '--enable-unsafe-swiftshader',
-            '--use-angle=swiftshader',
-            '--enable-features=Vulkan',
-            '--use-vulkan=swiftshader',
-          ],
+          args: softwareGpu,
         })
     try {
       if (mode === 'reduced') await unsupported(browser)

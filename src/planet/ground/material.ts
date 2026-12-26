@@ -85,7 +85,7 @@ function prepare(kind: Kind, radius: number, quantum: number) {
   const versions = new WeakMap<BufferAttribute, number>()
   const anchor = new Vector3(),
     p = new Vector3()
-  return (mesh: Mesh, origin: Vector3) => {
+  return (mesh: Mesh, origin: Readonly<Vector3>) => {
     const geometry = mesh.geometry
     const low = geometry.getAttribute('position') as BufferAttribute
     if (versions.get(low) === low.version) return
@@ -155,10 +155,7 @@ export function createGroundMaterial(
     meshes.material.colorNode = pass.near
     meshes.setApproach(pass.far, pass.threshold)
   }
-  // Mirror C505's exact integer origin, including its far-distance clamp.
-  const quantum = 2 ** (Math.ceil(Math.log2(radius)) - 18)
-  const origin = new Vector3()
-  const write = prepare(kind, radius, quantum)
+  const write = prepare(kind, radius, meshes.quantum)
   const stats = { ...meshes.stats(), textureBytes: detailBytes }
   function read() {
     const raw = meshes.stats()
@@ -183,14 +180,8 @@ export function createGroundMaterial(
       )
     }
     if (!meshes.stats().upload) return
-    origin
-      .copy(eye)
-      .divideScalar(quantum)
-      .clampScalar(-(2 ** 22), 2 ** 22)
-      .round()
-      .multiplyScalar(quantum)
     for (const mesh of meshes.root.children as Mesh[])
-      if (mesh.visible && mesh.material === meshes.staging) write(mesh, origin)
+      if (mesh.visible && mesh.material === meshes.staging) write(mesh, meshes.origin)
   }
   function dispose() {
     if (meshes.stats().disposed) return

@@ -1,5 +1,6 @@
 import type { Authority, Save, SaveStore, Star } from '../core/contracts'
 import { starterLayout } from '../core/spot'
+import { untilAborted } from '../core/untilAborted'
 import { importSnapshot } from './storage'
 import { validId, yieldTask } from './validation'
 
@@ -87,11 +88,6 @@ async function resolve(save: Save, authority: Authority, signal: AbortSignal) {
 // catalogue resources. Never write, repair, or install a flight here.
 export async function loadRecords(store: SaveStore, authority: Authority, signal: AbortSignal) {
   signal.throwIfAborted()
-  let abort!: () => void
-  const cancelled = new Promise<never>((_, reject) => {
-    abort = () => reject(signal.reason)
-    signal.addEventListener('abort', abort, { once: true })
-  })
   async function read() {
     const input = await store.load()
     signal.throwIfAborted()
@@ -102,11 +98,7 @@ export async function loadRecords(store: SaveStore, authority: Authority, signal
     signal.throwIfAborted()
     return save
   }
-  try {
-    // A resolver can ignore cancellation or settle late. Race just once,
-    // keeping both branches observed without accumulating abort listeners.
-    return await Promise.race([read(), cancelled])
-  } finally {
-    signal.removeEventListener('abort', abort)
-  }
+  // A resolver can ignore cancellation or settle late. Race just once,
+  // keeping both branches observed without accumulating abort listeners.
+  return untilAborted(signal, read)
 }

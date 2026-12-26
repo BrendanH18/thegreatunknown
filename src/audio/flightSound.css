@@ -288,7 +288,6 @@
       & > .flight-sound:not([hidden]) {
         grid-column: 2;
         grid-row: 2;
-        flex-wrap: wrap;
       }
       & > div:has(> .tgu.paused:not([hidden])) {
         grid-column: 1/-1;

@@ -20,17 +20,11 @@ export const terrain: NonNullable<Situation['terrain']> = {
   reliefBound: flightReliefBound,
 }
 
-export function situationAt(
-  frameId: string,
-  state: State,
-  time: number,
-  fuel = 18_000,
-  level = 0,
-): Situation {
+export function situationAt(frameId: string, state: State, time: number, fuel = 18_000): Situation {
   return {
     time,
     ship: { ...createShip(frameId, structuredClone(state)), fuel },
-    level,
+    level: 0,
     nodes: [],
     tree: createEphemeris(solarSystem()),
     terrain,
@@ -73,7 +67,6 @@ export function fly(
   next: (situation: Situation) => Generator<void, AutopilotLeg, void>,
   start: Situation,
   faults: Faults = {},
-  limit = 150,
 ): Outcome {
   const { tree, level, nodes } = start
   let { time } = start
@@ -137,7 +130,7 @@ export function fly(
     note(home, norm(ship.position))
   }
 
-  for (let i = 0; i < limit; i++) {
+  for (let i = 0; i < 150; i++) {
     const situation = now()
     const leg = finish(next(situation))
     legs.push(leg.kind === 'stop' ? leg.reason : leg.kind === 'done' ? leg.message : leg.label)
@@ -174,14 +167,14 @@ export function fly(
 }
 
 /** Just after injection from low Earth orbit, aimed straight at the Moon's
- * centre. `turn` is the angle to the Moon in degrees. */
-export function translunar(arrival: number, flight: number, turn = 165) {
+ * centre, 165 degrees ahead. */
+export function translunar(arrival: number, flight: number) {
   const tree = createEphemeris(solarSystem())
   const moon = bodyState(tree, 'moon', 'earth', arrival)
   const normal = unit(cross(moon.position, moon.velocity))
   const out = unit(moon.position)
   const side = cross(normal, out)
-  const angle = (-turn * Math.PI) / 180
+  const angle = (-165 * Math.PI) / 180
   // Leave from a little off the lunar plane, as a real parking orbit would.
   const tilt = add(times(out, Math.cos(angle)), side, Math.sin(angle))
   const position = times(unit(add(tilt, normal, 0.1)), 6_778_000)

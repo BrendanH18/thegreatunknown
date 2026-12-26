@@ -8,8 +8,7 @@ import type { ReturnSample } from '../return-guidance'
 import { steering } from '../settling-flight/steer'
 import { freeze, pictures } from './picture'
 
-// The public entry binds only C2504. The probe wraps the same real rig to
-// interrupt a load or acceptance inside its rollback boundary.
+// The release owner wraps the opener to keep the same rig for its handover.
 export function sequence(open: OpenRig): OpenEarthSequence {
   const attempts = new WeakSet<object>()
   return async (bits, owner, accepted, signal) => {
@@ -145,7 +144,7 @@ function bind(
     const base = landing.plan(ground(), idle, 0)
     check(base && ship.fuel - landing.stats().estimatedKg >= 1000, 'Guidance')
     return {
-      controls: steeringLaw.plan(last, ship.dryMass + ship.fuel, base.controls.throttle, 0),
+      controls: steeringLaw.plan(last, ship.dryMass + ship.fuel, base.controls.throttle),
       target: zero,
     }
   }

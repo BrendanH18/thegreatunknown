@@ -9,7 +9,9 @@ import type {
 } from '../core/contracts'
 import {
   createEncounterReader,
+  createGuards,
   inside,
+  limitMotion,
   owns,
   snapshot,
   terrainSpeed,
@@ -17,7 +19,7 @@ import {
   type Snapshot,
 } from './encounter'
 import type { TrialTree } from './compact'
-import { createCompactEphemeris, createFlightTrees, switchFrame } from './ephemeris'
+import { createFlightTrees, switchFrame } from './ephemeris'
 import { coast, createIntegrator, empty, length } from './integration'
 import { localCoasts } from './localCoast'
 
@@ -39,14 +41,6 @@ export const terrainProbeLimit = 1024
 
 export function createOrbitStepper(system: StarSystem, surface: Surface): OrbitStepper {
   const { tree, presentation } = createFlightTrees(system)
-  return stepper(tree, presentation, surface)
-}
-
-export function createCompactStepper(system: StarSystem, surface: Surface): OrbitStepper {
-  return stepper(createCompactEphemeris(system), createCompactEphemeris(system), surface)
-}
-
-function stepper(tree: TrialTree, presentation: TrialTree, surface: Surface): OrbitStepper {
   const { frame, sample, sources } = tree
   return {
     frame,
@@ -85,38 +79,21 @@ export function createPropagation(
   let reason: Reason = 'normal'
   let lastFrame = ''
   let withAir = false
-  // Keep force order unchanged. For overlapping SOIs the smallest containing
-  // sphere wins, then the stable, case-sensitive body ID (also for siblings).
   const byId = new Map(tree.sources.map((source) => [source.body.id, source]))
   const isolated = !planning && !field ? localCoasts(byId, surface) : null
-  const guards = tree.sources
-    .map((source) => {
-      const { body, soi } = source
-      const top = body.atmosphere?.top ?? 0
-      if (body.atmosphere && !(top > 0 && Number.isFinite(body.radius + top)))
-        throw new RangeError('Invalid atmosphere')
-      let acceleration = 0
-      let b = body
-      while (b.orbit) {
-        const parent = byId.get(b.parentId!)!.body
-        acceleration += (b.mu + parent.mu) / b.orbit.periapsis ** 2
-        b = parent
-      }
-      return {
-        source,
-        acceleration,
-        air: top && !planning ? body.radius + top : 0,
-        inGas: false,
-        warning: planning ? 0 : 1.25 * Math.max(soi, body.radius + top),
-        armed: false,
-        left: snapshot(),
-        right: snapshot(),
-      }
-    })
-    .sort((a, b) => {
-      if (a === b) return 0
-      return a.source.soi - b.source.soi || (a.source.body.id < b.source.body.id ? -1 : 1)
-    })
+  const guards = createGuards(tree.sources).map((g) => {
+    const { body, soi } = g.source
+    const top = body.atmosphere?.top ?? 0
+    if (body.atmosphere && !(top > 0 && Number.isFinite(body.radius + top)))
+      throw new RangeError('Invalid atmosphere')
+    return {
+      ...g,
+      air: top && !planning ? body.radius + top : 0,
+      inGas: false,
+      warning: planning ? 0 : 1.25 * Math.max(soi, body.radius + top),
+      armed: false,
+    }
+  })
   type Guard = (typeof guards)[number]
   let primary: Guard,
     rank = 0
@@ -348,17 +325,7 @@ export function createPropagation(
         acceleration += length(direction)
       }
     }
-    for (let i = 0; i < guards.length; i++) {
-      const g = guards[i]!
-      const d = g.left.distance
-      const a = acceleration + (primary === g ? 0 : primary.acceleration + g.acceleration)
-      limit = Math.min(limit, (0.35 * d) / Math.max(g.left.speed, Math.sqrt(d * a)))
-      // Sample changing body-fixed relief even at constant centre range.
-      if (d < 2 * g.source.body.radius) {
-        limit = Math.min(limit, 0.1 / Math.abs(g.source.body.spinRate))
-        if (g.left.clearance < 0.02 * d) limit = Math.min(limit, (0.05 * d) / g.left.speed)
-      }
-    }
+    limit = limitMotion(limit, guards, primary, acceleration)
     return Math.min(elapsed + limit, elapsed < cutoff ? cutoff : Infinity)
   }
 

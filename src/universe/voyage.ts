@@ -1,7 +1,7 @@
 import { createRandom } from '../core'
 import type { Authority, Body, BodyIdentity, CreateVoyage, Random } from '../core/contracts'
 import { createNeighbourhood } from './neighbourhood'
-import { address } from './starSchema'
+import { canonical } from './starSchema'
 
 // Validate the supplied root without advancing its stream. The one-word
 // worker seed alone cannot distinguish all world seeds.
@@ -13,21 +13,6 @@ function checkedRoot(seed: number, random: Random) {
     if (reference.uint32() !== supplied.uint32()) throw new RangeError('Wrong universe seed')
   }
   return { ...random, fork }
-}
-
-// Only syntax errors become misses. In particular a worker or network
-// RangeError must survive even when it occurs during an ID lookup.
-function canonical(id: string) {
-  if (typeof id !== 'string' || id.length > 30) return false
-  if (id === 'sun' || /^hyg\/[1-9]\d{0,5}$/.test(id)) return true
-  if (!id.startsWith('gen/1/')) return false
-  try {
-    address(id)
-    return true
-  } catch (error) {
-    if (!(error instanceof RangeError)) throw error
-    return false
-  }
 }
 
 const solid = new Set<Body['kind']>(['rocky', 'ice', 'ocean', 'desert', 'volcanic', 'lava'])

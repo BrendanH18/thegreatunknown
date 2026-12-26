@@ -1,13 +1,7 @@
 import { bodyRotation } from '../core'
-import type {
-  Borrowed,
-  Quaternion,
-  Ship,
-  StarSystem,
-  State,
-  Surface,
-  Vec3,
-} from '../core/contracts'
+import type { Borrowed, Ship, StarSystem, State, Surface, Vec3 } from '../core/contracts'
+import { cross } from '../core/tangent'
+import { rotate } from '../ship/attitude'
 import { createEphemeris, switchFrame } from './ephemeris'
 import { dot, empty, length } from './integration'
 
@@ -49,22 +43,6 @@ function reading() {
   }
 }
 type Reading = ReturnType<typeof reading>
-
-function rotate(q: Quaternion, sign: number, v: Vec3, out: Vec3) {
-  const { x, y, z, w } = q
-  const i = 2 * (y * v.z - z * v.y)
-  const j = 2 * (z * v.x - x * v.z)
-  const k = 2 * (x * v.y - y * v.x)
-  out.x = v.x + sign * w * i + y * k - z * j
-  out.y = v.y + sign * w * j + z * i - x * k
-  out.z = v.z + sign * w * k + x * j - y * i
-}
-
-function cross(a: Vec3, b: Vec3, out: Vec3) {
-  out.x = a.y * b.z - a.z * b.y
-  out.y = a.z * b.x - a.x * b.z
-  out.z = a.x * b.y - a.y * b.x
-}
 
 /** Private, one target per search. Never filter terrain by orbital dominance.
  * rise is a certified Lipschitz constant in metres per great-circle radian.
@@ -114,7 +92,7 @@ export function createBoundary(system: StarSystem, id: string, surface: Surface,
   }
 
   function gap(p: Vec3, r: number) {
-    rotate(axes, -1, p, direction)
+    rotate(axes, p, direction, -1)
     const n = length(direction)
     direction.x /= n
     direction.y /= n
@@ -150,11 +128,11 @@ export function createBoundary(system: StarSystem, id: string, surface: Surface,
       Number.EPSILON *
       ((length(pose.position) + r + Math.abs(epoch + t) * frameSpeed) * (1 + slope / (r - 9)) +
         slope * (1 + Math.abs(body.primeMeridian) + Math.abs(body.spinRate * (epoch + t))))
-    rotate(q, 1, pose.angularVelocity, spin)
+    rotate(q, pose.angularVelocity, spin)
     for (let i = 0; i < 4; i++) {
       pad.x = i & 1 ? 3 : -3
       pad.y = i & 2 ? 3 : -3
-      rotate(q, 1, pad, arm)
+      rotate(q, pad, arm)
       point.x = p.x + arm.x
       point.y = p.y + arm.y
       point.z = p.z + arm.z

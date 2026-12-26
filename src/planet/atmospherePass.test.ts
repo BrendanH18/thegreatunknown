@@ -1,20 +1,8 @@
-import {
-  DataTexture,
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  RedFormat,
-  RepeatWrapping,
-  SRGBColorSpace,
-  Vector3,
-  Scene,
-  RenderTarget,
-  HalfFloatType,
-  PerspectiveCamera,
-} from 'three/webgpu'
+import { Vector3, Scene, RenderTarget, HalfFloatType, PerspectiveCamera } from 'three/webgpu'
 import { expect, test, vi } from 'vitest'
 import { createAtmospherePass } from './atmospherePass'
-import { solarSystem } from '../universe/sol'
-import { createSunset, type SunsetMaps } from './sunset'
+import { createSunset } from './sunset'
+import { body, loan } from './sunset.fixture'
 import { sunsetMaterial } from '../../shaders/planet/sunset'
 
 vi.mock('../../shaders/planet/sunset', async (load) => {
@@ -26,34 +14,8 @@ vi.mock('../../shaders/planet/sunset', async (load) => {
   return { ...real, sunsetMaterial: vi.fn(build) }
 })
 
-const body = solarSystem().bodies.find((b) => b.id === 'earth')!
-function map(width: number, red = false) {
-  const t = new DataTexture(null, width, width / 2, red ? RedFormat : undefined)
-  t.magFilter = LinearFilter
-  t.minFilter = LinearMipmapLinearFilter
-  t.wrapS = RepeatWrapping
-  t.generateMipmaps = true
-  return t
-}
 function setup(sky = new RenderTarget(512, 256, { type: HalfFloatType, depthBuffer: false })) {
-  const day = map(4096)
-  day.colorSpace = SRGBColorSpace
-  const maps = { day, lights: map(4096, true), cloud: map(2048) }
-  const coast = { bits: new DataTexture(null, 1024, 4096), area: map(2048) }
-  const tables = { direct: map(192), diffuse: map(64) }
-  const life = new AbortController()
-  let resolve!: (maps: SunsetMaps['earth']) => void, reject!: (error: Error) => void
-  const promise = new Promise<SunsetMaps['earth']>((yes, no) => {
-    resolve = yes
-    reject = no
-  })
-  const delivery = { resolve, reject, promise }
-  const inputs = {
-    earth: delivery.promise,
-    coast: Promise.resolve(coast),
-    tables: Promise.resolve(tables),
-  }
-
+  const { inputs, life, maps, delivery } = loan()
   const pass = createAtmospherePass(body, 4096, inputs, life.signal, sky)
   const camera = new PerspectiveCamera(42, 2, 0.02, 1e10)
   const source = { id: 'sun', position: new Vector3(), velocity: new Vector3(), parent: null }

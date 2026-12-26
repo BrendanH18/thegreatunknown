@@ -32,11 +32,7 @@
   .tgu:not(.paused):has(> section[hidden]) > .guidance[data-auto] {
     --plate: none;
     border-color: transparent;
-    text-shadow:
-      1px 0 var(--key),
-      -1px 0 var(--key),
-      0 1px var(--key),
-      0 -1px var(--key);
+    text-shadow: var(--outline);
     & .abort {
       text-shadow: inherit;
     }

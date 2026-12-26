@@ -1,5 +1,5 @@
 import type { AtlasBrowse, AtlasQuery } from '../../core/contracts'
-import { address, cellQuery, exactQuery, validAxis } from './query'
+import { cellQuery, exactQuery, validAxis } from './query'
 
 const choices = [
   ['local', 'Local stars', 'Around Sol and beyond'],
@@ -9,6 +9,12 @@ const choices = [
   ['binaries', 'Binary stars', 'Explore a pair in Star details'],
   ['surveys', 'Survey targets', 'New planets within 500 km on arrival'],
 ] as const
+
+function address(query: AtlasQuery) {
+  if (query.kind === 'cell') return 'Cell ' + query.centre.join(', ')
+  if (query.kind === 'exact') return 'ID ' + query.id
+  return choices.find(([kind]) => kind === query.kind)![1]
+}
 
 export function browseStars(atlas: HTMLDialogElement, request: (query: AtlasQuery) => void) {
   const open = document.createElement('button')

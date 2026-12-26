@@ -1,14 +1,13 @@
-import type { Borrowed, Controls, Ship, StepResult, Vec3 } from '../core/contracts'
+import type { Borrowed, Ship, StepResult } from '../core/contracts'
 import { createLocalPose, type LocalPose } from '../core/localPose'
 import { preparePatch } from '../planet/ground/contact'
 import { createPilot, createShip } from '../ship'
-import { createLocalForce } from '../ship/localForce'
 import { solarSystem } from '../universe/sol'
 import { createBoundary } from './boundary'
 import { createContact } from './contact'
 import { handoverArc } from './handoverArc'
 import { handoverSurface } from './handoverSurface'
-import { length } from './integration'
+import { distance, length } from './integration'
 import { createOrbitStepper } from './stepper'
 
 const zero = { x: 0, y: 0, z: 0 }
@@ -37,10 +36,6 @@ export function lunarSite() {
   return { moon, system, patch }
 }
 
-function distance(a: Vec3, b: Vec3) {
-  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
-}
-
 /** Private, 1x, Moon-relative flight. The pilot selects hold and landed
  * from evidence. This owner alone publishes motion, clock and propellant. */
 export function createHandover(initial: LocalPose) {
@@ -54,7 +49,6 @@ export function createHandover(initial: LocalPose) {
   })
   const bridge = createLocalPose(moon, orbit.frame(moon.id), 0, patch.up, patch.height, epoch)
   const ship = createShip(moon.id, initial)
-  const axes = createShip(moon.id, initial)
   const identity = {
     position: { ...zero },
     velocity: { ...zero },
@@ -64,21 +58,19 @@ export function createHandover(initial: LocalPose) {
   const localPose = structuredClone(identity)
   bridge.toInertial(initial, ship)
   const pilot = createPilot()
-  const force = createLocalForce(ship)
-  const clock = { ticks: 0, debits: 0, orbitalSeconds: 0, localSeconds: 0, partial: 0 }
+  const clock = { ticks: 0, debits: 0, orbitalSeconds: 0, partial: 0 }
   const elapsed = () => clock.ticks * tick + clock.partial
   const time = () => epoch + elapsed()
   let rig: Contact | undefined
   let disposed = false,
     pending = false
 
-  function ready(local: boolean, seconds: number) {
-    if (disposed || pending || Boolean(rig) !== local) throw Error('Inactive flight owner')
+  function ready(seconds: number) {
+    if (disposed || pending || rig) throw Error('Inactive flight owner')
     if (!(seconds > 0 && seconds <= tick - clock.partial)) throw RangeError('Tick overrun')
   }
-  function charge(seconds: number, fuel: number, local: boolean) {
-    if (local) clock.localSeconds += seconds
-    else clock.orbitalSeconds += seconds
+  function charge(seconds: number, fuel: number) {
+    clock.orbitalSeconds += seconds
     if (ship.fuel < fuel) clock.debits++
     if (seconds === tick - clock.partial) {
       clock.ticks++
@@ -120,7 +112,7 @@ export function createHandover(initial: LocalPose) {
   }
 
   function preview(seconds: number, throttle: number, budget = 256) {
-    ready(false, seconds)
+    ready(seconds)
     if (ship.hold !== 'manual' || ship.landed) throw RangeError('Expected free manual flight')
     coverage(ship, seconds)
     let next = numerical(seconds, throttle)
@@ -199,101 +191,16 @@ export function createHandover(initial: LocalPose) {
       }
     }
     Object.assign(ship, structuredClone(trial.next))
-    charge(trial.seconds, fuel, false)
+    charge(trial.seconds, fuel)
     if (rig) publishLocal()
     return trial
   }
 
-  function local(seconds: number, controls: Controls, target: Vec3, deny = false) {
-    ready(true, seconds)
-    const fuel = ship.fuel
-    const id = force.plan(controls, target, 0)
-    let end = 0,
-      poweredDv = 0
-    try {
-      rig!.advance(
-        seconds,
-        (a, b, q) => {
-          if (a !== end) throw Error('Discontinuous load')
-          const part = force.sample(id, a, b, q)
-          end = part.end
-          poweredDv += (part.force.z * part.seconds) / part.kg
-          return part
-        },
-        (duration) => {
-          if (deny) throw Error('Denied debit')
-          if (end !== seconds || duration !== seconds || rig!.stats().hull)
-            throw Error('Rejected solve')
-          force.commit(id, duration)
-        },
-      )
-    } catch (error) {
-      force.abort(id)
-      throw error
-    }
-    charge(seconds, fuel, true)
-    publishLocal()
-    return { poweredDv, flow: force.stats().kgPerSecond }
-  }
-
-  function readings() {
-    if (!rig || disposed) throw Error('No local world')
-    const active = rig
-    return {
-      state: active.state,
-      stats() {
-        if (active !== rig) throw Error('Expired contact evidence')
-        return active.stats()
-      },
-    }
-  }
-  function ground() {
-    const { state, stats } = readings()
-    bridge.toInertial(identity, axes)
-    return {
-      clearance: stats().padClearance,
-      velocity: state.velocity,
-      enu: axes.attitude,
-      gravity: moon.mu / length(ship.position) ** 2,
-    }
-  }
-  function release() {
-    const { stats } = readings()
-    const a = stats()
-    const decision = { ...boundary.departure(ship, time()) }
-    if (
-      decision.outcome !== 'release' ||
-      ship.hold !== 'manual' ||
-      ship.landed ||
-      a.hull ||
-      a.loadedPads ||
-      a.firstLoad >= 0 ||
-      a.contactSeconds ||
-      !(a.separationSeconds > 1 && a.padClearance > 40)
-    )
-      throw RangeError('Unsafe release')
-    coverage(ship, tick - clock.partial)
-    rig!.dispose()
-    rig = undefined
-    return decision
-  }
   return {
     ship: ship as PilotView,
     preview,
     advance,
-    local,
-    readings,
-    ground,
-    release,
     elapsed,
-    time,
-    clock: clock as Readonly<typeof clock>,
-    terrain: {
-      grade: surface.grade,
-      rise: surface.rise,
-      height: patch.height,
-      up: { ...patch.up },
-    },
     stats: () => ({ disposed, pending, local: Boolean(rig), ...clock }),
     dispose() {
       disposed = true

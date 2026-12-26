@@ -35,7 +35,6 @@ function browser() {
       const [key, frame] = pending.entries().next().value!
       pending.delete(key)
       frame(ms)
-      return frame
     },
   }
 }

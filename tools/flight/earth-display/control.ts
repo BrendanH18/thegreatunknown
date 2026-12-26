@@ -16,18 +16,6 @@ export function phase(d: Display) {
   return d.waiting ?? (d.paused ? 'paused' : d.picture.phase)
 }
 
-export function vertical(speed: number) {
-  const reading = speed.toFixed(1)
-  return (reading === '-0.0' ? '0.0' : reading) + ' m/s'
-}
-
-export function height(centre: number, pad?: number) {
-  if (pad === undefined)
-    return (centre > 10000 ? (centre / 1000).toFixed(1) + ' km' : centre.toFixed(1) + ' m') + ' AGL'
-  const value = Math.abs(pad) > 1 ? pad.toFixed(2) + ' m' : (pad * 1000).toFixed(3) + ' mm'
-  return 'Pads ' + (value === '-0.000 mm' ? '<0 mm' : value)
-}
-
 // Only a still, current picture can grant a new burn. Keep the moving
 // pilot's stop controls available during display preparation.
 export function choices(d: Display, pending: boolean): readonly string[] {

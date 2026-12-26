@@ -1,5 +1,6 @@
 import { bodyRotation } from '../core'
 import type { Body, GravitySource, State, Surface } from '../core/contracts'
+import { rotate } from '../ship/attitude'
 import { switchFrame } from './ephemeris'
 import { dot, empty, length } from './integration'
 
@@ -8,6 +9,49 @@ export function snapshot() {
 }
 
 export type Snapshot = ReturnType<typeof snapshot>
+
+// Keep force order unchanged. For overlapping SOIs the smallest containing
+// sphere wins, then the stable, case-sensitive body ID (also for siblings).
+export function createGuards(sources: readonly GravitySource[]) {
+  const byId = new Map(sources.map((source) => [source.body.id, source]))
+  return sources
+    .map((source) => {
+      let acceleration = 0
+      let b = source.body
+      while (b.orbit) {
+        const parent = byId.get(b.parentId!)!.body
+        acceleration += (b.mu + parent.mu) / b.orbit.periapsis ** 2
+        b = parent
+      }
+      return { source, acceleration, left: snapshot(), right: snapshot() }
+    })
+    .sort((a, b) => {
+      if (a === b) return 0
+      return a.source.soi - b.source.soi || (a.source.body.id < b.source.body.id ? -1 : 1)
+    })
+}
+type Guard = ReturnType<typeof createGuards>[number]
+
+/** Limit travel and curvature for each guard, given the ship's acceleration. */
+export function limitMotion(
+  limit: number,
+  guards: readonly Guard[],
+  primary: Guard,
+  acceleration: number,
+) {
+  for (let i = 0; i < guards.length; i++) {
+    const g = guards[i]!
+    const d = g.left.distance
+    const a = acceleration + (primary === g ? 0 : primary.acceleration + g.acceleration)
+    limit = Math.min(limit, (0.35 * d) / Math.max(g.left.speed, Math.sqrt(d * a)))
+    // Sample changing body-fixed relief even at constant centre range.
+    if (d < 2 * g.source.body.radius) {
+      limit = Math.min(limit, 0.1 / Math.abs(g.source.body.spinRate))
+      if (g.left.clearance < 0.02 * d) limit = Math.min(limit, (0.05 * d) / g.left.speed)
+    }
+  }
+  return limit
+}
 
 // Flight, batch prediction and incremental prediction must classify the
 // same state identically, including a clock restamp after an SOI switch.
@@ -55,13 +99,10 @@ export function createEncounterReader(surface: Surface & { reliefBound?(body: Bo
     }
     // Inverse of W1's unit body-to-parent quaternion, applied to the ray.
     bodyRotation(body, time, q)
-    const { x, y, z, w } = q
-    const tx = 2 * (y * p.z - z * p.y)
-    const ty = 2 * (z * p.x - x * p.z)
-    const tz = 2 * (x * p.y - y * p.x)
-    direction.x = (p.x - w * tx + y * tz - z * ty) / d
-    direction.y = (p.y - w * ty + z * tx - x * tz) / d
-    direction.z = (p.z - w * tz + x * ty - y * tx) / d
+    rotate(q, p, direction, -1)
+    direction.x /= d
+    direction.y /= d
+    direction.z /= d
     const radius = body.radius + surface.height(body, direction)
     if (!(radius > 0 && Number.isFinite(radius))) throw new RangeError('Invalid surface')
     out.clearance = d - radius

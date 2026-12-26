@@ -17,6 +17,7 @@ import {
   Vector3,
 } from 'three/webgpu'
 import type { Body, Random, Star, Vec3 } from '../core/contracts'
+import { smooth } from '../core/smooth'
 import { pointFluxLimit, pointGain, skyMaterials, starExtent } from '../../shaders/render/sky'
 import { band } from './skyColour'
 
@@ -25,11 +26,6 @@ const invKpc = 1 / (1000 * pc)
 const side = 128
 const capacity = side * side
 const au = 149_597_870_700
-
-function smooth(x: number) {
-  const t = Math.min(1, Math.max(0, x))
-  return t * t * (3 - 2 * t)
-}
 
 // Blend out dark adaptation in daylight. Earth and the eye are in their
 // respective parent frames (Sun and Earth), in parallel inertial axes.

@@ -38,14 +38,11 @@ function refusal(
   return { ok: false as const, reason, alternative }
 }
 const ok = { ok: true as const }
-function exceeds(a: Charge, b: Charge, limit: Charge) {
-  for (const kind of classes) {
-    const amount = a[kind] + b[kind]
-    if (amount > limit[kind]) return `${kind} needs ${amount} bytes, limit ${limit[kind]}`
-  }
-  return ''
-}
-const zero = charge()
+// A full preview must fit the main partition it is promoted into. Every
+// other pairing is a preset's own main and temporary shares.
+for (const preset of Object.keys(limits) as Preset[])
+  if (classes.some((kind) => temporary[kind] > main(preset)[kind]))
+    throw Error('Invalid graphics partition')
 
 /** One root, at most two devices. Slots hold numbers only, never a renderer,
  * canvas, rejection, release promise or callback into a departed flight. */
@@ -94,9 +91,6 @@ export function createReservations() {
         'Keep flying at the current preset until the compact maps are ready.',
       )
     const cap = first ? temporary : main(preset)
-    const reason = exceeds(totals('cap'), cap, limits[first?.preset ?? preset])
-    if (reason)
-      return refusal(reason, 'Keep the existing view and retry at a smaller display scale.')
     const slot: Slot = {
       preset,
       cap,
@@ -238,8 +232,6 @@ export function createReservations() {
           if (other === slot) continue
           if (!other.adopted || other.state !== 'bound')
             return refusal('The original view is no longer available.')
-          const reason = exceeds(slot.cap, other.cap, limits[other.preset])
-          if (reason) return refusal(reason)
         }
         slot.adopted = true
         return ok
@@ -250,10 +242,7 @@ export function createReservations() {
             'Promotion needs the adopted preview and a fully retired source.',
             'Keep the temporary view until retirement completes.',
           )
-        const next = main(slot.preset)
-        const reason = exceeds(slot.used, zero, next)
-        if (reason) return refusal(reason, 'Stay in the temporary view and choose a smaller scale.')
-        slot.cap = next
+        slot.cap = main(slot.preset)
         slot.presented = false
         record()
         return ok

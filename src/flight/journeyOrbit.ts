@@ -1,8 +1,10 @@
 import { Quaternion, Vector3 } from 'three/webgpu'
 import { bodyRotation, relativeState } from '../core'
 import type {
+  Body,
   Destination,
   FlightRecord,
+  Frame,
   Mode,
   SandboxOrbit,
   Ship,
@@ -17,6 +19,14 @@ import { translation } from './telemetry'
 // seed and analytic surface. No renderer, terrain worker or mesh is needed.
 export function flightSurface(seed: number) {
   return { ...flightGround(seed), reliefBound: flightReliefBound }
+}
+
+function starlight(body: Body, star: Frame, frame: Frame, time: number) {
+  const light = translation()
+  relativeState(star, frame, light)
+  const rotation = new Quaternion()
+  bodyRotation(body, time, rotation)
+  return new Vector3().copy(light.position).applyQuaternion(rotation.invert())
 }
 
 // Keep the existing open-space save envelope, including on older flights.
@@ -82,11 +92,7 @@ export function insertion(system: StarSystem, destination: Destination, time = a
     let latitude = 35,
       longitude = -79
     if (system.star.id !== 'sun') {
-      const light = translation()
-      relativeState(host.frame, source.frame, light)
-      const rotation = new Quaternion()
-      bodyRotation(body, time, rotation)
-      const direction = new Vector3().copy(light.position).applyQuaternion(rotation.invert())
+      const direction = starlight(body, host.frame, source.frame, time)
       latitude = (Math.atan2(direction.z, Math.hypot(direction.x, direction.y)) * 180) / Math.PI
       longitude = (Math.atan2(direction.y, direction.x) * 180) / Math.PI - 35
     }
@@ -148,11 +154,7 @@ export function sandboxStart(system: StarSystem, mode: Mode, id: SandboxOrbit) {
   const time = id === 'jupiter' ? arrivalTime + 12_000 : arrivalTime
   const tree = createEphemeris(system)
   tree.sample(time)
-  const light = translation()
-  relativeState(tree.frame('sun'), tree.frame(id), light)
-  const rotation = new Quaternion()
-  bodyRotation(body, time, rotation)
-  const sun = new Vector3().copy(light.position).applyQuaternion(rotation.invert())
+  const sun = starlight(body, tree.frame('sun'), tree.frame(id), time)
   const noon = (Math.atan2(sun.y, sun.x) * 180) / Math.PI
   const { radii, latitude, longitude, heading } = overlooks[id]
   const lon = ((noon + longitude + 540) % 360) - 180
@@ -204,11 +206,7 @@ export function spotOrbit(system: StarSystem, id: string, destination: Destinati
   let longitude = 0
   if (id !== system.star.id) {
     tree.sample(time)
-    const light = translation()
-    relativeState(tree.frame(system.star.id), source.frame, light)
-    const rotation = new Quaternion()
-    bodyRotation(body, time, rotation)
-    const sun = new Vector3().copy(light.position).applyQuaternion(rotation.invert())
+    const sun = starlight(body, tree.frame(system.star.id), source.frame, time)
     longitude = (Math.atan2(sun.y, sun.x) * 180) / Math.PI + 42
   }
   const ship = circularStart(body, time, radius - body.radius, 12, longitude, 47)

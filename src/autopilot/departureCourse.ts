@@ -20,7 +20,7 @@ import { clearBefore } from './departureClearance'
 import { flyBurn } from './finiteBurn'
 import { engineOf, type Engine } from './legs'
 import { escaping, floorRadius, hazardRadius, parkingRadius } from './orbits'
-import { hopBetween, type Hop } from './route'
+import { firstHop, hopBetween, type Hop } from './route'
 
 const year = 365.25 * 86_400
 /** Longest search. Beyond it a better window is not worth the wait. */
@@ -89,23 +89,6 @@ function pace(source: GravitySource, parent: GravitySource) {
   return Math.sqrt((parent.body.mu + source.body.mu) / width(source) ** 3)
 }
 
-/** The stop that has to come first when a single hop does not reach. */
-function firstStop(
-  sources: readonly GravitySource[],
-  from: GravitySource,
-  to: GravitySource,
-): GravitySource | undefined {
-  const find = (id: string | null) => sources.find((source) => source.body.id === id)
-  let step: GravitySource | undefined = to
-  while (step) {
-    const { parentId } = step.body
-    if (parentId === from.body.id || (parentId !== null && parentId === from.body.parentId))
-      return step
-    step = find(parentId)
-  }
-  return find(from.body.parentId)
-}
-
 /** Everything fixed about a hop, or the reason it cannot be flown. */
 export function plot(situation: Situation, targetId: string): Course | string {
   const { ship, tree, terrain, time: epoch } = situation
@@ -120,7 +103,7 @@ export function plot(situation: Situation, targetId: string): Course | string {
   if (periapsis === null) return name + ' has no stable orbit'
   const hop = hopBetween(from, to)
   if (!hop) {
-    const stop = firstStop(sources, from, to)
+    const stop = firstHop(sources, from, to)
     return stop && stop.body.kind !== 'star' ? `Fly to ${stop.body.name} first` : 'Out of reach'
   }
   if (ship.landed) return 'Take off first'
@@ -668,8 +651,7 @@ function* meets(
   body: GravitySource,
 ): Generator<void, boolean, void> {
   const { mu } = primary.body
-  const shape = body.body.orbit
-  if (!shape) return false
+  const shape = body.body.orbit!
   const reach = nearby(body)
   const furthest = (shape.periapsis * (1 + shape.eccentricity)) / (1 - shape.eccentricity)
   const path = conic(state, mu)

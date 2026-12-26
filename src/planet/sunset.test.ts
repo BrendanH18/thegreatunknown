@@ -1,49 +1,13 @@
-import {
-  DataTexture,
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  RedFormat,
-  RepeatWrapping,
-  SRGBColorSpace,
-  Vector3,
-  Group,
-  PerspectiveCamera,
-  Quaternion,
-} from 'three/webgpu'
+import { Group, LinearFilter, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu'
 import { expect, test, vi } from 'vitest'
 import { bodyRotation } from '../core/frames'
-import { solarSystem } from '../universe/sol'
 import { createSunset, type SunsetMaps } from './sunset'
+import { body, loan } from './sunset.fixture'
 
-const body = solarSystem().bodies.find((b) => b.id === 'earth')!
-function map(width: number, red = false) {
-  const t = new DataTexture(null, width, width / 2, red ? RedFormat : undefined)
-  t.magFilter = LinearFilter
-  t.minFilter = LinearMipmapLinearFilter
-  t.wrapS = RepeatWrapping
-  t.generateMipmaps = true
-  return t
-}
 function setup() {
-  const day = map(4096)
-  day.colorSpace = SRGBColorSpace
-  const maps = { day, lights: map(4096, true), cloud: map(2048) }
-  const coast = { bits: new DataTexture(null, 1024, 4096), area: map(2048) }
-  const tables = { direct: map(192), diffuse: map(64) }
-  const life = new AbortController()
-  let resolve!: (maps: SunsetMaps['earth']) => void, reject!: (error: Error) => void
-  const promise = new Promise<SunsetMaps['earth']>((yes, no) => {
-    resolve = yes
-    reject = no
-  })
-  const delivery = { resolve, reject, promise }
-  const inputs = {
-    earth: delivery.promise,
-    coast: Promise.resolve(coast),
-    tables: Promise.resolve(tables),
-  }
+  const { inputs, life, ...rest } = loan()
   const adapter = createSunset(body, 4096, inputs, life.signal)
-  return { life, inputs, adapter, maps, delivery }
+  return { life, inputs, adapter, ...rest }
 }
 
 test('late imagery cannot win after loss, even when the next generation has been admitted', async () => {

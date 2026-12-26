@@ -1,5 +1,6 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
+import { contacts, point, probeAxes } from './touch'
 
 const url = 'http://127.0.0.1:5173/tools/'
 const capture = process.env.ABORT_CAPTURE
@@ -7,19 +8,6 @@ const abort = { type: 'abortBurn' }
 const thrust = { type: 'control', axis: 'throttle', value: 1 }
 const cut = { ...thrust, value: 0 }
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
-
-async function point(button: Locator, id: number) {
-  const b = (await button.boundingBox())!
-  return { id, x: b.x + b.width / 2, y: b.y + b.height / 2 }
-}
-type Contact = Awaited<ReturnType<typeof point>>
-async function contacts(page: Page) {
-  const cdp = await page.context().newCDPSession(page)
-  return (
-    type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
-    ...touchPoints: Contact[]
-  ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
-}
 
 async function save(page: Page, label: string, results?: unknown) {
   if (!capture) return
@@ -106,25 +94,9 @@ for (const mode of ['armed', 'burning', 'landscape', 'thrust']) {
 async function controls(page: Page) {
   await expect(page.locator('canvas')).toBeFocused()
   await page.keyboard.down('w')
-  const axes = await page.evaluate(() => {
-    const pad = {
-      id: 'standard',
-      mapping: 'standard',
-      index: 0,
-      connected: true,
-      axes: [0, 0, 0, 0],
-      buttons: Array(17).fill({ pressed: false, value: 0 }),
-    }
-    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] })
-    const { read } = window.targetView
-    const { pitch } = read()
-    pad.axes[0] = -1
-    const { yaw } = read()
-    Reflect.deleteProperty(navigator, 'getGamepads')
-    return [pitch, yaw]
-  })
+  const { pitch, yaw } = await page.evaluate(probeAxes, 'standard')
   await page.keyboard.up('w')
-  expect(axes).toEqual([1, 1])
+  expect([pitch, yaw]).toEqual([1, 1])
 }
 
 for (const selector of ['abort', 'scan']) {
@@ -137,7 +109,6 @@ for (const selector of ['abort', 'scan']) {
       const button = page.locator('.' + selector)
       const action = selector === 'abort' ? abort : { type: 'scan' }
       const actions = () => page.evaluate(() => window.targetView.actions.splice(0))
-      await page.waitForFunction(() => window.targetView)
       await page.evaluate(() => window.targetView.burn())
       for (const key of ['Enter', 'Space']) await button.press(key)
       await button.click()

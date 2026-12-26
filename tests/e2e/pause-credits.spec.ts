@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { measure } from '../../tools/flight-access/pause-credits/measure'
 import { touchTarget } from '../m6-sound/listen'
+import { lowDetail } from './lowDetail'
 const paths = [
   '/licenses/three.txt',
   '/licenses/rapier.txt',
@@ -12,12 +13,7 @@ const capture = process.env.PAUSE_CAPTURE
 test.use({ viewport: { width: 480, height: 320 }, hasTouch: true })
 test.setTimeout(120000)
 async function open(page: Page) {
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      'thegreatunknown.settings.v1',
-      JSON.stringify({ scale: 0.5, preset: 'low' }),
-    ),
-  )
+  await lowDetail(page)
   await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   await expect(page.locator('#space')).toBeFocused()

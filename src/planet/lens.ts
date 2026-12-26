@@ -31,7 +31,7 @@ export interface Telescope {
   aimY: number
   time: number // elapsed source coordinate time in seconds
   exposure: number
-  mode: 'disc' | 'unlit' | 'stars'
+  mode: 'disc' | 'unlit'
 }
 
 export function lensPose(rs: number) {
@@ -67,8 +67,7 @@ export function lensPose(rs: number) {
     const field = distance * Math.tan((verticalFov * Math.PI) / 360)
     const x = distance * Math.tan(aimX),
       y = distance * Math.tan(aimY)
-    const kind =
-      camera.mode === 'disc' ? 0 : camera.mode === 'unlit' ? 1 : camera.mode === 'stars' ? 2 : -1
+    const kind = camera.mode === 'disc' ? 0 : camera.mode === 'unlit' ? 1 : -1
     if (!(
       Math.abs(measured - distance) < 1e-9 &&
       right.lengthSq() > 1e-12 &&
@@ -207,7 +206,7 @@ export function createLens(
   table: Float32Array,
   random: Random,
   tier: 'detail' | 'compact',
-  stellarField?: Texture, // Borrowed linear HDR. Caller accounts for and releases it.
+  stellarField: Texture, // Borrowed linear HDR. Caller accounts for and releases it.
   transfer?: Float32Array,
 ) {
   if ('isWebGLBackend' in renderer.backend) {
@@ -254,7 +253,7 @@ export function createLens(
     ),
     1,
   )
-  film.fragmentNode = vec4(develop(hdr.texture, pose.exposure, pose.mode, stellarField), 1)
+  film.fragmentNode = vec4(develop(hdr.texture, pose.exposure, pose.mode), 1)
   raw.toneMapped =
     film.toneMapped =
     raw.depthTest =

@@ -460,14 +460,6 @@ export function createPlay({
       hud.update({ ...actions.read(), flight: t.current() })
       showLanding()
     }
-    // Lab inputs are for flying. They never grant permission to start sound.
-    if (!isolated && !passage?.sound) {
-      const unlock = () => {
-        void audio.unlock()
-      }
-      window.addEventListener('pointerdown', unlock, { ...options, capture: true })
-      window.addEventListener('keydown', unlock, { ...options, capture: true })
-    }
     canvas.addEventListener('pointerdown', focus, options)
     canvas.addEventListener('dblclick', () => human({ type: 'recenter' }), options)
     const target = passage?.observatory

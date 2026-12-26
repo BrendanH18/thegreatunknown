@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test'
+import { softwareGpu } from '../browser-probe'
 
 const baseURL = 'http://127.0.0.1:4173'
 
@@ -17,13 +18,7 @@ export default defineConfig({
       use: {
         browserName: 'chromium',
         launchOptions: {
-          args: [
-            '--enable-unsafe-webgpu',
-            '--enable-unsafe-swiftshader',
-            '--use-angle=swiftshader',
-            '--enable-features=Vulkan',
-            '--use-vulkan=swiftshader',
-          ],
+          args: softwareGpu,
         },
       },
     },

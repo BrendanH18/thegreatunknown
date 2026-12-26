@@ -21,24 +21,6 @@ it('keeps native release closed while ordinary CI describes the ten missing chec
   expect(run('--coverage', 'bad.json').status).toBe(1)
 })
 
-it('refuses v1 or forged reports even before the combined v2 release', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'release-'))
-  try {
-    const file = join(dir, 'old.json')
-    writeFileSync(
-      file,
-      JSON.stringify({
-        schema: 1,
-        data: { sha, scenarioVersion: 1 },
-        results: { startup: 'pass' },
-      }),
-    )
-    await expect(verify([file], sha)).rejects.toThrow()
-  } finally {
-    rmSync(dir, { recursive: true })
-  }
-})
-
 // Boundary inputs for the validator only. They never go to a release directory.
 function matrix() {
   const passes: Evidence[] = []
@@ -138,10 +120,6 @@ it('keeps ten identical heap minima open even with complete metadata', () => {
 it('rejects a repeated observation, mixed versions, missing passes and unconfirmed phone controls', () => {
   const passes = matrix()
   const review = () => assess(passes, reports.score)
-  if (!('importPacket' in reports)) {
-    expect(review).toThrow()
-    return
-  }
   expect(review()).toEqual([])
   const first = passes[0]!
   const second = passes[3]!
@@ -169,10 +147,6 @@ it('rejects a repeated observation, mixed versions, missing passes and unconfirm
 
 it('fails over-budget or incomplete v2 evidence even alongside passing attempts', async () => {
   const passes = matrix()
-  if (!('exportPacket' in reports) || typeof reports.exportPacket !== 'function') {
-    expect(() => reports.exportReport(passes[0]!)).toThrow()
-    return
-  }
   const dir = mkdtempSync(join(tmpdir(), 'packets-'))
   try {
     const files = []

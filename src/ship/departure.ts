@@ -113,7 +113,6 @@ export function createDepartureSupport(
       a.firstLoad > 0 &&
       a.firstLoad <= dt &&
       a.separationSeconds === 0 &&
-      a.upNs > 0 &&
       Math.abs(a.upNs / weight - 1) <= 0.05
     )
   }

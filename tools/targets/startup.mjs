@@ -5,6 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { argv } from 'node:process'
 import { chromium, webkit } from '@playwright/test'
 import { preview } from 'vite'
+import { softwareGpu } from '../browser-probe.ts'
 
 // Run against the unmodified production dist, including I105 quality selection,
 // first-frame warmup and saved preferences. --before records the failing build.
@@ -90,13 +91,7 @@ try {
       mode === 'webkit'
         ? await webkit.launch()
         : await chromium.launch({
-            args: [
-              '--enable-unsafe-webgpu',
-              '--enable-unsafe-swiftshader',
-              '--use-angle=swiftshader',
-              '--enable-features=Vulkan',
-              '--use-vulkan=swiftshader',
-            ],
+            args: softwareGpu,
           })
     try {
       for (const entry of cases) await check(browser, mode, entry)

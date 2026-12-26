@@ -8,7 +8,7 @@ import { pair } from '../orbital-descent/receiver.mjs'
 import { check } from '../earth-support/rig'
 import { own, type Live, type Publication } from './owner'
 
-export { createOrbit, eligible, type Live, type Publication } from './owner'
+export { eligible, type Live, type Publication } from './owner'
 
 // Resource requests belong to the paused orbit until a successful handoff.
 // Forecasts run the same owner in isolation, with no display or network.

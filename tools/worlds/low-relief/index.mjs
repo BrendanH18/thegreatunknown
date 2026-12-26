@@ -25,21 +25,14 @@ const north = new Vector3(
 )
 const centre = new Vector3().crossVectors(east, north)
 
-export function createLowRelief(scene) {
-  return meadow(scene)
-}
-
-// Optional private refinement shares the land hook, targets and retirement.
-export function meadow(scene, refinement) {
+// The private refinement shares the land hook, targets and retirement.
+export function meadow(scene, { locate, colour }) {
   const offset = uniform(new Vector2()),
     e = uniform(new Vector3()),
     n = uniform(new Vector3())
   const strength = uniform(1)
   const up = new Vector3()
-  let material,
-    base,
-    enabled = true,
-    local = 0
+  let material, base
   const detail = Fn(() => {
     const p = vec2(positionView.dot(e), positionView.dot(n)).add(offset).toVar()
     const footprint = p.dFdx().length().max(p.dFdy().length()).toVar()
@@ -51,9 +44,7 @@ export function meadow(scene, refinement) {
         t = Math.sin(a)
       const uv = vec2(xy.x.mul(c).sub(xy.y.mul(t)), xy.x.mul(t).add(xy.y.mul(c)))
       const seed = vec2(c * 17, t * 21)
-      return noise(uv.div(s).add(refinement ? seed.mul(refinement.phase) : seed))
-        .mul(band(s))
-        .toVar()
+      return noise(uv.div(s).add(seed)).mul(band(s)).toVar()
     }
     const wind = vec2(p.x.mul(0.8).add(p.y.mul(0.6)), p.y.mul(0.8).sub(p.x.mul(0.6)))
     const warp = vec2(grain(p, 68), grain(p.add(78), 53))
@@ -101,12 +92,7 @@ export function meadow(scene, refinement) {
       .add(grit.mul(0.42))
       .add(1)
       .clamp(0.28, 2.05)
-    const stone = smoothstep(0.4, 0.62, rock.add(fleck.mul(0.36)).add(grit.mul(0.31)))
-      .mul(band(0.3))
-      .mul(0.56)
-    const gain = refinement
-      ? refinement.colour({ grain, wind, footprint, pigment, seam, value, rock, fleck, grit })
-      : mix(pigment, vec3(2.6, 2.19, 2.35), seam.mul(0.82).max(stone)).mul(value)
+    const gain = colour({ grain, wind, footprint, pigment, seam, value, rock, fleck, grit })
     const fade = smoothstep(850, 3100, positionView.length()).oneMinus()
     return mix(vec3(1), gain, fade.mul(strength))
   })()
@@ -123,8 +109,7 @@ export function meadow(scene, refinement) {
       m.needsUpdate = true
     }
     offset.value.set(east.dot(q.normal), north.dot(q.normal)).multiplyScalar(earthRadius + q.h)
-    local = q.normal.dot(centre) > 0 ? (refinement ? refinement.locate(offset.value) : 1) : 0
-    strength.value = enabled ? local : 0
+    strength.value = q.normal.dot(centre) > 0 ? locate(offset.value) : 0
     up.crossVectors(q.right, q.direction)
     function view(dst, axis) {
       dst.set(axis.dot(q.right), axis.dot(up), -axis.dot(q.direction))
@@ -132,7 +117,7 @@ export function meadow(scene, refinement) {
     view(e.value, east)
     view(n.value, north)
   }
-  const a = createApproachRelief(scene, { overlap: true, land })
+  const a = createApproachRelief(scene, land)
   function dispose() {
     scene.life.signal.removeEventListener('abort', dispose)
     if (material) {
@@ -143,12 +128,5 @@ export function meadow(scene, refinement) {
     a.dispose()
   }
   scene.life.signal.addEventListener('abort', dispose, { once: true })
-  return {
-    ...a,
-    dispose,
-    detail(value) {
-      enabled = value
-      strength.value = enabled ? local : 0
-    },
-  }
+  return { ...a, dispose }
 }

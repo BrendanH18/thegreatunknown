@@ -9,6 +9,7 @@ import { tileLength } from '../planet/ground/tile'
 import { createTerrainView, terrainBudget } from '../planet/ground/view'
 import { sample } from './precision/route'
 import { createReservations, type GraphicsTicket } from './reservations'
+import { pair } from './reservations.fixture'
 import { createSky } from './sky'
 import { createSurfacePass, type SurfacePass } from './surfacePass'
 import { createViewport } from './viewport'
@@ -273,17 +274,7 @@ test('a late star publication fits a busy Low visit across two frames without a 
 })
 
 test('flight admission waits for promotion and hands one queue between primary bodies', async () => {
-  const ledger = createReservations()
-  function reserve() {
-    const result = ledger.reserve('low')
-    if (!result.ok) throw Error(result.reason)
-    result.ticket.bind()
-    return result.ticket
-  }
-  const old = reserve()
-  old.presented(true)
-  expect(old.adopt().ok).toBe(true)
-  const ticket = reserve()
+  const { ledger, previous: old, ticket } = pair()
   const { renderer, draw, select, globes, replies, queue, primary, position } = setup(ticket)
   draw()
   ticket.presented(renderer.ready(primary.body.id))

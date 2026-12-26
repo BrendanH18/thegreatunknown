@@ -1,8 +1,8 @@
-import type { Burn, Flight, Session, State, Vec3 } from '../core/contracts'
+import type { Burn, Flight, Session, State } from '../core/contracts'
 import { scanRange } from '../game/payload'
 import { engineExhaust, scheduleBurn } from '../ship/burn'
 import { describe } from './conics'
-import { coast, dot, empty, length } from './integration'
+import { coast, distance, dot, empty, length } from './integration'
 
 type Suggestion = { title: string; detail: string; burn?: Burn }
 
@@ -42,10 +42,6 @@ function missed(f: Flight) {
     title: 'Window passed',
     detail: 'Allow time to turn before ignition. Plan manually or start a fresh Sol flight.',
   }
-}
-
-function distance(a: Vec3, b: Vec3) {
-  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 }
 
 function cost(burn: Burn) {

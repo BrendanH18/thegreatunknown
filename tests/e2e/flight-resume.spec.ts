@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { digest } from '../../tools/cloud/storage'
 import { testPilot } from './testPilot'
 import { flightStorage } from './flightStorage'
+import { lowDetail } from './lowDetail'
 
 const ready = { timeout: 60_000 }
 const button = (page: Page, name: string | RegExp) =>
@@ -16,14 +17,6 @@ const capture = async (page: Page, view: string) => {
     await page.screenshot({
       path: process.env.RESUME_CAPTURE + '/' + test.info().project.name + '-' + view + '.png',
     })
-}
-async function settings(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'thegreatunknown.settings.v1',
-      JSON.stringify({ preset: 'low', scale: 0.5 }),
-    )
-  })
 }
 async function flights(page: Page) {
   await button(page, 'Flights').click()
@@ -44,7 +37,7 @@ async function hide(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(180_000)
-  await settings(page)
+  await lowDetail(page)
 })
 
 test('recover a guest scan and hidden-tab target without overwriting the manual save', async ({
@@ -156,7 +149,7 @@ test('an edit made as the tab closes is kept, and a stale Recover choice yields 
   await page.goto('/play')
   await expect(button(page, 'Recover Sandbox')).toBeVisible(ready)
   const other = await context.newPage()
-  await settings(other)
+  await lowDetail(other)
   await other.goto('/play')
   await button(other, 'Recover Sandbox').click(ready)
   await opened(other)
@@ -300,7 +293,7 @@ test('a signed-in pilot continues a cloud-only flight on another device without 
     other.on('request', (req) => {
       if (req.url().includes('/api/saves') && req.method() !== 'GET') writes.push(req.method())
     })
-    await settings(other)
+    await lowDetail(other)
     let release!: () => void
     const delayed = new Promise<void>((resolve) => {
       release = resolve

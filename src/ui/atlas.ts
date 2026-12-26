@@ -627,7 +627,6 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
       picker?.dispose()
       dialog.close()
       dialog.remove()
-      canvas.width = canvas.height = 0
       document.querySelector<HTMLCanvasElement>('#space')?.focus({ preventScroll: true })
     },
   }

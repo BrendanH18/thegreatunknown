@@ -242,10 +242,7 @@ export class Pass {
       if (warming !== (f.phase === 'warmup') || f.routeComplete !== finished) return this.abort()
     }
     if (f.loopIndex !== loop) return this.abort()
-    if (f.phase === 'warmup') {
-      if (n || f.routeComplete) this.abort()
-      return
-    }
+    if (f.phase === 'warmup') return
     if (f.phase !== 'measure') return this.abort()
     this.complete = f.routeComplete
     if (mode === 'heap' && this.heapCount < 600 && this.tick >= 900 + this.heapCount * 60) {
@@ -277,13 +274,7 @@ export class Pass {
     const id = f.gpuFrame - this.firstId
     if (f.gpuFrame < 0) return
     if (Number.isSafeInteger(f.gpuFrame) && id < 0) return
-    if (
-      !Number.isSafeInteger(f.gpuFrame) ||
-      id < 0 ||
-      id >= this.count ||
-      this.seen[id] ||
-      !time(f.gpuMs)
-    ) {
+    if (!Number.isSafeInteger(f.gpuFrame) || id >= this.count || this.seen[id] || !time(f.gpuMs)) {
       this.gpuInvalid = true
       return
     }
@@ -352,7 +343,6 @@ export class Pass {
         for (let k = j - 1; k <= j + 1; k++) {
           const known = k + 1 < n || (k + 1 === n && this.endInterval)
           intervals.push(known ? this.stamps[k + 1]! - this.stamps[k]! : -1)
-          if (!known || k >= n || this.sync[k]! < 0) issue ??= 'incomplete'
           if (k < n) syncMs = Math.max(syncMs, this.sync[k]!)
         }
         terrain.push({

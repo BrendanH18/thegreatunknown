@@ -1,30 +1,9 @@
-import type { Elements, Random, State, Vec3 } from '../core/contracts'
-import type { loadCatalogue } from './catalogue'
+import type { Elements, Random } from '../core/contracts'
 import type { formSystem } from './formation'
 import { G, turn } from './planetary'
 
 const solarMass = 1.3271244004127942e20 / G
 const au = 149597870700
-type Catalogue = Awaited<ReturnType<typeof loadCatalogue>>
-
-/** Resolve only the catalogue pointer. Even a match implies no physical association. */
-export function catalogueComponent(catalogue: Catalogue, id: string) {
-  const row = catalogue.byId(id)
-  if (!row) return undefined
-  const { hyg, position, mass, temperature, estimateBasis } = row
-  const primaryId = hyg.primary === 0 ? 'sun' : 'hyg/' + hyg.primary
-  const reference = primaryId === id ? 'self' : catalogue.byId(primaryId) ? 'present' : 'missing'
-  return Object.freeze({
-    id,
-    origin: 'HYG',
-    hyg,
-    position,
-    estimates: estimateBasis ? Object.freeze({ mass, temperature, estimateBasis }) : null,
-    primaryId,
-    reference,
-    orbit: null,
-  })
-}
 
 // Holman & Wiegert (1999), equations 1 and 3, in units of the binary axis.
 // f is the lighter star's mass fraction. S uses the *perturber* fraction.
@@ -139,32 +118,4 @@ export function proposeBinary(disk: ReturnType<typeof formSystem>, random: Rando
     zones,
     stats: Object.freeze({ zones: Object.values(zones).filter(Boolean).length, massFraction: f }),
   })
-}
-
-const state = (): State => ({ position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 } })
-function scale(v: Vec3, k: number, out: Vec3) {
-  out.x = k * v.x
-  out.y = k * v.y
-  out.z = k * v.z
-}
-
-/** Inject W4 propagate. One sampler per tree. Returned states are borrowed
- * barycentric offsets in parallel inertial axes, never added to anchor. */
-export function createBinarySampler(
-  pair: ReturnType<typeof proposeBinary>,
-  propagate: (orbit: Elements, mu: number, time: number, out: State) => void,
-) {
-  const relative = state()
-  const primary = state()
-  const secondary = state()
-  const f = pair.secondary.mass / (pair.primary.mass + pair.secondary.mass)
-  function sample(time: number) {
-    propagate(pair.orbit, pair.combinedMu, time, relative)
-    scale(relative.position, -f, primary.position)
-    scale(relative.velocity, -f, primary.velocity)
-    scale(relative.position, 1 - f, secondary.position)
-    scale(relative.velocity, 1 - f, secondary.velocity)
-  }
-  sample(0)
-  return { primary, secondary, sample }
 }

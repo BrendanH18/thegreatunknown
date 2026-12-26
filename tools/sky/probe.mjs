@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { log } from 'node:console'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium, webkit } from '@playwright/test'
-import { build, preview } from 'vite'
+import { build } from 'vite'
+import { isolatedPreview, softwareGpu } from '../browser-probe.ts'
 
 const out = 'artifacts/w2/starlight'
 const outDir = 'artifacts/w2/sky-site'
@@ -209,19 +210,9 @@ async function inspect(browser, backend, viewport) {
   await page.close()
 }
 
-const server = await preview({
-  configFile: false,
-  build: { outDir },
-  preview: { host: '127.0.0.1', port: 4195, strictPort: true },
-})
+const server = await isolatedPreview(outDir, 4195)
 const browser = await chromium.launch({
-  args: [
-    '--enable-unsafe-webgpu',
-    '--enable-unsafe-swiftshader',
-    '--use-angle=swiftshader',
-    '--enable-features=Vulkan',
-    '--use-vulkan=swiftshader',
-  ],
+  args: softwareGpu,
 })
 try {
   for (const backend of ['gl', 'gpu'])

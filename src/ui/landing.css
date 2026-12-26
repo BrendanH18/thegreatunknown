@@ -339,7 +339,6 @@
     border-top: 1px solid var(--line);
   }
   & .ldCommands,
-  & .ldFields,
   & form .ldLine {
     gap: 4px;
   }
@@ -422,9 +421,6 @@
     & form .ldLine {
       margin-block: 3px;
     }
-    & .ldFields {
-      margin-top: 3px;
-    }
     &:has(form:not([hidden])) .ldGauge {
       display: none;
     }
@@ -449,7 +445,6 @@
     }
     & .ldMotion,
     & .ldLine,
-    & .ldAxes button,
     & form button {
       font-size: 11px;
     }

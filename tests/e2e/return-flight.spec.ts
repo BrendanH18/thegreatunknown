@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { open } from './lowDetail'
 
 const ready = { timeout: 60_000 }
 
@@ -28,14 +29,7 @@ async function sandbox(page: Page, info: TestInfo) {
     await expect(button('Flights')).toBeVisible(ready)
   }
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'thegreatunknown.settings.v1',
-      JSON.stringify({ preset: 'low', scale: 0.5 }),
-    )
-  })
-  await page.goto('/play?mode=sol')
-  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+  await open(page)
   await panel('New & saved flights')
   await click('New flight')
   await page.getByLabel('Seed', { exact: true }).fill('1')

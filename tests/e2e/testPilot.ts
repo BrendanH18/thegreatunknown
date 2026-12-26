@@ -1,17 +1,18 @@
 import { randomUUID } from 'node:crypto'
 import type { RequestListener } from 'node:http'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Browser, type Page } from '@playwright/test'
 import { saveApi } from '../../tools/cloud/api.ts'
 import { accountHeaders } from '../../tools/cloud/server.ts'
 import { createHost, type Deployment } from '../../tools/host.ts'
 import { issuer, key, listen, signing, testStorage } from '../cloudFixture.ts'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-// Use an isolated API and a locally signed identity only in the Chromium
-// project. The hosted test and the other browsers exercise a local guest.
-export async function testPilot(reporting?: Deployment['reporting']) {
+const ready = { timeout: 60_000 }
+
+// Serve the production build with an isolated API and a locally signed identity.
+export async function pilotHost(reporting?: Deployment['reporting']) {
   const auth = await signing()
-  const { storage, close } = testStorage()
+  const { storage, bucket, close } = testStorage()
   const user = 'user_' + randomUUID()
   const hosts: string[] = []
   const cloud = {
@@ -27,9 +28,26 @@ export async function testPilot(reporting?: Deployment['reporting']) {
   const serve = saveApi({ origin, issuer, storage, authenticate: auth.authenticate(origin) })
   return {
     origin,
+    hosts,
+    storage,
+    bucket,
+    user,
+    token: () => auth.token(origin, user),
+    async close() {
+      server.closeAllConnections()
+      await server[Symbol.asyncDispose]()
+      await close()
+    },
+  }
+}
+
+export async function testPilot(reporting?: Deployment['reporting']) {
+  const { origin, storage, user, token: sign, close } = await pilotHost(reporting)
+  return {
+    origin,
     async signIn(page: Page) {
       await page.context().route(issuer + '/**', async (route) => {
-        const token = await auth.token(origin, user)
+        const token = await sign()
         await route.fulfill({
           contentType: 'text/javascript',
           headers: { 'Access-Control-Allow-Origin': '*' },
@@ -49,10 +67,53 @@ export async function testPilot(reporting?: Deployment['reporting']) {
       const { record } = JSON.parse(copy!.data.toString('utf8'))
       return record
     },
-    async close() {
-      server.closeAllConnections()
-      await server[Symbol.asyncDispose]()
-      await close()
-    },
+    close,
   }
+}
+type Pilot = Awaited<ReturnType<typeof testPilot>>
+
+// Start fresh on the second device to exercise the manual transfer
+// and Load controls independently of the automatic resume path.
+export async function enter(page: Page, fresh: boolean, pilot?: Pilot) {
+  if (pilot) {
+    await pilot.signIn(page)
+    if (fresh) await button(page, 'New flight').click()
+  } else await page.goto('/play?mode=sol')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+}
+
+export async function saved(page: Page, pilot?: Pilot) {
+  await expect(page.locator('.flight-menu > .notice')).toContainText(
+    pilot ? 'Cloud copy confirmed' : 'Flight saved on this device',
+    ready,
+  )
+}
+
+// Close the desktop page and carry a guest's saves to a phone.
+export async function openPhone(page: Page, browser: Browser, pilot?: Pilot) {
+  const storageState = pilot ? undefined : await page.context().storageState({ indexedDB: true })
+  const baseURL = new URL(page.url()).origin
+  await page.close()
+  return browser.newContext({
+    baseURL,
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+    ...(storageState && { storageState }),
+  })
+}
+
+export async function restore(page: Page, mode: 'sandbox' | 'sol', pilot?: Pilot) {
+  const tap = (name: string) => button(page, name).tap()
+  await tap('Flights')
+  if (!pilot) return tap('New & saved flights')
+  await tap('Account & saves')
+  await expect(page.getByLabel('Save mode')).toHaveValue(mode, ready)
+  await tap('Restore from cloud')
+  await tap('Import save')
+  await expect(page.getByRole('dialog', { name: 'Account & saves' })).toContainText(
+    'Choose Saved flights',
+    ready,
+  )
+  await tap('Saved flights')
 }

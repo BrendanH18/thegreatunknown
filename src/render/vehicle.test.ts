@@ -479,7 +479,6 @@ test.each([
     expect(budget.stats().frameUploadBytes + 65536).toBeLessThanOrEqual(
       budget.stats().uploadLimitBytes,
     )
-    station.update(chase, eye, craft.sun)
     station.dispose()
     const mesh = craft.root.getObjectByName(payload) as InstancedMesh
     expect(mesh.receiveShadow).toBe(false)

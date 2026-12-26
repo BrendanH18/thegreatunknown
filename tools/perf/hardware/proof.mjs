@@ -1,6 +1,6 @@
 import { readdirSync, statSync } from 'node:fs'
 
-const software =
+export const software =
   /swiftshader|software|llvmpipe|lavapipe|softpipe|swrast|warp|microsoft basic|virtualbox|virgl/i
 const mixed = /\b(amd|intel|radeon|mesa|apple|qualcomm|vmware)\b/i
 

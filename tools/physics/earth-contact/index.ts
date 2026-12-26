@@ -1,23 +1,12 @@
-import type { Vec3 } from '../../../src/core/contracts'
 import type { LocalPose } from '../../../src/core/localPose'
 import type { createContact } from '../../../src/physics/contact'
 import type { Patch } from '../../../src/planet/ground/contact'
+import { same, type Load, type Reading } from '../../flight/earth-support/rig'
 import type { ReturnSample } from '../../flight/return-guidance'
 import { check, earth } from '../earth-envelope/frame'
 import { earthSplit, type Owner } from '../earth-split'
 
 type World = Awaited<ReturnType<typeof createContact>>
-export type Load = (
-  from: number,
-  to: number,
-  local: LocalPose,
-) => { end: number; kg: number; force: Vec3; torque: Vec3 }
-export interface Reading {
-  local: LocalPose
-  stats: ReturnType<World['stats']>
-  ticks: number
-  time: number
-}
 
 const claimed = new WeakSet<object>()
 // One C2606 module allocates monotonically increasing generations.
@@ -30,19 +19,6 @@ function synchronous(value: unknown) {
   // observe any late rejection without ever committing its result.
   void Promise.resolve(value).catch(() => {})
   throw Error('Asynchronous Earth callback')
-}
-
-// C2606 samples are plain, acyclic records. Compare every field without
-// relying on JSON key order or collapsing non-finite numbers to null.
-function same(a: unknown, b: unknown): boolean {
-  if (typeof a === 'number') return Number.isFinite(a) && a === b
-  if (!a || typeof a !== 'object') return a === b
-  if (!b || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false
-  const keys = Object.keys(a)
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every((k) => Object.hasOwn(b, k) && same(Reflect.get(a, k), Reflect.get(b, k)))
-  )
 }
 
 // A claim is consumed even by a cancelled import. Both the original owner

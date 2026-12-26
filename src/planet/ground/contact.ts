@@ -13,7 +13,7 @@ export const exclusion = { coast: 1, lava: 2, steep: 4, undersampled: 8 } as con
 type Kind = (typeof kinds)[number]
 
 /** Body-fixed A015 frame. Match W1's zero-meridian convention even at a pole. */
-function frame(kind: Kind, radius: number, seed: number, direction: Readonly<Vec3>) {
+export function axes(direction: Readonly<Vec3>) {
   const length = Math.hypot(direction.x, direction.y, direction.z)
   if (!(Math.abs(length - 1) < 1e-12)) throw RangeError('Expected unit anchor')
   const x = direction.x / length,
@@ -29,8 +29,14 @@ function frame(kind: Kind, radius: number, seed: number, direction: Readonly<Vec
     y: z * east.x - x * east.z,
     z: x * east.y - y * east.x,
   }
+  return { up, east, north }
+}
+
+function frame(kind: Kind, radius: number, seed: number, direction: Readonly<Vec3>) {
+  const local = axes(direction)
+  const { x, y, z } = local.up
   const height = contactHeight(kind, floorHeight(kind, radius, seed, x, y, z))
-  return { kind, radius, seed, up, east, north, height }
+  return { kind, radius, seed, ...local, height }
 }
 
 type Frame = ReturnType<typeof frame>
@@ -64,18 +70,11 @@ function evaluator({ kind, radius, seed, up, east, north, height }: Frame) {
   return { elevation, bed: () => bed }
 }
 
-/** Single-use, caller-sliced preparation. Replace a generation by cancelling
- * it and dropping the handle. Never hand a partially built mesh to W4. */
-export function preparePatch(
-  kind: string,
-  radius: number,
-  seed: number,
-  direction: Readonly<Vec3>,
+/** Quantised facets of one elevation. Exclude reads its latest sample. */
+export function facets(
+  elevation: (x: number, y: number, z: number) => number,
+  exclude: () => number,
 ) {
-  checkWorld(kind, radius, seed)
-  if (radius < 1e6 || radius > 1e7) throw RangeError('Outside C704 radius envelope')
-  const site = frame(kind, radius, seed, direction)
-  const sample = evaluator(site)
   const vertices = new Float32Array(count * 3)
   const indices = new Uint32Array(faces * 3)
   const excluded = new Uint8Array(faces)
@@ -87,11 +86,11 @@ export function preparePatch(
       y = Math.floor(i / width) * step - half
     vertices[3 * i] = x
     vertices[3 * i + 1] = y
-    vertices[3 * i + 2] = sample.elevation(x, y, sample.elevation(x, y, 0))
+    vertices[3 * i + 2] = elevation(x, y, elevation(x, y, 0))
   }
 
   function error(x: number, y: number, expected: number) {
-    return Math.abs(expected - sample.elevation(x, y, expected))
+    return Math.abs(expected - elevation(x, y, expected))
   }
 
   function face(i: number) {
@@ -118,12 +117,8 @@ export function preparePatch(
       error(x + span / 2, y + span / 2, h + (dx + dy) / 2),
       error(x + span / 3, y + span / 3, h + (dx + dy) / 3),
     )
-    // Last sample is the centroid. Keep 6 m of dry bed there. The ocean
-    // gradient ≤3.58 m/m × 1.02 projection over a 0.25√2 m diagonal
-    // allows <1.3 m of bed variation (ground/noise.test.ts).
-    let flags = 0
-    if (kind === 'ocean' && sample.bed() <= 6) flags |= exclusion.coast
-    if (kind === 'lava') flags |= exclusion.lava // optical cracks have no solid mask
+    // Last sample is the centroid. Keep 6 m of dry bed there.
+    let flags = exclude()
     if (grade > 0.18) flags |= exclusion.steep
     if (residual > 0.001) flags |= exclusion.undersampled
     excluded[i] = flags
@@ -131,6 +126,35 @@ export function preparePatch(
     stats.peakError = Math.max(stats.peakError, residual)
   }
 
+  function build(end: number) {
+    while (stats.completed < end) {
+      const i = stats.completed++
+      if (i < count) vertex(i)
+      else face(i - count)
+    }
+  }
+  return { vertices, indices, excluded, stats, build }
+}
+
+/** Single-use, caller-sliced preparation. Replace a generation by cancelling
+ * it and dropping the handle. Never hand a partially built mesh to W4. */
+export function preparePatch(
+  kind: string,
+  radius: number,
+  seed: number,
+  direction: Readonly<Vec3>,
+) {
+  checkWorld(kind, radius, seed)
+  if (radius < 1e6 || radius > 1e7) throw RangeError('Outside C704 radius envelope')
+  const site = frame(kind, radius, seed, direction)
+  const sample = evaluator(site)
+  const grid = facets(sample.elevation, () => {
+    // The ocean gradient ≤3.58 m/m × 1.02 projection over a 0.25√2 m
+    // diagonal allows <1.3 m of bed variation (ground/noise.test.ts).
+    if (kind === 'ocean' && sample.bed() <= 6) return exclusion.coast
+    return kind === 'lava' ? exclusion.lava : 0 // optical cracks have no solid mask
+  })
+  const { stats } = grid
   return {
     stats: (): Readonly<typeof stats> => stats,
     cancel() {
@@ -142,17 +166,13 @@ export function preparePatch(
       if (!Number.isInteger(limit) || limit < 1 || limit > 128)
         throw RangeError('Invalid work limit')
       const end = Math.min(stats.completed + limit, stats.total)
-      while (stats.completed < end) {
-        const i = stats.completed++
-        if (i < count) vertex(i)
-        else face(i - count)
-      }
+      grid.build(end)
       if (end !== stats.total) return null
       return {
         ...site,
-        vertices,
-        indices,
-        excluded,
+        vertices: grid.vertices,
+        indices: grid.indices,
+        excluded: grid.excluded,
         peakError: stats.peakError,
         peakGrade: stats.peakGrade,
       }

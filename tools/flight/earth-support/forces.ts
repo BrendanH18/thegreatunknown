@@ -42,7 +42,6 @@ export function frames(p: Patch, time: number) {
       error.m < 1e-7 && error.mps < 1e-8 && error.radps < 1e-10 && error.axis < 1e-12,
       'Frame discontinuity',
     )
-    return error
   }
   return {
     bridge,
@@ -68,10 +67,6 @@ export function stageTick(
   const gas = airSample()
   const { bridge } = frame
   const metrics = {
-    mainNs: 0,
-    jetNs: 0,
-    dragNs: 0,
-    dragJ: 0,
     maxAirError: 0,
     maxMassError: 0,
     maxHeatError: 0,
@@ -104,8 +99,6 @@ export function stageTick(
       Math.abs(rho - gas.density),
       drag.distanceTo(v(local.velocity).multiplyScalar(-scale)),
     )
-    metrics.dragJ += gas.dissipationW * h
-    metrics.dragNs += drag.length() * h
     // Reprice the actual body-axis command independently of C706. These
     // commands use the main nozzle and pure steering couples only.
     const q = new Quaternion().copy(local.attitude).normalize()
@@ -113,8 +106,6 @@ export function stageTick(
     const jets = v(part.torque).applyQuaternion(q.clone().invert())
     const flow = (Math.abs(jets.x) + Math.abs(jets.y) + Math.abs(jets.z)) / 3
     const used = h * (main / (450 * 9.80665) + flow / (300 * 9.80665))
-    metrics.mainNs += main * h
-    metrics.jetNs += flow * h
     metrics.maxForceError = Math.max(
       metrics.maxForceError,
       new Vector3(0, 0, -main).applyQuaternion(q).distanceTo(part.force),
@@ -145,7 +136,7 @@ export function stageTick(
     check(covered === dt && parts === next.stats.substeps, 'Incomplete tick')
     bridge.sample(next.time)
     bridge.toInertial(next.local, stage)
-    const errors = frame.verify(next.local, next.time, stage)
+    frame.verify(next.local, next.time, stage)
     engine.commit(id, covered)
     const heat = thermal.stats()
     stage.heat = heat.heat
@@ -172,7 +163,6 @@ export function stageTick(
         dissipationW: gas.dissipationW,
       },
       command: { controls: { ...controls }, target: { ...target }, ...engine.stats() },
-      audit: { ...metrics, ...errors },
     }
   }
   return { load, prepare }

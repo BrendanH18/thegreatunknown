@@ -19,6 +19,7 @@ import type { Star, Vec3 } from '../core/contracts'
 import { pointTransmission, type GalacticPacket } from '../universe/galacticLight'
 import { starTransmission, type NebulaPacket } from '../universe/nebulaWindow'
 import { sideMetres } from '../universe/starSchema'
+import { band } from './skyColour'
 
 const pc = 3.085677581491367e16
 const kpc = 1000 * pc
@@ -31,11 +32,6 @@ export const maxPoints = 16384
 // CPU arrays only. No scene or GPU resources before the final eye check.
 function pause() {
   return new Promise<void>((resolve) => setTimeout(resolve, 0))
-}
-
-function band(nm: number, k: number) {
-  const t = 14387769 / nm
-  return Math.expm1(t / 6600) / Math.expm1(t / k)
 }
 
 export async function prepareLight(
@@ -183,7 +179,6 @@ export function mountLight(scene: Scene, data: PreparedLight) {
   const anchor = new Vector3().copy(data.eye)
   return {
     eye: data.eye,
-    primary: data.primary,
     nearest: data.nearest,
     count: data.count,
     outside: data.outside,

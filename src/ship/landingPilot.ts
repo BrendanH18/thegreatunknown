@@ -56,7 +56,6 @@ export function createLandingPilot(sources?: readonly GravitySource[]): LandingP
     result.message = message
     result.aim = null
     result.outcome = 'abort'
-    controls.throttle = 0
     return result
   }
 

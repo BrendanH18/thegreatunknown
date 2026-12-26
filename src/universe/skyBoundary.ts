@@ -1,5 +1,6 @@
 import type { Star, Vec3 } from '../core/contracts'
 import type { prepareLight } from '../render/deepSkySet'
+import { band } from '../render/skyColour'
 import { type GalacticPacket, pointTransmission } from './galacticLight'
 import { far, galactic, integrate, near, pc, rotate } from './galacticLightField'
 import { type NebulaPacket, starTransmission } from './nebulaWindow'
@@ -70,10 +71,9 @@ type Point = NonNullable<ReturnType<typeof cataloguePoint>>
 function append(rays: Float32Array, tints: Float32Array, i: number, eye: Vec3, row: Point) {
   const { star, flux, weight, transmission } = row
   const k = Math.max(1500, Math.min(50000, star.temperature))
-  const band = (nm: number) => Math.expm1(14387769 / nm / 6600) / Math.expm1(14387769 / nm / k)
-  const r = band(610),
-    g = band(550),
-    b = band(465)
+  const r = band(610, k),
+    g = band(550, k),
+    b = band(465, k)
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
   rays[i] = (star.position.x - eye.x) / (1000 * pc)
   rays[i + 1] = (star.position.y - eye.y) / (1000 * pc)

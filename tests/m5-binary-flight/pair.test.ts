@@ -1,6 +1,6 @@
 import { Vector3 } from 'three/webgpu'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { createRandom, relativeState } from '../../src/core'
+import { relativeState } from '../../src/core'
 import type { Destination, StarSystem, StepResult, Voyage } from '../../src/core/contracts'
 import { arrivalTime } from '../../src/flight/arrival'
 import { checkOrbit, flightSurface, insertion } from '../../src/flight/journeyOrbit'
@@ -8,8 +8,7 @@ import { createTicks } from '../../src/flight/ticks'
 import { createEphemeris, createForecast, createOrbitStepper } from '../../src/physics'
 import { createCompactEphemeris, switchFrame } from '../../src/physics/ephemeris'
 import { createPilot } from '../../src/ship'
-import { createVoyage } from '../../src/universe'
-import { starsJob } from '../../src/universe/stars.worker'
+import { openVoyage } from '../fixtures/voyage'
 
 const id = 'gen/1/11,0,1/1'
 const child = id + '/binary/b'
@@ -22,13 +21,7 @@ let destination: Destination
 let system: StarSystem
 
 beforeAll(async () => {
-  voyage = await createVoyage(
-    'sandbox',
-    0,
-    createRandom(0),
-    { submit: async (job) => starsJob(job), stats: () => ({}), dispose() {} },
-    new AbortController().signal,
-  )
+  voyage = await openVoyage('sandbox', 0, new AbortController().signal)
   destination = (await voyage.resolve(id))!
   system = voyage.system(destination.star)
   expect(system.companions.map((s) => s.id)).toEqual([child])

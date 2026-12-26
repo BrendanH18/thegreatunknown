@@ -16,6 +16,15 @@ function rig() {
   return { entry, source, state, observe }
 }
 
+const air = () => ({
+  bodyId: 'earth',
+  density: 1,
+  dynamicPa: 500,
+  speed: 32,
+  pressurePa: 1,
+  dissipationW: 1,
+})
+
 test('rejected and recycled trials have no authority, even during a held warning', () => {
   const { entry, source, state, observe } = rig()
   observe(0, 'earth', true, 0)
@@ -38,14 +47,7 @@ test('warn once per escalation, suppress a burst, rearm only after sustained rec
   const { source, state, observe } = rig()
   const shield = { ...source.read(), hullWarning: '' as const, temperatureK: 300, heat: 0 }
   source.read.mockReturnValue(shield)
-  source.sample.mockReturnValue({
-    bodyId: 'earth',
-    density: 1,
-    dynamicPa: 500,
-    speed: 32,
-    pressurePa: 1,
-    dissipationW: 1,
-  })
+  source.sample.mockReturnValue(air())
   let tick = 0
   function next(now: number, change: Partial<typeof shield>) {
     Object.assign(shield, change)
@@ -74,14 +76,7 @@ test('foreground, sector, invalid and retired readings cannot replay an edge', (
   expect(source.sample).toHaveBeenCalledTimes(1)
   observe(3, 'earth', true, 3)
   expect(state.alert).toBe('')
-  source.sample.mockReturnValue({
-    bodyId: 'earth',
-    density: 1,
-    dynamicPa: 500,
-    speed: 32,
-    pressurePa: 1,
-    dissipationW: 1,
-  })
+  source.sample.mockReturnValue(air())
   observe(4, 'mars', true, 4)
   expect(state.valid).toBe(false)
   observe(5, 'earth', true, 5)

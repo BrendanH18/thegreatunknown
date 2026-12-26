@@ -1,6 +1,6 @@
 import type { AirReading, ShieldReading } from '../core/contracts'
 import { focusFlight } from './menus'
-import { writeReading } from './readings'
+import { write, writeReading } from './readings'
 import './entry.css'
 
 export interface EntrySource {
@@ -57,9 +57,6 @@ function rate(value: number, unit: string) {
 
 function kg(value: number) {
   return value > 0 && value < 0.1 ? '<0.1' : value.toFixed(1)
-}
-function write(node: HTMLElement, text: string) {
-  if (node.textContent !== text) node.textContent = text
 }
 
 export function entryInstruments(

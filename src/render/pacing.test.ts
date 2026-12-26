@@ -176,7 +176,7 @@ it('prefers fresh frames during repeated long waits and restores overlap once ca
   q.dispose()
 })
 
-it('keeps the opening limit until the first short wait on a slow display', () => {
+function slowOpening() {
   let now = 0
   vi.spyOn(performance, 'now').mockImplementation(() => now)
   const gl = context()
@@ -188,9 +188,14 @@ it('keeps the opening limit until the first short wait on a slow display', () =>
   }
   gl.clientWaitSync.mockReturnValueOnce(37146)
   expect(q.ready()).toBe(true)
+  return { gl, q, advance: (ms: number) => (now += ms) }
+}
+
+it('keeps the opening limit until the first short wait on a slow display', () => {
+  const { gl, q, advance } = slowOpening()
   q.submitted()
   expect(q.ready()).toBe(false)
-  now += 17
+  advance(17)
   gl.clientWaitSync.mockReturnValueOnce(37146)
   expect(q.ready()).toBe(true)
   expect(q.stats().limit).toBe(3)
@@ -198,33 +203,23 @@ it('keeps the opening limit until the first short wait on a slow display', () =>
 })
 
 it('does not count an idle map as recovery from a GPU backlog', () => {
-  let now = 0
-  vi.spyOn(performance, 'now').mockImplementation(() => now)
-  const gl = context()
-  const q = observe({ gl: gl as unknown as WebGL2RenderingContext }, 2)
-  q.submitted()
-  for (let i = 0; i < 8; i++) {
-    now += 17
-    expect(q.ready()).toBe(false)
-  }
-  gl.clientWaitSync.mockReturnValueOnce(37146)
-  expect(q.ready()).toBe(true)
+  const { gl, q, advance } = slowOpening()
   for (let i = 0; i < 20; i++) {
-    now += 17
+    advance(17)
     expect(q.ready()).toBe(true)
     q.refused()
   }
   expect(q.stats()).toMatchObject({ limit: 1, pending: 0 })
   q.submitted()
-  now += 17
+  advance(17)
   expect(q.ready()).toBe(false)
   // One late callback can hide a slow frame even without repeated polls.
-  now += 170
+  advance(170)
   gl.clientWaitSync.mockReturnValueOnce(37146)
   expect(q.ready()).toBe(true)
   expect(q.stats().limit).toBe(1)
   q.submitted()
-  now += 17
+  advance(17)
   gl.clientWaitSync.mockReturnValueOnce(37146)
   expect(q.ready()).toBe(true)
   expect(q.stats().limit).toBe(3)

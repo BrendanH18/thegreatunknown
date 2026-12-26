@@ -2,26 +2,18 @@ import { expect, it } from 'vitest'
 import { createRandom } from '../../src/core/random'
 import { arrivalTime } from '../../src/flight/arrival'
 import { insertion } from '../../src/flight/journeyOrbit'
-import { telemetry, zeroControls } from '../../src/flight/telemetry'
 import { createProgression, createSaveStore, loadRecords, quoteJump } from '../../src/game'
-import { createEphemeris } from '../../src/physics'
 import { proposeBinary, stabilityLimits } from '../../src/universe/companions'
 import { flightBinary } from '../../src/universe/flightBinary'
 import { formSystem, formUnknownStart } from '../../src/universe/formation'
-import { starsJob } from '../../src/universe/stars.worker'
-import { createVoyage } from '../../src/universe/voyage'
+import { reading } from '../fixtures/telemetry'
+import { openVoyage } from '../fixtures/voyage'
 
 const id = 'gen/1/11,0,1/1'
 const child = id + '/binary/b'
 const signal = new AbortController().signal
 function open(mode: 'sandbox' | 'unknown' = 'sandbox') {
-  return createVoyage(
-    mode,
-    0,
-    createRandom(0),
-    { submit: async (job) => starsJob(job), stats: () => ({}), dispose() {} },
-    signal,
-  )
+  return openVoyage(mode, 0, signal)
 }
 
 it('keeps the disk and the single catalogue address in either visit order', async () => {
@@ -127,18 +119,7 @@ it('restores a primary-only disk jump and resolves a new secondary target on rel
   const game = createProgression('sandbox', 0)
   try {
     const ship = insertion(v.sol, (await v.resolve('sun'))!)
-    const tree = createEphemeris(v.sol)
-    tree.sample(arrivalTime)
-    const nav = {
-      warp: 1,
-      paused: false,
-      rails: false,
-      target: null,
-      controls: zeroControls(),
-      nodes: [],
-      trajectory: null,
-    }
-    const source = telemetry(tree, nav, ship).read(ship, arrivalTime)
+    const source = reading(v.sol, ship, arrivalTime)
     game.advance(source, 0)
     const dest = (await v.resolve(id))!
     const quote = quoteJump(dest.star, game.journal, source)

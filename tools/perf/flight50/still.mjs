@@ -9,6 +9,7 @@ import { chromium, webkit } from '@playwright/test'
 import { preview } from 'vite'
 import { sandbox } from './sandbox.mjs'
 import { sequence } from './sequence.mjs'
+import { softwareGpu } from '../../browser-probe.ts'
 
 const [, , outDir, output, backend = 'gl', preset = 'high', shots] = argv
 assert(outDir && output && ['gl', 'gpu', 'webkit'].includes(backend))
@@ -35,13 +36,7 @@ try {
       : await chromium.launch({
           args:
             backend === 'gpu'
-              ? [
-                  '--enable-unsafe-webgpu',
-                  '--enable-unsafe-swiftshader',
-                  '--use-angle=swiftshader',
-                  '--enable-features=Vulkan',
-                  '--use-vulkan=swiftshader',
-                ]
+              ? softwareGpu
               : [
                   '--disable-blink-features=WebGPU',
                   '--enable-unsafe-swiftshader',

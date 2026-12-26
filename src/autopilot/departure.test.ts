@@ -9,7 +9,7 @@ import { apsisSpeed, conic, kepler } from '../physics/kepler'
 import { add, cross, inner, norm, sub, times, unit } from '../physics/vectors'
 import { solarSystem } from '../universe'
 import { available, reserve } from './arrival'
-import { translunar } from './arrival.fixture'
+import { finish, translunar } from './arrival.fixture'
 import { nearby, passage } from './arrivalPath'
 import { refineDeparture, searchDeparture } from './departure'
 import { asymptote, escapeVelocity, fallWithin, parking } from './departureArcs'
@@ -25,13 +25,6 @@ const terrain = flightSurface(1)
 const full = 8480
 const day = 86_400
 const body = (id: string) => system.bodies.find((item) => item.id === id)!
-
-function finish<T>(search: Generator<void, T, void>): T {
-  for (;;) {
-    const step = search.next()
-    if (step.done) return step.value
-  }
-}
 
 const moment = (): Omit<Situation, 'time' | 'ship'> => ({
   level: 0,

@@ -12,6 +12,22 @@ export function hopBetween(from: GravitySource, to: GravitySource): Hop | null {
   return from.body.parentId !== null && from.body.parentId === to.body.parentId ? 'sibling' : null
 }
 
+/** The neighbour to visit first when the target is more than one hop away. */
+export function firstHop(
+  sources: readonly GravitySource[],
+  from: GravitySource,
+  to: GravitySource,
+): GravitySource | null {
+  const parentOf = ({ body }: GravitySource) =>
+    sources.find((source) => source.body.id === body.parentId) ?? null
+  // Climb from the target until beside or just below the present primary.
+  for (let step: GravitySource | null = to; step; step = parentOf(step)) {
+    const hop = hopBetween(from, step)
+    if (hop === 'child' || hop === 'sibling') return step
+  }
+  return parentOf(from)
+}
+
 /** A chosen route. Absolute times, inertial vectors in the departure frame. */
 export interface RoutePlan {
   readonly hop: Hop

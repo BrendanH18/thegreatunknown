@@ -1,26 +1,15 @@
 import { expect, it } from 'vitest'
-import type { Authority, Save, VoyageRecord } from '../core/contracts'
+import type { Save, VoyageRecord } from '../core/contracts'
 import { createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { createProgression, indexHistory, indexRecords, readHistory } from './index'
+import { solAuthority } from './sol.fixture'
 
 const sol = solarSystem()
 const signal = new AbortController().signal
 const other = 'hyg/16496'
 // Isolate event semantics. The browser journey uses the live Voyage authority.
-const authority: Authority = {
-  mode: 'sandbox',
-  seed: 42,
-  generatorVersion: 1,
-  homeId: 'sun',
-  star: async (id) => (id === 'sun' ? sol.star : null),
-  bodies: async (ids) =>
-    ids.map((id) => ({
-      id,
-      systemId: id === other ? other : 'sun',
-      landable: id === 'earth' || id === 'moon',
-    })),
-}
+const authority = solAuthority(sol, other, 'sandbox')
 
 function legacy(): Save {
   return {

@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { setTimeout, clearTimeout } from 'node:timers'
 import { hardware } from './trace.mjs'
-import { adapterVendor, supported, identity } from './proof.mjs'
+import { adapterVendor, supported, identity, software } from './proof.mjs'
 
 export const origin = 'http://127.0.0.1:4173'
 export const headers = {
@@ -40,7 +40,6 @@ export function options(choice, env) {
   }
 }
 
-const software = /swiftshader|software|llvmpipe|lavapipe|softpipe|swrast|warp/i
 export function adapterInfo(a) {
   return {
     vendor: adapterVendor(a),

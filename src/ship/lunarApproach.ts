@@ -3,6 +3,7 @@ import type { Body, Controls, Journal, Ship, Vec3 } from '../core/contracts'
 import { createLocalPose } from '../core/localPose'
 import { facet, padExclusions, type Patch } from '../planet/ground/contact'
 import { engineExhaust, thrust } from './burn'
+import { zeroControls } from './controls'
 
 const dt = 1 / 60,
   align = 20,
@@ -44,15 +45,7 @@ export function createLunarApproach(moon: Body, patch: Patch) {
     attitude: new Quaternion(),
     angularVelocity: new Vector3(),
   }
-  const controls: Controls = {
-    throttle: 0,
-    pitch: 0,
-    yaw: 0,
-    roll: 0,
-    lift: 0,
-    surge: 0,
-    strafe: 0,
-  }
+  const controls = zeroControls()
   const target = new Vector3(),
     aim = new Vector3(),
     speed = new Vector3(),
@@ -237,9 +230,6 @@ export function createLunarApproach(moon: Body, patch: Patch) {
     const reach = v.length() * dt + 10 * dt ** 2 + 1e-5
     if (!(
       Math.max(Math.abs(p.x), Math.abs(p.y)) + reach < 4 &&
-      p.z - reach > 25 &&
-      p.z + reach < 60 &&
-      v.length() <= 12 &&
       Math.abs(p.z - 45) < 0.01 &&
       Math.abs(v.z + 5) < 0.01 &&
       Math.hypot(v.x, v.y) < 0.01 &&

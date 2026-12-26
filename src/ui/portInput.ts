@@ -1,6 +1,6 @@
 import type { DockInput, Settings } from '../core/contracts'
 import { axis, createPads } from '../core/input-pads'
-import { movementKeys } from './movementKeys'
+import { clamp, contacts, guardFocus, holdable, modal, movementKeys } from './movementKeys'
 
 const jets = [
   ['pitchUp', 'In'],
@@ -10,8 +10,6 @@ const jets = [
   ['rollLeft', 'Down'],
   ['rollRight', 'Up'],
 ] as const
-const clamp = (value: number) => Math.min(1, Math.max(-1, value))
-const modal = 'dialog[open], [aria-modal=true]:not(dialog,[hidden],[aria-hidden=true])'
 
 export function portInput(
   deck: HTMLElement,
@@ -24,11 +22,10 @@ export function portInput(
   settings?: Settings,
 ) {
   const pads = createPads()
-  const held = new Map<number | string, string>()
-  const options = { signal }
+  const { held, down, release } = contacts(apply)
+  const focused = guardFocus(signal, clear, release, pads.changed)
   const capture = { signal, capture: true }
   let manual = false
-  let focused = document.hasFocus()
   let polling = false
   let tap: number | undefined
   let forward = 0,
@@ -39,7 +36,7 @@ export function portInput(
   function available() {
     const target = document.activeElement
     return (
-      focused &&
+      focused() &&
       !signal.aborted &&
       !document.hidden &&
       (target === document.body ||
@@ -49,10 +46,6 @@ export function portInput(
       !deck.closest('[hidden], [inert]') &&
       !document.querySelector(modal)
     )
-  }
-  function down(code: string) {
-    for (const key of held.values()) if (key === code) return 1
-    return 0
   }
   function apply() {
     const z = clamp(forward + down('pitchUp') - down('pitchDown'))
@@ -69,9 +62,6 @@ export function portInput(
     }
     previous = { forward: z, right: x, up: y }
     move(previous)
-  }
-  function release(id: number | string) {
-    if (held.delete(id)) apply()
   }
   function clear() {
     window.clearTimeout(tap)
@@ -93,23 +83,11 @@ export function portInput(
       held.set(e.pointerId, code)
       apply()
     }
-    button.onpointerup =
-      button.onpointercancel =
-      button.onlostpointercapture =
-        (e) => release(e.pointerId)
-    button.oncontextmenu = (e) => e.preventDefault()
-    button.onkeydown = (e) => {
-      if (e.key !== ' ' && e.key !== 'Enter') return
-      e.preventDefault()
-      if (!e.repeat && manual && available()) {
-        held.set(e.key, code)
-        apply()
-      }
-    }
-    button.onblur = () => {
-      release(' ')
-      release('Enter')
-    }
+    holdable(button, release, (key) => {
+      if (!(manual && available())) return
+      held.set(key, code)
+      apply()
+    })
     // Assistive switches can send a click without a release. Bound the pulse.
     button.onclick = (e) => {
       if (e.detail || !manual || !available()) return
@@ -139,14 +117,6 @@ export function portInput(
     },
     capture,
   )
-  window.addEventListener(
-    'keyup',
-    (e) => {
-      release(e.code)
-      release(e.key)
-    },
-    capture,
-  )
   document.addEventListener(
     'focusin',
     () => {
@@ -154,26 +124,6 @@ export function portInput(
     },
     capture,
   )
-  window.addEventListener(
-    'blur',
-    () => {
-      focused = false
-      clear()
-    },
-    options,
-  )
-  window.addEventListener(
-    'focus',
-    () => {
-      focused = true
-    },
-    options,
-  )
-  window.addEventListener('pagehide', clear, options)
-  document.addEventListener('visibilitychange', clear, options)
-  window.addEventListener('contextmenu', clear, capture)
-  window.addEventListener('gamepadconnected', pads.changed, options)
-  window.addEventListener('gamepaddisconnected', pads.changed, options)
 
   // D-pad navigation uses the same native buttons as Tab. Movement has
   // dedicated stick and shoulder controls. Never default A to spending fuel.

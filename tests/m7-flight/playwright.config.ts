@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig } from '@playwright/test'
+import { softwareGpu } from '../../tools/browser-probe'
 
 const hosted = process.env.M7_PREVIEW
 if (hosted && !/^https:\/\/box-node-[a-f0-9]+-4173\.on\.boat\.dev\/?$/.test(hosted))
@@ -13,7 +14,6 @@ if (process.env.TEST_WORKER_INDEX === undefined && existsSync(outputDir))
   throw Error('Choose a fresh OUT for this flight')
 
 export default defineConfig({
-  testDir: '.',
   testMatch: 'journey.ts',
   outputDir,
   workers: 1,
@@ -36,13 +36,7 @@ export default defineConfig({
       use: {
         viewport: { width: 1280, height: 800 },
         launchOptions: {
-          args: [
-            '--enable-unsafe-webgpu',
-            '--enable-unsafe-swiftshader',
-            '--use-angle=swiftshader',
-            '--enable-features=Vulkan',
-            '--use-vulkan=swiftshader',
-          ],
+          args: softwareGpu,
         },
       },
     },

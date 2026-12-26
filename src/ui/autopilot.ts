@@ -31,7 +31,7 @@ import {
 } from './autopilotPrograms'
 import { horizon } from './glass'
 import { jumpReserve, reserveWarning } from './jumpReserve'
-import { measure } from './readings'
+import { measure, write } from './readings'
 import './system.css'
 import './autopilot.css'
 
@@ -109,10 +109,6 @@ const markup = `
     <p class="message" role="status"></p>
   </div>
 </aside>`
-
-function write(node: Element, text: string) {
-  if (node.textContent !== text) node.textContent = text
-}
 
 function hide(node: HTMLElement, value: boolean) {
   if (node.hidden !== value) node.hidden = value

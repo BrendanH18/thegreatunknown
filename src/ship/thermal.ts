@@ -1,4 +1,3 @@
-// See tasks/w6/thermal/HANDOFF.md for sources and limits.
 // Dec & Braun (2006), eq. 1 in SI. Stefan–Boltzmann from CODATA 2022.
 const earth = 1.74153e-4
 const mars = 1.9027e-4

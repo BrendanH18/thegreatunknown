@@ -1,4 +1,3 @@
-// npm dependencies are already installed in the prepared Boat checkout.
 // node tools/perf/flight50/report.mjs <directory> <candidate SHA> [pairs] [edits directory] [baseline SHA]
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

@@ -6,14 +6,8 @@ import type { Request, Answer, Failure } from './route'
 
 export type Program = Readonly<{ url: string; size: number; sha: string }>
 type Read = (stream: ReadableStream<Uint8Array>, size: number) => Promise<Uint8Array>
-const offered = new WeakMap<Publication, Live>()
-const active = new WeakSet<Live>()
 let serial = 0
 
-export function register(live: Live, picture: Publication) {
-  if (offered.has(picture) || !Object.isFrozen(picture)) throw Error('Duplicate picture')
-  offered.set(picture, live)
-}
 export function decision(reply: Answer | Failure, source: Publication, id: number) {
   if (reply?.failure !== undefined) throw Error(reply.failure)
   if (
@@ -107,9 +101,6 @@ export async function evaluate(
   spec: Program,
   read: Read,
 ) {
-  if (offered.get(opening) !== live || active.has(live)) throw Error('No current opening')
-  offered.delete(opening)
-  active.add(live)
   const until = new AbortController()
   const job = AbortSignal.any([signal, until.signal])
   const timer = setTimeout(() => until.abort(), 20000)
@@ -125,6 +116,5 @@ export async function evaluate(
     return safe
   } finally {
     clearTimeout(timer)
-    active.delete(live)
   }
 }

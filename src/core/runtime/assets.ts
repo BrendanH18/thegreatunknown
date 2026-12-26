@@ -59,7 +59,6 @@ export function createAssets<K, T extends object>(
       delete entry.value
       stats.ready--
       stats.leases -= entry.refs
-      entry.refs = 0
       free(value)
     } else {
       for (const waiter of entry.waiting) waiter.finish(undefined, cancelled())

@@ -1,21 +1,11 @@
 import { RedFormat, UnsignedByteType, type DataTexture, type WebGPURenderer } from 'three/webgpu'
 import type { CoastMaps } from '../../planet/coast'
+import { tightRows, type Backend } from './transfer'
 
 // Same pinned Three r187 backend as C1102. Use its own mip generator so
 // rounding, filtering and level count agree with the intact C1805 upload.
-interface Backend {
-  device?: GPUDevice
-  gl?: WebGL2RenderingContext
-  state?: {
-    bindTexture(target: number, texture: WebGLTexture): void
-    pixelStorei(name: number, value: number): void
-  }
+interface CoastBackend extends Backend {
   textureUtils?: { _passUtils: object | null }
-  get(map: DataTexture): {
-    texture?: GPUTexture
-    textureGPU?: WebGLTexture
-    glInternalFormat?: number
-  }
   generateMipmaps(map: DataTexture): void
 }
 
@@ -41,7 +31,7 @@ function source(map: DataTexture, width: number, height: number, mips: boolean) 
 }
 
 export function coastTransfer(renderer: WebGPURenderer, maps: CoastMaps) {
-  const backend = renderer.backend as unknown as Backend
+  const backend = renderer.backend as unknown as CoastBackend
   const { device, gl, state } = backend
   if (
     typeof backend.generateMipmaps !== 'function' ||
@@ -106,15 +96,7 @@ export function coastTransfer(renderer: WebGPURenderer, maps: CoastMaps) {
         state.bindTexture(gl.TEXTURE_2D, textureGPU)
         if (!start && gl.getTexParameter(gl.TEXTURE_2D, gl.TEXTURE_IMMUTABLE_LEVELS) !== levels)
           throw Error('Invalid coast levels')
-        state.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
-        for (const field of [
-          gl.UNPACK_FLIP_Y_WEBGL,
-          gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,
-          gl.UNPACK_ROW_LENGTH,
-          gl.UNPACK_SKIP_PIXELS,
-          gl.UNPACK_SKIP_ROWS,
-        ])
-          state.pixelStorei(field, 0)
+        tightRows(gl, state)
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, start, width, count, gl.RED, gl.UNSIGNED_BYTE, slice)
       }
       y += count

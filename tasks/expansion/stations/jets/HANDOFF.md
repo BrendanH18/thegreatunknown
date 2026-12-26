@@ -21,9 +21,9 @@ Reset on cancellation, capture or changing flights.
 
 The controller limits net thrust to one 1,500 N jet in any direction
 so rolling the ship does not change stopping distance. The ordinary
-pilot charges each active jet and torque couple. Keep this thrust value
-in sync with [the pilot](../../../../src/ship/index.ts). The brake cue
-uses current mass and inward speed. Lateral drift, gravity, spin and low
+pilot charges each active jet and torque couple. Both take the thrust
+from [the engine model](../../../../src/ship/burn.ts). The brake cue uses
+current mass and inward speed. Lateral drift, gravity, spin and low
 fuel can all change the stop. Flight owns contact response, safe capture,
 range checks and the transition to and from the berth.
 

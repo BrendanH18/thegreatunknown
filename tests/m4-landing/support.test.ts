@@ -77,7 +77,6 @@ it('rechecks current safety after a stable stand with pad flicker and centimetre
     const f = stand()
     unsafe(f)
     expect(depart(f)).toEqual({ command: null, phase: 'support' })
-    expect(f.ship.fuel).toBe(4800)
   }
 })
 

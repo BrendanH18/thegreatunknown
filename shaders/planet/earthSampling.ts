@@ -60,6 +60,13 @@ function groundFilter(
   return taps.greaterThan(1).select(taps.greaterThan(4).select(four, pair(spacing)), read(uv))
 }
 
+// Presentation only. Shoreline safety belongs to the landing map.
+export function oceanTint(base: Node<'vec3'>) {
+  return smoothstep(0.001, 0.004, base.b.sub(base.r.max(base.g))).mul(
+    smoothstep(0.008, 0.055, base.r).oneMinus(),
+  )
+}
+
 // Longitude increases east from +X. Supply periodic U derivatives explicitly:
 // implicit mip selection would smear a whole hemisphere across the date line.
 export function project(n: Direction) {

@@ -93,8 +93,6 @@ export function createVehicle(scene: Scene, display?: Display) {
   const nadir = { position: fill.position, velocity: new Vector3() }
   root.visible = false
   return {
-    material,
-    down: down.value,
     update({ flight, view, settings }: Session, eye: Frame, focal: number, pressurePa: number) {
       const { ship, sources, primary } = flight
       // Committed ambient pressure. 18 kPa is the visual half-confinement pressure.

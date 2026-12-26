@@ -125,9 +125,6 @@ export function createLanding(
     display.reading = ground
     return display
   }
-  function phase() {
-    return gear.phase
-  }
   function controlled() {
     return display && (display.mode !== 'manual' || manual > 0)
   }
@@ -193,7 +190,7 @@ export function createLanding(
     }
     if (failure || ship.integrity <= 0) return
     if (c.type === 'retry') {
-      if (phase() === 'offline') {
+      if (gear.phase === 'offline') {
         gear.warm()
         warnedOffline = false
       }
@@ -208,7 +205,7 @@ export function createLanding(
       return
     }
     if (c.type === 'launch') {
-      if (phase() !== 'supported' || !ship.landed || launching) return
+      if (gear.phase !== 'supported' || !ship.landed || launching) return
       if (ship.fuel <= 0 || (ship.dryMass + ship.fuel) * d.reading.gravity >= thrust) {
         info = 'Insufficient thrust or fuel for liftoff'
         return
@@ -220,11 +217,11 @@ export function createLanding(
     }
     if (ship.landed) return
     if (c.type === 'pace') {
-      if (phase() === 'contact' && gear.stats().settling) {
+      if (gear.phase === 'contact' && gear.stats().settling) {
         d.pace = d.pace === 1 ? 4 : d.pace === 4 ? 16 : 1
         return
       }
-      if (d.reading.gap <= 4 || phase() !== 'free') return
+      if (d.reading.gap <= 4 || gear.phase !== 'free') return
       if (d.mode === 'rate') d.pace = d.pace === 1 ? 4 : 1
       if (d.mode === 'approach' || d.mode === 'ascent')
         d.pace = d.pace === 1 ? 4 : d.pace === 4 ? 16 : 1
@@ -267,7 +264,7 @@ export function createLanding(
   }
 
   function local() {
-    return phase() !== 'free' && phase() !== 'offline'
+    return gear.phase !== 'free' && gear.phase !== 'offline'
   }
   function updateClock(now: number) {
     time = now
@@ -296,9 +293,9 @@ export function createLanding(
     const d = read()
     const g = d.reading
     if (!g.eligible) return
-    if (phase() === 'free' && g.gap <= 5000) gear.warm()
-    if ((g.gap <= 4 || local()) && !(phase() === 'contact' && gear.stats().settling)) d.pace = 1
-    if (phase() === 'offline' && !warnedOffline) {
+    if (gear.phase === 'free' && g.gap <= 5000) gear.warm()
+    if ((g.gap <= 4 || local()) && !(gear.phase === 'contact' && gear.stats().settling)) d.pace = 1
+    if (gear.phase === 'offline' && !warnedOffline) {
       warnedOffline = true
       visible = true
       d.pace = 1
@@ -318,7 +315,7 @@ export function createLanding(
     }
     if (!local() && g.gap <= 3) {
       const safe =
-        phase() !== 'offline' &&
+        gear.phase !== 'offline' &&
         !g.hazard &&
         Math.hypot(p.x, p.y, p.z) < source(body.id).soi &&
         g.tilt <= 12 &&
@@ -334,14 +331,14 @@ export function createLanding(
       } else if (g.gap <= 0 && g.vertical <= 0) {
         failure =
           g.hazard ||
-          (phase() === 'offline'
+          (gear.phase === 'offline'
             ? 'Impact without landing gear'
             : 'Hard landing · check speed, drift and tilt')
         return
       }
     }
     if (computer?.engaged || planning.display.guidance) return
-    if ((ship.landed && !launching) || (phase() === 'contact' && gear.stats().settling)) {
+    if ((ship.landed && !launching) || (gear.phase === 'contact' && gear.stats().settling)) {
       Object.assign(nav.controls, stopped)
       ship.hold = 'manual'
       return
@@ -366,7 +363,7 @@ export function createLanding(
   function step(dt: number, level: number, fallback: Readonly<Vec3>) {
     const wasLanded = ship.landed
     const accepted = gear.step(time, dt, level, nav.controls, aim ?? fallback, launching)
-    if (phase() === 'crashed' || phase() === 'fault')
+    if (gear.phase === 'crashed' || gear.phase === 'fault')
       failure = gear.message || 'Landing gear unavailable'
     // A pilot can translate across a shoreline after entering the local
     // solver. Check the actual footprint again on load and before support.
@@ -383,12 +380,12 @@ export function createLanding(
       Object.assign(nav.controls, stopped)
       visible = true
     }
-    if (phase() === 'free') launching = false
+    if (gear.phase === 'free') launching = false
     if (accepted && ship.landed && !failure) field.step(dt)
     return accepted
   }
   function site(): LandingSite | null {
-    if (!ship.landed || phase() !== 'supported' || launching || failure) return null
+    if (!ship.landed || gear.phase !== 'supported' || launching || failure) return null
     const { latitude, longitude, hazard } = read().reading
     const p = ship.position
     return hazard
@@ -409,7 +406,7 @@ export function createLanding(
     if (!display && !visible) return null
     const d = visible ? read() : display!
     d.active = visible
-    d.phase = phase()
+    d.phase = gear.phase
     d.settling = d.phase === 'contact' && Boolean(gear.stats().settling)
     d.excursion = field.display
     d.samples = field.samples
@@ -424,7 +421,7 @@ export function createLanding(
     d.hover = ((ship.dryMass + ship.fuel) * d.reading.gravity) / thrust
     d.throttle =
       ship.fuel > 0 &&
-      (!local() || phase() === 'lifting' || (phase() === 'contact' && !gear.stats().settling))
+      (!local() || gear.phase === 'lifting' || (gear.phase === 'contact' && !gear.stats().settling))
         ? nav.controls.throttle
         : 0
     if (visible) bearing(d, body)
@@ -454,7 +451,7 @@ export function createLanding(
     },
     get reminder() {
       if (visible || descending) return ''
-      if (phase() === 'offline') return 'Landing gear offline · open Flights to retry'
+      if (gear.phase === 'offline') return 'Landing gear offline · open Flights to retry'
       if (ship.landed) return 'Landed · open Flights for landing controls or to save'
       if (manual > 0) return 'Throttle set · open Flights for landing controls'
       if (controlled()) return 'Surface assist on · open Flights for landing controls'
@@ -482,7 +479,7 @@ export function createLanding(
     },
     get crashed() {
       // Solver faults stop the flight without claiming a physical impact.
-      return !!failure && phase() !== 'fault'
+      return !!failure && gear.phase !== 'fault'
     },
     get aim() {
       return aim
@@ -492,7 +489,7 @@ export function createLanding(
     },
     stats: () => ({
       mode: display?.mode ?? 'manual',
-      phase: phase(),
+      phase: gear.phase,
       pace: display?.pace ?? 1,
       launching,
       descending,

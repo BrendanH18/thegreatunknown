@@ -7,6 +7,7 @@ import type {
 } from '../core/contracts'
 import { createExpedition } from './expedition'
 import { focusFlight } from './menus'
+import { modal } from './movementKeys'
 import { measure, writeReading } from './readings'
 import landingStyles from './landing.css?inline'
 import expeditionStyles from './expedition.css?inline'
@@ -456,12 +457,7 @@ export function createLandingPanel(
         (mode !== 'rate' || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight'))
       )
         return
-      if (
-        document.querySelector(
-          'dialog[open], [aria-modal=true]:not(dialog,[hidden],[aria-hidden=true])',
-        )
-      )
-        return
+      if (document.querySelector(modal)) return
       event.preventDefault()
       if (mode === 'rate') {
         axis =

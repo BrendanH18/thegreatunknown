@@ -172,7 +172,7 @@ dialog.observatory {
       padding: 0 14px;
       margin-right: 8px;
       gap: 10px;
-      &::before {
+      &:where(.mode)::before {
         content: '';
         width: 8px;
         height: 8px;
@@ -183,9 +183,6 @@ dialog.observatory {
         background: currentColor;
         box-shadow: 0 0 6px currentColor;
       }
-    }
-    & .retry::before {
-      display: none;
     }
   }
   & .zoom {
@@ -248,9 +245,7 @@ dialog.observatory {
         display: none;
       }
     }
-    & .tools {
-      font-size: 14px;
-    }
+    & .tools,
     & .caption {
       font-size: 14px;
     }

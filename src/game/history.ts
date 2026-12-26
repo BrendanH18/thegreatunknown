@@ -3,8 +3,10 @@ import type {
   BodyIdentity as Identity,
   Discovery,
   FieldSample,
+  HistoryEvent,
   Save,
   ShipLog,
+  VoyageRecord as History,
 } from '../core/contracts'
 import { sampleLimit } from '../core/field'
 import { portIds } from '../core/ports'
@@ -12,53 +14,13 @@ import { complete } from './guide'
 import { rememberEvents } from './journalCapacity'
 import { loadRecords } from './records'
 import { prepareSnapshot } from './storage'
-import { items, validId, validateSave, yieldTask } from './validation'
+import { epoch, exact, items, journalLimit, validId, validateSave, yieldTask } from './validation'
 
 // Private structured-clone format. The embedded snapshot is authoritative
 // for the generator, seed, mode, ordered unique IDs and current aliases.
 // The prefix marks the last point before event recording began.
-interface Prefix {
-  source: 'v1' | 'new'
-  time: number
-  systemId: string
-  landedOn: string | null
-  visits: number
-  discoveries: number
-  completed: boolean
-}
-
-interface HistoryEvent {
-  sequence: number
-  time: number
-  kind: 'arrival' | 'primary' | 'landing' | 'discovery' | 'complete'
-  systemId: string
-  bodyId: string
-}
-
-interface History {
-  version: 2
-  snapshot: Save
-  prefix: Readonly<Prefix>
-  events: readonly Readonly<HistoryEvent>[]
-}
-
-const limit = 65_536
 function check(condition: boolean): asserts condition {
   if (!condition) throw new RangeError('Invalid voyage history')
-}
-
-function shape(row: object, fields: string[]) {
-  check(
-    !!row &&
-      Object.getPrototypeOf(row) === Object.prototype &&
-      Object.keys(row).length === fields.length &&
-      fields.every((key) => Object.hasOwn(row, key)),
-  )
-}
-
-// Like v1, accept signed TDB seconds only while a 60 Hz step still advances.
-function epoch(time: number) {
-  return Number.isFinite(time) && time + 1 / 60 > time && time - 1 / 60 < time
 }
 
 function capture(input: Save | History): History {
@@ -83,9 +45,9 @@ function capture(input: Save | History): History {
       events: Object.freeze([]),
     }
   }
-  shape(input, ['version', 'snapshot', 'prefix', 'events'])
+  check(exact(input, ['version', 'snapshot', 'prefix', 'events']))
   const { prefix: p, events } = input
-  shape(p, ['source', 'time', 'systemId', 'landedOn', 'visits', 'discoveries', 'completed'])
+  check(exact(p, ['source', 'time', 'systemId', 'landedOn', 'visits', 'discoveries', 'completed']))
   check(
     (p.source === 'v1' || p.source === 'new') &&
       validId(p.systemId) &&
@@ -101,14 +63,16 @@ function capture(input: Save | History): History {
       p.discoveries <= j.discoveries.length,
   )
   check(
-    Array.isArray(events) && events.length <= limit && Object.keys(events).length === events.length,
+    Array.isArray(events) &&
+      events.length <= journalLimit &&
+      Object.keys(events).length === events.length,
   )
   let time = p.time
   const rows: HistoryEvent[] = []
   for (let i = 0; i < events.length; i++) {
     check(Object.hasOwn(events, i))
     const e = events[i]!
-    shape(e, ['sequence', 'time', 'kind', 'systemId', 'bodyId'])
+    check(exact(e, ['sequence', 'time', 'kind', 'systemId', 'bodyId']))
     check(
       e.sequence === i + 1 &&
         epoch(e.time) &&
@@ -339,7 +303,6 @@ export async function readHistory(
   )
   const frame = snapshot.ship.frameId
   if (snapshot.ship.landed) {
-    check(frame !== current && identities.get(frame)!.landable)
     check(landings.has(frame) || (p.landedOn === frame && lastArrival === -Infinity))
   }
 
@@ -371,7 +334,7 @@ export async function advanceHistory(
 ) {
   signal.throwIfAborted()
   const { prefix, events, snapshot: old } = previous.record
-  check(Array.isArray(added) && events.length + added.length <= limit)
+  check(Array.isArray(added) && events.length + added.length <= journalLimit)
   const next = await readHistory(
     { version: 2, snapshot, prefix, events: events.concat(added) },
     authority,

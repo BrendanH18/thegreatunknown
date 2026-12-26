@@ -1,5 +1,8 @@
 import type { Body, BodyKind, Surface, Vec3 } from '../../core/contracts'
+import { smooth as ramp } from '../../core/smooth.ts'
 import { channel, lattice, noise, sand, scramble } from './noise.ts'
+
+export { ramp }
 
 export const kinds = [
   'rocky',
@@ -15,14 +18,6 @@ const supported = new Set<string>(kinds)
 export function checkWorld(kind: string, radius: number, seed: number): asserts kind is Kind {
   if (!supported.has(kind) || !(radius >= 1 && radius <= 1e8) || seed >>> 0 !== seed)
     throw new RangeError('Invalid terrain world')
-}
-
-function cubic(t: number) {
-  return t * t * (3 - 2 * t)
-}
-
-export function ramp(t: number) {
-  return cubic(Math.min(1, Math.max(0, t)))
 }
 
 // Poisson(1) CDF in uint32 units. Cap at eight (P[N > 8] < 1.2e-6).

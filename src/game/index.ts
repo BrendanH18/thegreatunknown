@@ -274,7 +274,6 @@ export function createProgression(
           }
           if (scanning || !known) return reject(`Finish scanning ${body.name} first`)
           if (j.sampled.includes(body.id)) return reject(`${known.name} already sampled`)
-          if (j.sampled.length === journalLimit) return reject('Sample journal full')
           if (!near(f, 500_000)) return reject(`Approach within 500 km of ${known.name}`)
           j.sampled = [...j.sampled, body.id]
           j.resources += 2

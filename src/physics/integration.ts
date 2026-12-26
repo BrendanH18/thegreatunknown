@@ -9,17 +9,16 @@ import type {
 } from '../core/contracts'
 import { airSample, evaluateAir, publishAir } from './air'
 import { switchFrame } from './ephemeris'
+import { inner as dot, norm as length } from './vectors'
+
+export { dot, length }
 
 export function empty(): State {
   return { position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 } }
 }
 
-export function dot(a: Vec3, b: Vec3): number {
-  return a.x * b.x + a.y * b.y + a.z * b.z
-}
-
-export function length(v: Vec3): number {
-  return Math.sqrt(dot(v, v))
+export function distance(a: Vec3, b: Vec3) {
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 }
 
 function combine(out: Vec3, a: Vec3, f: number, b: Vec3, g: number) {

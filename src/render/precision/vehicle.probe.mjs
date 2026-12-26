@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { log } from 'node:console'
 import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from '@playwright/test'
-import { build, preview } from 'vite'
+import { build } from 'vite'
+import { isolatedPreview, softwareGpu } from '../../../tools/browser-probe.ts'
 
 const out = 'artifacts/w2/vehicle-r2'
 const outDir = 'artifacts/w2/vehicle-site'
@@ -128,21 +129,11 @@ async function check(browser, backend, phone) {
   await page.close()
 }
 
-const args = [
-  '--enable-unsafe-webgpu',
-  '--enable-unsafe-swiftshader',
-  '--use-angle=swiftshader',
-  '--enable-features=Vulkan',
-  '--use-vulkan=swiftshader',
-]
-const server = await preview({
-  configFile: false,
-  build: { outDir },
-  preview: { host: '127.0.0.1', port: 4192, strictPort: true },
-})
+const server = await isolatedPreview(outDir, 4192)
 try {
   for (const name of ['gl', 'gpu', 'webkit']) {
-    const browser = name === 'webkit' ? await webkit.launch() : await chromium.launch({ args })
+    const browser =
+      name === 'webkit' ? await webkit.launch() : await chromium.launch({ args: softwareGpu })
     try {
       if (name !== 'webkit') await check(browser, name, false)
       await check(browser, name, true)

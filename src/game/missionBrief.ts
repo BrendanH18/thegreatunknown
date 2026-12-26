@@ -13,7 +13,7 @@ import type {
   PortId,
   ReturnTarget,
 } from '../core/contracts'
-import { boardingRadius, sampleLimit, samplingRadius } from '../core/field'
+import { boardingRadius, coordinates, sampleLimit, samplingRadius } from '../core/field'
 import {
   baselineDegrees,
   missionDone,
@@ -43,12 +43,6 @@ const purpose: Record<MissionKind, string> = {
   circuit: 'Time the trip between two stations so crews can plan future sample transfers.',
   voyage:
     'How long does a survey under another star take? Bring back dust and mark your return with a scan.',
-}
-
-function coordinates(s: FieldSample) {
-  const lat = Math.abs(s.latitude).toFixed(6) + (s.latitude < 0 ? '° S' : '° N')
-  const lon = Math.abs(s.longitude).toFixed(6) + (s.longitude < 0 ? '° W' : '° E')
-  return lat + ', ' + lon
 }
 
 function elapsed(seconds: number) {

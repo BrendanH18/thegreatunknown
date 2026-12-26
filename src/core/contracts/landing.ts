@@ -1,4 +1,4 @@
-import type { Body, Borrowed, Stats, Surface, Vec3 } from './world'
+import type { Body, Borrowed, Stats, Vec3 } from './world'
 import type { Controls, Ship } from './runtime'
 import type { ExcursionCommand, ExcursionDisplay, FieldSample } from './expedition'
 
@@ -137,6 +137,3 @@ export type LandingCommand =
   | { type: 'throttle'; value: number }
   | { type: 'mark'; site: Coordinates | null }
   | { type: 'launch' | 'cut' | 'close' | 'toggle' | 'pace' | 'retry' }
-
-export type CreateLandingMap = (surface: Surface) => LandingMap
-export type CreateLandingGear = (ship: Ship, surface: Surface) => LandingGear

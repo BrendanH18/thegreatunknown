@@ -1,4 +1,3 @@
-/* Two aligned distances take the place of the old single padded line. */
 .tgu .target {
   & .range {
     display: grid;

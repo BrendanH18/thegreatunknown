@@ -1,32 +1,14 @@
 // Run after the production build with OUT set to a fresh evidence directory.
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { env } from 'node:process'
-import { chromium, expect } from '@playwright/test'
-import { preview } from 'vite'
-import { previewHeaders } from '../../tools/server-policy.ts'
+import { expect } from '@playwright/test'
+import { out, probe } from '../fixtures/preview.mjs'
 
-const out = env.OUT
-if (!out) throw Error('Set OUT to a new directory')
-await mkdir(out)
-const server = await preview({
-  configFile: false,
-  preview: { host: '127.0.0.1', port: 4175, strictPort: true, headers: previewHeaders },
+await probe(4175, async (browser) => {
+  await reopen(browser)
+  await journey(browser, 'unknown', 42, 'gen/1/0,10,0/0', 'TGU 0,10,0 0')
+  await journey(browser, 'sandbox', 0, 'gen/1/10,0,0/0', 'TGU 10,0,0 0')
 })
-try {
-  const browser = await chromium.launch({
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-webgpu'],
-  })
-  try {
-    await reopen(browser)
-    await journey(browser, 'unknown', 42, 'gen/1/0,10,0/0', 'TGU 0,10,0 0')
-    await journey(browser, 'sandbox', 0, 'gen/1/10,0,0/0', 'TGU 10,0,0 0')
-  } finally {
-    await browser.close()
-  }
-} finally {
-  await server.close()
-}
 
 // Hold only the next frame callbacks across the native inputs. Playwright's
 // installed clock still replaces the browser timers after resume, which

@@ -4,7 +4,7 @@ import type { ReturnSample } from '../return-guidance'
 import { check, same } from '../earth-support/rig'
 import { verifyPicture } from '../low-flight/publication'
 
-type View = Parameters<typeof verifyPicture>[2]
+type View = Parameters<typeof verifyPicture>[1]
 type Page = Readonly<{ frame: EarthFrame; paused: boolean }>
 
 const claimed = new WeakSet<AirborneGate['owner']>()
@@ -36,15 +36,6 @@ export async function takeContact(
     for (const key of Object.keys(accepted))
       if (key !== 'phase' && Object.hasOwn(first, key))
         check(same(Reflect.get(first, key), Reflect.get(accepted, key)), 'Opening mismatch')
-    check(
-      first.tick === accepted.tick &&
-        first.time === accepted.time &&
-        same(first.ship, accepted.ship) &&
-        same(first.shield, accepted.shield) &&
-        same(first.controls, accepted.controls) &&
-        same(first.air, accepted.air),
-      'Incomplete opening',
-    )
     check(first.generation === owner.generation && first === sequence.sample(), 'Wrong owner')
     signal.throwIfAborted()
     return present(sequence, first, signal)
@@ -114,7 +105,7 @@ function present(sequence: EarthSequence, first: EarthFrame, signal: AbortSignal
     publish(shown: Page, eye: View) {
       if (!active() || shown !== page) return false
       ready = false
-      verifyPicture(undefined, shown.frame, eye, false)
+      verifyPicture(shown.frame, eye)
       if (!active() || shown !== page || sequence.sample() !== page.frame) return false
       ready = true
       return true

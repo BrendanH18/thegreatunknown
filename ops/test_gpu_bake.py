@@ -73,8 +73,7 @@ class Rehearsal(unittest.TestCase):
                        previousTotal="0.012", revision=rev, archive=sha)
             p.bill(self.account, job)
             self.jobs.append(job)
-        # The release is a single commit above M6. Read its own Git objects
-        # even in a shallow clone, keeping both file and tar digests pinned.
+        # Public clones lack REV. Both digests still pin the same blobs at HEAD.
         # Restore the historical job ID for all subsequent ledger checks.
         with patch.object(b, "REV", "HEAD"):
             self.data = b.sources()

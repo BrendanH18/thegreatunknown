@@ -1,5 +1,6 @@
 import { retiring } from '../../tools/flight/orbit-transfer/index'
 import { defaultSettings } from '../core'
+import { resolveBindings } from '../core/settings'
 import type {
   Action,
   AutopilotRequest,
@@ -47,16 +48,9 @@ function applyPatch(before: Settings, patch: Partial<Settings>): Settings | null
   )
     return null
   if (patch.bindings) {
-    const layout = { ...defaultKeys }
-    for (const name of keys) {
-      const code: string | undefined = patch.bindings[name]
-      if (code === undefined || code === defaultKeys[name]) continue
-      const other = keys.find((k) => layout[k] === code)
-      if (!other) return null
-      layout[other] = layout[name]!
-      layout[name] = code
-    }
-    next.bindings = layout
+    const codes = new Set([undefined, ...Object.values(defaultKeys)])
+    if (keys.some((name) => !codes.has(patch.bindings![name]))) return null
+    next.bindings = resolveBindings(patch.bindings)
   }
   return next
 }

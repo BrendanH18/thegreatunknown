@@ -70,7 +70,6 @@ function rig(isolated = false, measured = true, entryInstrument = false) {
     game,
     run,
     focus,
-    sim,
   }
 }
 

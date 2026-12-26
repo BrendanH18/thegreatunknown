@@ -12,23 +12,10 @@ import { isFlightVersion } from '../core/cloudProtocol'
 import { sampleKinds, sampleLimit } from '../core/field'
 import { emptyMissions } from '../core/missions'
 import { emptyShipLog, finishes, payloads, portIds } from '../core/ports'
-import { InvalidEnvelope } from './archiveVerified'
+import { check, fields } from './archiveVerified'
 import { readHistory } from './history'
 import { captureMissions, verifyMissions } from './missionProof'
 import { validId } from './validation'
-
-function check(ok: unknown): asserts ok {
-  if (!ok) throw new InvalidEnvelope('Invalid flight archive')
-}
-
-function fields(value: object, names: readonly string[]) {
-  check(
-    value &&
-      Object.getPrototypeOf(value) === Object.prototype &&
-      Object.keys(value).length === names.length &&
-      names.every((key) => Object.hasOwn(value, key)),
-  )
-}
 
 const base = ['version', 'voyage', 'temperatureK', 'shieldKg']
 const parked = [...base, 'surface']

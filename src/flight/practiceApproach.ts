@@ -8,6 +8,7 @@ import type {
   Ship,
   StarSystem,
 } from '../core/contracts'
+import { untilAborted } from '../core/untilAborted'
 import { createEphemeris } from '../physics'
 import { createPilot, createShip } from '../ship'
 import { thrust } from '../ship/burn'
@@ -25,16 +26,7 @@ const rad = Math.PI / 180
 // withdrawn. Release the caller so it can dispose its map immediately.
 export async function prepareTerrain(body: Body, map: LandingMap, signal: AbortSignal) {
   signal.throwIfAborted()
-  let abort!: () => void
-  const stopped = new Promise<never>((_, reject) => {
-    abort = () => reject(signal.reason)
-    signal.addEventListener('abort', abort, { once: true })
-  })
-  try {
-    await Promise.race([map.prepare(body), stopped])
-  } finally {
-    signal.removeEventListener('abort', abort)
-  }
+  await untilAborted(signal, () => map.prepare(body))
 }
 
 function radial({ latitude, longitude }: Coordinates) {

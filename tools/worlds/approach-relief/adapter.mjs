@@ -5,7 +5,7 @@ import { weight } from './blend.mjs'
 
 // One private C2205 visitor per lifetime. Staging never writes either
 // target sampled by the presentation pipeline, even under backpressure.
-export function createApproachRelief(scene, { overlap = false, land } = {}) {
+export function createApproachRelief(scene, land) {
   const { renderer, hdr, frame, pass, display, render, main, far, sky, cut, refresh, live, life } =
     scene
   life.signal.throwIfAborted()
@@ -38,14 +38,6 @@ export function createApproachRelief(scene, { overlap = false, land } = {}) {
     bytes: 0,
     retired: false,
   }
-  const lost = () => {
-    if (!retired) life.abort()
-  }
-  // Three filters deliberate WebGPU destruction out of onDeviceLost.
-  // This exclusive visitor ends with the renderer, including on replacement.
-  if (renderer.backend.isWebGPUBackend) renderer.backend.device.lost.then(lost)
-  const previous = renderer.onDeviceLost
-  renderer.onDeviceLost = lost
   life.signal.addEventListener('abort', dispose, { once: true })
   function active() {
     if (retired || !pass.root || cut.stats().status === 'retired') throw Error('Retired Earth view')
@@ -77,7 +69,7 @@ export function createApproachRelief(scene, { overlap = false, land } = {}) {
     pending ??= { ...q, velocity: frame.observer.velocity.clone() }
     frame.allowance = allowance
     pass.root.visible = false
-    // The optional low pass can prepare both independent loans on the
+    // The low pass can prepare both independent loans on the
     // same turn. Keep a finished cut fixed while the sky drains.
     const status = prepared ?? cut.update(frame)
     if (status === 'pending') {
@@ -86,13 +78,9 @@ export function createApproachRelief(scene, { overlap = false, land } = {}) {
         cut.submitted()
         stats.staged++
       }
-      if (!overlap) {
-        stats.held++
-        return 'pending'
-      }
     } else {
       if (status !== 'ready' && status !== 'smooth') throw RangeError('Invalid surface ' + status)
-      if (overlap) prepared = status
+      prepared = status
     }
     if (status !== 'pending' || !live.stats().ready) {
       refresh()
@@ -111,7 +99,7 @@ export function createApproachRelief(scene, { overlap = false, land } = {}) {
   function present() {
     active()
     if (selected) {
-      if (land && selected.status === 'ready') land(selected)
+      if (selected.status === 'ready') land(selected)
       pass.prepare(renderer, far, frame)
       const t = selected.weight
       if (t > 0 && t < 1) {
@@ -143,7 +131,6 @@ export function createApproachRelief(scene, { overlap = false, land } = {}) {
     if (retired) return
     retired = stats.retired = true
     life.signal.removeEventListener('abort', dispose)
-    if (renderer.onDeviceLost === lost) renderer.onDeviceLost = previous
     prepared = pending = selected = current = undefined
     blend.dispose()
     smooth.dispose()

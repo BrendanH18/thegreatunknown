@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { build } from 'vite'
 import type {
   MissionBoard,
   MissionBrief,
@@ -8,6 +7,7 @@ import type {
   MissionPanel,
 } from '../../src/core/contracts'
 import type * as Panel from '../../src/ui/missionPanel'
+import { bundle } from '../fixtures/bundle'
 
 declare global {
   interface Window {
@@ -123,18 +123,7 @@ async function fit(page: Page) {
 let script: string
 let earth: string
 test.beforeAll(async () => {
-  const bundle = await build({
-    configFile: false,
-    publicDir: false,
-    logLevel: 'error',
-    build: {
-      write: false,
-      lib: { entry: 'src/ui/missionPanel.ts', name: 'Office', formats: ['iife'] },
-    },
-  })
-  const result = Array.isArray(bundle) ? bundle[0]! : bundle
-  if (!('output' in result)) throw Error('Expected in-memory bundle')
-  script = result.output[0].code
+  script = await bundle('src/ui/missionPanel.ts', 'Office')
   earth = (await readFile('public/home-earth.jpg')).toString('base64')
 })
 test.beforeEach(async ({ page }) => {

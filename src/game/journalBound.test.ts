@@ -1,47 +1,21 @@
 import { expect, it } from 'vitest'
-import type { Authority, Journal, Save, VoyageRecord } from '../core/contracts'
-import { telemetry, zeroControls } from '../flight/telemetry'
+import type { Journal, Save, VoyageRecord } from '../core/contracts'
+import { telemetry } from '../flight/telemetry'
 import { createEphemeris } from '../physics'
-import { createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { complete } from './guide'
 import { createEventLog, createProgression, quoteJump, readHistory } from './index'
+import { circularOrbit, solAuthority } from './sol.fixture'
 import { journalLimit as limit, validateJournal } from './validation'
 
 const sol = solarSystem()
 const signal = new AbortController().signal
 const star = { ...sol.star, id: 'hyg/16496' }
-const authority: Authority = {
-  mode: 'sol',
-  seed: 42,
-  generatorVersion: 1,
-  homeId: 'sun',
-  star: async (id) => (id === 'sun' ? sol.star : null),
-  bodies: async (ids) =>
-    ids.map((id) => ({
-      id,
-      systemId: id === star.id ? star.id : 'sun',
-      landable: id === 'earth' || id === 'moon',
-    })),
-}
+const authority = solAuthority(sol, star.id)
 
 function orbit(id = 'earth') {
   const tree = createEphemeris(sol)
-  const body = tree.sources.find((s) => s.body.id === id)!.body
-  const r = body.radius + 400000
-  const ship = createShip(id, {
-    position: { x: r, y: 0, z: 0 },
-    velocity: { x: 0, y: Math.sqrt(body.mu / r), z: 0 },
-  })
-  const nav = {
-    controls: zeroControls(),
-    target: id,
-    warp: 1,
-    paused: false,
-    rails: false,
-    nodes: [],
-    trajectory: null,
-  }
+  const { ship, nav } = circularOrbit(tree, id)
   return { ...telemetry(tree, nav, ship).read(ship, limit + 1), ship }
 }
 

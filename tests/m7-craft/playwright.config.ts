@@ -1,17 +1,10 @@
 import { defineConfig } from '@playwright/test'
+import { softwareGpu } from '../../tools/browser-probe'
 
 const baseURL = 'http://127.0.0.1:4187'
 const gl = ['--enable-unsafe-swiftshader', '--disable-webgpu']
-const gpu = [
-  '--enable-unsafe-webgpu',
-  '--enable-unsafe-swiftshader',
-  '--use-angle=swiftshader',
-  '--enable-features=Vulkan',
-  '--use-vulkan=swiftshader',
-]
 
 export default defineConfig({
-  testDir: '.',
   testMatch: 'flight.ts',
   timeout: 180_000,
   workers: 1,
@@ -40,7 +33,7 @@ export default defineConfig({
     },
     {
       name: 'webgpu',
-      use: { viewport: { width: 960, height: 600 }, launchOptions: { args: gpu } },
+      use: { viewport: { width: 960, height: 600 }, launchOptions: { args: softwareGpu } },
     },
   ],
 })

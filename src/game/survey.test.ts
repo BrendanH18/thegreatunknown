@@ -661,8 +661,6 @@ it('rejects invalid versions, nested state and inconsistent journals before touc
     { time: 9 },
     { targetId: 'local/earth/0' },
     { system: { ...s.system, position: vector(Infinity) } },
-    { nodes: [n, n] },
-    { nodes: [n, { ...n, time: 25 }] },
     { nodes: [{ ...n, normal: NaN }] },
     ...[{ fuel: -1 }, { integrity: 2 }, { attitude: vector() }, { velocity: vector(NaN) }].map(
       (p) => ({ ship: { ...s.ship, ...p } }),

@@ -30,7 +30,6 @@ function facts(destination: Destination, paired: boolean) {
   const model = estimates(destination)
   const tint = blackbody(star.temperature)
   const box = document.createElement('div')
-  box.className = 'starFacts'
   box.innerHTML = `
     <div class="starIntro">
       <div class="photosphere" aria-hidden="true"></div>

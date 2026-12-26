@@ -102,7 +102,7 @@ it.runIf(env.EARTH_DETAIL)(
     })
     const queue = createSkyQueue(worker)
     const earth = solarSystem().bodies.find((body) => body.id === 'earth')!
-    const live = await queue.replace(earth, undefined, async () => {}, life.signal, bake)
+    const live = await queue.replace(earth, async () => {}, life.signal, bake)
     expect(worker).not.toHaveBeenCalled()
     const pinned = bake.tables()
     expect(live.direct.image.data).toEqual(pinned.direct)

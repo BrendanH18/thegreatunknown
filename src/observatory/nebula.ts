@@ -1,5 +1,4 @@
 import {
-  ACESFilmicToneMapping,
   DataTexture,
   DataUtils,
   Euler,
@@ -19,6 +18,7 @@ import { nebulaMaterials } from '../../shaders/planet/nebula'
 import { createRandom } from '../core/random'
 import { createNebulaWindow } from '../universe/nebulaWindow'
 import { targets, type OpenInstrument } from './contracts'
+import { drawFilmic } from './draw'
 import { station, starlight } from './nebulaField'
 
 export const open: OpenInstrument = async ({ renderer, target, proof, voyage, check, signal }) => {
@@ -122,15 +122,7 @@ export const open: OpenInstrument = async ({ renderer, target, proof, voyage, ch
       camera.updateProjectionMatrix()
       optics.pixel.value.set(2 / width, 2 / height)
       optics.alternate.value = Number(alternate)
-      const { toneMapping, toneMappingExposure } = renderer
-      try {
-        renderer.toneMapping = ACESFilmicToneMapping
-        renderer.toneMappingExposure = 1
-        renderer.render(scene, camera)
-      } finally {
-        renderer.toneMapping = toneMapping
-        renderer.toneMappingExposure = toneMappingExposure
-      }
+      drawFilmic(renderer, scene, camera)
     },
   }
 }

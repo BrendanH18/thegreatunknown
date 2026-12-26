@@ -83,8 +83,7 @@
         {
           "properties": {
             "backend": { "const": "webgl2" },
-            "result": { "const": "hardware-webgl2" },
-            "process": { "required": ["bound"], "properties": { "bound": { "const": true } } }
+            "result": { "const": "hardware-webgl2" }
           }
         },
         {

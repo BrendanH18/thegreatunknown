@@ -6,8 +6,7 @@ import { archiveCounts, archiveWeight } from '../game/archivePressure'
 import { journalLimit } from '../game/validation'
 import { fitsService, serviceCheckpoint } from './serviceSize'
 
-// Length-only doubles. A read of any element here indicates the estimate
-// is already doing work proportional to the size of the journal.
+// Length-only doubles. Index zero traps any forward traversal of the journal.
 function list<T>(length: number): readonly T[] {
   const entries = new Array<T>(length)
   if (length)

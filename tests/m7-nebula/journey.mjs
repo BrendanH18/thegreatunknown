@@ -1,37 +1,18 @@
 // Run against the integrated production dist. Keep each attempt in a fresh directory.
-import { mkdir, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import { env } from 'node:process'
-import { chromium, expect } from '@playwright/test'
-import { preview } from 'vite'
-import { previewHeaders } from '../../tools/server-policy.ts'
+import { expect } from '@playwright/test'
+import { out, probe } from '../fixtures/preview.mjs'
 
-const out = env.OUT
-if (!out) throw Error('Set OUT to a fresh directory')
-await mkdir(out)
-const server = await preview({
-  configFile: false,
-  preview: { host: '127.0.0.1', port: 4177, strictPort: true, headers: previewHeaders },
-})
-try {
-  const gpu = env.GPU === '1'
-  const browser = await chromium.launch({
-    args: [
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-      ...(gpu
-        ? ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader']
-        : ['--disable-webgpu']),
-    ],
-  })
-  try {
+const gpu = env.GPU === '1'
+await probe(
+  4177,
+  async (browser) => {
     await observe(browser, gpu, false)
     if (!env.DESKTOP_ONLY) await observe(browser, gpu, true)
-  } finally {
-    await browser.close()
-  }
-} finally {
-  await server.close()
-}
+  },
+  { gpu },
+)
 
 async function observe(browser, gpu, touch) {
   const viewport = touch ? { width: 390, height: 844 } : { width: 1280, height: 800 }

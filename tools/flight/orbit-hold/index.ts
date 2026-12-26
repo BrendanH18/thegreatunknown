@@ -188,57 +188,9 @@ function inspect(canvas: HTMLCanvasElement, owner: Source, frame: Session) {
   return Object.freeze({ ...values, ...vector, body: ship.frameId, hold: ship.hold })
 }
 
-type Reading = ReturnType<typeof inspect>
-type Listener = (take: () => Reading) => void
-let visitor: Readonly<{ notify: Listener }> | undefined
-let inside = false
-
-// A diagnostic may retain the values. It never receives the play, canvas,
-// mutable session, solver, navigation or any command.
-export function listen(callback: Listener) {
-  if (visitor) throw new Error('One observer per private document')
-  const registration = Object.freeze({ notify: callback })
-  visitor = registration
-  return () => {
-    if (visitor === registration) visitor = undefined
-  }
-}
-
-// Don't let a retained closure keep a retired canvas or physics tree alive.
-function visitOnce(visit: Listener, confirm: () => Reading) {
-  let available: (() => Reading) | undefined = confirm
-  function take() {
-    const read = available
-    available = undefined
-    return read?.()
-  }
-  try {
-    visit(take)
-  } finally {
-    available = undefined
-  }
-}
-
-export function submitted(canvas: HTMLCanvasElement, frame: Session, current: () => boolean) {
+// Values only. The caller never receives the play, canvas, mutable session,
+// solver, navigation or any command.
+export function read(canvas: HTMLCanvasElement, frame: Session, current: () => boolean) {
   const owner = owners.get(canvas)
-  const visit = visitor
-  if (!visit || !owner || inside || !current()) return
-  const stamp = inspect(canvas, owner, frame)
-  if (!stamp) return
-  inside = true
-  try {
-    visitOnce(visit.notify, () => {
-      if (visit !== visitor || !current()) return
-      const confirmed = inspect(canvas, owner, frame)
-      if (
-        confirmed &&
-        JSON.stringify(confirmed) === JSON.stringify(stamp) &&
-        visitor === visit &&
-        current()
-      )
-        return confirmed
-    })
-  } finally {
-    inside = false
-  }
+  return owner && current() ? inspect(canvas, owner, frame) : undefined
 }

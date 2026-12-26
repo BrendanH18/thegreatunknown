@@ -46,7 +46,6 @@ const quote = {
 const open = document.querySelector('button')!
 let snapshot: AtlasSample
 const state = {
-  lookups: 0,
   waiting: false,
   fail: false,
   refused: false,
@@ -72,7 +71,6 @@ function update(
     description,
     ...(enabled ? { browse } : {}),
     quote(id: string) {
-      state.lookups++
       state.selected = id
       if (state.fail) throw new Error('Lookup failed')
       if (state.waiting) return null

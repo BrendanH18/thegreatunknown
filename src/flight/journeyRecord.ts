@@ -134,8 +134,6 @@ export function trackFlight(
       missionCount: (t.missions?.ledger.reports.length ?? 0) + Number(!!t.missions?.ledger.active),
       fieldSamples: t.landing?.field.samples.length ?? 0,
     }),
-    dispose() {
-      log.dispose()
-    },
+    dispose: log.dispose,
   }
 }

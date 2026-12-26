@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
-import { build } from 'vite'
 import type { PortCommand, PortDisplay, PortPanel } from '../../src/core/contracts'
 import { dockReading } from '../../src/core/ports'
 import type * as Panel from '../../src/ui/portPanel'
+import { bundle } from '../fixtures/bundle'
 
 declare global {
   interface Window {
@@ -15,15 +15,7 @@ declare global {
 
 let script: string
 test.beforeAll(async () => {
-  const bundle = await build({
-    configFile: false,
-    publicDir: false,
-    logLevel: 'error',
-    build: { write: false, lib: { entry: 'src/ui/portPanel.ts', name: 'Deck', formats: ['iife'] } },
-  })
-  const result = Array.isArray(bundle) ? bundle[0]! : bundle
-  if (!('output' in result)) throw Error('Expected an in-memory bundle')
-  script = result.output[0].code
+  script = await bundle('src/ui/portPanel.ts', 'Deck')
 })
 const start = {
   ...dockReading(),

@@ -1,15 +1,10 @@
 import type { Node } from 'three/webgpu'
 import { color, float, mix, smoothstep, uniform, vec2, vec3 } from 'three/tsl'
 import type { circulation } from '../../src/planet/giant'
-import type { Field } from './detail'
+import { rotate, type Field } from './detail'
 
 type F = Node<'float'>
 type V = Node<'vec3'>
-function rotate(p: Node<'vec2'>, a: F) {
-  const c = a.cos(),
-    s = a.sin()
-  return vec2(c.mul(p.x).sub(s.mul(p.y)), s.mul(p.x).add(c.mul(p.y)))
-}
 
 // Inverse advection on the unit sphere. Cross-fade two independently
 // moving fields across jets to avoid ever-growing shear at large epochs.

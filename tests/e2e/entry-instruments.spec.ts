@@ -148,15 +148,7 @@ test('entry rejects stale or invalid readings and leaves steady DOM and speech a
       temperatureK: 300,
       convectiveWm2: 0,
     })
-    Object.assign(t.air, {
-      bodyId: null,
-      density: 0,
-      speed: 0,
-      pressurePa: 0,
-      dynamicPa: 0,
-      dissipationW: 0,
-    })
-    t.render()
+    t.vacuum()
   })
   await expect(button).toContainText('300 K · Vacuum')
   await expect(page.locator('.entryWarning')).toBeEmpty()
@@ -247,18 +239,7 @@ test('a cool vacuum keeps live values together and yields to rates, heat and ale
   })
   await expect(button).toContainText('300 K · Air')
   expect(await stacked()).toBe(true)
-  await page.evaluate(() => {
-    const t = window.instruments
-    Object.assign(t.air, {
-      bodyId: null,
-      density: 0,
-      speed: 0,
-      pressurePa: 0,
-      dynamicPa: 0,
-      dissipationW: 0,
-    })
-    t.render()
-  })
+  await page.evaluate(() => window.instruments.vacuum())
   await expect(button).toContainText('300 K · Vacuum')
   await expect(button).toContainText('Shield 18.3 kg · Hull 87%')
   await expect(button).toHaveAccessibleDescription(/300 K · Vacuum · Shield 18.3 kg · Hull 87%/)

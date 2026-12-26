@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { testPilot } from './testPilot.ts'
+import { enter, openPhone, restore, saved, testPilot } from './testPilot.ts'
 import { flightStorage } from './flightStorage'
 
 const ready = { timeout: 60000 }
@@ -29,13 +29,7 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
         }),
       )
     })
-    // Start fresh on the second device to exercise the manual transfer
-    // and Load controls independently of the automatic resume path.
-    if (pilot) {
-      await pilot.signIn(p)
-      if (p !== page) await button(p, 'New flight').click()
-    } else await p.goto('/play?mode=sol')
-    await expect(p.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+    await enter(p, p !== page, pilot)
   }
   try {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -127,10 +121,7 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
     await expect(page.getByRole('dialog', { name: 'Flight menu' })).toBeVisible()
     await expect(deck(page)).toBeHidden()
     await click('Save flight')
-    await expect(page.locator('.flight-menu > .notice')).toContainText(
-      pilot ? 'Cloud copy confirmed' : 'Flight saved on this device',
-      ready,
-    )
+    await saved(page, pilot)
     if (pilot) {
       const record = await pilot.saved('sol')
       expect(record.missions).toMatchObject({
@@ -143,32 +134,12 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
       })
       expect(record.voyage.snapshot.ship.fuel).toBe(18000)
     }
-    const storageState = pilot ? undefined : await page.context().storageState({ indexedDB: true })
-    const baseURL = new URL(page.url()).origin
-    await page.close()
-    const mobile = await browser.newContext({
-      baseURL,
-      hasTouch: true,
-      isMobile: true,
-      viewport: { width: 390, height: 844 },
-      ...(storageState && { storageState }),
-    })
+    const mobile = await openPhone(page, browser, pilot)
     try {
       const p = await mobile.newPage()
       await open(p)
       const tap = (name: string) => button(p, name).tap()
-      await tap('Flights')
-      if (pilot) {
-        await tap('Account & saves')
-        await expect(p.getByLabel('Save mode')).toHaveValue('sol', ready)
-        await tap('Restore from cloud')
-        await tap('Import save')
-        await expect(p.getByRole('dialog', { name: 'Account & saves' })).toContainText(
-          'Choose Saved flights',
-          ready,
-        )
-        await tap('Saved flights')
-      } else await tap('New & saved flights')
+      await restore(p, 'sol', pilot)
       if (info.project.name === 'chrome' || info.project.name === 'dev') {
         await p.route(/\/assets\/portTools-[\w-]+\.js$/, (route) => route.abort(), { times: 1 })
         await tap('Load Sol Campaign')

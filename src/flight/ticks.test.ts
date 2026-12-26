@@ -201,9 +201,7 @@ it.each([30, 60, 90, 144])(
     const { t } = fixture(start)
     const loop = createLoop({
       step: (dt) => t.tick(dt, 0),
-      render: (alpha) => {
-        t.present(alpha)
-      },
+      render: t.present,
     })
     for (let i = 0; i <= 10 * hz; i++) loop.tick((i * 1000) / hz)
     expect(t.stats().ticks).toBe(600)

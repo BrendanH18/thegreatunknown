@@ -3,15 +3,15 @@ import type { FieldSample, Flight, MissionKind, PortCommand, PortId } from '../c
 import { reportLimit } from '../core/missions'
 import { emptyShipLog, portPose } from '../core/ports'
 import { createPortControl } from '../flight/portControl'
-import { telemetry, zeroControls } from '../flight/telemetry'
+import { telemetry } from '../flight/telemetry'
 import { createEphemeris } from '../physics'
 import { planMeeting } from '../physics/meeting'
 import { makePort, seatShip } from '../physics/ports'
-import { createShip } from '../ship'
 import { createDockPilot } from '../ship/dockPilot'
 import { solarSystem } from '../universe'
 import { createProgression } from './index'
 import { createMissionTracker } from './missionTracker'
+import { circularOrbit } from './sol.fixture'
 
 const sol = solarSystem()
 const earth = sol.bodies.find((b) => b.id === 'earth')!
@@ -28,21 +28,7 @@ const remote = {
 function orbit(id = 'earth', time = -100, system = sol) {
   const tree = createEphemeris(system)
   tree.sample(time)
-  const body = tree.sources.find((s) => s.body.id === id)!.body
-  const r = body.radius + 400_000
-  const ship = createShip(id, {
-    position: { x: r, y: 0, z: 0 },
-    velocity: { x: 0, y: Math.sqrt(body.mu / r), z: 0 },
-  })
-  const nav = {
-    controls: zeroControls(),
-    target: id,
-    warp: 1,
-    paused: false,
-    rails: false,
-    nodes: [],
-    trajectory: null,
-  }
+  const { ship, nav } = circularOrbit(tree, id)
   return { ...telemetry(tree, nav, ship).read(ship, time), ship, nav }
 }
 

@@ -1,6 +1,6 @@
 import type { Body, Random, Star, StarSystem } from '../core/contracts'
 import { proposeBinary, stabilityLimits } from './companions'
-import type { formSystem } from './formation'
+import { dwarfColor, type formSystem } from './formation'
 
 const au = 149597870700
 type Disk = ReturnType<typeof formSystem>
@@ -23,8 +23,7 @@ function photometry(t: number) {
               ? interpolate(5772, 6050, 4.83, 4.3)
               : interpolate(6050, 7400, 4.3, 2.5)
   const spectralClass = t < 3900 ? 'M V' : t < 5300 ? 'K V' : t < 6050 ? 'G V' : 'F V'
-  const color = t < 3900 ? 0xffb380 : t < 5300 ? 0xffd3a6 : t < 6050 ? 0xfff3dd : 0xf4f5ff
-  return { absoluteMagnitude, spectralClass, color }
+  return { absoluteMagnitude, spectralClass, color: dwarfColor(t) }
 }
 
 // Bound even aligned apoapses of the parent and all its satellites.

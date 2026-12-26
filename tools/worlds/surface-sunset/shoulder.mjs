@@ -36,7 +36,6 @@ const displayLinear = Fn(([sample]) => {
 })
 
 const encode = (rgb, alpha) => renderOutput(vec4(rgb, alpha), NoToneMapping, SRGBColorSpace)
-export const shoulder = Fn(([sample]) => encode(displayLinear(sample), sample.a))
 
 // At the supported site C4105 measured reflected radiances near 0.0001
 // per channel at sunset. Stock ACES rounds these to black. Give the
@@ -51,7 +50,6 @@ export function previewOutput(hdr, camera, ridge, solar) {
   const rgb = sample.rgb.max(0)
   const toe = rgb.mul(0.00864).div(rgb.add(0.00024))
   const original = rgb.add(toe.mul(near))
-  if (!ridge) return shoulder(vec4(original, sample.a))
 
   // The opaque terrain mesh covers whole sample centres. At the slow
   // resolution its shallow crest otherwise jumps a full display row.
@@ -70,7 +68,6 @@ export function previewOutput(hdr, camera, ridge, solar) {
   const blend = ground.select(fraction.oneMinus(), fraction)
   const across = texture(hdr.texture, next)
   const resolved = mix(original, across.rgb, opposite.select(blend, 0))
-  if (!solar) return shoulder(vec4(resolved, 1))
 
   // Even a sliver of transmitted sunlight can saturate the shoulder.
   // Resolve covered and clear sky separately, then average *display*

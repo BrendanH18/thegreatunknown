@@ -139,6 +139,17 @@ const instruments = {
       : 'offer'
     render()
   },
+  vacuum() {
+    Object.assign(air, {
+      bodyId: null,
+      density: 0,
+      speed: 0,
+      pressurePa: 0,
+      dynamicPa: 0,
+      dissipationW: 0,
+    })
+    render()
+  },
   phase(p: BurnPhase | null) {
     phase = p
     render()

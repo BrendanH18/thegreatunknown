@@ -1,13 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, test, vi } from 'vitest'
-import { createRandom } from '../../src/core'
 import { targets, type ObservationContext } from '../../src/observatory/contracts'
 import { framing, open } from '../../src/observatory/hole'
 import { discTransfer } from '../../src/observatory/holeTransfer'
-import { createVoyage } from '../../src/universe'
 import { limit } from '../../src/universe/deflection'
 import { createObservationIndex } from '../../src/universe/observationIndex'
-import { starsJob } from '../../src/universe/stars.worker'
+import { openVoyage } from '../fixtures/voyage'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -82,13 +80,7 @@ test('a cancelled read is never allowed to install even the procedural fallback'
 test('only the exact safe Sandbox station reaches optics, and v1 verification stays mandatory', async () => {
   const life = new AbortController()
   const { signal } = life
-  const voyage = await createVoyage(
-    'sandbox',
-    0,
-    createRandom(0),
-    { submit: async (job) => starsJob(job), stats: () => ({}), dispose() {} },
-    signal,
-  )
+  const voyage = await openVoyage('sandbox', 0, signal)
   const index = createObservationIndex(voyage, 0, signal)
   const load = vi.fn(async (url: string) =>
     url === '/v1.r32f'

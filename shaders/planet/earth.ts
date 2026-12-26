@@ -4,7 +4,6 @@ import {
   exp,
   float,
   length,
-  max,
   mix,
   normalize,
   positionLocal,
@@ -18,7 +17,7 @@ import {
 import { cloudMotion } from './cloudMotion'
 import { airLight, dawnLight, limbFootprint, nightGlow, scatter } from './earthAir'
 import { columnLight, orbitWeather, type OrbitTables } from './earthBake'
-import { cloudCover, grain, project } from './earthSampling'
+import { cloudCover, grain, oceanTint, project } from './earthSampling'
 export { limb } from './earthAir'
 
 type Direction = Node<'vec3'>
@@ -47,9 +46,7 @@ function surfaceLight(
   // and terrain before applying a two-lobe glint to this approximate mask.
   const sample = project(n)
   const albedo = sample.surface(day, smoothstep(-0.08, 0.17, mu)).rgb
-  const sea = smoothstep(0.001, 0.004, albedo.b.sub(max(albedo.r, albedo.g))).mul(
-    smoothstep(0.008, 0.055, albedo.r).oneMinus(),
-  )
+  const sea = oceanTint(albedo)
   const water = vec3(0.001, 0.011, 0.036).add(albedo.mul(0.55))
   const reflection = dot(reflect(sun.negate(), n), v).saturate()
   const fresnel = pow(facing.oneMinus(), 4).mul(0.82).add(0.18)

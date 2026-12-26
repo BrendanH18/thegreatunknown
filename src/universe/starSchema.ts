@@ -46,3 +46,18 @@ export function address(id: string) {
   }
   return axes as [number, number, number]
 }
+
+// Only syntax errors become misses. In particular a worker or network
+// RangeError must survive even when it occurs during an ID lookup.
+export function canonical(id: string) {
+  if (typeof id !== 'string' || id.length > 30) return false
+  if (id === 'sun' || /^hyg\/[1-9]\d{0,5}$/.test(id)) return true
+  if (!id.startsWith('gen/1/')) return false
+  try {
+    address(id)
+    return true
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+    return false
+  }
+}

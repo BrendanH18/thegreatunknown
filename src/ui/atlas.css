@@ -54,7 +54,6 @@
     min-width: 0;
   }
   & .epoch span:first-child,
-  & .identity small,
   & article,
   & dialog {
     overflow-wrap: anywhere;
@@ -83,9 +82,6 @@
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 8px;
     align-items: center;
-  }
-  & .identity .focus {
-    grid-area: 1/2/3/3;
   }
   & .identity strong {
     white-space: normal;
@@ -179,6 +175,7 @@
   & .results button {
     text-align: left;
     min-height: 54px;
+    gap: 8px;
   }
   & .results small {
     display: block;
@@ -189,9 +186,6 @@
   & .results span:first-child {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-  & .results button {
-    gap: 8px;
   }
   & .results span:last-child {
     text-align: right;
@@ -370,9 +364,6 @@
       & button {
         text-align: left;
         padding-block: 10px;
-      }
-      & button:last-child:nth-child(odd) {
-        grid-column: 1/-1;
       }
       & span {
         display: block;

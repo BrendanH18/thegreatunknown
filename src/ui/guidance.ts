@@ -1,5 +1,5 @@
 import type { AutopilotDisplay, BurnStatus, Session } from '../core/contracts'
-import { countdown, measure, writeReading } from './readings'
+import { countdown, measure, write, writeReading } from './readings'
 
 export type Reading = readonly [label: string, value: string]
 export interface GuidanceReadout {
@@ -71,9 +71,6 @@ export function guidanceBox(box: HTMLElement) {
     label: row.querySelector('small')!,
     value: row.querySelector('span')!,
   }))
-  function write(node: Element, text: string) {
-    if (node.textContent !== text) node.textContent = text
-  }
   return (session: Session) => {
     const readout = guidanceReadout(session)
     if (box.hidden === !!readout) box.hidden = !readout

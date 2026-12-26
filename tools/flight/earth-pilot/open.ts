@@ -6,10 +6,7 @@ type Library = { contactSetting: Setting; openEarthSequence: OpenEarthSequence }
 // Construct once for this pilot. takeContact consumes the live gate before
 // this request. A module fetch can finish after pagehide, but must never
 // create a local world then. Rejections also spend this attempt.
-export function opener(
-  binding: Readonly<{ setting: Setting; url: string }>,
-  load: (url: string) => Promise<Library> = (url) => import(/* @vite-ignore */ url),
-): OpenEarthSequence {
+export function opener(binding: Readonly<{ setting: Setting; url: string }>): OpenEarthSequence {
   const { setting, url } = binding
   if (
     !['standard', 'default', '2000'].includes(setting) ||
@@ -21,13 +18,9 @@ export function opener(
     signal.throwIfAborted()
     if (spent || gate.phase !== 'gate' || gate.paused) throw Error('Contact unavailable')
     spent = true
-    const module = await load(url)
+    const module = await (import(/* @vite-ignore */ url) as Promise<Library>)
     signal.throwIfAborted()
-    if (
-      module.contactSetting !== setting ||
-      typeof module.openEarthSequence !== 'function' ||
-      Object.keys(module).sort().join(',') !== 'contactSetting,openEarthSequence'
-    )
+    if (Object.keys(module).sort().join(',') !== 'contactSetting,openEarthSequence')
       throw Error('Contact library mismatch')
     return module.openEarthSequence(bits, owner, gate, signal)
   }

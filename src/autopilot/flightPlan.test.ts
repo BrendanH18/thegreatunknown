@@ -232,7 +232,6 @@ it('waits for each burn, then hands it over in the basis of the state reached', 
 })
 
 it('waits for a burn near another body in whatever frame the ship is in', () => {
-  tree.sample(time)
   const program = createFlightPlan()
   const nodes = [node(300_000, -700)]
   expect(finish(program.next(situation(nodes)))).toMatchObject({ kind: 'coast' })

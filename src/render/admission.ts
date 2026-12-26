@@ -144,14 +144,13 @@ export function sampled(material: Material) {
   return [...maps]
 }
 
+// Private in Three r187.
+type Uploads = { _attributes: { update(buffer: BufferAttribute, kind: number): void } }
+
 // The W5 sphere and limb share one indexed geometry. Preload whole
 // attributes while hidden. Even the compact sphere exceeds 1 MiB in total.
 export function earthBuffers(root: Object3D, gpu: WebGPURenderer) {
-  const attributes = (
-    gpu as unknown as {
-      _attributes: { update(buffer: BufferAttribute, kind: number): void }
-    }
-  )._attributes
+  const { _attributes: attributes } = gpu as unknown as Uploads
   const buffers = new Map<BufferAttribute, number>()
   root.traverse((node) => {
     if (!(node instanceof Mesh)) return
@@ -339,9 +338,7 @@ export function createAdmission(
   // surface allowance mid-visit. Stage the data tables independently of
   // their draw. Leave the canvas untouched until the rest fits together.
   function prewarm(gpu: WebGPURenderer, available: number) {
-    const attributes = (
-      gpu as unknown as { _attributes: { update(buffer: BufferAttribute, kind: number): void } }
-    )._attributes
+    const { _attributes: attributes } = gpu as unknown as Uploads
     preload = new Map()
     measure(false)
     upload = externalUpload

@@ -172,7 +172,7 @@ export function createEarthLoans(renderer: WebGPURenderer, options: Options) {
 
     const extra = Promise.all([
       mask.ready,
-      queue.replace(body, undefined, async () => {}, signal, detail),
+      queue.replace(body, async () => {}, signal, detail),
     ]).then(([, sky]) => {
       check()
       const coast = mask.maps()!

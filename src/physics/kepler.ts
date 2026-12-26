@@ -98,7 +98,6 @@ export function kepler(start: Borrowed<State>, mu: number, seconds: number): Sta
 export interface Conic {
   readonly mu: number
   readonly radius: number
-  readonly speed: number
   readonly energy: number
   readonly eccentricity: number
   readonly periapsis: number
@@ -146,7 +145,6 @@ export function conic(state: Borrowed<State>, mu: number): Conic {
   return {
     mu,
     radius: r,
-    speed,
     energy,
     eccentricity: e,
     periapsis,

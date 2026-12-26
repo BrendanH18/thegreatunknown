@@ -13,8 +13,7 @@ export function padDistances(p: Patch) {
     point = new Vector3()
   return (l: LocalPose) => {
     q.copy(l.attitude).normalize()
-    const mesh = [],
-      plane = []
+    const mesh = []
     for (const x of [-3, 3])
       for (const y of [-3, 3]) {
         c.set(x, y, 7.75).applyQuaternion(q).add(l.position)
@@ -23,7 +22,6 @@ export function padDistances(p: Patch) {
         check(i > 0 && i < 127 && j > 0 && j < 127, 'Outside pad audit')
         const z = c.z - facet(p, c.x, c.y, n)
         check(z > 0 && z * p.peakGrade < 0.24, 'Pad audit needs wider search')
-        plane.push(z * n.z - 0.25)
         // On a continuous patch a closest interior point is at most
         // z * maxGrade away horizontally, including at a shared edge.
         let squared = Infinity
@@ -39,6 +37,6 @@ export function padDistances(p: Patch) {
           }
         mesh.push(Math.sqrt(squared) - 0.25)
       }
-    return { mesh, plane }
+    return { mesh }
   }
 }

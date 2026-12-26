@@ -32,8 +32,23 @@ function fake() {
       },
     })
   const deliver = (event = reply()) => last().onmessage!(event)
-  const load = (warm = async () => {}) => queue.replace(body(), undefined, warm)
-  return { workers, queue, last, reply, deliver, load }
+  const load = (warm = async () => {}) => queue.replace(body(), warm)
+  function gated() {
+    let resume!: () => void
+    const held = new Promise<void>((resolve) => {
+      resume = resolve
+    })
+    let entered!: () => void
+    const ready = new Promise<void>((resolve) => {
+      entered = resolve
+    })
+    const job = load(async () => {
+      entered()
+      await held
+    })
+    return { job, ready, resume }
+  }
+  return { workers, queue, last, reply, deliver, load, gated }
 }
 
 it('rejects late messages and profile changes before staging', async () => {
@@ -48,7 +63,7 @@ it('rejects late messages and profile changes before staging', async () => {
   deliver(reply('mars'))
   await expect(next).rejects.toThrow(/Invalid/)
   const changed = body()
-  const job = queue.replace(changed, undefined, async () => {})
+  const job = queue.replace(changed, async () => {})
   changed.radius++
   deliver()
   await expect(job).rejects.toThrow(/Stale/)
@@ -57,22 +72,11 @@ it('rejects late messages and profile changes before staging', async () => {
 })
 
 it('reserves at most two pairs until the last hidden compile drains', async () => {
-  const { workers, queue, load, deliver, last } = fake()
+  const { workers, queue, load, deliver, last, gated } = fake()
   const first = load()
   deliver()
   const active = await first
-  let resume!: () => void
-  const held = new Promise<void>((resolve) => {
-    resume = resolve
-  })
-  let entered!: () => void
-  const ready = new Promise<void>((resolve) => {
-    entered = resolve
-  })
-  const second = load(async () => {
-    entered()
-    await held
-  })
+  const { job: second, ready, resume } = gated()
   deliver()
   await ready
   expect(queue.stats().bytes).toBe(tableBytes * 2)
@@ -102,23 +106,12 @@ it('reserves at most two pairs until the last hidden compile drains', async () =
 })
 
 it('drains cancelled staging even if its replacement also gets cancelled', async () => {
-  const { queue, load, deliver, workers } = fake()
-  let resume!: () => void
-  const held = new Promise<void>((resolve) => {
-    resume = resolve
-  })
-  let entered!: () => void
-  const ready = new Promise<void>((resolve) => {
-    entered = resolve
-  })
-  const pending = load(async () => {
-    entered()
-    await held
-  })
+  const { queue, deliver, workers, gated } = fake()
+  const { job: pending, ready, resume } = gated()
   deliver()
   await ready
   const controller = new AbortController()
-  const waiting = queue.replace(body(), undefined, async () => {}, controller.signal)
+  const waiting = queue.replace(body(), async () => {}, controller.signal)
   controller.abort()
   await expect(waiting).rejects.toMatchObject({ name: 'AbortError' })
   const closed = queue.dispose()
@@ -173,6 +166,6 @@ it('times out a lost worker and handles a blocked constructor', async () => {
   const blocked = createSkyQueue(() => {
     throw Error('blocked')
   })
-  await expect(blocked.replace(body(), undefined, async () => {})).rejects.toThrow('blocked')
+  await expect(blocked.replace(body(), async () => {})).rejects.toThrow('blocked')
   expect(blocked.stats().working).toBe(false)
 })

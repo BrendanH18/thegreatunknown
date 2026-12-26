@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { lowDetail } from './lowDetail'
 import { testPilot } from './testPilot.ts'
 
 const ready = { timeout: 60_000 }
@@ -21,11 +22,8 @@ test.beforeEach(async ({ page, browserName }) => {
   await page.setViewportSize(
     browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1180, height: 770 },
   )
+  await lowDetail(page)
   await page.addInitScript(() => {
-    localStorage.setItem(
-      'thegreatunknown.settings.v1',
-      JSON.stringify({ preset: 'low', scale: 0.5 }),
-    )
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: {

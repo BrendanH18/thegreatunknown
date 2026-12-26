@@ -3,7 +3,6 @@ import { defineConfig } from '@playwright/test'
 const baseURL = 'http://127.0.0.1:4187'
 const touch = { hasTouch: true, isMobile: true }
 export default defineConfig({
-  testDir: '.',
   testMatch: 'deck.ts',
   workers: 1,
   retries: 0,

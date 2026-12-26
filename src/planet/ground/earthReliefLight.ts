@@ -1,5 +1,5 @@
 import { solarReceiver } from '../../../tools/worlds/ground-shadow/receiver.mjs'
-import { Vector3, type Node, type Texture } from 'three/webgpu'
+import { Vector3, type Node } from 'three/webgpu'
 import {
   Fn,
   Loop,
@@ -18,8 +18,9 @@ import {
 import { coastMask } from '../../../shaders/planet/coastMask'
 import { cloudVolume } from '../../../shaders/planet/cloudVolume'
 import { cloudMotion } from '../../../shaders/planet/cloudMotion'
+import { lampLight, tableLight } from '../../../shaders/planet/sunset'
 import type { Body } from '../../core/contracts'
-import { diffuseRows, diffuseWidth, profile, rows, width } from '../scattering/tables'
+import { profile } from '../scattering/tables'
 import type { SunsetMaps } from '../sunset'
 import type { earthGround } from './earth'
 import { reliefShadow, seaReceiver } from './earthReliefShadow'
@@ -66,32 +67,7 @@ export function reliefLight(
   }
   // Inverse C1505 table coordinates. Sample from the visible edge of
   // the source at grazing angles instead of illuminating the night side.
-  function light(z: F, mu: F) {
-    const low = z
-      .mul(z.add(2 * R))
-      .sqrt()
-      .negate()
-      .div(z.add(R))
-    const u = mu.sub(low).div(low.oneMinus()).max(0).mul(1.1).add(0.0025).sqrt().sub(0.05)
-    const v = z.div(p.top).sqrt()
-    const s = mu.abs().sqrt().mul(mu.sign()).mul(0.5).add(0.5)
-    const read = (map: Texture, x: F, w: number, l: number) =>
-      texture(
-        map,
-        vec2(x, v)
-          .mul(vec2(w - 1, l - 1))
-          .add(0.5)
-          .div(vec2(w, l)),
-      ).level(float(0)).rgb
-    const sine = mu
-      .mul(R)
-      .div(z.add(R))
-      .sub(low.mul(mu.pow2().oneMinus().max(0).sqrt()))
-    return {
-      beam: read(tables.direct, u, width, rows).mul(smoothstep(angular.negate(), angular, sine)),
-      sky: read(tables.diffuse, s, diffuseWidth, diffuseRows),
-    }
-  }
+  const light = tableLight(p, tables, angular)
   // Use mapped coverage for local cloud columns. No high-frequency
   // weather perturbation or remote terrain shadow in this approximation.
   const motion = cloudMotion(R)
@@ -143,13 +119,9 @@ export function reliefLight(
       .mul(smoothstep(1, 155, h))
     const sheen = dir.dot(sun).max(0).pow(8).mul(grazing.pow2()).mul(canopy)
     const reflectance = cover.mul(textureGain).mul(detail).min(0.85)
-    const surface = reflectance.mul(direct.mul(sheen.mul(1.6).add(1)).add(sky)).add(
-      vec3(1, 0.39, 0.11)
-        .mul(lamps.pow2())
-        .mul(0.14)
-        .mul(smoothstep(-0.13, 0, mu).oneMinus())
-        .div(flux),
-    )
+    const surface = reflectance
+      .mul(direct.mul(sheen.mul(1.6).add(1)).add(sky))
+      .add(lampLight(lamps, mu, flux))
     return haze(dir, path, surface)
   }
   function haze(dir: V, path: F, surface: V) {

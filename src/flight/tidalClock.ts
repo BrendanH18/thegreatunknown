@@ -56,7 +56,6 @@ export function createTidalClock({ ship, time, engineLevel, thermal, numerical =
     failed = false,
     closed = false
   let transition = 'initial'
-  let drop = ''
   let message = ''
   const forecast = 'Kepler estimate · instant burns · no drag or tides'
   function request(rate: number) {
@@ -94,7 +93,6 @@ export function createTidalClock({ ship, time, engineLevel, thermal, numerical =
     if (closed || failed) throw Error('Inactive flight clock')
     if (nav.paused) return
     const rate = nav.warp
-    const from = ship.frameId
     if (numerical) {
       if (!(seconds > 0 && seconds <= 1 / 60) || level !== engineLevel || !validLevel(shield))
         throw RangeError('Invalid clock interval or upgrade')
@@ -124,13 +122,6 @@ export function createTidalClock({ ship, time, engineLevel, thermal, numerical =
     wall = seconds
     rails = flight.trialRails()
     if (result.reason !== 'normal' || nav.warp !== rate) transition = result.reason
-    if (nav.warp !== rate) {
-      const reason =
-        ship.frameId !== from && !ticks.destroyed && !ticks.contact
-          ? 'primary changed to ' + ticks.current().primary.body.name
-          : transition
-      drop = 'Back to ' + nav.warp + '× · ' + reason
-    }
   }
   function upgrade(level: number) {
     if (closed || failed || !validLevel(level)) throw RangeError('Invalid engine upgrade')
@@ -161,12 +152,8 @@ export function createTidalClock({ ship, time, engineLevel, thermal, numerical =
   Object.assign(ticks, { warp: request, tick: step, refresh: upgrade, dispose: close })
   return {
     ticks,
-    presentation: flight.dynamics.presentation,
     status,
     warpMessage: () => message,
-    dropMessage: () => drop,
-    stats: flight.dynamics.stats,
-    pilotStats: pilot.stats,
     previewStats: flight.preview.stats,
   }
 }

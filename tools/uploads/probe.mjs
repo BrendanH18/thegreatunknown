@@ -6,6 +6,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { argv } from 'node:process'
 import { chromium, webkit } from '@playwright/test'
 import { build, preview } from 'vite'
+import { softwareGpu } from '../browser-probe.ts'
 
 function trace(gpu) {
   const calls = []
@@ -71,13 +72,7 @@ try {
       mode === 'webkit'
         ? await webkit.launch()
         : await chromium.launch({
-            args: [
-              '--enable-unsafe-webgpu',
-              '--enable-unsafe-swiftshader',
-              '--use-angle=swiftshader',
-              '--enable-features=Vulkan',
-              '--use-vulkan=swiftshader',
-            ],
+            args: softwareGpu,
           })
     try {
       const page = await browser.newPage({ viewport: { width: 768, height: 384 } })

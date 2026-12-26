@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { playerSelection } from '../../src/core/cloudProtocol.ts'
 import { issuer } from '../cloudFixture.ts'
 import { flightStorage } from './flightStorage'
+import { lowDetail } from './lowDetail'
 import { testPilot } from './testPilot.ts'
 
 const ready = { timeout: 60_000 }
@@ -93,12 +94,7 @@ test('blocked storage allows both a Sol lesson and a direct mode restart', async
 })
 
 test('a save made during the briefing cannot replace a chosen tutorial', async ({ page }) => {
-  await page.context().addInitScript(() => {
-    localStorage.setItem(
-      'thegreatunknown.settings.v1',
-      JSON.stringify({ preset: 'low', scale: 0.5 }),
-    )
-  })
+  await lowDetail(page.context())
   await page.goto('/play')
   await expect(button(page, 'Start tutorial')).toBeVisible()
   const other = await page.context().newPage()
@@ -137,12 +133,7 @@ test('a save made during the briefing cannot replace a chosen tutorial', async (
 test('a guest archive bypasses the briefing and stays separate from the fresh flight', async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'thegreatunknown.settings.v1',
-      JSON.stringify({ preset: 'low', scale: 0.5 }),
-    )
-  })
+  await lowDetail(page)
   await page.goto('/play?mode=sandbox')
   await activeFlight(page, names.sandbox)
   await button(page, 'Save flight').click()

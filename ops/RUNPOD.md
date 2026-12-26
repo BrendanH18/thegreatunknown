@@ -58,6 +58,11 @@ resolution, cold and warm frame times, screenshots and any missing counters.
 Report Linux NVIDIA results separately from owner-run Apple device evidence.
 Use the existing diagnostics and keep the same measurement criteria.
 
+`ops/gpu_pilot.py` holds the shared accounting and lifecycle checks.
+The G003 to G007 sections record a client that was removed after its
+last attempt, including its `launch`, `audit` and `reconcile` actions and
+the sealed archive rehearsal. Do not run those commands.
+
 ## G003 operator checklist
 
 Only the lead runs the local control client from the primary checkout.

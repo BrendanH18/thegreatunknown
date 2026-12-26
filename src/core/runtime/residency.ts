@@ -84,7 +84,6 @@ export function createResidency(preset: Preset, width: number, height: number) {
       counts.texture <= limit.texture &&
       counts.geometry <= limit.geometry &&
       counts.target <= limit.target &&
-      counts.total <= limit.total &&
       frameUpload <= limit.upload
     )
   }

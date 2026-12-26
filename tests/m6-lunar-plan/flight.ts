@@ -1,58 +1,16 @@
 import { expect } from 'vitest'
-import { defaultSettings } from '../../src/core'
-import type { Burn, Ship } from '../../src/core/contracts'
-import { createActions } from '../../src/flight/actions'
-import { arrive } from '../../src/flight/arrival'
-import { flightSurface } from '../../src/flight/journeyOrbit'
-import { createTicks } from '../../src/flight/ticks'
-import { createProgression } from '../../src/game'
-import { createForecast, createOrbitStepper } from '../../src/physics'
+import type { Burn } from '../../src/core/contracts'
 import { lunarPlan } from '../../src/physics/lunarPlan'
-import { createPilot } from '../../src/ship'
-import { solarSystem } from '../../src/universe'
+import { cockpit } from '../autopilot/flight'
 
-const system = solarSystem()
-export const earth = system.bodies.find((b) => b.id === 'earth')!
+export { earth } from '../autopilot/flight'
 const frame = 1 / 60
 
-// Use the same survey, controls, forecast, guidance and terrain as ordinary
-// flight. Only the browser input, audio and settings storage are absent.
-export function pilot(initial: { time: number; ship: Ship } = arrive(earth, false)) {
-  const { time, ship } = initial
-  const game = createProgression('sol', 1)
-  const surface = flightSurface(1)
-  const { dynamics, beginPrediction } = createForecast(system, surface)
-  const t = createTicks(
-    ship,
-    time,
-    dynamics,
-    createOrbitStepper(system, surface),
-    createPilot(),
-    0,
-    beginPrediction,
-    undefined,
-    surface,
-  )
-  const silent = { dispose() {}, stats: () => ({}) }
-  const play = createActions(t, {
-    input: { ...silent, read() {}, rebind() {} },
-    audio: { ...silent, async unlock() {}, update() {}, cue() {} },
-    game,
-    isolated: false,
-    settings: defaultSettings(),
-    store: () => true,
-    focus() {},
-    diagnostics: () => ({}),
-  })
-  const { dispatch } = play
+// Fly the lunar plan by hand from the ordinary cockpit.
+export function pilot(initial?: Parameters<typeof cockpit>[0]) {
+  const { play, t, ship, dispatch, step } = cockpit(initial)
   const warp = (factor: number) => dispatch({ type: 'warp', factor })
   const leave = () => dispatch({ type: 'panel', panel: 'flight' })
-  function step(count = 1) {
-    for (let i = 0; i < count; i++) {
-      play.step(frame)
-      play.present(1, frame)
-    }
-  }
   function until(done: () => boolean) {
     for (let i = 0; i < 30_000 && !done(); i++) step()
     expect(done()).toBe(true)

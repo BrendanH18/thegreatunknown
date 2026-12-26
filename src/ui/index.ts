@@ -4,9 +4,9 @@ import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
 import { engaged, guidanceBox } from './guidance'
-import { lessonView, closedEditor, type LessonAdapter, type LessonEditor } from './lesson'
+import { lessonView, closedEditor, type LessonAdapter } from './lesson'
 import { focusFlight, menus } from './menus'
-import { key, measure, writeReading } from './readings'
+import { disable, key, measure, write as writeText, writeReading } from './readings'
 import { createSettings } from './settings'
 import { surveyReadout } from './surveyReadout'
 import { flightPress } from './touch'
@@ -48,7 +48,6 @@ export function createHud(
   station?: () => void,
   sound?: FlightSoundControls,
 ): Hud & {
-  lessonEditor(): LessonEditor
   landingVisible(visible: boolean): void
   stationVisible(visible: boolean): void
 } {
@@ -64,8 +63,7 @@ export function createHud(
     return nodes.get(selector) as T
   }
   function write(selector: string, text: string) {
-    const node = find(selector)
-    if (node.textContent !== text) node.textContent = text
+    writeText(find(selector), text)
   }
   function instrument(selector: string, text: string) {
     writeReading(find(selector), text)
@@ -144,9 +142,6 @@ export function createHud(
       dispatch({ type: 'panel', panel })
     })
 
-  function disable(button: HTMLButtonElement, value: boolean) {
-    if (button.disabled !== value) button.disabled = value
-  }
   function openChart(panel: ChartPanel) {
     const destination = transferDestination
     transferDestination = undefined
@@ -518,7 +513,6 @@ export function createHud(
   }
 
   return {
-    lessonEditor,
     stationVisible(visible) {
       if (visible) expand(false)
       hud.classList.toggle('stationOpen', visible)

@@ -1,14 +1,10 @@
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu'
 import type { CameraPose, Flight, Surface } from '../core/contracts'
 import { bodyRotation } from '../core/frames'
+import { smooth as ease } from '../core/smooth'
 import { walkAxes } from '../render/walkAxes'
 
 const rad = Math.PI / 180
-
-function ease(t: number) {
-  const a = Math.max(0, Math.min(1, t))
-  return a * a * (3 - 2 * a)
-}
 
 /** Overwrite the ordinary camera's borrowed pose for this draw only. */
 export function createWalkCamera(surface: Surface) {

@@ -1,16 +1,12 @@
 // Run against the integrated production build, with a fresh OUT directory.
 import console from 'node:console'
-import { mkdir, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { env } from 'node:process'
-import { chromium, expect } from '@playwright/test'
-import { preview } from 'vite'
+import { expect } from '@playwright/test'
 import { latestFlightVersion } from '../../src/core/cloudProtocol.ts'
-import { previewHeaders } from '../../tools/server-policy.ts'
+import { out, probe } from '../fixtures/preview.mjs'
 
-const out = env.OUT
-if (!out) throw Error('Set OUT to a fresh evidence folder')
-await mkdir(out)
 const ready = { timeout: 60000 }
 const cases = {
   engine: { mode: 'sol', data: 1, resources: 1, missing: '1 data' },
@@ -173,19 +169,6 @@ async function run(browser, item) {
   }
 }
 
-const server = await preview({
-  configFile: false,
-  preview: { host: '127.0.0.1', port: 4176, strictPort: true, headers: previewHeaders },
+await probe(4176, async (browser) => {
+  for (const item of env.ITEM ? [env.ITEM] : Object.keys(cases)) await run(browser, item)
 })
-try {
-  const browser = await chromium.launch({
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-webgpu'],
-  })
-  try {
-    for (const item of env.ITEM ? [env.ITEM] : Object.keys(cases)) await run(browser, item)
-  } finally {
-    await browser.close()
-  }
-} finally {
-  await server.close()
-}

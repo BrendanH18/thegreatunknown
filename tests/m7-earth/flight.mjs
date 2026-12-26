@@ -1,35 +1,18 @@
 /* global window, document, performance, console, WebGL2RenderingContext */
-import { mkdir, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import { env } from 'node:process'
 import { join } from 'node:path'
-import { chromium, expect } from '@playwright/test'
-import { preview } from 'vite'
-import { previewHeaders } from '../../tools/server-policy.ts'
+import { expect } from '@playwright/test'
+import { out, probe } from '../fixtures/preview.mjs'
 import { openReturn } from '../m4-flight/menu.ts'
 
-const out = env.OUT
-if (!out) throw Error('Set OUT to a new directory')
-await mkdir(out)
 const baseline = !!env.BASELINE
 const corrupt = !!env.CORRUPT
 const gpu = !!env.WEBGPU
 const surface = env.SURFACE === '1'
-const server = await preview({
-  configFile: false,
-  build: { outDir: env.BASELINE || env.DIST_PATH || 'dist' },
-  preview: { host: '127.0.0.1', port: 4176, strictPort: true, headers: previewHeaders },
-})
-try {
-  const browser = await chromium.launch({
-    args: [
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-      ...(gpu
-        ? ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader']
-        : ['--disable-webgpu']),
-    ],
-  })
-  try {
+await probe(
+  4176,
+  async (browser) => {
     const viewport = env.PHONE ? { width: 390, height: 844 } : { width: 1280, height: 720 }
     const page = await browser.newPage({
       viewport,
@@ -181,9 +164,6 @@ try {
         JSON.stringify({ viewport, shots, errors, late, packets }),
       )
     }
-  } finally {
-    await browser.close()
-  }
-} finally {
-  await server.close()
-}
+  },
+  { gpu, outDir: env.BASELINE || env.DIST_PATH },
+)

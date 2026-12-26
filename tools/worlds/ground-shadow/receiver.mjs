@@ -34,8 +34,7 @@ export function solarReceiver() {
     z = uniform(v()),
     origin = uniform(v())
   const spread = uniform(0),
-    strength = uniform(0),
-    beam = uniform(1)
+    strength = uniform(0)
   function visibility(point) {
     const delta = point.sub(origin)
     const p = vec2(delta.dot(x), delta.dot(y).negate())
@@ -89,7 +88,7 @@ export function solarReceiver() {
         transmission.assign(covered.div(48).mul(strength).mul(fade).oneMinus())
       },
     )
-    return transmission.mul(beam)
+    return transmission
   }
   let disposed = false
   return {
@@ -100,7 +99,6 @@ export function solarReceiver() {
     origin,
     spread,
     strength,
-    beam,
     visibility,
     dispose() {
       if (!disposed) {

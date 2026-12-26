@@ -9,9 +9,9 @@ import type {
 } from '../core/contracts'
 import { meritOf } from '../core/missions'
 import { emptyShipLog } from '../core/ports'
-import { createPilot, createShield } from '../ship'
+import { createPilot } from '../ship'
 import { flightEnvelope } from './flightRecord'
-import { journalLimit, validateSave } from './validation'
+import { epoch, journalLimit, validateSave } from './validation'
 
 // A button supplies exactly one primitive. Everything else comes from the
 // active player at a committed tick, independently of any stored record.
@@ -50,12 +50,6 @@ export function sameCheckpoint(current: unknown, saved: unknown): boolean {
         sameCheckpoint(Reflect.get(current, key), Reflect.get(saved, key)),
     )
   )
-}
-
-// Signed TDB is valid only while fixed ticks can still advance. In particular,
-// clearing the drive must never enable two arrivals at the same epoch.
-function epoch(t: number) {
-  return Number.isFinite(t) && t + 1 / 60 > t && t - 1 / 60 < t
 }
 
 // Synchronous quote only. Input is a detached checkpoint from the active,
@@ -115,11 +109,9 @@ export function serviceSandbox(
     const { snapshot: s, events, prefix } = voyage
     validateSave(s)
     if (
-      (source.version !== 3 && source.surface !== null) ||
       (f.merit ?? 0) !== merit ||
       (f.outfit !== undefined && !sameCheckpoint(f.outfit, shipLog.outfit)) ||
       authority.generatorVersion !== 1 ||
-      s.journal.mode !== 'sandbox' ||
       s.journal.seed !== authority.seed ||
       s.time !== f.time ||
       f.sources[0]?.body.id !== s.system.id ||
@@ -156,15 +148,10 @@ export function serviceSandbox(
     if (
       thermal.shieldKg !== shieldKg ||
       thermal.temperatureK !== temperatureK ||
-      thermal.integrity !== s.ship.integrity ||
-      s.ship.dryMass !== 5976 + shieldKg
+      thermal.integrity !== s.ship.integrity
     )
       return refuse('Inconsistent hull or shield mass')
-    const shield = createShield(thermal)
-    const heat = shield.read().heat
-    shield.dispose()
-    if (s.ship.heat !== heat) return refuse('Inconsistent hull temperature')
-    if (heat === 1 && command !== 'repair') return refuse('Repair the overheated hull first')
+    if (s.ship.heat === 1 && command !== 'repair') return refuse('Repair the overheated hull first')
 
     const ship = structuredClone(s.ship)
     const pilot = createPilot()

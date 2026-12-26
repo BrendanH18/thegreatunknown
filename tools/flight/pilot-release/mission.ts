@@ -4,15 +4,15 @@ import {
   type AirFrame,
   type AirFlight,
   type AirPolicy,
+  type OpenRelease,
   type ReleaseSequence,
 } from '../air-link'
-import type { EarthFrame, OpenEarthSequence } from '../earth-link'
+import type { EarthFrame } from '../earth-link'
 import { createMission as descent, type Display } from '../earth-pilot/mission'
 import * as original from '../earth-display/control'
 import { verifyPicture } from '../low-flight/publication'
 import { airPictures, type FlightPicture } from './picture'
 
-export { height, vertical } from '../earth-display/control'
 type Hold =
   | 'choice'
   | 'arming'
@@ -33,7 +33,7 @@ type Extension = Readonly<{
   waiting: null
 }>
 type Page = Display | Extension
-type Eye = Parameters<typeof verifyPicture>[2]
+type Eye = Parameters<typeof verifyPicture>[1]
 
 export function phase(p: Page) {
   if (!('mode' in p)) return original.phase(p)
@@ -55,14 +55,13 @@ export function choices(p: Page, pending: boolean): readonly string[] {
   return ['pause', 'abort']
 }
 
-function release(sequence: Awaited<ReturnType<OpenEarthSequence>>): sequence is ReleaseSequence {
-  return 'transfer' in sequence && typeof sequence.transfer === 'function'
-}
-
 // One mission, one on-demand import. The original pilot still owns landing,
 // support and all departure ticks. Retain its signal until the air owner
 // retires. Neither an earlier Depart nor an exit alone authorizes a policy.
-export function createMission(...[bits, source, guide, open, signal]: Parameters<typeof descent>) {
+type Args = Parameters<typeof descent>
+export function createMission(
+  ...[bits, source, guide, open, signal]: [Args[0], Args[1], Args[2], OpenRelease, AbortSignal]
+) {
   let sequence: ReleaseSequence | undefined
   let exit: EarthFrame | undefined
   let screen: Extension | undefined
@@ -77,13 +76,8 @@ export function createMission(...[bits, source, guide, open, signal]: Parameters
     source,
     guide,
     async (...args) => {
-      const local = await open(...args)
-      if (!release(local)) {
-        local.dispose()
-        throw Error('Missing release owner')
-      }
-      sequence = local
-      return local
+      sequence = await open(...args)
+      return sequence
     },
     signal,
   )
@@ -126,7 +120,7 @@ export function createMission(...[bits, source, guide, open, signal]: Parameters
     if (!current(p)) return false
     if (!('mode' in p)) return mission.publish(p, eye)
     ready = false
-    verifyPicture(undefined, p.picture, eye, false)
+    verifyPicture(p.picture, eye)
     if (!current(p)) return false
     if (p.mode === 'choice' || p.mode === 'arming') {
       const base = mission.read()

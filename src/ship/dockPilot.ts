@@ -1,10 +1,11 @@
 import type { DockPilot } from '../core/contracts'
 import { collarOffset, stationFenderBack, stationFenderRadius } from '../core/ports'
 import { rotate } from './attitude'
+import { jet } from './burn'
 
-// Match the pilot's 1,500 N translation jets. The pilot alone applies
-// thrust, including the rotation during each tick and any fuel cutoff.
-const jet = 1500
+// The pilot alone applies thrust, including the rotation during each tick
+// and any fuel cutoff.
+
 const waitGap = 0.4
 const backAway = 30
 const rearGap = stationFenderBack - collarOffset

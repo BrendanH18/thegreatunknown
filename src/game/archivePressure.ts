@@ -14,7 +14,7 @@ import { sampleLimit } from '../core/field'
 import { reportLimit } from '../core/missions'
 import { portIds } from '../core/ports'
 import { missionRowBytes } from './archiveCodec'
-import { absent, connections, isRow, scanKeys, transact } from './archiveStorage'
+import { absent, connections, hasKey, isRow, transact } from './archiveStorage'
 import { journalLimit } from './validation'
 
 type Profile = 'compact' | 'desktop'
@@ -222,11 +222,7 @@ export function createArchivePressure(
         } else {
           // The default cold path never requests the value of an existing
           // key. Even one structured clone can exceed compact headroom.
-          let present = false
-          await scanKeys(open, IDBKeyRange.only(mode), signal, () => {
-            present = true
-            return false
-          })
+          const present = await hasKey(open, mode, signal)
           signal.throwIfAborted()
           if (present) return deferred
         }

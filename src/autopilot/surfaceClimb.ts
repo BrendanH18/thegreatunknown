@@ -27,7 +27,7 @@ export function createClimb(
 ) {
   const ground = createGround(body, surface)
   const scan = createScan(ground)
-  const { trial, aim, push, throttle } = createThruster()
+  const { trial, aim, push } = createThruster()
   const { up } = ground.now
   const { mu, pole, radius, spinRate } = body
   const target = goal - radius
@@ -36,7 +36,6 @@ export function createClimb(
   const normal = { x: 0, y: 0, z: 0 }
   const heading = { x: 0, y: 0, z: 0 }
   const status = { phase: 'Rise', clearance: 0, vertical: 0, lateral: 0 }
-  const stats = { pitch: 0, throttle: 0, demand: 0 }
   let outcome: Steering['outcome'] = 'flying'
   let message = ''
   let started = false
@@ -154,7 +153,6 @@ export function createClimb(
       lift = Math.max(Math.min(lift, held), ridge + load, 0)
     }
     lift = Math.min(lift, rising ? full : 0.9 * full)
-    stats.demand = lift
 
     let side = 0
     let along = 0
@@ -175,8 +173,6 @@ export function createClimb(
         ? aim(ship, trial.target.x, trial.target.y, trial.target.z)
         : aim(ship, x + hull * up.x, y + hull * up.y, z + hull * up.z)
     push(x + lift * up.x, y + lift * up.y, z + lift * up.z, full, ready)
-    stats.pitch = Math.atan2(hull, along)
-    stats.throttle = throttle()
     trial.seconds = seconds
     return trial
   }
@@ -190,7 +186,6 @@ export function createClimb(
     },
     plan,
     status: (): SteeringStatus => status,
-    stats: stats as Readonly<typeof stats>,
   }
 }
 

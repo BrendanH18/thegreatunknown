@@ -434,9 +434,7 @@
     & .preferences > :where(label, .quality) {
       min-height: 48px;
     }
-    & .quality {
-      grid-column: 1/-1;
-    }
+    & .quality,
     & .flightAudio {
       grid-column: 1/-1;
     }

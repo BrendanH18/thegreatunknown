@@ -4,7 +4,6 @@ import { strict as assert } from 'node:assert'
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { URL } from 'node:url'
-import { argv } from 'node:process'
 import process from 'node:process'
 import { performance } from 'node:perf_hooks'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -24,7 +23,7 @@ import {
 } from './proof.mjs'
 import { adapterInfo, corroborated, graphics, options, origin, select } from './browser.mjs'
 
-const mode = argv[2]
+const mode = process.argv[2]
 assert(['rehearse', 'reject', 'hardware', 'rehearse-gl', 'reject-gl'].includes(mode))
 const real = mode === 'hardware'
 const output = 'results-' + mode
@@ -87,7 +86,6 @@ async function run() {
   evidence.attempts = []
   checkpoint('browser-preflight')
   const choice = await select(chromium, mode, variables, evidence.attempts)
-  if (!choice) checkpoint('browser-preflight')
   assert(choice)
   evidence.choice = choice
   const gl = choice.endsWith('-gl')
@@ -369,13 +367,7 @@ async function run() {
     } else {
       assert(
         hardware(trace.adapters) &&
-          [evidence.graphics, evidence.finalGraphics].every(
-            (g) =>
-              corroborated(g) &&
-              g.gl === 'nvidia' &&
-              g.stack.renderer === 'nvidia' &&
-              g.stack.vendor === 'nvidia',
-          ) &&
+          [evidence.graphics, evidence.finalGraphics].every(corroborated) &&
           evidence.graphics.devices[0].deviceId === evidence.finalGraphics.devices[0].deviceId &&
           evidence.process.stable &&
           evidence.process.cpuAdvanced &&

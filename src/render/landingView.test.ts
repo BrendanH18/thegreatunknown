@@ -30,7 +30,6 @@ function setup() {
   const flight = {
     ...session.flight,
     ship,
-    altitude: 8,
     clearance: undefined as number | undefined,
     excursion: null as ExcursionDisplay | null,
   }

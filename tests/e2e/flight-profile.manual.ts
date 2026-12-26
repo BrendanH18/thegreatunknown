@@ -1,12 +1,11 @@
-import { execFileSync, spawn } from 'node:child_process'
-import { once } from 'node:events'
+import { execFileSync } from 'node:child_process'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { interruptions } from '../../src/diagnostics/report'
 import { nativeReport, requireCompletion, size } from '../../tools/manual-evidence/checks'
 import { isolate, observe } from '../../tools/manual-evidence/observe'
 import { configureLab, fly } from '../../tools/perf/flight-route'
 
-// Only this manual exercise uses Mesa and a running local sound sink.
+// Only this manual exercise uses Mesa.
 // The stock control uses identical checks, including mandatory completion.
 const stock = process.env.TGU_MANUAL_STOCK === '1'
 test.use({
@@ -133,7 +132,6 @@ async function launch(page: Page, lab: Locator, mark: Mark) {
 test('isolated manual flight, interruption, local round trip and teardown', async ({
   page,
   browser,
-  browserName,
 }, info) => {
   test.setTimeout(120000)
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
@@ -216,23 +214,7 @@ test('isolated manual flight, interruption, local round trip and teardown', asyn
     // Fixed sequence. The interrupted report never satisfies the flight.
     await exercise('gap')
     await exercise('owner')
-    // Avoid WebKit's long first wake of Boat's idle PulseAudio null sink.
-    // Web Audio remains live and the flight itself still owns the first gesture.
-    const sink =
-      !stock && browserName === 'webkit'
-        ? spawn(
-            'pacat',
-            ['--playback', '--raw', '--latency-msec=20', '--process-time-msec=10', '/dev/zero'],
-            { timeout: 120000 },
-          )
-        : undefined
-    try {
-      if (sink) await once(sink, 'spawn')
-      await exercise('flight')
-      if (sink) expect(sink.exitCode).toBeNull()
-    } finally {
-      sink?.kill()
-    }
+    await exercise('flight')
   } finally {
     await guard.verify()
   }

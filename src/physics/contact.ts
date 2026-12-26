@@ -1,6 +1,6 @@
 import type { Collider, ColliderDesc, TempContactForceEvent } from '@dimforge/rapier3d-compat'
 import type { Borrowed, Quaternion, State, Vec3 } from '../core/contracts'
-import { basisChange, prepare, rotatingField, type Patch } from './contactPatch'
+import { prepare, rotatingField, type Patch } from './contactPatch'
 
 const zero = { x: 0, y: 0, z: 0 }
 const identity = { ...zero, w: 1 }
@@ -15,23 +15,6 @@ async function initialize() {
 }
 let runtime: ReturnType<typeof initialize> | undefined
 
-// Static 128 m patch. A grade towards east superimposed on spherical sag.
-function terrain(radius: number, grade: number) {
-  const vertices = new Float32Array(33 * 33 * 3)
-  const indices = new Uint32Array(32 * 32 * 6)
-  for (let j = 0; j <= 32; j++) {
-    for (let i = 0; i <= 32; i++) {
-      const x = 4 * i - 64,
-        y = 4 * j - 64,
-        k = 33 * j + i
-      const r2 = x * x + y * y
-      vertices.set([x, y, grade * x - r2 / (radius + Math.sqrt(radius * radius - r2))], 3 * k)
-      if (i < 32 && j < 32) indices.set([k, k + 1, k + 33, k + 1, k + 34, k + 33], 6 * (32 * j + i))
-    }
-  }
-  return { vertices, indices }
-}
-
 interface Initial extends State {
   attitude: Quaternion // ship to patch
   spin: Vec3 // relative angular velocity in patch axes
@@ -39,8 +22,6 @@ interface Initial extends State {
   gravity: number
   radius: number
   grade?: number
-  friction?: number
-  restitution?: number
 }
 type Sample = (
   from: number,
@@ -61,9 +42,9 @@ function construct(
   R: Awaited<ReturnType<typeof initialize>>,
   initial: Borrowed<Initial>,
   rate: number,
-  patch?: Patch,
+  patch: Patch,
 ) {
-  const { kg, gravity, radius, grade = 0, friction = 0.45, restitution = 0.05 } = initial
+  const { kg, gravity, radius, grade } = initial
   const p = { ...initial.position },
     v = { ...initial.velocity },
     w = { ...initial.spin },
@@ -74,45 +55,33 @@ function construct(
     gravity <= 20 &&
     radius >= 1e6 &&
     radius <= 1e7 &&
-    Math.abs(grade) <= 0.5 &&
+    !grade &&
     Math.abs(rate) <= 0.001 &&
-    (patch ? !grade && Math.max(Math.abs(p.x), Math.abs(p.y)) < 4 : rate === 0) &&
-    friction >= 0 &&
-    friction <= 2 &&
-    restitution >= 0 &&
-    restitution <= 1 &&
-    norm(p) <= (patch ? 64 : 48) &&
+    Math.max(Math.abs(p.x), Math.abs(p.y)) < 4 &&
+    norm(p) <= 64 &&
     norm(v) <= 150 &&
     norm(w) <= 10 &&
     Math.abs(Math.hypot(q.x, q.y, q.z, q.w) - 1) < 1e-6
   ))
     throw new RangeError('Invalid contact trial')
 
-  const field = patch && rotatingField(patch, rate, gravity)
+  const field = rotatingField(patch, rate, gravity)
   let world = new R.World({ x: 0, y: 0, z: -gravity })
   const events = new R.EventQueue(true)
   try {
     world.numSolverIterations = 4
     world.numInternalPgsIterations = 10
     world.maxCcdSubsteps = 1
-    const mesh = patch ?? terrain(radius, grade)
     let ceiling = -Infinity
-    if (patch)
-      for (let i = 2; i < mesh.vertices.length; i += 3)
-        ceiling = Math.max(ceiling, mesh.vertices[i]!)
+    for (let i = 2; i < patch.vertices.length; i += 3)
+      ceiling = Math.max(ceiling, patch.vertices[i]!)
     function material(shape: ColliderDesc) {
-      return shape.setDensity(0).setFriction(friction).setRestitution(restitution)
+      return shape.setDensity(0).setFriction(0.45).setRestitution(0.05)
     }
     // On the 25 cm mesh FIX_INTERNAL_EDGES delayed the first load until
     // after 10 mm of pad intrusion. Preserve the sampled triangles here.
     let ground = world.createCollider(
-      material(
-        R.ColliderDesc.trimesh(
-          mesh.vertices,
-          mesh.indices,
-          patch ? undefined : R.TriMeshFlags.FIX_INTERNAL_EDGES,
-        ),
-      ),
+      material(R.ColliderDesc.trimesh(patch.vertices, patch.indices)),
     )
     ground.setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
     let ship = world.createRigidBody(
@@ -178,8 +147,6 @@ function construct(
       const b = projection.point
       return Math.sign(a.z - b.z) * Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
     }
-    const gaps = new Float64Array(4)
-    const normals = Array.from({ length: 4 }, () => ({ ...zero }))
     function clearance() {
       stats.centreClearance = distance(p)
       stats.padClearance = Infinity
@@ -187,15 +154,9 @@ function construct(
       for (let i = 0; i < 4; i++) {
         parts[i]!.translation(point)
         const gap = distance(point) - 0.25
-        gaps[i] = gap
         // Proximity is geometry only. Keep it independent of force events.
         if (Math.abs(gap) <= 0.001) stats.nearPadMask |= 1 << i
         stats.padClearance = Math.min(stats.padClearance, gap)
-        const n = normals[i]!,
-          b = projection.point
-        n.x = (point.x - b.x) / (gap + 0.25)
-        n.y = (point.y - b.y) / (gap + 0.25)
-        n.z = (point.z - b.z) / (gap + 0.25)
       }
     }
     clearance()
@@ -238,13 +199,8 @@ function construct(
       const u = v.x + w.y * z - w.z * y,
         s = v.y + w.z * x - w.x * z,
         t = v.z + w.x * y - w.y * x
-      // Only the synthetic fixture has an analytic surface normal.
-      const nx = a.x / radius - grade,
-        ny = a.y / radius
       const normal = hit.normal1
-      const speed = patch
-        ? u * normal.x + s * normal.y + t * normal.z
-        : (u * nx + s * ny + t) / Math.hypot(nx, ny, 1)
+      const speed = u * normal.x + s * normal.y + t * normal.z
       stats.closingMps = Math.max(stats.closingMps, -speed)
       stats.slipMps = Math.max(
         stats.slipMps,
@@ -271,7 +227,7 @@ function construct(
     const stride = 11,
       checkpointSteps = 512,
       maxSteps = 1024
-    const history = new Float64Array(patch ? stride * (checkpointSteps + maxSteps) : 0)
+    const history = new Float64Array(stride * (checkpointSteps + maxSteps))
     let used = 0,
       snapshot: Uint8Array | undefined
     const impulse = { ...zero }
@@ -322,25 +278,22 @@ function construct(
       checkMass(mass)
       if (!(norm(force) <= 300000 && norm(torque) <= 20000)) throw RangeError('Invalid loads')
       const h = end - from
-      field?.sample(p, v, w)
-      const g = field?.g ?? world.gravity
-      const alpha = field?.angularAcceleration ?? zero
+      field.sample(p, v, w)
+      const { g, angularAcceleration: alpha } = field
       turn.x = torque.x + inertia.x * alpha.x
       turn.y = torque.y + inertia.y * alpha.y
       turn.z = torque.z + inertia.z * alpha.z
-      if (patch) {
-        history[used++] = mass
-        history[used++] = h
-        history[used++] = force.x
-        history[used++] = force.y
-        history[used++] = force.z
-        history[used++] = turn.x
-        history[used++] = turn.y
-        history[used++] = turn.z
-        history[used++] = g.x
-        history[used++] = g.y
-        history[used++] = g.z
-      }
+      history[used++] = mass
+      history[used++] = h
+      history[used++] = force.x
+      history[used++] = force.y
+      history[used++] = force.z
+      history[used++] = turn.x
+      history[used++] = turn.y
+      history[used++] = turn.z
+      history[used++] = g.x
+      history[used++] = g.y
+      history[used++] = g.z
       stats.substeps++
       if (!solve(mass, h, force, turn, g)) {
         stats.impulseSeconds += h
@@ -367,38 +320,15 @@ function construct(
       stats.contactSeconds = contact ? stats.contactSeconds + h : 0
       stats.separationSeconds = contact ? 0 : stats.separationSeconds + h
       ship.translation(p)
-      if (patch || p.z - grade * p.x < 13) depth()
+      depth()
       ship.angvel(w)
       ship.rotation(q)
-      if (
-        patch &&
-        !(
-          Math.max(Math.abs(p.x), Math.abs(p.y)) < 4 &&
-          norm(p) <= 64 &&
-          Number.isFinite(norm(v) + norm(w) + Math.hypot(q.x, q.y, q.z, q.w))
-        )
-      )
-        throw RangeError('Outside patch envelope')
-    }
-
-    function step(mass: number, force: Vec3 = zero, torque: Vec3 = zero): Readonly<typeof stats> {
-      ready()
-      if (patch) throw Error('Use advance with sampled terrain')
-      checkMass(mass)
-      const speed = norm(v) + 11 * norm(w)
       if (!(
-        norm(force) <= 300000 &&
-        norm(torque) <= 20000 &&
-        speed <= 300 &&
-        Math.max(Math.abs(p.x), Math.abs(p.y)) + dt * (speed + 2) < 52
+        Math.max(Math.abs(p.x), Math.abs(p.y)) < 4 &&
+        norm(p) <= 64 &&
+        Number.isFinite(norm(v) + norm(w) + Math.hypot(q.x, q.y, q.z, q.w))
       ))
-        throw RangeError('Outside local envelope')
-      reset()
-      const count = Math.max(4, Math.ceil(((speed + 2) * dt) / 0.025))
-      for (let i = 0; i < count; i++)
-        substep((i * dt) / count, ((i + 1) * dt) / count, mass, force, torque)
-      clearance()
-      return stats
+        throw RangeError('Outside patch envelope')
     }
 
     const prior = structuredClone(state),
@@ -415,7 +345,7 @@ function construct(
       commit?: (seconds: number) => void,
     ): Readonly<typeof stats> {
       ready()
-      if (!patch || !(seconds > 0 && seconds <= dt)) throw RangeError('Invalid sampled interval')
+      if (!(seconds > 0 && seconds <= dt)) throw RangeError('Invalid sampled interval')
       if (!snapshot || used >= checkpointSteps * stride) {
         snapshot = world.takeSnapshot()
         checkpointMass = stats.kg
@@ -474,22 +404,11 @@ function construct(
       }
       disposed = true
     }
-    function hullClear() {
-      for (let i = 4; i < parts.length; i++)
-        if (ground.contactCollider(parts[i]!, 0.001, contactPoint)) return false
-      return true
-    }
     return {
-      version: R.version(),
       state,
       stats,
-      gaps,
-      normals,
-      hullClear,
-      step,
       advance,
       dispose,
-      ready,
     }
   } catch (error) {
     events.free()
@@ -500,78 +419,19 @@ function construct(
 
 /** Private 1× proof. Supply ENU newtons through COM and N m, excluding gravity.
  * Sample at the current pose up to the next load boundary. Commit once,
- * synchronously, only after validation. Borrowed readings expire on replacement. */
-export async function createContact(initial: Borrowed<Initial>, surface?: Patch, rate = 0) {
-  let current = surface && prepare(surface, initial.radius)
+ * synchronously, only after validation. Borrowed readings expire on disposal. */
+export async function createContact(initial: Borrowed<Initial>, surface: Patch, rate: number) {
+  const patch = prepare(surface, initial.radius)
   const copy = structuredClone(initial)
-  const mu = copy.gravity * (copy.radius + (current?.height ?? 0)) ** 2
   const R = await (runtime ??= initialize().catch((error) => {
     runtime = undefined
     throw error
   }))
-  let active = construct(R, copy, rate, current)
-  function replace(next: Patch) {
-    active.ready()
-    if (!current || active.stats.hull || !active.hullClear()) throw Error('Cannot replace patch')
-    const surface = prepare(next, copy.radius)
-    const change = basisChange(current, surface)
-    const s = active.state
-    const candidate = construct(
-      R,
-      {
-        ...copy,
-        gravity: mu / (copy.radius + surface.height) ** 2,
-        kg: active.stats.kg,
-        position: change.position(s.position),
-        velocity: change.vector(s.velocity),
-        spin: change.vector(s.spin),
-        attitude: change.attitude(s.attitude),
-      },
-      rate,
-      surface,
-    )
-    let maxGap = 0
-    try {
-      if (!candidate.hullClear()) throw RangeError('Insufficient hull clearance')
-      for (let i = 0; i < 4; i++) {
-        const n = change.vector(active.normals[i]!),
-          m = candidate.normals[i]!
-        const touching = active.gaps[i]! <= 0
-        const remains = candidate.gaps[i]! <= 0
-        maxGap = Math.max(maxGap, Math.abs(active.gaps[i]! - candidate.gaps[i]!))
-        if (!(
-          maxGap <= 0.0001 &&
-          touching === remains &&
-          Math.hypot(n.x - m.x, n.y - m.y, n.z - m.z) < 0.005
-        ))
-          throw RangeError('Discontinuous support')
-      }
-      candidate.stats.contactSeconds = active.stats.contactSeconds
-      candidate.stats.separationSeconds = active.stats.separationSeconds
-      candidate.stats.loadedPads = active.stats.loadedPads
-      candidate.stats.loadedPadMask = active.stats.loadedPadMask
-    } catch (error) {
-      candidate.dispose()
-      throw error
-    }
-    active.dispose()
-    active = candidate
-    current = surface
-    return maxGap
-  }
+  const active = construct(R, copy, rate, patch)
   return {
-    version: active.version,
-    get state(): Borrowed<typeof active.state> {
-      return active.state
-    },
+    state: active.state as Borrowed<typeof active.state>,
     stats: (): Readonly<typeof active.stats> => active.stats,
-    step: (mass: number, force?: Vec3, torque?: Vec3) => active.step(mass, force, torque),
-    advance: (seconds: number, sample: Sample, commit?: (seconds: number) => void) =>
-      active.advance(seconds, sample, commit),
-    replace,
-    dispose: () => {
-      active.dispose()
-      current = undefined
-    },
+    advance: active.advance,
+    dispose: active.dispose,
   }
 }

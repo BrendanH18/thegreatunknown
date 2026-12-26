@@ -109,7 +109,6 @@ export function frameTimer(renderer: Renderer): FrameTimer | undefined {
         return sample
       } catch {
         dispose()
-        return
       }
     },
     dispose,

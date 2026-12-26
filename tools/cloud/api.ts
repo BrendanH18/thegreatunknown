@@ -129,7 +129,7 @@ export function saveApi({ origin, issuer, authenticate, storage, onError }: Clou
       if (!route) return reply(404)
       const mode = route[1],
         id = route[2]
-      if ((mode && !isMode(mode)) || (id && !uuid.test(id))) return reply(404)
+      if ((mode !== undefined && !isMode(mode)) || (id && !uuid.test(id))) return reply(404)
       const upload = request.method === 'PUT'
       if (upload ? !mode || id : request.method !== 'GET' || (!!mode && !id)) return reply(405)
       if (
@@ -151,7 +151,6 @@ export function saveApi({ origin, issuer, authenticate, storage, onError }: Clou
         return reply(413)
       charge(owner, size)
       if (!mode) return reply(200, await storage.history(owner))
-      if (!isMode(mode)) return reply(404)
       if (transfers >= 4) return reply(429)
       transfers++
       held = true

@@ -1,13 +1,11 @@
-import type { AtlasInspection, Star, Vec3, Voyage } from '../core/contracts'
-import { address, cellKey, sideMetres } from './starSchema'
+import type { AtlasInspection, Star, Voyage } from '../core/contracts'
+import { canonical, cellKey } from './starSchema'
 import { regions } from './atlasRegions'
 
 type Cell = readonly [number, number, number]
-type Query = (
-  | { kind: 'cell'; centre: Cell }
-  | { kind: 'observer'; position: Readonly<Vec3> }
-  | { kind: 'catalogue' | 'visits' | 'regions' }
-) & { page?: number }
+type Query = ({ kind: 'cell'; centre: Cell } | { kind: 'catalogue' | 'visits' | 'regions' }) & {
+  page?: number
+}
 
 function around([x, y, z]: Cell, radius: number) {
   cellKey(x, y, z)
@@ -24,24 +22,6 @@ function anchor(query: Query): Cell | undefined {
   if (query.kind === 'cell') {
     const [x, y, z] = query.centre
     return [x, y, z]
-  }
-  if (query.kind === 'observer') {
-    const { x, y, z } = query.position
-    return [Math.floor(x / sideMetres), Math.floor(y / sideMetres), Math.floor(z / sideMetres)]
-  }
-}
-
-// A committed journal also contains body visits. Retain only possible
-// system IDs as bookmarks. Even well-formed IDs still require resolution.
-function candidate(id: string) {
-  if (typeof id !== 'string' || id.length > 30) return false
-  if (id === 'sun' || /^hyg\/[1-9]\d{0,5}$/.test(id)) return true
-  if (!id.startsWith('gen/1/')) return false
-  try {
-    address(id)
-    return true
-  } catch {
-    return false
   }
 }
 
@@ -70,7 +50,9 @@ export function createAtlasCells(voyage: Voyage, currentId: string, visited: rea
   if (visited.length > 65536) throw new RangeError('Too many visits')
   // Every voyage starts in its own home system. Older journals can name
   // only the starting planet, even after the first jump away from home.
-  const systems = new Set([voyage.home.id, ...visited.filter(candidate)])
+  // A committed journal also contains body visits. Retain only possible
+  // system IDs as bookmarks. Even well-formed IDs still require resolution.
+  const systems = new Set([voyage.home.id, ...visited.filter(canonical)])
   let bookmarks = Object.freeze([...systems])
   const lane: Lane = lanes.get(voyage) ?? { busy: false }
   lanes.set(voyage, lane)
@@ -161,14 +143,7 @@ export function createAtlasCells(voyage: Voyage, currentId: string, visited: rea
       } else throw new RangeError('Invalid atlas query')
       signal.throwIfAborted()
       return Object.freeze({
-        revision,
-        kind,
-        page,
         pages,
-        sample: true,
-        home: voyage.home,
-        current: current.star,
-        bookmarks,
         stars: Object.freeze(stars),
         coverage: Object.freeze(coverage),
       })

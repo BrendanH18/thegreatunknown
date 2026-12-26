@@ -170,9 +170,8 @@ function mountForms(clerk: Clerk, panel: HTMLElement, note: HTMLElement) {
 }
 
 export async function showAccount() {
-  const loaded = configuration()
-  if (!loaded) return location.replace('/')
-  const config = loaded
+  const config = configuration()
+  if (!config) return location.replace('/')
   document.title = 'Pilot account · The Great Unknown'
   const { main, note, panel, actions, button } = entryPage()
   const guest = async () => {

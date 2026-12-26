@@ -2,7 +2,7 @@ import type { Dispatch, Flight, Session } from '../core/contracts'
 import { bodyTint } from '../render/skyColour'
 import { chartSurface } from './chartSurface'
 import { horizon } from './glass'
-import { measure } from './readings'
+import { measure, write } from './readings'
 import { ellipse, Projection, range } from './systemGeometry'
 import { navigate } from './systemInput'
 import { Marker, plot } from './systemPlot'
@@ -29,10 +29,6 @@ const markup = `
   <div class="headings"><small></small><small>From ship · centre</small></div>
   <div class="results" role="group" aria-label="Select flight target"></div>
 </aside>`
-
-function write(node: Element, value: string) {
-  if (node.textContent !== value) node.textContent = value
-}
 
 export function createSystem(dialog: HTMLDialogElement, dispatch: Dispatch, close: () => void) {
   dialog.className = 'tgu-system'

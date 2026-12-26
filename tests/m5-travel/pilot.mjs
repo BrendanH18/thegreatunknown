@@ -1,23 +1,11 @@
 // Run against the built game. The browser starts with an empty, temporary profile.
 import console from 'node:console'
-import { mkdir, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { env } from 'node:process'
-import { chromium, expect } from '@playwright/test'
-import { preview } from 'vite'
-import { previewHeaders } from '../../tools/server-policy.ts'
+import { expect } from '@playwright/test'
+import { out, probe } from '../fixtures/preview.mjs'
 
-const out = env.OUT
-if (!out) throw Error('Set OUT to a fresh evidence folder')
-await mkdir(out)
-const server = await preview({
-  configFile: false,
-  preview: { host: '127.0.0.1', port: 4175, strictPort: true, headers: previewHeaders },
-})
-try {
-  const browser = await chromium.launch({
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-webgpu'],
-  })
+await probe(4175, async (browser) => {
   const page = await browser.newPage({
     viewport: { width: 1024, height: 640 },
     deviceScaleFactor: 0.75,
@@ -126,9 +114,5 @@ try {
     console.log(errors, await page.locator('body').innerText())
     await shot('failure')
     throw error
-  } finally {
-    await browser.close()
   }
-} finally {
-  await server.close()
-}
+})

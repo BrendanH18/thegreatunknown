@@ -360,7 +360,6 @@ async function sample(
       focusId: query.id,
     }
   }
-  if (query.kind === 'local') throw new RangeError('Local sample already loaded')
   const page = await chart.page(
     query.kind === 'cell'
       ? query

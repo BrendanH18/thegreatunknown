@@ -1,5 +1,13 @@
 import type { Mode, PreservedPage, RecoveryOffer } from '../core/contracts'
-import { absent, conflict, isRow, scanKeys, transact, type connections } from './archiveStorage'
+import {
+  absent,
+  conflict,
+  equalBytes,
+  isRow,
+  scanKeys,
+  transact,
+  type connections,
+} from './archiveStorage'
 
 // Review is exceptional, synchronous during the final comparison and stricter
 // than ordinary export. Never silently flatten a clone into lossy JSON.
@@ -110,12 +118,6 @@ export interface Review {
   mark: number
   revision: number
   offer: RecoveryOffer
-}
-
-export function equalBytes(a: Uint8Array, b: Uint8Array) {
-  if (a.length !== b.length) return false
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
-  return true
 }
 
 export function compareOriginal(

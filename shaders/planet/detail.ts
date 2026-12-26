@@ -1,8 +1,14 @@
 import type { Data3DTexture, Node } from 'three/webgpu'
-import { float, smoothstep, texture3D } from 'three/tsl'
+import { float, smoothstep, texture3D, vec2 } from 'three/tsl'
 import { latticeSide } from '../../src/planet/orbitalDetail'
 
 type V = Node<'vec3'>
+
+export function rotate(p: Node<'vec2'>, a: Node<'float'>) {
+  const c = a.cos(),
+    s = a.sin()
+  return vec2(c.mul(p.x).sub(s.mul(p.y)), s.mul(p.x).add(c.mul(p.y)))
+}
 
 // Lattice-space coordinates. Trilinear interpolation of a periodic cube
 // is seamless at the poles and meridian. Cubic interpolation in each

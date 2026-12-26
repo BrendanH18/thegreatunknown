@@ -7,7 +7,6 @@ type Picture = {
   tick: number
   time: number
   fuel: number
-  clearance: number
   relativeSpeed: number
   bodyFixedUp: { x: number; y: number; z: number }
   generation?: number
@@ -23,8 +22,6 @@ type Report = {
   backend: string
   side: number
   frames: number
-  maxWait: number
-  maxStep: number
   active: { picture: Picture }
   requests: { action: string; tick: number; time: number }[]
 }

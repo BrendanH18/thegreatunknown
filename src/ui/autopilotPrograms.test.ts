@@ -38,7 +38,6 @@ const body = (id: string) => source(id).body
 
 function local(id: string, state: State, target: string | null = null): Local {
   const primary = source(id)
-  const radius = Math.hypot(state.position.x, state.position.y, state.position.z)
   const orbit = { periapsis: 0, apoapsis: null, period: null, eccentricity: 0, energy: 0 }
   elements(state, primary.body.mu, orbit)
   return {
@@ -48,7 +47,6 @@ function local(id: string, state: State, target: string | null = null): Local {
     sources: tree.sources,
     target: target === null ? null : source(target),
     orbit,
-    altitude: radius - primary.body.radius,
     reliefBound: flightReliefBound(primary.body),
     nodes: [],
   }

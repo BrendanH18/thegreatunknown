@@ -23,7 +23,6 @@ async function chart(page: Page) {
     await details.locator('summary').click()
   }
   await expect(panel.locator('.epochNote')).toBeVisible()
-  return panel
 }
 
 async function plan(page: Page, offset: number, prograde: number, normal = 0, radial = 0) {

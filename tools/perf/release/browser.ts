@@ -7,6 +7,7 @@ import { createHost } from '../../host.ts'
 import { readBuild } from '../../host-build.ts'
 import { sample } from '../../../tests/m7-flight/optics.ts'
 import { coldProfile, type ResponseBytes, type Resource } from './cold.ts'
+import { softwareGpu } from '../../browser-probe.ts'
 
 const url = 'http://127.0.0.1:4173/play'
 const out = process.env.OUT || 'artifacts/w10/m8-release'
@@ -300,13 +301,6 @@ async function recovery(browser: Browser) {
   }
 }
 
-const args = [
-  '--enable-unsafe-webgpu',
-  '--enable-unsafe-swiftshader',
-  '--use-angle=swiftshader',
-  '--enable-features=Vulkan',
-  '--use-vulkan=swiftshader',
-]
 if (import.meta.main) {
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
   mkdirSync(out, { recursive: false })
@@ -315,7 +309,7 @@ if (import.meta.main) {
   await once(host, 'listening')
   try {
     for (const [name, engine, options, backend] of [
-      ['chromium', chromium, { args }, 'webgpu'],
+      ['chromium', chromium, { args: softwareGpu }, 'webgpu'],
       ['chrome', chromium, { channel: 'chrome' }, 'webgl2'],
       ['webkit', webkit, {}, 'webgl2'],
       ['firefox', firefox, {}, 'webgl2'],

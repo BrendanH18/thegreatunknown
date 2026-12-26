@@ -3,9 +3,7 @@ import { output, vec4 } from 'three/tsl'
 import { createGateRelief as createLowRelief } from '../../worlds/gate-relief/index.mjs'
 import { place } from '../../worlds/approach-relief/pose.mjs'
 import { grant, terrainGrant } from '../return-optics/budget'
-import { skiffEye } from './eye'
 import { skiffEye as initialEye } from '../entry-camera/eye'
-export { skiffEye }
 
 // Supply once, at returnOptics construction. Its first frozen sample always
 // opens in chase. Subsequent ordinary W5 eyes request the unoccupied view.

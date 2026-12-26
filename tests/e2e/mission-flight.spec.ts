@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { testPilot } from './testPilot.ts'
+import { lowDetail } from './lowDetail'
+import { enter, openPhone, restore, saved, testPilot } from './testPilot.ts'
 
 const ready = { timeout: 60_000 }
 const button = (p: Page, name: string | RegExp) =>
@@ -16,19 +17,8 @@ test('file First light and resume Two bearings on another screen', async ({
   const errors: string[] = []
   async function open(p: Page) {
     p.on('pageerror', (error) => errors.push(error.message))
-    await p.addInitScript(() => {
-      localStorage.setItem(
-        'thegreatunknown.settings.v1',
-        JSON.stringify({ preset: 'low', scale: 0.5 }),
-      )
-    })
-    // Start fresh on the second device to exercise the manual transfer
-    // and Load controls independently of the automatic resume path.
-    if (pilot) {
-      await pilot.signIn(p)
-      if (p !== page) await button(p, 'New flight').click()
-    } else await p.goto('/play?mode=sol')
-    await expect(p.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+    await lowDetail(p)
+    await enter(p, p !== page, pilot)
   }
   async function capture(p: Page, name: string) {
     if (process.env.FIELD_CAPTURE)
@@ -91,10 +81,7 @@ test('file First light and resume Two bearings on another screen', async ({
     await click('Flights')
     await click('New & saved flights')
     await click('Save flight')
-    await expect(page.locator('.flight-menu > .notice')).toContainText(
-      pilot ? 'Cloud copy confirmed' : 'Flight saved on this device',
-      ready,
-    )
+    await saved(page, pilot)
     if (pilot) {
       const record = await pilot.saved('sol')
       expect(record.version).toBe(7)
@@ -104,32 +91,12 @@ test('file First light and resume Two bearings on another screen', async ({
       })
     }
 
-    const storageState = pilot ? undefined : await page.context().storageState({ indexedDB: true })
-    const baseURL = new URL(page.url()).origin
-    await page.close()
-    const mobile = await browser.newContext({
-      baseURL,
-      hasTouch: true,
-      isMobile: true,
-      viewport: { width: 390, height: 844 },
-      ...(storageState && { storageState }),
-    })
+    const mobile = await openPhone(page, browser, pilot)
     try {
       const p = await mobile.newPage()
       const tap = (name: string | RegExp) => button(p, name).tap()
       await open(p)
-      await tap('Flights')
-      if (pilot) {
-        await tap('Account & saves')
-        await expect(p.getByLabel('Save mode')).toHaveValue('sol', ready)
-        await tap('Restore from cloud')
-        await tap('Import save')
-        await expect(p.getByRole('dialog', { name: 'Account & saves' })).toContainText(
-          'Choose Saved flights',
-          ready,
-        )
-        await tap('Saved flights')
-      } else await tap('New & saved flights')
+      await restore(p, 'sol', pilot)
       await tap('Load Sol Campaign')
       await tap('Load flight')
       await expect(p.locator('dialog.flight-menu')).toHaveCount(0, ready)

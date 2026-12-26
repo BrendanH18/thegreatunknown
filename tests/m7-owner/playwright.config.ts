@@ -3,7 +3,6 @@ import { defineConfig } from '@playwright/test'
 const baseURL = 'http://127.0.0.1:4176'
 
 export default defineConfig({
-  testDir: '.',
   testMatch: 'flight.pw.ts',
   workers: 1,
   retries: 0,

@@ -49,11 +49,11 @@ export function createDescent(
 ) {
   const ground = createGround(body, surface)
   const scan = createScan(ground)
-  const { trial, aim, push, throttle } = createThruster()
+  const { trial, aim, push } = createThruster()
   const { up, along } = ground.now
   const hovering = `Hover ${Math.round(clearance).toLocaleString('en-GB')} m`
   const status = { phase: 'Align', clearance: 0, vertical: 0, lateral: 0 }
-  const stats = { braking: false, settled: 0, floor: 0, demand: 0, tilt: 0, throttle: 0 }
+  const stats = { braking: false, settled: 0 }
   let outcome: Steering['outcome'] = 'flying'
   let message = ''
   let brake = 0
@@ -103,7 +103,6 @@ export function createDescent(
       floor = Math.max(floor, h + headway * there - (ascent * (lateral - there)) / brake)
       if (d <= stop) finish = h
     }
-    stats.floor = floor
 
     // Height comes first. Have the hull upright by the time a fall ends.
     const arrest = Math.min(0.5 * full, 0.7 * (total - gravity))
@@ -122,7 +121,6 @@ export function createDescent(
     lift = Math.min(lift, total)
     const later = vertical - turn * (load - lift)
     const soon = support(above + (turn * (vertical + later)) / 2, later, load, gravity, arrest)
-    stats.demand = lift
 
     if (!stats.braking) {
       // Hull against the motion until it is time.
@@ -156,8 +154,6 @@ export function createDescent(
       full,
       ready,
     )
-    stats.tilt = Math.atan2(slow, hull)
-    stats.throttle = throttle()
     const still =
       Math.abs(now.clearance - clearance) < 2 && lateral < 0.15 && Math.abs(vertical) < 0.2
     if (still && !stats.settled) stats.settled = time

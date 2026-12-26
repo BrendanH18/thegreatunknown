@@ -1,4 +1,5 @@
 import { readExact } from '../core/images/encoded'
+import { untilAborted } from '../core/untilAborted'
 
 const digest = '4bc093405fc8890534472aeda126db0f90f9d1632c71de1b5e2c09776109434e'
 
@@ -9,11 +10,6 @@ async function table(lifetime: AbortSignal, path: string, size: number, ms: numb
   const timer = setTimeout(() => {
     deadline.abort(new DOMException('Optical table timed out', 'TimeoutError'))
   }, ms)
-  let abort!: () => void
-  const cancelled = new Promise<never>((_, reject) => {
-    abort = () => reject(signal.reason)
-    signal.addEventListener('abort', abort, { once: true })
-  })
   async function read() {
     const response = await fetch(path, { mode: 'same-origin', redirect: 'error', signal })
     if (!response.ok || !response.body || signal.aborted) {
@@ -36,10 +32,9 @@ async function table(lifetime: AbortSignal, path: string, size: number, ms: numb
   try {
     // Abort the fetch and reader, but never hold the next selection behind
     // a late response or an uninterruptible Web Crypto digest.
-    return await Promise.race([read(), cancelled])
+    return await untilAborted(signal, read)
   } finally {
     clearTimeout(timer)
-    signal.removeEventListener('abort', abort)
   }
 }
 

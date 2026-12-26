@@ -45,7 +45,8 @@ const unit = (n: number) => finite(n) && n >= 0 && n <= 1
 const square = (v: Vec3) => v.x * v.x + v.y * v.y + v.z * v.z
 const vector = (v: Vec3) => finite(v.x) && finite(v.y) && finite(v.z) && finite(square(v))
 // TDB is signed. Reject epochs at which a 60 Hz step would stand still.
-const epoch = (t: number) => finite(t) && t + 1 / 60 > t && t - 1 / 60 < t
+// Two arrivals must never share one, even after clearing the drive.
+export const epoch = (t: number) => finite(t) && t + 1 / 60 > t && t - 1 / 60 < t
 const label = (s: string) =>
   typeof s === 'string' &&
   s.length <= 512 &&
@@ -70,6 +71,16 @@ export function validStar(s: Star) {
 
 function check(ok: boolean) {
   if (!ok) throw new RangeError('Invalid flight or survey record')
+}
+
+/** A plain record with these keys and no others. */
+export function exact(value: unknown, keys: readonly string[]) {
+  return (
+    !!value &&
+    Object.getPrototypeOf(value) === Object.prototype &&
+    Object.keys(value).length === keys.length &&
+    keys.every((key) => Object.hasOwn(value, key))
+  )
 }
 
 export const journalLimit = 65_536

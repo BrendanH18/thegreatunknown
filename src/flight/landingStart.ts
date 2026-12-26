@@ -88,7 +88,6 @@ export async function nearSurfaceStart(
       map,
       gear,
       practice: false,
-      ...('expedition' in record && { expedition: record.expedition }),
     }
   } catch (error) {
     map.dispose()

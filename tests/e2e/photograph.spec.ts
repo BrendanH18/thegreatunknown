@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { lowDetail } from './lowDetail'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
@@ -20,12 +21,7 @@ test('a running flight returns from either camera without uncovering the pause t
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'thegreatunknown.settings.v1',
-      JSON.stringify({ preset: 'low', scale: 0.5 }),
-    )
-  })
+  await lowDetail(page)
   const check = await start(page)
   await button(page, 'Fly silent').click()
   const view = page.locator('.cycleView')

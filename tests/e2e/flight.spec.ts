@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 test('real orbit, controlled burn, chart selection and recovery', async ({ page }, info) => {
   test.setTimeout(120_000)
@@ -89,38 +89,8 @@ test('missing map leaves a readable retry and no live flight', async ({ page }) 
   await expect(page.locator('.tgu')).toHaveCount(0)
 })
 
-test('discarding a lab opening retires its live workers before reveal', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 580 })
-  let unblock!: () => void
-  const gate = new Promise<void>((resolve) => {
-    unblock = resolve
-  })
-  await page.route('**/worlds/earth/cloud.webp', async (route) => {
-    await gate
-    await route.continue()
-  })
-  const requested = page.waitForRequest('**/worlds/earth/cloud.webp')
-  await page.goto('/?selftest', { waitUntil: 'domcontentloaded' })
-  await requested
-  try {
-    expect(page.workers().length).toBeGreaterThan(0)
-    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
-    await expect.poll(() => page.workers().length).toBe(0)
-  } finally {
-    unblock()
-  }
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
-  )
-  await expect(page.locator('body')).not.toHaveAttribute('data-flight', /.+/)
-  await expect(page.locator('.tgu')).toHaveCount(0)
-  await expect(page.locator('#retry')).toBeHidden()
-})
-
-test('discard retires the live image worker even with a held layer', async ({ page }) => {
+// Leave while the opening is still waiting for its cloud layer.
+async function discardHeld(page: Page, url: string) {
   await page.setViewportSize({ width: 390, height: 580 })
   let release!: () => void
   const gate = new Promise<void>((resolve) => {
@@ -133,7 +103,7 @@ test('discard retires the live image worker even with a held layer', async ({ pa
   })
   try {
     const requested = page.waitForRequest(cloud)
-    await page.goto('/play?mode=sol', { waitUntil: 'domcontentloaded' })
+    await page.goto(url, { waitUntil: 'domcontentloaded' })
     await requested
     expect(page.workers().length).toBeGreaterThan(0)
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
@@ -141,6 +111,27 @@ test('discard retires the live image worker even with a held layer', async ({ pa
   } finally {
     release()
   }
+}
+
+async function unrevealed(page: Page) {
+  await expect(page.locator('body')).not.toHaveAttribute('data-flight', /.+/)
+  await expect(page.locator('.tgu')).toHaveCount(0)
+  await expect(page.locator('#retry')).toBeHidden()
+}
+
+test('discarding a lab opening retires its live workers before reveal', async ({ page }) => {
+  await discardHeld(page, '/?selftest')
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  )
+  await unrevealed(page)
+})
+
+test('discard retires the live image worker even with a held layer', async ({ page }) => {
+  await discardHeld(page, '/play?mode=sol')
   const retired = await page.evaluate(async () => {
     await new Promise<void>((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
@@ -156,7 +147,5 @@ test('discard retires the live image worker even with a held layer', async ({ pa
     skyCpuBytes: 0,
     reveals: 0,
   })
-  await expect(page.locator('body')).not.toHaveAttribute('data-flight', /.+/)
-  await expect(page.locator('.tgu')).toHaveCount(0)
-  await expect(page.locator('#retry')).toBeHidden()
+  await unrevealed(page)
 })

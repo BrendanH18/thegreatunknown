@@ -191,7 +191,6 @@ function streamingDevice(samples = 4) {
     })
     Object.assign(this.backend.device, {
       features: new Set(['rg11b10ufloat-renderable']),
-      lost: new Promise(() => {}),
       queue: { writeTexture: vi.fn(), onSubmittedWorkDone: async () => {} },
       pushErrorScope: vi.fn(),
       popErrorScope: vi.fn(),

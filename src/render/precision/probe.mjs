@@ -5,7 +5,8 @@ import { log } from 'node:console'
 import { createHash } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 import { chromium, webkit } from '@playwright/test'
-import { build, preview } from 'vite'
+import { build } from 'vite'
+import { isolatedPreview, softwareGpu } from '../../../tools/browser-probe.ts'
 
 const output = 'artifacts/w2/viewport'
 const outDir = 'artifacts/w2/probe'
@@ -152,21 +153,10 @@ async function check(browser, name, backend) {
   })
 }
 
-const args = [
-  '--enable-unsafe-webgpu',
-  '--enable-unsafe-swiftshader',
-  '--use-angle=swiftshader',
-  '--enable-features=Vulkan',
-  '--use-vulkan=swiftshader',
-]
-const server = await preview({
-  configFile: false,
-  build: { outDir },
-  preview: { host: '127.0.0.1', port: 4174, strictPort: true },
-})
+const server = await isolatedPreview(outDir, 4174)
 try {
   for (const [name, engine, options, backend] of [
-    ['chromium', chromium, { args }, 'webgpu'],
+    ['chromium', chromium, { args: softwareGpu }, 'webgpu'],
     ['chrome', chromium, { channel: 'chrome' }, 'webgl2'],
     ['webkit', webkit, {}, 'webgl2'],
   ]) {

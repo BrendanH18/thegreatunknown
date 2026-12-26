@@ -2,7 +2,15 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { flightStorage } from '../e2e/flightStorage'
-import { button, flight, listen, signal, states, touchTarget } from '../m6-sound/listen'
+import {
+  button,
+  flight,
+  listen,
+  signal,
+  simulatePad,
+  states,
+  touchTarget,
+} from '../m6-sound/listen'
 
 declare global {
   interface Window {
@@ -140,21 +148,7 @@ test.describe('compact pilot', () => {
   test('switches, remapped view and a gamepad that must centre after settings', async ({
     page,
   }) => {
-    await page.addInitScript(() => {
-      const pad = {
-        id: 'simulated',
-        index: 0,
-        connected: true,
-        mapping: 'standard',
-        axes: [0, 0, 0, 0],
-        buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })),
-      }
-      Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
-    })
-    const trigger = (value: number) =>
-      page.evaluate((v) => {
-        Object.assign(navigator.getGamepads()[0]!.buttons[7]!, { value: v, pressed: v > 0.5 })
-      }, value)
+    const trigger = await simulatePad(page)
     await page.goto('/play?mode=sol')
     const view = page.locator('#space')
     await expect(view).toBeFocused({ timeout: 60_000 })

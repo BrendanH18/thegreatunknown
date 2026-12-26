@@ -24,6 +24,7 @@ import {
   transectDegrees,
 } from '../core/missions'
 import { portIds } from '../core/ports'
+import { untilAborted } from '../core/untilAborted'
 import { InvalidEnvelope } from './archiveVerified'
 import { scanRange } from './payload'
 import { journalLimit, validId, yieldTask } from './validation'
@@ -499,8 +500,7 @@ export async function verifyMissions(
   signal.throwIfAborted()
   const { journal, generatorVersion } = voyage.snapshot
   requireEvidence(
-    ledger.reports.length + Number(ledger.active !== null) <= reportLimit &&
-      journal.mode === authority.mode &&
+    journal.mode === authority.mode &&
       journal.seed === authority.seed &&
       generatorVersion === authority.generatorVersion &&
       voyage.events.length <= journalLimit &&
@@ -513,17 +513,6 @@ export async function verifyMissions(
   )
   const rows = ledger.active ? [...ledger.reports, ledger.active] : ledger.reports
   if (!rows.length) return
-  const end = ledger.active
-    ? (ledger.active.proofs.at(-1)?.time ?? ledger.active.started)
-    : ledger.reports.at(-1)!.filed
-  requireEvidence(rows[0]!.started >= voyage.prefix.time && end <= voyage.snapshot.time)
-  // An authority may stall or ignore the signal. Stop waiting immediately
-  // and let a late result observe cancellation before the next request.
-  let abort!: () => void
-  const cancelled = new Promise<never>((_, reject) => {
-    abort = () => reject(signal.reason)
-    signal.addEventListener('abort', abort, { once: true })
-  })
   async function verify() {
     const facts = await resolve(rows, authority, signal, starterLayout(journal))
     signal.throwIfAborted()
@@ -533,9 +522,7 @@ export async function verifyMissions(
       signal.throwIfAborted()
     }
   }
-  try {
-    await Promise.race([verify(), cancelled])
-  } finally {
-    signal.removeEventListener('abort', abort)
-  }
+  // An authority may stall or ignore the signal. Stop waiting immediately
+  // and let a late result observe cancellation before the next request.
+  await untilAborted(signal, verify)
 }

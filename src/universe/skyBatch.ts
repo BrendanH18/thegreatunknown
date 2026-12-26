@@ -76,7 +76,6 @@ export function skyBatches(pool: JobPool) {
   function fail(error: unknown) {
     failed++
     for (const entry of drain()) entry.reject(error)
-    stop()
   }
 
   function pump() {

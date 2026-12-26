@@ -73,6 +73,11 @@ export function monitorGraphics(gpu: WebGPURenderer, ticket?: GraphicsTicket) {
       void backend.device.lost.then((info) => fail(info.message || 'Graphics device lost'))
       guardPipeline(backend, fail)
     },
+    stopLoop() {
+      // r187 render() starts a perpetual RAF even with setAnimationLoop(null).
+      // Stop its internal bookkeeping too, until the next explicit draw.
+      ;(gpu as WebGPURenderer & { _animation: { stop(): void } })._animation.stop()
+    },
     retire() {
       retired = true
     },

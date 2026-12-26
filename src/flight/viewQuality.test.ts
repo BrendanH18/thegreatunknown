@@ -7,7 +7,6 @@ it('preserves requested quality across a compact session', () => {
   const quality = createQuality(settings, true, 8192)
   expect(quality.active()).toBe('low')
   expect(quality.notice()).toContain('Low active')
-  settings.subtitles = false
   expect(settings.preset).toBe('high')
   settings.preset = 'ultra'
   expect(quality.active()).toBe('low')

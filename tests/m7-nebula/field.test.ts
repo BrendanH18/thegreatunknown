@@ -1,15 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { Vector3 } from 'three/webgpu'
-import type { Job } from '../../src/core/contracts'
-import { createRandom } from '../../src/core/random'
 import { targets } from '../../src/observatory/contracts'
 import { station, starlight } from '../../src/observatory/nebulaField'
 import { createNebulaWindow } from '../../src/universe/nebulaWindow'
 import { raster, type Field } from '../../src/universe/nebulaWindowField'
 import { loadNebulae } from '../../src/universe/nebulae'
 import { createObservationIndex } from '../../src/universe/observationIndex'
-import { starsJob } from '../../src/universe/stars.worker'
-import { createVoyage } from '../../src/universe/voyage'
+import { openVoyage } from '../fixtures/voyage'
 
 // Vitest supplies no module workers. Use the production field integrator and
 // cell generator here and exercise the actual worker transports in journey.mjs.
@@ -24,8 +21,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 async function select(signal: AbortSignal) {
   vi.stubGlobal('Worker', Raster)
-  const jobs = { submit: async (job: Job) => starsJob(job), stats: () => ({}), dispose() {} }
-  const voyage = await createVoyage('sandbox', 0, createRandom(0), jobs, signal)
+  const voyage = await openVoyage('sandbox', 0, signal)
   const index = createObservationIndex(voyage, 0, signal)
   const { rows } = await index.page({ kind: 'exact', id: targets[1].id })
   const proof = await index.select(rows[0]!, 0)

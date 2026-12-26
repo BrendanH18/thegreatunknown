@@ -24,6 +24,10 @@ function open(position = { ...zero, z: 12 }, velocity = { ...zero, z: -1 }) {
   return createContact({ ...initial, radius: moon.radius }, patch, moon.spinRate)
 }
 
+function load(_: number, end: number) {
+  return { end, kg: 8400, force: zero, torque: zero }
+}
+
 it('retries a failed initialization once for all later callers', async () => {
   const lost = await Promise.allSettled([open(), open()])
   expect(lost.map((r) => r.status)).toEqual(['rejected', 'rejected'])
@@ -32,4 +36,41 @@ it('retries a failed initialization once for all later callers', async () => {
   for (const rig of await Promise.all([open(), open()])) rig.dispose()
   ;(await open()).dispose()
   expect(runtime.calls).toBe(2)
+})
+
+it('restores the exact world, motion and readings after a rejected tick', async () => {
+  const start = { ...zero, x: 3.6, z: 8.2 },
+    drift = { ...zero, x: 1.5, z: -1 }
+  const rig = await open(start, drift),
+    twin = await open(start, drift)
+  const tick = (world: typeof rig, commit?: () => void) => world.advance(1 / 60, load, commit)
+  const read = (world: typeof rig) => structuredClone({ state: world.state, stats: world.stats() })
+  try {
+    let refused = false,
+      loaded = false
+    for (let i = 0; i < 60 && !refused; i++) {
+      const before = read(rig)
+      expect(() =>
+        tick(rig, () => {
+          throw Error('Denied debit')
+        }),
+      ).toThrow(/Denied|Outside/)
+      expect(read(rig)).toEqual(before)
+      try {
+        tick(rig)
+        tick(twin)
+        expect(read(rig)).toEqual(read(twin))
+        loaded ||= rig.stats().upNs > 0
+      } catch (error) {
+        expect(String(error)).toContain('Outside patch envelope')
+        expect(read(rig)).toEqual(before)
+        expect(() => tick(rig)).toThrow(/Outside patch envelope/)
+        refused = true
+      }
+    }
+    expect(refused && loaded).toBe(true)
+  } finally {
+    rig.dispose()
+    twin.dispose()
+  }
 })

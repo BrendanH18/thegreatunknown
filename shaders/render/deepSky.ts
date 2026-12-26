@@ -1,20 +1,11 @@
-import {
-  AdditiveBlending,
-  type DataTexture,
-  MeshBasicNodeMaterial,
-  Vector2,
-  Vector3,
-} from 'three/webgpu'
+import type { DataTexture } from 'three/webgpu'
 import {
   atan,
   attribute,
-  cameraProjectionMatrix,
   cameraProjectionMatrixInverse,
-  cameraViewMatrix,
   cameraWorldMatrix,
   float,
   positionGeometry,
-  screenCoordinate,
   texture,
   uniform,
   uv,
@@ -23,7 +14,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl'
-import { pointGain, pointFluxLimit } from './sky'
+import { pointGain, pointFluxLimit, starPass } from './sky'
 
 // Match C1002 integrated unit-V flux at a reference plate scale of
 // 1/450 rad per pixel on axis (540 px high, 62° vertical field).
@@ -34,17 +25,9 @@ export const diffuseGain = pointGain / (0.003168 * 450 ** 2)
 const solarV = 10 ** (-0.4 * 4.83) * ((10 * 3.085677581491367e16) / 149597870700) ** 2
 
 export function deepMaterials(maps: readonly DataTexture[]) {
-  const travel = uniform(new Vector3())
-  const exposure = uniform(1)
+  const pass = starPass()
+  const { field, points, exposure, focal, pixel, travel } = pass
   const gain = uniform(diffuseGain)
-  const focal = uniform(1)
-  const pixel = uniform(new Vector2())
-  const field = new MeshBasicNodeMaterial({ depthWrite: false })
-  const points = new MeshBasicNodeMaterial({
-    depthWrite: false,
-    transparent: true,
-    blending: AdditiveBlending,
-  })
   field.depthNode = points.depthNode = float(1)
   field.vertexNode = vec4(positionGeometry.xy, 0, 1)
   const view = cameraProjectionMatrixInverse.mul(vec4(positionGeometry.xy, 0, 1))
@@ -76,12 +59,7 @@ export function deepMaterials(maps: readonly DataTexture[]) {
   // columns, so do not evaluate the original analytic disc extinction.
   const source = attribute('starRay', 'vec4')
   const light = attribute('starLight', 'vec4')
-  const relative = source.xyz.sub(travel)
-  const distance = relative.length().max(1e-15)
-  const direction = relative.div(distance)
-  const ratio = source.xyz.length().div(distance)
-  const apparent = source.w.mul(ratio.mul(ratio))
-  const clip = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(direction, 0)))
+  const { apparent, clip } = pass.project(source)
   // In daylight match the atmosphere's solar scale. A pixel covers
   // z³/f² steradians and the integrated point profile includes pointGain.
   // Leave the rays, interstellar columns and atmospheric path untouched.
@@ -98,13 +76,6 @@ export function deepMaterials(maps: readonly DataTexture[]) {
   points.vertexNode = vec4(clip.xy.add(corner), 0, clip.w)
   const energy = flux.mul(pointGain).div(variance.mul(2 * Math.PI))
   const tint = varying(light.rgb.mul(energy))
-  const centre = varying(clip.xy.mul(vec2(1, -1)).div(clip.w.max(1e-6)).add(1).div(pixel))
-  const offset = screenCoordinate.sub(centre)
-  points.colorNode = tint.mul(
-    offset
-      .dot(offset)
-      .mul(varying(float(-0.5).div(variance)))
-      .exp(),
-  )
+  points.colorNode = tint.mul(pass.footprint(clip, variance))
   return { field, points, travel, exposure, gain, focal, pixel, daylightWeight }
 }

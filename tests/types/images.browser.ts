@@ -7,7 +7,6 @@ import type {
   WorldFactory,
 } from '../../src/core/contracts'
 import type { Source } from '../../src/render/uploads/transfer'
-import type { createWorldFactory } from '../../src/planet'
 
 type Assert<T extends true> = T
 type Mapped = MappedWorldFactory<Object3D, Texture>
@@ -15,7 +14,6 @@ export type ImageChecks = [
   Assert<Source extends PackedImage ? true : false>,
   Assert<PackedImage extends Source ? true : false>,
   Assert<Mapped extends WorldFactory<Object3D> ? true : false>,
-  Assert<ReturnType<typeof createWorldFactory> extends Mapped ? true : false>,
   Assert<{ type: 'frameTarget' } extends Action ? true : false>,
 ]
 
