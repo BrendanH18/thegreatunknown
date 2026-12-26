@@ -6,9 +6,9 @@ import {
   transferTimeoutMs,
   type CloudHistory,
   type CloudSave,
-  type SavePreview,
 } from '../core/cloudProtocol'
 import type { Row } from '../game/archiveStorage'
+import type { SaveDetails } from '../game/saveDetails'
 import { SessionChanged, type PlayerSession } from './clerk'
 
 export class StaleSave extends Error {}
@@ -93,7 +93,7 @@ export function remoteSaves(session: PlayerSession) {
       parent: string | null,
       request: string,
       signal: AbortSignal,
-      preview?: SavePreview,
+      { preview, savedAt }: SaveDetails,
       earlier?: { history: readonly CloudSave[]; position: number },
     ) {
       const result = await json(
@@ -104,6 +104,7 @@ export function remoteSaves(session: PlayerSession) {
             'Content-Type': 'application/octet-stream',
             'Idempotency-Key': request,
             'X-Save-Digest': row.digest,
+            'X-Save-Date': savedAt === undefined ? 'unknown' : String(savedAt),
             ...(earlier && {
               'X-Save-History': earlier.history.map((save) => save.id).join(','),
               'X-Save-Position': String(earlier.position),

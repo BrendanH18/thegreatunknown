@@ -421,12 +421,14 @@ test('target edits coalesce without a menu, and pausing flushes the next edit im
   expect(write).toHaveBeenCalledTimes(2)
 })
 
-test('a long coast records the advancing flight, while an untouched preview stays independent', async () => {
+test('a long coast records the advancing flight', async () => {
   const first = setup()
   await vi.advanceTimersByTimeAsync(60000)
   expect(first.write).toHaveBeenCalledOnce()
-  first.progress.dispose()
-  const { ticks, progress, write, hide, autosave } = setup({ hovering: true, preview: true })
+})
+
+test.each([true, false])('automatic hover stays untouched with preview=%s', async (preview) => {
+  const { ticks, progress, write, hide, autosave } = setup({ hovering: true, preview })
   ticks.ship.hold = 'target'
   ticks.ship.fuel--
   progress.observe()

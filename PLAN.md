@@ -254,6 +254,7 @@ verified autosave per mode and pilot, honour deliberate new starts
 and check the interruption and restore journeys on desktop and mobile.
 Verify that shared flights can be kept, cross-tab writes preserve newer
 progress and post-crash retries start at the recovered destination.
+Check ordinary entry on a second device after a partial transfer retry.
 
 ## Gameplay expansion · Before promotion
 

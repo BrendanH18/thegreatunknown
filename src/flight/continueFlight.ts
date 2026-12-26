@@ -1,5 +1,5 @@
 import type { FlightPlayer } from '../cloud/player'
-import { saveModes } from '../core/cloudProtocol'
+import { flightDate, saveModes } from '../core/cloudProtocol'
 import type { Mode, SlotHeader } from '../core/contracts'
 import type { Autosave } from '../game/autosave'
 import { saveDetails, type SaveDetails } from '../game/saveDetails'
@@ -125,11 +125,12 @@ async function available(
     // Keep the local flight visible if the cloud version could not be
     // downloaded or verified. A failed fetch never consumes the device copy.
     if (!review) supersede(mode)
+    const savedAt = flightDate(head)
     choices.push({
       mode,
       source: 'cloud',
       review,
-      savedAt: head.savedAt,
+      ...(savedAt && { savedAt }),
       ...(head.preview && { preview: head.preview }),
       replaces: !!state.revision && (review || afterFailure),
       async load() {

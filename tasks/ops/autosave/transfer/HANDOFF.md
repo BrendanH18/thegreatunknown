@@ -24,8 +24,9 @@ stays in the browser. The confirmation identifies the mode, incoming
 flight and affected account progress. It warns if the entire history
 would be displaced.
 
-The account slot retains the incoming date when known. Cloud versions
-use the upload date. The previous device copy remains available through
+The account slot and cloud receipt retain the incoming date when known.
+The server records the upload time separately so a delayed retry does
+not change which mode resumes. The previous device copy remains available through
 the import undo path. At signup a successful import promotes **Continue
 playing** ahead of the optional tutorial.
 

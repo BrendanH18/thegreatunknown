@@ -312,7 +312,7 @@ export async function transferFlights(
         history[0]?.id ?? null,
         crypto.randomUUID(),
         signal,
-        flight.preview,
+        flight,
         position ? { history, position } : undefined,
       )
       history.splice(position, 0, published)
@@ -329,7 +329,7 @@ export async function transferFlights(
       // The receipt, confirmed head, previous account slot and verified
       // browser flight are all committed in the same IndexedDB transaction.
       await transfer.replace(mode, state, row.bytes, openWorld, signal, {
-        savedAt: incoming.savedAt ?? head.savedAt,
+        ...(incoming.savedAt && { savedAt: incoming.savedAt }),
         remote: { head: head.id, latest: true, digest: head.digest },
         browserFingerprints: fingerprints,
       })
@@ -371,7 +371,8 @@ export async function transferFlights(
     const replacements = plans.filter((item) => item.device || item.cloud)
     ui.checkSession()
     if (replacements.length) await ui.review(replacements)
-    // Server timestamps determine ordinary resume on a different device.
+    // Keep older clients' upload order useful too. Current clients resume
+    // by the original dates even if a failed mode is transferred later.
     plans.sort((a, b) => (a.incoming.savedAt ?? 0) - (b.incoming.savedAt ?? 0))
     for (const item of plans) {
       try {

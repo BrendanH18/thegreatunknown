@@ -228,7 +228,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     const flight = await record(first.id)
     const copy = await storage.read(issuer + '/' + user, 'sol', first.id)
     expect(first.digest).toBe(imported.digest)
-    // Import assigned revision two. The actual flight must still be identical.
+    // Import assigned a device revision. The actual flight must still be identical.
     expect(JSON.parse(copy!.data.toString('utf8')).record).toEqual(
       JSON.parse(original.toString('utf8')).record,
     )
@@ -268,6 +268,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await b.setViewportSize({ width: 1050, height: 790 })
     await button(b, 'Return to flight').click()
     await openFlights(b)
+    const beforeSun = (await flightStorage(b, 'sol', true))!.slot.revision!
 
     await a.context().setOffline(true)
     await fly(a, 'Moon')
@@ -296,8 +297,11 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
       resume()
     }
     await expect(entry(b)).toHaveText('Cloud up to date')
-    expect((await flightStorage(b, 'sol', true))?.slot.pending).toBeUndefined()
-    expect((await flightStorage(b, 'sol', true))?.slot.revision).toBe(2)
+    const synced = (await flightStorage(b, 'sol', true))!.slot
+    expect(synced.pending).toBeUndefined()
+    expect(synced.revision).toBeGreaterThan(beforeSun)
+    expect(synced.target).toBe('sun')
+    expect((await history()).sol[0]?.digest).toBe(synced.digest)
     await evidence(b, 'synced')
     await expect.poll(async () => (await history()).sol.length).toBe(3)
     await a.context().setOffline(false)
@@ -331,12 +335,16 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(panel(a).locator('header p')).toHaveText('Cloud up to date')
     for (const { id } of (await history()).sol.slice(0, 2))
       expect(await record(id)).not.toEqual(flight)
+    // A coast autosave can also enter the three retained cloud versions.
+    // Compare the restored record with the exact version chosen below.
+    const oldest = (await history()).sol.at(-1)!
+    const prior = await record(oldest.id)
     await panel(a).locator('summary').click()
     await panel(a).getByRole('button', { name: 'Restore this version' }).last().click()
     await button(a, 'Replace local save').click()
     await expect(panel(a)).toContainText('Go back to Saved flights', { timeout: 20000 })
-    await expect.poll(async () => (await history()).sol.at(-1)?.id).not.toBe(first.id)
-    expect(await record((await history()).sol[0]!.id)).toEqual(flight)
+    await expect.poll(async () => (await history()).sol.at(-1)?.id).not.toBe(oldest.id)
+    expect(await record((await history()).sol[0]!.id)).toEqual(prior)
     await expect(button(a, 'Restore previous local save')).toBeVisible()
     await evidence(a, 'restored-mobile')
     // Resolve the next conflict in the opposite direction. The discarded
@@ -397,7 +405,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(entry(a)).toHaveText('Playing as a guest')
     await expect(a.locator('[data-slot=sol] .record')).toContainText(orbit)
     const guest = (await flightStorage(a, 'sol'))?.slot
-    expect(guest?.revision).toBe(2)
+    expect(guest).toEqual(imported)
     await button(a, 'Account & saves').click()
     const file = panel(a).locator('input[type=file]')
     await file.setInputFiles({
@@ -426,7 +434,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(panel(a)).toContainText('Go back to Saved flights', { timeout: 20000 })
     await a.keyboard.press('Escape')
     await expect(a.locator('[data-slot=sol] .record')).toContainText(orbit)
-    expect((await flightStorage(a, 'sol'))?.slot.revision).toBe(3)
+    expect((await flightStorage(a, 'sol'))?.slot.revision).toBe(imported.revision! + 1)
     await a.goto(oldOrigin + '/play')
     await openFlights(a)
     expect((await flightStorage(a, 'sol'))?.slot).toEqual(legacySlot)

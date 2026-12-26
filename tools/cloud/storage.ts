@@ -20,6 +20,7 @@ export interface Proposal extends SaveRequest {
   mode: Mode
   seed: number
   time: number
+  sourceSavedAt?: number | null
   preview?: SavePreview
 }
 
@@ -50,9 +51,19 @@ export function publicVersion({
   time,
   size,
   savedAt,
+  sourceSavedAt,
   preview,
 }: CloudSave): CloudSave {
-  return { id, digest, seed, time, size, savedAt, ...(preview && { preview }) }
+  return {
+    id,
+    digest,
+    seed,
+    time,
+    size,
+    savedAt,
+    ...(sourceSavedAt !== undefined && { sourceSavedAt }),
+    ...(preview && { preview }),
+  }
 }
 
 export function compare(

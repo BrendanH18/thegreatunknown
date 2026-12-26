@@ -719,14 +719,21 @@ function archive(profile?: PlayerProfile) {
         check(saved.mode === mode && saved.seed === source.header.seed)
         const encoded = await serialize(saved, record, signal)
         const next = { bytes: encoded, digest: await checksum(encoded) }
-        // A dated guest copy or cloud restore hasn't advanced the flight.
-        const savedAt = origin?.savedAt ?? Date.now()
+        // A transfer hasn't advanced the flight. Keep an undated cloud
+        // backup undated instead of making it the most recent flight.
+        const savedAt = origin?.remote ? origin.savedAt : (origin?.savedAt ?? Date.now())
         const details = saveDetails(record, savedAt)
         await access(
           open,
           mode,
           signal,
-          { previous: prior.row, mark: prior.mark, next, revision: saved.revision, savedAt },
+          {
+            previous: prior.row,
+            mark: prior.mark,
+            next,
+            revision: saved.revision,
+            ...(savedAt && { savedAt }),
+          },
           {
             key: baseKey(mode),
             protectRecovery: !!batch,

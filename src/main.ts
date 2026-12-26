@@ -21,7 +21,7 @@ let guestChoice: GuestChoice | undefined
 let launched = false
 retry.addEventListener('click', () => {
   // Retry a failed cold boot in the requested mode. Once a flight has
-  // started, a graphics interruption must offer its recovery copy.
+  // started, a graphics interruption follows the ordinary resume path.
   if (!launched && guestChoice) {
     // Carry only the pilot's explicit choice across this one restart,
     // including when local and session storage are both disabled.

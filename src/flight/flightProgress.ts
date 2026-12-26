@@ -291,7 +291,15 @@ export function flightProgress(
 
   document.addEventListener('visibilitychange', visibility, { signal })
   const coast = setInterval(() => {
-    if (preview || t.nav.paused || document.hidden || t.ship.landed || t.ports?.attached) return
+    if (
+      preview ||
+      initialHover ||
+      t.nav.paused ||
+      document.hidden ||
+      t.ship.landed ||
+      t.ports?.attached
+    )
+      return
     if (t.current().time !== savedTime) {
       edited()
       void flush(false)

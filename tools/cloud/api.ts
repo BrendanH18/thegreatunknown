@@ -56,6 +56,14 @@ function previewHeader(value: string | string[] | undefined) {
   }
 }
 
+// A device clock can be ahead. Never let it pin a flight above future play.
+function sourceDate(value: string | string[] | undefined) {
+  if (value === 'unknown') return { sourceSavedAt: null }
+  if (typeof value === 'string' && /^[1-9]\d{0,15}$/.test(value) && Number(value) < 8.64e15)
+    return { sourceSavedAt: Math.min(Number(value), Date.now()) }
+  return {}
+}
+
 // Only the game can validate a whole world. Bound the envelope here, extract
 // the descriptive header and keep the signed-zero preserving bytes opaque.
 function describe(prefix: string, mode: string) {
@@ -234,6 +242,7 @@ export function saveApi({ origin, issuer, authenticate, storage, onError }: Clou
           request: key,
           ...(insertion && { earlier: insertion }),
           ...metadata,
+          ...sourceDate(request.headers['x-save-date']),
           ...(preview && { preview }),
         },
         data,

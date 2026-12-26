@@ -72,7 +72,7 @@ test('real orbit, controlled burn, chart selection and recovery', async ({ page 
   await expect(canvas).toBeHidden()
   await expect(page.locator('.tgu')).toHaveCount(0)
   await page.locator('#retry').click()
-  await page.getByRole('button', { name: 'Recover Sol Campaign' }).click()
+  // A single unambiguous flight resumes without a recovery prompt.
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   await expect(page.locator('.choose')).toHaveAttribute('value', 'moon')
   await expect(mass).toHaveText(settled)

@@ -1062,8 +1062,9 @@ identical time. It still owns its own published and staged vectors.
   `['uploading', mode]` records the last attempted request and its parent
   so a lost response can be reconciled even after the next edit. Match the
   uploaded digest, parent and earlier revision before advancing the base.
-  Routine uploads are spaced by 20 seconds during continuous flight.
-  Milestones and pauses flush the queue. Honour retry and rate limits.
+  During continuous flight, wait 20 seconds after a successful upload
+  before sending another routine change. Coalesce edits made while that
+  upload was in flight. Milestones and pauses flush the queue. Honour retry and rate limits.
 - `MenuSample.autosave` reports local progress. The account status
   reports cloud progress and issues across modes. Only an adopted scene
   can write. It pins the revision before launch, carries it across jumps
@@ -1202,7 +1203,13 @@ identical time. It still owns its own published and staged vectors.
   storage check with `TGU_CHECK_STORAGE=true`. Rollback leaves that off.
 - `GET /api/saves` returns `CloudHistory` newest first. Each record has
   an opaque UUID, SHA-256 digest, byte count, seed, simulation seconds and
-  server time in epoch milliseconds. New clients may send a URL-encoded
+  server time in epoch milliseconds. Uploads may include `X-Save-Date`
+  with the original device time in epoch milliseconds, capped at receipt
+  time, or `unknown` for an undated backup. Return it as `sourceSavedAt`
+  (a number or null). Use this date for resume and display. Fall back to
+  server `savedAt` only for versions without the field. A retry still
+  returns the same receipt. Neither date controls history positions.
+  New clients may send a URL-encoded
   JSON `X-Save-Preview` on upload. Its bounded `location` and `surveyed`
   fields are optional display hints returned as `preview`. They have no
   role in validation. `GET /api/saves/{mode}/{id}` returns

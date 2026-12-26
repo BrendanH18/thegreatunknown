@@ -943,3 +943,6 @@ manual save action and separate recovery-only policy.
   Insert backups behind the current cloud flight against the exact
   reviewed history. A retry after a lost response or newer play must
   never roll back the pilot to an earlier guest flight.
+- Preserve the device save date separately from the upload time. A
+  delayed upload or partial transfer retry must keep the same order
+  across modes on a fresh device. Leave undated backups undated.

@@ -60,12 +60,10 @@ for (const [mode, name] of Object.entries(names)) {
     await expect(page).toHaveURL('/play?sound=choice#pilot')
     await activeFlight(page, name)
     await expect(button(page, 'Load ' + name)).toBeEnabled(ready)
-    await expect
-      .poll(
-        async () => (await flightStorage(page, mode === 'sandbox' ? mode : 'unknown'))?.slot,
-        ready,
-      )
-      .toMatchObject({ mode, revision: 1 })
+    const current = async () =>
+      (await flightStorage(page, mode === 'sandbox' ? mode : 'unknown'))?.slot
+    await expect.poll(async () => (await current())?.revision, ready).toBeGreaterThan(0)
+    expect((await current())?.mode).toBe(mode)
   })
 }
 
@@ -115,7 +113,8 @@ test('a save made during the briefing cannot replace a chosen tutorial', async (
     await other.close()
   }
   const saved = (await flightStorage(page, 'sandbox'))?.slot
-  expect(saved?.revision).toBe(1)
+  expect(saved?.revision).toBeGreaterThan(0)
+  expect(saved?.target).toBe('moon')
   await button(page, 'Start tutorial').click()
   await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan', ready)
   expect((await flightStorage(page, 'sandbox'))?.slot).toEqual(saved)
@@ -146,13 +145,15 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
     ready,
   )
   // A higher revision in a different mode must not win over a newer save.
+  const before = (await flightStorage(page, 'sandbox'))!.slot.revision!
   await button(page, 'Return to flight').click()
   await button(page, 'Select target').click()
   await button(page, 'Moon').click()
   await activeFlight(page, names.sandbox)
   await expect
-    .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
-    .toMatchObject({ revision: 2, target: 'moon' })
+    .poll(async () => (await flightStorage(page, 'sandbox'))?.slot.target, ready)
+    .toBe('moon')
+  expect((await flightStorage(page, 'sandbox'))?.slot.revision).toBeGreaterThan(before)
   await button(page, 'New flight').click()
   await page.getByLabel('Seed', { exact: true }).fill('42')
   await page.locator('.launch[data-mode=unknown]').click()

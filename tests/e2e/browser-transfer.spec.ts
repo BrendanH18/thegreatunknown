@@ -102,23 +102,26 @@ async function setup(page: Page) {
     if (request.method() === 'PUT') writes.push(request.headers()['x-player']!)
     if (/\/assets\/(boot|render|rapier)-/.test(request.url())) game.push(request.url())
   })
-  await page.route(issuer + '/**', async (route) => {
-    const body = route.request().url().endsWith('ui.browser.js')
-      ? 'window.__internal_ClerkUICtor=class{}'
-      : `window.Clerk={
+  const connect = (device: Page) =>
+    device.route(issuer + '/**', async (route) => {
+      const body = route.request().url().endsWith('ui.browser.js')
+        ? 'window.__internal_ClerkUICtor=class{}'
+        : `window.Clerk={
           user:{id:'${user}',primaryEmailAddress:{emailAddress:'pilot@example.com'}},
           session:{id:'sess_test',getToken:async()=>'${await host.token()}'},
           load:async()=>{},mountUserProfile(el){el.textContent='Test profile'}
         }`
-    await route.fulfill({
-      contentType: 'text/javascript',
-      headers: { 'Access-Control-Allow-Origin': '*' },
-      body,
+      await route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body,
+      })
     })
-  })
+  await connect(page)
   await page.goto(origin)
   return {
     origin,
+    connect,
     user,
     writes,
     game,
@@ -246,6 +249,11 @@ test('a new pilot transfers all modes, a backup and a recovery flight without la
     expect(await pilot.files('sol')).toEqual([legacy(3)])
     expect(await pilot.files('unknown')).toEqual([unknown()])
     expect(await pilot.files('sandbox')).toEqual([legacy(6), legacy(5), legacy(4)])
+    expect((await pilot.history()).sandbox.map((save) => save.sourceSavedAt)).toEqual([
+      savedAt + 60000,
+      savedAt,
+      null,
+    ])
     const local = await flightStorage(page, 'sandbox', true)
     expect(local?.slot.stamp?.savedAt).toBe(savedAt + 60000)
     expect(local?.slot.pending).toBeUndefined()
@@ -312,6 +320,41 @@ test('a lost receipt and a failed mode retry without duplicating cloud history',
     expect((await flightStorage(page, 'sol', true))?.slot.revision).toBe(1)
     expect(pilot.writes).toHaveLength(4)
   } finally {
+    await pilot.close()
+  }
+})
+
+test('a clean device resumes the newest guest flight after an older mode retries', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120000)
+  const pilot = await setup(page)
+  const other = await browser.newPage()
+  try {
+    const latest = savedAt + 60000
+    await seed(page, [{ text: legacy(3) }, { text: legacy(5), date: latest }])
+    await page.goto(pilot.origin + '/account?manage')
+    await page.route('**/api/saves/sol', (route) => route.fulfill({ status: 503 }), { times: 1 })
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('Could not finish Sol Campaign')
+    const original = (await pilot.history()).sandbox[0]!
+    await button(page, 'Done').click()
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('1 flight uploaded. 1 flight already transferred.')
+    const history = await pilot.history()
+    expect(history.sandbox).toEqual([original])
+    expect(history.sol[0]!.savedAt).toBeGreaterThan(original.savedAt)
+
+    await lowDetail(other)
+    await pilot.connect(other)
+    await other.goto(pilot.origin + '/account')
+    await button(other, 'Continue to flight').click()
+    await expect(other.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+    expect((await flightStorage(other, 'sandbox', true))?.slot.stamp?.savedAt).toBe(latest)
+    expect((await flightStorage(other, 'sol', true))?.slot.digest).toBeUndefined()
+  } finally {
+    await other.close()
     await pilot.close()
   }
 })
