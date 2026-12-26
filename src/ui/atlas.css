@@ -5,7 +5,9 @@
   --selection: #10323a;
   --rule: #b8d8f329;
   background: #080f1b;
-  &.safe {
+  &.safe,
+  .tgu.safe ~ & {
+    --accent: #ffeb80;
     --gold: #bff4ff;
     --ice: #e1f7ff;
     --rule: #a5eaff88;

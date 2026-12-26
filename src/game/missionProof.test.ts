@@ -8,6 +8,7 @@ import type {
   MissionProof,
   MissionReport,
   OrbitReading,
+  Payload,
   ShipLog,
   VoyageRecord,
 } from '../core/contracts'
@@ -236,6 +237,34 @@ it('uses only already filed merit for the scanner and accepts the precise range 
   await expect(verify(input)).rejects.toThrow('Inconsistent mission evidence')
   Object.assign(aim, { height: 4_000_000 })
   await verify(input)
+})
+
+it('extends an earlier reading only when a spectrometer could already have been fitted', async () => {
+  const input = trip()
+  const baseline = input.reports[2]!
+  input.ledger = { active: null, reports: [baseline] }
+  const call = { bodyId: 'earth', count: 1 } as const
+  const range = async (first: number | null, last: number, payload: Payload = 'standard') => {
+    const { outfit } = input.shipLog
+    const calls = first === null ? [] : [{ ...call, first, last, count: first === last ? 1 : 2 }]
+    input.shipLog = { berth: null, outfit: { ...outfit, payload }, calls }
+    Object.assign(baseline.proofs[0]!, { height: 6_000_001 })
+    await expect(verify(input)).rejects.toThrow('Inconsistent mission evidence')
+    Object.assign(baseline.proofs[0]!, { height: 6_000_000 })
+    return verify(input).then(
+      () => 6e6,
+      () => 4e6,
+    )
+  }
+  // The reading is at −5. A first call after it cannot explain the range.
+  expect(await range(null, 0)).toBe(4e6)
+  expect(await range(14, 14)).toBe(4e6)
+  expect(await range(14, 14, 'spectrometer')).toBe(4e6)
+  // A later refit can hide the instrument, but only by returning to a port.
+  expect(await range(-12, -12)).toBe(4e6)
+  expect(await range(-12, 14)).toBe(6e6)
+  expect(await range(-5, -5)).toBe(6e6)
+  expect(await range(-12, -12, 'spectrometer')).toBe(6e6)
 })
 
 it('distinguishes the two sides of a jump and prior knowledge at the same epoch', async () => {

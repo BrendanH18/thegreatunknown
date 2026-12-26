@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { preview } from 'vite'
 import { expect, test } from 'vitest'
 import { checkStaticBuild, previewHeaders } from '../tools/server-policy'
 import config from '../vite.config'
@@ -55,4 +56,14 @@ test('preview rejects symlinks at the root and inside the build', ({ onTestFinis
   mkdirSync(outside)
   symlinkSync(outside, join(dist, 'assets', 'outside'))
   expect(() => checkStaticBuild(dist)).toThrow('Non-static entry')
+})
+
+test('preview serves the introduction from the selected build', async ({ onTestFinished }) => {
+  const outDir = mkdtempSync(join(tmpdir(), 'tgu-'))
+  onTestFinished(() => rmSync(outDir, { recursive: true, force: true }))
+  writeFileSync(join(outDir, 'about.html'), '<head></head>Selected build')
+  const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 0 } })
+  onTestFinished(() => server.close())
+  const response = await fetch(server.resolvedUrls!.local[0]!)
+  expect(await response.text()).toContain('Selected build')
 })

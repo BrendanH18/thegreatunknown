@@ -36,7 +36,7 @@ async function dusk(page: Page, path: string) {
 test.use({ reducedMotion: 'reduce' })
 
 test('world relief stays detailed through motion and retargeting', async ({ page }, info) => {
-  const { record, capture, save, errors } = evidence(page, info)
+  const { record, capture, settle, save, errors } = evidence(page, info)
   const phone = !!info.project.use.hasTouch
   const choose = (name: string) => {
     const button = page.getByRole('button', { name, exact: true })
@@ -99,6 +99,7 @@ test('world relief stays detailed through motion and retargeting', async ({ page
     await expect(page.locator('.factor')).toHaveText('Paused')
     await choose('Resume')
     await expect(page.locator('.factor')).toHaveText('1×')
+    await settle()
     expect(errors).toEqual([])
   } finally {
     await save()

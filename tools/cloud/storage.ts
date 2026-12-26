@@ -33,6 +33,8 @@ export interface Objects {
 export interface Catalog {
   history(owner: string): Promise<CloudHistory>
   versions(owner: string, mode: Mode): Promise<Version[]>
+  /** Reject a deleted account. Its rows alone look like a new pilot's. */
+  requireActive(owner: string): Promise<void>
   reserve(owner: string, id: string): Promise<void>
   publish(owner: string, mode: Mode, next: Version): Promise<Version | null>
   reap(remove: Objects['remove']): Promise<void>
@@ -96,12 +98,23 @@ export async function packFlight(
 }
 
 export function cloudStorage(catalog: Catalog, objects: Objects) {
+  // Retirement deletes every row with its marker, so only an empty result
+  // needs the check. Reading the rows first also covers a deletion between.
+  async function versions(owner: string, mode: Mode) {
+    const rows = await catalog.versions(owner, mode)
+    if (!rows.length) await catalog.requireActive(owner)
+    return rows
+  }
   return {
-    history: (owner: string) => catalog.history(owner),
+    async history(owner: string) {
+      const saves = await catalog.history(owner)
+      if (!Object.values(saves).some((rows) => rows.length)) await catalog.requireActive(owner)
+      return saves
+    },
     async save(owner: string, input: Proposal, data: PackedFlight) {
       const { mode, ...meta } = input
       const proposal = { ...meta, digest: data.digest }
-      const existing = compare(await catalog.versions(owner, mode), proposal)
+      const existing = compare(await versions(owner, mode), proposal)
       if (existing !== undefined) return existing && publicVersion(existing)
       const id = randomUUID()
       await catalog.reserve(owner, id)
@@ -115,7 +128,7 @@ export function cloudStorage(catalog: Catalog, objects: Objects) {
       return result && publicVersion(result)
     },
     async read(owner: string, mode: Mode, id: string, admit?: (bytes: number) => void) {
-      const version = (await catalog.versions(owner, mode)).find((v) => v.id === id)
+      const version = (await versions(owner, mode)).find((v) => v.id === id)
       if (!version) return null
       admit?.(version.size)
       const data = await unpack(await objects.get(id), { maxOutputLength: version.size })

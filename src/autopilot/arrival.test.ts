@@ -16,6 +16,7 @@ import {
   type Faults,
 } from './arrival.fixture'
 import { aim, climbTime, lowest, passage, recede } from './arrivalPath'
+import { leave } from './departureArcs'
 import { flyBurn } from './finiteBurn'
 import { approach, engineOf, ignitionOf } from './legs'
 import { bodyState, farSide, floorRadius, parkingRadius, sourceOf } from './orbits'
@@ -63,6 +64,23 @@ describe('path prediction', () => {
     }
     expect(climbTime({ position: vec(r), velocity: vec(0, 8000) }, mu, 5e7)).toBeNull()
     expect(climbTime({ position: vec(6e7), velocity: vec(9000, 100) }, mu, 5e7)).toBe(0)
+  })
+
+  it('times the way out at and beside escape speed', () => {
+    const mu = 4.9048695e12
+    const r = (2 * mu) / 2200 ** 2
+    for (const excess of [0, 1e-9, -1e-9, 1e-3, -1e-3]) {
+      const start = { position: vec(r), velocity: vec(0, Math.sqrt(2200 ** 2 + 2 * excess)) }
+      if (!excess) expect(conic(start, mu).energy).toBe(0)
+      const seconds = climbTime(start, mu, 6.6e7)!
+      expect(norm(kepler(start, mu, seconds).position) / 6.6e7).toBeCloseTo(1, 7)
+      const out = leave(start, mu, 6.6e7)!
+      expect(out.seconds).toBeCloseTo(seconds, 6)
+      expect(norm(out.state.position) / 6.6e7).toBeCloseTo(1, 7)
+      const past = kepler(start, mu, seconds + 1)
+      expect(climbTime(past, mu, 6.6e7)).toBe(0)
+      expect(leave(past, mu, 6.6e7)).toBeNull()
+    }
   })
 
   it('enters the sphere of influence with an independent short-step flight', () => {
@@ -471,6 +489,13 @@ describe('the long way in', () => {
     expect(gap(seconds - 2)).toBeLessThan(2 * moon.soi)
     expect(recede(ship, time, earth, moon, moon.soi, time + day)).toBe(0)
     expect(recede(ship, time, earth, moon, 2 * moon.soi, time + 3600)).toBeNull()
+    // The search strides past a deadline that comes soon after.
+    for (const spare of [0, 60, 3000]) {
+      const found = recede(ship, time, earth, moon, 2 * moon.soi, time + seconds + spare)!
+      expect(Math.abs(found - seconds)).toBeLessThan(1)
+      expect(gap(found)).toBeGreaterThanOrEqual(2 * moon.soi)
+    }
+    expect(recede(ship, time, earth, moon, 2 * moon.soi, time + seconds - 2)).toBeNull()
   })
 
   // Periapsis 40 km above the parking radius of 210 km, from 2,500 m/s excess.

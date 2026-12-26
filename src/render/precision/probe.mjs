@@ -130,6 +130,12 @@ async function check(browser, name, backend) {
       )
     }
     await page.getByRole('button').click()
+    // A failed draw leaves the last reading in place.
+    await page.waitForFunction(
+      (last) => document.querySelector('output').textContent !== last,
+      raw,
+      { timeout: 10000 },
+    )
   }
   assert.ok(seen.has(149597870700) && samples.length === 2 * seen.size - 1)
   assert.deepEqual(errors, [])

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { flightStorage } from '../e2e/flightStorage'
 import { button, flight, listen, signal, states, touchTarget } from '../m6-sound/listen'
 
 declare global {
@@ -194,7 +195,15 @@ test.describe('compact pilot', () => {
     await expect(page.locator('.thrust')).toHaveText('100%')
     await trigger(0)
     await expect(page.locator('.thrust')).toHaveText('0%')
+    // Thrust makes a recovery copy eligible. Wait for it to land so the
+    // reload always offers it.
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
+    await expect
+      .poll(async () => (await flightStorage(page, 'sol'))?.auto)
+      .toMatchObject({ mode: 'sol' })
+    page.on('dialog', (dialog) => void dialog.accept())
     await page.reload()
+    await button(page, 'Recover Sol Campaign').tap()
     await expect(view).toBeFocused({ timeout: 60_000 })
     await page.keyboard.press('f')
     await expect(page.locator('.tgu')).toHaveClass(/cockpit/)

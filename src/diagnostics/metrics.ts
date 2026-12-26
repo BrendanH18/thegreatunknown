@@ -8,7 +8,7 @@ export const crossingLimit = 128
 // 192 steps each way, including the initial pose and two trailing frames.
 // Worker waits can increase this up to the terrainReplay safety limit.
 export const lunarFrames = (count: number) => count >= 387 && count <= 3600
-const rank = (count: number) => Math.ceil((count * 95) / 100)
+export const rank = (count: number) => Math.ceil((count * 95) / 100)
 const time = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1e12
 
 /** Unloaded rAF timestamps through the first callback at or after five seconds. */

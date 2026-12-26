@@ -25,7 +25,7 @@ body:
     id: environment
     attributes:
       label: Browser, OS, and GPU
-      placeholder: 'e.g. Safari 19 / macOS 26 / Apple M3 Pro (WebGPU)'
+      placeholder: 'e.g. Safari 26 / macOS 26 / Apple M3 Pro (WebGPU)'
     validations:
       required: true
 

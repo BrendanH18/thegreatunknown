@@ -105,7 +105,7 @@ try {
     )
   }, preset)
   const start = performance.now()
-  await page.goto(server.resolvedUrls.local[0])
+  await page.goto(server.resolvedUrls.local[0] + 'play?mode=sol')
   await page.waitForFunction(() => globalThis.document.body?.dataset.flight === 'active', null, {
     polling: 10,
     timeout: 60000,

@@ -214,6 +214,7 @@ export function createFlightEnd(
   const lifetime = new AbortController()
   const { signal } = lifetime
   let saves: readonly SlotHeader[] = []
+  let picked: string = mode
   function describe() {
     const slot = saves.find((s) => s.mode === choice.value)
     const text = slot && details ? saveDescription(details(slot)) : ''
@@ -221,7 +222,14 @@ export function createFlightEnd(
     record.hidden = !text
     choice.ariaDescription = load.ariaDescription = text
   }
-  choice.addEventListener('change', describe, { signal })
+  choice.addEventListener(
+    'change',
+    () => {
+      picked = choice.value
+      describe()
+    },
+    { signal },
+  )
   card.querySelector('.retry')!.addEventListener('click', actions.retry, { signal })
   if (actions.recover) recover.addEventListener('click', actions.recover, { signal })
   load.addEventListener(
@@ -247,11 +255,10 @@ export function createFlightEnd(
       recover.querySelector('span')!.textContent = recover.ariaDescription = copy
         ? names[copy.mode] + ' · ' + saveDescription(copy)
         : ''
-      const previous = choice.value
       choice.replaceChildren()
       for (const m of modes) {
         if (slotFor({ slots }, m)?.revision)
-          choice.add(new Option(names[m], m, false, m === (previous || mode)))
+          choice.add(new Option(names[m], m, false, m === picked))
       }
       saves = slots
       describe()

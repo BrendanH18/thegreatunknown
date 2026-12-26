@@ -174,6 +174,15 @@ export function createSettings(root: HTMLElement, dispatch: Dispatch, sound?: Fl
     },
     canStop,
   )
+  // Space clicks on release. If the action changed under a held key, that
+  // release may still stop sound, but never unlock it.
+  let held: Phase | undefined
+  choice.onkeydown = (event) => {
+    if (event.key === ' ' && !event.repeat) held = phase
+  }
+  choice.onkeyup = (event) => {
+    if (event.key === ' ' && held !== phase && !canStop()) event.preventDefault()
+  }
   function done() {
     if (returning) return
     returning = true

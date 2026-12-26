@@ -176,6 +176,15 @@ export function lessonView(
     predicted = 0,
     actual = 0
   let changes = 0
+  let coarse: boolean | undefined
+  function instruct(hint: Hint | null) {
+    coarse = pointer?.matches
+    cue.textContent = hint
+      ? host !== hud && hint.action === 'abortBurn'
+        ? 'Return to flight → Abort burn'
+        : control(hint, keys, coarse)
+      : ''
+  }
   function render(value: LessonDisplay) {
     if (!host || !value) {
       if (stage) cancelPresses()
@@ -207,7 +216,8 @@ export function lessonView(
       predicted === (values?.predicted ?? 0) &&
       actual === (values?.actual ?? 0)
     ) {
-      // A new tip must not cancel a held Skip or move keyboard focus.
+      // A new tip or pointer must not cancel a held Skip or move keyboard focus.
+      if (coarse !== pointer?.matches) instruct(hint)
       if (note !== lastExplanation) reason.textContent = lastExplanation = note
       return
     }
@@ -246,11 +256,7 @@ export function lessonView(
           ? 'Review the transfer in Autopilot, then choose Engage to depart.'
           : 'Finish to fly freely or preview a Moon trip in Autopilot.')
     }
-    cue.textContent = hint
-      ? host !== hud && action === 'abortBurn'
-        ? 'Return to flight → Abort burn'
-        : control(hint, keys, pointer?.matches)
-      : ''
+    instruct(hint)
     reading.textContent =
       values && host !== hud && ['compare', 'consent', 'done'].includes(name) ? apsides(values) : ''
     start.hidden = !!hint && name !== 'retry'

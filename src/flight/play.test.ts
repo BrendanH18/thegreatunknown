@@ -158,6 +158,26 @@ it('gives ordinary flight an autopilot with the same star system', () => {
   }
 })
 
+it('cuts a burn the pilot has already armed', () => {
+  // A frozen clock lets one planning slice finish on a busy host.
+  const timer = vi.spyOn(performance, 'now').mockReturnValue(0)
+  const { play, jobs } = lab()
+  try {
+    play.activate()
+    const { time } = play.read().flight
+    human({ type: 'panel', panel: 'orbit' })
+    human({ type: 'burn', nodes: [{ time: time + 90, prograde: 20, normal: 0, radial: 0 }] })
+    human({ type: 'execute' })
+    expect(play.update(0, 0).planner!.guidance).not.toBeNull()
+    window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyX' }))
+    expect(play.update(0, 0).planner!.guidance).toBeNull()
+  } finally {
+    timer.mockRestore()
+    play.dispose()
+    jobs.dispose()
+  }
+})
+
 it.each(['keydown', 'pointerdown'])('manual lab flight stays silent on first %s', (type) => {
   const { canvas, play, jobs } = lab()
   try {

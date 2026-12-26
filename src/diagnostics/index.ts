@@ -287,6 +287,9 @@ export const mountDeviceTest: MountDeviceTest<HTMLElement> = (root, adapter) => 
       normalPower: input('power').checked,
     } as Evidence['owner']
     const base = { ...build, owner }
+    // Validation skips the disabled network fields, so ignore their values too.
+    const network = (field: HTMLInputElement) =>
+      field.value && !field.disabled ? field.valueAsNumber : -1
     const startup = {
       ...base,
       scenario: 'startup' as const,
@@ -296,8 +299,8 @@ export const mountDeviceTest: MountDeviceTest<HTMLElement> = (root, adapter) => 
         cold: adapter.cold,
         freshContext: input('fresh').checked,
         sameHost: input('same').checked,
-        mbps: input('speed').value ? input('speed').valueAsNumber : -1,
-        rttMs: input('rtt').value ? input('rtt').valueAsNumber : -1,
+        mbps: network(input('speed')),
+        rttMs: network(input('rtt')),
       },
     }
     try {

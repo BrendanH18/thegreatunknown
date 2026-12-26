@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { env } from 'node:process'
 import { chromium, expect } from '@playwright/test'
 import { preview } from 'vite'
+import { latestFlightVersion } from '../../src/core/cloudProtocol.ts'
 import { previewHeaders } from '../../tools/server-policy.ts'
 
 const out = env.OUT
@@ -75,7 +76,7 @@ async function run(browser, item) {
     const file = join(out, item + '-' + revision + '.json')
     await (await download).saveAs(file)
     const { record } = JSON.parse(await readFile(file, 'utf8'))
-    expect(record.version).toBe(5)
+    expect(record.version).toBe(latestFlightVersion)
     expect(record.surface).toBeNull()
     expect(record.expedition).toEqual({ walker: null, samples: [] })
     const { snapshot, events } = record.voyage

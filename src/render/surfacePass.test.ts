@@ -10,7 +10,7 @@ import { createTerrainView, terrainBudget } from '../planet/ground/view'
 import { sample } from './precision/route'
 import { createReservations, type GraphicsTicket } from './reservations'
 import { createSky } from './sky'
-import type { SurfacePass } from './surfacePass'
+import { createSurfacePass, type SurfacePass } from './surfacePass'
 import { createViewport } from './viewport'
 
 function setup(ticket?: GraphicsTicket) {
@@ -94,6 +94,8 @@ function setup(ticket?: GraphicsTicket) {
     return renderer.stats()
   }
   return {
+    pass,
+    gpu,
     renderer,
     select,
     draw,
@@ -157,6 +159,28 @@ test('two writers drain after primary replacement, even with the same id and a c
     surfaceHold: true,
   })
   expect(renderer.stats().surfaceOutstandingBytes).toBeGreaterThan(0)
+})
+
+test('switching between chase and cockpit adds no false arm speed', () => {
+  const { pass, gpu } = setup()
+  const { session, pose } = sample(10)
+  const visit = createSurfacePass(pass, new Scene(), new PerspectiveCamera(), gpu)
+  const position = new Vector3().copy(pose.position)
+  const ship = { ...session.flight.ship, velocity: new Vector3(10, 20, 30) }
+  let time = 0
+  function speed(view: Session['view'], shift: number) {
+    position.x += shift
+    time += 0.5
+    const flight = { ...session.flight, ship, time }
+    visit.begin({ ...session, view, flight }, { ...pose, position })
+    return visit.velocity.toArray()
+  }
+  expect(speed('chase', 40)).toEqual([10, 20, 30])
+  expect(speed('chase', 3)).toEqual([16, 20, 30])
+  expect(speed('cockpit', -43)).toEqual([10, 20, 30])
+  expect(speed('cockpit', 3)).toEqual([16, 20, 30])
+  expect(speed('chase', 40)).toEqual([10, 20, 30])
+  visit.dispose()
 })
 
 test('the incumbent and writes constrain admission and retries preserve the admitted globe', () => {

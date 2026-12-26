@@ -18,6 +18,7 @@ import { createEphemeris } from '../physics'
 import { createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { createProgression } from './index'
+import { rememberEvents } from './journalCapacity'
 import { buildMissionBoard, missionHint } from './missionBrief'
 import { missionOffers } from './missionOffers'
 import { journalLimit } from './validation'
@@ -164,6 +165,46 @@ it('guides an Earth field crew through powered ascent to a suborbital jump', () 
   const clear = scene(field, coast)
   expect(missionHint(clear)).toContain('Refuel if needed')
   expect(missionHint({ ...clear, journal: { ...clear.journal, mode: 'sol' } })).toContain('Galaxy')
+})
+
+it('sends a crew leaving Venus above the air to jump, but leaves Mars to its climb', () => {
+  const ascent = (bodyId: string, height: number, patch: Partial<Flight> = {}) => {
+    const point = { ...sample, bodyId }
+    const field = { ...mission('field', { ...point, index: 0 }, point), bodyId, fromId: bodyId }
+    const { top } = orbit(bodyId).primary.body.atmosphere!
+    const flight = orbit(bodyId, top + height)
+    return scene(field, { ...flight, orbit: { ...flight.orbit, periapsis: 1 }, ...patch })
+  }
+  const clear = ascent('venus', 10_000)
+  expect(clear.flight.density).toBe(0)
+  expect(missionHint(clear)).toBe('Refuel if needed · Jump away and back')
+  expect(missionHint({ ...clear, journal: { ...clear.journal, mode: 'sol' } })).toBe(
+    'Galaxy · Jump away and back',
+  )
+  const { controls, ship } = clear.flight
+  expect(
+    missionHint(ascent('venus', 10_000, { controls: { ...controls, throttle: 1 } })),
+  ).toContain('Cut thrust')
+  expect(missionHint(ascent('venus', 0))).toBe('Level · Full throttle past 200 km')
+  expect(missionHint(ascent('venus', 0, { ship: { ...ship, fuel: 0 } }))).toContain('Out of fuel')
+  expect(missionHint(ascent('mars', 10_000))).toContain('Raise the low point')
+})
+
+it('withholds orders whose arrivals or first scan no longer fit in the event log', () => {
+  const kinds = (free: number, surveyed: boolean) => {
+    const s = scene()
+    const journal = surveyed ? s.journal : { ...s.journal, discoveries: [] }
+    rememberEvents(journal, journalLimit - free)
+    const { local, returns } = missionOffers({ ...s, journal }, places)
+    return [...local, ...returns].map((o) => (o.kind === 'return' ? o.bodyId : o.kind))
+  }
+  const local = ['baseline', 'shakedown', 'field', 'delivery', 'transect', 'circuit']
+  expect(kinds(0, true)).toEqual([...local, 'earth'])
+  expect(kinds(1, true)).toEqual([...local, 'earth', remote.bodyId])
+  expect(kinds(2, true)).not.toContain('voyage')
+  expect(kinds(3, true)).toEqual([...local, 'voyage', 'earth', remote.bodyId])
+  expect(kinds(0, false)).not.toContain('survey')
+  expect(kinds(1, false)).toContain('survey')
 })
 
 it('sends early campaign pilots to the Moon for fieldwork until they have a way back from Earth', () => {

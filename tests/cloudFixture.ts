@@ -8,6 +8,7 @@ import {
   compare,
   publicVersion,
   retained,
+  RetiredAccount,
   type Catalog,
   type Objects,
   type Version,
@@ -49,17 +50,22 @@ export async function signing() {
   }
 }
 
-export function memoryCatalog(): Catalog {
+export function memoryCatalog(retired: ReadonlySet<string> = new Set()): Catalog {
   const rows = new Map<string, Version[]>()
+  async function requireActive(owner: string) {
+    if (retired.has(owner)) throw new RetiredAccount()
+  }
   return {
+    requireActive,
     async history(owner) {
-      const slot = (mode: string) => (rows.get(owner + '/' + mode) ?? []).map(publicVersion)
+      const slot = (mode: string) =>
+        retired.has(owner) ? [] : (rows.get(owner + '/' + mode) ?? []).map(publicVersion)
       return { sol: slot('sol'), unknown: slot('unknown'), sandbox: slot('sandbox') }
     },
     async versions(owner, mode) {
-      return rows.get(owner + '/' + mode) ?? []
+      return (!retired.has(owner) && rows.get(owner + '/' + mode)) || []
     },
-    async reserve() {},
+    reserve: requireActive,
     async publish(owner, mode, next) {
       const id = owner + '/' + mode
       const current = rows.get(id) ?? []
@@ -75,7 +81,8 @@ export function memoryCatalog(): Catalog {
 export function testStorage() {
   const url = process.env.TGU_TEST_DATABASE_URL
   const postgres = url ? postgresCatalog(url) : null
-  const catalog = postgres?.catalog ?? memoryCatalog()
+  const retired = new Set<string>()
+  const catalog = postgres?.catalog ?? memoryCatalog(retired)
   const bucket = new Map<string, Buffer>()
   const objects: Objects = {
     async put(id, bytes) {
@@ -94,6 +101,10 @@ export function testStorage() {
     storage: cloudStorage(catalog, objects),
     objects,
     bucket,
+    retire: async (owner: string) => {
+      retired.add(owner)
+      await postgres?.retire(owner)
+    },
     close: async () => {
       await postgres?.close()
     },

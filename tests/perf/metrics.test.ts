@@ -484,6 +484,37 @@ it('rejects missing, impossible or contradictory full-traverse measurements on i
     expect(() => importReport(bad, build)).toThrow()
 })
 
+it('rejects crossing times that contradict the intervals between them', () => {
+  const p = lunar((f) =>
+    f.frame === 72
+      ? { terrainLevel: 17, terrainDirection: -1, terrainCrossing: true }
+      : f.frame > 72 && f.frame < 320
+        ? { terrainLevel: 17 }
+        : {},
+  )
+  const json = exportReport(verified(p, true))
+  for (const [atMs, claimed] of [
+    [1050, 1064],
+    [1080, 1066],
+    [1080, 1094],
+    [1080, 3000],
+    [4800, 4814],
+  ]) {
+    const time = '"atMs":' + atMs + ','
+    expect(json).toContain(time)
+    const bad = json.replace(time, '"atMs":' + claimed + ',')
+    expect(() => importReport(bad, build)).toThrow()
+  }
+})
+
+it('rejects a frame p95 too short for the elapsed time', () => {
+  const data = run()
+  const json = exportReport(data)
+  const p95 = '"intervalP95":' + (typeof data.result === 'string' ? '' : data.result.intervalP95)
+  expect(json).toContain(p95)
+  expect(() => importReport(json.replace(p95, '"intervalP95":1'), build)).toThrow()
+})
+
 it('matches W1 ticks and limits two-frame-lag GPU samples to measured IDs through 60 drains', () => {
   const p = new Pass('high')
   let tickIndex = 0

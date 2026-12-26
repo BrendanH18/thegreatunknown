@@ -133,8 +133,13 @@ type Result<T> = typeof deferred | { kind: 'ok'; value: T }
 // One adapter per archive owner. The caller retains the original archive for
 // explicit export, stored-world assessment and a deliberate full-size retry.
 // A decline or exception never initiates an assessment, repair or retry.
-export function createArchivePressure(archive: VerifiedArchive, profile: Profile = 'compact') {
-  const open = connections()
+// Pass a pilot archive's namespace so the size checks read the same store.
+export function createArchivePressure(
+  archive: VerifiedArchive,
+  profile: Profile = 'compact',
+  namespace?: string,
+) {
+  const open = connections(namespace)
   const lifetime = new AbortController()
   const limit = budget(profile)
   // Only header objects actually returned by this foreground owner. Never
