@@ -238,7 +238,7 @@ it('rejects cross-system frames and targets, unreachable history, and mismatched
     'discovery',
     'visit',
     'destination',
-    'cooldown',
+    'return',
     'order',
   ]) {
     const { save, read } = fixture()
@@ -251,7 +251,7 @@ it('rejects cross-system frames and targets, unreachable history, and mismatched
     }
     if (change === 'visit') j.visited.push('stale')
     if (change === 'destination') j.visited.splice(1, 1)
-    if (change === 'cooldown') j.visited.pop()
+    if (change === 'return') j.visited.pop()
     if (change === 'order') j.visited.unshift(planet)
     await expect(read(), change).rejects.toThrow(/universe/)
   }
@@ -260,6 +260,17 @@ it('rejects cross-system frames and targets, unreachable history, and mismatched
   await expect(
     read({ ...lookup, bodies: async (ids) => (await lookup.bodies(ids)).reverse() }),
   ).rejects.toThrow(/universe/)
+})
+
+it('allows a drive cooldown only after a journey outside the home system', async () => {
+  const { read, save } = fixture()
+  const j = save.journal
+  j.visited = ['earth', 'sun']
+  j.discoveries[1]!.bodyId = j.sampled[1] = 'moon'
+  Object.assign(j, { data: 4, cooldown: 0 })
+  await expect(read()).resolves.toEqual(save)
+  j.cooldown = 55
+  await expect(read()).rejects.toThrow(/universe/)
 })
 
 it('stops corrupt ledgers before requesting any identities', async () => {
@@ -352,15 +363,24 @@ it('allows an unvisited Unknown start and constrains Sandbox to its fixed drive'
   }
 })
 
-it('refuses a remote primary without a drive even when its star was visited', async () => {
+it('refuses a remote visit or a remote primary without a drive', async () => {
   const { read, save } = fixture()
-  Object.assign(save.journal, {
-    upgrades: { ...save.journal.upgrades, jump: 0 },
-    data: 8,
-    resources: 4,
-    cooldown: 0,
-  })
+  const j = save.journal
+  const undriven = { upgrades: { ...j.upgrades, jump: 0 }, data: 8, resources: 4, cooldown: 0 }
+  const driven = { ...j, cooldown: 0 }
+  Object.assign(j, undriven)
   await expect(read()).rejects.toThrow(/universe/)
+  Object.assign(save, { system: { ...sol.star, id: other }, targetId: other })
+  save.ship.frameId = planet
+  const bodies = vi.fn(lookup.bodies)
+  const away = { ...lookup, bodies, star: async () => save.system }
+  Object.assign(j, driven, { visited: [other] })
+  await expect(read(away)).resolves.toEqual(save)
+  bodies.mockClear()
+  Object.assign(j, undriven)
+  await expect(read(away)).rejects.toThrow(/universe/)
+  // The current location alone is enough to refuse, before any visit.
+  expect(bodies).toHaveBeenCalledOnce()
 })
 
 it('catches damage beyond the first validation slice and cancels before freezing', async () => {

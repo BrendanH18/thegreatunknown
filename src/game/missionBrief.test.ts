@@ -470,7 +470,8 @@ it('distinguishes nearby sites, a qualifying new camp across the date line and a
     'Board the ship',
   )
   expect(board(scene(pending)).active).not.toHaveProperty('result')
-  const done = board(scene(mission('transect', sample, back))).active!
+  // The live walk shows the finding that a saved proof must not quote.
+  const done = board(scene(mission('transect', sample, back), onFoot(-179.85))).active!
   expect(done.result).toMatch(/0.250°.*16.4 m lower/)
   expect(done.steps[0]?.detail).toMatch(/#2 ridge.*-4.2 m/)
   expect(done.steps[0]?.detail).toContain('179.900000° E')
@@ -517,24 +518,27 @@ it('keeps hints independent of journal size and reads only the indexed camp on f
       throw Error('History walk in a live hint')
     },
   }
+  const guarded = (s: MissionScene): MissionScene => ({
+    ...s,
+    ledger: { active: s.ledger.active, reports: new Proxy([], blocked) },
+    journal: {
+      ...s.journal,
+      discoveries: new Proxy([], blocked),
+      sampled: new Proxy([], blocked),
+      visited: new Proxy([], blocked),
+    },
+    samples: new Proxy([second, camp, second], {
+      get: (items, key) => (key === 'length' || key === '1' ? items[key] : blocked.get()),
+    }),
+  })
   for (const kind of missionKinds) {
-    const s = scene(mission(kind))
-    const text = missionHint({
-      ...s,
-      ledger: { active: s.ledger.active, reports: new Proxy([], blocked) },
-      journal: {
-        ...s.journal,
-        discoveries: new Proxy([], blocked),
-        sampled: new Proxy([], blocked),
-        visited: new Proxy([], blocked),
-      },
-      samples: new Proxy([camp], {
-        get: (items, key) => (key === 'length' || key === '0' ? items[key] : blocked.get()),
-      }),
-    })
+    const m = mission(kind)
+    const text = missionHint(guarded(scene(m.reference === null ? m : { ...m, reference: 1 })))
     expect(text.length).toBeGreaterThan(0)
     expect(text.length).toBeLessThanOrEqual(48)
   }
+  const walk = { ...mission('transect'), reference: 1 }
+  expect(missionHint(guarded(scene(walk, onFoot(-179.9))))).toContain('Too close')
 })
 
 it('indexes long histories once and keeps every eligible return and newest-first report reachable', () => {

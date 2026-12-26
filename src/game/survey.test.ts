@@ -91,8 +91,9 @@ it('cancels partial scans without rewards or stale progress', () => {
     flight(earth, 1000001),
     f,
   ]) {
-    p.act({ type: 'scan' }, f)
+    expect(p.act({ type: 'scan' }, f).accepted).toBe(true)
     p.advance(f, 1)
+    expect(p.scanProgress).toBe(0.25)
     if (next === f) p.act({ type: 'scan' }, f)
     p.advance(next, 10)
     expect(p.scanProgress).toBe(0)
