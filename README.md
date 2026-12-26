@@ -275,7 +275,8 @@ The **Sol Campaign** survey completes when you return to a bound Earth orbit aft
 2. Choose **Prepare return** to check the trajectory while paused, then **Transfer** to hand over to guided descent.
 3. Choose **Begin return** (thrusters clear Meridian, then a 300 m/s deorbit burn), then **Brake** to monitor dynamic pressure and heat-shield temperature, followed by **Approach** for powered descent.
 4. Choose **Descend** (54 m), **Lower** (16 m), and **Land** to settle onto the gear with engines off. Use **View** to switch cameras or **Sunset** to preview lighting without advancing the flight clock.
-5. Choose **Depart → Ascend → Hover** to finish 20 m above the terrain (or **Coast** after liftoff for a brief engine cut). Choose **Close → Restart** to return to the game or **Return to menu** to open Flights. Restart checks for saved flights and recovery copies. With no saves, you start in Earth orbit.
+5. Choose **Depart → Ascend → Hover** to finish 20 m above the terrain (or **Coast** after liftoff for a brief engine cut).
+6. Choose **Close → Restart** to return to the game or **Return to menu** to open Flights. On a normal launch at `/play`, Restart checks for saved flights and recovery copies. With no saves, you start in Earth orbit. At the original Railway address (`/`), Restart opens a fresh flight. Use Flights to load a save there.
 
 </details>
 
