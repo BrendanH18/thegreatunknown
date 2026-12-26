@@ -46,17 +46,6 @@ const fixture = {
     menu.update(sample)
   },
   dispose: () => menu.dispose(),
-  measure() {
-    const start = performance.now()
-    for (let i = 0; i < 3600; i++) menu.update(sample)
-    const unchanged = performance.now()
-    for (let i = 0; i < 120; i++) menu.update({ ...sample })
-    return {
-      idle3600Ms: unchanged - start,
-      updates120Ms: performance.now() - unchanged,
-      ...menu.stats(),
-    }
-  },
 }
 Object.assign(window, { flightMenu: fixture })
 export type MenuFixture = typeof fixture

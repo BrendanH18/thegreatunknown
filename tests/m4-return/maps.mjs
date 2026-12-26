@@ -22,7 +22,6 @@ try {
     for (const width of [4096, 8192]) {
       const page = await browser.newPage({ viewport: { width: 960, height: 600 } })
       const errors = []
-      page.setDefaultTimeout(30000)
       const late = []
       page.on('pageerror', (e) => errors.push(e.message))
       page.on('console', (message) => {

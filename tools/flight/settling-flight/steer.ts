@@ -59,18 +59,14 @@ function fit(p: Patch, flat: Quaternion) {
 export function steering(p: Patch, start: Reading, gravity: number) {
   const q = new Quaternion().copy(start.local.attitude).normalize()
   const flat = new Quaternion().setFromUnitVectors(axis(q), z).multiply(q)
-  let goal = fit(p, flat),
-    yaw = 0
+  let goal = fit(p, flat)
   // Bounded heading search using only geometry, before ignition.
   for (let i = -330; i <= 330; i++) {
     const candidate = fit(p, new Quaternion().setFromAxisAngle(z, i / 1000).multiply(flat))
-    if (candidate.spread < goal.spread) {
-      goal = candidate
-      yaw = i / 1000
-    }
+    if (candidate.spread < goal.spread) goal = candidate
   }
   const field = rotatingField(p, earth.spinRate, gravity)
-  function plan(last: Reading, mass: number, stock: number, variation: number) {
+  function plan(last: Reading, mass: number, stock: number) {
     const l = last.local,
       h = last.stats.padClearance,
       u = l.velocity
@@ -81,11 +77,7 @@ export function steering(p: Patch, start: Reading, gravity: number) {
     const sink = 0.04
     const boost =
       h < 0.5 ? -g.z - u.z + 6 * (-sink - h - u.z) : (stock * 240000 * axis(att).z) / mass
-    const pulse = last.ticks < 6 ? variation : 0
-    const throttle = Math.min(
-      1,
-      Math.max(0, (boost * mass) / (240000 * axis(att).z) + 0.015 * pulse),
-    )
+    const throttle = Math.min(1, Math.max(0, (boost * mass) / (240000 * axis(att).z)))
     // Brake laterally before levelling onto the footprint. Lead the
     // residual slope acceleration by the effective blend duration.
     const t = Math.log1p(h / sink)
@@ -103,10 +95,6 @@ export function steering(p: Patch, start: Reading, gravity: number) {
     const target = aim(goal.flat, up.lerp(goal.up, blend).normalize())
     // Stop chasing heading in the last 400 ms. Brake the remaining spin.
     const turn = couple(att, target, l.angularVelocity, t < 0.4)
-    if (pulse) {
-      turn.x += 0.01 * pulse
-      turn.clampLength(0, 1)
-    }
     return {
       ...idle,
       throttle,
@@ -115,7 +103,7 @@ export function steering(p: Patch, start: Reading, gravity: number) {
       roll: turn.z,
     }
   }
-  return { goal, yaw, plan }
+  return { plan }
 }
 // Shortest ENU error with critical damping, projected into body axes.
 export function couple(q: Quaternion, target: Quaternion, spin: Vec3, settle = false) {

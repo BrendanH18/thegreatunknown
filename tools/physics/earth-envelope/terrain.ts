@@ -1,7 +1,6 @@
 import { Vector3, type Quaternion } from 'three'
-import { facet, padExclusions, exclusion, type Patch } from '../../../src/planet/ground/contact'
+import { facet, padExclusions, type Patch } from '../../../src/planet/ground/contact'
 import { earthRadius, maskHash, maskBytes, earthGround } from '../../../src/planet/ground/earth'
-import { earthPatch } from '../../../src/planet/ground/earthContact'
 import { check, v, type Ground } from './frame'
 
 export async function terrain(input: Uint8Array) {
@@ -146,100 +145,4 @@ export function footprint(p: Patch, position: Vector3, attitude: Quaternion, dow
     relief: Math.max(...heights) - Math.min(...heights),
     outerRadius: Math.max(...pads.map((a) => Math.hypot(a.centre.x, a.centre.y))) + 0.25,
   }
-}
-
-// Compare each pad centre's radial ray and projected footprint at every
-// accepted pose. A centre ray and tangent-plane extrapolation differ.
-export function sweep(
-  g: Ground,
-  p: Patch,
-  track: readonly { position: Vector3; velocity: Vector3; attitude: Quaternion; spin: Vector3 }[],
-  down: Vector3,
-) {
-  let errorM = 0,
-    minMargin = Infinity,
-    minimumRadius = Infinity,
-    lowestRadial = Infinity,
-    maxDrift = 0,
-    maxDown = 0,
-    flags = 0
-  const point = new Vector3(),
-    up = v(p.up),
-    e = v(p.east),
-    n = v(p.north)
-  for (const pose of track) {
-    const f = footprint(p, pose.position, pose.attitude, down)
-    minimumRadius = Math.min(minimumRadius, f.radius)
-    minMargin = Math.min(minMargin, f.margin)
-    flags |= f.flags
-    for (const pad of f.pads) {
-      const { x, y, z } = pad.centre
-      point
-        .copy(up)
-        .multiplyScalar(p.radius + p.height + pad.height)
-        .addScaledVector(e, x)
-        .addScaledVector(n, y)
-      const r = point.length()
-      errorM = Math.max(errorM, Math.abs(r - p.radius - g.height(point.normalize())))
-      point
-        .copy(up)
-        .multiplyScalar(p.radius + p.height + z)
-        .addScaledVector(e, x)
-        .addScaledVector(n, y)
-      const radius = point.length()
-      lowestRadial = Math.min(lowestRadial, radius - p.radius - g.height(point.normalize()) - 0.25)
-      const speed = pose.spin.clone().cross(pad.arm).add(pose.velocity)
-      maxDown = Math.max(maxDown, -speed.dot(pad.normal))
-      maxDrift = Math.max(maxDrift, speed.projectOnPlane(pad.normal).length())
-    }
-  }
-  check(
-    errorM <= 0.001 &&
-      Number.isFinite(lowestRadial + minMargin + minimumRadius + maxDrift + maxDown),
-    'Pad disagreement',
-  )
-  return {
-    errorM,
-    flags,
-    minMargin,
-    minimumRadius,
-    lowestRadial,
-    maxDown,
-    maxDrift,
-    centres: 4 * track.length,
-  }
-}
-
-export function controls(g: Ground, p: Patch, q: Quaternion) {
-  const water = earthPatch(g, { x: -1, y: 0, z: 0 })
-  // Transition across observed C905 mask columns 2060/2061 at row 184.
-  // This real high-latitude shoreline must trip BOTH grade and coast.
-  const lon = Math.PI * (2061.06 / 4096 - 1),
-    lat = Math.PI * (0.5 - 184.5 / 4096)
-  const steep = earthPatch(g, {
-    x: Math.cos(lat) * Math.cos(lon),
-    y: Math.cos(lat) * Math.sin(lon),
-    z: Math.sin(lat),
-  })
-  const waterCheck = inspect(g, water),
-    gradeCheck = inspect(g, steep)
-  check(
-    water.height === 0 &&
-      waterCheck.reasons.includes('water or coast') &&
-      padExclusions(water, 0, 0) & exclusion.coast,
-    'Water accepted',
-  )
-  check(
-    gradeCheck.reasons.includes('unsafe grade') && padExclusions(steep, 0, 0) & exclusion.steep,
-    'Grade accepted',
-  )
-  let outside = false
-  try {
-    footprint(p, new Vector3(13, 0, 800), q, new Vector3(0, 0, -1))
-  } catch (e) {
-    if (String(e).includes('Outside footprint')) outside = true
-    else throw e
-  }
-  check(outside, 'Outside accepted')
-  return { water: waterCheck, steep: gradeCheck, outside }
 }

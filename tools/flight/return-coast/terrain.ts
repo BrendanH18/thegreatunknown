@@ -2,10 +2,8 @@ const size = 129635
 const expected = 'afcbfce0b009943bb79b9f2cdd907c0dbb53e9957a9697c2f1e7831fde3e5ce8'
 
 export class TerrainError extends Error {
-  readonly timedOut: boolean
   constructor(timedOut: boolean, cause: unknown) {
     super(timedOut ? 'Terrain timed out' : 'Terrain unavailable', { cause })
-    this.timedOut = timedOut
   }
 }
 
