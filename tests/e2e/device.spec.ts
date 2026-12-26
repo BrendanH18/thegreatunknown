@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { packetLimit } from '../../src/diagnostics/report'
 import { bundle, download, open } from '../fixtures/device'
 
 test.beforeAll(bundle)
@@ -31,8 +32,20 @@ test('manual checklist, gesture download and bounded local validation', async ({
   await page.setInputFiles('[type=file]', file)
   await expect(page.locator('.checked')).toContainText('Valid format')
   await expect(page.locator('body')).not.toHaveAttribute('data-violation', /.+/)
-  await page.setInputFiles('[type=file]', { ...file, buffer: Buffer.alloc(32769) })
-  await expect(page.locator('.checked')).toContainText('Invalid report')
+  await page.evaluate(() => {
+    const { text } = Blob.prototype
+    Blob.prototype.text = function () {
+      const { dataset } = document.body
+      dataset.reads = String(Number(dataset.reads ?? 0) + 1)
+      return text.call(this)
+    }
+  })
+  // The browser must read a malformed file but reject an oversized one unread.
+  for (const size of [packetLimit, packetLimit + 1]) {
+    await page.setInputFiles('[type=file]', { ...file, buffer: Buffer.alloc(size) })
+    await expect(page.locator('.checked')).toContainText('Invalid report')
+    await expect(page.locator('body')).toHaveAttribute('data-reads', '1')
+  }
 })
 
 test('fresh repeats, unavailable scene and interruption during begin', async ({ page }, info) => {
@@ -281,13 +294,18 @@ test('sample actual callbacks without a scripted workload', async ({ page }, inf
   expect(json.results.workload).toBe('unknown')
 })
 
-for (const fixture of ['busy', 'unstable', 'slow'] as const)
+for (const [fixture, data] of [
+  ['busy', { interruption: 'calibration', calibration: null }],
+  ['unstable', { interruption: 'calibration', calibration: { median: 10, p95: 40 } }],
+  ['slow', { interruption: 'slow', calibration: { median: 40, p95: 40 } }],
+] as const)
   test('reject ' + fixture + ' calibration before replay', async ({ page }) => {
     await open(page, fixture)
     await page.selectOption('.mode', 'high')
     await page.click('form button')
     await expect(page.locator('article')).toContainText('workload · unknown')
     await expect(page.locator('body')).not.toHaveAttribute('data-begin', /.*/)
+    expect(JSON.parse((await download(page)).toString()).data).toMatchObject(data)
   })
 
 test('a local packet preserves prior stages, focus and reported power interruptions', async ({

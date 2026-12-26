@@ -11,6 +11,7 @@ const url = 'http://127.0.0.1:5173/tools/autopilot-hud/'
 const fixture = (page: Page) => page.evaluate(() => window.autopilotHud.actions.splice(0))
 const disengage = { type: 'disengage' }
 const abort = { type: 'abortBurn' }
+const panel = { type: 'panel', panel: 'autopilot' }
 
 async function open(page: Page) {
   await page.goto(url)
@@ -27,6 +28,7 @@ test.describe('desktop', () => {
     await expect(button).toHaveAttribute('title', 'Autopilot (Y)')
     await expect(button).toHaveAttribute('aria-haspopup', 'dialog')
     await button.click()
+    expect(await fixture(page)).toEqual([panel])
     await page.getByRole('button', { name: 'Open map' }).press('Enter')
     const choices = page.locator('.choices button')
     await expect(choices).toHaveText(['OrbitM', 'SystemN', 'GalaxyG', 'AutopilotY'])
@@ -34,10 +36,7 @@ test.describe('desktop', () => {
     await expect(choices.nth(3)).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    expect(await fixture(page)).toEqual([
-      { type: 'panel', panel: 'autopilot' },
-      { type: 'panel', panel: 'autopilot' },
-    ])
+    expect(await fixture(page)).toEqual([panel])
     // Too narrow for the button beside warp. The menu still has it.
     for (const width of [1199, 1100]) {
       await page.setViewportSize({ width, height: 768 })
@@ -70,27 +69,30 @@ test.describe('desktop', () => {
     // A ticking countdown rewrites its own figure and nothing else.
     const changed = await page.evaluate(async () => {
       const box = document.querySelector('.guidance')!
+      const countdown = box.querySelector('.ignition')!
       const seen = new Set<string>()
       const watch = new MutationObserver((records) => {
-        for (const { target } of records) {
-          const node = target instanceof Element ? target : target.parentElement!
-          seen.add(node.closest('.phase') ? 'phase' : node.closest('.abort') ? 'abort' : 'cell')
-        }
+        for (const { target } of records)
+          seen.add(countdown.contains(target) ? 'countdown' : target.parentElement!.outerHTML)
       })
       watch.observe(box, { subtree: true, childList: true, characterData: true, attributes: true })
       for (let i = 0; i < 5; i++) {
         window.autopilotHud.advance(1)
         await new Promise((done) => setTimeout(done, 120))
       }
+      while (!countdown.textContent.endsWith('01:02:00')) await new Promise(requestAnimationFrame)
+      await new Promise((done) => setTimeout(done))
+      const ticking = [...seen]
+      seen.clear()
       for (let i = 0; i < 5; i++) {
         window.autopilotHud.advance(0)
         await new Promise((done) => setTimeout(done, 120))
       }
       await new Promise((done) => setTimeout(done))
       watch.disconnect()
-      return [...seen]
+      return { ticking, idle: [...seen] }
     })
-    expect(changed).toEqual(['cell'])
+    expect(changed).toEqual({ ticking: ['countdown'], idle: [] })
     await page.evaluate(() => window.autopilotHud.engage('burning'))
     await page.evaluate(() => window.autopilotHud.burn('aligning'))
     await expect(status).toHaveText('Fly to Moon · Capture at Moon · aligning')
@@ -124,10 +126,15 @@ test.describe('phone', () => {
     await page.evaluate(() => window.autopilotHud.engage('coasting', 'Capture at Moon', 5000))
     await expect(page.getByRole('button', { name: 'Disengage', exact: true })).toBeVisible()
     await expect(page.locator('.openAutopilot')).toBeHidden()
-    for (const key of ['Enter', 'Space']) await command.press(key)
-    await command.click()
-    await command.tap()
-    expect(await fixture(page)).toEqual([disengage, disengage, disengage, disengage])
+    for (const activate of [
+      () => command.press('Enter'),
+      () => command.press('Space'),
+      () => command.click(),
+      () => command.tap(),
+    ]) {
+      await activate()
+      expect(await fixture(page)).toEqual([disengage])
+    }
     await expect(page.locator('#space')).toBeFocused()
     // A press held across a change of command commits neither.
     await command.focus()

@@ -47,6 +47,7 @@ test('Unknown reports stay with the discovered system when switching flights', a
   await click('Start flight')
   await expect(menu).toHaveCount(0, ready)
   await panel('Missions')
+  await expect(button('First light')).toBeVisible(ready)
   await expect(button('Sea trials')).toHaveCount(0)
   await click('First light')
   await click('Accept mission')

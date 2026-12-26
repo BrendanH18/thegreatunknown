@@ -104,7 +104,9 @@ test('a paused flight lends its real frame to the camera and gets the same view 
   const original = await pixels()
   async function changed(before: Buffer) {
     await expect.poll(async () => !(await pixels()).equals(before)).toBe(true)
-    return pixels()
+    const after = await pixels()
+    expect(after.equals(before)).toBe(false)
+    return after
   }
   await page.keyboard.press('ArrowRight')
   const turned = await changed(original)

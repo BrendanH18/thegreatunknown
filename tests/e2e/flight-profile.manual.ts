@@ -147,6 +147,7 @@ test('isolated manual flight, interruption, local round trip and teardown', asyn
     const trace = await observe(page, info, sha, name)
     let backend: string | null = null
     let confirmed = false
+    let stalled = false
     let inputError: unknown
     try {
       await lab.locator('form button').click()
@@ -159,11 +160,13 @@ test('isolated manual flight, interruption, local round trip and teardown', asyn
           if (name === 'gap') {
             // A real main-thread stall in the interruption control only.
             await trace.mark('deliberate stall')
-            await page.evaluate(() => {
+            stalled = await page.evaluate(() => {
+              if (document.querySelector('.flight-test .results article')) return false
               const until = performance.now() + 1150
               while (performance.now() < until) {
                 /* occupy this task */
               }
+              return true
             })
           } else confirmed = await complete(page, lab, trace.mark)
         }
@@ -201,6 +204,8 @@ test('isolated manual flight, interruption, local round trip and teardown', asyn
     } else {
       expect(data.result).toBe('interrupted')
       expect(name === 'owner' ? ['owner'] : ['frame', 'timeout']).toContain(data.interruption)
+      // An earlier interruption leaves this control unproven.
+      expect(stalled).toBe(name === 'gap')
     }
     if (inputError) throw inputError
     await lab.locator('.reset').click()

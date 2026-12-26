@@ -30,15 +30,22 @@ export function layout() {
 }
 
 export function contrast(el: Element) {
-  function luminance(rgb: string) {
-    const [r, g, b] = rgb.match(/\d+/g)!.map((n) => {
-      const c = Number(n) / 255
+  const style = getComputedStyle(el)
+  const channels = (color: string) => color.match(/[\d.]+/g)!.map(Number)
+  const plate = channels(style.backgroundColor).slice(0, 3)
+  function luminance(color: number[]) {
+    const alpha = color[3] ?? 1
+    const [r, g, b] = plate.map((n, i) => {
+      const c = (alpha * color[i]! + (1 - alpha) * n) / 255
       return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
     })
     return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
   }
-  const style = getComputedStyle(el)
-  const background = luminance(style.backgroundColor)
-  const ratio = (color: string) => (luminance(color) + 0.05) / (background + 0.05)
-  return { text: ratio(style.color), focus: ratio(style.outlineColor) }
+  const background = luminance(plate)
+  const ratio = (color: string) => (luminance(channels(color)) + 0.05) / (background + 0.05)
+  return {
+    text: ratio(style.color),
+    focus: ratio(style.outlineColor),
+    outline: parseFloat(style.outlineWidth),
+  }
 }

@@ -110,18 +110,25 @@ test('entry rejects stale or invalid readings and leaves steady DOM and speech a
   })
   await expect(button).toBeEnabled()
   await expect(button).toContainText('Hot · Ablating')
-  expect(
-    await page.evaluate(() => {
-      const t = window.instruments
-      const watch = new MutationObserver(() => {})
-      watch.observe(document.querySelector('.entryWarning')!, { subtree: true, childList: true })
-      for (let i = 0; i < 200; i++) {
-        t.state.shieldKg -= 0.01
-        t.render()
-      }
-      return watch.takeRecords().length
-    }),
-  ).toBe(0)
+  const speech = await page.evaluateHandle(() => {
+    const t = window.instruments
+    const records: MutationRecord[] = []
+    const watch = new MutationObserver((list) => records.push(...list))
+    watch.observe(document.querySelector('.entryWarning')!, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    })
+    for (let i = 0; i < 200; i++) {
+      t.state.shieldKg -= 0.01
+      t.render()
+    }
+    return () => {
+      records.push(...watch.takeRecords())
+      watch.disconnect()
+      return records.length
+    }
+  })
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -130,6 +137,7 @@ test('entry rejects stale or invalid readings and leaves steady DOM and speech a
       }),
     )
     .toContain('22.0 kg')
+  expect(await speech.evaluate((finish) => finish())).toBe(0)
   await page.evaluate(() => {
     const t = window.instruments
     t.render('settings')
@@ -352,6 +360,7 @@ for (const dpr of [1, 2]) {
         await page.locator('.controls').tap()
         await button.tap()
         await expect(button).toHaveAttribute('aria-pressed', 'true')
+        await expect(page.getByRole('button', { name: /^Thrust/ })).toBeVisible()
         await check('axes')
         await button.tap()
         await page.locator('.controls').tap()

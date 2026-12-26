@@ -61,6 +61,8 @@ test('Flights has visible focus, a separate choice order and no new key bindings
   await expect(flights).toHaveCSS('outline-style', 'solid')
   const trigger = await flights.evaluate(contrast)
   expect(trigger.text).toBeGreaterThanOrEqual(4.5)
+  expect(trigger.focus).toBeGreaterThanOrEqual(3)
+  expect(trigger.outline).toBeGreaterThan(0)
   await capture(page, 'focus')
   await page.keyboard.down('Enter')
   await page.keyboard.down('Enter')
@@ -78,6 +80,7 @@ test('Flights has visible focus, a separate choice order and no new key bindings
   const choice = await button(page, 'Flight journal').evaluate(contrast)
   expect(choice.text).toBeGreaterThanOrEqual(4.5)
   expect(choice.focus).toBeGreaterThanOrEqual(3)
+  expect(choice.outline).toBeGreaterThan(0)
   if (process.env.ACCESS_CAPTURE) console.log('Standard', { trigger, choice })
   await capture(page, 'choices')
   await page.keyboard.press('Backquote')
@@ -241,6 +244,9 @@ test('Flights clears the live instruments and burn controls through narrow layou
       if (mode === 'guidance-tray') await page.evaluate(() => window.access.burn())
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height })
+        await expect(page.getByRole('button', { name: /^Thrust/ })).toBeVisible({
+          visible: mode.endsWith('tray'),
+        })
         const result = await page.evaluate(layout)
         const key = mode + '-' + width
         if (kind === 'default') baseline.set(key, result)
