@@ -269,4 +269,5 @@ Each review used Opus 5.5 High in a separate worktree and its
 | CI-R7 follow-up | Save test cleanup on a rejected write | Opus 5.5 High approved 70ab581e. |
 | FO-R1 | Search directives, first flight, burn credit and retry | Opus 5.5 High approved 3a6a8240. |
 | FO-R2 | Guest choice on cold restart and concurrent saves | Opus 5.5 High requested a WebKit test fix on 61e78809. |
-| FO-R3 | Cold restart with a real module request in WebKit | Awaiting independent review. |
+| FO-R3 | Cold restart with a real module request in WebKit | Opus 5.5 approved d7b8029d, the tree shipped in 7b29d3fb. |
+| PRR-R1 | Switching to guest and leaving Earth Return | Opus 5.5 High approved 9bd2f9ac. |

@@ -1784,3 +1784,21 @@ guest test missed the intended network failure in WebKit three times.
 The reviewer confirmed zero intercepted boot requests and a successful
 Sandbox resume. Leaving the flight document before intercepting the
 request exercised Restart successfully with the original save intact.
+
+## FO-R3 · Verified cold restart
+
+Claude Opus 5.5 approved `d7b8029d` on 24 December. The reviewer verified
+three WebKit repeats of the failed download and 56 Chromium and WebKit
+checks of entry, indexing, installation and launch choices. The reviewed
+tree `0b32444e` matches the merge at `7b29d3fb`.
+
+## PRR-R1 · Guest switching and Earth Return
+
+Claude Opus 5.5 High approved `9bd2f9ac` against `4ece3832` on 26 December
+in an isolated checkout. The reviewer checked the history changes, the
+desktop and phone captures and both recovery controls in Chromium and
+WebKit. Two overlapping test runs lost their trace files on
+`bx_hahgvw9q`. Clean Chromium and Firefox runs passed the two-device
+journey and autosave-only guest recovery. The lead separately flew the
+[full return and restart](../tasks/ops/public-release/HANDOFF.md).
+Approval covers the patch. Native M8 evidence remains open.

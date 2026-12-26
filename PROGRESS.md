@@ -1557,6 +1557,21 @@ available for the next ordinary entry without taking over this flight.
 WebKit reused the previous launch's code in the first retry test. The
 test now leaves that document and verifies a new download was attempted.
 
+## 2026-12-26 · Public release verification
+
+Railway deployed `4ece3832` after all 20 Checks jobs passed. Both public
+addresses passed the hosted verification. A guest saved a Sol flight,
+opened a shared lunar approach, continued the original flight and
+launched both other modes without replacing that save.
+
+Candidate `9bd2f9ac` keeps Restart and Return to menu from repeating the
+first-flight briefing after Earth Return. A pilot switching to guest now
+gets the guest's own lesson and save choices across browsers. Opus 5.5
+High approved the patch in PRR-R1. The full flight on a simulated phone
+landed, took off, held at 20.02 metres and restarted. See the
+[release checks and captures](tasks/ops/public-release/HANDOFF.md).
+M8 remains open for build-specific native device evidence.
+
 ## 2026-12-26 · Earth Return and save repairs
 
 Earth Return could not start after #15 bundled Rapier into its forecast.
