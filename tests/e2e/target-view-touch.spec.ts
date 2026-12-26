@@ -1,11 +1,7 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { contacts, point, probeAxes } from './touch'
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
-
-async function point(button: Locator, id: number) {
-  const r = (await button.boundingBox())!
-  return { id, x: r.x + r.width / 2, y: r.y + r.height / 2 }
-}
 
 const actions = (page: Page) => page.evaluate(() => window.targetView.actions)
 const frame = { type: 'frameTarget' }
@@ -40,11 +36,7 @@ for (const mode of ['default', 'journeys']) {
       }
 
       if (browserName === 'chromium') {
-        const cdp = await page.context().newCDPSession(page)
-        const touch = (
-          type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
-          ...touchPoints: Awaited<ReturnType<typeof point>>[]
-        ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+        const touch = await contacts(page)
         await page.evaluate(() => {
           document.addEventListener('pointerdown', (e) => {
             if (e.pointerType === 'touch' && !e.isPrimary)
@@ -193,27 +185,7 @@ for (const mode of ['default', 'journeys']) {
         await expect(held).toHaveCount(0)
         await expect(canvas).toBeFocused()
         await page.keyboard.down('w')
-        const result = await page.evaluate(() => {
-          const axes = [0, 0, 0, 0]
-          const pad = {
-            id: 'test',
-            mapping: 'standard',
-            index: 0,
-            connected: true,
-            axes,
-            buttons: Array(17).fill({ pressed: false, value: 0 }),
-          }
-          Object.defineProperty(navigator, 'getGamepads', {
-            configurable: true,
-            value: () => [pad],
-          })
-          const { read, keys } = window.targetView
-          const { pitch } = read()
-          axes[0] = -1
-          const { yaw } = read()
-          Reflect.deleteProperty(navigator, 'getGamepads')
-          return { pitch, yaw, keys: keys() }
-        })
+        const result = await page.evaluate(probeAxes, 'test')
         await page.keyboard.up('w')
         expect(result).toEqual({ pitch: 1, yaw: 1, keys: 1 })
         const start = { type: 'control', axis, value: 1 }
@@ -232,11 +204,7 @@ for (const mode of ['default', 'journeys']) {
       await button.tap()
       await finish(true, '')
       if (browserName === 'chromium') {
-        const cdp = await page.context().newCDPSession(page)
-        const touch = (
-          type: 'touchStart' | 'touchEnd' | 'touchMove' | 'touchCancel',
-          ...touchPoints: Awaited<ReturnType<typeof point>>[]
-        ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+        const touch = await contacts(page)
         await page.evaluate(() => {
           document.addEventListener(
             'pointerdown',

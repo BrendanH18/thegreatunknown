@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { open } from './lowDetail'
 
 const ready = { timeout: 60_000 }
 const button = (page: Page, name: string | RegExp) =>
@@ -16,14 +17,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => {
     throw error
   })
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'thegreatunknown.settings.v1',
-      JSON.stringify({ preset: 'low', scale: 0.5 }),
-    )
-  })
-  await page.goto('/play?mode=sol')
-  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+  await open(page)
   await expect(page.locator('#space')).toBeFocused()
 })
 
