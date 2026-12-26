@@ -19,12 +19,6 @@ function validate(p: Readonly<Vec3>) {
   cellKey(Math.floor(p.x / sideMetres), Math.floor(p.y / sideMetres), Math.floor(p.z / sideMetres))
 }
 
-/** A one-parsec translation is a refresh hint. Reuse on rotation. */
-export function needsRefresh(p: GalacticPacket, eye: Readonly<Vec3>) {
-  validate(eye)
-  return Math.hypot(eye.x - p.eye.x, eye.y - p.eye.y, eye.z - p.eye.z) >= pc
-}
-
 // Synchronous scratch. For a newly sampled stellar batch, outside the draw loop.
 const column = new Float64Array(4)
 /** Weight for an individual star. Apply C1703 separately out to 10 ly.

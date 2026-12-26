@@ -1,5 +1,6 @@
 import { bodyRotation } from '../core/frames'
 import type { Body, Borrowed, State, Surface, Vec3 } from '../core/contracts'
+import { rotate } from '../ship/attitude'
 
 /** Motion over one rotating airless body. Restamped in place, so that a
  * steering tick never allocates. Directions are inertial unit vectors. */
@@ -29,12 +30,10 @@ export function createGround(body: Body, surface: Surface) {
   /** Terrain above the mean radius along an inertial unit vector, at the epoch
    * of the last reading. Same query as the flight's own contact test. */
   function height(x: number, y: number, z: number) {
-    const tx = 2 * (q.y * z - q.z * y)
-    const ty = 2 * (q.z * x - q.x * z)
-    const tz = 2 * (q.x * y - q.y * x)
-    direction.x = x - q.w * tx + q.y * tz - q.z * ty
-    direction.y = y - q.w * ty + q.z * tx - q.x * tz
-    direction.z = z - q.w * tz + q.x * ty - q.y * tx
+    direction.x = x
+    direction.y = y
+    direction.z = z
+    rotate(q, direction, direction, -1)
     const length = Math.sqrt(direction.x ** 2 + direction.y ** 2 + direction.z ** 2)
     direction.x /= length
     direction.y /= length

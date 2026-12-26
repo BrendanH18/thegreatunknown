@@ -21,7 +21,7 @@ function fixedEast({ x, y, z }: Vec3): Vec3 {
   return vector(0, z * scale, -y * scale)
 }
 
-function cross(a: Vec3, b: Vec3, out: Vec3): void {
+export function cross(a: Vec3, b: Vec3, out: Vec3): void {
   out.x = a.y * b.z - a.z * b.y
   out.y = a.z * b.x - a.x * b.z
   out.z = a.x * b.y - a.y * b.x

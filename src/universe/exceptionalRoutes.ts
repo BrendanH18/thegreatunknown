@@ -141,24 +141,6 @@ export function createExceptionalRoutes(voyage: Voyage, seed: number) {
       throw new DOMException('Obsolete route', 'AbortError')
   }
 
-  // One dense C1403 page. Markers carry no authority or arrival claim.
-  async function locate(page = 0, signal?: AbortSignal) {
-    const sample = await atlas.page({ kind: 'cell', centre: [-147, -2658, -259], page }, signal)
-    current(sample.revision, signal)
-    const wanted = new Set(['K III', 'D', 'NS', 'Pulsar', 'BH'])
-    const candidates = sample.stars
-      .filter((star) => wanted.delete(star.spectralClass))
-      .map((star) =>
-        Object.freeze({ locator: locator(star.id), spectralClass: star.spectralClass }),
-      )
-    return Object.freeze({
-      page,
-      pages: sample.pages,
-      coverage: sample.coverage,
-      candidates: Object.freeze(candidates),
-    })
-  }
-
   async function select(key: Locator, time: number, signal?: AbortSignal) {
     signal?.throwIfAborted()
     if (atlas.stats().disposed) throw new DOMException('Routes closed', 'AbortError')
@@ -207,7 +189,6 @@ export function createExceptionalRoutes(voyage: Voyage, seed: number) {
   }
   return {
     examples: Object.freeze(examples(seed).map((key) => locator('gen/1/' + key))),
-    locate,
     select,
     stats: () => ({ ...atlas.stats(), selected, refused }),
     dispose: atlas.dispose,

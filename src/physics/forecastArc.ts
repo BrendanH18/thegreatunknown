@@ -1,6 +1,8 @@
 import type { Ephemeris, GravitySource, State, StepResult, Surface } from '../core/contracts'
 import {
   createEncounterReader,
+  createGuards,
+  limitMotion,
   owns,
   snapshot,
   terrainSpeed,
@@ -21,20 +23,7 @@ function contact(s: Snapshot) {
 // integration, atmospheric warnings or repeated arcs within one advance.
 export function createForecastArc(tree: Ephemeris, surface: Surface) {
   const byId = new Map(tree.sources.map((s) => [s.body.id, s]))
-  const guards = tree.sources
-    .map((source) => {
-      let acceleration = 0
-      let b = source.body
-      while (b.orbit) {
-        const parent = byId.get(b.parentId!)!.body
-        acceleration += (b.mu + parent.mu) / b.orbit.periapsis ** 2
-        b = parent
-      }
-      return { source, acceleration, left: snapshot(), right: snapshot() }
-    })
-    .sort(({ source: a }, { source: b }) =>
-      a === b ? 0 : a.soi - b.soi || (a.body.id < b.body.id ? -1 : 1),
-    )
+  const guards = createGuards(tree.sources)
   const read = createEncounterReader(surface)
   const endState = empty(),
     trial = empty()
@@ -87,17 +76,8 @@ export function createForecastArc(tree: Ephemeris, surface: Surface) {
       return
     }
 
-    let end = seconds
     const acceleration = mu / primary.left.distance ** 2
-    for (const g of guards) {
-      const d = g.left.distance
-      const a = acceleration + (primary === g ? 0 : primary.acceleration + g.acceleration)
-      end = Math.min(end, (0.35 * d) / Math.max(g.left.speed, Math.sqrt(d * a)))
-      if (d < 2 * g.source.body.radius) {
-        end = Math.min(end, 0.1 / Math.abs(g.source.body.spinRate))
-        if (g.left.clearance < 0.02 * d) end = Math.min(end, (0.05 * d) / g.left.speed)
-      }
-    }
+    const end = limitMotion(seconds, guards, primary, acceleration)
     if (!(end > 0)) throw new RangeError('Orbital step budget exhausted')
     yield 'end'
     const primaryReach = coast(ship, mu, end, endState)
@@ -204,9 +184,6 @@ export function createForecastArc(tree: Ephemeris, surface: Surface) {
       coast(ship, mu, first, endState)
       tree.sample(epoch + first)
       for (const g of guards) read(from, g.source, endState, epoch + first, g.right)
-    } else if (probes) {
-      yield 'restore'
-      tree.sample(epoch + first)
     }
     const target = result.reason === 'surface' ? from : dominant(from, 'right')
     if (target !== from) {
