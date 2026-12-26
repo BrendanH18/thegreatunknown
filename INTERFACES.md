@@ -211,8 +211,8 @@ on cycleView and applies slower/faster through [1, 2, 5, 10, 100, 1000,
 10000, 100000], clamping at the ends. Bind view to cycleView. Absolute view
 and warp actions remain available to the HUD. Single letters denote codes
 KeyW etc. Use holdManual KeyH, execute Enter, collect KeyC and capture KeyB.
-Cut dispatches disengage, then control throttle 0, and releases momentary
-thrust, so it takes over from the autopilot. A steering key tapped between
+Cut dispatches abortBurn, then control throttle 0, and releases momentary
+thrust, so it stops a planned burn and takes over from the autopilot. A steering key tapped between
 two reads still counts in the next one. A hold binding dispatches its named
 hold. In flight, look adjusts yaw and pitch in radians, independent of ship
 attitude. The Recenter camera button, its binding and a canvas double-click
@@ -1139,14 +1139,15 @@ identical time. It still owns its own published and staged vectors.
   Capture only restorable states of an adopted flight. On recovery,
   validate the voyage, world and physical state before activating it.
   A manual save can retire only its own committed or recovered ID.
-  A delayed open compares dates within the write transaction so an older
-  capture cannot replace a newer checkpoint. A warm connection can queue
+  A delayed open, or a write that waited for an earlier insert, compares
+  dates within the write transaction so an older capture cannot replace a
+  newer checkpoint. A warm connection can queue
   the write and commit inside the page lifecycle event.
   A mode, briefing or shared launch checks only the recovery key and
   preserves an existing copy until the pilot manually saves the new flight.
   **Flight ended** presents a local **Recover** action with the location,
-  survey count and date. Recheck the displayed checkpoint ID before
-  recovery. A retry protects the prior copy even during the initial read.
+  survey count and date. Recheck the displayed checkpoint ID when
+  it is chosen and again before adopting the flight. A retry protects the prior copy even during the initial read.
 - The `account` panel pauses flight. Both it and the transfer menu share
   the same player. `/account?manage` opens Clerk's profile in a separate
   tab. Session changes invalidate cloud access in the flight tab.
@@ -1283,6 +1284,11 @@ after an entry failure. Some browsers remember rejected imports.
 For terrain, the landing view and the gear runtime, retry only a
 matching asset path from the current build, with a fresh query.
 Earth Return's standalone programs keep their dependencies inline.
+The forecast never touches down, so `createTicks` takes `createLanding`
+from its caller and the forecast passes null. That keeps Rapier out. The
+build fails if the forecast exceeds the 1 MiB the page accepts. After
+**Begin return** a `clearing` stage uses the jets to leave Meridian's
+fender before the deorbit burn.
 
 Fetch the gear runtime below 5 km on an eligible body. An interrupted
 or timed-out import before contact sets `offline`. This is free flight,
