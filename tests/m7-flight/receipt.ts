@@ -69,12 +69,17 @@ export function evidence(page: Page, info: TestInfo) {
   function opticalRequests() {
     return Array.from(requests.values()).filter((r) => opticalAsset.test(r.path))
   }
-  async function save(failure?: string) {
+  async function settle() {
+    // Later requests stay out of the receipt.
+    page.removeAllListeners('request')
     await Promise.all(measurements)
+  }
+  async function save(failure?: string) {
+    await settle()
     const network = Array.from(requests.values())
     const responseBodyBytes = network.reduce((sum, r) => sum + (r.bodyBytes ?? 0), 0)
     const receipt = { steps, errors, network, responseBodyBytes, failure }
     await writeFile(info.outputPath('receipt.json'), JSON.stringify(receipt, null, 2))
   }
-  return { record, capture, opticalRequests, save, errors }
+  return { record, capture, opticalRequests, settle, save, errors }
 }
