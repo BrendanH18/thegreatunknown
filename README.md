@@ -203,6 +203,7 @@ Save any flight you want to keep, then open **Flights → New &amp; saved flight
 
 **Touch down:**
 - Clearance is measured beneath the landing pads.
+- On a world's dark side, choose **Night view** to see the ground's relief and range rings below the ship.
 - **Rate** mode holds your velocity relative to the rotating surface. Choose **Settle −0.5** to descend at 0.5 m/s, nudge **East** / **North** to move over clear ground if you see **Uneven ground**, then choose **Zero rates** to kill drift. Aim for under 0.5 m/s drift and less than 5° tilt until **Launch** appears.
 - **Manual** mode gives full attitude and throttle control (`↑`/`↓` or the thrust slider). Tap **Set hover throttle** to hold vertical speed when upright (re-trim as fuel burns), toggle **Level** to keep upright, or press `X` / **Cut** to shut down engines immediately.
 

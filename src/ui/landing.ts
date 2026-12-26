@@ -103,6 +103,7 @@ export function createLandingPanel(
       <button class="ldApproach">Approach</button>
       <button class="ldAscent">To orbit</button>
       <button class="ldPace" title="Requested simulation ticks per frame"></button>
+      <button class="ldNight" title="Show ground relief and range rings below the ship"></button>
       <button class="ldRetry">Retry gear</button>
       <button class="ldStep">Step outside</button>
       <button class="ldLaunch">Launch</button>
@@ -185,6 +186,7 @@ export function createLandingPanel(
   const approach = button('Approach'),
     ascent = button('Ascent'),
     pace = button('Pace')
+  const night = button('Night')
   const launch = button('Launch')
   const outside = button('Step')
   const retry = button('Retry')
@@ -213,7 +215,9 @@ export function createLandingPanel(
     hoverLevel = 0,
     ticks = 1,
     nearGround = false,
-    settling = false
+    settling = false,
+    nightOn = false,
+    rings = 0
   const demand = { vertical: 0, east: 0, north: 0 }
   const field = createExpedition(
     deck,
@@ -280,6 +284,10 @@ export function createLandingPanel(
     pace.hidden = !fly || phase === 'offline' || (!settling && !pilot && (!rate || autoMenu))
     pace.disabled = !settling && nearGround
     writeReading(pace, 'Pace ' + ticks + '×')
+    night.hidden = !enabled || !rings || edit
+    night.ariaPressed = String(nightOn)
+    writeReading(night, nightOn ? 'Night ' + rings + '\u00a0m' : 'Night view')
+    night.ariaDescription = nightOn ? 'Range rings every ' + rings + ' metres' : ''
     outside.hidden = launch.hidden = !enabled || phase !== 'supported' || edit
     if (!adjust.hidden) syncTrim()
     help.hidden = !fly
@@ -352,6 +360,7 @@ export function createLandingPanel(
     if (!outside.hidden) issue({ type: 'disembark' })
   }
   pace.onclick = () => issue({ type: 'pace' })
+  night.onclick = () => issue({ type: 'night' })
   retry.onclick = () => issue({ type: 'retry' })
   fold.onclick = () => {
     tools.hidden = !tools.hidden
@@ -537,6 +546,8 @@ export function createLandingPanel(
       deck.hidden ||
       near !== nearGround ||
       ticks !== display.pace ||
+      nightOn !== !!display.night ||
+      rings !== (display.nightRings ?? 0) ||
       match.disabled !== hoverUnavailable
     if (
       !refresh &&
@@ -568,6 +579,8 @@ export function createLandingPanel(
     ticks = display.pace
     nearGround = near
     settling = display.settling
+    nightOn = !!display.night
+    rings = display.nightRings ?? 0
     lat = ground.latitude
     lon = ground.longitude
     targetLat = display.target?.latitude ?? NaN

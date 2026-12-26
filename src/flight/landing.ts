@@ -7,12 +7,15 @@ import type {
   LandingMap,
   LandingGear,
   LandingMode,
+  LandingReading,
   LandingSite,
   Ship,
   Vec3,
 } from '../core/contracts'
 import { sampleReport } from '../game/fieldSites'
 import { createLandingGear } from '../physics/landingGear'
+import { relativePosition } from '../core/frames'
+import { hasFlightGround } from '../planet/flightGround'
 import { createLandingMap } from '../planet/landingMap'
 import { thrust } from '../ship/burn'
 import { createLandingPilot } from '../ship/landingPilot'
@@ -20,7 +23,7 @@ import type { createAutopilot } from './autopilot'
 import { createExpedition, type FieldOptions } from './expedition'
 import type { createPlanning } from './planning'
 import { inspectApproach } from './practiceWorlds'
-import { type Navigation, type Terrain, zeroControls } from './telemetry'
+import { type Navigation, type Terrain, translation, zeroControls } from './telemetry'
 
 type Mutable<T> = { -readonly [P in keyof T]: T[P] }
 const deg = Math.PI / 180
@@ -56,6 +59,13 @@ function valid(site: Coordinates) {
   )
 }
 
+/** Widen the night view's rings with height. The margins stop a hover
+ * near a limit from switching the scale back and forth. */
+export function ringSpacing(gap: number, last: number) {
+  if (gap < (last === 5 ? 150 : 120)) return 5
+  return gap < (last === 100 ? 600 : 750) ? 25 : 100
+}
+
 /** Holds and contact are separate. A pilot may touch down with the panel closed. */
 export function createLanding(
   ship: Ship,
@@ -87,6 +97,9 @@ export function createLanding(
   let failure = ''
   let aim: Readonly<Vec3> | null = null
   let display: Mutable<LandingDisplay> | null = null
+  let night = false
+  let spacing = 5
+  const sun = translation().position
 
   function read() {
     if (prepared !== body.id) {
@@ -124,6 +137,15 @@ export function createLanding(
       }
     display.reading = ground
     return display
+  }
+  // The view needs ground in darkness. Reach a little past the terminator,
+  // where the Sun is too low to show the relief.
+  function rings({ up, gap }: LandingReading) {
+    if (!(gap < 2000) || !(body.id === 'earth' || hasFlightGround(body))) return 0
+    relativePosition(sources[0]!.frame, source(body.id).frame, sun)
+    const { x, y, z } = sun
+    if (up.x * x + up.y * y + up.z * z > 0.03 * Math.hypot(x, y, z)) return 0
+    return (spacing = ringSpacing(gap, spacing))
   }
   function controlled() {
     return display && (display.mode !== 'manual' || manual > 0)
@@ -184,6 +206,10 @@ export function createLanding(
       return
     }
     const d = read()
+    if (c.type === 'night') {
+      night = !night
+      return
+    }
     if (c.type === 'mark') {
       if (!c.site || valid(c.site)) d.target = c.site && { ...c.site }
       return
@@ -424,6 +450,8 @@ export function createLanding(
       (!local() || gear.phase === 'lifting' || (gear.phase === 'contact' && !gear.stats().settling))
         ? nav.controls.throttle
         : 0
+    d.night = night
+    d.nightRings = visible && d.canFly ? rings(d.reading) : 0
     if (visible) bearing(d, body)
     return d
   }
@@ -448,6 +476,10 @@ export function createLanding(
     updateClock,
     get active() {
       return visible
+    },
+    get nightRings() {
+      // An impact pauses before the next view can clear the last spacing.
+      return (visible && night && !failure && !field.display && display?.nightRings) || 0
     },
     get reminder() {
       if (visible || descending) return ''

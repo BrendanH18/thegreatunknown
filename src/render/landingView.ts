@@ -99,7 +99,7 @@ export function createLandingView(
     feet.position.z = (1 - extension) * 3.4
     return extension
   }
-  function update(session: Session, observer: Frame, terrain: boolean, day?: Texture) {
+  function update(session: Session, observer: Frame, terrain: boolean, day?: Texture, rings = 0) {
     const { primary, time, ship, altitude, excursion } = session.flight
     const { body } = primary
     const earth = body.id === 'earth'
@@ -167,7 +167,14 @@ export function createLandingView(
       earth ? fade(1600, 6000, height) : fade(800, 3200, height),
       datumEye,
     )
-    ground.lighting.update(session, craft.root.position, craft.sun, craft.illuminates, observer)
+    ground.lighting.update(
+      session,
+      craft.root.position,
+      craft.sun,
+      craft.illuminates,
+      observer,
+      rings,
+    )
   }
   return {
     deploy,

@@ -1,8 +1,9 @@
 import { Matrix3, Matrix4, Quaternion, Vector3, type Node, type Object3D } from 'three/webgpu'
-import { Fn, If, float, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
+import { Fn, If, float, mix, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
 import { bodyRotation, relativePosition } from '../../src/core/frames'
 import type { Frame, Session } from '../../src/core/contracts'
 import { walkAxes } from '../../src/render/walkAxes'
+import { nightView } from './nightView'
 
 type V = Node<'vec3'>
 
@@ -23,6 +24,7 @@ export function landingLight() {
   const lamp = uniform(new Vector3())
   const beam = uniform(new Vector3())
   const night = uniform(0)
+  const overlay = nightView()
   const spin = new Quaternion()
   const inverse = new Quaternion()
   const matrix = new Matrix4()
@@ -34,15 +36,19 @@ export function landingLight() {
     sun: Vector3,
     illuminates: boolean,
     observer: Frame,
+    rings = 0,
   ) {
     const { flight } = session
     const { ship, primary, time, excursion } = flight
     const height = flight.clearance ?? flight.altitude
     strength.value = illuminates ? Math.max(0, Math.min(1, (180 - height) / 80)) : 0
     night.value = 0
-    if (!strength.value && !excursion) return
+    const visible = illuminates ? rings : 0
+    if (!visible) overlay.update(0, height, up)
+    if (!strength.value && !excursion && !visible) return
     bodyRotation(primary.body, time, spin)
     origin.value.copy(position).applyQuaternion(inverse.copy(spin).invert())
+    if (visible) overlay.update(visible, height, up.copy(ship.position).applyQuaternion(inverse))
     if (excursion) {
       const { walker } = excursion
       walkAxes(walker, up, beam.value)
@@ -88,9 +94,9 @@ export function landingLight() {
   function shade(colour: V, point: V) {
     // Orthographic silhouettes of the pressure vessel, tanks and arrays.
     const project = (p: V) => p.sub(light.mul(p.dot(light)))
+    const delta = point.sub(origin)
     const effect = Fn(() => {
       const result = vec4(0, 0, 0, 1).toVar()
-      const delta = point.sub(origin)
       If(strength.greaterThan(0).and(delta.dot(delta).lessThan(260 * 260)), () => {
         const p = local.mul(delta).toVar()
         const q = project(p).toVar()
@@ -145,12 +151,17 @@ export function landingLight() {
       return result
     })()
     // Keep the texture nodes in the public graph for admission accounting.
-    return colour.mul(effect.w).add(effect.rgb)
+    // Dim the work lights under the night view, or they wash out its rings.
+    const view = overlay.scan(delta)
+    return mix(colour, view.rgb, view.a)
+      .mul(effect.w)
+      .add(effect.rgb.mul(view.a.mul(0.8).oneMinus()))
   }
   const receiver = {
     update,
     suit,
     shade,
+    stats: overlay.stats,
     bind(root: Object3D) {
       receivers.set(root, receiver)
     },
