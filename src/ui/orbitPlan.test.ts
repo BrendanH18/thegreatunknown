@@ -61,6 +61,7 @@ describe('Orbit planner', () => {
       [point(0)],
       [point(0), point(1, 'moon')],
       [point(1), point(0)],
+      [point(0), point(2), point(1)],
       [point(0), point(Infinity)],
     ])
       expect(inspect(path, [])).toBeNull()
@@ -84,7 +85,6 @@ describe('Orbit planner', () => {
     for (const plan of [
       [burn(1)],
       [burn(4)],
-      [burn(2), burn(2)],
       [burn(2), burn(3)],
       [burn(NaN)],
       [{ ...burn(2), normal: NaN }],
@@ -92,6 +92,7 @@ describe('Orbit planner', () => {
       [{ ...burn(2), normal: 0, radial: 0 }],
     ])
       expect(problem(plan, 1, 3, 9)).toBeTruthy()
+    expect(problem([burn(2), burn(2)], 1, 3, 10)).toBe('Choose distinct future times.')
     expect(delay(235124.4)).toBe('+65:18:44')
   })
 })
