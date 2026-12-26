@@ -1,3 +1,4 @@
+import { Quaternion } from 'three'
 import { expect, it } from 'vitest'
 import type { Burn, State, Vec3 } from '../core/contracts'
 import { burnVector } from './burn.ts'
@@ -223,6 +224,21 @@ it.each(['cancel', 'hold', 'frame', 'drift', 'upgrade', 'time'] as const)(
     )
   },
 )
+
+it('reads the attitude afresh when its components are accessors', () => {
+  const burning = (attitude: object) => {
+    const { ship, guide } = flight(straight)
+    // Three.js keeps the components of a quaternion behind accessors.
+    Object.assign(ship, { attitude })
+    return guide.plan(guide.stats().ignition, tick, 0)?.controls.throttle
+  }
+  expect(burning(new Quaternion())).toBeGreaterThan(0)
+  expect(burning(new Quaternion(0, 1, 0, 0))).toBeUndefined()
+  const ship = createShip('earth', circular)
+  Object.assign(ship, { hold: 'target', attitude: new Quaternion() })
+  const guide = createBurnGuidance(ship, straight, circular, 0)
+  expect(guide.plan(0, tick, 0)).not.toBeNull()
+})
 
 it('rejects malformed plans, singular planes and mismatched acceptances', () => {
   for (const v of [0, 1e-14, NaN, Infinity]) {

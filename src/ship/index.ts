@@ -1,14 +1,5 @@
-import type {
-  Borrowed,
-  Controls,
-  Pilot,
-  Propulsion,
-  Quaternion,
-  Ship,
-  State,
-  Vec3,
-} from '../core/contracts'
-import { guidance, integrate, normalize, rotate } from './attitude.ts'
+import type { Borrowed, Controls, Pilot, Propulsion, Ship, State, Vec3 } from '../core/contracts'
+import { copyAttitude, guidance, integrate, normalize, rotate } from './attitude.ts'
 
 export { createBurnGuidance } from './guidance.ts'
 export { createShield } from './shield.ts'
@@ -26,13 +17,6 @@ function copyVector(out: Vec3, v: Vec3) {
   out.x = v.x
   out.y = v.y
   out.z = v.z
-}
-
-function copyAttitude(out: Quaternion, v: Quaternion) {
-  out.x = v.x
-  out.y = v.y
-  out.z = v.z
-  out.w = v.w
 }
 
 function exhaust(level: number) {
@@ -71,11 +55,11 @@ function refresh(ship: Ship, level: number) {
   ship.deltaV = exhaust(level) * Math.log1p(ship.fuel / ship.dryMass)
 }
 
-export function createShip(frameId: string, initial: State): Ship {
+export function createShip(frameId: string, { position: p, velocity: v }: State): Ship {
   const ship: Ship = {
     frameId,
-    position: { ...initial.position },
-    velocity: { ...initial.velocity },
+    position: { x: p.x, y: p.y, z: p.z },
+    velocity: { x: v.x, y: v.y, z: v.z },
     attitude: { x: 0, y: 0, z: 0, w: 1 },
     angularVelocity: { ...zero },
     hold: 'manual',

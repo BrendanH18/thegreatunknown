@@ -194,6 +194,24 @@ describe('closed loop', () => {
     expect(again.kind === 'coast' && again.until).not.toBe(leg.until)
   })
 
+  it('flies the departure that its last search found', () => {
+    // Shift the ship along its orbit on every wait, which costs a new search.
+    const wait = (shifts: number) => {
+      const program = flyTo('moon')
+      let now = start
+      for (let i = 0; i < 5; i++) {
+        const leg = finish(program.next(now))
+        if (leg.kind !== 'coast') return { leg, coasts: i }
+        const spare = i < shifts ? 30 : 0
+        const state = kepler(now.ship, earth.mu, leg.until + spare - now.time)
+        now = { ...now, time: leg.until, ship: { ...now.ship, ...state } }
+      }
+      throw new Error('Never left')
+    }
+    expect(wait(2)).toMatchObject({ leg: { kind: 'burn', label: 'Leave Earth' }, coasts: 3 })
+    expect(wait(3).leg).toEqual({ kind: 'stop', reason: 'No usable departure for Moon' })
+  })
+
   it('takes up an interrupted flight without a new departure', () => {
     const { state, time } = translunar(21_074_220 + 6 * day, 3.5 * day)
     const speed = unit(state.velocity)

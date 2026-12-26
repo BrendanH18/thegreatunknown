@@ -3,6 +3,7 @@ import { propagate } from '../physics/conics'
 import { empty } from '../physics/integration'
 import { conic, kepler, nextPeriapsis, radial } from '../physics/kepler'
 import { across, add, aside, cross, inner, norm, sub, times, unit, vec } from '../physics/vectors'
+import { rise } from './departureArcs'
 
 // Patched-conic prediction of what a coast does at its target, and the
 // smallest push that puts its periapsis somewhere better.
@@ -11,15 +12,8 @@ import { across, add, aside, cross, inner, norm, sub, times, unit, vec } from '.
  * above and outbound. Null when its apoapsis stays below. */
 export function climbTime(state: Borrowed<State>, mu: number, radius: number): number | null {
   const orbit = conic(state, mu)
-  const { energy, eccentricity: e, sincePeriapsis } = orbit
-  if (orbit.apoapsis !== null && orbit.apoapsis <= radius) return null
-  const a = -mu / (2 * energy)
-  const cosine = (1 - radius / a) / e
-  const rate = Math.sqrt(mu / Math.abs(a)) / Math.abs(a)
-  const anomaly =
-    energy < 0 ? Math.acos(Math.max(-1, Math.min(1, cosine))) : Math.acosh(Math.max(1, cosine))
-  const climb = energy < 0 ? anomaly - e * Math.sin(anomaly) : e * Math.sinh(anomaly) - anomaly
-  return Math.max(0, climb / rate - sincePeriapsis)
+  const climb = radius > orbit.periapsis ? rise(orbit, radius) : 0
+  return climb === null ? null : Math.max(0, climb - orbit.sincePeriapsis)
 }
 
 /** Root of a continuous function with opposite signs at both ends. */
@@ -139,7 +133,7 @@ export function recede(
   }
   let time = epoch
   let inside = epoch
-  for (let i = 0; i < 200 && time <= until; i++) {
+  for (let i = 0; i < 200; i++) {
     const { gap, speed } = apart(time)
     if (gap <= 0) {
       if (time === epoch) return 0
@@ -151,8 +145,9 @@ export function recede(
       }
       return time - epoch
     }
+    if (time >= until) break
     inside = time
-    time += Math.max(60, (1.05 * gap) / speed)
+    time = Math.min(until, time + Math.max(60, (1.05 * gap) / speed))
   }
   return null
 }

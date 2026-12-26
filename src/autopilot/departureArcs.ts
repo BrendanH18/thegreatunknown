@@ -1,5 +1,5 @@
 import type { Borrowed, State, Vec3 } from '../core/contracts'
-import { conic, kepler, nextPeriapsis } from '../physics/kepler'
+import { conic, kepler, nextPeriapsis, type Conic } from '../physics/kepler'
 import { across, add, cross, inner, norm, sub, times, unit, vec } from '../physics/vectors'
 
 // Conic geometry for leaving one body and meeting another. Nothing here knows
@@ -126,22 +126,33 @@ export function passage(
   return { position, lead: -sincePeriapsis }
 }
 
+/** Seconds from periapsis out to a radius. Null for one that the path never crosses. */
+export function rise(orbit: Conic, radius: number): number | null {
+  const { mu, energy, eccentricity: e, periapsis, apoapsis } = orbit
+  if (radius < periapsis || (apoapsis !== null && radius >= apoapsis)) return null
+  if (Math.abs(e - 1) < 1e-6) {
+    // The usual anomalies vanish with the energy, so time the state at the crossing.
+    const swing = Math.sqrt(mu * periapsis * (1 + e)) / radius
+    const climb = Math.sqrt(Math.max(0, 2 * (energy + mu / radius) - swing * swing))
+    return conic({ position: vec(radius), velocity: vec(climb, swing) }, mu).sincePeriapsis
+  }
+  const a = -mu / (2 * energy)
+  const cosine = (1 - radius / a) / e
+  const rate = Math.sqrt(mu / Math.abs(a)) / Math.abs(a)
+  if (energy < 0) {
+    const anomaly = Math.acos(Math.max(-1, Math.min(1, cosine)))
+    return (anomaly - e * Math.sin(anomaly)) / rate
+  }
+  const anomaly = Math.acosh(Math.max(1, cosine))
+  return (e * Math.sinh(anomaly) - anomaly) / rate
+}
+
 /** Coast outwards to a radius. Null when the path never gets there. */
 export function leave(start: State, mu: number, radius: number) {
-  const { energy, eccentricity: e, sincePeriapsis } = conic(start, mu)
-  const a = -mu / (2 * energy)
-  const rate = Math.sqrt(mu / Math.abs(a)) / Math.abs(a)
-  let time: number
-  if (energy < 0) {
-    const c = (1 - radius / a) / e
-    if (!(Math.abs(c) < 1)) return null
-    const anomaly = Math.acos(c)
-    time = (anomaly - e * Math.sin(anomaly)) / rate
-  } else {
-    const anomaly = Math.acosh((1 - radius / a) / e)
-    time = (e * Math.sinh(anomaly) - anomaly) / rate
-  }
-  const seconds = time - sincePeriapsis
+  const orbit = conic(start, mu)
+  const time = rise(orbit, radius)
+  if (time === null) return null
+  const seconds = time - orbit.sincePeriapsis
   if (!(seconds > 0)) return null
   return { state: kepler(start, mu, seconds), seconds }
 }
