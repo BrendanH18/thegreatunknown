@@ -15,6 +15,9 @@ import { createEncounterReader, snapshot } from '../physics/encounter'
 import { kepler } from '../physics/kepler'
 import { createBurnGuidance, createPilot } from '../ship'
 import { solarSystem } from '../universe/sol'
+import { finish } from './arrival.fixture'
+
+export { finish }
 
 export const tick = 1 / 60
 export const system = solarSystem()
@@ -26,13 +29,6 @@ const drift: Propulsion = {
   accelerationAt(_, out) {
     out.x = out.y = out.z = 0
   },
-}
-
-export function finish<T>(work: Generator<void, T, void>): T {
-  for (;;) {
-    const step = work.next()
-    if (step.done) return step.value
-  }
 }
 
 /** The true vehicle in the true field. Only leg selection stands in for the
@@ -127,8 +123,6 @@ export function createFlight(ship: Ship, time: number, level = 0, world = terrai
     situation,
     clearance,
     steer,
-    coast,
-    burn,
     quote: (program: AutopilotProgram): QuoteResult => finish(program.quote(situation())),
     next: (program: AutopilotProgram): AutopilotLeg => finish(program.next(situation())),
     /** Fly legs until a steering leg or the end. */

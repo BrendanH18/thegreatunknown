@@ -2,18 +2,17 @@ import { describe, expect, it } from 'vitest'
 import type { AutopilotRequest, Burn, Ship } from '../../src/core/contracts'
 import { arrive, circularStart } from '../../src/flight/arrival'
 import { flightSurface } from '../../src/flight/journeyOrbit'
+import { cross, unit } from '../../src/physics/vectors'
 import { cockpit, earth } from './flight'
 import {
   apsides,
   atRealTime,
   bodyOf,
-  cross,
   journey,
   planeOf,
   planned,
   report,
   tilt,
-  unit,
   type Cockpit,
   type Tally,
 } from './local'

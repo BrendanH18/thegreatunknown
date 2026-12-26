@@ -1,8 +1,13 @@
 import type { Borrowed, Burn, Ship, State, Vec3 } from '../core/contracts'
+import { cross } from '../physics/vectors.ts'
 
-// Mirror the Explorer pilot until the propulsion model can be shared across
-// the private and public entry points. Integration tests exercise all levels.
 export const thrust = 240_000
+// Translation jets and torque couples of the pilot, in SI.
+export const jet = 1500
+export const arm = 3
+export const inertia = 36_000
+export const maxAlpha = (2 * jet * arm) / inertia
+export const jetExhaust = 300 * 9.80665
 
 function length(v: Vec3) {
   return Math.hypot(v.x, v.y, v.z)
@@ -12,10 +17,6 @@ function unit(v: Vec3, minimum = 0): Vec3 {
   const n = length(v)
   if (!Number.isFinite(n) || n <= minimum) throw new RangeError('Undefined burn basis')
   return { x: v.x / n, y: v.y / n, z: v.z / n }
-}
-
-function cross(a: Vec3, b: Vec3): Vec3 {
-  return { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }
 }
 
 /** At the node epoch, before the predicted impulse, in its dominant frame. */

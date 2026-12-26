@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { defaultSettings } from '../../src/core'
-import type { AutopilotDraft, AutopilotRequest, Ship } from '../../src/core/contracts'
+import type { AutopilotRequest, Ship } from '../../src/core/contracts'
 import { createActions } from '../../src/flight/actions'
 import { arrive } from '../../src/flight/arrival'
 import { flightSurface } from '../../src/flight/journeyOrbit'
@@ -68,18 +68,22 @@ export function cockpit(
     }
   }
   const display = () => play.read().autopilot!
-  /** Open the dialog, ask for an estimate and wait for its verdict. Leaves the dialog open. */
-  function quote(request: AutopilotRequest): AutopilotDraft {
+  /** Open the dialog, ask for an estimate and wait for its verdict, counting
+   * the frames it took. Leaves the dialog open. */
+  function ask(request: AutopilotRequest) {
     if (play.read().panel !== 'autopilot') dispatch({ type: 'panel', panel: 'autopilot' })
     expect(play.read().panel).toBe('autopilot')
+    const started = performance.now()
     dispatch({ type: 'quote', request })
-    for (let i = 0; display().draft?.state === 'computing' && i < 20_000; i++)
+    let frames = 0
+    for (; display().draft?.state === 'computing' && frames < 60_000; frames++)
       play.present(1, frame)
     const draft = display().draft
     expect(draft).not.toBeNull()
     expect(draft!.state).not.toBe('computing')
-    return structuredClone(draft!)
+    return { draft: structuredClone(draft!), frames, ms: performance.now() - started }
   }
+  const quote = (request: AutopilotRequest) => ask(request).draft
   /** Quote, then engage from the dialog. Returns the quote. */
   function engage(request: AutopilotRequest) {
     const draft = quote(request)
@@ -89,17 +93,6 @@ export function cockpit(
     expect(display().engaged).toBe(true)
     return draft
   }
-  /** Fly until the computer lets go, or the tick limit. Returns the ticks used. */
-  function fly(limit = 2_000_000) {
-    let ticks = 0
-    while (display().engaged && ticks < limit && !t.contact && !t.destroyed) {
-      step()
-      ticks++
-    }
-    expect(t.contact).toBe(false)
-    expect(t.destroyed).toBe(false)
-    return ticks
-  }
   return {
     play,
     t,
@@ -108,9 +101,9 @@ export function cockpit(
     dispatch,
     step,
     display,
+    ask,
     quote,
     engage,
-    fly,
     log,
     /** The last message shown, e.g. the computer's final report. */
     last: () => log.at(-1)?.text ?? '',

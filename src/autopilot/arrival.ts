@@ -383,9 +383,7 @@ export function* capture(
 
   // Change the low side from the top when that is the safer or the nearer fix.
   const raise =
-    bound &&
-    (periapsis < floor || Math.abs(apoapsis - parking) < Math.abs(periapsis - parking)) &&
-    apoapsis >= floor
+    bound && (periapsis < floor || Math.abs(apoapsis - parking) < Math.abs(periapsis - parking))
   if (raise) {
     const other = Math.abs(apoapsis / parking - 1) <= 0.05 ? null : Math.min(parking, apoapsis)
     for (let turn = 0; turn < 2; turn++) {
