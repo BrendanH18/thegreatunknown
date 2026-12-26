@@ -220,8 +220,6 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
   await expect(page.locator('main')).toHaveAttribute('data-stage', 'closed')
   await shot('closed')
   await press(command('restart'), touch)
-  // The mode link skipped the briefing, and a new guest has saved nothing.
-  await press(page.getByRole('button', { name: 'Fly on my own' }), touch)
   await openReturn(page, touch)
   await expect(page.locator('html')).toHaveAttribute('data-build', build!)
   await shot('restarted')

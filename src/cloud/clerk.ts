@@ -57,6 +57,10 @@ export function playAsGuest(config: AccountConfig, offerBriefing = false) {
   // A fresh guest can still fly with storage disabled. If a selection is
   // readable, clearing it must succeed before switching archives.
   if (selectedPlayer(config)) localStorage.removeItem(config.selection)
+  // Replacing /play with itself can keep the pilot's history entry. Let
+  // the guest's own saves and lesson choice decide whether to brief them.
+  if (history.state?.flightStarted)
+    history.replaceState({ ...history.state, flightStarted: false }, '')
   location.replace(offerBriefing ? '/play?intro=1' : '/play')
 }
 

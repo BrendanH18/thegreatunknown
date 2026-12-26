@@ -6,7 +6,9 @@ export function flightPath(win: Window = window) {
 // Start through the normal game boot. A fragment selects a menu, never
 // flight state. No campaign slot or tutorial preference is written.
 export function restart(fragment = '', win: Window = window) {
-  win.history.replaceState(null, '', flightPath(win) + fragment)
+  // This is still the pilot's flight entry. Dropping flightStarted would
+  // send a guest without saves back to the first-flight briefing.
+  win.history.replaceState(win.history.state, '', flightPath(win) + fragment)
   win.location.reload()
 }
 
