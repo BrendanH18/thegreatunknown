@@ -57,6 +57,12 @@ function stand() {
 }
 
 it('rechecks current safety after a stable stand with pad flicker and centimetre movement', () => {
+  function depart(f: ReturnType<typeof stand>) {
+    const pilot = createDescent(f.ship)
+    pilot.activate({ mode: 'depart', height: 20, support: f.support })
+    return { command: pilot.plan(f.ground, idle, 0), phase: pilot.stats().phase }
+  }
+  expect(depart(stand()).command?.controls.throttle).toBeGreaterThan(0)
   for (const unsafe of [
     (f) => (f.a.hull = true),
     (f) => (f.state.velocity.z = -0.6),
@@ -70,9 +76,7 @@ it('rechecks current safety after a stable stand with pad flicker and centimetre
   ] satisfies ((f: ReturnType<typeof stand>) => unknown)[]) {
     const f = stand()
     unsafe(f)
-    const pilot = createDescent(f.ship)
-    pilot.activate({ mode: 'depart', height: 20, support: f.support })
-    expect(pilot.plan(f.ground, idle, 0)).toBeNull()
+    expect(depart(f)).toEqual({ command: null, phase: 'support' })
     expect(f.ship.fuel).toBe(4800)
   }
 })

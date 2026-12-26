@@ -43,6 +43,7 @@ test('the pilot follows the window and angular velocity on the same accepted tic
     .divideScalar(2 * dt)
   expect(eye.velocity.clone().sub(ship.velocity).distanceTo(spin)).toBeLessThan(1e-6)
   expect(eye.quaternion).toEqual(ship.attitude.toArray())
+  expect(() => requireSeat(state, 0.5, eye)).not.toThrow()
   expect(() => requireSeat({ ...state, tick: state.tick + 1 }, 0.5, eye)).toThrow(/Stale/)
   expect(() => requireSeat(state, 0.5, { ...eye, velocity: ship.velocity })).toThrow(/Stale/)
   expect(() => pilotEye(state, 0)).toThrow(/geometry/)
