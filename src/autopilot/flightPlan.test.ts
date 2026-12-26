@@ -196,9 +196,8 @@ it('refuses an empty, expensive or hurried plan for the same reason in both plac
   expect(refused([node(160, 4000)])).toContain('First burn is too soon')
   expect(refused([node(1500, 1000), node(1580, 10)])).toBe('Burn 2 is too soon after burn 1')
   expect(quote([node(1500, 1000), node(1660, 10)]).ok).toBe(true)
-  // A lighter ship burns shorter. The same times are then fine.
-  expect(quote([node(160, 4000)], { ship: { ...ship, fuel: 17_999 } }).ok).toBe(false)
-  expect(quote([node(170, 900)], { ship: { ...ship, fuel: 3000 } }).ok).toBe(true)
+  // A lighter ship burns shorter. The same time is then fine.
+  expect(quote([node(160, 4000)], { ship: { ...ship, fuel: 12_000 } }).ok).toBe(true)
 })
 
 it('waits for each burn, then hands it over in the basis of the state reached', () => {

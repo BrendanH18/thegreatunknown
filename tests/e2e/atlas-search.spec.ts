@@ -103,7 +103,7 @@ test('filters locally, requests exact IDs, focuses once and never commits travel
   await button(page, 'Visits').press('Enter')
   await expect(page.locator('.pages small')).toContainText('of 16')
   await button(page, 'Next sample page').click()
-  await expect(page.locator('.pages small')).toContainText('of 1')
+  await expect(page.locator('.pages small')).toHaveText('1–1 of 1 · 3D range')
   await capture(page, 'visits')
   await expect(page.locator('.results small')).toContainText('Visited')
   await open(page)
@@ -204,7 +204,9 @@ test('holds Sirius through Vega switch attempts and releases only on rejection',
   })
   await button(page, 'Review jump').click()
   await button(page, 'Cancel').click()
-  expect(await page.evaluate(() => window.fixture.actions)).toHaveLength(1)
+  expect(await page.evaluate(() => window.fixture.actions)).toMatchObject([
+    { type: 'jump', star: { id: 'hyg/32263' } },
+  ])
 })
 
 test.describe('touch', () => {

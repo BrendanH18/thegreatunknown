@@ -28,6 +28,16 @@ describe('shared location links', () => {
   })
 
   it('recognises every published Observatory key', () => {
+    expect(targets.map(({ key }) => key)).toEqual([
+      'hole',
+      'nebula',
+      'pulsar',
+      'ocean',
+      'ring',
+      'rogue',
+      'jupiter',
+      'sun',
+    ])
     for (const { key } of targets)
       expect(parseSpot('/play', '?observatory=' + key)).toEqual({ observatory: key })
   })

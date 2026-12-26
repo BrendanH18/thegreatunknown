@@ -182,9 +182,11 @@ test('do not release a suspended co-rotating craft or advance through an unresol
     },
     61 * radius,
   )
-  ship.velocity = { ...zero }
+  ship.velocity = { ...zero, x: 0.01 }
   ship.angularVelocity = { ...zero }
+  expect(boundary().departure(ship, 0).outcome).toBe('release')
   expect(cliff.departure(ship, 0).outcome).toBe('hold')
+  ship.velocity.x = 0
   expect(cliff.sweep({ padAcceleration: 0, sample: () => ship }, 0, 1)).toMatchObject({
     outcome: 'incomplete',
     reason: 'envelope',

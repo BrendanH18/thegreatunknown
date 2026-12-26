@@ -333,6 +333,7 @@ test('a detached shared writer retains the last slot across selector replacement
   await reply(0, -1)
   await reply(0)
   world.update(pressure)
+  expect(world.plan).toHaveLength(774)
   expect(world.plan.every((t) => t.data?.[0] === 1)).toBe(true)
   expect(q.stats()).toMatchObject({
     discarded: 2,
@@ -342,6 +343,8 @@ test('a detached shared writer retains the last slot across selector replacement
   })
   const cover = world.leaves.map((t) => t.data)
   for (let i = 0; i < 25; i++) world.update(pressure)
+  expect(cover).toHaveLength(582)
+  expect(world.leaves).toHaveLength(582)
   expect(world.leaves.every((t, i) => t.data === cover[i])).toBe(true)
   expect(q.stats().submitted).toBe(776)
   world.dispose()

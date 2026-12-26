@@ -121,7 +121,22 @@ it('keeps every v1 field, with unknown arrivals, touchdown history and return ep
 it('uses the verified starting system in all modes without granting a discovery or completion', async () => {
   for (const mode of ['sol', 'sandbox', 'unknown'] as const) {
     const input = { ...save(), journal: createProgression(mode, 3).journal }
-    const result = await readHistory(input, { ...authority, mode }, signal)
+    const world = { ...authority, mode }
+    if (mode === 'unknown') {
+      const homeId = 'gen/1/10,-1,1/0'
+      const star = { ...sol.star, id: homeId }
+      Object.assign(input, { system: star, targetId: null })
+      input.ship.frameId = homeId + '/start/p0'
+      Object.assign(world, {
+        homeId,
+        star: async () => star,
+        bodies: async (ids: readonly string[]) =>
+          ids.map((id) => ({ id, systemId: homeId, landable: id !== homeId })),
+      })
+    }
+    const result = await readHistory(input, world, signal)
+    expect(result.system(world.homeId)).toEqual({ source: 'v1', time: null })
+    if (mode === 'unknown') expect(result.system('sun')).toBeNull()
     expect(result.stats()).toEqual({
       systems: 1,
       discoveries: 0,
@@ -238,10 +253,14 @@ it('refuses invalid prefixes, gaps, replay, impossible locations, event kinds, t
 
 it('blocks future schema and generator versions, oversized or sparse data and invalid ledgers before lookup', async () => {
   const star = vi.fn(authority.star)
-  for (const patch of [{ version: 3 }, { events: Array(65537) }, { events: Array(3) }]) {
+  const ownKeys = vi.fn(Reflect.ownKeys)
+  const oversized = new Proxy(Array(65537), { ownKeys })
+  for (const patch of [{ version: 3 }, { events: oversized }, { events: Array(3) }]) {
     const input = Object.assign(trip(), patch)
     await expect(readHistory(input, { ...authority, star }, signal)).rejects.toThrow()
   }
+  // Refuse by length before listing the keys of an unbounded array.
+  expect(ownKeys).not.toHaveBeenCalled()
   for (const patch of [{ version: 2 }, { generatorVersion: 2 }, { time: -3 }]) {
     const input = trip()
     Object.assign(input.snapshot, patch)

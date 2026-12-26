@@ -44,12 +44,12 @@ test('a frozen view can upload the full Earth behind its compact globe until pro
   if (!slot.ok) throw Error(slot.reason)
   const { ticket } = slot
   ticket.bind()
-  const release = vi.fn()
+  const release = [vi.fn(), vi.fn()] as const
   const pump = vi.fn((_frame: number, _preset: string, _limit: number, hidden = false) =>
     hidden ? 4096 : 0,
   )
   const stream = {
-    acquire: () => ({ release }),
+    acquire: (compact: boolean) => ({ release: release[compact ? 0 : 1] }),
     managed: new WeakSet(),
     resident: 10,
     reserved: 0,
@@ -85,26 +85,29 @@ test('a frozen view can upload the full Earth behind its compact globe until pro
       pausedMapTransfers: 1,
       frameUploadBytes: 4096,
     })
-    expect(release).not.toHaveBeenCalled()
+    expect(release[0]).not.toHaveBeenCalled()
     status = 'ready'
     draw(400000)
     expect(view.earth()).not.toBe(compact)
     expect(view.pumpPausedEarth()).toBe(false)
-    expect(release).not.toHaveBeenCalled()
+    expect(release[0]).not.toHaveBeenCalled()
     view.submitted()
-    expect(release).toHaveBeenCalledOnce()
+    expect(release[0]).toHaveBeenCalledOnce()
+    expect(release[1]).not.toHaveBeenCalled()
   } finally {
     view.dispose()
     ticket.retire(Promise.resolve())
   }
-  expect(release).toHaveBeenCalledTimes(2)
+  for (const free of release) expect(free).toHaveBeenCalledOnce()
 })
 
 test.each(['zoom', 'primary', 'cancel'])(
   'a distant Earth keeps the committed globe during %s',
   (reason) => {
-    const release = vi.fn()
-    const acquire = vi.fn(() => ({ release }))
+    const release = [vi.fn(), vi.fn()] as const
+    const acquire = vi.fn((_compact: boolean, tail?: boolean) => ({
+      release: release[tail ? 0 : 1],
+    }))
     const stream = {
       acquire,
       managed: new WeakSet(),
@@ -142,12 +145,14 @@ test.each(['zoom', 'primary', 'cancel'])(
       expect(dispose).not.toHaveBeenCalled()
       view.update(secondary, pose, 900)
       expect(dispose).toHaveBeenCalledOnce()
+      expect(release[1]).toHaveBeenCalledOnce()
+      expect(release[0]).not.toHaveBeenCalled()
       expect(view.earth()).toBe(original)
       expect(view.stats()).toMatchObject({ earthDetail: 'distant', earthPromoting: false })
       expect(view.pumpPausedEarth()).toBe(false)
       view.dispose()
       expect(view.earth()).toBeUndefined()
-      expect(release).toHaveBeenCalledTimes(2)
+      for (const free of release) expect(free).toHaveBeenCalledOnce()
       return
     }
     if (reason === 'zoom') view.update(secondary, { ...pose, fov: 12 }, 900)
@@ -155,12 +160,13 @@ test.each(['zoom', 'primary', 'cancel'])(
     expect(view.stats()).toMatchObject({ earthDetail: 'compact', earthPromoting: false })
     expect(view.earth()).not.toBe(original)
     expect(acquire).toHaveBeenLastCalledWith(true, false)
-    expect(release).toHaveBeenCalledOnce()
+    expect(release[0]).toHaveBeenCalledOnce()
+    expect(release[1]).not.toHaveBeenCalled()
     view.update(secondary, pose, 900)
     expect(view.stats().earthDetail).toBe('compact')
     expect(acquire).toHaveBeenCalledTimes(2)
     view.dispose()
-    expect(release).toHaveBeenCalledTimes(2)
+    for (const free of release) expect(free).toHaveBeenCalledOnce()
   },
 )
 

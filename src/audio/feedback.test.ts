@@ -102,7 +102,7 @@ it('rejects dry ignition, gas, ascent, safe periapsis and landed terrain alerts'
 })
 
 it('pairs a single alert with lost guidance and never guesses from a throttle cut', () => {
-  const { state, cues, frame, ctx } = fixture()
+  const { state, flight, cues, frame, ctx } = fixture()
   state.planner.guidance = {}
   frame()
   cues.cue('alert')
@@ -115,11 +115,15 @@ it('pairs a single alert with lost guidance and never guesses from a throttle cu
   expect(cues.stats()).toMatchObject({ cues: 2, last: 'abort' })
   ctx.currentTime++
   state.planner.guidance = {}
+  flight.controls.throttle = 1
   frame()
+  flight.controls.throttle = 0
+  frame()
+  expect(cues.stats()).toMatchObject({ cues: 3, last: 'ignition' })
   state.planner.guidance = null
   cues.cue('select')
   frame()
-  expect(cues.stats()).toMatchObject({ cues: 3, last: 'confirm' })
+  expect(cues.stats()).toMatchObject({ cues: 4, last: 'confirm' })
 })
 
 it('treats an engaged autopilot like guidance, from its first coast to its last burn', () => {

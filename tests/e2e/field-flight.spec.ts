@@ -74,9 +74,13 @@ test('walk to an outcrop, save outside, restore on a second device and board', a
     await expect(button(page, 'Walk forward').locator('kbd')).toHaveText('I')
     await expect(button(page, 'Strafe left')).toHaveAttribute('aria-keyshortcuts', 'U')
     await page.locator('#space').focus()
-    await page.keyboard.press('w')
+    const forward = button(page, 'Walk forward')
+    await page.keyboard.down('w')
+    await expect(forward).not.toHaveClass(/held/)
+    await page.keyboard.up('w')
     await page.keyboard.down('i')
     try {
+      await expect(forward).toHaveClass(/held/)
       await expect(sample).toBeEnabled(ready)
     } finally {
       await page.keyboard.up('i')

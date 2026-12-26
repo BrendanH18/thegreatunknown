@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import type { Authority, Journal, Save, VoyageRecord } from '../core/contracts'
+import type { Authority, Discovery, Journal, Save, VoyageRecord } from '../core/contracts'
 import { telemetry, zeroControls } from '../flight/telemetry'
 import { createEphemeris } from '../physics'
 import { createShip } from '../ship'
@@ -235,7 +235,15 @@ it('rejects bad start epochs, an oversized journal and an invented visit while p
   const paused = { ...f, paused: true }
   log.observe('sun', paused, j)
   expect(() => log.observe('sun', paused, { ...j, visited: ['earth'] })).toThrow()
-  expect(() => log.observe('sun', f, { ...j, discoveries: new Array(journalLimit + 1) })).toThrow()
+  const rows: PropertyKey[] = []
+  const discoveries = new Proxy(new Array<Discovery>(journalLimit + 1), {
+    get(list, key) {
+      if (/^\d+$/.test(String(key))) rows.push(key)
+      return Reflect.get(list, key)
+    },
+  })
+  expect(() => log.observe('sun', f, { ...j, discoveries })).toThrow()
+  expect(rows).toEqual([])
   expect(log.snapshot(save(j)).events).toEqual([])
 })
 

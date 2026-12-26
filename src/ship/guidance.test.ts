@@ -255,10 +255,12 @@ it('rejects malformed plans, singular planes and mismatched acceptances', () => 
   for (const limit of [0, -1, NaN, 1.1])
     expect(() => flight(straight, circular, 0, limit)).toThrow(RangeError)
   const { guide, pilot, ship } = flight(straight)
-  expect(() => guide.plan(0, 1, 0)).toThrow(RangeError)
-  const command = guide.plan(0, tick, 0)!
+  const { ignition } = guide.stats()
+  expect(() => guide.plan(ignition, 1, 0)).toThrow(RangeError)
+  const command = guide.plan(ignition, tick, 0)!
+  expect(command.controls.throttle).toBeGreaterThan(0)
   const force = pilot.plan(ship, command.controls, command.target, 0, straight)
-  expect(() => guide.plan(0, tick, 0)).toThrow()
+  expect(() => guide.plan(ignition, tick, 0)).toThrow()
   expect(() => guide.accept(force, tick * 2)).toThrow(RangeError)
   guide.cancel()
   expect(() => guide.accept(force, 0)).toThrow()

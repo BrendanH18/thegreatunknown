@@ -46,7 +46,9 @@ it('reports all listener failures after delivery, then permits another emit', ()
   })
   const listener = vi.fn()
   bus.burn.on(listener)
-  expect(() => bus.burn.emit(node)).toThrow(AggregateError)
+  expect(() => bus.burn.emit(node)).toThrow(
+    expect.objectContaining({ name: 'AggregateError', errors: [Error('a'), Error('b')] }),
+  )
   a()
   b()
   bus.burn.emit(node)

@@ -37,7 +37,7 @@ test('guest deployment retains both Railway URLs, with no account surface or net
       TGU_ORIGIN: origin,
       RAILWAY_ENVIRONMENT_NAME: 'production',
     }),
-  ).toThrow()
+  ).toThrow('canonical origin')
   expect(() => deployment({ CLERK_PUBLISHABLE_KEY: key, TGU_ORIGIN: origin })).toThrow(
     'canonical origin',
   )

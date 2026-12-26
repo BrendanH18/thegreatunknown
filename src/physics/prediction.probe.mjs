@@ -55,8 +55,9 @@ function compare(nodes) {
     entered,
     nearest = Infinity,
     nearTime
-  // Sweep through capture or flyby. Sample every second around lunar
-  // periapsis and every 120 s farther away. No rails or state corrections.
+  // Sweep through capture or flyby. Sample at least every second around
+  // lunar periapsis, every 120 s elsewhere near the Moon and every 12,000 s
+  // near Earth. No rails or state corrections.
   while (time < final) {
     const node = nodes[index]
     const distance = id === 'moon' ? norm(ship.position) : Infinity

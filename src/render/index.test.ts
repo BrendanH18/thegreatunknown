@@ -250,14 +250,17 @@ test.each([0, 4])('clips only the hidden cockpit at %i samples', async (samples)
     expect(current()?.scissorTest).toBe(false)
     expect(current()?.scissor.toArray()).toEqual([0, 0, 960, 600])
   }
-  mock.render.mockImplementationOnce(checkWarm)
-  draw('cockpit')
+  function step(view: 'cockpit' | 'chase', check: () => void) {
+    const submit = vi.fn(check)
+    mock.render.mockImplementationOnce(submit)
+    draw(view)
+    expect(submit).toHaveBeenCalledOnce()
+  }
+  step('cockpit', checkWarm)
   expect(ticket.adopt().ok).toBe(false)
-  mock.render.mockImplementationOnce(checkFull)
-  draw('chase')
+  step('chase', checkFull)
   expect(ticket.adopt().ok).toBe(true)
-  mock.render.mockImplementationOnce(checkFull)
-  draw('cockpit')
+  step('cockpit', checkFull)
   expect(current()).toBeNull()
   // A resize reserves memory before the next draw configures the target.
   // Its receipt must describe the last draw until that handover.

@@ -84,25 +84,36 @@ it('charges the independent event log and the full C807 maximum', () => {
     events: journalLimit,
   }
   expect(archiveWeight(full)).toBeGreaterThanOrEqual(105117415)
+  expect(archiveWeight(full)).toBeLessThan(Infinity)
   for (const key of Object.keys(counts)) {
     for (const bad of [NaN, Infinity, -1, 0.1, journalLimit + 1]) {
       expect(archiveWeight({ ...counts, [key]: bad })).toBe(Infinity)
     }
   }
   expect(archiveWeight({ ...counts, nodes: 1025 })).toBe(Infinity)
-  expect(archiveWeight({ ...counts, events: journalLimit })).toBeGreaterThan(8 * 1024 * 1024)
+  const events = archiveWeight({ ...counts, events: journalLimit })
+  expect(events).toBeGreaterThan(8 * 1024 * 1024)
+  expect(events).toBeLessThan(Infinity)
 })
 
 it('declines before opening storage, capturing or requesting recovery', async () => {
+  const opened = emptyStorage()
+  vi.spyOn(archive, 'inspect').mockResolvedValue(empty)
   const compact = createArchivePressure(archive)
   const review = vi.spyOn(archive, 'reviewSlot')
   const assess = vi.spyOn(archive, 'assessSlot')
+  // Admit the header first, so only the size can decline the write.
+  expect((await compact.inspect('sandbox', signal)).kind).toBe('ok')
+  opened.mockClear()
   expect(await compact.write(empty, { ...request, counts: { ...counts, events: 2000 } })).toEqual({
     kind: 'deferred',
   })
+  expect(opened).not.toHaveBeenCalled()
   expect(await compact.repair(damaged, open, request)).toEqual({ kind: 'deferred' })
   expect(compact.stats()).toMatchObject({ busy: false, measuredBytes: null, declined: 2 })
   expect(capture).not.toHaveBeenCalled()
+  await expect(compact.write(empty, request)).rejects.toThrow('Unexpected capture')
+  expect(opened).toHaveBeenCalledOnce()
   expect(review).not.toHaveBeenCalled()
   expect(assess).not.toHaveBeenCalled()
   compact.dispose()

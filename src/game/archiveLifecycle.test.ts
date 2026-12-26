@@ -116,13 +116,15 @@ async function device(record: FlightRecord, damaged = false) {
   const put = vi.fn(),
     add = vi.fn()
   const store = { put, add, delete: vi.fn() } as unknown as IDBObjectStore
-  vi.spyOn(storage, 'observe').mockResolvedValue({ value: row, mark: header.revision })
+  const observe = vi
+    .spyOn(storage, 'observe')
+    .mockResolvedValue({ value: row, mark: header.revision })
   const access = vi.spyOn(storage, 'access').mockResolvedValue(row)
   vi.spyOn(storage, 'transact').mockImplementation(async (_open, _key, _signal, _options, visit) =>
     visit(row, store, header.revision, storage.absent),
   )
   const { live, transfer } = createPlayerArchive({ namespace: 'test', changed() {} })
-  return { row, put, add, store, access, live, transfer }
+  return { row, put, add, store, access, observe, live, transfer }
 }
 
 it.each([3, 4, 5, 6, 7] as const)(
@@ -157,8 +159,10 @@ it.each([3, 4, 5, 6, 7] as const)(
   'restores a cloud v%i to the next device revision with its original wire format',
   async (version) => {
     const original = flightEnvelope(await checkpoint(version))
-    const { live, transfer, access, row, store, put } = await device(await checkpoint(3))
-    const state = { revision: header.revision, base: null, pending: null }
+    const { live, transfer, access, observe, row, store, put } = await device(await checkpoint(3))
+    const { revision, seed, time } = header
+    const pending = { digest: row.digest, request: crypto.randomUUID(), savedAt: 1 }
+    const state = { revision, base: null, pending: { ...pending, revision, seed, time } }
     const bytes = await serialize({ ...header, revision: 80 }, original, signal)
     const remote = {
       head: crypto.randomUUID(),
@@ -179,12 +183,15 @@ it.each([3, 4, 5, 6, 7] as const)(
       [row, ['before-transfer', header.mode]],
       [remote.head, ['base', header.mode]],
     ])
+    // The replaced flight must not stay queued behind the new revision.
+    expect(store.delete).toHaveBeenCalledExactlyOnceWith(['pending', header.mode])
+    expect(observe).toHaveBeenCalled()
     live.dispose()
   },
 )
 
 it('rejects unverified cloud fieldwork before touching the previous device save', async () => {
-  const { live, transfer, access, put, add } = await device(await checkpoint(3))
+  const { live, transfer, access, observe, put, add } = await device(await checkpoint(3))
   const state = { revision: header.revision, base: null, pending: null }
   const bad = await checkpoint(5)
   if (bad.version !== 5) throw Error('Wrong fixture')
@@ -194,6 +201,7 @@ it('rejects unverified cloud fieldwork before touching the previous device save'
   await expect(
     transfer.replace(header.mode, state, bytes, open, signal, { remote }),
   ).rejects.toThrow()
+  expect(observe).not.toHaveBeenCalled()
   expect(access).not.toHaveBeenCalled()
   expect(put).not.toHaveBeenCalled()
   expect(add).not.toHaveBeenCalled()

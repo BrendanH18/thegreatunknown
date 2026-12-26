@@ -73,7 +73,7 @@ it('frames the authentic ionizing star from inside its shell and keeps the dark 
 
 it('withdraws an interrupted packet and reproduces both hydrogen lines and the dust columns on retry', async () => {
   const life = new AbortController()
-  const { window, frame } = await select(life.signal)
+  const { window, frame, cloud } = await select(life.signal)
   try {
     const canceled = new AbortController()
     const old = window.request(frame.eye, canceled.signal)
@@ -84,6 +84,18 @@ it('withdraws an interrupted packet and reproduces both hydrogen lines and the d
     const again = await window.request(frame.eye)
     expect(again.data.every((v, i) => v === packet.data[i])).toBe(true)
     expect(again.sources).toEqual(packet.sources)
+    // Hα, Hβ, visual extinction and transmission towards one point in the sky.
+    const texel = (d: Vector3) => {
+      const x = Math.floor((0.5 + Math.atan2(d.y, d.x) / (2 * Math.PI)) * packet.width)
+      const y = Math.floor((0.5 + Math.asin(d.z) / Math.PI) * packet.height)
+      return packet.data.subarray(4 * (y * packet.width + x)) as ArrayLike<number>
+    }
+    const clear = texel(frame.host)
+    const ridge = texel(new Vector3().subVectors(cloud.dust[6]!.position, frame.eye).normalize())
+    expect(clear[0]! / clear[1]!).toBeCloseTo(2.86, 1)
+    expect(clear[2]).toBeLessThan(0.01)
+    expect(ridge[2]).toBeGreaterThan(1)
+    expect(ridge[3]).toBeCloseTo(Math.exp(-ridge[2]!), 5)
     expect(window.stats()).toMatchObject({ completed: 2, interrupted: 1, reads: 0, active: false })
   } finally {
     window.dispose()

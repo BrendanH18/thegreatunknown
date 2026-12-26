@@ -42,7 +42,8 @@ test('strict scalar domain before allocation including finite numeric axes', () 
   const q = createContactWorker(start)
   for (const invalid of [
     { body: '' },
-    { body: ' '.repeat(130) },
+    { body: ' ' },
+    { body: 'a'.repeat(129) },
     { kind: 'gas' },
     { generation: 0 },
     { generation: 1.2 },
@@ -59,6 +60,7 @@ test('strict scalar domain before allocation including finite numeric axes', () 
   ])
     expect(() => q.request({ ...site, ...invalid } as ContactSite)).toThrow()
   expect(start).not.toHaveBeenCalled()
+  expect(snapshot({ ...site, body: 'a'.repeat(128) }).body).toHaveLength(128)
   expect(snapshot({ ...site, radius: 1e7, axis: { x: 1 + 5e-13, y: 0, z: 0 } }).axis.x).toBe(
     1 + 5e-13,
   )
@@ -83,12 +85,13 @@ test('cancel crossing a transfer waits for detach and admits just the newest req
   expect(messages.at(-1)?.id).toBe(101)
   first.cancel()
   emit({ type: 'failed', id: 1 })
-  emit({ type: 'mesh', site, id: 101, patch: structuredClone(patch), elapsed: 12 })
+  const newest = structuredClone(patch)
+  emit({ type: 'mesh', site, id: 101, patch: newest, elapsed: 12 })
   emit({ type: 'released', id: 101, remainingBytes: 0 })
   const last = batch.at(-1)!
   expect(await last.done).toBe('ready')
   expect(first.take(site)).toBeNull()
-  expect(last.take(site)?.vertices.buffer).not.toBe(patch.vertices.buffer)
+  expect(last.take(site)).toBe(newest)
   expect(last.take(site)).toBeNull()
   expect(q.stats()).toMatchObject({ failed: 0, reservedBytes: 0, drained: 1, taken: 1 })
   q.dispose()
@@ -114,16 +117,16 @@ test('reject mismatched ready site, incomplete buffers, wrong echo and retained 
     expect(t.take({ ...site, ...change })).toBeNull()
     expect(t.take(site)).toBeNull()
   }
-  for (const options of [
+  for (const { remainingBytes = 0, ...options } of [
     { site: { ...site, body: 'wrong' } },
     { patch: { ...patch, excluded: new Uint8Array(1) } },
     { patch: { ...patch, vertices: new Float32Array(patch.vertices.length + 1).subarray(1) } },
     { elapsed: NaN },
-    {},
+    { remainingBytes: 1 },
   ]) {
     const t = q.request(site)
     emit({ type: 'mesh', site, id: ++id, patch, elapsed: 0, ...options })
-    emit({ type: 'released', id, remainingBytes: 1 })
+    emit({ type: 'released', id, remainingBytes })
     expect(await t.done).toBe('failed')
     expect(t.take(site)).toBeNull()
   }

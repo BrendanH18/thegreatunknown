@@ -41,6 +41,8 @@ test('a planner regains focus, aborts and recovers after renderer loss', async (
 
   // This automation session forces visibility. Test the focus handoff here.
   // A separate, unmodified Chromium tab checks the real visibility transitions.
+  const focused = () => chart.evaluate((dialog) => dialog.contains(document.activeElement))
+  expect(await focused()).toBe(true)
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: false })
   const foreground = await page.context().newPage()
@@ -49,6 +51,7 @@ test('a planner regains focus, aborts and recovers after renderer loss', async (
   await page.bringToFront()
   await foreground.close()
   await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true)
+  expect(await focused()).toBe(true)
   await expect(speed).toHaveValue('24')
   await expect(execute).toBeEnabled()
   await page.screenshot({ path: info.outputPath('resumed.png') })
@@ -77,8 +80,8 @@ test('a planner regains focus, aborts and recovers after renderer loss', async (
   expect(seconds).toBeGreaterThanOrEqual(0)
   expect(seconds).toBeLessThan(60)
   const maxSteeringKg = (seconds * Math.sqrt(3) * 2 * 1500) / (300 * 9.80665)
-  const tank = await page.locator('.fuel').textContent()
-  const fuel = Number(tank?.match(/(\d+) kg/)?.[1])
+  const tank = async () => parseInt(await page.locator('.mass').innerText())
+  const fuel = await tank()
   expect(fuel).toBeLessThanOrEqual(18000)
   expect(18000 - fuel).toBeLessThanOrEqual(maxSteeringKg + 0.5)
   await expect(pane).toContainText(/mainKgS 0\s+translationKgS 0\s/)
@@ -108,10 +111,13 @@ test('a planner regains focus, aborts and recovers after renderer loss', async (
   await expect(page.locator('.tgu')).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('lost.png') })
   await retry.click()
+  await page.getByRole('button', { name: 'Recover Sol Campaign', exact: true }).click()
   await active()
   await expect(canvas).toBeFocused()
   await expect(page.locator('.thrust')).toHaveText('0%')
-  await expect(page.locator('.fuel')).toContainText('18000')
+  const recovered = await tank()
+  expect(recovered).toBeGreaterThanOrEqual(fuel)
+  expect(recovered).toBeLessThanOrEqual(18000)
   await expect(page.locator('.tgu')).toHaveCount(1)
   await expect(chart).toHaveCount(0)
   console.log({

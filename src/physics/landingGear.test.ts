@@ -173,6 +173,7 @@ it('moves the terrain patch under a lateral hover without replaying time or impu
   try {
     gear.enter(body, start)
     await ready(gear)
+    const height = vi.spyOn(f.surface, 'height')
     let kg = ship.fuel
     for (let i = 0; i < 1200; i++) {
       const command = f.hover()
@@ -184,6 +185,8 @@ it('moves the terrain patch under a lateral hover without replaying time or impu
     expect(ship.fuel).toBeCloseTo(kg, 8)
     expect(gear.phase).toBe('contact')
     expect(gear.stats()).toMatchObject({ ticks: 1200, peakImpact: 0 })
+    // One centre and one new 49 by 49 grid, after moving more than 8 m.
+    expect(height).toHaveBeenCalledTimes(1 + 49 ** 2)
   } finally {
     gear.dispose()
   }
@@ -302,6 +305,8 @@ it('crashes on excessive sideways slip even when the descent rate is safe', asyn
     await ready(f.gear)
     for (let i = 0; i < 300 && f.gear.phase === 'contact'; i++) f.step(f.hover())
     expect(f.gear.phase).toBe('crashed')
+    expect(f.gear.message).toMatch(/Hard landing/)
+    expect(f.gear.stats().peakImpact).toBeGreaterThan(0)
     expect(f.gear.stats().peakImpact).toBeLessThan(2)
     expect(f.ship.landed).toBe(false)
     expect(f.ship.integrity).toBe(0)
@@ -312,11 +317,17 @@ it('crashes on excessive sideways slip even when the descent rate is safe', asyn
 
 it('charges the last fraction of a burn and commits a real crash once', async () => {
   const f = approach('earth', -1, 0, 0.01)
+  const drop = approach('earth', -1, 0, 0.01)
   const { body, gear, ship } = f
   try {
-    gear.enter(body, f.time)
-    await ready(gear)
+    for (const { gear } of [f, drop]) {
+      gear.enter(body, f.time)
+      await ready(gear)
+    }
     f.step(full)
+    drop.step()
+    const gain = f.pose.velocity.z - drop.pose.velocity.z
+    expect(gain).toBeCloseTo(engineExhaust(0) * Math.log1p(0.01 / ship.dryMass), 4)
     expect(ship.fuel).toBe(0)
     expect(ship.deltaV).toBe(0)
     expect(f.pose.velocity.z).toBeLessThan(-1.1)
@@ -329,6 +340,7 @@ it('charges the last fraction of a burn and commits a real crash once', async ()
     expect(gear.step(f.time, dt, 0, full, up, true)).toBe(false)
     expect(ship).toEqual(end)
   } finally {
+    drop.gear.dispose()
     gear.dispose()
   }
 })

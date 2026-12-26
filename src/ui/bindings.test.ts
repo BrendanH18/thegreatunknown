@@ -10,8 +10,11 @@ it('offers every physical key without losing another assignment or changing the 
   for (const first of actions) {
     for (const second of actions) {
       const next = swap(defaults, first, second)
-      expect(next[first]).toBe(defaults[second])
-      expect(next[second]).toBe(defaults[first])
+      expect(next).toEqual({
+        ...defaults,
+        [first]: defaults[second],
+        [second]: defaults[first],
+      })
       expect(swap(next, second, first)).toEqual(defaults)
     }
   }

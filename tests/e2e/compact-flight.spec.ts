@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { layout } from '../../tools/compact-flight/layout'
 const url = 'http://127.0.0.1:5173/tools/'
+const thrust = (page: Page) => page.getByRole('button', { name: /^Thrust/ })
 const capture = process.env.COMPACT_CAPTURE
 async function save(page: Page, name: string, info?: unknown) {
   if (!capture) return
@@ -71,6 +72,7 @@ test('mass remains legible beside live warnings, guidance and all held controls'
     await check('burn')
     await page.locator('.controls').tap({ timeout: 2500 })
     await page.evaluate(() => window.instruments.render())
+    await expect(thrust(page)).toBeVisible()
     await check('tray')
     await page.locator('.controls').tap()
   }
@@ -90,6 +92,7 @@ async function withoutEntry(page: Page, prefix: string) {
   ] as const) {
     await page.setViewportSize({ width, height })
     for (const expanded of [false, true]) {
+      await expect(thrust(page)).toBeVisible({ visible: expanded })
       const key = prefix + '-' + width + '-' + expanded
       const result = await page.evaluate(layout)
       if (result.issues.length) issues.push(key + ' ' + result.issues.join(', '))

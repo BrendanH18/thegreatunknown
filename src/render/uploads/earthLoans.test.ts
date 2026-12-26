@@ -21,6 +21,22 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+// Three full 4096 chains took 12 s in a loaded suite. Report the stage
+// that stalled instead of waiting on a promise with nothing left to pump.
+vi.setConfig({ testTimeout: 30_000 })
+async function drive(owner: Owner, done: Promise<unknown>, pump: () => void) {
+  let settled = false
+  const finish = () => (settled = true)
+  void done.then(finish, finish)
+  for (let i = 0; i < 200; i++) {
+    pump()
+    await tick()
+    if (settled) return
+  }
+  const { pending, written, nextBytes, draining } = owner.stats()
+  throw Error('Earth loan stalled: ' + JSON.stringify({ pending, written, nextBytes, draining }))
+}
+
 function fixture() {
   let lost!: () => void
   const writes = vi.fn()
@@ -120,6 +136,7 @@ function fixture() {
   return { create, generateMipmaps, device, init, writes, lost, decode, mask, released }
 }
 type imagesDecoder = ReturnType<typeof images.createMapDecoder>
+type Owner = ReturnType<typeof createEarthLoans>
 
 test('refuses unknown selectors and stale row sources without an intact fallback', async () => {
   const f = fixture()
@@ -147,6 +164,8 @@ test('row mode reserves first-use setup and never publishes incomplete levels', 
   await small.dispose()
   const owner = f.create({ coastTransfer: 'rows' })
   const loan = owner.prepare(earth, 4096)
+  const published = vi.fn()
+  for (const input of Object.values(loan.input)) void input.then(published)
   await tick()
   let frame = 0
   async function pump(allowance: number, expected: number) {
@@ -173,15 +192,17 @@ test('row mode reserves first-use setup and never publishes incomplete levels', 
   await pump(147455, 0)
   await pump(147456, 147456)
   await pump(16384, 16384)
-  for (let i = 0; i < 75; i++) {
+  const total = earthLoanCost(4096).uploadBytes + 4
+  await drive(owner, loan.ready, () => {
+    if (owner.stats().written < total) expect(published).not.toHaveBeenCalled()
     owner.pump(++frame)
-    await tick()
-  }
+  })
+  expect(published).toHaveBeenCalledTimes(3)
   const maps = await loan.input.coast
   expect(maps.bits).toBe(f.init.mock.calls[0]![0])
   expect(maps.area).toBe(f.init.mock.calls[1]![0])
   expect(maps.area.source.dataReady && maps.area.mipmapsAutoUpdate).toBe(true)
-  expect(owner.stats()).toMatchObject({ peak: MiB, written: earthLoanCost(4096).uploadBytes + 4 })
+  expect(owner.stats()).toMatchObject({ peak: MiB, written: total })
   await owner.dispose()
   expect(f.released).toHaveBeenCalledTimes(4)
 })
@@ -195,7 +216,7 @@ test('row mode aborts a partial generation on scoped failure and retries from ro
   await tick()
   f.device.popErrorScope.mockResolvedValueOnce({ message: 'row failed' })
   expect(owner.pump(2)).toBe(MiB)
-  await expect(loan.input.coast).rejects.toThrow(/row failed/)
+  for (const input of Object.values(loan.input)) await expect(input).rejects.toThrow(/row failed/)
   await loan.cancel()
   expect(owner.stats().textureBytes).toBe(0)
   const retry = owner.prepare(earth, 4096)
@@ -310,10 +331,8 @@ test('publishes together, preserves the incumbent through warm failure and drain
   async function stage() {
     const candidate = owner.prepare(earth, 4096)
     expect(() => candidate.commit()).toThrow(/warm/)
-    for (let i = 0; i < 32; i++) {
-      await tick()
-      owner.pump(frame++)
-    }
+    await tick()
+    await drive(owner, candidate.ready, () => owner.pump(frame++))
     await candidate.ready
     return candidate
   }
@@ -343,8 +362,19 @@ test('publishes together, preserves the incumbent through warm failure and drain
   expect(f.released).toHaveBeenCalledTimes(4)
   expect(old.lifetime.aborted).toBe(false)
   expect(() => fresh.commit()).toThrow()
-  await owner.dispose()
-  await owner.dispose()
+  const failed = await stage()
+  const lost = failed.warm(async () => {
+    throw Error('lost draw')
+  })
+  await expect(lost).rejects.toThrow('lost draw')
+  await tick()
+  expect(owner.stats()).toMatchObject({ draining: 0, current: old.generation })
   expect(f.released).toHaveBeenCalledTimes(8)
+  expect(old.lifetime.aborted).toBe(false)
+  expect(() => failed.commit()).toThrow()
+  await owner.prepare(earth, 4096).cancel()
+  await owner.dispose()
+  await owner.dispose()
+  expect(f.released).toHaveBeenCalledTimes(16)
   expect(owner.stats()).toMatchObject({ mapLayers: 0, textureBytes: 0, cpuBytes: 0, draining: 0 })
 })

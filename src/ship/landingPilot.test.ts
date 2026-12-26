@@ -251,9 +251,15 @@ describe('landing pilot', () => {
     const coast = f.run(demand('manual'), 1)
     expect(coast.vertical).toBeLessThan(up)
     expect(f.ship.fuel).toBe(left)
-    f.assist.reset()
-    expect(f.assist.stats()).toMatchObject({ mode: 'manual', throttle: 0 })
+    // Only a new launch needs fuel for all of the climb.
+    expect(f.plan(ascent).controls.throttle).toBeGreaterThan(0)
     f.ship.fuel = 1
+    const { controls, outcome } = f.plan(ascent)
+    expect(outcome).toBe('flying')
+    expect(controls.throttle).toBeGreaterThan(0)
+    f.assist.reset()
+    expect(controls.throttle).toBe(0)
+    expect(f.assist.stats()).toMatchObject({ mode: 'manual', throttle: 0 })
     expect(f.plan(ascent).outcome).toBe('abort')
   })
 

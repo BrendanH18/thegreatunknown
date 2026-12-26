@@ -106,7 +106,7 @@ test.each(portIds)(
     expect(hull).toBeInstanceOf(Mesh)
     expect(hull.castShadow || hull.receiveShadow).toBe(false)
     expect(Array.isArray(hull.material)).toBe(false)
-    const geometry = hull.geometry
+    const { geometry, material } = hull
     const position = geometry.getAttribute('position')
     const index = geometry.index!
     const bytes = Object.values(geometry.attributes).reduce(
@@ -160,7 +160,9 @@ test.each(portIds)(
     station.range = 2500
     eye.position.z = 2500
     const distant = update()
+    expect(distant.stationTriangles).toBeGreaterThan(0)
     expect(distant.stationTriangles).toBeLessThan(Number(near.stationTriangles))
+    expect(mesh().material).toBe(material)
     eye.position.z = 960
     expect(update().stationTriangles).toBe(distant.stationTriangles)
     eye.position.z = 899
@@ -168,7 +170,7 @@ test.each(portIds)(
     eye.position.z = 960
     expect(update().stationTriangles).toBe(near.stationTriangles)
     expect(mesh().geometry).toBe(geometry)
-    expect(mesh().material).toBe(hull.material)
+    expect(mesh().material).toBe(material)
     renderer.dispose()
   },
 )

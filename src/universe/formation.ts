@@ -233,7 +233,7 @@ export function formSystem(star: Star, random: Random) {
   return generate(star, random, false)
 }
 
-/** Use only for the Unknown home system, including later visits to that same star. */
+/** Starter system for Unknown and assisted Sandbox, including later visits and archive checks. */
 export function formUnknownStart(star: Star, random: Random) {
   return generate(star, random, true)
 }

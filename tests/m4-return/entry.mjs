@@ -159,7 +159,7 @@ try {
           await expect(canvas).toHaveCount(0)
           const opening = await page.evaluate(() => window.readReturn().active.picture)
           expect(opening.fuel).toBeLessThan(18000)
-          expect(fuel).toContain(String(Math.round(opening.fuel)))
+          expect(fuel).toMatch(new RegExp('\\b' + Math.round(opening.fuel) + ' kg\\b'))
           expect(count).toBe(4)
           expect(late).toEqual([])
           await shot('entry')

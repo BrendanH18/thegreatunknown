@@ -5,7 +5,7 @@ it('removes only the first bass release guard without advancing the audio clock'
   const notes = [0, 0.36, 1.1, 2.4]
   const schedule = (phrases: number) =>
     notes.map((delay) => noteStart(5, delay, firstSignal(phrases, 'cockpit', false, false, 0.7)))
-  const stock = notes.map((delay) => noteStart(5, delay))
+  const stock = [5.1, 5.46, 6.2, 7.5].map((time) => expect.closeTo(time, 9))
   expect(schedule(0)).toEqual([5, ...stock.slice(1)])
   expect(schedule(1)).toEqual(stock)
   expect(schedule(2)).toEqual(stock)

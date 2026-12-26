@@ -52,6 +52,7 @@ async function mount(preset: Preferences['preset'], reducedMotion = false, syste
     draw(ms)
   }
   const seconds: number[] = []
+  const zooms: number[] = []
   const retire = vi.fn()
   let send!: (command: Command) => void
   const owner = createOwner(
@@ -66,7 +67,10 @@ async function mount(preset: Preferences['preset'], reducedMotion = false, syste
     async (key) => async () => ({
       caption: key,
       moving: key !== 'nebula',
-      draw: (view) => seconds.push(view.seconds),
+      draw(view) {
+        seconds.push(view.seconds)
+        zooms.push(view.zoom)
+      },
       dispose: retire,
     }),
     'hole',
@@ -78,7 +82,7 @@ async function mount(preset: Preferences['preset'], reducedMotion = false, syste
   })
   const opening = () => vi.waitFor(() => expect(pending.size).toBe(1), { interval: 1 })
   await opening()
-  return { owner, pending, tick, send, seconds, media, page, canvas, retire, opening }
+  return { owner, pending, tick, send, seconds, zooms, media, page, canvas, retire, opening }
 }
 
 it.each(['high', 'ultra'] as const)('draws every rounded 60 Hz callback on %s', async (preset) => {
@@ -120,7 +124,7 @@ it('waits only on autoplay while the first draw drains and still accepts input',
 })
 
 it('redraws a fresh capture immediately and preserves dirty input when motion stops', async () => {
-  const { tick, send, canvas, media, pending, seconds } = await mount('high')
+  const { tick, send, canvas, media, pending, seconds, zooms } = await mount('high')
   const drawn = vi.fn()
   canvas.addEventListener('observatory-draw', drawn)
   tick(0)
@@ -134,6 +138,7 @@ it('redraws a fresh capture immediately and preserves dirty input when motion st
   media.dispatchEvent(new Event('change'))
   tick(21)
   expect(seconds).toEqual([0, 0.008, 0.008])
+  expect(zooms).toEqual([1, 1, 2])
   expect(drawn).toHaveBeenCalledTimes(3)
   expect(pending.size).toBe(0)
 })

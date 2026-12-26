@@ -216,6 +216,7 @@ it('checks all nine missions on the verified voyage, with equal epochs, a retry 
       { active: unfiled(row), reports: captured.reports.slice(0, i) },
       record,
     )
+    expect(saved.active).toStrictEqual(unfiled(row))
     expect(Object.isFrozen(saved.active)).toBe(true)
     await verifyMissions(saved, record, expedition, shipLog, authority, signal)
   }
@@ -564,7 +565,14 @@ it('admits a full legacy prefix and 65,536 arrivals with four bounded authority 
     signal,
   )
   expect(bodies).toHaveBeenCalledTimes(4)
-  expect(() =>
-    captureMissions({ reports, active: { ...reports[0]!, proofs: [] } }, source),
-  ).toThrow(InvalidEnvelope)
+  const id = ids[2]!
+  const active = {
+    ...unfiled(reports.at(-1)!, 0),
+    bodyId: id,
+    fromId: id,
+    started: n + reportLimit,
+  }
+  const room = captureMissions({ reports: reports.slice(1), active }, source)
+  expect(room.active).toStrictEqual(active)
+  expect(() => captureMissions({ reports, active }, source)).toThrow(InvalidEnvelope)
 }, 15000)

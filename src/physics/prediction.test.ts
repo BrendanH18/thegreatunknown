@@ -157,7 +157,12 @@ it('bounds work even for distant nodes', () => {
   const future = { ...node, time: 1e9 }
   const path = d.predict(circle, 'sun', 0, 'sun', [future])
   density(path.points)
-  expect(d.stats()).toMatchObject({ predictionEnd: 'pointLimit', predictionBurns: 0 })
+  expect(path.points.length).toBeGreaterThanOrEqual(2044)
+  expect(d.stats()).toMatchObject({
+    predictionEnd: 'pointLimit',
+    predictionPoints: path.points.length,
+    predictionBurns: 0,
+  })
   const distant = d.predict({ ...circle, velocity: { x: 0, y: 15000, z: 0 } }, 'sun', 0, null, [
     future,
   ])

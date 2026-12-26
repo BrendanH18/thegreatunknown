@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createMapDecoder } from '../index'
 import { decodeMap, flipRows, mipChain, readExact } from './pixels'
@@ -165,8 +166,10 @@ it('checks EOF and cancels oversized streams instead of retaining extra chunks',
 })
 
 it('rejects truncated and same-length corrupt images before entering native codecs', async () => {
-  const bitmap = vi.fn()
-  vi.stubGlobal('createImageBitmap', bitmap)
+  const native = vi.fn(function () {
+    throw Error('native')
+  })
+  vi.stubGlobal('ImageDecoder', Object.assign(native, { isTypeSupported: async () => true }))
   vi.stubGlobal(
     'fetch',
     vi
@@ -176,7 +179,9 @@ it('rejects truncated and same-length corrupt images before entering native code
   )
   await expect(decodeMap('cloud')).rejects.toThrow('Truncated')
   await expect(decodeMap('cloud')).rejects.toThrow('integrity')
-  expect(bitmap).not.toHaveBeenCalled()
+  expect(native).not.toHaveBeenCalled()
+  const valid = new Uint8Array(await readFile('public/worlds/earth/cloud.webp'))
+  await expect(decodeMap('cloud', valid)).rejects.toThrow('native')
 })
 
 it('packs south first and averages the last two texels without reading a nonexistent row', () => {

@@ -35,7 +35,8 @@ test('all procedural Sol bodies use one true-scale globe and release every mesh 
     expect(sphere.scale.toArray()).toEqual(Array(3).fill(body.radius))
     expect(sphere.material.depthWrite).toBe(true)
     const haze = ['mars', 'venus', 'titan'].includes(body.id)
-    expect(root.children.length).toBe(body.rings || body.kind === 'star' || haze ? 2 : 1)
+    const shelled = body.rings || body.kind === 'star' || haze
+    expect(root.children.length).toBe(shelled ? 2 : 1)
     const maps = sampled(sphere.material)
     expect(maps).toHaveLength(1)
     const [detail] = maps
@@ -47,7 +48,8 @@ test('all procedural Sol bodies use one true-scale globe and release every mesh 
       vi.spyOn(sphere.material, 'dispose'),
       vi.spyOn(detail, 'dispose'),
     ]
-    if (shell instanceof Mesh) {
+    if (shelled) {
+      if (!(shell instanceof Mesh)) throw Error(body.id)
       release.push(vi.spyOn(shell.material, 'dispose'))
       expect(shell.material.depthWrite).toBe(false)
       expect(shell.material.transparent).toBe(true)
@@ -155,7 +157,7 @@ test('the detail volume is body-specific, repeatable and separately owned on ret
   }
 })
 
-test('the ring sheet disappears exactly edge-on, leaving the globe lit and visible', () => {
+test('the ring sheet disappears exactly edge-on, leaving the globe visible', () => {
   const body = system.bodies.find((b) => b.id === 'saturn')!
   const visual = factory(body, settings)
   const [sphere, ring] = visual.root.children

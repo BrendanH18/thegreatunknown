@@ -22,9 +22,11 @@ test('real orbit, controlled burn, chart selection and recovery', async ({ page 
   const base = new URL('/catalogue/hyg-4.4.bin', page.url()).href
   const extension = new URL('/catalogue/bright-4.4.bin', page.url()).href
   expect(catalogue()[0]).toBe(base)
+  const mass = page.locator('.mass')
+  await expect(mass).toHaveText('18000 kg')
   await page.keyboard.down('Space')
   await expect(page.locator('.thrust')).toHaveText('100%', { timeout: 10000 })
-  await expect(page.locator('.fuel')).not.toHaveText(/18000/)
+  await expect(mass).toHaveText(/^1[0-7]\d{3} kg$/)
   await page.keyboard.up('Space')
   await expect(page.locator('.thrust')).toHaveText('0%', { timeout: 10000 })
   await page.keyboard.press('v')
@@ -39,6 +41,7 @@ test('real orbit, controlled burn, chart selection and recovery', async ({ page 
   await expect(page.locator('.choose')).toHaveAttribute('value', 'moon')
   await page.keyboard.press('Escape')
   await expect(page.locator('.factor')).toHaveText('Paused')
+  const settled = await mass.innerText()
   await page.locator('#credits summary').click()
   for (const path of [
     '/worlds/earth/CREDITS.md',
@@ -72,7 +75,7 @@ test('real orbit, controlled burn, chart selection and recovery', async ({ page 
   await page.getByRole('button', { name: 'Recover Sol Campaign' }).click()
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
   await expect(page.locator('.choose')).toHaveAttribute('value', 'moon')
-  await expect(page.locator('.fuel')).not.toHaveText(/18000/)
+  await expect(mass).toHaveText(settled)
   await expect(page.locator('.tgu')).toHaveCount(1)
   expect(errors).toEqual([])
 })

@@ -28,19 +28,24 @@ test('Copy link follows the current instrument and discards late clipboard respo
   const clipboard = await page.evaluateHandle(() => {
     let last = ''
     let pending = false
-    let deny: () => void
+    const writes: { allow(): void; deny(): void }[] = []
     Object.defineProperty(navigator, 'clipboard', {
       value: {
         writeText(url: string) {
           last = url
           if (!pending) return Promise.resolve()
-          return new Promise<void>((_, reject) => {
-            deny = () => reject(new DOMException('Denied', 'NotAllowedError'))
+          return new Promise<void>((allow, reject) => {
+            const deny = () => reject(new DOMException('Denied', 'NotAllowedError'))
+            writes.push({ allow, deny })
           })
         },
       },
     })
-    return { read: () => last, delay: () => (pending = true), deny: () => deny() }
+    return {
+      read: () => last,
+      delay: () => (pending = true),
+      finish: (result: 'allow' | 'deny') => writes.shift()![result](),
+    }
   })
   await copy.press('Enter')
   expect(await clipboard.evaluate((c) => c.read())).toBe(base + 'hole')
@@ -57,13 +62,22 @@ test('Copy link follows the current instrument and discards late clipboard respo
   await clipboard.evaluate((c) => c.delay())
   await copy.click()
   await button('Sun').click()
-  await clipboard.evaluate((c) => c.deny())
+  await clipboard.evaluate((c) => c.finish('deny'))
   await expect(manual).toHaveCount(0)
   await expect(toast).toBeHidden()
   await expect(button('Sun')).toBeFocused()
+  // A stale success must not announce the next link before it is written.
+  await copy.click()
+  await button('Jupiter').click()
+  await copy.click()
+  await clipboard.evaluate((c) => c.finish('allow'))
+  // Check at once. A wrong notice would clear itself after two seconds.
+  expect(await toast.isVisible()).toBe(false)
+  await clipboard.evaluate((c) => c.finish('allow'))
+  await expect(toast).toBeVisible()
   await copy.click()
   await button('Close observatory').click()
-  await clipboard.evaluate((c) => c.deny())
+  await clipboard.evaluate((c) => c.finish('deny'))
   await expect(manual).toHaveCount(0)
   await expect(page.locator('#space')).toBeFocused()
 })

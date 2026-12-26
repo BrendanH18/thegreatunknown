@@ -80,8 +80,13 @@ it('rejects layout changes, replacement at the same slot and denied access', () 
   expect(pads.stats.padStatus).toBe('access denied')
   a.buttons[7]!.value = 1
   expect(pads.poll()).toBeUndefined()
+  a.buttons[7]!.value = 0
+  pads.poll()
+  a.buttons[7]!.value = 1
+  expect(pads.poll()).toBe(a)
   a.mapping = ''
   expect(pads.poll()).toBeUndefined()
+  expect(pads.stats.padBlocked).toContain('0 unsupported')
   a.mapping = 'standard'
   expect(pads.poll()).toBeUndefined()
   expect(pads.stats.armed).toBe(false)

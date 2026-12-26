@@ -18,7 +18,7 @@ import {
 import { aim, climbTime, lowest, passage, recede } from './arrivalPath'
 import { leave } from './departureArcs'
 import { flyBurn } from './finiteBurn'
-import { approach, engineOf, ignitionOf } from './legs'
+import { approach, engineOf, ignitionOf, towards } from './legs'
 import { bodyState, farSide, floorRadius, parkingRadius, sourceOf } from './orbits'
 import type { RoutePlan } from './route'
 
@@ -141,13 +141,25 @@ describe('path prediction', () => {
       expect(passage(beside(distance, -900), lunar.time, earth, moon, until).entered).toBe(true)
     }
     // The other way round, the ship brushes past the Moon before it meets it.
-    const r = 4e8
-    const speed = Math.sqrt(earth.body.mu / r)
+    const r = 3.3e8
+    const { mu } = earth.body
     const ahead = unit(cross(out, cross(out, there.velocity)))
-    const start = { position: times(out, r), velocity: times(ahead, speed) }
-    const first = passage(start, lunar.time, earth, moon, lunar.time + 40 * day)
-    expect(first.time - lunar.time).toBeLessThan(20 * day)
+    const circle = { position: times(out, r), velocity: times(ahead, Math.sqrt(mu / r)) }
+    const meet = (after: number) =>
+      passage(
+        kepler(circle, mu, (after - 1) * day),
+        lunar.time + after * day,
+        earth,
+        moon,
+        lunar.time + 40 * day,
+      )
+    const first = meet(0)
+    expect(first.entered).toBe(false)
+    expect(first.time - lunar.time).toBeGreaterThan(0)
+    expect(first.time - lunar.time).toBeLessThan(day)
+    expect(norm(first.state.position)).toBeGreaterThan(moon.soi)
     expect(norm(first.state.position)).toBeLessThan(1.25 * moon.soi)
+    expect(meet(3).entered).toBe(true)
   })
 
   it('follows dives that pass close to the centre', () => {
@@ -180,6 +192,23 @@ describe('path prediction', () => {
       const smaller = reach(times(way, 0.95 * norm(push) - 5))
       expect(lowest(smaller, body.mu)).toBeLessThan(goal)
     }
+  })
+})
+
+describe('the closed loop itself', () => {
+  it('notices a burn that sinks too low before it climbs', () => {
+    const { mu, radius } = sourceOf(situationAt('moon', lunar.state, 0).tree, 'moon').body
+    const r = radius + 3e4
+    const falling = { position: vec(r), velocity: vec(-150, Math.sqrt(mu / r)) }
+    const lift = (least: number) =>
+      function* (situation: Situation): Generator<void, AutopilotLeg, void> {
+        yield
+        if (situation.time > 3e7) return { kind: 'done', message: '' }
+        return towards(situation, 'Lift', 3e7 + 140, vec(600), undefined, least)
+      }
+    const start = situationAt('moon', falling, 3e7)
+    expect(fly(lift(radius + 13_900), start).end.kind).toBe('stop')
+    expect(() => fly(lift(0), start)).toThrow('Too low during Lift')
   })
 })
 
@@ -364,7 +393,7 @@ describe('capture', () => {
       const { end, burns, situation } = fly(stay('earth'), entry('earth', 900, parking, fuel).start)
       expect(end.kind).toBe('done')
       expect(burns.map((burn) => burn.label)).toEqual(['Capture at Earth'])
-      expect(conic(situation.ship, mu).apoapsis! / parking).toBeLessThan(1.02)
+      expect((conic(situation.ship, mu).apoapsis ?? Infinity) / parking).toBeLessThan(1.02)
       expect(available(situation)).toBeCloseTo(reserve, 0)
     }
   })

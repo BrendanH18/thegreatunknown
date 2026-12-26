@@ -97,7 +97,8 @@ test('upgrading a used shield changes latent cost only, with no free mass or rep
   }
   expect(a.latentJ).toBe(240e6)
   expect(b.shieldKg).toBeGreaterThan(a.shieldKg)
-  expect(b.latentJ / b.lostKg).toBeCloseTo(50e6, 5)
+  expect(b.lostKg).toBeGreaterThan(0)
+  expect(b.convectiveJ - b.radiatedJ - b.storedJ - b.lostKg * 50e6).toBeCloseTo(0, -1)
 })
 
 test('full Earth descent stops at thermal failure or an airborne handoff', () => {

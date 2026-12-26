@@ -32,7 +32,7 @@ export function createReplay(mode: Exclude<Scenario, 'terrain'>, send: Dispatch)
     if (n === 2400) send({ type: 'view', view: 'cockpit' })
     if (n === 3000) send({ type: 'view', view: 'chase' })
   }
-  function check(session: Session) {
+  function check(session: Session, yaw: number) {
     if (manual || ended) return true
     if (session.panel !== 'flight' || session.flight.warp !== 1 || session.flight.paused)
       return false
@@ -43,6 +43,8 @@ export function createReplay(mode: Exclude<Scenario, 'terrain'>, send: Dispatch)
     if (ticks < end) {
       if (session.view !== (t >= 2400 && t < 3000 ? 'cockpit' : 'chase')) return false
       if (t < 1200) seen |= 1
+      const turned = t < 1200 || t >= 2400 ? 0 : t < 1800 ? t - 1199 : 2399 - t
+      if (Math.abs(yaw - turned * pan) > 1e-6) return false
       if (t >= 1200 && session.flight.target?.body.id !== 'earth') return false
       if (t >= 1800 && t < 2400 && session.journal.discoveries.some(earth)) seen |= 2
       if (t >= 2400 && t < 3000) seen |= 4

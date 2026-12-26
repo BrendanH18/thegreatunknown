@@ -23,11 +23,13 @@ function check(system: StarSystem, b: Body) {
   const parent = new Group()
   parent.add(m.root)
   const calls = []
+  expect(m.root.children).toHaveLength(b.rings ? 2 : 1)
   for (const mesh of m.root.children) {
     if (!(mesh instanceof Mesh)) throw Error('Missing giant mesh')
     calls.push(vi.spyOn(mesh.geometry, 'dispose'), vi.spyOn(mesh.material, 'dispose'))
     expect(mesh.scale.toArray()).toEqual(Array(3).fill(b.radius))
-    if (mesh.geometry.type === 'RingGeometry') {
+    if (mesh !== m.root.children[0]) {
+      expect(mesh.geometry.parameters.innerRadius * b.radius).toBeCloseTo(b.rings![0], 5)
       expect(mesh.geometry.parameters.outerRadius * b.radius).toBeCloseTo(b.rings![1], 5)
       expect(mesh.quaternion.w).toBe(1)
     }

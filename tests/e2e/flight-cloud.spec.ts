@@ -67,6 +67,13 @@ async function openFlights(page: Page) {
   await expect(button(page, 'Save flight')).toBeEnabled({ timeout: 20000 })
 }
 
+// A flight saved before its first tick would match the original exactly.
+async function aim(page: Page, target: string) {
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 45000 })
+  await button(page, 'Select target').click()
+  await button(page, target).click()
+}
+
 async function replace(page: Page) {
   await button(page, 'Save flight').click()
   await button(page, 'Replace save').click()
@@ -89,6 +96,10 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
   const { storage, close, bucket } = testStorage()
   const user = 'user_' + randomUUID()
   const history = () => storage.history(issuer + '/' + user)
+  const record = async (id: string) => {
+    const copy = await storage.read(issuer + '/' + user, 'sol', id)
+    return JSON.parse(copy!.data.toString('utf8')).record
+  }
   const errors: string[] = []
   const requests: number[] = []
   const cloud = {
@@ -210,6 +221,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     )
     await expect(a.getByRole('link', { name: 'About the game' })).toHaveAttribute('href', '/')
     await button(a, 'Continue to flight').click()
+    await aim(a, 'Moon')
     await openFlights(a)
     await expect(button(a, 'Load Sol Campaign')).toBeDisabled()
     await expect(entry(a)).toHaveText('Cloud up to date')
@@ -225,6 +237,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     expect(await a.evaluate(() => crossOriginIsolated)).toBe(true)
     expect(bucket.size).toBe(1)
     const first = (await history()).sol[0]!
+    const flight = await record(first.id)
     const copy = await storage.read(issuer + '/' + user, 'sol', first.id)
     expect(copy?.data).toEqual(original)
     expect(JSON.parse(original.toString('utf8')).record).toMatchObject({
@@ -273,6 +286,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await button(b, 'Load Sol Campaign').click()
     await button(b, 'Load flight').click()
     await expect(button(b, 'Flights')).toBeVisible({ timeout: 30000 })
+    await aim(b, 'Sun')
     await openFlights(b)
 
     await a.context().setOffline(true)
@@ -332,11 +346,14 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await button(a, 'Keep device save').click()
     await expect.poll(async () => (await history()).sol.length).toBe(3)
     await expect(panel(a).locator('header p')).toHaveText('Cloud up to date')
+    for (const { id } of (await history()).sol.slice(0, 2))
+      expect(await record(id)).not.toEqual(flight)
     await panel(a).locator('summary').click()
     await panel(a).getByRole('button', { name: 'Restore this version' }).last().click()
     await button(a, 'Replace local save').click()
     await expect(panel(a)).toContainText('Go back to Saved flights', { timeout: 20000 })
     await expect.poll(async () => (await history()).sol.at(-1)?.id).not.toBe(first.id)
+    expect(await record((await history()).sol[0]!.id)).toEqual(flight)
     await expect(button(a, 'Restore previous local save')).toBeVisible()
     await evidence(a, 'restored-mobile')
     // Resolve the next conflict in the opposite direction. The discarded

@@ -62,6 +62,23 @@ test('basis is right-handed at the pole and preserves inertial sky and disc meri
     )
   }
 })
+test('a disc pole along the inertial meridian falls back to the next axis', () => {
+  const p = lensPose(rs),
+    f = camera()
+  for (const sign of [1, -1]) {
+    f.pole = new Vector3(sign, 0, 0)
+    f.observer = new Vector3(400000 * rs, 0, 0)
+    for (const up of [z, new Vector3(0, 1, 0)]) {
+      p.update({ ...f, up }, 800, 600)
+      const inertial = ({ value }: { value: Vector3 }) =>
+        value.clone().applyMatrix3(p.basis.value).toArray()
+      expect(p.basis.value.determinant()).toBeCloseTo(1, 12)
+      expect(inertial(p.pole)).toEqual([sign, 0, 0])
+      expect(inertial(p.discX)).toEqual([0, 1, 0])
+      expect(inertial(p.discY)).toEqual([0, 0, sign])
+    }
+  }
+})
 test('bad poses, invalid tables and unsupported fallback are rejected', () => {
   const p = lensPose(rs)
   for (const invalid of [

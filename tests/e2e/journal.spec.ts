@@ -114,7 +114,10 @@ test('late reads, failed lookup, visit alone and escape', async ({ page }) => {
   await page.locator('.results button').nth(1).click()
   await expect(page.locator('.facts')).toContainText('Generated')
   await page.evaluate(() => window.journalFixture.release())
+  await expect(page.locator('.facts')).toContainText('Generated')
   await expect(page.locator('.facts')).not.toContainText('Earth')
+  await expect(page.locator('.lookup')).toBeEmpty()
+  await expect(button(page, 'Retry lookup')).toBeHidden()
   expect((await stats(page)).aborted).toBe(1)
   await page.evaluate(() => window.journalFixture.fail(true))
   await page.locator('.results button').first().click()
@@ -307,16 +310,20 @@ test('maximum ledger pages lazily and sparse searches yield and cancel', async (
   await capture(page, 'limit')
   const before = await stats(page)
   const search = page.getByRole('searchbox')
+  const began = Date.now()
+  // Replace the search in the same task, before its second slice can run.
   const slice = await search.evaluate((el: HTMLInputElement) => {
     el.value = 'no matches'
     el.dispatchEvent(new Event('input'))
-    return window.journalFixture.stats()
+    const { scanned } = window.journalFixture.stats()
+    el.value = 'find 65535'
+    el.dispatchEvent(new Event('input'))
+    return scanned
   })
-  expect(slice.scanned - before.scanned).toBe(1024)
-  const began = Date.now()
-  await search.fill('find 65535')
+  expect(slice - before.scanned).toBe(1024)
   await expect(page.locator('.results strong')).toHaveText('Find 65535')
   const end = await stats(page)
+  expect(end.scanned - slice).toBe(65536)
   expect(end.resolutions - before.resolutions).toBe(1)
   console.log('Maximum ledger', { start, end, searchMs: Date.now() - began })
 })

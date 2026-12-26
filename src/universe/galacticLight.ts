@@ -28,7 +28,8 @@ export function needsRefresh(p: GalacticPacket, eye: Readonly<Vec3>) {
 // Synchronous scratch. For a newly sampled stellar batch, outside the draw loop.
 const column = new Float64Array(4)
 /** Weight for an individual star. Apply C1703 separately out to 10 ly.
- * The continuum owns all light beyond 250 ly, including the distant HYG tail. */
+ * Zero beyond 250 ly, where the continuum takes over. The sky boundary adds
+ * and debits distant HYG stars separately. */
 export function pointTransmission(eye: Readonly<Vec3>, position: Readonly<Vec3>) {
   validate(eye)
   const x = position.x - eye.x,

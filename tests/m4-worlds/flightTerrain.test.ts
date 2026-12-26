@@ -28,6 +28,9 @@ test('flight skips Earth and unsupported bodies, keys visits by object and relie
   const surface = flightGround(seed)
   const first = owner.pass(mercury)!
   expect(owner.pass(mercury)).toBe(first)
+  const copy = { ...mercury }
+  expect(owner.pass(copy)).toMatchObject({ seed: first.seed, generation: first.generation + 1 })
+  expect(owner.pass(copy)!.body).toBe(copy)
   const height = surface.height(mercury, direction)
   expect(height).not.toBe(flightGround(2).height(mercury, direction))
   for (const body of bodies) {

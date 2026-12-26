@@ -45,6 +45,9 @@ function draw(pool: Pool) {
   pool.submitted()
 }
 
+// Enough turns for the largest cover. A lost tile fails instead of hanging.
+const drain = 10_000
+
 function fixture(frame?: TerrainFrame) {
   const lod = createLod(
     {
@@ -64,7 +67,7 @@ function fixture(frame?: TerrainFrame) {
   async function select(
     distance: number,
     axis = new Vector3(1, 0, 0),
-    count = Infinity,
+    count = drain,
     pixelHeight = 720,
   ) {
     const position = axis.clone().multiplyScalar(distance)
@@ -77,7 +80,8 @@ function fixture(frame?: TerrainFrame) {
       aspect: 16 / 9,
     }
     lod.update(view)
-    while (lod.stats().pending && count-- > 0) await Promise.resolve()
+    for (let i = 0; i < count && lod.stats().pending; i++) await Promise.resolve()
+    if (count === drain) expect(lod.stats()).toMatchObject({ pending: 0, failed: 0 })
     lod.update(view)
     return position
   }
@@ -250,11 +254,12 @@ test('all cube joins, reversed polar edges, mixed corners, cancellation and rele
   expect(pool.stats().bytes).toBe(6 * slotBytes)
   closed(pool)
   const close = await select(radius + 10, corner, 180)
+  let passes = Math.ceil(lod.leaves.length / 16) + 1
   do {
     stage(close, 16 * slotBytes)
     draw(pool)
     closed(pool)
-  } while (pool.stats().pending)
+  } while (pool.stats().pending && --passes)
   expect(pool.stats().active).toBe(lod.leaves.length)
   stage(close)
   expect(pool.stats().upload).toBe(0)
@@ -276,7 +281,7 @@ test('actual displaced polar corner to L22, including both old and incoming geom
   const { pool, lod, select, stage } = fixture()
   const d = new Vector3(1, 1, -1).normalize()
   const r = radius + floorHeight('rocky', radius, 341, d.x, d.y, d.z)
-  const eye = await select(r + 0.1, d, Infinity, 1440)
+  const eye = await select(r + 0.1, d, drain, 1440)
   expect(maxLevel).toBe(22)
   expect(lod.leaves).toHaveLength(582)
   expect(Math.max(...lod.leaves.map((t) => t.level))).toBe(maxLevel)

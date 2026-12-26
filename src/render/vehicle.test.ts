@@ -594,11 +594,14 @@ test('painted insignia follow the five panels, trim visibility and cached shadow
     ray.ray.direction.set(0, 0, -1).transformDirection(transform)
     // Trace the border back to the stock panel. A lifted corner or a
     // reversed stencil misses the supporting face.
+    const corners = new Set<string>()
     for (let j = 0; j < positions.count; j++) {
       if (positions.getZ(j) !== 0) continue
       ray.ray.origin.fromBufferAttribute(positions, j).applyMatrix4(transform)
       expect(ray.intersectObject(hull, false)[0]?.distance).toBeGreaterThan(0)
+      corners.add([positions.getX(j), positions.getY(j)].join())
     }
+    expect(corners.size).toBe(6)
   }
   function visible() {
     let found = false

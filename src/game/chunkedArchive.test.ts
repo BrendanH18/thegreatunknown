@@ -92,7 +92,13 @@ it('bounds streamed calls, samples and burns before building the complete graph'
     for (let i = 0; i < batches; i++) graph.append(encode((i === 0 ? '[' : ',') + batch))
     expect(() => graph.append(encode(',1]'))).toThrow()
   }
-  expect(() => assembler().append(new Uint8Array(partLimit + 1))).toThrow()
+  for (const extra of [0, 1]) {
+    const graph = assembler()
+    graph.append(encode('{"visited":'))
+    const append = () => graph.append(encode(JSON.stringify(['a'.repeat(partLimit - 4 + extra)])))
+    if (extra) expect(append).toThrow()
+    else expect(append).not.toThrow()
+  }
   const ports = assembler()
   ports.append(encode('{"calls":'))
   expect(() => ports.append(encode('[1,2,3,4,5,6]'))).toThrow()

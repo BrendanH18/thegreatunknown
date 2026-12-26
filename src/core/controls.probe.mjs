@@ -50,7 +50,11 @@ async function keyboard() {
     Object.values(read()).every((x) => x === 0),
     'opposed and cut',
   )
-  check(actions.shift().type === 'abortBurn' && actions.shift().value === 0, 'cut dispatch')
+  check(
+    JSON.stringify(actions.splice(0)) ===
+      '[{"type":"abortBurn"},{"type":"control","axis":"throttle","value":0}]',
+    'cut dispatch',
+  )
   input.rebind({ pitchUp: 'KeyF' })
   key('KeyW')
   key('KeyW', { repeat: true })
@@ -227,7 +231,11 @@ function gamepad() {
   key('Space')
   buttons[1].pressed = true
   check(!read().throttle && !read().throttle && actions.length === 3, 'edge and cut')
-  check(actions.map((action) => action.type).join() === 'scan,abortBurn,control', 'pad commands')
+  check(
+    JSON.stringify(actions) ===
+      '[{"type":"scan"},{"type":"abortBurn"},{"type":"control","axis":"throttle","value":0}]',
+    'pad commands',
+  )
   actions.length = 0
   pad.connected = false
   check(!read().yaw, 'disconnect')

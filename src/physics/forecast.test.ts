@@ -111,8 +111,9 @@ it.each(['crossing', 'closest'])(
     })
     function suspend() {
       const job = beginPrediction(departure, 'earth', epoch, 'moon', flyby)
-      while (dynamics.stats().predictionEnd !== phase) {
-        if (job.step(1)) throw new Error('Missing search phase')
+      for (let i = 0; dynamics.stats().predictionEnd !== phase; i++) {
+        if (i === 20000 || job.step(1))
+          throw new Error(`Missing ${phase}, last ${dynamics.stats().predictionEnd}`)
       }
       const before = reads
       const probes = Number(dynamics.stats().predictionProbes)
@@ -127,8 +128,8 @@ it.each(['crossing', 'closest'])(
     expect(() => cancelled.step(1)).toThrow(expect.objectContaining({ name: 'AbortError' }))
     const replaced = suspend()
     const latest = beginPrediction(...transfer)
-    replaced.cancel()
     expect(() => replaced.step(16)).toThrow(expect.objectContaining({ name: 'AbortError' }))
+    replaced.cancel()
     const path = finish(latest, 16)
     expect(() => latest.step(1)).toThrow(/ended/)
     const byBatch = suspend()

@@ -10,9 +10,9 @@ for (const id of ['earth', 'mars', 'titan'])
       direct = directTable(p)
     const first = diffuseTable(p, direct)
     const optimized = rowDiffuse(p, direct)
-    expect(optimized.every((v, i) => Object.is(v, first[i]))).toBe(true)
+    expect(optimized).toStrictEqual(first)
     const final = diffuseTable(p, direct, first)
-    expect(rowDiffuse(p, direct, optimized).every((v, i) => Object.is(v, final[i]))).toBe(true)
+    expect(rowDiffuse(p, direct, optimized)).toStrictEqual(final)
   })
 
 function fake() {

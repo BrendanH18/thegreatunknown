@@ -1,7 +1,7 @@
 import type { Borrowed, Ship, State, Steering } from '../core/contracts'
 import { createPilot } from '../ship'
 
-/** Ten times the flight's tick. Fine for a hull that turns in seconds. */
+/** Six times the flight's tick. Fine for a hull that turns in seconds. */
 const step = 0.1
 const limit = 3600
 /** Steps between yields. One step reads a dozen terrain heights. */

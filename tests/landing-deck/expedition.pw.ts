@@ -426,8 +426,6 @@ test('the two banks leave the centre clear and preserve the header, audio and 44
   })
   await outside(page)
   await expect(page.locator('.tgu footer')).toBeHidden()
-  await expect(button(page, 'Pause')).toBeVisible()
-  await expect(button(page, 'Flights')).toBeVisible()
   const captures = process.env.TGU_DECK_CAPTURES
   for (const [width, height, base] of [
     [1280, 800],
@@ -461,6 +459,11 @@ test('the two banks leave the centre clear and preserve the header, audio and 44
       await page.screenshot({
         path: `${captures}/${browserName}-walk-${width}${base ? '-inset' : ''}.png`,
       })
+    await expect(button(page, 'Pause')).toBeVisible()
+    await expect(button(page, 'Flights')).toBeVisible()
+    await expect(page.locator('.ldRoute')).toBeVisible()
+    for (const control of await page.locator('.ldPad button').all())
+      await expect(control).toBeVisible()
     const faults = await page.evaluate(() => {
       const faults: string[] = []
       const navigator = document.querySelector<HTMLElement>('.ldRoute')!

@@ -110,12 +110,15 @@ test('sea level floor, open top and airless samples overwrite a reused output', 
   const top = earth.atmosphere!.top
   evaluateAir(earth, start(earth, -10, 1000), kg, air)
   expect(air.pressurePa).toBe(101325)
-  evaluateAir(earth, start(earth, top - 0.01, 1000), kg, air)
-  expect(air.dynamicPa).toBeGreaterThan(0)
   for (const body of [earth, moon]) {
-    evaluateAir(body, start(body, body === earth ? top : 1000, 1000), kg, air)
-    expect(air.density + air.pressurePa + air.dynamicPa + air.dissipationW).toBe(0)
-    expect(Math.hypot(air.acceleration.x, air.acceleration.y, air.acceleration.z)).toBe(0)
+    evaluateAir(earth, start(earth, top - 0.01, 500), kg, air)
+    expect(air.dynamicPa).toBeGreaterThan(0)
+    const state = start(body, body === earth ? top : 1000, 1000)
+    evaluateAir(body, state, kg, air)
+    const { acceleration, speed, ...gas } = air
+    for (const value of Object.values({ ...gas, ...acceleration })) expect(value === 0).toBe(true)
+    const wind = body.spinRate * state.position.x
+    expect(speed).toBeCloseTo(Math.hypot(1000 - wind * body.pole.z, wind * body.pole.y), 9)
   }
 })
 
@@ -134,13 +137,15 @@ test('vacuum arc matches circular motion and returns no work', () => {
 
 test('sample the frozen mass at each stage, report just one borrowed midpoint', () => {
   const calls: number[][] = []
+  const mass = (_: number, dt: number) => 24000 - 500000 * dt
   const trial = createEntryTrial(earth, (t, dt) => {
     calls.push([t, dt])
-    return 24000 - 500000 * dt
+    return mass(t, dt)
   })
   const state = start(earth, 2000, 1500)
   const heavy = structuredClone(state)
   const light = structuredClone(state)
+  const halfway = structuredClone(state)
   const reading = trial.step(state, 1234, 0.01)
   expect(calls).toEqual([
     [1234, 0],
@@ -150,6 +155,10 @@ test('sample the frozen mass at each stage, report just one borrowed midpoint', 
   ])
   expect(reading).toBe(trial.stats())
   expect(reading.density).toBeCloseTo(1.225 * Math.exp(-2000 / 8500), 5)
+  createEntryTrial(earth, mass).step(halfway, 1234, 0.005)
+  const middle = airSample()
+  evaluateAir(earth, halfway, mass(1234, 0.005), middle)
+  expect(reading.speed).toBeCloseTo(middle.speed, 0)
   createEntryTrial(earth, () => 24000).step(heavy, 1234, 0.01)
   createEntryTrial(earth, () => 19000).step(light, 1234, 0.01)
   expect(state.velocity.y).toBeLessThan(heavy.velocity.y)

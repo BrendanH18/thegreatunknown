@@ -41,7 +41,7 @@ export function navigation(
 }
 
 export interface MeasuredFlight {
-  play: Pick<Play, 'read' | 'dispatch' | 'step' | 'update'>
+  play: Pick<Play, 'read' | 'dispatch' | 'step' | 'update' | 'look'>
   canvas: Pick<HTMLCanvasElement, 'width' | 'height'>
   backend: FrameSample['backend']
   draw(session: Session, seconds: number, sample: Sample): void
@@ -160,7 +160,7 @@ export function createDevice(
           flight.draw(session, seconds, sample)
           sample.phase = route.phase
           sample.loopIndex = route.loopIndex
-          sample.valid = flight.ready() && fits() && route.check(session)
+          sample.valid = flight.ready() && fits() && route.check(session, play.look.yaw)
           if (!warmed && sample.phase === 'measure') {
             warmed = flight.warmed()
             sample.valid &&= warmed

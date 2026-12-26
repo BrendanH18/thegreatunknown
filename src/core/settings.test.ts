@@ -140,7 +140,7 @@ it('adds recenter and autopilot to profiles saved before those keys existed', ()
     expect(settings).toMatchObject({ preset: 'low', volume: 0.2 })
     expect(settings.bindings).toMatchObject(bindings ?? {})
     expect(settings.bindings).toMatchObject({ autopilot, recenter })
-    expect(keyMap(resolveBindings(settings.bindings)).size).toBe(34)
+    expect(new Set(Object.values(settings.bindings)).size).toBe(34)
     expect(writeSettings(settings)).toBe(true)
     expect(readSettings()).toEqual(settings)
   }

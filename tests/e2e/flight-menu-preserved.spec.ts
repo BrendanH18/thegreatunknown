@@ -129,7 +129,10 @@ test('denial, empty results, disposal and retry never turn an export into recove
   await expect(page.locator('.prepareRecovery:visible')).toHaveCount(0)
   await page.evaluate(() => window.flightMenu.dispose())
   await expect(page.locator('dialog')).toHaveCount(0)
-  expect((await actions(page)).slice(-3)).toEqual([
+  expect(await actions(page)).toEqual([
+    { type: 'listPreserved', mode: 'sol', after: null },
+    { type: 'listPreserved', mode: 'sol', after: null },
+    { type: 'panel', panel: 'menu' },
     { type: 'backupVoyage', mode: 'sol' },
     { type: 'listPreserved', mode: 'sol', after: null },
     { type: 'exportPreserved', mode: 'sol', fingerprint: finalKey },

@@ -1,22 +1,23 @@
 import type { AutopilotLeg, GravitySource, Situation, State, Vec3 } from '../core/contracts'
 import { createEphemeris } from '../physics'
-import { conic, kepler } from '../physics/kepler'
+import { conic, kepler, nextPeriapsis } from '../physics/kepler'
 import { lambert } from '../physics/lambert'
 import { add, cross, inner, norm, sub, times, unit } from '../physics/vectors'
+import { flightReliefBound } from '../planet/flightGround'
 import { createShip } from '../ship'
 import { burnVector } from '../ship/burn'
 import { solarSystem } from '../universe'
 import { flyBurn } from './finiteBurn'
 import { engineOf, ignitionOf } from './legs'
-import { bodyState, floorRadius, sourceOf } from './orbits'
+import { bodyState, floorRadius, hazardRadius, sourceOf } from './orbits'
 
 // A patched-conic flight for closed-loop tests. It finds its own crossings by
 // short conservative steps and shares none of the planner's path prediction.
 
-/** Tests need relief only as a bound. Values follow flightReliefBound. */
+/** Tests need relief only as a bound. */
 export const terrain: NonNullable<Situation['terrain']> = {
   height: () => 0,
-  reliefBound: (body) => (body.id === 'earth' ? 0 : body.id === 'moon' ? 13_900 : 16_000),
+  reliefBound: flightReliefBound,
 }
 
 export function situationAt(
@@ -144,7 +145,8 @@ export function fly(
       if (!(leg.until > time)) throw new Error('Coast into the past: ' + leg.label)
       coast(Math.min(leg.until, time + (faults.patience ?? Infinity)))
     } else if (leg.kind === 'burn') {
-      const { mu } = sourceOf(tree, ship.frameId).body
+      const home = sourceOf(tree, ship.frameId)
+      const { mu } = home.body
       const deltaV = burnVector(leg.node, leg.before)
       const size = norm(deltaV)
       const { ignition } = ignitionOf(situation, leg.node.time, size)
@@ -152,7 +154,12 @@ export function fly(
       const expected = kepler(ship, mu, leg.node.time - time)
       if (!(norm(sub(expected.position, leg.before.position)) < 1))
         throw new Error('Wrong node state')
+      const orbit = conic(ship, mu)
+      if ((nextPeriapsis(orbit) ?? Infinity) < ignition - time) note(home, orbit.periapsis)
       const end = flyBurn(ship, time, mu, leg.node.time, deltaV, engineOf(situation))
+      // Programs hold a burn to the hazard, which can lie below the floor.
+      if (end.lowest < hazardRadius(home.body, terrain))
+        throw new Error('Too low during ' + leg.label)
       const fuel = end.mass - ship.dryMass
       if (!(fuel >= 0)) throw new Error('Out of fuel in ' + leg.label)
       burns.push({ label: leg.label, deltaV: size, time: leg.node.time })
@@ -160,7 +167,7 @@ export function fly(
       const actual = faults.miss?.(burns.length - 1, velocity) ?? velocity
       ship = { ...ship, position, velocity: actual, fuel }
       time = end.time
-      note(sourceOf(tree, ship.frameId), norm(position))
+      note(home, norm(position))
     } else return { situation, end: leg, burns, legs, lowest }
   }
   throw new Error('No end: ' + legs.join(' | '))

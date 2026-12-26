@@ -60,6 +60,10 @@ test('empty, coincident, dark and primary samples contribute no photons', async 
   expect(proof.skipped).toBe(3)
   expect(texture.image.data!.some(Boolean)).toBe(false)
   texture.dispose()
+  const empty = await lensSky([], eye, '', 'compact', new AbortController().signal)
+  expect(empty.proof.skipped).toBe(0)
+  expect(empty.texture.image.data!.some(Boolean)).toBe(false)
+  empty.texture.dispose()
   await expect(lensSky([], eye, '', 'detail', AbortSignal.abort())).rejects.toMatchObject({
     name: 'AbortError',
   })

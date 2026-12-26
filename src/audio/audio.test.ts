@@ -52,23 +52,24 @@ it('leaves the context locked outside activation and retries after a denied resu
   audio.dispose()
 })
 
-it('does not attach a graph after disposal during an asynchronous unlock', async () => {
+it('attaches no listeners after disposal during an asynchronous unlock', async () => {
   vi.stubGlobal('navigator', { userActivation: { isActive: true } })
   const close = vi.fn(async () => {})
-  const createWaveShaper = vi.fn()
+  const addEventListener = vi.fn()
+  vi.stubGlobal('document', { addEventListener })
   vi.stubGlobal(
     'AudioContext',
     class {
       resume = () => Promise.resolve()
       close = close
-      createWaveShaper = createWaveShaper
+      addEventListener = addEventListener
     },
   )
   const audio = createAudio(createRandom(18))
   const pending = audio.unlock()
   audio.dispose()
   await pending
-  expect(createWaveShaper).not.toHaveBeenCalled()
+  expect(addEventListener).not.toHaveBeenCalled()
   expect(close).toHaveBeenCalledOnce()
   expect(audio.stats().state).toBe('disposed')
 })

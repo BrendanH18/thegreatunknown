@@ -107,6 +107,7 @@ try {
       return Math.max(...samples.map(Math.abs))
     })
     log(label, peak)
+    assert.ok(Number.isFinite(peak))
     assert.equal(peak > 0.00001, audible)
   }
 
@@ -170,9 +171,10 @@ try {
   assert.ok((await states()).every((s) => s === 'closed'))
   await enable()
   await show(9, 496, { done: true })
-  await page.evaluate(() => window.owner.abort())
+  // The end of the mission retires sound before its owner does.
   assert.equal(await page.getByRole('button').count(), 0)
   assert.deepEqual(await states(), Array(5).fill('closed'))
+  await page.evaluate(() => window.owner.abort())
   assert.deepEqual(errors, [])
   log(browser.version(), 'cancel, mute, zero, tab blur and end', await states())
 } finally {

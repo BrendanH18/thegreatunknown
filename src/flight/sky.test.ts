@@ -45,7 +45,13 @@ it('samples at the orbiting ship, excludes its own sun and keeps the batch throu
   expect(sky.sample()).toBe(batch)
   expect(sky.changed()).toBe(true)
   expect(sky.changed()).toBe(false)
-  sky.observe({ ...flight, time: flight.time + 10000 })
+  // 0.03 light-years is well inside the 0.05 that this batch covers.
+  const nudged = { ...flight.ship.position, x: 3e14 }
+  sky.observe({
+    ...flight,
+    time: flight.time + 10000,
+    ship: { ...flight.ship, position: nudged },
+  })
   expect(sample).toHaveBeenCalledTimes(1)
   const remote = {
     ...flight,

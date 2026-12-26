@@ -222,11 +222,13 @@ it.each([
   (initial) => {
     const f = flight()
     f.place(initial)
+    expect(f.r.offset).toBeCloseTo(Math.hypot(initial.right, initial.up), 6)
     let minimum = Infinity
     for (let i = 0; i < 110 * 60; i++) {
       f.tick('approach')
       if (f.r.offset > 0.65) minimum = Math.min(minimum, f.r.gap)
     }
+    expect(minimum).toBeLessThan(Infinity)
     expect(minimum).toBeGreaterThan(1.5)
     expect(f.r.ready).toBe(true)
     expect(f.r.gap).toBeCloseTo(0.4, 1)

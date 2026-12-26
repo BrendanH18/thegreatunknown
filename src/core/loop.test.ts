@@ -64,9 +64,11 @@ it('tracks exact boundaries for an hour at 144 Hz with a nonzero baseline', () =
   let steps = 0
   let maxError = 0
   let frame = 0
+  let renders = 0
   const loop = createLoop({
     step: () => steps++,
     render(alpha) {
+      renders++
       if (alpha < 0 || alpha >= 1) throw new Error('Invalid interpolation fraction')
       maxError = Math.max(maxError, Math.abs(steps + alpha - (frame * 5) / 12))
       if (frame % 12 === 0 && alpha !== 0) throw new Error('Missed tick boundary')
@@ -74,6 +76,7 @@ it('tracks exact boundaries for an hour at 144 Hz with a nonzero baseline', () =
   })
   for (; frame <= 3600 * 144; frame++) loop.tick(8_000_000.125 + (frame * 1000) / 144)
   expect(steps).toBe(216000)
+  expect(renders).toBe(3600 * 144 + 1)
   expect(maxError).toBeLessThan(1e-9)
 })
 
@@ -144,6 +147,7 @@ it('abandons an interrupted batch and schedules exactly one new run', () => {
   expect(step).toHaveBeenCalledTimes(1)
   expect(render).toHaveBeenCalledTimes(1)
   fire(300)
+  expect(render).toHaveBeenCalledTimes(2)
   expect(render).toHaveBeenLastCalledWith(0, 0)
   render.mockImplementationOnce(loop.dispose)
   fire(350)
@@ -164,9 +168,10 @@ it.each(['step', 'render'] as const)('stops on %s failure and can be restarted',
   expect(pending.size).toBe(0)
   expect(remove).toHaveBeenCalledOnce()
   expect(loop.stats().running).toBe(false)
+  render.mockClear()
   loop.start()
   fire(1500)
-  expect(render).toHaveBeenLastCalledWith(0, 0)
+  expect(render).toHaveBeenCalledExactlyOnceWith(0, 0)
   loop.dispose()
 })
 
@@ -174,8 +179,9 @@ it('rejects recursive injection and allows manual recovery', () => {
   const { loop, render } = fixture()
   render.mockImplementationOnce(() => loop.tick(50))
   expect(() => loop.tick(10)).toThrow('Recursive tick')
+  render.mockClear()
   loop.tick(100)
-  expect(render).toHaveBeenLastCalledWith(0, 0)
+  expect(render).toHaveBeenCalledExactlyOnceWith(0, 0)
 })
 
 it('unhooks on scheduling errors or invalid animation timestamps', () => {
@@ -257,10 +263,11 @@ it.each([true, false])('keeps time across a late animation with timeline match %
   const { loop, step, render, betweenFrames, frame, fire } = slowDisplay()
   frame(0)
   vi.advanceTimersByTime(50)
+  render.mockClear()
   if (match) frame(48)
   else fire(48)
   expect(betweenFrames).toHaveBeenCalledExactlyOnceWith(0, 0.05)
-  expect(render).toHaveBeenLastCalledWith(0, 0)
+  expect(render).toHaveBeenCalledExactlyOnceWith(0, 0)
   expect(step).toHaveBeenCalledTimes(3)
   vi.advanceTimersByTime(17)
   frame(67)

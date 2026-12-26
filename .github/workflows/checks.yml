@@ -38,7 +38,7 @@ jobs:
         run: |
           pg_virtualenv -v 16 bash -eu -c '
             export TGU_TEST_DATABASE_URL="postgresql://127.0.0.1:$PGPORT/$PGDATABASE"
-            pnpm exec vitest run tests/cloud.test.ts tests/archiveTransfer.test.ts
+            pnpm exec vitest run tests/cloud.test.ts tests/cloudRetired.test.ts tests/archiveTransfer.test.ts
           '
       # Type-check all three targets once. Each browser builds the same Vite bundle.
       - run: pnpm run build

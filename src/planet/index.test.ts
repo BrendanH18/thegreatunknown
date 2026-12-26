@@ -80,9 +80,11 @@ test('late maps cannot resurrect a retired Earth', async () => {
 test('other bodies use their own radius and never request Earth assets', () => {
   const fetch = vi.fn()
   vi.stubGlobal('fetch', fetch)
+  const load = vi.spyOn(TextureLoader.prototype, 'loadAsync').mockResolvedValue(new Texture())
   const moon = factory({ ...body, id: 'moon', kind: 'rocky', radius: 1_737_400 }, settings)
   expect(moon.root.children).toHaveLength(1)
   expect(moon.root.children[0]?.scale.x).toBe(1_737_400)
   expect(fetch).not.toHaveBeenCalled()
+  expect(load).not.toHaveBeenCalled()
   moon.dispose()
 })

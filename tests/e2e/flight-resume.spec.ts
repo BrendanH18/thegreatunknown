@@ -343,6 +343,53 @@ test('a signed-in pilot continues a cloud-only flight on another device without 
   }
 })
 
+test('a pilot can fly the device save without waiting for a slow cloud', async ({ page }, info) => {
+  test.skip(info.project.name !== 'chromium', 'Uses the isolated account fixture')
+  const pilot = await testPilot()
+  let release!: () => void
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  try {
+    await pilot.signIn(page)
+    await opened(page)
+    await page.goto(pilot.origin + '/play?mode=sandbox')
+    await opened(page)
+    await flights(page)
+    await button(page, 'Save flight').click()
+    await expect(page.locator('.flight-menu > .notice')).toContainText(
+      'Cloud copy confirmed',
+      ready,
+    )
+    const { manual } = (await flightStorage(page, 'sandbox', true))!
+    // Another device's save arrives only after this pilot has moved on.
+    const newer = {
+      id: 'aaaaaaab-1111-4111-8111-bbbbbbbbbbbb',
+      digest: 'f'.repeat(64),
+      size: 14,
+      seed: 42,
+      time: 100,
+      savedAt: Date.now() + 60_000,
+    }
+    await page.route(pilot.origin + '/api/saves', async (route) => {
+      await delayed
+      await route.fulfill({ json: { sol: [], unknown: [], sandbox: [newer] } })
+    })
+    await page.goto(pilot.origin + '/play')
+    await button(page, 'Continue without checking cloud saves').click(ready)
+    await opened(page)
+    const late = page.waitForResponse('**/api/saves')
+    release()
+    await late
+    await flights(page)
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active')
+    expect((await flightStorage(page, 'sandbox', true))?.manual).toEqual(manual)
+  } finally {
+    release()
+    await pilot.close()
+  }
+})
+
 test('let a pilot choose when one release save has no reliable date without rewriting either', async ({
   page,
 }) => {

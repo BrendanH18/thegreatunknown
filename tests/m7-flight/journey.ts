@@ -154,6 +154,7 @@ test('cancel an acquisition, tour eight remote models and fly the original ship'
     if (touch) await choose('Reset view')
     else await page.keyboard.press('0')
     await expect(deck.locator('.zoom')).toHaveText('1.00×')
+    expect(await capture('reset')).toBe(centre)
     await choose('Dark sky')
     await expect(button('Dark sky')).toHaveAttribute('aria-pressed', 'true')
     await expect(deck.locator('.caption')).toHaveText(/unlit.*lensed/i)

@@ -404,14 +404,22 @@ it.each([0, 1, 512, 513, 1024, 1025, sampleLimit])(
   },
 )
 
-it('requires the samples list for v5 and rejects over-capacity fieldwork', async () => {
+it('requires the samples list for v5, refuses it in v4 and rejects over-capacity fieldwork', async () => {
   const input = outing()
-  const graph = assembler()
-  for (const part of pieces(header, flightEnvelope(input))) {
-    const changed = new TextDecoder().decode(part).replace('"version":5,', '"version":4,')
-    graph.append(new TextEncoder().encode(changed))
+  const parts = [...pieces(header, flightEnvelope(input))].map((b) => new TextDecoder().decode(b))
+  function finish(rows: string[]) {
+    const graph = assembler()
+    for (const row of rows) graph.append(new TextEncoder().encode(row))
+    return graph.finish(header)
   }
-  expect(() => graph.finish(header)).toThrow()
+  const field = ',"samples":'
+  const at = parts.findIndex((part) => part.endsWith(field))
+  const before = parts.slice(0, at)
+  const [frame, , next, ...after] = parts.slice(at)
+  expect(finish([...before, frame!, '[]', next!, ...after]).version).toBe(5)
+  const joined = frame!.slice(0, -field.length) + next!
+  expect(() => finish([...before, joined, ...after])).toThrow()
+  expect(() => finish(parts.map((s) => s.replace('"version":5,', '"version":4,')))).toThrow()
   input.expedition.samples = Array.from({ length: sampleLimit + 1 }, (_, i) => ({
     ...input.expedition.samples[0]!,
     longitude: i / 100,
@@ -532,7 +540,10 @@ it.each([1, reportBatch, reportBatch + 1, reportLimit - 1, reportLimit])(
   async (length) => {
     const record = await verifyFlight(surveys(length), authority, signal)
     const bytes = await serialize(header, record, signal)
-    expect(bytes.length).toBeLessThan(archiveWeight(archiveCounts(record)))
+    const counts = archiveCounts(record)
+    expect(counts.missionCount).toBe(Math.min(length + 1, reportLimit))
+    expect(archiveWeight(counts)).toBeLessThan(Infinity)
+    expect(bytes.length).toBeLessThan(archiveWeight(counts))
     const graph = assembler()
     let offset = 0
     for (const part of pieces(header, record)) {
@@ -551,7 +562,7 @@ it.each([1, reportBatch, reportBatch + 1, reportLimit - 1, reportLimit])(
   },
 )
 
-it('can cancel a mission-only encoding before it allocates a contiguous archive', async () => {
+it('can cancel a mission-only encoding between report batches', async () => {
   const stop = new AbortController()
   const pending = serialize(header, surveys(reportBatch + 1), stop.signal)
   stop.abort()

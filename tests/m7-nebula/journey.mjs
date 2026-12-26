@@ -82,8 +82,8 @@ async function observe(browser, gpu, touch) {
   try {
     await page.goto('http://127.0.0.1:4177/')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 90000 })
-    const baseline = workers.size
-    record.initialWorkers = baseline
+    const opening = new Set(workers)
+    record.initialWorkers = opening.size
     expect(requests).toHaveLength(0)
     const start = await select()
     await ready()
@@ -97,11 +97,16 @@ async function observe(browser, gpu, touch) {
     await expect(button('Dust map')).toHaveAttribute('aria-pressed', 'true')
     await capture('dust')
     expect(original.equals(await field())).toBe(false)
-    await press('Zoom in')
-    await page.keyboard.press('ArrowRight')
     await press('Dust map')
+    await expect(button('Dust map')).toHaveAttribute('aria-pressed', 'false')
+    await expect.poll(async () => original.equals(await field())).toBe(true)
+    await press('Zoom in')
     await capture('zoom')
-    expect(original.equals(await field())).toBe(false)
+    const zoomed = await field()
+    expect(original.equals(zoomed)).toBe(false)
+    await page.keyboard.press('ArrowRight')
+    await capture('pan')
+    expect(zoomed.equals(await field())).toBe(false)
     await press('Reset view')
     await capture('reset')
     expect(original.equals(await field())).toBe(true)
@@ -119,7 +124,7 @@ async function observe(browser, gpu, touch) {
     await press('Close observatory')
     await expect(dialog).toHaveCount(0)
     await expect(page.locator('#space')).toBeFocused()
-    await expect.poll(() => workers.size).toBeLessThanOrEqual(baseline)
+    await expect.poll(() => [...workers].filter((w) => !opening.has(w)).length).toBe(0)
     record.remainingWorkers = workers.size
     expect(errors).toEqual([])
   } catch (error) {

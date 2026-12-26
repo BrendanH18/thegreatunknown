@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest'
 import type {
   Apsis,
+  AutopilotLeg,
   AutopilotProgram,
   AutopilotQuote,
+  Propulsion,
   Ship,
   Situation,
   State,
@@ -501,14 +503,12 @@ it('gives up honestly when its burns have no effect or the primary changes', () 
   const situation = at(orbiting('earth', 400, 400, 1))
   const program = climbTo(800)
   let burns = 0
-  for (let i = 0; i < 20; i++) {
-    const leg = drain(program.next({ ...situation, time: start + i * 600 }))
-    if (leg.kind === 'burn') burns++
-    if (leg.kind === 'stop') {
-      expect(leg.reason).toBe('Orbit did not settle after 6 burns')
-      break
-    }
+  let end: AutopilotLeg | null = null
+  for (let i = 0; i < 20 && end?.kind !== 'stop'; i++) {
+    end = drain(program.next({ ...situation, time: start + i * 600 }))
+    if (end.kind === 'burn') burns++
   }
+  expect(end).toEqual({ kind: 'stop', reason: 'Orbit did not settle after 6 burns' })
   expect(burns).toBe(6)
   for (const strayed of [climbTo(800), coastTo('apoapsis')]) {
     drain(strayed.next(at(orbiting('earth', 400, 900))))
@@ -618,12 +618,17 @@ function flyForReal(program: AutopilotProgram, first: Situation) {
   const idle = { active: false, accelerationAt: () => {} }
   let { time } = first
   let burns = 0
+  const advance = (force: Propulsion, seconds: number) => {
+    stepper.advance(ship, ship.frameId, force, time, seconds, false, out)
+    if (out.reason === 'surface' || out.frameId !== ship.frameId || !(out.seconds > 0))
+      throw new Error(`Interrupted by ${out.reason} at ${out.frameId} after ${time - first.time} s`)
+  }
   for (let i = 0; i < 20; i++) {
     const leg = drain(program.next({ ...first, time, ship: structuredClone(ship) }))
     if (leg.kind === 'coast') {
       while (time < leg.until) {
         const seconds = Math.min(1000 / 60, leg.until - time)
-        stepper.advance(ship, ship.frameId, idle, time, seconds, false, out)
+        advance(idle, seconds)
         time = out.seconds === leg.until - time ? leg.until : time + out.seconds
       }
     } else if (leg.kind === 'burn') {
@@ -634,7 +639,7 @@ function flyForReal(program: AutopilotProgram, first: Situation) {
         const trial = guide.plan(time, 1 / 60, 0)
         if (!trial) break
         const force = pilot.plan(ship, trial.controls, trial.target, 0, null)
-        stepper.advance(ship, ship.frameId, force, time, trial.seconds, false, out)
+        advance(force, trial.seconds)
         guide.accept(force, out.seconds)
         pilot.commit(ship, out.seconds)
         time += out.seconds

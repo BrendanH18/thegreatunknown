@@ -227,9 +227,9 @@ it('never adopts a loaded, stale, dirty, conflicting or partial plan', () => {
       surface: { planner: { ...forecast, reason: 'surface' } },
       disabled: {},
     }[kind]
-    expect(
-      candidate.read({ ...current, ...override }, { canExecute: kind !== 'disabled' }),
-    ).not.toBe('consent')
+    expect(candidate.read({ ...current, ...override }, { canExecute: kind !== 'disabled' })).toBe(
+      ['stale', 'wrong', 'extra'].includes(kind) ? 'busy' : 'invalid',
+    )
     candidate.guide.replay()
     expect(candidate.read(current, { canExecute: true })).toBe('busy')
     candidate.dispose()

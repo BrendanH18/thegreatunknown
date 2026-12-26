@@ -8,9 +8,9 @@ const axis = new Vector3(1, -0.1795714285714286, 0).normalize()
 
 function build(kind: string, seed: number, direction: Vector3, r = radius) {
   const job = preparePatch(kind, r, seed, direction)
-  let patch
-  do patch = job.advance(128)
-  while (!patch)
+  let patch: Patch | null = null
+  for (let i = Math.ceil(job.stats().total / 128); i && !patch; i--) patch = job.advance(128)
+  if (!patch) throw Error('Incomplete patch')
   expect(job.stats().completed).toEqual(job.stats().total)
   expect(() => job.advance(1)).toThrow(/delivered/)
   return patch

@@ -24,7 +24,7 @@ for (const [name, arc, peak, sectors, meanRadius] of [
       const copy = globalThis.structuredClone(trace)
       Object.assign(copy.rows[i].ground, ring)
       assert.throws(() => check(copy, backend), {
-        message: /polar arc on/,
+        message: `polar arc on ${where}`,
         actual: arc,
         expected: 0,
       })

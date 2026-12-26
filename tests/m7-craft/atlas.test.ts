@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Mesh } from 'three/webgpu'
 import { NoColorSpace, Scene } from 'three/webgpu'
@@ -16,6 +17,8 @@ test('one UV layout per flat triangle with continuous tank wraps, preserving gla
   const cabin = createCockpit(ship.material, ship.cabin)
   const body = scene.getObjectByName('survey craft')!.children[0] as Mesh
   const seen = new Set<number>()
+  const glass = new Set<number>()
+  const lamps = new Set<number>()
   for (const mesh of [body, cabin.housing]) {
     const material = mesh.material
     if (Array.isArray(material)) throw Error('Unexpected material group')
@@ -23,6 +26,7 @@ test('one UV layout per flat triangle with continuous tank wraps, preserving gla
     const geometry = mesh.geometry
     const uv = geometry.getAttribute('uv')
     const plate = geometry.getAttribute('craftPlate')
+    const finish = geometry.getAttribute('finish')
     const index = geometry.getIndex()!
     expect(uv.count).toBe(geometry.getAttribute('position').count)
     expect(index.count).toBeGreaterThan(uv.count)
@@ -34,6 +38,8 @@ test('one UV layout per flat triangle with continuous tank wraps, preserving gla
         c = index.getX(i + 2)
       const id = plate.getX(a)
       seen.add(id)
+      if (Math.abs(finish.getY(a) - 0.12) < 1e-3) glass.add(id)
+      if (finish.getZ(a) > 0.25) lamps.add(id)
       const u = uv.getX(a),
         v = uv.getY(a)
       const ux = uv.getX(b) - u,
@@ -48,6 +54,8 @@ test('one UV layout per flat triangle with continuous tank wraps, preserving gla
     expect(largestFold).toBeLessThan(0.5)
   }
   expect(seen).toEqual(new Set([-1, 0, 1, 2, 3]))
+  expect(glass).toEqual(new Set([-1]))
+  expect(lamps).toEqual(new Set([-1]))
   expect((cabin.root.getObjectByName('instruments') as Mesh).material).not.toBe(ship.material)
   expect(ship.atlas!.map.colorSpace).toBe(NoColorSpace)
   const release = vi.spyOn(ship.atlas!.map, 'dispose')
@@ -73,8 +81,10 @@ test('a late response cannot resurrect a retired atlas or request another copy',
   atlas.dispose()
   const request = vi.mocked(fetch).mock.calls[0]!
   expect(request[1]!.signal?.aborted).toBe(true)
-  respond(new Response(new Uint8Array(524320)))
+  respond(new Response(new Uint8Array(readFileSync('public/craft.bin'))))
   await done
+  atlas.request()
+  expect(fetcher).toHaveBeenCalledOnce()
   expect(atlas.due()).toBe(false)
   expect(atlas.stats()).toEqual({ craftFinish: 'disposed', craftTextureBytes: 0 })
   atlas.dispose()
@@ -101,7 +111,8 @@ test('the loader cancels an oversized stream before reading its unbounded tail',
 test.each([404, 200])(
   'an unavailable or forged body (%i) keeps the primer and ends retries',
   async (status) => {
-    const fetcher = vi.fn(async () => new Response(new Uint8Array(524320), { status }))
+    const body = status === 404 ? readFileSync('public/craft.bin') : new Uint8Array(524320)
+    const fetcher = vi.fn(async () => new Response(new Uint8Array(body), { status }))
     vi.stubGlobal('fetch', fetcher)
     const atlas = createCraftAtlas()
     const primer = atlas.map.image

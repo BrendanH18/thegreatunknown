@@ -253,6 +253,8 @@ it.each(['sol', 'unknown', 'sandbox'] as const)(
     const f = orbit()
     const opening = indexRecords(p.journal)
     const base = { engine: [3, 1], scanner: [2, 0], shield: [1, 2], jump: [2, 1] } as const
+    const kinds = Object.keys(base)
+    expect(opening.upgrades.map((u) => u.item)).toEqual(kinds)
     expect([opening.data, opening.resources]).toEqual([0, 0])
     expect(opening.objective).toBe(p.journal.objective)
     for (const { item, level, next } of opening.upgrades) {
@@ -283,6 +285,8 @@ it.each(['sol', 'unknown', 'sandbox'] as const)(
       expect(p.act({ type: 'upgrade', item }, f).accepted).toBe(false)
       expect(p.journal).toStrictEqual(capped)
     }
-    expect(indexRecords(p.journal).upgrades.every((u) => u.next === null)).toBe(true)
+    expect(indexRecords(p.journal).upgrades).toEqual(
+      kinds.map((item) => ({ item, level: 3, next: null })),
+    )
   },
 )

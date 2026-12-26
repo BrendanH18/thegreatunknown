@@ -145,8 +145,13 @@ it('skips hazards and prefers a gentle recommendation, but never moves an explic
     .mockReturnValueOnce({ height: 0, slope: 0, hazard: 'Water' })
     .mockReturnValueOnce({ height: 0, slope: 4, hazard: '' })
     .mockReturnValueOnce({ height: 0, slope: 0.2, hazard: '' })
-  await practiceApproach(system, request, map, signal)
+  const { ship, time } = await practiceApproach(system, request, map, signal)
   expect(map.inspect).toHaveBeenCalledTimes(3)
+  const [earth, gentle] = map.inspect.mock.calls[2]!
+  const rotation = new Quaternion()
+  bodyRotation(earth, time, rotation)
+  const up = direction(gentle).applyQuaternion(rotation)
+  expect(new Vector3().copy(ship.position).normalize().distanceTo(up)).toBeLessThan(1e-12)
   const wet = fixture()
   await expect(
     practiceApproach(

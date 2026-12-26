@@ -104,6 +104,9 @@ test('a save made during the briefing cannot replace a chosen tutorial', async (
   const other = await page.context().newPage()
   try {
     await other.goto('/play?mode=sandbox')
+    await expect(other.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+    await button(other, 'Select target').click()
+    await button(other, 'Moon').click()
     await activeFlight(other, names.sandbox)
     await button(other, 'Save flight').click()
     await expect(button(other, 'Load Sandbox')).toBeEnabled(ready)
@@ -125,6 +128,7 @@ test('a save made during the briefing cannot replace a chosen tutorial', async (
   await expect(page.locator('#retry')).toBeVisible(ready)
   await page.unroute(boot)
   await page.locator('#retry').click()
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
   await activeFlight(page, names.sandbox)
   await expect(page).toHaveURL('/play?ref=return')
   expect((await flightStorage(page, 'sandbox'))?.manual).toEqual(saved)
@@ -188,7 +192,8 @@ test('a selected pilot skips the guest briefing and keeps the same account', asy
   const selection = () => page.evaluate((key) => localStorage.getItem(key), playerSelection(issuer))
   const requests: string[] = []
   page.on('request', (request) => {
-    if (new URL(request.url()).pathname.startsWith('/api/')) requests.push(request.method())
+    if (new URL(request.url()).pathname.startsWith('/api/'))
+      requests.push(request.method() + ' from ' + new URL(request.frame().url()).pathname)
   })
   try {
     await pilot.signIn(page)
@@ -202,8 +207,8 @@ test('a selected pilot skips the guest briefing and keeps the same account', asy
     await expect(page).toHaveURL(origin + '/play')
     expect(await selection()).toBe(account)
     await expect(page.locator('.player-entry')).toContainText('Cloud up to date', ready)
-    expect(requests.length).toBeGreaterThan(0)
-    expect(requests.every((method) => method === 'GET')).toBe(true)
+    // Neither the account page nor the homepage may read the cloud.
+    expect([...new Set(requests)]).toEqual(['GET from /play'])
   } finally {
     await pilot.close()
   }

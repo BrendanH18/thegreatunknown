@@ -188,7 +188,7 @@ test('closing or hiding while loading rejects late arrivals and allows retry', a
   await expect(filter).toBeEnabled()
   await select(page, 'hyg/16496')
   await page.goto('/?graphics')
-  await expect(atlas(page)).toHaveCount(0)
+  await expect(page.locator('#status')).toContainText('Empty scene', { timeout: 30_000 })
   expect(errors).toEqual([])
 })
 

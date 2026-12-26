@@ -130,7 +130,9 @@ async function exercise() {
   )
   const resumed = flight(structuredClone(saved.ship), saved.time)
   check(
-    Object.values(resumed.nav.controls).every((v) => v === 0) && !('controls' in saved),
+    ['throttle', 'pitch', 'yaw', 'roll', 'strafe', 'lift', 'surge'].every(
+      (axis) => resumed.nav.controls[axis] === 0,
+    ) && !('controls' in saved),
     'v1 reload starts with neutral controls',
   )
   resumed.select(saved.targetId)

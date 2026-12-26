@@ -28,7 +28,9 @@ function fixture(capacity = 4, concurrency = 2) {
     await turn()
     stream.flush()
     await done
-    return stream.get(slot)
+    const texture = stream.get(slot)
+    expect(texture?.key).toBe(key)
+    return texture
   }
   return { ledger, ops, stream, load }
 }
@@ -102,11 +104,11 @@ it('counts an uncooperative decoder until settlement and discards its late resul
         finish = resolve
       }),
   )
-  const key = map()
-  const stale = stream.request('a', key)
+  const stale = stream.request('a', map())
   const queued = stream.request('b', map())
   await turn()
-  const fresh = stream.request('a', map())
+  const next = map()
+  const fresh = stream.request('a', next)
   stream.cancel('b')
   await expect(queued).rejects.toMatchObject({ name: 'AbortError' })
   await expect(stale).rejects.toMatchObject({ name: 'AbortError' })
@@ -120,7 +122,7 @@ it('counts an uncooperative decoder until settlement and discards its late resul
   expect(ops.discard).toHaveBeenCalledExactlyOnceWith(late)
   stream.flush()
   await fresh
-  expect(stream.get('a')?.key).not.toBe(key)
+  expect(stream.get('a')?.key).toBe(next)
   expect(ops.decode).toHaveBeenCalledTimes(2)
   stream.dispose()
 })
@@ -277,7 +279,8 @@ it('replaces partial detail at full slot capacity and chunks prewarm transfers',
   const stale = stream.request('day', map(6 * MiB))
   await turn()
   stream.flush()
-  const fresh = stream.request('day', map())
+  const next = map()
+  const fresh = stream.request('day', next)
   await expect(stale).rejects.toMatchObject({ name: 'AbortError' })
   await turn()
   expect(stream.get('day')).toBe(old)
@@ -285,7 +288,7 @@ it('replaces partial detail at full slot capacity and chunks prewarm transfers',
   ledger.beginFrame(2)
   stream.flush()
   await fresh
-  expect(stream.get('day')).not.toBe(old)
+  expect(stream.get('day')?.key).toBe(next)
   stream.dispose()
   expect(ops.destroy).toHaveBeenCalledTimes(3)
 })

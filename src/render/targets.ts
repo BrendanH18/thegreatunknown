@@ -60,8 +60,9 @@ export function limits(gpu: WebGPURenderer) {
   }
 }
 
-// Explicit linear HDR scene and depth. RenderPipeline fuses edge smoothing,
-// ACES and sRGB into the single-sample, depthless canvas. No scratch target.
+// Explicit linear HDR scene and depth. RenderPipeline fuses ACES and sRGB
+// into the single-sample, depthless canvas, with no scratch target. Edge
+// smoothing joins that pass only when the scene isn't multisampled.
 export function createTargets(gpu: WebGPURenderer) {
   // One complete pass per scene. Presentation reads the resolved colour
   // only. Allow the device to discard the per-sample attachments after

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Authority, FlightRecord, HistoryEvent, PortCall } from '../core/contracts'
-import { emptyShipLog, finishes, payloads, portIds } from '../core/ports'
+import { emptyShipLog } from '../core/ports'
 import { createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { serialize } from './archiveCodec'
@@ -119,6 +119,8 @@ it('detaches every part of the ship log before lookup and preserves the v6 wire 
 })
 
 it('accepts each outfit and all five stations in a verified legacy visit prefix', async () => {
+  // Fixed by the v6 format. Never derive these from the current catalogue.
+  const ports = ['earth', 'moon', 'mars', 'jupiter', 'saturn'] as const
   const record = trip()
   const { voyage } = record
   const legacy = {
@@ -126,17 +128,17 @@ it('accepts each outfit and all five stations in a verified legacy visit prefix'
     expedition: { walker: null, samples: [] },
     voyage: {
       ...voyage,
-      prefix: { ...voyage.prefix, source: 'v1' as const, visits: portIds.length },
+      prefix: { ...voyage.prefix, source: 'v1' as const, visits: ports.length },
       snapshot: {
         ...voyage.snapshot,
-        journal: { ...voyage.snapshot.journal, visited: [...portIds] },
+        journal: { ...voyage.snapshot.journal, visited: [...ports] },
       },
       events: [],
     },
   }
-  const calls = portIds.map((bodyId, i) => ({ bodyId, first: i, last: i, count: 1 }))
-  for (const finish of finishes)
-    for (const payload of payloads) {
+  const calls = ports.map((bodyId, i) => ({ bodyId, first: i, last: i, count: 1 }))
+  for (const finish of ['ivory', 'cobalt', 'vermilion', 'graphite'] as const)
+    for (const payload of ['standard', 'spectrometer', 'relay'] as const) {
       const shipLog = { outfit: { finish, payload }, calls, berth: null }
       const input = { ...legacy, shipLog }
       await expect(verifyFlight(input, authority, signal)).resolves.toStrictEqual(input)
