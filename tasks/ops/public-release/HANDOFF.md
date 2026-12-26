@@ -1,10 +1,10 @@
 # Public release check · 26 December 2026
 
-**Recommendation.** Include the two reviewed fixes in the next public
-build. Run Checks on the integrated revision and verify that revision
-on both hosts before announcing it. The fixes are local to this branch.
+This report records the pre-merge checks for the two reviewed fixes.
+Run Checks on the integrated revision and verify that revision on both
+hosts before announcing it.
 
-## Live game · 4ece3832
+## Public build before the fixes · 4ece3832
 
 All 20 jobs in [Checks](https://github.com/BrendanH18/thegreatunknown/actions/runs/51985709342)
 passed. Railway deployed this revision automatically. The unchanged
@@ -104,9 +104,8 @@ on both hosts with the deployed revision. The public checks above cover
 
 ## Limits
 
-This candidate is separate from the live revision. The five-browser
-checks do not certify M8. The earlier Mac results belong to another
-build. Use the [device checklist](../../w10/MEASUREMENTS.md) with the
+The five-browser checks do not certify M8. The earlier Mac results
+belong to another build. Use the [device checklist](../../w10/MEASUREMENTS.md) with the
 exact hosted revision for Mac Safari and Chrome, integrated graphics,
 iPhone and iPad. The [Flight lab](https://thegreatunknown.space/?selftest)
 keeps results local. The account fixtures do not verify delivery of
