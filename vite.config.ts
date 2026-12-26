@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { defineConfig, type Connect } from 'vite'
 import { landingBuild } from './tools/landing-build.ts'
 import {
@@ -81,7 +82,8 @@ export default defineConfig({
         server.middlewares.use(contentTypes('public'))
       },
       configurePreviewServer(server) {
-        checkStaticBuild('dist')
+        const directory = resolve(server.config.root, server.config.build.outDir)
+        checkStaticBuild(directory)
         // Vite answers a matching ETag before its static setHeaders hook.
         // Keep the same isolation policy on revalidated module workers.
         server.middlewares.use((_request, response, next) => {
@@ -89,7 +91,7 @@ export default defineConfig({
             response.setHeader(name, value)
           next()
         })
-        server.middlewares.use(contentTypes('dist'))
+        server.middlewares.use(contentTypes(directory))
       },
     },
   ],

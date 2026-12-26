@@ -12,9 +12,10 @@ export function permitted(method: string, address: string, origin: string) {
       (url.pathname === '/horizon.svg' ||
         installFiles.has(url.pathname) ||
         url.pathname === '/catalogue/hyg-4.4.bin' ||
+        url.pathname === '/catalogue/bright-4.4.bin' ||
         url.pathname === '/earth-detail.bin' ||
         url.pathname === '/craft.bin' ||
-        /^\/(assets\/[\w-]+\.(js|css)|worlds\/earth\/[\w.-]+)$/.test(url.pathname)))
+        /^\/(assets\/[\w.-]+\.(js|css)|worlds\/earth\/[\w.-]+)$/.test(url.pathname)))
   )
 }
 

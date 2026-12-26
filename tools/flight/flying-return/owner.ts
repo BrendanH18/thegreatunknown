@@ -26,6 +26,11 @@ export function insertion() {
     pilot,
     0,
     beginPrediction,
+    undefined,
+    undefined,
+    system,
+    // Meridian trails the opening orbit. Fly past the same station as the game.
+    { createLanding: null },
   )
   return { earth, ship, epoch, pilot, t, dynamics }
 }

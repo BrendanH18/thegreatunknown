@@ -387,9 +387,12 @@ export function createLandingPanel(
     (event) => {
       event.preventDefault()
       if (form.hidden || !enabled) return
-      const parse = (s: string) => (/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(s.trim()) ? Number(s) : NaN)
-      const x = parse(latitude.value),
-        y = parse(longitude.value)
+      const parse = (input: HTMLInputElement) => {
+        const text = input.value.trim().replace('−', '-').replace(',', '.')
+        return /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN
+      }
+      const x = parse(latitude),
+        y = parse(longitude)
       if (!(Math.abs(x) <= 90 && Math.abs(y) <= 180)) {
         writeReading(error, 'Use −90 to 90° latitude and −180 to 180° longitude.')
         const invalid = Math.abs(x) <= 90 ? longitude : latitude

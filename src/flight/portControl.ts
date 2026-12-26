@@ -71,7 +71,9 @@ export function createPortControl(
   const pose = portPose()
   const reading = dockReading()
   const input = { ...neutral }
-  const guard = portGuard()
+  // A tap can end before the next step reads it. Fly it for that one step.
+  const tap = { ...neutral }
+  const fender = portGuard()
   let guarding = false
   let rebounds = 0
   let holdNoticeUntil = -Infinity
@@ -131,7 +133,7 @@ export function createPortControl(
 
   function reset() {
     holdNoticeUntil = -Infinity
-    Object.assign(input, neutral)
+    release()
     Object.assign(nav.controls, idle)
     pilot?.reset()
     d.mode = 'manual'
@@ -186,6 +188,7 @@ export function createPortControl(
   }
   function release() {
     Object.assign(input, neutral)
+    Object.assign(tap, neutral)
   }
 
   function latch() {
@@ -303,6 +306,9 @@ export function createPortControl(
           input.forward = axis(c.forward)
           input.right = axis(c.right)
           input.up = axis(c.up)
+          tap.forward = input.forward || tap.forward
+          tap.right = input.right || tap.right
+          tap.up = input.up || tap.up
         }
         break
       case 'pace':
@@ -334,31 +340,17 @@ export function createPortControl(
   function prepare(time: number) {
     guarding = false
     if (log.berth) return null
-    if (!open) {
-      // Normal free flight can cross the hull without opening the
-      // instruments. Test only short powered or coasting steps here.
-      const port = nav.warp === 1 && localPort(ship.frameId)
-      if (
-        !port ||
-        Math.abs(Math.hypot(ship.position.x, ship.position.y, ship.position.z) - port.radius) >
-          stationRange
-      )
-        return null
-      port.sample(time, pose)
-      readDock(ship, pose, reading)
-      if (reading.range <= stationRange) {
-        guard.remember(reading)
-        d.port = port
-        guarding = true
-      }
-      return null
-    }
+    if (!open) return null
     update(time)
     if (!d.port) return null
-    guard.remember(reading)
+    fender.remember(reading)
     guarding = true
     if (!d.canPilot || !pilot) return null
-    const plan = pilot.plan(ship, pose, reading, d.mode, input, d.align)
+    tap.forward ||= input.forward
+    tap.right ||= input.right
+    tap.up ||= input.up
+    const plan = pilot.plan(ship, pose, reading, d.mode, tap, d.align)
+    Object.assign(tap, neutral)
     Object.assign(nav.controls, plan.controls)
     ship.hold = plan.aim ? 'target' : 'damp'
     if (plan.message && (time >= holdNoticeUntil || reading.ready || !ship.fuel))
@@ -366,15 +358,33 @@ export function createPortControl(
     if ((reading.ready && d.mode === 'approach') || plan.clear) d.pace = 1
     return plan.aim
   }
+  // Normal free flight can cross the hull without opening the
+  // instruments. Test only short powered or coasting steps here.
+  function guard(time: number) {
+    if (open || log.berth) return
+    const port = localPort(ship.frameId)
+    if (
+      !port ||
+      Math.abs(Math.hypot(ship.position.x, ship.position.y, ship.position.z) - port.radius) >
+        stationRange
+    )
+      return
+    port.sample(time, pose)
+    readDock(ship, pose, reading)
+    if (reading.range > stationRange) return
+    fender.remember(reading)
+    d.port = port
+    guarding = true
+  }
   function after(time: number) {
     if (!open && !guarding) return false
     const previous = d.port
     const near = d.canPilot
     update(time)
-    const contact = guarding && previous === d.port && guard.protect(ship, pose, reading)
+    const contact = guarding && previous === d.port && fender.protect(ship, pose, reading)
     if (contact) {
       if (open) reset()
-      rebounds++
+      d.rebounds = ++rebounds
       holdNoticeUntil = time + 5
       d.message = 'Safety fender · clear the port and approach again'
       update(time)
@@ -398,6 +408,7 @@ export function createPortControl(
     command,
     release,
     prepare,
+    guard,
     after,
     carry,
     sampler,

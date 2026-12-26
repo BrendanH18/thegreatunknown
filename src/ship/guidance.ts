@@ -1,5 +1,5 @@
 import type { Borrowed, Burn, Controls, Propulsion, Ship, State, Vec3 } from '../core/contracts'
-import { normalize, rotate } from './attitude.ts'
+import { copyAttitude, normalize, rotate } from './attitude.ts'
 import { burnVector, engineExhaust, scheduleBurn, thrust } from './burn.ts'
 
 type Phase =
@@ -54,7 +54,7 @@ export function createBurnGuidance(
     surge: 0,
   }
   const trial = { controls, target, seconds: 0 }
-  const q = { ...ship.attitude }
+  const q = { x: 0, y: 0, z: 0, w: 1 }
   const a = { x: 0, y: 0, z: 0 }
   const stats = {
     phase: 'aligning' as Phase,
@@ -99,7 +99,7 @@ export function createBurnGuidance(
     )
       return stop('fuel')
 
-    Object.assign(q, ship.attitude)
+    copyAttitude(q, ship.attitude)
     normalize(q)
     a.x = a.y = 0
     a.z = -1

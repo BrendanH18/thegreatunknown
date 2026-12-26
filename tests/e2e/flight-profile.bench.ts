@@ -22,6 +22,26 @@ function memory() {
   }
 }
 
+// Map requests run in the decoder workers. Each has its own clock and timeline.
+function transfers({ origin, ms }: { origin: number; ms: number }) {
+  const offset = performance.timeOrigin - origin
+  return performance
+    .getEntries()
+    .filter((e) => e.entryType === 'navigation' || e.entryType === 'resource')
+    .filter((e) => e.startTime + offset <= ms)
+    .map((e) => {
+      const { transferSize, encodedBodySize, responseEnd, workerStart } =
+        e as PerformanceResourceTiming
+      return {
+        url: new URL(e.name).pathname,
+        transferSize,
+        encodedBodySize,
+        responseEnd: responseEnd && responseEnd + offset,
+        workerStart,
+      }
+    })
+}
+
 async function startup(page: Page) {
   await page.addInitScript(() => {
     let interrupted = document.hidden
@@ -44,32 +64,16 @@ async function startup(page: Page) {
   await expect(page.locator('html')).toHaveAttribute('data-build', sha)
   await expect(page.locator('.alt')).toHaveText('400.0')
   await page.waitForFunction(() => Reflect.get(window, 'opening')().times.length === 12)
-  const result = await page.evaluate(() => {
+  const opening = await page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>('#space')!
     const ms = performance.getEntriesByName('flight-ready')[0]!.startTime
-    const entries = [
-      ...performance.getEntriesByType('navigation'),
-      ...performance.getEntriesByType('resource'),
-    ]
-      .filter((e) => e.startTime <= ms)
-      .map((e) => {
-        const { transferSize, encodedBodySize, responseEnd, workerStart } =
-          e as PerformanceResourceTiming
-        return {
-          url: new URL(e.name).pathname,
-          transferSize,
-          encodedBodySize,
-          responseEnd,
-          workerStart,
-        }
-      })
     const { interrupted, times }: { interrupted: boolean; times: number[] } = Reflect.get(
       window,
       'opening',
     )()
     return {
       ms,
-      entries,
+      origin: performance.timeOrigin,
       interrupted,
       times,
       backend: canvas.dataset.backend,
@@ -77,6 +81,9 @@ async function startup(page: Page) {
       height: canvas.height,
     }
   })
+  const entries = await page.evaluate(transfers, opening)
+  for (const worker of page.workers()) entries.push(...(await worker.evaluate(transfers, opening)))
+  const result = { ...opening, entries }
   expect(result.entries.filter((e) => e.url.startsWith('/worlds/earth/'))).toHaveLength(3)
   expect(result.entries.some((e) => e.url.includes('diagnostics-'))).toBe(false)
   expect(result).toMatchObject(viewport)

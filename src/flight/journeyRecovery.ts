@@ -121,8 +121,8 @@ export function journeyRecovery(
         throw new ReviewChanged()
       const record = checkpoint()
       if (record.voyage.snapshot.time !== held.time) throw new ReviewChanged()
+      // Never turn a durable commit into an apparent failure on late abort.
       const saved = await held.ticket.replace(record, voyage.authority, signal)
-      signal.throwIfAborted()
       damaged = undefined
       return saved
     } finally {

@@ -273,7 +273,7 @@ The **Sol Campaign** survey completes when you return to a bound Earth orbit aft
 
 1. Save any flight you want to keep. Start a fresh **Sol Campaign** (seed `1`), keep Earth targeted with throttle off at `1×`, and open **Flights → Earth Return** within the first minute (or choose **Fresh orbit → Start fresh** from a loaded flight).
 2. Choose **Prepare return** to check the trajectory while paused, then **Transfer** to hand over to guided descent.
-3. Choose **Begin return** (a 300 m/s deorbit burn), then **Brake** to monitor dynamic pressure and heat-shield temperature, followed by **Approach** for powered descent.
+3. Choose **Begin return** (thrusters clear Meridian, then a 300 m/s deorbit burn), then **Brake** to monitor dynamic pressure and heat-shield temperature, followed by **Approach** for powered descent.
 4. Choose **Descend** (54 m), **Lower** (16 m), and **Land** to settle onto the gear with engines off. Use **View** to switch cameras or **Sunset** to preview lighting without advancing the flight clock.
 5. Choose **Depart → Ascend → Hover** to finish 20 m above the terrain (or **Coast** after liftoff for a brief engine cut). Choose **Close → Restart** for a fresh orbit or **Return to menu** to load an earlier save.
 

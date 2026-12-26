@@ -217,6 +217,15 @@ async function measure(capture) {
   controls.throttle = 0
 
   let reference
+  // Resume even if a change throws. A suspended clock never finishes rendering.
+  async function at(ctx, time, change) {
+    await ctx.suspend(time)
+    try {
+      change()
+    } finally {
+      await ctx.resume()
+    }
+  }
   async function render(seed, volume, cue, music = 1, compare = false) {
     const ctx = new OfflineAudioContext(2, 4 * rate, rate)
     const mix = createMix(ctx, createRandom(seed), music)
@@ -277,16 +286,11 @@ async function measure(capture) {
     const signals = createMix(events, createRandom(402), 0)
     signals.update(session)
     signals.cue('discovery')
-    const pause = events.suspend(0.055).then(() => {
-      signals.mute()
-      return events.resume()
-    })
-    const resume = events.suspend(0.061).then(() => {
-      signals.update(session)
-      return events.resume()
-    })
-    const sample = await events.startRendering()
-    await Promise.all([pause, resume])
+    const pauses = [
+      at(events, 0.055, () => signals.mute()),
+      at(events, 0.061, () => signals.update(session)),
+    ]
+    const [sample] = await Promise.all([events.startRendering(), ...pauses])
     result.attack = levels(sample, 0, 0.05)
     result.stale = levels(sample, 0.09)
     signals.dispose()
@@ -327,14 +331,13 @@ async function measure(capture) {
     [21, () => (session.view = 'photo')],
     [25, () => (session.settings.volume = 0)],
   ]
-  for (const [time, change] of changes) {
-    ctx.suspend(time).then(() => {
+  const pauses = changes.map(([time, change]) =>
+    at(ctx, time, () => {
       change()
       mix.update(session)
-      return ctx.resume()
-    })
-  }
-  const sample = await ctx.startRendering()
+    }),
+  )
+  const [sample] = await Promise.all([ctx.startRendering(), ...pauses])
   mix.dispose()
   result.full = levels(sample)
   result.pause = levels(sample, 13.15, 13.9)

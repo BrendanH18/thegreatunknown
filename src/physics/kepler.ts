@@ -171,7 +171,11 @@ export function nextApoapsis(orbit: Conic, delay = 0): number | null {
 }
 
 function after(first: number, period: number, delay: number) {
-  return first + period * Math.max(0, Math.floor((delay - first) / period) + 1)
+  let n = Math.floor((delay - first) / period) + 1
+  // The quotient can round across a passage.
+  if (first + period * (n - 1) > delay) n--
+  else if (first + period * n <= delay) n++
+  return first + period * n
 }
 
 /** Speed at radius r on the ellipse whose opposite apsis is at other. */

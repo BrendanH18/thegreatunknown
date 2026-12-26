@@ -33,6 +33,23 @@ it('owns its initial state and refreshes only the ideal main-engine reserve', ()
   expect(ship).toEqual({ ...before, deltaV: ship.deltaV })
 })
 
+it('copies a starting state whose components are accessors', () => {
+  class Point {
+    get x() {
+      return 1
+    }
+    get y() {
+      return 2
+    }
+    get z() {
+      return 3
+    }
+  }
+  const ship = createShip('earth', { position: new Point(), velocity: new Point() })
+  expect(ship.position).toEqual({ x: 1, y: 2, z: 3 })
+  expect(ship.velocity).toEqual({ x: 1, y: 2, z: 3 })
+})
+
 it.each([0, 1, 2, 3])('matches the rocket equation and impulse at level %i', (level) => {
   const ship = fixture()
   const pilot = createPilot()

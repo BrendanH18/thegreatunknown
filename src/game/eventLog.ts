@@ -138,6 +138,7 @@ export function createEventLog(start: VoyageRecord | { time: number; systemId: s
     const done = j.objective === complete
     const discovered = j.discoveries.length !== surveys.size
     const collected = j.sampled.length !== sampled.size
+    const budget = active.get(j)
     if (
       !arrival &&
       !changedLevels &&
@@ -149,6 +150,8 @@ export function createEventLog(start: VoyageRecord | { time: number; systemId: s
       j.visited.length === visited.size
     ) {
       clock[0] = f.time
+      // A restored touchdown already has its row in the log.
+      if (budget) budget.settled = settled
       return
     }
     if (arrival) {
@@ -169,7 +172,6 @@ export function createEventLog(start: VoyageRecord | { time: number; systemId: s
           !(destination && id === systemId),
       )
     }
-    const budget = active.get(j)
     let landing = settled && !landed && !landings.has(id)
     if (settled) {
       check(id !== systemId && solid.has(f.primary.body.kind))

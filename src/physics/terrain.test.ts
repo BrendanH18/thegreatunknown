@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three/webgpu'
 import { expect, it } from 'vitest'
 import { bodyRotation } from '../core'
-import type { Body, State, StepResult } from '../core/contracts'
+import type { Body, State, StepResult, Surface } from '../core/contracts'
 import { flightSurface } from '../flight/journeyOrbit'
 import { flightSeeds } from '../planet/flightGround'
 import { contactHeight, floorHeight, kinds } from '../planet/ground/relief'
@@ -30,9 +30,9 @@ function height(kind: (typeof kinds)[number], { x, y, z }: Vector3) {
   return contactHeight(kind, floorHeight(kind, moon.radius, tileSeed, x, y, z))
 }
 
-function impact(body: Body, ship: State, rails: boolean) {
+function impact(body: Body, ship: State, rails: boolean, surface: Surface = flightSurface(seed)) {
   const system = { ...sol, bodies: sol.bodies.map((b) => (b === moon ? body : b)) }
-  const stepper = createOrbitStepper(system, flightSurface(seed))
+  const stepper = createOrbitStepper(system, surface)
   const out = result()
   stepper.advance(ship, body.id, idle, epoch, 60, rails, out)
   expect(out.reason).toBe('surface')
@@ -65,36 +65,42 @@ it.each(kinds)('hits the rotating %s tile at the accepted epoch', (kind) => {
   }
 })
 
-it('finds a lunar ridge between clear endpoints in live and both forecast paths', () => {
-  const angle = 5.73
-  const radius = moon.radius + 400
-  const speed = Math.sqrt(moon.mu / radius)
-  const dt = (0.05 * radius) / speed
-  const span = 0.05 - moon.spinRate * dt
-  expect(height('rocky', ray(angle))).toBeLessThan(0)
-  expect(height('rocky', ray(angle + span / 2))).toBeGreaterThan(600)
-  expect(height('rocky', ray(angle + span))).toBeLessThan(0)
-  const q = rotation(moon, epoch)
-  const ship = {
-    position: ray(angle).applyQuaternion(q).multiplyScalar(radius),
-    velocity: ray(angle + Math.PI / 2)
-      .applyQuaternion(q)
-      .multiplyScalar(speed),
-  }
-  const { dynamics, beginPrediction } = createForecast(sol, flightSurface(seed))
-  const path = dynamics.predict(ship, moon.id, epoch, null, [])
-  expect(dynamics.stats().predictionEnd).toBe('surface')
-  const job = beginPrediction(ship, moon.id, epoch, null, [])
-  let incremental = null
-  for (let i = 0; !incremental && i < 1000; i++) incremental = job.step(1)
-  expect(incremental).toStrictEqual(path)
-  const t = impact(moon, ship, true)
-  expect(t).toBeGreaterThan(0)
-  expect(t).toBeLessThan(dt / 2)
-  expect(path.points.at(-1)!.time).toEqual(epoch + t)
-  expect(height('rocky', ray(angle + (span * t) / dt))).toBeCloseTo(400, 4)
-  dynamics.dispose()
-})
+it.each([
+  ['a relief bound', flightSurface(seed)],
+  ['heights alone', { height: flightSurface(seed).height }],
+])(
+  'finds a lunar ridge between clear endpoints in live and both forecasts with %s',
+  (_, surface) => {
+    const angle = 5.73
+    const radius = moon.radius + 400
+    const speed = Math.sqrt(moon.mu / radius)
+    const dt = (0.05 * radius) / speed
+    const span = 0.05 - moon.spinRate * dt
+    expect(height('rocky', ray(angle))).toBeLessThan(0)
+    expect(height('rocky', ray(angle + span / 2))).toBeGreaterThan(600)
+    expect(height('rocky', ray(angle + span))).toBeLessThan(0)
+    const q = rotation(moon, epoch)
+    const ship = {
+      position: ray(angle).applyQuaternion(q).multiplyScalar(radius),
+      velocity: ray(angle + Math.PI / 2)
+        .applyQuaternion(q)
+        .multiplyScalar(speed),
+    }
+    const { dynamics, beginPrediction } = createForecast(sol, surface)
+    const path = dynamics.predict(ship, moon.id, epoch, null, [])
+    expect(dynamics.stats().predictionEnd).toBe('surface')
+    const job = beginPrediction(ship, moon.id, epoch, null, [])
+    let incremental = null
+    for (let i = 0; !incremental && i < 1000; i++) incremental = job.step(1)
+    expect(incremental).toStrictEqual(path)
+    const t = impact(moon, ship, true, surface)
+    expect(t).toBeGreaterThan(0)
+    expect(t).toBeLessThan(dt / 2)
+    expect(path.points.at(-1)!.time).toEqual(epoch + t)
+    expect(height('rocky', ray(angle + (span * t) / dt))).toBeCloseTo(400, 4)
+    dynamics.dispose()
+  },
+)
 
 it('avoids noise for Earth, the lunar transfer and high warp above terrain', () => {
   const surface = flightSurface(seed)

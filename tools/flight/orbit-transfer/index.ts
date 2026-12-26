@@ -400,7 +400,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       )
         throw Error('Retired source')
       const quality = offer.owner.slow >= 3 ? 'slow' : settings.preset
-      const scale = settings.scale
+      const { scale, reducedMotion } = settings
       stop()
       stop = undefined
       if (
@@ -423,7 +423,11 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       )
         throw Error('Unexpected opening')
       const acquired = session
-      enter(acquired, offer.bytes, view === 'webgl2' ? 'gl' : 'gpu', quality, scale)
+      enter(acquired, offer.bytes, view === 'webgl2' ? 'gl' : 'gpu', {
+        quality,
+        scale,
+        reducedMotion,
+      })
       session = undefined
       close()
     } catch (error) {

@@ -7,6 +7,7 @@ import { arrive } from '../src/flight/arrival'
 import type { Passage } from '../src/flight/journey'
 import { flightSurface, restoredShip, sandboxStart } from '../src/flight/journeyOrbit'
 import { trackFlight } from '../src/flight/journeyRecord'
+import { createLanding } from '../src/flight/landing'
 import { createTicks } from '../src/flight/ticks'
 import { createProgression } from '../src/game'
 import { currentRecord } from '../src/game/flightRecord'
@@ -59,6 +60,7 @@ function flight(id: PortId = 'earth', record?: FlightRecord, visitOmitted = fals
     surface,
     system,
     {
+      createLanding,
       seed,
       missions,
       journal: visitOmitted ? { ...game.journal, visited: [] } : game.journal,
@@ -101,7 +103,7 @@ function flight(id: PortId = 'earth', record?: FlightRecord, visitOmitted = fals
   }
   function command(c: PortCommand) {
     const elapsed = t.portCommand(c, game.journal.upgrades.engine, game.journal.upgrades.shield)
-    if (elapsed) game.advance(t.current(), elapsed)
+    if (elapsed) game.advance(t.current(), 0)
     log.observe()
     return elapsed
   }

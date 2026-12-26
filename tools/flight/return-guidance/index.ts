@@ -10,6 +10,7 @@ import { createPilot } from '../../../src/ship'
 import { rotate } from '../../../src/ship/attitude'
 import { solarSystem } from '../../../src/universe/sol'
 import { createAssist, fixed, guard, motion, vector } from './assist'
+import { separation } from './separation'
 import { certify, demand, holding } from '../earth-final/envelope'
 import { approach, crossing, certifyGate } from '../earth-gate/approach'
 
@@ -24,6 +25,7 @@ type Phase =
   | 'climbing'
   | 'away'
   | 'ready'
+  | 'clearing'
   | 'planning'
   | 'deorbit'
   | 'coast'
@@ -50,6 +52,7 @@ const advice: Record<Phase, string> = {
   climbing: 'Climbing away under power',
   away: 'Climb complete · Flight paused above the landing site',
   ready: 'Earth return · Burn −300 m/s, then coast at 1000× to the atmosphere',
+  clearing: 'Thrusting sideways to clear the station behind before the burn',
   planning: 'Computing burn from orbit',
   deorbit: 'Executing the deorbit burn',
   coast: 'Coasting to the air boundary',
@@ -582,6 +585,7 @@ function continueReturn(
   const { nav, planning } = t
   const m = motion(earth, ship)
   const steer = createAssist(earth, ship, m)
+  const separate = separation(ship)
   const offset = empty(),
     sunFrame = dynamics.frame('sun')
   const fixedUp = vector(),
@@ -620,6 +624,7 @@ function continueReturn(
   let settled = false
   let stable = 0,
     clearance = 0,
+    node = 0,
     minimum = Infinity,
     slices = 0,
     worstMs = 0
@@ -774,14 +779,9 @@ function continueReturn(
       paused = action === 'pause'
       t.pause(paused || phase === 'planning' || awaitingChoice())
     } else if (action === 'begin') {
-      t.pause(true)
-      const now = t.current().time
-      const issue = planning.edit([{ time: now + 62, prograde: -300, normal: 0, radial: 0 }], now)
-      if (issue) {
-        finish('refused', issue)
-        return false
-      }
-      phase = 'planning'
+      node = t.current().time + 62
+      phase = 'clearing'
+      t.pause(false)
     } else if (action === 'brake') phase = 'aim'
     else if (action === 'approach') phase = 'armed'
     else if (action === 'lower') {
@@ -810,6 +810,17 @@ function continueReturn(
     const { altitude, time } = t.current()
     if (finalLeg) safe()
     else guard(altitude, clearance, length(ship.velocity), nav.warp, ship.fuel, reserve)
+    // Meridian trails the insertion by 160 m, inside the braking path.
+    // Leave its protected cylinder first. Without a station plan at once.
+    if (phase === 'clearing' && !separate(t.current().station, node - time, nav.controls)) {
+      t.pause(true)
+      const issue = planning.edit(
+        [{ time: Math.max(node, time + 40), prograde: -300, normal: 0, radial: 0 }],
+        time,
+      )
+      check(!issue, issue)
+      phase = 'planning'
+    }
     if (phase === 'planning') {
       planning.slice(0)
       if (planning.display.state === 'computing') return false

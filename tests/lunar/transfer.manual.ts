@@ -18,7 +18,7 @@ async function chart(page: Page) {
   const panel = orbit(page)
   await expect(panel.locator('.live')).toContainText('Paused')
   await expect(panel.locator('.forecast')).toContainText('Forecast ready')
-  const details = panel.locator('details')
+  const details = panel.locator('details:has(.epochNote)')
   if (!(await details.evaluate((el) => el.hasAttribute('open')))) {
     await details.locator('summary').click()
   }

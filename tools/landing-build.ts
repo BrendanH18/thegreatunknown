@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { build, type Plugin } from 'vite'
 import { transfer } from '../src/universe/deflection.ts'
+import { forecastLimit } from './flight/return-forecast/size.ts'
 import { manifestFor } from './host-manifest.ts'
 
 async function bundle(name: 'forecast' | 'contact', entry: string) {
@@ -68,6 +69,8 @@ export function landingBuild(): Plugin[] {
     },
     async config() {
       const forecast = await bundle('forecast', 'tools/flight/return-forecast/worker.ts')
+      if (forecast.size > forecastLimit)
+        throw Error(`Forecast program is ${forecast.size} bytes, over ${forecastLimit}`)
       const contact = await bundle('contact', 'tools/flight/pilot-release/entry.ts')
       names.length = 0
       bytes.clear()

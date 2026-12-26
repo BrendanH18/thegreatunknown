@@ -599,6 +599,7 @@ export function createHud(
       samples,
       chartSamples: activeChart === 'system' ? chartSamples() : 0,
       orbitSamples: activeChart === 'orbit' ? chartSamples() : 0,
+      autopilotSamples: activeChart === 'autopilot' ? chartSamples() : 0,
       ...guide?.stats(),
       ...instruments?.stats(),
     }),

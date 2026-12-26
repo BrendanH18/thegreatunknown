@@ -27,7 +27,7 @@ export async function verifyStorage(
     await retire(owner)
     await objects.remove(receipt.id)
   }
-  if ((await storage.history(owner))[mode].length) throw new Error('Test save still visible')
+  if ((await catalog.history(owner))[mode].length) throw new Error('Test save still visible')
 }
 
 async function run() {

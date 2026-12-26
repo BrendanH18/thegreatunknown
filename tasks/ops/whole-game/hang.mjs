@@ -53,7 +53,7 @@ try {
       held.clear()
     }
   })
-  await page.goto(server.resolvedUrls.local[0])
+  await page.goto(server.resolvedUrls.local[0] + 'play?mode=sol')
   await page.waitForSelector('body[data-flight=active]')
   assert.equal(await page.locator('html').getAttribute('data-build'), revision)
   await page.keyboard.down('Space')

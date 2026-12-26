@@ -79,7 +79,9 @@ export function createTidalClock({ ship, time, engineLevel, thermal, numerical =
                 ? 'atmosphere'
                 : margin <= 0
                   ? 'approaching burn'
-                  : 'attitude control')
+                  : ship.hold === 'manual' || ship.hold === 'damp'
+                    ? 'hull too hot'
+                    : 'attitude control')
       return false
     }
     message =

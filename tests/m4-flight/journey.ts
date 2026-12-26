@@ -65,6 +65,12 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
     await expect(panel).toHaveAttribute('data-phase', 'prepared', { timeout: 60000 })
   }
 
+  // The in-game setting alone must hold the sunset preview. The other
+  // project leaves both motion preferences unset.
+  if (touch)
+    await page.addInitScript(() =>
+      localStorage.setItem('thegreatunknown.settings.v1', '{"reducedMotion":true}'),
+    )
   await page.goto('/play?mode=sol')
   const build = await page.locator('html').getAttribute('data-build')
   expect(build).toMatch(/^[0-9a-f]{40}$/)
@@ -102,7 +108,7 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
     return report.active.picture
   }
 
-  await arrive('ready', 'begin')
+  const ready = await arrive('ready', 'begin')
   await expect(page.locator('#space')).toHaveCount(0)
   if (touch) expect((await read()).mapWidth).toBe(4096)
   await expect(command('abort')).toBeEnabled()
@@ -126,7 +132,17 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
     return arrive(stage, next)
   }
   try {
-    await fly('begin', 'brake', 'brake')
+    // The thrusters clear Meridian before the burn that would hit it.
+    await press(command('begin'), touch)
+    await expect(page.locator('main')).toHaveAttribute('data-stage', 'clearing')
+    await expect(page.getByRole('heading', { name: 'Clearing the station' })).toBeVisible()
+    await shot('clearing')
+    const entry = await arrive('brake', 'brake')
+    // The 300 m/s deorbit burn spends about 1.6 t on the way here.
+    expect(ready.fuel - entry.fuel).toBeGreaterThan(1500)
+    expect(errors).toEqual([])
+    // CI ends here. The rest takes many more minutes in software rendering.
+    if (process.env.M4_FIRST_BURN) return
     await fly('brake', 'approach', 'approach')
     await fly('approach', 'offer', 'descend')
     await fly('descend', 'checkpoint', 'lower')
@@ -157,6 +173,9 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
     const sunset = page.getByRole('group', { name: 'Sunset preview' })
     const slider = sunset.getByRole('slider')
     await expect(slider).toBeEnabled({ timeout: 45000 })
+    await expect(
+      sunset.getByRole('button', { name: touch ? 'Play 30×' : 'Pause 30×' }),
+    ).toBeVisible()
     await expect(slider).toHaveAttribute('aria-valuetext', /from landing/)
     await shot('sunset')
     await slider.press('End')
@@ -204,6 +223,8 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
   await expect(page.locator('main')).toHaveAttribute('data-stage', 'closed')
   await shot('closed')
   await press(command('restart'), touch)
+  // The mode link skipped the briefing, and a new guest has saved nothing.
+  await press(page.getByRole('button', { name: 'Fly on my own' }), touch)
   await openReturn(page, touch)
   await expect(page.locator('html')).toHaveAttribute('data-build', build!)
   await shot('restarted')

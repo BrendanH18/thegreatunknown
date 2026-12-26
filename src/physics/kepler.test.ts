@@ -147,6 +147,23 @@ it('counts passages strictly after the delay, at an apsis and on a circle', () =
   expect(nextApoapsis(round)).toBe(round.period! / 2)
 })
 
+it('never returns the excluded instant and finds passages before now', () => {
+  const orbit = conic({ position: vec(6.778e6), velocity: vec(0, 7700) }, mu)
+  const period = orbit.period!
+  for (let n = 1; n < 50; n++) {
+    const passage = n * period
+    const ulp = 2 ** (Math.floor(Math.log2(passage)) - 52)
+    expect(nextPeriapsis(orbit, passage)).toBe((n + 1) * period)
+    expect(nextPeriapsis(orbit, passage - ulp)).toBe(passage)
+    expect(nextPeriapsis(orbit, passage + ulp)).toBe((n + 1) * period)
+  }
+  const falling = conic(kepler(orbits[1]![1], mu, period / 2 + 10), mu)
+  const last = nextApoapsis(falling)! - falling.period!
+  expect(last).toBeLessThan(0)
+  expect(nextApoapsis(falling, last - 1)).toBeCloseTo(last, 6)
+  expect(nextPeriapsis(falling, -3 * falling.period!)).toBeLessThan(-2 * falling.period!)
+})
+
 it('solves Lambert arcs that arrive on time in both directions', () => {
   const random = createRandom(7)
   const spread = (scale: number) =>

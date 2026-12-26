@@ -93,7 +93,8 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     await choose('New flight')
     await menu.getByRole('textbox', { name: 'Seed', exact: true }).fill(String(seeds[mode]))
     await press(menu.locator('.launch[data-mode="' + mode + '"]'))
-    await expect(alert).toHaveAccessibleName('Start ' + modes[mode] + '?')
+    const title = mode === 'sandbox' ? 'Sandbox · Earth' : modes[mode]
+    await expect(alert).toHaveAccessibleName('Start ' + title + '?')
     await expect(alert).toContainText('Seed ' + seeds[mode])
     await choose('Start flight')
     await flight(mode, mode === 'unknown' ? home : 'sun', 18000)

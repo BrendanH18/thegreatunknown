@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type * as Ui from '../../src/ui'
+import type * as Lesson from '../../src/ui/lesson'
+import type { LessonAdapter } from '../../src/ui/lesson'
 import type * as Ticks from '../../src/flight/ticks'
 import type * as Arrival from '../../src/flight/arrival'
 import type * as Universe from '../../src/universe'
@@ -151,4 +153,87 @@ test('flight publishes pilot changes immediately and keeps the instrument interv
     title: 'Change view · cockpit (Q)',
     label: 'Change view · cockpit',
   })
+})
+
+test('the lesson follows a change of pointer without cancelling a held Skip', async ({ page }) => {
+  await page.route('**/__lesson', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<meta charset="utf-8"><main><header></header></main>',
+    }),
+  )
+  await page.goto('http://127.0.0.1:5173/__lesson')
+  const readings = await page.evaluate(async () => {
+    const file = 'lesson'
+    const { closedEditor, lessonView }: typeof Lesson = await import('/src/ui/' + file + '.ts')
+    const media = { matches: false }
+    window.matchMedia = () => media as MediaQueryList
+    const root = document.querySelector('main')!
+    const dismissed: unknown[] = []
+    const values = { radius: 0, before: 0, predicted: 0, actual: 0, seconds: 0 }
+    const hint = { stage: 'scan', action: 'scan', title: 'Survey', reason: 'Scan Earth', values }
+    const view = lessonView(
+      root,
+      (_, edge) => {
+        if (edge) dismissed.push(edge)
+        return hint as ReturnType<LessonAdapter>
+      },
+      () => closedEditor,
+      () => {},
+    )
+    const show = () => {
+      view.display({ scan: 'KeyF' }, root)
+      return [root.querySelector('em')!.textContent, view.stats().lessonChanges]
+    }
+    const rows = [show()]
+    const skip = root.querySelector<HTMLButtonElement>('.lessonSkip')!
+    skip.setPointerCapture = () => {}
+    const { x, y } = skip.getBoundingClientRect()
+    const touch = { pointerId: 1, clientX: x + 5, clientY: y + 5, bubbles: true }
+    skip.dispatchEvent(new PointerEvent('pointerdown', touch))
+    media.matches = true
+    rows.push(show(), show())
+    skip.dispatchEvent(new PointerEvent('pointerup', touch))
+    media.matches = false
+    rows.push(show())
+    view.dispose()
+    return { rows, dismissed }
+  })
+  expect(readings).toEqual({
+    rows: [
+      ['Scan · F', 1],
+      ['Tap Scan', 1],
+      ['Tap Scan', 1],
+      ['Scan · F', 1],
+    ],
+    dismissed: ['dismiss'],
+  })
+})
+
+test('the galaxy atlas follows the palette setting', async ({ page }, info) => {
+  await page.route('**/__atlas', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<meta charset="utf-8"><main></main>' }),
+  )
+  await page.goto('http://127.0.0.1:5173/__atlas')
+  await page.evaluate(async () => {
+    const file = 'index'
+    const { createAtlas }: typeof Ui = await import('/src/ui/' + file + '.ts')
+    const main = document.querySelector('main')!
+    main.innerHTML = '<div class="tgu"></div>'
+    createAtlas(main, () => {})
+  })
+  const accents = () =>
+    page
+      .locator('.tgu-atlas, .tgu-atlas dialog')
+      .evaluateAll((nodes) => [
+        ...new Set(nodes.map((n) => getComputedStyle(n).getPropertyValue('--gold'))),
+      ])
+  const standard = await accents()
+  const button = page.getByRole('button', { name: 'Return to flight' })
+  await expect(button).toHaveCSS('background-color', 'rgb(135, 243, 227)')
+  await page.locator('.tgu').evaluate((hud) => hud.classList.add('safe'))
+  await expect(button).toHaveCSS('background-color', 'rgb(255, 235, 128)')
+  expect(standard).toEqual(['#97e7d1'])
+  expect(await accents()).toEqual(['#bff4ff'])
+  await page.screenshot({ path: info.outputPath('atlas.png') })
 })

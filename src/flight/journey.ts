@@ -333,6 +333,9 @@ export async function openGame(
       audioTicket = sound.prepare()
       passage.sound = audioTicket
       candidate = await openView('game', pending, loss.report, passage, display, lease)
+      // Adoption claims this copy. Never claim one that another tab has replaced.
+      if (next.kind === 'recover' && (await player.autosave.read(pending))?.id !== next.autosave.id)
+        throw new Error('Autosave changed')
       if (previous) conceal()
       pending.throwIfAborted()
       if (id !== serial || disposed || !loss.ready(candidate)) throw new Error('Flight changed')

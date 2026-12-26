@@ -2,16 +2,19 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { FlightPlayer } from '../src/cloud/player'
 import type { FlightRecord, Mode, Progression } from '../src/core/contracts'
 import { isPreview } from '../src/core/cloudProtocol'
-import { recentFlights, type OpeningChoice } from '../src/flight/continueFlight'
+import { continueFlight, recentFlights, type OpeningChoice } from '../src/flight/continueFlight'
 import { flightProgress } from '../src/flight/flightProgress'
+import { journeyRecovery } from '../src/flight/journeyRecovery'
 import type { Passage } from '../src/flight/journey'
 import { connectJourney } from '../src/flight/journeyPanels'
 import type { Ticks } from '../src/flight/ticks'
 import type { trackFlight } from '../src/flight/journeyRecord'
 import { createFlightEnd } from '../src/ui'
+import { chooseFlight } from '../src/ui/chooseFlight'
 import { saveDescription } from '../src/ui/saveDescription'
 
 vi.mock('../src/ui', () => ({ createFlightEnd: vi.fn() }))
+vi.mock('../src/ui/chooseFlight', () => ({ chooseFlight: vi.fn() }))
 vi.mock('../src/flight/journeyRecord', () => ({
   trackFlight: () => ({ observe() {}, dispose() {} }),
 }))
@@ -52,6 +55,131 @@ test('resume a unique most recent device save and offer a choice for ambiguous d
   expect(recentFlights([later, { ...older, source: 'autosave' }])).toBeUndefined()
   expect(recentFlights([{ ...later, source: 'cloud' }])).toBeUndefined()
   expect(recentFlights([{ ...later, source: 'cloud' }, older])).toBeUndefined()
+})
+
+// Open the resume screen over a fake pilot. Each answer picks from what is on offer.
+function resume(
+  overrides: object,
+  ...answers: ((choices: OpeningChoice[]) => OpeningChoice | undefined)[]
+) {
+  vi.stubGlobal('document', { querySelector: () => ({}) })
+  const offers: OpeningChoice[][] = []
+  vi.mocked(chooseFlight).mockReset()
+  vi.mocked(chooseFlight).mockImplementation(async (choices) => {
+    offers.push(choices)
+    return answers.shift()?.(choices)
+  })
+  const player = {
+    signedIn: false,
+    current: () => true,
+    status: () => 'device',
+    history: () => [],
+    attention: () => undefined,
+    refresh: async () => {},
+    initialSync: () => undefined,
+    details: ({ savedAt }: { savedAt?: number }) => ({ savedAt }),
+    archive: { inspect: async (mode: Mode) => ({ mode, revision: 0, seed: null, time: 0 }) },
+    autosave: { read: async () => undefined },
+    ...overrides,
+  }
+  const exchange = vi.fn<Parameters<typeof continueFlight>[2]>().mockResolvedValue(undefined)
+  const flown = continueFlight(
+    player as unknown as FlightPlayer,
+    new AbortController().signal,
+    exchange,
+  )
+  return { flown, offers, exchange }
+}
+const flightCopy = (id: string, savedAt: number) => ({
+  id,
+  savedAt,
+  record: {
+    voyage: { snapshot: { journal: { mode: 'sol', discoveries: [] } } },
+  } as unknown as FlightRecord,
+})
+
+test('a recovery choice left open never adopts a copy that another tab replaced or cleared', async () => {
+  for (const next of [flightCopy('newer', 2), undefined]) {
+    const read = vi.fn().mockResolvedValueOnce(flightCopy('first', 1)).mockResolvedValue(next)
+    const { flown, offers, exchange } = resume(
+      { autosave: { read } },
+      ([first]) => first,
+      () => undefined,
+    )
+    expect(await flown).toBe(false)
+    expect(exchange).not.toHaveBeenCalled()
+    expect(offers.map((o) => o.map((c) => c.savedAt))).toEqual([[1], next ? [2] : []])
+  }
+  const copy = flightCopy('first', 1)
+  const same = resume({ autosave: { read: async () => copy } }, ([first]) => first)
+  expect(await same.flown).toBe(true)
+  expect(same.exchange).toHaveBeenCalledWith(
+    { kind: 'recover', autosave: copy },
+    expect.any(AbortSignal),
+  )
+})
+
+test('a device save made during the cloud check is offered instead of the older one', async () => {
+  let revision = 1
+  const { flown, offers } = resume(
+    {
+      signedIn: true,
+      archive: {
+        inspect: async (mode: Mode) => ({
+          mode,
+          revision: mode === 'sol' ? revision : 0,
+          seed: 1,
+          time: 0,
+          savedAt: revision,
+        }),
+      },
+      history: (mode: Mode) => (mode === 'sol' ? [{ id: 'cloud', savedAt: 9 }] : []),
+      attention: () => 'conflict',
+      async state() {
+        revision = 2
+        return { revision, base: null }
+      },
+    },
+    () => undefined,
+  )
+  expect(await flown).toBe(false)
+  expect(offers.map((o) => o.map((c) => [c.source, c.savedAt]))).toEqual([
+    [
+      ['cloud', 9],
+      ['device', 2],
+    ],
+  ])
+})
+
+test('a damaged save replaced just before the menu closes still counts as saved', async () => {
+  vi.stubGlobal('document', { hidden: false })
+  const offer = { mode: 'sol', fingerprint: 'print', bytes: 1 }
+  const life = new AbortController()
+  const saved = { mode: 'sol', revision: 2 }
+  const ticket = {
+    offer,
+    dispose() {},
+    async replace() {
+      life.abort()
+      return saved
+    },
+  }
+  const damaged = { kind: 'damaged', generation: 1, offer }
+  const recovery = journeyRecovery(
+    {
+      archive: {
+        assessSlot: async () => damaged,
+        reviewSlot: async () => ({ kind: 'ready', ticket }),
+      },
+      voyage: { authority: { mode: 'sol' } },
+    } as unknown as Passage,
+    () => ({ voyage: { snapshot: { time: 0 } } }) as FlightRecord,
+  )
+  await recovery.inspect(life.signal)
+  await recovery.prepare('sol', life.signal)
+  const action = { type: 'recoverVoyage', mode: 'sol', fingerprint: 'print' } as const
+  await expect(recovery.replace(action, life.signal)).resolves.toBe(saved)
+  expect(recovery.sample(false).canRecover).toBe(false)
 })
 
 let disposeCard: (() => void) | undefined
@@ -227,6 +355,19 @@ test('a fresh approach stays clean until the pilot leaves the starting hover', (
   expect(warn()).toBe(false)
   expect(autosave.write).not.toHaveBeenCalled()
   ticks.landing.hovering = false
+  progress.observe()
+  expect(warn()).toBe(true)
+  progress.dispose()
+})
+
+test('turning on the spot during a walk is progress to keep', () => {
+  const { progress, ticks, warn } = setup()
+  const walker = { distance: 0, heading: 0 }
+  Object.assign(ticks.landing.field, { display: { walker } })
+  progress.observe()
+  void progress.saved()
+  expect(warn()).toBe(false)
+  walker.heading = 1
   progress.observe()
   expect(warn()).toBe(true)
   progress.dispose()

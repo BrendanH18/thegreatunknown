@@ -56,7 +56,7 @@ TGU_SCREEN_MATRIX=1 PWTEST_SHARD_WEIGHTS=4:5:3:4 pnpm run test:e2e --project=chr
 
 The browser jobs use `pnpm run bundle` to build the same production files
 while the separate `checks` job runs the full build. The [workflow](.github/workflows/checks.yml)
-also runs the control, planner and five-browser release checks.
+also runs the control, planner, Earth Return and five-browser release checks.
 
 ## Coding Standards
 

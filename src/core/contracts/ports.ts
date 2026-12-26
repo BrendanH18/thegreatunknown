@@ -134,6 +134,8 @@ export interface PortDisplay {
   readonly pace: number
   readonly fuel: number
   readonly quote: Readonly<Meeting> | null
+  /** Fender contacts so far. Each one releases every held jet. */
+  readonly rebounds?: number
   readonly message: string
 }
 export type PortCommand =

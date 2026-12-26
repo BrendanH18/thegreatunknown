@@ -511,22 +511,25 @@ export function missionHint(scene: MissionScene): string {
       return flight.station?.selected
         ? dockHint(scene, id as PortId)
         : 'Space stations · Dock again to refit'
-    case 'orbit':
-      if (id === 'earth') {
-        if (flight.altitude <= (primary.body.atmosphere?.top ?? 0) || flight.density > 0)
-          return ship.fuel > 0
-            ? 'Level · Full throttle past 120 km'
-            : 'Out of fuel · Coast clear or reload'
-        if (flight.controls.throttle > 0) return 'Cut thrust · Coast above the air'
-        return scene.journal.mode === 'sandbox'
-          ? 'Refuel if needed · Jump away and back'
-          : 'Galaxy · Jump away and back'
+    case 'orbit': {
+      const { apoapsis } = flight.orbit
+      const top = primary.body.atmosphere?.top
+      if (id !== 'earth') {
+        if (apoapsis === null || apoapsis >= primary.soi) return 'Orbit · Plan a bound path'
+        if (!top) return 'Auto → To orbit · Clear the terrain'
+        if (!needsReturnPlan(flight)) return 'Raise the low point above air and terrain'
       }
-      if (flight.orbit.apoapsis === null || flight.orbit.apoapsis >= primary.soi)
-        return 'Orbit · Plan a bound path'
-      return primary.body.atmosphere
-        ? 'Raise the low point above air and terrain'
-        : 'Auto → To orbit · Clear the terrain'
+      if (flight.altitude <= (top ?? 0) || flight.density > 0) {
+        const clear = id === 'earth' ? 120 : Math.ceil(top! / 1000)
+        return ship.fuel > 0
+          ? `Level · Full throttle past ${clear} km`
+          : 'Out of fuel · Coast clear or reload'
+      }
+      if (flight.controls.throttle > 0) return 'Cut thrust · Coast above the air'
+      return scene.journal.mode === 'sandbox'
+        ? 'Refuel if needed · Jump away and back'
+        : 'Galaxy · Jump away and back'
+    }
     case 'sample':
       return fieldHint(scene, m)
     default:

@@ -505,7 +505,10 @@ export async function createContact(initial: Borrowed<Initial>, surface?: Patch,
   let current = surface && prepare(surface, initial.radius)
   const copy = structuredClone(initial)
   const mu = copy.gravity * (copy.radius + (current?.height ?? 0)) ** 2
-  const R = await (runtime ??= initialize())
+  const R = await (runtime ??= initialize().catch((error) => {
+    runtime = undefined
+    throw error
+  }))
   let active = construct(R, copy, rate, current)
   function replace(next: Patch) {
     active.ready()

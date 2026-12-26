@@ -33,7 +33,7 @@ try {
     )
   }, preset)
   const start = performance.now()
-  await page.goto(server.resolvedUrls.local[0])
+  await page.goto(server.resolvedUrls.local[0] + 'play?mode=sol')
   await page.waitForSelector('body[data-flight=active]')
   const activeMs = performance.now() - start
   await fly(page, undefined, async (step) => {

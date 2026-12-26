@@ -35,7 +35,7 @@ try {
     const { metrics } = await cdp.send('Performance.getMetrics')
     return Object.fromEntries(metrics.map((m) => [m.name, m.value]))
   }
-  await page.goto(server.resolvedUrls.local[0])
+  await page.goto(server.resolvedUrls.local[0] + 'play?mode=sol')
   await page.waitForSelector('body[data-flight=active]', { timeout: 60000 })
   const flight = await page.evaluate(() => {
     const w = globalThis

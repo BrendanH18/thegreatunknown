@@ -143,6 +143,7 @@ function openPanel(
   let changed = false
   let working = false
   let reading = 0
+  let drawn = ''
 
   function end() {
     if (signal.aborted) return
@@ -298,7 +299,13 @@ function openPanel(
       ])
       if (!valid()) return
       const list = player.history(mode)
+      // Keep focus and the open history while a sync finds nothing new.
       const head = list[0]
+      const empty = !head && [player.status(), player.attention(mode)]
+      // "Saved today" changes at midnight.
+      const day = new Date().toDateString()
+      const next = JSON.stringify([mode, state, backup, guest, slot, list, empty, day])
+      if (next === drawn) return
       const local = slot?.revision
         ? describe(slot)
         : state.revision || !slot
@@ -344,7 +351,12 @@ function openPanel(
           action(
             current.controls,
             choice ? 'Use cloud save' : 'Restore from cloud',
-            () => perform(async () => propose(player.fromCloud(mode, state, head), true)),
+            () =>
+              perform(async () => {
+                // A sync can add a newer head before these cards are redrawn.
+                if (player.history(mode)[0]?.id !== head.id) throw new ArchiveConflict()
+                await propose(player.fromCloud(mode, state, head), true)
+              }),
             !choice,
           )
           if (choice)
@@ -370,6 +382,7 @@ function openPanel(
         result.append(current.block)
         if (list.length > 1) {
           const previous = element('details')
+          previous.open = !!cards.querySelector('details[open]')
           previous.append(element('summary', 'Earlier cloud saves (' + (list.length - 1) + ')'))
           for (const save of list.slice(1)) {
             const row = card(labels[mode], describe(save))
@@ -400,12 +413,16 @@ function openPanel(
           }),
         )
       result.append(device.block)
+      const focused = cards.contains(document.activeElement)
       cards.replaceChildren(result)
+      drawn = next
+      if (focused) modeSelect.focus()
     } catch {
-      if (valid())
-        cards.replaceChildren(
-          element('p', 'Device storage unavailable. Check site permissions and retry.'),
-        )
+      if (!valid()) return
+      drawn = ''
+      cards.replaceChildren(
+        element('p', 'Device storage unavailable. Check site permissions and retry.'),
+      )
     }
   }
 
@@ -519,6 +536,7 @@ function openPanel(
   modeSelect.onchange = () => {
     firstLook = false
     report('')
+    drawn = ''
     cards.replaceChildren()
     void showSaves()
   }

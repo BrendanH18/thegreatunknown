@@ -45,7 +45,7 @@ export function createEncounterReader(surface: Surface & { reliefBound?(body: Bo
     // on a grazing passage over the (usually very loose) upper bound.
     // Unbounded providers still get the full body-fixed query.
     const relief = surface.reliefBound?.(body)
-    out.relief = relief ?? 0
+    out.relief = relief ?? NaN
     if (relief !== undefined) {
       const minimum = d - body.radius - relief
       if (relief === 0 || minimum > relief / 4) {
@@ -69,10 +69,10 @@ export function createEncounterReader(surface: Surface & { reliefBound?(body: Bo
 }
 
 // Even a circular arc can hit and leave a ridge between clear endpoints.
-// Skip arcs outside the terrain envelope. Otherwise include both rotation
+// Skip arcs outside a known terrain envelope. Otherwise include both rotation
 // and translational motion when sampling in chronological order.
 export function terrainSpeed(body: Body, left: Snapshot, right: Snapshot, reach: number) {
-  if (!left.relief || left.distance - body.radius - left.relief > reach) return 0
+  if (left.relief === 0 || left.distance - body.radius - left.relief > reach) return 0
   return Math.max(left.speed, right.speed) + body.radius * Math.abs(body.spinRate)
 }
 
@@ -80,7 +80,7 @@ export function terrainSpeed(body: Body, left: Snapshot, right: Snapshot, reach:
 // less on small moons), then bisect the first hit as usual. This samples
 // relief, not a guarantee against arbitrarily thin tangencies.
 export function terrainStride(s: Snapshot, speed: number) {
-  return Math.max(s.clearance / 2, s.relief / 4096) / speed
+  return Math.max(s.clearance / 2, (s.relief || 16384) / 4096) / speed
 }
 
 export function inside(s: Snapshot, radius: number, tangentInside = false, extra = 0) {

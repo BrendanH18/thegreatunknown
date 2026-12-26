@@ -1,6 +1,7 @@
 import type { Live, Publication } from '../flying-return'
 import { same } from '../earth-support/rig'
 import { prefix } from './prefix'
+import { forecastLimit } from './size'
 import type { Request, Answer } from './route'
 
 export type Program = Readonly<{ url: string; size: number; sha: string }>
@@ -41,7 +42,7 @@ function decision(reply: Answer, source: Publication, id: number) {
 }
 
 async function program(spec: Program, read: Read, signal: AbortSignal) {
-  if (!Number.isSafeInteger(spec.size) || spec.size <= 0 || spec.size > 1024 * 1024)
+  if (!Number.isSafeInteger(spec.size) || spec.size <= 0 || spec.size > forecastLimit)
     throw Error('Invalid forecast size')
   const response = await fetch(spec.url, { signal, redirect: 'error', credentials: 'omit' })
   if (!response.ok || !response.body) throw Error('Forecast unavailable')

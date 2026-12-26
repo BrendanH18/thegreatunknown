@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises'
-import type { Page, Request, TestInfo } from '@playwright/test'
+import { expect, type Page, type Request, type TestInfo } from '@playwright/test'
 import { opticalAsset, sample } from './optics'
 
 export function evidence(page: Page, info: TestInfo) {
@@ -69,12 +69,23 @@ export function evidence(page: Page, info: TestInfo) {
   function opticalRequests() {
     return Array.from(requests.values()).filter((r) => opticalAsset.test(r.path))
   }
+  async function settle() {
+    // Later requests stay out of the receipt.
+    page.removeAllListeners('request')
+    const unfinished = () =>
+      Array.from(requests.values())
+        .filter((r) => r.endMs === undefined)
+        .map((r) => r.path)
+    await expect.poll(unfinished, { timeout: 15000 }).toEqual([])
+    await Promise.all(measurements)
+  }
   async function save(failure?: string) {
+    // A failed journey still writes its receipt with requests unfinished.
     await Promise.all(measurements)
     const network = Array.from(requests.values())
     const responseBodyBytes = network.reduce((sum, r) => sum + (r.bodyBytes ?? 0), 0)
     const receipt = { steps, errors, network, responseBodyBytes, failure }
     await writeFile(info.outputPath('receipt.json'), JSON.stringify(receipt, null, 2))
   }
-  return { record, capture, opticalRequests, save, errors }
+  return { record, capture, opticalRequests, settle, save, errors }
 }

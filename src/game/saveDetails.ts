@@ -20,7 +20,9 @@ export function previewFlight(record: FlightRecord): SavePreview | undefined {
       (generated[2] ? ' ' + String.fromCharCode(97 + Number(generated[2])) : '')
     : /^[a-z]+$/.test(id)
       ? id[0]!.toUpperCase() + id.slice(1)
-      : snapshot.system?.name
+      : id === snapshot.system?.id + '/binary/b'
+        ? snapshot.system.name + ' B'
+        : snapshot.system?.name
   if (typeof world !== 'string') return
   const port = 'shipLog' in record && record.shipLog?.berth
   const place = port

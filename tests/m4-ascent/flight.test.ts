@@ -1,14 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { expect, it } from 'vitest'
-import { arrive } from '../../src/flight/arrival'
-import { createTicks } from '../../src/flight/ticks'
-import { createForecast, createOrbitStepper } from '../../src/physics'
-import { surface } from '../../src/planet'
-import { createPilot } from '../../src/ship'
-import { solarSystem } from '../../src/universe/sol'
 import { createRelease } from '../../tools/flight/earth-transfer'
 import { guideHeld } from '../../tools/flight/earth-waypoints'
+import { insertion } from '../../tools/flight/flying-return/owner'
 import { advancing, choices, createMission, phase } from '../../tools/flight/pilot-release/mission'
 import { prepareHeld } from '../../tools/flight/return-guidance'
 import { prepareAir } from '../../tools/physics/air-resume'
@@ -17,23 +12,10 @@ import { prepareAir } from '../../tools/physics/air-resume'
 async function start(signal: AbortSignal) {
   const bits = new Uint8Array(gunzipSync(readFileSync('public/approach.bin')))
   const connect = await prepareHeld(bits)
-  const system = solarSystem()
-  const earth = system.bodies.find((b) => b.id === 'earth')!
-  const { ship, time: epoch } = arrive(earth, false)
-  const { dynamics, beginPrediction } = createForecast(system, surface)
-  const pilot = createPilot()
-  const t = createTicks(
-    ship,
-    epoch,
-    dynamics,
-    createOrbitStepper(system, surface),
-    pilot,
-    0,
-    beginPrediction,
-  )
-  t.tick(1 / 60, 0)
-  t.pause(true)
-  const source = connect({ earth, ship, epoch, pilot, dynamics, t })
+  const live = insertion()
+  live.t.tick(1 / 60, 0)
+  live.t.pause(true)
+  const source = connect(live)
   const first = source.sample()
   return createMission(bits, source, (s) => guideHeld(s, first), createRelease(prepareAir), signal)
 }

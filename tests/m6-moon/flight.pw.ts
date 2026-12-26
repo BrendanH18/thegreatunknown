@@ -93,10 +93,8 @@ test('four reviewed finite burns from Sol to a paid Moon sample', async ({ page 
   }
   async function burn(id: string, name: string, expected?: number[] | number) {
     await expect(title).toHaveText(name)
-    await panel.locator('summary').click()
     const reference = Number(/T₀ ([\d.]+) s/.exec(await read('.epochNote'))?.[1])
     expect(reference).toBeGreaterThanOrEqual(21_074_220)
-    await panel.locator('summary').click()
     await click('Moon course')
     await expect(button('Fill draft')).toBeEnabled()
     await capture(id + '-offer')

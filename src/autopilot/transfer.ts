@@ -562,9 +562,9 @@ export function createTransfer(
       const label = 'Coast away from ' + leftBehind(situation)!.body.name
       return { kind: 'coast', label, until: free.time }
     }
-    while (left.searches > 0) {
+    for (;;) {
       if (!plan || !current(situation, plan)) {
-        left.searches--
+        if (left.searches-- <= 0) return stop('No usable departure for ' + name)
         const budget = available(situation) - reserve - allowanceOf(situation)
         const found = yield* searchDeparture(situation, targetId, budget)
         if (!found.ok) return stop(found.reason)
@@ -595,7 +595,6 @@ export function createTransfer(
       cleared = false
       return leg
     }
-    return stop('No usable departure for ' + name)
   }
 
   function* arrive(situation: Situation, route: RoutePlan): Generator<void, AutopilotLeg, void> {

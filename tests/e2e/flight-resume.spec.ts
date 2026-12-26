@@ -135,6 +135,45 @@ test('recover a guest scan and hidden-tab target without overwriting the manual 
   expect(await warning(page)).toBe(false)
 })
 
+test('an edit made as the tab closes is kept, and a stale Recover choice yields to a newer copy', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/play?mode=sandbox')
+  await opened(page)
+  await button(page, 'Select target').click()
+  // Leave in the same task as the choice, before another frame can draw.
+  await button(page, 'Moon').evaluate((moon: HTMLElement) => {
+    moon.click()
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    Reflect.deleteProperty(document, 'hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  const copy = async () => (await flightStorage(page, 'sandbox'))?.auto
+  await expect.poll(copy, ready).toMatchObject({ target: 'moon' })
+  page.on('dialog', (dialog) => void dialog.accept())
+  await page.goto('/play')
+  await expect(button(page, 'Recover Sandbox')).toBeVisible(ready)
+  const other = await context.newPage()
+  await settings(other)
+  await other.goto('/play')
+  await button(other, 'Recover Sandbox').click(ready)
+  await opened(other)
+  await button(other, 'Select target').click()
+  await button(other, 'Mars').click()
+  await hide(other)
+  await expect.poll(copy, ready).toMatchObject({ target: 'mars' })
+  const newer = await copy()
+  await button(page, 'Recover Sandbox').click()
+  await expect(page.locator('#status')).toContainText('Could not load that flight', ready)
+  await expect(button(page, 'Recover Sandbox')).toBeVisible(ready)
+  expect(await copy()).toEqual(newer)
+  await button(page, 'Recover Sandbox').click()
+  await opened(page)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
+})
+
 test('a recovery-only guest can use Continue playing and special links leave that copy alone', async ({
   page,
 }) => {

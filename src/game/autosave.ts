@@ -16,7 +16,7 @@ interface Owner {
   mode: Mode
 }
 
-function commit(db: IDBDatabase, checkpoint: Autosave, cold: boolean, insert: boolean) {
+function commit(db: IDBDatabase, checkpoint: Autosave, delayed: boolean, insert: boolean) {
   return new Promise<boolean>((resolve, reject) => {
     const tx = db.transaction('slots', 'readwrite')
     const store = tx.objectStore('slots')
@@ -34,10 +34,10 @@ function commit(db: IDBDatabase, checkpoint: Autosave, cold: boolean, insert: bo
       tx.commit()
       written = true
     }
-    // Queue a warm write synchronously inside the lifecycle event. Only a
-    // cold open yields before starting the transaction, letting another
-    // tab queue a more recent checkpoint first.
-    if (!cold || insert) return put()
+    // Queue a warm write synchronously inside the lifecycle event. A cold
+    // open or an earlier insert yields before starting the transaction,
+    // letting another tab queue a more recent checkpoint first.
+    if (!delayed || insert) return put()
     const request = store.get(recoveryKey)
     request.onsuccess = () => {
       const stored = request.result as Autosave | undefined
@@ -139,10 +139,13 @@ export function recoverySlot(namespace?: string) {
       const checkpoint: Autosave = { id: crypto.randomUUID(), savedAt: Date.now(), record }
       const next = { id: checkpoint.id, mode: record.voyage.snapshot.journal.mode }
       waiting = next
-      const cold = !ready
+      let delayed = !ready
       const db = ready ?? (await prepare())
       // Back-to-back edits must not mistake our own insert for a conflict.
-      if (first && first !== 'empty') await owned
+      if (first && first !== 'empty') {
+        delayed = true
+        await owned
+      }
       if (waiting !== next) return false
       waiting = undefined
       if (reserved) return false
@@ -150,7 +153,7 @@ export function recoverySlot(namespace?: string) {
       // A manual save can race the transaction. Follow its outcome without
       // losing the last committed or claimed ID if this replacement fails.
       const previous = owned
-      const result = commit(db, checkpoint, cold, first === 'empty')
+      const result = commit(db, checkpoint, delayed, first === 'empty')
       if (first === 'empty') first = result
       owned = result.then(
         (written) => {

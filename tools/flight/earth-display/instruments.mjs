@@ -24,6 +24,7 @@ export const shell = `
 
 const advice = {
   ready: ['Earth return', 'Begin a 300 m/s deorbit burn. Guidance stops for your decisions.'],
+  clearing: ['Clearing the station', 'Thrusting sideways. Meridian is right behind you.'],
   planning: ['Planning the burn', 'Calculating a path into the atmosphere.'],
   deorbit: ['Leaving orbit', 'Burning against your direction of travel.'],
   coast: ['1,000× orbital coast', 'Time warp to the edge of the atmosphere.'],

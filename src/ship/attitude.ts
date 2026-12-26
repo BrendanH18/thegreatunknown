@@ -1,5 +1,12 @@
 import type { Borrowed, Quaternion, Ship, Vec3 } from '../core/contracts'
 
+export function copyAttitude(out: Quaternion, v: Readonly<Quaternion>) {
+  out.x = v.x
+  out.y = v.y
+  out.z = v.z
+  out.w = v.w
+}
+
 /** Unit quaternion sandwich, with sign -1 for parent to body. Allows aliasing. */
 export function rotate(q: Quaternion, v: Vec3, out: Vec3, sign = 1) {
   const { x, y, z } = v

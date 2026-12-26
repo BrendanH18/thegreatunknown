@@ -29,7 +29,7 @@ test('cancel an acquisition, tour eight remote models and fly the original ship'
   page,
   browser,
 }, info) => {
-  const { record, capture, opticalRequests, save, errors } = evidence(page, info)
+  const { record, capture, opticalRequests, settle, save, errors } = evidence(page, info)
   const touch = !!info.project.use.hasTouch
   const backend = touch ? 'webgl2' : 'webgpu'
   const press = (target: Locator) => (touch ? target.tap() : target.click())
@@ -277,6 +277,7 @@ test('cancel an acquisition, tour eight remote models and fly the original ship'
     for (const path of ['/v1.r32f', '/lens.bin']) {
       expect(optical.some((row) => row.path === path && row.status === 200)).toBe(true)
     }
+    await settle()
     expect(errors).toEqual([])
     record('complete', await fuel.innerText())
   } catch (reason) {

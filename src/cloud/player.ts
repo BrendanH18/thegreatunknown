@@ -97,6 +97,12 @@ export function createPlayer(openWorld: OpenStoredWorld) {
     if (config && owner !== selectedPlayer(config)) throw new SessionChanged()
   }
 
+  function signedOut() {
+    history = { sol: [], unknown: [], sandbox: [] }
+    attention.clear()
+    update('signIn')
+  }
+
   function schedule(ms: number) {
     clearTimeout(timer)
     if (!signal.aborted && session?.current()) timer = window.setTimeout(() => void refresh(), ms)
@@ -114,6 +120,7 @@ export function createPlayer(openWorld: OpenStoredWorld) {
       const list = await remote.list(signal)
       checkPlayer()
       const issues = new Map<Mode, Attention>()
+      let failure: Error | undefined
       for (const mode of saveModes) {
         const head = list[mode][0]
         let state: SyncState
@@ -139,6 +146,8 @@ export function createPlayer(openWorld: OpenStoredWorld) {
           issues.set(mode, 'conflict')
           continue
         }
+        // Still compare the remaining modes after one upload fails.
+        if (failure) continue
         const row = await player.transfer.queued(mode, state, signal).catch(() => {
           signal.throwIfAborted()
           return null
@@ -150,25 +159,30 @@ export function createPlayer(openWorld: OpenStoredWorld) {
         // The server may have committed before a lost response or tab close.
         // Verify the local bytes even if we already have a matching receipt.
         const duplicate = head?.digest === row.digest
-        const result = duplicate
-          ? head
-          : await remote.upload(
-              mode,
-              row,
-              state.base,
-              state.pending.request,
-              signal,
-              state.pending.preview,
-            )
-        checkPlayer()
-        const after = await log.acknowledge(mode, state, result.id, signal)
-        if (after.pending) again = true
-        else confirmed.set(mode, after.revision)
-        if (!duplicate) list[mode] = [result, ...list[mode]].slice(0, 3)
+        try {
+          const result = duplicate
+            ? head
+            : await remote.upload(
+                mode,
+                row,
+                state.base,
+                state.pending.request,
+                signal,
+                state.pending.preview,
+              )
+          checkPlayer()
+          const after = await log.acknowledge(mode, state, result.id, signal)
+          if (after.pending) again = true
+          else confirmed.set(mode, after.revision)
+          if (!duplicate) list[mode] = [result, ...list[mode]].slice(0, 3)
+        } catch (error) {
+          failure = error as Error
+        }
       }
       checkPlayer()
       history = list
       attention = issues
+      if (failure) throw failure
       retryMs = 5000
       const priority = (['conflict', 'inspect', 'missing', 'available'] as const).find((kind) =>
         saveModes.some((mode) => issues.get(mode) === kind),
@@ -177,7 +191,7 @@ export function createPlayer(openWorld: OpenStoredWorld) {
     } catch (error) {
       if (signal.aborted) return
       if (error instanceof SessionChanged) {
-        update('signIn')
+        signedOut()
         return
       }
       if (error instanceof RateLimit) {
@@ -229,9 +243,7 @@ export function createPlayer(openWorld: OpenStoredWorld) {
       () => {
         if (!session.current()) {
           clearTimeout(timer)
-          history = { sol: [], unknown: [], sandbox: [] }
-          attention.clear()
-          update('signIn')
+          signedOut()
         }
       },
       { signal },

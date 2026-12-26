@@ -152,7 +152,7 @@ export function createInput(
       fresh.delete('thrust')
       cut = true
       // Throttle 0 alone looks like a released key. Cut is a takeover.
-      dispatch({ type: 'disengage' })
+      dispatch({ type: 'abortBurn' })
     }
     if (action.type === 'panel' || action.type === 'pause') reset()
     dispatch({ ...action })

@@ -57,6 +57,8 @@ async function openProfile(page: Page) {
 }
 const entry = (page: Page) => page.locator('.player-entry span')
 const receipt = (page: Page) => page.locator('.flight-menu > .notice')
+// The journey can cross midnight, when Saved today becomes a calendar date.
+const orbit = /Earth orbit .*Saved (today|[A-Z][a-z]{2,3}\.? \d{1,2}, \d{4}) at/
 
 async function openFlights(page: Page) {
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 45000 })
@@ -73,7 +75,8 @@ async function replace(page: Page) {
 
 async function evidence(page: Page, name: string) {
   const path = process.env.TGU_CLOUD_EVIDENCE
-  if (path) await page.screenshot({ path: path + '/' + name + '.png' })
+  if (path)
+    await page.screenshot({ path: path + '/' + test.info().project.name + '-' + name + '.png' })
 }
 
 // A test-only Clerk script serves a locally signed token. The actual browser,
@@ -238,7 +241,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await button(b, 'Continue to flight').click()
     await expect(b).toHaveURL(origin + '/play')
     await expect(button(b, 'Continue Sol Campaign')).toHaveAccessibleDescription(
-      /Cloud · Earth orbit .*Saved today/,
+      new RegExp('Cloud · ' + orbit.source),
       { timeout: 20000 },
     )
     await button(b, 'New flight').click()
@@ -388,7 +391,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await a.setViewportSize({ width: 1050, height: 790 })
     await openFlights(a)
     await expect(entry(a)).toHaveText('Playing as a guest')
-    await expect(a.locator('[data-slot=sol] .record')).toContainText(/Earth orbit .*Saved today/)
+    await expect(a.locator('[data-slot=sol] .record')).toContainText(orbit)
     const guest = (await flightStorage(a, 'sol'))?.manual
     expect(guest?.revision).toBe(1)
     await button(a, 'Account & saves').click()
@@ -408,7 +411,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     })
     await button(a, 'Replace local save').click()
     await expect(panel(a)).toContainText('Could not verify')
-    await expect(panel(a)).toContainText(/Earth orbit .*Saved today/)
+    await expect(panel(a)).toContainText(orbit)
     expect((await flightStorage(a, 'sol'))?.manual).toEqual(guest)
     await file.setInputFiles({
       name: 'flight.json',
@@ -418,16 +421,14 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await button(a, 'Replace local save').click()
     await expect(panel(a)).toContainText('Go back to Saved flights', { timeout: 20000 })
     await a.keyboard.press('Escape')
-    await expect(a.locator('[data-slot=sol] .record')).toContainText(/Earth orbit .*Saved today/)
+    await expect(a.locator('[data-slot=sol] .record')).toContainText(orbit)
     expect((await flightStorage(a, 'sol'))?.manual.revision).toBe(2)
     await a.goto(oldOrigin + '/play')
     await openFlights(a)
     expect((await flightStorage(a, 'sol'))?.manual.revision).toBe(1)
-    await expect(a.locator('[data-slot=sol] .record')).toContainText(/Earth orbit .*Saved today/)
+    await expect(a.locator('[data-slot=sol] .record')).toContainText(orbit)
     await button(a, 'Import & restore').click()
-    await expect(a.getByRole('dialog', { name: 'Import & restore' })).toContainText(
-      /Earth orbit .*Saved today/,
-    )
+    await expect(a.getByRole('dialog', { name: 'Import & restore' })).toContainText(orbit)
     expect(errors).toEqual([])
     expect(requests.filter((status) => status !== 200)).toEqual([])
   } finally {

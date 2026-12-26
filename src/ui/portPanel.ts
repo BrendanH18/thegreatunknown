@@ -252,7 +252,8 @@ export function createPortPanel(
     samples = 0,
     next = 0,
     rate = 0,
-    autoAlign = false
+    autoAlign = false,
+    rebounds: number | undefined
   let moving = false
   // Some mobile browsers hide the scroll bar between touches. Keep
   // the same hint for keyboard pilots without reading layout every frame.
@@ -387,6 +388,10 @@ export function createPortPanel(
         input.clear()
       }
       return
+    }
+    if (rebounds !== data.rebounds) {
+      rebounds = data.rebounds
+      input.clear()
     }
     const { port, reading, berth, canPilot, canTransfer, quote: trip } = data
     const near = !!(canPilot && reading && port && !berth && !trip)

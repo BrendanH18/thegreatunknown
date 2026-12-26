@@ -167,9 +167,24 @@ jobs:
         run: xvfb-run -a pnpm exec playwright test -c tests/m6-onboarding/playwright.config.ts burn.pw.ts --workers=1
       - *diagnostics
 
+  browser-return:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - *checkout
+      - *toolchain
+      - *install
+      - *bundle
+      - run: bash tests/ci/install-browsers.sh chromium
+      - name: Forecast the Earth Return, clear the station and fly the deorbit burn
+        env:
+          M4_FIRST_BURN: '1'
+        run: xvfb-run -a pnpm exec playwright test -c tests/m4-flight/playwright.config.ts --project=desktop
+      - *diagnostics
+
   # A skipped dependency must not turn the required check into a skipped pass.
   verify:
-    needs: [checks, e2e, browser-release, browser-input, browser-planner]
+    needs: [checks, e2e, browser-release, browser-input, browser-planner, browser-return]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -179,4 +194,4 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "Job results: $RESULTS"
-          test "$RESULTS" = "success success success success success"
+          test "$RESULTS" = "success success success success success success"

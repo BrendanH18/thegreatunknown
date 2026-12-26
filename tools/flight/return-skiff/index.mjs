@@ -15,7 +15,7 @@ export function createSkiffDisplay(scene, relief = createLowRelief) {
   const view = relief(scene)
   const primary = { frame: frame.primary, body: scene.earth }
   const sources = [{ frame: frame.source, body: scene.sun }]
-  const settings = { preset: 'low', reducedMotion: false }
+  const settings = { preset: 'low', reducedMotion: !!scene.reducedMotion }
   let root, hull, trim
   const craft = createVehicle(main, (group, body, detail, frame) => {
     root = group

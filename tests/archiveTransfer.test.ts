@@ -57,6 +57,20 @@ test.each([
   expect(saveDescription(details)).toMatch(/worlds? surveyed · Save date unavailable$/)
 })
 
+test('labels an orbit of either star in a pair by its own name', () => {
+  const record: FlightRecord = JSON.parse(legacy(3).toString()).record
+  const { snapshot } = record.voyage
+  const id = 'gen/1/11,0,1/1'
+  const location = (frameId: string) => {
+    Object.assign(snapshot, { system: { ...snapshot.system, id, name: 'TGU 11,0,1 1' } })
+    Object.assign(snapshot.ship, { frameId })
+    return previewFlight(record)?.location
+  }
+  expect(location(id)).toBe('TGU 11,0,1 1 orbit')
+  expect(location(id + '/binary/b')).toBe('TGU 11,0,1 1 B orbit')
+  expect(location(id + '/disk/p0')).toBe('World 1 orbit · TGU 11,0,1 1')
+})
+
 test.each([3, 4, 5, 6] as const)(
   'opens and transfers release v%i without rewriting the archive',
   async (version) => {

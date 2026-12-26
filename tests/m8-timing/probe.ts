@@ -29,8 +29,7 @@ await build({
 const server = await preview({
   build: { outDir },
   preview: { host: '127.0.0.1', port: 4192 },
-  // Use the normal isolation policy. The repository's dist check is for
-  // the separate uninstrumented release, built before this probe.
+  // Use the normal isolation policy.
 })
 async function probe(backend: 'webgpu' | 'webgl2', hideExtension = false) {
   const name = hideExtension ? 'webgl2-masked' : backend

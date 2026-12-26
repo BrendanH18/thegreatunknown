@@ -458,12 +458,15 @@ function* replay(
           break
         }
         case 'reading': {
-          // Upgrades can only increase. A later fitting can hide an earlier
-          // spectrometer, but rank comes exclusively from the preceding rows.
-          const outfit = shipLog.calls.some((entry) => entry.last >= time)
-            ? { ...shipLog.outfit, payload: 'spectrometer' as const }
-            : shipLog.outfit
-          const maximum = scanRange(upgrades.scanner, outfit, merit)
+          // Upgrades can only increase. Every ship starts with the standard
+          // payload, so a spectrometer needs a call by now. A later fitting can
+          // hide it, but rank comes exclusively from the preceding rows.
+          const { calls, outfit } = shipLog
+          const fitted =
+            calls.some((entry) => entry.first <= time) &&
+            (outfit.payload === 'spectrometer' || calls.some((entry) => entry.last >= time))
+          const payload = fitted ? 'spectrometer' : 'standard'
+          const maximum = scanRange(upgrades.scanner, { ...outfit, payload }, merit)
           requireEvidence(proof.height <= maximum && time <= (shipLog.berth?.time ?? Infinity))
           break
         }

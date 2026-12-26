@@ -2,6 +2,7 @@ import { RenderPipeline } from 'three/webgpu'
 import { grant, terrainGrant } from '../../flight/return-optics/budget'
 import { previewOutput } from './shoulder.mjs'
 import { station } from './station.mjs'
+import { readSettings } from '../../../src/core/settings'
 import { ridgeTexture } from '../../../src/planet/earthBakeHorizon'
 import sheet from './sunset.css?inline'
 
@@ -34,7 +35,9 @@ export function openSunset({ host, scene, view, picture, onClose }) {
   const start = win.performance.now()
   let site, display, request, last, ridge
   let disposed = false
-  let playing = !win.matchMedia('(prefers-reduced-motion: reduce)').matches
+  let playing = !(
+    readSettings().reducedMotion || win.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
   let offset = 0
 
   function dispose() {

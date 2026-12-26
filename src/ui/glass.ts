@@ -92,7 +92,7 @@ export const glass = (journeys: boolean, accounts = false) => `
         ${icon('m5 9 7 7 7-7', 18)}
       </button>
       <button class="frameTarget" disabled aria-label="Frame target"
-        title="Center the exterior camera once without turning the ship">
+        title="Centre the exterior camera once without turning the ship">
         ${icon('M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0', 22)}
         Frame
       </button>

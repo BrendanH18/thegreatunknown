@@ -14,18 +14,20 @@ import { createActions } from '../src/flight/actions'
 import { openGame, type Passage } from '../src/flight/journey'
 import { trackFlight } from '../src/flight/journeyRecord'
 import type { SceneLease } from '../src/flight/sceneBudget'
+import { createLanding } from '../src/flight/landing'
 import { createTicks } from '../src/flight/ticks'
 import { createProgression, quoteJump, readHistory } from '../src/game'
 import { createOrbitStepper } from '../src/physics'
 import { createPilot } from '../src/ship'
 
+const device = vi.hoisted(() => ({ autosave: undefined as { id: string } | undefined }))
 // Keep the real journey, debit, arrival and history checks. No account,
 // audio device, graphics context or server is needed to exchange the flights.
 vi.mock('../src/cloud/player', () => ({
   createPlayer: () => ({
     archive: {},
     current: () => true,
-    autosave: { protectExisting: vi.fn() },
+    autosave: { protectExisting: vi.fn(), read: async () => device.autosave },
     dispose() {},
   }),
 }))
@@ -77,6 +79,7 @@ function makeView(passage: Passage) {
     surface,
     passage.system,
     {
+      createLanding,
       ...passage.landing,
       seed,
       missions,
@@ -170,6 +173,7 @@ it('restarts a chosen orbit at launch conditions after a manual load or recovery
     const header = { mode: launch.mode, seed: launch.seed, revision: 1, time }
     current.passage.archive.read = async () => record
     const autosave = { id: crypto.randomUUID(), savedAt: Date.now(), record }
+    device.autosave = autosave
     for (const restore of [
       { kind: 'load', header },
       { kind: 'recover', autosave },

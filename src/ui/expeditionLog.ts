@@ -1,5 +1,7 @@
-import type { FieldSample, LandingDisplay, SampleKind } from '../core/contracts'
+import type { Binding, FieldSample, LandingDisplay, SampleKind, Settings } from '../core/contracts'
 import { boardingRadius, radioRange, sampleLimit, samplingRadius } from '../core/field'
+import { defaultSettings } from '../core/settings'
+import { key } from './readings'
 
 const names: Record<SampleKind, string> = {
   vein: 'Vein',
@@ -30,7 +32,10 @@ function coordinates(sample: FieldSample) {
 }
 
 /** Build just the requested page on demand. A flight can hold 2,048 samples. */
-export function expeditionLog(deck: HTMLElement) {
+export function expeditionLog(
+  deck: HTMLElement,
+  settings: Pick<Settings, 'bindings'> = defaultSettings(),
+) {
   const dialog = document.createElement('dialog')
   dialog.className = 'ldJournal'
   dialog.ariaLabel = 'Field log'
@@ -40,7 +45,7 @@ export function expeditionLog(deck: HTMLElement) {
     <div class="ldRecords" tabindex="0" role="region" aria-label="Sample records">
       <p></p><ol></ol>
       <details><summary>Walking controls</summary>
-        <p>Hold W or S to walk. A and D turn. Q and E move sideways. Hold Shift or tap Brisk to walk faster.</p>
+        <p></p>
         <p>On a standard gamepad, move with the left stick and turn with the right. Hold the right trigger for brisk pace. Switch targets with the shoulder buttons. Press the D-pad up to face the target and down to collect a sample or board.</p>
         <p>Face target turns you in place. Stay within ${radioRange / 1000} km of the ship for radio contact. Collect within ${samplingRadius} m and board within ${boardingRadius} m.</p>
       </details>
@@ -50,6 +55,7 @@ export function expeditionLog(deck: HTMLElement) {
   const records = dialog.querySelector<HTMLElement>('.ldRecords')!
   const summary = records.querySelector('p')!
   const list = records.querySelector('ol')!
+  const walking = records.querySelector('details p')!
   const newer = dialog.querySelector<HTMLButtonElement>('footer button')!
   const older = dialog.querySelector<HTMLButtonElement>('footer button:last-child')!
   const count = dialog.querySelector('span')!
@@ -59,6 +65,12 @@ export function expeditionLog(deck: HTMLElement) {
 
   function open(display: LandingDisplay) {
     const { samples = [], excursion } = display
+    const name = (action: Binding) => key(settings.bindings, action, '')
+    walking.textContent =
+      `Hold ${name('pitchUp')} or ${name('pitchDown')} to walk. ` +
+      `${name('yawLeft')} and ${name('yawRight')} turn. ` +
+      `${name('rollLeft')} and ${name('rollRight')} move sideways. ` +
+      'Hold Shift or tap Brisk to walk faster.'
     const total = samples.length
     const context = excursion
       ? display.reading.name + ' · ' + excursion.walker.distance.toFixed(1) + ' m walked. '

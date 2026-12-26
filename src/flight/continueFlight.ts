@@ -26,7 +26,11 @@ export function recentFlights(choices: OpeningChoice[]) {
   if (first.savedAt !== second.savedAt) return first
 }
 
-async function available(player: FlightPlayer, signal: AbortSignal) {
+async function available(
+  player: FlightPlayer,
+  signal: AbortSignal,
+  retried = false,
+): Promise<{ choices: OpeningChoice[]; notice: string; signIn?: () => void }> {
   const choices: OpeningChoice[] = []
   let notice = ''
   function unreadable(error: unknown) {
@@ -40,9 +44,11 @@ async function available(player: FlightPlayer, signal: AbortSignal) {
   }
   const lookup = AbortSignal.any([signal, AbortSignal.timeout(15000)])
   const checkpoint = player.autosave.read(lookup).catch(unreadable)
+  const inspected = new Map<Mode, number>()
   // Inspect one at a time so three large archives never coexist in memory.
   for (const mode of saveModes) {
     const header = await player.archive.inspect(mode, lookup).catch(unreadable)
+    if (header) inspected.set(mode, header.revision)
     if (!header?.revision) continue
     choices.push({
       mode,
@@ -58,7 +64,14 @@ async function available(player: FlightPlayer, signal: AbortSignal) {
       mode,
       source: 'autosave',
       ...saveDetails(autosave.record, autosave.savedAt),
-      load: async () => ({ kind: 'recover', autosave }),
+      // Another tab can replace or clear the copy while the choices are open.
+      async load() {
+        const current = await player.autosave.read(
+          AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+        )
+        if (current?.id !== autosave.id) throw new Error('Autosave changed')
+        return { kind: 'recover', autosave: current }
+      },
     })
   }
   signal.throwIfAborted()
@@ -82,6 +95,9 @@ async function available(player: FlightPlayer, signal: AbortSignal) {
       .state(mode, AbortSignal.any([signal, AbortSignal.timeout(5000)]))
       .catch(unreadable)
     if (!state || state.base === head.id) continue
+    // Another tab saved during the check. Review that copy, not the older one.
+    if (!retried && inspected.has(mode) && inspected.get(mode) !== state.revision)
+      return available(player, signal, true)
     choices.push({
       mode,
       source: 'cloud',

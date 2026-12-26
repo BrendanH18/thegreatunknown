@@ -1556,3 +1556,17 @@ download. A save made in a second tab while the briefing is open remains
 available for the next ordinary entry without taking over this flight.
 WebKit reused the previous launch's code in the first retry test. The
 test now leaves that document and verifies a new download was attempted.
+
+## 2026-12-26 · Earth Return and save repairs
+
+Earth Return could not start after #15 bundled Rapier into its forecast.
+Behind that, Meridian's fender stopped the first burn from #17 on. The
+return now clears the station with its jets and flies to a supported
+landing again. Checks fly it through the deorbit burn on every change.
+
+A source audit of `7b29d3fb` also found faults in saves and controls.
+Recover refuses a checkpoint that another tab has replaced or cleared.
+Delayed autosaves can no longer replace newer ones, and an old cloud
+version asks before replacing the latest. Cut stops a planned burn.
+Thrust and Cut answer click-only input. Atlas panels follow the
+colour-safe setting and Earth Return follows Reduce motion.
