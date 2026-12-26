@@ -3,6 +3,7 @@ import { gunzipSync } from 'node:zlib'
 import { expect, it } from 'vitest'
 import { arrive } from '../src/flight/arrival'
 import { flightSurface } from '../src/flight/journeyOrbit'
+import { createLanding } from '../src/flight/landing'
 import { createTicks } from '../src/flight/ticks'
 import { createProgression } from '../src/game'
 import { createMissionTracker } from '../src/game/missionTracker'
@@ -13,8 +14,7 @@ import { own } from '../tools/flight/flying-return/owner'
 
 const bits = new Uint8Array(gunzipSync(readFileSync('public/approach.bin')))
 
-// Build the ticks as play.ts does. The forecast's own insertion has no
-// stations, so it cannot notice a burn back into Meridian.
+// Build the ticks as play.ts does, with the landing the forecast omits.
 function ordinaryFlight() {
   const system = solarSystem()
   const earth = system.bodies.find((b) => b.id === 'earth')!
@@ -35,7 +35,7 @@ function ordinaryFlight() {
     undefined,
     surface,
     system,
-    { missions, seed: 1, journal, legacyLanding: null },
+    { createLanding, missions, seed: 1, journal, legacyLanding: null },
   )
   return { earth, ship, epoch, pilot, t, dynamics }
 }

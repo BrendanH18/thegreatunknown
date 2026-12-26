@@ -328,7 +328,7 @@ export function mountReturn() {
       loadCoast: (request) => accepted.loadCoast(request),
       signal,
       visit,
-      createDisplay,
+      createDisplay: (scene) => createDisplay({ ...scene, reducedMotion: accepted.reducedMotion }),
       first: flight.read().picture,
       observe(name, data) {
         if (name === 'maps') report.mapPeak = Math.max(report.mapPeak, data.bytes)

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { portPose } from '../src/core/ports'
 import { arrive } from '../src/flight/arrival'
 import { flightSurface } from '../src/flight/journeyOrbit'
+import { createLanding } from '../src/flight/landing'
 import { createTicks } from '../src/flight/ticks'
 import { createProgression } from '../src/game'
 import { createMissionTracker } from '../src/game/missionTracker'
@@ -34,7 +35,7 @@ function flight() {
     undefined,
     surface,
     system,
-    { missions, seed: 1, journal, legacyLanding: null },
+    { createLanding, missions, seed: 1, journal, legacyLanding: null },
   )
   /** Head for the docking face from this gap, at a relative speed. */
   function close(gap: number, rate: number) {
