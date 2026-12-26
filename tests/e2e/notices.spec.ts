@@ -139,7 +139,10 @@ test('game information and privacy are public without scripts or an account', as
         )
         const dir = process.env.TGU_CLOUD_EVIDENCE
         if (dir)
-          await page.screenshot({ path: dir + '/' + path + '-' + width + '.png', fullPage: true })
+          await page.screenshot({
+            path: `${dir}/${test.info().project.name}-${path}-${width}.png`,
+            fullPage: true,
+          })
       }
       if (path === 'about') {
         await expect(mail).toHaveCount(0)

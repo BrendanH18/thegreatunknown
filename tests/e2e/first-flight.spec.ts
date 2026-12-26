@@ -133,7 +133,8 @@ async function setup(
     button: (name: string) => page.getByRole('button', { name, exact: true }),
     async capture(name: string) {
       const dir = process.env.TGU_CLOUD_EVIDENCE
-      if (dir) await page.screenshot({ path: dir + '/' + name + '.png' })
+      if (dir)
+        await page.screenshot({ path: dir + '/' + test.info().project.name + '-' + name + '.png' })
     },
     selected: () =>
       page.evaluate((selection) => localStorage.getItem(selection), playerSelection(issuer)),
@@ -479,7 +480,11 @@ test('guests can restart an interrupted lesson and replay after skipping without
     await expect(page.locator('canvas')).toHaveCount(0)
     await expect(page.locator('.manual')).toContainText('in this browser')
     const dir = process.env.TGU_CLOUD_EVIDENCE
-    if (dir) await page.screenshot({ path: dir + '/guest-' + browserName + '.jpg', quality: 89 })
+    if (dir)
+      await page.screenshot({
+        path: dir + '/' + test.info().project.name + '-guest.jpg',
+        quality: 89,
+      })
     if (phone) await button('Start tutorial').tap()
     else await button('Start tutorial').press('Enter')
     await expect(page).toHaveURL(origin + '/play')
@@ -682,7 +687,11 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     expect(await selected()).toBeNull()
     expect(requests).toEqual([])
     const dir = process.env.TGU_CLOUD_EVIDENCE
-    if (dir) await page.screenshot({ path: dir + '/welcome-' + browserName + '.jpg', quality: 89 })
+    if (dir)
+      await page.screenshot({
+        path: dir + '/' + test.info().project.name + '-welcome.jpg',
+        quality: 89,
+      })
     await press('Start tutorial')
     await expect(page).toHaveURL(origin + '/play')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
@@ -691,7 +700,11 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     await expect(page.locator('.lesson em')).toHaveText(phone ? 'Tap Scan' : 'Scan · F')
     await expect(page.locator('.scan')).not.toHaveCSS('box-shadow', 'none')
     expect(await selected()).toBe('user_Pilot')
-    if (dir) await page.screenshot({ path: dir + '/survey-' + browserName + '.jpg', quality: 89 })
+    if (dir)
+      await page.screenshot({
+        path: dir + '/' + test.info().project.name + '-survey.jpg',
+        quality: 89,
+      })
     if (phone) await page.locator('.scan').tap()
     else await page.keyboard.press('f')
     await stage('collect')
