@@ -17,7 +17,6 @@ import { acceptRemote, backupKey, baseKey, queueSave, syncLog, type SyncState } 
 import {
   absent,
   access,
-  ArchiveConflict,
   conflict,
   connections,
   counter,
@@ -38,27 +37,15 @@ import {
 } from './archiveRecovery'
 import {
   assess,
+  check,
   checkRevision,
+  fields,
   futureArchive,
-  InvalidEnvelope,
   matchesAssessment,
   refused,
   type Proof,
 } from './archiveVerified'
 import { validId } from './validation'
-
-function check(ok: boolean): asserts ok {
-  if (!ok) throw new InvalidEnvelope('Invalid flight archive')
-}
-
-function fields(value: object, names: string[]) {
-  check(
-    !!value &&
-      Object.getPrototypeOf(value) === Object.prototype &&
-      Object.keys(value).length === names.length &&
-      names.every((key) => Object.hasOwn(value, key)),
-  )
-}
 
 function validSeed(seed: number | null): seed is number {
   return seed !== null && Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff
@@ -323,8 +310,7 @@ function archive(profile?: PlayerProfile) {
         if (!(
           error instanceof SyntaxError ||
           error instanceof TypeError ||
-          error instanceof RangeError ||
-          error instanceof ArchiveConflict
+          error instanceof RangeError
         ))
           throw error
       }

@@ -20,12 +20,20 @@ import {
   type connections,
   type Row,
 } from './archiveStorage'
-import { journalLimit } from './validation'
+import { exact, journalLimit } from './validation'
 import { saveDetails, type SaveDetails } from './saveDetails'
 
 // Only explicit checks in the local archive decoder may raise this verdict.
 // Errors crossing a world, storage or cryptography boundary are never proof.
 export class InvalidEnvelope extends RangeError {}
+
+export function check(ok: unknown): asserts ok {
+  if (!ok) throw new InvalidEnvelope('Invalid flight archive')
+}
+
+export function fields(value: object, names: readonly string[]) {
+  check(exact(value, names))
+}
 
 interface Verifier {
   checksum(bytes: Uint8Array<ArrayBuffer>): Promise<string>

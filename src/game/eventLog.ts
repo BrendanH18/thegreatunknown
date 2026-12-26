@@ -1,16 +1,12 @@
 import type { BodyKind, Flight, HistoryEvent, Journal, Save, VoyageRecord } from '../core/contracts'
 import { complete } from './guide'
 import { active, eventFull, primaryFits, rememberEvents } from './journalCapacity'
-import { items, journalLimit, validId, validName, validateSave } from './validation'
+import { epoch, items, journalLimit, validId, validName, validateSave } from './validation'
 
 const solid = new Set<BodyKind>(['rocky', 'ice', 'ocean', 'desert', 'volcanic', 'lava'])
 
 function check(ok: boolean): asserts ok {
   if (!ok) throw new RangeError('Inconsistent voyage observation')
-}
-
-function epoch(t: number) {
-  return Number.isFinite(t) && t + 1 / 60 > t && t - 1 / 60 < t
 }
 
 function bounded(j: Journal) {

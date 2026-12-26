@@ -5,7 +5,7 @@ import { portIds } from '../core/ports'
 import { limit, reportBatch } from './archiveCodec'
 import { partLimit } from './chunkedDigest'
 import { checkFlightFields, verifyFlight } from './flightRecord'
-import { journalLimit, validId } from './validation'
+import { exact, journalLimit, validId } from './validation'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
@@ -29,13 +29,6 @@ const maxLists = Object.keys(rules).length
 function check(value: unknown): asserts value {
   if (!value) throw new RangeError('Invalid experimental archive')
 }
-function shape(obj: object, keys: string[]) {
-  check(
-    obj &&
-      Object.getPrototypeOf(obj) === Object.prototype &&
-      Object.keys(obj).length === keys.length &&
-      keys.every((key) => Object.hasOwn(obj, key)),
-  )
 }
 // The same detached checkpoint and batched authority checks as a local save.
 export async function authorize(
@@ -180,10 +173,10 @@ export function assembler() {
       let index = 0
       const payload = JSON.parse(frame, (_, v: unknown) => (v === marker ? lists[index++] : v))
       check(index === lists.length)
-      shape(payload, ['header', 'record'])
+      check(exact(payload, ['header', 'record']))
       const { header, record } = payload
       checkLists(record, lists)
-      shape(header, ['mode', 'revision', 'seed', 'time'])
+      check(exact(header, ['mode', 'revision', 'seed', 'time']))
       check(
         header.mode === expected.mode &&
           header.revision === expected.revision &&

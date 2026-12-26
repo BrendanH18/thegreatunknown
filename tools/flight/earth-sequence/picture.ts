@@ -9,15 +9,9 @@ import { solarSystem } from '../../../src/universe/sol'
 import { earth } from '../../physics/earth-envelope/frame'
 import { motion, vector } from '../return-guidance/assist'
 import type { ReturnSample } from '../return-guidance'
-import type { Reading } from '../earth-support/rig'
+import { freeze, type Reading } from '../earth-support/rig'
 
-export function freeze<T>(value: T): T {
-  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    for (const item of Object.values(value)) freeze(item)
-    Object.freeze(value)
-  }
-  return value
-}
+export { freeze }
 
 // The landing and the climb-out derive one view from an accepted endpoint.
 export function views(bits: Uint8Array) {

@@ -1,7 +1,7 @@
 import type { ExcursionCommand, ExcursionDisplay, Settings, WalkInput } from '../core/contracts'
 import { axis, createPads } from '../core/input-pads'
 import { focusFlight } from './menus'
-import { movementKeys } from './movementKeys'
+import { clamp, contacts, guardFocus, holdable, modal, movementKeys } from './movementKeys'
 
 const directions = [
   ['rollLeft', 'Strafe left', 'M4 5v14M21 12H8m6-6-6 6 6 6'],
@@ -12,8 +12,6 @@ const directions = [
   ['yawRight', 'Turn right', 'M5 19v-5a7 7 0 0 1 7-7h8m-5-5 5 5-5 5'],
 ] as const
 const rest: WalkInput = { forward: 0, turn: 0, strafe: 0, brisk: false }
-const clamp = (value: number) => Math.min(1, Math.max(-1, value))
-const modal = 'dialog[open], [aria-modal=true]:not(dialog,[hidden],[aria-hidden=true])'
 
 export function expeditionInput(
   deck: HTMLElement,
@@ -23,13 +21,12 @@ export function expeditionInput(
   settings?: Settings,
 ) {
   const pads = createPads()
-  const options = { signal }
   const capture = { signal, capture: true }
-  const held = new Map<number | string, string>()
+  const { held, down, release } = contacts(apply)
+  const focused = guardFocus(signal, clear, release, pads.changed)
   const brisk = pad.querySelector('button')!
   let fast = false
   let enabled = false
-  let focused = document.hasFocus()
   let polling = false
   let previous = rest
   let ahead = 0,
@@ -48,17 +45,12 @@ export function expeditionInput(
   function available() {
     return (
       enabled &&
-      focused &&
+      focused() &&
       !document.hidden &&
       !signal.aborted &&
       !pad.closest('[hidden], [inert]') &&
       !document.querySelector(modal)
     )
-  }
-  function down(code: string) {
-    if (!held.size) return 0
-    for (const key of held.values()) if (key === code) return 1
-    return 0
   }
   function apply() {
     const forward = clamp(ahead + down('pitchUp') - down('pitchDown'))
@@ -85,9 +77,6 @@ export function expeditionInput(
     previous = command
     send(command)
   }
-  function release(id: number | string) {
-    if (held.delete(id)) apply()
-  }
   let tap: number | undefined
   function clear() {
     window.clearTimeout(tap)
@@ -109,11 +98,11 @@ export function expeditionInput(
       held.set(e.pointerId, code)
       apply()
     }
-    button.onpointerup =
-      button.onpointercancel =
-      button.onlostpointercapture =
-        (e) => release(e.pointerId)
-    button.oncontextmenu = (e) => e.preventDefault()
+    holdable(button, release, (key) => {
+      if (!available()) return
+      held.set(key, code)
+      apply()
+    })
     // Switch controls and screen readers may activate a button with no
     // press/release pair. Give that single click a short, bounded step.
     button.onclick = (e) => {
@@ -122,18 +111,6 @@ export function expeditionInput(
       held.set('tap', code)
       tap = window.setTimeout(() => release('tap'), 150)
       apply()
-    }
-    button.onkeydown = (e) => {
-      if (e.key !== ' ' && e.key !== 'Enter') return
-      e.preventDefault()
-      if (!e.repeat && available()) {
-        held.set(e.key, code)
-        apply()
-      }
-    }
-    button.onblur = () => {
-      release(' ')
-      release('Enter')
     }
     pad.insertBefore(button, brisk)
     return button
@@ -165,14 +142,6 @@ export function expeditionInput(
     },
     capture,
   )
-  window.addEventListener(
-    'keyup',
-    (e) => {
-      release(e.code)
-      release(e.key)
-    },
-    capture,
-  )
   document.addEventListener(
     'focusin',
     () => {
@@ -180,26 +149,6 @@ export function expeditionInput(
     },
     capture,
   )
-  window.addEventListener(
-    'blur',
-    () => {
-      focused = false
-      clear()
-    },
-    options,
-  )
-  window.addEventListener(
-    'focus',
-    () => {
-      focused = true
-    },
-    options,
-  )
-  window.addEventListener('pagehide', clear, options)
-  window.addEventListener('contextmenu', clear, capture)
-  document.addEventListener('visibilitychange', clear, options)
-  window.addEventListener('gamepadconnected', pads.changed, options)
-  window.addEventListener('gamepaddisconnected', pads.changed, options)
 
   // The host presents synchronously after a command. Read a gamepad only
   // once per outer presentation, even when the command changes the deck.

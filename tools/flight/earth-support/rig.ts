@@ -42,6 +42,13 @@ export function same(a: unknown, b: unknown): boolean {
     keys.every((k) => Object.hasOwn(b, k) && same(Reflect.get(a, k), Reflect.get(b, k)))
   )
 }
+export function freeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const item of Object.values(value)) freeze(item)
+    Object.freeze(value)
+  }
+  return value
+}
 export function check(ok: unknown, why: string): asserts ok {
   if (!ok) throw Error(why)
 }

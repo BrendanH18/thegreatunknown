@@ -110,8 +110,7 @@ export function createPlayer(openWorld: OpenStoredWorld) {
 
   // Only a verified device write queues an upload. A remote head appearing
   // on a second device is offered for review, never auto-loaded into play.
-  async function sync() {
-    if (!remote) return
+  async function sync(remote: ReturnType<typeof remoteSaves>) {
     try {
       checkPlayer()
       // A reachable game origin can still have navigator.onLine === false
@@ -220,7 +219,7 @@ export function createPlayer(openWorld: OpenStoredWorld) {
       .then(async () => {
         do {
           again = false
-          await sync()
+          await sync(remote)
         } while (
           again &&
           !signal.aborted &&

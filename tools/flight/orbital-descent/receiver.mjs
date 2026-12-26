@@ -18,7 +18,7 @@ const view = visualEntry(async () => {
 export const checkDisplay = view.check
 export const displayFailed = view.failed
 import { reserve } from '../landing-owner/index.ts'
-/* global __CONTACT__,console,document,window,AbortController,setTimeout,clearTimeout */
+/* global __CONTACT__,console,document */
 const matched = new WeakMap()
 let opening
 // The controller already acquired this exact guide. Its underlying source
@@ -33,76 +33,20 @@ export function pair(source, session) {
 export function enter(session, bits, backend, { quality, scale, reducedMotion }) {
   const { source, bind } = matched.get(session) ?? {}
   matched.delete(session)
-  if (
-    !source ||
-    source.done ||
-    source.owner !== session.owner ||
-    opening ||
-    document.hidden ||
-    bits.length !== 4194304 ||
-    !['gl', 'gpu'].includes(backend)
-  ) {
+  if (!source || source.done || source.owner !== session.owner || opening || document.hidden) {
     session.dispose()
     throw Error('Unavailable orbit receiver')
   }
   const first = session.guide.sample()
-  const prep = new AbortController()
-  const listening = { signal: prep.signal }
-  const status = document.createElement('p')
-  status.id = 'return-ended'
-  status.setAttribute('role', 'status')
-  status.textContent = 'Earth Return · Opening the descent view…'
-  const cancel = document.createElement('button')
-  cancel.type = 'button'
-  cancel.textContent = 'Cancel entry'
-  status.append(' ', cancel)
-  const ticket = {
-    bind,
-    session,
-    bits,
-    source,
-    first,
-    backend,
-    prep,
-    quality,
-    scale,
-    reducedMotion,
-  }
-  opening = ticket
-  const timer = setTimeout(() => retire('Return view timed out'), 25000)
-  prep.signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
-  function retire(message = 'Return interrupted') {
-    if (opening !== ticket) return
-    ticket.stopped = true
-    opening = undefined
-    prep.abort()
-    session.dispose()
-    recovery(message)
-  }
-  window.addEventListener('pagehide', () => retire(), listening)
-  document.addEventListener('visibilitychange', () => retire(), listening)
-  cancel.addEventListener('click', () => retire('Flight ended'), listening)
-  window.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.key === 'Escape') retire('Flight ended')
-    },
-    listening,
-  )
-  document.body.replaceChildren(status)
-  status.tabIndex = -1
-  status.focus({ preventScroll: true })
+  opening = { bind, session, bits, source, first, backend, quality, scale, reducedMotion }
   // Both modules are ready. Only the display is activated here.
   try {
-    if (opening !== ticket || document.hidden) return retire()
     view.start()
   } catch (error) {
     console.info('Return opening failed', String(error))
-    if (opening === ticket) retire('Return view unavailable')
-    else if (!ticket.stopped) {
-      session.dispose()
-      recovery('Return view unavailable')
-    }
+    opening = undefined
+    session.dispose()
+    recovery('Return view unavailable')
   }
 }
 
@@ -128,7 +72,6 @@ export function receive(shell, sheet) {
   document.head.append(style)
   document.body.replaceChildren(root)
   if (opening !== ticket || document.hidden) throw Error('Interrupted opening')
-  ticket.prep.abort()
   opening = undefined
   let claimed = false
   function guide(candidate) {

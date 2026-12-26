@@ -115,7 +115,6 @@ export async function openView(
   canvas.setAttribute('role', 'img')
   canvas.setAttribute('aria-label', 'Spaceflight view')
   canvas.textContent = 'A browser with canvas support is required for the spaceflight view.'
-  canvas.style.visibility = 'hidden'
   // Hidden but laid out at the same CSS size. Only one canvas is live
   // for input, diagnostics and accessibility, even during slow loads.
   canvas.inert = true
@@ -133,21 +132,18 @@ export async function openView(
   const belt = system.belt
   const sky = flightSky(voyage, random.fork('sky'))
   let firstField = true
-  let preparing = !!decoder
+  let preparing = true
   let warmFrames = 0
   let earthRequested = false
   const fadeUntil = new WeakMap<object, number>()
-  let loading = false
   let renderer: Renderer | undefined
   let queue: ReturnType<typeof presentationQueue>
   let timer: FrameTimer | undefined
   let visit: ReturnType<typeof terrainReplay> | undefined
-  const transfers = decoder
-    ? transferWake(() => {
-        const stats = renderer?.stats()
-        return !!stats?.mapDecodedBytes && !stats.mapTransferBusy
-      })
-    : undefined
+  const transfers = transferWake(() => {
+    const stats = renderer?.stats()
+    return !!stats?.mapDecodedBytes && !stats.mapTransferBusy
+  })
   let loop: Loop | undefined
   let player: Play | undefined
   let stopped = false
@@ -264,8 +260,7 @@ export async function openView(
         const world = worlds(body, prefs, maps, resolution)
         if (body.id === 'earth') {
           earthRequested = true
-          if (maps) transfers?.watch(maps)
-          else loading = true
+          if (maps) transfers.watch(maps)
         }
         return world
       },
@@ -285,12 +280,7 @@ export async function openView(
     }
     renderer = gpu
     const limit = gpu.stats().maxTextureSize
-    const verifiedLimit =
-      typeof limit === 'number'
-        ? limit
-        : gpu.backend === 'webgl2'
-          ? textureLimit(canvas)
-          : undefined
+    const verifiedLimit = typeof limit === 'number' ? limit : undefined
     const mapWidth = returnMapWidth(verifiedLimit, compact)
     const maxTextureSize = verifiedLimit ?? 8192
     const quality = createQuality(settings, compact, maxTextureSize)
@@ -345,7 +335,6 @@ export async function openView(
               const session = forRenderer(play.read())
               if (!backdrop.matches(session, camera(session))) return false
               const stars = sky.stats()
-              if (!decoder && gpu.earth?.stats().status === 'loading') return false
               return stars.generation > 0 || (!stars.scheduled && !stars.retrying)
             },
             frame: () => {
@@ -433,8 +422,7 @@ export async function openView(
       if (active && route !== 'terrain' && route !== 'standby' && !play.photos?.visible())
         sky.extend()
       const starsChanged = sky.changed()
-      const waiting = loading || (transfers?.needsDraw(frame.flight.paused) ?? false)
-      if (loading && gpu.earth?.stats().status !== 'loading') loading = false
+      const waiting = transfers.needsDraw(frame.flight.paused)
       // A stationary paused frame can skip GPU submission indefinitely.
       // Wake it once when a deferred import can be attempted again.
       if (retryView || retryTerrain) {
@@ -561,10 +549,8 @@ export async function openView(
       await new Promise<void>((resolve) => window.setTimeout(resolve, 16))
     }
     if (stopped) throw signal.reason ?? new Error('Flight interrupted')
-    if (preparing) {
-      preparing = false
-      resizeNeeded = true
-    }
+    preparing = false
+    resizeNeeded = true
     for (const view of ['cockpit', 'chase'] as const) {
       play.dispatch({ type: 'view', view })
       const coast = play.update(0, 0)
@@ -735,9 +721,4 @@ export async function openView(
     dispose()
     throw error
   }
-}
-
-function textureLimit(canvas: HTMLCanvasElement): number {
-  const gl = canvas.getContext('webgl2')
-  return gl ? Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) : 0
 }
