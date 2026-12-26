@@ -103,7 +103,7 @@ function flight(id: PortId = 'earth', record?: FlightRecord, visitOmitted = fals
   }
   function command(c: PortCommand) {
     const elapsed = t.portCommand(c, game.journal.upgrades.engine, game.journal.upgrades.shield)
-    if (elapsed) game.advance(t.current(), elapsed)
+    if (elapsed) game.advance(t.current(), 0)
     log.observe()
     return elapsed
   }

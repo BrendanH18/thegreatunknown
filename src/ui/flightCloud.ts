@@ -302,7 +302,9 @@ function openPanel(
       // Keep focus and the open history while a sync finds nothing new.
       const head = list[0]
       const empty = !head && [player.status(), player.attention(mode)]
-      const next = JSON.stringify([mode, state, backup, guest, slot, list, empty])
+      // "Saved today" changes at midnight.
+      const day = new Date().toDateString()
+      const next = JSON.stringify([mode, state, backup, guest, slot, list, empty, day])
       if (next === drawn) return
       const local = slot?.revision
         ? describe(slot)

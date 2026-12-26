@@ -92,6 +92,7 @@ test('a quiet sync keeps the pilot’s place, and a newer save retires the resto
   page,
 }) => {
   let list = [save(2), save(1)]
+  await page.clock.setFixedTime(list[0]!.savedAt)
   await page.route('**/api/saves', (route) =>
     route.fulfill({ json: { sol: list, unknown: [], sandbox: [] } }),
   )
@@ -117,6 +118,12 @@ test('a quiet sync keeps the pilot’s place, and a newer save retires the resto
   await page.waitForTimeout(500)
   await expect(history).toHaveAttribute('open')
   await expect(history.locator('summary')).toBeFocused()
+  // Midnight passes with the panel open.
+  const today = page.getByText('Saved today')
+  await expect(today).toHaveCount(1)
+  await page.clock.setFixedTime(list[0]!.savedAt + 864e5)
+  await player.evaluate((p) => p.refresh())
+  await expect(today).toHaveCount(0)
   // Press the old button in the gap between a sync and its redraw.
   list = [save(3), ...list]
   await player.evaluate(async (player) => {
