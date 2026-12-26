@@ -6,6 +6,7 @@ import {
   PerspectiveCamera,
   Quaternion,
   Scene,
+  Triangle,
   Vector3,
 } from 'three/webgpu'
 import { expect, test, vi } from 'vitest'
@@ -38,6 +39,16 @@ test('the canopy shades only the edge strips and borrows the live hull texture',
   const mesh = seat.root.getObjectByName('Canopy reflections') as Mesh
   const uv = mesh.geometry.getAttribute('uv')
   const index = mesh.geometry.index!
+  const position = mesh.geometry.getAttribute('position')
+  const face = new Triangle()
+  // The clear middle, both side strips and the upper pane.
+  const points = [
+    [0, -262],
+    [-635, -262],
+    [635, -262],
+    [0, 524],
+  ].map(([x, y]) => new Vector3(x, y, 0))
+  const layers = [0, 0, 0, 0]
   let area = 0
   for (let i = 0; i < index.count; i += 3) {
     const a = index.getX(i),
@@ -48,9 +59,12 @@ test('the canopy shades only the edge strips and borrows the live hull texture',
       (uv.getX(c) - uv.getX(a)) * (uv.getY(b) - uv.getY(a))
     expect(cross).toBeGreaterThan(0)
     area += cross / 2
+    face.setFromAttributeAndIndices(position, a, b, c)
+    for (const [j, point] of points.entries()) if (face.containsPoint(point)) layers[j]!++
   }
   expect(area).toBeGreaterThan(0.5)
   expect(area).toBeLessThan(0.56)
+  expect(layers).toEqual([0, 1, 1, 1])
   seat.dispose()
   expect(retired).toHaveBeenCalledOnce()
   expect(released).not.toHaveBeenCalled()
@@ -92,6 +106,38 @@ test('decodes signed altitude above the reference surface, mass, normalized heat
   expect(read(0, 7)).toBe('    203')
   expect(panel.stats().atlasUpdates).toBe(2)
   panel.dispose()
+})
+
+test('charges the glyph atlas and its mips for either preset', () => {
+  const context = new Proxy(
+    {},
+    {
+      get: (_, name) => (x: number, y: number, w: number, h: number) =>
+        name === 'getImageData' ? { data: new Uint8ClampedArray(w * h * 4) } : undefined,
+      set: () => true,
+    },
+  )
+  vi.stubGlobal('document', {
+    createElement: () => ({ width: 300, height: 150, getContext: () => context }),
+  })
+  const material = new MeshStandardNodeMaterial()
+  const seat = createCockpit(material)
+  try {
+    const { session } = setup()
+    const camera = new PerspectiveCamera()
+    for (const [preset, bytes] of [
+      ['low', 196606],
+      ['high', 349527],
+    ] as const) {
+      const settings = { ...session.settings, preset }
+      seat.update({ ...session, settings }, camera, new Vector3(0, -1, 0), 900)
+      expect(seat.stats().cockpitTextureBytes).toBe(bytes)
+    }
+  } finally {
+    seat.dispose()
+    material.dispose()
+    vi.unstubAllGlobals()
+  }
 })
 
 test('coast and sub-digit changes reuse all glyphs, target and rename refresh only the face', () => {
@@ -141,6 +187,7 @@ test('keeps the screen above the reticle and inside the forward view across aspe
       seat.root.updateMatrixWorld()
       const display = seat.root.getObjectByName('instruments') as Mesh
       const vertices = display.geometry.getAttribute('position')
+      expect(vertices.count).toBe(76)
       for (let i = 0; i < vertices.count; i++) {
         const ndc = new Vector3()
           .fromBufferAttribute(vertices, i)
@@ -149,6 +196,7 @@ test('keeps the screen above the reticle and inside the forward view across aspe
         expect(Math.abs(ndc.x)).toBeLessThan(0.9)
         expect(ndc.y).toBeGreaterThan(0.12)
         expect(ndc.y).toBeLessThan(0.81)
+        expect(Math.abs(ndc.z)).toBeLessThan(1)
       }
     }
   }
@@ -195,7 +243,6 @@ test('local vertical follows ship roll independently of look, switches retain on
   view.update(exterior, facing, 900)
   expect(seat.visible).toBe(false)
   expect(view.stats().cockpitGeometryBytes).toBeGreaterThan(0)
-  expect(view.stats().cockpitTextureBytes).toBeLessThan(2 ** 21)
   view.update(session, facing, 900)
   expect(seat.visible).toBe(true)
   expect(seat).toBe(scene.getObjectByName('pilot seat'))

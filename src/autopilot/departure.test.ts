@@ -63,8 +63,9 @@ interface Track {
   readonly time: number
   /** As the flight arrives, which is a little faster than patched conics. */
   readonly excess: number
-  /** Lowest radius around the body it left. */
+  /** Lowest radius around the body it left, after the burn and during it. */
   readonly lowest: number
+  readonly burnLowest: number
 }
 
 /** Patched conics in small steps from the finite burn onwards. Shares no code
@@ -115,6 +116,7 @@ function follow(situation: Situation, plan: RoutePlan): Track {
         time: time - orbit.sincePeriapsis,
         excess,
         lowest,
+        burnLowest: burn.lowest,
       }
     }
     const current = frame
@@ -159,7 +161,7 @@ function follow(situation: Situation, plan: RoutePlan): Track {
     } else state = kepler(state, mu, seconds)
     time += seconds
   }
-  return { visited, periapsis: NaN, time: NaN, excess: NaN, lowest }
+  return { visited, periapsis: NaN, time: NaN, excess: NaN, lowest, burnLowest: burn.lowest }
 }
 
 function expectArrival(situation: Situation, plan: RoutePlan, via: readonly string[]) {
@@ -173,7 +175,9 @@ function expectArrival(situation: Situation, plan: RoutePlan, via: readonly stri
   expect(track.periapsis).toBeGreaterThan(floorRadius(target.body, terrain))
   expect(Math.abs(track.time - plan.arrival)).toBeLessThan(60)
   expect(Math.abs(track.excess - plan.excess)).toBeLessThan(0.1)
-  expect(track.lowest).toBeGreaterThan(floorRadius(sourceOf(tree, ship.frameId).body, terrain))
+  const left = sourceOf(tree, ship.frameId).body
+  expect(track.lowest).toBeGreaterThan(floorRadius(left, terrain))
+  expect(track.burnLowest).toBeGreaterThan(hazardRadius(left, terrain))
 }
 
 function search(situation: Situation, target: string, budget = full): RoutePlan {
@@ -523,7 +527,8 @@ describe('departure geometry', () => {
       const coast = kepler(start, mu, orbit.delay(angle))
       expect(norm(sub(there.position, coast.position))).toBeLessThan(100)
       expect(norm(sub(there.velocity, coast.velocity))).toBeLessThan(0.1)
-      expect(Math.sin(orbit.angleOf(there.position) - angle)).toBeCloseTo(0, 9)
+      const error = orbit.angleOf(there.position) - angle
+      expect(Math.atan2(Math.sin(error), Math.cos(error))).toBeCloseTo(0, 9)
     }
   })
 
@@ -574,8 +579,10 @@ describe('departure geometry', () => {
       if (!obstacle) {
         clear++
         expect(visited).toEqual(['jupiter', 'callisto'])
+      } else if (visited[1] !== 'callisto') {
+        hits++
+        expect(obstacle.body.id).toBe(visited[1])
       }
-      if (visited[1] !== 'callisto') hits++
     }
     expect(clear).toBeGreaterThan(5)
     expect(hits).toBeGreaterThan(0)

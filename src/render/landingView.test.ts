@@ -1,12 +1,15 @@
 import {
   DataTexture,
+  Quaternion,
   Scene,
+  Triangle,
   Vector3,
   type InstancedMesh,
   type Mesh,
   type Material,
 } from 'three/webgpu'
 import { expect, test, vi } from 'vitest'
+import { bodyRotation } from '../core/frames'
 import type { ExcursionDisplay } from '../core/contracts'
 import { flightGround } from '../planet/flightGround'
 import { sampled } from './admission'
@@ -56,7 +59,6 @@ test('supports the ship on four flat soles, retracts gradually and respects a hi
   expect(draw()).toMatchObject({ landingGear: true, landingExtension: 1, landingShadow: true })
   expect(feet.material).toBe(craft.material)
   const p = feet.geometry.getAttribute('position')
-  const contacts = new Set<string>()
   for (let i = 0; i < p.count; i++) {
     if (p.getZ(i) < 8) continue
     expect(p.getZ(i)).toBe(8)
@@ -64,9 +66,18 @@ test('supports the ship on four flat soles, retracts gradually and respects a hi
       y = p.getY(i)
     expect(Math.abs(Math.abs(x) - 3)).toBeLessThan(0.5)
     expect(Math.abs(Math.abs(y) - 3)).toBeLessThan(0.5)
-    contacts.add(Math.sign(x) + ',' + Math.sign(y))
   }
-  expect(contacts.size).toBe(4)
+  const soles: Record<string, number> = {}
+  const index = feet.geometry.index!
+  const face = new Triangle()
+  for (let i = 0; i < index.count; i += 3) {
+    face.setFromAttributeAndIndices(p, index.getX(i), index.getX(i + 1), index.getX(i + 2))
+    if (Math.min(face.a.z, face.b.z, face.c.z) < 8) continue
+    const key = Math.sign(face.a.x) + ',' + Math.sign(face.a.y)
+    soles[key] = (soles[key] ?? 0) + face.getArea()
+  }
+  expect(Object.keys(soles)).toHaveLength(4)
+  for (const area of Object.values(soles)) expect(area).toBeGreaterThan(0.6)
   const lights = craft.root.position.clone()
   expect(draw(false, false, undefined, true)).toMatchObject({
     landingGear: false,
@@ -122,7 +133,7 @@ test('admits sampled relief and borrowed Earth colour, releases only local alloc
   day.dispose()
 })
 
-test('uses measured clearance through first terrain publication and fixes scatter to the rotating site', () => {
+test('uses measured clearance through first terrain publication and restores the same scatter on return', () => {
   const { view, craft, datum, stones, flight, draw, eye } = setup()
   flight.primary = { ...flight.primary, body: { ...flight.primary.body, id: 'moon' } }
   flight.altitude = -295
@@ -134,7 +145,8 @@ test('uses measured clearance through first terrain publication and fixes scatte
   expect(first.landingDatum).toBe(false)
   expect(first.landingStones).toBeGreaterThan(100)
   const version = stones.instanceMatrix.version
-  const matrix = stones.instanceMatrix.array.slice()
+  const { count } = stones
+  const matrix = stones.instanceMatrix.array.slice(0, 16 * count)
   eye.position.y += 4
   expect(draw(true).landingRebuilds).toBe(1)
   expect(stones.instanceMatrix.version).toBe(version)
@@ -142,11 +154,37 @@ test('uses measured clearance through first terrain publication and fixes scatte
   expect(draw(true).landingRebuilds).toBe(2)
   flight.ship.position.y -= 40
   expect(draw(true).landingRebuilds).toBe(3)
-  expect(stones.instanceMatrix.array.slice(0, 16 * stones.count)).toEqual(
-    matrix.slice(0, 16 * stones.count),
-  )
+  expect(stones.count).toBe(count)
+  expect(stones.instanceMatrix.array.slice(0, 16 * count)).toEqual(matrix)
   flight.clearance = 500
   expect(draw(true)).toMatchObject({ landingStones: 0, landingGear: false, landingShadow: false })
+  view.dispose()
+  craft.dispose()
+})
+
+test('carries the scatter with a spinning body without rebuilding it', () => {
+  const { view, craft, stones, flight, draw, eye } = setup()
+  const body = { ...flight.primary.body, id: 'moon', spinRate: 0.001 }
+  flight.primary = { ...flight.primary, body }
+  flight.clearance = 8
+  const ship = new Vector3(body.radius + 8, 0, 0)
+  const camera = new Vector3(body.radius + 14, 32, 0)
+  const spin = new Quaternion()
+  function at(time: number) {
+    flight.time = time
+    bodyRotation(body, time, spin)
+    flight.ship.position.copy(ship).applyQuaternion(spin)
+    eye.position.copy(camera).applyQuaternion(spin)
+    expect(draw(true).landingRebuilds).toBe(1)
+    expect(stones.quaternion.angleTo(spin)).toBeLessThan(1e-7)
+    return stones.position.clone().applyQuaternion(spin.clone().invert())
+  }
+  const first = at(0)
+  const start = spin.clone()
+  const { version } = stones.instanceMatrix
+  expect(at(600).distanceTo(first)).toBeLessThan(1e-6)
+  expect(spin.angleTo(start)).toBeCloseTo(0.6, 6)
+  expect(stones.instanceMatrix.version).toBe(version)
   view.dispose()
   craft.dispose()
 })

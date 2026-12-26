@@ -23,14 +23,15 @@ describe('Earth return controls', () => {
   })
 
   it('fits the framebuffer budgets without distorting the camera', () => {
+    const budgets = { slow: 112000, low: 330000, medium: 480000, high: 921600, ultra: 921600 }
     for (const [w, h] of [
       [390, 844],
       [1280, 720],
       [4096, 2160],
     ] as const) {
-      for (const quality of ['slow', 'low', 'medium', 'high'] as const) {
+      for (const quality of ['slow', 'low', 'medium', 'high', 'ultra'] as const) {
         const { width, height } = resolution(w, h, quality)
-        expect(width * height).toBeLessThanOrEqual(quality === 'slow' ? 112000 : 921600)
+        expect(width * height).toBeLessThanOrEqual(budgets[quality])
         expect(Math.max(width, height)).toBeLessThanOrEqual(1440)
         expect(Math.abs(width / w - height / h)).toBeLessThan(1 / Math.min(w, h))
       }

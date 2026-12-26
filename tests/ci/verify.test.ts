@@ -82,7 +82,7 @@ test('exercise the full transfer sweeps, real Earth data and both save catalogue
   expect(quality).toContain('pg_virtualenv -v 16')
   expect(quality).toContain('TGU_TEST_DATABASE_URL="postgresql://127.0.0.1:$PGPORT/$PGDATABASE"')
   expect(quality).toContain(
-    'pnpm exec vitest run tests/cloud.test.ts tests/archiveTransfer.test.ts',
+    'pnpm exec vitest run tests/cloud.test.ts tests/cloudRetired.test.ts tests/archiveTransfer.test.ts',
   )
 })
 

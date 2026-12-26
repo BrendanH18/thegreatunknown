@@ -132,6 +132,7 @@ it.each(['earth', 'moon', 'mars', 'jupiter', 'saturn'] as const)(
   (id) => {
     const a = flight(id)
     const { t, ports, command, ship } = a
+    ship.fuel -= 100
     const kg = ship.fuel
     expect(t.current().station?.range).toBeCloseTo(160, 1)
     a.open()
@@ -141,6 +142,7 @@ it.each(['earth', 'moon', 'mars', 'jupiter', 'saturn'] as const)(
     command({ type: 'capture' })
     expect(ports.attached).toBe(false)
     command({ type: 'service' })
+    expect(ship.fuel).toBe(kg)
     a.dock()
     expect(a.controls.read).not.toHaveBeenCalled()
     expect(ship.fuel).toBeLessThan(kg - 20)

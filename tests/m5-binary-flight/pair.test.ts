@@ -92,6 +92,26 @@ it('retains the old insertion and local ship precision during high warp', async 
     0,
   )
   const fuel = ship.fuel
+  // Follow the circular insertion around the primary independently.
+  const { mu } = system.bodies.find((body) => body.id === ship.frameId)!
+  const start = new Vector3().copy(ship.position)
+  const forward = new Vector3().copy(ship.velocity)
+  const axis = new Vector3().crossVectors(start, forward).normalize()
+  const rate = Math.sqrt(mu / start.length() ** 3)
+  function onCircle(at: typeof ship, seconds: number) {
+    expect(
+      start
+        .clone()
+        .applyAxisAngle(axis, rate * seconds)
+        .distanceTo(at.position),
+    ).toBeLessThan(1e-3)
+    expect(
+      forward
+        .clone()
+        .applyAxisAngle(axis, rate * seconds)
+        .distanceTo(at.velocity),
+    ).toBeLessThan(1e-6)
+  }
   try {
     const initial = structuredClone(sim.frame(id))
     expect(ticks.warp(100_000)).toBe(true)
@@ -100,6 +120,8 @@ it('retains the old insertion and local ship precision during high warp', async 
     expect(ticks.current().rails).toBe(true)
     expect(sim.frame(id).position).not.toEqual(initial.position)
     expect(ticks.present(0.5).time).toBeCloseTo(arrivalTime + 50000 / 60, 6)
+    onCircle(ticks.present(0.5).ship, 50_000 / 60)
+    onCircle(ship, 100_000 / 60)
     expect(ship.fuel).toBe(fuel)
     checkOrbit(system, ship, ticks.current().time)
     ticks.pause(true)

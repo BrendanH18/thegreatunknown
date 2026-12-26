@@ -148,15 +148,15 @@ test('tracks a continuous approach and retraces it on retreat', () => {
   const pose = camera.read(encounter(stagingRange), aspect)
   const eye = new Vector3()
   const lens = new Quaternion()
-  const start = structuredClone(pose)
+  const inbound: [number, typeof pose][] = []
   for (let z = stagingRange; z > collarOffset; z -= 0.25) {
     eye.copy(pose.position)
     lens.copy(pose.attitude)
-    camera.read(encounter(z), aspect)
+    inbound.push([z, structuredClone(camera.read(encounter(z), aspect))])
     expect(eye.distanceTo(pose.position)).toBeLessThan(1.5)
     expect(lens.angleTo(new Quaternion().copy(pose.attitude))).toBeLessThan(Math.PI / 180)
   }
   camera.read(encounter(collarOffset, 0, 0, true), aspect)
-  camera.read(encounter(stagingRange), aspect)
-  expect(structuredClone(pose)).toEqual(start)
+  for (const [z, seen] of inbound.reverse())
+    expect(structuredClone(camera.read(encounter(z), aspect))).toEqual(seen)
 })

@@ -78,14 +78,15 @@ it('interrupts resolution without waiting for a stale worker reply', async () =>
 })
 
 it('bounds compact buffers on high-DPI displays and thin split views', () => {
-  for (const [w, h] of [
-    [390, 844],
-    [3840, 2160],
-    [8200, 90],
-    [90, 8200],
-    [1, 1],
+  for (const [w, h, ...expected] of [
+    [390, 844, 815, 1765],
+    [3840, 2160, 1600, 900],
+    [8200, 90, 4096, 64],
+    [90, 8200, 64, 4096],
+    [1, 1, 64, 64],
   ] as const) {
     const [width, height] = bufferSize(w, h, 3)
+    expect([width, height]).toEqual(expected)
     expect(Math.min(width, height)).toBeGreaterThanOrEqual(64)
     expect(Math.max(width, height)).toBeLessThanOrEqual(4096)
     expect(width * height).toBeLessThanOrEqual(1440000)

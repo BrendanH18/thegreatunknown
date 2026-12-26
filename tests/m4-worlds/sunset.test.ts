@@ -61,6 +61,10 @@ test.each([21075815, 21105000])('locates the next setting from day or night at %
   expect(pose.tick).toBe(picture.tick)
   expect(point.length() - earth.radius - ground.height(up)).toBeCloseTo(36)
   expect(pose.position.distanceTo(picture.ship.position)).toBeCloseTo(28)
+  // The eye turns with the ground, whatever arm the ship state gives it.
+  const ground36 = new Vector3().crossVectors(earth.pole, pose.position)
+  expect(pose.velocity.distanceTo(ground36.multiplyScalar(earth.spinRate))).toBeLessThan(1e-6)
+  expect(pose.quaternion).toEqual(picture.bodyRotation.clone().multiply(q).toArray())
   expect(setting).toBeGreaterThan(0)
   expect(setting).toBeLessThan(90000)
   const tree = createEphemeris(system)

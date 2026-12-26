@@ -122,6 +122,8 @@ test('Low shows the ship and cabin through a real orbital eclipse', async ({ pag
 test('a bad atlas leaves the real cockpit and thrust responsive', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop')
   let requests = 0
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
   await page.route('**/craft.bin', (route) => {
     requests++
     return route.fulfill({ body: Buffer.alloc(524320), contentType: 'application/octet-stream' })
@@ -139,4 +141,5 @@ test('a bad atlas leaves the real cockpit and thrust responsive', async ({ page 
   await page.keyboard.up('Space')
   await expect(page.locator('.thrust')).toHaveText('0%')
   expect(requests).toBe(1)
+  expect(errors).toEqual([])
 })

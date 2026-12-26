@@ -71,14 +71,22 @@ test('late imagery cannot win after loss, even when the next generation has been
 })
 
 test('partial sets, invalid mip settings and rejected loans stay invisible', async () => {
-  const a = setup(),
-    b = setup()
-  a.maps.lights.wrapS = a.maps.lights.wrapT
-  a.delivery.resolve(a.maps)
-  b.delivery.reject(Error('lost'))
-  await expect(a.adapter.ready).rejects.toThrow('Incompatible Earth maps')
-  await expect(b.adapter.ready).rejects.toThrow('lost')
-  expect(a.adapter.current() ?? b.adapter.current()).toBeUndefined()
+  for (const spoil of [
+    ({ lights }: SunsetMaps['earth']) => (lights.wrapS = lights.wrapT),
+    ({ cloud }: SunsetMaps['earth']) => (cloud.generateMipmaps = false),
+    ({ day }: SunsetMaps['earth']) => (day.minFilter = LinearFilter),
+    (maps: SunsetMaps['earth']) => Reflect.deleteProperty(maps, 'cloud'),
+  ]) {
+    const { adapter, maps, delivery } = setup()
+    spoil(maps)
+    delivery.resolve(maps)
+    await expect(adapter.ready).rejects.toThrow('Incompatible Earth maps')
+    expect(adapter.current()).toBeUndefined()
+  }
+  const { adapter, delivery } = setup()
+  delivery.reject(Error('lost'))
+  await expect(adapter.ready).rejects.toThrow('lost')
+  expect(adapter.current()).toBeUndefined()
 })
 
 test('one inertial timestamp controls height and elevation, independent of camera roll or translation', async () => {

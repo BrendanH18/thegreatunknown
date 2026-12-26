@@ -238,7 +238,7 @@ test('a seeded Unknown flight receives local advice and no Earth lesson', async 
   await expect(page.locator('#space')).toBeFocused()
   await expect(page.locator('.lesson')).toHaveCount(0)
   const world = await page.locator('#target-name').innerText()
-  expect(world).not.toBe('Earth')
+  expect(world).toBe('World 1')
   await choose('Flights')
   await choose('New & saved flights')
   await expect(menu(page).locator('.current')).toContainText('Seed 42')

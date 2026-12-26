@@ -148,6 +148,21 @@ it('checks real frame distances, target membership, disconnected frames and inva
       targetId: 'earth',
     })
   }
+  // In range and on the live frame tree, so only membership or the ID differs.
+  const near = (id: string) => ({
+    ...f.primary,
+    body: { ...f.primary.body, id, name: 'Near' },
+    frame: { ...f.primary.frame, id },
+  })
+  for (const [id, listed, title] of [
+    ['near', false, 'Select Earth'],
+    ['near', true, 'Scan Near'],
+    ['galaxy', true, 'Select Earth'],
+  ] as const) {
+    const target = near(id)
+    const sources = listed ? [...f.sources, target] : f.sources
+    expect(campaignHint(read(j, { ...f, target, sources }), signals)?.title).toBe(title)
+  }
   const g = funded()
   g.act({ type: 'upgrade', item: 'shield' }, f)
   const h = campaignHint(read(g.journal, f), signals)

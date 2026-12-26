@@ -40,8 +40,13 @@ it('holds the pointed ecliptic coordinate fixed while zooming, including at the 
   view.scale = 1e-4
   view.pan(80, -120)
   const p = { x: 0, y: 0 }
-  for (const factor of [2, 1e10, 1e-20]) {
+  for (const [factor, scale] of [
+    [2, 2e-4],
+    [1e10, 1],
+    [1e-20, 1e-16],
+  ] as const) {
     view.zoom(factor, 80, -120)
+    expect(view.scale).toBe(scale)
     view.locate(planet, planet, p)
     expect(p.x).toBeCloseTo(80, 6)
     expect(p.y).toBeCloseTo(-120, 6)

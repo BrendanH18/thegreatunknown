@@ -15,6 +15,16 @@ import { expect, test, vi } from 'vitest'
 import { createAtmospherePass } from './atmospherePass'
 import { solarSystem } from '../universe/sol'
 import { createSunset, type SunsetMaps } from './sunset'
+import { sunsetMaterial } from '../../shaders/planet/sunset'
+
+vi.mock('../../shaders/planet/sunset', async (load) => {
+  const real = await load<{ sunsetMaterial: typeof sunsetMaterial }>()
+  const build: typeof sunsetMaterial = (...args) => {
+    const u = real.sunsetMaterial(...args)
+    return u.composite ? { ...u, composite: vi.fn(u.composite) } : u
+  }
+  return { ...real, sunsetMaterial: vi.fn(build) }
+})
 
 const body = solarSystem().bodies.find((b) => b.id === 'earth')!
 function map(width: number, red = false) {
@@ -25,7 +35,7 @@ function map(width: number, red = false) {
   t.generateMipmaps = true
   return t
 }
-function setup() {
+function setup(sky = new RenderTarget(512, 256, { type: HalfFloatType, depthBuffer: false })) {
   const day = map(4096)
   day.colorSpace = SRGBColorSpace
   const maps = { day, lights: map(4096, true), cloud: map(2048) }
@@ -44,7 +54,6 @@ function setup() {
     tables: Promise.resolve(tables),
   }
 
-  const sky = new RenderTarget(512, 256, { type: HalfFloatType, depthBuffer: false })
   const pass = createAtmospherePass(body, 4096, inputs, life.signal, sky)
   const camera = new PerspectiveCamera(42, 2, 0.02, 1e10)
   const source = { id: 'sun', position: new Vector3(), velocity: new Vector3(), parent: null }
@@ -139,16 +148,22 @@ test('stale and failed sky draws cannot appear on the new camera', async () => {
 
 test('abort while a newer generation owns the scene never releases borrowed targets', async () => {
   const old = setup(),
-    next = setup()
+    next = setup(old.sky)
   const release = vi.spyOn(old.sky, 'dispose')
+  const scene = new Scene()
   next.delivery.resolve(next.maps)
   await next.pass.ready
+  const root = next.pass.root!
+  scene.add(root)
   old.life.abort()
   await expect(old.pass.ready).rejects.toMatchObject({ name: 'AbortError' })
   old.delivery.resolve(old.maps)
   await old.delivery.promise
   expect(old.pass.root).toBeUndefined()
-  expect(next.pass.root).toBeDefined()
+  expect(next.pass.root).toBe(root)
+  expect(root.parent).toBe(scene)
+  next.pass.prepare(next.renderer, new Scene(), next.frame)
+  expect(root.visible).toBe(true)
   next.life.abort()
   expect(next.pass.root).toBeUndefined()
   expect(release).not.toHaveBeenCalled()
@@ -173,6 +188,10 @@ test('integrated sky binding is generation-local and defaults remain independent
   const shell = graph.mock.calls.find(([u]) => u.material === original.current()?.root.material)![0]
   expect(integrated.composite).toBeTypeOf('function')
   expect(shell.composite).toBeUndefined()
+  const built = vi.mocked(sunsetMaterial).mock.results.map((r) => r.value)
+  const shader = built.find((u) => u.material === linked.root!.material)!
+  expect(shader.composite).toHaveBeenCalledExactlyOnceWith(sky.texture)
+  expect(built.find((u) => u.material === pass.root!.material)!.composite).toBeUndefined()
   active.current()!.clearAir(true)
   expect(integrated.clouds.value).toBe(0)
   expect(shell.clouds.value).toBe(1)

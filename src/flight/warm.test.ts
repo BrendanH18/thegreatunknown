@@ -37,13 +37,15 @@ it('warms the real chase exhaust without an input, time or fuel change', () => {
   const coast = opening()
   const fuel = coast.flight.ship.fuel
   const throttle = coast.flight.controls.throttle
+  const { time } = coast.flight
   const preview = plumePreview(coast)
   expect(preview.view).toBe('chase')
   expect(preview.flight).not.toBe(coast.flight)
   expect(preview.flight.controls).not.toBe(coast.flight.controls)
   expect(preview.flight.controls.throttle).toBe(1)
   expect(coast.flight.controls.throttle).toBe(throttle)
-  expect(preview.flight.time).toBe(coast.flight.time)
+  expect(preview.flight.time).toBe(time)
+  expect(coast.flight.time).toBe(time)
   expect(preview.flight.ship.fuel).toBe(fuel)
   expect(coast.flight.ship.fuel).toBe(fuel)
 })

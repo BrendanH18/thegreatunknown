@@ -44,7 +44,7 @@ it('keeps coincident identities independent and never rounds a positive distance
   const companion = at(0, 0, 0)
   expect(companion.visited).toBe(false)
   expect(course(here, companion)).toMatch(/no bearing/)
-  expect(range(1e-7)).not.toMatch(/^0\.00 ly/)
+  expect(range(1e-7)).toBe('1.00e-7 ly')
 })
 
 it('frames sparse page members independently of a distant origin', () => {

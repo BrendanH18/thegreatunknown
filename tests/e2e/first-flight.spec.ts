@@ -31,6 +31,11 @@ async function setup(
   const origin = await listen(server)
   cloud.host = new URL(origin).host
   hosts.push(cloud.host)
+  const external: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.protocol.startsWith('http') && url.origin !== origin) external.push(url.origin)
+  })
   await page.addInitScript((mode) => {
     if (mode === 'blocked-guest') {
       // Install the same restrictions on /account and the new flight document.
@@ -129,6 +134,7 @@ async function setup(
   return {
     origin,
     requests,
+    external,
     errors,
     button: (name: string) => page.getByRole('button', { name, exact: true }),
     async capture(name: string) {
@@ -460,14 +466,9 @@ test('guests can restart an interrupted lesson and replay after skipping without
   browserName,
 }) => {
   test.setTimeout(120000)
-  const { origin, button, requests, errors, selected, close } = await setup(page, 'guest')
+  const { origin, button, requests, external, errors, selected, close } = await setup(page, 'guest')
   const phone = browserName === 'webkit'
   await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1240, height: 800 })
-  const external: string[] = []
-  page.on('request', (request) => {
-    const url = new URL(request.url())
-    if (url.protocol.startsWith('http') && url.origin !== origin) external.push(url.origin)
-  })
   const launch = async () => {
     await page.goto(origin)
     await page.getByRole('link', { name: 'Play as guest' }).first().click()
@@ -512,7 +513,7 @@ test('a direct guest gets the same briefing once, without contacting Clerk or cr
   page,
 }) => {
   test.setTimeout(120000)
-  const { origin, button, requests, errors, selected, close } = await setup(page, 'guest')
+  const { origin, button, requests, external, errors, selected, close } = await setup(page, 'guest')
   try {
     await page.setViewportSize({ width: 375, height: 667 })
     const link = origin + '/play?ref=guide#orbit'
@@ -528,12 +529,16 @@ test('a direct guest gets the same briefing once, without contacting Clerk or cr
     await button('Fly on my own').click()
     await expect(button('Replay lesson')).toBeVisible({ timeout: 45000 })
     await expect(page).toHaveURL(link)
+    const saved = async () => (await flightStorage(page, 'sol'))?.manual.revision
+    expect(await saved()).toBeUndefined()
     await page.goto(origin + '/play')
     await expect(button('Replay lesson')).toBeVisible({ timeout: 45000 })
     await button('Replay lesson').click()
     await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan')
     expect(await selected()).toBeNull()
+    expect(await saved()).toBeUndefined()
     expect(requests).toEqual([])
+    expect(external).toEqual([])
     expect(errors).toEqual([])
   } finally {
     await close()

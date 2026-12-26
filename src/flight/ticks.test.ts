@@ -1,10 +1,11 @@
 import { expect, it, vi } from 'vitest'
-import { createLoop } from '../core'
+import { createLoop, relativeState } from '../core'
 import type { OrbitStepper } from '../core/contracts'
 import { createEphemeris } from '../physics/ephemeris'
 import { createPilot } from '../ship'
 import { solarSystem } from '../universe'
 import { arrive } from './arrival'
+import { translation } from './telemetry'
 import { createTicks } from './ticks'
 
 const sol = solarSystem()
@@ -91,8 +92,14 @@ it('uses a normalized target vector in inertial axes and resolves the matching v
   expect(t.current().orbit.periapsis).toBeCloseTo(earth.radius + 400000, 6)
   t.select('moon')
   expect(t.hold('target')).toBe(true)
+  const moon = translation()
+  relativeState(sim.frame('moon'), sim.frame('earth'), moon)
+  const { x, y, z } = ship.position
+  const ahead = { x: moon.position.x - x, y: moon.position.y - y, z: moon.position.z - z }
   t.tick(fixed, 0)
   const direction = plans.mock.calls[0]![2]
+  const along = direction.x * ahead.x + direction.y * ahead.y + direction.z * ahead.z
+  expect(along / Math.hypot(ahead.x, ahead.y, ahead.z)).toBeCloseTo(1, 9)
   expect(Math.hypot(direction.x, direction.y, direction.z)).toBeCloseTo(1, 14)
   const visual = t.present(0.125)
   expect(visual.time).toBe(fixed / 8)

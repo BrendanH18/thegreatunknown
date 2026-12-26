@@ -22,14 +22,19 @@ test('browsing and new immutable lists preserve identity, projected view and aut
   const review = page.locator('.review')
   await expect(page.locator('.type')).toContainText('Est.')
   await expect(page.locator('.route')).toHaveText('8.60 ly from Sol')
-  await page.keyboard.press('ArrowLeft')
-  await page.keyboard.press('=')
+  // The chart applies a reset in its next frame. Read the view after that.
   const view = () =>
-    page.evaluate(() => {
+    page.evaluate(async () => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
       const { x, y, scale } = window.fixture.stats()!
       return { x, y, scale }
     })
+  const initial = await view()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('=')
   const before = await view()
+  expect(before.x).not.toBe(initial.x)
+  expect(before.scale).not.toBe(initial.scale)
   await review.click()
   await page.evaluate(() => {
     const f = window.fixture
@@ -152,5 +157,7 @@ test('legacy chart keeps its submitted quote active through a Vega switch attemp
   await page.locator('.results button').first().click()
   await expect(page.locator('strong')).toHaveText('Vega')
   await expect(page.locator('.review')).toBeEnabled()
-  expect(await page.evaluate(() => window.fixture.actions)).toHaveLength(1)
+  expect(await page.evaluate(() => window.fixture.actions)).toMatchObject([
+    { type: 'jump', star: { id: 'hyg/32263' } },
+  ])
 })

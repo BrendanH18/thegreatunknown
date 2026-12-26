@@ -1,4 +1,4 @@
-import { expect, expectTypeOf, it } from 'vitest'
+import { expect, expectTypeOf, it, vi } from 'vitest'
 import type { DamagedSlot, VerifiedArchive } from '../core/contracts'
 import { createFlightArchive, createVerifiedArchive } from './index'
 import { compareOriginal, encodeOriginal, type Review } from './archiveRecovery'
@@ -18,13 +18,14 @@ it('keeps unconditional ticket preparation off the A038 owner', async () => {
   const control = createFlightArchive()
   expect('prepareRecovery' in live).toBe(false)
   expect('assessSlot' in control).toBe(false)
-  const open = async () => {
+  const open = vi.fn(async () => {
     throw Error('Unexpected authority')
-  }
+  })
   // Vitest has no IndexedDB. An unavailable database is never an empty
   // slot or evidence of damage, including with a fabricated assessment.
   await expect(live.assessSlot('sol', open, signal)).resolves.toEqual({ kind: 'unverified' })
   await expect(live.reviewSlot(assessment, open, signal)).resolves.toEqual({ kind: 'unverified' })
+  expect(open).not.toHaveBeenCalled()
   live.dispose()
   control.dispose()
   await expect(live.assessSlot('sol', open, signal)).rejects.toMatchObject({ name: 'AbortError' })

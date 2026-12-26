@@ -20,7 +20,7 @@ async function openControls(page: Page, landing: boolean) {
 async function checkControls(page: Page, name: string) {
   if (process.env.LANDING_CAPTURE)
     await page.screenshot({
-      path: `${process.env.LANDING_CAPTURE}/${test.info().project.name}/${name}.png`,
+      path: `artifacts/expansion/landing/controls/${test.info().project.name}-${name}.png`,
     })
   // Sample one frame for all commands, including the corners beside other keys.
   const faults = await page.locator('.tgu:visible').evaluate((hud) => {

@@ -32,7 +32,12 @@ for (const engine of [chromium, webkit]) {
       [320, 480],
     ]) {
       await page.setViewportSize({ width, height })
-      await offer('offer', [...tools, 'descend', 'defer', 'climb'])
+      const offered = [...tools, 'descend', 'defer', 'climb']
+      await offer('offer', offered)
+      const shown = await page
+        .locator('[data-command]')
+        .evaluateAll((list) => list.map((b) => b.dataset.command))
+      assert.deepEqual(shown.sort(), offered.sort())
       const errors = await page.evaluate(() => {
         const problems = []
         for (const b of document.querySelectorAll('button')) {

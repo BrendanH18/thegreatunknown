@@ -182,9 +182,10 @@ test('marks fresh sites optically, plants only logged stakes and lights the fiel
   const cues = scene.getObjectsByProperty('name', 'Survey cue')
   expect(stakes.filter((m) => m.visible)).toHaveLength(0)
   expect(cues.filter((m) => m.visible)).toHaveLength(4)
-  const shapes = sampleKinds.map(
-    (kind) => (scene.getObjectByName('Field site · ' + kind) as Mesh).geometry,
-  )
+  const shapes = sampleKinds.map((kind) => {
+    const { geometry } = scene.getObjectByName('Field site · ' + kind) as Mesh
+    return geometry.getAttribute('position').array.join()
+  })
   expect(new Set(shapes).size).toBe(4)
   expect((scene.getObjectByName('Guide · site') as Mesh).material).toMatchObject({
     depthTest: false,
@@ -224,6 +225,9 @@ test('draws a previous stake at the logged position without adding a survey cue'
   const suit = scene.getObjectByName('Survey suit')!
   const point = stakes[0]!.parent!
   expect(point.position.distanceTo(suit.position)).toBeCloseTo(36, 5)
+  // At longitude zero and no spin, east is +Y and north is +Z.
+  expect(point.position.y - suit.position.y).toBeCloseTo(36, 5)
+  expect(point.position.z - suit.position.z).toBeCloseTo(0, 5)
   expect(point.getObjectByName('Field site · core')).toBeDefined()
   field.stakes.length = 0
   expect(draw().fieldPastSites).toBe(0)
@@ -257,12 +261,25 @@ test('creates no aboard resources, hides everything on boarding and retires shar
   draw()
   const root = scene.getObjectByName('Field party')!
   const resources = new Set<BufferGeometry | Material>()
-  root.traverse((m) => {
-    if (m instanceof Mesh) {
-      resources.add(m.geometry)
-      resources.add(m.material)
-    }
-  })
+  const guides = new Set<unknown>()
+  // One marker mesh swaps between five geometries.
+  for (const change of [
+    {},
+    { canSample: true },
+    { sites: [{ ...field.sites[0]!, sampled: true }, ...field.sites.slice(1)] },
+    { selected: -1 },
+    { canBoard: true },
+  ]) {
+    Object.assign(field, change)
+    guides.add(draw().fieldGuide)
+    root.traverse((m) => {
+      if (m instanceof Mesh) {
+        resources.add(m.geometry)
+        resources.add(m.material)
+      }
+    })
+  }
+  expect(guides.size).toBe(5)
   const release = Array.from(resources, (r) => vi.spyOn(r, 'dispose'))
   flight.excursion = null
   expect(draw()).toMatchObject({

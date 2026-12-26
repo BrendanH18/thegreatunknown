@@ -51,7 +51,8 @@ test('signed bed survives staging retries, camera rebases and slot reuse at a we
     aspect: 16 / 9,
   }
   lod.update(view)
-  while (lod.stats().pending) await Promise.resolve()
+  for (let i = 0; i < 100 && lod.stats().pending; i++) await Promise.resolve()
+  expect(lod.stats()).toMatchObject({ pending: 0, failed: 0 })
   lod.update(view)
   const roots = lod.leaves.map((t) => t.data!.slice())
   const eye = direction.clone().multiplyScalar(-radius - 10)

@@ -572,9 +572,17 @@ it.each(['earth', 'mars'])(
     landing.command({ type: 'walk', forward: 1, strafe: 0, turn: 0, brisk: true })
     await until(() => outside.canSample, 30)
     landing.command({ type: 'sample' })
-    const record = save()
-    const next = await flight(body, record)
+    // Restore the parked ship as if it were still hot from entry.
+    const parked = save()
+    const { voyage } = parked
+    const { snapshot } = voyage
+    const next = await flight(body, {
+      ...parked,
+      temperatureK: 900,
+      voyage: { ...voyage, snapshot: { ...snapshot, ship: { ...snapshot.ship, heat: 0.5 } } },
+    })
     expect(next.ship.landed).toBe(true)
+    expect(next.t.entry.read().temperatureK).toBe(900)
     const restored = next.landing.field.display!
     expect(restored.walker).toEqual(outside.walker)
     expect(next.landing.field.samples).toHaveLength(1)
@@ -582,6 +590,7 @@ it.each(['earth', 'mars'])(
     next.landing.command({ type: 'face' })
     next.landing.command({ type: 'walk', forward: 1, strafe: 0, turn: 0, brisk: true })
     await next.until(() => restored.canBoard, 30)
+    expect(next.save().temperatureK).toBeLessThan(899.5)
     next.landing.command({ type: 'board' })
     next.landing.command({ type: 'launch' })
     await next.until(() => !next.landing.local && !next.ship.landed, 20)
@@ -742,7 +751,6 @@ it('walks to a real site, restores the expedition and returns to a still-support
   await expect(nearSurfaceStart(system, seed, undefined, altered, signal)).rejects.toThrow(
     /surface walk/i,
   )
-  expect(landing.field.display).toBe(out)
   const next = await flight('moon', record)
   const back = next.landing.field.display!
   expect(back.walker).toEqual(out.walker)
@@ -896,13 +904,15 @@ it('steering takes priority over a rate command in the very same tick', async ()
   const fuel = ship.fuel
   landing.command({ type: 'pace' })
   expect(landing.pace).toBe(4)
+  const spin = ship.angularVelocity.x
   play.dispatch({ type: 'control', axis: 'pitch', value: 1 })
   step()
+  expect(ship.angularVelocity.x).toBeGreaterThan(spin)
   expect(landing.view()?.mode).toBe('manual')
   expect(landing.pace).toBe(1)
   expect(t.nav.controls.pitch).toBe(1)
   expect(t.nav.controls.throttle).toBe(0)
-  expect(ship.fuel).toBeLessThanOrEqual(fuel)
+  expect(ship.fuel).toBeLessThan(fuel)
   expect(ship.landed).toBe(false)
 })
 

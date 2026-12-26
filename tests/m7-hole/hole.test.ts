@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, expect, test, vi } from 'vitest'
 import { createRandom } from '../../src/core'
 import { targets, type ObservationContext } from '../../src/observatory/contracts'
@@ -39,12 +40,17 @@ test('missing, truncated, trailing and corrupt optional data select the analytic
   const signal = new AbortController().signal
   const load = vi.fn()
   vi.stubGlobal('fetch', load)
-  for (const size of [0, 1048575, 1048577, 1048576]) {
-    load.mockResolvedValueOnce(
-      size ? new Response(new Uint8Array(size)) : new Response(null, { status: 404 }),
-    )
+  const lens = new Uint8Array(readFileSync('public/lens.bin'))
+  for (const [body, status] of [
+    [lens, 404],
+    [lens.subarray(1), 200],
+    [new Uint8Array([...lens, 0]), 200],
+    [new Uint8Array(lens.length), 200],
+  ] as const) {
+    load.mockResolvedValueOnce(new Response(body, { status }))
     await expect(discTransfer(signal)).resolves.toBeUndefined()
   }
+  expect(load).toHaveBeenCalledTimes(4)
   expect(load).toHaveBeenCalledWith(
     '/lens.bin',
     expect.objectContaining({ redirect: 'error', mode: 'same-origin' }),

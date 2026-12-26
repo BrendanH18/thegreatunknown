@@ -50,6 +50,7 @@ test('a stale tab cannot clear a newer checkpoint or share it with another pilot
       await first.clear('sol')
       const after = await first.read(signal)
       const state = await syncLog(connections(namespace)).state('sandbox', signal)
+      const isolated = !(await other.read(signal)) && !(await guest.read(signal))
       await first.clear('sandbox')
       return {
         protectedCopy,
@@ -57,7 +58,7 @@ test('a stale tab cannot clear a newer checkpoint or share it with another pilot
         replaced: b?.id !== a.id,
         retained: after?.id === b?.id,
         clean: !(await first.read(signal)),
-        isolated: !(await other.read(signal)) && !(await guest.read(signal)),
+        isolated,
         state,
       }
     } finally {
@@ -319,7 +320,7 @@ test('the local slot, counter and pending request commit together even across a 
     return (await log.state('sol', new AbortController().signal)).pending?.revision
   })
   expect(pending).toBe(2)
-  const duplicate = await page.evaluate(async () => {
+  const acknowledged = await page.evaluate(async () => {
     const path = '/src/game/'
     const { connections }: typeof Storage = await import(path + 'archiveStorage.ts')
     const { syncLog }: typeof Ledger = await import(path + 'archiveSync.ts')
@@ -329,11 +330,20 @@ test('the local slot, counter and pending request commit together even across a 
     const id = crypto.randomUUID()
     await log.retryAgainst('sol', before, id, signal)
     const observed = await log.state('sol', signal)
-    const first = await log.acknowledge('sol', observed, id, signal)
-    const repeated = await log.acknowledge('sol', observed, id, signal)
-    return !first.pending && !repeated.pending && repeated.base === id
+    const { request, ...upload } = before.pending!
+    const next = crypto.randomUUID()
+    const first = await log.acknowledge('sol', observed, next, signal)
+    const repeated = await log.acknowledge('sol', observed, next, signal)
+    return {
+      parent: observed.base === id,
+      rotated: observed.pending!.request !== request,
+      retained: Object.entries(upload).every(
+        ([key, value]) => Reflect.get(observed.pending!, key) === value,
+      ),
+      duplicate: !first.pending && !repeated.pending && repeated.base === next,
+    }
   })
-  expect(duplicate).toBe(true)
+  expect(acknowledged).toEqual({ parent: true, rotated: true, retained: true, duplicate: true })
 })
 
 test('a new pilot finds a Sandbox save and reviews a missing cloud copy before creating it', async ({
@@ -581,40 +591,50 @@ test('a switched account cannot reuse a token arriving after sign-out', async ({
     const { playerSession, SessionChanged }: typeof Clerk = await import(path)
     const config = { origin: 'https://clerk.example', key: 'unused', selection: 'test-selection' }
     localStorage.setItem(config.selection, 'user_A')
-    let release!: (token: string) => void
-    let started!: () => void
-    const waiting = new Promise<string>((resolve) => {
-      release = resolve
-    })
-    const entered = new Promise<void>((resolve) => {
-      started = resolve
-    })
-    Object.assign(window, {
-      Clerk: {
-        user: { id: 'user_A' },
-        load: async () => {},
-        session: {
-          getToken() {
-            started()
-            return waiting
-          },
-        },
-      },
-    })
+    const clerk = { load: async () => {}, user: {}, session: {} as object | null }
+    Object.assign(window, { Clerk: clerk })
     const active = playerSession(config, 'user_A')
-    const pending = active.token()
-    await entered
-    localStorage.setItem(config.selection, 'user_B')
-    release('discard this token')
-    const changed = await pending.then(
-      () => false,
-      (error) => error instanceof SessionChanged,
-    )
-    const rejected = await active.token().then(
-      () => false,
-      (error) => error instanceof SessionChanged,
-    )
-    return { changed, rejected }
+    const outcome = (token: Promise<string>) =>
+      token.catch((error) => (error instanceof SessionChanged ? 'changed' : 'failed'))
+    // Make the change while Clerk still holds the token request.
+    async function late(change: () => void) {
+      let release!: (token: string) => void
+      let started!: () => void
+      const waiting = new Promise<string>((resolve) => {
+        release = resolve
+      })
+      const entered = new Promise<void>((resolve) => {
+        started = resolve
+      })
+      clerk.user = { id: 'user_A' }
+      clerk.session = {
+        id: 'sess_A',
+        getToken() {
+          started()
+          return waiting
+        },
+      }
+      const pending = outcome(active.token())
+      await entered
+      change()
+      release('token')
+      return pending
+    }
+    return {
+      unchanged: await late(() => {}),
+      signedOut: await late(() => (clerk.session = null)),
+      session: await late(() => (clerk.session = { ...clerk.session, id: 'sess_B' })),
+      user: await late(() => (clerk.user = { id: 'user_B' })),
+      pilot: await late(() => localStorage.setItem(config.selection, 'user_B')),
+      next: await outcome(active.token()),
+    }
   })
-  expect(result).toEqual({ changed: true, rejected: true })
+  expect(result).toEqual({
+    unchanged: 'token',
+    signedOut: 'changed',
+    session: 'changed',
+    user: 'changed',
+    pilot: 'changed',
+    next: 'changed',
+  })
 })

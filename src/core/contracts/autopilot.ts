@@ -40,7 +40,8 @@ export interface Steering {
   /** Short reason once the outcome is settled. */
   readonly message: string
   /** Same borrowed trial as burn guidance. Null exactly when the outcome settles.
-   * Never allocate here. `seconds` is positive and no longer than 1/60 s. */
+   * Never allocate here. `seconds` is positive and no longer than 1/60 s in
+   * flight. A rehearsal plans in steps of 0.1 s. */
   plan(ship: Borrowed<Ship>, time: number, seconds: number, engineLevel: number): BurnTrial | null
   status(): SteeringStatus
 }

@@ -15,7 +15,18 @@ test.beforeEach(async ({ page }) => {
 
 async function fly(page: Page, target: string, view: string) {
   await expect(page.locator('#space')).toBeFocused()
-  await page.keyboard.press('s')
+  // Steering spends propellant only while S is held. Press again if the
+  // drifting ship touches the nearby station, which releases every key.
+  const mass = page.locator('.mass')
+  const before = await mass.innerText()
+  await expect(async () => {
+    await page.keyboard.down('s')
+    try {
+      await expect(mass).not.toHaveText(before, { timeout: 5_000 })
+    } finally {
+      await page.keyboard.up('s')
+    }
+  }).toPass({ timeout: 20_000 })
   await page.keyboard.press('v')
   await expect(page.locator('.cycleView span')).toHaveText(view)
   await expect(page.locator('.choose .name')).toHaveText(target)

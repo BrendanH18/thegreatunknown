@@ -77,7 +77,9 @@ describe('destinations one hop away', () => {
   })
 
   it('lists moons and then planets from a planet, without the Sun or the planet itself', () => {
-    expect(names(orbiting('earth', 4e5))).toEqual({
+    const earth = orbiting('earth', 4e5)
+    expect(destinations(earth).map((g) => g.title)).toEqual(['Moons of Earth', 'Planets'])
+    expect(names(earth)).toEqual({
       'Moons of Earth': ['Moon'],
       Planets: ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'],
     })
@@ -346,12 +348,21 @@ describe('requests', () => {
   })
 })
 
-it('offers the planes of the moons and nothing else', () => {
+it('offers only the planes of bodies directly around the primary', () => {
   const ids = (id: string) => planes(orbiting(id, 4e5)).map((b: Body) => b.id)
   expect(ids('earth')).toEqual(['moon'])
   expect(ids('moon')).toEqual([])
-  expect(ids('sun')).toContain('mars')
-  expect(ids('sun')).not.toContain('sun')
+  expect(ids('sun')).toEqual([
+    'mercury',
+    'venus',
+    'earth',
+    'mars',
+    'jupiter',
+    'saturn',
+    'uranus',
+    'neptune',
+    'pluto',
+  ])
 })
 
 it('reads times and speeds at every scale', () => {

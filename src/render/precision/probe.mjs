@@ -65,7 +65,7 @@ async function measure({ data, h }) {
       }
     }
     const error = Math.hypot((x0 + x1 + 1) / 2 - cx, (y0 + y1 + 1) / 2 - cy)
-    return { count, error, width: x1 - x0 + 1, span }
+    return { count, error, width: x1 - x0 + 1, height: y1 - y0 + 1, span }
   }
   // Reject half-covered edge samples (red ~202 with MSAA versus ~241 on the face).
   const plate = locate(-1.65, -0.9, 4, 1, (r, g, b) => r > 210 && g > 50 && g < 190 && b < 90)
@@ -118,7 +118,12 @@ async function check(browser, name, backend) {
     if (h <= 5e7) assert.ok(result.centreBlue > 50)
     assert.ok(plate.error < 0.75 && Math.abs(plate.span - plate.width) <= 1 && plate.count > 2600)
     if (landmark) assert.ok(landmark.error < 0.75 && Math.abs(landmark.span - landmark.width) <= 1)
-    if (globe) assert.ok(globe.error < 1 && Math.abs(Math.max(2, globe.span) - globe.width) < 3)
+    if (globe) {
+      const { error, count, width, height } = globe
+      const span = Math.max(2, globe.span)
+      assert.ok(error < 1 && Math.abs(span - width) < 3 && Math.abs(span - height) < 3)
+      assert.ok(count > 0.65 * width * height, 'hollow globe')
+    }
     const hash = createHash('sha256').update(png).digest('hex')
     if (seen.has(h)) assert.equal(hash, seen.get(h), 'return screenshot at ' + h + ' m')
     seen.set(h, hash)

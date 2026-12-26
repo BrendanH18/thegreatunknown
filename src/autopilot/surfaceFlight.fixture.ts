@@ -82,7 +82,7 @@ export function createFlight(ship: Ship, time: number, level = 0, world = terrai
       if (!trial) return
       const { controls, target, seconds } = trial
       if (controls.pitch || controls.yaw || controls.roll) throw new Error('Manual axis in use')
-      if (Math.abs(Math.hypot(target.x, target.y, target.z) - 1) > 1e-9)
+      if (!(Math.abs(Math.hypot(target.x, target.y, target.z) - 1) <= 1e-9))
         throw new Error('Target is not a unit vector')
       advance(pilot.plan(ship, controls, target, level, null), seconds)
       if (each?.(controls.throttle)) return
@@ -154,8 +154,8 @@ export function inOrbit(
   fuel = 18_000,
   level = 0,
   world = terrain,
+  time = 21_074_220,
 ) {
-  const time = 21_074_220
   const ship = circularStart(bodyOf(id), time, altitude, latitude, longitude, heading)
   ship.fuel = fuel
   return createFlight(ship, time, level, world)

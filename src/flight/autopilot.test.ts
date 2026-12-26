@@ -503,12 +503,17 @@ it('ends a coast at a change of primary, keeps quiet about it and goes on', () =
   r.engage()
   const warps = new Set<number>()
   let met = false
+  let approaches = 0
   const notes = r.until(() => {
-    if (met) expect(r.t.stats().accepted).toBeLessThanOrEqual(dt)
+    if (met) {
+      expect(r.t.stats().accepted).toBeLessThanOrEqual(dt)
+      approaches++
+    }
     met = r.t.stats().reason === 'approach'
     warps.add(r.t.nav.warp)
     return !r.display().engaged
   })
+  expect(approaches).toBeGreaterThan(0)
   expect(asked).toHaveLength(2)
   expect(asked[1]!.ship.frameId).toBe('moon')
   expect(asked[1]!.time - asked[0]!.time).toBeGreaterThan(5000)
@@ -646,7 +651,7 @@ it.each(phases)('gives way at once to the pilot while %s', (phase, legs) => {
   off()
 })
 
-it('keeps a pilot plan from being flown twice when the autopilot hands back mid-burn', () => {
+it('removes a partly flown burn when the pilot reschedules it', () => {
   const r = rig()
   script([burn(40)])
   r.engage()
@@ -676,7 +681,7 @@ it('keeps a burn that the pilot adds while the autopilot is thrusting', () => {
 })
 
 it("leaves the computer's burn out of the pilot's plan unless the pilot changes it", () => {
-  const flying = (nodes: Burn[] = []) => {
+  const flying = (nodes: Burn[] = [], fired = false) => {
     const r = rig()
     if (nodes.length) programs.create = createFlightPlan
     else script([burn(40)])
@@ -684,7 +689,8 @@ it("leaves the computer's burn out of the pilot's plan unless the pilot changes 
     r.dispatch({ type: 'burn', nodes })
     r.dispatch({ type: 'panel', panel: 'flight' })
     r.engage(nodes.length ? { program: 'plan' } : request)
-    r.until(() => r.display().phase === 'burning')
+    r.until(() => (fired ? !!r.t.nav.controls.throttle : r.display().phase === 'burning'))
+    if (fired) r.run(10)
     r.dispatch({ type: 'panel', panel: 'orbit' })
     const theirs = r.t.nav.nodes[0]!
     const extra = { time: theirs.time + 900, prograde: 10, normal: 0, radial: 0 }
@@ -703,6 +709,10 @@ it("leaves the computer's burn out of the pilot's plan unless the pilot changes 
   const drawn = flying(plan)
   drawn.r.dispatch({ type: 'burn', nodes: [{ ...drawn.theirs }, drawn.extra] })
   expect(drawn.r.t.nav.nodes).toEqual([...plan, drawn.extra])
+  // Once it has fired, only the burns after it come back.
+  const spent = flying(plan, true)
+  spent.r.dispatch({ type: 'burn', nodes: [{ ...spent.theirs }, spent.extra] })
+  expect(spent.r.t.nav.nodes).toEqual([spent.extra])
 })
 
 it.each(phases)('goes on while the pilot looks around, scans and pauses (%s)', (phase, legs) => {
@@ -714,7 +724,7 @@ it.each(phases)('goes on while the pilot looks around, scans and pauses (%s)', (
   for (const id of ['moon', 'mars', null, 'earth']) r.dispatch({ type: 'target', id })
   r.dispatch({ type: 'cycleView' })
   r.dispatch({ type: 'scan' })
-  r.run(5)
+  expect(r.run(5).scanProgress).toBeGreaterThan(0)
   for (const panel of ['system', 'orbit', 'settings', 'autopilot'] as const) {
     r.dispatch({ type: 'panel', panel })
     const time = r.now()
@@ -812,7 +822,11 @@ it.each<[string, Answer[], string]>([
     ],
     'Radial orbit',
   ],
-  ['bad throttle', [steering(9, 'done', { controls: { ...zeroControls(), throttle: 2 } }).leg], ''],
+  [
+    'bad throttle',
+    [steering(9, 'done', { controls: { ...zeroControls(), throttle: 2 } }).leg],
+    'invalid steering',
+  ],
   ['bad target', [steering(9, 'done', { target: { x: NaN, y: 0, z: 0 } }).leg], 'steering'],
   ['long step', [steering(9, 'done', { seconds: 1 }).leg], 'invalid steering'],
   ['empty steering', [steering(0, 'flying' as never).leg], 'no steering'],
@@ -890,8 +904,9 @@ it('clears a waiting manual plan and says so', () => {
   r.engage()
   expect(r.message()).toBe('Autopilot engaged · burn plan cleared · steer to take over')
   expect(r.t.nav.nodes).toEqual([])
+  const time = r.now()
   r.run(60)
-  expect(r.now()).toBeGreaterThan(2e7)
+  expect(r.now()).toBeGreaterThan(time + 2000)
   expect(r.display().phase).toBe('coasting')
 })
 

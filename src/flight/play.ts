@@ -562,6 +562,7 @@ export function createPlay({
       }
     },
     read: actions.read,
+    look: actions.look,
     release: actions.release,
     preserve: () => journey?.preserve(),
     update,
