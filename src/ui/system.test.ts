@@ -36,12 +36,37 @@ it('distinguishes a journal Moon from the real Moon and puts the exact ID first'
   const earth = marker('earth', 'Earth')
   const moon = marker('moon', 'Moon', earth)
   const markers = [earth, moon]
-  nameMarkers(new Map(markers.map((m) => [m.id, m])), [discovery('earth', 'MOON')])
-  expect(earth.name).toBe('MOON (Earth)')
+  const byId = new Map(markers.map((m) => [m.id, m]))
+  nameMarkers(byId, [discovery('earth', 'MOON')])
+  expect(earth.name).toBe('Earth (alias MOON)')
+  expect(earth.label).toBe(earth.name)
+  expect(earth.compact).toBe('Earth')
   expect(moon.name).toBe('Moon')
   expect(systemMatches(markers, 'moon')).toEqual([moon, earth])
   expect(systemMatches(markers, 'ear')).toEqual([earth, moon])
   expect(systemMatches(markers, '')).toEqual([earth, moon])
+
+  // The Moon still owns its catalogue name after receiving its own alias.
+  nameMarkers(byId, [discovery('earth', 'Moon'), discovery('moon', 'Luna')])
+  expect(earth.name).toBe('Earth (alias Moon)')
+  expect(moon.label).toBe('Luna (Moon)')
+  expect(systemMatches(markers, 'moon')).toEqual([moon, earth])
+})
+
+it('keeps the catalogue number on the canvas for legacy World aliases', () => {
+  const first = marker('gen/1/8,0,1/3/disk/p0', 'World 1')
+  const second = marker('gen/1/8,0,1/3/disk/p1', 'World 2')
+  const markers = [first, second]
+  const byId = new Map(markers.map((m) => [m.id, m]))
+  nameMarkers(byId, [discovery(first.id, 'World 2')])
+  expect(first.label).toBe('World 1 (alias World 2)')
+  expect(markers.map((m) => m.caption)).toEqual(['World 1', 'World 2'])
+  expect(markers.map((m) => m.compact)).toEqual(['World 1', 'World 2'])
+  expect(systemMatches(markers, 'World 2')).toEqual([second, first])
+  expect(systemMatches(markers, first.id)).toEqual([first])
+  nameMarkers(byId, [discovery(first.id, 'World  2')])
+  expect(first.name).toBe('World 1 (alias World  2)')
+  expect(systemMatches(markers, 'World 2')).toEqual([second, first])
 })
 
 it('preserves stellar roles and uses IDs when even the catalogue names coincide', () => {
@@ -54,6 +79,8 @@ it('preserves stellar roles and uses IDs when even the catalogue names coincide'
   expect(systemMatches(markers, 'companion')).toEqual([b])
   expect(a.label).toBe('Twin (hyg/12)')
   expect(b.label).toBe('Twin (hyg/12/binary/b)')
+  expect(a.compact).toBe('hyg/12')
+  expect(a.compact).not.toBe(b.compact)
 })
 
 const zero = { x: 0, y: 0, z: 0 }

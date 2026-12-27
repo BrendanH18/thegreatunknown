@@ -5,6 +5,7 @@ import type {
   Action,
   AutopilotRequest,
   Binding,
+  Body,
   CockpitAudio,
   Controls,
   Dispatch,
@@ -21,6 +22,7 @@ import type {
 import { deviceAllowed } from './deviceAllowed'
 import { missionPlans } from '../core/missions'
 import { burnArmed } from '../game/guide'
+import { targetName } from '../game/targetName'
 import { frameBlocker } from './frameVisibility'
 import { flightLesson, type LessonCampaign } from './lesson'
 import { zeroControls } from './telemetry'
@@ -209,9 +211,13 @@ export function createActions(t: Ticks, io: IO) {
     note(autopilot.message())
   }
   function describeFrame(flight: Flight) {
-    const name = flight.target!.body.name
+    function label(body: Body) {
+      const alias = game.journal.discoveries.find((d) => d.bodyId === body.id)?.name
+      return alias ? targetName(body, alias, flight.sources) : body.name
+    }
+    const name = label(flight.target!.body)
     const blocker = frameBlocker(flight)
-    return blocker ? name + ' is behind ' + blocker.name : 'Camera facing ' + name
+    return blocker ? name + ' is behind ' + label(blocker) : 'Camera facing ' + name
   }
   function view(mode: View) {
     if (mode === 'photo') return note('Photo mode is unavailable in this build', 'alert')

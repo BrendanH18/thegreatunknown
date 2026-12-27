@@ -309,6 +309,7 @@ export const createAtlas = (
     const count = `${start + 1}–${start + results.childElementCount} of ${matches.length}`
     if (action === 'reveal') status.textContent = 'Exact match hidden · Try All stars'
     else if (action === 'ambiguous') status.textContent = 'Multiple exact matches · Choose a star'
+    else if (action === 'prefix') status.textContent = 'Longer IDs · Choose a star'
     else if (action === 'unlisted' && picker)
       status.textContent = 'ID not in list · Try Browse stars'
     else if (!matches.length)
@@ -386,7 +387,7 @@ export const createAtlas = (
       e.preventDefault()
       if (filtered.action === 'reveal') all.focus()
       else if (filtered.action === 'unlisted') (picker?.open ?? first)?.focus()
-      else if (filtered.action === 'ambiguous') first?.focus()
+      else if (filtered.action === 'ambiguous' || filtered.action === 'prefix') first?.focus()
       else if (filtered.action === 'exact') {
         if (page) {
           page = 0

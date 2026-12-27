@@ -63,8 +63,31 @@ it('prefers a complete generated address to a longer slot and preserves partial 
     })
   expect(searchStars(points, 'gen/1/', all)).toMatchObject({ action: 'first', matches: points })
   expect(searchStars([first], other.star.id, all)).toMatchObject({
-    action: 'unlisted',
+    action: 'prefix',
     matches: [first],
+  })
+})
+
+it('offers only visible longer IDs as prefixes and keeps genuinely missing IDs unlisted', () => {
+  const longer = mark('hyg/42821', 'Gl 321')
+  const hidden = mark('hyg/429', 'Gl 23', false)
+  const points = [longer, hidden]
+  for (const term of ['hyg/4', ' HYG/42 ']) {
+    expect(searchStars(points, term, all)).toMatchObject({ action: 'prefix', matches: points })
+    expect(searchStars(points, term, visitable)).toMatchObject({
+      action: 'prefix',
+      matches: [longer],
+    })
+  }
+  expect(searchStars(points, 'hyg/999999', all)).toMatchObject({ action: 'unlisted', matches: [] })
+  expect(searchStars(points, 'hyg/42', visitable, longer)).toMatchObject({
+    action: 'unlisted',
+    matches: [],
+  })
+  const byName = mark('hyg/17', 'HYG/42 field')
+  expect(searchStars([byName], 'hyg/42', all)).toMatchObject({
+    action: 'unlisted',
+    matches: [byName],
   })
 })
 

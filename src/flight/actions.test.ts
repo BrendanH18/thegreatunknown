@@ -192,6 +192,25 @@ it('explains a hidden Moon on the opening orbit and clears only the framing feed
   play.dispose()
 })
 
+it('names the framed body and its occluder from the current journal without changing targets', () => {
+  const { play, dispatch, run, t } = rig(false, false)
+  dispatch({ type: 'scan' })
+  run(240)
+  dispatch({ type: 'rename', id: 'earth', name: 'Blue Lantern' })
+  dispatch({ type: 'frameTarget' })
+  expect(run().message).toBe('Camera facing Blue Lantern')
+  dispatch({ type: 'rename', id: 'earth', name: 'Moon' })
+  dispatch({ type: 'frameTarget' })
+  expect(run().message).toBe('Camera facing Earth (alias Moon)')
+  expect(play.framing.id).toBe('earth')
+  dispatch({ type: 'target', id: 'moon' })
+  dispatch({ type: 'frameTarget' })
+  expect(run().message).toBe('Moon is behind Earth (alias Moon)')
+  expect(play.framing.id).toBe('moon')
+  expect(t.nav.target).toBe('moon')
+  play.dispose()
+})
+
 it('checks visibility once at the presented bearing even during a long coast step', () => {
   const { play, dispatch } = rig(false, false)
   dispatch({ type: 'target', id: 'moon' })

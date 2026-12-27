@@ -20,7 +20,7 @@ export function matchedAlias(id: string, term: string) {
 interface StarSearch {
   matches: Mark[]
   term: string
-  action: 'first' | 'exact' | 'ambiguous' | 'reveal' | 'unlisted'
+  action: 'first' | 'exact' | 'ambiguous' | 'reveal' | 'prefix' | 'unlisted'
 }
 
 // Partition the already ordered sample. Partial matches and ties retain
@@ -56,10 +56,14 @@ export function searchStars(
     hidden = !inScope(address)
     if (!hidden) exact.unshift(address)
   }
+  const matches = exact.length ? exact.concat(partial) : partial
   let action: StarSearch['action'] = 'first'
   if (hidden) action = 'reveal'
-  else if (!address && canonical(term)) action = 'unlisted'
+  else if (!address && canonical(term))
+    action = matches.some(({ star }) => star.id.startsWith(term) && canonical(star.id))
+      ? 'prefix'
+      : 'unlisted'
   else if (!address && exact.length > 1) action = 'ambiguous'
   else if (exact.length) action = 'exact'
-  return { matches: exact.length ? exact.concat(partial) : partial, term, action }
+  return { matches, term, action }
 }
