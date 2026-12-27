@@ -86,7 +86,8 @@ function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
       } else {
         const backup = await guest.transfer.backup(mode, signal)
         if (!backup) return
-        data = new Uint8Array(await backup.arrayBuffer())
+        data = backup.bytes
+        savedAt = backup.savedAt
       }
       // source() has already checked the slot's header, watermark and
       // record. A backup is a standalone file with only a verified digest.
@@ -163,9 +164,11 @@ function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
           report.unverified++
         }
       }
-      // Keep the newest source last for each mode. Backups have no date.
-      // On a tie the recovery checkpoint takes precedence over the slot.
-      flights.sort((a, b) => (a.savedAt ?? 0) - (b.savedAt ?? 0))
+      // A restored flight may predate the backup it displaced. Keep that
+      // backup behind the selected slot. Recovery still wins a date tie.
+      const order = (flight: Flight) =>
+        flight.source.kind === 'backup' ? -1 : (flight.savedAt ?? 0)
+      flights.sort((a, b) => order(a) - order(b))
       const unique = new Map<string, Flight>()
       for (const flight of flights) {
         const other = unique.get(flight.fingerprint)

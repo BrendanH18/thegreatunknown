@@ -35,6 +35,7 @@ import {
   equalRows,
   hasKey,
   isRow,
+  isSaveDate,
   observe,
   stamp,
   transact,
@@ -404,7 +405,7 @@ function archive(profile?: PlayerProfile) {
             digest: flight.row.digest,
             ...saveDetails(
               flight.record,
-              previous?.savedAt,
+              isSaveDate(previous?.savedAt) ? previous.savedAt : undefined,
               previous?.unchecked ? 'unchecked' : !!paired,
             ),
           }
@@ -426,7 +427,7 @@ function archive(profile?: PlayerProfile) {
         }
         if (!repeat) {
           store.put(row, backupKey(mode))
-          if (earlier || source.retry) {
+          if (earlier || source.retry || source.savedAt) {
             const saved: BackupHistory = {
               owner: row.digest,
               ...(earlier && { row: earlier }),
@@ -1010,10 +1011,7 @@ function archive(profile?: PlayerProfile) {
       return {
         digest: value.digest,
         ...(isPreview(value.preview) && { preview: value.preview }),
-        ...(value.savedAt &&
-          Number.isSafeInteger(value.savedAt) &&
-          value.savedAt > 0 &&
-          value.savedAt < 8.64e15 && { savedAt: value.savedAt }),
+        ...(isSaveDate(value.savedAt) && { savedAt: value.savedAt }),
       }
     },
     async queued(mode: Mode, state: SyncState, signal: AbortSignal) {
@@ -1024,10 +1022,26 @@ function archive(profile?: PlayerProfile) {
       return row
     },
     async backup(mode: Mode, signal: AbortSignal) {
-      const row = await backupValue(mode, signal)
-      if (row === absent) return null
-      check(isRow(row) && row.digest === (await checksum(row.bytes)))
-      return new Blob([row.bytes], { type: 'application/json' })
+      // Read the displaced flight, its optional date and the active revision
+      // together. Older clients may have replaced only the flight bytes.
+      const snapshot = await transact(
+        open,
+        backupKey(mode),
+        signal,
+        { track: mode, copy: backupCheckpoint(mode) },
+        (row, _, currentRevision, copy) => {
+          if (row === absent) return null
+          check(isRow(row))
+          const history = copy as BackupHistory | null
+          const savedAt = history?.owner === row.digest ? history.savedAt : undefined
+          return { row, currentRevision, ...(isSaveDate(savedAt) && { savedAt }) }
+        },
+      )
+      if (snapshot === absent || !snapshot) return null
+      const { row, ...details } = snapshot
+      check(row.digest === (await checksum(row.bytes)))
+      signal.throwIfAborted()
+      return { bytes: row.bytes, ...details }
     },
     // Pin the guest bytes to their digest. The destination reopens the
     // original world and validates the entire record before committing.
@@ -1098,9 +1112,9 @@ function archive(profile?: PlayerProfile) {
         check(saved.mode === mode && saved.seed === source.header.seed)
         const encoded = await serialize(saved, record, signal)
         const next = { bytes: encoded, digest: await checksum(encoded) }
-        // A transfer hasn't advanced the flight. Keep an undated cloud
-        // backup undated instead of making it the most recent flight.
-        const savedAt = origin?.remote ? origin.savedAt : (origin?.savedAt ?? Date.now())
+        // Only a new file import gets a device date. Restoring a local or
+        // cloud copy must retain its original date, including an unknown one.
+        const savedAt = origin ? origin.savedAt : Date.now()
         const details = saveDetails(record, savedAt, approach)
         const keep = approach
           ? ((await earlierBackup(mode, digest, signal, history)) ?? next)

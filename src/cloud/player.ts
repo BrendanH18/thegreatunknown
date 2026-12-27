@@ -308,23 +308,21 @@ export function createPlayer(openWorld: OpenTransferWorld) {
   async function offer(
     bytes: Uint8Array<ArrayBuffer>,
     caller: AbortSignal,
-    retry?: { mode: Mode; digest: string; savedAt?: number },
+    local?: { mode: Mode; savedAt?: number; retryDigest?: string; currentRevision?: number },
   ): Promise<TransferOffer> {
     checkPlayer()
     const source = transferDetails(bytes)
     const { mode } = source
-    if (retry && mode !== retry.mode) conflict()
+    if (local && mode !== local.mode) conflict()
     const state = await log.state(mode, caller)
+    if (local?.currentRevision !== undefined && local.currentRevision !== state.revision) conflict()
     return {
       mode,
-      source: retry?.savedAt ? { ...source, savedAt: retry.savedAt } : source,
+      source: local?.savedAt ? { ...source, savedAt: local.savedAt } : source,
       revision: state.revision,
       async apply(s) {
         checkPlayer()
-        return player.transfer.replace(mode, state, bytes, openWorld, s, {
-          ...(retry && { retryDigest: retry.digest }),
-          ...(retry?.savedAt && { savedAt: retry.savedAt }),
-        })
+        return player.transfer.replace(mode, state, bytes, openWorld, s, local)
       },
     }
   }
@@ -373,16 +371,21 @@ export function createPlayer(openWorld: OpenTransferWorld) {
       if (retry?.digest !== digest) conflict()
       const file = await player.live.exportPreserved(mode, digest, caller)
       if (!file) conflict()
-      return offer(new Uint8Array(await file.arrayBuffer()), caller, { mode, ...retry })
+      return offer(new Uint8Array(await file.arrayBuffer()), caller, {
+        mode,
+        retryDigest: digest,
+        ...(retry.savedAt && { savedAt: retry.savedAt }),
+      })
     },
     async fromFile(file: Blob, caller: AbortSignal) {
       if (!file.size || file.size > flightLimit) throw new RangeError('Invalid file size')
       return offer(new Uint8Array(await file.arrayBuffer()), caller)
     },
     async fromBackup(mode: Mode, caller: AbortSignal) {
-      const file = await player.transfer.backup(mode, caller)
-      if (!file) return null
-      return offer(new Uint8Array(await file.arrayBuffer()), caller)
+      const backup = await player.transfer.backup(mode, caller)
+      if (!backup) return null
+      const { bytes, ...details } = backup
+      return offer(bytes, caller, { mode, ...details })
     },
     fromCloud(mode: Mode, state: SyncState, choice: CloudSave): TransferOffer {
       const head = history[mode][0]

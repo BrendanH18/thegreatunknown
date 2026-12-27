@@ -54,7 +54,8 @@ async function seed(page: Page, rows: Seed[], name = guestDb) {
         request.onerror = () => reject(request.error)
       })
       try {
-        for (const { text, kind, date = savedAt } of rows) {
+        for (const row of rows) {
+          const { text, kind, date = savedAt } = row
           const { header, record } = JSON.parse(text)
           const { mode, revision } = header
           const bytes = new TextEncoder().encode(text)
@@ -66,8 +67,11 @@ async function seed(page: Page, rows: Seed[], name = guestDb) {
           const store = tx.objectStore('slots')
           if (kind === 'recovery')
             store.put({ id: crypto.randomUUID(), savedAt: date, record }, ['autosave', 1])
-          else if (kind === 'backup') store.put({ bytes, digest }, ['before-transfer', mode])
-          else {
+          else if (kind === 'backup') {
+            store.put({ bytes, digest }, ['before-transfer', mode])
+            if (row.date !== undefined)
+              store.put({ owner: digest, savedAt: date }, ['previous-approach', mode])
+          } else {
             store.put({ bytes, digest }, mode)
             store.put(revision, ['revision', mode])
             store.put({ digest, savedAt: date }, ['saved-at', mode])
@@ -359,13 +363,14 @@ test('a clean device resumes the newest guest flight after an older mode retries
   }
 })
 
-test('an older backup is added behind the current flight and the most recent mode uploads last', async ({
+test('a dated backup stays behind the restored flight and the most recent mode uploads last', async ({
   page,
 }) => {
   const pilot = await setup(page)
   try {
     await seed(page, [
-      { text: legacy(4), kind: 'backup' },
+      // The pilot restored an earlier flight, displacing a more recent one.
+      { text: legacy(4), kind: 'backup', date: savedAt + 180000 },
       { text: legacy(5) },
       { text: legacy(3), date: savedAt + 120000 },
     ])
@@ -380,6 +385,7 @@ test('an older backup is added behind the current flight and the most recent mod
     await expect(panel(page)).toContainText('2 flights uploaded. 1 flight already transferred.')
     expect(paths).toEqual(['/api/saves/sandbox/earlier', '/api/saves/sol'])
     expect((await pilot.history()).sandbox[0]).toEqual(original)
+    expect((await pilot.history()).sandbox[1]?.sourceSavedAt).toBe(savedAt + 180000)
     expect(await pilot.files('sandbox')).toEqual([legacy(5), legacy(4)])
     expect((await flightStorage(page, 'sandbox', true))?.slot.version).toBe(5)
     expect((await pilot.history()).sol[0]!.savedAt).toBeGreaterThan(original!.savedAt)
@@ -742,6 +748,9 @@ test('importing a landing over an older damaged berth keeps the walk playable', 
     mimeType: 'application/json',
     buffer: Buffer.from(legacy(4)),
   })
+  await expect(dialog.locator('.transfer-review')).toContainText(
+    /Incoming · .*Save date unavailable/,
+  )
   await button(page, 'Replace local save').click()
   await expect(dialog).toContainText('Preserved copies', ready)
   await capture(page, 'preserved-import')
@@ -751,10 +760,14 @@ test('importing a landing over an older damaged berth keeps the walk playable', 
     slot: { revision: prior.slot.revision! + 1, version: 4, frame: 'moon', landed: true },
   })
   await button(page, 'Restore previous local save').click()
-  await expect(dialog.locator('.transfer-review')).toContainText('Exploring Moon')
+  await expect(dialog.locator('.transfer-review')).toContainText(
+    /Incoming · Exploring Moon · .*Save date unavailable/,
+  )
   await button(page, 'Replace local save').click()
   await expect(dialog).toContainText('Go back to Saved flights', ready)
-  expect(await read()).toMatchObject({ backup: imported.slot.digest, slot: { version: 5 } })
+  const restored = await read()
+  expect(restored).toMatchObject({ backup: imported.slot.digest, slot: { version: 5 } })
+  expect(restored?.slot.stamp?.savedAt).toBeUndefined()
   await button(page, 'Back to flights').click()
   await button(page, 'Preserved copies · Sandbox').click()
   const pending = page.waitForEvent('download')

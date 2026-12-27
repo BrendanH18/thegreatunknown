@@ -220,6 +220,36 @@ it('keeps an unverified start separate from the backup on the first edit of a ne
   live.dispose()
 })
 
+it('accepts only a valid date bound to the exact, verified backup bytes', async () => {
+  const { live, transfer, row, store } = await device(await checkpoint(3))
+  const savedAt = 1704000000000
+  const stamp = { owner: row.digest, savedAt }
+  const read = (metadata: unknown) => {
+    vi.mocked(storage.transact).mockImplementationOnce(async (_, key, _signal, options, visit) => {
+      expect(key).toEqual(['before-transfer', header.mode])
+      expect(options.copy).toEqual(['previous-approach', header.mode])
+      return visit(row, store, header.revision, metadata)
+    })
+    return transfer.backup(header.mode, signal)
+  }
+  const original = { bytes: row.bytes, currentRevision: header.revision }
+  expect(await read(stamp)).toEqual({ ...original, savedAt })
+  for (const metadata of [
+    storage.absent,
+    null,
+    { ...stamp, owner: '0'.repeat(64) },
+    ...[undefined, 0, -1, 1.5, 8.64e15, Infinity, NaN, String(savedAt)].map((savedAt) => ({
+      ...stamp,
+      savedAt,
+    })),
+  ]) {
+    expect(await read(metadata)).toEqual(original)
+  }
+  row.bytes[0] = 0
+  await expect(read(stamp)).rejects.toThrow('Invalid flight archive')
+  live.dispose()
+})
+
 it('checks a preserved original and cloud receipt together on a replacement', async () => {
   const { live, transfer, access, row, store, put, add } = await device(await checkpoint(6))
   const bytes = await serialize(header, await checkpoint(4), signal)
@@ -410,6 +440,7 @@ it.each([
   [7, 'guest'],
   [7, 'history'],
   [7, 'undated history'],
+  [7, 'undated backup'],
 ] as const)(
   'queues the complete v%i %s transfer and backs up the previous v5 slot',
   async (version, source) => {
@@ -417,11 +448,10 @@ it.each([
     const state = { revision: header.revision, base: null, pending: null }
     const aboard = flightEnvelope(await checkpoint(version))
     const bytes = await serialize(header, aboard, signal)
-    const remote =
-      source !== 'guest'
-        ? { head: crypto.randomUUID(), latest: false, digest: await checksum(bytes) }
-        : undefined
-    const savedAt = source === 'undated history' ? undefined : 1704000000000
+    const remote = source.includes('history')
+      ? { head: crypto.randomUUID(), latest: false, digest: await checksum(bytes) }
+      : undefined
+    const savedAt = source.startsWith('undated') ? undefined : 1704000000000
     const restored = await transfer.replace(header.mode, state, bytes, open, signal, {
       ...(savedAt && { savedAt }),
       ...(remote && { remote }),

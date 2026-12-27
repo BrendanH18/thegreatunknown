@@ -137,6 +137,10 @@ export function counter(mode: Mode) {
 const dateKey = (mode: Mode) => ['saved-at', mode]
 export const checkpointKey = (mode: Mode) => ['before-approach', mode]
 
+export function isSaveDate(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value < 8.64e15
+}
+
 // This history belongs to this device's exact revision. It stays out of
 // exported flights and never follows an unrelated file into the slot.
 export interface LocalHistory {
@@ -153,7 +157,7 @@ export function stamp(
   commitId?: string,
   history?: LocalHistory,
 ) {
-  if (savedAt || history?.checkpoint)
+  if (savedAt || history?.checkpoint || history?.retry)
     store.put(
       { digest, ...(savedAt && { savedAt }), ...(commitId && { commitId }), ...history },
       dateKey(mode),
@@ -349,10 +353,7 @@ export async function observe(
           sha256.test(checkpoint) && { checkpoint, ...(unchecked === true && { unchecked }) }),
         ...(retry === true && { retry }),
         ...(typeof commitId === 'string' && uuid.test(commitId) && { commitId }),
-        ...(savedAt &&
-          Number.isSafeInteger(savedAt) &&
-          savedAt > 0 &&
-          savedAt < 8.64e15 && { savedAt }),
+        ...(isSaveDate(savedAt) && { savedAt }),
       }
     },
   )
