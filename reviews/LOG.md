@@ -1899,3 +1899,20 @@ All three TypeScript targets, lint, formatting, the production bundle
 and 153 tests passed on `bx_8b7av8x3`. The reviewer confirmed shutdown.
 The lead ran the PostgreSQL case separately and verified the choice
 between dated and undated flights in two Chromium sessions.
+
+## EX-R1 · Exploration and Sandbox
+
+Claude Fable 5.2 High approved `dd2383c5` on 27 December. The reviewer
+confirmed the three original archive and cloud keys, a seeded guest
+retry, a pilot's first upload to the correct slot and the transfer
+path back to normal resume. Screens at 320, 390 and 1260 CSS pixels
+showed no clipped or overlapping controls.
+
+All three TypeScript targets, two seed tests and 27 Chromium checks
+passed independently on `bx_vkyqwp9a`. The reviewer flagged a possible
+expectation of a random start on every visit. The homepage now describes
+the distant world's first objective. The briefing explains how to reroll.
+
+Custom account launches require the exact mode and galaxy query pair.
+Reloading before the first autosave can still return a pilot to the
+previous flight or the Earth default, as it could before the change.

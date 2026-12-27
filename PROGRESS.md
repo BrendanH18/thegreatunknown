@@ -1622,3 +1622,8 @@ the browser and database checks, screenshots and release limits.
 The [flight mode update](tasks/ops/exploration/HANDOFF.md) groups the two
 Exploration starts and keeps Sandbox available separately. Earth is the
 default first flight. Returning players still resume their latest flight.
+Claude Fable 5.2 High approved the implementation. Across runs, 451
+targeted unit and integration tests, 79 Chromium cases and 20 WebKit
+cases passed. A separate build with the save fixes from `925069d1`
+passed 69 Chromium cases across runs, including an isolated timing
+recheck. Neither branch was merged or deployed as part of this work.

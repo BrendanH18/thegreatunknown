@@ -161,6 +161,12 @@ in `docs/evidence/launch` are original screen captures of Railway Dev
 at `debf4116` on Boat, 21 December 2026. The same project license
 and source imagery credits apply.
 
+The [two flight modes](tasks/ops/exploration/HANDOFF.md) are original
+Chromium captures on Boat from 27 December 2026. The in-flight views
+use the production bundle from `dd2383c5` with touch input at 390 × 844.
+The homepage capture includes the revised jump drive description at
+1260 pixels wide. The same project licence, sky and Earth credits apply.
+
 ## Solar System
 
 Orbital elements, orientation and physical parameters use numerical data

@@ -312,7 +312,7 @@ Open **Flights → Observatory** (pauses flight automatically and costs no fuel)
 
 <br />
 
-<img src="docs/evidence/orbital-light/start.png" alt="Sandbox starting orbit choices on a phone" width="32%" />
+<img src="tasks/ops/exploration/sandbox.png" alt="Sandbox starting orbit choices on a phone" width="32%" />
 <img src="docs/evidence/orbital-light/photo.png" alt="Orbital camera controls with Saturn in the viewfinder on a phone" width="32%" />
 <img src="docs/evidence/orbital-light/mars.png" alt="Mars in a phone-sized flight view" width="32%" />
 
