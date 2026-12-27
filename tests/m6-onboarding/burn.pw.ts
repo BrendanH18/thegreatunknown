@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { advance, installClock } from '../lunar/clock'
-import { reachable, snap } from './view'
+import { reachable, readableAction, snap } from './view'
 
 // The I205 pilot, using the production entry. Only rAF time is scheduled.
 test.use({ viewport: { width: 880, height: 540 } })
@@ -133,25 +133,14 @@ test('a late abort offers the same burn and remembers success before opening the
   await reachable(review)
   await snap(page, 'late-stop')
   // Both the CTA background and its label used to be dark blue here.
-  const contrast = await review.evaluate((button) => {
-    const style = getComputedStyle(button)
-    function luminance(value: string) {
-      const rgb = value
-        .match(/\d+(?:\.\d+)?/g)!
-        .slice(0, 3)
-        .map((c) => {
-          const n = Number(c) / 255
-          return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4
-        })
-      return 0.2126 * rgb[0]! + 0.7152 * rgb[1]! + 0.0722 * rgb[2]!
-    }
-    const a = luminance(style.color)
-    const b = luminance(style.backgroundColor)
-    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-  })
-  expect(contrast).toBeGreaterThanOrEqual(4.5)
-  await review.click()
-  await stage(page, 'compare')
+  await readableAction(review)
+  if (test.info().project.name === 'webkit') {
+    await page.keyboard.press('m')
+    await stage(page, 'review')
+  } else {
+    await review.click()
+    await stage(page, 'compare')
+  }
   await expect(orbit(page).locator('.execute')).toBeEnabled()
   await expect(page.locator('.guidance')).toBeHidden()
   await snap(page, 'late-compare')

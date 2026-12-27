@@ -306,7 +306,7 @@ export function createTutorial() {
 
   function next(s: Session, signal: LessonSignals): Stage {
     const { flight: f, panel, planner } = s
-    const { ship, primary, nodes, controls: c, orbit } = f
+    const { ship, nodes, orbit } = f
     const g = planner?.guidance
     const earth = atEarth(f)
     if (armed) {
@@ -341,23 +341,13 @@ export function createTutorial() {
       }
       outcome = 'stopped'
     }
-    if (outcome) {
-      if (g) return 'busy'
-      if (!earth) return 'unsafe'
-      if (outcome === 'stopped') {
-        if (panel !== 'orbit') return 'stopped'
-        if (signal.draft) return 'reset'
-        return nodes.length ? 'review' : 'retry'
-      }
-      if (nodes.length || signal.draft) return 'busy'
-      if (panel === 'orbit') outcome = 'done'
-      return outcome
-    }
     if (g) {
       if (
         // Execute is itself an explicit pilot command. The comparison
         // button is optional, but the verified forecast and plan are not.
-        (stage !== 'compare' && stage !== 'consent') ||
+        (stage !== 'compare' &&
+          stage !== 'consent' &&
+          !(stage === 'review' && retrying && outcome === 'stopped')) ||
         signal.event !== 'armed' ||
         !earth ||
         f.time !== epoch ||
@@ -367,12 +357,40 @@ export function createTutorial() {
         !(Math.abs(g.requested - speed) < 1e-6)
       )
         return 'busy'
+      outcome = null
       fuel = ship.fuel
       armed = true
       values.seconds = g.ignition - f.time
       return 'countdown'
     }
+    // The pilot can open Orbit directly after Abort, bypassing the lesson
+    // button. Keep Review visible, but verify the same paused forecast
+    // that the button would show before accepting an explicit Execute.
+    if (outcome) {
+      if (!earth) return 'unsafe'
+      if (outcome === 'stopped') {
+        if (panel !== 'orbit') return 'stopped'
+        if (signal.draft) return 'reset'
+        if (!nodes.length) return 'retry'
+        epoch = NaN
+        if (!fired && signal.canExecute && plan(s) === 'saved') {
+          epoch = f.time
+          retrying = true
+          if (forecast(s, signal) !== 'compare') epoch = NaN
+        }
+        return 'review'
+      }
+      if (nodes.length || signal.draft) return 'busy'
+      if (panel === 'orbit') outcome = 'done'
+      return outcome
+    }
     if (!earth) return 'unsafe'
+    return forecast(s, signal)
+  }
+
+  function forecast(s: Session, signal: LessonSignals): Stage {
+    const { flight: f, panel, planner } = s
+    const { ship, primary, nodes, controls: c, orbit } = f
     const chart = panel === 'orbit'
     if (
       nodes.length &&
@@ -471,7 +489,12 @@ export function createTutorial() {
       }
       stage = next(s, signal)
       if (stage === 'add') draftEpoch = s.flight.time
-      if (!armed && stage !== 'compare' && stage !== 'consent') {
+      if (
+        !armed &&
+        stage !== 'compare' &&
+        stage !== 'consent' &&
+        !(stage === 'review' && epoch === s.flight.time)
+      ) {
         if (stage !== 'computing') epoch = NaN
         if (outcome !== 'check' && outcome !== 'done')
           values.before = values.predicted = values.actual = 0

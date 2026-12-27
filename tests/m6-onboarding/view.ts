@@ -5,6 +5,27 @@ export function snap(page: Page, name: string) {
   return page.screenshot({ path: test.info().outputPath(name + '.png') })
 }
 
+export async function readableAction(control: Locator) {
+  const contrast = await control.evaluate((button) => {
+    const style = getComputedStyle(button)
+    function luminance(value: string) {
+      const rgb = value
+        .match(/\d+(?:\.\d+)?/g)!
+        .slice(0, 3)
+        .map((c) => {
+          const n = Number(c) / 255
+          return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4
+        })
+      return 0.2126 * rgb[0]! + 0.7152 * rgb[1]! + 0.0722 * rgb[2]!
+    }
+    if (style.backgroundColor.startsWith('rgba')) return 0
+    const a = luminance(style.color)
+    const b = luminance(style.backgroundColor)
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+  })
+  expect(contrast).toBeGreaterThanOrEqual(4.5)
+}
+
 export async function reachable(control: Locator, ratio = 0.99) {
   await expect(control).toBeInViewport({ ratio })
   const hit = await control.evaluate((node) => {

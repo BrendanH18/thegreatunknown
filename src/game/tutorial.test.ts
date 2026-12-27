@@ -309,9 +309,13 @@ it('updates the invitation from the current journal even without starting a less
   dispose()
 })
 
-it.each([120, 1500])(
-  'reviews a saved burn after aborting %i ticks in and credits only the verified new execution',
-  (elapsed) => {
+it.each([
+  [120, true],
+  [1500, true],
+  [1500, false],
+] as const)(
+  'credits a verified retry after aborting %i ticks in (via lesson button %s)',
+  (elapsed, button) => {
     const { ticks, act, sample, advance, ready, render, dispose } = setup(
       'sol',
       surveyed(),
@@ -339,9 +343,11 @@ it.each([120, 1500])(
     act({ type: 'panel', panel: 'orbit' })
     ready()
     expect(render!(editor)).toMatchObject({ stage: 'review' })
-    expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
+    if (button) {
+      expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
+      expect(render!(editor, 'compared')).toMatchObject({ stage: 'consent' })
+    }
     expect(ticks.planning.display.guidance).toBeNull()
-    expect(render!(editor, 'compared')).toMatchObject({ stage: 'consent' })
     act({ type: 'execute' })
     advance(3520 - elapsed)
     const result = render!(idle)

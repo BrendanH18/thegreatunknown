@@ -167,7 +167,7 @@ export function lessonView(
     destination.scrollIntoView({ block: 'center' })
     // Locate Execute without leaving a second Enter able to arm thrust.
     // The model note immediately precedes it in tab order.
-    if (destination.matches('.pick button')) {
+    if (destination.matches('.pick button, .clearPlan')) {
       // Locate a destructive action without giving it the next Enter.
       brief.focus({ preventScroll: true })
     } else if (destination.matches('.execute')) {
