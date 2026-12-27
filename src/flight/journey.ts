@@ -129,23 +129,18 @@ function graphicsWait(signal: AbortSignal) {
   // Startup can outlast verification on a busy graphics device. Retrying
   // uses the same entry and checks the saves again before adopting a view.
   const status = document.querySelector<HTMLElement>('#status')!
-  const retry = document.querySelector<HTMLButtonElement>('#retry')!
+  const retry = document.querySelector<HTMLButtonElement>('#retry-loading')!
   const message = status.textContent
-  const label = retry.textContent
   const waiting = 'Flight graphics are taking longer than usual. You can wait or retry.'
   const timer = setTimeout(() => {
     if (signal.aborted) return
     status.textContent = waiting
-    retry.textContent = 'Retry loading'
     retry.hidden = false
   }, 4000)
   return () => {
     clearTimeout(timer)
-    if (status.textContent === waiting) {
-      status.textContent = message
-      retry.hidden = true
-    }
-    retry.textContent = label
+    retry.hidden = true
+    if (status.textContent === waiting) status.textContent = message
   }
 }
 

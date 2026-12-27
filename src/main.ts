@@ -20,7 +20,12 @@ let opening: FlightStart | undefined
 let guestChoice: GuestChoice | undefined
 let rejected = false
 let launched = false
-retry.addEventListener('click', () => {
+// A slow start can still finish on its own. Only a terminal failure
+// exposes #retry, which the startup and release probes also rely on.
+retry.addEventListener('click', retryFlight)
+document.querySelector<HTMLButtonElement>('#retry-loading')!.addEventListener('click', retryFlight)
+
+function retryFlight() {
   // Retry a failed cold boot in the requested mode. Once a flight has
   // started, a graphics interruption follows the ordinary resume path.
   if (!launched && (guestChoice || opening)) {
@@ -34,7 +39,7 @@ retry.addEventListener('click', () => {
     history.replaceState(entry, '', url)
   }
   location.reload()
-})
+}
 
 function failed(reason: unknown) {
   console.warn('Flight startup failed', reason)
