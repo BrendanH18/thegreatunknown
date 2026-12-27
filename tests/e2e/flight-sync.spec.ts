@@ -86,6 +86,31 @@ test('only the inspected bytes can prove an interrupted commit, and exports stay
   expect(result).toEqual({ matching: true, detached: undefined, stale: undefined, portable: true })
 })
 
+test('looking up a backup leaves all three flight slots readable on tab return', async ({
+  page,
+}) => {
+  const result = await page.evaluate(async () => {
+    const path = '/src/game/archive.ts'
+    const { createPlayerArchive }: typeof Archive = await import(path)
+    const { live, transfer } = createPlayerArchive()
+    const signal = new AbortController().signal
+    try {
+      // Returning to a visible menu can reinspect all modes in the same
+      // turn as the previous menu's outstanding backup lookup.
+      const [backup, ...slots] = await Promise.all([
+        transfer.hasBackup('sol', signal),
+        live.inspect('sol', signal),
+        live.inspect('unknown', signal),
+        live.inspect('sandbox', signal),
+      ])
+      return { backup, modes: slots.map((slot) => slot.mode) }
+    } finally {
+      live.dispose()
+    }
+  })
+  expect(result).toEqual({ backup: false, modes: ['sol', 'unknown', 'sandbox'] })
+})
+
 test('a previous local save keeps its original date through preview, cancellation and restore', async ({
   page,
 }) => {

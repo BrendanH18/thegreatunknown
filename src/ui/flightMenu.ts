@@ -437,7 +437,9 @@ export function createFlightMenu(
       row.hasBackup = row.retryDigest = undefined
       row.restore.hidden = row.retry.hidden = true
     }
-    // Leave capacity for foreground actions in the archive's open-request pool.
+    // A hidden menu has no current slots. The visible menu will request
+    // fresh metadata after reading the device saves again.
+    if (document.hidden) return
     for (const row of rows) {
       const { mode, restore, retry } = row
       const [backup, attempt] = await Promise.all([

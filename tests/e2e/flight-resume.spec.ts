@@ -128,6 +128,8 @@ test('a stale tab cannot overwrite a later flight even after automatic retries',
     await expect(page.locator('.flight-menu .autosave')).toContainText('Another flight changed')
     await hide(page)
     expect(await read()).toEqual(newer)
+    await expect(button(page, 'Load Sandbox')).toBeEnabled(ready)
+    await expect(page.locator('.flight-menu')).not.toContainText('Some slots unavailable')
     await button(page, 'Load Sandbox').click()
     await button(page, 'Load flight').click()
     await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)

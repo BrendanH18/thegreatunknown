@@ -975,6 +975,7 @@ function archive(profile?: PlayerProfile) {
   // Background metadata reads must not consume the three foreground open
   // requests reserved for a simultaneous menu inspection of all modes.
   const log = syncLog(connections(profile?.namespace))
+  const backupIndex = connections(profile?.namespace)
   const transfer = {
     log,
     keptSeparate: (header: SlotHeader) => keptSeparate.has(header),
@@ -993,7 +994,7 @@ function archive(profile?: PlayerProfile) {
       const slot = await current(mode, signal, { source })
       return { ...slot.header, ...slot.details }
     },
-    hasBackup: (mode: Mode, signal: AbortSignal) => hasKey(open, backupKey(mode), signal),
+    hasBackup: (mode: Mode, signal: AbortSignal) => hasKey(backupIndex, backupKey(mode), signal),
     async savedRetry(mode: Mode, signal: AbortSignal) {
       const value = await transact(
         connections(profile?.namespace),
