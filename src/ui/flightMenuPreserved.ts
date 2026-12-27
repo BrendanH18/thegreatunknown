@@ -39,6 +39,7 @@ export function preservedDialog(
     <button class="closePreserved" autofocus>Close</button>
   </header>
   <div class="copies">
+    <p>Files kept during recovery or a retry are separate from the previous local save. You can export them here.</p>
     <div role="status" aria-atomic="true"></div>
     <ol></ol>
   </div>
@@ -73,7 +74,9 @@ export function preservedDialog(
     content.scrollTop = 0
   }
   function restart() {
-    footer.append(button('Start over', 'restartPreserved', () => list(null)))
+    footer.append(
+      button(after ? 'First page' : 'Refresh list', 'restartPreserved', () => list(null)),
+    )
   }
   function failure(message: string) {
     request = undefined
@@ -87,7 +90,7 @@ export function preservedDialog(
     try {
       dispatch(action)
     } catch {
-      if (dialog.open) failure('Request failed. Start over to try again.')
+      if (dialog.open) failure('Request failed. Refresh the list to try again.')
     }
   }
   function list(cursor: string | null) {
@@ -104,11 +107,7 @@ export function preservedDialog(
       : after
         ? 'No more preserved copies.'
         : 'No preserved copies for this slot.'
-    reset(
-      [summary, notice, count && 'Originals kept during recovery · SHA-256']
-        .filter(Boolean)
-        .join('\n'),
-    )
+    reset([summary, notice, count && 'File fingerprints · SHA-256'].filter(Boolean).join('\n'))
     for (const fingerprint of current.fingerprints) {
       const row = document.createElement('li')
       const code = document.createElement('code')
@@ -151,13 +150,13 @@ export function preservedDialog(
       const current = checkedPage(s.preserved, mode, after)
       if (!request) {
         if (page && (!current || !samePage(page, current)))
-          failure('The list changed. Start over to check again.')
+          failure('The list changed. Refresh it to check again.')
         return true
       }
       if (!current || (request === 'export' && (!page || !samePage(page, current)))) {
         failure(
           s.preserved
-            ? 'Cannot verify this page. Start over to try again.'
+            ? 'Cannot verify this page. Refresh the list to try again.'
             : s.notice || 'Preserved copies unavailable. Try again.',
         )
         return true

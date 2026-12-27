@@ -34,9 +34,10 @@ test('keyboard paging in an empty mode exports exactly the displayed key and mod
   const modal = dialog(page)
   await expect(
     page.getByRole('button', { name: 'Export Exploration · The Great Unknown' }),
-  ).toBeDisabled()
+  ).toBeHidden()
   await source.press('Enter')
   await expect(modal).toHaveAccessibleName('Preserved copies · Exploration · The Great Unknown')
+  await expect(modal).toContainText('separate from the previous local save')
   await expect(modal.locator('.closePreserved')).toBeFocused()
   await reply(page, full)
   await expect(modal.locator('code')).toHaveText(keys)

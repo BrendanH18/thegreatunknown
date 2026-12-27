@@ -39,7 +39,7 @@ test('a Moon approach needs explicit confirmation and does not replace the selec
   const review = page.getByRole('alertdialog')
   await expect(review).toHaveAccessibleName('Practice landing on Moon?')
   await expect(review).toHaveAccessibleDescription(
-    /Sandbox · Seed 596.*Sunlit site.*may replace the autosave for Sandbox.*ends your current flight/,
+    /Sandbox · Seed 596.*Sunlit site.*Replacing · Sandbox.*ends your current flight/,
   )
   await expect(button(page, 'Cancel')).toBeFocused()
   await page.keyboard.press('Escape')
@@ -125,7 +125,7 @@ test.describe('compact landing controls', () => {
     const review = page.getByRole('alertdialog')
     await expect(review).toHaveAccessibleName('Practice landing on Mars?')
     await expect(review).toHaveAccessibleDescription(
-      /Latitude -4.5895° · Longitude 137.4417°.*may replace the autosave for Sandbox/,
+      /Latitude -4.5895° · Longitude 137.4417°.*Replacing · Sandbox/,
     )
     await capture(page, 'phone-confirm')
     await button(page, 'Start flight').tap()

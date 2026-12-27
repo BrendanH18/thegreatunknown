@@ -1,4 +1,4 @@
-import type { Dispatch, Mode } from '../core/contracts'
+import type { Dispatch, Mode, SlotHeader } from '../core/contracts'
 import { isMode, saveModes } from '../core/cloudProtocol'
 import { statusText, type FlightPlayer, type TransferOffer } from '../cloud/player'
 import { configuration, connectClerk, selectedPlayer, SessionChanged } from '../cloud/clerk'
@@ -12,6 +12,9 @@ export interface TransferMenu {
   player: FlightPlayer
   refresh(): void
 }
+
+type LocalCopy = { type: 'backup' } | { type: 'retry'; digest: string }
+type DirectRestore = LocalCopy & { restored(header: SlotHeader, separate: boolean): void }
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') {
   const item = document.createElement(tag)
@@ -41,8 +44,8 @@ export function attachTransfers(
   update()
   return {
     button,
-    open(mode: Mode) {
-      openPanel(root, player, mode, lifetime, { button, refresh: controls.refresh })
+    open(mode: Mode, source = button, copy?: DirectRestore) {
+      openPanel(root, player, mode, lifetime, { button: source, refresh: controls.refresh }, copy)
     },
   }
 }
@@ -63,6 +66,7 @@ function openPanel(
   initial: Mode,
   owner: AbortSignal,
   origin: { button: HTMLButtonElement; refresh(): void } | { dispatch: Dispatch },
+  copy?: DirectRestore,
 ) {
   const lifetime = new AbortController()
   const { signal } = lifetime
@@ -90,7 +94,9 @@ function openPanel(
   modeSelect.value = initial
   // Point to the mode needing attention once. Never move a selection
   // the pilot has made when a later sync finishes.
-  let firstLook = true
+  // A shortcut from a specific slot must survive a sync on another flight.
+  let firstLook = !copy
+  let direct = !!copy
   function updateModes() {
     const hints = {
       conflict: 'Choose',
@@ -141,6 +147,7 @@ function openPanel(
     if (value) message.focus()
   }
   function showBody() {
+    direct = false
     review.replaceChildren()
     review.hidden = true
     body.hidden = false
@@ -148,7 +155,7 @@ function openPanel(
     void showSaves()
   }
   function back() {
-    if (!review.hidden && !working) showBody()
+    if (!direct && !review.hidden && !working) showBody()
     else end()
   }
 
@@ -211,35 +218,49 @@ function openPanel(
     review.hidden = false
     const choices = element('div', '', 'transfer-buttons')
     review.replaceChildren(element('strong', heading), element('p', detail), choices)
-    const cancel = action(choices, 'Cancel', showBody)
+    const cancel = action(choices, 'Cancel', direct ? end : showBody)
+    cancel.ariaDescription = heading + ' ' + detail
     action(choices, label, () => perform(apply, account), true)
-    cancel.focus()
     dialog.scrollTop = 0
+    cancel.focus()
   }
 
-  async function propose(offer: TransferOffer, latest = false) {
+  async function propose(offer: TransferOffer, kind?: LocalCopy['type'] | 'latest') {
     const { mode, source, revision } = offer
     const previous = revision && (await player.deviceSlot(mode, signal))
     signal.throwIfAborted()
     if (previous && previous.revision !== revision) throw new ArchiveConflict()
+    const local = kind === 'backup' || kind === 'retry'
+    const heading = local ? 'Restore ' : revision ? 'Replace ' : 'Import '
+    const incoming =
+      kind === 'backup' ? 'Previous local save' : kind === 'retry' ? 'Saved retry' : 'Incoming'
     confirm(
-      (revision ? 'Replace ' : 'Import ') + labels[mode] + '?',
-      (previous ? 'Incoming · ' : '') +
+      heading + labels[mode] + '?',
+      (previous || local ? incoming + ' · ' : '') +
         describe(source) +
         '\n\n' +
         (previous
           ? 'Replacing · ' +
             describe(previous) +
-            '\n\nYou can restore one previous flight per slot on this device. '
+            (kind === 'backup'
+              ? '\n\nThe save you replace becomes the backup if it can be verified. '
+              : '\n\nYou can restore one previous flight per slot on this device. Replacing a save can overwrite an older local backup. ')
           : '') +
-        (player.signedIn && !latest ? 'This flight will also sync to your account. ' : '') +
+        (player.signedIn && kind !== 'latest'
+          ? 'This flight will also sync to your account. '
+          : '') +
         'Your active flight will continue until you load the save.',
-      revision ? 'Replace local save' : 'Import save',
+      revision ? 'Replace local save' : local ? 'Restore save' : 'Import save',
       async () => {
         const saved = await offer.apply(signal)
         changed = true
         if (signal.aborted) {
           if (!owner.aborted && 'refresh' in origin) origin.refresh()
+          return
+        }
+        if (direct && copy) {
+          copy.restored(saved, player.keptSeparate(saved))
+          end()
           return
         }
         modeSelect.value = mode
@@ -255,6 +276,17 @@ function openPanel(
         )
       },
     )
+  }
+
+  function restore(mode: Mode, selected: LocalCopy) {
+    return perform(async () => {
+      const offer =
+        selected.type === 'backup'
+          ? await player.fromBackup(mode, signal)
+          : await player.fromRetry(mode, selected.digest, signal)
+      if (!offer || offer.mode !== mode) throw new ArchiveConflict()
+      await propose(offer, selected.type)
+    })
   }
 
   function card(heading: string, detail: string) {
@@ -333,7 +365,7 @@ function openPanel(
               perform(async () => {
                 // A sync can add a newer head before these cards are redrawn.
                 if (player.history(mode)[0]?.id !== head.id) throw new ArchiveConflict()
-                await propose(player.fromCloud(mode, state, head), true)
+                await propose(player.fromCloud(mode, state, head), 'latest')
               }),
             !choice,
           )
@@ -375,17 +407,13 @@ function openPanel(
       const device = card('On this device', local + (state.pending ? ' · Upload pending' : ''))
       if (backup)
         action(device.controls, 'Restore previous local save', () =>
-          perform(async () => {
-            const offer = await player.fromBackup(mode, signal)
-            if (!offer) throw new ArchiveConflict()
-            await propose(offer)
-          }),
+          restore(mode, { type: 'backup' }),
         )
       result.append(device.block)
       if (retry) {
         const attempt = card('Latest retry with progress', describe(retry))
         action(attempt.controls, 'Restore saved retry', () =>
-          perform(async () => propose(await player.fromRetry(mode, retry.digest, signal))),
+          restore(mode, { type: 'retry', digest: retry.digest }),
         )
         result.append(attempt.block)
       }
@@ -552,8 +580,12 @@ function openPanel(
     if (player.status() !== 'checking') void showSaves()
   }, signal)
   update()
+  body.hidden = direct
   dialog.showModal()
   close.focus()
-  void showSaves()
-  if (player.signedIn) void player.refresh()
+  if (copy) void restore(initial, copy)
+  else {
+    void showSaves()
+    if (player.signedIn) void player.refresh()
+  }
 }
