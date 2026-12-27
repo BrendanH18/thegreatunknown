@@ -9,6 +9,7 @@ import type {
   Session,
 } from '../core/contracts'
 import { flightWarning } from '../game/guide'
+import { targetName } from '../game/targetName'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
@@ -465,11 +466,27 @@ export function createHud(
     const empty = !message && !warning && (!!offered || !objective)
     mission.classList.toggle('feedback', !!message || !!warning)
     if (mission.hidden !== empty) mission.hidden = empty
-    // Progression replaces these lists on discovery, rename and collection.
-    // A weak identity check also catches a same-length replacement on load.
-    if (discoveries !== journal.discoveries.length || !indexed?.has(journal.discoveries)) {
+    // A jump can change the local catalogue without changing any discoveries.
+    // Compare only copied IDs, never retain a borrowed frame.
+    let changed = picker.targets.length !== sources.length + 1
+    for (let i = 0; !changed && i < sources.length; i++)
+      changed = picker.targets[i + 1]!.id !== sources[i]!.body.id
+    if (
+      changed ||
+      discoveries !== journal.discoveries.length ||
+      !indexed?.has(journal.discoveries)
+    ) {
       names.clear()
       for (const d of journal.discoveries) names.set(d.bodyId, d.name)
+      // Slot zero clears the target. Keep aliases on their original IDs.
+      for (let i = 0; i < sources.length; i++) {
+        const { body } = sources[i]!
+        const alias = names.get(body.id)
+        const name = alias ? targetName(body, alias, sources) : body.name
+        if (alias) names.set(body.id, name)
+        picker.targets[i + 1] = { id: body.id, name }
+      }
+      picker.targets.length = sources.length + 1
       indexed = new WeakSet([journal.discoveries])
     }
     write('.state small', names.get(primary.body.id) ?? primary.body.name)
@@ -495,15 +512,6 @@ export function createHud(
     const arc = throttle + ' 100'
     if (power.getAttribute('stroke-dasharray') !== arc) power.setAttribute('stroke-dasharray', arc)
 
-    // Copy labels in source order without retaining borrowed frames or
-    // rebuilding a Map on every instrument update. Slot zero clears the target.
-    for (let i = 0; i < sources.length; i++) {
-      const { id, name } = sources[i]!.body
-      const item = (picker.targets[i + 1] ??= { id, name })
-      item.id = id
-      item.name = names.get(id) ?? name
-    }
-    picker.targets.length = sources.length + 1
     const idChanged = targetId !== target?.body.id
     targetId = target?.body.id
     const id = targetId ?? ''

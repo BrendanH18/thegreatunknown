@@ -22,9 +22,14 @@ export function quoteJump(star: Star, journal: Journal, f: Flight): JumpQuote {
   const station = stationJumpBlock(f)
   let blocked: string | null = null
   if (station) blocked = station
-  else if (fuelKg === 0) blocked = 'Unlock the jump drive first'
+  else if (fuelKg === 0)
+    blocked =
+      journal.mode === 'unknown'
+        ? 'Unlock the jump drive first · Flights → Upgrades'
+        : 'Unlock the jump drive first'
   else if (cooldownSeconds !== journal.cooldown) blocked = 'Invalid drive cooldown'
-  else if (cooldownSeconds > 0) blocked = `Drive cooling · ${Math.ceil(cooldownSeconds)} s`
+  else if (cooldownSeconds > 0)
+    blocked = `Drive cooling · Return to flight for ${Math.ceil(cooldownSeconds)} s unpaused`
   else if (!validStar(star) || f.sources.some((s) => s.body.id === star.id))
     blocked = 'Choose a different star'
   else if (star.id.endsWith('/binary/b')) blocked = 'Choose the primary star'

@@ -16,12 +16,14 @@ export function milestone(j: Journal) {
   if (j.mode === 'sandbox') return 'Sandbox · Choose a survey target'
   if (j.mode === 'unknown') {
     if (!j.discoveries.length) return 'Scan your starting world'
-    if (j.upgrades.jump) return 'Chart another world'
+    if (j.upgrades.jump) return 'Maps → Galaxy → Browse stars → Survey targets'
     const trade = driveTrade(j)
-    if (trade) return `Upgrades · Trade ${trade.item} for drive`
+    if (trade) return `Flights → Upgrades · Trade ${trade.item} for jump drive`
     if (!j.resources && j.sampled.length < j.discoveries.length) return 'Collect orbital dust'
     if (!j.resources) return 'Scan another world'
-    return j.data >= 2 ? 'Unlock jump · 2 data + 1 resource' : 'Scan another world for data'
+    return j.data >= 2
+      ? 'Flights → Upgrades → Jump drive · 2 data + 1 resource'
+      : 'Scan another world for data'
   }
   if (!j.discoveries.some((d) => d.bodyId === 'earth')) return earthScan
   if (!j.sampled.includes('earth')) return earthDust

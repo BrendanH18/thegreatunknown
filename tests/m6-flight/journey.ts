@@ -257,7 +257,7 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     await survey(rock)
     await journal.balance('6 data · 3 resources')
     await journal.select(rock, 2)
-    await journal.read(rock, 'World 2')
+    await journal.read(rock, 'Survey 2')
     await journal.rename('Basalt Reach', 'world 1')
     const destination = await journal.read(rock, 'Basalt Reach')
     await capture('named-arrival', destination)

@@ -2,6 +2,7 @@ import { relativeState } from '../core'
 import type { Destination, Flight, Journal, Session, Star } from '../core/contracts'
 import { fuelLabel, quoteJump, stationJumpBlock } from './jump'
 import { dustRange, scanRange } from './payload'
+import { targetName } from './targetName'
 import { driveTrade, price } from './upgradeCosts'
 import { dataAward, journalLimit, validateJournal, validId, validStar } from './validation'
 
@@ -90,7 +91,7 @@ function survey(f: Flight, j: Journal, needs: string[]) {
     const known = j.discoveries.find((d) => d.bodyId === id)?.name
     const dust = dustRange(source.body)
     const range = known ? dust : limit
-    const label = known ?? name
+    const label = known ? targetName(source.body, known, sources) : name
     const requirement = 'Within ' + range / 1000 + ' km of ' + label
     const action = known ? 'Collect orbital dust' : 'Scan ' + label
     if (distance > range) {
@@ -108,7 +109,7 @@ function survey(f: Flight, j: Journal, needs: string[]) {
     if (target !== source)
       return hint(
         'Select ' + label,
-        'Open Target and choose ' + name + ' to ' + (known ? 'collect dust.' : 'scan.'),
+        'Open Target and choose ' + label + ' to ' + (known ? 'collect dust.' : 'scan.'),
         [...needs, 'Select target'],
         id,
       )
@@ -157,7 +158,7 @@ function travel(f: Flight, j: Journal, o: Observations, atHome: boolean) {
     )
   return hint(
     destination ? 'Recheck the jump quote' : 'Browse stars',
-    cost + 'Galaxy → Browse stars → Survey targets. ' + note,
+    cost + 'Galaxy atlas → Browse stars → Survey targets. ' + note,
     destination ? [] : ['Choose a destination'],
   )
 }
@@ -262,7 +263,7 @@ export function campaignHint(
     const local = new Set(f.sources.map((s) => s.body.id))
     if (j.visited.some((id) => !local.has(id)))
       return hint('Review the journal', 'Compare your surveys and choose your next goal.')
-    if (!j.upgrades.scanner) {
+    if (j.mode === 'sol' && !j.upgrades.scanner) {
       const scanner = offer(
         j,
         'scanner',

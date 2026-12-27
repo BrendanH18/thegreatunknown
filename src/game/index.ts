@@ -4,6 +4,7 @@ import { complete, instruction, milestone } from './guide'
 import { eventFull, primaryFits, remainingEvents, trackCapacity } from './journalCapacity'
 import { fuelLabel, quoteJump as driveQuote } from './jump'
 import { baseScanSeconds, dustRange, scanRange, scannerScale } from './payload'
+import { targetName } from './targetName'
 import { driveTrade, price } from './upgradeCosts'
 import {
   dataAward,
@@ -108,25 +109,30 @@ export function createProgression(
   }
 
   // Use the targeted body's mean surface, even across an SOI boundary.
-  function near({ primary, target, ship }: Flight, metres: number) {
-    if (!target || primary.body.id !== ship.frameId || !(target.body.radius > 0)) return false
-    relativeState(target.frame, primary.frame, offset)
+  function near({ primary, target, ship }: Flight, metres: number, source = target) {
+    if (!source || primary.body.id !== ship.frameId || !(source.body.radius > 0)) return false
+    relativeState(source.frame, primary.frame, offset)
     const x = ship.position.x - offset.position.x
     const y = ship.position.y - offset.position.y
     const z = ship.position.z - offset.position.z
-    const height = Math.sqrt(x * x + y * y + z * z) - target.body.radius
+    const height = Math.sqrt(x * x + y * y + z * z) - source.body.radius
     return height >= 0 && height <= metres
   }
 
   function discover(f: Flight) {
     const b = f.target!.body
-    // Generated systems reuse "World 1", etc. Even the entire fallback
-    // sequence can already belong to player aliases. Scan the ledger once.
+    // Generated systems reuse "World 1", etc. A journal number must not
+    // masquerade as a different planet in this system.
     const used = new Set<string>()
     for (const d of j.discoveries) used.add(nameKey(d.name))
+    const local = new Set(f.sources.map((s) => nameKey(s.body.name)))
     let name = b.name.normalize('NFC')
-    for (let n = j.discoveries.length + 1; !validName(name) || used.has(nameKey(name)); n++)
-      name = 'World ' + n
+    if (!validName(name) || used.has(nameKey(name))) {
+      for (let n = j.discoveries.length + 1; ; n++) {
+        name = local.has('WORLD ' + n) ? 'Survey ' + n : 'World ' + n
+        if (!used.has(nameKey(name)) && !local.has(nameKey(name))) break
+      }
+    }
     const award = dataAward(b.id)
     budget.remaining--
     j.discoveries = [...j.discoveries, { bodyId: b.id, time: f.time, name, first: true }]
@@ -140,7 +146,19 @@ export function createProgression(
   let lastId: string | undefined
   let surveyed = false
   let sampled = false
+  let lastPrimary: string | undefined
+  let selectPrimary = ''
+  function nearbySurvey(f: Flight, range: number) {
+    const { id, name, kind } = f.primary.body
+    if (mode !== 'unknown' || kind === 'star' || id === f.target?.body.id) return
+    if (lastPrimary !== id) {
+      lastPrimary = id
+      selectPrimary = j.discoveries.some((d) => d.bodyId === id) ? '' : `Target → ${name} → Scan`
+    }
+    if (selectPrimary && near(f, range, f.primary)) return selectPrimary
+  }
   function fieldObjective(f: Flight, changed: boolean, range: number) {
+    if (changed) lastPrimary = undefined
     const id = f.target?.body.id ?? f.primary.body.id
     if (changed || lastId !== id) {
       lastId = id
@@ -148,15 +166,17 @@ export function createProgression(
       sampled = j.sampled.includes(id)
     }
     if (sampled) {
+      const nearby = nearbySurvey(f, range)
+      if (nearby) return nearby
       if (j.cooldown > 0) return 'Drive cooling · Wait in flight'
       return mode === 'sol' ? 'Galaxy · Review a return to Sol' : goal
     }
-    if (!f.target) return 'Select a survey target'
+    if (!f.target) return nearbySurvey(f, range) ?? 'Select a survey target'
     if (surveyed) {
       const limit = dustRange(f.target.body)
       return near(f, limit) ? 'Collect orbital dust' : `Check dust range · ${limit / 1000} km`
     }
-    if (!near(f, range)) return 'Check scanner range'
+    if (!near(f, range)) return nearbySurvey(f, range) ?? 'Check scanner range'
     return mode === 'unknown' && !j.discoveries.length && f.target === f.primary
       ? goal
       : 'Scan the selected target'
@@ -260,15 +280,22 @@ export function createProgression(
             return accept('Scan cancelled')
           }
           guide(f)
-          if (!body || !validId(body.id)) return reject('Select a survey target')
+          if (!body || !validId(body.id))
+            return reject(
+              nearbySurvey(f, scanRange(j.upgrades.scanner, f.outfit, f.merit)) ??
+                'Select a survey target',
+            )
           const known = j.discoveries.find((d) => d.bodyId === body.id)
+          const name = known ? targetName(body, known.name, f.sources) : body.name
           if (action.type === 'scan') {
-            const name = known?.name ?? body.name
             const problem = known ? (scans?.requestReading(f) ?? null) : scanProblem(f)
             if (problem === null) return reject(`${name} · ${body.composition} · already surveyed`)
             if (problem) return reject(problem)
             const range = scanRange(j.upgrades.scanner, f.outfit, f.merit)
-            if (!near(f, range)) return reject(`Approach within ${range / 1000} km of ${name}`)
+            if (!near(f, range))
+              return reject(
+                nearbySurvey(f, range) ?? `Approach within ${range / 1000} km of ${name}`,
+              )
             scanning = body.id
             reading = known ? scans : undefined
             guide(f)
@@ -276,13 +303,13 @@ export function createProgression(
             return accept(`Scanning ${name} · ${detail} · scan again to cancel`)
           }
           if (scanning || !known) return reject(`Finish scanning ${body.name} first`)
-          if (j.sampled.includes(body.id)) return reject(`${known.name} already sampled`)
+          if (j.sampled.includes(body.id)) return reject(`${name} already sampled`)
           const range = dustRange(body)
-          if (!near(f, range)) return reject(`Approach within ${range / 1000} km of ${known.name}`)
+          if (!near(f, range)) return reject(`Approach within ${range / 1000} km of ${name}`)
           j.sampled = [...j.sampled, body.id]
           j.resources += 2
           guide(f, true)
-          return accept(`${known.name} orbital dust · +2 resources · ${body.composition}`)
+          return accept(`${name} orbital dust · +2 resources · ${body.composition}`)
         }
         case 'rename': {
           const d = j.discoveries.find((d) => d.bodyId === action.id)

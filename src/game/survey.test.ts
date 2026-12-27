@@ -397,7 +397,7 @@ it.each([0, 1, 2, 3])('quotes and commits drive %i at the exact fuel boundary', 
   expect(quote()).toEqual({
     ...preview,
     cooldownSeconds: cooldownSeconds - 0.25,
-    blocked: `Drive cooling · ${cooldownSeconds} s`,
+    blocked: `Drive cooling · Return to flight for ${cooldownSeconds} s unpaused`,
   })
 })
 
@@ -485,7 +485,7 @@ it('keeps the drive locked even at top rank with a relay', () => {
   expect(quoteJump(star, p.journal, f)).toMatchObject({
     fuelKg: 0,
     afterJumpSeconds: 0,
-    blocked: 'Unlock the jump drive first',
+    blocked: 'Unlock the jump drive first · Flights → Upgrades',
   })
   expect(p.act({ type: 'jump', star }, f).accepted).toBe(false)
   expect(p.journal.upgrades.jump).toBe(0)
@@ -538,7 +538,7 @@ it('keeps the previous remaining cooldown distinct from the upgraded drive inter
     availableKg: 500,
     cooldownSeconds: 59.875,
     afterJumpSeconds: 30,
-    blocked: 'Drive cooling · 60 s',
+    blocked: 'Drive cooling · Return to flight for 60 s unpaused',
   })
   expect(restored.act(action, f)).toEqual({ accepted: false, message: quote.blocked })
   expect(restored.journal.cooldown).toBe(59.875)
