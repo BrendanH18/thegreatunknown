@@ -600,11 +600,13 @@ export function createActions(t: Ticks, io: IO) {
     preview: () => ({
       ...t.current(),
       paused: session.panel === 'galaxy' ? restorePause : t.nav.paused,
+      ...(t.autopilot?.engaged && { autopilotCap: t.autopilot.display.cap }),
     }),
     prepareJump() {
-      // The atlas still owns the pause. Closing it will resume at 1×,
-      // even if the pilot cancels the subsequent confirmation.
+      // The atlas keeps its pause. Also limit the next automatic coast tick,
+      // or it can immediately override 1× when the pilot cancels and returns.
       if (disposed || session.panel !== 'galaxy' || !t.nav.paused || !t.warp(1)) return
+      if (t.autopilot?.engaged) t.autopilot.limit(1)
       t.nav.rails = false
       restorePause = false
     },

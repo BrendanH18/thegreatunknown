@@ -120,6 +120,28 @@ it.each([
   }
 })
 
+it('reviews a temporary 1× tick before the next automatic coast can accelerate', async () => {
+  const { route, read, flight, prepare, dispatch, jump } = await setup()
+  try {
+    const clock = Object.assign(flight, { warp: 1, autopilotCap: 100_000 })
+    prepare.mockImplementation(() => Object.assign(clock, { autopilotCap: 1 }))
+    const view = read()
+    await vi.waitFor(() => expect(view.quote(primary)?.preparation).toContain('Autopilot'), wait)
+    expect(prepare).not.toHaveBeenCalled()
+    view.prepareJump!(primary)
+    expect(prepare).toHaveBeenCalledOnce()
+    expect(view.quote(primary)?.blocked).toBeNull()
+    expect(view.quote(primary)?.preparation).toBeUndefined()
+    expect(dispatch).not.toHaveBeenCalled()
+    clock.autopilotCap = 2
+    jump(primary)
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(view.quote(primary)?.blocked).toContain('Flight changed')
+  } finally {
+    route.dispose()
+  }
+})
+
 it('keeps pause and warp when blocked, superseded or no longer safe at review', async () => {
   const { route, read, browse, flight, journal, prepare, restriction } = await setup()
   try {

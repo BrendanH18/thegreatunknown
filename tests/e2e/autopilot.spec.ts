@@ -299,6 +299,15 @@ test.describe('phone', () => {
     await expect(disengage).toBeInViewport({ ratio: 1 })
     // Days to the departure window: the computer warps without being asked.
     await expect.poll(() => coastWarp(page), { timeout: 60_000 }).toBeGreaterThan(1)
+    const slower = page.getByRole('button', { name: 'Decrease time warp' })
+    await slower.tap()
+    await expect(page.locator('.warp small')).toHaveText(/^Max /)
+    // Keep both warp arrows and Disengage clear of the first-flight buttons.
+    const invitation = (await page.locator('.lessonStart').boundingBox())!
+    for (const control of [slower, page.locator('.faster'), disengage]) {
+      const box = (await control.boundingBox())!
+      expect(box.y + box.height).toBeLessThanOrEqual(invitation.y)
+    }
     await disengage.tap()
     await handedBack(page)
     expect(errors).toEqual([])

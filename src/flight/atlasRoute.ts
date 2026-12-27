@@ -26,7 +26,7 @@ export function createAtlasRoute(
   journal: Journal,
   random: Random,
   jobs: JobPool,
-  preview: () => Flight,
+  preview: () => Flight & { readonly autopilotCap?: number },
   restriction: (time: number) => string | null,
   prepareJump?: () => void,
 ) {
@@ -75,10 +75,12 @@ export function createAtlasRoute(
     const flight = preview()
     // Model just the clock change for the preview. Confirmation and departure
     // must always pass the strict checks on the actual flight.
+    // A program can be at 1× for a planning or encounter tick and speed up again.
+    const canAccelerate = (flight.autopilotCap ?? 1) > 1
     const prep =
       allowPreparation &&
       prepareJump &&
-      (flight.warp > 1 || flight.paused) &&
+      (flight.warp > 1 || flight.paused || canAccelerate) &&
       warpRates.some((rate) => rate === flight.warp)
     const value = quoteJump(
       star,
@@ -86,7 +88,7 @@ export function createAtlasRoute(
       prep ? { ...flight, paused: false, warp: 1, rails: false } : flight,
     )
     const blocked =
-      flight.time === epoch
+      flight.time === epoch && (!canAccelerate || prep)
         ? (value.blocked ?? restriction(flight.time))
         : 'Flight changed · Reopen the atlas to review'
     return Object.freeze({
@@ -96,7 +98,9 @@ export function createAtlasRoute(
         !blocked && {
           preparation: flight.paused
             ? 'Review resumes flight at 1×'
-            : 'Review sets time warp to 1×',
+            : canAccelerate
+              ? 'Review limits Autopilot to 1×'
+              : 'Review sets time warp to 1×',
         }),
     })
   }

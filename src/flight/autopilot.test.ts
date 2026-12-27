@@ -751,6 +751,51 @@ it.each(phases)('goes on while the pilot looks around, scans and pauses (%s)', (
   expect(r.ship.hold).toBe(phase === 'coasting' ? 'manual' : 'target')
 })
 
+it.each([true, false])(
+  'holds a reviewed coast at 1× until the pilot raises the cap (paused %s)',
+  (paused) => {
+    const r = rig()
+    script([coast(1e6)])
+    r.engage(other)
+    r.until(() => r.t.nav.warp === 100_000)
+    if (paused) r.dispatch({ type: 'pause' })
+    const { fuel } = r.ship
+    const { until } = r.display()
+
+    // Browsing alone keeps the pilot's clock and the program's original limit.
+    r.play.prepareJump()
+    r.dispatch({ type: 'panel', panel: 'galaxy' })
+    r.dispatch({ type: 'panel', panel: 'flight' })
+    expect(r.run().flight).toMatchObject({ paused, warp: 100_000, rails: true })
+    expect(r.display().cap).toBe(100_000)
+
+    r.dispatch({ type: 'panel', panel: 'galaxy' })
+    const time = r.now()
+    r.play.prepareJump()
+    expect(r.run(60).flight).toMatchObject({ paused: true, time, warp: 1, rails: false })
+    expect(r.play.preview()).toMatchObject({ paused: false, time, warp: 1, rails: false })
+    r.dispatch({ type: 'panel', panel: 'flight' })
+    expect(r.run().flight).toMatchObject({ paused: false, warp: 1, rails: false })
+    expect(r.now() - time).toBeCloseTo(dt, 6)
+    r.run(119)
+    expect(r.now() - time).toBeCloseTo(2, 6)
+    expect(r.display()).toMatchObject({
+      engaged: true,
+      phase: 'coasting',
+      request: other,
+      until,
+      cap: 1,
+    })
+    expect(r.ship.fuel).toBe(fuel)
+    expect(r.game.journal.cooldown).toBe(0)
+
+    r.dispatch({ type: 'faster' })
+    expect(r.run(60).flight.warp).toBe(2)
+    expect(r.now() - time).toBeCloseTo(4, 6)
+    r.play.dispose()
+  },
+)
+
 it('treats the warp keys as a ceiling', () => {
   const r = rig()
   script([coast(1e9)])

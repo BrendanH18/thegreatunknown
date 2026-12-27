@@ -73,9 +73,9 @@ const markup = `
     faster. Slower flight feels every body. The computer plans again after every leg and corrects
     on the way. Close to the moons of a giant planet, slower warp can change the time and Δv of a
     flight.</p>
-    <p>Burns and the hover run at 1×, burns after about a minute to align. Coasts use time warp:
-    the warp keys set the fastest rate. On a narrow portrait screen the status box takes the warp
-    row, so the computer picks the rate until you take over.</p>
+    <p>Burns and the hover run at 1×, burns after about a minute to align. Use the warp arrows
+    or keys to limit the speed of a coast. Reviewing a jump sets this limit to 1× even if you
+    cancel. Raise it to speed up again.</p>
     <p>The hover never touches down. Left alone it lasts until only the fuel for the climb back is
     left, and then returns to orbit. The Δv in its plan covers one minute.
     Taking over cuts the engine, so the ship falls until you throttle up.

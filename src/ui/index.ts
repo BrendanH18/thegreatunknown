@@ -121,6 +121,16 @@ export function createHud(
   const readSurvey = surveyReadout(scan, instrument)
   const slower = find<HTMLButtonElement>('.slower')
   const faster = find<HTMLButtonElement>('.faster')
+  const warpControls = find('.warp')
+  const navigation = find('header nav')
+  const narrow = matchMedia('(max-width: 470px)')
+  // On phones guidance occupies the normal warp row. Replace its duplicate
+  // rate with the same controls, keeping their tab order ahead of Disengage.
+  function placeWarp(inline: boolean) {
+    if (inline === (warpControls.parentElement === guidance)) return
+    if (inline) find('.abort').before(warpControls)
+    else navigation.before(warpControls)
+  }
   const power = find<SVGElement>('.power')
   const names = new Map<string, string>()
   let indexed: WeakSet<Session['journal']['discoveries']> | undefined
@@ -371,6 +381,7 @@ export function createHud(
         cancelAbort()
         cancelRecenter()
         cancelSurvey()
+        placeWarp(false) // The picker borrows guidance, but not the warp controls.
         picker.show(kind, choose.value)
       })
   }
@@ -429,6 +440,13 @@ export function createHud(
     stage = auto?.phase
     leg = auto?.label
     readGuidance(session)
+    placeWarp(
+      (stage === 'coasting' || stage === 'planning') &&
+        !paused &&
+        tray.hidden &&
+        !picker.dialog.open &&
+        narrow.matches,
+    )
     write('.factor', paused ? 'Paused' : warp + '×')
     const capped = auto && auto.cap < 100000
     write('.warp small', capped ? 'Max ' + auto.cap + '×' : 'Time warp')

@@ -37,13 +37,60 @@
       text-shadow: inherit;
     }
     /* On a coast T− and × name their own figures. Keep the captions for speech. */
-    &:is([data-auto='coasting'], [data-auto='planning']) small {
+    &:is([data-auto='coasting'], [data-auto='planning']) > div > small {
       position: absolute;
       width: 1px;
       height: 1px;
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+  }
+}
+
+/* Fit the current rate and its two 44 px controls between the event and
+   Disengage. Keep the cap visible even when the program is flying slower. */
+@media (max-width: 470px) {
+  .tgu:not(.paused):has(> section[hidden]) > .guidance[data-auto]:has(> .warp) {
+    left: 8px;
+    width: calc(100% - 16px);
+    padding-inline: 0;
+    grid-template-columns: 1fr auto auto;
+    gap: 2px;
+    & .phase {
+      grid-area: 1/1/2/-1;
+    }
+    & > div:has(.duration) {
+      display: none;
+    }
+    & > .warp {
+      position: static;
+      transform: none;
+      grid-area: 2/2;
+      border: none;
+      & div {
+        min-width: 60px;
+      }
+      & small {
+        letter-spacing: normal;
+      }
+      & b {
+        font-size: 14px;
+      }
+    }
+    & .abort {
+      grid-area: 2/3;
+    }
+    /* Leave the complete touch row above the first-flight invitation. */
+    &:not([hidden]) ~ .lesson:is([data-stage='offer'], [data-stage='replay']) {
+      margin-top: 70px;
+    }
+    @media (width < 370px) {
+      font-size: 12px;
+      & .abort {
+        width: 50px;
+        padding: 0;
+      }
     }
   }
 }
