@@ -536,3 +536,11 @@ and Saturn cases failed before the fix. All 80 focused checks passed
 afterwards, including the uncertain Earth return. WebKit passed the
 original [Saturn restore](../../../tests/e2e/sandbox-orbits.spec.ts)
 with the same label, target, view, fuel and refuelling assertions.
+
+Phobos has a 7.23 km sphere of influence and an 11.08 km radius. We
+aimed a circular Mars orbit 9.16 km outside its apoapsis, then another
+9.16 km inside its periapsis. Both paths were marked clear on `d893aacc`.
+The flight simulation reached the surface after 23.52 and 23.56 seconds.
+The forecast now includes the surface, terrain and atmosphere as well
+as gravity. It preserves the checkpoint on both paths and still accepts
+the clear Sandbox orbit.

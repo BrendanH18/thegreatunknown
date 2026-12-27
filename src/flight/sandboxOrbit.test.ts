@@ -4,7 +4,7 @@ import { relativeState } from '../core'
 import type { SandboxOrbit } from '../core/contracts'
 import { createEphemeris } from '../physics'
 import { solarSystem } from '../universe'
-import { createCamera } from './arrival'
+import { arrivalTime, circularStart, createCamera } from './arrival'
 import { approaching, checkOrbit, frameSandboxOrbit, sandboxStart } from './journeyOrbit'
 import { translation } from './telemetry'
 
@@ -47,6 +47,20 @@ it('keeps the checkpoint when a burn from the Saturn overlook reaches either nei
   for (const factor of [0.94, 1.02]) {
     ship.velocity = circular.clone().multiplyScalar(factor)
     expect(approaching(system, ship, time, 42, false)).toBe('unchecked')
+  }
+})
+
+it('keeps a checkpoint for Mars orbits that can hit Phobos outside its sphere of influence', () => {
+  const tree = createEphemeris(system)
+  const mars = system.bodies.find((body) => body.id === 'mars')!
+  const { body, soi } = tree.sources.find((source) => source.body.id === 'phobos')!
+  expect(soi).toBeLessThan(body.radius)
+  const { periapsis, eccentricity } = body.orbit!
+  const apoapsis = (periapsis * (1 + eccentricity)) / (1 - eccentricity)
+  const gap = (soi + body.radius) / 2
+  for (const r of [periapsis - gap, apoapsis + gap]) {
+    const ship = circularStart(mars, arrivalTime, r - mars.radius, 0, 0, 90)
+    expect(approaching(system, ship, arrivalTime, 42, false)).toBe('unchecked')
   }
 })
 

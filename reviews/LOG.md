@@ -2174,3 +2174,14 @@ be at Earth. The latest save remains available. Flying from the earlier
 position replaces progress made on the way. A checkpoint already erased
 by an older build cannot be recovered. An older tab may reject a new
 interruption record marked `unchecked`.
+
+**Clear orbits between moons approved on `d893aacc`.** Claude Opus 5.6
+High compared 64,000 paths. Of these, 9,204 changed from uncertain to
+clear. The reviewer sampled each changed path at 400 points and found
+no entry into a moon's sphere of influence or exit from the parent's.
+The reviewer also flew all four presets and ran 29 focused tests.
+
+The lead separately reproduced two [Phobos impacts](../tasks/ops/game-fundamentals/HANDOFF.md#sandbox-orbits-between-moons)
+outside its sphere of influence. This exposed a limit of the review's
+gravity check. The follow-up checks the physical envelope on both
+sides of the orbit as well.

@@ -48,13 +48,15 @@ function zoneOf(
   for (const { body: moon, soi: sphere } of tree.sources) {
     if (moon.parentId !== body.id || !moon.orbit) continue
     const { periapsis, eccentricity } = moon.orbit
-    // A coast can stay between moons. Skip an inner moon only when
-    // its entire sphere at apoapsis stays below the ship's lowest point.
+    // A small moon such as Phobos can extend beyond its own sphere.
+    const extent = Math.max(sphere, hazardRadius(moon, terrain))
+    // Skip an inner moon only if even its outer edge at apoapsis
+    // stays below the ship's lowest point.
     if (minimumRadius > periapsis) {
       const far = (periapsis * (1 + eccentricity)) / (1 - eccentricity)
-      if (minimumRadius > far + sphere) continue
+      if (minimumRadius > far + extent) continue
     }
-    reach = Math.min(reach, periapsis - sphere)
+    reach = Math.min(reach, periapsis - extent)
   }
   return { body, hazard: hazardRadius(body, terrain), reach }
 }
