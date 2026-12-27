@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { reachable } from '../m6-onboarding/view'
 import { autosaved } from './flightAutosave'
 import { flightStorage } from './flightStorage'
 import { litArea } from './litArea'
@@ -28,6 +29,103 @@ async function practise(page: Page, world?: 'mars', opened = false) {
   await choose('Practice landing')
   await choose('Start flight')
 }
+
+test.describe('paused surface instruments', () => {
+  test.use({ hasTouch: true })
+
+  test('a shared hover stays read-only through pause, rotation and Flights', async ({ page }) => {
+    test.setTimeout(120000)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
+    const surface = deck(page)
+    const pause = page.locator('.tgu:visible .pause')
+    const motion = surface.locator('.ldMotion')
+    const power = surface.locator('.ldPower')
+    const forecast = surface.locator('.ldForecast')
+    const read = () => flightStorage(page, 'sandbox')
+    await expect(power).toHaveText(/1[56]\.\d%/, ready)
+    const slot = await read()
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+      [1440, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      const tools = surface.locator('.ldTools')
+      if (width === 390) {
+        await surface.locator('.ldAxes button').nth(1).tap()
+        await tools.evaluate((el) => (el.scrollTop = el.scrollHeight))
+      }
+      const offset = await tools.evaluate((el) => el.scrollTop)
+      const position = await pause.boundingBox()
+      await pause.tap()
+      await expect(pause).toHaveAccessibleName('Resume')
+      expect(await pause.boundingBox()).toEqual(position)
+      await expect(surface.locator('.ldStatus')).toContainText('Hover')
+      await expect(motion.locator('b')).toHaveText(['25.0', '0.00', '0.00'])
+      await expect(motion).toBeInViewport({ ratio: 1 })
+      await expect(forecast).toContainText('without thrust')
+      await expect(forecast).toBeInViewport({ ratio: 1 })
+      await expect(page.locator('.flight:visible, .mission:visible')).toHaveCount(0)
+      await expect(surface.locator('button:visible:enabled, input:visible')).toHaveCount(0)
+      await expect(power).toHaveText(/1[56]\.\d%/)
+      await expect(page.locator('#hud')).toHaveJSProperty('scrollTop', 0)
+      await reachable(pause)
+      await reachable(button(page, 'Flights'))
+      await reachable(page.locator('#credits summary'))
+      await reachable(button(page, 'Enable sound'))
+      await capture(page, 'paused-hover-' + width)
+      if (width === 390) {
+        for (const key of ['ArrowDown', 'h', 'x', 'Space']) await page.keyboard.press(key)
+        await button(page, 'Flights').tap()
+        await expect(button(page, 'Resume landing controls')).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(pause).toHaveAccessibleName('Resume')
+        await page.keyboard.press('Escape')
+      } else await pause.tap()
+      await expect(pause).toHaveAccessibleName('Pause')
+      await expect(surface.locator('.ldRate')).toHaveAttribute('aria-pressed', 'true')
+      await expect(surface.getByRole('slider')).toHaveAccessibleName('East velocity')
+      await expect(tools).toHaveJSProperty('scrollTop', offset)
+      await expect(surface.locator('.ldAxes b')).toHaveText(['0.0', '0.0', '0.0'])
+      await expect(power).toHaveText(/1[56]\.\d%/)
+      await expect(forecast).toBeHidden()
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+    await button(page, 'Surface mark').tap()
+    const latitude = surface.locator('[name=latitude]')
+    await latitude.fill('12.3789')
+    await pause.tap()
+    await expect(latitude).toBeHidden()
+    await button(page, 'Flights').tap()
+    await button(page, 'Resume landing controls').tap()
+    await expect(latitude).toHaveValue('12.3789')
+    await button(page, 'Surface mark').tap()
+    const fold = button(page, 'Surface flight controls')
+    await fold.tap()
+    await page.locator('.controls').tap()
+    await expect(page.locator('.axes')).toBeVisible()
+    const position = await pause.boundingBox()
+    await pause.tap()
+    await expect(pause).toHaveAccessibleName('Resume')
+    expect(await pause.boundingBox()).toEqual(position)
+    await expect(page.locator('.axes')).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(pause).toHaveAccessibleName('Pause')
+    await expect(page.locator('.axes')).toBeVisible()
+    await expect(fold).toHaveAttribute('aria-expanded', 'false')
+    await page.locator('.controls').tap()
+    await fold.tap()
+    expect(await read()).toEqual(slot)
+    await button(page, 'Cut thrust').tap()
+    await expect(surface.locator('.ldWarn')).toContainText('Slow descent')
+    await pause.tap()
+    await expect(forecast).toContainText('Impact risk · Thrust off')
+    await expect(surface.locator('.ldWarn')).toContainText('Slow descent')
+    await expect(surface.locator('.ldStatus')).toHaveText('Manual')
+    await expect(power).toHaveText('0.0%')
+  })
+})
 
 test('a hard landing offers a retry without losing a legacy guest recovery flight', async ({
   page,
@@ -293,7 +391,9 @@ test('a pilot lands a fresh Sandbox flight, resumes on a phone and takes off', a
   await expect(surface.locator('.ldRate')).toHaveAttribute('aria-pressed', 'true')
   await capture(page, 'rate')
   await page.keyboard.press('Escape')
-  await expect(surface).toHaveCount(0)
+  await expect(surface.locator('.ldPausedLabel')).toBeVisible()
+  await expect(button(page, 'Cut thrust')).toBeHidden()
+  await expect(surface.locator('.ldMotion')).toBeInViewport({ ratio: 1 })
   await page.keyboard.press('Escape')
   await expect(surface.locator('.ldRate')).toHaveAttribute('aria-pressed', 'true')
   await choose('Surface mark')
@@ -339,6 +439,29 @@ test('a pilot lands a fresh Sandbox flight, resumes on a phone and takes off', a
     const panel = deck(resumed)
     await expect(panel.locator('.ldBody')).toHaveText('Moon')
     await expect(panel.locator('.ldFuel')).toHaveText(balance)
+    const motion = panel.locator('.ldMotion')
+    const readings = await motion.innerText()
+    await tap('Pause')
+    await expect(panel.locator('.ldStatus')).toHaveText('Landed')
+    await expect(motion).toHaveText(readings, { useInnerText: true })
+    await expect(motion).toBeInViewport({ ratio: 1 })
+    await expect(panel.locator('.ldForecast')).toBeHidden()
+    await expect(button(resumed, 'Launch')).toBeHidden()
+    await expect(button(resumed, 'Step outside')).toBeHidden()
+    await expect(resumed.locator('.flight:visible')).toHaveCount(0)
+    await capture(resumed, 'phone-parked-paused')
+    await tap('Resume')
+    await expect(panel.locator('.ldFuel')).toHaveText(balance)
+    await expect(button(resumed, 'Launch')).toBeVisible()
+    const gap = await motion.locator('b').first().innerText()
+    await tap('Close surface flight')
+    await tap('Pause')
+    await expect(resumed.locator('.flight:visible .altLabel')).toHaveText('Pad gap')
+    await expect(resumed.locator('.flight:visible .alt')).toHaveText(gap)
+    await expect(resumed.locator('.flight:visible .speed')).toHaveText('0.00')
+    await tap('Flights')
+    await tap('Landing controls')
+    await expect(button(resumed, 'Launch')).toBeVisible()
     // An upright launch pose used to point the camera at empty sky.
     // The sunlit ground should be visible beside the ship after loading.
     await expect

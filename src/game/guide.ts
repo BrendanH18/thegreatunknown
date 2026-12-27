@@ -87,7 +87,9 @@ function approachOf({ trajectory, time }: Flight, end: ReturnType<typeof forecas
     return closest
 }
 
-function hazard(f: Flight, height: number, inbound: boolean) {
+type SurfacePower = 'powered' | 'unpowered'
+
+function hazard(f: Flight, height: number, inbound: boolean, surface?: SurfacePower) {
   const { primary, ship, orbit, time } = f
   const { id, radius, atmosphere } = primary.body
   if (ship.frameId !== id || !Number.isFinite(time) || !Number.isFinite(height))
@@ -102,10 +104,22 @@ function hazard(f: Flight, height: number, inbound: boolean) {
     // The future subpoint may be a valley or a ridge. The path forecast
     // samples it, while this hint is a conservative warning.
     const relief = f.reliefBound ?? 0
-    if (orbit.periapsis <= radius - relief) return 'Impact risk · Check periapsis'
+    // Periapsis describes a coast. During a powered landing it is not
+    // a prediction of what the active controller will do.
+    if (orbit.periapsis <= radius - relief)
+      return surface === 'powered'
+        ? 'Impact risk without thrust'
+        : surface === 'unpowered'
+          ? 'Impact risk · Thrust off'
+          : 'Impact risk · Check periapsis'
     if (relief > 0 && orbit.periapsis <= radius + relief)
-      return 'Terrain risk · Check predicted path'
-    if (orbit.periapsis <= radius + air) return 'Air entry risk · Check periapsis'
+      return surface === 'powered'
+        ? 'Terrain risk without thrust'
+        : 'Terrain risk · Check predicted path'
+    if (orbit.periapsis <= radius + air)
+      return surface === 'powered'
+        ? 'Air entry risk without thrust'
+        : 'Air entry risk · Check periapsis'
   }
   if (f.target && f.trajectory) {
     const closest = approachOf(f, forecastEnd(f))
@@ -118,10 +132,10 @@ function hazard(f: Flight, height: number, inbound: boolean) {
 
 // Mission, Sandbox and completed survey flights can all have a different
 // journal objective. Read risk from the live flight independently of it.
-export function flightWarning(f: Flight) {
+export function flightWarning(f: Flight, surface?: SurfacePower) {
   if (f.ship.landed) return
   const { position: p, velocity: v } = f.ship
-  return hazard(f, f.altitude, p.x * v.x + p.y * v.y + p.z * v.z < 0)
+  return hazard(f, f.altitude, p.x * v.x + p.y * v.y + p.z * v.z < 0, surface)
 }
 
 export function instruction(

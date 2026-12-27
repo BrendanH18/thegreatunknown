@@ -108,7 +108,11 @@ export function menus(
         )
       if (landing && !hud.classList.contains('stationOpen') && !hud.classList.contains('walking'))
         add(
-          hud.classList.contains('landingOpen') ? 'Close landing controls' : 'Landing controls',
+          !hud.classList.contains('landingOpen')
+            ? 'Landing controls'
+            : hud.classList.contains('paused')
+              ? 'Resume landing controls'
+              : 'Close landing controls',
           landing,
         )
       if (station && !hud.classList.contains('stationOpen')) add('Space stations', station)

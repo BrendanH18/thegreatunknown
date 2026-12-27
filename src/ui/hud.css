@@ -284,6 +284,19 @@
   }
   &.paused .pause {
     color: var(--gold);
+    flex-direction: column;
+    width: 44px;
+    gap: 0;
+    border-radius: 5px;
+    background: #0b2837;
+    box-shadow: inset 0 0 0 1px currentColor;
+    /* Keep the same tap target and use the current accessible name. */
+    &::after {
+      content: attr(aria-label);
+      font-size: 11px;
+      font-weight: 650;
+      line-height: 1.1;
+    }
   }
   & .mission {
     display: flex;

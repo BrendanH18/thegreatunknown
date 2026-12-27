@@ -339,7 +339,7 @@ export function createPlay({
     if (t.ports?.active) return landingInput({ type: 'toggle' })
     if (t.nav.paused) {
       actions.pause(false)
-      // On pause the deck is hidden but its trim and selection are retained.
+      // Resume the same trim and selection from the read-only deck.
       if (t.landing.active) return showLanding()
     }
     if (t.landing.field.display) return actions.note('Board the ship first', 'alert')
@@ -380,10 +380,14 @@ export function createPlay({
   function showLanding() {
     const landing = t.landing
     if (!landing || !campaign?.live) return
-    // Pause and impact messages belong to the normal HUD. Keep the
-    // landing selection so Resume restores the same panel and trim.
+    // Preserve the camera's deck clearance through pause. A walk must
+    // still release its movement controls and an ended flight owns the HUD.
     const visible =
-      landing.active && !t.nav.paused && !covered() && actions.read().panel === 'flight'
+      landing.active &&
+      !t.endCause &&
+      !(t.nav.paused && landing.field.display) &&
+      !covered() &&
+      actions.read().panel === 'flight'
     if (visible && !deck && !mounting && !retryDeck) {
       mounting = true
       void loadDeck()
@@ -406,7 +410,13 @@ export function createPlay({
       onDeck = visible
     }
     const display = landing.view()
-    if (display) deck.update(display, visible, actions.read().assignment)
+    if (display)
+      deck.update(
+        display,
+        visible,
+        actions.read().assignment,
+        t.nav.paused ? actions.read().flight : undefined,
+      )
   }
   const hud: ReturnType<typeof createHud> = createHud(
     root,
@@ -421,6 +431,7 @@ export function createPlay({
     t.landing ? toggleLanding : undefined,
     t.ports ? openPort : undefined,
     passage?.sound?.controls,
+    t.landing?.instruments,
     passage?.rejectedLocation,
   )
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated

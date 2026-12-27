@@ -427,7 +427,7 @@ export function createLanding(
 
   function view(): LandingDisplay | null {
     if (!display && !visible) return null
-    const d = visible ? read() : display!
+    const d = visible || ship.landed || controlled() ? read() : display!
     d.active = visible
     d.phase = gear.phase
     d.settling = d.phase === 'contact' && Boolean(gear.stats().settling)
@@ -436,17 +436,20 @@ export function createLanding(
     d.canFly = !failure && !field.display && ship.integrity > 0 && d.reading.eligible
     d.message =
       failure ||
-      (ship.landed && info) ||
+      (ship.landed && (info || (nav.paused && 'Stable support'))) ||
       (local() && gear.message) ||
       (descending && computer?.display.label) ||
       info
     d.fuel = ship.fuel
     d.hover = ((ship.dryMass + ship.fuel) * d.reading.gravity) / thrust
-    d.throttle =
-      ship.fuel > 0 &&
-      (!local() || gear.phase === 'lifting' || (gear.phase === 'contact' && !gear.stats().settling))
-        ? nav.controls.throttle
-        : 0
+    // Pause clears physical input. The panel can still show the last
+    // assisted setting or trim without feeding it back to the controls.
+    if (
+      ship.fuel <= 0 ||
+      (local() && gear.phase !== 'lifting' && !(gear.phase === 'contact' && !d.settling))
+    )
+      d.throttle = 0
+    else if (!nav.paused || !controlled()) d.throttle = nav.controls.throttle
     d.night = night
     d.nightRings = visible && d.canFly ? rings(d.reading) : 0
     if (visible) bearing(d, body)
@@ -470,6 +473,9 @@ export function createLanding(
     prepare,
     step,
     view,
+    instruments() {
+      return ship.landed || controlled() ? view() : null
+    },
     updateClock,
     get active() {
       return visible

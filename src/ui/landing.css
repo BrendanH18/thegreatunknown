@@ -42,7 +42,8 @@
   & [hidden] {
     display: none !important;
   }
-  & :is(.ldHelp, .ldWarn, .ldNote, .ldMission, .ldBearing, .ldError):empty {
+  & :is(.ldHelp, .ldWarn, .ldNote, .ldPilot, .ldForecast, .ldMission, .ldBearing, .ldError):empty,
+  &:not(.ldPaused) .ldPausedLabel {
     display: none;
   }
   & .ldTools,
@@ -182,7 +183,7 @@
   }
   /* Keep a scrollable bank of full-size controls below the live instruments,
      including when a warning and a bearing wrap onto several lines. */
-  &:has(.ldTools:not([hidden])) .ldReadings {
+  &:has(.ldTools:not([hidden], [inert])) .ldReadings {
     max-height: max(0px, var(--available) - 110px);
   }
   /* A short browser window has room for only one full row under the
@@ -257,6 +258,8 @@
   }
   & .ldWarn,
   & .ldMission,
+  & .ldPilot,
+  & .ldForecast,
   & .ldBearing,
   & .ldError {
     padding-bottom: 5px;
@@ -266,6 +269,7 @@
   }
   & .ldWarn,
   & .ldError,
+  & .ldForecast.ldCaution,
   & .ldMotion .ldCaution,
   & .ldLine .ldCaution {
     color: var(--caution);
@@ -522,6 +526,76 @@
     }
     & .ldModes button {
       padding-inline: 1px;
+    }
+  }
+}
+
+/* Use the paused flight's grid row, above credits and sound. The HUD
+   already applies the safe-area insets to that row. */
+.landingDeck.ldPaused {
+  position: absolute;
+  left: var(--edge);
+  bottom: var(--edge);
+  --available: calc(100% - 70px);
+  & .ldTools,
+  & .ldFold svg {
+    display: none;
+  }
+  & .ldHead .ldFold:disabled {
+    opacity: 1;
+  }
+  & .ldPausedLabel {
+    padding-inline: var(--pad);
+    color: var(--ice);
+  }
+  & .ldReadings {
+    max-height: none;
+    flex: 0 1 auto;
+    padding-bottom: 4px;
+  }
+  & .ldPilot,
+  & .ldForecast {
+    font-size: 13px;
+  }
+  & .ldForecast:not(.ldCaution) {
+    color: var(--ice);
+    font-weight: 500;
+  }
+}
+#hud .tgu.landingOpen.paused > section,
+#hud .tgu.landingOpen.paused > footer .controls {
+  display: none;
+}
+
+@media (width < 760px) and (orientation: portrait), (width < 540px) {
+  /* Let the actual height of the readings place the thermal instrument.
+     Wrapped warnings and enlarged credits may need a scroll on short phones. */
+  #hud:has(> #credits):not(:has(dialog[open]))
+    > div:not([hidden]):has(> .landingDeck.ldPaused:not([hidden])) {
+    display: grid;
+    grid-template-rows: minmax(min-content, 1fr) auto;
+    & > .tgu.landingOpen.paused:not([hidden]) {
+      grid-row: 1;
+      min-height: 180px;
+      & > footer {
+        bottom: 6px;
+        & .entryBlock {
+          grid-template-columns: 1fr;
+          justify-items: center;
+          width: 100%;
+          & .entry {
+            max-width: none;
+          }
+        }
+      }
+    }
+    & > .landingDeck.ldPaused {
+      grid-row: 2;
+      position: static;
+      justify-self: center;
+      width: min(460px, 100% - 2 * var(--edge));
+      margin-bottom: var(--edge);
+      max-height: none;
     }
   }
 }

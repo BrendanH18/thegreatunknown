@@ -245,6 +245,16 @@ export function createActions(t: Ticks, io: IO) {
     if (isolated && !deviceAllowed(a))
       return note('New flights, saves and jumps are disabled during this test', 'alert')
     const planning = t.planning
+    // X doubles as Cut, and an attitude selection normally takes over
+    // from a landing assist. Keep a paused trim intact, but always allow
+    // the pilot to abort an actual burn or guided descent.
+    if (
+      t.nav.paused &&
+      t.landing?.assisted &&
+      (a.type === 'hold' ||
+        (a.type === 'abortBurn' && !planning.display.guidance && !t.autopilot?.engaged))
+    )
+      return
     if (a.type === 'quote') {
       if (session.panel === 'autopilot') quote(a.request)
       return

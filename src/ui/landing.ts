@@ -1,10 +1,12 @@
 import type {
+  Flight,
   GearPhase,
   LandingCommand,
   LandingDisplay,
   LandingMode,
   Settings,
 } from '../core/contracts'
+import { flightWarning } from '../game/guide'
 import { createExpedition } from './expedition'
 import { focusFlight } from './menus'
 import { modal } from './movementKeys'
@@ -77,9 +79,10 @@ export function createLandingPanel(
       <button class="ldClose" aria-label="Close surface flight" title="Close surface flight">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20"><path d="m4 4 12 12m0-12L4 16"/></svg>
       </button>
+      <small class="ldPausedLabel">Paused</small>
     </div>
     <div class="ldReadings">
-      <div class="ldMotion">
+      <div class="ldMotion" role="group" aria-label="Pad gap and speeds relative to the ground">
         <div><small>Pad gap</small><b></b> <span></span></div>
         <div><small>Vertical</small><b></b> <span></span></div>
         <div><small>Drift</small><b></b> <span></span></div>
@@ -88,6 +91,8 @@ export function createLandingPanel(
       <div class="ldLine"><span>Tilt <b class="ldTilt"></b></span><span>Slope <b class="ldSlope"></b></span><b class="ldSite"></b></div>
       <div class="ldLine"><span>Throttle <b class="ldPower"></b></span><span>Hover <b class="ldHover"></b></span><span>Fuel <b class="ldFuel"></b></span></div>
       <div class="ldGauge" aria-hidden="true"><i></i><span></span></div>
+      <div class="ldPilot"></div>
+      <div class="ldForecast" role="status"></div>
       <div class="ldMission" role="status" aria-label="Mission"></div>
       <div class="ldBearing"></div>
     </div>
@@ -153,6 +158,8 @@ export function createLandingPanel(
   const bar = find('.ldGauge i'),
     tick = find('.ldGauge span')
   const warning = find('.ldWarn'),
+    pilot = find('.ldPilot'),
+    forecast = find('.ldForecast'),
     mission = find('.ldMission'),
     bearing = find('.ldBearing')
   const note = find('.ldNote'),
@@ -203,6 +210,7 @@ export function createLandingPanel(
     mode: LandingMode = 'manual',
     axis: Axis = 'vertical'
   let flying = false,
+    paused = false,
     enabled = false,
     autoMenu = false
   let body = '',
@@ -230,7 +238,7 @@ export function createLandingPanel(
   )
 
   function issue(command: LandingCommand) {
-    if (deck.hidden || field.walking || lifetime.signal.aborted) return
+    if (paused || deck.hidden || field.walking || lifetime.signal.aborted) return
     if (command.type !== 'close' && !enabled) return
     commands++
     next = 0
@@ -261,10 +269,12 @@ export function createLandingPanel(
     const rate = mode === 'rate'
     const edit = !form.hidden
     const fly = flying && !edit
-    fold.ariaExpanded = String(!tools.hidden)
-    mark.hidden = !enabled
+    fold.ariaExpanded = String(!paused && !tools.hidden)
+    fold.disabled = paused
+    close.hidden = paused
+    mark.hidden = paused || !enabled
     mark.ariaExpanded = String(edit)
-    cut.hidden = !flying
+    cut.hidden = paused || !flying
     modeRow.hidden = !fly
     for (const key of ['manual', 'level', 'rate'] as const)
       direct[key].ariaPressed = String(mode === key)
@@ -307,7 +317,7 @@ export function createLandingPanel(
   }
 
   function trim(value: number) {
-    if (!flying || adjust.hidden) return
+    if (paused || !flying || adjust.hidden) return
     if (mode === 'rate') {
       demand[axis] = value
       issue({ type: 'rate', ...demand })
@@ -446,6 +456,7 @@ export function createLandingPanel(
     'keydown',
     (event) => {
       if (
+        paused ||
         !flying ||
         deck.hidden ||
         root.hidden ||
@@ -494,7 +505,12 @@ export function createLandingPanel(
     writeReading(item.unit, unit ?? '')
   }
 
-  function update(display: LandingDisplay, visible: boolean, assignment = '') {
+  function update(
+    display: LandingDisplay,
+    visible: boolean,
+    assignment = '',
+    pausedFlight?: Flight,
+  ) {
     if (lifetime.signal.aborted) return
     if (!visible || !display.active) {
       if (!deck.hidden) {
@@ -503,6 +519,14 @@ export function createLandingPanel(
         next = 0
       }
       return
+    }
+    const pauseChanged = paused !== !!pausedFlight
+    if (pauseChanged) {
+      paused = !!pausedFlight
+      deck.classList.toggle('ldPaused', paused)
+      // Leave the pilot's draft, fold state, scroll position and selected
+      // axis alone. The readouts and safety notices stay accessible.
+      tools.inert = paused
     }
     const critical =
       display.phase === 'crashed' ||
@@ -541,6 +565,7 @@ export function createLandingPanel(
     const hoverUnavailable = !(display.hover >= 0 && display.hover <= 1)
     const refresh =
       changed ||
+      pauseChanged ||
       mission.textContent !== instruction ||
       settling !== display.settling ||
       deck.hidden ||
@@ -596,7 +621,23 @@ export function createLandingPanel(
     if (refresh) controls()
     else if (!adjust.hidden && sync) syncTrim()
 
-    const state = settling ? 'Settling' : phases[phase] || (enabled ? modes[mode] : 'Standby')
+    const drift = Math.hypot(ground.east, ground.north)
+    const hovering =
+      paused &&
+      enabled &&
+      phase === 'free' &&
+      mode === 'rate' &&
+      power > 0 &&
+      !hoverUnavailable &&
+      !display.vertical &&
+      !display.east &&
+      !display.north &&
+      Math.abs(ground.vertical) < 0.08 &&
+      drift < 0.08 &&
+      ground.tilt < 5
+    const state = settling
+      ? 'Settling'
+      : phases[phase] || (hovering ? 'Rate assist · Hover' : enabled ? modes[mode] : 'Standby')
     if (refresh || title.textContent !== ground.name)
       fold.ariaDescription = ground.name + ' · ' + state
     writeReading(title, ground.name)
@@ -608,7 +649,6 @@ export function createLandingPanel(
       ground.vertical < -0.005 ? 'Down' : ground.vertical > 0.005 ? 'Up' : 'Vertical',
     )
     read(1, Math.abs(ground.vertical))
-    const drift = Math.hypot(ground.east, ground.north)
     const direction = Math.round((4 * Math.atan2(ground.east, ground.north)) / Math.PI)
     writeReading(
       motion[2]!.label,
@@ -657,6 +697,16 @@ export function createLandingPanel(
     // Keep mission instructions separate from terrain and gear warnings.
     writeReading(mission, instruction)
     writeReading(note, display.message === warning.textContent ? '' : display.message)
+    // The live controls normally contain the pilot's message. Keep it
+    // distinct from the unpowered forecast and local terrain warnings.
+    writeReading(pilot, paused ? note.textContent : '')
+    writeReading(
+      forecast,
+      pausedFlight && !settling && phase !== 'supported'
+        ? (flightWarning(pausedFlight, power > 0 ? 'powered' : 'unpowered') ?? '')
+        : '',
+    )
+    forecast.classList.toggle('ldCaution', paused && !power)
     writeReading(location, 'Here · ' + coordinates(lat, lon))
     if (remove.hidden !== (display.target === null)) remove.hidden = display.target === null
     writeReading(

@@ -4,6 +4,7 @@ import { telemetry } from '../flight/telemetry'
 import { describe, propagate } from '../physics'
 import { createEphemeris } from '../physics/ephemeris'
 import { solarSystem } from '../universe'
+import { flightWarning } from './guide'
 import { createProgression } from './index'
 
 const sol = solarSystem()
@@ -70,6 +71,18 @@ it('warns of impact below every possible valley floor', () => {
   const f = circular(moon, 500)
   f.orbit.periapsis = moon.body.radius - 15_000
   expect(hint(departure(), { ...f, clearance: 100, reliefBound: 14_000 })).toContain('Impact risk')
+})
+
+it('qualifies coast risks during powered flight while preserving immediate warnings', () => {
+  const f = { ...circular(moon, 500), clearance: 180, reliefBound: 14_000 }
+  expect(flightWarning(f, 'powered')).toBe('Terrain risk without thrust')
+  f.orbit.periapsis = moon.body.radius - 15_000
+  expect(flightWarning(f, 'powered')).toBe('Impact risk without thrust')
+  expect(flightWarning(f, 'unpowered')).toBe('Impact risk · Thrust off')
+  expect(flightWarning(f)).toBe('Impact risk · Check periapsis')
+  expect(flightWarning({ ...f, clearance: 0 }, 'powered')).toContain('At surface')
+  expect(flightWarning({ ...f, density: 1 }, 'powered')).toContain('In atmosphere')
+  expect(flightWarning({ ...f, ship: { ...f.ship, landed: true } }, 'powered')).toBeUndefined()
 })
 
 it('reads terrain only near the surface and clears the reading when the ship climbs', () => {

@@ -1,5 +1,13 @@
 import type { FlightSoundControls } from '../audio/flightSound'
-import type { AutopilotDisplay, BurnPhase, Dispatch, Hud, Mode, Session } from '../core/contracts'
+import type {
+  AutopilotDisplay,
+  BurnPhase,
+  Dispatch,
+  Hud,
+  LandingDisplay,
+  Mode,
+  Session,
+} from '../core/contracts'
 import { flightWarning } from '../game/guide'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
@@ -49,6 +57,7 @@ export function createHud(
   landing?: () => void,
   station?: () => void,
   sound?: FlightSoundControls,
+  surface?: () => LandingDisplay | null,
   rejectedLocation?: Mode,
 ): Hud & {
   landingVisible(visible: boolean): void
@@ -212,6 +221,11 @@ export function createHud(
     if (!open) pilot.clear()
     next = 0
   }
+  // A paused landing temporarily hides the steering tray. Keep its open
+  // state for Resume and the header layout, but let Escape reach flight.
+  function pausedLanding() {
+    return paused && hud.classList.contains('landingOpen')
+  }
   toggle.onclick = () => expand(!!tray.hidden)
   // W1 suspends flight keys while UI has focus. Keep keyboard focus visible,
   // but release it after pointer activation so the next flight key works.
@@ -228,7 +242,7 @@ export function createHud(
     if (event.repeat && event.key === 'Enter') event.preventDefault()
     if (
       !event.defaultPrevented &&
-      tray.hidden &&
+      (tray.hidden || pausedLanding()) &&
       event.key === 'Escape' &&
       event.target instanceof HTMLElement
     ) {
@@ -240,7 +254,7 @@ export function createHud(
   window.addEventListener(
     'keydown',
     (event) => {
-      if (tray.hidden || event.key !== 'Escape') return
+      if (tray.hidden || event.key !== 'Escape' || pausedLanding()) return
       if (
         event.target !== document.body &&
         !(event.target instanceof HTMLCanvasElement) &&
@@ -277,7 +291,7 @@ export function createHud(
       if (button.disabled || hud.hidden || picker.dialog.open || lifetime.signal.aborted) return
       // W1 clears held keys when a HUD control takes focus.
       button.focus({ preventScroll: true })
-      expand(false)
+      if (!pausedLanding()) expand(false)
       action()
     }
     button.onpointerdown = (event) => {
@@ -393,7 +407,12 @@ export function createHud(
     } = session
     const { ship, primary, target, sources, warp, rails, controls } = flight
     const { x, y, z } = ship.velocity
-    const throttle = Math.round(100 * controls.throttle)
+    // A pilot may close the landing deck to scan or walk. Keep the
+    // instruments relative to the ground while the ship is supported
+    // or flying on surface trim, even on a rotating world.
+    const landing = hud.classList.contains('landingOpen') ? null : surface?.()
+    const ground = landing?.reading
+    const throttle = Math.round(100 * (landing ? landing.throttle : controls.throttle))
     displayedView = view
     firing = Boolean(controls.throttle)
     samples++
@@ -418,7 +437,10 @@ export function createHud(
     write('.cycleView span', view)
     hud.classList.toggle('cockpit', view === 'cockpit')
     hud.classList.toggle('walking', !!flight.excursion)
-    const warning = flightWarning(flight)
+    const warning = flightWarning(
+      flight,
+      landing ? (landing.throttle > 0 ? 'powered' : 'unpowered') : undefined,
+    )
     const objective = warning || session.assignment || journal.objective
     write(
       '.mission small',
@@ -455,9 +477,16 @@ export function createHud(
       '.state small:last-child',
       (ship.landed ? 'Landed' : ship.hold) + (rails ? ' · Rails' : ''),
     )
-    write('.altLabel', flight.clearance === undefined ? 'Altitude' : 'AGL')
-    reading('.alt', measure(flight.clearance ?? flight.altitude))
-    reading('.speed', measure(Math.hypot(x, y, z), true))
+    write('.altLabel', ground ? 'Pad gap' : flight.clearance === undefined ? 'Altitude' : 'AGL')
+    write('.flight small:has(+ .speed)', ground ? 'Surface' : 'Speed')
+    reading('.alt', measure(ground ? ground.gap : (flight.clearance ?? flight.altitude)))
+    reading(
+      '.speed',
+      measure(
+        ground ? Math.hypot(ground.vertical, ground.east, ground.north) : Math.hypot(x, y, z),
+        true,
+      ),
+    )
     lastFuel = ship.fuel
     const fuel = lastFuel > 0 && lastFuel < 1 ? '<1' : Math.round(lastFuel)
     instrument('.mass', fuel + ' kg')
@@ -538,6 +567,7 @@ export function createHud(
     },
     landingVisible(visible) {
       if (visible) expand(false)
+      next = 0
       hud.classList.toggle('landingOpen', visible)
     },
     update(session) {

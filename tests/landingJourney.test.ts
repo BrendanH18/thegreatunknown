@@ -150,6 +150,36 @@ it('reuses a paused landing backdrop until the pilot moves the camera', async ()
   }
 })
 
+it('keeps hover telemetry through pause without rearming a held control or cutting the assist', async () => {
+  const { t, landing, play, step, ship } = await flight()
+  step()
+  const { throttle, reading } = landing.view()!
+  expect(throttle).toBeGreaterThan(0)
+  const { gap, vertical, east, north } = reading
+  const { fuel } = ship
+  const time = t.current().time
+  play.dispatch({ type: 'pause' })
+  play.dispatch({ type: 'hold', hold: 'manual' })
+  play.dispatch({ type: 'abortBurn' })
+  play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
+  step()
+  expect(t.current().time).toBe(time)
+  expect(t.nav.controls.throttle).toBe(0)
+  expect(ship.fuel).toBe(fuel)
+  expect(landing.view()).toMatchObject({
+    mode: 'rate',
+    throttle,
+    reading: { gap, vertical, east, north },
+  })
+  play.dispatch({ type: 'pause' })
+  step()
+  expect(landing.view()?.throttle).toBeCloseTo(throttle, 3)
+  expect(ship.fuel).toBeLessThan(fuel)
+  play.dispatch({ type: 'abortBurn' })
+  step()
+  expect(landing.view()).toMatchObject({ mode: 'manual', throttle: 0 })
+})
+
 it('only reports terrain errors from the current primary and latest preparation', async () => {
   const map = terrain.createLandingMap(flightSurface(seed))
   let rejectOld!: (error: Error) => void
