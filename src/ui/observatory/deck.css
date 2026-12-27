@@ -284,10 +284,24 @@ dialog.observatory {
     & strong {
       font-size: 11px;
     }
+    & .tools {
+      flex-wrap: nowrap;
+    }
     & .tools .mode {
       margin-right: 0;
-      padding: 0 8px;
-      gap: 6px;
+      padding: 0 4px;
+      gap: 4px;
+      line-height: 1.15;
+      text-wrap: balance;
+      &::before {
+        flex: none;
+      }
+    }
+    & .framing {
+      flex: none;
+    }
+    & .zoom {
+      min-width: 40px;
     }
     & .hint .swipe {
       display: inline;
@@ -308,6 +322,7 @@ dialog.observatory {
     }
   }
   @media (max-width: 350px) {
+    --edge: 10px;
     & .share svg {
       display: block;
     }
@@ -315,14 +330,55 @@ dialog.observatory {
       display: none;
     }
   }
+  @media (max-width: 520px) and (max-height: 700px) and (orientation: portrait) {
+    /* The telescope centres its subject in the full image. Lift only its
+       preview above the deck, keeping the folded view and PNG full-frame. */
+    &[data-target='hole']:not(.folded) canvas {
+      position: relative;
+      bottom: 7%;
+    }
+    & header {
+      padding-top: max(4px, env(safe-area-inset-top));
+    }
+    & .hint {
+      bottom: 38px;
+    }
+    & footer {
+      padding-top: 24px;
+      padding-bottom: max(4px, env(safe-area-inset-bottom));
+      background: linear-gradient(transparent, #020812df 24px, #020812fa);
+    }
+    & .readout {
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    & small {
+      display: block;
+      line-height: 1.25;
+    }
+    & h2 {
+      font-size: 24px;
+      margin: 2px 0 4px;
+    }
+  }
+  @media (max-width: 520px) and (max-height: 600px), (max-height: 520px) {
+    & nav button {
+      min-height: 46px;
+    }
+    & nav svg {
+      display: none;
+    }
+  }
   @media (max-height: 520px) {
+    & .hint {
+      display: none;
+    }
+  }
+  @media (max-height: 520px) and (orientation: landscape) {
     --edge: 14px;
     & header {
       padding-top: max(4px, env(safe-area-inset-top));
       padding-bottom: 32px;
-    }
-    & .hint {
-      display: none;
     }
     & footer {
       padding-top: 42px;
@@ -336,6 +392,7 @@ dialog.observatory {
     & .tools {
       justify-content: end;
       max-width: 52%;
+      flex-wrap: wrap;
     }
     & .caption {
       font-size: 13px;
@@ -355,14 +412,10 @@ dialog.observatory {
       grid-template-columns: repeat(8, minmax(58px, 1fr));
     }
     & nav button {
-      min-height: 46px;
       padding: 0 3px;
       font-size: 13px;
       line-height: 1.18;
       white-space: normal;
-    }
-    & nav svg {
-      display: none;
     }
   }
 }
@@ -384,7 +437,7 @@ dialog.observatory {
     text-decoration: underline;
     text-underline-offset: 4px;
   }
-  @media (max-height: 520px) {
+  @media (max-height: 520px) and (orientation: landscape) {
     top: calc(100% - 30px);
   }
 }

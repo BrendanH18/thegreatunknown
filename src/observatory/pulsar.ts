@@ -56,7 +56,7 @@ export const open: OpenInstrument = async (context) => {
     context,
     {
       caption: `${body.radius / 1000} km radius · ${speed}`,
-      alternateLabel: 'Field lines',
+      alternateLabel: 'Highlight field lines',
       alternateCaption: `Dipole sketch · ${((beam.tilt * 360) / turn).toFixed(1)}° tilt · ${speed}`,
     },
     {

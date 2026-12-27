@@ -20,7 +20,7 @@ const captions: Record<Key, RegExp> = {
 
 const alternate: Partial<Record<Key, [string, RegExp]>> = {
   nebula: ['Dust map', /extinction/i],
-  pulsar: ['Field lines', /dipole.*arrival refused/i],
+  pulsar: ['Highlight field lines', /dipole.*arrival refused/i],
   rogue: ['Visible light', /no sunlight/i],
   jupiter: ['Track storm', /Red Spot/i],
   sun: ['Corona', /masked/i],

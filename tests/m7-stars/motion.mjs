@@ -84,7 +84,7 @@ async function run(page) {
     await choose('Observatory')
     for (const [name, mode] of [
       ['Sun', 'Corona'],
-      ['Pulsar', 'Field lines'],
+      ['Pulsar', 'Highlight field lines'],
       ['Jupiter', 'Track storm'],
     ]) {
       await choose(name)
