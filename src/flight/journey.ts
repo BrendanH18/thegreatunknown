@@ -385,7 +385,7 @@ export async function openGame(
         ...(!previous &&
           spot &&
           !location &&
-          !('observatory' in spot) && { rejectedLocation: mode }),
+          !('observatory' in spot) && { rejectedLocation: voyage.authority.mode }),
         preview:
           next.kind === 'new' &&
           !!(
