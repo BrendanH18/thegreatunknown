@@ -259,7 +259,8 @@ export function createPlay({
           t.entry.sample().bodyId !== null ||
           t.entry.read().heat > 0.01
         const display = lesson(editor, urgent ? undefined : edge)
-        return urgent || (display === 'offer' && t.missions?.ledger.active) ? null : display
+        const invitation = typeof display === 'string' && display !== 'replay'
+        return urgent || (invitation && t.missions?.ledger.active) ? null : display
       }
     : undefined
   function portInput(c: PortCommand) {

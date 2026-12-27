@@ -293,6 +293,102 @@ function fly(interrupt: boolean) {
 
 const idle: LessonSignals = { scanning: false, draft: null, canExecute: false }
 
+it('updates the invitation from the current journal even without starting a lesson', () => {
+  const { render, act, sample, advance, dispose } = setup('sol', undefined, undefined, {
+    live: true,
+  })
+  expect(render!(idle)).toBe('offer')
+  act({ type: 'scan' })
+  advance(240)
+  expect(render!(idle)).toBe('surveyed')
+  act({ type: 'collect' })
+  sample()
+  expect(render!(idle)).toBe('sampled')
+  expect(render!(idle, 'dismiss')).toBe('replay')
+  expect(render!(idle, 'replay')).toMatchObject({ stage: 'orbit' })
+  dispose()
+})
+
+it('reviews a saved Earth burn at its original time and credits only the verified new execution', () => {
+  const { ticks, act, sample, advance, ready, render, dispose } = setup(
+    'sol',
+    surveyed(),
+    undefined,
+    { live: true },
+  )
+  const node = { time: ticks.current().time + 60, prograde: 10, normal: 0, radial: 0 }
+  ticks.nav.nodes = [node]
+  advance(180)
+  expect(render!(idle)).toBe('saved')
+  expect(ticks.planning.display.guidance).toBeNull()
+  act({ type: 'panel', panel: 'orbit' })
+  const editor = { ...idle, canExecute: true }
+  expect(render!(idle, 'review')).toMatchObject({ stage: 'computing' })
+  ready()
+  expect(render!(editor)).toMatchObject({ stage: 'compare' })
+  expect(ticks.nav.nodes).toEqual([node])
+  expect(ticks.planning.display.guidance).toBeNull()
+  act({ type: 'execute' })
+  advance(120)
+  expect(render!(idle)).toMatchObject({ stage: 'countdown' })
+  act({ type: 'abortBurn' })
+  expect(render!(idle)).toMatchObject({ stage: 'stopped', plan: 'saved' })
+  expect(ticks.nav.nodes).toEqual([node])
+  act({ type: 'panel', panel: 'orbit' })
+  ready()
+  expect(render!(editor)).toMatchObject({ stage: 'review' })
+  expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
+  expect(ticks.planning.display.guidance).toBeNull()
+  expect(render!(editor, 'compared')).toMatchObject({ stage: 'consent' })
+  act({ type: 'execute' })
+  advance(3400)
+  const result = render!(idle)
+  if (!result || typeof result === 'string') throw Error('Missing recovered burn result')
+  expect(result.stage).toBe('check')
+  expect(result.values.actual - result.values.before).toBeGreaterThan(35000)
+  expect(Math.abs(result.values.actual - result.values.predicted)).toBeLessThan(1)
+  expect(sample().flight.nodes).toEqual([])
+  act({ type: 'panel', panel: 'orbit' })
+  ready()
+  expect(render!(idle)).toMatchObject({ stage: 'done' })
+  dispose()
+})
+
+it('does not resume custom, late, unsurveyed, dirty or unverified plans', () => {
+  const { guide, read, sample, dispose } = plan()
+  const current = sample()
+  const flight = current.flight
+  const node = flight.nodes[0]!
+  const review = { ...idle, event: 'review' as const, canExecute: true }
+  for (const nodes of [
+    [{ ...node, prograde: 11 }],
+    [{ ...node, normal: -1 }],
+    [{ ...node, radial: 1 }],
+    [{ ...node, time: flight.time + 61 }],
+    [{ ...node, time: flight.time + 45 }],
+    [node, { ...node, time: node.time + 60 }],
+  ]) {
+    guide.replay()
+    const custom = { ...current, flight: { ...flight, nodes } }
+    expect(guide.invitation(custom)).toBe('custom')
+    expect(read(custom, review)).toBe('busy')
+    expect(custom.flight.nodes).toBe(nodes)
+  }
+  guide.replay()
+  const fresh = { ...current, journal: createProgression('sol', 1).journal }
+  expect(guide.invitation(fresh)).toBe('custom')
+  expect(read(fresh, review)).toBe('busy')
+  expect(guide.invitation(current)).toBe('saved')
+  expect(read(current, { ...review, draft: node })).toBe('busy')
+  expect(read(current, { ...review, canExecute: false })).toBe('invalid')
+  expect(read({ ...current, flight: { ...flight, trajectory: null } }, review)).toBe('invalid')
+  expect(read({ ...current, flight: { ...flight, time: flight.time + 2 } }, review)).toBe('invalid')
+  expect(read({ ...current, flight: { ...flight, density: 1 } }, review)).toBe('unsafe')
+  expect(current.planner?.guidance).toBeNull()
+  expect(flight.nodes).toEqual([node])
+  dispose()
+})
+
 it('keeps earned apsides after a second draft, plan, warnings and clear until explicit replay', () => {
   const { guide, act, read, sample, ready, dispose } = fly(false)
   const result = { ...guide.observe(sample(), idle)!.values }

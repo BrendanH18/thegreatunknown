@@ -57,15 +57,27 @@ export function flightLesson(
       mode = 'replay'
       tutorial.dismiss()
       preference.remember()
-    } else if (edge === 'replay' && atEarth) {
+    } else if ((edge === 'replay' || (edge === 'review' && mode !== 'active')) && atEarth) {
       mode = 'active'
       tutorial.replay()
       signals.scanning = Boolean(game.stats().scanning)
     }
-    if (mode !== 'active') return atEarth ? mode : null
+    if (mode === 'offer') return tutorial.invitation(session, !!editor.draft)
+    if (mode === 'replay') return atEarth ? mode : null
     signals.draft = editor.draft
     signals.canExecute = editor.canExecute
-    return sample(edge === 'compared' ? 'compared' : undefined)
+    const hint = sample(edge === 'compared' || edge === 'review' ? edge : undefined)
+    // A mission reading temporarily replaces Collect with Scan and can
+    // require a long coast. Leave that control and its cue to the mission.
+    if (
+      session.reading &&
+      (hint?.stage === 'scan' ||
+        hint?.stage === 'scanning' ||
+        hint?.stage === 'collect' ||
+        hint?.stage === 'coast')
+    )
+      return null
+    return hint
   }
 
   return {

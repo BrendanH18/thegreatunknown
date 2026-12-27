@@ -3,6 +3,8 @@ import { playerSelection } from '../../src/core/cloudProtocol.ts'
 import { accountHeaders } from '../../tools/cloud/server.ts'
 import { createHost, type Deployment } from '../../tools/host.ts'
 import { issuer, key, listen, testStorage } from '../cloudFixture.ts'
+import { advance, installClock } from '../lunar/clock'
+import { reachable } from '../m6-onboarding/view'
 import { saveApi } from '../../tools/cloud/api.ts'
 import { flightStorage } from './flightStorage'
 
@@ -538,6 +540,208 @@ test('guests can restart an interrupted lesson and replay after skipping without
   }
 })
 
+test('the lesson yields the scanner for both mission readings and resumes at Collect', async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(150_000)
+  const { origin, button, errors, capture, close } = await setup(page, 'guest')
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.addInitScript(installClock)
+  const action = browserName === 'webkit' ? 'tap' : 'click'
+  const lesson = page.locator('.lesson')
+  const scan = page.locator('.scan')
+  const objective = page.locator('.tgu:visible .objectiveText')
+  try {
+    await page.goto(origin + '/play')
+    await button('Start tutorial')[action]()
+    await expect(lesson).toHaveAttribute('data-stage', 'scan', { timeout: 60_000 })
+    await scan[action]()
+    await advance(page, 260)
+    await expect(lesson).toHaveAttribute('data-stage', 'collect')
+    for (const name of ['Flights', 'Missions', 'Two bearings', 'Accept mission', 'Back to flight'])
+      await button(name)[action]()
+    await expect(scan).toHaveAccessibleName(/^Scan/)
+    await expect(lesson).toBeHidden()
+    await advance(page, 260)
+    await expect(objective).toContainText('Scan at 1×')
+    await capture('reading')
+    await scan[action]()
+    await advance(page, 260)
+    await expect(objective).toContainText('First bearing recorded')
+    await expect(lesson).toBeHidden()
+    for (let i = 0; i < 4; i++) await button('Increase time warp')[action]()
+    await advance(page, 480)
+    await expect(objective).toContainText('Return to 1×')
+    await expect(lesson).toBeHidden()
+    for (let i = 0; i < 4; i++) await button('Decrease time warp')[action]()
+    await expect(scan).toHaveAccessibleName(/^Scan/)
+    await scan[action]()
+    await advance(page, 260)
+    await expect(scan).toHaveAccessibleName(/^Collect/)
+    await expect(lesson).toHaveAttribute('data-stage', 'collect')
+    await scan[action]()
+    await expect(lesson).toHaveAttribute('data-stage', 'orbit')
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('a guest can review the original burn after collection, planning and an interrupted countdown', async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(240_000)
+  const { origin, button, requests, errors, capture, close } = await setup(page, 'guest')
+  const phone = browserName === 'webkit'
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 })
+  // Keep the actual flight, editor and autosaves. Advance the countdown by
+  // a known amount so a silently rescheduled T+60 cannot pass this check.
+  await page.addInitScript(installClock)
+  const press = (name: string) => (phone ? button(name).tap() : button(name).press('Enter'))
+  const lesson = page.locator('.lesson')
+  const stage = (step: string) =>
+    expect(lesson).toHaveAttribute('data-stage', step, { timeout: 60_000 })
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const revision = async () => (await flightStorage(page, 'sol'))?.slot.revision ?? 0
+  const reload = async (previous: number) => {
+    await expect.poll(revision, { timeout: 20_000 }).toBeGreaterThan(previous)
+    await page.reload()
+    await stage('offer')
+    await expect(lesson).not.toContainText('Scan Earth')
+    await expect(button('Abort burn')).toBeHidden()
+    return revision()
+  }
+  try {
+    await page.goto(origin + '/play')
+    await press('Start tutorial')
+    await stage('scan')
+    if (phone) await page.locator('.scan').tap()
+    else await page.keyboard.press('f')
+    await stage('scanning')
+    await advance(page, 260)
+    await stage('collect')
+    const surveyed = await reload(0)
+    await expect(lesson).toContainText('Earth surveyed')
+    await press('Resume lesson')
+    await stage('collect')
+    if (phone) await page.locator('.scan').tap()
+    else await page.keyboard.press('c')
+    await stage('orbit')
+    const sampled = await reload(surveyed)
+    await expect(lesson).toContainText('Dust collected')
+    await reachable(button('Open Orbit'))
+    await capture('sampled')
+    await press('Open Orbit')
+    await stage('edit')
+    await press('Use 10 m/s')
+    await press('Add burn')
+    await stage('compare')
+    const planned = await reload(sampled)
+    await reachable(button('Review saved burn'))
+    await press('Review saved burn')
+    await stage('compare')
+    await expect(chart.locator('[name=time]')).toHaveValue('60')
+    await expect(button('Execute next burn')).not.toBeFocused()
+    await press('Review burn')
+    await stage('consent')
+    await press('Execute next burn')
+    await stage('countdown')
+    await advance(page, 180)
+    await press('Pause')
+    await stage('frozen')
+    await expect(button('Hide tips')).toBeVisible()
+    await press('Resume')
+    await stage('countdown')
+    await press('Abort burn')
+    await stage('stopped')
+    await reachable(button('Review saved burn'))
+    await capture('stopped')
+    await press('Review saved burn')
+    await stage('compare')
+    await press('Return to flight')
+    await reload(planned)
+    await reachable(button('Review saved burn'))
+    await capture('saved-burn')
+    await press('Review saved burn')
+    await stage('compare')
+    await expect(chart.locator('[name=time]')).toHaveValue('57')
+    await expect(chart.locator('[name=prograde]')).toHaveValue('10')
+    await expect(button('Execute next burn')).not.toBeFocused()
+    await capture('review')
+    await press('Execute next burn')
+    await stage('countdown')
+    if (phone) await page.setViewportSize({ width: 844, height: 390 })
+    await reachable(button('Abort burn'))
+    await reachable(button('Hide tips'))
+    await expect(button('Hide tips')).toHaveAccessibleDescription(/Guidance continues/)
+    await expect(button('Skip lesson')).toBeHidden()
+    await capture('countdown')
+    await press('Hide tips')
+    await stage('replay')
+    await reachable(button('Abort burn'))
+    await press('Abort burn')
+    await expect(button('Abort burn')).toBeHidden()
+    await expect(button('Replay lesson')).toBeVisible()
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('inspecting a custom plan on reload and skipping the lesson keep the pilot’s burn', async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(150_000)
+  const { origin, button, errors, capture, close } = await setup(page, 'guest')
+  const phone = browserName === 'webkit'
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1240, height: 800 })
+  await page.addInitScript(installClock)
+  const press = (name: string) => (phone ? button(name).tap() : button(name).press('Enter'))
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const verify = async () => {
+    await expect(chart.locator('[name=prograde]')).toHaveValue('17')
+    await expect(chart.locator('[name=normal]')).toHaveValue('3')
+    await expect(chart.locator('[name=time]')).toHaveValue('90')
+    await expect(button('Review saved burn')).toBeHidden()
+    await expect(button('Review burn')).toBeHidden()
+    await expect(button('Execute next burn')).not.toBeFocused()
+  }
+  try {
+    await page.goto(origin + '/play?mode=sol')
+    await expect(button('Start lesson')).toBeVisible({ timeout: 60_000 })
+    await page.keyboard.press('m')
+    await chart.locator('[name=prograde]').fill('17')
+    await chart.locator('[name=normal]').fill('3')
+    await chart.locator('[name=time]').fill('90')
+    await press('Add burn')
+    await expect(button('Execute next burn')).toBeEnabled()
+    await expect
+      .poll(async () => (await flightStorage(page, 'sol'))?.slot.revision)
+      .toBeGreaterThan(0)
+    await page.reload()
+    await expect(button('Inspect plan')).toBeVisible({ timeout: 60_000 })
+    await reachable(button('Inspect plan'))
+    await capture('custom')
+    await press('Inspect plan')
+    await verify()
+    await press('Skip lesson')
+    await press('Return to flight')
+    await expect(button('Abort burn')).toBeHidden()
+    await page.reload()
+    await expect(button('Replay lesson')).toBeVisible({ timeout: 60_000 })
+    await press('Replay lesson')
+    await press('Inspect plan')
+    await verify()
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
 test('a direct guest gets the same briefing once, without contacting Clerk or creating saves', async ({
   page,
 }) => {
@@ -747,13 +951,12 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     else await page.keyboard.press('c')
     await stage('orbit')
     await expect(page.locator('.lesson')).toContainText('2/3')
-    await expect(page.locator('.lesson em')).toHaveText(
-      phone ? 'Tap Maps → Orbit' : 'Maps → Orbit · M',
-    )
-    if (phone) {
-      await page.locator('.tgu .maps').tap()
-      await page.locator('dialog[open] .choices button').filter({ hasText: /Orbit/ }).tap()
-    } else await page.keyboard.press('m')
+    await expect(button('Open Orbit')).toBeInViewport({ ratio: 1 })
+    if (phone) await button('Open Orbit').tap()
+    else {
+      await expect(page.locator('.lesson em')).toHaveText('Maps → Orbit · M')
+      await page.keyboard.press('m')
+    }
     await stage('edit')
     const chart = page.getByRole('dialog', { name: 'Orbit planner' })
     const speed = chart.locator('[name=prograde]')

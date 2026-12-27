@@ -73,7 +73,7 @@ test('Flights offers advice for this pilot, target and saved voyage only', async
   async function revisit() {
     const atlas = page.getByRole('dialog', { name: 'Galaxy atlas' })
     const quote = atlas.locator('article .fuel')
-    const lesson = button('Start lesson')
+    const lesson = page.getByRole('group', { name: 'First flight lesson' })
     const fuel = page.locator('.mass')
     const ran = 'hyg/16496'
     async function jump(id: string, kg: number) {
@@ -124,6 +124,8 @@ test('Flights offers advice for this pilot, target and saved voyage only', async
     await open('Select World 1')
     await jump('sun', 17500)
     await expect(lesson).toBeVisible()
+    await expect(lesson).toContainText('Dust collected')
+    await expect(lesson).not.toContainText('Scan Earth')
     await open('Review the journal')
     expect((await capture('08-revisit')).system).toBe('sun')
     await choose('Return to flight')

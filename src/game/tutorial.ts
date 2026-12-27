@@ -1,5 +1,6 @@
 import type { Burn, Flight, Orbit, Session, Vec3 } from '../core/contracts'
 import { describe } from '../physics'
+import { engineExhaust, scheduleBurn } from '../ship/burn'
 import { complete } from './guide'
 import { baseDustMetres } from './payload'
 
@@ -9,14 +10,14 @@ export interface LessonSignals {
   scanning: boolean
   draft: Readonly<Burn> | null
   canExecute: boolean
-  event?: 'added' | 'compared' | 'armed' | 'complete' | 'stopped'
+  event?: 'added' | 'review' | 'compared' | 'armed' | 'complete' | 'stopped'
 }
 
 // Action identifiers let W8 resolve live bindings or point at visible controls.
 // No command, binding, input callback or player reference enters this module.
 const hints = {
   unsafe: ['dismiss', 'Leave the lesson', 'Start in a stable Earth orbit above the atmosphere.'],
-  busy: ['dismiss', 'Lesson on hold', 'Finish your plan or clear it in Maps → Orbit to resume.'],
+  busy: ['dismiss', 'Your flight plan', 'Skipping the lesson keeps your plan.'],
   pause: ['pause', 'Resume when ready', 'Pausing stops the clock and cancels a scan.'],
   flight: ['flight', 'Return to flight', 'Survey controls work in flight.'],
   target: ['target', 'Select Earth', 'The scanner follows your target.'],
@@ -30,7 +31,7 @@ const hints = {
   collect: ['collect', 'Collect orbital dust', 'Earth surveyed. Collect dust for upgrades.'],
   coast: ['wait', 'Coast at 1×', 'Release flight controls before planning.'],
   fuel: ['dismiss', 'Leave the lesson', 'Keep 20 m/s available for thrust and steering.'],
-  orbit: ['orbit', 'Open the Orbit planner', 'Dust collected. Flight pauses while you plan.'],
+  orbit: ['orbit', 'Dust collected', 'Flight pauses while you plan.'],
   computing: ['wait', 'Wait for the forecast', 'Check the whole path before deciding.'],
   invalid: [
     'flight',
@@ -54,7 +55,7 @@ const hints = {
     'Choose Execute next burn when ready',
     'Flight resumes with a countdown. This burn uses fuel and changes your orbit. The manual Moon course needs a fresh flight. Return to decline.',
   ],
-  countdown: ['abortBurn', 'Coast to ignition', 'The ship fires at zero. Steer to cancel.'],
+  countdown: ['abortBurn', 'Coast to ignition', 'The engine fires at zero.'],
   frozen: ['abortBurn', 'Review the paused burn', 'Resume continues guidance. Abort cancels it.'],
   firing: [
     'abortBurn',
@@ -66,7 +67,7 @@ const hints = {
     'Inspect your orbit',
     'Guidance ended. Check for partial thrust before replanning.',
   ],
-  review: ['clear', 'Burn stopped', 'Keep your plan or choose Clear all burns to try again.'],
+  review: ['orbit', 'Burn stopped', 'Your plan is intact. Nothing is armed.'],
   reset: [
     'reset',
     'You have a draft burn',
@@ -83,6 +84,7 @@ const hints = {
 
 type Stage = keyof typeof hints
 const lead = 60
+const alignment = 45
 const speed = 10
 // The editor displays time relative to the paused flight. Keep the
 // suggested input and the exact, absolute-time recipe in agreement.
@@ -119,6 +121,14 @@ function recipe(n: Readonly<Burn>, now: number) {
   return !adjustment(n, now)
 }
 
+function lessonImpulse(n: Readonly<Burn>) {
+  return n.prograde === speed && n.normal === 0 && n.radial === 0
+}
+
+function matches(n: Readonly<Burn>, time: number) {
+  return n.time === time && lessonImpulse(n)
+}
+
 function same(a: Vec3, b: Vec3) {
   return a.x === b.x && a.y === b.y && a.z === b.z
 }
@@ -137,6 +147,22 @@ function safe(o: Readonly<Orbit>, f: Flight) {
     o.apoapsis !== null &&
     o.apoapsis >= o.periapsis - 0.001 &&
     o.apoapsis < soi
+  )
+}
+
+function atEarth(f: Flight) {
+  const { primary, ship } = f
+  return (
+    primary.body.id === 'earth' &&
+    ship.frameId === 'earth' &&
+    !ship.landed &&
+    ship.integrity > 0 &&
+    ship.heat < 1 &&
+    f.density === 0 &&
+    Number.isFinite(f.time) &&
+    Number.isFinite(f.altitude) &&
+    f.altitude > (primary.body.atmosphere?.top ?? 0) &&
+    safe(f.orbit, f)
   )
 }
 
@@ -197,6 +223,7 @@ export function createTutorial() {
   let outcome: 'check' | 'done' | 'stopped' | null = null
   let owner: WeakSet<Session['journal']> | undefined
   let epoch = NaN
+  let burnTime = NaN
   let draftEpoch = NaN
   let fuel = 0
   let armed = false
@@ -205,6 +232,7 @@ export function createTutorial() {
   let samples = -1
   let known = false
   let sampled = false
+  const schedule = { ignition: 0, duration: 0, mainKg: 0 }
   // Borrowed readout. All apsides are radii from Earth's centre in metres.
   const values = { radius: 0, before: 0, predicted: 0, actual: 0, seconds: 0 }
   let hint: {
@@ -212,6 +240,7 @@ export function createTutorial() {
     action: (typeof hints)[Stage][0]
     title: string
     reason: string
+    plan?: ReturnType<typeof plan>
     adjustment: ReturnType<typeof adjustment>
     values: Readonly<typeof values>
   } | null = null
@@ -219,7 +248,7 @@ export function createTutorial() {
   function reset() {
     owner = undefined
     outcome = null
-    draftEpoch = epoch = NaN
+    draftEpoch = epoch = burnTime = NaN
     armed = fired = false
     hint = null
     stage = null
@@ -227,28 +256,61 @@ export function createTutorial() {
     values.radius = values.before = values.predicted = values.actual = values.seconds = 0
   }
 
+  // Progression owns one journal per flight. Survey identities are appended
+  // and a rename cannot change survey credit. Share this lookup with the
+  // invitation, including when an undismissed pilot flies independently.
+  function survey(j: Session['journal']) {
+    if (!owner?.has(j)) {
+      reset()
+      owner = new WeakSet([j])
+    }
+    if (j.discoveries.length !== surveys) {
+      surveys = j.discoveries.length
+      known = j.discoveries.some((d) => d.bodyId === 'earth')
+    }
+    if (j.sampled.length !== samples) {
+      samples = j.sampled.length
+      sampled = j.sampled.includes('earth')
+    }
+  }
+
+  // Saves contain absolute nodes, not lesson provenance. A matching node
+  // is only an offer to review. Recheck the remaining alignment window and
+  // require a new paused forecast before any lesson can follow an execution.
+  function plan(s: Session, editing = false) {
+    if (s.planner?.guidance) return 'guiding'
+    const f = s.flight
+    const node = f.nodes[0]
+    if (!node) return null
+    if (
+      editing ||
+      !sampled ||
+      s.autopilot?.engaged ||
+      f.target?.body.id !== 'earth' ||
+      f.nodes.length !== 1 ||
+      !atEarth(f) ||
+      !lessonImpulse(node) ||
+      !(node.time > f.time && node.time <= f.time + lead) ||
+      !(f.ship.deltaV >= 20) ||
+      (outcome && (outcome !== 'stopped' || node.time !== burnTime))
+    )
+      return 'custom'
+    scheduleBurn(f.ship, node.time, speed, engineExhaust(s.journal.upgrades.engine), 1, schedule)
+    return schedule.ignition > f.time + alignment ? 'saved' : 'custom'
+  }
+
   function next(s: Session, signal: LessonSignals): Stage {
-    const { flight: f, journal: j, panel, planner } = s
+    const { flight: f, panel, planner } = s
     const { ship, primary, nodes, controls: c, orbit } = f
     const g = planner?.guidance
-    const earth =
-      primary.body.id === 'earth' &&
-      ship.frameId === 'earth' &&
-      !ship.landed &&
-      ship.integrity > 0 &&
-      ship.heat < 1 &&
-      f.density === 0 &&
-      Number.isFinite(f.time) &&
-      Number.isFinite(f.altitude) &&
-      f.altitude > (primary.body.atmosphere?.top ?? 0) &&
-      safe(orbit, f)
+    const earth = atEarth(f)
     if (armed) {
       if (
         g &&
         signal.event !== 'stopped' &&
         earth &&
         nodes.length === 1 &&
-        recipe(nodes[0]!, epoch) &&
+        matches(nodes[0]!, burnTime) &&
         Math.abs(g.requested - speed) < 1e-6
       ) {
         values.seconds = Math.max(0, g.ignition - f.time)
@@ -264,7 +326,7 @@ export function createTutorial() {
         fired &&
         earth &&
         !nodes.length &&
-        f.time >= epoch + lead &&
+        f.time >= burnTime &&
         ship.fuel < fuel &&
         orbit.apoapsis! > values.before
       ) {
@@ -295,8 +357,8 @@ export function createTutorial() {
         !earth ||
         f.time !== epoch ||
         nodes.length !== 1 ||
-        !recipe(nodes[0]!, epoch) ||
-        !(g.ignition - f.time > 45 && g.ignition <= epoch + lead) ||
+        !matches(nodes[0]!, burnTime) ||
+        !(g.ignition - f.time > alignment && g.ignition <= burnTime) ||
         !(Math.abs(g.requested - speed) < 1e-6)
       )
         return 'busy'
@@ -309,7 +371,7 @@ export function createTutorial() {
     const chart = panel === 'orbit'
     if (
       nodes.length &&
-      (!chart || nodes.length !== 1 || epoch !== f.time || !recipe(nodes[0]!, epoch))
+      (!chart || nodes.length !== 1 || epoch !== f.time || !matches(nodes[0]!, burnTime))
     )
       return 'busy'
     if (!chart && panel !== 'flight') return 'flight'
@@ -328,15 +390,6 @@ export function createTutorial() {
     )
       return chart ? 'invalid' : 'coast'
 
-    // Progression appends identities. Renames cannot change survey credit.
-    if (j.discoveries.length !== surveys) {
-      surveys = j.discoveries.length
-      known = j.discoveries.some((d) => d.bodyId === 'earth')
-    }
-    if (j.sampled.length !== samples) {
-      samples = j.sampled.length
-      sampled = j.sampled.includes('earth')
-    }
     if (!sampled) {
       if (chart) return 'flight'
       if (f.altitude > baseDustMetres) return 'range'
@@ -375,6 +428,13 @@ export function createTutorial() {
   }
 
   return {
+    invitation(s: Session, editing = false) {
+      survey(s.journal)
+      const existing = plan(s, editing)
+      if (existing) return existing
+      if (sampled) return s.flight.target?.body.id === 'earth' ? 'sampled' : 'retarget'
+      return known ? 'surveyed' : 'offer'
+    },
     replay() {
       reset()
       enabled = !disposed
@@ -388,21 +448,21 @@ export function createTutorial() {
         reset()
         return null
       }
-      // Progression owns one journal per flight, including same-seed loads.
-      // Test identity without keeping any borrowed flight or journal alive.
-      if (!owner?.has(s.journal)) {
-        reset()
-        owner = new WeakSet([s.journal])
-      }
+      survey(s.journal)
       if (
-        stage === 'add' &&
-        draftEpoch === s.flight.time &&
-        signal.event === 'added' &&
         s.panel === 'orbit' &&
         s.flight.nodes.length === 1 &&
-        recipe(s.flight.nodes[0]!, s.flight.time)
-      )
+        ((stage === 'add' &&
+          draftEpoch === s.flight.time &&
+          signal.event === 'added' &&
+          recipe(s.flight.nodes[0]!, s.flight.time)) ||
+          (signal.event === 'review' && !signal.draft && plan(s) === 'saved'))
+      ) {
         epoch = s.flight.time
+        burnTime = s.flight.nodes[0]!.time
+        outcome = null
+        fired = false
+      }
       stage = next(s, signal)
       if (stage === 'add') draftEpoch = s.flight.time
       if (!armed && stage !== 'compare' && stage !== 'consent') {
@@ -416,13 +476,20 @@ export function createTutorial() {
           : stage === 'correct' && signal.draft
             ? adjustment(signal.draft, s.flight.time)
             : undefined
-      if (hint?.stage !== stage || hint.adjustment !== change) {
-        const [action, title, reason] = hints[stage]
+      const currentPlan =
+        stage === 'review' ||
+        stage === 'stopped' ||
+        (stage === 'busy' && (!signal.draft || s.planner?.guidance))
+          ? plan(s)
+          : null
+      if (hint?.stage !== stage || hint.adjustment !== change || hint.plan !== currentPlan) {
+        const [action, title, reason] = hints[stage === 'stopped' && currentPlan ? 'review' : stage]
         hint = {
           stage,
           action,
           title: change?.title ?? title,
           reason: change?.reason ?? reason,
+          plan: currentPlan,
           adjustment: change,
           values,
         }

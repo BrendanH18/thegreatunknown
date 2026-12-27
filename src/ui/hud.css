@@ -1210,7 +1210,6 @@
 .tgu:has(> .lesson[data-stage='pause']) .pause,
 .tgu-orbit input[data-lesson-field],
 .tgu-orbit:has(.lesson[data-stage='add']) .apply:enabled,
-.tgu-orbit:has(.lesson[data-stage='review']) .clearPlan,
 .tgu-orbit:has(.lesson[data-stage='reset']) .pick button,
 .tgu-orbit:has(.lesson[data-stage='consent']) .execute:enabled {
   box-shadow:

@@ -260,7 +260,7 @@ test.describe('compact', () => {
       [390, 844],
     ] as const) {
       await page.setViewportSize({ width, height })
-      for (const name of ['Recenter camera', 'Abort burn', 'Skip lesson'])
+      for (const name of ['Recenter camera', 'Abort burn', 'Hide tips'])
         await reachable(button(page, name))
       const speaker = page.locator('.flight-sound .soundOptions')
       await reachable((await speaker.isVisible()) ? speaker : button(page, 'Fly silent'))
@@ -293,7 +293,8 @@ test.describe('compact', () => {
     await button(page, 'Reset').tap()
     await stage(page, 'review')
     await expect(orbit(page).locator('.forecast')).toContainText('1 of 1 burns covered')
-    await button(page, 'Show control').tap()
+    await reachable(button(page, 'Review saved burn'))
+    await button(page, 'Clear all burns').scrollIntoViewIfNeeded()
     await reachable(button(page, 'Clear all burns'))
     await expect(button(page, 'Clear all burns')).not.toBeFocused()
     await snap(page, 'review')

@@ -5,9 +5,11 @@ import { key } from './readings'
 import { flightPress } from './touch'
 
 export type LessonEditor = Readonly<Pick<LessonSignals, 'draft' | 'canExecute'>>
-export type LessonEdge = 'compared' | 'replay' | 'dismiss'
-type Hint = NonNullable<ReturnType<ReturnType<typeof createTutorial>['observe']>>
-export type LessonDisplay = Hint | 'offer' | 'replay' | null
+export type LessonEdge = 'compared' | 'replay' | 'review' | 'dismiss'
+type Tutorial = ReturnType<typeof createTutorial>
+type Hint = NonNullable<ReturnType<Tutorial['observe']>>
+type Invitation = ReturnType<Tutorial['invitation']>
+export type LessonDisplay = Hint | Invitation | 'replay' | null
 export type LessonAdapter = (editor: LessonEditor, edge?: LessonEdge) => LessonDisplay
 export const closedEditor: LessonEditor = Object.freeze({ draft: null, canExecute: false })
 
@@ -22,7 +24,6 @@ const shortcuts: Partial<Record<Hint['action'], Binding>> = {
 const fields: Partial<Record<Hint['stage'], string>> = {
   add: '.apply',
   consent: '.execute',
-  review: '.clearPlan',
   reset: '.pick button',
 }
 // These match the three steps in the briefing. A warning that interrupts
@@ -46,16 +47,24 @@ const phase: Partial<Record<Hint['stage'], number>> = {
   done: 3,
 }
 const phases = ['', 'Survey', 'Plan', 'Fly']
-const invitation = 'Scan Earth and try a short burn, or fly on your own.'
+const offers = {
+  offer: ['Welcome to orbit', 'Scan Earth and try a short burn, or fly on your own.'],
+  surveyed: ['Earth surveyed', 'Collect orbital dust to continue.'],
+  sampled: ['Dust collected', 'Plan a short burn in Orbit.'],
+  retarget: ['Dust collected', 'Select Earth to continue the lesson.'],
+  saved: ['Burn planned', '10 m/s prograde. Nothing is armed.'],
+  custom: ['Your flight plan', 'Skip to fly freely. Your plan stays intact.'],
+  guiding: ['Guidance active', 'Hiding tips keeps the burn armed.'],
+} as const satisfies Record<Invitation, readonly [string, string]>
 
 // Use the coast to explain why the altitude gauge barely moves at ignition.
 // Keep live announcements to two cues during the minute before the burn.
-function explanation(hint: Hint | null) {
-  if (hint?.stage === 'countdown') {
-    if (hint.values.seconds <= 10) return 'Watch your speed at zero. Steer to cancel.'
-    if (hint.values.seconds <= 40) return 'The burn lifts the far side first. Steer to cancel.'
+function explanation(hint: Hint) {
+  if (hint.stage === 'countdown') {
+    if (hint.values.seconds <= 10) return 'Watch your speed at zero.'
+    if (hint.values.seconds <= 40) return 'The burn lifts the far side first.'
   }
-  return hint?.reason ?? invitation
+  return hint.reason
 }
 
 export function control(hint: Pick<Hint, 'action' | 'stage'>, bindings: Bindings, touch = false) {
@@ -69,15 +78,10 @@ export function control(hint: Pick<Hint, 'action' | 'stage'>, bindings: Bindings
     case 'pause':
       return touch ? 'Tap Resume' : 'Resume · ' + key(bindings, 'pause', 'Escape')
     case 'orbit':
-      return touch ? 'Tap Maps → Orbit' : 'Maps → Orbit · ' + key(bindings, 'orbit', 'M')
+      return touch ? '' : 'Maps → Orbit · ' + key(bindings, 'orbit', 'M')
     case 'abortBurn':
-      if (touch) return hint.stage === 'frozen' ? 'Abort burn · Resume' : 'Abort burn · Pause'
-      return (
-        'Abort burn · ' +
-        (hint.stage === 'frozen' ? 'Resume' : 'Pause') +
-        ' · ' +
-        key(bindings, 'pause', 'Escape')
-      )
+      if (touch) return ''
+      return (hint.stage === 'frozen' ? 'Resume · ' : 'Pause · ') + key(bindings, 'pause', 'Escape')
     case 'wait':
       if (hint.stage !== 'scanning') return ''
       return touch ? 'Tap Cancel to stop' : 'Cancel · ' + key(bindings, 'scan', 'F')
@@ -107,7 +111,7 @@ export function lessonView(
   hud: HTMLElement,
   observe: LessonAdapter,
   editor: () => LessonEditor,
-  finish: (destination: 'flight' | 'autopilot') => void,
+  open: (destination: 'flight' | 'autopilot' | 'orbit') => void,
 ) {
   const lifetime = new AbortController()
   const pointer = globalThis.matchMedia?.('(pointer: coarse)')
@@ -153,7 +157,7 @@ export function lessonView(
     destination.scrollIntoView({ block: 'center' })
     // Locate Execute without leaving a second Enter able to arm thrust.
     // The model note immediately precedes it in tab order.
-    if (destination.matches('.clearPlan, .pick button')) {
+    if (destination.matches('.pick button')) {
       // Locate a destructive action without giving it the next Enter.
       brief.focus({ preventScroll: true })
     } else if (destination.matches('.execute')) {
@@ -168,6 +172,9 @@ export function lessonView(
   const compare = box.querySelector<HTMLButtonElement>('.lessonCompare')!
   const header = hud.querySelector('header')!
   let stage = ''
+  let plan: Hint['plan'] = null
+  let openOrbit = false
+  let startEdge: LessonEdge | undefined
   let lastExplanation = ''
   let host: HTMLElement | undefined
   let keys: Bindings = {}
@@ -179,11 +186,10 @@ export function lessonView(
   let coarse: boolean | undefined
   function instruct(hint: Hint | null) {
     coarse = pointer?.matches
-    cue.textContent = hint
-      ? host !== hud && hint.action === 'abortBurn'
-        ? 'Return to flight → Abort burn'
-        : control(hint, keys, coarse)
-      : ''
+    if (host !== hud && hint?.action === 'abortBurn')
+      cue.textContent = 'Return to flight → Abort burn'
+    else if (!hint || (host !== hud && hint.action === 'orbit')) cue.textContent = ''
+    else cue.textContent = control(hint, keys, coarse)
   }
   function render(value: LessonDisplay) {
     if (!host || !value) {
@@ -197,11 +203,19 @@ export function lessonView(
     }
     const hint = typeof value === 'string' ? null : value
     const name = hint?.stage ?? String(value)
+    const offer = typeof value === 'string' && value !== 'replay'
+    const currentPlan =
+      hint?.plan ?? (value === 'saved' || value === 'custom' || value === 'guiding' ? value : null)
+    const copy = offer
+      ? offers[value]
+      : hint?.stage === 'busy' && currentPlan
+        ? offers[currentPlan]
+        : null
     const action = hint?.action
     const shortcut = action && shortcuts[action]
     const currentKey = shortcut && keys[shortcut]
     const values = hint?.values
-    const note = explanation(hint)
+    const note = copy?.[1] ?? (hint ? explanation(hint) : '')
     const moved = box.parentElement !== host
     if (moved) {
       if (host === hud) header.after(box)
@@ -210,6 +224,7 @@ export function lessonView(
     if (
       !moved &&
       stage === name &&
+      plan === currentPlan &&
       adjustment === hint?.adjustment &&
       binding === currentKey &&
       before === (values?.before ?? 0) &&
@@ -226,18 +241,19 @@ export function lessonView(
     changes++
     binding = currentKey
     stage = name
+    plan = currentPlan
     adjustment = hint?.adjustment
     before = values?.before ?? 0
     predicted = values?.predicted ?? 0
     actual = values?.actual ?? 0
-    box.dataset.stage = stage
+    box.dataset.stage = offer ? 'offer' : stage
     // Reserve the same space for Abort during the lesson and a pilot's own burn.
     box.toggleAttribute('data-guidance', name === 'busy' || action === 'abortBurn')
     const replay = value === 'replay'
     brief.hidden = replay
     const part = hint && phase[hint.stage]
     progress.textContent = part ? part + '/3 · ' + phases[part] + ' ' : ''
-    title.textContent = hint?.title ?? 'Welcome to orbit'
+    title.textContent = copy?.[0] ?? hint?.title ?? ''
     reason.textContent = lastExplanation = note
     if (hint?.stage === 'compare') {
       const gain = km(predicted - before)
@@ -259,12 +275,30 @@ export function lessonView(
     instruct(hint)
     reading.textContent =
       values && host !== hud && ['compare', 'consent', 'done'].includes(name) ? apsides(values) : ''
-    start.hidden = !!hint && name !== 'retry'
-    start.textContent = name === 'retry' ? 'Try again' : replay ? 'Replay lesson' : 'Start lesson'
+    const review = plan === 'saved'
+    const inspect = plan === 'custom'
+    openOrbit = host === hud && (review || inspect || value === 'sampled' || action === 'orbit')
+    startEdge = review ? 'review' : (!hint && !inspect) || name === 'retry' ? 'replay' : undefined
+    let label = ''
+    if (review) label = 'Review saved burn'
+    else if (openOrbit) label = inspect ? 'Inspect plan' : 'Open Orbit'
+    else if (name === 'retry') label = 'Try again'
+    else if (replay) label = 'Replay lesson'
+    else if (offer && !inspect)
+      label = value === 'offer' || value === 'guiding' ? 'Start lesson' : 'Resume lesson'
+    start.hidden = !label
+    start.textContent = label
+    start.ariaHasPopup = openOrbit ? 'dialog' : null
+    const armed = action === 'abortBurn' || plan === 'guiding'
     skip.hidden = replay
-    skip.textContent = name === 'done' ? 'Finish' : 'Skip'
-    skip.ariaLabel = name === 'done' ? 'Finish lesson' : 'Skip lesson'
-    skip.ariaDescription = 'Fly freely. You can replay the lesson later.'
+    skip.textContent = armed ? 'Hide tips' : name === 'done' ? 'Finish' : 'Skip'
+    skip.ariaLabel = armed ? 'Hide tips' : name === 'done' ? 'Finish lesson' : 'Skip lesson'
+    skip.ariaDescription =
+      action === 'abortBurn'
+        ? 'Guidance continues. Use Abort burn to stop it.'
+        : armed
+          ? 'Guidance continues when you hide these tips.'
+          : 'Fly freely. You can replay the lesson later.'
     compare.hidden = name !== 'compare'
     moon.hidden = name !== 'done'
     const selector = adjustment ? `input[name="${adjustment.field}"]` : hint && fields[hint.stage]
@@ -305,7 +339,7 @@ export function lessonView(
       destination?.scrollIntoView({ block: 'center' })
     }
   }
-  function send(button: HTMLButtonElement, edge: LessonEdge, after?: () => void) {
+  function send(button: HTMLButtonElement, edge?: LessonEdge, after?: () => void) {
     // A tap's compatibility click can follow a held mouse axis in WebKit.
     return flightPress(
       button,
@@ -314,8 +348,11 @@ export function lessonView(
       () => {
         const focused = document.activeElement === button
         const leaveChart = button === skip && stage === 'done' && host !== hud
-        update(edge)
-        if (leaveChart) return finish('flight')
+        // Pause and request a fresh forecast before admitting the existing
+        // node. This path never dispatches a burn edit or an execution.
+        if (button === start && openOrbit) open('orbit')
+        update(button === start ? startEdge : edge)
+        if (leaveChart) return open('flight')
         if (after) return after()
         if (focused) {
           if (host === hud) focusFlight()
@@ -326,9 +363,9 @@ export function lessonView(
     )
   }
   const cancelCompare = send(compare, 'compared')
-  const cancelStart = send(start, 'replay')
+  const cancelStart = send(start)
   const cancelSkip = send(skip, 'dismiss')
-  const cancelMoon = send(moon, 'dismiss', () => finish('autopilot'))
+  const cancelMoon = send(moon, 'dismiss', () => open('autopilot'))
   function cancelPresses() {
     cancelCompare()
     cancelStart()
