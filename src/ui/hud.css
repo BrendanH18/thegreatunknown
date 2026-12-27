@@ -625,49 +625,68 @@
 }
 
 .tgu .picker {
+  /* Reserve the toolbar even when a long target list grows upwards. */
   --gap: 14px;
+  --top: calc(min(3vh, 34px) + 52px);
+  --gold: var(--signal);
   position: fixed;
-  inset: calc(env(safe-area-inset-top) + var(--gap)) calc(env(safe-area-inset-right) + var(--edge))
+  inset: calc(env(safe-area-inset-top) + var(--top)) calc(env(safe-area-inset-right) + var(--edge))
     calc(env(safe-area-inset-bottom) + var(--gap)) auto;
   margin: auto 0 0;
   padding: 0;
-  width: min(270px, 100vw - 2 * var(--edge));
+  width: 280px;
+  max-width: calc(100vw - 2 * var(--edge) - env(safe-area-inset-left) - env(safe-area-inset-right));
   box-sizing: border-box;
   max-height: min(
     540px,
-    100dvh - 2 * var(--gap) - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    100dvh - var(--top) - var(--gap) - env(safe-area-inset-top) - env(safe-area-inset-bottom)
   );
   border: 1px solid var(--rule);
-  border-radius: 6px;
+  border-radius: 10px;
   box-shadow: 0 10px 36px #0008;
-  background: #061120f7;
+  background: #061120;
   color: inherit;
   font-size: 16px;
   pointer-events: auto;
   &:has(.guidance) {
-    width: min(420px, 100vw - 2 * var(--edge));
+    width: 420px;
   }
   & .guidance {
     position: static;
     width: 100%;
+    flex: none;
   }
   &[open] {
     display: flex;
     flex-direction: column;
   }
-  &.charts {
+  &:not([data-kind='targets']) {
     margin: 0;
   }
+  @media (max-width: 760px), (max-height: 510px) {
+    --top: 60px;
+    --gap: 8px;
+  }
+  @media (max-width: 470px) {
+    width: 100vw;
+  }
   &::backdrop {
-    background: #01071252;
+    background: #01071280;
     pointer-events: auto;
   }
   & .heading {
     display: flex;
+    flex: none;
     align-items: center;
     justify-content: space-between;
     padding-left: 16px;
     border-bottom: 1px solid var(--rule);
+    background: linear-gradient(115deg, #152e46, #0b1c2e);
+    & h2 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
     & button {
       color: var(--ice);
       font-size: 14px;
@@ -675,11 +694,14 @@
   }
   & .scrollHint {
     font-size: 13px;
-    color: var(--ice);
+    color: var(--signal);
+    white-space: nowrap;
   }
   & .choices {
     overflow: auto;
     overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule) transparent;
   }
   & button {
     padding: 6px 16px;
@@ -690,7 +712,12 @@
     justify-content: space-between;
     text-align: left;
     overflow-wrap: anywhere;
+    &:active {
+      background: #193449;
+    }
     &:focus-visible {
+      border-radius: 7px;
+      outline-offset: -4px;
       outline-color: var(--ice);
       background: #233445;
     }
@@ -699,16 +726,88 @@
     }
   }
   & [aria-current] {
-    color: var(--gold);
-    background: #ffc47714;
+    color: var(--signal);
+    background: #a6e8ed14;
     &::after {
       content: '';
+      flex: none;
       width: 10px;
       height: 5px;
       border: solid currentColor;
       border-width: 0 0 2px 2px;
       transform: rotate(-45deg);
     }
+  }
+  &[data-kind='flights'] {
+    & .choices > div {
+      padding-bottom: 6px;
+    }
+    & h3 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0;
+      padding: 14px 16px 3px;
+      color: var(--signal);
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      &::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--rule);
+      }
+    }
+    & .choices > div:first-child button:first-of-type {
+      font-weight: 700;
+    }
+    /* The groups read down each column. A short landscape phone keeps a
+       narrow scrollable list so the pilot can still see the ship. */
+    @media (height > 510px) {
+      &:has(.choices > :nth-child(4)) {
+        width: 440px;
+        & .choices {
+          display: grid;
+          grid-template: auto auto / repeat(2, minmax(0, 1fr));
+          grid-auto-flow: column;
+        }
+        & .choices > div:nth-child(n + 3) {
+          border-left: 1px solid #c5e0ff2b;
+        }
+        @media (max-width: 450px) {
+          & .choices :is(button, h3) {
+            padding-inline: 12px;
+          }
+        }
+        @media (max-width: 375px) {
+          & .choices :is(button, h3) {
+            padding-inline: 9px;
+          }
+          & .choices button {
+            font-size: 15px;
+            line-height: 1.25;
+            padding-block: 2px;
+            text-wrap: balance;
+          }
+        }
+      }
+    }
+    @media (max-height: 510px) {
+      & h3 {
+        padding-block: 8px 2px;
+      }
+      & .choices > div {
+        padding-bottom: 1px;
+      }
+    }
+  }
+}
+/* In portrait the normal toolbar starts at 4px, with Time warp just below.
+   Cover that second row cleanly without clipping the launcher above it. */
+@media (max-width: 470px) {
+  .tgu:has(> .guidance[hidden]) > .picker {
+    --top: 52px;
   }
 }
 /* Keep time warp centred when there is room. Let the two tool groups
@@ -912,9 +1011,6 @@
 }
 
 /* Keep the Flights label even when the other tools collapse to icons. */
-.tgu:has(.flights) .picker {
-  background: #061120;
-}
 @media (max-width: 1080px) {
   .tgu:has(.flights) {
     & nav {

@@ -386,11 +386,48 @@ test('Flights shows all ten choices on desktop and keeps Earth Return in Sol', a
     await page.goto(origin + '/play')
     await button('Flights').click()
     await expect(choices.getByRole('button')).toHaveCount(10)
+    for (const [name, labels] of [
+      ['Pilot', ['New & saved flights', 'Account & saves']],
+      ['Progress', ['Missions', 'Flight journal', 'Upgrades']],
+      ['Flight deck', ['Landing controls', 'Space stations']],
+      ['Explore', ['Photograph', 'Observatory', 'Earth Return']],
+    ] as const) {
+      const group = choices.getByRole('group', { name, exact: true })
+      await expect(group.getByRole('button')).toHaveText([...labels])
+    }
+    await expect(button('New & saved flights')).toBeFocused()
     await expect(button('Earth Return')).toBeInViewport({ ratio: 1 })
     await expect(more).toBeHidden()
     expect(await choices.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
     await capture('flights-desktop')
+    await page.keyboard.press('ArrowRight')
+    await expect(button('Landing controls')).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(button('Space stations')).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(button('Account & saves')).toBeFocused()
+    await page.keyboard.press('m')
+    await expect(button('Missions')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#space')).toBeFocused()
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await button('Flights').click()
+    const trigger = (await page.locator('.tgu .flights').boundingBox())!
+    expect((await picker.boundingBox())!.y).toBeGreaterThan(trigger.y + trigger.height)
+    await expect(more).toBeHidden()
+    for (const choice of await picker.getByRole('button').all()) {
+      await expect(choice).toBeInViewport({ ratio: 1 })
+      const box = (await choice.boundingBox())!
+      expect(Math.min(box.height, box.width)).toBeGreaterThanOrEqual(44)
+    }
+    await capture('flights-phone')
+    await page.keyboard.press('End')
+    await expect(button('Earth Return')).toBeFocused()
     await page.setViewportSize({ width: 844, height: 390 })
+    await expect(button('Earth Return')).toBeFocused()
+    await expect(button('Earth Return')).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Home')
     await expect(more).toBeVisible()
     expect(await choices.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
     await capture('flights-landscape')
@@ -398,6 +435,12 @@ test('Flights shows all ten choices on desktop and keeps Earth Return in Sol', a
     await expect(button('Earth Return')).toBeFocused()
     await expect(button('Earth Return')).toBeInViewport({ ratio: 1 })
     await expect(more).toBeHidden()
+    await expect(picker.getByText('More ↑')).toBeVisible()
+    await capture('flights-end')
+    await page.keyboard.press('Home')
+    await expect(button('New & saved flights')).toBeFocused()
+    await expect(choices.getByRole('heading', { name: 'Pilot' })).toBeInViewport({ ratio: 1 })
+    await expect(more).toBeVisible()
     await page.goto(origin + '/play?mode=unknown')
     await button('Flights').click()
     await expect(button('Observatory')).toBeVisible()
