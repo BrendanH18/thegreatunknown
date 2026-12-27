@@ -8,6 +8,7 @@ import type {
   CockpitAudio,
   Controls,
   Dispatch,
+  Flight,
   Input,
   Journal,
   Panel,
@@ -19,6 +20,7 @@ import type {
 } from '../core/contracts'
 import { deviceAllowed } from './deviceAllowed'
 import { missionPlans } from '../core/missions'
+import { frameBlocker } from './frameVisibility'
 import { flightLesson, type LessonCampaign } from './lesson'
 import { zeroControls } from './telemetry'
 import { warpRates, type Ticks } from './ticks'
@@ -27,7 +29,6 @@ const defaultKeys = defaultSettings().bindings
 const keys = Object.keys(defaultKeys) as Binding[]
 const axes = Object.keys(zeroControls()) as (keyof Controls)[]
 const maxPitch = (89 * Math.PI) / 180
-const cameraFacing = 'Camera facing '
 
 function applyPatch(before: Settings, patch: Partial<Settings>): Settings | null {
   const next = { ...before, ...patch }
@@ -76,6 +77,8 @@ export function createActions(t: Ticks, io: IO) {
   const keyboard = zeroControls()
   const look = { yaw: 0, pitch: 0 }
   const framing = { revision: 0, id: null as string | null }
+  let frameMessage = ''
+  let frameTime: number | undefined
   const session = {
     flight: t.present(0),
     planner: t.planning.display,
@@ -204,9 +207,14 @@ export function createActions(t: Ticks, io: IO) {
     } else release() // A key still held down is not a wish to take over.
     note(autopilot.message())
   }
+  function describeFrame(flight: Flight) {
+    const name = flight.target!.body.name
+    const blocker = frameBlocker(flight)
+    return blocker ? name + ' is behind ' + blocker.name : 'Camera facing ' + name
+  }
   function view(mode: View) {
     if (mode === 'photo') return note('Photo mode is unavailable in this build', 'alert')
-    if (framing.id && session.message.startsWith(cameraFacing)) session.message = ''
+    if (framing.id && session.message === frameMessage) session.message = ''
     framing.id = null
     look.yaw = look.pitch = 0
     session.view = mode
@@ -357,13 +365,16 @@ export function createActions(t: Ticks, io: IO) {
         }
         return
       case 'frameTarget': {
-        const target = t.current().target
+        const flight = t.current()
+        const { target } = flight
         if (!target) return note('Select a body to frame', 'alert')
         framing.id = target.body.id
         framing.revision++
         look.yaw = look.pitch = 0
         session.view = 'chase'
-        return note(cameraFacing + target.body.name)
+        frameTime = flight.time
+        frameMessage = describeFrame(flight)
+        return note(frameMessage)
       }
       case 'cycleView':
         return view(session.view === 'chase' ? 'cockpit' : 'chase')
@@ -547,6 +558,17 @@ export function createActions(t: Ticks, io: IO) {
       order.bodyId === t.nav.target &&
       missionPlans[order.kind].steps[order.proofs.length] === 'reading'
     session.flight = t.present(alpha)
+    // The camera takes its bearing once, from the first presented pose.
+    // At high warp this can be far from the tick that received the command.
+    if (frameTime !== undefined) {
+      if (
+        session.flight.time !== frameTime &&
+        session.flight.target?.body.id === framing.id &&
+        session.message === frameMessage
+      )
+        session.message = frameMessage = describeFrame(session.flight)
+      frameTime = undefined
+    }
     session.scanProgress = game.scanProgress
     if (!info) session.debug = null
     else if ((debugIn -= seconds) <= 0) {

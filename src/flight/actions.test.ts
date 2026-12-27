@@ -152,11 +152,65 @@ it('keeps catalogue navigation out of isolated device measurements', () => {
   play.dispose()
 })
 
+it('explains a hidden Moon on the opening orbit and clears only the framing feedback', () => {
+  const { play, dispatch, t, ship, run } = rig(false, false)
+  dispatch({ type: 'pause' })
+  dispatch({ type: 'target', id: 'moon' })
+  const before = structuredClone(ship)
+  const time = t.current().time
+  dispatch({ type: 'frameTarget' })
+  expect(run()).toMatchObject({
+    view: 'chase',
+    message: 'Moon is behind Earth',
+    flight: { paused: true, time, ship: before, target: { body: { id: 'moon' } } },
+  })
+  expect(play.framing.id).toBe('moon')
+  dispatch({ type: 'recenter' })
+  expect(play.framing.id).toBeNull()
+  expect(run().message).toBe('')
+  expect(t.nav.target).toBe('moon')
+  dispatch({ type: 'frameTarget' })
+  dispatch({ type: 'cycleView' })
+  expect(run().message).toBe('')
+  dispatch({ type: 'frameTarget' })
+  play.note('Hull damage', 'alert')
+  dispatch({ type: 'recenter' })
+  expect(run().message).toBe('Hull damage')
+  dispatch({ type: 'target', id: 'sun' })
+  dispatch({ type: 'frameTarget' })
+  expect(run().message).toBe('Camera facing Sun')
+  expect(ship).toEqual(before)
+
+  // Half an orbit later the same target has a clear line of sight.
+  dispatch({ type: 'pause' })
+  dispatch({ type: 'warp', factor: 1000 })
+  run(168)
+  dispatch({ type: 'pause' })
+  dispatch({ type: 'target', id: 'moon' })
+  dispatch({ type: 'frameTarget' })
+  expect(run().message).toBe('Camera facing Moon')
+  play.dispose()
+})
+
+it('checks visibility once at the presented bearing even during a long coast step', () => {
+  const { play, dispatch } = rig(false, false)
+  dispatch({ type: 'target', id: 'moon' })
+  dispatch({ type: 'warp', factor: 100000 })
+  play.step(dt)
+  dispatch({ type: 'frameTarget' })
+  expect(play.present(0, dt).message).toBe('Moon is behind Earth')
+  expect(play.present(1, dt).message).toBe('Moon is behind Earth')
+  dispatch({ type: 'frameTarget' })
+  expect(play.present(1, dt).message).toBe('Camera facing Moon')
+  play.dispose()
+})
+
 it('frames only on demand without altering propulsion, steering, or the clock', () => {
   const { play, dispatch, t, ship } = rig()
   dispatch({ type: 'view', view: 'cockpit' })
   dispatch({ type: 'target', id: null })
   dispatch({ type: 'frameTarget' })
+  expect(play.read().message).toBe('Select a body to frame')
   expect(play.read().view).toBe('cockpit')
   expect(play.framing.id).toBeNull()
   dispatch({ type: 'target', id: 'moon' })
@@ -179,6 +233,7 @@ it('frames only on demand without altering propulsion, steering, or the clock', 
   dispatch({ type: 'frameTarget' })
   expect(play.framing.revision).toBeGreaterThan(request)
   expect(play.framing.id).toBe('earth')
+  expect(play.read().message).toBe('Camera facing Earth')
   dispatch({ type: 'recenter' })
   expect(play.framing.id).toBeNull()
   expect(play.read().message).toBe('')
