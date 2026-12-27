@@ -58,6 +58,7 @@ test('two confirmed Earth Return restarts keep the original survey exportable', 
   await tap('New & saved flights')
   const survey = await autosaved(page, 'sol')
   expect(survey).toMatchObject({ surveys: 1, target: 'moon' })
+  if (!survey.digest) throw new Error('Survey was not saved')
   let previous = survey
   for (const target of ['Mars', 'Venus']) {
     const before = await storage()
