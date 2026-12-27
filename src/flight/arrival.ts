@@ -92,6 +92,7 @@ export function arrive(earth: Body, device: boolean) {
 export function createCamera(tree: Ephemeris, initial: Borrowed<Ship>, openingBody?: Body) {
   const reference = new Quaternion().copy(initial.attitude)
   const attitude = new Quaternion()
+  const lens = new Quaternion()
   const shift = new Vector3()
   const position = new Vector3()
   const delta = new Quaternion()
@@ -137,10 +138,12 @@ export function createCamera(tree: Ephemeris, initial: Borrowed<Ship>, openingBo
     framing?: { readonly revision: number; readonly id: string | null },
     landing = false,
     flight?: Flight,
+    maxCentre = 1,
   ) => {
     if (!Number.isFinite(aspect + fov + yaw + pitch) || aspect <= 0)
       throw new RangeError('Invalid camera geometry')
     pose.frame = tree.frame(ship.frameId)
+    pose.attitude = attitude
     pose.fov = Math.min(120, Math.max(30, fov))
     position.copy(ship.position)
 
@@ -209,6 +212,17 @@ export function createCamera(tree: Ephemeris, initial: Borrowed<Ship>, openingBo
         direction.set(-side * aspect * field, -(bottom ? 0.23 : 0.08) * field, 1).normalize()
         attitude.multiply(delta.setFromUnitVectors(direction, shift.normalize()))
         shift.copy(direction).multiplyScalar(range)
+      }
+      if (maxCentre < 1 && aspect < 1 && view === 'chase' && !landing && !framing?.id) {
+        // Tilt the lens about the existing eye. Leave the underlying rig
+        // alone so a subsequent Frame uses exactly the same screen up.
+        const field = Math.tan((pose.fov * rad) / 2)
+        const tilt = Math.atan((2 * maxCentre - 1) * field) - Math.atan2(shift.y, shift.z)
+        const clearance = flight?.clearance ?? flight?.altitude ?? Infinity
+        if (tilt < 0 && clearance > 2400)
+          pose.attitude = lens
+            .copy(attitude)
+            .multiply(delta.setFromAxisAngle(x, tilt * fade(2400, 4800, clearance)))
       }
       position.add(shift.applyQuaternion(attitude))
     }

@@ -30,6 +30,7 @@ import { arrive, createCamera } from './arrival'
 import { createAtlasRoute } from './atlasRoute'
 import { createLanding } from './landing'
 import { flightObservatory } from './observatory'
+import { orbitFraming } from './orbitFraming'
 import { flightPhotos, type PhotoView } from './photos'
 import { createTicks } from './ticks'
 import { createWalkCamera } from './walkCamera'
@@ -442,6 +443,7 @@ export function createPlay({
     t.landing?.instruments,
     occupied ? undefined : passage?.rejectedLocation,
   )
+  const framing = isolated ? undefined : orbitFraming(root, canvas, events.signal)
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
     ? null
     : createAtlasRoute(
@@ -608,6 +610,9 @@ export function createPlay({
         actions.framing,
         onDeck,
         s.flight,
+        !s.flight.excursion && !covered() && s.panel === 'flight'
+          ? framing?.(s.settings.reducedMotion)
+          : undefined,
       )
       if (!s.flight.excursion) return pose
       walkingCamera ??= createWalkCamera(surface)
