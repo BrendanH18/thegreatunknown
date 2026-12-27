@@ -406,7 +406,9 @@ and report native hardware separately.
 Repeat the [six gameplay failures](tasks/ops/game-fundamentals/HANDOFF.md).
 Keep an earlier checkpoint through a dangerous approach and preserve the
 original save through repeated retries. Earn a survey during a retry,
-reload and retry again, then restore both flights. Fly with an unaffordable draft
-and an active mission. Verify warnings, reloads and interrupted saves.
+reload and retry again, then restore both flights in either order.
+Check another crash after restoring and a retry with a damaged backup.
+Fly with an unaffordable draft and an active mission. Verify warnings,
+reloads and interrupted saves.
 Check every first purchase in The Great Unknown, then complete a stock
 Saturn survey above the air. Have Opus 5.6 independently verify the fixes.

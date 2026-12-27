@@ -1673,6 +1673,13 @@ The next retry protects whichever earned flight would otherwise disappear,
 including one that a restore moved into the backup. Older attempts remain
 exportable. These keys belong to the local pilot archive.
 
+If a retry would replace a damaged backup, use the same bounded raw
+encoding and fingerprint as slot repair. Compare the backup again inside
+the slot transaction. Keep the exact original under its preservation key
+and put the healthy outgoing flight in the previous-save slot. Do not
+offer the damaged bytes as a saved retry. A different existing file,
+an unsupported encoding or a failed read or write aborts the transaction.
+
 Only the latest flight goes through normal sync. A file preview reports
 the body and survey count without guessing an unverified trajectory.
 Exported flights and the cloud protocol retain their existing versions.

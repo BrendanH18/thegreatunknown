@@ -1722,3 +1722,10 @@ a retry could disappear on the next attempt. The original flight and
 the earned retry now have separate restore choices. Chromium and WebKit
 recovered both after two crashes and a reload, including cancellation
 before committing a restore.
+
+After a second Opus review, the archive protects both surveyed flights
+through a restore in either order and another crash. Opus 5.6 High
+approved all six fixes on `54fe948c`. A separate test then confirmed
+that a damaged previous backup could block the first retry. Chromium
+and WebKit now keep the damaged original available for export while
+the new flight saves. A conflicting file leaves the archive unchanged.

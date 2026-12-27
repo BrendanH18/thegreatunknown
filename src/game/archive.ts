@@ -182,6 +182,15 @@ function decode(
   return { header: saved, record, row: raw }
 }
 
+function earnedFlight(row: Row, mode: Mode) {
+  const { record } = decode(row, mode)
+  if (earnedProgress(record)) return { row, record }
+}
+
+function localDecodeError(error: unknown) {
+  return error instanceof SyntaxError || error instanceof TypeError || error instanceof RangeError
+}
+
 function recovery(value: unknown) {
   const type = 'application/json'
   if (isRow(value)) {
@@ -301,11 +310,26 @@ function archive(profile?: PlayerProfile) {
     return row
   }
 
-  async function backupRow(mode: Mode, signal: AbortSignal) {
-    const row = await transact(open, backupKey(mode), signal, {}, (value) => value)
-    if (row === absent) return
-    check(isRow(row) && row.digest === (await checksum(row.bytes)))
-    return row
+  function backupValue(mode: Mode, signal: AbortSignal) {
+    return transact(open, backupKey(mode), signal, {}, (value) => value)
+  }
+
+  async function retiringBackup(mode: Mode, mark: number, signal: AbortSignal) {
+    const value = await backupValue(mode, signal)
+    if (value === absent) return
+    if (isRow(value) && value.digest === (await checksum(value.bytes))) {
+      try {
+        return earnedFlight(value, mode)
+      } catch (error) {
+        if (!localDecodeError(error)) throw error
+      }
+    }
+    // An unreadable backup must never become a playable retry. Move its
+    // exact raw form aside using the same bounded encoding as slot repair.
+    // Storage, cancellation and hashing failures above still abort the save.
+    signal.throwIfAborted()
+    const bytes = encodeOriginal(value)
+    return { damaged: { bytes, mark, key: preserved(mode, await checksum(bytes)) } }
   }
 
   async function backupHistory(mode: Mode, digest: string, signal: AbortSignal) {
@@ -351,38 +375,49 @@ function archive(profile?: PlayerProfile) {
       return {
         original,
         separate: true,
+        checkBackup: false,
         apply: (store: IDBObjectStore, copy: unknown) => preserve(store, original, row, copy),
       }
     }
     const repeat = retry && source.retry && (await hasKey(open, backupKey(mode), signal))
-    const retiring = repeat ? row : retry ? await backupRow(mode, signal) : undefined
-    const record = retiring && decode(retiring, mode).record
-    const protect = record && earnedProgress(record) ? retiring : undefined
-    if (repeat && !protect) return
+    const retiring = repeat
+      ? earnedFlight(row, mode)
+      : retry
+        ? await retiringBackup(mode, mark, signal)
+        : undefined
+    if (repeat && !retiring) return
+    const damaged = retiring && 'damaged' in retiring ? retiring.damaged : undefined
+    const flight = retiring && 'row' in retiring ? retiring : undefined
+    const digest = flight?.row.digest
     const earlier = source.checkpoint
       ? await earlierRow(mode, mark, source.checkpoint, signal)
       : undefined
-    const history =
-      protect && !repeat ? await backupHistory(mode, protect.digest, signal) : undefined
+    const history = digest && !repeat ? await backupHistory(mode, digest, signal) : undefined
     const paired = repeat ? earlier : history?.row
     if (paired && !repeat && (!isRow(paired) || paired.digest !== (await checksum(paired.bytes))))
       conflict()
-    const original = protect && preserved(mode, protect.digest)
+    const original = damaged?.key ?? (digest && preserved(mode, digest))
     const attempt: SavedRetry | undefined =
-      protect && record && (repeat || history?.retry === true)
+      flight && (repeat || history?.retry === true)
         ? {
-            digest: protect.digest,
-            ...saveDetails(record, repeat ? source.savedAt : history?.savedAt, !!paired),
+            digest: flight.row.digest,
+            ...saveDetails(flight.record, repeat ? source.savedAt : history?.savedAt, !!paired),
           }
         : undefined
     return {
       original,
       separate: !!repeat,
-      apply(store: IDBObjectStore, copy: unknown) {
-        if (protect && original) {
-          preserve(store, original, protect, copy)
+      checkBackup: !!damaged,
+      apply(store: IDBObjectStore, copy: unknown, previousBackup: unknown) {
+        if (damaged) {
+          compareOriginal(damaged, previousBackup, mark)
+          if (copy === absent) store.add(previousBackup, damaged.key)
+          else compareOriginal(damaged, copy, mark)
+        }
+        if (flight && original) {
+          preserve(store, original, flight.row, copy)
           if (attempt) store.put(attempt, latestRetry(mode))
-          if (paired) store.put(paired, retryCheckpoint(mode, protect.digest))
+          if (paired) store.put(paired, retryCheckpoint(mode, flight.row.digest))
         }
         if (!repeat) {
           store.put(row, backupKey(mode))
@@ -503,12 +538,7 @@ function archive(profile?: PlayerProfile) {
         readable = true
       } catch (error) {
         // Only local parsing and structural checks can establish damage.
-        if (!(
-          error instanceof SyntaxError ||
-          error instanceof TypeError ||
-          error instanceof RangeError
-        ))
-          throw error
+        if (!localDecodeError(error)) throw error
       }
       if (intact && readable) throw new Error('Readable save. Review the normal save instead.')
     }
@@ -750,9 +780,10 @@ function archive(profile?: PlayerProfile) {
           profile || options?.preservePrevious || keep
             ? {
                 ...(backup?.original && { original: backup.original }),
-                apply(store, _previous, _, copy) {
+                ...(backup?.checkBackup && { key: backupKey(mode) }),
+                apply(store, _previous, extra, copy) {
                   if (keep) store.put(keep, checkpointKey(mode))
-                  backup?.apply(store, copy)
+                  backup?.apply(store, copy, extra)
                   if (profile) queueSave(store, row, updated, details)
                 },
               }
@@ -975,8 +1006,10 @@ function archive(profile?: PlayerProfile) {
       return row
     },
     async backup(mode: Mode, signal: AbortSignal) {
-      const row = await backupRow(mode, signal)
-      return row ? new Blob([row.bytes], { type: 'application/json' }) : null
+      const row = await backupValue(mode, signal)
+      if (row === absent) return null
+      check(isRow(row) && row.digest === (await checksum(row.bytes)))
+      return new Blob([row.bytes], { type: 'application/json' })
     },
     // Pin the guest bytes to their digest. The destination reopens the
     // original world and validates the entire record before committing.
@@ -1068,10 +1101,11 @@ function archive(profile?: PlayerProfile) {
           },
           {
             ...(remote && { key: baseKey(mode) }),
+            ...(backup?.checkBackup && { key: backupKey(mode) }),
             ...(backup?.original && { original: backup.original }),
             protectRecovery: !!batch,
             apply(store, _previous, extra, copy) {
-              backup?.apply(store, copy)
+              backup?.apply(store, copy, extra)
               if (keep) store.put(keep, checkpointKey(mode))
               if (remote) acceptRemote(store, mode, extra, state, remote.head)
               if (batch) store.put(batch, browserKey(mode))

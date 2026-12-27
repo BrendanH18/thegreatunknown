@@ -11,13 +11,16 @@ existing PR heads and live pilot data untouched.
 | FG1–4 · Lead | `bx_yh7sd5d3` | Flight, save and recovery behaviour, warning priority, WebKit replay |
 | FG5 | `bx_s8be8nah` | First purchase choices, exchange and progression history |
 | FG6 | `bx_7vsa59ar` | Survey reach, mission offers and Saturn |
-| FG integration · Lead | `bx_4hhmmym6` | Full simulations, database, draft interruption, Saturn and braking replays |
-| FG journeys · Lead | `bx_qb4eezzy` | Browser transfers, cloud history, UI, flight and mission regressions |
-| FG compatibility · Lead | `bx_ebkfcv46` | Local integration with the game modes changes, menu and file previews |
+| FG integration · Lead | `bx_4hhmmym6` | Full simulations, database, draft interruption, Saturn, braking and Chromium group 4 |
+| FG journeys · Lead | `bx_qb4eezzy` | Browser transfers, cloud history, UI, flight and mission regressions and Chromium group 1 |
+| FG flight matrix · Lead | `bx_zrp85a7t` | Chromium group 2 including first flights, recovery and saved flights |
+| FG landing matrix · Lead | `bx_gt4ujr3j` | Chromium group 3 including landings, journal, missions and upgrades |
+| FG compatibility · Lead | `bx_ebkfcv46` | Local integration with the game modes changes, menu, file previews and fault injection |
 | FG review · Claude Opus 5.6 High | `bx_vucayy6e` | Independent verification of all six fixes on the combined candidate |
 | FG recheck · Claude Opus 5.6 High | `bx_yznmxsg6` | Recheck all six, especially original and earned retries, repair and local restore |
-| FG restore order · Lead | `bx_b3x7cqjf` | Replay the reviewer's storage failures and the three restore orders in IndexedDB |
+| FG restore order · Lead | `bx_b3x7cqjf` | Replay the reviewer's storage failures, three restore orders and damaged backups in IndexedDB |
 | FG restore review · Claude Opus 5.6 High | `bx_se7xkmgx` | Verify the combined revision and both directions of restore through another crash |
+| FG backup review · Claude Opus 5.6 High | `bx_645mkfft` | Recheck all six fixes with the correction for a damaged previous backup |
 
 Review the actual saves before and after two impacts, a pause and reload,
 two retries and an explicit restore. Test the same logic with a pilot

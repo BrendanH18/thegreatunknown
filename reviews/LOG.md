@@ -2107,3 +2107,16 @@ the retry afterwards could put the original at risk instead. The lead
 reproduced all four failures with the reviewer's guest and pilot probes
 and all twelve browser cases across three restore orders. The corrected
 archive passed the 16 probes and 56 Chromium and WebKit cases.
+
+**Approved on `54fe948c`.** Claude Opus 5.6 High confirmed all six fixes.
+In 1,040 sequences of 14 steps each, guest and pilot archives retained
+every original and surveyed flight, its paired checkpoint and the correct
+upload revision. The same probe on `df1545df` lost flights in 33 of 60
+sequences for each profile. The review also passed 416 related tests,
+five archive formats and the earlier 16 probes. Its storage tests used
+an in-memory substitute. The lead used real browser storage.
+
+The reviewer flagged a damaged previous backup as a separate limitation.
+Chromium and WebKit reproduced the blocked retry. Both passed after
+preserving the damaged original, including rollback when an unrelated
+file occupied the destination.

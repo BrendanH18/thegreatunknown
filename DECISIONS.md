@@ -999,6 +999,9 @@ manual save action and separate recovery-only policy.
   should not displace either flight. An explicit new flight or ordinary
   replacement starts a new backup sequence. The earlier position follows
   its exact local backup when that backup is restored.
+- A damaged older backup should not stop a healthy flight from saving
+  its first retry. Set the damaged original aside for export, preserving
+  its exact bytes. Abort the whole write if that cannot be done safely.
 - Save progress without an unaffordable draft. The whole plan stays
   editable in Orbit and the existing flight checks still govern execution.
   Show a predicted hazard before routine mission instructions.

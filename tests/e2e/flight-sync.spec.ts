@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import type * as Recovery from '../../src/game/autosave'
 import type * as Storage from '../../src/game/archiveStorage'
+import type * as Originals from '../../src/game/archiveRecovery'
 import type * as Ledger from '../../src/game/archiveSync'
 import type * as Archive from '../../src/game/archive'
 import type * as Clerk from '../../src/cloud/clerk'
@@ -359,6 +360,115 @@ for (const pilot of [false, true]) {
     })
   }
 }
+
+test('a damaged older backup cannot stop a retry from saving or erase the current flight', async ({
+  page,
+}) => {
+  const original: FlightRecord = JSON.parse(
+    readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8'),
+  ).record
+  const result = await page.evaluate(async (original) => {
+    const root = '/src/'
+    const { createPlayerArchive, checksum }: typeof Archive = await import(root + 'game/archive.ts')
+    const { connections, transact, ArchiveConflict, isRow }: typeof Storage = await import(
+      root + 'game/archiveStorage.ts'
+    )
+    const { encodeOriginal, preserved }: typeof Originals = await import(
+      root + 'game/archiveRecovery.ts'
+    )
+    const { backupKey }: typeof Ledger = await import(root + 'game/archiveSync.ts')
+    const { transferWorlds }: typeof Worlds = await import(root + 'flight/transferWorld.ts')
+    const open = transferWorlds({
+      async submit() {
+        throw Error('Unexpected star request in Sol')
+      },
+      stats: () => ({}),
+      dispose() {},
+    })
+    const mode = 'sol'
+    const signal = new AbortController().signal
+    const world = await open(mode, 1, signal)
+    const profile = { namespace: 'test/damaged-backup', changed() {} }
+    const db = connections(profile.namespace)
+    const { live, transfer } = createPlayerArchive(profile)
+    try {
+      const start = await live.write(
+        await live.inspect(mode, signal),
+        original,
+        world.authority,
+        signal,
+      )
+      const before = await (await live.exportCopy(mode, signal))!.text()
+      const receipt = (await transfer.log.state(mode, signal)).pending!.request
+      const damage = { bytes: Uint8Array.of(1, 2, 255, 0), digest: '1'.repeat(64) }
+      const fingerprint = await checksum(encodeOriginal(damage))
+      const key = preserved(mode, fingerprint)
+      await transact(db, mode, signal, { write: true }, (_, store) => {
+        store.put(damage, backupKey(mode))
+        store.add('unrelated file', key)
+      })
+      const dismissed = await transfer.backup(mode, signal).then(
+        () => false,
+        () => true,
+      )
+      const retry = () =>
+        live.write(start, original, world.authority, signal, {
+          preservePrevious: true,
+          retry: true,
+        })
+      const conflict = await retry().then(
+        () => false,
+        (error) => error instanceof ArchiveConflict,
+      )
+      const untouched = await transact(
+        db,
+        key,
+        signal,
+        { write: true, copy: backupKey(mode) },
+        (value, store, _, backup) => {
+          store.delete(key)
+          return value === 'unrelated file' && isRow(backup) && backup.digest === damage.digest
+        },
+      )
+      const unchanged = (await transfer.log.state(mode, signal)).pending?.request === receipt
+      const next = await retry()
+      const file = await transfer.backup(mode, signal)
+      const { fingerprints } = await live.listPreserved(mode, null, signal)
+      const copy = await live.exportPreserved(mode, fingerprint, signal)
+      const raw = new Uint8Array(await copy!.arrayBuffer())
+      const state = await transfer.log.state(mode, signal)
+      return {
+        dismissed,
+        conflict,
+        untouched,
+        unchanged,
+        intact: (await file!.text()) === before,
+        revision: next.revision,
+        pending: state.pending?.revision,
+        count: fingerprints.length,
+        exact: (await checksum(raw)) === fingerprint,
+        payload: Array.from(raw.slice(-damage.bytes.length)),
+        retry: await transfer.savedRetry(mode, signal),
+      }
+    } finally {
+      live.dispose()
+      world.dispose()
+    }
+  }, original)
+  expect(result).toEqual({
+    dismissed: true,
+    conflict: true,
+    untouched: true,
+    unchanged: true,
+    intact: true,
+    revision: 2,
+    pending: 2,
+    count: 1,
+    exact: true,
+    payload: [1, 2, 255, 0],
+    retry: null,
+  })
+})
 
 test('a damaged slot repaired during descent keeps the launch and an accurate flight label', async ({
   page,
