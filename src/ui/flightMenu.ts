@@ -117,7 +117,7 @@ const template = `
     <div class="line"><button aria-label="Load ${names[mode]}">Load</button>
     <button class="prepareRecovery" hidden>Review recovery</button>
     <button class="backup" aria-label="Export ${names[mode]}">Export</button>
-    <button class="listPreserved" aria-label="Preserved copies · ${names[mode]}" aria-description="Export files kept separately during recovery or a retry." hidden>Preserved copies</button></div>
+    <button class="listPreserved" aria-label="Preserved copies · ${names[mode]}" aria-description="Export older flights kept separately from your backup." hidden>Preserved copies</button></div>
     <div class="restoreOptions">
       <button class="restorePrevious" aria-haspopup="dialog" hidden></button>
       <button class="restoreRetry" aria-label="Restore saved retry · ${names[mode]}" aria-haspopup="dialog" hidden>Restore saved retry</button>

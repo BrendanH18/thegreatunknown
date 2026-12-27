@@ -1,7 +1,10 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { digest } from '../../tools/cloud/storage'
 import { openReturn } from '../m4-flight/menu'
 import { autosaved } from './flightAutosave'
 import { flightStorage } from './flightStorage'
+import { lowDetail } from './lowDetail'
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
@@ -11,6 +14,7 @@ async function freshOrbit(page: Page, loaded = false) {
   await tap('Earth Return')
   if (loaded) await expect(page.locator('#return-transfer')).toContainText('Loaded flights')
   await tap('Fresh orbit')
+  await expect(page.locator('#return-transfer')).toContainText('replaces any older backup')
   await tap('Start fresh')
   await expect(page.getByRole('button', { name: 'Prepare return' })).toBeVisible({ timeout: 30000 })
 }
@@ -35,6 +39,58 @@ test('Earth Return can start a fresh orbit after resuming an autosaved flight', 
   await freshOrbit(page, true)
   await expect(page).toHaveURL('/play')
   expect((await flightStorage(page, 'sol'))?.slot).toEqual(saved)
+})
+
+test('two confirmed Earth Return restarts keep the original survey exportable', async ({
+  page,
+}, info) => {
+  test.setTimeout(240000)
+  await lowDetail(page)
+  const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap()
+  const storage = () => flightStorage(page, 'sol')
+  const ready = { timeout: 60_000 }
+  await page.goto('/play?mode=sol')
+  await page.getByRole('button', { name: /^Scan/ }).tap(ready)
+  await page.getByRole('button', { name: /^Collect/ }).tap(ready)
+  await tap('Select target')
+  await tap('Moon')
+  await tap('Flights')
+  await tap('New & saved flights')
+  const survey = await autosaved(page, 'sol')
+  expect(survey).toMatchObject({ surveys: 1, target: 'moon' })
+  let previous = survey
+  for (const target of ['Mars', 'Venus']) {
+    const before = await storage()
+    await page.reload()
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+    await freshOrbit(page, true)
+    await tap('Prepare return')
+    await expect(page.locator('#return-transfer')).toHaveAttribute('data-phase', 'prepared', ready)
+    await tap('Cancel')
+    await expect(page.locator('#return-transfer')).toBeHidden()
+    expect(await storage()).toEqual(before)
+    await tap('Resume')
+    await tap('Select target')
+    await tap(target)
+    await tap('Flights')
+    await tap('New & saved flights')
+    const saved = await autosaved(page, 'sol')
+    expect(saved).toMatchObject({ surveys: 0, target: target.toLowerCase() })
+    expect((await storage())?.backup).toBe(previous.digest)
+    previous = saved
+  }
+  await tap('Preserved copies · Exploration · Earth')
+  const preserved = page.locator('dialog.preserved')
+  await expect(preserved.locator('code')).toHaveText(survey.digest, ready)
+  if (process.env.RESUME_CAPTURE)
+    await page.screenshot({
+      path: process.env.RESUME_CAPTURE + '/' + info.project.name + '-earned-survey.png',
+    })
+  const download = page.waitForEvent('download')
+  await preserved.getByRole('button', { name: /^Export copy/ }).tap()
+  const exported = await readFile(await (await download).path())
+  expect(digest(exported)).toBe(survey.digest)
+  expect(JSON.parse(exported.toString()).record.voyage.snapshot.targetId).toBe('moon')
 })
 
 test('backing out of Earth Return leaves the original flight playable', async ({ page }) => {

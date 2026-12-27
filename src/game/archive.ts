@@ -359,15 +359,15 @@ function archive(profile?: PlayerProfile) {
   }
 
   // On a repeat the original stays in the backup, so the current attempt
-  // is at risk. On the first retry after a restore it's the other way
-  // around. Protect whichever flight would disappear in the same slot CAS.
+  // is at risk. A fresh start or first retry puts the backup at risk
+  // instead. Keep earned progress in the same transaction as the new save.
   async function displacement(
     mode: Mode,
     mark: number,
     row: Row | typeof absent,
     source: LocalHistory & { savedAt?: number },
     policy: boolean | 'separate' | undefined,
-    retry: boolean | undefined,
+    reason: 'start' | 'retry' | 'transfer',
     signal: AbortSignal,
   ) {
     if (!policy || row === absent) return
@@ -380,10 +380,11 @@ function archive(profile?: PlayerProfile) {
         apply: (store: IDBObjectStore, copy: unknown) => preserve(store, original, row, copy),
       }
     }
-    const repeat = retry && source.retry && (await hasKey(open, backupKey(mode), signal))
+    const repeat =
+      reason === 'retry' && source.retry && (await hasKey(open, backupKey(mode), signal))
     const retiring = repeat
       ? earnedFlight(row, mode)
-      : retry
+      : reason !== 'transfer'
         ? await retiringBackup(mode, mark, signal)
         : undefined
     if (repeat && !retiring) return
@@ -760,7 +761,7 @@ function archive(profile?: PlayerProfile) {
           prior.previous,
           source,
           options?.preservePrevious,
-          options?.retry,
+          options?.retry ? 'retry' : 'start',
           signal,
         )
         const bytes = await serialize(updated, record, signal)
@@ -1104,7 +1105,7 @@ function archive(profile?: PlayerProfile) {
           prior.row,
           local,
           outgoing?.separate ? 'separate' : true,
-          retry,
+          retry ? 'retry' : 'transfer',
           signal,
         )
         // Revisions are device-local. Never copy the remote high-water mark.

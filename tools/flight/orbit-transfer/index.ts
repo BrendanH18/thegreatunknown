@@ -457,7 +457,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       if (stage === 'unavailable') {
         show(
           'restart',
-          'Start a new Earth orbit? This may replace your Exploration autosave for the Earth start.',
+          'Start a new Earth orbit? Your first change, even selecting a target, moves your Earth save to backup and replaces any older backup.',
           'Start fresh',
         )
         return

@@ -39,7 +39,7 @@ export function preservedDialog(
     <button class="closePreserved" autofocus>Close</button>
   </header>
   <div class="copies">
-    <p>Files kept during recovery or a retry are separate from the previous local save. You can export them here.</p>
+    <p>Starting over keeps older surveys, upgrades and mission progress here, alongside recovery files. Export a flight, then use Import &amp; restore to open it.</p>
     <div role="status" aria-atomic="true"></div>
     <ol></ol>
   </div>
