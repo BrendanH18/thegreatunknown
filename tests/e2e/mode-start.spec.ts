@@ -212,6 +212,19 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
   await expect(saved).toHaveAccessibleDescription(/World 1 orbit .*0 worlds surveyed · Saved today/)
   const description = await saved.getAttribute('aria-description')
   expect(await page.evaluate(() => localStorage.getItem('tgu.firstOrbit.dismissed.v1'))).toBeNull()
+  // Reload a discarded phone tab while choosing an older slot. Resume
+  // would otherwise silently open the more recent distant flight.
+  await page.goto('/play?intro=1&mode=sandbox')
+  await expect(button(page, 'Continue Sandbox')).toBeFocused(ready)
+  await button(page, 'Start over…').click()
+  await page.reload()
+  await expect(button(page, 'Continue Sandbox')).toBeFocused(ready)
+  await expect(button(page, 'Continue ' + unknownFlight)).toHaveCount(0)
+  await button(page, 'Continue Sandbox').click()
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
+  await expect(page).toHaveURL('/play')
+  await page.reload()
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('World 1', ready)
   await page.goto('/play?intro=1&mode=unknown')
   await expect(button(page, 'Continue ' + unknownFlight)).toHaveAccessibleDescription(
     'On this device · ' + description + ' · Seed 42',

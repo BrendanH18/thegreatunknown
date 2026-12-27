@@ -114,7 +114,8 @@ test('a shared approach and rejected links leave the existing campaign intact', 
       const notice = page.getByRole('dialog', { name: 'Location unavailable' })
       await expect(notice).toContainText('Exploration · Earth')
       await expect(page.getByRole('link', { name: 'Open clean link' })).toHaveCount(0)
-      await button(page, 'Fly here').click()
+      await expect(notice).toContainText('You’re previewing Earth orbit')
+      await button(page, 'Start Earth orbit').click()
       await inspect(page, 'Exploration · Earth')
       await expect(page).toHaveURL(base + query)
     }
@@ -125,6 +126,30 @@ test('a shared approach and rejected links leave the existing campaign intact', 
   } finally {
     await pilot?.close()
   }
+})
+
+test('a tagged location over a saved flight distinguishes the shared place from Earth', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/play?mode=sol')
+  await inspect(page, 'Exploration · Earth')
+  await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
+  const original = await slots(page)
+  const link = '/play?seed=1&body=moon&lat=15&lon=112'
+  await page.goto(link + '&utm_source=launch')
+  const guard = page.getByRole('dialog', { name: 'Extra tags on this link' })
+  await expect(guard).toContainText('The shared location did not open', ready)
+  await expect(guard).toContainText('You’re previewing Earth orbit')
+  const retry = guard.getByRole('link', { name: 'Open clean link' })
+  await expect(retry).toBeFocused()
+  await expect(retry).toHaveAttribute('href', link)
+  const fallback = button(page, 'Start Earth orbit')
+  await expect(fallback).toBeInViewport({ ratio: 1 })
+  await capture(page, 'tagged-choice')
+  await fallback.click()
+  await inspect(page, 'Exploration · Earth')
+  expect(await slots(page)).toEqual(original)
 })
 
 test('a tagged location stays a preview until the pilot explicitly opens the clean link', async ({

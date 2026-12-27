@@ -67,13 +67,18 @@ export function reviewSharedFlight(
   saved.append(name, saveDescription(details))
   const action = document.createElement('p')
   action.id = 'shared-change'
+  const fallback =
+    mode === 'sol' ? 'Earth orbit' : mode === 'sandbox' ? 'Sandbox' : 'a distant orbit'
   action.textContent =
-    'This is a fresh preview. Your first change, even selecting a target, moves the save above to backup and replaces any older backup for this flight.'
+    (rejected
+      ? 'The shared location did not open. You’re previewing ' + fallback + '. '
+      : 'This is a fresh preview. ') +
+    'Your first change, even selecting a target, backs up this save and may replace an older backup.'
   const review = document.createElement('a')
   review.textContent = 'Review saved flight'
   review.href = '/play?' + launchQuery({ mode, seed: seed ?? 1 })
   const accept = document.createElement('button')
-  accept.textContent = 'Fly here'
+  accept.textContent = rejected ? 'Start ' + fallback : 'Fly here'
   dialog.append(title, saved, action)
   if (clean) {
     const link = document.createElement('a')

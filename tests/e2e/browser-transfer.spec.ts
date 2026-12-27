@@ -780,6 +780,33 @@ test('importing a landing over an older damaged berth keeps the walk playable', 
   await expect(button(page, 'Board')).toBeDisabled()
 })
 
+test('a guest starting over can still recover an interrupted flight in an empty slot', async ({
+  page,
+}) => {
+  const ready = { timeout: 60000 }
+  await lowDetail(page)
+  await page.goto('/privacy.html')
+  await seed(page, [{ text: legacy(3), kind: 'recovery' }])
+  const read = () => flightStorage(page, 'sol')
+  const interrupted = (await read())!.auto
+  expect(interrupted?.surveys).toBe(1)
+  const launch = () => page.goto('/play?mode=sol')
+  await launch()
+  const recover = button(page, 'Recover Exploration · Earth')
+  await expect(recover).toBeVisible(ready)
+  await button(page, 'Start over…').click()
+  await expect(page.locator('#status')).toContainText('still recover')
+  await expect(page.locator('#status')).not.toContainText('cloud')
+  await button(page, 'Start flight').click()
+  await button(page, 'Select target').click(ready)
+  await button(page, 'Moon').click()
+  await expect.poll(read, ready).toMatchObject({ slot: { target: 'moon' }, auto: interrupted })
+  await launch()
+  await recover.click(ready)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('First Light', ready)
+  await expect.poll(read, ready).toMatchObject({ slot: { surveys: 1 }, auto: null })
+})
+
 test('an unplayable file cannot replace a new flight or its last working backup', async ({
   page,
 }) => {
@@ -797,7 +824,10 @@ test('an unplayable file cannot replace a new flight or its last working backup'
   expect(old.backup).toBeTruthy()
   await page.goto('/play')
   await expect(page.locator('body')).toContainText('Could not load that flight', ready)
-  await button(page, 'New flight').click()
+  await button(page, 'Start over…').click()
+  await expect(button(page, 'Cancel')).toBeFocused()
+  expect(await read()).toEqual(old)
+  await button(page, 'Start flight').click()
   await button(page, 'Select target').click(ready)
   await button(page, 'Moon').click()
   await button(page, 'Flights').click()
@@ -837,7 +867,12 @@ async function startOverLanding(page: Page) {
   expect(prior.slot.landed).toBe(true)
   expect(prior.backup).toBeTruthy()
   await page.goto('/play?mode=sandbox')
+  await expect(button(page, 'Continue Sandbox')).toBeFocused(ready)
+  await button(page, 'Start over…').click()
+  await expect(button(page, 'Cancel')).toBeFocused()
+  await button(page, 'Start flight').click()
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+  expect(await read()).toEqual(prior)
   await button(page, 'Select target').click()
   return { read, prior, ready }
 }

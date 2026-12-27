@@ -114,9 +114,11 @@ export function chooseFlight(
     }
     function restart() {
       const local = previous
-        ? 'Your first change, even selecting a target, moves this save to the backup in Flights.' +
-          (backup === false ? '' : ' It replaces any older backup for this flight on this device.')
-        : 'Progress will autosave on this device. If your cloud save differs, you can choose which flight to keep.'
+        ? 'Your first change, even selecting a target, backs up this save in Flights.' +
+          (backup === false ? '' : ' This may replace an older backup on this device.')
+        : options.some((item) => item.mode === start.mode && item.source === 'autosave')
+          ? 'Your new flight will autosave on this device. You can still recover the interrupted flight.'
+          : 'Progress will autosave on this device. If your cloud save differs, you can choose which flight to keep.'
       caution(
         'Start over in ' + destination + '? ' + local,
         'Start flight',
