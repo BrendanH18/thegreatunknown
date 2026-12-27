@@ -3,6 +3,7 @@ import { dustRange } from './payload'
 import { driveTrade } from './upgradeCosts'
 
 export const complete = 'Survey complete · Explore another world'
+export const burnArmed = 'Burn armed · steer to cancel'
 const earthScan = 'Scan Earth'
 const earthDust = 'Collect Earth dust'
 const moonScan = 'Scan the Moon'

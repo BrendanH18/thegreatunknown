@@ -55,7 +55,7 @@ const hints = {
     'Choose Execute next burn when ready',
     'Flight resumes with a countdown. This burn uses fuel and changes your orbit. The manual Moon course needs a fresh flight. Return to decline.',
   ],
-  countdown: ['abortBurn', 'Coast to ignition', 'The engine fires at zero.'],
+  countdown: ['abortBurn', 'Burn armed', 'Ignition at zero. Steering cancels the burn.'],
   frozen: ['abortBurn', 'Review the paused burn', 'Resume continues guidance. Abort cancels it.'],
   firing: [
     'abortBurn',

@@ -61,6 +61,8 @@ test('survey rewards, sound and abort stay clear of the instruments through rota
   await button('Review burn').tap()
   await button('Execute next burn').tap()
   await stage('countdown')
+  await expect(page.locator('.lesson')).toContainText('Steering cancels the burn')
+  await expect(page.locator('.mission')).toBeHidden()
   await expect(button('Hide tips')).toBeVisible()
   await check('countdown-landscape')
   await button('Controls').tap()

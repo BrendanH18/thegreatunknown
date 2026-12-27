@@ -8,7 +8,7 @@ import type {
   Mode,
   Session,
 } from '../core/contracts'
-import { flightWarning } from '../game/guide'
+import { burnArmed, flightWarning } from '../game/guide'
 import { targetName } from '../game/targetName'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
@@ -481,7 +481,10 @@ export function createHud(
       reminder ? message.slice(0, -cancelReminder.length) : message || objective,
     )
     write('.cancelReminder', reminder ? cancelReminder : '')
-    const empty = !message && !warning && (!!offered || !objective)
+    // The lesson already names the armed burn and how to cancel. Keep
+    // the log for free flight, hidden tips and any other feedback.
+    const duplicate = message === burnArmed && !!guide?.explainsBurn()
+    const empty = duplicate || (!message && !warning && (!!offered || !objective))
     mission.classList.toggle('feedback', !!message || !!warning)
     if (mission.hidden !== empty) mission.hidden = empty
     // A jump can change the local catalogue without changing any discoveries.

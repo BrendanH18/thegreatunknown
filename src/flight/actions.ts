@@ -20,6 +20,7 @@ import type {
 } from '../core/contracts'
 import { deviceAllowed } from './deviceAllowed'
 import { missionPlans } from '../core/missions'
+import { burnArmed } from '../game/guide'
 import { frameBlocker } from './frameVisibility'
 import { flightLesson, type LessonCampaign } from './lesson'
 import { zeroControls } from './telemetry'
@@ -317,7 +318,7 @@ export function createActions(t: Ticks, io: IO) {
       restorePause = false
       panel('flight')
       lesson?.changed('armed')
-      return note('Burn armed · steer to cancel')
+      return note(burnArmed)
     }
     if (a.type === 'settings') {
       const updated = applyPatch(settings, a.patch)
