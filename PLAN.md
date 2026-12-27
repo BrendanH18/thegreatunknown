@@ -385,6 +385,13 @@ in the game and that switching away from a pilot respects the guest's
 own briefing and saves. Record hardware results separately from the
 [Boat and production checks](tasks/ops/public-release/HANDOFF.md).
 
+### Two flight modes
+
+Default to Exploration with Earth and The Great Unknown as starting
+points. Keep Sandbox and landing practice available. Check first flight
+and account transfer, cold launch retry, seed selection, autosave and
+switching between all three saved flights on desktop and touch.
+
 ### Whole-game verification
 
 Exercise guest and pilot entry through flight, travel, surveys, missions,

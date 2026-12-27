@@ -7,6 +7,7 @@ import type {
   SandboxOrbit,
   SlotHeader,
 } from '../core/contracts'
+import { readSeed, rerollSeed } from '../core/flightStart'
 import { practiceGap, practiceWorld } from '../flight/practiceWorlds'
 import type { SaveDetails } from '../game/saveDetails'
 import type { Service } from '../game/sandbox'
@@ -15,7 +16,7 @@ import styles from './flightMenu.css?inline'
 import { attachSpotCopy } from './copySpot'
 import { attachTransfers, type TransferMenu } from './flightCloud'
 import { write } from './readings'
-import { modeNames as names, saveDescription } from './saveDescription'
+import { flightNames as names, saveDescription } from './saveDescription'
 import { tabCycle } from './tabCycle'
 import { preservedDialog } from './flightMenuPreserved'
 import {
@@ -54,10 +55,10 @@ const services = [
   ['resetDrive', 'Reset jump drive', 'Clear the cooldown. Your next jump still uses fuel.'],
 ] as const
 type Choice = Action | { type: 'service'; command: Service }
-const descriptions = {
-  sol: 'Start at Earth. Try the first lesson or chart a Moon course. Earn upgrades by surveying.',
-  unknown: 'Your seed picks a distant home. Survey worlds and collect dust to unlock jumps.',
-  sandbox: 'All upgrades and free service. Flying still uses fuel.',
+function launchButton(slot: Mode, title: string, description: string) {
+  return `<button class="launch" data-mode="${slot}">
+    <span><strong>${title}</strong><span>${description}</span></span>
+    <span aria-hidden="true">›</span></button>`
 }
 const seedHelp =
   'Reuse a seed for the same galaxy. Reroll picks a new seed without starting a flight.'
@@ -118,25 +119,29 @@ const template = `
   </div>`,
     )
     .join('')}
-  <p>One autosave per mode. This device also keeps your previous flight.</p>
+  <p>Each Exploration start has its own autosave. Sandbox has a separate save.</p>
 </section>
 <div class="startOptions" hidden>
+  <fieldset class="flightModes" aria-label="Flight mode">
+    <label><input type="radio" name="flightMode" value="exploration" checked>Exploration</label>
+    <label><input type="radio" name="flightMode" value="sandbox">Sandbox</label>
+  </fieldset>
   <div class="line"><label>Seed <input inputmode="numeric" autocomplete="off" spellcheck="false"></label>
     <button class="reroll" aria-label="Reroll seed">Reroll</button></div>
   <p class="seedHelp">${seedHelp}</p>
   <div class="validation" role="status"></div>
 </div>
 <section class="newFlight" aria-label="Start a new flight" hidden>
-  ${modes
-    .map(
-      (
-        mode,
-      ) => `${mode === 'sandbox' ? orbitChoices : ''}<button class="launch" data-mode="${mode}">
-    <span><strong>${names[mode]}</strong><span>${descriptions[mode]}</span></span>
-    <span aria-hidden="true">›</span></button>`,
-    )
-    .join('')}
-  <p>Your new flight takes over when you start flying. This device keeps one previous flight per mode.</p>
+  <div class="explorationStart" role="group" aria-label="Exploration starting point">
+    <p>Choose where to start. Survey worlds and collect dust to earn upgrades.</p>
+    ${launchButton('sol', 'Earth', 'Recommended for your first flight. Learn the controls and fly to the Moon.')}
+    ${launchButton('unknown', 'The Great Unknown', 'Your seed picks a distant home. Unlock the jump drive first to reach other stars.')}
+  </div>
+  <div class="sandboxStart" hidden>
+    ${orbitChoices}
+    ${launchButton('sandbox', 'Sandbox', 'All upgrades and free service. Flying still uses fuel.')}
+  </div>
+  <p>Starting over replaces the selected autosave once you fly. This device keeps one previous flight per slot.</p>
 </section>
 <section class="practice" aria-label="Landing practice" hidden>
   <strong>New Sandbox flight</strong>
@@ -334,7 +339,9 @@ export function createFlightMenu(
     atlas.after(share)
     copy = attachSpotCopy(share, spot.getLink)
   }
-  const seed = menu.querySelector('input')!
+  const seed = menu.querySelector<HTMLInputElement>('.startOptions input[inputmode]')!
+  const modePicker = menu.querySelector<HTMLFieldSetElement>('.flightModes')!
+  const sandbox = modePicker.querySelector<HTMLInputElement>('[value=sandbox]')!
   const field = menu.querySelector<HTMLFieldSetElement>('.orbits')!
   const practice = menu.querySelector<HTMLFieldSetElement>('.practice fieldset')!
   const practiceStart = button('.practiceStart')
@@ -414,7 +421,7 @@ export function createFlightMenu(
   }
 
   function validate() {
-    const valid = /^[0-9]{1,10}$/.test(seed.value) && Number(seed.value) <= 0xffffffff
+    const valid = readSeed(seed.value) !== undefined
     const hint = valid ? '' : 'Use 1–10 digits, from 0 to 4294967295.'
     seed.ariaInvalid = String(!valid)
     find('.validation').textContent = hint
@@ -657,12 +664,25 @@ export function createFlightMenu(
     { signal },
   )
   const tabs = menu.querySelectorAll<HTMLButtonElement>('nav button')
+  function showStarts() {
+    find('.explorationStart').hidden = sandbox.checked
+    find('.sandboxStart').hidden = !sandbox.checked
+  }
+  modePicker.addEventListener(
+    'change',
+    () => {
+      if (pending?.action.type === 'new') dismiss()
+      showStarts()
+    },
+    { signal },
+  )
   function selectTab(index: number) {
     menu.querySelectorAll<HTMLElement>(':scope > section').forEach((section, i) => {
       section.hidden = i !== index
       tabs[i]!.ariaPressed = String(i === index)
     })
-    find('.startOptions').hidden = find('.newFlight').hidden && find('.practice').hidden
+    modePicker.hidden = find('.newFlight').hidden
+    find('.startOptions').hidden = modePicker.hidden && find('.practice').hidden
   }
   if (ended) {
     find('header small').textContent = 'Flight ended'
@@ -686,7 +706,7 @@ export function createFlightMenu(
     { signal },
   )
   click(button('.reroll'), () => {
-    seed.value = String(crypto.getRandomValues(new Uint32Array(1))[0])
+    seed.value = rerollSeed()
     validate()
     seed.focus()
   })
@@ -770,6 +790,8 @@ export function createFlightMenu(
       updates++
       if (changed) {
         seed.value = String(value.seed)
+        modePicker.querySelector<HTMLInputElement>('[value=exploration]')!.checked = true
+        showStarts()
         field.querySelector<HTMLInputElement>('[value=earth]')!.checked = true
         world.value = 'moon'
         practice.querySelector<HTMLInputElement>('[value=sunlit]')!.checked = true
@@ -782,6 +804,7 @@ export function createFlightMenu(
       write(autosave, value.autosave ?? '')
       const busy = value.busy
       seed.disabled = busy
+      modePicker.disabled = busy
       field.disabled = busy
       practice.disabled = busy
       for (const control of menu.querySelectorAll('button')) {

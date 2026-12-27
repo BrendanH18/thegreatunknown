@@ -1,5 +1,5 @@
 import type { OpeningChoice } from '../flight/continueFlight'
-import { modeNames, saveDescription } from './saveDescription'
+import { flightNames, saveDescription } from './saveDescription'
 
 // Allow offline play during a slow sign-in or a pending upload. A slow
 // response alone never counts as evidence that this is a first flight.
@@ -69,8 +69,8 @@ export function chooseFlight(
       const device = options.find((o) => o.source === 'device' && o.mode === cloud.mode)
       status.textContent =
         'Replace the ' +
-        modeNames[cloud.mode] +
-        ' save on this device? You can restore one previous flight per mode.'
+        flightNames[cloud.mode] +
+        ' save on this device? You can restore one previous flight per slot.'
       group.replaceChildren()
       button('Cancel', device ? 'Keep on this device · ' + saveDescription(device) : '', list)
       button('Replace device save', 'Cloud · ' + saveDescription(cloud), () => finish(cloud))
@@ -86,7 +86,7 @@ export function chooseFlight(
       if (recovery) status.append(' Recovering continues that flight with autosave on.')
       group.replaceChildren()
       for (const option of options) {
-        const mode = modeNames[option.mode]
+        const mode = flightNames[option.mode]
         const cloud = option.source === 'cloud'
         const recover = option.source === 'autosave'
         const title = recover
@@ -103,7 +103,7 @@ export function chooseFlight(
       else if (notice) button('Check saves again', '', () => finish('retry'))
       button(
         'New flight',
-        'Start Sol Campaign at Earth. Progress in this mode will autosave as you fly.',
+        'Start Exploration at Earth. This flight will use your Earth autosave.',
         () => finish(),
       )
       group.querySelector('button')?.focus()

@@ -32,9 +32,11 @@ test('keyboard paging in an empty mode exports exactly the displayed key and mod
 }) => {
   const source = list(page, 'unknown')
   const modal = dialog(page)
-  await expect(page.getByRole('button', { name: 'Export The Great Unknown' })).toBeDisabled()
+  await expect(
+    page.getByRole('button', { name: 'Export Exploration · The Great Unknown' }),
+  ).toBeDisabled()
   await source.press('Enter')
-  await expect(modal).toHaveAccessibleName('Preserved copies · The Great Unknown')
+  await expect(modal).toHaveAccessibleName('Preserved copies · Exploration · The Great Unknown')
   await expect(modal.locator('.closePreserved')).toBeFocused()
   await reply(page, full)
   await expect(modal.locator('code')).toHaveText(keys)
@@ -120,7 +122,7 @@ test('denial, empty results, disposal and retry never turn an export into recove
   await expect(dialog(page).locator('.exportPreserved')).toHaveCount(0)
   await page.locator('.closePreserved').click()
   await update(page, { preserved: undefined })
-  await page.getByRole('button', { name: 'Export Sol Campaign' }).click()
+  await page.getByRole('button', { name: 'Export Exploration · Earth' }).click()
   await list(page, 'sol').click()
   await reply(page, { ...final, mode: 'sol' })
   await page.locator('.exportPreserved').click()

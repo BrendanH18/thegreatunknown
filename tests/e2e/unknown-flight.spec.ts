@@ -56,7 +56,7 @@ test('Unknown reports stay with the discovered system when switching flights', a
   expect(unknown).toMatchObject({ system: home, frame: home + '/start/p0', surveys: 1 })
   expect((await flightStorage(page, 'sol'))?.slot).toEqual(sol)
 
-  await load('Sol Campaign')
+  await load('Exploration · Earth')
   await expect(button('Select target')).toHaveAccessibleDescription('Moon')
   await panel('Missions')
   await expect(office).toContainText('Cadet · 0 merit', ready)
@@ -65,7 +65,7 @@ test('Unknown reports stay with the discovered system when switching flights', a
   await click('Back to flight')
   await panel('New & saved flights')
   expect((await flightStorage(page, 'unknown'))?.slot).toEqual(unknown)
-  await load('The Great Unknown')
+  await load('Exploration · The Great Unknown')
   await panel('Missions')
   await expect(office).toContainText('Surveyor · 2 merit', ready)
   await expect(button('First light')).toHaveCount(0)

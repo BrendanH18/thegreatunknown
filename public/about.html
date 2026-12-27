@@ -263,56 +263,67 @@
         <p class="eyebrow">Flight modes</p>
         <h2 id="modes-title">Start a new flight</h2>
         <div class="routes">
-          <a href="/play?intro=1" aria-labelledby="sol-title" aria-describedby="sol-info">
-            <svg viewBox="0 0 72 56" aria-hidden="true">
-              <circle cx="33" cy="28" r="18" />
-              <path
-                d="M15 26c6-7 10-3 12-4s-1-4 5-5l5-6m-7 34c5-6-2-10 3-12s5-4 2-8c-2-3 5-6 13-6"
-              />
-              <ellipse cx="33" cy="28" rx="33" ry="9" transform="rotate(-25 33 28)" />
-              <circle cx="60" cy="13" r="3" />
-            </svg>
-            <h3 id="sol-title">Sol Campaign</h3>
-            <p id="sol-info">
-              Learn to steer in Earth orbit, chart a course to the Moon and earn upgrades by
-              surveying the Solar System.
+          <section aria-labelledby="exploration-mode">
+            <h3 id="exploration-mode">Exploration</h3>
+            <p>
+              Survey worlds, earn upgrades and unlock jumps to other stars. Choose where to begin.
             </p>
-          </a>
-          <a
-            href="/play?intro=1&amp;mode=unknown"
-            aria-labelledby="unknown-title"
-            aria-describedby="unknown-info"
-          >
-            <svg viewBox="0 0 72 56" aria-hidden="true">
-              <path d="M8 38 28 12 42 36 64 17" stroke-dasharray="3 4" />
-              <circle cx="8" cy="38" r="3" />
-              <circle cx="28" cy="12" r="5" />
-              <circle cx="64" cy="17" r="3" />
-              <path d="m42 23 3 10 9 3-9 3-3 10-3-10-9-3 9-3z" />
-            </svg>
-            <h3 id="unknown-title">The Great Unknown</h3>
-            <p id="unknown-info">
-              Begin in a distant star system. Name the worlds you discover and collect dust to
-              unlock the jump drive.
-            </p>
-          </a>
-          <a
-            href="/play?intro=1&amp;mode=sandbox"
-            aria-labelledby="sandbox-title"
-            aria-describedby="sandbox-info"
-          >
-            <svg viewBox="0 0 72 56" aria-hidden="true">
-              <circle cx="36" cy="28" r="18" />
-              <ellipse cx="36" cy="28" rx="34" ry="8" transform="rotate(16 36 28)" />
-              <ellipse cx="36" cy="28" rx="30" ry="9" transform="rotate(-48 36 28)" />
-              <circle cx="54" cy="5" r="3" />
-            </svg>
-            <h3 id="sandbox-title">Sandbox</h3>
-            <p id="sandbox-info">
-              Try a landing or a transfer with every upgrade unlocked. Start above Earth and choose
-              another orbit from Flights.
-            </p>
-          </a>
+            <div class="starts">
+              <a href="/play?intro=1" aria-labelledby="sol-title" aria-describedby="sol-info">
+                <svg viewBox="0 0 72 56" aria-hidden="true">
+                  <circle cx="33" cy="28" r="18" />
+                  <path
+                    d="M15 26c6-7 10-3 12-4s-1-4 5-5l5-6m-7 34c5-6-2-10 3-12s5-4 2-8c-2-3 5-6 13-6"
+                  />
+                  <ellipse cx="33" cy="28" rx="33" ry="9" transform="rotate(-25 33 28)" />
+                  <circle cx="60" cy="13" r="3" />
+                </svg>
+                <strong id="sol-title">Earth</strong>
+                <p id="sol-info">
+                  New to flight? Learn the controls above Earth, then set a course for the Moon.
+                </p>
+              </a>
+              <a
+                href="/play?intro=1&amp;mode=unknown"
+                aria-labelledby="unknown-title"
+                aria-describedby="unknown-info"
+              >
+                <svg viewBox="0 0 72 56" aria-hidden="true">
+                  <path d="M8 38 28 12 42 36 64 17" stroke-dasharray="3 4" />
+                  <circle cx="8" cy="38" r="3" />
+                  <circle cx="28" cy="12" r="5" />
+                  <circle cx="64" cy="17" r="3" />
+                  <path d="m42 23 3 10 9 3-9 3-3 10-3-10-9-3 9-3z" />
+                </svg>
+                <strong id="unknown-title">The Great Unknown</strong>
+                <p id="unknown-info">
+                  Scan an uncharted world and collect orbital dust to unlock your jump drive.
+                </p>
+              </a>
+            </div>
+          </section>
+          <section aria-labelledby="sandbox-mode">
+            <h3 id="sandbox-mode">Sandbox</h3>
+            <p>Test your flying with all upgrades unlocked, free repairs and refuelling.</p>
+            <div class="starts">
+              <a
+                href="/play?intro=1&amp;mode=sandbox"
+                aria-labelledby="sandbox-title"
+                aria-describedby="sandbox-info"
+              >
+                <svg viewBox="0 0 72 56" aria-hidden="true">
+                  <circle cx="36" cy="28" r="18" />
+                  <ellipse cx="36" cy="28" rx="34" ry="8" transform="rotate(16 36 28)" />
+                  <ellipse cx="36" cy="28" rx="30" ry="9" transform="rotate(-48 36 28)" />
+                  <circle cx="54" cy="5" r="3" />
+                </svg>
+                <strong id="sandbox-title">Launch Sandbox</strong>
+                <p id="sandbox-info">
+                  Fly above Earth, then choose another orbit or practise a landing from Flights.
+                </p>
+              </a>
+            </div>
+          </section>
         </div>
       </section>
       <section id="launch" aria-labelledby="launch-title">

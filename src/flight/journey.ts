@@ -1,3 +1,4 @@
+import type { FlightStart } from '../core/flightStart'
 import { retired as finishJourney, refuseTransfer } from '../../tools/flight/orbit-transfer/index'
 import { mountFlightSound, type FlightSoundTicket } from '../audio/flightSound'
 import { createJobs, createRandom } from '../core'
@@ -125,7 +126,7 @@ export interface Passage extends Selection {
 export async function openGame(
   signal: AbortSignal,
   fail: (reason: unknown) => void,
-  mode: Mode = 'sol',
+  opening: FlightStart = { mode: 'sol', seed: 1 },
   spot?: OpeningSpot,
   resume = false,
 ) {
@@ -505,7 +506,7 @@ export async function openGame(
         await exchange({ kind: 'new', mode: 'sol', seed: 1 }, signal)
       }
     } else if (!resume || !(await continueFlight(player, signal, exchange))) {
-      await exchange({ kind: 'new', mode, seed: 1 }, signal)
+      await exchange({ kind: 'new', ...opening }, signal)
     }
     return { dispose, preserve: () => view?.play.preserve() }
   } catch (error) {

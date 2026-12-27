@@ -1016,7 +1016,7 @@ function archive(profile?: PlayerProfile) {
     source(mode: Mode, caller: AbortSignal) {
       return run(mode, caller, async (signal) => {
         const { row, details } = await current(mode, signal)
-        if (row === absent) throw new Error('No guest save for this mode')
+        if (row === absent) throw new Error('No guest save in this slot')
         return { bytes: row.bytes, savedAt: details?.savedAt }
       })
     },

@@ -1692,6 +1692,17 @@ the previously failing Chromium group passed. Only the test changed
 between the five-browser run and that replay. Native hardware and
 completed Clerk sign-in remain unverified.
 
+## 2026-12-27 · Exploration and Sandbox
+
+The [flight mode update](tasks/ops/exploration/HANDOFF.md) groups the two
+Exploration starts and keeps Sandbox available separately. Earth is the
+default first flight. Returning players still resume their latest flight.
+Claude Fable 5.2 High approved the implementation. Across runs, 451
+targeted unit and integration tests, 79 Chromium cases and 20 WebKit
+cases passed. A separate build with the save fixes from `925069d1`
+passed 69 Chromium cases across runs, including an isolated timing
+recheck. The mode changes now build on that revision.
+
 ## 2026-12-27 · PR 41 review
 
 Both save reports reproduced on `e82b299a`. A refresh can now follow
@@ -1732,3 +1743,11 @@ the new flight saves. A conflicting file leaves the archive unchanged.
 Opus 5.6 High [approved the corrected archive](reviews/LOG.md#fg--game-fundamentals-recheck--27-december-2026)
 and all six fixes on `4772edca`. See the [final verification](tasks/ops/game-fundamentals/HANDOFF.md#final-verification)
 for the browser coverage, simulation results and storage limits.
+
+## 2026-12-27 · Combined flight menu
+
+Integrated the [Exploration and Sandbox starts](tasks/ops/exploration/HANDOFF.md)
+with the recovery changes. The crash card offers recovery first and
+explains what a fresh retry keeps. Both Exploration starts and Sandbox
+retain their original save keys and links. The game code and tests
+match the combined tree checked in the [final verification](tasks/ops/game-fundamentals/HANDOFF.md#final-verification).

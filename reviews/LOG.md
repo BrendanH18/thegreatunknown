@@ -2071,6 +2071,23 @@ The review predates the stress test that exposed an early simulated
 page close in the new two-tab test. See the [recheck](../tasks/ops/game-recheck/HANDOFF.md)
 for that change and the separate reruns on `793ec705`.
 
+## EX-R1 · Exploration and Sandbox
+
+Claude Fable 5.2 High approved `dd2383c5` on 27 December. The reviewer
+confirmed the three original archive and cloud keys, a seeded guest
+retry, a pilot's first upload to the correct slot and the transfer
+path back to normal resume. Screens at 320, 390 and 1260 CSS pixels
+showed no clipped or overlapping controls.
+
+All three TypeScript targets, two seed tests and 27 Chromium checks
+passed independently on `bx_vkyqwp9a`. The reviewer flagged a possible
+expectation of a random start on every visit. The homepage now describes
+the distant world's first objective. The briefing explains how to reroll.
+
+Custom account launches require the exact mode and galaxy query pair.
+Reloading before the first autosave can still return a pilot to the
+previous flight or the Earth default, as it could before the change.
+
 ## PR 41 · Recovery and shared locations
 
 CodeRabbit flagged a clock rollback, a mixed launch link and the

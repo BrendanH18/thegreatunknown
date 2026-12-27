@@ -37,6 +37,7 @@ await probe(4175, async (browser) => {
     await menu()
     await press('New flight')
     await page.getByLabel('Seed', { exact: true }).fill('0')
+    await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
     await page.locator('.launch[data-mode=sandbox]').click()
     await press('Start flight')
     await expect(page.locator('.flight-menu')).toHaveCount(0, timeout)

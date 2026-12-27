@@ -1616,6 +1616,20 @@ when a pilot has renamed a world. Search still matches the alias and
 the original IDs. The catalogue label, graphics preset labels and fitted
 equipment names are for display only. Save and settings formats are unchanged.
 
+## Exploration starts and save slots
+
+The two player-facing modes are Exploration and Sandbox. The existing
+Mode type remains the archive and journey key. Exploration from Earth
+uses `sol`, Exploration from The Great Unknown uses `unknown`, and Sandbox
+uses `sandbox`. Keep these keys on disk, over the wire and in launch links.
+
+The first briefing returns a tutorial choice or a FlightStart containing
+the selected key and a uint32 seed. A signed-in pilot choosing a custom
+distant start passes through `/play?mode=unknown&galaxy=N`. Consume this
+value only for that exact pair of query keys. The existing `seed` and
+`body` pair still belongs to shared Sandbox locations. Normal entry and
+Continue playing after a transfer still use the latest saved flight.
+
 ## End of flight and pilot input
 
 `Ticks.endCause` reports a terminal loss separately from a manual pause.

@@ -26,7 +26,7 @@
     <main class="policy">
       <p class="label">The Great Unknown</p>
       <h1>Privacy policy</h1>
-      <p class="date">Last updated <time datetime="2026-12-26">December 26, 2026</time></p>
+      <p class="date">Last updated <time datetime="2026-12-27">December 27, 2026</time></p>
       <p class="intro">
         You can play without an account. Guest flights stay in this browser unless you export them
         or choose to copy them into an account.
@@ -42,9 +42,10 @@
       <p>
         The game uses IndexedDB, local storage and session storage to remember your flights,
         settings, tutorial choice, selected pilot and pending uploads. Guest and account saves stay
-        separate. The game automatically saves progress for each flight mode and can keep a local
-        recovery copy if play is interrupted. Signing out clears the pilot selection and leaves
-        local copies on this device.
+        separate. The Earth and The Great Unknown starts in Exploration each have their own save
+        slot. Sandbox has a third. The game saves automatically and can keep a local recovery copy
+        if play is interrupted. Signing out clears the pilot selection and leaves local copies on
+        this device.
       </p>
       <p>
         Links you create with <strong>Copy link</strong> contain only an in-game location or
@@ -65,21 +66,21 @@
       <h2>Cloud saves</h2>
       <p>
         When you play signed in, your flights automatically sync to your account. If you’re offline,
-        the game stores progress in this browser and retries when the game is open and connected.
-        At signup or in account settings you can choose to transfer your guest flights to your
-        account. The guest copies stay in this browser.
+        the game stores progress in this browser and retries when the game is open and connected. At
+        signup or in account settings you can choose to transfer your guest flights to your account.
+        The guest copies stay in this browser.
       </p>
       <p>
-        Saves include your ship, flight journal, discovery names, surface expeditions,
-        docking history, refits and mission progress. Keep personal details out of discovery names.
+        Saves include your ship, flight journal, discovery names, surface expeditions, docking
+        history, refits and mission progress. Keep personal details out of discovery names.
       </p>
       <p>
-        Railway hosts the game. A private PostgreSQL database indexes saves by account ID, game
-        mode, world seed, flight time, in-game location, survey count, save date, size, checksum and
+        Railway hosts the game. A private PostgreSQL database indexes saves by account ID, save
+        slot, world seed, flight time, in-game location, survey count, save date, size, checksum and
         version. Railway’s private object storage holds the compressed files.
       </p>
       <p>
-        While your account is active, you can restore the latest three cloud versions per mode. The
+        While your account is active, you can restore the latest three cloud versions per slot. The
         game schedules older versions for deletion after a one-hour grace period.
       </p>
 

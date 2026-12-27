@@ -61,7 +61,7 @@ test('cancel an acquisition, tour eight remote models and fly the original ship'
     const { revision, version } = await (stage === 'before' ? autosaved : loadableSlot)(page, 'sol')
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      choose('Export Sol Campaign'),
+      choose('Export Exploration · Earth'),
     ])
     const path = info.outputPath('sol-' + stage + '.json')
     await download.saveAs(path)

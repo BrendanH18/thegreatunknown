@@ -16,6 +16,7 @@ test('a Moon approach needs explicit confirmation and does not replace the selec
 }) => {
   await page.goto(url)
   await button(page, 'New flight').click()
+  await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
   await page.getByRole('radio', { name: 'Saturn' }).check()
   await page.getByLabel('Seed', { exact: true }).fill('596')
   await button(page, 'Landing').press('Enter')

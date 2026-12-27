@@ -390,8 +390,9 @@ checkpoints, 300 first purchase sequences and both sides of Saturn's
 - We repeated the local compatibility check with `cfe0ab9d` after the
   backup fix. The combined tree `a3cf4f5c` passed type checking, the
   production build, 127 focused tests and all 30 Chromium cases in
-  `flight-sync` and `mode-start`. The three overlapping files still
-  require reconciliation when combining the branches.
+  `flight-sync` and `mode-start`. The combined delivery uses those
+  exact resolutions in the README, flight menu and its stylesheet.
+  The game code and tests match that tested tree.
 - Eight additional tests used real IndexedDB in Chromium and WebKit.
   Each engine covered both guest and pilot flight saves and saved retry
   restores. A second writer changed a backup between reading it and

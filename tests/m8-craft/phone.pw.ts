@@ -89,6 +89,7 @@ for (const mode of ['unheld', 'paced', 'corrupt']) {
       await button('New & saved flights').tap()
       await button('New flight').tap()
       await page.getByRole('textbox', { name: 'Seed', exact: true }).fill('42')
+      await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
       await page.locator('.launch[data-mode="sandbox"]').tap()
       await button('Start flight').tap()
       await expect(page.getByRole('dialog', { name: 'Flight menu' })).toHaveCount(0, {

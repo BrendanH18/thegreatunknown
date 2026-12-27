@@ -5,7 +5,7 @@ import { configuration, connectClerk, selectedPlayer, SessionChanged } from '../
 import { ArchiveConflict } from '../game/archiveStorage'
 import styles from './flightCloud.css?inline'
 import menuStyles from './flightMenu.css?inline'
-import { modeNames as labels, saveDescription as describe } from './saveDescription'
+import { flightNames as labels, saveDescription as describe } from './saveDescription'
 import { tabCycle } from './tabCycle'
 
 export interface TransferMenu {
@@ -85,7 +85,7 @@ function openPanel(
   const profile = element('div', '', 'pilot-profile')
   const identity = element('strong')
   const modeSelect = element('select')
-  modeSelect.ariaLabel = 'Save mode'
+  modeSelect.ariaLabel = 'Save slot'
   for (const mode of saveModes) modeSelect.add(new Option(labels[mode], mode))
   modeSelect.value = initial
   // Point to the mode needing attention once. Never move a selection
@@ -230,7 +230,7 @@ function openPanel(
         (previous
           ? 'Replacing · ' +
             describe(previous) +
-            '\n\nYou can restore one previous flight per mode on this device. '
+            '\n\nYou can restore one previous flight per slot on this device. '
           : '') +
         (player.signedIn && !latest ? 'This flight will also sync to your account. ' : '') +
         'Your active flight will continue until you load the save.',

@@ -94,11 +94,14 @@
 
 ## Flight Modes
 
-| Mode | Starting Point | Overview |
-| :--- | :--- | :--- |
-| **[Sol Campaign](https://thegreatunknown.space/play?intro=1)** | 400 km above Earth | Learn the controls in the optional first-flight tutorial, survey Earth and the Moon, dock at Solar System stations, and earn upgrades towards your first interstellar jump. |
-| **[The Great Unknown](https://thegreatunknown.space/play?intro=1&mode=unknown)** | Seeded distant star system | Begin around an uncharted world. Scan, land, name your discoveries, gather orbital dust, and unlock the jump drive to chart the wider Galaxy. |
-| **[Sandbox](https://thegreatunknown.space/play?intro=1&mode=sandbox)** | Earth, Moon, Mars, Jupiter, or Saturn | Start with every upgrade unlocked and a full tank. Jump directly to binary stars, practise landings on 27 Solar System bodies, or photograph the gas giants. |
+**Exploration** is the default. Both starts let you discover worlds, take on missions and upgrade your ship. Choose a starting point in the first briefing or under **Flights → New &amp; saved flights → New flight → Exploration**.
+
+- **[Earth](https://thegreatunknown.space/play?intro=1)** is recommended for your first flight. Begin 400 km above Earth, try the optional tutorial and survey Earth and the Moon before returning to Earth orbit.
+- **[The Great Unknown](https://thegreatunknown.space/play?intro=1&mode=unknown)** begins above an uncharted world. Enter a seed to revisit a galaxy or choose **Reroll** for a surprise. Scan your home world and collect orbital dust to unlock the jump drive before buying other upgrades.
+
+**[Sandbox](https://thegreatunknown.space/play?intro=1&mode=sandbox)** gives you every upgrade, free refuelling and repairs. Flying still uses fuel. Choose **New flight → Sandbox** for Earth, Moon, Mars, Jupiter or Saturn or use **Landing** to practise on 27 Solar System bodies.
+
+Each Exploration start has its own save slot. Your former Sol Campaign flight is now **Exploration · Earth**. **Exploration · The Great Unknown** and **Sandbox** keep their own flights too. Starting over with a different seed uses the same slot.
 
 ---
 
@@ -122,7 +125,7 @@
 
 - **Remapping & Input:** Rebind keys in **Settings** (`,`). Walking on foot and manual docking follow your pitch, yaw, and roll bindings. Gamepads and touchscreens are supported throughout flight, walking, and docking. Increasing time warp releases attitude holds and returns you to manual control.
 - **Quick Panels from Pause:** While paused, choose **Flights → Landing controls** or **Flights → Space stations** to resume with that deck open.
-- **Crash Recovery:** Choose **Load save** to recover your progress. During a dangerous approach you can **Load earlier checkpoint** when one is available on this device, or **Resume approach** to try the descent again. **Try again** restarts the same mode and seed with a fresh ship and journal. In Sandbox it also repeats the launch site or orbit. **New flight** lets you start elsewhere.
+- **Crash Recovery:** Choose **Load save** to recover your progress. During a dangerous approach you can **Load earlier checkpoint** when one is available on this device, or **Resume approach** to try the descent again. **Try again** restarts the same origin and seed with a fresh ship and journal. In Sandbox it also repeats the launch site or orbit. **New flight** lets you start elsewhere.
 - **Browser Requirements:** Any modern desktop or mobile browser with **WebGPU** or **WebGL2** (floating-point colour targets). Audio stays muted until you enable sound in flight or **Settings**, and all flight cues remain readable without sound.
 
 ---
@@ -141,9 +144,9 @@ Choose **Get started** on the [homepage](https://thegreatunknown.space) to creat
 1. Starting 400 km above Earth, follow the highlighted controls to scan Earth (`F`), gather orbital dust (`C`), and plot a small orbital manoeuvre.
 2. Open **Maps → Orbit**. Set **Prograde** to 10 m/s by hand or choose **Use 10 m/s**. **Add burn** previews the change without firing. Compare the farthest point of your orbit (Ap) before choosing **Execute next burn**.
 3. After the countdown and burn, open **Orbit** again to compare the preview with your measured altitude at Ap. If you abort, check the remaining plan first. Choose **Clear all burns** only if you want to discard that plan, then **Try again**.
-4. Choose **Finish** to return to free flight or **Preview Moon trip** to review a lunar transfer in Autopilot. Only **Engage** starts the trip. For a manual transfer, open **Orbit → Moon course** in a fresh Sol Campaign.
+4. Choose **Finish** to return to free flight or **Preview Moon trip** to review a lunar transfer in Autopilot. Only **Engage** starts the trip. For a manual transfer, open **Orbit → Moon course** in a fresh Exploration flight from Earth.
 
-Choose **Skip** to leave early. You can replay the lesson in Sol Campaign around Earth via **Replay lesson** or from the pilot account page. If you reload an interrupted first lesson, look for **Start lesson** in flight.
+Choose **Skip** to leave early. You can replay the lesson in Exploration around Earth via **Replay lesson** or from the pilot account page. If you reload an interrupted first lesson, look for **Start lesson** in flight.
 
 </details>
 
@@ -155,8 +158,8 @@ Choose **Skip** to leave early. You can replay the lesson in Sol Campaign around
 **Quick practice burn:**
 Open **Orbit** (`M`), leave the burn time at `60 s`, enter `10 m/s` prograde, and choose **Add burn**. Inspect the projected orbit and fuel margin, then choose **Execute next burn**. Steering or choosing **Abort** cancels an armed burn (propellant already spent still counts).
 
-**Reach the Moon (stock Sol Campaign):**
-1. Start a fresh **Sol Campaign** with the stock engine (skip the practice burn).
+**Reach the Moon (stock ship from Earth):**
+1. Start a fresh **Exploration → Earth** flight with the stock engine (skip the practice burn).
 2. Target **Moon** and open **Orbit** (`M`). Once the forecast is ready, choose **Moon course → Fill draft**, then **Add burn**.
 3. Return to flight and accelerate time (`]`). When the alert drops you back to `1×`, reopen Orbit within ~10 seconds and choose **Execute next burn**.
 4. Repeat for **Correct approach**, coast until the Moon becomes your primary body, then repeat for **Brake at Moon** and **Lower periapsis** (targeting ~300 km altitude).
@@ -258,7 +261,7 @@ Open **Flights → Missions → Board**, pick a job, and choose **Accept mission
 **Six Pilot Ranks:** **Cadet** (0 merit, starting rank), **Surveyor** (2 merit, unlocks deliveries, second camps, and station pairs), **Navigator** (5 merit, unlocks *The long way home* once you have a jump drive), **Pathfinder** (10), **Expedition lead** (18), and **Fellow** (30). Higher ranks add hull markings and scale up to +50% scan speed/range and −20% jump fuel/cooldown — stacking multiplicatively with fitted station equipment.
 
 **Sample Delivery Walkthrough (Moon → Far Lantern):**
-1. In **Sol Campaign**, accept **Sea trials**, dock at Meridian, fit a Spectrometer or Relay, depart, and file.
+1. In **Exploration → Earth**, accept **Sea trials**, dock at Meridian, fit a Spectrometer or Relay, depart, and file.
 2. Service at Meridian, depart, move clear, and use **Autopilot → Fly to… → Moon**. Once in lunar orbit, open **Space stations → Quote transfer**, dock at **Far Lantern**, and service your ship.
 3. Accept **Special delivery**, use **Autopilot → Change altitude** to enter a 104 km lunar orbit, and use **Landing controls → Auto → Approach** to reach a hover. Shift laterally in **Rate** mode if the ground reads uneven, zero rates, and settle onto a clear site.
 4. Step outside, collect a sample, board, launch, and run **Auto → To orbit**. Quote a transfer back to Far Lantern, dock, and file the delivery.
@@ -270,9 +273,9 @@ Open **Flights → Missions → Board**, pick a job, and choose **Accept mission
 
 <br />
 
-The **Sol Campaign** survey completes when you return to a bound Earth orbit after surveying Earth and the Moon. **Earth Return** is a separate guided atmospheric reentry, touchdown, and liftoff sequence from low Earth orbit.
+The **Exploration → Earth** survey completes when you return to a bound Earth orbit after surveying Earth and the Moon. **Earth Return** is a separate guided atmospheric reentry, touchdown, and liftoff sequence from low Earth orbit.
 
-1. Start a fresh **Sol Campaign** (seed `1`), keep Earth targeted with throttle off at `1×`, and open **Flights → Earth Return** within the first minute (or choose **Fresh orbit → Start fresh** from a loaded flight).
+1. Start a fresh **Exploration → Earth** flight (seed `1`), keep Earth targeted with throttle off at `1×`, and open **Flights → Earth Return** within the first minute (or choose **Fresh orbit → Start fresh** from a loaded flight).
 2. Choose **Prepare return** to check the trajectory while paused, then **Transfer** to hand over to guided descent.
 3. Choose **Begin return** (thrusters clear Meridian, then a 300 m/s deorbit burn), then **Brake** to monitor dynamic pressure and heat-shield temperature, followed by **Approach** for powered descent.
 4. Choose **Descend** (54 m), **Lower** (16 m), and **Land** to settle onto the gear with engines off. Use **View** to switch cameras or **Sunset** to preview lighting without advancing the flight clock.
@@ -288,7 +291,7 @@ The **Sol Campaign** survey completes when you return to a bound Earth orbit aft
 
 - **Scan, name &amp; upgrade:** Target a world, scan (`F`), and collect orbital dust (`C`). Open **Flights → Flight journal** to name your discovery and compare it against Earth, then spend survey data and resources in **Flights → Upgrades**.
 - **Reaching the stars:** In The Great Unknown, if your first engine or heat shield leaves you short of a jump drive, choose **Review trade-in** in Upgrades before your second survey. Check the credit and remaining balance, then confirm to exchange that upgrade for the drive. You keep your scanner.
-- **Explore an unknown system:** Start **The Great Unknown** (try seed `42`), unlock the **Jump drive**, and open **Galaxy Atlas** (`G`) → **Browse stars → Survey targets**.
+- **Explore an unknown system:** Start **Exploration → The Great Unknown** (try seed `42`), unlock the **Jump drive**, and open **Galaxy Atlas** (`G`) → **Browse stars → Survey targets**.
 - **Visit a binary star:** Start **Sandbox** (seed `0`), press `G`, browse **Explore regions** across the Milky Way, or choose **Browse stars → Binary stars** (`gen/1/0,10,0/1`) to preview the orbiting pair and jump. Return to Sol anytime via **Browse stars → Visits → Sol**.
 
 The Galaxy Atlas opens on **Can visit**; stars marked **Jump** host playable systems, while **All stars** and **View only** let you inspect catalogue stars such as Sirius. **Review jump** prepares a paused or warped flight to resume at `1×`, and only **Confirm jump** spends fuel. Keep **500 kg** in reserve for a basic jump — once your drive is unlocked, the Orbit planner and Autopilot warn whenever a manoeuvre would eat into that reserve.
@@ -304,13 +307,13 @@ The Galaxy Atlas opens on **Can visit**; stars marked **Jump** host playable sys
 Open **Flights → Observatory** (pauses flight automatically and costs no fuel) to inspect the **Black Hole** (compare Doppler beaming and toggle **Dark sky** for lensed background stars), **Nebula**, **Pulsar** (toggle **Field lines**), **Sun** (toggle **Corona**), **Eyeball World**, **Ringed World**, **Rogue Planet** (switch to **Visible light**), and **Jupiter** (try **Track storm**). Drag or use arrow keys to pan, `+`/`−` to zoom, `0` to recentre, `H` to hide controls, and **Capture PNG → Download PNG** to save a clean frame.
 
 **Orbital Photography (in flight):**
-1. Start a Sandbox flight around **Saturn** (or fly anywhere you like) via **Flights → New &amp; saved flights → New flight**.
+1. Start a Sandbox flight around **Saturn** (or fly anywhere you like) via **Flights → New &amp; saved flights → New flight → Sandbox**.
 2. Press `B` or choose **Flights → Photograph** to pause the simulation and frame the shot.
 3. Orbit or zoom with pointer, touch, or keyboard (`+`/`−`), toggle **Hide ship**, adjust **Exposure** and field of view, press `H` to fold controls away or `0` to reset, then choose **Capture** and **Download PNG**. Closing the camera restores your exact view and pause state without steering the ship.
 
 <br />
 
-<img src="docs/evidence/orbital-light/start.png" alt="Sandbox starting orbit choices on a phone" width="32%" />
+<img src="tasks/ops/exploration/sandbox.png" alt="Sandbox starting orbit choices on a phone" width="32%" />
 <img src="docs/evidence/orbital-light/photo.png" alt="Orbital camera controls with Saturn in the viewfinder on a phone" width="32%" />
 <img src="docs/evidence/orbital-light/mars.png" alt="Mars in a phone-sized flight view" width="32%" />
 
@@ -322,22 +325,22 @@ Open **Flights → Observatory** (pauses flight automatically and costs no fuel)
 <br />
 
 **Automatic progress**
-The game keeps one current flight per mode. Progress saves as you fly, when you pause and after milestones such as surveys, landings, dockings and jumps. Choose **Continue playing** or open [`/play`](https://thegreatunknown.space/play) to resume. **Flights → New &amp; saved flights** shows your other flights with their location, survey count and date when known.
+The game keeps one current flight per slot. Progress saves as you fly, when you pause and after milestones such as surveys, landings, dockings and jumps. Choose **Continue playing** or open [`/play`](https://thegreatunknown.space/play) to resume. **Flights → New &amp; saved flights** shows your other flights with their location, survey count and date when known.
 
 If your path leads into the ground or atmosphere, the game keeps an earlier checkpoint on this device alongside the latest approach. Use **Earlier checkpoint** in New &amp; saved flights to go back. For a flight first received during descent, the earliest available position may already be hazardous. Saving waits during a guided burn. If an unarmed plan exceeds your remaining Δv, progress still saves. You can edit the plan in Orbit, but it won’t survive a reload until you can afford it.
 
-After a crash, **Try again** keeps the original flight on this device. If you make progress on a retry, such as a survey or a new upgrade, the game keeps that attempt too when you try again. Open **Account &amp; saves** (or **Import &amp; restore**) and choose the mode. **Restore previous local save** brings back the original flight. **Restore saved retry** brings back the latest retry with progress. To return to an older attempt, export it from **Preserved copies** in New &amp; saved flights and import the file.
+After a crash, **Try again** keeps the original flight on this device. If you make progress on a retry, such as a survey or a new upgrade, the game keeps that attempt too when you try again. Open **Account &amp; saves** (or **Import &amp; restore**) and choose the save slot. **Restore previous local save** brings back the original flight. **Restore saved retry** brings back the latest retry with progress. To return to an older attempt, export it from **Preserved copies** in New &amp; saved flights and import the file.
 
 **Playing across devices**
-Guest flights stay in this browser. Sign in with **Google**, **GitHub** or an **email code** to sync automatically. If you’re offline, progress stays on this device until the game is open and connected again. Check **Account &amp; saves** for cloud status and up to three versions per mode. If two devices changed the same flight offline, choose which one to continue.
+Guest flights stay in this browser. Sign in with **Google**, **GitHub** or an **email code** to sync automatically. If you’re offline, progress stays on this device until the game is open and connected again. Check **Account &amp; saves** for cloud status and up to three versions per slot. If two devices changed the same flight offline, choose which one to continue.
 
 **Bringing browser flights into an account**
-Choose **Transfer browser flights** after signup or in account settings in the browser where you played. The game checks all three modes, including backups and interrupted flights, and keeps the guest originals. Choose **Continue playing** to resume. Look under **Account &amp; saves → Earlier cloud saves** for previous versions. Older backups beyond the three-version limit stay in the browser.
+Choose **Transfer browser flights** after signup or in account settings in the browser where you played. The game checks all three save slots, including backups and interrupted flights, and keeps the guest originals. Choose **Continue playing** to resume. Look under **Account &amp; saves → Earlier cloud saves** for previous versions. Older backups beyond the three-version limit stay in the browser.
 
 Use **Manage account → Security** to manage your profile or delete the account and its cloud flights.
 
 **Moving a flight from the original Railway URL:**
-Browser storage is per origin. To migrate a flight from [`thegreatunknown.up.railway.app`](https://thegreatunknown.up.railway.app), open it in the browser where you played and choose **Export** beside each mode. Then open [`thegreatunknown.space`](https://thegreatunknown.space), enter flight, and choose **Flights → Account &amp; saves → Import file** (or **New &amp; saved flights → Import &amp; restore**).
+Browser storage is per origin. To migrate a flight from [`thegreatunknown.up.railway.app`](https://thegreatunknown.up.railway.app), open it in the browser where you played and choose **Export** beside each flight. Then open [`thegreatunknown.space`](https://thegreatunknown.space), enter flight, and choose **Flights → Account &amp; saves → Import file** (or **New &amp; saved flights → Import &amp; restore**).
 
 </details>
 

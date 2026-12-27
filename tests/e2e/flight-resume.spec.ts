@@ -86,13 +86,13 @@ test('a guest scan and target autosave without opening Flights, and reload witho
   await flights(page)
   await expect(button(page, 'Save flight')).toHaveCount(0)
   await expect(button(page, 'Replace save')).toHaveCount(0)
-  await expect(button(page, 'Load Sol Campaign')).toHaveAccessibleDescription(
+  await expect(button(page, 'Load Exploration · Earth')).toHaveAccessibleDescription(
     /Earth orbit · 1 world surveyed · Saved today at \d\d:\d\d/,
     ready,
   )
   await capture(page, 'guest-autosave')
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(button(page, 'Load Sol Campaign')).toBeInViewport()
+  await expect(button(page, 'Load Exploration · Earth')).toBeInViewport()
   await capture(page, 'phone-saves')
 })
 
@@ -360,10 +360,10 @@ test('the next revision from another tab still needs a choice after an interrupt
     })
     await page.bringToFront()
     await page.reload()
-    await expect(button(page, 'Recover Sol Campaign')).toBeVisible(ready)
-    await expect(button(page, 'Continue Sol Campaign')).toBeVisible(ready)
+    await expect(button(page, 'Recover Exploration · Earth')).toBeVisible(ready)
+    await expect(button(page, 'Continue Exploration · Earth')).toBeVisible(ready)
     const saved = (await read())!.slot
-    await button(page, 'Recover Sol Campaign').click()
+    await button(page, 'Recover Exploration · Earth').click()
     await opened(page)
     await expect(button(page, 'Select target')).toHaveAccessibleDescription('Sun', ready)
     await expect.poll(read, ready).toMatchObject({
@@ -573,7 +573,7 @@ test('let a pilot choose when one release save has no reliable date without rewr
     /Docked at Meridian .*Saved today/,
     ready,
   )
-  const choice = button(page, 'Continue Sol Campaign')
+  const choice = button(page, 'Continue Exploration · Earth')
   await expect(choice).toHaveAccessibleDescription(
     /Earth orbit · 1 world surveyed · Save date unavailable/,
   )

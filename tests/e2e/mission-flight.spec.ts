@@ -100,11 +100,11 @@ test('file First light and resume Two bearings on another screen', async ({
       await open(p)
       const active = await restore(p, 'sol', pilot)
       if (!pilot) expect(active.digest).toBe(first.digest)
-      await expect(button(p, 'Load Sol Campaign')).toHaveAccessibleDescription(
+      await expect(button(p, 'Load Exploration · Earth')).toHaveAccessibleDescription(
         /Earth orbit · 1 world surveyed/,
         ready,
       )
-      await tap('Load Sol Campaign')
+      await tap('Load Exploration · Earth')
       await tap('Load flight')
       await expect(p.locator('dialog.flight-menu')).toHaveCount(0, ready)
       await board(p)
@@ -154,7 +154,7 @@ test('file First light and resume Two bearings on another screen', async ({
           { kind: 'baseline', proofs: [{ type: 'reading' }, { type: 'reading' }] },
         ])
       }
-      await tap('Load Sol Campaign')
+      await tap('Load Exploration · Earth')
       await tap('Load flight')
       await expect(p.locator('dialog.flight-menu')).toHaveCount(0, ready)
       await board(p)

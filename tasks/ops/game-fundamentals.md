@@ -21,6 +21,8 @@ existing PR heads and live pilot data untouched.
 | FG restore order · Lead | `bx_b3x7cqjf` | Replay storage failures, restore orders and damaged backups in IndexedDB, Chromium group 1 rerun |
 | FG restore review · Claude Opus 5.6 High | `bx_se7xkmgx` | Verify the combined revision and both directions of restore through another crash |
 | FG backup review · Claude Opus 5.6 High | `bx_645mkfft` | Recheck all six fixes with the correction for a damaged previous backup |
+| Combined delivery · Lead | `bx_7bf2e9uq` | Build, static checks, data tables and full simulation suite with the Exploration and Sandbox changes |
+| Combined browser checks · Lead | `bx_73395ure` | Flight starts, mixed links, crash recovery and progression on the combined build |
 
 Review the actual saves before and after two impacts, a pause and reload,
 two retries and an explicit restore. Test the same logic with a pilot

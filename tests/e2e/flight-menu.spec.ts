@@ -29,7 +29,7 @@ test('autosave status stays separate from work, errors and load controls', async
   const notice = menu.locator('.notice')
   await expect(status).toHaveRole('status')
   await expect(status).toBeHidden()
-  await expect(menu).toContainText('One autosave per mode')
+  await expect(menu).toContainText('Each Exploration start has its own autosave')
   await expect(
     menu.locator('button').filter({ hasText: /^(Save flight|Replace save|Save unavailable)$/ }),
   ).toHaveCount(0)
@@ -49,8 +49,8 @@ test('autosave status stays separate from work, errors and load controls', async
   await expect(status).toHaveText('Autosave paused <img src=x>')
   await expect(notice).toHaveText('Allow browser storage.')
   await expect(menu.locator('img')).toHaveCount(0)
-  await expect(button(page, 'Load Sol Campaign')).toBeEnabled()
-  await expect(button(page, 'Export Sol Campaign')).toBeEnabled()
+  await expect(button(page, 'Load Exploration · Earth')).toBeEnabled()
+  await expect(button(page, 'Export Exploration · Earth')).toBeEnabled()
   await update(page, { autosave: undefined })
   await expect(status).toBeHidden()
   await expect(notice).toHaveText('Allow browser storage.')
@@ -84,7 +84,7 @@ test('modal releases captured flight drag and keys, cycles focus and dismisses i
   await expect(back).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(button(page, 'Galaxy atlas')).toBeFocused()
-  await button(page, 'Load Sol Campaign').press('Enter')
+  await button(page, 'Load Exploration · Earth').press('Enter')
   await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(/Save date unavailable/)
   await expect(page.getByRole('alertdialog')).not.toContainText(/Rev 5|J2000|21074220/)
   await expect(button(page, 'Cancel')).toBeFocused()
@@ -93,7 +93,7 @@ test('modal releases captured flight drag and keys, cycles focus and dismisses i
   await page.keyboard.down('Escape')
   await page.keyboard.down('Escape')
   await page.keyboard.up('Escape')
-  await expect(button(page, 'Load Sol Campaign')).toBeFocused()
+  await expect(button(page, 'Load Exploration · Earth')).toBeFocused()
   expect(await actions(page)).toEqual([])
   await page.keyboard.press('Escape')
   expect(await actions(page)).toEqual([{ type: 'panel', panel: 'flight' }])
@@ -125,7 +125,7 @@ test('a live slot or active flight change invalidates confirmation even with the
     { busy: true },
     { canRecover: true },
   ] satisfies Partial<MenuSample>[]) {
-    await button(page, 'Load Sol Campaign').click()
+    await button(page, 'Load Exploration · Earth').click()
     await expect(button(page, 'Cancel')).toBeFocused()
     await update(page, patch)
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
@@ -144,7 +144,8 @@ test('a live slot or active flight change invalidates confirmation even with the
   await update(page, { slots: [saved, { ...sandbox, revision: 4 }] })
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await button(page, 'New flight').click()
-  await button(page, /Sandbox/).click()
+  await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
+  await button(page, /^Sandbox · Earth/).click()
   await update(page, { mode: 'unknown' })
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   expect(await actions(page)).toEqual([])
@@ -154,8 +155,8 @@ test('only reviewed loads dispatch and recoverable slots retain a local export',
   page,
 }) => {
   await page.goto(url)
-  await expect(button(page, 'Load The Great Unknown')).toBeDisabled()
-  await button(page, 'Load Sol Campaign').click()
+  await expect(button(page, 'Load Exploration · The Great Unknown')).toBeDisabled()
+  await button(page, 'Load Exploration · Earth').click()
   await update(page, { slots: [{ ...saved }] })
   await button(page, 'Load flight').press('Space')
   await update(page, {
@@ -165,8 +166,8 @@ test('only reviewed loads dispatch and recoverable slots retain a local export',
   })
   await expect(page.locator('img')).toHaveCount(0)
   await expect(button(page, 'Galaxy atlas')).toBeDisabled()
-  await expect(button(page, 'Load Sol Campaign')).toBeDisabled()
-  await button(page, 'Export Sol Campaign').click()
+  await expect(button(page, 'Load Exploration · Earth')).toBeDisabled()
+  await button(page, 'Export Exploration · Earth').click()
   await update(page, { busy: true })
   await page.keyboard.press('Escape')
   await expect(page.locator('button:enabled')).toHaveCount(0)
@@ -176,8 +177,8 @@ test('only reviewed loads dispatch and recoverable slots retain a local export',
     notice: '',
     slots: [{ mode: 'sol', revision: 0, time: null, seed: null }],
   })
-  await expect(button(page, 'Load Sol Campaign')).toBeDisabled()
-  await expect(button(page, 'Export Sol Campaign')).toBeDisabled()
+  await expect(button(page, 'Load Exploration · Earth')).toBeDisabled()
+  await expect(button(page, 'Export Exploration · Earth')).toBeDisabled()
   await page.evaluate(() => window.flightMenu.fail(true))
   await button(page, 'Galaxy atlas').click()
   await expect(page.locator('.notice')).toHaveText(/Request failed/)
@@ -188,6 +189,33 @@ test('only reviewed loads dispatch and recoverable slots retain a local export',
     { type: 'backupVoyage', mode: 'sol' },
     { type: 'panel', panel: 'galaxy' },
   ])
+})
+
+test('two flight modes keep three save slots and show only the relevant starts', async ({
+  page,
+}) => {
+  await page.goto(url)
+  await expect(page.locator('[data-slot] strong')).toHaveText([
+    'Exploration · Earth',
+    'Exploration · The Great Unknown',
+    'Sandbox',
+  ])
+  await button(page, 'New flight').click()
+  const modes = page.getByRole('group', { name: 'Flight mode', exact: true })
+  await expect(modes.getByRole('radio')).toHaveCount(2)
+  const exploration = modes.getByRole('radio', { name: 'Exploration' })
+  await expect(exploration).toBeChecked()
+  const origins = page.getByRole('group', { name: 'Exploration starting point' })
+  await expect(origins.getByRole('button')).toHaveCount(2)
+  const orbits = page.getByRole('group', { name: 'Sandbox starting orbit' })
+  await expect(orbits).toBeHidden()
+  await exploration.press('ArrowRight')
+  await expect(orbits).toBeVisible()
+  await expect(origins).toBeHidden()
+  await modes.getByRole('radio', { name: 'Sandbox' }).press('ArrowLeft')
+  await expect(origins).toBeVisible()
+  await expect(orbits).toBeHidden()
+  expect(await actions(page)).toEqual([])
 })
 
 test('new flights use only exact uint32 decimal seeds and explicit approval', async ({ page }) => {
@@ -206,12 +234,12 @@ test('new flights use only exact uint32 decimal seeds and explicit approval', as
   await update(page, { notice: 'Storage offline' })
   await button(page, /The Great Unknown/).click()
   await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(
-    /Seed 0.*may replace the autosave for The Great Unknown.*ends your current flight/,
+    /Seed 0.*may replace the autosave for Exploration · The Great Unknown.*ends your current flight/,
   )
   await button(page, 'Cancel').click()
-  await button(page, /Sol Campaign/).click()
+  await button(page, /^Earth\b/).click()
   await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(
-    /Seed 0.*may replace the autosave for Sol Campaign.*You can restore this flight/,
+    /Seed 0.*may replace the autosave for Exploration · Earth.*You can restore this flight/,
   )
   await button(page, 'Start flight').click()
   await seed.fill('4294967295')
@@ -226,6 +254,7 @@ test('new flights use only exact uint32 decimal seeds and explicit approval', as
 test('a new launch reviews the destination autosave again if it changes', async ({ page }) => {
   await page.goto(url)
   await button(page, 'New flight').click()
+  await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
   await button(page, /^Sandbox · Earth/).click()
   await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(
     /may replace the autosave for Sandbox.*You can restore this flight/,
@@ -244,14 +273,16 @@ test('starting again after a loss still warns about the chosen autosave', async 
   await expect(button(page, 'Back')).toBeFocused()
   await expect(button(page, 'Galaxy atlas')).toHaveCount(0)
   await expect(button(page, 'New flight')).toHaveAttribute('aria-pressed', 'true')
-  await button(page, /Sol Campaign/).click()
+  await button(page, /^Earth\b/).click()
   const review = page.getByRole('alertdialog')
-  await expect(review).toHaveAccessibleDescription(/may replace the autosave for Sol Campaign/)
+  await expect(review).toHaveAccessibleDescription(
+    /may replace the autosave for Exploration · Earth/,
+  )
   await expect(review).not.toContainText('ends your current flight')
   await expect(button(page, 'Cancel')).toBeFocused()
   await button(page, 'Cancel').click()
   await button(page, 'Saved flights').click()
-  await expect(button(page, 'Load Sol Campaign')).toBeEnabled()
+  await expect(button(page, 'Load Exploration · Earth')).toBeEnabled()
   expect(await actions(page)).toEqual([])
 })
 
@@ -296,6 +327,7 @@ test('keyboard orbit choices only affect confirmed Sandbox starts', async ({ pag
   await page.goto(url)
   await button(page, 'New flight').click()
   await page.getByLabel('Seed', { exact: true }).fill('123')
+  await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
   await button(page, /^Sandbox · Earth/).click()
   await button(page, 'Start flight').click()
   const earth = page.getByRole('radio', { name: 'Earth' })
@@ -305,8 +337,10 @@ test('keyboard orbit choices only affect confirmed Sandbox starts', async ({ pag
   await button(page, /^Sandbox · Moon/).click()
   await button(page, 'Cancel').click()
   await expect(button(page, /^Sandbox · Moon/)).toBeFocused()
-  await button(page, /Sol Campaign/).click()
+  await page.getByRole('radio', { name: 'Exploration' }).check()
+  await button(page, /^Earth\b/).click()
   await button(page, 'Start flight').click()
+  await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
   await button(page, /^Sandbox · Moon/).click()
   await button(page, 'Start flight').click()
   expect(await actions(page)).toEqual([
@@ -333,7 +367,7 @@ async function startReview(page: Page) {
   })
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toHaveAccessibleName('Recover unreadable save?')
-  await expect(dialog).toContainText('Sol Campaign · Seed 4294967295')
+  await expect(dialog).toContainText('Exploration · Earth · Seed 4294967295')
   await expect(dialog).toContainText('1234567 bytes')
   await expect(dialog.locator('code')).toHaveText(offer.fingerprint)
   await expect(button(page, 'Cancel')).toBeFocused()
@@ -345,8 +379,8 @@ test('a damaged active slot needs its own review for every cancel, export and co
   await page.goto(url)
   await expect(button(page, 'Review recovery')).toHaveCount(0)
   await update(page, { canRecover: true })
-  await expect(button(page, 'Load Sol Campaign')).toBeHidden()
-  await expect(button(page, 'Export Sol Campaign')).toBeEnabled()
+  await expect(button(page, 'Load Exploration · Earth')).toBeHidden()
+  await expect(button(page, 'Export Exploration · Earth')).toBeEnabled()
   await expect(button(page, 'Load Sandbox')).toBeEnabled()
   await startReview(page)
   await page.keyboard.down('Escape')

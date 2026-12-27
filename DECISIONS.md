@@ -969,6 +969,18 @@ manual save action and separate recovery-only policy.
 - Treat a rejected location as a preview until the pilot actually flies.
   Pausing or waiting at the fallback must not change the next resume.
 
+## 2026-12-27 · Exploration and Sandbox
+
+Earth and The Great Unknown share the Exploration mode. Earth keeps
+the introductory lesson and lunar survey. The distant start keeps its
+generated home and jump-drive objective. Sandbox keeps its unlocks,
+orbit selector, practice sites and free service.
+
+The start determines which flight the pilot is playing. Renaming the
+existing slots preserves independent discoveries, mission history, guest
+copies and cloud versions without rewriting records. Show the origin
+alongside Exploration when loading, transferring or replacing a save.
+
 ## 2026-12-27 · Flight memory and Firefox verification
 
 - Overwrite the visible Earth runs before trimming the list. Keep

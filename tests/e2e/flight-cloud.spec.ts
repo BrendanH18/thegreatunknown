@@ -150,13 +150,13 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await openFlights(a)
     await expect(button(a, 'Account & saves')).toHaveCount(0)
     await expect(button(a, 'Import & restore')).toBeVisible()
-    await expect(button(a, 'Load Sol Campaign')).toBeEnabled()
+    await expect(button(a, 'Load Exploration · Earth')).toBeEnabled()
     await expect(local(a)).toContainText('Autosaved on this device')
     const legacySlot = (await flightStorage(a, 'sol'))!.slot
     expect(legacySlot.target).toBe('mars')
     expect(legacySlot.revision).toBeGreaterThan(0)
     const exportFile = a.waitForEvent('download')
-    await button(a, 'Export Sol Campaign').click()
+    await button(a, 'Export Exploration · Earth').click()
     const original = await readFile(await (await exportFile).path())
     await a.goto(origin)
     await homeLinks(a, false)
@@ -175,7 +175,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await button(a, 'Account & saves').click()
     await button(a, 'Return to flight').click()
     await openFlights(a)
-    await expect(button(a, 'Load Sol Campaign')).toBeEnabled()
+    await expect(button(a, 'Load Exploration · Earth')).toBeEnabled()
     await button(a, 'Account & saves').click()
     await expect(panel(a)).toContainText('Playing as a guest')
     const privacy = panel(a).getByRole('link', { name: 'Privacy policy' })
@@ -188,11 +188,11 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
       mimeType: 'application/json',
       buffer: original,
     })
-    await expect(panel(a)).toContainText('You can restore one previous flight per mode')
+    await expect(panel(a)).toContainText('You can restore one previous flight per slot')
     await button(a, 'Replace local save').click()
     await expect(panel(a)).toContainText('Go back to Saved flights', { timeout: 20000 })
     await button(a, 'Back to flights').click()
-    await expect(button(a, 'Load Sol Campaign')).toBeEnabled()
+    await expect(button(a, 'Load Exploration · Earth')).toBeEnabled()
     await button(a, 'Account & saves').click()
     const imported = (await flightStorage(a, 'sol'))!.slot
     const originalDate = imported.stamp?.savedAt
@@ -217,7 +217,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await button(a, 'Done').click()
     await button(a, 'Continue to flight').click()
     await openFlights(a)
-    await expect(button(a, 'Load Sol Campaign')).toBeEnabled()
+    await expect(button(a, 'Load Exploration · Earth')).toBeEnabled()
     await expect(entry(a)).toHaveText('Cloud up to date')
     const accountCopy = (await flightStorage(a, 'sol', true))!.slot
     expect(accountCopy.stamp?.savedAt).toBe(originalDate)
@@ -312,16 +312,16 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(entry(a)).toHaveText(/choose which to keep/i, { timeout: 15000 })
     await expect(local(a)).toContainText('Autosaved on this device')
     await a.reload()
-    await expect(button(a, 'Review cloud save for Sol Campaign')).toBeVisible({
+    await expect(button(a, 'Review cloud save for Exploration · Earth')).toBeVisible({
       timeout: 20000,
     })
-    await button(a, 'Review cloud save for Sol Campaign').click()
+    await button(a, 'Review cloud save for Exploration · Earth').click()
     await expect(button(a, 'Cancel')).toBeFocused()
     await expect(button(a, 'Replace device save')).toHaveAccessibleDescription(
       /Cloud · Earth orbit/,
     )
     await button(a, 'Cancel').click()
-    await button(a, 'Continue Sol Campaign').click()
+    await button(a, 'Continue Exploration · Earth').click()
     await openFlights(a)
     await expect(entry(a)).toHaveText(/choose which to keep/i)
     await button(a, 'Account & saves').click()

@@ -82,7 +82,9 @@ test('a hard landing offers a retry without losing a legacy guest recovery fligh
   await expect(end).toContainText('Mars · Hull 0%')
   await expect(page.locator('.entry')).toContainText('Hull 0%')
   const recover = end.getByRole('button', { name: 'Recover', exact: true })
-  await expect(recover).toHaveAccessibleDescription(/Sol Campaign · Earth orbit · 1 world surveyed/)
+  await expect(recover).toHaveAccessibleDescription(
+    /Exploration · Earth · Earth orbit · 1 world surveyed/,
+  )
   await expect(button(page, 'Load save')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(end).toBeVisible()
@@ -95,7 +97,7 @@ test('a hard landing offers a retry without losing a legacy guest recovery fligh
   await expect(page.locator('.entry')).toContainText('Hull 100%')
   await choose('Flights')
   await choose('New & saved flights')
-  await expect(button(page, 'Load Sol Campaign')).toBeDisabled()
+  await expect(button(page, 'Load Exploration · Earth')).toBeDisabled()
   expect(await read()).toEqual(legacy)
   await choose('Return to flight')
   await choose('Manual')
@@ -118,7 +120,9 @@ test('a hard landing offers a retry without losing a legacy guest recovery fligh
   await choose('New & saved flights')
   const migrated = await autosaved(page, 'sol')
   expect(migrated).toMatchObject({ frame: 'earth', surveys: 1, target: 'moon' })
-  await expect(button(page, 'Load Sol Campaign')).toHaveAccessibleDescription(/1 world surveyed/)
+  await expect(button(page, 'Load Exploration · Earth')).toHaveAccessibleDescription(
+    /1 world surveyed/,
+  )
   await expect.poll(async () => (await read())?.auto, ready).toBeNull()
 })
 
@@ -137,7 +141,7 @@ test('load an autosaved survey directly after losing a practice flight', async (
   await choose('New & saved flights')
   const slot = await autosaved(page, 'sol')
   expect(slot).toMatchObject({ target: 'moon', surveys: 1 })
-  await expect(button(page, 'Load Sol Campaign')).toHaveAccessibleDescription(
+  await expect(button(page, 'Load Exploration · Earth')).toHaveAccessibleDescription(
     /Earth orbit · 1 world surveyed/,
   )
   const saved = await page.locator('[data-slot=sol] .record').innerText()
@@ -162,8 +166,8 @@ test('load an autosaved survey directly after losing a practice flight', async (
   await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon')
   await choose('Flights')
   await choose('New & saved flights')
-  await expect(page.locator('.flight-menu h2')).toHaveText('Sol Campaign')
-  await expect(button(page, 'Load Sol Campaign')).toBeEnabled()
+  await expect(page.locator('.flight-menu h2')).toHaveText('Exploration · Earth')
+  await expect(button(page, 'Load Exploration · Earth')).toBeEnabled()
   await expect(page.locator('[data-slot=sol] .record')).toHaveText(saved)
 })
 

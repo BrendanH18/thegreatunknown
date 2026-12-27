@@ -279,6 +279,7 @@ Each review used Opus 5.5 High in a separate worktree and its
 | AS-R6 | Integrated autosave, account transfer and UI | Claude Opus 5.5 High approved b172c1f6. |
 | AS-R7 | Transfer retries, cloud dates, slow uploads and hover | Gemini Neon High requested changes on 7a644fe3. |
 | AS-R8 | Undated backups and clock changes during upload | Gemini Neon High approved 22ffb31d. |
+| EX-R1 | Exploration starts, Sandbox, seed selection and save compatibility | Claude Fable 5.2 High approved dd2383c5. The homepage now describes the distant flight's objective. |
 | V-R1 | CI resume failure and the previous flight | Opus 5.5 High confirmed the race on 565a4a67. |
 | V-R2 | Matching the interruption to the completed write | Opus 5.5 High identified the hide-before-flush case. |
 | V-R3 | Recheck both orders and a competing writer | Opus 5.5 High approved the recovery fix. |
