@@ -213,6 +213,14 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
   const description = await saved.getAttribute('aria-description')
   expect(await page.evaluate(() => localStorage.getItem('tgu.firstOrbit.dismissed.v1'))).toBeNull()
   await page.goto('/play?intro=1&mode=unknown')
+  await expect(button(page, 'Continue ' + unknownFlight)).toHaveAccessibleDescription(
+    'On this device · ' + description,
+    ready,
+  )
+  await expect(button(page, 'Continue Sandbox')).toHaveCount(0)
+  await button(page, 'Start over…').click()
+  await expect(button(page, 'Cancel')).toBeFocused()
+  await button(page, 'Start flight').click()
   await activeFlight(page, unknownFlight)
   await expect(page).toHaveURL('/play')
   await expect(saved).toHaveAttribute('aria-description', description!)
@@ -225,6 +233,98 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
   await expect(button(page, 'Load Sandbox')).toHaveAccessibleDescription(
     /Earth orbit .*Saved today/,
   )
+})
+
+test('a homepage restart protects both the active survey and the previous save until confirmed', async ({
+  page,
+}, info) => {
+  await lowDetail(page)
+  const storage = () => flightStorage(page, 'sol')
+  const resume = button(page, 'Continue Exploration · Earth')
+  const restart = button(page, 'Start over…')
+  const capture = async (name: string) => {
+    if (process.env.RESUME_CAPTURE)
+      await page.screenshot({
+        path: process.env.RESUME_CAPTURE + '/' + info.project.name + '-' + name + '.png',
+      })
+  }
+  const card = async () => {
+    await page.goto('/#modes')
+    await expect(page.getByRole('link', { name: 'Continue playing' })).toHaveCount(2)
+    await page.locator('#modes').getByRole('link', { name: 'Earth', exact: true }).click()
+    await expect(resume).toBeFocused(ready)
+    await expect(page.locator('body')).not.toHaveAttribute('data-flight', 'active')
+  }
+  await page.goto('/play')
+  await button(page, 'Fly on my own').click()
+  await page.getByRole('button', { name: /^Scan/ }).click(ready)
+  await page.getByRole('button', { name: /^Collect/ }).click(ready)
+  await button(page, 'Select target').click()
+  await button(page, 'Moon').click()
+  await expect
+    .poll(async () => (await storage())?.slot, ready)
+    .toMatchObject({ target: 'moon', surveys: 1 })
+  const original = await storage()
+  await card()
+  await expect(resume).toHaveAccessibleDescription(/Earth orbit · 1 world surveyed · Saved/)
+  await capture('continue-start')
+  await restart.click()
+  await expect(button(page, 'Cancel')).toBeFocused()
+  await expect(page.locator('#status')).toContainText('selecting a target')
+  await page.keyboard.press('Escape')
+  await expect(resume).toBeFocused()
+  expect(await storage()).toEqual(original)
+  await resume.click()
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
+  await card()
+  await restart.click()
+  await button(page, 'Start flight').click()
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Earth', ready)
+  expect(await storage()).toEqual(original)
+  await button(page, 'Select target').click()
+  await button(page, 'Sun').click()
+  await expect.poll(storage, ready).toMatchObject({
+    slot: { target: 'sun', surveys: 0 },
+    backup: original!.slot.digest,
+  })
+  const replacement = await storage()
+  await card()
+  await restart.click()
+  await expect(page.locator('#status')).toContainText('older backup')
+  await capture('replace-backup')
+  await button(page, 'Cancel').click()
+  await page.reload()
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Sun', ready)
+  expect(await storage()).toEqual(replacement)
+})
+
+test('a competing save cannot be adopted by an open restart prompt', async ({ page, context }) => {
+  await lowDetail(context)
+  await page.goto('/play?mode=sandbox')
+  const storage = () => flightStorage(page, 'sandbox')
+  await button(page, 'Select target').click(ready)
+  await button(page, 'Moon').click()
+  await expect.poll(async () => (await storage())?.slot.target, ready).toBe('moon')
+  await page.goto('/play?mode=sandbox')
+  await button(page, 'Start over…').click(ready)
+  const other = await context.newPage()
+  try {
+    await other.goto('/play')
+    await button(other, 'Select target').click(ready)
+    await button(other, 'Sun').click()
+    await expect.poll(async () => (await storage())?.slot.target, ready).toBe('sun')
+  } finally {
+    await other.close()
+  }
+  const newer = await storage()
+  await page.bringToFront()
+  await button(page, 'Start flight').click()
+  await expect(page.locator('#status')).toContainText('save changed while you were choosing', ready)
+  const updated = button(page, 'Continue Sandbox')
+  await expect(updated).toBeFocused()
+  await updated.click()
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Sun', ready)
+  expect(await storage()).toEqual(newer)
 })
 
 test('a selected pilot skips the guest briefing and keeps the same account', async ({ page }) => {

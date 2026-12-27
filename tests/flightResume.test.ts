@@ -81,6 +81,7 @@ function resume(
     attention: () => undefined,
     refresh: async () => {},
     initialSync: () => undefined,
+    hasBackup: async () => false,
     details: ({ savedAt }: { savedAt?: number }) => ({ savedAt }),
     archive: { inspect: async (mode: Mode) => ({ mode, revision: 0, seed: null, time: 0 }) },
     autosave: { read: async () => undefined },
@@ -91,7 +92,7 @@ function resume(
     player as unknown as FlightPlayer,
     new AbortController().signal,
     exchange,
-  )
+  ).then((fresh) => !fresh)
   return { flown, offers, exchange }
 }
 const flightCopy = (id: string, savedAt: number) => ({

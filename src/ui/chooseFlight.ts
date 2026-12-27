@@ -1,4 +1,6 @@
+import type { FlightStart } from '../core/flightStart'
 import type { OpeningChoice } from '../flight/continueFlight'
+import type { SaveDetails } from '../game/saveDetails'
 import { flightNames, saveDescription } from './saveDescription'
 
 // Allow offline play during a slow sign-in or a pending upload. A slow
@@ -35,11 +37,20 @@ export function chooseFlight(
   options: OpeningChoice[],
   notice: string,
   signal: AbortSignal,
-  signIn?: () => void,
+  signIn: (() => void) | undefined,
+  launch: {
+    start: FlightStart
+    previous: SaveDetails | undefined
+    backup: boolean | undefined
+  },
 ) {
   const status = document.querySelector<HTMLElement>('#status')!
   const group = document.createElement('div')
   group.className = 'flight-choices'
+  const { start, previous, backup } = launch
+  const name = flightNames[start.mode]
+  const occupied = previous || options.some((option) => option.mode === start.mode)
+  const destination = name + (start.mode === 'unknown' ? ' · Seed ' + start.seed : '')
   type Choice = OpeningChoice | 'retry' | undefined
   return new Promise<Choice>((resolve, reject) => {
     const cancel = () => {
@@ -53,8 +64,14 @@ export function chooseFlight(
       group.remove()
       resolve(choice)
     }
-    function button(title: string, detail: string, action: () => void) {
+    function button(
+      title: string,
+      detail: string,
+      action: () => void,
+      emphasis?: 'continue' | 'replace',
+    ) {
       const control = document.createElement('button')
+      if (emphasis) control.dataset.action = emphasis
       control.textContent = title
       control.ariaLabel = title
       if (detail) {
@@ -65,24 +82,54 @@ export function chooseFlight(
       control.onclick = action
       group.append(control)
     }
-    function confirm(cloud: OpeningChoice) {
-      const device = options.find((o) => o.source === 'device' && o.mode === cloud.mode)
-      status.textContent =
-        'Replace the ' +
-        flightNames[cloud.mode] +
-        ' save on this device? You can restore one previous flight per slot.'
+    function caution(message: string, action: string, detail: string, proceed: () => void) {
+      status.textContent = message
       group.replaceChildren()
-      button('Cancel', device ? 'Keep on this device · ' + saveDescription(device) : '', list)
-      button('Replace device save', 'Cloud · ' + saveDescription(cloud), () => finish(cloud))
+      button('Cancel', '', list)
+      button(action, detail, proceed, 'replace')
+      group.onkeydown = (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          list()
+        }
+      }
       group.querySelector('button')?.focus()
     }
+    function confirm(cloud: OpeningChoice) {
+      const device = options.find((o) => o.source === 'device' && o.mode === cloud.mode)
+      caution(
+        'Replace the ' +
+          flightNames[cloud.mode] +
+          ' save on this device? ' +
+          (device ? saveDescription(device) + '. ' : '') +
+          'You can restore one previous flight per slot.',
+        'Replace device save',
+        'Cloud · ' + saveDescription(cloud),
+        () => finish(cloud),
+      )
+    }
+    function restart() {
+      const local = previous
+        ? 'Your first change, even selecting a target, moves this save to the backup in Flights.' +
+          (backup === false ? '' : ' It replaces any older backup for this flight on this device.')
+        : 'Progress will autosave on this device. If your cloud save differs, you can choose which flight to keep.'
+      caution(
+        'Start over in ' + destination + '? ' + local,
+        'Start flight',
+        previous ? 'Replacing · ' + saveDescription(previous) : destination,
+        () => finish(),
+      )
+    }
     function list() {
+      group.onkeydown = null
       const recovery = options.some((item) => item.source === 'autosave')
       status.textContent =
         notice ||
         (recovery
           ? 'Recover the autosave on this device or choose another flight.'
-          : 'Choose a saved flight to continue, or start a new one.')
+          : options.length === 1 && occupied
+            ? 'You have a saved flight. Continue where you left off or start over.'
+            : 'Choose a saved flight to continue, or start a new one.')
       if (recovery) status.append(' Recovering continues that flight with autosave on.')
       group.replaceChildren()
       for (const option of options) {
@@ -95,16 +142,19 @@ export function chooseFlight(
             ? 'Review cloud save for ' + mode
             : 'Continue ' + mode
         const source = recover ? 'Autosave' : cloud ? 'Cloud' : 'On this device'
-        button(title, source + ' · ' + saveDescription(option), () =>
-          option.replaces ? confirm(option) : finish(option),
+        button(
+          title,
+          source + ' · ' + saveDescription(option),
+          () => (option.replaces ? confirm(option) : finish(option)),
+          options.length === 1 && !option.replaces ? 'continue' : undefined,
         )
       }
       if (signIn) button('Sign in', '', signIn)
       else if (notice) button('Check saves again', '', () => finish('retry'))
       button(
-        'New flight',
-        'Start Exploration at Earth. This flight will use your Earth autosave.',
-        () => finish(),
+        occupied ? 'Start over…' : 'New flight',
+        occupied ? 'New flight · ' + destination : 'Start ' + destination,
+        occupied ? restart : () => finish(),
       )
       group.querySelector('button')?.focus()
     }

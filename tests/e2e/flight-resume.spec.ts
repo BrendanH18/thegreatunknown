@@ -234,6 +234,8 @@ for (const timing of ['during commit', 'after hiding'] as const)
     const original = (await read())!.slot
     expect(original.target).toBe('moon')
     await page.goto('/play?mode=sol')
+    await button(page, 'Start over…').click(ready)
+    await button(page, 'Start flight').click()
     await opened(page)
     await expect(button(page, 'Select target')).toHaveAccessibleDescription('Earth')
     await interruptCommit(page)
@@ -272,6 +274,8 @@ test('an interrupted offline pilot replacement resumes once and syncs without lo
     const original = (await read())!.slot
     expect(original.target).toBe('moon')
     await page.goto(pilot.origin + '/play?mode=sol')
+    await button(page, 'Start over…').click(ready)
+    await button(page, 'Start flight').click()
     await opened(page)
     await page.route(api, (route) => route.abort())
     await interruptCommit(page)

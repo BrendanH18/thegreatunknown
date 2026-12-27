@@ -111,6 +111,7 @@
       }
       .flight-choices button {
         padding: 0.85rem 1rem;
+        min-height: 44px;
         color: #f4f9ff;
         background: #11243a;
         border: 1px solid #405872;
@@ -128,11 +129,36 @@
         font-size: 0.9rem;
         font-weight: 400;
       }
-      .flight-choices button:hover,
+      .flight-choices [data-action='continue'] {
+        background: #8ce3df;
+        border-color: #8ce3df;
+        color: #081920;
+      }
+      .flight-choices [data-action='continue'] span {
+        color: #153745;
+      }
+      .flight-choices [data-action='replace'] {
+        color: #ffd49b;
+        border-color: #ac8250;
+        background: #241d18;
+      }
+      @media (hover: hover) {
+        .flight-choices button:hover {
+          border-color: #e0f7ff;
+        }
+      }
       .flight-choices button:focus-visible {
-        border-color: #ffc477;
-        outline: 2px solid #ffc477;
-        outline-offset: 1px;
+        outline: 2px solid #e0f7ff;
+        outline-offset: 3px;
+      }
+      @media (max-height: 510px) {
+        .flying #startup:has(.flight-choices)::before {
+          display: none;
+        }
+        .flying #startup:has(.flight-choices) h1 {
+          margin-top: 0;
+          font-size: 1.15rem;
+        }
       }
       #retry {
         pointer-events: auto;

@@ -1,6 +1,7 @@
 import type { FlightPlayer } from '../cloud/player'
 import { flightDate, saveModes } from '../core/cloudProtocol'
 import type { Mode, SlotHeader } from '../core/contracts'
+import type { FlightStart } from '../core/flightStart'
 import { followsCommit, type Autosave } from '../game/autosave'
 import { saveDetails, type SaveDetails } from '../game/saveDetails'
 import { checkCloud, chooseFlight } from '../ui/chooseFlight'
@@ -32,9 +33,15 @@ export function recentFlights(choices: OpeningChoice[]) {
 async function available(
   player: FlightPlayer,
   signal: AbortSignal,
+  only?: Mode,
   afterFailure = false,
   retried = false,
-): Promise<{ choices: OpeningChoice[]; notice: string; signIn?: () => void }> {
+): Promise<{
+  choices: OpeningChoice[]
+  notice: string
+  signIn?: () => void
+  previous: SlotHeader | null
+}> {
   const choices: OpeningChoice[] = []
   let notice = ''
   function unreadable(error: unknown) {
@@ -57,7 +64,8 @@ async function available(
     if (local >= 0) choices.splice(local, 1)
   }
   // Inspect one at a time so three large archives never coexist in memory.
-  for (const mode of saveModes) {
+  const modes = only ? [only] : saveModes
+  for (const mode of modes) {
     const header = await player.archive.inspect(mode, lookup).catch(unreadable)
     if (header) inspected.set(mode, header)
     if (!header?.revision) continue
@@ -69,7 +77,7 @@ async function available(
     })
   }
   const autosave = await checkpoint
-  if (autosave) {
+  if (autosave && (!only || autosave.record.voyage.snapshot.journal.mode === only)) {
     const { mode } = autosave.record.voyage.snapshot.journal
     const previous = inspected.get(mode)
     const review =
@@ -94,20 +102,24 @@ async function available(
     })
   }
   signal.throwIfAborted()
+  // Pin even an empty slot to the inspection done before the choice. Never
+  // take ownership of a newer save that arrived while a prompt was open.
+  const previous = inspected.get(only ?? 'sol') ?? null
   const sync = player.initialSync()
-  if (sync && !(await checkCloud(sync, signal))) return { choices, notice }
+  if (sync && !(await checkCloud(sync, signal))) return { choices, notice, previous }
   if (player.signedIn && !choices.length) {
     const status = player.status()
     if (status === 'signIn')
       return {
         choices,
+        previous,
         notice: 'Sign in again to check your cloud saves, or start a new flight on this device.',
         signIn: player.openAccount,
       }
     if (['offline', 'wait', 'pending'].includes(status))
       notice ||= 'Could not check your cloud saves. Try again or start a new flight on this device.'
   }
-  for (const mode of saveModes) {
+  for (const mode of modes) {
     const head = player.history(mode)[0]
     if (!head || !['available', 'conflict'].includes(player.attention(mode) ?? '')) continue
     const state = await player
@@ -116,7 +128,7 @@ async function available(
     if (!state || state.base === head.id) continue
     // Another tab saved during the check. Review that copy, not the older one.
     if (!retried && inspected.has(mode) && inspected.get(mode)?.revision !== state.revision)
-      return available(player, signal, afterFailure, true)
+      return available(player, signal, only, afterFailure, true)
     // A clean device based on an older cloud receipt can follow its next
     // version. Offline changes or unrelated copies always need a decision.
     const review =
@@ -141,34 +153,71 @@ async function available(
       },
     })
   }
-  return { choices, notice }
+  return { choices, notice, previous }
 }
 
+// Ordinary entry follows the latest unambiguous save. A requested start
+// checks only its own slot and always leaves the decision to the player.
 export async function continueFlight(
   player: FlightPlayer,
   signal: AbortSignal,
   exchange: (next: SavedFlight, signal: AbortSignal) => Promise<void>,
-) {
+  requested?: FlightStart,
+): Promise<(FlightStart & { kind: 'new'; previous: SlotHeader | null }) | undefined> {
   const status = document.querySelector<HTMLElement>('#status')!
-  let failed = false
+  const start = requested ?? { mode: 'sol', seed: 1 }
+  let failure = ''
   while (player.current()) {
     status.textContent = 'Checking saved flights…'
-    const { choices, notice, signIn } = await available(player, signal, failed)
+    const { choices, notice, signIn, previous } = await available(
+      player,
+      signal,
+      requested?.mode,
+      !!failure,
+    )
     signal.throwIfAborted()
     if (!player.current()) break
-    const message = failed
-      ? 'Could not load that flight. Try again or choose another flight.'
-      : notice
-    if (!message && !choices.length) return false
+    const message = failure || notice
+    const fresh = { kind: 'new' as const, ...start, previous }
+    if (!message && !choices.length) return fresh
     const recent = recentFlights(choices)
-    const choice = (!message && recent) || (await chooseFlight(choices, message, signal, signIn))
+    const choice =
+      (!requested && !message && recent) ||
+      (await chooseFlight(choices, message, signal, signIn, {
+        start,
+        previous: previous?.revision ? player.details(previous) : undefined,
+        backup:
+          !!previous?.revision &&
+          (await player
+            .hasBackup(start.mode, AbortSignal.any([signal, AbortSignal.timeout(3000)]))
+            .catch(() => undefined)),
+      }))
+    signal.throwIfAborted()
     if (!player.current()) break
     if (choice === 'retry') {
-      failed = false
+      failure = ''
       void player.refresh()
       continue
     }
-    if (!choice) return false
+    if (!choice) {
+      // Catch another tab's completed save while we can still show the
+      // new details. Keep the original proof for races after this check.
+      if (previous) {
+        const current = await player.archive
+          .inspect(start.mode, AbortSignal.any([signal, AbortSignal.timeout(5000)]))
+          .catch(() => undefined)
+        signal.throwIfAborted()
+        if (!player.current()) break
+        if (current?.revision !== previous.revision) {
+          failure = current
+            ? 'This save changed while you were choosing. Check the updated flight before starting over.'
+            : 'Could not check the save again. Try again before starting over.'
+          continue
+        }
+      }
+      status.textContent = 'Preparing flight…'
+      return fresh
+    }
     status.textContent =
       choice.source === 'autosave' ? 'Recovering flight…' : 'Loading saved flight…'
     try {
@@ -176,10 +225,10 @@ export async function continueFlight(
       signal.throwIfAborted()
       if (!player.current()) break
       await exchange(next, signal)
-      return true
+      return
     } catch {
       signal.throwIfAborted()
-      failed = true
+      failure = 'Could not load that flight. Try again or choose another flight.'
     }
   }
   throw new Error('Pilot changed')

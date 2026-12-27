@@ -78,7 +78,8 @@ type Transfer =
       spot?: FlightSpot
       orbit?: SandboxOrbit
       approach?: PracticeApproach
-      previous?: SlotHeader
+      /** Null means inspection failed. Do not adopt a later occupant. */
+      previous?: SlotHeader | null
       retry?: boolean
     }
   | SavedFlight
@@ -343,10 +344,14 @@ export async function openGame(
         // A legacy slot can predate the revision counter. Retain the exact
         // observed header, including the archive's digest and revision proof.
         const header =
-          chosen ??
-          (await archive
-            .inspect(voyage.authority.mode, AbortSignal.any([pending, AbortSignal.timeout(5000)]))
-            .catch(() => undefined))
+          chosen === undefined
+            ? await archive
+                .inspect(
+                  voyage.authority.mode,
+                  AbortSignal.any([pending, AbortSignal.timeout(5000)]),
+                )
+                .catch(() => undefined)
+            : (chosen ?? undefined)
         pending.throwIfAborted()
         const revision = header?.revision ?? 0
         opened.progress = {
@@ -505,8 +510,13 @@ export async function openGame(
         // Start over with the ordinary seed, never the rejected universe.
         await exchange({ kind: 'new', mode: 'sol', seed: 1 }, signal)
       }
-    } else if (!resume || !(await continueFlight(player, signal, exchange))) {
+    } else if (spot || location.hash === '#fresh-orbit') {
+      // Observatory, rejected locations and the separately confirmed Earth
+      // Return restart have their own entry paths. Never auto-load a save.
       await exchange({ kind: 'new', ...opening }, signal)
+    } else {
+      const fresh = await continueFlight(player, signal, exchange, resume ? undefined : opening)
+      if (fresh) await exchange(fresh, signal)
     }
     return { dispose, preserve: () => view?.play.preserve() }
   } catch (error) {
