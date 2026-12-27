@@ -1,0 +1,80 @@
+import { expect, test } from '@playwright/test'
+import { reachable } from '../m6-onboarding/view'
+import { lowDetail } from './lowDetail'
+import { enter, testPilot } from './testPilot.ts'
+import { touchViewport } from './touch'
+
+test.use(touchViewport(390, 844))
+
+test('the phone speaker keeps its place through steering, docking and landing controls', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const pilot = await testPilot()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const speaker = button('Flying silently · Sound options')
+  const enable = button('Enable sound')
+  try {
+    await lowDetail(page)
+    await enter(page, false, pilot)
+    await button('Fly silent').tap()
+    await reachable(speaker)
+    const position = await speaker.boundingBox()
+    async function checkSpeaker() {
+      await reachable(speaker)
+      expect(await speaker.boundingBox()).toEqual(position)
+      await speaker.tap()
+      await reachable(enable)
+      await reachable(button('Account'))
+      await reachable(button('Pause'))
+      await speaker.tap()
+      await expect(enable).toBeHidden()
+    }
+    await button('Controls').tap()
+    await expect(page.locator('.axes')).toBeVisible()
+    await checkSpeaker()
+    await button('Controls').tap()
+    await button('Flights').tap()
+    await button('Space stations').tap()
+    await button('Guided approach').tap()
+    await checkSpeaker()
+    await button('Close station').tap()
+    await button('Flights').tap()
+    await button('Landing controls').tap()
+    await expect(button('Cut thrust')).toBeVisible()
+    await checkSpeaker()
+    await reachable(button('Cut thrust'))
+    // Wider phones move warp into the header. Skip must stay below sound.
+    await page.setViewportSize({ width: 440, height: 956 })
+    await reachable(speaker)
+    await speaker.tap()
+    await reachable(enable)
+    await reachable(button('Skip lesson'))
+    await speaker.tap()
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('a first-time guest can fly silent and skip the lesson at 320×480', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 320, height: 480 })
+  await lowDetail(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const speaker = button('Sound off · Sound options')
+  const silent = button('Fly silent')
+  const skip = button('Skip lesson')
+  await page.goto('/play')
+  await button('Start tutorial').tap()
+  await expect(speaker).toBeVisible({ timeout: 60_000 })
+  await reachable(speaker)
+  await expect(silent).toBeHidden()
+  await speaker.tap()
+  await reachable(silent)
+  await reachable(skip)
+  await silent.tap()
+  await reachable(button('Flying silently · Sound options'))
+  await reachable(skip)
+  await skip.tap()
+  await expect(button('Replay lesson')).toBeVisible()
+})

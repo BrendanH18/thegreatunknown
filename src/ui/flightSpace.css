@@ -837,12 +837,12 @@
         & span {
           width: auto;
           max-width: 82px;
+          @media (width <= 470px) and (height >= 480px) {
+            max-width: none;
+          }
           @media (max-width: 529px) and (max-height: 350px) {
             max-width: 58px;
           }
-        }
-        & .soundOptions {
-          position: static;
         }
       }
       & .tgu > .guidance {
@@ -1006,10 +1006,8 @@
   @media (max-width: 470px) and (min-height: 480px) {
     /* Keep the same sound row through the invitation, feedback and lesson.
        On wider phones time warp already fits beside the flight tools. */
-    @media (min-height: 601px) {
-      &:has(.tgu:not(.landingOpen, .stationOpen) > section[hidden]):has(
-          .guidance[hidden] ~ .lesson
-        ) {
+    @media (min-height: 601px), (min-width: 436px) {
+      &:has(.tgu:not(.stationOpen) > section[hidden]):has(.guidance[hidden] ~ .lesson) {
         --sound-row: 98px;
         @media (min-width: 436px) {
           --sound-row: 54px;
@@ -1104,10 +1102,15 @@
         white-space: nowrap;
       }
     }
-    /* The landing deck lifts the tray further. The lesson is off here,
-       so the row immediately below time warp is free for sound. */
+    /* The landing deck lifts the tray further. When a tall phone still
+       shows the invitation, use the space just above the steering keys. */
     &:has(.tgu.landingOpen > section:not([hidden])) > .flight-sound:not([hidden]) {
       top: calc(env(safe-area-inset-top) + 118px);
+      @media (min-height: 781px) {
+        :has(.tgu.landingOpen > .lesson[data-stage='offer']) > & {
+          top: calc(63dvh - 244px);
+        }
+      }
     }
   }
   @media (min-width: 388px) and (max-width: 470px) and (max-height: 535px) and (min-height: 480px) {

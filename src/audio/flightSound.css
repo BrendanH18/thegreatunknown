@@ -66,9 +66,27 @@
   }
   & .soundOptions {
     color: #f4f8fc;
+    /* Keep the small glyph legible over sunlit ground without filling
+       its entire 44px touch target. */
+    & svg {
+      display: block;
+      margin: auto;
+      border-radius: 50%;
+      background: #081b2cec;
+      /* On short landscape displays keep the backing within the icon
+         so a powered cockpit still leaves 85% of the view open. */
+      @media (width >= 600px), (height > 350px) {
+        padding: 5px;
+        box-shadow: inset 0 0 0 1px #c5e0ff55;
+      }
+    }
     &:hover {
       color: #a6e8ed;
       background: #102238;
+    }
+    &[aria-expanded='true'] svg {
+      color: #a6e8ed;
+      box-shadow: inset 0 0 0 1px currentColor;
     }
   }
   & svg {
@@ -196,23 +214,71 @@
     }
   }
 }
-/* Use the free end of the warp row on phones. In landscape there is
-   space between time warp and the first camera control. */
-#hud:has(
-  > div:not([hidden]) > .tgu:not(.paused, [hidden], .landingOpen, .stationOpen) > section[hidden]
-) {
-  @media (width < 436px) and (height >= 601px) {
-    &:has(.tgu > .guidance[hidden]) > .flight-sound .soundOptions {
+/* Short station decks free the slot beside Account. The expanded
+   choices still use the space below the toolbar. */
+@media (width <= 760px), (height <= 510px) {
+  #hud:has(> div:not([hidden]) > .tgu.stationOpen:not(.paused, [hidden]))
+    > .flight-sound
+    .soundOptions {
+    position: fixed;
+    inset: calc(env(safe-area-inset-top) + 8px) auto auto calc(env(safe-area-inset-left) + 64px);
+  }
+}
+/* Keep the speaker at the free end of the warp row through steering,
+   landing and docking. Guidance can occupy that row all the way to
+   Abort, so let it use the deck's existing sound reservation. */
+#hud:has(> div:not([hidden]) > .tgu:not(.paused, [hidden]) > .guidance[hidden]) {
+  @media (width <= 470px) and (height >= 480px) {
+    & > .flight-sound:not([hidden]) .soundOptions {
       position: fixed;
-      top: calc(env(safe-area-inset-top) + 49px);
-      right: calc(env(safe-area-inset-right) + 8px);
+      inset: calc(env(safe-area-inset-top) + 52px) calc(env(safe-area-inset-right) + 8px) auto auto;
+      /* On short phones the header has room. Leave Account its own slot. */
+      @media (width < 388px) and (height <= 600px) {
+        inset: calc(env(safe-area-inset-top) + 4px) auto auto
+          calc(env(safe-area-inset-left) + var(--speaker-left, 8px));
+      }
+    }
+    &:has(.tgu.stationOpen, .landingDeck.onFoot:not([hidden])) {
+      --speaker-left: 64px;
+      & > .flight-sound:has([aria-expanded='true']) {
+        margin: -4px 44px 0 0;
+      }
+    }
+    /* Where the sound bar shares the row, expand alongside the speaker. */
+    @media (width >= 436px), (width >= 388px) and (height <= 535px) {
+      & > .flight-sound:has([aria-expanded='true']) {
+        margin-right: 44px;
+      }
+    }
+    @media (width < 388px) and (height <= 600px) {
+      /* Keep a single row clear of the steering keys and surface marker. */
+      &:has(.tgu.stationOpen, .landingDeck.onFoot:not([hidden]), .tgu > section:not([hidden]))
+        > .flight-sound:has([aria-expanded='true']) {
+        width: max-content;
+        margin-right: 0;
+        & span {
+          width: auto;
+          margin-inline: 6px;
+        }
+      }
+    }
+    /* A short tray can replace warp with a full-width flight message. */
+    @media (height <= 740px) {
+      &:has(> .flight-sound:is([data-phase='silent'], [data-phase='muted']))
+        .tgu:has(> section:not([hidden]))
+        > .mission.feedback {
+        max-width: calc(100% - 44px);
+      }
     }
   }
+}
+/* In landscape there is space between warp and the first camera control.
+   With both steering and guidance open the heading needs that slot. */
+#hud:has(> div:not([hidden]) > .tgu:not(.paused, [hidden]) > :is(.guidance, section)[hidden]) {
   @media (width >= 700px) and (height <= 510px) {
-    & > .flight-sound .soundOptions {
+    & > .flight-sound:not([hidden]) .soundOptions {
       position: fixed;
-      top: calc(env(safe-area-inset-top) + 8px);
-      right: calc(env(safe-area-inset-right) + 324px);
+      inset: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 324px) auto auto;
     }
   }
 }

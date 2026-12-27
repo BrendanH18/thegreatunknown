@@ -1542,21 +1542,15 @@
   &:not(:has(dialog[open])) > .flight-sound:not([hidden]) {
     @media (orientation: portrait), (height <= 715px) {
       top: calc(56px + env(safe-area-inset-top)) !important;
-      left: max(8px, env(safe-area-inset-left));
-      right: auto !important;
+      /* Portrait phones can keep sound at the right end of the warp row. */
+      @media (width > 470px), (height < 480px) {
+        left: max(8px, env(safe-area-inset-left));
+        right: auto !important;
+      }
       width: max-content;
       max-width: calc(56vw - env(safe-area-inset-left));
       @media (orientation: portrait) {
         max-width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));
-      }
-      /* Station mode frees the slot beside Account. Only an expanded
-         choice needs space below the toolbar, clear of the port controls. */
-      @media (width <= 760px), (height <= 510px) {
-        & .soundOptions {
-          position: fixed;
-          left: calc(env(safe-area-inset-left) + 64px);
-          top: calc(env(safe-area-inset-top) + 8px);
-        }
       }
       & span {
         width: auto;
