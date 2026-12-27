@@ -1,5 +1,42 @@
 import { expect, test } from '@playwright/test'
-import { button, flight, listen, states } from '../m6-sound/listen'
+import { button, flight, listen, states, touchTarget } from '../m6-sound/listen'
+
+test('Fly silent survives a return visit without granting permission to play', async ({ page }) => {
+  await listen(page)
+  const sound = await flight(page)
+  const speaker = button(page, 'Flying silently · Sound options')
+  const enable = button(page, 'Enable sound')
+  const ready = { timeout: 60000 }
+  await button(page, 'Fly silent').press('Space')
+  await expect(sound).toHaveAttribute('data-phase', 'silent')
+  await page.reload()
+  await expect(sound).toHaveAttribute('data-phase', 'silent', ready)
+  await touchTarget(speaker)
+  await expect(enable).toBeHidden()
+  await button(page, 'Pause').tap()
+  await touchTarget(speaker)
+  await expect(enable).toBeHidden()
+  await button(page, 'Resume').tap()
+  expect(await states(page)).toEqual([])
+
+  // A deliberate choice link offers sound again without clearing the
+  // opt-out. The next normal flight is quiet until the pilot opts in.
+  await flight(page, '?mode=sol&sound=choice')
+  await touchTarget(enable)
+  await page.goto('/play?mode=sandbox')
+  await expect(sound).toHaveAttribute('data-phase', 'silent', ready)
+  await button(page, 'Settings').tap()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await settings.getByRole('slider', { name: 'Volume' }).press('ArrowLeft')
+  expect(await states(page)).toEqual([])
+  await enable.press('Enter')
+  await expect(button(page, 'Mute sound')).toBeFocused()
+  expect(await states(page)).toEqual(['running'])
+  await page.reload()
+  await expect(sound).toHaveAttribute('data-phase', 'fresh', ready)
+  await touchTarget(enable)
+  expect(await states(page)).toEqual([])
+})
 
 test('a held Space can stop sound but never start it after the action changes', async ({
   page,

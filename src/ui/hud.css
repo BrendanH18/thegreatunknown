@@ -1527,11 +1527,17 @@
       right: auto !important;
       width: max-content;
       max-width: calc(56vw - env(safe-area-inset-left));
-      padding: 0 3px;
-      background: #07131dcc;
-      border-radius: 6px;
       @media (orientation: portrait) {
         max-width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));
+      }
+      /* Station mode frees the slot beside Account. Only an expanded
+         choice needs space below the toolbar, clear of the port controls. */
+      @media (width <= 760px), (height <= 510px) {
+        & .soundOptions {
+          position: fixed;
+          left: calc(env(safe-area-inset-left) + 64px);
+          top: calc(env(safe-area-inset-top) + 8px);
+        }
       }
       & span {
         width: auto;

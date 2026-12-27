@@ -6,35 +6,50 @@
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
-  color: #f4f8fc;
+  color: #d3e5f3;
   font:
-    600 14px/1.2 system-ui,
+    600 14px/1.2 'Avenir Next',
+    'Segoe UI',
+    Lato,
+    system-ui,
     sans-serif;
   text-align: center;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 0 2px;
   --ink: #020914;
-  text-shadow:
-    1px 0 var(--ink),
-    -1px 0 var(--ink),
-    0 1px var(--ink),
-    0 -1px var(--ink);
+  /* Use one surface in every flight phase. The visible edge is inset
+     from the full 44px hit targets, even beside the controls or a burn. */
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: var(--glass-inset, 5px) 0;
+    border-radius: 18px;
+    border: 1px solid #c5e0ff55;
+    background: linear-gradient(#10293cf2, #071523f5);
+  }
+  &:has(button:not([hidden], .soundOptions)) span {
+    padding-right: 8px;
+    border-right: 1px solid #c5e0ff55;
+  }
   & button {
     pointer-events: auto;
     background: none;
     border: 0;
     border-radius: 4px;
-    color: inherit;
-    text-shadow: inherit;
+    color: #a6e8ed;
     font: inherit;
     min-height: 44px;
     min-width: 44px;
-    padding: 0 2px;
-    text-decoration: underline;
+    padding: 0 7px;
+    white-space: nowrap;
     text-underline-offset: 3px;
     touch-action: manipulation;
     cursor: pointer;
+    &:is(:hover, :focus-visible) {
+      text-decoration: underline;
+    }
   }
   & button:is(:focus-visible, :active) {
     background: #102238;
@@ -48,6 +63,13 @@
   }
   &[data-phase='enabled'] .on {
     display: inline;
+  }
+  & .soundOptions {
+    color: #f4f8fc;
+    &:hover {
+      color: #a6e8ed;
+      background: #102238;
+    }
   }
   & svg {
     vertical-align: middle;
@@ -66,15 +88,30 @@
 #hud:where(:has(> div:not([hidden]) > .tgu:not([hidden])):not(:has(dialog[open])))
   > .flight-sound:not([hidden]) {
   display: flex;
-  flex-wrap: wrap;
-  padding-inline: 0;
+  min-height: 44px;
+  width: max-content;
+  padding-inline: 12px 6px;
   right: calc(10px + env(safe-area-inset-right));
   top: calc(max(60px, 3vh + 52px) + env(safe-area-inset-top));
   font-size: clamp(14px, 0.875rem, 17.5px);
-  width: clamp(148px, 9.25rem, 185px);
-  row-gap: 0;
-  & span {
-    width: 100%;
+  @media (max-width: 760px) {
+    --glass-inset: 8px;
+  }
+  /* Stack only in the narrow space between the invitation and the
+     edge of a small tablet. Keep short phone controls on a single row. */
+  @media (471px <= width <= 760px) {
+    width: clamp(148px, 9.25rem, 185px);
+    flex-wrap: wrap;
+    padding: 5px 4px 0;
+    --glass-inset: 0px;
+    & span {
+      width: 100%;
+      padding: 0;
+      border: 0;
+    }
+    & button {
+      padding-inline: 3px;
+    }
   }
   @media (max-width: 700px) {
     top: calc(112px + env(safe-area-inset-top));
@@ -83,9 +120,8 @@
     top: calc(max(158px, 25%) + env(safe-area-inset-top));
   }
 }
-/* Keep the glass inside the 44px targets. Guidance, the stick and
-   specialist decks have their own reservations for the sound controls. */
-@media (width > 760px) and (height >= 375px), (360px <= width <= 470px) and (height >= 740px) {
+/* Guidance, the stick and specialist decks have their own reservations. */
+@media (width > 760px) and (height >= 375px) {
   #hud:has(
       > div:not([hidden])
         > .tgu:not([hidden], .paused, .landingOpen, .stationOpen)
@@ -93,66 +129,14 @@
         ~ section[hidden]
     )
     > .flight-sound:not([hidden]) {
-    --glass-inset: 5px;
-    @media (width > 760px) {
-      top: calc(env(safe-area-inset-top) + min(3vh, 34px) + 48px);
-      right: calc(env(safe-area-inset-right) + clamp(18px, 3vw, 64px));
-      @media (height <= 510px) {
-        right: calc(env(safe-area-inset-right) + 14px);
-        top: calc(env(safe-area-inset-top) + 56px);
-        /* In landscape the instrument cluster hangs from the right bow. */
-        :has(> div:not([hidden]) > .tgu.cockpit) > & {
-          top: 44%;
-        }
-      }
-    }
-    @media (width <= 470px) {
-      --glass-inset: 8px;
-      right: calc(env(safe-area-inset-right) + 8px);
-      /* On narrow phones time warp takes another toolbar row. */
-      --toolbar-offset: 0px;
-      @media (width < 436px) {
-        --toolbar-offset: 44px;
-      }
-      :has(> div:not([hidden]) > .tgu > .lesson:is([data-stage='offer'], [data-stage='replay']))
-        > & {
-        top: calc(env(safe-area-inset-top) + var(--toolbar-offset) + 152px);
-      }
-      :has(> div:not([hidden]) > .tgu > .lesson[data-stage='offer'] ~ .mission:not(.feedback)) > & {
-        top: calc(env(safe-area-inset-top) + var(--toolbar-offset) + 112px);
-      }
-    }
-    width: max-content;
-    min-height: 44px;
-    padding-inline: 14px 8px;
-    flex-wrap: nowrap;
-    gap: 2px;
-    font-family: 'Avenir Next', 'Segoe UI', Lato, system-ui, sans-serif;
-    text-shadow: none;
-    &::before {
-      content: '';
-      position: absolute;
-      z-index: -1;
-      inset: var(--glass-inset) 0;
-      border-radius: 999px;
-      border: 1px solid #c5e0ff55;
-      background: linear-gradient(#10293cda, #071523e6);
-      backdrop-filter: blur(6px);
-    }
-    & span {
-      width: auto;
-      color: #d3e5f3;
-      padding-right: 10px;
-    }
-    &:has(button:not([hidden], .soundOptions)) span {
-      border-right: 1px solid #c5e0ff55;
-    }
-    & button {
-      padding: 0 8px;
-      text-decoration: none;
-      color: #a6e8ed;
-      &:is(:hover, :focus-visible) {
-        text-decoration: underline;
+    top: calc(env(safe-area-inset-top) + min(3vh, 34px) + 48px);
+    right: calc(env(safe-area-inset-right) + clamp(18px, 3vw, 64px));
+    @media (height <= 510px) {
+      right: calc(env(safe-area-inset-right) + 14px);
+      top: calc(env(safe-area-inset-top) + 56px);
+      /* In landscape the instrument cluster hangs from the right bow. */
+      :has(> div:not([hidden]) > .tgu.cockpit) > & {
+        top: 44%;
       }
     }
   }
@@ -167,65 +151,81 @@
     }
   }
 }
-/* After an explicit dismissal or zero volume, leave only the speaker.
-   The clipped status remains live. Paused flight has a separate sound row. */
-#hud:has(> div:not([hidden]) > .tgu:not(.paused, [hidden])) {
-  & > .flight-sound:is([data-phase='silent'], [data-phase='muted']) {
-    & .soundOptions {
-      display: block;
-      border-radius: 5px;
-      &:hover {
-        color: #a6e8ed;
-        background: #102238;
-      }
-    }
-    &:has([aria-expanded='false']) {
-      width: 44px;
-      & button:not(.soundOptions) {
-        display: none;
-      }
-      & span {
-        position: absolute;
-        clip-path: inset(50%);
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-      }
-    }
+/* Keep the choice behind the speaker after dismissal and while guidance
+   or a station needs the view. The status remains live when collapsed. */
+#hud > .flight-sound:is([data-phase='silent'], [data-phase='muted']),
+#hud:has(
+    > div:not([hidden]) > .tgu:not([hidden]):is(.stationOpen, .paused),
+    > div:not([hidden]) > .tgu:not([hidden]) > .guidance:not([hidden])
+  )
+  > .flight-sound[data-phase='fresh'] {
+  & .soundOptions {
+    display: block;
   }
-  @media (width > 760px) and (height > 510px) {
-    &:has(> .flight-sound:not([hidden]):is([data-phase='silent'], [data-phase='muted'])) {
-      & > .flight-sound .soundOptions {
-        position: fixed;
-        top: calc(env(safe-area-inset-top) + min(3vh, 34px));
-        right: calc(env(safe-area-inset-right) + clamp(18px, 3vw, 64px));
-      }
-      & > .flight-sound:has(.soundOptions[aria-expanded='false']) {
-        background: none;
-        &::before {
-          content: none;
-        }
-      }
+  &:has([aria-expanded='false']) {
+    width: 44px;
+    padding: 0;
+    &::before,
+    & button:not(.soundOptions) {
+      display: none;
+    }
+    & span {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
     }
   }
 }
-/* Keep Pause in the same column when the speaker moves to the footer. */
+/* Dock the speaker beside the flight tools where there is room. Keep
+   Pause in the same column when the speaker moves to the paused strip. */
 @media (width > 760px) and (height > 510px) {
-  #hud:has(> .flight-sound:not([hidden]):is([data-phase='silent'], [data-phase='muted']))
-    .tgu
-    > header
-    nav {
-    padding-right: 50px;
+  #hud:has(> .flight-sound:not([hidden]):is([data-phase='silent'], [data-phase='muted'])),
+  #hud:has(> .flight-sound[data-phase='fresh']):has(
+      > div:not([hidden]) > .tgu.stationOpen,
+      > div:not([hidden]) > .tgu > .guidance:not([hidden])
+    ) {
+    & .tgu > header nav {
+      padding-right: 50px;
+    }
+    &:has(> div:not([hidden]) > .tgu:not(.paused, [hidden])) > .flight-sound .soundOptions {
+      position: fixed;
+      top: calc(env(safe-area-inset-top) + min(3vh, 34px));
+      right: calc(env(safe-area-inset-right) + clamp(18px, 3vw, 64px));
+    }
+  }
+}
+/* Use the free end of the warp row on phones. In landscape there is
+   space between time warp and the first camera control. */
+#hud:has(
+  > div:not([hidden]) > .tgu:not(.paused, [hidden], .landingOpen, .stationOpen) > section[hidden]
+) {
+  @media (width < 436px) and (height >= 601px) {
+    &:has(.tgu > .guidance[hidden]) > .flight-sound .soundOptions {
+      position: fixed;
+      top: calc(env(safe-area-inset-top) + 49px);
+      right: calc(env(safe-area-inset-right) + 8px);
+    }
+  }
+  @media (width >= 700px) and (height <= 510px) {
+    & > .flight-sound .soundOptions {
+      position: fixed;
+      top: calc(env(safe-area-inset-top) + 8px);
+      right: calc(env(safe-area-inset-right) + 324px);
+    }
   }
 }
 /* The smallest decks use the same disclosure even for the initial offer. */
-@media (max-width: 387px) and (max-height: 600px), (max-width: 529px) and (max-height: 350px) {
+@media (max-width: 387px) and (max-height: 600px), (max-width: 599px) and (max-height: 350px) {
   #hud:has(> div:not([hidden]) > .tgu:not(.paused)) > .flight-sound:not([hidden]) {
     & .soundOptions {
       display: block;
     }
     &:has([aria-expanded='false']) {
       width: 44px;
+      padding: 0;
+      &::before,
       & button:not(.soundOptions) {
         display: none;
       }
@@ -243,11 +243,19 @@
     }
     &:has([aria-expanded='true']) {
       width: 194px;
-      background: #09192a;
+      --glass-inset: 0px;
+      flex-wrap: wrap;
       padding: 2px;
       gap: 0;
       font-size: 13px;
-      border-radius: 6px;
+      & span {
+        width: 100%;
+        padding: 0;
+        border: 0;
+      }
+      & button {
+        padding-inline: 2px;
+      }
       @media (max-width: 387px) {
         top: calc(154px + env(safe-area-inset-top));
       }
@@ -304,8 +312,18 @@
     min-height: 44px;
     font-size: 14px;
     background: #0a1522;
+    padding: 0;
+    flex-wrap: wrap;
+    &::before {
+      content: none;
+    }
     & span {
+      position: static;
+      clip-path: none;
       width: auto;
+      height: auto;
+      border: 0;
+      padding: 0;
     }
     & button {
       padding: 0 8px;

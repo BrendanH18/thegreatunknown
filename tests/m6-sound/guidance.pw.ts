@@ -28,10 +28,21 @@ test('the speaker cannot take over Abort while the lesson yields to a pilot burn
     await touchTarget(abort)
   }
   await armed()
-  await touchTarget(button(page, 'Enable sound'))
+  await touchTarget(options)
+  await expect(button(page, 'Enable sound')).toBeHidden()
   await page.screenshot({ path: info.outputPath('armed-phone.png') })
+  await options.press('Enter')
+  await expect(button(page, 'Enable sound')).toBeFocused()
+  await touchTarget(button(page, 'Enable sound'))
+  await armed()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#space')).toBeFocused()
 
   for (const [width, height] of [
+    [1440, 900],
+    [844, 390],
+    [320, 568],
+    [320, 480],
     [320, 430],
     [360, 400],
     [387, 479],
@@ -40,14 +51,20 @@ test('the speaker cannot take over Abort while the lesson yields to a pilot burn
     await page.setViewportSize({ width, height })
     await touchTarget(options)
     await armed()
-    await page.screenshot({ path: info.outputPath('armed-' + width + '.png') })
+    await page.screenshot({ path: info.outputPath(`armed-${width}x${height}.png`) })
     await options.tap()
     await expect(options).toHaveAttribute('aria-expanded', 'true')
     await touchTarget(button(page, 'Enable sound'))
     await touchTarget(button(page, 'Fly silent'))
+    if (width === 320 && height >= 480) {
+      const sight = (await page.locator('.bore').boundingBox())!
+      const bar = (await sound.boundingBox())!
+      expect(bar.x > sight.x + sight.width || bar.y + bar.height < sight.y).toBe(true)
+      await touchTarget(button(page, 'Skip lesson'))
+    }
     await armed()
     expect(await states(page)).toEqual([])
-    await page.screenshot({ path: info.outputPath('expanded-' + width + '.png') })
+    await page.screenshot({ path: info.outputPath(`expanded-${width}x${height}.png`) })
     if (width === 480) await button(page, 'Enable sound').tap()
     else await options.tap()
     await expect(options).toHaveAttribute('aria-expanded', 'false')

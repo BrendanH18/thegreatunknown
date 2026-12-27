@@ -10,6 +10,30 @@ export interface FlightSoundControls {
   choose(enable: boolean): void
 }
 
+// Only the opt-out belongs to this browser. Never restore audio permission
+// from storage, a flight save or a link.
+const silentKey = 'tgu.flightSound.silent.v1'
+
+function prefersSilence() {
+  try {
+    return (
+      new URLSearchParams(location.search).get('sound') !== 'choice' &&
+      localStorage.getItem(silentKey) === '1'
+    )
+  } catch {
+    return false
+  }
+}
+
+function rememberSilence(silent: boolean) {
+  try {
+    if (silent) localStorage.setItem(silentKey, '1')
+    else localStorage.removeItem(silentKey)
+  } catch {
+    // Blocked or full storage still allows a choice for this flight.
+  }
+}
+
 // One gate per application. Only the active generation forwards borrowed
 // frames and cues. The owner never stores a Session, Play or Passage.
 export function createFlightSoundOwner(
@@ -24,6 +48,8 @@ export function createFlightSoundOwner(
   let paused = false
   let canvas: HTMLCanvasElement | undefined
   const gate = createGate(create, foreground, (state, pause) => {
+    // A cancelled or unsuccessful start must not undo a previous opt-out.
+    if (phase === 'starting' && state === 'enabled') rememberSilence(false)
     phase = state
     paused = pause
     changed(state, pause, ready)
@@ -33,7 +59,12 @@ export function createFlightSoundOwner(
     if (!ready || !canvas || !foreground()) return
     if (focus) canvas.focus({ preventScroll: true })
     if (enable) void gate.enable()
-    else gate.silence()
+    else {
+      // Only the Fly silent action persists. Cancel, Mute and zero volume
+      // still stop the current device without choosing for the next visit.
+      if (phase === 'fresh' || phase === 'interrupted' || phase === 'retry') rememberSilence(true)
+      gate.silence()
+    }
   }
 
   function prepare() {
@@ -81,7 +112,7 @@ export function createFlightSoundOwner(
         if (retired || id !== latest || active === id || phase === 'disposed') return false
         // A pending gesture was for the departing flight. Preserve only
         // settled consent. The first new frame supplies pause and volume.
-        if (phase === 'starting') gate.silence()
+        if (phase === 'starting' || (phase === 'fresh' && prefersSilence())) gate.silence()
         active = id
         canvas = next
         ready = false

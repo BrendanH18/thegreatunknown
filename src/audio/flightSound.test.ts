@@ -1,6 +1,8 @@
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import type { Session } from '../core/contracts'
 import { createFlightSoundOwner } from './flightSound'
+
+afterEach(() => vi.unstubAllGlobals())
 
 function frame(volume = 0.7, paused = false) {
   return { flight: { paused }, settings: { volume } } as Session
@@ -28,6 +30,70 @@ function trial() {
   }
   return { owner, old, canvas, next, first, second, create, activate }
 }
+
+function visit(search = '') {
+  vi.stubGlobal('location', { search })
+  const flight = trial()
+  flight.old.adopt(flight.canvas)
+  flight.old.audio.update(frame(), 0)
+  return flight
+}
+
+it('remembers Fly silent until an explicit enable succeeds, even across a choice link', async () => {
+  const saved = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => saved.set(key, value),
+    removeItem: (key: string) => saved.delete(key),
+  })
+  const first = visit()
+  first.owner.choose(false)
+  first.owner.dispose()
+  const prompted = visit('?sound=choice')
+  expect(prompted.old.controls.phase).toBe('fresh')
+  expect(prompted.create).not.toHaveBeenCalled()
+  prompted.owner.dispose()
+
+  const retry = visit()
+  expect(retry.old.controls.phase).toBe('silent')
+  expect(retry.create).not.toHaveBeenCalled()
+  retry.first.unlock.mockRejectedValueOnce(Error('permission denied'))
+  retry.old.controls.choose(true)
+  await Promise.resolve()
+  expect(retry.old.controls.phase).toBe('retry')
+  retry.old.controls.choose(true)
+  retry.old.controls.choose(false)
+  await Promise.resolve()
+  retry.owner.dispose()
+
+  const returned = visit()
+  expect(returned.old.controls.phase).toBe('silent')
+  returned.old.controls.choose(true)
+  await Promise.resolve()
+  expect(returned.old.controls.phase).toBe('enabled')
+  returned.owner.dispose()
+  const fresh = visit()
+  expect(fresh.old.controls.phase).toBe('fresh')
+  expect(fresh.create).not.toHaveBeenCalled()
+  fresh.owner.dispose()
+})
+
+it('keeps the current flight usable when browser preference storage is blocked', async () => {
+  const blocked = vi.fn(() => {
+    throw Error('Storage denied')
+  })
+  vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked, removeItem: blocked })
+  const { old, owner, create } = visit()
+  expect(old.controls.phase).toBe('fresh')
+  owner.choose(false)
+  expect(old.controls.phase).toBe('silent')
+  expect(create).not.toHaveBeenCalled()
+  old.controls.choose(true)
+  await Promise.resolve()
+  expect(old.controls.phase).toBe('enabled')
+  expect(blocked).toHaveBeenCalledTimes(3)
+  owner.dispose()
+})
 
 it('keeps prewarm, unsolicited unlock and a cancelled adoption silent', async () => {
   const { owner, old, canvas, create } = trial()
