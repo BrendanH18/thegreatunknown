@@ -2159,3 +2159,18 @@ The reviewer ran 132 focused tests and 480 first-purchase journeys across
 117 seeds. Each pilot could buy a jump drive or exchange for one and
 leave for Sol. The reviewer checked the lead's phone and desktop captures
 for the longer Exploration label. Browser runs are the lead's evidence.
+
+**Uncertain coasts approved on `06080f6c`.** Claude Opus 5.6 High replayed
+the 29.3-day Earth return. The forecast changed from uncertain to hazardous
+around day 27.6. The old code treated the first part of the flight as clear.
+An independent calculation agreed on about 5,800 paths around eight bodies.
+The reviewer ran 202 tests and 140 sequences of 14 save operations, split
+between guest and pilot archives. All 441 simulated write failures left
+the in-memory store unchanged. These probes did not simulate failure at
+the final database commit or competition between tabs.
+
+On a trip from Earth to Mars the last confirmed clear orbit can still
+be at Earth. The latest save remains available. Flying from the earlier
+position replaces progress made on the way. A checkpoint already erased
+by an older build cannot be recovered. An older tab may reject a new
+interruption record marked `unchecked`.

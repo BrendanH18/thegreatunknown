@@ -500,3 +500,24 @@ The combined CI run on `c5523f08` exceeded the five-second test limit
 while simulating two independent departure searches in one test.
 Separate cases now check departure and refusal, with the same search
 limits, flight assertions and timeout.
+
+## Combined verification after review
+
+The code in `06080f6c` passed all 2,630 tests in 274 files with PostgreSQL
+16, the Earth tables and the full lunar and correction sweeps. The two
+departure cases took 736 and 755 ms. The production build, type checks,
+lint, formatting, packaged data, notices and eight HTTP cases passed.
+We also ran 81 focused tests with a fresh PostgreSQL cluster at that commit.
+
+Chromium and WebKit passed all 46 sync and save-safety cases between them.
+The empty-tank return also passed in Firefox, Edge and Chrome. In all five
+browsers a separate test with an isolated pilot archive interrupted a save,
+restored a retry and its earlier flight, checked the cloud cursor and
+confirmed that a clear orbit retired the checkpoint. We used a local
+profile and IndexedDB for this test. Live sign-in and native Apple device
+performance remain unverified.
+
+The [Opus review](../../../reviews/LOG.md) covers failed writes and the
+limit on long trips. If a ship coasts from Earth to Mars without reaching
+another confirmed clear orbit, its earlier checkpoint may be back at Earth.
+The latest flight stays available until the pilot flies from the checkpoint.
