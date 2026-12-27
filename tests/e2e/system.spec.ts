@@ -62,6 +62,21 @@ test.describe('System chart on a short phone', () => {
     await expect(rows.last()).toHaveAttribute('aria-pressed', 'true')
     await expect(rows.first()).toBeInViewport({ ratio: 0.95 })
     await expect(rows.last()).toBeInViewport({ ratio: 0.95 })
+    await tap('Focus')
+    const epoch = chart.locator('.epoch')
+    await expect(epoch.locator('span')).toContainText(alias)
+    // Just wide enough for the frame name and clock used to join the
+    // two, reading as one word. Leave room or wrap onto separate lines.
+    const width = await epoch.evaluate((row) => {
+      const a = row.querySelector('span')!.getBoundingClientRect()
+      const b = row.querySelector('time')!.getBoundingClientRect()
+      return Math.ceil(innerWidth + a.right - b.left) + 2
+    })
+    await page.setViewportSize({ width, height: 568 })
+    const frame = (await epoch.locator('span').boundingBox())!
+    const time = (await epoch.locator('time').boundingBox())!
+    expect(time.y >= frame.y + frame.height || time.x >= frame.x + frame.width + 8).toBe(true)
+    await page.setViewportSize({ width: 320, height: 568 })
     await rows.first().tap()
     await expect(selected).toHaveText('Moon')
     await tap('Return to flight')

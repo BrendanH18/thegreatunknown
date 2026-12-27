@@ -60,6 +60,19 @@ for (const paused of [false, true]) {
       await expect(countdown).not.toHaveText(await countdown.innerText(), ready)
       await expect(factor).toHaveText('1×')
       await expect(page.locator('.mass')).toHaveText('18000 kg')
+      if (paused) {
+        await page.setViewportSize({ width: 320, height: 568 })
+        const command = button('Disengage')
+        await expect(command).toBeInViewport({ ratio: 1 })
+        await expect(countdown).toBeInViewport({ ratio: 1 })
+        expect(
+          await command.evaluate((node) => {
+            const label = document.createRange()
+            label.selectNodeContents(node)
+            return label.getBoundingClientRect().height
+          }),
+        ).toBeLessThan(24)
+      }
       await expect(button('Decrease time warp')).toBeDisabled()
       await press(button('Increase time warp'))
       await expect(cap).toHaveText('Max 2×')
