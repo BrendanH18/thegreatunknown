@@ -1,6 +1,9 @@
-import type { Mode } from '../core/contracts'
+import type { Mode, SlotHeader } from '../core/contracts'
+import { launchQuery } from '../core/flightStart'
 import { untaggedSpot } from '../core/spot'
+import type { SaveDetails } from '../game/saveDetails'
 import { focusFlight } from './menus'
+import { flightNames, saveDescription } from './saveDescription'
 import './locationNotice.css'
 
 // The pilot can still use every control in the preview. Never silently
@@ -32,4 +35,67 @@ export function locationNotice(mission: HTMLElement, mode: Mode) {
   notice.append(close)
   mission.before(notice)
   return notice
+}
+
+// A preview with an occupied slot is inert until the pilot has seen the
+// cost of flying here. Following either link leaves both local copies alone.
+export function reviewSharedFlight(
+  root: HTMLElement,
+  header: SlotHeader,
+  details: SaveDetails,
+  rejected: boolean,
+  signal: AbortSignal,
+  fly: () => void,
+) {
+  const { mode, seed } = header
+  const clean = rejected && untaggedSpot(location.pathname, location.search)
+  const dialog = document.createElement('dialog')
+  dialog.className = 'sharedPreview'
+  dialog.setAttribute('aria-labelledby', 'shared-title')
+  dialog.setAttribute('aria-describedby', 'shared-save shared-change')
+  const title = document.createElement('h2')
+  title.id = 'shared-title'
+  title.textContent = clean
+    ? 'Extra tags on this link'
+    : rejected
+      ? 'Location unavailable'
+      : 'Fly here?'
+  const saved = document.createElement('p')
+  saved.id = 'shared-save'
+  const name = document.createElement('strong')
+  name.textContent = flightNames[mode]
+  saved.append(name, saveDescription(details))
+  const action = document.createElement('p')
+  action.id = 'shared-change'
+  action.textContent =
+    'This is a fresh preview. Your first change, even selecting a target, moves the save above to backup and replaces any older backup for this flight.'
+  const review = document.createElement('a')
+  review.textContent = 'Review saved flight'
+  review.href = '/play?' + launchQuery({ mode, seed: seed ?? 1 })
+  const accept = document.createElement('button')
+  accept.textContent = 'Fly here'
+  dialog.append(title, saved, action)
+  if (clean) {
+    const link = document.createElement('a')
+    link.href = clean
+    link.textContent = 'Open clean link'
+    dialog.append(link)
+  }
+  dialog.append(review, accept)
+  function dispose() {
+    signal.removeEventListener('abort', dispose)
+    dialog.close()
+    dialog.remove()
+  }
+  signal.addEventListener('abort', dispose, { once: true })
+  dialog.oncancel = (event) => {
+    event.preventDefault()
+    review.click()
+  }
+  accept.onclick = () => {
+    dispose()
+    fly()
+  }
+  root.append(dialog)
+  dialog.showModal()
 }

@@ -23,6 +23,7 @@ import { createOrbitStepper, createForecast } from '../physics'
 import { flightSurface } from './journeyOrbit'
 import { createPilot } from '../ship'
 import { createHud, type LessonAdapter } from '../ui'
+import { reviewSharedFlight } from '../ui/locationNotice'
 import type { createLandingPanel } from '../ui/landing'
 import { createActions } from './actions'
 import { arrive, createCamera } from './arrival'
@@ -243,8 +244,15 @@ export function createPlay({
   const observatory: ReturnType<typeof flightObservatory> | undefined = photos
     ? flightObservatory(canvas, root, t, actions, jobs, restoreFlight, resetClock)
     : undefined
+  // An Observatory link opens directly on its subject. On return, the
+  // underlying fresh orbit needs the same consent as a shared landing.
+  const occupied =
+    passage?.initial && passage.shared && passage.progress?.replacing
+      ? passage.progress.header
+      : undefined
+  let reviewing = !!occupied
   function covered() {
-    return photos?.visible() || observatory?.visible()
+    return reviewing || photos?.visible() || observatory?.visible()
   }
   // The observer still records the real session. Hide its invitation and
   // planner instructions while entry or the terminal message needs the room.
@@ -432,7 +440,7 @@ export function createPlay({
     t.ports ? openPort : undefined,
     passage?.sound?.controls,
     t.landing?.instruments,
-    passage?.rejectedLocation,
+    occupied ? undefined : passage?.rejectedLocation,
   )
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
     ? null
@@ -476,13 +484,28 @@ export function createPlay({
     canvas.addEventListener('pointerdown', focus, options)
     canvas.addEventListener('dblclick', () => human({ type: 'recenter' }), options)
     const target = passage?.observatory
-    if (target && observatory) {
+    if (occupied || (target && observatory)) {
       // Reveal the new root before focusing a modal. A link opened in a
       // background tab gets the same target on its first visible frame.
       const show = () => {
         if (events.signal.aborted || document.hidden) return
         document.removeEventListener('visibilitychange', show)
-        observatory.open(target)
+        if (occupied) {
+          reviewSharedFlight(
+            root,
+            occupied,
+            passage?.player?.details(occupied) ?? {},
+            !!passage?.rejectedLocation,
+            events.signal,
+            () => {
+              actions.release()
+              resetClock?.()
+              reviewing = false
+              focus()
+            },
+          )
+        }
+        if (target && observatory) observatory.open(target)
       }
       document.addEventListener('visibilitychange', show, options)
       queueMicrotask(show)

@@ -111,10 +111,10 @@ test('a shared approach and rejected links leave the existing campaign intact', 
     ]) {
       await page.goto(base + query)
       await flight(page)
-      await expect(page.getByRole('complementary', { name: 'Shared location' })).toContainText(
-        'Location unavailable',
-      )
+      const notice = page.getByRole('dialog', { name: 'Location unavailable' })
+      await expect(notice).toContainText('Exploration · Earth')
       await expect(page.getByRole('link', { name: 'Open clean link' })).toHaveCount(0)
+      await button(page, 'Fly here').click()
       await inspect(page, 'Exploration · Earth')
       await expect(page).toHaveURL(base + query)
     }
@@ -221,6 +221,9 @@ test('a seeded home shares a fresh orbit and autosaves after the pilot takes con
   await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
   const original = await slots(page)
   await page.goto('/play?seed=7&body=saturn')
+  await expect(page.getByRole('dialog', { name: 'Fly here?' })).toContainText('Sandbox', ready)
+  await capture(page, 'shared-review')
+  await button(page, 'Fly here').click()
   await inspect(page, 'Sandbox', 7)
   expect((await copy(page)).search).toBe('?seed=7&body=saturn')
   expect(await slots(page)).toEqual(original)
@@ -229,6 +232,32 @@ test('a seeded home shares a fresh orbit and autosaves after the pilot takes con
   await expect(menu(page)).toHaveCount(0, ready)
   await inspect(page, 'Sandbox', 42)
   expect((await copy(page)).href).toBe(url.href)
+})
+
+test('leaving a shared Observatory view protects the existing Earth survey', async ({ page }) => {
+  await page.goto('/play?mode=sol')
+  await flight(page)
+  await page.getByRole('button', { name: /^Scan/ }).click()
+  await expect(page.getByRole('button', { name: /^Collect/ })).toBeEnabled(ready)
+  await inspect(page, 'Exploration · Earth')
+  await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
+  const original = await slots(page)
+  await page.goto('/play?observatory=sun')
+  const view = page.getByRole('dialog', { name: 'Observatory', exact: true })
+  await expect(view).toHaveAttribute('data-phase', 'ready', ready)
+  await expect(view).toHaveAttribute('data-target', 'sun')
+  await page.keyboard.press('Escape')
+  await expect(view).toHaveCount(0)
+  const guard = page.getByRole('dialog', { name: 'Fly here?' })
+  await expect(guard).toContainText('1 world surveyed')
+  await expect(guard).toContainText('selecting a target')
+  await capture(page, 'observatory-review')
+  expect(await slots(page)).toEqual(original)
+  await guard.getByRole('link', { name: 'Review saved flight' }).click()
+  await button(page, 'Continue Exploration · Earth').click(ready)
+  await flight(page)
+  await expect(page.getByRole('button', { name: /^Collect/ })).toBeEnabled(ready)
+  expect(await slots(page)).toEqual(original)
 })
 
 test('an Observatory link opens the exact view and shares the current target without clipboard access', async ({
