@@ -207,8 +207,8 @@ export function createFlightEnd(
     <button class="recover" aria-label="Recover" hidden>Recover<span></span></button>
     <div class="loadSlot" hidden>
       <select aria-label="Saved flight"></select>
-      <button>Load save</button>
       <div class="record"></div>
+      <button>Load save</button>
     </div>
     <button class="retry" aria-describedby="retry-note">Try again</button>
     <p id="retry-note">Restart ${names[mode]} with a fresh ship and journal.<span hidden> Restore previous local save keeps the flight before your first retry. If you earn progress on a retry, use Restore saved retry to bring it back after trying again.</span></p>

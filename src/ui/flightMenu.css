@@ -32,11 +32,8 @@
   }
   & .loadSlot:not([hidden]) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-    & .record {
-      grid-column: 1 / -1;
-    }
     & select {
       min-width: 0;
       padding-inline: 6px;

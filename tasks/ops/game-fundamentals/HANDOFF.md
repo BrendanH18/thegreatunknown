@@ -464,3 +464,20 @@ The [mixed-link test](../../../tests/e2e/spot-links.spec.ts) now checks
 both an uninterrupted launch and a failed first graphics context.
 With the one-use preview flag, both browsers left the archive unchanged
 after pausing and resumed the original Earth flight on reload.
+
+All 46 Chromium checks passed on `c5523f08` across flight recovery,
+sync, launch choices, upgrades, save safety and shared locations.
+With the startup correction at `f27dcb64`, all 2,628 tests and eight
+HTTP checks passed again. Chromium and WebKit each passed seven checks
+on first flights, retries and mixed links. Both also kept a first
+guest's choice through two failed starts and cleared the retry flags
+without creating a flight.
+
+The combined crash menu clipped the longer Exploration name next to
+**Resume approach**. Its [saved flight selector](evidence/combined-select.png)
+now uses a full row above the save details and action. We verified
+the longest name with all three slots present at 320 × 568, 390 × 844
+and 1220 × 790 in Chromium and WebKit. Both browsers kept the selected
+save when the list emptied and refilled. The phone capture uses test
+slots. The [Moon impact](evidence/combined-checkpoint.png) is from
+the flight replay in the production bundle.

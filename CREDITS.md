@@ -168,8 +168,9 @@ The homepage capture includes the revised jump drive description at
 1260 pixels wide. The same project licence, sky and Earth credits apply.
 
 The [flight recovery and progression screenshots](tasks/ops/game-fundamentals/HANDOFF.md)
-are original in-game captures from the 27 December 2026 Boat tests.
-The same project licence and source imagery credits apply.
+are original captures from the 27 December 2026 Boat tests. The phone
+view of the three-slot selector uses the game's crash menu with test
+data. The same project licence and source imagery credits apply.
 
 ## Solar System
 
