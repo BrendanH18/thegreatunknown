@@ -2,19 +2,10 @@ import type { Atlas, AtlasQuery, AtlasSample, Dispatch, JumpQuote } from '../cor
 import { browseStars } from './atlas/browse'
 import { horizon } from './glass'
 import { navigate } from './systemInput'
-import {
-  AtlasView,
-  centre,
-  course,
-  limit,
-  marker,
-  name,
-  normalize,
-  range,
-  type Mark,
-} from './atlas/geometry'
+import { AtlasView, centre, course, limit, marker, name, range, type Mark } from './atlas/geometry'
 import { plot } from './atlas/plot'
 import { profile } from './atlas/profile'
+import { matchedAlias, searchStars } from './atlas/search'
 import { preview, properties, validStar } from './atlas/travel'
 import './system.css'
 import './atlas.css'
@@ -98,7 +89,7 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch, restored?: At
   let selection = ''
   let catalogueState = 'Loading catalogue…'
   let points: Mark[] = []
-  let matches: Mark[] = []
+  let filtered = searchStars([], '', inScope)
   let here: Mark | undefined, selected: Mark | undefined
   let preset: Mark | 'galaxy' | 'sample' | 'route' | undefined
   let page = 0,
@@ -274,6 +265,7 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch, restored?: At
   }
   function list() {
     results.replaceChildren()
+    const { matches, term, action } = filtered
     const start = page * size
     for (const m of matches.slice(start, start + size)) {
       const row = document.createElement('button')
@@ -281,6 +273,12 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch, restored?: At
         distance = document.createElement('span')
       const group = sample?.browse?.query.kind === 'regions' && m.region
       star.textContent = group ? group + ' · ' + name(m.star) : name(m.star)
+      const alias = matchedAlias(m.star.id, term)
+      if (alias) {
+        const alternate = document.createElement('small')
+        alternate.textContent = alias.label
+        star.append(alternate)
+      }
       star.style.setProperty('--body', m.tint)
       const id = document.createElement('small')
       id.textContent = sample?.canVisit && (m === here || !m.canVisit) ? m.star.id : identity(m)
@@ -303,25 +301,32 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch, restored?: At
     results.scrollTop = 0
     previous.disabled = !page
     next.disabled = start + size >= matches.length
-    find('.pages small').textContent = matches.length
-      ? `${start + 1}–${start + results.childElementCount} of ${matches.length} · 3D range`
-      : catalogueState ||
+    const status = find('.pages small')
+    const count = `${start + 1}–${start + results.childElementCount} of ${matches.length}`
+    if (action === 'reveal') status.textContent = 'Exact match hidden · Try All stars'
+    else if (action === 'ambiguous') status.textContent = 'Multiple exact matches · Choose a star'
+    else if (action === 'unlisted' && picker)
+      status.textContent = 'ID not in list · Try Browse stars'
+    else if (!matches.length)
+      status.textContent =
+        catalogueState ||
         (availability.hidden || scope === all ? 'No matches' : 'No matches · Try All stars')
+    else {
+      const exactFirst = action === 'exact' && !page && matches.length > 1
+      status.textContent = count + (exactFirst ? ' · Exact match first' : ' · 3D range')
+      return
+    }
+    if (matches.length > size) status.append(' · ' + count)
   }
   function inScope(m: Mark) {
     if (availability.hidden || scope === all) return true
     return m !== here && (scope === visitable ? m.canVisit : !m.canVisit)
   }
   function filter(keepPage = false) {
-    const id = search.value.trim()
-    const term = normalize(search.value)
-    matches = catalogueState
-      ? []
-      : points.filter(
-          (m) => (includesOrigin || m !== here) && inScope(m) && m.search.includes(term),
-        )
-    const exact = matches.findIndex((m) => m.star.id === id)
-    if (exact > 0) matches.unshift(...matches.splice(exact, 1))
+    filtered = catalogueState
+      ? searchStars([], '', inScope)
+      : searchStars(points, search.value, inScope, includesOrigin ? undefined : here)
+    const { matches } = filtered
     page = keepPage ? Math.max(0, Math.min(page, Math.ceil(matches.length / size) - 1)) : 0
     list()
   }
@@ -373,7 +378,19 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch, restored?: At
       e.preventDefault()
       first?.focus()
     }
-    if (e.key === 'Enter' && !e.repeat) first?.click()
+    if (e.key === 'Enter' && !e.repeat) {
+      e.preventDefault()
+      if (filtered.action === 'reveal') all.focus()
+      else if (filtered.action === 'unlisted') (picker?.open ?? first)?.focus()
+      else if (filtered.action === 'ambiguous') first?.focus()
+      else if (filtered.action === 'exact') {
+        if (page) {
+          page = 0
+          list()
+        }
+        choose(filtered.matches[0]!)
+      } else first?.click()
+    }
   }
   browse.onclick = () => {
     dialog.classList.add('searching')
@@ -652,7 +669,7 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch, restored?: At
       disposed = true
       here = selected = preset = undefined
       sample = undefined
-      points.length = matches.length = 0
+      points.length = filtered.matches.length = 0
       results.replaceChildren()
       observer.disconnect()
       cancelAnimationFrame(frame)

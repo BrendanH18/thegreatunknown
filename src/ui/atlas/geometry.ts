@@ -29,12 +29,14 @@ export function marker(star: Star, origin: Star, visited: ReadonlySet<string>, c
     dy = y - origin.position.y,
     dz = z - origin.position.z
   const t = star.temperature
+  const normalizedName = normalize(name(star))
   return {
     star,
     canVisit,
     region: region(star),
     visited: visited.has(star.id),
-    search: normalize(name(star) + ' ' + star.id),
+    normalizedName,
+    search: normalizedName + ' ' + star.id,
     distance: Math.hypot(dx, dy, dz) / ly,
     u: (-0.054875560416 * x - 0.993821379062 * y - 0.096476626128 * z) / ly,
     v: (0.494109427876 * x - 0.110990733417 * y + 0.86228587509 * z) / ly,

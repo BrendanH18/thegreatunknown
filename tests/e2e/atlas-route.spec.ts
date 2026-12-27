@@ -34,6 +34,66 @@ async function select(page: Page, term: string) {
   await expect(dialog.locator('.review')).toBeDisabled()
 }
 
+test('Enter honours exact catalogue matches and asks before changing scope or choosing a component', async ({
+  page,
+}) => {
+  await launch(page)
+  await page.keyboard.press('g')
+  await ready(page)
+  const dialog = atlas(page)
+  const input = dialog.getByRole('searchbox')
+  const all = dialog.getByRole('button', { name: 'All stars' })
+  const rows = dialog.locator('.results button')
+  const selection = dialog.locator('.identity small')
+  const status = dialog.locator('.pages small')
+  await input.fill('hyg/428')
+  await expect(rows.first()).toHaveAttribute('data-id', 'hyg/42821')
+  await expect(status).toContainText('Exact match hidden')
+  await input.press('Enter')
+  await expect(all).toBeFocused()
+  await expect(all).toHaveAttribute('aria-pressed', 'false')
+  await expect(selection).toHaveText('sun · Here')
+  await page.keyboard.press('Enter')
+  await expect(rows.first()).toHaveAttribute('data-id', 'hyg/428')
+  await input.press('Enter')
+  await expect(selection).toHaveText('hyg/428 · View only')
+  await expect(dialog.locator('.review')).toBeDisabled()
+
+  // A valid address might be outside the loaded sample. Its longer
+  // prefixes remain available by deliberate row selection.
+  await input.fill('hyg/42')
+  await expect(status).toContainText('Try Browse stars')
+  await input.press('Enter')
+  await expect(dialog.getByRole('button', { name: 'Browse stars' })).toBeFocused()
+  await expect(selection).toHaveText('hyg/428 · View only')
+  await input.press('ArrowDown')
+  await expect(rows.first()).toBeFocused()
+
+  await input.fill('  gL   1  ')
+  await expect(rows.first()).toHaveAttribute('data-id', 'hyg/442')
+  await dialog.getByRole('button', { name: 'Next results' }).click()
+  await expect(status).toContainText('9–16')
+  await input.press('Enter')
+  await expect(selection).toHaveText('hyg/442 · Unvisited')
+  await expect(rows.first()).toHaveAttribute('aria-pressed', 'true')
+  await input.fill('Gl 84')
+  await input.press('Enter')
+  await expect(selection).toHaveText('hyg/9702 · View only')
+
+  await input.fill('Alpha Centauri')
+  await expect(rows).toHaveCount(2)
+  await expect(status).toContainText('Choose a star')
+  await input.press('Enter')
+  await expect(selection).toHaveText('hyg/9702 · View only')
+  await expect(rows.first()).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  const second = await rows.last().getAttribute('data-id')
+  await page.keyboard.press('Enter')
+  await expect(selection).toHaveText(second + ' · View only')
+  await expect(dialog.locator('.review')).toBeDisabled()
+  await expect(dialog.locator('.fuel')).toBeEmpty()
+})
+
 test('real atlas loads once, honours pause and distinguishes travel restrictions', async ({
   page,
 }, info) => {
@@ -256,7 +316,15 @@ test.describe('compact flight atlas', () => {
     await ready(page)
     const dialog = atlas(page)
     await dialog.getByText('Filter list').tap()
+    await dialog.getByRole('searchbox').fill('Gl 84')
+    await expect(dialog.locator('.pages small')).toContainText('Try All stars')
     await dialog.getByRole('button', { name: 'All stars', exact: true }).tap()
+    await expect(dialog.locator('.results button').first()).toHaveAttribute('data-id', 'hyg/9702')
+    await dialog.getByRole('searchbox').fill('Sirius B')
+    await dialog.getByRole('button', { name: /Gl 244B.*Sirius B/ }).tap()
+    await expect(dialog.locator('.identity small')).toHaveText('hyg/118441 · View only')
+    await expect(dialog.locator('.review')).toBeDisabled()
+    await dialog.getByText('Filter list').tap()
     await dialog.getByRole('searchbox').fill('Sirius')
     const sirius = dialog.locator('.results button[data-id="hyg/32263"]')
     await expect(sirius).toContainText('View only')
