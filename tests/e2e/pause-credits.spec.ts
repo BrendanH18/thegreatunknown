@@ -331,6 +331,7 @@ test('expanded credits across flight exchange and synthetic graphics interruptio
   await expect(credits).toBeHidden()
   await button('New flight').click()
   await page.getByRole('textbox', { name: 'Seed', exact: true }).fill('42')
+  await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
   await page.locator('.launch[data-mode="sandbox"]').click()
   await button('Start flight').click()
   await expect(page.getByRole('dialog', { name: 'Flight menu' })).toHaveCount(0, { timeout: 60000 })

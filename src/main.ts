@@ -1,6 +1,6 @@
 import type { GuestChoice } from './cloud/account'
-import type { Mode } from './core/contracts'
-import { parseSpot } from './core/spot'
+import { launchQuery, readLaunch, type FlightStart } from './core/flightStart'
+import { parseSpot, spotKeys } from './core/spot'
 
 declare const __BUILD_SHA__: string
 
@@ -16,22 +16,24 @@ const reporting = dsn
       .then(({ startReporting }) => startReporting(dsn, __BUILD_SHA__))
       .catch(() => undefined)
   : undefined
-let openingMode: Mode | undefined
+let opening: FlightStart | undefined
 let guestChoice: GuestChoice | undefined
+let rejected = false
 let launched = false
 retry.addEventListener('click', () => {
   // Retry a failed cold boot in the requested mode. Once a flight has
   // started, a graphics interruption follows the ordinary resume path.
-  if (!launched && guestChoice) {
-    // Carry only the pilot's explicit choice across this one restart,
-    // including when local and session storage are both disabled.
-    history.replaceState({ ...history.state, guestRetry: guestChoice }, '')
-    location.reload()
-  } else if (!launched && openingMode) {
+  if (!launched && (guestChoice || opening)) {
     const url = new URL(location.href)
-    url.searchParams.set('mode', openingMode)
-    location.replace(url)
-  } else location.reload()
+    const entry = { ...history.state }
+    if (guestChoice) entry.guestRetry = guestChoice
+    else if (opening) launchQuery(opening).forEach((value, key) => url.searchParams.set(key, value))
+    // Launch cleanup removed the invalid location. Keep its preview status
+    // for this retry without putting those parameters back into the link.
+    if (rejected) entry.rejectedRetry = true
+    history.replaceState(entry, '', url)
+  }
+  location.reload()
 })
 
 function failed(reason: unknown) {
@@ -75,9 +77,17 @@ if (location.pathname === '/account') {
 }
 
 async function launch() {
+  const { guestRetry, rejectedRetry, ...entry } = history.state ?? {}
   // Parse before consuming mode or intro so mixed links never become valid.
   const freshOrbit = location.hash === '#fresh-orbit'
   let spot = parseSpot(location.pathname, location.search)
+  // Remember rejected previews before launch cleanup removes the location
+  // keys. Pausing the fallback orbit must leave the last flight untouched.
+  rejected =
+    location.pathname === '/play' &&
+    !freshOrbit &&
+    !spot &&
+    (rejectedRetry === true || spotKeys.some((key) => query.has(key)))
   if (freshOrbit && spot) {
     // Start fresh leaves the shared location. A valid spot owns the whole
     // query, so unrelated options and root entry points are never removed.
@@ -87,43 +97,47 @@ async function launch() {
   const resume =
     location.pathname === '/play' &&
     !freshOrbit &&
-    !['selftest', 'intro', 'mode', 'seed', 'body', 'lat', 'lon', 'observatory'].some((key) =>
-      query.has(key),
-    )
+    !['selftest', 'intro', 'mode', ...spotKeys].some((key) => query.has(key))
   if (resume && !history.state?.flightStarted) {
     // A bookmark, an installed app and a guest launch deserve the same
     // introduction. Keep ordinary resume (including cloud recovery) intact.
     const { briefGuest } = await import('./cloud/account')
-    const { guestRetry, ...entry } = history.state ?? {}
-    if (guestRetry !== undefined) history.replaceState(entry, '')
     guestChoice = await briefGuest('sol', guestRetry)
   } else if (
     location.pathname === '/play' &&
     !query.has('selftest') &&
     (query.has('mode') || query.has('intro'))
   ) {
-    const modes = query.getAll('mode')
-    const mode = modes.length === 1 ? modes[0] : undefined
-    openingMode = mode === 'unknown' || mode === 'sandbox' ? mode : 'sol'
+    opening = readLaunch(query)
     if (query.get('intro') === '1') {
       const { briefGuest } = await import('./cloud/account')
-      guestChoice = await briefGuest(openingMode)
+      guestChoice = await briefGuest(opening.mode)
     }
+    if (opening.mode === 'unknown') query.delete('galaxy')
     // Removing only the launch keys could turn a rejected mixed URL into
     // a valid location on reload. Keep unrelated options and the fragment.
-    for (const key of ['mode', 'intro', 'seed', 'body', 'lat', 'lon', 'observatory'])
-      query.delete(key)
+    for (const key of ['mode', 'intro', ...spotKeys]) query.delete(key)
     history.replaceState(
       history.state,
       '',
       '/play' + (query.size ? '?' + query : '') + location.hash,
     )
   }
+  // Keep a pending choice through a failed briefing import. Once read,
+  // an ordinary refresh must go back to the normal resume path.
+  if (guestRetry !== undefined || rejectedRetry !== undefined) history.replaceState(entry, '')
   document.body.classList.add('flying')
   document.documentElement.dataset.build = __BUILD_SHA__
   const { start } = await import('./flight/boot')
-  const mode = guestChoice === 'tutorial' ? 'sol' : (guestChoice ?? openingMode ?? 'sol')
-  await start(__BUILD_SHA__, query.has('selftest'), failed, mode, spot, resume && !guestChoice)
+  const selected = guestChoice === 'tutorial' ? undefined : (guestChoice ?? opening)
+  await start(
+    __BUILD_SHA__,
+    query.has('selftest'),
+    failed,
+    selected ?? { mode: 'sol', seed: 1 },
+    rejected ? { rejected: true } : spot,
+    resume && !guestChoice,
+  )
   launched = document.body.dataset.flight === 'active'
   // Refreshing a live flight keeps the in-flight lesson invitation, even
   // before the first autosave. This flag belongs only to this history entry.

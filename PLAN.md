@@ -384,3 +384,40 @@ original flight. Verify that leaving Earth Return keeps an existing guest
 in the game and that switching away from a pilot respects the guest's
 own briefing and saves. Record hardware results separately from the
 [Boat and production checks](tasks/ops/public-release/HANDOFF.md).
+
+### Two flight modes
+
+Default to Exploration with Earth and The Great Unknown as starting
+points. Keep Sandbox and landing practice available. Check first flight
+and account transfer, cold launch retry, seed selection, autosave and
+switching between all three saved flights on desktop and touch.
+
+### Whole-game verification
+
+Exercise guest and pilot entry through flight, travel, surveys, missions,
+surface work, stations, observation and return. Check the same progress
+after a reload, interrupted save, upgrade and transfer. A rejected link
+or unplayable import must leave playable progress available. Replay
+the failures with the combined changes and record software and hardware
+coverage separately in the [verification report](tasks/ops/game-verification/HANDOFF.md).
+
+The [follow-up](tasks/ops/game-recheck/HANDOFF.md) repeats the browser
+journeys on Firefox and Edge as well as the release projects. Check
+that the seeded imagery, station safety and mission history survive
+the memory changes. Score independent Chrome flights and consecutive
+ten-minute windows with the existing limits. Preserve failed readings
+and report native hardware separately.
+
+### Flight recovery and progression
+
+Repeat the [six gameplay failures](tasks/ops/game-fundamentals/HANDOFF.md).
+Keep an earlier checkpoint through a dangerous approach and preserve the
+original save through repeated retries. Earn a survey during a retry,
+reload and retry again, then restore both flights in either order.
+Check another crash after restoring and a retry with a damaged backup.
+Fly with an unaffordable draft and an active mission. Verify warnings,
+reloads and interrupted saves.
+Check every first purchase in The Great Unknown, then complete a stock
+Saturn survey above the air. Have Opus 5.6 independently verify the fixes.
+Test checkpoint retention when a possible encounter interrupts the
+forecast. Resume the earlier orbit, change target and verify the new save.

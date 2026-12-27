@@ -37,6 +37,7 @@ async function sandbox(page: Page, info: TestInfo) {
   await open(page)
   await panel('New & saved flights')
   await click('New flight')
+  await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
   await page.getByLabel('Seed', { exact: true }).fill('1')
   await click(/^Sandbox · Earth/)
   await click('Start flight')

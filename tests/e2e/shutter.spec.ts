@@ -139,7 +139,7 @@ test.describe('touch', () => {
     await page.goto(url)
     await button(page, 'Controls').tap()
     const throttle = page.getByRole('button', { name: /^Thrust/ })
-    if (browserName === 'webkit') {
+    if (browserName !== 'chromium') {
       await throttle.hover()
       await page.mouse.down()
       await expect(page.locator('.held')).toHaveCount(1)

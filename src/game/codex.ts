@@ -1,6 +1,7 @@
 import type { Body, Discovery, Flight, Journal, Star } from '../core/contracts'
 import { milestone } from './guide'
-import { dataAward, items, nameKey, price, validateJournal, validName } from './validation'
+import { driveTrade, price } from './upgradeCosts'
+import { dataAward, items, nameKey, validateJournal, validName } from './validation'
 
 // Catalogue labels have a wider alphabet than player aliases (e.g. CO₂ and
 // uncertain spectra). Pass these to textContent only. Never echo rejected text.
@@ -148,6 +149,7 @@ export function indexRecords(j: Journal) {
     data: j.data,
     resources: j.resources,
     upgrades: upgradeOptions(j),
+    driveTrade: driveTrade(j),
     discoveredIds: [...discoveries.keys()],
     visitedIds: [...visited],
     entry,

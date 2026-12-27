@@ -1,6 +1,9 @@
 // Playwright serializes these functions into the fixture page.
 export function layout() {
   const issues: string[] = []
+  // Some engines add the width to a rounded left edge to get the right
+  // edge. Compare both sides at the same single precision as the inputs.
+  const before = (a: number, b: number) => Math.fround(a) < Math.fround(b)
   const selector = 'header button, .warp div, .brand, .abort, .phase, .guidance div, .bore'
   const items = [...document.querySelectorAll(selector)].filter(
     (el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden',
@@ -19,7 +22,12 @@ export function layout() {
     }
     for (const other of items.slice(0, i)) {
       const q = other.getBoundingClientRect()
-      if (r.left < q.right && r.right > q.left && r.bottom > q.top && r.top < q.bottom)
+      if (
+        before(r.left, q.right) &&
+        before(q.left, r.right) &&
+        before(q.top, r.bottom) &&
+        before(r.top, q.bottom)
+      )
         issues.push(label + ' overlaps ' + (other.className || other.textContent))
     }
   }

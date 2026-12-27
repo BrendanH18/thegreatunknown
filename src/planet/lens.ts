@@ -123,6 +123,17 @@ export function lensTable(table: Float32Array) {
   return new DataTexture(table.slice(), width, height, RedFormat, FloatType)
 }
 
+// Keep the seeded draw loops independent of the interpolation.
+function fillNoise(values: Float32Array, length: number, random: Random) {
+  for (let k = 0; k < length; k++) values[k] = random.next() - 0.5
+}
+function packNoise(bytes: Uint8ClampedArray, field: Float32Array, channel: number, random: Random) {
+  for (let i = 0; i < field.length; i++) {
+    bytes[4 * i + channel] = 127 + field[i]! * 119
+    bytes[4 * i + 2 + channel] = random.next() * 255
+  }
+}
+
 // Periodic gas, turbulence and two independent star-placement channels.
 function atlas(random: Random) {
   const n = 512
@@ -136,7 +147,7 @@ function atlas(random: Random) {
     for (let f = 4; f <= 256; f *= 2) {
       const cols = f,
         rows = channel ? f : Math.min(n, 8 * f)
-      for (let k = 0; k < rows * cols; k++) values[k] = random.next() - 0.5
+      fillNoise(values, rows * cols, random)
       const amplitude = Math.pow(4 / f, 0.35)
       for (let y = 0; y < n; y++) {
         const j = Math.floor((y * rows) / n)
@@ -154,10 +165,7 @@ function atlas(random: Random) {
         }
       }
     }
-    for (let i = 0; i < n * n; i++) {
-      bytes[4 * i + channel] = 127 + field[i]! * 119
-      bytes[4 * i + 2 + channel] = random.next() * 255
-    }
+    packNoise(bytes, field, channel, random)
   }
   const map = new DataTexture(new Uint8Array(bytes.buffer), n, n)
   map.wrapS = map.wrapT = RepeatWrapping

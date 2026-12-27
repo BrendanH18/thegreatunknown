@@ -60,9 +60,12 @@ test('entry displays committed ablation, proxy heating, vacuum damage and loss',
   const end = page.getByRole('dialog', { name: 'Flight ended' })
   await expect(end).toHaveAccessibleDescription('Earth · Hull 0%. Hull destroyed by heating')
   await expect(end.getByRole('heading')).toBeFocused()
+  await expect(end.getByRole('button', { name: 'Try again' })).toHaveAccessibleDescription(
+    /Exploration · Earth.*fresh ship and journal/,
+  )
   const select = end.getByLabel('Saved flight')
   await expect(select).toHaveValue('sol')
-  await expect(select.locator('option')).toHaveText(['Sol Campaign', 'Sandbox'])
+  await expect(select.locator('option')).toHaveText(['Exploration · Earth', 'Sandbox'])
   await select.selectOption('sandbox')
   await end.getByRole('button', { name: 'Load save' }).tap()
   expect(await page.evaluate(() => window.instruments.actions)).toEqual([

@@ -1,5 +1,5 @@
 import type { Mode } from '../core/contracts'
-import { modeNames, saveDescription } from '../ui/saveDescription'
+import { flightNames, saveDescription } from '../ui/saveDescription'
 import { tabCycle } from '../ui/tabCycle'
 import type { Replacement, TransferReport } from './browserFlights'
 import {
@@ -29,14 +29,20 @@ function summary(report: TransferReport, problem: string) {
       existing === 1 ? '1 flight already transferred.' : existing + ' flights already transferred.',
     )
   if (report.outsideHistory)
-    lines.push('Older flights beyond the three cloud versions for a mode stay in this browser.')
+    lines.push('Older flights beyond the three cloud versions for a slot stay in this browser.')
   if (unverified)
     lines.push(
       unverified === 1
         ? 'Could not verify 1 browser flight.'
         : 'Could not verify ' + unverified + ' browser flights.',
     )
-  const modes = (list: Mode[]) => list.map((mode) => modeNames[mode]).join(', ')
+  const modes = (list: Mode[]) => list.map((mode) => flightNames[mode]).join(', ')
+  if (report.preserved.length)
+    lines.push(
+      'Backups kept for ' +
+        modes(report.preserved) +
+        '. Find previous device flights under Saved flights → Preserved copies.',
+    )
   if (blocked.length)
     lines.push(
       'Check ' +
@@ -52,7 +58,7 @@ function summary(report: TransferReport, problem: string) {
   if (problem) lines.push(problem)
   if (report.history)
     lines.push(
-      'To find earlier flights, choose a mode in Account & saves and open Earlier cloud saves.',
+      'To find earlier flights, choose a save slot in Account & saves and open Earlier cloud saves.',
     )
   if (!lines.length) return 'No guest flights found in this browser.'
   return lines.join(' ')
@@ -111,6 +117,7 @@ export async function showTransfer(
     outsideHistory: 0,
     blocked: [],
     failed: [],
+    preserved: [],
     history: false,
   }
   let copying = false
@@ -136,11 +143,11 @@ export async function showTransfer(
   function review(items: Replacement[]) {
     checkSession()
     title.textContent = 'Replace account flights?'
-    status.textContent = 'The cloud keeps three versions per mode. Older versions may be lost.'
+    status.textContent = 'The cloud keeps three versions per slot. Older versions may be lost.'
     for (const item of items) {
       const heading = document.createElement('strong')
       heading.textContent =
-        modeNames[item.mode] +
+        flightNames[item.mode] +
         (item.earlierOnly
           ? item.device
             ? ' · Restore the current cloud flight on this device'
@@ -150,7 +157,7 @@ export async function showTransfer(
       if (item.cloud && item.uploads.length === 3) {
         const warning = document.createElement('p')
         warning.textContent =
-          'Three incoming flights will replace the entire cloud history for this mode.'
+          'Three incoming flights will replace the entire cloud history for this slot.'
         details.append(warning)
       }
       for (const [label, flight] of [
@@ -182,7 +189,7 @@ export async function showTransfer(
   function progress(mode: Mode) {
     copying = true
     title.textContent = 'Transfer browser flights'
-    status.textContent = 'Transferring ' + modeNames[mode] + '…'
+    status.textContent = 'Transferring ' + flightNames[mode] + '…'
   }
   const options = { signal: lifetime.signal }
   const sessionChanged = () => {

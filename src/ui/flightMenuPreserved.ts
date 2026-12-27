@@ -103,7 +103,7 @@ export function preservedDialog(
       ? `Page ${number} · ${copies} · ${current.next ? 'More available' : 'End of list'}`
       : after
         ? 'No more preserved copies.'
-        : 'No preserved copies for this mode.'
+        : 'No preserved copies for this slot.'
     reset(
       [summary, notice, count && 'Originals kept during recovery · SHA-256']
         .filter(Boolean)

@@ -1,10 +1,11 @@
-import type { FlightRecord, Progression } from '../core/contracts'
+import type { Flight, FlightRecord, Progression, SaveTrajectory } from '../core/contracts'
 import { emptyMissions } from '../core/missions'
 import { emptyShipLog } from '../core/ports'
 import { createEventLog } from '../game'
 import type { createActions } from './actions'
 import type { Passage } from './journey'
-import { checkOrbit } from './journeyOrbit'
+import { approaching } from './journeyOrbit'
+import { overBudget } from './planning'
 import type { Ticks } from './ticks'
 
 export function trackFlight(
@@ -26,15 +27,16 @@ export function trackFlight(
   let broken = false
   let last = ''
   let landed = false
-  function observeMission() {
+  function observeMission(flight: Flight) {
     if (t.missions && t.ports && t.landing)
-      t.missions.observe(t.current(), game.journal, t.ports.log, t.landing.field.samples)
+      t.missions.observe(flight, game.journal, t.ports.log, t.landing.field.samples)
   }
   function observe() {
     if (broken) return
     try {
-      log.observe(systemId, t.current(), game.journal)
-      observeMission()
+      const flight = t.current()
+      log.observe(systemId, flight, game.journal)
+      observeMission(flight)
       last = t.ship.frameId
       landed = t.ship.landed
     } catch {
@@ -51,7 +53,7 @@ export function trackFlight(
     } else if (t.missions?.ledger.active && !broken) {
       // A powered ascent can enter and leave a qualifying orbit within
       // one rendered frame. Test the committed pose, never interpolation.
-      observeMission()
+      observeMission(t.current())
     }
   }
   function adopt() {
@@ -73,8 +75,9 @@ export function trackFlight(
       )
     }
     game.advance(t.current(), 0)
-    log.observe(systemId, t.current(), game.journal)
-    observeMission()
+    const flight = t.current()
+    log.observe(systemId, flight, game.journal)
+    observeMission(flight)
     last = t.ship.frameId
     landed = t.ship.landed
     delete passage.record
@@ -92,17 +95,32 @@ export function trackFlight(
       return t.landing?.site() && !t.nav.nodes.length ? '' : 'Wait for stable ground support'
     if (t.landing?.local) return 'Wait for touchdown or reach open space'
     if (t.inGas()) return 'Autosave resumes after landing or leaving the atmosphere'
-    return t.planning.validate(t.current().time)
+    const flight = t.current()
+    if (flight.altitude <= (flight.reliefBound ?? 0))
+      return 'Wait for touchdown or climb above high terrain'
+    return t.planning.validate(flight.time)
   }
-  function snapshot(): FlightRecord {
+  // Flight, survey and mission progress outlive an optional draft. Leave
+  // the plan in Orbit for editing and keep the full check for departure,
+  // guidance and service. Never replay only a prefix of a multi-burn plan.
+  let warned = false
+  function checkpoint(): { record: FlightRecord; approach: SaveTrajectory } {
     observe()
     const message = problem()
-    if (message) throw new Error(message)
+    const omitPlan = message === overBudget
+    if (message && !omitPlan) throw new Error(message)
     const time = t.current().time
     const surface = t.landing?.site() ?? null
-    if (!surface) checkOrbit(system, t.ship, time)
+    // A deliberate descent is resumable in open space, but coasting to
+    // impact must never advance the recovery point. Check the actual
+    // unpowered path, independent of the journal and any unarmed burns.
+    const approach =
+      !surface && approaching(system, t.ship, time, voyage.authority.seed, !!t.ports?.attached)
+    if (omitPlan && !warned)
+      actions.note('Over-budget burns excluded from autosave · Edit in Orbit', 'alert')
+    warned = omitPlan
     const { temperatureK, shieldKg } = t.entry.read()
-    return {
+    const record: FlightRecord = {
       version: 7,
       missions: t.missions?.ledger ?? emptyMissions(),
       shipLog: t.ports ? structuredClone(t.ports.log) : emptyShipLog(),
@@ -118,16 +136,22 @@ export function trackFlight(
         ship: t.ship,
         journal: game.journal,
         targetId: t.nav.target,
-        nodes: t.nav.nodes,
+        nodes: omitPlan ? [] : t.nav.nodes,
       }),
     }
+    return { record, approach }
   }
   return {
     adopt,
     observe,
     switched,
-    snapshot,
+    snapshot: () => checkpoint().record,
+    checkpoint,
     problem,
+    saveProblem() {
+      const reason = problem()
+      return reason === overBudget ? '' : reason
+    },
     stats: () => ({
       ...log.stats(),
       broken,

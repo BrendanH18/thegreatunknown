@@ -246,6 +246,26 @@ it('separates data from resource shortfalls without spending either balance', ()
   expect(p.journal.data).toBe(2)
 })
 
+it.each(['sol', 'unknown'] as const)('limits the one-time drive trade in %s', (mode) => {
+  const game = createProgression(mode, 42)
+  const first = orbit()
+  game.act({ type: 'scan' }, first)
+  game.advance(first, 4)
+  game.act({ type: 'collect' }, first)
+  game.act({ type: 'upgrade', item: 'shield' }, first)
+  const trade = { type: 'upgrade', item: 'jump', tradeIn: 'shield' } as const
+  if (mode === 'unknown') {
+    expect(indexRecords(game.journal).driveTrade?.item).toBe('shield')
+    const second = orbit(moon, 5)
+    game.act({ type: 'scan' }, second)
+    game.advance(second, 4)
+  }
+  const before = structuredClone(game.journal)
+  expect(indexRecords(before).driveTrade).toBeNull()
+  expect(game.act(trade, first).accepted).toBe(false)
+  expect(game.journal).toEqual(before)
+})
+
 it.each(['sol', 'unknown', 'sandbox'] as const)(
   'quotes actual purchases and caps in %s',
   (mode) => {

@@ -279,3 +279,15 @@ Each review used Opus 5.5 High in a separate worktree and its
 | AS-R6 | Integrated autosave, account transfer and UI | Claude Opus 5.5 High approved b172c1f6. |
 | AS-R7 | Transfer retries, cloud dates, slow uploads and hover | Gemini Neon High requested changes on 7a644fe3. |
 | AS-R8 | Undated backups and clock changes during upload | Gemini Neon High approved 22ffb31d. |
+| EX-R1 | Exploration starts, Sandbox, seed selection and save compatibility | Claude Fable 5.2 High approved dd2383c5. The homepage now describes the distant flight's objective. |
+| V-R1 | CI resume failure and the previous flight | Opus 5.5 High confirmed the race on 565a4a67. |
+| V-R2 | Matching the interruption to the completed write | Opus 5.5 High identified the hide-before-flush case. |
+| V-R3 | Recheck both orders and a competing writer | Opus 5.5 High approved the recovery fix. |
+| V-R4 | Save transfers and actual restoration | Gemini Neon High requested changes for the walker origin. |
+| V-R5 | Visual review, shared locations and control journeys | Opus 5.5 High approved. |
+| V-R6 | Integrated flight physics and save protection | Opus 5.5 High approved the candidate before the walker correction. |
+| V-R7 | Ship-derived walking site and displaced flight | Opus 5.5 High approved and identified an offline risk. The lead reproduced and fixed it. |
+| V-R8 | Offline save replacement, exact exports and concurrent edits | Opus 5.5 High approved the deadline and notice, the Moon recovery test and the subsequent protection of an existing backup during transfers. |
+| F-R1 | Flight input, target list, station timing and visit log | Opus 5.5 High approved the changes in 285df0b6. The lead repeated the browser checks on the combined build. |
+| F-R2 | Earth visibility, sky projection, atlas and resource accounting | Opus 5.5 High approved the graphics changes in 659876db and the supplied captures. Timed controls are assessed separately. |
+| F-R3 | Independent scoring and coverage audit | Opus 5.5 High approved all four timed windows on 659876db and confirmed the browser totals. The subsequent two-tab change affects the test alone. |

@@ -5,7 +5,7 @@ import { configuration, connectClerk, selectedPlayer, SessionChanged } from '../
 import { ArchiveConflict } from '../game/archiveStorage'
 import styles from './flightCloud.css?inline'
 import menuStyles from './flightMenu.css?inline'
-import { modeNames as labels, saveDescription as describe } from './saveDescription'
+import { flightNames as labels, saveDescription as describe } from './saveDescription'
 import { tabCycle } from './tabCycle'
 
 export interface TransferMenu {
@@ -85,7 +85,7 @@ function openPanel(
   const profile = element('div', '', 'pilot-profile')
   const identity = element('strong')
   const modeSelect = element('select')
-  modeSelect.ariaLabel = 'Save mode'
+  modeSelect.ariaLabel = 'Save slot'
   for (const mode of saveModes) modeSelect.add(new Option(labels[mode], mode))
   modeSelect.value = initial
   // Point to the mode needing attention once. Never move a selection
@@ -230,13 +230,13 @@ function openPanel(
         (previous
           ? 'Replacing · ' +
             describe(previous) +
-            '\n\nYou can restore one previous flight per mode on this device. '
+            '\n\nYou can restore one previous flight per slot on this device. '
           : '') +
         (player.signedIn && !latest ? 'This flight will also sync to your account. ' : '') +
         'Your active flight will continue until you load the save.',
       revision ? 'Replace local save' : 'Import save',
       async () => {
-        await offer.apply(signal)
+        const saved = await offer.apply(signal)
         changed = true
         if (signal.aborted) {
           if (!owner.aborted && 'refresh' in origin) origin.refresh()
@@ -248,7 +248,10 @@ function openPanel(
           labels[mode] +
             ('dispatch' in origin
               ? ' saved. Choose Saved flights, then Load to play it.'
-              : ' saved. Go back to Saved flights and choose Load to play it.'),
+              : ' saved. Go back to Saved flights and choose Load to play it.') +
+            (player.keptSeparate(saved)
+              ? ' Your backup is unchanged. Your previous flight is in Preserved copies.'
+              : ''),
         )
       },
     )
@@ -268,10 +271,11 @@ function openPanel(
     const serial = ++reading
     const valid = () => !signal.aborted && serial === reading && !body.hidden
     try {
-      const [state, backup, slot] = await Promise.all([
+      const [state, backup, slot, retry] = await Promise.all([
         player.state(mode, signal),
         player.hasBackup(mode, signal),
         player.deviceSlot(mode, signal).catch(() => null),
+        player.savedRetry(mode, signal).catch(() => null),
       ])
       if (!valid()) return
       const list = player.history(mode)
@@ -280,7 +284,7 @@ function openPanel(
       const empty = !head && [player.status(), player.attention(mode)]
       // "Saved today" changes at midnight.
       const day = new Date().toDateString()
-      const next = JSON.stringify([mode, state, backup, slot, list, empty, day])
+      const next = JSON.stringify([mode, state, backup, slot, retry, list, empty, day])
       if (next === drawn) return
       const local = slot?.revision
         ? describe(slot)
@@ -378,6 +382,13 @@ function openPanel(
           }),
         )
       result.append(device.block)
+      if (retry) {
+        const attempt = card('Latest retry with progress', describe(retry))
+        action(attempt.controls, 'Restore saved retry', () =>
+          perform(async () => propose(await player.fromRetry(mode, retry.digest, signal))),
+        )
+        result.append(attempt.block)
+      }
       const focused = cards.contains(document.activeElement)
       cards.replaceChildren(result)
       drawn = next

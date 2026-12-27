@@ -95,6 +95,22 @@ it('keeps two same-seed histories independent across commands, aliases, cancella
   expect(first.journal.data).toBe(4)
 })
 
+it('uses the same safe dust limit for Saturn guidance, range checks and collection', () => {
+  const g = createProgression('sol', 1)
+  const at = orbit('saturn', 820_000)
+  const far = orbit('saturn', 820_001)
+  const hint = (f: Flight) => campaignHint(read(g.journal, f), signals)
+  expect(hint(at)?.reason).toContain('collect dust within 820 km')
+  expect(g.act({ type: 'scan' }, at).accepted).toBe(true)
+  g.advance(at, 4)
+  expect(hint(far)?.unmet).toContain('Within 820 km of Saturn')
+  expect(g.act({ type: 'collect' }, far).message).toBe('Approach within 820 km of Saturn')
+  expect(hint(at)?.title).toBe('Collect orbital dust')
+  expect(g.act({ type: 'collect' }, at).accepted).toBe(true)
+  expect(g.journal.resources).toBe(2)
+  g.dispose()
+})
+
 it.each([0, 1, 2, 3])(
   'matches the actual scanner limit at level %i, and independent 500 km dust limit',
   (level) => {

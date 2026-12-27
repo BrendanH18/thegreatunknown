@@ -42,16 +42,37 @@ export interface SlotHeader {
   readonly time: number | null
 }
 
+/** Only false establishes that an unpowered coast is clear. */
+export type SaveTrajectory = boolean | 'unchecked'
+
+export interface SavePosition {
+  /** Retain the last clear flight through both hazards and uncertain encounters. */
+  readonly approach?: SaveTrajectory
+  /** A new flight may begin descending before its first durable edit. */
+  readonly launch?: FlightRecord
+}
+
 export interface FlightArchive extends Subsystem {
   inspect(mode: Mode, signal: AbortSignal): Promise<SlotHeader>
   /** Null only for a matching empty slot. A stale header rejects with a conflict. */
-  read(header: SlotHeader, authority: Authority, signal: AbortSignal): Promise<FlightRecord | null>
+  read(
+    header: SlotHeader,
+    authority: Authority,
+    signal: AbortSignal,
+    checkpoint?: boolean,
+  ): Promise<FlightRecord | null>
   write(
     expected: SlotHeader,
     next: FlightRecord,
     authority: Authority,
     signal: AbortSignal,
-    options?: { preservePrevious?: boolean; deferSync?: boolean },
+    options?: SavePosition & {
+      preservePrevious?: boolean | 'separate'
+      deferSync?: boolean
+      commitId?: string
+      /** The first edit on a fresh attempt should keep the original campaign. */
+      retry?: boolean
+    },
   ): Promise<SlotHeader>
   /** Best effort JSON for recovery, including rejected records. Never interpret it as HTML. */
   exportCopy(mode: Mode, signal: AbortSignal): Promise<Blob | null>
@@ -69,7 +90,12 @@ export interface RecoveryOffer {
 /** Kept by the archive owner during review. One attempt consumes it. */
 export interface RecoveryTicket extends Subsystem {
   readonly offer: RecoveryOffer
-  replace(next: FlightRecord, authority: Authority, signal: AbortSignal): Promise<SlotHeader>
+  replace(
+    next: FlightRecord,
+    authority: Authority,
+    signal: AbortSignal,
+    position?: SavePosition,
+  ): Promise<SlotHeader>
 }
 
 /** C1407 storage experiment only. It cannot authorize the live recovery menu. */
@@ -84,6 +110,21 @@ export type OpenStoredWorld = (
   seed: number,
   signal: AbortSignal,
 ) => Promise<Pick<Voyage, 'authority' | 'dispose'>>
+
+/** A replacement must also be playable in the record's original layout. */
+export type OpenTransferWorld = (
+  mode: Mode,
+  seed: number,
+  signal: AbortSignal,
+  starter?: boolean,
+) => Promise<
+  Pick<Voyage, 'authority' | 'dispose'> & {
+    verifyStart(
+      record: FlightRecord,
+      limit?: AbortSignal,
+    ): Promise<void | { approach: true | 'unchecked' }>
+  }
+>
 
 /** Any uncertain failure keeps the slot intact and permits only a best-effort export. */
 export type RecoveryRefusal =

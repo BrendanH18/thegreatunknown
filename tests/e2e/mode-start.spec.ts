@@ -7,8 +7,9 @@ import { testPilot } from './testPilot.ts'
 
 const ready = { timeout: 60_000 }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const tutorial = 'Learn the controls in Sol Campaign'
+const tutorial = 'Learn the controls at Earth'
 const names = { unknown: 'The Great Unknown', sandbox: 'Sandbox' }
+const unknownFlight = 'Exploration · The Great Unknown'
 
 test.use({ hasTouch: async ({ browserName }, use) => use(browserName === 'webkit') })
 test.beforeEach(async ({ page, browserName }) => {
@@ -29,7 +30,11 @@ async function activeFlight(page: Page, name: string, seed = 1) {
 }
 
 test('the homepage cards lead to the matching flight briefings', async ({ page, browserName }) => {
-  for (const [mode, name] of Object.entries({ sol: 'Sol Campaign', ...names })) {
+  for (const [mode, name] of Object.entries({
+    sol: 'Earth',
+    ...names,
+    sandbox: 'Launch Sandbox',
+  })) {
     await page.goto('/#modes')
     const link = page.locator('#modes').getByRole('link', { name, exact: true })
     if (browserName === 'webkit') await link.tap()
@@ -37,7 +42,7 @@ test('the homepage cards lead to the matching flight briefings', async ({ page, 
       await link.focus()
       await page.keyboard.press('Enter')
     }
-    const heading = mode === 'sol' ? 'Your first orbit' : name
+    const heading = mode === 'sol' ? 'Your first orbit' : mode === 'sandbox' ? 'Sandbox' : name
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeFocused()
     const image = page.locator('.boarding figure img')
     await expect(image).toHaveAttribute(
@@ -58,14 +63,53 @@ for (const [mode, name] of Object.entries(names)) {
     if (browserName === 'webkit') await launch.tap()
     else await launch.press('Enter')
     await expect(page).toHaveURL('/play?sound=choice#pilot')
-    await activeFlight(page, name)
-    await expect(button(page, 'Load ' + name)).toBeEnabled(ready)
+    const slot = mode === 'unknown' ? unknownFlight : name
+    await activeFlight(page, slot)
+    await expect(button(page, 'Load ' + slot)).toBeEnabled(ready)
     const current = async () =>
       (await flightStorage(page, mode === 'sandbox' ? mode : 'unknown'))?.slot
     await expect.poll(async () => (await current())?.revision, ready).toBeGreaterThan(0)
     expect((await current())?.mode).toBe(mode)
   })
 }
+
+test('the first briefing defaults to Earth and keeps a chosen distant galaxy across a cold retry', async ({
+  page,
+}) => {
+  await lowDetail(page)
+  await page.goto('/play')
+  const mode = page.getByRole('combobox', { name: 'Flight mode' })
+  const start = page.getByRole('combobox', { name: 'Starting point' })
+  await expect(mode.locator('option')).toHaveText(['Exploration', 'Sandbox'])
+  await expect(mode).toHaveValue('exploration')
+  await expect(start.locator('option')).toHaveText(['Earth', 'The Great Unknown'])
+  await expect(start).toHaveValue('sol')
+  await start.selectOption('unknown')
+  const seed = page.getByLabel('Seed', { exact: true })
+  await seed.fill('4294967296')
+  const launch = button(page, 'Launch The Great Unknown')
+  await expect(launch).toBeDisabled()
+  await button(page, 'Reroll seed').click()
+  await expect(seed).toHaveValue(/^\d{1,10}$/)
+  await seed.fill('42')
+  await mode.selectOption('sandbox')
+  await expect(start).toBeHidden()
+  await expect(seed).toBeHidden()
+  await expect(button(page, 'Launch Sandbox')).toBeEnabled()
+  await mode.selectOption('exploration')
+  await expect(seed).toHaveValue('42')
+  await expect(page.locator('canvas')).toHaveCount(0)
+  const boot = '**/assets/boot-*.js'
+  await page.route(boot, (route) => route.abort())
+  await launch.click()
+  await expect(page.locator('#retry')).toBeVisible(ready)
+  await page.unroute(boot)
+  await page.locator('#retry').click()
+  await activeFlight(page, unknownFlight, 42)
+  await expect(button(page, 'Load ' + unknownFlight)).toBeEnabled(ready)
+  expect((await flightStorage(page, 'unknown'))?.slot.system).toBe('gen/1/10,-1,1/0')
+  expect((await flightStorage(page, 'sol'))?.slot.digest).toBeUndefined()
+})
 
 test('blocked storage allows both a Sol lesson and a direct mode restart', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 })
@@ -85,7 +129,7 @@ test('blocked storage allows both a Sol lesson and a direct mode restart', async
   await expect(page).toHaveURL('/play?ref=pilot#start')
   await page.unroute(boot)
   await page.locator('#retry').click()
-  await activeFlight(page, names.unknown)
+  await activeFlight(page, unknownFlight)
   await expect(page).toHaveURL('/play?ref=pilot#start')
   await expect(page.locator('.flight-menu > .notice')).toContainText('Allow browser storage')
   await expect(page.locator('.flight-menu > .notice')).not.toContainText('an earlier flight')
@@ -159,24 +203,24 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
   await page.locator('.launch[data-mode=unknown]').click()
   await button(page, 'Start flight').click()
   await expect(page.locator('dialog.flight-menu')).toHaveCount(0, ready)
-  await activeFlight(page, names.unknown, 42)
+  await activeFlight(page, unknownFlight, 42)
   await expect(page.locator('.flight-menu .autosave')).toContainText(
     'Autosaved on this device',
     ready,
   )
-  const saved = button(page, 'Load The Great Unknown')
+  const saved = button(page, 'Load Exploration · The Great Unknown')
   await expect(saved).toHaveAccessibleDescription(/World 1 orbit .*0 worlds surveyed · Saved today/)
   const description = await saved.getAttribute('aria-description')
   expect(await page.evaluate(() => localStorage.getItem('tgu.firstOrbit.dismissed.v1'))).toBeNull()
   await page.goto('/play?intro=1&mode=unknown')
-  await activeFlight(page, names.unknown)
+  await activeFlight(page, unknownFlight)
   await expect(page).toHaveURL('/play')
   await expect(saved).toHaveAttribute('aria-description', description!)
   await page.goto('/')
   const resume = page.getByRole('link', { name: 'Continue playing' })
   await expect(resume).toHaveCount(2)
   await resume.first().click()
-  await activeFlight(page, names.unknown, 42)
+  await activeFlight(page, unknownFlight, 42)
   await expect(saved).toHaveAttribute('aria-description', description!)
   await expect(button(page, 'Load Sandbox')).toHaveAccessibleDescription(
     /Earth orbit .*Saved today/,

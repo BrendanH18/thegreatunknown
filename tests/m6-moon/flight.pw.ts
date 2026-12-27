@@ -276,7 +276,7 @@ test('four reviewed finite burns from Sol to a paid Moon sample', async ({ page 
   const slot = await autosaved(page, 'sol')
   expect(slot).toMatchObject({ frame: 'moon', target: 'moon', surveys: 2 })
   const download = page.waitForEvent('download')
-  await click('Export Sol Campaign')
+  await click('Export Exploration · Earth')
   const path = info.outputPath('sample.json')
   await (await download).saveAs(path)
   const { header, record }: { header: SlotHeader; record: FlightRecord } = JSON.parse(

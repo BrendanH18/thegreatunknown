@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { touchViewport } from './touch'
 import type { AccessFixture } from '../../tools/flight-access/fixture'
 import { contrast, layout } from '../../tools/flight-access/layout'
 
@@ -161,13 +162,13 @@ test('the same HUD follows a renamed, new and restored Sol journal with debug av
   await capture(page, 'menu')
   await button(page, 'New flight').click()
   await page.getByLabel('Seed', { exact: true }).fill('18')
-  await page.getByRole('button', { name: /^Sol Campaign/ }).click()
+  await page.getByRole('button', { name: /^Earth\b/ }).click()
   await button(page, 'Start flight').click()
   await checkTarget('Earth')
   await expect(page.locator('.scan span')).toHaveText('Scan')
   await capture(page, 'new')
   await openMenu()
-  await button(page, 'Load Sol Campaign').click()
+  await button(page, 'Load Exploration · Earth').click()
   await button(page, 'Load flight').click()
   await checkTarget('Home')
   await expect(page.locator('.scan span')).toHaveText('Inspect')
@@ -265,8 +266,23 @@ test('Flights clears the live instruments and burn controls through narrow layou
   }
 })
 
+test('the layout check distinguishes touching warp controls from a fractional overlap', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 761, height: 720 })
+  await page.goto(url + '?enabled')
+  await expect(page.locator('.name')).toHaveText('Home')
+  expect((await page.evaluate(layout)).issues).toEqual([])
+  await page.locator('.warp div').evaluate((el) => {
+    el.style.transform = 'translateX(-0.125px)'
+  })
+  expect((await page.evaluate(layout)).issues).toContainEqual(
+    expect.stringMatching(/ overlaps slower$/),
+  )
+})
+
 test.describe('touch access', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 568 } })
+  test.use(touchViewport(320, 568))
   test('mixed-pointer thrust, rotation, guidance and Abort stay independent of navigation', async ({
     page,
   }) => {

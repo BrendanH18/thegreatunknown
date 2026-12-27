@@ -15,7 +15,9 @@ import { pilotPlan } from '../core/burns'
 import { createBurnGuidance } from '../ship'
 import type { Navigation } from './telemetry'
 
-function problem(input: readonly Burn[], now: number, budget: number) {
+export const overBudget = 'Plan exceeds remaining Δv'
+
+export function planProblem(input: readonly Burn[], now: number, budget: number) {
   if (!Array.isArray(input) || input.length > 1024) return 'Maximum 1,024 burns'
   let previous = now
   let cost = 0
@@ -29,7 +31,7 @@ function problem(input: readonly Burn[], now: number, budget: number) {
     cost += speed
     previous = node.time
   }
-  return cost > budget ? 'Plan exceeds remaining Δv' : ''
+  return cost > budget ? overBudget : ''
 }
 
 // Forecasts belong to a single paused chart session. The stepper owns a
@@ -188,7 +190,7 @@ export function createPlanning(
     const delivered = spent
     // A burn that has started leaves the plan. What the pilot put behind it stays.
     const nodes = pilotPlan(list, nav.nodes, delivered ? [] : display.own, now)
-    const invalid = problem(nodes, now, ship.deltaV)
+    const invalid = planProblem(nodes, now, ship.deltaV)
     if (invalid) return invalid
     // Without it the editor changed that burn, which still holds the original
     // impulse. Discard it before allowing the pilot to enter a replacement.
@@ -216,7 +218,7 @@ export function createPlanning(
       return 'Wait for a complete, current projection'
     const node = planned[0]
     if (!node) return 'Add a burn first'
-    const invalid = problem(planned, now, ship.deltaV)
+    const invalid = planProblem(planned, now, ship.deltaV)
     if (invalid) return invalid
     const initial = before()
     if (!initial) return 'Replan after entering the burn reference frame'
@@ -309,7 +311,7 @@ export function createPlanning(
     close,
     slice,
     edit,
-    validate: (now: number) => problem(nav.nodes, now, ship.deltaV),
+    validate: (now: number) => planProblem(nav.nodes, now, ship.deltaV),
     arm,
     fly,
     clear,

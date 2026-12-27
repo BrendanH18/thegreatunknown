@@ -2,11 +2,13 @@ import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import type * as Recovery from '../../src/game/autosave'
 import type * as Storage from '../../src/game/archiveStorage'
+import type * as Originals from '../../src/game/archiveRecovery'
 import type * as Ledger from '../../src/game/archiveSync'
 import type * as Archive from '../../src/game/archive'
 import type * as Clerk from '../../src/cloud/clerk'
 import type * as Account from '../../src/cloud/account'
 import type * as Player from '../../src/cloud/player'
+import type * as Worlds from '../../src/flight/transferWorld'
 import type * as Menu from '../../src/ui/flightCloud'
 import type { FlightRecord, Mode } from '../../src/core/contracts'
 import type { Row } from '../../src/game/archiveStorage'
@@ -41,6 +43,502 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ contentType: 'text/html', body: '<main></main>' }),
   )
   await page.goto('http://127.0.0.1:5173/__sync')
+})
+
+test('only the inspected bytes can prove an interrupted commit, and exports stay portable', async ({
+  page,
+}) => {
+  const data = readFileSync('tests/fixtures/archive/flight-v6.txt', 'utf8')
+  const result = await page.evaluate(async (text) => {
+    const source = (name: string) => import('/src/game/' + name + '.ts')
+    const { connections, counter, stamp, transact }: typeof Storage = await source('archiveStorage')
+    const { checksum, createPlayerArchive }: typeof Archive = await source('archive')
+    const { live, transfer } = createPlayerArchive()
+    const open = connections()
+    const signal = new AbortController().signal
+    const bytes = new TextEncoder().encode(text)
+    const digest = await checksum(bytes)
+    const id = crypto.randomUUID()
+    const mode = 'sandbox'
+    async function inspect(stamped: string) {
+      await transact(open, mode, signal, { create: true, write: true }, (_, store) => {
+        store.put({ bytes, digest }, mode)
+        store.put(1, counter(mode))
+        stamp(store, mode, stamped, Date.now(), id)
+      })
+      return live.inspect(mode, signal)
+    }
+    try {
+      const exact = await inspect(digest)
+      const portable = await (await live.exportCopy(mode, signal))?.text()
+      const unrelated = await inspect('0'.repeat(64))
+      return {
+        matching: transfer.commitId(exact) === id,
+        detached: transfer.commitId({ ...exact }),
+        stale: transfer.commitId(unrelated),
+        portable: portable === text,
+      }
+    } finally {
+      live.dispose()
+    }
+  }, data)
+  expect(result).toEqual({ matching: true, detached: undefined, stale: undefined, portable: true })
+})
+
+test('a pilot can restore a retried approach and its earlier flight without changing the cloud cursor', async ({
+  page,
+}) => {
+  const orbit: FlightRecord = JSON.parse(
+    readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8'),
+  ).record
+  const descent: FlightRecord = JSON.parse(
+    readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8'),
+  )
+  const result = await page.evaluate(
+    async ({ orbit, descent }) => {
+      const path = '/src/'
+      const { createPlayerArchive }: typeof Archive = await import(path + 'game/archive.ts')
+      const { syncLog }: typeof Ledger = await import(path + 'game/archiveSync.ts')
+      const { connections, ArchiveConflict }: typeof Storage = await import(
+        path + 'game/archiveStorage.ts'
+      )
+      const { transferWorlds }: typeof Worlds = await import(path + 'flight/transferWorld.ts')
+      const open = transferWorlds({
+        async submit() {
+          throw Error('Unexpected star request in Sol')
+        },
+        stats: () => ({}),
+        dispose() {},
+      })
+      const signal = new AbortController().signal
+      const mode = 'sol'
+      const world = await open(mode, 1, signal)
+      const { authority } = world
+      const profile = { namespace: 'test-issuer/pilot', changed() {} }
+      const log = syncLog(connections(profile.namespace))
+      const first = createPlayerArchive(profile)
+      const other = createPlayerArchive(profile)
+      const guest = createPlayerArchive()
+      try {
+        const initial = await first.live.inspect(mode, signal)
+        // A new flight can become hazardous before its first durable write.
+        const start = await first.live.write(initial, descent, authority, signal, {
+          approach: true,
+          launch: orbit,
+        })
+        const queued = await log.state(mode, signal)
+        const stale = await other.live.inspect(mode, signal)
+        const current = await first.live.write(start, descent, authority, signal, {
+          approach: true,
+        })
+        const rejected = await other.live.read(stale, authority, signal, true).then(
+          () => false,
+          (error) => error instanceof ArchiveConflict,
+        )
+        const original = (await log.state(mode, signal)).pending!
+        const retry = { preservePrevious: true, retry: true }
+        const attempt = await first.live.write(current, orbit, authority, signal, retry)
+        await first.live.write(attempt, descent, authority, signal, { approach: true })
+        const earned = (await log.state(mode, signal)).pending!
+        const afterReload = await other.live.inspect(mode, signal)
+        await other.live.write(afterReload, orbit, authority, signal, retry)
+        const choice = await other.transfer.savedRetry(mode, signal)
+        const retryFile = await other.live.exportPreserved(mode, choice!.digest, signal)
+        const data = new Uint8Array(await retryFile!.arrayBuffer())
+        const fresh = await log.state(mode, signal)
+        // A mismatched restore must leave both the device and the upload untouched.
+        const mismatch = await other.transfer
+          .replace(mode, fresh, data, open, signal, { retryDigest: original.digest })
+          .then(
+            () => false,
+            () => true,
+          )
+        const unchanged = await log.state(mode, signal)
+        const resumed = await other.transfer.replace(mode, fresh, data, open, signal, {
+          retryDigest: choice!.digest,
+          savedAt: choice!.savedAt!,
+        })
+        const resumedEarlier = await other.live.read(resumed, authority, signal, true)
+        const copies = await other.live.listPreserved(mode, null, signal)
+        const newer = await other.transfer.savedRetry(mode, signal)
+        const file = await other.transfer.backup(mode, signal)
+        const state = await log.state(mode, signal)
+        const restored = await other.transfer.replace(
+          mode,
+          state,
+          new Uint8Array(await file!.arrayBuffer()),
+          open,
+          signal,
+        )
+        const latest = await other.live.read(restored, authority, signal)
+        const before = await log.state(mode, signal)
+        const earlier = await other.live.read(restored, authority, signal, true)
+        const after = await log.state(mode, signal)
+        const safe = await other.live.write(restored, earlier!, authority, signal)
+        const clear = await other.live.inspect(mode, signal)
+        // An explicit new flight ends the retry chain and keeps the newly
+        // chosen flight as the previous save.
+        const standalone = await other.live.write(safe, descent, authority, signal, {
+          preservePrevious: true,
+          approach: true,
+        })
+        const advanced = await other.live.write(standalone, descent, authority, signal, {
+          approach: true,
+        })
+        const replaced = await other.transfer.backup(mode, signal)
+        return {
+          preview: queued.pending?.preview?.location,
+          retry: {
+            same: choice?.digest === earned.digest && choice?.savedAt === earned.savedAt,
+            preview: choice?.preview,
+            earlier: resumedEarlier?.voyage.snapshot.ship.frameId,
+            upload: state.pending?.preview?.location,
+            date: state.pending?.savedAt === earned.savedAt,
+            mismatch: mismatch && unchanged.pending?.request === fresh.pending?.request,
+            previous: JSON.parse(await file!.text()).header.revision,
+            both: [earned.digest, fresh.pending!.digest].every((d) =>
+              copies.fingerprints.includes(d),
+            ),
+            next: newer?.digest === fresh.pending?.digest,
+            guest: await guest.transfer.savedRetry(mode, signal),
+          },
+          staleRejected: rejected,
+          guest: (await guest.live.inspect(mode, signal)).revision,
+          restored: latest?.voyage.snapshot.ship.frameId,
+          earlier: earlier?.voyage.snapshot.ship.frameId,
+          upgrade: earlier?.voyage.snapshot.journal.upgrades.jump,
+          receipt:
+            before.pending?.request === after.pending?.request &&
+            after.revision === restored.revision,
+          checkpoint: other.transfer.hasCheckpoint(clear),
+          offered: [standalone, advanced].map(other.transfer.hasCheckpoint),
+          backup: JSON.parse(await replaced!.text()).record.voyage.snapshot.ship.frameId,
+        }
+      } finally {
+        world.dispose()
+        first.live.dispose()
+        other.live.dispose()
+        guest.live.dispose()
+      }
+    },
+    { orbit, descent },
+  )
+  expect(result).toEqual({
+    preview: 'Moon approach',
+    retry: {
+      same: true,
+      preview: { location: 'Moon approach', surveyed: 1 },
+      earlier: 'earth',
+      upload: 'Moon approach',
+      date: true,
+      mismatch: true,
+      previous: 2,
+      both: true,
+      next: true,
+      guest: null,
+    },
+    staleRejected: true,
+    guest: 0,
+    restored: 'moon',
+    earlier: 'earth',
+    upgrade: 1,
+    receipt: true,
+    checkpoint: false,
+    offered: [false, true],
+    backup: 'earth',
+  })
+})
+
+for (const pilot of [false, true]) {
+  for (const order of ['original then saved retry', 'original only', 'swap twice']) {
+    test(`${pilot ? 'pilot' : 'guest'} keeps both surveys through another crash and retry · ${order}`, async ({
+      page,
+    }) => {
+      const original: FlightRecord = JSON.parse(
+        readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8'),
+      ).record
+      const earned: FlightRecord = JSON.parse(
+        readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8'),
+      )
+      const result = await page.evaluate(
+        async ({ pilot, order, original, earned }) => {
+          const path = '/src/'
+          const { createPlayerArchive }: typeof Archive = await import(path + 'game/archive.ts')
+          const { transferWorlds }: typeof Worlds = await import(path + 'flight/transferWorld.ts')
+          const open = transferWorlds({
+            async submit() {
+              throw Error('Unexpected star request in Sol')
+            },
+            stats: () => ({}),
+            dispose() {},
+          })
+          const mode = 'sol'
+          const signal = new AbortController().signal
+          const world = await open(mode, 1, signal)
+          const profile = pilot ? { namespace: 'restore/pilot', changed() {} } : undefined
+          let archive = createPlayerArchive(profile)
+          const fresh = structuredClone(original)
+          Object.assign(fresh.voyage.snapshot.journal, {
+            discoveries: [],
+            sampled: [],
+            data: 0,
+            resources: 0,
+            objective: 'Scan Earth',
+            upgrades: { engine: 0, scanner: 0, shield: 0, jump: 0 },
+          })
+          Object.assign(fresh.voyage, { events: fresh.voyage.events.slice(0, 1) })
+          const write = async (flight: FlightRecord, again = false) =>
+            archive.live.write(
+              await archive.live.inspect(mode, signal),
+              flight,
+              world.authority,
+              signal,
+              {
+                ...(again && { preservePrevious: true, retry: true }),
+                ...(flight === earned && { approach: true }),
+              },
+            )
+          const restore = async (retry: boolean) => {
+            const { live, transfer } = archive
+            const state = await transfer.log.state(mode, signal)
+            const saved = retry && (await transfer.savedRetry(mode, signal))
+            const file = saved
+              ? await live.exportPreserved(mode, saved.digest, signal)
+              : await transfer.backup(mode, signal)
+            if (!file || (retry && !saved)) throw Error('Missing restore choice')
+            return transfer.replace(
+              mode,
+              state,
+              new Uint8Array(await file.arrayBuffer()),
+              open,
+              signal,
+              saved ? { retryDigest: saved.digest } : {},
+            )
+          }
+          try {
+            await write(original)
+            await write(fresh, true)
+            await write(earned)
+            if (order === 'original then saved retry') await write(fresh, true)
+            await restore(false)
+            if (order !== 'original only') await restore(order !== 'swap twice')
+            archive.live.dispose()
+            archive = createPlayerArchive(profile)
+            await write(fresh, true)
+            const { live, transfer } = archive
+            const state = await transfer.log.state(mode, signal)
+            const originalFile = await transfer.backup(mode, signal)
+            const saved = await transfer.savedRetry(mode, signal)
+            const resumed = await restore(true)
+            const current = await live.read(resumed, world.authority, signal)
+            const earlier = await live.read(resumed, world.authority, signal, true)
+            const stillThere = await transfer.backup(mode, signal)
+            return {
+              originalDrive: JSON.parse(await originalFile!.text()).record.voyage.snapshot.journal
+                .upgrades.jump,
+              sameOriginal: (await originalFile!.text()) === (await stillThere!.text()),
+              saved: saved?.preview,
+              current: current?.voyage.snapshot.ship.frameId,
+              earlier: earlier?.voyage.snapshot.ship.frameId,
+              queuedSurveys: state.pending?.preview?.surveyed,
+            }
+          } finally {
+            world.dispose()
+            archive.live.dispose()
+          }
+        },
+        { pilot, order, original, earned },
+      )
+      expect(result).toEqual({
+        originalDrive: 1,
+        sameOriginal: true,
+        saved: { location: 'Moon approach', surveyed: 1 },
+        current: 'moon',
+        earlier: 'earth',
+        queuedSurveys: pilot ? 0 : undefined,
+      })
+    })
+  }
+}
+
+test('a damaged older backup cannot stop a retry from saving or erase the current flight', async ({
+  page,
+}) => {
+  const original: FlightRecord = JSON.parse(
+    readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8'),
+  ).record
+  const result = await page.evaluate(async (original) => {
+    const root = '/src/'
+    const { createPlayerArchive, checksum }: typeof Archive = await import(root + 'game/archive.ts')
+    const { connections, transact, ArchiveConflict, isRow }: typeof Storage = await import(
+      root + 'game/archiveStorage.ts'
+    )
+    const { encodeOriginal, preserved }: typeof Originals = await import(
+      root + 'game/archiveRecovery.ts'
+    )
+    const { backupKey }: typeof Ledger = await import(root + 'game/archiveSync.ts')
+    const { transferWorlds }: typeof Worlds = await import(root + 'flight/transferWorld.ts')
+    const open = transferWorlds({
+      async submit() {
+        throw Error('Unexpected star request in Sol')
+      },
+      stats: () => ({}),
+      dispose() {},
+    })
+    const mode = 'sol'
+    const signal = new AbortController().signal
+    const world = await open(mode, 1, signal)
+    const profile = { namespace: 'test/damaged-backup', changed() {} }
+    const db = connections(profile.namespace)
+    const { live, transfer } = createPlayerArchive(profile)
+    try {
+      const start = await live.write(
+        await live.inspect(mode, signal),
+        original,
+        world.authority,
+        signal,
+      )
+      const before = await (await live.exportCopy(mode, signal))!.text()
+      const receipt = (await transfer.log.state(mode, signal)).pending!.request
+      const damage = { bytes: Uint8Array.of(1, 2, 255, 0), digest: '1'.repeat(64) }
+      const fingerprint = await checksum(encodeOriginal(damage))
+      const key = preserved(mode, fingerprint)
+      await transact(db, mode, signal, { write: true }, (_, store) => {
+        store.put(damage, backupKey(mode))
+        store.add('unrelated file', key)
+      })
+      const dismissed = await transfer.backup(mode, signal).then(
+        () => false,
+        () => true,
+      )
+      const retry = () =>
+        live.write(start, original, world.authority, signal, {
+          preservePrevious: true,
+          retry: true,
+        })
+      const conflict = await retry().then(
+        () => false,
+        (error) => error instanceof ArchiveConflict,
+      )
+      const untouched = await transact(
+        db,
+        key,
+        signal,
+        { write: true, copy: backupKey(mode) },
+        (value, store, _, backup) => {
+          store.delete(key)
+          return value === 'unrelated file' && isRow(backup) && backup.digest === damage.digest
+        },
+      )
+      const unchanged = (await transfer.log.state(mode, signal)).pending?.request === receipt
+      const next = await retry()
+      const file = await transfer.backup(mode, signal)
+      const { fingerprints } = await live.listPreserved(mode, null, signal)
+      const copy = await live.exportPreserved(mode, fingerprint, signal)
+      const raw = new Uint8Array(await copy!.arrayBuffer())
+      const state = await transfer.log.state(mode, signal)
+      return {
+        dismissed,
+        conflict,
+        untouched,
+        unchanged,
+        intact: (await file!.text()) === before,
+        revision: next.revision,
+        pending: state.pending?.revision,
+        count: fingerprints.length,
+        exact: (await checksum(raw)) === fingerprint,
+        payload: Array.from(raw.slice(-damage.bytes.length)),
+        retry: await transfer.savedRetry(mode, signal),
+      }
+    } finally {
+      live.dispose()
+      world.dispose()
+    }
+  }, original)
+  expect(result).toEqual({
+    dismissed: true,
+    conflict: true,
+    untouched: true,
+    unchanged: true,
+    intact: true,
+    revision: 2,
+    pending: 2,
+    count: 1,
+    exact: true,
+    payload: [1, 2, 255, 0],
+    retry: null,
+  })
+})
+
+test('a damaged slot repaired during descent keeps the launch and an accurate flight label', async ({
+  page,
+}) => {
+  const orbit: FlightRecord = JSON.parse(
+    readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8'),
+  ).record
+  const descent: FlightRecord = JSON.parse(
+    readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8'),
+  )
+  const result = await page.evaluate(
+    async ({ orbit, descent }) => {
+      const path = '/src/'
+      const { createPlayerArchive, transferDetails }: typeof Archive = await import(
+        path + 'game/archive.ts'
+      )
+      const { connections, transact }: typeof Storage = await import(
+        path + 'game/archiveStorage.ts'
+      )
+      const { transferWorlds }: typeof Worlds = await import(path + 'flight/transferWorld.ts')
+      const open = transferWorlds({
+        async submit() {
+          throw Error('Unexpected star request in Sol')
+        },
+        stats: () => ({}),
+        dispose() {},
+      })
+      const signal = new AbortController().signal
+      const mode = 'sol'
+      const world = await open(mode, 1, signal)
+      const { live, transfer } = createPlayerArchive()
+      try {
+        await transact(connections(), mode, signal, { create: true, write: true }, (_, store) => {
+          store.put({ broken: true }, mode)
+        })
+        const problem = await live.assessSlot(mode, open, signal)
+        if (problem.kind !== 'damaged') throw new Error('Expected a damaged save')
+        const review = await live.reviewSlot(problem, open, signal)
+        if (review.kind !== 'ready') throw new Error('Expected a recovery review')
+        const saved = await review.ticket.replace(descent, world.authority, signal, {
+          approach: true,
+          launch: orbit,
+        })
+        const file = await live.exportCopy(mode, signal)
+        const incoming = transferDetails(new Uint8Array(await file!.arrayBuffer()))
+        const inspected = await live.inspect(mode, signal)
+        const earlier = transfer.hasCheckpoint(inspected)
+          ? await live.read(inspected, world.authority, signal, true)
+          : undefined
+        return {
+          saved: transfer.details(saved).preview?.location,
+          after: transfer.details(inspected).preview?.location,
+          earlier: earlier?.voyage.snapshot.ship.frameId,
+          incoming: incoming.preview?.location,
+          preserved: (await live.listPreserved(mode, null, signal)).fingerprints,
+        }
+      } finally {
+        world.dispose()
+        live.dispose()
+      }
+    },
+    { orbit, descent },
+  )
+  expect(result).toEqual({
+    saved: 'Moon approach',
+    after: 'Moon approach',
+    earlier: 'earth',
+    incoming: 'In flight near Moon',
+    preserved: [expect.any(String)],
+  })
 })
 
 test('a stale tab cannot clear a newer checkpoint or share it with another pilot', async ({
@@ -413,7 +911,7 @@ test('a new pilot finds a Sandbox save and reviews a missing cloud copy before c
     )
   })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  const picker = page.getByLabel('Save mode')
+  const picker = page.getByLabel('Save slot')
   await expect(page.locator('.player-entry span')).toHaveText('Cloud save available')
   await button('Account & saves').click()
   await expect(picker).toHaveValue('sandbox')

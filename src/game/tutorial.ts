@@ -1,6 +1,7 @@
 import type { Burn, Flight, Orbit, Session, Vec3 } from '../core/contracts'
 import { describe } from '../physics'
 import { complete } from './guide'
+import { baseDustMetres } from './payload'
 
 // Private integration. Events are edges after acceptance, never key presses.
 // A dirty draft uses absolute TDB like a committed node. W8 owns readiness.
@@ -19,7 +20,11 @@ const hints = {
   pause: ['pause', 'Resume when ready', 'Pausing stops the clock and cancels a scan.'],
   flight: ['flight', 'Return to flight', 'Survey controls work in flight.'],
   target: ['target', 'Select Earth', 'The scanner follows your target.'],
-  range: ['dismiss', 'Return within 500 km', 'Dust collection needs a close pass.'],
+  range: [
+    'dismiss',
+    `Return within ${baseDustMetres / 1000} km`,
+    'Dust collection needs a close pass.',
+  ],
   scan: ['scan', 'Scan Earth', 'A survey records Earth in your journal.'],
   scanning: ['wait', 'Scanning Earth', 'Keep Earth selected until the scan finishes.'],
   collect: ['collect', 'Collect orbital dust', 'Earth surveyed. Collect dust for upgrades.'],
@@ -334,7 +339,7 @@ export function createTutorial() {
     }
     if (!sampled) {
       if (chart) return 'flight'
-      if (f.altitude > 500000) return 'range'
+      if (f.altitude > baseDustMetres) return 'range'
       if (signal.scanning || s.scanProgress > 0) return 'scanning'
       return known ? 'collect' : 'scan'
     }

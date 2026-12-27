@@ -19,7 +19,7 @@ const cases = {
 async function run(browser, item) {
   const { mode, data, resources, missing } = cases[item]
   const phone = item === 'shield'
-  const slot = mode === 'sol' ? 'Sol Campaign' : 'The Great Unknown'
+  const slot = mode === 'sol' ? 'Exploration · Earth' : 'Exploration · The Great Unknown'
   const viewport = phone ? { width: 390, height: 844 } : { width: 1280, height: 720 }
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1, hasTouch: phone })
   const errors = []
@@ -62,7 +62,10 @@ async function run(browser, item) {
       const need = item === 'engine' ? '1 more data' : '1 resource'
       await expect(guide.locator('[data-guide=unmet]')).toContainText('Drive needs ' + need)
       if (mode === 'sol') await expect(guide).toContainText('Check range to Moon')
-      else await expect(guide).not.toContainText(/Moon|Earth/)
+      else {
+        await expect(guide).toContainText('Review drive trade-in')
+        await expect(guide).not.toContainText(/Moon|Earth/)
+      }
     } else {
       await expect(guide.locator('[data-guide=title]')).toHaveText('Browse stars')
     }
@@ -137,7 +140,15 @@ async function run(browser, item) {
     if (item === 'engine') await press('Review main engine')
     if (item === 'scanner') await review('scanner', '2000 km range · 2 s per scan')
     await press('Buy upgrade')
-    if (missing) {
+    if (item === 'shield') {
+      await expect(drive).toHaveText('Review trade-in')
+      await tap(drive)
+      await expect(dialog).toContainText('Trade in your level 1 heat shield.')
+      await expect(dialog).toContainText('Credit · 1 data · 2 resources')
+      await shot('trade-in')
+      await press('Cancel')
+      await expect(funds).toHaveText('3 data · 0 resources')
+    } else if (missing) {
       await expect(drive).toHaveText('Need ' + missing)
       await expect(drive).toBeDisabled()
     } else {

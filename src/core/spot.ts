@@ -7,6 +7,8 @@ export interface FlightSpot {
   site?: Coordinates
 }
 export type Spot = FlightSpot | { observatory: Key }
+export type OpeningSpot = Spot | { rejected: true }
+export const spotKeys = ['seed', 'body', 'lat', 'lon', 'observatory'] as const
 
 // An Unknown home has an assisted set of planets distinct from the normal
 // disk at the same star. In Sandbox the arrival and its first primary record

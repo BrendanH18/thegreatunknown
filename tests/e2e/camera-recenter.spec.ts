@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
+import { touchViewport } from './touch'
 import { reachable, snap } from '../m6-onboarding/view'
 import { litArea } from './litArea'
 
@@ -7,7 +8,7 @@ for (const [name, width, height, touch] of [
   ['phone', 390, 844, true],
 ] as const) {
   test.describe(name, () => {
-    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch })
+    test.use(touchViewport(width, height, touch))
 
     test('Recenter restores Saturn and Settings uses the same icon and shortcut as the HUD', async ({
       page,

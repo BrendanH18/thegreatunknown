@@ -5,6 +5,7 @@ import { createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { checksum, createFlightArchive, createPlayerArchive } from './archive'
 import { serialize } from './archiveCodec'
+import { encodeOriginal } from './archiveRecovery'
 import * as storage from './archiveStorage'
 import { currentRecord, flightEnvelope, verifyFlight } from './flightRecord'
 import { createProgression, readHistory } from './index'
@@ -21,7 +22,7 @@ const authority: Authority = {
   star: async (id) => (id === 'sun' ? solarSystem().star : null),
   bodies: async (ids) => ids.map((id) => ({ id, systemId: 'sun', landable: id === 'earth' })),
 }
-const open = async () => ({ authority, dispose() {} })
+const open = async () => ({ authority, dispose() {}, async verifyStart() {} })
 
 function missions() {
   const earth = { bodyId: 'earth', systemId: 'sun', fromId: 'earth', reference: null }
@@ -120,6 +121,7 @@ async function device(record: FlightRecord, damaged = false) {
     .spyOn(storage, 'observe')
     .mockResolvedValue({ value: row, mark: header.revision })
   const access = vi.spyOn(storage, 'access').mockResolvedValue(row)
+  vi.spyOn(storage, 'hasKey').mockResolvedValue(true)
   vi.spyOn(storage, 'transact').mockImplementation(async (_open, _key, _signal, _options, visit) =>
     visit(row, store, header.revision, storage.absent),
   )
@@ -145,9 +147,11 @@ it.each([3, 4, 5, 6, 7] as const)(
     expect(new Uint8Array(await copy!.arrayBuffer())).toEqual(row.bytes)
     expect(access.mock.calls.every((call) => !call[3]?.next)).toBe(true)
     expect(put).not.toHaveBeenCalled()
-    const saved = await live.write(selected, read!, authority, signal)
+    const commitId = crypto.randomUUID()
+    const saved = await live.write(selected, read!, authority, signal, { commitId })
     expect(saved).toStrictEqual({ ...header, revision: 9 })
     const commit = access.mock.calls.at(-1)![3]!
+    expect(commit.commitId).toBe(commitId)
     expect(commit.previous).toStrictEqual(row)
     expect(commit.next?.bytes).toEqual(await serialize(saved, currentRecord(original), signal))
     expect(commit.next?.digest).toBe(await checksum(commit.next!.bytes))
@@ -185,13 +189,122 @@ it.each([3, 4, 5, 6, 7] as const)(
     ])
     // Neither an old queued flight nor a lost response for that flight
     // may change the base after we adopt a cloud version.
-    expect(store.delete).toHaveBeenCalledTimes(2)
+    expect(store.delete).toHaveBeenCalledTimes(3)
+    expect(store.delete).toHaveBeenCalledWith(['previous-approach', header.mode])
     expect(store.delete).toHaveBeenCalledWith(['pending', header.mode])
     expect(store.delete).toHaveBeenCalledWith(['uploading', header.mode])
     expect(observe).toHaveBeenCalled()
     live.dispose()
   },
 )
+
+it('keeps an unverified start separate from the backup on the first edit of a new flight', async () => {
+  const { row, access, live, put, add, store } = await device(await checkpoint(5))
+  const selected = await live.inspect(header.mode, signal)
+  const next = await checkpoint(3)
+  await live.write(selected, next, authority, signal, { preservePrevious: 'separate' })
+  const change = access.mock.calls.at(-1)![4]!
+  expect(change.original).toEqual(['preserved', header.mode, row.digest])
+  change.apply(store, row, storage.absent, storage.absent)
+  expect(add).toHaveBeenCalledWith(row, change.original)
+  expect(put).not.toHaveBeenCalledWith(expect.anything(), ['before-transfer', header.mode])
+  expect(put).toHaveBeenCalledWith(expect.objectContaining({ revision: 9 }), [
+    'pending',
+    header.mode,
+  ])
+  change.apply(store, row, storage.absent, row)
+  expect(add).toHaveBeenCalledOnce()
+  expect(() =>
+    change.apply(store, row, storage.absent, { ...row, bytes: row.bytes.slice(1) }),
+  ).toThrow(storage.ArchiveConflict)
+  live.dispose()
+})
+
+it('checks a preserved original and cloud receipt together on a replacement', async () => {
+  const { live, transfer, access, row, store, put, add } = await device(await checkpoint(6))
+  const bytes = await serialize(header, await checkpoint(4), signal)
+  const remote = { head: crypto.randomUUID(), latest: true, digest: await checksum(bytes) }
+  const state = { revision: header.revision, base: crypto.randomUUID(), pending: null }
+  const verifyStart = vi
+    .fn()
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new RangeError('Displaced berth'))
+  const world = async () => ({ authority, verifyStart, dispose() {} })
+  const next = await transfer.replace(header.mode, state, bytes, world, signal, { remote })
+  const change = access.mock.calls.at(-1)![4]!
+  expect(transfer.keptSeparate(next)).toBe(true)
+  expect(change.key).toEqual(['base', header.mode])
+  expect(change.original).toEqual(['preserved', header.mode, row.digest])
+  change.apply(store, row, state.base, storage.absent)
+  expect(add).toHaveBeenCalledWith(row, change.original)
+  expect(put.mock.calls).toEqual([[remote.head, change.key]])
+  expect(() => change.apply(store, row, crypto.randomUUID(), row)).toThrow(storage.ArchiveConflict)
+  expect(() => change.apply(store, row, state.base, { ...row, digest: remote.digest })).toThrow(
+    storage.ArchiveConflict,
+  )
+  expect(add).toHaveBeenCalledOnce()
+  expect(put).toHaveBeenCalledOnce()
+  live.dispose()
+})
+
+it('cancelling the outgoing start check aborts the import and preserves both slots', async () => {
+  const { live, transfer, access } = await device(await checkpoint(6))
+  const cancel = new AbortController()
+  const bytes = await serialize(header, await checkpoint(4), signal)
+  const state = { revision: header.revision, base: null, pending: null }
+  const dispose = vi.fn()
+  const world = async () => ({
+    authority,
+    dispose,
+    async verifyStart(record: FlightRecord) {
+      if (record.version === 6) {
+        cancel.abort()
+        cancel.signal.throwIfAborted()
+      }
+    },
+  })
+  await expect(
+    transfer.replace(header.mode, state, bytes, world, cancel.signal),
+  ).rejects.toMatchObject({ name: 'AbortError' })
+  expect(dispose).toHaveBeenCalledTimes(2)
+  expect(access).not.toHaveBeenCalled()
+  live.dispose()
+})
+
+it('exports a preserved flight as exact JSON and still checks legacy binary originals', async () => {
+  const { row, live } = await device(await checkpoint(4))
+  const binary = encodeOriginal(row)
+  const fingerprint = await checksum(binary)
+  const copy = await live.exportPreserved(header.mode, row.digest, signal)
+  expect(copy?.type).toBe('application/json')
+  expect(new Uint8Array(await copy!.arrayBuffer())).toEqual(row.bytes)
+  const legacy = await live.exportPreserved(header.mode, fingerprint, signal)
+  expect(legacy?.type).toBe('application/octet-stream')
+  expect(new Uint8Array(await legacy!.arrayBuffer())).toEqual(binary)
+  row.bytes[0] = 0
+  await expect(live.exportPreserved(header.mode, row.digest, signal)).rejects.toThrow()
+  await expect(live.exportPreserved(header.mode, fingerprint, signal)).rejects.toThrow()
+  live.dispose()
+})
+
+it('rejects an unplayable import before touching the previous slot or upload', async () => {
+  const { live, transfer, access, observe, put, add } = await device(await checkpoint(5))
+  const bytes = await serialize(header, await checkpoint(7), signal)
+  const state = { revision: header.revision, base: null, pending: null }
+  const dispose = vi.fn()
+  const verifyStart = vi.fn().mockRejectedValue(new RangeError('Displaced berth'))
+  const world = async () => ({ authority, dispose, verifyStart })
+  await expect(transfer.replace(header.mode, state, bytes, world, signal)).rejects.toThrow(
+    'Displaced berth',
+  )
+  expect(verifyStart).toHaveBeenCalledOnce()
+  expect(dispose).toHaveBeenCalledOnce()
+  expect(observe).not.toHaveBeenCalled()
+  expect(access).not.toHaveBeenCalled()
+  expect(add).not.toHaveBeenCalled()
+  expect(put).not.toHaveBeenCalled()
+  live.dispose()
+})
 
 it('records a verified guest batch in the same transaction as the account slot and base', async () => {
   const { live, transfer, access, row, store, put } = await device(await checkpoint(3))
@@ -279,7 +392,7 @@ it.each(['field sample', 'port call'] as const)(
     const remote = { head: crypto.randomUUID(), latest: true, digest: await checksum(bytes) }
     const state = { revision: header.revision, base: null, pending: null }
     const dispose = vi.fn()
-    const world = async () => ({ authority, dispose })
+    const world = async () => ({ ...(await open()), dispose })
     await expect(
       transfer.replace(header.mode, state, bytes, world, signal, { remote }),
     ).rejects.toThrow()
@@ -347,7 +460,7 @@ it.each(['abort', 'revision', 'digest', 'visit', 'future'] as const)(
     const dispose = vi.fn()
     const world = async () => {
       if (failure === 'abort') cancel.abort()
-      return { authority, dispose }
+      return { ...(await open()), dispose }
     }
     const restore = transfer.replace(header.mode, state, bytes, world, cancel.signal, { remote })
     if (failure === 'abort') {

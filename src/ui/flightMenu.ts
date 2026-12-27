@@ -7,6 +7,7 @@ import type {
   SandboxOrbit,
   SlotHeader,
 } from '../core/contracts'
+import { readSeed, rerollSeed } from '../core/flightStart'
 import { practiceGap, practiceWorld } from '../flight/practiceWorlds'
 import type { SaveDetails } from '../game/saveDetails'
 import type { Service } from '../game/sandbox'
@@ -15,7 +16,7 @@ import styles from './flightMenu.css?inline'
 import { attachSpotCopy } from './copySpot'
 import { attachTransfers, type TransferMenu } from './flightCloud'
 import { write } from './readings'
-import { modeNames as names, saveDescription } from './saveDescription'
+import { flightNames as names, saveDescription } from './saveDescription'
 import { tabCycle } from './tabCycle'
 import { preservedDialog } from './flightMenuPreserved'
 import {
@@ -54,10 +55,10 @@ const services = [
   ['resetDrive', 'Reset jump drive', 'Clear the cooldown. Your next jump still uses fuel.'],
 ] as const
 type Choice = Action | { type: 'service'; command: Service }
-const descriptions = {
-  sol: 'Start at Earth. Try the first lesson or chart a Moon course. Earn upgrades by surveying.',
-  unknown: 'Your seed picks a distant home. Survey worlds and collect dust to unlock jumps.',
-  sandbox: 'All upgrades and free service. Flying still uses fuel.',
+function launchButton(slot: Mode, title: string, description: string) {
+  return `<button class="launch" data-mode="${slot}">
+    <span><strong>${title}</strong><span>${description}</span></span>
+    <span aria-hidden="true">›</span></button>`
 }
 const seedHelp =
   'Reuse a seed for the same galaxy. Reroll picks a new seed without starting a flight.'
@@ -114,28 +115,33 @@ const template = `
     <button class="prepareRecovery" hidden>Review recovery</button>
     <button class="backup" aria-label="Export ${names[mode]}">Export</button>
     <button class="listPreserved" aria-label="Preserved copies · ${names[mode]}" hidden>Preserved copies</button></div>
+    <button class="rewind" aria-label="Earlier checkpoint · ${names[mode]}" hidden>Earlier checkpoint</button>
   </div>`,
     )
     .join('')}
-  <p>One autosave per mode. This device also keeps your previous flight.</p>
+  <p>Each Exploration start has its own autosave. Sandbox has a separate save.</p>
 </section>
 <div class="startOptions" hidden>
+  <fieldset class="flightModes" aria-label="Flight mode">
+    <label><input type="radio" name="flightMode" value="exploration" checked>Exploration</label>
+    <label><input type="radio" name="flightMode" value="sandbox">Sandbox</label>
+  </fieldset>
   <div class="line"><label>Seed <input inputmode="numeric" autocomplete="off" spellcheck="false"></label>
     <button class="reroll" aria-label="Reroll seed">Reroll</button></div>
   <p class="seedHelp">${seedHelp}</p>
   <div class="validation" role="status"></div>
 </div>
 <section class="newFlight" aria-label="Start a new flight" hidden>
-  ${modes
-    .map(
-      (
-        mode,
-      ) => `${mode === 'sandbox' ? orbitChoices : ''}<button class="launch" data-mode="${mode}">
-    <span><strong>${names[mode]}</strong><span>${descriptions[mode]}</span></span>
-    <span aria-hidden="true">›</span></button>`,
-    )
-    .join('')}
-  <p>Your new flight takes over when you start flying. This device keeps one previous flight per mode.</p>
+  <div class="explorationStart" role="group" aria-label="Exploration starting point">
+    <p>Choose where to start. Survey worlds and collect dust to earn upgrades.</p>
+    ${launchButton('sol', 'Earth', 'Recommended for your first flight. Learn the controls and fly to the Moon.')}
+    ${launchButton('unknown', 'The Great Unknown', 'Your seed picks a distant home. Unlock the jump drive first to reach other stars.')}
+  </div>
+  <div class="sandboxStart" hidden>
+    ${orbitChoices}
+    ${launchButton('sandbox', 'Sandbox', 'All upgrades and free service. Flying still uses fuel.')}
+  </div>
+  <p>Starting over replaces the selected autosave once you fly. This device keeps one previous flight per slot.</p>
 </section>
 <section class="practice" aria-label="Landing practice" hidden>
   <strong>New Sandbox flight</strong>
@@ -178,8 +184,14 @@ export function createFlightEnd(
   body: string,
   integrity: number,
   mode: Mode,
-  actions: { retry(): void; recover?(): void; load(mode: Mode): void; start(): void },
+  actions: {
+    retry(): void
+    recover?(): void
+    load(mode: Mode, checkpoint?: true): void
+    start(): void
+  },
   details?: TransferMenu['player']['details'],
+  hasCheckpoint?: TransferMenu['player']['hasCheckpoint'],
 ) {
   const card = document.createElement('dialog')
   card.className = 'flight-menu flight-ended'
@@ -190,13 +202,16 @@ export function createFlightEnd(
   </header>
   <div role="status" class="notice"></div>
   <div class="choices">
-    <button class="primary retry">Try again</button>
+    <button class="rewind" hidden aria-describedby="rewind-note">Load earlier checkpoint</button>
+    <p id="rewind-note" hidden>Flying from here replaces the current flight. You’ll lose progress made since the checkpoint.</p>
     <button class="recover" aria-label="Recover" hidden>Recover<span></span></button>
     <div class="loadSlot" hidden>
       <select aria-label="Saved flight"></select>
-      <button>Load save</button>
       <div class="record"></div>
+      <button>Load save</button>
     </div>
+    <button class="retry" aria-describedby="retry-note">Try again</button>
+    <p id="retry-note">Restart ${names[mode]} with a fresh ship and journal.<span hidden> Restore previous local save keeps the flight before your first retry. If you earn progress on a retry, use Restore saved retry to bring it back after trying again.</span></p>
     <button class="start">New flight</button>
   </div>`
   const style = document.createElement('style')
@@ -213,6 +228,10 @@ export function createFlightEnd(
   const record = row.querySelector<HTMLElement>('.record')!
   const buttons = card.querySelectorAll('button')
   const recover = card.querySelector<HTMLButtonElement>('.recover')!
+  const rewind = card.querySelector<HTMLButtonElement>('.rewind')!
+  const rewindNote = card.querySelector<HTMLElement>('#rewind-note')!
+  const backupNote = card.querySelector<HTMLElement>('#retry-note span')!
+  const retry = card.querySelector<HTMLButtonElement>('.retry')!
   const load = row.querySelector('button')!
   const lifetime = new AbortController()
   const { signal } = lifetime
@@ -220,10 +239,20 @@ export function createFlightEnd(
   let picked: string = mode
   function describe() {
     const slot = saves.find((s) => s.mode === choice.value)
-    const text = slot && details ? saveDescription(details(slot)) : ''
+    const saved = slot && details?.(slot)
+    const text = saved ? saveDescription(saved) : ''
     record.textContent = text
     record.hidden = !text
     choice.ariaDescription = load.ariaDescription = text
+    rewind.hidden = !slot || !hasCheckpoint?.(slot)
+    rewindNote.hidden = rewind.hidden
+    load.textContent = rewind.hidden
+      ? 'Load save'
+      : saved?.unchecked
+        ? 'Resume flight'
+        : 'Resume approach'
+    const primary = !rewind.hidden ? rewind : !recover.hidden ? recover : slot ? load : retry
+    for (const button of buttons) button.classList.toggle('primary', button === primary)
   }
   choice.addEventListener(
     'change',
@@ -233,7 +262,15 @@ export function createFlightEnd(
     },
     { signal },
   )
-  card.querySelector('.retry')!.addEventListener('click', actions.retry, { signal })
+  retry.addEventListener('click', actions.retry, { signal })
+  rewind.addEventListener(
+    'click',
+    () => {
+      const selected = saves.find((s) => s.mode === choice.value)
+      if (selected && hasCheckpoint?.(selected)) actions.load(selected.mode, true)
+    },
+    { signal },
+  )
   if (actions.recover) recover.addEventListener('click', actions.recover, { signal })
   load.addEventListener(
     'click',
@@ -264,6 +301,7 @@ export function createFlightEnd(
           choice.add(new Option(names[m], m, false, m === picked))
       }
       saves = slots
+      backupNote.hidden = !slotFor({ slots }, mode)?.revision
       describe()
       row.hidden = !choice.length
       choice.disabled = busy || choice.length < 2
@@ -306,7 +344,9 @@ export function createFlightMenu(
     atlas.after(share)
     copy = attachSpotCopy(share, spot.getLink)
   }
-  const seed = menu.querySelector('input')!
+  const seed = menu.querySelector<HTMLInputElement>('.startOptions input[inputmode]')!
+  const modePicker = menu.querySelector<HTMLFieldSetElement>('.flightModes')!
+  const sandbox = modePicker.querySelector<HTMLInputElement>('[value=sandbox]')!
   const field = menu.querySelector<HTMLFieldSetElement>('.orbits')!
   const practice = menu.querySelector<HTMLFieldSetElement>('.practice fieldset')!
   const practiceStart = button('.practiceStart')
@@ -351,6 +391,7 @@ export function createFlightMenu(
     load: button(`[data-slot="${mode}"] button`),
     prepare: button(`[data-slot="${mode}"] .prepareRecovery`),
     backup: button(`[data-slot="${mode}"] .backup`),
+    rewind: button(`[data-slot="${mode}"] .rewind`),
     list: button(`[data-slot="${mode}"] .listPreserved`),
     launch: button(`[data-mode="${mode}"]`),
   }))
@@ -385,7 +426,7 @@ export function createFlightMenu(
   }
 
   function validate() {
-    const valid = /^[0-9]{1,10}$/.test(seed.value) && Number(seed.value) <= 0xffffffff
+    const valid = readSeed(seed.value) !== undefined
     const hint = valid ? '' : 'Use 1–10 digits, from 0 to 4294967295.'
     seed.ariaInvalid = String(!valid)
     find('.validation').textContent = hint
@@ -545,7 +586,7 @@ export function createFlightMenu(
     },
     { signal },
   )
-  for (const { mode, launch, load, backup, prepare, list } of rows) {
+  for (const { mode, launch, load, backup, prepare, list, rewind } of rows) {
     click(list, () => {
       if (!sample.canListPreserved || sample.recovery || document.hidden) return
       listSource = list
@@ -558,6 +599,18 @@ export function createFlightMenu(
       if (requested) send({ type: 'prepareRecovery', mode })
     })
     click(backup, () => send({ type: 'backupVoyage', mode }))
+    click(rewind, () => {
+      const slot = slotFor(sample, mode)
+      if (!slot || !transfers?.player.hasCheckpoint(slot)) return
+      ask(
+        rewind,
+        { type: 'resumeVoyage', mode, checkpoint: true },
+        `Load earlier ${names[mode]} checkpoint?`,
+        'Flying from this point replaces the current flight. Progress since the checkpoint will be lost.' +
+          leaveWarning,
+        'Load checkpoint',
+      )
+    })
     click(load, () => {
       const slot = slotFor(sample, mode)
       if (!slot?.revision) return
@@ -616,12 +669,25 @@ export function createFlightMenu(
     { signal },
   )
   const tabs = menu.querySelectorAll<HTMLButtonElement>('nav button')
+  function showStarts() {
+    find('.explorationStart').hidden = sandbox.checked
+    find('.sandboxStart').hidden = !sandbox.checked
+  }
+  modePicker.addEventListener(
+    'change',
+    () => {
+      if (pending?.action.type === 'new') dismiss()
+      showStarts()
+    },
+    { signal },
+  )
   function selectTab(index: number) {
     menu.querySelectorAll<HTMLElement>(':scope > section').forEach((section, i) => {
       section.hidden = i !== index
       tabs[i]!.ariaPressed = String(i === index)
     })
-    find('.startOptions').hidden = find('.newFlight').hidden && find('.practice').hidden
+    modePicker.hidden = find('.newFlight').hidden
+    find('.startOptions').hidden = modePicker.hidden && find('.practice').hidden
   }
   if (ended) {
     find('header small').textContent = 'Flight ended'
@@ -645,7 +711,7 @@ export function createFlightMenu(
     { signal },
   )
   click(button('.reroll'), () => {
-    seed.value = String(crypto.getRandomValues(new Uint32Array(1))[0])
+    seed.value = rerollSeed()
     validate()
     seed.focus()
   })
@@ -729,6 +795,8 @@ export function createFlightMenu(
       updates++
       if (changed) {
         seed.value = String(value.seed)
+        modePicker.querySelector<HTMLInputElement>('[value=exploration]')!.checked = true
+        showStarts()
         field.querySelector<HTMLInputElement>('[value=earth]')!.checked = true
         world.value = 'moon'
         practice.querySelector<HTMLInputElement>('[value=sunlit]')!.checked = true
@@ -741,6 +809,7 @@ export function createFlightMenu(
       write(autosave, value.autosave ?? '')
       const busy = value.busy
       seed.disabled = busy
+      modePicker.disabled = busy
       field.disabled = busy
       practice.disabled = busy
       for (const control of menu.querySelectorAll('button')) {
@@ -751,7 +820,7 @@ export function createFlightMenu(
         if (servicing) back.disabled = false
       }
       atlas.disabled = busy || !value.canTravel
-      for (const { mode, record, load, backup, prepare, list } of rows) {
+      for (const { mode, record, load, backup, prepare, list, rewind } of rows) {
         list.hidden = !value.canListPreserved
         list.disabled = busy || !!value.recovery
         const slot = slotFor(value, mode)
@@ -768,6 +837,8 @@ export function createFlightMenu(
               ? details(slot)
               : 'Empty'
         load.disabled = busy || damaged || !slot?.revision
+        rewind.hidden = !slot?.revision || !transfers?.player.hasCheckpoint(slot)
+        rewind.disabled = busy || damaged
         backup.disabled = busy || slot?.revision === 0
         load.ariaDescription = backup.ariaDescription = record.textContent
       }

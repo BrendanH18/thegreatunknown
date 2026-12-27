@@ -1,18 +1,42 @@
 import { isMode, uuid } from '../core/cloudProtocol'
-import type { FlightRecord, Mode } from '../core/contracts'
+import type { FlightRecord, Mode, SlotHeader } from '../core/contracts'
 import { absent, connections, hasKey, recoveryKey, transact } from './archiveStorage'
 import { flightEnvelope } from './flightRecord'
 
 // Native structured cloning preserves signed zero and avoids encoding a large
 // journal or waiting for a catalogue worker while the page is going away.
-export interface Autosave {
+export interface RecoveryContext {
+  readonly retry?: true
+  readonly approach?: true | 'unchecked'
+  readonly launch?: FlightRecord
+}
+
+export interface Autosave extends RecoveryContext {
   readonly id: string
   readonly savedAt: number
   /** Absent on older recovery copies. Only promote over the same observed revision. */
   readonly baseRevision?: number
+  /** The exact archive write in progress when this copy was captured. */
+  readonly pendingCommit?: string
   /** A fresh launch was taking over an occupied mode when the tab closed. */
   readonly replacing?: true
   readonly record: FlightRecord
+}
+
+// A closing page can miss the completion event of its own durable write.
+// A different tab can reach the same revision, even with the same seed.
+export function followsCommit(
+  copy: Autosave,
+  header: SlotHeader | undefined,
+  commitId: (header: SlotHeader) => string | undefined,
+) {
+  return (
+    copy.pendingCommit !== undefined &&
+    copy.baseRevision !== undefined &&
+    header?.revision === copy.baseRevision + 1 &&
+    header.mode === copy.record.voyage.snapshot.journal.mode &&
+    commitId(header) === copy.pendingCommit
+  )
 }
 
 interface Owner {
@@ -20,7 +44,13 @@ interface Owner {
   mode: Mode
 }
 
-function commit(db: IDBDatabase, checkpoint: Autosave, delayed: boolean, insert: boolean) {
+function commit(
+  db: IDBDatabase,
+  checkpoint: Autosave,
+  delayed: boolean,
+  insert: boolean,
+  refreshOf?: string,
+) {
   return new Promise<boolean>((resolve, reject) => {
     const tx = db.transaction('slots', 'readwrite')
     const store = tx.objectStore('slots')
@@ -41,11 +71,14 @@ function commit(db: IDBDatabase, checkpoint: Autosave, delayed: boolean, insert:
     // Queue a warm write synchronously inside the lifecycle event. A cold
     // open or an earlier insert yields before starting the transaction,
     // letting another tab queue a more recent checkpoint first.
-    if (!delayed || insert) return put()
+    if ((!delayed && !refreshOf) || insert) return put()
     const request = store.get(recoveryKey)
     request.onsuccess = () => {
       const stored = request.result as Autosave | undefined
-      if (stored && stored.savedAt > checkpoint.savedAt) return
+      // The commit ID orders a refresh even if the clock went backwards.
+      // Only delayed writes without that identity rely on timestamps.
+      if (refreshOf && stored && stored.pendingCommit !== refreshOf) return
+      if (!refreshOf && stored && stored.savedAt > checkpoint.savedAt) return
       try {
         put()
       } catch (error) {
@@ -126,7 +159,17 @@ export function recoverySlot(namespace?: string) {
     async read(signal: AbortSignal): Promise<Autosave | undefined> {
       const value = await transact(open, recoveryKey, signal, {}, (row) => row)
       if (value === absent) return
-      const { id, savedAt, record, baseRevision, replacing } = value as Autosave
+      const {
+        id,
+        savedAt,
+        record,
+        baseRevision,
+        pendingCommit,
+        replacing,
+        retry,
+        approach,
+        launch,
+      } = value as Autosave
       if (!uuid.test(id) || !Number.isSafeInteger(savedAt) || savedAt <= 0 || savedAt >= 8.64e15)
         throw new Error('Invalid recovery slot')
       const captured = flightEnvelope(record)
@@ -136,12 +179,19 @@ export function recoverySlot(namespace?: string) {
       if (baseRevision !== undefined && (!Number.isSafeInteger(baseRevision) || baseRevision < 0))
         throw new Error('Invalid recovery revision')
       if (replacing !== undefined && replacing !== true) throw new Error('Invalid recovery launch')
+      if (retry !== undefined && (retry !== true || !replacing)) throw new Error('Invalid retry')
+      if (approach !== undefined && approach !== true && approach !== 'unchecked')
+        throw new Error('Invalid approach')
       return {
         id,
         savedAt,
         record: captured,
         ...(baseRevision !== undefined && { baseRevision }),
+        ...(typeof pendingCommit === 'string' && uuid.test(pendingCommit) && { pendingCommit }),
         ...(replacing && { replacing }),
+        ...(retry && { retry }),
+        ...(approach && { approach }),
+        ...(approach && launch && { launch: flightEnvelope(launch) }),
       }
     },
     claim(id: string, mode: Mode) {
@@ -150,7 +200,14 @@ export function recoverySlot(namespace?: string) {
       waiting = undefined
       owned = Promise.resolve({ id, mode })
     },
-    async write(record: FlightRecord, baseRevision?: number, replacing = false) {
+    async write(
+      record: FlightRecord,
+      baseRevision?: number,
+      replacing = false,
+      pendingCommit?: string,
+      refreshOf?: string,
+      context?: RecoveryContext,
+    ) {
       if (disposed || reserved) return false
       starting++
       try {
@@ -159,7 +216,9 @@ export function recoverySlot(namespace?: string) {
           savedAt: Date.now(),
           record,
           ...(baseRevision !== undefined && { baseRevision }),
+          ...(pendingCommit && { pendingCommit }),
           ...(replacing && { replacing }),
+          ...context,
         }
         const next = { id: checkpoint.id, mode: record.voyage.snapshot.journal.mode }
         waiting = next
@@ -177,14 +236,12 @@ export function recoverySlot(namespace?: string) {
         // A verified write can race the transaction. Follow its outcome without
         // losing the last committed or claimed ID if this replacement fails.
         const previous = owned
-        const result = commit(db, checkpoint, delayed, first === 'empty')
+        const result = commit(db, checkpoint, delayed, first === 'empty', refreshOf)
         if (first === 'empty') first = result
         owned = result.then(
           (written) => {
-            if (first === result) {
-              first = undefined
-              if (!written) reserved = 'existing'
-            }
+            if (!written && (first === result || refreshOf)) reserved = 'existing'
+            if (first === result) first = undefined
             return written ? next : previous
           },
           () => {

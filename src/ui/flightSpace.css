@@ -442,6 +442,11 @@
         overflow: hidden;
         clip-path: inset(50%);
       }
+      & .lessonSkip:not(:active, :hover, :focus-visible) {
+        background: none;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
       /* Keep the clipped live region in the gap above the buttons. */
       &:has(~ .mission.feedback) .brief {
         top: -2px;

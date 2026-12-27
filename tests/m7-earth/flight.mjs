@@ -66,7 +66,7 @@ await probe(
       return state
     }
     try {
-      await page.goto('http://127.0.0.1:4176/')
+      await page.goto('http://127.0.0.1:4176/play?mode=sol')
       await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', {
         timeout: 30000,
       })

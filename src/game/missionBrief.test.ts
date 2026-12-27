@@ -274,6 +274,44 @@ it('tracks a real first scan and dust, keeping the report separate from filing a
   game.dispose()
 })
 
+it('uses the surveyed world for voyage dust while flying over a different primary', () => {
+  const flight = orbit('earth', 400_000)
+  const target = flight.sources.find((s) => s.body.id === 'saturn')!
+  const active = {
+    ...mission('voyage', { type: 'discover', bodyId: 'saturn', time: 100 }),
+    bodyId: remote.bodyId,
+    fromId: remote.bodyId,
+    systemId: remote.systemId,
+  }
+  const s = scene(active, { ...flight, target })
+  expect(missionHint(s)).toBe('Collect dust within 820 km')
+  expect(board(s).active?.steps[1]?.hint).toContain('820 km')
+})
+
+it('withholds deep-air surveys until the scanner reaches a safe orbit and guides old orders', () => {
+  const initial = orbit('saturn', 1_100_000)
+  const body = initial.primary.body
+  const primary = {
+    ...initial.primary,
+    body: { ...body, atmosphere: { ...body.atmosphere!, top: 995_000 } },
+  }
+  const flight = {
+    ...initial,
+    primary,
+    target: primary,
+    sources: initial.sources.map((s) => (s === initial.primary ? primary : s)),
+  }
+  const game = createProgression('sol', 1)
+  game.advance(flight, 0)
+  const crew = { ...scene(null, flight), merit: 0, journal: game.journal }
+  expect(board(crew).offers.some((j) => j.kind === 'survey')).toBe(false)
+  const active = { ...mission('survey'), bodyId: body.id, fromId: body.id }
+  expect(missionHint({ ...crew, ledger: { active, reports: [] } })).toContain('Upgrade scanner')
+  const equipped = { ...crew, merit: 2 }
+  expect(board(equipped).offers.some((j) => j.kind === 'survey')).toBe(true)
+  game.dispose()
+})
+
 it('shows separation about the primary, keeps raw thresholds and uses recorded readings after flight', () => {
   const active = mission('baseline', reading)
   const pass = (angle: number, warp = 1) =>

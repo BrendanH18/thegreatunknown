@@ -1616,3 +1616,159 @@ coalesces those changes, while a pause or milestone can flush them sooner.
 Gemini Neon and Claude Opus 5.5 approved the integrated changes.
 The [integration report](tasks/ops/autosave/HANDOFF.md) includes
 the browser and database checks, screenshots and release limits.
+
+## 2026-12-27 · Whole-game verification
+
+Reproduced the guest reload failure from the checks on `565a4a67`.
+The game now recognises an interrupted save that completed on that
+page while keeping a real conflict between tabs visible. Rejected
+locations stay in preview until the pilot flies. A coasting pilot sees
+that autopilot will be off after reload.
+
+Verified physical restoration before accepting an imported flight.
+Damaged orbits, landings, walks, berths and burns no longer displace
+a playable slot. When an old build already accepted one, the first
+replacement edit protects the earlier backup and preserves the damaged
+original. The same protection applies if checking the old landing needs
+terrain that cannot load within four seconds. Chromium, Chrome, WebKit,
+Firefox and Edge saved the new target offline, kept the docked backup,
+exported the previous landing as exact JSON and reopened it after
+reconnecting. All five also saved during a stalled download.
+
+The same problem was reproducible when a valid Moon landing replaced
+a damaged berth. Importing a file and transferring a guest save now
+keep the last playable walk in the backup slot. A different file in
+the preservation slot stops the write without changing any rows.
+
+The revised game passed all 2,603 tests in 269 files and 61 Chromium
+journeys against PostgreSQL 16. In the three release browser projects
+821 checks passed with 19 planned exclusions. The expanded Firefox
+run still flags the edges of two adjacent time-warp controls, although
+hit tests and the command passed. [V-R8](reviews/LOG.md#v-r8--preserved-flights)
+approved the revised recovery, Moon landing check and transfer paths.
+The custom domain and legacy Railway host still serve `678e2be5`.
+
+The [long flight results](tasks/ops/game-verification/windows.csv) keep
+endurance open. The latest ten-minute control exceeded the limits at
+7.10% growth and 0.73% per minute. Earlier local and public ten-minute
+controls passed. Longer flights on both builds exceeded the heap limits.
+The thirty-minute flight recovered in its last ten minutes. A separate
+trace showed one-second samples missing low points after collection.
+There was no sustained rise across 120 repeated visits after warmup
+and forced collections. Native device results are still outstanding.
+
+The [verification handoff](tasks/ops/game-verification/HANDOFF.md)
+distinguishes the public hosts, local builds, browser journeys,
+endurance measurements and outstanding hardware checks.
+
+## 2026-12-27 · Browser and memory recheck
+
+The [recheck](tasks/ops/game-recheck/HANDOFF.md) cleared all 18 Firefox
+failures. The input driver keeps touch enabled and checks held mouse
+input. The warp control layout check accepts adjacent edges while still
+detecting a deliberate 0.125 px overlap. All five browsers ran the same
+282 cases, with 1,373 passes and 37 planned exclusions overall. Separate
+pilot and network tests passed 33 of the excluded cases. For the other
+four, simulated safe areas kept both panels clear in Firefox and WebKit.
+
+The game now reuses Earth draw ranges, menu entries and private station
+samples. It computes the star texture in 32-row bands. The new textures
+matched the old output byte for byte. Two independent ten-minute Chrome
+flights and both halves of one uninterrupted twenty-minute flight passed
+the original memory limits. The last window measured +1.02% growth
+and +0.116% per minute. The [scores](tasks/ops/game-recheck/windows.csv)
+retain the earlier failures. A separate diagnostic retired 243 of 244
+graphics contexts after 240 Observatory visits.
+
+The revised game passed 2,605 unit tests and 61 account and recovery
+checks against PostgreSQL 16. Earth Return finished on desktop and phone.
+The four-burn lunar flight earned its sample. The planner and lesson
+sequence passed 14 checks after one WebKit process crashed during setup.
+
+Repeating the new two-tab test exposed a simulated close firing on the
+normal 30-second coast save. Both ships now pause before the test
+interrupts the chosen edit. All 12 repeat checks and all 85 cases in
+the previously failing Chromium group passed. Only the test changed
+between the five-browser run and that replay. Native hardware and
+completed Clerk sign-in remain unverified.
+
+## 2026-12-27 · Exploration and Sandbox
+
+The [flight mode update](tasks/ops/exploration/HANDOFF.md) groups the two
+Exploration starts and keeps Sandbox available separately. Earth is the
+default first flight. Returning players still resume their latest flight.
+Claude Fable 5.2 High approved the implementation. Across runs, 451
+targeted unit and integration tests, 79 Chromium cases and 20 WebKit
+cases passed. A separate build with the save fixes from `925069d1`
+passed 69 Chromium cases across runs, including an isolated timing
+recheck. The mode changes now build on that revision.
+
+## 2026-12-27 · PR 41 review
+
+Both save reports reproduced on `e82b299a`. A refresh can now follow
+its own interruption after a clock correction. A rejected link with
+a launch mode keeps the fallback in preview until the pilot flies.
+The [recheck](tasks/ops/game-recheck/HANDOFF.md#pr-41-review) records
+the separate verification and how to reproduce the original patch hash.
+
+## 2026-12-27 · Game fundamentals review
+
+The [independent review and reproductions](tasks/ops/game-fundamentals/HANDOFF.md)
+on `925069d1` found six open issues. Protect a usable checkpoint through
+an unsafe approach and repeated retries, keep autosave working with an
+unaffordable draft, and keep the impact warning visible during missions.
+The review also covers the first purchases in The Great Unknown and
+collecting orbital dust at Saturn.
+
+## 2026-12-27 · Recovery, warnings and reachable surveys
+
+The [fixes and replays](tasks/ops/game-fundamentals/HANDOFF.md#implementation-and-verification)
+cover all six findings. Keep a separate earlier checkpoint during an
+approach, preserve the original through retries and save flight progress
+when an unarmed plan becomes unaffordable. Show hazards during a mission.
+Offer a reviewed exchange for a first jump drive in The Great Unknown.
+Use the same air-aware collection range for orders, guidance and rewards.
+Opus 5.6 found a second recovery case on `afa84fd5`. A survey flown on
+a retry could disappear on the next attempt. The original flight and
+the earned retry now have separate restore choices. Chromium and WebKit
+recovered both after two crashes and a reload, including cancellation
+before committing a restore.
+
+After a second Opus review, the archive protects both surveyed flights
+through a restore in either order and another crash. Opus 5.6 High
+approved all six fixes on `54fe948c`. A separate test then confirmed
+that a damaged previous backup could block the first retry. Chromium
+and WebKit now keep the damaged original available for export while
+the new flight saves. A conflicting file leaves the archive unchanged.
+Opus 5.6 High [approved the corrected archive](reviews/LOG.md#fg--game-fundamentals-recheck--27-december-2026)
+and all six fixes on `4772edca`. See the [final verification](tasks/ops/game-fundamentals/HANDOFF.md#final-verification)
+for the browser coverage, simulation results and storage limits.
+
+## 2026-12-27 · Combined flight menu
+
+Integrated the [Exploration and Sandbox starts](tasks/ops/exploration/HANDOFF.md)
+with the recovery changes. The crash card offers recovery first and
+explains what a fresh retry keeps. Both Exploration starts and Sandbox
+retain their original save keys and links. The game code and tests
+match the combined tree checked in the [final verification](tasks/ops/game-fundamentals/HANDOFF.md#final-verification).
+
+The [combined checks](tasks/ops/game-fundamentals/HANDOFF.md#combined-delivery)
+passed all 2,628 simulation and integration tests. A separate browser
+test exposed an unwanted autosave after restarting a rejected launch.
+Chromium and WebKit now keep it in preview through a failed graphics
+start. A normal reload returns to the original Earth flight.
+
+An [outbound coast past the Moon's orbit](tasks/ops/game-fundamentals/HANDOFF.md#a-possible-lunar-encounter)
+exposed a second way to lose an earlier checkpoint. Chromium and WebKit
+now keep both saves across reload and can resume from the earlier orbit.
+The [combined verification](tasks/ops/game-fundamentals/HANDOFF.md#combined-verification-after-review)
+passed 2,630 tests. Claude Opus 5.6 High approved the correction on
+`06080f6c`. The same recovery succeeded in Chrome, Edge and Firefox.
+
+The [Saturn restore check](tasks/ops/game-fundamentals/HANDOFF.md#sandbox-orbits-between-moons)
+caught a classification error for stable orbits between moons. The
+forecast now recognises the clear Mars and Saturn starts while keeping
+the previous checkpoint for paths that could encounter a moon.
+Two simulated Phobos collisions showed why the physical surface also
+matters. Opus 5.6 High approved the correction on `8d07361a`. All 2,632
+tests passed, along with the Saturn and Earth replays in three browsers.

@@ -1,6 +1,6 @@
 import { relativeState } from '../core'
 import type { Session } from '../core/contracts'
-import { scanRange } from '../game/payload'
+import { dustRange, scanRange } from '../game/payload'
 import { measure } from './readings'
 
 // These are distance cues only. Progression owns acceptance, including journal
@@ -52,7 +52,7 @@ export function surveyReadout(
       else {
         const max =
           label === 'Collect'
-            ? 500_000
+            ? dustRange(target.body)
             : scanRange(journal.upgrades.scanner, flight.outfit, flight.merit)
         const state = metres < 0 ? 'Below' : metres > max ? 'Too far' : 'In range'
         limit = state + ' · 0–' + max / 1000 + ' km'

@@ -189,16 +189,27 @@ test.describe('compact pilot', () => {
     await expect(page.locator('.thrust')).toHaveText('100%')
     await trigger(0)
     await expect(page.locator('.thrust')).toHaveText('0%')
-    // Thrust makes a recovery copy eligible. Wait for it to land so the
-    // reload always offers it.
+    // Thrust makes a recovery copy eligible. A single linked copy should
+    // resume automatically, with the fuel spent by this trigger input.
     await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
+    let fuel: number | undefined
     await expect
-      .poll(async () => (await flightStorage(page, 'sol'))?.auto)
-      .toMatchObject({ mode: 'sol' })
-    page.on('dialog', (dialog) => void dialog.accept())
+      .poll(async () => {
+        const copy = (await flightStorage(page, 'sol'))?.auto
+        fuel = copy?.fuel
+        return copy
+      })
+      .toMatchObject({ mode: 'sol', fuel: expect.any(Number) })
+    expect(fuel).toBeLessThan(18000)
     await page.reload()
-    await button(page, 'Recover Sol Campaign').tap()
     await expect(view).toBeFocused({ timeout: 60_000 })
+    await expect(page.locator('.mass')).toHaveText(Math.round(fuel!) + ' kg')
+    await expect
+      .poll(() => flightStorage(page, 'sol'))
+      .toMatchObject({
+        slot: { fuel },
+        auto: null,
+      })
     await page.keyboard.press('f')
     await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
     await page.keyboard.press(',')

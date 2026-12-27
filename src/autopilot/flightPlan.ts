@@ -39,19 +39,36 @@ interface Zone {
 
 type Place = Pick<Situation, 'ship' | 'tree' | 'terrain'>
 
-function zoneOf({ ship, tree, terrain }: Place): Zone {
-  const { body, soi } = sourceOf(tree, ship.frameId)
+function zoneOf(
+  { ship, tree, terrain }: Place,
+  { body, soi } = sourceOf(tree, ship.frameId),
+  minimumRadius = 0,
+): Zone {
   let reach = soi
-  for (const { body: moon, soi: sphere } of tree.sources)
-    if (moon.parentId === body.id && moon.orbit)
-      reach = Math.min(reach, moon.orbit.periapsis - sphere)
+  for (const { body: moon, soi: sphere } of tree.sources) {
+    if (moon.parentId !== body.id || !moon.orbit) continue
+    const { periapsis, eccentricity } = moon.orbit
+    // A small moon such as Phobos can extend beyond its own sphere.
+    const extent = Math.max(sphere, hazardRadius(moon, terrain))
+    // Skip an inner moon only if even its outer edge at apoapsis
+    // stays below the ship's lowest point.
+    if (minimumRadius > periapsis) {
+      const far = (periapsis * (1 + eccentricity)) / (1 - eccentricity)
+      if (minimumRadius > far + extent) continue
+    }
+    reach = Math.min(reach, periapsis - extent)
+  }
   return { body, hazard: hazardRadius(body, terrain), reach }
 }
 
 /** What this path runs into within the given seconds. Empty for nothing, null
  * when it first climbs to where another body may bend it. */
-function dangerOf(state: State, { body, hazard, reach }: Zone, seconds: number): string | null {
-  const orbit = conic(state, body.mu)
+function dangerOf(
+  state: State,
+  { body, hazard, reach }: Zone,
+  seconds: number,
+  orbit = conic(state, body.mu),
+): string | null {
   const { periapsis, apoapsis, radius } = orbit
   const sinking = inner(state.position, state.velocity) < 0
   // A climb out of the air has its trouble now, however far it goes.
@@ -90,10 +107,16 @@ function planar({ position, velocity }: Borrowed<State>): State {
   return radial(state) ? { position, velocity: add(velocity, aside(unit(position))) } : state
 }
 
-/** How the path ends with the engine off, e.g. "meets Moon". Empty when it
- * stays clear, or when another body may bend it first. */
+/** How the coast ends, e.g. "meets Moon". Empty means clear. Null means
+ * another body may change the path before we can judge the return. */
 export function troubleAhead(place: Place) {
-  return dangerOf(planar(place.ship), zoneOf(place), Infinity) || ''
+  const state = planar(place.ship)
+  const primary = sourceOf(place.tree, place.ship.frameId)
+  const orbit = conic(state, primary.body.mu)
+  // Only skip inner bodies for this one bound coast. A later burn in
+  // a flight plan can put an inner moon back in reach.
+  const minimumRadius = orbit.apoapsis === null ? 0 : orbit.periapsis
+  return dangerOf(state, zoneOf(place, primary, minimumRadius), Infinity, orbit)
 }
 
 /** Walk the whole plan on a shrinking tank, and along its burns and conics until

@@ -1,10 +1,13 @@
+import type { FlightStart } from '../core/flightStart'
 import { retired as finishJourney, refuseTransfer } from '../../tools/flight/orbit-transfer/index'
 import { mountFlightSound, type FlightSoundTicket } from '../audio/flightSound'
 import { createJobs, createRandom } from '../core'
-import { starterLayout, type Spot, type FlightSpot } from '../core/spot'
+import { starterLayout, type OpeningSpot, type FlightSpot } from '../core/spot'
 import type { Key } from '../observatory/contracts'
 import { currentRecord, verifyFlight } from '../game/flightRecord'
 import { ArchiveConflict } from '../game/archiveStorage'
+import { canBackUp } from '../game/archiveVerified'
+import { followsCommit } from '../game/autosave'
 import { verifyBerth } from '../physics/ports'
 import type {
   Flight,
@@ -40,6 +43,7 @@ import { verifiedService, type ServiceTransfer } from './journeyService'
 import { createSceneBudget, retired, type SceneLease } from './sceneBudget'
 import { flightDisplay, openView, taskWorker } from './view'
 import { continueFlight, type SavedFlight } from './continueFlight'
+import { transferWorlds } from './transferWorld'
 
 class SpotUnavailable extends Error {}
 
@@ -59,6 +63,10 @@ export interface FlightSlot {
   header?: SlotHeader
   /** Keep one backup when the first real change takes over another flight. */
   replacing: boolean
+  /** A crash retry must never rotate the original backup on a later attempt. */
+  retry?: true
+  /** Starting pose of a new flight until its first successful save. */
+  launch?: FlightRecord
 }
 
 type Transfer =
@@ -86,6 +94,7 @@ export interface Passage extends Selection {
   readonly initial: boolean
   readonly recovered?: string
   readonly resumed?: boolean
+  readonly rewound?: boolean
   readonly shared?: boolean
   readonly preview?: boolean
   readonly generation: number
@@ -105,7 +114,11 @@ export interface Passage extends Selection {
   decoder?: MapDecoder
   jobs: JobPool
   exchange(next: Transfer, signal: AbortSignal): Promise<void>
-  verifyPrevious(header: SlotHeader, signal: AbortSignal): Promise<void>
+  verifyPrevious(
+    header: SlotHeader,
+    signal: AbortSignal,
+    checkStart: boolean,
+  ): Promise<'separate' | undefined>
 }
 
 // One lifetime for a seed and its worker-backed catalogue. New modes and
@@ -113,8 +126,8 @@ export interface Passage extends Selection {
 export async function openGame(
   signal: AbortSignal,
   fail: (reason: unknown) => void,
-  mode: Mode = 'sol',
-  spot?: Spot,
+  opening: FlightStart = { mode: 'sol', seed: 1 },
+  spot?: OpeningSpot,
   resume = false,
 ) {
   // The initial canvas has never drawn. A failed first load must leave
@@ -158,19 +171,25 @@ export async function openGame(
 
   // A passage lives as long as its active view. Keep stored-world reads
   // out of exchange's scope, which includes the retired caller's signal.
-  const openStored: OpenStoredWorld = async (mode, seed, caller) =>
-    (await select(mode, seed, caller)).voyage
+  const openStored = transferWorlds(jobs)
   const player = createPlayer(openStored)
   const archive = player.archive
 
-  async function verifyPrevious(header: SlotHeader, caller: AbortSignal) {
+  async function verifyPrevious(header: SlotHeader, caller: AbortSignal, checkStart: boolean) {
     if (header.seed === null) return
-    const previous = await select(header.mode, header.seed, caller)
+    let previous = await openStored(header.mode, header.seed, caller)
     try {
-      if (!(await archive.read(header, previous.voyage.authority, caller)))
-        throw new ArchiveConflict()
+      const record = await archive.read(header, previous.authority, caller)
+      if (!record) throw new ArchiveConflict()
+      if (!checkStart) return
+      if (starterLayout(record.voyage.snapshot.journal)) {
+        const assisted = await openStored(header.mode, header.seed, caller, true)
+        previous.dispose()
+        previous = assisted
+      }
+      if (!(await canBackUp(previous, record, caller))) return 'separate' as const
     } finally {
-      previous.voyage.dispose()
+      previous.dispose()
     }
   }
 
@@ -227,7 +246,7 @@ export async function openGame(
       if (restoring) {
         const saved =
           next.kind === 'load'
-            ? await archive.read(next.header, opened.voyage.authority, pending)
+            ? await archive.read(next.header, opened.voyage.authority, pending, next.checkpoint)
             : await verifyFlight(next.autosave.record, opened.voyage.authority, pending)
         if (!saved) throw new Error('Save unavailable')
         record = currentRecord(saved)
@@ -338,13 +357,25 @@ export async function openGame(
             !!revision &&
             (next.kind === 'new' ||
               (next.kind === 'recover' &&
+                !followsCommit(next.autosave, header, player.commitId) &&
                 (next.autosave.replacing || next.autosave.baseRevision !== revision))),
         }
+        if (
+          opened.progress.replacing &&
+          ((next.kind === 'new' && next.retry) || (next.kind === 'recover' && next.autosave.retry))
+        )
+          opened.progress.retry = true
+        if (
+          next.kind === 'recover' &&
+          next.autosave.launch &&
+          !followsCommit(next.autosave, header, player.commitId)
+        )
+          opened.progress.launch = next.autosave.launch
       }
       const passage: Passage = {
         ...opened,
         initial: !previous,
-        shared: !!location || !!(spot && 'observatory' in spot && !previous),
+        shared: !!location || !!(spot && !previous),
         preview:
           next.kind === 'new' &&
           !!(
@@ -357,6 +388,7 @@ export async function openGame(
           ),
         ...(next.kind === 'recover' && { recovered: next.autosave.id }),
         resumed: !previous && next.kind === 'load',
+        rewound: next.kind === 'load' && !!next.checkpoint,
         ...(!previous && spot && 'observatory' in spot && { observatory: spot.observatory }),
         generation: id,
         framePrimary:
@@ -474,7 +506,7 @@ export async function openGame(
         await exchange({ kind: 'new', mode: 'sol', seed: 1 }, signal)
       }
     } else if (!resume || !(await continueFlight(player, signal, exchange))) {
-      await exchange({ kind: 'new', mode, seed: 1 }, signal)
+      await exchange({ kind: 'new', ...opening }, signal)
     }
     return { dispose, preserve: () => view?.play.preserve() }
   } catch (error) {

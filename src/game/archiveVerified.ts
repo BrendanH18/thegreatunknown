@@ -4,6 +4,7 @@ import type {
   FlightRecord,
   Mode,
   OpenStoredWorld,
+  OpenTransferWorld,
   RecoveryRefusal,
   SlotHeader,
 } from '../core/contracts'
@@ -18,6 +19,7 @@ import {
   observe,
   transact,
   type connections,
+  type LocalHistory,
   type Row,
 } from './archiveStorage'
 import { exact, journalLimit } from './validation'
@@ -35,6 +37,22 @@ export function fields(value: object, names: readonly string[]) {
   check(exact(value, names))
 }
 
+// Only the displaced flight gets a deadline. Preserve it separately if
+// its pose is unusable or the terrain cannot be fetched in time.
+export async function canBackUp(
+  world: Awaited<ReturnType<OpenTransferWorld>>,
+  record: FlightRecord,
+  signal: AbortSignal,
+) {
+  try {
+    await world.verifyStart(record, AbortSignal.timeout(4000))
+    return true
+  } catch {
+    signal.throwIfAborted()
+    return false
+  }
+}
+
 interface Verifier {
   checksum(bytes: Uint8Array<ArrayBuffer>): Promise<string>
   decode(
@@ -46,7 +64,13 @@ interface Verifier {
   verify(record: FlightRecord, authority: Authority, signal: AbortSignal): Promise<FlightRecord>
 }
 
-export type Proof = { header: SlotHeader; digest: string; mark: number; details?: SaveDetails }
+export type Proof = {
+  header: SlotHeader
+  digest: string
+  mark: number
+  details?: SaveDetails
+  checkpoint?: string
+}
 type Checked = Exclude<RecoveryRefusal, { kind: 'healthy' }> | { kind: 'verified'; proof: Proof }
 type Verdict = Checked | { kind: 'damaged'; review: Review }
 type Finding = Checked | { kind: 'defect'; revision: number }
@@ -134,6 +158,7 @@ async function classify(
   open: OpenStoredWorld,
   verifier: Verifier,
   signal: AbortSignal,
+  { checkpoint, unchecked }: LocalHistory,
 ): Promise<Finding> {
   if (known && mark < known.mark) conflict()
   // A raw object (including I118 version 999) has no row envelope.
@@ -178,7 +203,16 @@ async function classify(
     verifier.selection(mode, authority)
     if (authority.seed !== seed) return { kind: 'unverified' }
     await verifier.verify(record, authority, signal)
-    return { kind: 'verified', proof: { header, digest, mark, details: saveDetails(record) } }
+    return {
+      kind: 'verified',
+      proof: {
+        header,
+        digest,
+        mark,
+        ...(checkpoint && { checkpoint }),
+        details: saveDetails(record, undefined, unchecked ? 'unchecked' : !!checkpoint),
+      },
+    }
   } finally {
     world.dispose()
   }
@@ -200,7 +234,8 @@ export async function assess(
   verifier: Verifier,
   signal: AbortSignal,
 ): Promise<Verdict> {
-  const { value, mark, savedAt } = await observe(db, mode, signal)
+  const source = await observe(db, mode, signal)
+  const { value, mark, savedAt } = source
   if (value === absent) {
     checkRevision(0, mark, known)
     return { kind: 'missing' }
@@ -208,7 +243,7 @@ export async function assess(
   const bytes = encodeOriginal(value)
   let decision: Verdict
   try {
-    const finding = await classify(value, mode, mark, known, open, verifier, signal)
+    const finding = await classify(value, mode, mark, known, open, verifier, signal, source)
     if (finding.kind !== 'defect') {
       if (finding.kind === 'verified' && savedAt)
         finding.proof.details = { ...finding.proof.details, savedAt }

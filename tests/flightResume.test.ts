@@ -170,6 +170,42 @@ test('an interrupted edit takes precedence over its own parent even when the clo
   }
 })
 
+test('an interruption can follow only its exact in-flight commit', async () => {
+  const pendingCommit = crypto.randomUUID()
+  for (const [revision, commit, resumes] of [
+    [5, pendingCommit, true],
+    [5, crypto.randomUUID(), false],
+    [5, undefined, false],
+    [6, pendingCommit, false],
+  ] as const) {
+    const copy = { ...flightCopy('closing', 50), baseRevision: 4, pendingCommit }
+    const { flown, offers, exchange } = resume({
+      autosave: { read: async () => copy },
+      archive: {
+        inspect: async (mode: Mode) => ({
+          mode,
+          revision: mode === 'sol' ? revision : 0,
+          seed: 1,
+          time: 12,
+          savedAt: 100,
+        }),
+      },
+      commitId: () => commit,
+    })
+    expect(await flown).toBe(resumes)
+    if (resumes) {
+      expect(offers).toHaveLength(0)
+      expect(exchange).toHaveBeenCalledWith(
+        { kind: 'recover', autosave: copy, previous: expect.objectContaining({ revision }) },
+        expect.any(AbortSignal),
+      )
+    } else {
+      expect(offers[0]?.map((o) => o.source)).toEqual(['device', 'autosave'])
+      expect(exchange).not.toHaveBeenCalled()
+    }
+  }
+})
+
 test('a device save made during the cloud check is offered instead of the older one', async () => {
   let revision = 1
   const { flown, offers } = resume(
@@ -254,7 +290,10 @@ test('a damaged save replaced just before the menu closes still counts as saved'
       },
       voyage: { authority: { mode: 'sol' } },
     } as unknown as Passage,
-    () => ({ voyage: { snapshot: { time: 0 } } }) as FlightRecord,
+    () => ({
+      record: { voyage: { snapshot: { time: 0 } } } as FlightRecord,
+      approach: false,
+    }),
   )
   await recovery.inspect(life.signal)
   await recovery.prepare('sol', life.signal)
@@ -387,13 +426,23 @@ function setup({ hovering = false, preview = false, recovered = '' } = {}) {
     time: 12,
     revision: prior.revision + 1,
   }))
-  const player = { autosave, archive: { write }, current: vi.fn(() => true), flushSync: vi.fn() }
+  const player = {
+    autosave,
+    archive: { write },
+    current: vi.fn(() => true),
+    flushSync: vi.fn(),
+    hasBackup: vi.fn().mockResolvedValue(false),
+    keptSeparate: () => false,
+  }
   const failed = vi.fn()
   const progress = flightProgress(
     player as unknown as FlightPlayer,
     ticks as unknown as Ticks,
     { journal } as unknown as Progression,
-    { snapshot, problem: () => '' } as unknown as ReturnType<typeof trackFlight>,
+    {
+      checkpoint: () => ({ record: snapshot(), approach: false }),
+      saveProblem: () => '',
+    } as unknown as ReturnType<typeof trackFlight>,
     failed,
     {
       voyage: { authority: { mode: 'sol', seed: 1 } } as Passage['voyage'],
@@ -442,6 +491,16 @@ test('a long coast records the advancing flight', async () => {
   const first = setup()
   await vi.advanceTimersByTimeAsync(60000)
   expect(first.write).toHaveBeenCalledOnce()
+})
+
+test('a coasting pilot sees that loading the save leaves the autopilot off', async () => {
+  const { progress, ticks } = setup()
+  const computer = { engaged: true, busy: false }
+  Object.assign(ticks, { autopilot: computer })
+  await vi.advanceTimersByTimeAsync(30000)
+  expect(progress.status()).toBe('Autosaved on this device · Autopilot off on load')
+  computer.engaged = false
+  expect(progress.status()).toBe('Autosaved on this device')
 })
 
 test.each([true, false])('automatic hover stays untouched with preview=%s', async (preview) => {
@@ -533,15 +592,41 @@ test('a hidden tab captures a synchronous fallback and a newer edit wins over an
   ticks.nav.target = 'mars'
   progress.observe()
   hide()
-  expect(autosave.write).toHaveBeenCalledWith({ target: 'mars' }, 1, false)
   expect(write).toHaveBeenCalledOnce()
+  const commitId = write.mock.calls[0]![4]!.commitId
+  expect(commitId).toBeTruthy()
+  expect(autosave.write).toHaveBeenCalledWith({ target: 'mars' }, 1, false, commitId, undefined, {})
   finish({ ...slot.header, revision: 2 })
   await pending
   expect(write).toHaveBeenCalledTimes(2)
   expect(write.mock.calls[1]![0].revision).toBe(2)
   expect(write.mock.calls[1]![1]).toMatchObject({ target: 'mars' })
+  const nextId = write.mock.calls[1]![4]!.commitId
+  expect(nextId).not.toBe(commitId)
+  expect(autosave.write).toHaveBeenLastCalledWith(
+    { target: 'mars' },
+    2,
+    false,
+    nextId,
+    commitId,
+    {},
+  )
   expect(autosave.clear).toHaveBeenCalledOnce()
   expect(slot.revision).toBe(3)
+})
+
+test('a hidden tab reserves the commit before starting the write', async () => {
+  const { ticks, progress, autosave, write, hide } = setup()
+  ticks.nav.target = 'moon'
+  progress.observe()
+  hide()
+  progress.preserve()
+  expect(autosave.write).toHaveBeenCalledOnce()
+  const commitId = write.mock.calls[0]![4]!.commitId
+  expect(commitId).toBeTruthy()
+  expect(autosave.write).toHaveBeenCalledWith({ target: 'moon' }, 1, false, commitId, undefined, {})
+  await progress.flush()
+  expect(autosave.clear).toHaveBeenCalledOnce()
 })
 
 test('a failed write stays dirty and warns once, then succeeds after storage returns', async () => {
@@ -585,7 +670,14 @@ test('time passing at high warp reaches both a pause and an immediate exit', asy
   ticks.current = () => ({ time: 400000 })
   slot.replacing = true
   progress.preserve()
-  expect(autosave.write).toHaveBeenCalledWith({ target: 'earth' }, 2, true)
+  expect(autosave.write).toHaveBeenCalledWith(
+    { target: 'earth' },
+    2,
+    true,
+    expect.any(String),
+    undefined,
+    {},
+  )
 })
 
 test('closing the menu during a slow autosave leaves a single durable write in flight', async () => {

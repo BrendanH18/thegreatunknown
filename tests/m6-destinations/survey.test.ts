@@ -7,6 +7,7 @@ import { survey } from '../../src/flight/atlasRouteStars'
 import { insertion } from '../../src/flight/journeyOrbit'
 import { surveyDestinations } from '../../src/flight/surveyDestinations'
 import { createProgression, quoteJump } from '../../src/game'
+import { dustRange, scanRange } from '../../src/game/payload'
 import { starsJob } from '../../src/universe/stars.worker'
 import { reading } from '../fixtures/telemetry'
 
@@ -53,7 +54,8 @@ it.each(voyages)('%s offers reachable, unpaid survey leads', async (mode, seed, 
       expect(arrival.primary.body.parentId).toBe(star.id)
       expect(arrival.primary.body.kind).not.toBe('star')
       expect(arrival.altitude).toBeGreaterThan(0)
-      expect(arrival.altitude).toBeLessThanOrEqual(500_000)
+      expect(arrival.altitude).toBeLessThanOrEqual(dustRange(arrival.primary.body))
+      expect(arrival.altitude).toBeLessThanOrEqual(scanRange(journal.upgrades.scanner))
     }
     expect(journal).toEqual(before)
     const star = page.stars[0]!
@@ -92,7 +94,7 @@ it.each(voyages)('%s offers reachable, unpaid survey leads', async (mode, seed, 
   }
 })
 
-it('rejects stellar parking, high orbits, unsupported stars and failed reads', async () => {
+it('checks both survey ranges on arrival and rejects stellar parking and unavailable stars', async () => {
   const game = createProgression('sandbox', 0)
   const { voyage } = await survey(game.journal, createRandom(0), jobs, signal)
   try {
@@ -103,7 +105,7 @@ it('rejects stellar parking, high orbits, unsupported stars and failed reads', a
     const planet = {
       ...bodies[1]!,
       atmosphere: {
-        top: 550_000,
+        top: 550_100,
         density: 1,
         scaleHeight: 50_000,
         pressure: 100_000,
@@ -114,10 +116,17 @@ it('rejects stellar parking, high orbits, unsupported stars and failed reads', a
     const high = { ...empty, bodies: [host, planet] }
     expect(insertion(empty, destination, time).frameId).toBe(star.id)
     expect(insertion(high, destination, time).frameId).toBe(planet.id)
-    const find = (override: Partial<Voyage>) =>
-      surveyDestinations({ ...voyage, ...override }, [star], 'sun', game.journal, time, signal)
+    const stock = createProgression('sol', 0)
+    const find = (override: Partial<Voyage>, journal = game.journal) =>
+      surveyDestinations({ ...voyage, ...override }, [star], 'sun', journal, time, signal)
     expect(await find({ system: () => empty })).toEqual([])
-    expect(await find({ system: () => high })).toEqual([])
+    expect(dustRange(planet)).toBe(651_000)
+    expect(await find({ system: () => high }, stock.journal)).toEqual([star])
+    const deep = { ...planet, atmosphere: { ...planet.atmosphere, top: 960_100 } }
+    const system = () => ({ ...empty, bodies: [host, deep] })
+    expect(await find({ system }, stock.journal)).toEqual([])
+    expect(await find({ system })).toEqual([star])
+    stock.dispose()
     expect(await find({ resolve: async () => ({ ...destination, available: false }) })).toEqual([])
     const missing = { ...destination, startId: 'missing' }
     expect(await find({ resolve: async () => missing })).toEqual([])
@@ -152,6 +161,10 @@ it('rechecks visits, scans and samples on the same atlas and rejects a changed r
     await Promise.resolve()
     journal.visited = [first]
     await expect(stale).rejects.toMatchObject({ name: 'AbortError' })
+    const refitting = read()
+    await Promise.resolve()
+    journal.upgrades = { ...journal.upgrades, scanner: 0 }
+    await expect(refitting).rejects.toMatchObject({ name: 'AbortError' })
     const superseded = read()
     const active = read()
     await expect(superseded).rejects.toMatchObject({ name: 'AbortError' })

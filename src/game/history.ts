@@ -14,6 +14,7 @@ import { complete } from './guide'
 import { rememberEvents } from './journalCapacity'
 import { loadRecords } from './records'
 import { prepareSnapshot } from './storage'
+import { driveTrade } from './upgradeCosts'
 import { epoch, exact, items, journalLimit, validId, validateSave, yieldTask } from './validation'
 
 // Private structured-clone format. The embedded snapshot is authoritative
@@ -343,13 +344,14 @@ export async function advanceHistory(
   signal.throwIfAborted()
   const save = next.record.snapshot
   const j = save.journal
+  const traded = j.upgrades.jump > 0 ? driveTrade(old.journal)?.item : undefined
   check(
     save.time >= old.time &&
       (!save.ship.landed || old.ship.landed || !!next.firstRecordedLanding(save.ship.frameId)) &&
       j.seed === old.journal.seed &&
       j.mode === old.journal.mode &&
       (next.record.events[events.length]?.time ?? save.time) >= old.time &&
-      items.every((key) => j.upgrades[key] >= old.journal.upgrades[key]) &&
+      items.every((key) => j.upgrades[key] >= old.journal.upgrades[key] || key === traded) &&
       old.journal.visited.every((id, i) => id === j.visited[i]) &&
       old.journal.sampled.every((id, i) => id === j.sampled[i]) &&
       old.journal.discoveries.every(

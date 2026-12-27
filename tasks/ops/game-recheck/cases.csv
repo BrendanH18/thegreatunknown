@@ -1,0 +1,283 @@
+case,chromium,chrome,webkit,firefox,edge
+"atlas-route.spec.ts:37:1 › real atlas loads once, honours pause and distinguishes travel restrictions",pass,pass,pass,pass,pass
+atlas-route.spec.ts:146:1 › closing or hiding while loading rejects late arrivals and allows retry,pass,pass,pass,pass,pass
+atlas-route.spec.ts:197:3 › compact flight atlas › touch browsing returns to the same ship without a held control,pass,pass,pass,pass,pass
+"atlas-search.spec.ts:43:1 › filters locally, requests exact IDs, focuses once and never commits travel",pass,pass,pass,pass,pass
+"atlas-search.spec.ts:116:1 › supersedes delayed samples, recovers from errors and disposes safely",pass,pass,pass,pass,pass
+atlas-search.spec.ts:164:1 › holds Sirius through Vega switch attempts and releases only on rejection,pass,pass,pass,pass,pass
+"atlas-search.spec.ts:214:3 › touch › signed cells, empty pages, return and exit while pending",pass,pass,pass,pass,pass
+"atlas.spec.ts:18:1 › browsing and new immutable lists preserve identity, projected view and authority",pass,pass,pass,pass,pass
+atlas.spec.ts:73:1 › only confirms the reviewed quote once and recovers from rejection,pass,pass,pass,pass,pass
+atlas.spec.ts:140:1 › legacy chart keeps its submitted quote active through a Vega switch attempt,pass,pass,pass,pass,pass
+autopilot-hud.spec.ts:25:3 › desktop › the HUD and the Maps menu both open the autopilot,pass,pass,pass,pass,pass
+autopilot-hud.spec.ts:51:3 › desktop › the engaged program fills the guidance box and only its heading is live,pass,pass,pass,pass,pass
+autopilot-hud.spec.ts:124:3 › phone › Disengage and Abort burn each send their own command once,pass,pass,pass,pass,pass
+"autopilot.spec.ts:113:3 › desktop › Change altitude flies its first burn, warps the coast and Disengage hands back",pass,pass,pass,pass,pass
+"autopilot.spec.ts:158:3 › desktop › Enter engages, reopening shows the program, Escape keeps it and Cut takes over",pass,pass,pass,pass,pass
+"autopilot.spec.ts:228:3 › phone › Maps opens the autopilot, a refusal says why, Fly to Moon engages and Disengage returns",pass,pass,pass,pass,pass
+autosave-race.spec.ts:15:1 › a checkpoint waiting for the first insert cannot replace a newer one from another tab,pass,pass,pass,pass,pass
+autosave-race.spec.ts:48:1 › a background refresh can only replace the interruption it follows,pass,pass,pass,pass,pass
+autosave-race.spec.ts:78:1 › the next interruption respects a different tab after a successful autosave,pass,pass,pass,pass,pass
+autosave-race.spec.ts:109:1 › a new interruption while clearing a verified checkpoint keeps the newer flight and stays writable,pass,pass,pass,pass,pass
+autosave-race.spec.ts:135:1 › disposing with two edits queued keeps the last checkpoint even while the first insert finishes,pass,pass,pass,pass,pass
+autosave-race.spec.ts:160:1 › a closing page can still write its first or next checkpoint,pass,pass,pass,pass,pass
+"browser-transfer.spec.ts:162:1 › a guest transfers a real autosave at signup, resumes and keeps flying in the cloud",pass,pass,pass,pass,pass
+"browser-transfer.spec.ts:210:1 › a new pilot transfers all modes, a backup and a recovery flight without launching the game",pass,pass,pass,pass,pass
+browser-transfer.spec.ts:287:1 › a lost receipt and a failed mode retry without duplicating cloud history,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:327:1 › a clean device resumes the newest guest flight after an older mode retries,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:362:1 › an older backup is added behind the current flight and the most recent mode uploads last,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:391:1 › a retry after newer play preserves the account head and remembers a completed batch,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:428:1 › a backup older than three retained versions stays in the browser without rolling back play,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:450:1 › an account interruption protects its mode while another mode transfers,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:469:1 › a damaged account slot is reported as blocked even if the guest matches the cloud,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:487:1 › the transfer transaction protects a checkpoint created while replacing the device flight,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:532:1 › a recovery duplicate recognises a previously uploaded higher slot revision,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:554:1 › an earlier import can be adopted without another upload and an expired session cannot replace it,pass,pass,pass,pass,pass
+"browser-transfer.spec.ts:588:1 › a pilot reviews replacement, cancels and cannot overwrite a changed cloud flight",pass,pass,pass,pass,pass
+browser-transfer.spec.ts:629:1 › a queued account flight stays intact while other valid guest records transfer,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:663:1 › a damaged berth stays in the guest archive and cannot displace an account flight,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:686:1 › transferring to a pilot keeps the last playable walk when the account berth is damaged,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:721:1 › importing a landing over an older damaged berth keeps the walk playable,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:768:1 › an unplayable file cannot replace a new flight or its last working backup,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:830:1 › a stalled landing download cannot hold the first replacement save open,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:861:1 › the first edit over a landed flight saves even when its terrain cannot load,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:913:1 › a changed browser selection invalidates an open replacement review,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:943:1 › stopping a transfer after a server commit leaves the remaining modes for a safe retry,pass,pass,pass,pass,pass
+browser-transfer.spec.ts:981:1 › Account & saves transfers one copy of identical browser and recovery flights,pass,pass,pass,pass,pass
+camera-recenter.spec.ts:13:5 › desktop › Recenter restores Saturn and Settings uses the same icon and shortcut as the HUD,pass,pass,pass,pass,pass
+camera-recenter.spec.ts:13:5 › phone › Recenter restores Saturn and Settings uses the same icon and shortcut as the HUD,pass,pass,pass,pass,pass
+"chart-reuse.spec.ts:32:1 › paused charts retain their pixels until the display, view or draft changes",pass,pass,pass,pass,pass
+"compact-flight.spec.ts:16:1 › mass remains legible beside live warnings, guidance and all held controls",pass,pass,pass,pass,pass
+compact-flight.spec.ts:106:1 › the optional entry source can be absent,pass,pass,pass,pass,pass
+compact-flight.spec.ts:111:1 › guidance and a framed Moon stay clear without the lesson,pass,pass,pass,pass,pass
+compact-flight.spec.ts:119:1 › a real burn and the paused replacement show the correct mass immediately,pass,pass,pass,pass,pass
+crash.spec.ts:35:1 › no DSN leaves flight policy unchanged and downloads no reporter,pass,pass,pass,pass,pass
+"crash.spec.ts:53:1 › a signed-in flight sends only scrubbed exceptions, with no session or replay traffic",pass,pass,pass,pass,pass
+crash.spec.ts:193:1 › a missing reporter cannot block a guest from launching and saving,pass,pass,pass,pass,pass
+crash.spec.ts:216:1 › a startup fault still offers Retry while the reporting service is unreachable,pass,pass,pass,pass,pass
+device-network.spec.ts:6:1 › a rejected network reading left on Startup does not block another test,pass,pass,pass,pass,pass
+"device.spec.ts:7:1 › manual checklist, gesture download and bounded local validation",pass,pass,pass,pass,pass
+"device.spec.ts:51:1 › fresh repeats, unavailable scene and interruption during begin",pass,pass,pass,pass,pass
+"device.spec.ts:83:1 › startup share requires a gesture, cancellation keeps the download",pass,pass,pass,pass,pass
+device.spec.ts:120:1 › owner abort preserves the first report and the interrupted second pass,pass,pass,pass,pass,pass
+device.spec.ts:161:1 › the last invalid callback still proves a crossing miss,pass,pass,pass,pass,pass
+device.spec.ts:189:1 › synthetic terrain shows off-crossing causes and rechecks the download,pass,pass,pass,pass,pass
+device.spec.ts:237:1 › manual panel owns Escape and explains native resize,pass,pass,pass,pass,pass
+device.spec.ts:258:1 › sample actual callbacks without a scripted workload,pass,pass,pass,pass,pass
+device.spec.ts:302:3 › reject busy calibration before replay,pass,pass,pass,pass,pass
+device.spec.ts:302:3 › reject unstable calibration before replay,pass,pass,pass,pass,pass
+device.spec.ts:302:3 › reject slow calibration before replay,pass,pass,pass,pass,pass
+"device.spec.ts:311:1 › a local packet preserves prior stages, focus and reported power interruptions",pass,pass,pass,pass,pass
+"entry-instruments.spec.ts:15:1 › entry displays committed ablation, proxy heating, vacuum damage and loss",pass,pass,pass,pass,pass
+entry-instruments.spec.ts:78:1 › entry rejects stale or invalid readings and leaves steady DOM and speech alone,pass,pass,pass,pass,pass
+"entry-instruments.spec.ts:215:1 › a cool vacuum keeps live values together and yields to rates, heat and alerts",pass,pass,pass,pass,pass
+"entry-instruments.spec.ts:302:5 › density 1 › entry leaves controls, guidance, lesson and log clear",pass,pass,pass,pass,pass
+"entry-instruments.spec.ts:302:5 › density 2 › entry leaves controls, guidance, lesson and log clear",pass,pass,pass,pass,pass
+"entry-instruments.spec.ts:354:1 › rates keep steering, Abort, and photography available",pass,pass,pass,pass,pass
+ephemeris.spec.ts:5:1 › Sol numerical references in the browser,pass,pass,pass,pass,pass
+"field-flight.spec.ts:10:1 › walk to an outcrop, restore the autosaved excursion on another device and board",pass,pass,pass,pass,pass
+first-flight.spec.ts:162:1 › a remembered pilot with an expired session can sign in from Continue playing,pass,pass,pass,pass,pass
+first-flight.spec.ts:187:1 › an offline pilot can start a flight and resume a device save without signing in again,pass,pass,pass,pass,pass
+first-flight.spec.ts:245:1 › Switch to guest resumes the guest archive even without database enumeration,pass,pass,pass,pass,pass
+first-flight.spec.ts:269:1 › Switch to guest resumes an automatic survey without database enumeration,pass,pass,pass,pass,pass
+first-flight.spec.ts:290:1 › Switch to guest keeps the first briefing for absent and empty archives,pass,pass,pass,pass,pass
+first-flight.spec.ts:327:1 › landscape briefing keeps the launch choices and cloud explanation above the fold,pass,pass,pass,pass,pass
+first-flight.spec.ts:348:1 › Flights shows all ten choices on desktop and keeps Earth Return in Sol,pass,pass,pass,pass,pass
+first-flight.spec.ts:380:1 › the header and hero open different Clerk forms and switching keeps the email in the tab,pass,pass,pass,pass,pass
+first-flight.spec.ts:446:1 › an existing social account signing in from registration loads a new document,pass,pass,pass,pass,pass
+first-flight.spec.ts:465:1 › guests can restart an interrupted lesson and replay after skipping without contacting Clerk,pass,pass,pass,pass,pass
+"first-flight.spec.ts:513:1 › a direct guest gets the same briefing once, without contacting Clerk or creating saves",pass,pass,pass,pass,pass
+first-flight.spec.ts:549:1 › a direct tutorial survives an Earth download failure without storage,pass,pass,pass,pass,pass
+first-flight.spec.ts:576:1 › a pilot selected in another tab cannot inherit the guest’s launch,pass,pass,pass,pass,pass
+first-flight.spec.ts:605:1 › guest fallback works when both sign-in and storage are unavailable,pass,pass,pass,pass,pass
+"first-flight.spec.ts:637:1 › a new pilot launches the real tutorial, surveys Earth and can replay the lesson",pass,pass,pass,pass,pass
+"first-flight.spec.ts:761:1 › skip starts free flight, a different selection blocks launch, and sign-in bypasses setup",pass,pass,pass,pass,pass
+flight-access.spec.ts:31:1 › two arguments and explicit false keep journeys absent and preserve remapped charts,pass,pass,pass,pass,pass
+"flight-access.spec.ts:51:1 › Flights has visible focus, a separate choice order and no new key bindings",pass,pass,pass,pass,pass
+"flight-access.spec.ts:133:1 › the same HUD follows a renamed, new and restored Sol journal with debug available",pass,pass,pass,pass,pass
+flight-access.spec.ts:193:1 › a cancelled press and a dismissed menu release W1 keys without a command,pass,pass,pass,pass,pass
+flight-access.spec.ts:218:1 › Flights clears the live instruments and burn controls through narrow layouts,pass,pass,pass,pass,pass
+flight-access.spec.ts:269:1 › the layout check distinguishes touching warp controls from a fractional overlap,pass,pass,pass,pass,pass
+"flight-access.spec.ts:286:3 › touch access › mixed-pointer thrust, rotation, guidance and Abort stay independent of navigation",pass,pass,pass,pass,pass
+"flight-cloud.spec.ts:90:1 › a guest brings a flight to two devices, handles a conflict and restores an older save",pass,pass,pass,pass,pass
+flight-menu-preserved.spec.ts:30:1 › keyboard paging in an empty mode exports exactly the displayed key and mode,pass,pass,pass,pass,pass
+"flight-menu-preserved.spec.ts:77:1 › close invalidates a busy request, an old mode and a superseded page",pass,pass,pass,pass,pass
+"flight-menu-preserved.spec.ts:107:1 › denial, empty results, disposal and retry never turn an export into recovery",pass,pass,pass,pass,pass
+"flight-menu-preserved.spec.ts:142:1 › only a live row can export, even across a hidden page and a flight change",pass,pass,pass,pass,pass
+flight-menu-preserved.spec.ts:177:1 › current recovery and preserved copies cannot activate each other,pass,pass,pass,pass,pass
+"flight-menu.spec.ts:25:1 › autosave status stays separate from work, errors and load controls",pass,pass,pass,pass,pass
+"flight-menu.spec.ts:60:1 › modal releases captured flight drag and keys, cycles focus and dismisses in order",pass,pass,pass,pass,pass
+flight-menu.spec.ts:114:1 › a live slot or active flight change invalidates confirmation even with the same revision,pass,pass,pass,pass,pass
+flight-menu.spec.ts:153:1 › only reviewed loads dispatch and recoverable slots retain a local export,pass,pass,pass,pass,pass
+flight-menu.spec.ts:193:1 › new flights use only exact uint32 decimal seeds and explicit approval,pass,pass,pass,pass,pass
+flight-menu.spec.ts:226:1 › a new launch reviews the destination autosave again if it changes,pass,pass,pass,pass,pass
+flight-menu.spec.ts:242:1 › starting again after a loss still warns about the chosen autosave,pass,pass,pass,pass,pass
+flight-menu.spec.ts:261:3 › touch preview › browsing a shared orbit leaves the existing Sandbox flight alone,pass,pass,pass,pass,pass
+flight-menu.spec.ts:295:1 › keyboard orbit choices only affect confirmed Sandbox starts,pass,pass,pass,pass,pass
+"flight-menu.spec.ts:342:1 › a damaged active slot needs its own review for every cancel, export and confirmation",pass,pass,pass,pass,pass
+flight-menu.spec.ts:381:1 › stale dialogs and late gestures never replace a slot,pass,pass,pass,pass,pass
+flight-menu.spec.ts:419:1 › a failed request or unsolicited offer never opens review,pass,pass,pass,pass,pass
+"flight-menu.spec.ts:438:1 › retire a changed request, a hidden review and a disposed dialog",pass,pass,pass,pass,pass
+"flight-menus.spec.ts:41:3 › flight menus › mouse cancellation returns S and V to flight, even after holding thrust",pass,pass,pass,pass,pass
+flight-menus.spec.ts:64:3 › flight menus › keyboard browsing only commits a choice on confirmation,pass,pass,pass,pass,pass
+flight-menus.spec.ts:97:3 › touch menus › phone choices and landscape cancellation restore flight,pass,pass,pass,pass,pass
+flight-options.spec.ts:5:1 › compact flight uses Low maps while saving the preferred preset and explicit FOV,pass,pass,pass,pass,pass
+flight-options.spec.ts:50:1 › a fresh profile starts with the same vertical FOV as the lab,pass,pass,pass,pass,pass
+"flight-resume.spec.ts:43:1 › a guest scan and target autosave without opening Flights, and reload without a prompt",pass,pass,pass,pass,pass
+flight-resume.spec.ts:99:1 › a stale tab cannot overwrite a later flight even after automatic retries,pass,pass,pass,pass,pass
+flight-resume.spec.ts:139:1 › an edit made while closing becomes a verified autosave after a real reload,pass,pass,pass,pass,pass
+flight-resume.spec.ts:164:1 › starting over retains the previous flight across an interrupted first edit,pass,pass,pass,pass,pass
+flight-resume.spec.ts:225:3 › closing during commit resumes a replacement without displacing the backup twice,pass,pass,pass,pass,pass
+flight-resume.spec.ts:225:3 › closing after hiding resumes a replacement without displacing the backup twice,pass,pass,pass,pass,pass
+flight-resume.spec.ts:258:1 › an interrupted offline pilot replacement resumes once and syncs without losing its backup,pass,skip,skip,skip,skip
+flight-resume.spec.ts:307:1 › the next revision from another tab still needs a choice after an interrupted write,pass,pass,pass,pass,pass
+flight-resume.spec.ts:372:1 › an untouched shared link and the device lab preserve a guest flight until the pilot flies,pass,pass,pass,pass,pass
+flight-resume.spec.ts:411:1 › a signed-in pilot continues a cloud-only flight on another device without re-uploading it,pass,skip,skip,skip,skip
+flight-resume.spec.ts:477:1 › a pilot can fly the device save without waiting for a slow cloud,pass,skip,skip,skip,skip
+flight-resume.spec.ts:526:1 › let a pilot choose when one release save has no reliable date without rewriting either,pass,pass,pass,pass,pass
+flight-resume.spec.ts:584:1 › account navigation waits for guest autosave without an unsaved-flight prompt,pass,skip,skip,skip,skip
+"flight-resume.spec.ts:617:1 › signed-in edits sync with no menus, survive an outage and resume on a second device",pass,skip,skip,skip,skip
+flight-resume.spec.ts:658:1 › an available flight in another mode preserves the upload interval until pause,pass,skip,skip,skip,skip
+flight-resume.spec.ts:706:1 › a new autosave after a lost upload receipt follows its own cloud version on reload,pass,skip,skip,skip,skip
+"flight-sync.spec.ts:46:1 › only the inspected bytes can prove an interrupted commit, and exports stay portable",pass,pass,pass,pass,pass
+flight-sync.spec.ts:86:1 › a stale tab cannot clear a newer checkpoint or share it with another pilot,pass,pass,pass,pass,pass
+flight-sync.spec.ts:144:1 › a retry cannot replace its own previous checkpoint without recovery,pass,pass,pass,pass,pass
+flight-sync.spec.ts:169:1 › an immediate retry protects an opening write and rechecks a copy retired in another tab,pass,pass,pass,pass,pass
+flight-sync.spec.ts:215:1 › verified autosaves retire the last committed checkpoint after a failed or unfinished replacement,pass,pass,pass,pass,pass
+flight-sync.spec.ts:250:1 › a cold recovery write cannot replace a newer checkpoint from another tab,pass,pass,pass,pass,pass
+"flight-sync.spec.ts:288:1 › the local slot, counter and pending request commit together even across a reload",pass,pass,pass,pass,pass
+flight-sync.spec.ts:411:1 › a new pilot finds a Sandbox save and reviews a missing cloud copy before creating it,pass,pass,pass,pass,pass
+flight-sync.spec.ts:499:1 › an issuer outage retries and an unchanged restore survives a history refresh,pass,pass,pass,pass,pass
+flight-sync.spec.ts:556:1 › profile sign-out checks the active user and clears an older device selection,pass,pass,pass,pass,pass
+flight-sync.spec.ts:611:1 › a switched account cannot reuse a token arriving after sign-out,pass,pass,pass,pass,pass
+"flight.spec.ts:4:1 › real orbit, controlled burn, chart selection and recovery",pass,pass,pass,pass,pass
+flight.spec.ts:83:1 › missing map leaves a readable retry and no live flight,pass,pass,pass,pass,pass
+flight.spec.ts:122:1 › discarding a lab opening retires its live workers before reveal,pass,pass,pass,pass,pass
+flight.spec.ts:133:1 › discard retires the live image worker even with a held layer,pass,pass,pass,pass,pass
+gamepad.spec.ts:3:1 › flight requires fresh input after handover and focus interruptions,pass,pass,pass,pass,pass
+hud-cadence.spec.ts:14:1 › flight publishes pilot changes immediately and keeps the instrument interval for analog input,pass,pass,pass,pass,pass
+hud-cadence.spec.ts:158:1 › the lesson follows a change of pointer without cancelling a held Skip,pass,pass,pass,pass,pass
+hud-cadence.spec.ts:213:1 › the galaxy atlas follows the palette setting,pass,pass,pass,pass,pass
+indexing.spec.ts:5:1 › crawlers can read the game’s noindex while the introduction and privacy stay searchable,pass,pass,pass,pass,pass
+install.spec.ts:5:1 › the homepage and flight publish the same share card and install links without scripts,pass,pass,pass,pass,pass
+install.spec.ts:54:1 › phone navigation clears the status bar and camera cutout,pass,pass,pass,pass,pass
+isolation.spec.ts:3:1 › production page is isolated and supports shared memory,pass,pass,pass,pass,pass
+isolation.spec.ts:28:1 › mobile fallback explains how to start with scripts disabled,pass,pass,pass,pass,pass
+"journal.spec.ts:67:1 › Sol keeps model, alias and evidence distinct through preview, commit and rejection",pass,pass,pass,pass,pass
+"journal.spec.ts:111:1 › late reads, failed lookup, visit alone and escape",pass,pass,pass,pass,pass
+journal.spec.ts:145:1 › disposal aborts a pending lookup and retires all controls,pass,pass,pass,pass,pass
+"journal.spec.ts:170:1 › earned purchases require current review, show actual costs and deficits",pass,pass,pass,pass,pass
+journal.spec.ts:202:1 › rank and equipment affect both previews and invalidate stale purchases,pass,pass,pass,pass,pass
+"journal.spec.ts:245:1 › Sandbox distinguishes HYG observations, simulated star and legacy evidence",pass,pass,pass,pass,pass
+journal.spec.ts:265:1 › Unknown Start at phone width allows touch navigation and cancellation,pass,pass,pass,pass,pass
+journal.spec.ts:300:1 › maximum ledger pages lazily and sparse searches yield and cancel,pass,pass,pass,pass,pass
+"jump-readiness.spec.ts:37:1 › an Unknown pilot can budget multiple burns and review a paused, warped jump to Sol",pass,pass,pass,pass,pass
+jump-readiness.spec.ts:105:1 › manual thrust that puts a burn over budget blocks review without resuming flight,pass,pass,pass,pass,pass
+jump-readiness.spec.ts:135:1 › Fly to warns before spending the jump reserve and clears stale warnings on a phone,pass,pass,pass,pass,pass
+landing-controls.spec.ts:85:3 › all landing commands stay reachable with sound at 320×568,pass,pass,pass,pass,pass
+landing-controls.spec.ts:85:3 › all landing commands stay reachable with sound at 390×844,pass,pass,pass,pass,pass
+landing-controls.spec.ts:85:3 › all landing commands stay reachable with sound at 844×390,pass,pass,pass,pass,pass
+landing-controls.spec.ts:85:3 › all landing commands stay reachable with sound at 1366×768,pass,pass,pass,pass,pass
+landing-controls.spec.ts:102:3 › sound taps leave the engine alone with safe insets in orbit,pass,pass,skip,skip,pass
+landing-controls.spec.ts:102:3 › sound taps leave the engine alone with safe insets in moon,pass,pass,skip,skip,pass
+landing-flight.spec.ts:32:1 › a hard landing offers a retry without losing a legacy guest recovery flight,pass,pass,pass,pass,pass
+landing-flight.spec.ts:125:1 › load an autosaved survey directly after losing a practice flight,pass,pass,pass,pass,pass
+landing-flight.spec.ts:170:1 › the landing view retries an interrupted load while the pilot stays paused,pass,pass,skip,skip,pass
+landing-flight.spec.ts:223:1 › an unavailable contact engine leaves time and flight controls working,pass,skip,skip,skip,pass
+"landing-flight.spec.ts:261:1 › a pilot lands a fresh Sandbox flight, resumes on a phone and takes off",pass,pass,pass,pass,pass
+m4-flight.spec.ts:18:1 › Earth Return can start a fresh orbit after resuming an autosaved flight,pass,pass,pass,pass,pass
+m4-flight.spec.ts:40:1 › backing out of Earth Return leaves the original flight playable,pass,pass,pass,pass,pass
+m4-flight.spec.ts:56:1 › Start fresh leaves a shared Sandbox orbit for the Earth Return launch,pass,pass,pass,pass,pass
+m4-flight.spec.ts:64:1 › a fresh Earth orbit keeps the query that opened the game at the root,pass,pass,pass,pass,pass
+m5-galaxy.spec.ts:3:1 › the Sol pilot can inspect a catalogue star without unlocking travel,pass,pass,pass,pass,pass
+m6-flight.spec.ts:3:1 › the first Earth sample funds a drive quote and cancelling keeps the award,pass,pass,pass,pass,pass
+m7-flight.spec.ts:4:1 › open the remote black hole and return to the paused Earth flight,pass,pass,pass,pass,pass
+"mission-atlas.spec.ts:32:1 › opens the exact return system, preserves the quote and waits for an explicit jump",pass,pass,pass,pass,pass
+mission-atlas.spec.ts:87:3 › touch › consumes cancelled focus and checks restrictions on a warm retry,pass,pass,pass,pass,pass
+mission-flight.spec.ts:12:1 › file First light and resume Two bearings on another screen,pass,pass,pass,pass,pass
+mode-start.spec.ts:31:1 › the homepage cards lead to the matching flight briefings,pass,pass,pass,pass,pass
+mode-start.spec.ts:52:3 › a first guest can launch The Great Unknown from its briefing,pass,pass,pass,pass,pass
+mode-start.spec.ts:52:3 › a first guest can launch Sandbox from its briefing,pass,pass,pass,pass,pass
+mode-start.spec.ts:70:1 › blocked storage allows both a Sol lesson and a direct mode restart,pass,pass,pass,pass,pass
+mode-start.spec.ts:100:1 › a save made during the briefing cannot replace a chosen tutorial,pass,pass,pass,pass,pass
+mode-start.spec.ts:137:1 › a guest archive bypasses the briefing and stays separate from the fresh flight,pass,pass,pass,pass,pass
+mode-start.spec.ts:186:1 › a selected pilot skips the guest briefing and keeps the same account,pass,pass,pass,pass,pass
+mode-start.spec.ts:213:1 › invalid and repeated mode values fall back to Sol,pass,pass,pass,pass,pass
+mode-start.spec.ts:223:1 › the original root flight and device lab ignore mode and intro,pass,pass,pass,pass,pass
+native.spec.ts:4:1 › opt-in startup evidence stays on this device and matches the live build,pass,pass,pass,pass,pass
+night-view.spec.ts:26:1 › the night view reveals dark ground and stays out of photographs,pass,pass,pass,pass,pass
+notices.spec.ts:6:1 › return visits fetch current HTML and reuse homepage images and flight assets,pass,pass,pass,pass,pass
+notices.spec.ts:51:1 › the homepage offers a guest launch without loading flight or account code,pass,pass,pass,pass,pass
+notices.spec.ts:111:1 › game information and privacy are public without scripts or an account,pass,pass,pass,pass,pass
+notices.spec.ts:251:1 › software notices are reachable and decoded correctly,pass,pass,pass,pass,pass
+observatory-link.spec.ts:22:1 › Copy link follows the current instrument and discards late clipboard responses,pass,pass,pass,pass,pass
+observatory-link.spec.ts:87:3 › Touch Observatory › a denied or missing clipboard offers a selected read-only link and returns focus,pass,pass,pass,pass,pass
+orbit-colour.spec.ts:4:3 › the burn editor has visible controls in standard,pass,pass,pass,pass,pass
+orbit-colour.spec.ts:4:3 › the burn editor has visible controls in colorblind,pass,pass,pass,pass,pass
+pause-credits.spec.ts:55:1 › the same tap pauses and resumes on desktop and across phone rotation,pass,pass,pass,pass,pass
+pause-credits.spec.ts:65:1 › the same tap pauses and resumes with the phone controls and sound links in reach,pass,pass,pass,pass,pass
+pause-credits.spec.ts:104:1 › the same tap pauses and resumes after silencing the phone and desktop speaker,pass,pass,pass,pass,pass
+pause-credits.spec.ts:126:1 › paused cockpit keeps the lesson clear of the canopy display and flight controls,pass,pass,pass,pass,pass
+"pause-credits.spec.ts:160:1 › credits, lesson, sight and touch tray stay separate across rotation",pass,pass,pass,pass,pass
+pause-credits.spec.ts:235:1 › enlarged credits return after scrolling the paused tray and resuming,pass,pass,pass,pass,pass
+"pause-credits.spec.ts:259:1 › attribution order, dialogs and Escape preserve flight ownership",pass,pass,pass,pass,pass
+pause-credits.spec.ts:318:1 › expanded credits across flight exchange and synthetic graphics interruption,pass,pass,pass,pass,pass
+photograph.spec.ts:20:1 › a running flight returns from either camera without uncovering the pause tray,pass,pass,pass,pass,pass
+photograph.spec.ts:70:1 › a paused flight lends its real frame to the camera and gets the same view back,pass,pass,pass,pass,pass
+"photograph.spec.ts:161:3 › touch camera › holds late stars through a cockpit shot, invalidates on rotation and resumes with the new sky",pass,pass,pass,pass,pass
+"port-flight.spec.ts:12:1 › fly to Meridian, refit, restore on a phone and depart",pass,pass,pass,pass,pass
+practice-landing.spec.ts:14:1 › a Moon approach needs explicit confirmation and does not replace the selected orbit,pass,pass,pass,pass,pass
+"practice-landing.spec.ts:59:1 › invalid sites, stale confirmations and a busy menu cannot start a flight",pass,pass,pass,pass,pass
+practice-landing.spec.ts:97:3 › compact landing controls › choose dry Earth or signed coordinates and review them by touch,pass,pass,pass,pass,pass
+return-flight.spec.ts:58:1 › an unscanned field assignment can find Sol without earning a return survey,pass,pass,pass,pass,pass
+"return-flight.spec.ts:86:1 › follow a renamed world home, pay for both jumps and file a return reading",pass,pass,pass,pass,pass
+sandbox-orbits.spec.ts:32:1 › a new Saturn Sandbox keeps its orbit and chosen target across a fresh session,pass,pass,pass,pass,pass
+"save-safety.spec.ts:48:1 › a failed upload still offers other cloud saves, and an expired session withdraws them",pass,pass,pass,pass,pass
+"save-safety.spec.ts:91:1 › a quiet sync keeps the pilot’s place, and a newer save retires the restore button",pass,pass,pass,pass,pass
+save-safety.spec.ts:146:1 › the crash menu remembers the chosen save while its list is empty,pass,pass,pass,pass,pass
+screen-fit.spec.ts:20:5 › phone › explains the display fit and retains the request across resize,pass,pass,pass,pass,pass
+screen-fit.spec.ts:20:5 › tablet › explains the display fit and retains the request across resize,pass,pass,pass,pass,pass
+screen-fit.spec.ts:20:5 › low › explains the display fit and retains the request across resize,pass,pass,pass,pass,pass
+screen-fit.spec.ts:20:5 › medium › explains the display fit and retains the request across resize,pass,pass,pass,pass,pass
+screen-fit.spec.ts:20:5 › high › explains the display fit and retains the request across resize,pass,pass,pass,pass,pass
+screen-fit.spec.ts:71:1 › a missing float colour target explains the actual hardware requirement,pass,pass,pass,pass,pass
+shutter.spec.ts:28:1 › Photograph requires journeys and the callback,pass,pass,pass,pass,pass
+"shutter.spec.ts:41:1 › keyboard repeats never capture or download implicitly, Escape exits while busy",pass,pass,pass,pass,pass
+"shutter.spec.ts:84:1 › invalid and superseded images, hidden previews and stale buttons cannot download",pass,pass,pass,pass,pass
+shutter.spec.ts:135:3 › touch › held throttle and multi-touch cannot trigger a photograph or download,pass,pass,pass,pass,pass
+shutter.spec.ts:212:5 › touch › review the exact PNG at 320×568,pass,pass,pass,pass,pass
+shutter.spec.ts:212:5 › touch › review the exact PNG at 568×320,pass,pass,pass,pass,pass
+shutter.spec.ts:212:5 › touch › review the exact PNG at 768×1024,pass,pass,pass,pass,pass
+shutter.spec.ts:212:5 › touch › review the exact PNG at 1440×900,pass,pass,pass,pass,pass
+spot-links.spec.ts:64:1 › a shared approach and rejected links leave the existing campaign intact,pass,pass,pass,pass,pass
+spot-links.spec.ts:125:1 › a rejected location leaves the latest flight alone until the guest flies,pass,pass,pass,pass,pass
+spot-links.spec.ts:152:1 › consuming a launch choice cannot turn a mixed link into a location on reload,pass,pass,pass,pass,pass
+spot-links.spec.ts:166:1 › a seeded home shares a fresh orbit and autosaves after the pilot takes control,pass,pass,pass,pass,pass
+spot-links.spec.ts:191:1 › an Observatory link opens the exact view and shares the current target without clipboard access,pass,pass,pass,pass,pass
+spot-links.spec.ts:217:1 › a failed graphics context keeps the original link for an explicit retry,pass,pass,pass,pass,pass
+target-view-touch.spec.ts:16:3 › default HUD keeps flight controls independent of concurrent pointer actions,pass,pass,pass,pass,pass
+target-view-touch.spec.ts:16:3 › journeys HUD keeps flight controls independent of concurrent pointer actions,pass,pass,pass,pass,pass
+target-view-touch.spec.ts:166:5 › default frameTarget returns control after every contact order,pass,pass,pass,pass,pass
+target-view-touch.spec.ts:166:5 › default maps returns control after every contact order,pass,pass,pass,pass,pass
+target-view-touch.spec.ts:166:5 › default choose returns control after every contact order,pass,pass,pass,pass,pass
+target-view-touch.spec.ts:166:5 › journeys frameTarget returns control after every contact order,pass,pass,pass,pass,pass
+target-view-touch.spec.ts:166:5 › journeys maps returns control after every contact order,pass,pass,pass,pass,pass
+target-view-touch.spec.ts:166:5 › journeys choose returns control after every contact order,pass,pass,pass,pass,pass
+target-view-touch.spec.ts:166:5 › journeys flights returns control after every contact order,pass,pass,pass,pass,pass
+target-view.spec.ts:17:1 › recentering keeps held flight keys and returns keyboard focus to the canvas,pass,pass,pass,pass,pass
+"target-view.spec.ts:36:1 › Tab, Enter and Space frame once without firing flight bindings or changing the target",pass,pass,pass,pass,pass
+"target-view.spec.ts:58:1 › picker cancellation, selection and framing are independent, including no target",pass,pass,pass,pass,pass
+target-view.spec.ts:91:1 › target choices follow shorter and reordered lists and updated discovery names,pass,pass,pass,pass,pass
+target-view.spec.ts:108:1 › a cancelled press does nothing and a mouse click releases held flight keys,pass,pass,pass,pass,pass
+target-view.spec.ts:133:3 › touch › recenter leaves a captured thrust control and burn guidance alone,pass,pass,pass,pass,pass
+"target-view.spec.ts:150:3 › touch › framing releases a captured control, preserves guidance and keeps Abort available",pass,pass,pass,pass,pass
+touch-abort.spec.ts:22:3 › real flight · armed,pass,pass,pass,pass,pass
+touch-abort.spec.ts:22:3 › real flight · burning,pass,pass,pass,pass,pass
+touch-abort.spec.ts:22:3 › real flight · landscape,pass,pass,pass,pass,pass
+touch-abort.spec.ts:22:3 › real flight · thrust,pass,pass,pass,pass,pass
+"touch-abort.spec.ts:103:3 › abort rejects cancelled presses, preserves input and commits once",pass,pass,pass,pass,pass
+"touch-abort.spec.ts:103:3 › scan rejects cancelled presses, preserves input and commits once",pass,pass,pass,pass,pass
+touch-abort.spec.ts:202:1 › pending survey never follows a new target or collects a finished scan,pass,pass,pass,pass,pass
+"transfers.spec.ts:5:1 › edits a real projection on pause, arms explicitly and takes control back",pass,pass,pass,pass,pass
+unknown-flight.spec.ts:6:1 › Unknown reports stay with the discovered system when switching flights,pass,pass,pass,pass,pass
+warm.spec.ts:3:1 › the initial coast is clean and the paused planner reuses its background,pass,pass,pass,pass,pass

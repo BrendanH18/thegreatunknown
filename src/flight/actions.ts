@@ -412,9 +412,10 @@ export function createActions(t: Ticks, io: IO) {
       case 'collect':
       case 'rename':
       case 'upgrade': {
+        const engine = game.journal.upgrades.engine
         const outcome = game.act(a, t.current())
         if (a.type === 'scan') lesson?.scanning()
-        if (outcome.accepted && a.type === 'upgrade' && a.item === 'engine') {
+        if (outcome.accepted && game.journal.upgrades.engine !== engine) {
           t.refresh(game.journal.upgrades.engine)
           t.synchronize()
         }

@@ -66,6 +66,15 @@ canvas.focus()
 const fixture = {
   actions,
   select,
+  replaceTargets(ids: string[], selected: string, name: string) {
+    const discoveries = [{ bodyId: selected, name, time: 0, first: true }]
+    session = {
+      ...session,
+      flight: { ...flight, sources: ids.map((id) => body(id)!), target: body(selected) },
+      journal: { ...session.journal, discoveries },
+    }
+    hud.update(session)
+  },
   keys: () => input.stats().keys,
   read() {
     const controls = { ...flight.controls }

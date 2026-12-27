@@ -1,15 +1,19 @@
-import type { FlightRecord } from '../core/contracts'
+import type { FlightRecord, SaveTrajectory } from '../core/contracts'
 import { isPreview, type SavePreview } from '../core/cloudProtocol'
 import { portNames } from '../core/ports'
 
 export interface SaveDetails {
   readonly preview?: SavePreview
   readonly savedAt?: number
+  readonly unchecked?: true
 }
 
 // Derive labels from the saved frame, never from a selected target, player
 // alias or a running simulation. Older records have the same snapshot.
-export function previewFlight(record: FlightRecord): SavePreview | undefined {
+export function previewFlight(
+  record: FlightRecord,
+  approach: SaveTrajectory = false,
+): SavePreview | undefined {
   const snapshot = record?.voyage?.snapshot
   const id = snapshot?.ship?.frameId
   if (typeof id !== 'string' || !Array.isArray(snapshot.journal?.discoveries)) return
@@ -31,13 +35,23 @@ export function previewFlight(record: FlightRecord): SavePreview | undefined {
       ? 'Exploring ' + world
       : snapshot.ship.landed
         ? 'Landed on ' + world
-        : world + ' orbit'
+        : approach === 'unchecked'
+          ? 'In flight near ' + world
+          : world + (approach ? ' approach' : ' orbit')
   const location = generated ? place + ' · ' + snapshot.system?.name : place
   const preview = { location, surveyed: snapshot.journal.discoveries.length }
   return isPreview(preview) ? preview : undefined
 }
 
-export function saveDetails(record: FlightRecord, savedAt?: number): SaveDetails {
-  const preview = previewFlight(record)
-  return { ...(preview && { preview }), ...(savedAt && { savedAt }) }
+export function saveDetails(
+  record: FlightRecord,
+  savedAt?: number,
+  approach: SaveTrajectory = false,
+): SaveDetails {
+  const preview = previewFlight(record, approach)
+  return {
+    ...(preview && { preview }),
+    ...(savedAt && { savedAt }),
+    ...(approach === 'unchecked' && { unchecked: true }),
+  }
 }

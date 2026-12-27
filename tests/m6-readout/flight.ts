@@ -267,6 +267,8 @@ test('a pilot can cancel, survey and collect once in the ordinary game', async (
       await press(button('New & saved flights'))
       await press(button('New flight'))
       await page.getByRole('textbox', { name: 'Seed', exact: true }).fill('42')
+      if (mode === 'sandbox')
+        await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
       await press(page.locator('.launch[data-mode=' + mode + ']'))
       await press(button('Start flight'))
       await expect(page.getByRole('dialog', { name: 'Flight menu' })).toHaveCount(0, ready)

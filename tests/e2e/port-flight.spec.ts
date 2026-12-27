@@ -144,13 +144,13 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
       const tap = (name: string) => button(p, name).tap()
       const berth = await restore(p, 'sol', pilot)
       if (!pilot) expect(berth.digest).toBe(slot.digest)
-      await expect(button(p, 'Load Sol Campaign')).toHaveAccessibleDescription(
+      await expect(button(p, 'Load Exploration · Earth')).toHaveAccessibleDescription(
         /Docked at Meridian/,
         ready,
       )
       if (info.project.name === 'chrome' || info.project.name === 'dev') {
         await p.route(/\/assets\/portTools-[\w-]+\.js$/, (route) => route.abort(), { times: 1 })
-        await tap('Load Sol Campaign')
+        await tap('Load Exploration · Earth')
         await tap('Load flight')
         await expect(p.locator('.flight-menu > .notice')).toContainText(
           'Station download interrupted',
@@ -159,7 +159,7 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
         await expect(deck(p)).toHaveCount(0)
         expect((await flightStorage(p, 'sol'))?.slot).toEqual(berth)
       }
-      await tap('Load Sol Campaign')
+      await tap('Load Exploration · Earth')
       await tap('Load flight')
       await expect(button(p, 'Depart')).toBeEnabled(ready)
       await expect(button(p, 'Cobalt')).toHaveAttribute('aria-pressed', 'true')
@@ -170,8 +170,10 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
       if (pilot) await expect(p.locator('.tgu:visible button.account')).toBeVisible()
       await capture(p, 'phone')
       await flights(p).tap()
-      await expect(button(p, 'Load Sol Campaign')).toBeEnabled(ready)
-      await expect(button(p, 'Load Sol Campaign')).toHaveAccessibleDescription(/Docked at Meridian/)
+      await expect(button(p, 'Load Exploration · Earth')).toBeEnabled(ready)
+      await expect(button(p, 'Load Exploration · Earth')).toHaveAccessibleDescription(
+        /Docked at Meridian/,
+      )
       await tap('Return to flight')
       await expect(button(p, 'Spectrometer')).toHaveAttribute('aria-pressed', 'true')
       await p.setViewportSize({ width: 844, height: 390 })

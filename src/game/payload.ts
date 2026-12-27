@@ -1,4 +1,4 @@
-import type { Outfit } from '../core/contracts'
+import type { Body, Outfit } from '../core/contracts'
 import { rankFor } from '../core/missions'
 
 export const spectrometerBonusPercent = 50
@@ -6,6 +6,14 @@ export const relayDiscountPercent = 20
 export const baseJumpFuelKg = 500
 export const baseScanSeconds = 4
 const baseScanMetres = 1_000_000
+export const baseDustMetres = 500_000
+
+// Like assisted insertion, leave 100 km above the air on deep worlds.
+// Round the limit up to a whole kilometre so the displayed edge is usable.
+export function dustRange(body: Body) {
+  const topKm = Math.ceil((body.atmosphere?.top ?? 0) / 1000)
+  return Math.max(baseDustMetres, (topKm + 100) * 1000)
+}
 
 // Keep both percentages integral until the final division. A limit that
 // displays as 3450 km must include a ship exactly 3,450,000 metres away.

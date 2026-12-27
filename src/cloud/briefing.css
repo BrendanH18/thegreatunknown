@@ -62,11 +62,60 @@ body.accounts > main.boarding {
     display: none;
   }
   & > small {
-    margin-block: 28px 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-block: 18px 8px;
     font:
       600 12px/1.5 ui-monospace,
       monospace;
     letter-spacing: 0.14em;
+  }
+  & select,
+  & .galaxy :is(input, button) {
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 10px;
+    font: inherit;
+    font-family: 'Avenir Next', 'Segoe UI', Lato, system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: normal;
+    border-radius: 7px;
+    border: 1px solid #405872;
+    color: #ffc477;
+    background: #0a1524;
+    cursor: pointer;
+  }
+  & select {
+    padding-inline: 6px;
+    max-width: 100%;
+  }
+  & select:last-child {
+    color: #f4f8ff;
+  }
+  & .galaxy:not([hidden]),
+  & .galaxy label {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+  }
+  & .galaxy {
+    margin-top: 14px;
+    & label,
+    & button {
+      white-space: nowrap;
+    }
+    & input {
+      width: 12ch;
+      box-sizing: border-box;
+      color: #f4f8ff;
+      cursor: text;
+    }
+    & input[aria-invalid='true'] {
+      border-color: #ffc477;
+    }
   }
   & h1 {
     font-size: clamp(32px, 3.6vw, 48px);
@@ -210,7 +259,7 @@ body.accounts > main.boarding {
       }
     }
     & > small {
-      margin-top: 18px;
+      margin-top: 12px;
     }
     & .instructions ol {
       margin-top: 16px;
@@ -227,7 +276,7 @@ body.accounts > main.boarding {
     }
     @media (max-height: 690px) {
       & > small {
-        margin-top: 10px;
+        margin-top: 4px;
       }
       & .instructions {
         font-size: 15px;

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { touchViewport } from './touch'
 import type { AutopilotHud } from '../../tools/autopilot-hud/fixture'
 
 declare global {
@@ -118,7 +119,7 @@ test.describe('desktop', () => {
 })
 
 test.describe('phone', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  test.use(touchViewport(390, 844))
 
   test('Disengage and Abort burn each send their own command once', async ({ page }) => {
     await open(page)

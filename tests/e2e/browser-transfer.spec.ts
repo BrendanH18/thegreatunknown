@@ -308,7 +308,7 @@ test('a lost receipt and a failed mode retry without duplicating cloud history',
       times: 1,
     })
     await button(page, transfer).click()
-    await expect(panel(page)).toContainText('Could not finish Sol Campaign, Sandbox')
+    await expect(panel(page)).toContainText('Could not finish Exploration · Earth, Sandbox')
     await expect(panel(page)).not.toContainText('uploaded')
     expect(await pilot.files('sol')).toEqual([legacy(3)])
     expect(await pilot.files('sandbox')).toEqual([])
@@ -337,7 +337,7 @@ test('a clean device resumes the newest guest flight after an older mode retries
     await page.goto(pilot.origin + '/account?manage')
     await page.route('**/api/saves/sol', (route) => route.fulfill({ status: 503 }), { times: 1 })
     await button(page, transfer).click()
-    await expect(panel(page)).toContainText('Could not finish Sol Campaign')
+    await expect(panel(page)).toContainText('Could not finish Exploration · Earth')
     const original = (await pilot.history()).sandbox[0]!
     await button(page, 'Done').click()
     await button(page, transfer).click()
@@ -476,7 +476,7 @@ test('a damaged account slot is reported as blocked even if the guest matches th
     await seed(page, [{ text: legacy(3).replace('"version":3', '"version":99') }], pilot.account)
     await page.goto(pilot.origin + '/account')
     await button(page, transfer).click()
-    await expect(panel(page)).toContainText('Check Sol Campaign')
+    await expect(panel(page)).toContainText('Check Exploration · Earth')
     await expect(panel(page)).not.toContainText('already transferred')
     expect(pilot.writes).toEqual([])
   } finally {
@@ -645,13 +645,269 @@ test('a queued account flight stays intact while other valid guest records trans
     await button(page, transfer).click()
     await expect(panel(page)).toContainText('1 flight uploaded.')
     await expect(panel(page)).toContainText('Could not verify 2 browser flights')
-    await expect(panel(page)).toContainText('Check Sol Campaign')
+    await expect(panel(page)).toContainText('Check Exploration · Earth')
     expect(await flightStorage(page, 'sol', true)).toEqual(original)
     expect(await pilot.files('sol')).toEqual([])
     expect(await pilot.files('sandbox')).toEqual([legacy(5)])
   } finally {
     await pilot.close()
   }
+})
+
+function damagedBerth() {
+  const berth = JSON.parse(legacy(6))
+  berth.record.voyage.snapshot.ship.position.x += 120
+  return JSON.stringify(berth)
+}
+
+test('a damaged berth stays in the guest archive and cannot displace an account flight', async ({
+  page,
+}) => {
+  const pilot = await setup(page)
+  try {
+    await seed(page, [{ text: damagedBerth() }, { text: legacy(3) }])
+    await seed(page, [{ text: legacy(5) }], pilot.account)
+    const guest = await flightStorage(page, 'sandbox')
+    const account = await flightStorage(page, 'sandbox', true)
+    await page.goto(pilot.origin + '/account')
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('1 flight uploaded.')
+    await expect(panel(page)).toContainText('Could not verify 1 browser flight')
+    expect(await pilot.files('sandbox')).toEqual([])
+    expect(await pilot.files('sol')).toEqual([legacy(3)])
+    expect(await flightStorage(page, 'sandbox')).toEqual(guest)
+    expect(await flightStorage(page, 'sandbox', true)).toEqual(account)
+    expect(pilot.game).toEqual([])
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('transferring to a pilot keeps the last playable walk when the account berth is damaged', async ({
+  page,
+}) => {
+  const pilot = await setup(page)
+  try {
+    await seed(page, [{ text: legacy(4) }])
+    await seed(page, [{ text: damagedBerth() }, { kind: 'backup', text: legacy(5) }], pilot.account)
+    const guest = await flightStorage(page, 'sandbox')
+    const prior = (await flightStorage(page, 'sandbox', true))!
+    await page.goto(pilot.origin + '/account')
+    await button(page, transfer).click()
+    await button(page, 'Replace account flights').click()
+    await expect(panel(page)).toContainText('1 flight uploaded.')
+    await expect(panel(page)).toContainText('Preserved copies')
+    await capture(page, 'preserved-account')
+    const current = await flightStorage(page, 'sandbox', true)
+    expect(prior.backup).toBeTruthy()
+    expect(current).toMatchObject({
+      backup: prior.backup,
+      slot: { revision: prior.slot.revision! + 1, landed: true, frame: 'moon', version: 4 },
+    })
+    expect(current?.slot.pending).toBeUndefined()
+    expect(await flightStorage(page, 'sandbox')).toEqual(guest)
+    expect(await pilot.files('sandbox')).toHaveLength(1)
+    await button(page, 'Done').click()
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('1 flight already transferred.')
+    expect(await flightStorage(page, 'sandbox', true)).toEqual(current)
+    expect(pilot.writes).toHaveLength(1)
+    expect(pilot.game).toEqual([])
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('importing a landing over an older damaged berth keeps the walk playable', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const ready = { timeout: 60000 }
+  const read = () => flightStorage(page, 'sandbox')
+  const text = damagedBerth()
+  await lowDetail(page)
+  await page.goto('/privacy.html')
+  await seed(page, [{ text }, { kind: 'backup', text: legacy(5) }])
+  const prior = (await read())!
+  expect(prior.backup).toBeTruthy()
+  await page.goto('/play?mode=sandbox')
+  await button(page, 'Flights').click(ready)
+  await button(page, 'New & saved flights').click()
+  await button(page, 'Import & restore').click()
+  const dialog = page.getByRole('dialog', { name: 'Import & restore' })
+  await page.getByLabel('Save slot').selectOption('sandbox')
+  expect(await read()).toEqual(prior)
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'landing.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(legacy(4)),
+  })
+  await button(page, 'Replace local save').click()
+  await expect(dialog).toContainText('Preserved copies', ready)
+  await capture(page, 'preserved-import')
+  const imported = (await read())!
+  expect(imported).toMatchObject({
+    backup: prior.backup,
+    slot: { revision: prior.slot.revision! + 1, version: 4, frame: 'moon', landed: true },
+  })
+  await button(page, 'Restore previous local save').click()
+  await expect(dialog.locator('.transfer-review')).toContainText('Exploring Moon')
+  await button(page, 'Replace local save').click()
+  await expect(dialog).toContainText('Go back to Saved flights', ready)
+  expect(await read()).toMatchObject({ backup: imported.slot.digest, slot: { version: 5 } })
+  await button(page, 'Back to flights').click()
+  await button(page, 'Preserved copies · Sandbox').click()
+  const pending = page.waitForEvent('download')
+  await button(page, 'Export copy · Sandbox · ' + prior.slot.digest).click()
+  expect(readFileSync(await (await pending).path(), 'utf8')).toBe(text)
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Surface expedition' })).toBeVisible(ready)
+  await expect(button(page, 'Board')).toBeDisabled()
+})
+
+test('an unplayable file cannot replace a new flight or its last working backup', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const ready = { timeout: 60000 }
+  const read = () => flightStorage(page, 'sol')
+  const invalid = JSON.parse(legacy(3))
+  invalid.record.voyage.snapshot.ship.position = { x: 100, y: 200, z: 300 }
+  const text = JSON.stringify(invalid)
+  await lowDetail(page)
+  await page.goto('/privacy.html')
+  // An earlier release accepted the invalid orbit and kept one good backup.
+  await seed(page, [{ text }, { kind: 'backup', text: legacy(3) }])
+  const old = (await read())!
+  expect(old.backup).toBeTruthy()
+  await page.goto('/play')
+  await expect(page.locator('body')).toContainText('Could not load that flight', ready)
+  await button(page, 'New flight').click()
+  await button(page, 'Select target').click(ready)
+  await button(page, 'Moon').click()
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  await expect.poll(read, ready).toMatchObject({
+    slot: { target: 'moon', surveys: 0, revision: old.slot.revision! + 1 },
+    backup: old.backup,
+  })
+  const current = await read()
+  await button(page, 'Import & restore').click()
+  const dialog = page.getByRole('dialog', { name: 'Import & restore' })
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'flight.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(text),
+  })
+  await button(page, 'Replace local save').click()
+  await expect(dialog).toContainText('Could not verify this flight', ready)
+  expect(await read()).toEqual(current)
+  await button(page, 'Restore previous local save').click()
+  await button(page, 'Replace local save').click()
+  await expect(dialog).toContainText('Go back to Saved flights', ready)
+  expect((await read())!.slot.surveys).toBe(1)
+  await page.reload()
+  // The retained v3 survey renamed Earth.
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('First Light', ready)
+})
+
+async function startOverLanding(page: Page) {
+  test.setTimeout(120000)
+  const ready = { timeout: 60000 }
+  const read = () => flightStorage(page, 'sandbox')
+  await lowDetail(page)
+  await page.goto('/privacy.html')
+  await seed(page, [{ text: legacy(4) }, { kind: 'backup', text: legacy(6) }])
+  const prior = (await read())!
+  expect(prior.slot.landed).toBe(true)
+  expect(prior.backup).toBeTruthy()
+  await page.goto('/play?mode=sandbox')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+  await button(page, 'Select target').click()
+  return { read, prior, ready }
+}
+
+test('a stalled landing download cannot hold the first replacement save open', async ({ page }) => {
+  const { read, prior } = await startOverLanding(page)
+  let release!: () => void
+  const stalled = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const terrain = /\/assets\/landingStart-[^/]+\.js$/
+  await page.route(terrain, async (route) => {
+    await stalled
+    await route.continue()
+  })
+  try {
+    await Promise.all([
+      page.waitForRequest(terrain, { timeout: 15000 }),
+      button(page, 'Mars').click(),
+    ])
+    await expect.poll(read, { timeout: 15000 }).toMatchObject({
+      slot: { target: 'mars', revision: prior.slot.revision! + 1 },
+      backup: prior.backup,
+    })
+  } finally {
+    release()
+    await page.unrouteAll({ behavior: 'wait' })
+  }
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  await expect(page.locator('.flight-menu .autosave')).toContainText('Preserved copies')
+  await button(page, 'Preserved copies · Sandbox').click()
+  await expect(button(page, 'Export copy · Sandbox · ' + prior.slot.digest)).toBeVisible()
+})
+
+test('the first edit over a landed flight saves even when its terrain cannot load', async ({
+  page,
+}) => {
+  const { read, prior, ready } = await startOverLanding(page)
+  await page.context().setOffline(true)
+  try {
+    await button(page, 'Mars').click()
+    await button(page, 'Flights').click()
+    await button(page, 'New & saved flights').click()
+    await expect.poll(read, { timeout: 15000 }).toMatchObject({
+      slot: { target: 'mars', revision: prior.slot.revision! + 1 },
+      backup: prior.backup,
+    })
+    await expect(page.locator('.flight-menu .autosave')).toContainText('Autosaved on this device')
+  } finally {
+    await page.context().setOffline(false)
+  }
+  await page.reload()
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  await button(page, 'Preserved copies · Sandbox').click()
+  const pending = page.waitForEvent('download')
+  await button(page, 'Export copy · Sandbox · ' + prior.slot.digest).click()
+  const download = await pending
+  expect(download.suggestedFilename()).toMatch(/\.json$/)
+  const buffer = readFileSync(await download.path())
+  expect(buffer.toString()).toBe(legacy(4))
+  await page.locator('.closePreserved').click()
+  await button(page, 'Import & restore').click()
+  const dialog = page.getByRole('dialog', { name: 'Import & restore' })
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: download.suggestedFilename(),
+    mimeType: 'application/json',
+    buffer,
+  })
+  await button(page, 'Replace local save').click()
+  await expect(dialog).toContainText('Go back to Saved flights', ready)
+  await page.reload()
+  // The surface panel replaces the orbital target selector once the ship is supported.
+  const lander = button(page, 'Surface flight controls')
+  await expect(lander).toContainText('Moon', ready)
+  await expect(lander.getByRole('status')).toHaveText('Landed', ready)
+  await expect(button(page, 'Step outside')).toBeEnabled(ready)
+  expect((await read())!.slot).toMatchObject({
+    frame: 'moon',
+    target: prior.slot.target,
+    landed: true,
+    fuel: prior.slot.fuel,
+  })
 })
 
 test('a changed browser selection invalidates an open replacement review', async ({ page }) => {
@@ -747,7 +1003,7 @@ test('Account & saves transfers one copy of identical browser and recovery fligh
     await expect(button(page, transfer)).toBeFocused()
     await expect(page.locator('.flight-cloud')).toContainText('Your current flight is still open')
     await expect(page.locator('.flight-cloud')).toContainText('Saved flights, then Load')
-    await page.getByLabel('Save mode').selectOption('sandbox')
+    await page.getByLabel('Save slot').selectOption('sandbox')
     await expect(page.locator('.flight-cloud')).toContainText('Docked at Meridian')
     expect(await pilot.files('sandbox')).toEqual([legacy(6)])
     expect((await flightStorage(page, 'sandbox', true))?.slot.stamp?.savedAt).toBe(savedAt + 1)

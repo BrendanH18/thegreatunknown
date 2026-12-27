@@ -1,14 +1,10 @@
-import type { Journal, Save, Star, Upgrade, Vec3 } from '../core/contracts'
+import type { Journal, Save, Star, Vec3 } from '../core/contracts'
 import { complete } from './guide'
+import { price } from './upgradeCosts'
 
 export const items = ['engine', 'scanner', 'shield', 'jump'] as const
 export const dataAward = (id: string) => (id === 'moon' ? 6 : 4)
 export const nameKey = (name: string) => name.toUpperCase().normalize('NFC')
-export function price(item: Upgrade, level: number) {
-  const materials = item === 'scanner' ? 0 : item === 'shield' ? 2 : 1
-  const science = item === 'engine' ? 3 : item === 'shield' ? 1 : 2
-  return { resources: materials * level, data: science * level }
-}
 
 export function validName(name: string) {
   return (

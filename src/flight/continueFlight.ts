@@ -1,12 +1,12 @@
 import type { FlightPlayer } from '../cloud/player'
 import { flightDate, saveModes } from '../core/cloudProtocol'
 import type { Mode, SlotHeader } from '../core/contracts'
-import type { Autosave } from '../game/autosave'
+import { followsCommit, type Autosave } from '../game/autosave'
 import { saveDetails, type SaveDetails } from '../game/saveDetails'
 import { checkCloud, chooseFlight } from '../ui/chooseFlight'
 
 export type SavedFlight =
-  | { kind: 'load'; header: SlotHeader }
+  | { kind: 'load'; header: SlotHeader; checkpoint?: true }
   | { kind: 'recover'; autosave: Autosave; previous?: SlotHeader }
 
 export interface OpeningChoice extends SaveDetails {
@@ -75,13 +75,14 @@ async function available(
     const review =
       autosave.baseRevision === undefined
         ? !!previous?.revision
-        : autosave.baseRevision !== previous?.revision
+        : autosave.baseRevision !== previous?.revision &&
+          !followsCommit(autosave, previous, player.commitId)
     if (!review) supersede(mode)
     choices.push({
       mode,
       source: 'autosave',
       review,
-      ...saveDetails(autosave.record, autosave.savedAt),
+      ...saveDetails(autosave.record, autosave.savedAt, autosave.approach),
       // Another tab can replace or clear the copy while the choices are open.
       async load() {
         const current = await player.autosave.read(

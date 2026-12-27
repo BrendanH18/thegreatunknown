@@ -1,12 +1,12 @@
 import type { Action, Dispatch } from '../core/contracts'
 import { rankFor } from '../core/missions'
 import { evidence, physical, type JournalSample } from './codex'
+import { flightNames } from './saveDescription'
 import { tabCycle } from './tabCycle'
 import { upgrades } from './upgrades'
 import styles from './journal.css?inline'
 import plateStyles from './fieldPlate.css?inline'
 
-const modes = { sol: 'Sol Campaign', unknown: 'The Great Unknown', sandbox: 'Sandbox' }
 const template = `
 <header class="line">
   <svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -42,7 +42,7 @@ const template = `
   </article>
 </div>
 <div class="store" role="region" aria-label="Ship upgrades" tabindex="0" hidden>
-  <p>Each body pays once. Scan for data, then collect orbital dust within 500 km for 2 resources.<span class="fitted"></span></p>
+  <p>Each body pays once. Scan for data. Collect dust within the target’s range to earn 2 resources.<span class="fitted"></span></p>
   <p class="rank"></p>
   <div class="offers"></div>
 </div>
@@ -131,7 +131,11 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
     find('label').hidden = !editing
     alias.value = editing ? action.name : ''
     find('.hint').textContent = ''
-    accept.textContent = editing ? 'Apply alias' : 'Buy upgrade'
+    accept.textContent = editing
+      ? 'Apply alias'
+      : action.tradeIn
+        ? 'Confirm trade-in'
+        : 'Buy upgrade'
     accept.disabled = false
     validate()
     review.showModal()
@@ -240,9 +244,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
         ? `${rank.name} bonus included · +${rank.scanner}% scan speed and range` +
           (rank.drive ? ` · −${rank.drive}% jump fuel and cooldown` : '')
         : ''
-      upgrades(find('.offers'), sample, (source, item, title, detail) =>
-        ask(source, { type: 'upgrade', item }, title, detail),
-      )
+      upgrades(find('.offers'), sample, ask)
       return
     }
     const ids = tab ? records.visitedIds : records.discoveredIds
@@ -404,7 +406,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
       sample = value
       updates++
       const { records, busy } = value
-      find('header small').textContent = modes[records.mode]
+      find('header small').textContent = flightNames[records.mode]
       find('.funds').textContent =
         `${records.data} data · ${records.resources} resource${records.resources === 1 ? '' : 's'}`
       tabs[0]!.textContent = 'Surveyed ' + records.discoveredIds.length

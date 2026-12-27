@@ -1,4 +1,6 @@
 import type { Flight, Journal } from '../core/contracts'
+import { dustRange } from './payload'
+import { driveTrade } from './upgradeCosts'
 
 export const complete = 'Survey complete · Explore another world'
 const earthScan = 'Scan Earth'
@@ -15,6 +17,8 @@ export function milestone(j: Journal) {
   if (j.mode === 'unknown') {
     if (!j.discoveries.length) return 'Scan your starting world'
     if (j.upgrades.jump) return 'Chart another world'
+    const trade = driveTrade(j)
+    if (trade) return `Upgrades · Trade ${trade.item} for drive`
     if (!j.resources && j.sampled.length < j.discoveries.length) return 'Collect orbital dust'
     if (!j.resources) return 'Scan another world'
     return j.data >= 2 ? 'Unlock jump · 2 data + 1 resource' : 'Scan another world for data'
@@ -53,6 +57,36 @@ function nodeHint(f: Flight) {
   return prograde > 0 ? 'Check prograde alignment' : 'Check retrograde alignment'
 }
 
+// Only use a forecast that covers this tick in the current frame. Never
+// retain a borrowed path or approach across ticks.
+function forecastEnd({ trajectory, primary, time }: Flight) {
+  const first = trajectory?.points[0]
+  const end = trajectory?.points.at(-1)
+  if (
+    first &&
+    first.frameId === primary.body.id &&
+    Number.isFinite(first.time) &&
+    first.time <= time &&
+    end &&
+    Number.isFinite(end.time) &&
+    end.time > time
+  )
+    return end
+}
+
+function approachOf({ trajectory, time }: Flight, end: ReturnType<typeof forecastEnd>) {
+  const closest = trajectory?.closest
+  if (
+    end &&
+    closest &&
+    closest.time > time &&
+    closest.time <= end.time &&
+    Number.isFinite(closest.distance) &&
+    closest.distance >= 0
+  )
+    return closest
+}
+
 function hazard(f: Flight, height: number, inbound: boolean) {
   const { primary, ship, orbit, time } = f
   const { id, radius, atmosphere } = primary.body
@@ -73,6 +107,21 @@ function hazard(f: Flight, height: number, inbound: boolean) {
       return 'Terrain risk · Check predicted path'
     if (orbit.periapsis <= radius + air) return 'Air entry risk · Check periapsis'
   }
+  if (f.target && f.trajectory) {
+    const closest = approachOf(f, forecastEnd(f))
+    const body = f.target.body
+    if (closest && closest.distance <= body.radius) return 'Impact forecast · Check approach'
+    if (closest && closest.distance <= body.radius + (body.atmosphere?.top ?? 0))
+      return 'Air entry forecast · Check approach'
+  }
+}
+
+// Mission, Sandbox and completed survey flights can all have a different
+// journal objective. Read risk from the live flight independently of it.
+export function flightWarning(f: Flight) {
+  if (f.ship.landed) return
+  const { position: p, velocity: v } = f.ship
+  return hazard(f, f.altitude, p.x * v.x + p.y * v.y + p.z * v.z < 0)
 }
 
 export function instruction(
@@ -82,7 +131,7 @@ export function instruction(
   range: number,
   survey?: string,
 ) {
-  const { primary, target, ship, orbit, trajectory, time } = f
+  const { primary, target, ship, orbit } = f
   const id = primary.body.id
   const radius = primary.body.radius
   const p = ship.position
@@ -92,31 +141,7 @@ export function instruction(
   const inbound = p.x * v.x + p.y * v.y + p.z * v.z < 0
   const warning = hazard(f, height, inbound)
   if (warning) return warning
-  // A path must cover the current tick in this frame. Never retain borrowed
-  // paths, nodes, targets or flight snapshots across ticks.
-  const first = trajectory?.points[0]
-  const end = trajectory?.points.at(-1)
-  const forecast =
-    first &&
-    first.frameId === id &&
-    Number.isFinite(first.time) &&
-    first.time <= time &&
-    end &&
-    Number.isFinite(end.time) &&
-    end.time > time
-  const closest = trajectory?.closest
-  const approach =
-    forecast &&
-    closest &&
-    closest.time > time &&
-    closest.time <= end.time &&
-    Number.isFinite(closest.distance) &&
-    closest.distance >= 0
-  if (approach && target) {
-    if (closest.distance <= target.body.radius) return 'Impact forecast · Check approach'
-    if (closest.distance <= target.body.radius + (target.body.atmosphere?.top ?? 0))
-      return 'Air entry forecast · Check approach'
-  }
+  const forecast = forecastEnd(f)
   if (scanning) return 'Keep the scan target in range'
   // Keep flight hazards above survey advice, even away from the Sol course.
   if (survey) return survey
@@ -124,7 +149,7 @@ export function instruction(
   const destination = opening || goal === home ? 'earth' : 'moon'
   const local = id === destination
   const sample = goal === moonDust || goal === earthDust
-  const limit = sample ? 500_000 : range
+  const limit = sample ? dustRange(target?.body ?? primary.body) : range
   const selected = target?.body.id === destination
 
   // Survey actions use mean radius and work independently of the predictor.
@@ -168,9 +193,11 @@ export function instruction(
   if (forecast && f.nodes.length) return hasFuel ? nodeHint(f) : 'Check fuel reserve'
   if (local && captured) {
     if (periapsis - radius <= limit)
-      return sample ? 'Watch for dust within 500 km' : 'Watch for scan range at periapsis'
+      return sample
+        ? `Watch for dust within ${limit / 1000} km`
+        : 'Watch for scan range at periapsis'
     if (forecast && hasFuel) return 'Preview a lower periapsis'
-    return sample ? 'Check dust range · 500 km' : 'Check scanner range'
+    return sample ? `Check dust range · ${limit / 1000} km` : 'Check scanner range'
   }
   if (local) {
     if (bound) return 'Check apoapsis against escape range'
@@ -186,7 +213,8 @@ export function instruction(
   if (!forecast && !f.nodes.length && hasFuel && belowMoon) return 'Autopilot → Fly to… → Moon'
   if (!forecast)
     return destination === 'earth' ? 'Track Earth range for return' : 'Track range to the Moon'
-  if (approach && closest.distance < target.soi && end.frameId === destination)
+  const closest = approachOf(f, forecast)
+  if (closest && closest.distance < target.soi && forecast?.frameId === destination)
     return 'Coast · Monitor closest approach'
   if (!hasFuel) return 'Check fuel reserve'
   if (destination === 'earth') return 'Preview a return to Earth'

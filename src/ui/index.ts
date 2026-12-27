@@ -1,5 +1,6 @@
 import type { FlightSoundControls } from '../audio/flightSound'
 import type { AutopilotDisplay, BurnPhase, Dispatch, Hud, Session } from '../core/contracts'
+import { flightWarning } from '../game/guide'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
@@ -414,10 +415,19 @@ export function createHud(
     write('.cycleView span', view)
     hud.classList.toggle('cockpit', view === 'cockpit')
     hud.classList.toggle('walking', !!flight.excursion)
-    const objective = session.assignment || journal.objective
+    const warning = flightWarning(flight)
+    const objective = warning || session.assignment || journal.objective
     write(
       '.mission small',
-      message ? 'Flight log' : session.assignment ? 'Mission' : objective ? 'Objective' : '',
+      message
+        ? 'Flight log'
+        : warning
+          ? 'Flight warning'
+          : session.assignment
+            ? 'Mission'
+            : objective
+              ? 'Objective'
+              : '',
     )
     // Keep the complete status announcement even when the compact Cancel
     // button already gives the pilot the same instruction.
@@ -427,8 +437,8 @@ export function createHud(
       reminder ? message.slice(0, -cancelReminder.length) : message || objective,
     )
     write('.cancelReminder', reminder ? cancelReminder : '')
-    const empty = !message && (!!offered || !objective)
-    mission.classList.toggle('feedback', !!message)
+    const empty = !message && !warning && (!!offered || !objective)
+    mission.classList.toggle('feedback', !!message || !!warning)
     if (mission.hidden !== empty) mission.hidden = empty
     // Progression replaces these lists on discovery, rename and collection.
     // A weak identity check also catches a same-length replacement on load.
@@ -453,9 +463,15 @@ export function createHud(
     const arc = throttle + ' 100'
     if (power.getAttribute('stroke-dasharray') !== arc) power.setAttribute('stroke-dasharray', arc)
 
-    picker.targets.clear()
-    picker.targets.set('', 'No target')
-    for (const { body } of sources) picker.targets.set(body.id, names.get(body.id) ?? body.name)
+    // Copy labels in source order without retaining borrowed frames or
+    // rebuilding a Map on every instrument update. Slot zero clears the target.
+    for (let i = 0; i < sources.length; i++) {
+      const { id, name } = sources[i]!.body
+      const item = (picker.targets[i + 1] ??= { id, name })
+      item.id = id
+      item.name = names.get(id) ?? name
+    }
+    picker.targets.length = sources.length + 1
     const idChanged = targetId !== target?.body.id
     targetId = target?.body.id
     const id = targetId ?? ''

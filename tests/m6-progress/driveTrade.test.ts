@@ -1,0 +1,130 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, expect, it, vi } from 'vitest'
+import { arrivalTime } from '../../src/flight/arrival'
+import { insertion, restoredShip } from '../../src/flight/journeyOrbit'
+import {
+  advanceHistory,
+  createEventLog,
+  indexRecords,
+  quoteJump,
+  readHistory,
+} from '../../src/game'
+import { campaignHint } from '../../src/game/campaignHint'
+import { verifyFlight } from '../../src/game/flightRecord'
+import { openJourney } from '../fixtures/journey'
+import { openVoyage } from '../fixtures/voyage'
+
+afterEach(() => vi.unstubAllGlobals())
+
+it.each([
+  ['engine', false],
+  ['shield', false],
+  ['shield', true],
+  ['scanner', false],
+  ['jump', false],
+] as const)(
+  'funds travel after buying %s first on seed 42 (extra scanner %s)',
+  async (item, extra) => {
+    vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+    const signal = new AbortController().signal
+    const voyage = await openVoyage('unknown', 42, signal)
+    const home = voyage.home
+    const system = voyage.system(home)
+    const ship = insertion(system, (await voyage.resolve(home.id))!)
+    const stock = ship.deltaV
+    let run = openJourney(system, 42, 'unknown', { ship, time: arrivalTime })
+    try {
+      run.t.select(ship.frameId)
+      run.play.dispatch({ type: 'scan' })
+      for (let i = 0; i < 240; i++) {
+        run.play.step(1 / 60)
+        run.play.present(1, 1 / 60)
+        run.log.observe()
+      }
+      run.play.dispatch({ type: 'collect' })
+      run.log.observe()
+      expect(run.game.journal).toMatchObject({ data: 4, resources: 2 })
+      run.play.dispatch({ type: 'upgrade', item })
+      expect(run.game.journal.upgrades[item]).toBe(1)
+      if (extra) run.play.dispatch({ type: 'upgrade', item: 'scanner' })
+      const saved = await verifyFlight(run.log.snapshot(), voyage.authority, signal)
+      run.close()
+      const { time, journal } = saved.voyage.snapshot
+      run = openJourney(system, 42, 'unknown', { ship: restoredShip(system, saved), time }, saved)
+      const { t, game, play } = run
+      const offer = indexRecords(game.journal).driveTrade
+      const old = await readHistory(saved.voyage, voyage.authority, signal)
+      if (item === 'shield') {
+        // A refund without a drive balances the ledger, but is not a legal transition.
+        const refund = {
+          ...journal,
+          upgrades: { ...journal.upgrades, shield: 0 },
+          resources: 2,
+          data: journal.data + 1,
+        }
+        const next = { ...saved.voyage.snapshot, journal: refund }
+        const log = createEventLog(old.record)
+        expect(() => log.observe(home.id, t.current(), refund)).toThrow()
+        log.dispose()
+        await expect(advanceHistory(old, next, [], voyage.authority, signal)).rejects.toThrow()
+      }
+      if (item === 'engine' || item === 'shield') {
+        expect(offer?.item).toBe(item)
+        expect(journal.objective).toContain('Trade ' + item)
+        expect(
+          campaignHint(
+            { flight: t.current(), journal: game.journal, scanProgress: 0, panel: 'flight' },
+            { home, scanning: false, journalProblem: '' },
+          )?.title,
+        ).toBe('Review drive trade-in')
+        const trade = { type: 'upgrade', item: 'jump', tradeIn: item } as const
+        const before = structuredClone(game.journal)
+        for (const action of [
+          { type: 'upgrade', item: 'jump' },
+          { ...trade, tradeIn: item === 'engine' ? 'shield' : 'engine' },
+          { ...trade, item: 'scanner' },
+        ] as const) {
+          expect(game.act(action, t.current()).accepted).toBe(false)
+          expect(game.journal).toEqual(before)
+        }
+        play.dispatch({ type: 'panel', panel: 'upgrades' })
+        expect(t.nav.paused).toBe(true)
+        if (item === 'engine') expect(t.ship.deltaV).toBeGreaterThan(stock)
+        play.dispatch(trade)
+        run.log.observe()
+        expect(t.ship.deltaV).toBeCloseTo(stock, 8)
+        expect(t.entry.read().shieldKg).toBe(saved.shieldKg)
+        expect(game.act(trade, t.current()).accepted).toBe(false)
+        play.dispatch({ type: 'panel', panel: 'flight' })
+      } else {
+        expect(offer).toBeNull()
+        if (item === 'scanner') play.dispatch({ type: 'upgrade', item: 'jump' })
+      }
+      expect(indexRecords(game.journal).driveTrade).toBeNull()
+      const after = await verifyFlight(run.log.snapshot(), voyage.authority, signal)
+      const scanner = Number(extra || item === 'scanner')
+      expect(after.voyage.snapshot.journal).toMatchObject({
+        upgrades: { engine: 0, shield: 0, jump: 1, scanner },
+        data: scanner ? 0 : 2,
+        resources: 1,
+        discoveries: journal.discoveries,
+        sampled: journal.sampled,
+      })
+      expect(after.voyage.events).toEqual(saved.voyage.events)
+      const next = await advanceHistory(old, after.voyage.snapshot, [], voyage.authority, signal)
+      expect(next.record).toEqual(after.voyage)
+      const star = (await voyage.resolve('sun'))!.star
+      expect(quoteJump(star, game.journal, t.current())).toMatchObject({
+        blocked: null,
+        fuelKg: 500,
+      })
+      expect(game.act({ type: 'jump', star }, t.current())).toMatchObject({
+        accepted: true,
+        jump: { fuelKg: 500, cooldownSeconds: 60 },
+      })
+    } finally {
+      run.close()
+      voyage.dispose()
+    }
+  },
+)

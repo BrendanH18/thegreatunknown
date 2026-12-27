@@ -37,6 +37,7 @@ test('New, jump, service and Load exchange canvases but keep one consent and dev
   await open()
   await choose('New flight')
   await menu.getByRole('textbox', { name: 'Seed', exact: true }).fill('0')
+  await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
   await menu.locator('.launch[data-mode=sandbox]').tap()
   await choose('Start flight')
   await exchange('New', 18000)

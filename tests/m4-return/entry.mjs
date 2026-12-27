@@ -60,7 +60,7 @@ try {
         await writeFile(path + '.json', JSON.stringify({ errors, requests, state }, null, 2))
       }
       try {
-        await page.goto('http://127.0.0.1:4175/' + (mobile ? '#flights' : ''))
+        await page.goto('http://127.0.0.1:4175/play?mode=sol' + (mobile ? '#flights' : ''))
         const canvas = page.locator('#space')
         await expect(canvas).toHaveAttribute('data-backend', 'webgl2', { timeout: 60000 })
         if (mobile) {
@@ -85,7 +85,7 @@ try {
           await press('Start fresh')
           await phase('offer')
           await expect(page.locator('.factor')).toHaveText('Paused')
-          await expect(page).toHaveURL('http://127.0.0.1:4175/')
+          await expect(page).toHaveURL('http://127.0.0.1:4175/play')
           await shot('fresh')
         } else {
           await press('Flights')
