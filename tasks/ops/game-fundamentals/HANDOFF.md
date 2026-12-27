@@ -241,6 +241,15 @@ cross-device recovery separately when the save policy changes.
    unchanged on a mismatched restore. Older retries with progress stay
    in **Preserved copies**. An empty practice landing alone adds no file.
    The crash screen warns about losing progress since a checkpoint.
+   The second Opus review on `df1545df` raised another case. Restoring
+   the original, optionally restoring a retry, then crashing again
+   could lose either surveyed flight. The archive now checks which
+   flight a retry will displace. The backup remembers whether the
+   displaced flight was a retry. Guest and pilot tests of restoring the
+   original, restoring both and swapping twice failed on the previous
+   archive and passed on the correction in Chromium and WebKit. Each
+   test closes and reopens the archive and checks the original drive,
+   retry survey, earlier orbit and pending upload.
 3. An unarmed, unaffordable draft stays editable until reload. Saves omit
    the entire plan and keep the survey, fuel and target. Both normal
    saves and a reload in the same task as a target change recovered

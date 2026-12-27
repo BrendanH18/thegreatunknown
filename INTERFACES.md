@@ -1653,6 +1653,8 @@ The browser's revision stamp binds optional `checkpoint` and `retry`
 metadata to the current slot digest. The earlier row is stored under
 `['before-approach', mode]`. The corresponding backup, when present,
 uses `['previous-approach', mode]` and the displaced flight's digest.
+That entry can also identify a backed-up retry and its save date, even
+without an approach. The metadata applies only to its owner's exact bytes.
 The same transaction moves the rows and the stamp. Checkpoint reads
 require a current inspected header and revalidate the earlier row.
 They keep the current write revision and cloud cursor. An interruption
@@ -1665,8 +1667,11 @@ or mission progress, the same transaction retains the exact flight under
 at `['saved-retry', mode]` and any paired earlier position at
 `['retry-approach', mode, digest]`. A restore checks the file digest, mode,
 world and inspected revision. A saved retry restored within a retry
-sequence keeps the original in the previous-save slot. Older attempts
-remain exportable. These keys belong to the local pilot archive.
+sequence keeps the original in the previous-save slot. A restored retry
+retains its identity if the pilot first brought back the original flight.
+The next retry protects whichever earned flight would otherwise disappear,
+including one that a restore moved into the backup. Older attempts remain
+exportable. These keys belong to the local pilot archive.
 
 Only the latest flight goes through normal sync. A file preview reports
 the body and survey count without guessing an unverified trajectory.

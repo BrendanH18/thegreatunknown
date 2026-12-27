@@ -86,26 +86,12 @@ function earnedProgress(record: FlightRecord) {
 }
 
 type SavedRetry = SaveDetails & { digest: string }
+type BackupHistory = { owner: string; row?: Row; retry?: true; savedAt?: number }
 
-// The previous flight, its replacement and any cloud receipt must commit
-// together. Never overwrite an unrelated row at a preservation key.
-function savePrevious(
-  store: IDBObjectStore,
-  mode: Mode,
-  previous: Row | typeof absent,
-  key: IDBValidKey | undefined,
-  copy: unknown,
-  earlier?: Row,
-) {
-  if (previous === absent) return
-  if (!key) {
-    store.put(previous, backupKey(mode))
-    // The previous flight may itself end on a dangerous approach. Restore
-    // the same escape route if that exact flight returns to the slot.
-    if (earlier) store.put({ owner: previous.digest, row: earlier }, backupCheckpoint(mode))
-    else store.delete(backupCheckpoint(mode))
-  } else if (copy === absent) store.add(previous, key)
-  else if (!isRow(copy) || !equalRows(previous, copy)) conflict()
+// Never overwrite an unrelated row at a preservation key.
+function preserve(store: IDBObjectStore, key: IDBValidKey, row: Row, copy: unknown) {
+  if (copy === absent) store.add(row, key)
+  else if (!isRow(copy) || !equalRows(row, copy)) conflict()
 }
 
 function header(input: SlotHeader): SlotHeader {
@@ -315,27 +301,41 @@ function archive(profile?: PlayerProfile) {
     return row
   }
 
-  async function earlierBackup(mode: Mode, digest: string, signal: AbortSignal) {
+  async function backupRow(mode: Mode, signal: AbortSignal) {
+    const row = await transact(open, backupKey(mode), signal, {}, (value) => value)
+    if (row === absent) return
+    check(isRow(row) && row.digest === (await checksum(row.bytes)))
+    return row
+  }
+
+  async function backupHistory(mode: Mode, digest: string, signal: AbortSignal) {
     const saved = await transact(
       open,
       backupCheckpoint(mode),
       signal,
       {},
-      (value) => value as { owner?: string; row?: unknown } | null,
+      (value) => value as BackupHistory | null,
     )
+    if (saved !== absent && saved?.owner === digest) return saved
+  }
+
+  async function earlierBackup(
+    mode: Mode,
+    digest: string,
+    signal: AbortSignal,
+    history?: BackupHistory,
+  ) {
     const row =
-      saved !== absent && saved?.owner === digest
-        ? saved.row
-        : await transact(open, retryCheckpoint(mode, digest), signal, {}, (value) => value)
+      history?.row ??
+      (await transact(open, retryCheckpoint(mode, digest), signal, {}, (value) => value))
     if (row === absent) return
     if (!isRow(row) || row.digest !== (await checksum(row.bytes))) conflict()
     return row
   }
 
-  // Repeated attempts keep the original campaign in the usual backup.
-  // Once an attempt acquires a journal of its own, preserve it by digest
-  // too. The latest one has a direct restore button. Older ones remain
-  // exportable through Preserved copies. All writes share the slot CAS.
+  // On a repeat the original stays in the backup, so the current attempt
+  // is at risk. On the first retry after a restore it's the other way
+  // around. Protect whichever flight would disappear in the same slot CAS.
   async function displacement(
     mode: Mode,
     mark: number,
@@ -346,26 +346,55 @@ function archive(profile?: PlayerProfile) {
     signal: AbortSignal,
   ) {
     if (!policy || row === absent) return
-    const repeat =
-      policy === true && retry && source.retry && (await hasKey(open, backupKey(mode), signal))
-    let attempt: SavedRetry | undefined
-    if (repeat) {
-      const { record } = decode(row, mode)
-      if (!earnedProgress(record)) return
-      attempt = { digest: row.digest, ...saveDetails(record, source.savedAt, !!source.checkpoint) }
+    if (policy === 'separate') {
+      const original = preserved(mode, row.digest)
+      return {
+        original,
+        separate: true,
+        apply: (store: IDBObjectStore, copy: unknown) => preserve(store, original, row, copy),
+      }
     }
-    const original = policy === 'separate' || attempt ? preserved(mode, row.digest) : undefined
-    const earlier =
-      policy === true && source.checkpoint
-        ? await earlierRow(mode, mark, source.checkpoint, signal)
+    const repeat = retry && source.retry && (await hasKey(open, backupKey(mode), signal))
+    const retiring = repeat ? row : retry ? await backupRow(mode, signal) : undefined
+    const record = retiring && decode(retiring, mode).record
+    const protect = record && earnedProgress(record) ? retiring : undefined
+    if (repeat && !protect) return
+    const earlier = source.checkpoint
+      ? await earlierRow(mode, mark, source.checkpoint, signal)
+      : undefined
+    const history =
+      protect && !repeat ? await backupHistory(mode, protect.digest, signal) : undefined
+    const paired = repeat ? earlier : history?.row
+    if (paired && !repeat && (!isRow(paired) || paired.digest !== (await checksum(paired.bytes))))
+      conflict()
+    const original = protect && preserved(mode, protect.digest)
+    const attempt: SavedRetry | undefined =
+      protect && record && (repeat || history?.retry === true)
+        ? {
+            digest: protect.digest,
+            ...saveDetails(record, repeat ? source.savedAt : history?.savedAt, !!paired),
+          }
         : undefined
     return {
       original,
+      separate: !!repeat,
       apply(store: IDBObjectStore, copy: unknown) {
-        savePrevious(store, mode, row, original, copy, earlier)
-        if (attempt) {
-          store.put(attempt, latestRetry(mode))
-          if (earlier) store.put(earlier, retryCheckpoint(mode, row.digest))
+        if (protect && original) {
+          preserve(store, original, protect, copy)
+          if (attempt) store.put(attempt, latestRetry(mode))
+          if (paired) store.put(paired, retryCheckpoint(mode, protect.digest))
+        }
+        if (!repeat) {
+          store.put(row, backupKey(mode))
+          if (earlier || source.retry) {
+            const saved: BackupHistory = {
+              owner: row.digest,
+              ...(earlier && { row: earlier }),
+              ...(source.retry && { retry: true }),
+              ...(source.savedAt && { savedAt: source.savedAt }),
+            }
+            store.put(saved, backupCheckpoint(mode))
+          } else store.delete(backupCheckpoint(mode))
         }
       },
     }
@@ -738,7 +767,7 @@ function archive(profile?: PlayerProfile) {
           options?.deferSync,
           history.checkpoint,
         )
-        if (backup?.original) keptSeparate.add(written)
+        if (backup?.separate) keptSeparate.add(written)
         return written
       })
     },
@@ -946,10 +975,8 @@ function archive(profile?: PlayerProfile) {
       return row
     },
     async backup(mode: Mode, signal: AbortSignal) {
-      const row = await transact(open, backupKey(mode), signal, {}, (value) => value)
-      if (row === absent) return null
-      check(isRow(row) && row.digest === (await checksum(row.bytes)))
-      return new Blob([row.bytes], { type: 'application/json' })
+      const row = await backupRow(mode, signal)
+      return row ? new Blob([row.bytes], { type: 'application/json' }) : null
     },
     // Pin the guest bytes to their digest. The destination reopens the
     // original world and validates the entire record before committing.
@@ -1004,7 +1031,8 @@ function archive(profile?: PlayerProfile) {
           prior.record &&
           (await verifiedTransfer(prior.header, prior.record, openWorld, signal, false))
         if (origin?.retryDigest !== undefined) check(!remote && digest === origin.retryDigest)
-        const retry = !!(origin?.retryDigest && local.retry)
+        const history = !remote || approach ? await backupHistory(mode, digest, signal) : undefined
+        const retry = !!origin?.retryDigest || (!remote && history?.retry === true)
         const backup = await displacement(
           mode,
           prior.mark,
@@ -1023,7 +1051,9 @@ function archive(profile?: PlayerProfile) {
         // backup undated instead of making it the most recent flight.
         const savedAt = origin?.remote ? origin.savedAt : (origin?.savedAt ?? Date.now())
         const details = saveDetails(record, savedAt, approach)
-        const keep = approach ? ((await earlierBackup(mode, digest, signal)) ?? next) : undefined
+        const keep = approach
+          ? ((await earlierBackup(mode, digest, signal, history)) ?? next)
+          : undefined
         await access(
           open,
           mode,
@@ -1051,7 +1081,7 @@ function archive(profile?: PlayerProfile) {
         )
         writes++
         const selected = rememberWrite(saved, next.digest, details, false, keep?.digest)
-        if (backup?.original) keptSeparate.add(selected)
+        if (backup?.separate) keptSeparate.add(selected)
         return selected
       })
     },

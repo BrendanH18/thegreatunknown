@@ -248,6 +248,118 @@ test('a pilot can restore a retried approach and its earlier flight without chan
   })
 })
 
+for (const pilot of [false, true]) {
+  for (const order of ['original then saved retry', 'original only', 'swap twice']) {
+    test(`${pilot ? 'pilot' : 'guest'} keeps both surveys through another crash and retry · ${order}`, async ({
+      page,
+    }) => {
+      const original: FlightRecord = JSON.parse(
+        readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8'),
+      ).record
+      const earned: FlightRecord = JSON.parse(
+        readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8'),
+      )
+      const result = await page.evaluate(
+        async ({ pilot, order, original, earned }) => {
+          const path = '/src/'
+          const { createPlayerArchive }: typeof Archive = await import(path + 'game/archive.ts')
+          const { transferWorlds }: typeof Worlds = await import(path + 'flight/transferWorld.ts')
+          const open = transferWorlds({
+            async submit() {
+              throw Error('Unexpected star request in Sol')
+            },
+            stats: () => ({}),
+            dispose() {},
+          })
+          const mode = 'sol'
+          const signal = new AbortController().signal
+          const world = await open(mode, 1, signal)
+          const profile = pilot ? { namespace: 'restore/pilot', changed() {} } : undefined
+          let archive = createPlayerArchive(profile)
+          const fresh = structuredClone(original)
+          Object.assign(fresh.voyage.snapshot.journal, {
+            discoveries: [],
+            sampled: [],
+            data: 0,
+            resources: 0,
+            objective: 'Scan Earth',
+            upgrades: { engine: 0, scanner: 0, shield: 0, jump: 0 },
+          })
+          Object.assign(fresh.voyage, { events: fresh.voyage.events.slice(0, 1) })
+          const write = async (flight: FlightRecord, again = false) =>
+            archive.live.write(
+              await archive.live.inspect(mode, signal),
+              flight,
+              world.authority,
+              signal,
+              {
+                ...(again && { preservePrevious: true, retry: true }),
+                ...(flight === earned && { approach: true }),
+              },
+            )
+          const restore = async (retry: boolean) => {
+            const { live, transfer } = archive
+            const state = await transfer.log.state(mode, signal)
+            const saved = retry && (await transfer.savedRetry(mode, signal))
+            const file = saved
+              ? await live.exportPreserved(mode, saved.digest, signal)
+              : await transfer.backup(mode, signal)
+            if (!file || (retry && !saved)) throw Error('Missing restore choice')
+            return transfer.replace(
+              mode,
+              state,
+              new Uint8Array(await file.arrayBuffer()),
+              open,
+              signal,
+              saved ? { retryDigest: saved.digest } : {},
+            )
+          }
+          try {
+            await write(original)
+            await write(fresh, true)
+            await write(earned)
+            if (order === 'original then saved retry') await write(fresh, true)
+            await restore(false)
+            if (order !== 'original only') await restore(order !== 'swap twice')
+            archive.live.dispose()
+            archive = createPlayerArchive(profile)
+            await write(fresh, true)
+            const { live, transfer } = archive
+            const state = await transfer.log.state(mode, signal)
+            const originalFile = await transfer.backup(mode, signal)
+            const saved = await transfer.savedRetry(mode, signal)
+            const resumed = await restore(true)
+            const current = await live.read(resumed, world.authority, signal)
+            const earlier = await live.read(resumed, world.authority, signal, true)
+            const stillThere = await transfer.backup(mode, signal)
+            return {
+              originalDrive: JSON.parse(await originalFile!.text()).record.voyage.snapshot.journal
+                .upgrades.jump,
+              sameOriginal: (await originalFile!.text()) === (await stillThere!.text()),
+              saved: saved?.preview,
+              current: current?.voyage.snapshot.ship.frameId,
+              earlier: earlier?.voyage.snapshot.ship.frameId,
+              queuedSurveys: state.pending?.preview?.surveyed,
+            }
+          } finally {
+            world.dispose()
+            archive.live.dispose()
+          }
+        },
+        { pilot, order, original, earned },
+      )
+      expect(result).toEqual({
+        originalDrive: 1,
+        sameOriginal: true,
+        saved: { location: 'Moon approach', surveyed: 1 },
+        current: 'moon',
+        earlier: 'earth',
+        queuedSurveys: pilot ? 0 : undefined,
+      })
+    })
+  }
+}
+
 test('a damaged slot repaired during descent keeps the launch and an accurate flight label', async ({
   page,
 }) => {

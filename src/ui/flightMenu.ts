@@ -206,7 +206,7 @@ export function createFlightEnd(
       <div class="record"></div>
     </div>
     <button class="retry" aria-describedby="retry-note">Try again</button>
-    <p id="retry-note">Restart ${names[mode]} with a fresh ship and journal.<span hidden> Restore previous local save keeps the flight before your first retry. Restore saved retry brings back your latest retry with progress.</span></p>
+    <p id="retry-note">Restart ${names[mode]} with a fresh ship and journal.<span hidden> Restore previous local save keeps the flight before your first retry. If you earn progress on a retry, use Restore saved retry to bring it back after trying again.</span></p>
     <button class="start">New flight</button>
   </div>`
   const style = document.createElement('style')

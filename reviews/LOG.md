@@ -2099,3 +2099,11 @@ flown on the first. The lead reproduced the loss in Chromium. The
 revised save path protects both flights. The crash card also warns
 that flying from the earlier checkpoint discards subsequent progress.
 See the [verification record](../tasks/ops/game-fundamentals/HANDOFF.md#implementation-and-verification).
+
+**Changes requested on `df1545df`.** Opus confirmed the original cases
+and found two more after a restore and another crash. Restoring the
+original could put a surveyed retry at risk in the backup. Restoring
+the retry afterwards could put the original at risk instead. The lead
+reproduced all four failures with the reviewer's guest and pilot probes
+and all twelve browser cases across three restore orders. The corrected
+archive passed the 16 probes and 56 Chromium and WebKit cases.
