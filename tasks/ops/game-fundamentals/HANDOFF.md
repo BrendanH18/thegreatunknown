@@ -1,5 +1,9 @@
 # Game fundamentals review · 27 December 2026 UTC
 
+**All six fixes approved by Claude Opus 5.6 High on `4772edca`.**
+See the [final verification](#final-verification) for the independent
+recheck, browser coverage and remaining storage limits.
+
 See the [implementation and verification](#implementation-and-verification)
 for the follow-up and the [assignment card](../game-fundamentals.md) for the
 Boat leases.
@@ -212,7 +216,8 @@ cross-device recovery separately when the save policy changes.
 1. The current slot can follow an approach. The last clear orbit, supported
    landing or berth stays available on this device. A descent with no prior
    orbit retains its first available pose. The menu identifies approaches
-   and offers a second choice only when there are two saves. In a replay
+   and offers a [second choice](evidence/checkpoint.png) only when there
+   are two distinct positions. In a replay
    with a stable orbit, we loaded the late descent after impact, crashed
    again and recovered the Moon orbit and active mission. Starting with
    only the original 190 km descent, we recovered the earlier position
@@ -254,24 +259,187 @@ cross-device recovery separately when the save policy changes.
    the entire plan and keep the survey, fuel and target. Both normal
    saves and a reload in the same task as a target change recovered
    progress. Guidance, service and jump checks remain strict.
-4. An impact warning takes priority over **First light**. Loading an
-   earlier safe orbit brought back **Scan this world**. The journal still
-   has the mission. The phone capture kept the warning visible.
+4. During **First light**, the [impact warning](evidence/impact.png)
+   takes priority. Loading the earlier orbit brought back **Scan this
+   world**. The journal still has the mission. The phone capture kept
+   the warning visible.
 5. Before a second discovery, a pilot in The Great Unknown can trade a
    blocking first engine or shield for a drive. The review shows the full
    credit and resulting balance. A scanner stays fitted. All 300 purchase
    sequences across seeds 0–49 funded the drive. The matrix covered each
    first upgrade and both orders of a scanner and shield.
    On a 390 × 844 viewport in Chromium and WebKit, a seed 42 pilot traded
-   the engine for the drive, jumped to Sol and resumed over Earth with
-   one survey and 17,500 kg of fuel.
+   the [engine for the drive](evidence/drive.png), jumped to Sol and
+   resumed over Earth with one survey and 17,500 kg of fuel.
 6. The range rule now follows the atmosphere. In Chromium and WebKit a
    stock Sol pilot accepted **First light** at Saturn, scanned, resumed at
-   740 km, collected in vacuum and filed for two merit. Board, HUD and
-   assignment all showed 820 km. Simulation also covered an upgraded
-   ship, the 820,000 m inclusive limit and rejection one metre beyond.
+   740 km, collected in vacuum and [filed for two merit](evidence/saturn.png).
+   Board, HUD and assignment all showed 820 km. Simulation also covered
+   an upgraded ship, the 820,000 m inclusive limit and rejection one
+   metre beyond.
 
 The earlier position is local to the browser and pilot. An import or
 cloud copy that starts during an unsafe approach cannot recreate missing
 history. The earliest available pose can itself be dangerous. These
 checks use software rendering on Boat and disposable local profiles.
+
+## Verification on `54fe948c`
+
+### Restore order and network loss
+
+The [browser regressions](../../../tests/e2e/flight-sync.spec.ts) use
+IndexedDB in Chromium and WebKit. For each engine and each of the guest
+and pilot archives, they exercise three orders before another crash.
+All twelve failed against the archive on `df1545df` and passed with the
+new rules. A separate exercise forced a full disk, an occupied preservation
+key and a stale restore. Both engines kept the existing flight, original
+backup and upload receipt intact for both profiles.
+
+Two additional Chromium runs used real game controls, a local test identity,
+the production save API and a disposable PostgreSQL 16 database. Both
+started with a Moon landing and no surveys. The pilot launched, crashed,
+chose **Try again**, landed, scanned, collected and reloaded.
+
+| Next choices | Result |
+| --- | --- |
+| Crash and retry, restore the original, restore the earned retry, then crash and retry a third time | The original was still the backup. The surveyed attempt remained selectable. Both devices had received the earned flight before the third crash. |
+| Restore the original immediately, crash and retry, then restore the earned retry | [Both restore choices](evidence/pilot-retry.png) survived. The original was still playable after recovering the survey. |
+
+Each run disconnected the save API while restoring the earned retry.
+After a reload the first device held one survey and an upload request.
+The cloud still held zero surveys. Reconnection brought the server up to
+one survey. A fresh 390 × 844 browser profile resumed on the Moon with
+the same fuel and survey and no guest slot. The first device could
+still restore the original zero-survey flight.
+
+### Build and simulation
+
+- All 295 Chromium tests in 64 files passed. We compared the completed
+  titles and source locations against the four Playwright shard lists.
+  Each listed test ran exactly once, including the 69 cases grouped for
+  disposable database access. All nine focused WebKit tests passed.
+- TypeScript, ESLint and Prettier passed. All 2,626 tests across 273 files
+  passed with the production Earth tables, lunar and correction sweeps
+  and disposable PostgreSQL 16.
+- The production bundle passed the asset and notice checks and eight
+  HTTP tests. All five software browser launches passed. Time to readiness
+  ranged from 1.69 to 2.36 seconds. Chromium used WebGPU. Chrome, WebKit,
+  Firefox and Edge used WebGL2.
+- One earlier WebKit process exited while opening a browser context
+  before the draft test began. A fresh WebKit session passed the test
+  in isolation, then passed all nine focused cases together.
+  A temporary phone replay originally sent the atlas shortcut before
+  the flight view had focus. Waiting for focus reproduced the jump
+  and reload on both engines.
+- A separate local compatibility check combined `54fe948c` with the
+  competing flight menu changes on `cfe0ab9d`. We resolved overlapping
+  edits in the README, flight menu and its stylesheet in a temporary Git
+  index. The combined tree `86b5d473` passed type checking, 77 unit tests
+  and 41 Chromium cases. Neither branch was changed by that check.
+
+The phone runs use emulated screen sizes. The account runs do not
+verify live sign-in, email delivery or real cloud storage. No public
+deployment, live pilot data or native Apple device was used.
+
+## Final verification
+
+**Reviewed code** `4772edca38e946c06f84c91d13777cf541d3308d` on top
+of `54fe948c`. The only further production change is in the local
+[archive](../../../src/game/archive.ts). A damaged previous backup could
+block the first retry even when the current flight was healthy. Chromium
+and WebKit reproduced the failure before the correction. The retry now
+keeps the damaged original in **Preserved copies** and makes the healthy
+flight available through **Restore previous local save**.
+
+### Independent review
+
+Claude Opus 5.6 High approved the six changes on both revisions. On
+`54fe948c` the reviewer exercised 1,040 sequences of 14 actions, half
+as a guest and half as a pilot. The [review log](../../../reviews/LOG.md#fg--game-fundamentals-recheck--27-december-2026)
+records the earlier failures and corrections.
+
+On `4772edca` the reviewer independently exercised 12 kinds of damaged
+backup as guest and pilot, each via a retry and a saved retry restore.
+All 48 cases failed on `54fe948c` and passed on `4772edca`. Another
+240 sequences mixed restores, retries, saves and backup damage. No
+protected flight or damaged original was lost in these checks. The
+reviewer also passed all 16 earlier probes, including 240 low lunar
+checkpoints, 300 first purchase sequences and both sides of Saturn's
+820 km limit. The storage probes used an in-memory database.
+
+### Browser and simulation results
+
+- TypeScript, ESLint and Prettier passed. The production build succeeded.
+  All 2,626 tests across 273 files passed with PostgreSQL 16, the Earth
+  data and full lunar and correction sweeps. The focused command below
+  passed all 127 cases across nine files.
+- **All 296 Chromium tests passed across 64 files.** We compared the names
+  and source locations from Playwright's complete test list with the
+  results from groups of 46, 56, 56 and 68 cases and a 70-case group
+  with a disposable PostgreSQL database. All five groups ran the reviewed
+  commit. Every expected case ran once with no skips or retries.
+- The packaged data and third-party notice checks passed, as did all
+  eight HTTP tests. The game started in Chromium using WebGPU and in
+  Chrome, Firefox, WebKit and Edge using WebGL2. We also blocked the
+  Earth imagery request and recovered via the touch retry button.
+- All 29 WebKit tests covering recovery, sync, save safety and upgrades
+  passed. Four more Chromium and WebKit cases exercised a full disk,
+  stale restores, occupied keys and profile isolation.
+- Chrome, Firefox and Edge each passed 13 focused tests of restore order,
+  slot repair, damaged backups and interrupted writes.
+- We repeated the local compatibility check with `cfe0ab9d` after the
+  backup fix. The combined tree `a3cf4f5c` passed type checking, the
+  production build, 127 focused tests and all 30 Chromium cases in
+  `flight-sync` and `mode-start`. The three overlapping files still
+  require reconciliation when combining the branches.
+- Eight additional tests used real IndexedDB in Chromium and WebKit.
+  Each engine covered both guest and pilot flight saves and saved retry
+  restores. A second writer changed a backup between reading it and
+  saving. We also forced the final slot write to fail after queuing the
+  old file for preservation. The game refused both writes, left the old
+  save and pending upload intact and retained the second writer's data.
+  The same tests confirmed that an identical preserved copy can be reused.
+- Eight more Chromium and WebKit checks changed an earlier checkpoint
+  without updating its recorded digest. We tested both the current
+  flight and the backup as guest and pilot. The retry failed safely.
+  The current flight stayed readable. The slot, backup, damaged row,
+  preserved copies and upload receipt were unchanged. Putting back the
+  original checkpoint in the test database let the retry save normally.
+- In Chromium and WebKit we started on the Moon, scanned, collected
+  dust, reloaded and placed a damaged older row in the local backup.
+  We launched, cut thrust, crashed, chose **Try again**, landed and
+  reloaded. Both engines [offered the original for export](evidence/preserved.png).
+  The downloaded file matched all 95 bytes of the expected binary
+  encoding. After **Restore previous local save** and another reload,
+  both engines recovered the surveyed landing and its exact fuel level.
+
+### Repeating the focused checks
+
+In a prepared [Boat fork](../../../ops/BOAT.md), run the following from
+the project root. These are the committed regressions. The independent
+reviewer's generated sequences and the additional fault injections were
+separate checks.
+
+```bash
+export CI=1 LIBGL_ALWAYS_SOFTWARE=1 TGU_SCREEN_MATRIX=1
+pnpm exec vitest run tests/{flightCheckpoints,flightResume,surveyJourney}.test.ts \
+  tests/m6-{destinations/survey,progress/driveTrade}.test.ts \
+  src/flight/journeyOrbit.test.ts src/game/{archiveLifecycle,campaignHint,missionBrief}.test.ts
+pnpm run bundle
+xvfb-run -a pnpm exec playwright test \
+  tests/e2e/{flight-recovery,flight-sync,save-safety,m6-flight}.spec.ts \
+  --project=chromium --project=webkit --workers=1 --retries=0
+```
+
+### Limits
+
+- Checkpoints and preserved attempts stay in the local browser and
+  profile. They use storage. An explicit new flight, import or cloud
+  restore can still rotate the single previous local save.
+- The archive refuses a retry when it cannot verify the associated
+  earlier checkpoint or cannot safely preserve the original. The raw
+  preservation limit is 8 MiB. Cyclic values are unsupported. A damaged
+  backup can be exported but cannot supply a playable earlier position.
+- These runs use software graphics, isolated profiles and a local test
+  database. They do not establish native device performance or exercise
+  production sign-in or storage.

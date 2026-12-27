@@ -1729,3 +1729,6 @@ approved all six fixes on `54fe948c`. A separate test then confirmed
 that a damaged previous backup could block the first retry. Chromium
 and WebKit now keep the damaged original available for export while
 the new flight saves. A conflicting file leaves the archive unchanged.
+Opus 5.6 High [approved the corrected archive](reviews/LOG.md#fg--game-fundamentals-recheck--27-december-2026)
+and all six fixes on `4772edca`. See the [final verification](tasks/ops/game-fundamentals/HANDOFF.md#final-verification)
+for the browser coverage, simulation results and storage limits.
