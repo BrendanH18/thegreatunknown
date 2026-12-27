@@ -1688,7 +1688,14 @@ sequence passed 14 checks after one WebKit process crashed during setup.
 Repeating the new two-tab test exposed a simulated close firing on the
 normal 30-second coast save. Both ships now pause before the test
 interrupts the chosen edit. All 12 repeat checks and all 85 cases in
-the previously failing Chromium group passed. No production code changed
-after the five-browser run. The results are local. GitHub still shows
-the earlier main failure, and native hardware and completed Clerk
-sign-in remain unverified.
+the previously failing Chromium group passed. Only the test changed
+between the five-browser run and that replay. Native hardware and
+completed Clerk sign-in remain unverified.
+
+## 2026-12-27 · PR 41 review
+
+Both save reports reproduced on `e82b299a`. A refresh can now follow
+its own interruption after a clock correction. A rejected link with
+a launch mode keeps the fallback in preview until the pilot flies.
+The [recheck](tasks/ops/game-recheck/HANDOFF.md#pr-41-review) records
+the separate verification and how to reproduce the original patch hash.

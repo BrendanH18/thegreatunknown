@@ -56,3 +56,15 @@ group on Chromium and the save and resume file on the other browsers.
 | Telescope tour, photographs, interruption, retargeting and context recovery | bx_2fh9m9w6, bx_32q8hydj and bx_7a2dudaj |
 | Device lab, manual flight and export | bx_b8n34nbk |
 | Pilot sound, control settings, display resolution and photography | bx_uey9urhj |
+
+## PR 41 follow-up
+
+The lead checks the three review findings against `e82b299a` and uses
+the same source and test changes in each rerun.
+
+| Scope | Boat |
+| --- | --- |
+| Reproduce clock rollback and mixed links, verify the recorded patch and build the fixes | `bx_x4s7y9w2` |
+| Formatting, lint, the full unit suite, PostgreSQL 16 and Chromium resume checks | `bx_nbyaz9jy` |
+| Recovery races and shared locations in Chromium, Chrome and WebKit | `bx_43whnsz2`, `bx_b3sm6yej` and `bx_2jm4huz7` |
+| Same suites in Edge and Firefox | Edge `bx_x45qtt6s`, Firefox `bx_wqdr2km3` and `bx_vkt7utbw` interrupted, Firefox on tmpfs and disk `bx_nx4argsv` |

@@ -2070,3 +2070,11 @@ It runs on the Chromium engine except the Chrome project.
 The review predates the stress test that exposed an early simulated
 page close in the new two-tab test. See the [recheck](../tasks/ops/game-recheck/HANDOFF.md)
 for that change and the separate reruns on `793ec705`.
+
+## PR 41 · Recovery and shared locations
+
+CodeRabbit flagged a clock rollback, a mixed launch link and the
+verification command. Both save cases failed in Chromium on `e82b299a`.
+The [recheck](../tasks/ops/game-recheck/HANDOFF.md#pr-41-review) records
+the corrections and the separate runs. The patch command now compares
+with the recorded base and reproduces the earlier result after a commit.

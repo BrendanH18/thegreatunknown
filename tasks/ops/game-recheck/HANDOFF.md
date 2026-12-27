@@ -20,20 +20,56 @@ recalculation of the timing and coverage results.
 | `2b999616` | Intermediate allocation trial. Excluded from the final results. |
 | `659876db` | Combined game, regression tests, five-browser matrix, three timed flights and separate diagnostics. |
 | `793ec705` | Same game. Only the new two-tab test changed after the full matrix. See the separate replay below. |
+| `9821c38b` | PR 41 recovery and mixed-link fixes with their regression checks. |
+| `4d95e943` | Same fixes with one assertion wrapped by Prettier. |
 
-To identify the latest patch, run the following from the repository root.
+To identify the current checkout, compare it with the recorded base.
+This includes committed changes and edits to tracked files. To reproduce
+the measured `793ec705` result after later updates, use the second
+command with both revisions available locally.
 
 ```sh
-git diff --binary --abbrev=8 HEAD -- src tests tools playwright.extended.config.ts | sha256sum
+base=565a4a6756eef8d13377c2ac502fec06542bb393
+git diff --binary --abbrev=8 "$base" -- src tests tools playwright.extended.config.ts | sha256sum
+git diff --binary --abbrev=8 "$base" e82b299a2696ef5c61e445767bd87b310bc0b7b6 -- src tests tools playwright.extended.config.ts | sha256sum
 ```
+
+## PR 41 review
+
+Both new assertions failed in Chromium on `e82b299a` before the fixes.
+Moving the clock back one minute rejected the tab's own checkpoint.
+The refresh now checks its previous commit ID. A subsequent write by
+another tab still blocks the first tab from refreshing or deleting it.
+
+Opening `/play?mode=sol&seed=42&body=moon` and pausing showed
+**Autosaved on this device** without any flight input. Launch now
+remembers the rejected location before removing mixed parameters.
+The test compares the entire guest archive with the earlier Unknown
+flight and checks that ordinary entry resumes it.
+
+All 12 cases in `autosave-race.spec.ts` and `spot-links.spec.ts` passed
+on Chromium, Chrome, WebKit and Edge with `9821c38b`. Each repeated
+the two regressions and the mixed-link reload on `4d95e943` and passed.
+Two Firefox runs stalled at different points in the shared approach
+test while browser threads were waiting on filesystem operations.
+On a fresh fork, Firefox passed all 12 cases on `4d95e943` twice,
+first with its temporary profile on tmpfs and then in the default
+directory on disk. No timeout or assertion changed.
+
+On `4d95e943`, formatting, lint, the production build and four Chromium
+resume checks passed, including the guest scan and reload that failed on
+main. The unit run passed 2,604 tests with one database-only exclusion.
+All 50 tests in the PostgreSQL 16 rerun passed, including that exclusion.
+Both commands above produced the recorded hashes from a clean checkout
+of `6d678d97`.
 
 ## The red GitHub check
 
 On [main at 565a4a67](https://github.com/BrendanH18/thegreatunknown/actions/runs/52041509535)
 18 jobs passed. [Chromium group 2](https://github.com/BrendanH18/thegreatunknown/actions/runs/52041509535/job/160911070206)
 had 82 passes and one failure. The required `verify` job reported that
-failure, which held back the Railway deployment. The GitHub run has not
-tested the local changes.
+failure, which held back the Railway deployment. That run predates
+the changes in [PR 41](https://github.com/BrendanH18/thegreatunknown/pull/41).
 
 The failing scenario scanned Earth, selected the Moon and reloaded. The
 closing page could lose the completion callback for its own IndexedDB
