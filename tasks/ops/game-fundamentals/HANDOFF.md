@@ -229,6 +229,18 @@ cross-device recovery separately when the save policy changes.
    available via **Restore previous local save**. The pilot archive test
    also restores a retried approach with its earlier checkpoint, rejects
    a stale tab and checks the pending upload receipt.
+   On `afa84fd5` Opus 5.6 approved the other five fixes and found that
+   **Try again** lost a survey earned on a retry. The lead reproduced
+   the loss. The original landing and new slot both showed zero surveys.
+   The revised replay started with no surveys, landed on the first
+   retry, scanned, collected and reloaded. After another crash and
+   retry, Chromium and WebKit both let the pilot cancel, restore the
+   surveyed retry with its exact fuel, reload, then restore the original.
+   A pilot archive replay also recovered the earlier orbit of a saved
+   retry, checked both preserved files, and left the queued upload
+   unchanged on a mismatched restore. Older retries with progress stay
+   in **Preserved copies**. An empty practice landing alone adds no file.
+   The crash screen warns about losing progress since a checkpoint.
 3. An unarmed, unaffordable draft stays editable until reload. Saves omit
    the entire plan and keep the survey, fuel and target. Both normal
    saves and a reload in the same task as a target change recovered

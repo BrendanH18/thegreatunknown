@@ -197,7 +197,8 @@ export function createFlightEnd(
   </header>
   <div role="status" class="notice"></div>
   <div class="choices">
-    <button class="rewind" hidden>Load earlier checkpoint</button>
+    <button class="rewind" hidden aria-describedby="rewind-note">Load earlier checkpoint</button>
+    <p id="rewind-note" hidden>Flying from here replaces this approach. You’ll lose progress made since the checkpoint.</p>
     <button class="recover" aria-label="Recover" hidden>Recover<span></span></button>
     <div class="loadSlot" hidden>
       <select aria-label="Saved flight"></select>
@@ -205,7 +206,7 @@ export function createFlightEnd(
       <div class="record"></div>
     </div>
     <button class="retry" aria-describedby="retry-note">Try again</button>
-    <p id="retry-note">Restart ${names[mode]} with a fresh ship and journal.<span hidden> Your original save stays in Restore previous local save through further retries.</span></p>
+    <p id="retry-note">Restart ${names[mode]} with a fresh ship and journal.<span hidden> Restore previous local save keeps the flight before your first retry. Restore saved retry brings back your latest retry with progress.</span></p>
     <button class="start">New flight</button>
   </div>`
   const style = document.createElement('style')
@@ -223,6 +224,7 @@ export function createFlightEnd(
   const buttons = card.querySelectorAll('button')
   const recover = card.querySelector<HTMLButtonElement>('.recover')!
   const rewind = card.querySelector<HTMLButtonElement>('.rewind')!
+  const rewindNote = card.querySelector<HTMLElement>('#rewind-note')!
   const backupNote = card.querySelector<HTMLElement>('#retry-note span')!
   const retry = card.querySelector<HTMLButtonElement>('.retry')!
   const load = row.querySelector('button')!
@@ -237,6 +239,7 @@ export function createFlightEnd(
     record.hidden = !text
     choice.ariaDescription = load.ariaDescription = text
     rewind.hidden = !slot || !hasCheckpoint?.(slot)
+    rewindNote.hidden = rewind.hidden
     load.textContent = rewind.hidden ? 'Load save' : 'Resume approach'
     const primary = !rewind.hidden ? rewind : !recover.hidden ? recover : slot ? load : retry
     for (const button of buttons) button.classList.toggle('primary', button === primary)

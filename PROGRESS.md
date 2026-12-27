@@ -1717,3 +1717,8 @@ approach, preserve the original through retries and save flight progress
 when an unarmed plan becomes unaffordable. Show hazards during a mission.
 Offer a reviewed exchange for a first jump drive in The Great Unknown.
 Use the same air-aware collection range for orders, guidance and rewards.
+Opus 5.6 found a second recovery case on `afa84fd5`. A survey flown on
+a retry could disappear on the next attempt. The original flight and
+the earned retry now have separate restore choices. Chromium and WebKit
+recovered both after two crashes and a reload, including cancellation
+before committing a restore.

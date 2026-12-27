@@ -326,7 +326,7 @@ The game keeps one current flight per mode. Progress saves as you fly, when you 
 
 If your path leads into the ground or atmosphere, the game keeps an earlier checkpoint on this device alongside the latest approach. Use **Earlier checkpoint** in New &amp; saved flights to go back. For a flight first received during descent, the earliest available position may already be hazardous. Saving waits during a guided burn. If an unarmed plan exceeds your remaining Δv, progress still saves. You can edit the plan in Orbit, but it won’t survive a reload until you can afford it.
 
-Starting over keeps one previous flight per mode on this device. Repeated **Try again** attempts preserve the original save. To bring it back, open **Account &amp; saves** (or **Import &amp; restore**), choose the mode and select **Restore previous local save**.
+After a crash, **Try again** keeps the original flight on this device. If you make progress on a retry, such as a survey or a new upgrade, the game keeps that attempt too when you try again. Open **Account &amp; saves** (or **Import &amp; restore**) and choose the mode. **Restore previous local save** brings back the original flight. **Restore saved retry** brings back the latest retry with progress. To return to an older attempt, export it from **Preserved copies** in New &amp; saved flights and import the file.
 
 **Playing across devices**
 Guest flights stay in this browser. Sign in with **Google**, **GitHub** or an **email code** to sync automatically. If you’re offline, progress stays on this device until the game is open and connected again. Check **Account &amp; saves** for cloud status and up to three versions per mode. If two devices changed the same flight offline, choose which one to continue.

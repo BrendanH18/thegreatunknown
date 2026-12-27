@@ -17,7 +17,8 @@
     gap: 10px;
     padding: var(--pad);
   }
-  & #retry-note {
+  & #retry-note,
+  & #rewind-note {
     margin: 0;
     color: var(--ice);
     font-size: 14px;

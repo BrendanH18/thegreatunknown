@@ -86,6 +86,7 @@ test('First light keeps the warning, the latest approach and a way back after tw
   await expect(ended).toBeVisible(ready)
   const rewind = button(page, 'Load earlier checkpoint')
   await expect(rewind).toBeEnabled(ready)
+  await expect(rewind).toHaveAccessibleDescription(/lose progress made since the checkpoint/)
   await expect(button(page, 'Resume approach')).toHaveAccessibleDescription(/Moon approach/)
   if (process.env.RESUME_CAPTURE)
     await page.screenshot({ path: process.env.RESUME_CAPTURE + '/checkpoint.png' })
@@ -159,9 +160,7 @@ test('an over-budget draft cannot block a survey save or a same-task target chan
   await expect(button(page, 'Clear all burns')).toHaveCount(0)
 })
 
-test('two committed retries keep the original landing available through Restore previous local save', async ({
-  page,
-}) => {
+async function retryLanding(page: Page, surveyOnRetry: boolean) {
   test.setTimeout(450_000)
   const storage = () => flightStorage(page, 'sandbox')
   const choose = (name: string) => button(page, name).click()
@@ -174,17 +173,21 @@ test('two committed retries keep the original landing available through Restore 
     JSON.parse(readFileSync('tests/fixtures/archive/flight-v4.txt', 'utf8')).record,
   )
   await expect(launch).toBeVisible(ready)
-  await choose('Close surface flight')
-  await button(page, /^Scan/).click()
-  await expect(button(page, /^Collect/)).toBeEnabled(ready)
-  const scan = (await storage())!.slot.revision!
-  await button(page, /^Collect/).click()
-  await expect.poll(async () => (await storage())?.slot.revision, ready).toBeGreaterThan(scan)
+  async function survey() {
+    await choose('Close surface flight')
+    await button(page, /^Scan/).click()
+    await expect(button(page, /^Collect/)).toBeEnabled(ready)
+    const scan = (await storage())!.slot.revision!
+    await button(page, /^Collect/).click()
+    await expect.poll(async () => (await storage())?.slot.revision, ready).toBeGreaterThan(scan)
+  }
+  if (!surveyOnRetry) await survey()
   await page.goto('/play')
   await active(page)
   await expect(launch).toBeVisible(ready)
   const original = (await storage())!.slot
-  expect(original.surveys).toBe(1)
+  expect(original.surveys).toBe(surveyOnRetry ? 0 : 1)
+  let earnedFuel: number | undefined
   for (const attempt of [1, 2]) {
     await choose('Launch')
     await expect
@@ -193,9 +196,14 @@ test('two committed retries keep the original landing available through Restore 
     await choose('Cut thrust')
     await expect(ended).toBeVisible(ready)
     await expect(button(page, 'Load save')).toHaveClass(/primary/, ready)
-    await expect(button(page, 'Try again')).toHaveAccessibleDescription(/fresh ship and journal/)
+    await expect(button(page, 'Try again')).toHaveAccessibleDescription(
+      /fresh ship and journal.*Restore saved retry/,
+    )
     if (process.env.RESUME_CAPTURE)
-      await page.screenshot({ path: process.env.RESUME_CAPTURE + '/retry-' + attempt + '.png' })
+      await page.screenshot({
+        path:
+          process.env.RESUME_CAPTURE + (surveyOnRetry ? '/earned-' : '/retry-') + attempt + '.png',
+      })
     await choose('Try again')
     await expect(deck.locator('.ldBody')).toHaveText('Moon', ready)
     const before = (await storage())!.slot.revision!
@@ -209,15 +217,33 @@ test('two committed retries keep the original landing available through Restore 
       backup: original.digest,
     })
     if (attempt === 1) {
+      if (surveyOnRetry) {
+        await survey()
+        earnedFuel = (await storage())!.slot.fuel
+      }
       await page.goto('/play')
       await active(page)
       await expect(launch).toBeVisible(ready)
+      expect((await storage())!.slot.surveys).toBe(surveyOnRetry ? 1 : 0)
     }
   }
   await choose('Flights')
   await choose('New & saved flights')
   await choose('Import & restore')
-  await choose('Restore previous local save')
+  await expect(button(page, 'Restore previous local save')).toBeEnabled(ready)
+  if (surveyOnRetry) {
+    await expect(button(page, 'Restore saved retry')).toBeEnabled(ready)
+    if (process.env.RESUME_CAPTURE)
+      await page.screenshot({ path: process.env.RESUME_CAPTURE + '/saved-retry.png' })
+    await choose('Restore saved retry')
+    await expect(page.locator('.transfer-review')).toContainText('1 world surveyed', ready)
+    await choose('Cancel')
+    expect((await storage())!.slot.surveys).toBe(0)
+    await choose('Restore saved retry')
+  } else {
+    await expect(button(page, 'Restore saved retry')).toHaveCount(0)
+    await choose('Restore previous local save')
+  }
   await expect(page.locator('.transfer-review')).toContainText('1 world surveyed', ready)
   await choose('Replace local save')
   await expect
@@ -226,11 +252,35 @@ test('two committed retries keep the original landing available through Restore 
       frame: 'moon',
       landed: true,
       surveys: 1,
-      fuel: original.fuel,
+      fuel: surveyOnRetry ? earnedFuel : original.fuel,
     })
   await page.goto('/play')
   await active(page)
   await expect(launch).toBeVisible(ready)
   await choose('Close surface flight')
   await expect(button(page, /^Inspect/)).toBeEnabled(ready)
+  if (surveyOnRetry) {
+    expect((await storage())!.backup).toBe(original.digest)
+    await choose('Flights')
+    await choose('New & saved flights')
+    await choose('Import & restore')
+    await choose('Restore previous local save')
+    await expect(page.locator('.transfer-review')).toContainText('0 worlds surveyed', ready)
+    await choose('Replace local save')
+    await expect.poll(storage, ready).toMatchObject({
+      slot: { landed: true, surveys: 0, fuel: original.fuel },
+    })
+  }
+}
+
+test('two committed retries keep the original landing available through Restore previous local save', async ({
+  page,
+}) => {
+  await retryLanding(page, false)
+})
+
+test('a survey earned on a retry and the original landing both survive another retry and reload', async ({
+  page,
+}) => {
+  await retryLanding(page, true)
 })

@@ -134,11 +134,32 @@ test('a pilot can restore a retried approach and its earlier flight without chan
           () => false,
           (error) => error instanceof ArchiveConflict,
         )
+        const original = (await log.state(mode, signal)).pending!
         const retry = { preservePrevious: true, retry: true }
         const attempt = await first.live.write(current, orbit, authority, signal, retry)
-        await first.live.write(attempt, orbit, authority, signal)
+        await first.live.write(attempt, descent, authority, signal, { approach: true })
+        const earned = (await log.state(mode, signal)).pending!
         const afterReload = await other.live.inspect(mode, signal)
         await other.live.write(afterReload, orbit, authority, signal, retry)
+        const choice = await other.transfer.savedRetry(mode, signal)
+        const retryFile = await other.live.exportPreserved(mode, choice!.digest, signal)
+        const data = new Uint8Array(await retryFile!.arrayBuffer())
+        const fresh = await log.state(mode, signal)
+        // A mismatched restore must leave both the device and the upload untouched.
+        const mismatch = await other.transfer
+          .replace(mode, fresh, data, open, signal, { retryDigest: original.digest })
+          .then(
+            () => false,
+            () => true,
+          )
+        const unchanged = await log.state(mode, signal)
+        const resumed = await other.transfer.replace(mode, fresh, data, open, signal, {
+          retryDigest: choice!.digest,
+          savedAt: choice!.savedAt!,
+        })
+        const resumedEarlier = await other.live.read(resumed, authority, signal, true)
+        const copies = await other.live.listPreserved(mode, null, signal)
+        const newer = await other.transfer.savedRetry(mode, signal)
         const file = await other.transfer.backup(mode, signal)
         const state = await log.state(mode, signal)
         const restored = await other.transfer.replace(
@@ -166,6 +187,20 @@ test('a pilot can restore a retried approach and its earlier flight without chan
         const replaced = await other.transfer.backup(mode, signal)
         return {
           preview: queued.pending?.preview?.location,
+          retry: {
+            same: choice?.digest === earned.digest && choice?.savedAt === earned.savedAt,
+            preview: choice?.preview,
+            earlier: resumedEarlier?.voyage.snapshot.ship.frameId,
+            upload: state.pending?.preview?.location,
+            date: state.pending?.savedAt === earned.savedAt,
+            mismatch: mismatch && unchanged.pending?.request === fresh.pending?.request,
+            previous: JSON.parse(await file!.text()).header.revision,
+            both: [earned.digest, fresh.pending!.digest].every((d) =>
+              copies.fingerprints.includes(d),
+            ),
+            next: newer?.digest === fresh.pending?.digest,
+            guest: await guest.transfer.savedRetry(mode, signal),
+          },
           staleRejected: rejected,
           guest: (await guest.live.inspect(mode, signal)).revision,
           restored: latest?.voyage.snapshot.ship.frameId,
@@ -189,6 +224,18 @@ test('a pilot can restore a retried approach and its earlier flight without chan
   )
   expect(result).toEqual({
     preview: 'Moon approach',
+    retry: {
+      same: true,
+      preview: { location: 'Moon approach', surveyed: 1 },
+      earlier: 'earth',
+      upload: 'Moon approach',
+      date: true,
+      mismatch: true,
+      previous: 2,
+      both: true,
+      next: true,
+      guest: null,
+    },
     staleRejected: true,
     guest: 0,
     restored: 'moon',

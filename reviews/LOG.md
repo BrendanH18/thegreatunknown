@@ -2089,3 +2089,13 @@ a mission. First purchases in The Great Unknown and Saturn’s dust step
 also need a viable path forward. The [six findings](../tasks/ops/game-fundamentals/HANDOFF.md)
 include the controls, limits and acceptance checks. The 438 selected
 existing tests passed.
+
+## FG · Game fundamentals recheck · 27 December 2026
+
+**Changes requested on `afa84fd5`.** Claude Opus 5.6 High approved the
+checkpoint, burn draft, warning, drive and Saturn fixes. The original
+landing survived two retries, but the second attempt erased a survey
+flown on the first. The lead reproduced the loss in Chromium. The
+revised save path protects both flights. The crash card also warns
+that flying from the earlier checkpoint discards subsequent progress.
+See the [verification record](../tasks/ops/game-fundamentals/HANDOFF.md#implementation-and-verification).

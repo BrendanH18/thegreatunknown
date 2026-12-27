@@ -1658,6 +1658,16 @@ require a current inspected header and revalidate the earlier row.
 They keep the current write revision and cloud cursor. An interruption
 can carry the initial launch pose until the first approach commits.
 Repairing a damaged slot uses the same initial pose when available.
+
+When a retry displaces another attempt with journal, expedition, station
+or mission progress, the same transaction retains the exact flight under
+`['preserved', mode, digest]`. It writes a small display record and digest
+at `['saved-retry', mode]` and any paired earlier position at
+`['retry-approach', mode, digest]`. A restore checks the file digest, mode,
+world and inspected revision. A saved retry restored within a retry
+sequence keeps the original in the previous-save slot. Older attempts
+remain exportable. These keys belong to the local pilot archive.
+
 Only the latest flight goes through normal sync. A file preview reports
 the body and survey count without guessing an unverified trajectory.
 Exported flights and the cloud protocol retain their existing versions.

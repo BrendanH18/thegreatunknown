@@ -993,9 +993,12 @@ manual save action and separate recovery-only policy.
   the last clear position locally, using the unpowered trajectory, terrain
   envelope and atmosphere. If the first available save is already on an
   approach, keep that earliest position until the pilot reaches safety.
-- Keep the pre-retry flight across consecutive attempts. A deliberate new
-  flight or replacement starts a new backup sequence. The earlier position
-  follows its exact local backup when that backup is restored.
+- Keep the pre-retry flight across consecutive attempts. Preserve a retry
+  that gained progress separately. Offer the latest such retry directly
+  and retain older ones in Preserved copies. A practice landing alone
+  should not displace either flight. An explicit new flight or ordinary
+  replacement starts a new backup sequence. The earlier position follows
+  its exact local backup when that backup is restored.
 - Save progress without an unaffordable draft. The whole plan stays
   editable in Orbit and the existing flight checks still govern execution.
   Show a predicted hazard before routine mission instructions.

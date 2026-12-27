@@ -271,10 +271,11 @@ function openPanel(
     const serial = ++reading
     const valid = () => !signal.aborted && serial === reading && !body.hidden
     try {
-      const [state, backup, slot] = await Promise.all([
+      const [state, backup, slot, retry] = await Promise.all([
         player.state(mode, signal),
         player.hasBackup(mode, signal),
         player.deviceSlot(mode, signal).catch(() => null),
+        player.savedRetry(mode, signal).catch(() => null),
       ])
       if (!valid()) return
       const list = player.history(mode)
@@ -283,7 +284,7 @@ function openPanel(
       const empty = !head && [player.status(), player.attention(mode)]
       // "Saved today" changes at midnight.
       const day = new Date().toDateString()
-      const next = JSON.stringify([mode, state, backup, slot, list, empty, day])
+      const next = JSON.stringify([mode, state, backup, slot, retry, list, empty, day])
       if (next === drawn) return
       const local = slot?.revision
         ? describe(slot)
@@ -381,6 +382,13 @@ function openPanel(
           }),
         )
       result.append(device.block)
+      if (retry) {
+        const attempt = card('Latest retry with progress', describe(retry))
+        action(attempt.controls, 'Restore saved retry', () =>
+          perform(async () => propose(await player.fromRetry(mode, retry.digest, signal))),
+        )
+        result.append(attempt.block)
+      }
       const focused = cards.contains(document.activeElement)
       cards.replaceChildren(result)
       drawn = next

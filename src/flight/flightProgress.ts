@@ -172,7 +172,7 @@ export function flightProgress(
         commitId: pendingCommit,
       })
       pendingCommit = undefined
-      if (previous === 'separate') keptSeparate = true
+      if (previous === 'separate' || player.keptSeparate(written)) keptSeparate = true
       await saved(written, version)
     } catch (reason) {
       pendingCommit = undefined

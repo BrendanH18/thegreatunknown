@@ -308,18 +308,23 @@ export function createPlayer(openWorld: OpenTransferWorld) {
   async function offer(
     bytes: Uint8Array<ArrayBuffer>,
     caller: AbortSignal,
+    retry?: { mode: Mode; digest: string; savedAt?: number },
   ): Promise<TransferOffer> {
     checkPlayer()
     const source = transferDetails(bytes)
     const { mode } = source
+    if (retry && mode !== retry.mode) conflict()
     const state = await log.state(mode, caller)
     return {
       mode,
-      source,
+      source: retry?.savedAt ? { ...source, savedAt: retry.savedAt } : source,
       revision: state.revision,
       async apply(s) {
         checkPlayer()
-        return player.transfer.replace(mode, state, bytes, openWorld, s, source)
+        return player.transfer.replace(mode, state, bytes, openWorld, s, {
+          ...(retry && { retryDigest: retry.digest }),
+          ...(retry?.savedAt && { savedAt: retry.savedAt }),
+        })
       },
     }
   }
@@ -361,6 +366,15 @@ export function createPlayer(openWorld: OpenTransferWorld) {
     state: log.state,
     deviceSlot: player.transfer.summary,
     hasBackup: player.transfer.hasBackup,
+    savedRetry: player.transfer.savedRetry,
+    async fromRetry(mode: Mode, digest: string, caller: AbortSignal) {
+      checkPlayer()
+      const retry = await player.transfer.savedRetry(mode, caller)
+      if (retry?.digest !== digest) conflict()
+      const file = await player.live.exportPreserved(mode, digest, caller)
+      if (!file) conflict()
+      return offer(new Uint8Array(await file.arrayBuffer()), caller, { mode, ...retry })
+    },
     async fromFile(file: Blob, caller: AbortSignal) {
       if (!file.size || file.size > flightLimit) throw new RangeError('Invalid file size')
       return offer(new Uint8Array(await file.arrayBuffer()), caller)
