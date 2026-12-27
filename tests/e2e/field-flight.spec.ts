@@ -1,11 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enter, openPhone, restore, saved, testPilot } from './testPilot.ts'
+import { autosaved } from './flightAutosave'
+import { flightStorage } from './flightStorage'
+import { enter, openPhone, restore, testPilot } from './testPilot.ts'
 
 const ready = { timeout: 60000 }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const walking = (page: Page) => page.getByRole('region', { name: 'Surface expedition' })
 
-test('walk to an outcrop, save outside, restore on a second device and board', async ({
+test('walk to an outcrop, restore the autosaved excursion on another device and board', async ({
   page,
   browser,
 }, info) => {
@@ -95,10 +97,11 @@ test('walk to an outcrop, save outside, restore on a second device and board', a
     await click('Close field log')
     await click('Flights')
     await click('New & saved flights')
-    await click('Save flight')
-    await saved(page, pilot)
+    const slot = await autosaved(page, 'sandbox', !!pilot)
+    expect(slot).toMatchObject({ frame: 'moon', landed: true })
+    await expect(button(page, 'Load Sandbox')).toHaveAccessibleDescription(/Exploring Moon/)
     if (pilot) {
-      const record = await pilot.saved('sandbox')
+      const record = await pilot.saved('sandbox', slot.digest)
       expect(record.expedition.walker.bodyId).toBe('moon')
       expect(record.expedition.samples).toHaveLength(1)
     }
@@ -107,7 +110,9 @@ test('walk to an outcrop, save outside, restore on a second device and board', a
       const p = await mobile.newPage()
       const tap = (name: string) => button(p, name).tap()
       await open(p)
-      await restore(p, 'sandbox', pilot)
+      const excursion = await restore(p, 'sandbox', pilot)
+      if (!pilot) expect(excursion.digest).toBe(slot.digest)
+      await expect(button(p, 'Load Sandbox')).toHaveAccessibleDescription(/Exploring Moon/, ready)
       // Stable Chrome caches the failed import. The next Load must
       // retry the deck with its styles and leave the original slot alone.
       if (info.project.name === 'chrome' || info.project.name === 'dev') {
@@ -119,6 +124,7 @@ test('walk to an outcrop, save outside, restore on a second device and board', a
           ready,
         )
         await expect(walking(p)).toHaveCount(0)
+        expect((await flightStorage(p, 'sandbox'))?.slot).toEqual(excursion)
       }
       await tap('Load Sandbox')
       await tap('Load flight')

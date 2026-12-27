@@ -111,7 +111,6 @@ test('a planner regains focus, aborts and recovers after renderer loss', async (
   await expect(page.locator('.tgu')).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('lost.png') })
   await retry.click()
-  await page.getByRole('button', { name: 'Recover Sol Campaign', exact: true }).click()
   await active()
   await expect(canvas).toBeFocused()
   await expect(page.locator('.thrust')).toHaveText('0%')

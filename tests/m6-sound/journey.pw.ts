@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { autosaved } from '../e2e/flightAutosave'
 import { openReturn } from '../m4-flight/menu'
 import { button, flight, listen, signal, states } from './listen'
 
@@ -39,9 +40,11 @@ test('New, jump, service and Load exchange canvases but keep one consent and dev
   await menu.locator('.launch[data-mode=sandbox]').tap()
   await choose('Start flight')
   await exchange('New', 18000)
+  await choose('Select target')
+  await choose('Moon')
   await open()
-  await choose('Save flight')
-  await expect(menu.locator('.notice')).toContainText('Flight saved on this device')
+  const opening = await autosaved(page, 'sandbox')
+  expect(opening).toMatchObject({ system: 'sun', target: 'moon', fuel: 18000 })
   await choose('Return to flight')
   await choose('Open map')
   await page.getByRole('button', { name: /^Galaxy/ }).tap()
@@ -64,9 +67,20 @@ test('New, jump, service and Load exchange canvases but keep one consent and dev
   await choose('Confirm service')
   await exchange('Service', 18000)
   await open()
+  const serviced = await autosaved(page, 'sandbox')
+  expect(serviced).toMatchObject({ system: 'gen/1/0,10,0/1', fuel: 18000 })
+  expect(serviced.revision).toBeGreaterThan(opening.revision!)
   await choose('Load Sandbox')
   await choose('Load flight')
   await exchange('Load', 18000)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (performance.getEntriesByName('sky-submitted').at(-1) as PerformanceMark)?.detail.system,
+      ),
+    )
+    .toBe(serviced.system)
   await choose('Mute')
   await expect.poll(() => states(page)).toEqual(['closed'])
 })

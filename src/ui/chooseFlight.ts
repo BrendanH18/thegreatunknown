@@ -70,7 +70,7 @@ export function chooseFlight(
       status.textContent =
         'Replace the ' +
         modeNames[cloud.mode] +
-        ' save on this device? The previous copy stays available until the next import or restore.'
+        ' save on this device? You can restore one previous flight per mode.'
       group.replaceChildren()
       button('Cancel', device ? 'Keep on this device · ' + saveDescription(device) : '', list)
       button('Replace device save', 'Cloud · ' + saveDescription(cloud), () => finish(cloud))
@@ -83,7 +83,7 @@ export function chooseFlight(
         (recovery
           ? 'Recover the autosave on this device or choose another flight.'
           : 'Choose a saved flight to continue, or start a new one.')
-      if (recovery) status.append(' The next autosave replaces this recovery copy.')
+      if (recovery) status.append(' Recovering continues that flight with autosave on.')
       group.replaceChildren()
       for (const option of options) {
         const mode = modeNames[option.mode]
@@ -103,7 +103,7 @@ export function chooseFlight(
       else if (notice) button('Check saves again', '', () => finish('retry'))
       button(
         'New flight',
-        'Start Sol Campaign at Earth. Your manual saves stay on this device.',
+        'Start Sol Campaign at Earth. Progress in this mode will autosave as you fly.',
         () => finish(),
       )
       group.querySelector('button')?.focus()

@@ -14,6 +14,7 @@ import { solarSystem } from '../universe'
 import styles from './flightMenu.css?inline'
 import { attachSpotCopy } from './copySpot'
 import { attachTransfers, type TransferMenu } from './flightCloud'
+import { write } from './readings'
 import { modeNames as names, saveDescription } from './saveDescription'
 import { tabCycle } from './tabCycle'
 import { preservedDialog } from './flightMenuPreserved'
@@ -99,8 +100,9 @@ const template = `
   ${orbit}
   <div class="line"><small><span aria-hidden="true">Ⅱ &nbsp;</span>Flight paused</small><button class="back" autofocus>Return to flight</button></div>
   <h2></h2><div class="current"></div>
-  <div class="line"><button class="save primary">Save flight</button><button class="atlas">Galaxy atlas</button></div>
+  <div class="line"><button class="atlas">Galaxy atlas</button></div>
 </header>
+<div class="autosave" role="status" aria-atomic="true"></div>
 <div class="notice" tabindex="-1" role="status" aria-atomic="true"></div>
 <nav aria-label="Manage flights"><button aria-pressed="true">Saved flights</button><button aria-pressed="false">New flight</button><button aria-pressed="false">Landing</button></nav>
 <section aria-label="On this device">
@@ -115,7 +117,7 @@ const template = `
   </div>`,
     )
     .join('')}
-  <p>One manual save per mode. Autosaves stay on this device in a separate recovery slot. Export a save to keep a backup.</p>
+  <p>One autosave per mode. This device also keeps your previous flight.</p>
 </section>
 <div class="startOptions" hidden>
   <div class="line"><label>Seed <input inputmode="numeric" autocomplete="off" spellcheck="false"></label>
@@ -133,7 +135,7 @@ const template = `
     <span aria-hidden="true">›</span></button>`,
     )
     .join('')}
-  <p>Save first to keep this flight. Starting over discards unsaved progress and keeps your saves.</p>
+  <p>Your new flight takes over when you start flying. This device keeps one previous flight per mode.</p>
 </section>
 <section class="practice" aria-label="Landing practice" hidden>
   <strong>New Sandbox flight</strong>
@@ -156,7 +158,7 @@ const template = `
   <p class="tip"></p>
   <button class="primary practiceStart">Practice landing</button>
 </section>
-<dialog role="alertdialog">
+<dialog class="review" role="alertdialog">
   <h3></h3><p></p>
   <div class="line"><button autofocus>Cancel</button><button class="primary accept"></button></div>
 </dialog>`
@@ -294,7 +296,7 @@ export function createFlightMenu(
   const find = (selector: string) => menu.querySelector<HTMLElement>(selector)!
   const button = (selector: string) => menu.querySelector<HTMLButtonElement>(selector)!
   const back = button('.back')
-  const save = button('.save')
+  const autosave = find('.autosave')
   const atlas = button('.atlas')
   let copy: ReturnType<typeof attachSpotCopy> | undefined
   if (spot) {
@@ -398,7 +400,7 @@ export function createFlightMenu(
           ? 'Choose dry land away from the coast. One tank cannot reach orbit. Settle promptly to save fuel for the climb above 120 km. '
           : world.value === 'venus' || world.value === 'titan'
             ? 'Dense air prevents an assisted climb to orbit. '
-            : '') + 'Once the pads settle, save your flight or lift off again.'
+            : '') + 'Wait for the pads to settle before lifting off again.'
     return { valid, site }
   }
 
@@ -468,6 +470,13 @@ export function createFlightMenu(
   function details(slot: SlotHeader) {
     return saveDescription(transfers?.player.details(slot) ?? {})
   }
+  const leaveWarning = ended ? '' : '\n\nThis ends your current flight.'
+  function launchWarning(mode: Mode) {
+    const slot = slotFor(sample, mode)
+    const where = entry ? 'in ' + entry.button.textContent : 'on this device'
+    const backup = slot?.revision ? `\n${details(slot)}\nYou can restore this flight ${where}.` : ''
+    return `This may replace the autosave for ${names[mode]}.${backup}${leaveWarning}`
+  }
   click(cancel, dismiss)
   click(accept, () => {
     if (!pending) return
@@ -494,31 +503,13 @@ export function createFlightMenu(
           source,
           { type: 'service', command },
           label + '?',
-          active() +
-            '\n\n' +
-            detail +
-            '\n\nFree service. Your orbit and saved flights stay unchanged.',
+          active() + '\n\n' + detail + '\n\nFree service. Your orbit stays unchanged.',
           'Confirm service',
         )
       })
     }
   }
   click(atlas, () => send({ type: 'panel', panel: 'galaxy' }))
-  click(save, () => {
-    const slot = slotFor(sample, sample.mode)
-    if (!slot || !sample.canSave) return
-    if (!slot.revision) return send({ type: 'save' })
-    ask(
-      save,
-      { type: 'save' },
-      'Replace saved flight?',
-      `Replace your ${names[slot.mode]} save on this device?\n\n${details(slot)}\n\n` +
-        (transfers?.player.signedIn
-          ? 'The new save will also sync to your account when online.'
-          : 'To keep both flights, cancel and export your previous save first.'),
-      'Replace save',
-    )
-  })
   function retire() {
     const old = recovery
     recovery = undefined
@@ -574,7 +565,7 @@ export function createFlightMenu(
         load,
         { type: 'resumeVoyage', mode },
         `Load ${names[mode]}?`,
-        `${details(slot)}\n\nYou will lose unsaved progress in your current flight.`,
+        details(slot) + leaveWarning,
         'Load flight',
       )
     })
@@ -586,7 +577,7 @@ export function createFlightMenu(
         launch,
         { type: 'new', mode, seed: Number(seed.value), ...(orbit !== 'earth' && { orbit }) },
         `Start ${title}?`,
-        `Seed ${Number(seed.value)}\n\nYou will lose unsaved progress in ${active()}. Saved flights stay on this device.`,
+        `Seed ${Number(seed.value)}\n\n${launchWarning(mode)}`,
         'Start flight',
       )
     })
@@ -604,7 +595,7 @@ export function createFlightMenu(
         approach: { bodyId: world.value, site },
       },
       `Practice landing on ${world.selectedOptions[0]!.text}?`,
-      `Sandbox · Seed ${Number(seed.value)}\n${where}\n\nYou will lose unsaved progress in ${active()}. Saved flights stay on this device.`,
+      `Sandbox · Seed ${Number(seed.value)}\n${where}\n\n${launchWarning('sandbox')}`,
       'Start flight',
     )
   })
@@ -636,7 +627,6 @@ export function createFlightMenu(
     find('header small').textContent = 'Flight ended'
     back.textContent = 'Back'
     find('header .line:last-of-type').hidden = true
-    find('.newFlight > p').textContent = 'Starting a new flight keeps your saves.'
     selectTab(1)
   }
   tabs.forEach((tab, index) =>
@@ -710,7 +700,8 @@ export function createFlightMenu(
       }
       // Recheck the entire displayed header, even if only its epoch changed.
       const action = pending?.action
-      const mode = action?.type === 'resumeVoyage' ? action.mode : value.mode
+      const mode =
+        action?.type === 'resumeVoyage' || action?.type === 'new' ? action.mode : value.mode
       const obsolete =
         (recovery && !recovery.valid(value)) ||
         (requested && (!matchesFlight(requested, value) || (value.busy && !!value.recovery)))
@@ -722,8 +713,7 @@ export function createFlightMenu(
             value.busy ||
             sample.canRecover !== value.canRecover ||
             !!sample.recovery !== !!value.recovery ||
-            (action.type === 'save' && !value.canSave) ||
-            (action.type !== 'new' && detailsChanged(slotFor(sample, mode), slotFor(value, mode)))))
+            detailsChanged(slotFor(sample, mode), slotFor(value, mode))))
       if (stale && pending) dismiss()
       sample = value
       if (!value.busy || changed) servicing = false
@@ -748,7 +738,7 @@ export function createFlightMenu(
       find('h2').textContent = names[value.mode]
       find('.current').textContent =
         (ended ? 'Last flight' : 'Active flight') + ' · Seed ' + value.seed
-      const current = slotFor(value, value.mode)
+      write(autosave, value.autosave ?? '')
       const busy = value.busy
       seed.disabled = busy
       field.disabled = busy
@@ -761,9 +751,6 @@ export function createFlightMenu(
         if (servicing) back.disabled = false
       }
       atlas.disabled = busy || !value.canTravel
-      save.disabled = busy || !value.canSave || !current || !!value.canRecover
-      save.textContent =
-        !current || !value.canSave || value.canRecover ? 'Save unavailable' : 'Save flight'
       for (const { mode, record, load, backup, prepare, list } of rows) {
         list.hidden = !value.canListPreserved
         list.disabled = busy || !!value.recovery
@@ -788,15 +775,10 @@ export function createFlightMenu(
       notice.textContent = [
         busy && 'Working…',
         stale && 'Flight or save changed. Review again.',
-        transfers?.player.autosave.reserved === 'unavailable'
-          ? 'Autosave paused. Allow browser storage and save manually to resume autosaving.'
-          : transfers?.player.autosave.reserved &&
-            'Autosave paused to protect an earlier flight. Save manually to resume autosaving.',
         value.notice,
       ]
         .filter(Boolean)
         .join(' ')
-      entry?.showReceipt(notice, value.saved ? current : undefined)
       if (!menu.open) menu.showModal()
       if (collection) return
       if (listSource && !busy) {

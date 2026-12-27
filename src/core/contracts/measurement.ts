@@ -34,7 +34,6 @@ export type Scenario = 'high' | 'low' | 'terrain' | 'heap' | 'native'
 /** Operations that require a real voyage, stored records or a destination. */
 export type VoyageCommand =
   | 'new'
-  | 'save'
   | 'load'
   | 'jump'
   | 'resumeVoyage'

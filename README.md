@@ -136,12 +136,12 @@ Share your current world anytime from **Flights → New &amp; saved flights → 
 
 <br />
 
-Choose **Get started** on the [homepage](https://thegreatunknown.space) to create a pilot account, or **Play as guest** to fly locally. First-time guests opening [the game directly](https://thegreatunknown.space/play) get the same briefing. Choose **Start tutorial** or **Fly on my own**. A signed-in pilot’s manual saves sync across devices. Guest saves stay in this browser.
+Choose **Get started** on the [homepage](https://thegreatunknown.space) to create a pilot account, or **Play as guest** to fly locally. First-time guests opening [the game directly](https://thegreatunknown.space/play) get the same briefing. Choose **Start tutorial** or **Fly on my own**. Flights save automatically. Guests continue in this browser and signed-in pilots can continue on another device.
 
 1. Starting 400 km above Earth, follow the highlighted controls to scan Earth (`F`), gather orbital dust (`C`), and plot a small orbital manoeuvre.
 2. Open **Maps → Orbit**. Set **Prograde** to 10 m/s by hand or choose **Use 10 m/s**. **Add burn** previews the change without firing. Compare the farthest point of your orbit (Ap) before choosing **Execute next burn**.
 3. After the countdown and burn, open **Orbit** again to compare the preview with your measured altitude at Ap. If you abort, check the remaining plan first. Choose **Clear all burns** only if you want to discard that plan, then **Try again**.
-4. Choose **Finish** to return to free flight or **Preview Moon trip** to review a lunar transfer in Autopilot. Only **Engage** starts the trip. For a manual transfer, save first and open **Orbit → Moon course** in a fresh Sol Campaign.
+4. Choose **Finish** to return to free flight or **Preview Moon trip** to review a lunar transfer in Autopilot. Only **Engage** starts the trip. For a manual transfer, open **Orbit → Moon course** in a fresh Sol Campaign.
 
 Choose **Skip** to leave early. You can replay the lesson in Sol Campaign around Earth via **Replay lesson** or from the pilot account page. If you reload an interrupted first lesson, look for **Start lesson** in flight.
 
@@ -189,7 +189,7 @@ Press `Y`, or choose **Autopilot** in the HUD or under **Maps**. Flight pauses w
 - **Fly the burn plan** executes the burns you created in the Orbit planner, reserving 25 m/s for attitude and refusing burns after an atmospheric or terrain impact.
 - **Descend and hover** brakes from an airless orbit to a low hover without touching down, checking that enough fuel remains to hover and climb back to orbit. Open **Flights → Landing controls** to land by hand. Taking over during a hover cuts the engine, so throttle up promptly. Left unattended, the autopilot automatically climbs back to orbit when only climb fuel remains.
 - **Falling back from orbit?** **Circularise** at apoapsis and **Change altitude** burn immediately if the next pass would dip into air or terrain. From a hover or low suborbital arc over airless ground, use **Climb to orbit**.
-- Saves preserve your ship's trajectory and fuel, not an active autopilot program — re-engage after loading.
+- Autosaves preserve your ship's trajectory and fuel. Re-engage Autopilot after loading.
 
 </details>
 
@@ -199,7 +199,7 @@ Press `Y`, or choose **Autopilot** in the HUD or under **Maps**. Flight pauses w
 <br />
 
 **Practice or choose a site:**
-Save any flight you want to keep, then open **Flights → New &amp; saved flights → Landing**. Choose the **Moon** and select **Practice landing → Start flight** to begin a Sandbox flight 25 m above a sunlit site, or enter coordinates on any of 27 Solar System bodies (negative angles are south or west; ocean and steep or uneven ground are unsafe). From an existing orbit, open **Flights → Landing controls**, use **Mark** for bearing and distance, or use **Auto → Approach** to brake from an airless orbit to a low hover.
+Open **Flights → New &amp; saved flights → Landing**. Choose the **Moon** and select **Practice landing → Start flight** to begin a Sandbox flight 25 m above a sunlit site, or enter coordinates on any of 27 Solar System bodies (negative angles are south or west; ocean and steep or uneven ground are unsafe). From an existing orbit, open **Flights → Landing controls**, use **Mark** for bearing and distance, or use **Auto → Approach** to brake from an airless orbit to a low hover.
 
 **Touch down:**
 - Clearance is measured beneath the landing pads.
@@ -211,7 +211,7 @@ Save any flight you want to keep, then open **Flights → New &amp; saved flight
 1. Once resting on the pads, choose **Step outside**.
 2. Pick a site under **Choose site** and press **Face target**. Walk with `W`/`S`, turn with `A`/`D`, sidestep with `Q`/`E`, and hold `Shift` to move briskly (or use the touch pad / gamepad sticks).
 3. Move within 2.5 m and choose **Collect sample**. Open **Field log** to review your finds. Stay within 1 km of the lander for radio contact; boots cannot cross water, steep slopes, or landing gear.
-4. Save on the surface (**Flights → New &amp; saved flights → Save flight**) to resume on foot later (guest saves stay in the current browser; resuming on another device requires a pilot account with cloud sync).
+4. Your walk and field samples save automatically. Use **Continue playing** to resume on foot.
 5. Choose **Guide to ship → Face target**, walk within 8.5 m, and choose **Board**.
 
 **Climb back to orbit:**
@@ -232,7 +232,7 @@ Five moving stations orbit worlds in Sol: **Meridian** (Earth), **Far Lantern** 
 4. Once docked, choose **Service ship** for free refuelling and repairs. Pick a hull finish and fit one payload:
    - **Spectrometer** — +50% scan speed and range.
    - **Jump Relay** — −20% fuel cost and cooldown on your next interstellar jump.
-5. Save your flight to return to the same berth later. Choose **Depart** (releases at 0.55 m/s), then **Move clear** and wait for **Clear of arrays** before lowering your orbit or closing the station deck.
+5. Docking and refits save automatically, so you can continue at the same berth. Choose **Depart** (releases at 0.55 m/s), then **Move clear** and wait for **Clear of arrays** before lowering your orbit or closing the station deck.
 
 </details>
 
@@ -272,7 +272,7 @@ Open **Flights → Missions → Board**, pick a job, and choose **Accept mission
 
 The **Sol Campaign** survey completes when you return to a bound Earth orbit after surveying Earth and the Moon. **Earth Return** is a separate guided atmospheric reentry, touchdown, and liftoff sequence from low Earth orbit.
 
-1. Save any flight you want to keep. Start a fresh **Sol Campaign** (seed `1`), keep Earth targeted with throttle off at `1×`, and open **Flights → Earth Return** within the first minute (or choose **Fresh orbit → Start fresh** from a loaded flight).
+1. Start a fresh **Sol Campaign** (seed `1`), keep Earth targeted with throttle off at `1×`, and open **Flights → Earth Return** within the first minute (or choose **Fresh orbit → Start fresh** from a loaded flight).
 2. Choose **Prepare return** to check the trajectory while paused, then **Transfer** to hand over to guided descent.
 3. Choose **Begin return** (thrusters clear Meridian, then a 300 m/s deorbit burn), then **Brake** to monitor dynamic pressure and heat-shield temperature, followed by **Approach** for powered descent.
 4. Choose **Descend** (54 m), **Lower** (16 m), and **Land** to settle onto the gear with engines off. Use **View** to switch cameras or **Sunset** to preview lighting without advancing the flight clock.
@@ -320,11 +320,18 @@ Open **Flights → Observatory** (pauses flight automatically and costs no fuel)
 
 <br />
 
-**Resuming &amp; local recovery:**
-Choosing **Continue playing** or opening [`/play`](https://thegreatunknown.space/play) resumes your latest save and shows location, survey count, and save time whenever multiple flights or a recovery copy are present. Manual saves live in **Flights → New &amp; saved flights → Save flight** (one manual slot per mode). The game also maintains one separate local recovery autosave per pilot after scans, landings, dockings, jumps, and tab exits — choose **Recover** if prompted, then save manually to keep it.
+**Automatic progress**
+The game keeps one current flight per mode. Progress saves as you fly, when you pause and after milestones such as surveys, landings, dockings and jumps. During an unfinished burn or an unsafe approach, the last safe position stays available. Choose **Continue playing** or open [`/play`](https://thegreatunknown.space/play) to resume. **Flights → New &amp; saved flights** shows your other flights with their location, survey count and date when known.
 
-**Cloud saves (optional pilot account):**
-Sign in through Clerk with **Google**, **GitHub**, or an **email code** to sync manual saves across devices (up to three cloud versions per mode; autosaves stay local to each device). To bring an existing guest flight into your account, open **Flights → Account &amp; saves → Copy guest save** and confirm — your guest copy remains intact. On another device, choose the cloud flight at launch or use **Restore from cloud → Load**. Conflicting offline saves always ask you to choose which copy to keep. Manage your profile or delete your account and cloud saves under **Manage account → Security**.
+Starting over keeps one previous flight per mode on this device. To bring it back, open **Account &amp; saves** (or **Import &amp; restore**), choose the mode and select **Restore previous local save**.
+
+**Playing across devices**
+Guest flights stay in this browser. Sign in with **Google**, **GitHub** or an **email code** to sync automatically. If you’re offline, progress stays on this device until the game is open and connected again. Check **Account &amp; saves** for cloud status and up to three versions per mode. If two devices changed the same flight offline, choose which one to continue.
+
+**Bringing browser flights into an account**
+Choose **Transfer browser flights** after signup or in account settings in the browser where you played. The game checks all three modes, including backups and interrupted flights, and keeps the guest originals. Choose **Continue playing** to resume. Look under **Account &amp; saves → Earlier cloud saves** for previous versions. Older backups beyond the three-version limit stay in the browser.
+
+Use **Manage account → Security** to manage your profile or delete the account and its cloud flights.
 
 **Moving a flight from the original Railway URL:**
 Browser storage is per origin. To migrate a flight from [`thegreatunknown.up.railway.app`](https://thegreatunknown.up.railway.app), open it in the browser where you played and choose **Export** beside each mode. Then open [`thegreatunknown.space`](https://thegreatunknown.space), enter flight, and choose **Flights → Account &amp; saves → Import file** (or **New &amp; saved flights → Import &amp; restore**).

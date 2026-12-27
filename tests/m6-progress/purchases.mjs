@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { env } from 'node:process'
 import { expect } from '@playwright/test'
 import { latestFlightVersion } from '../../src/core/cloudProtocol.ts'
+import { autosaved } from '../e2e/flightAutosave.ts'
+import { flightStorage } from '../e2e/flightStorage.ts'
 import { out, probe } from '../fixtures/preview.mjs'
 
 const ready = { timeout: 60000 }
@@ -54,7 +56,7 @@ async function run(browser, item) {
     if (phone) await page.waitForTimeout(400)
     await shot(name.replaceAll(' ', '-'))
   }
-  async function save(revision) {
+  async function exportFlight() {
     await open()
     if (missing) {
       const need = item === 'engine' ? '1 more data' : '1 resource'
@@ -64,14 +66,13 @@ async function run(browser, item) {
     } else {
       await expect(guide.locator('[data-guide=title]')).toHaveText('Browse stars')
     }
-    await press('Save flight')
-    if (revision === 2) await press('Replace save')
-    await expect(menu.locator('.notice')).toContainText('Flight saved on this device', ready)
+    const { revision } = await autosaved(page, mode)
     const download = page.waitForEvent('download')
     await press('Export ' + slot)
     const file = join(out, item + '-' + revision + '.json')
     await (await download).saveAs(file)
-    const { record } = JSON.parse(await readFile(file, 'utf8'))
+    const { header, record } = JSON.parse(await readFile(file, 'utf8'))
+    expect(header).toMatchObject({ mode, revision })
     expect(record.version).toBe(latestFlightVersion)
     expect(record.surface).toBeNull()
     expect(record.expedition).toEqual({ walker: null, samples: [] })
@@ -90,10 +91,11 @@ async function run(browser, item) {
     expect(j.discoveries).toHaveLength(1)
     expect(events.map((e) => e.kind)).toEqual(['primary', 'discovery'])
     if (item === 'engine') expect(ship.deltaV).toBeCloseTo(465 * 9.80665 * Math.log(4), 8)
+    expect(snapshot.targetId).toBe(ship.frameId)
     return { journal: j, events, targetId: snapshot.targetId }
   }
   try {
-    await page.goto('http://127.0.0.1:4176/')
+    await page.goto('http://127.0.0.1:4176/play?mode=sol')
     const canvas = page.locator('#space')
     await expect(canvas).toHaveAttribute('data-backend', 'webgl2', ready)
     console.log(item, await page.locator('html').getAttribute('data-build'), viewport)
@@ -146,7 +148,7 @@ async function run(browser, item) {
     const balance = await funds.innerText()
     await shot('paid')
     await back()
-    const saved = await save(1)
+    const saved = await exportFlight()
     await page.reload()
     await expect(canvas).toHaveAttribute('data-backend', 'webgl2', ready)
     await open()
@@ -157,7 +159,15 @@ async function run(browser, item) {
     await open('Upgrades')
     await expect(funds).toHaveText(balance)
     await back()
-    expect(await save(2)).toEqual(saved)
+    // Commit a new selection on the restored ship, then return to the
+    // surveyed world. The next export must include the restored purchases.
+    await press('Select target')
+    await press('No target')
+    await expect.poll(async () => (await flightStorage(page, mode))?.slot.target, ready).toBeNull()
+    await press('Select target')
+    await press(target)
+    await expect(button('Select target')).toHaveAccessibleDescription(target)
+    expect(await exportFlight()).toEqual(saved)
     expect(errors).toEqual([])
     console.log(item, 'restored', saved)
   } catch (error) {

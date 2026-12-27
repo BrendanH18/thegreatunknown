@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
+import { autosaved } from './flightAutosave'
+import { flightStorage } from './flightStorage'
 import { litArea } from './litArea'
 import { open } from './lowDetail'
-import { openPhone, saved } from './testPilot.ts'
+import { openPhone } from './testPilot.ts'
 
 const ready = { timeout: 60_000 }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -69,8 +71,8 @@ test('a new Saturn Sandbox keeps its orbit and chosen target across a fresh sess
   await expect(button(page, 'Select target')).toHaveAccessibleDescription('Titan')
   await choose('Flights')
   await choose('New & saved flights')
-  await choose('Save flight')
-  await saved(page)
+  const slot = await autosaved(page, 'sandbox')
+  expect(slot).toMatchObject({ frame: 'saturn', target: 'titan', fuel: 18000 })
   const url = page.url()
   const phone = await openPhone(page, browser)
   try {
@@ -92,10 +94,15 @@ test('a new Saturn Sandbox keeps its orbit and chosen target across a fresh sess
     await expect(restored.locator('.thrust')).toHaveText('0%')
     await tap('Flights')
     await tap('New & saved flights')
+    const spent = await autosaved(restored, 'sandbox')
+    expect(spent.fuel).toBeLessThan(18000)
     await tap('Service')
     await tap('Refuel')
     await tap('Confirm service')
     await saturn(restored, 'Titan')
+    await expect
+      .poll(async () => (await flightStorage(restored, 'sandbox'))?.slot, ready)
+      .toMatchObject({ version: 7, frame: 'saturn', target: 'titan', fuel: 18000 })
     await tap('Select target')
     await tap('Saturn')
     await expect(button(restored, 'Select target')).toHaveAccessibleDescription('Saturn')

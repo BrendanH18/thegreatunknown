@@ -1802,3 +1802,100 @@ WebKit. Two overlapping test runs lost their trace files on
 journey and autosave-only guest recovery. The lead separately flew the
 [full return and restart](../tasks/ops/public-release/HANDOFF.md).
 Approval covers the patch. Native M8 evidence remains open.
+
+## AS-R1 · Autosave controller
+
+On 26 December, Gemini Neon High requested changes to the early controller
+at `b2923875` against `678e2be5`. The reviewer ran checks and focused
+probes in `bx_dwc3bkrb`. They found that a new scene could replace progress
+before input, that interruption could skip a backup or lose elapsed warp
+time, and that a hidden checkpoint could compete with its parent. Other
+findings concerned paused retries, rapid uploads, lost receipts, the
+archive lock, menu cancellation and warming and rearming the interruption
+slot. The draft still had the old flight menu and stale message assertions.
+The reviewer confirmed sandbox shutdown.
+
+## AS-R2 · Browser transfer
+
+On 26 December, Gemini Neon High requested changes to `2560bf7e` against
+`678e2be5`. The reviewer found a test helper name mismatch, a risk of
+promoting an older guest backup above a newer cloud flight, and a missing
+check for an interrupted account flight. They also flagged non-atomic
+transfer receipts, duplicate copies with different local revisions and
+missing guidance after transferring in flight. The reviewer confirmed
+session isolation and the three-version warning. The helper mismatch
+was corrected while the review was running.
+
+## AS-R3 · Gameplay recheck
+
+On 26 December, Gemini Neon High rechecked the integrated gameplay
+changes at `80706312` in `bx_gxfatuzv`. The reviewer accepted the
+preview, backup, warp, clock, upload receipt, paused retry and cancellation
+fixes. They reproduced a new edit colliding with the interruption copy
+being retired and identified routine uploads bypassing the interval
+when another mode needed attention. A separate observation concerned
+shutdown with a pending write. The lead reproduced that before receiving
+the report and kept the connection open for queued transactions.
+The reviewer confirmed shutdown.
+
+## AS-R4 · Transfer and history recheck
+
+Gemini Neon High approved `a7ae6b30` against `678e2be5` on 26 December.
+On `bx_z3aujbea` the reviewer verified the history endpoint and lock,
+cloud ordering, account checkpoints and transfer receipts, then reviewed
+the six integration captures. Type checks, scoped lint and formatting
+and 150 unit tests passed. One PostgreSQL test ran separately with the
+lead. The reviewer confirmed shutdown. The lead clarified how to resume
+an interrupted flight and deferred the transfer count until the destination
+passes its checks.
+
+## AS-R5 · Recovery and upload recheck
+
+Gemini Neon High approved `b172c1f6` against `80706312` on 26 December.
+The reviewer confirmed the three AS-R3 fixes. A new write survives
+retirement of the old checkpoint, shutdown defers the database close
+for queued writes and a warning in another mode preserves the routine
+upload interval. All TypeScript targets, scoped lint and formatting and
+99 tests passed on `bx_8b7av8x3`. The lead ran the PostgreSQL case
+separately. The reviewer confirmed shutdown.
+
+## AS-R6 · Integrated review
+
+Claude Opus 5.5 High approved `b172c1f6` against `678e2be5` on
+26 December. The reviewer checked autosaves, account and scene changes,
+resume, conflicts, receipts, cloud history and six desktop and phone
+captures. The main TypeScript check and 78 tests passed on `bx_7sgtfzf6`
+with the same database case run separately by the lead. The reviewer
+confirmed shutdown. After review the lead refreshed the game and menu
+captures, clarified the single previous flight per mode and replaced
+export advice with the name of the menu that restores that flight.
+The production planner and a separate orbit probe passed after the lead
+kept the draft time visible as Moon course advice reappeared.
+
+## AS-R7 · Retry order and overlapping uploads
+
+Gemini Neon High requested changes on `7a644fe3` on 26 December.
+The reviewer confirmed the retry order, slow-upload timing and hover
+fixes. The build, lint, formatting, 150 unit tests and the Chromium
+retry journey passed on `bx_8b7av8x3`. The reviewer confirmed shutdown.
+The lead ran the database case separately.
+
+The reviewer found that restoring an undated backup put a new date on
+the queued copy, and a clock correction during storage could invalidate
+the receipt. Both failed in regression tests before the correction.
+The queue now preserves an unknown date. The server caps device dates
+at the same instant used for the receipt. Tests also check ties, invalid
+metadata and retrying the original request.
+
+## AS-R8 · Restoring an undated backup
+
+Gemini Neon High approved `22ffb31d` on 26 December. Restoring an
+undated backup preserves its unknown date on the device and in the
+cloud. If another flight has a known date, a new device offers both
+flights. A change to the server clock during upload can no longer put
+the flight date after its receipt.
+
+All three TypeScript targets, lint, formatting, the production bundle
+and 153 tests passed on `bx_8b7av8x3`. The reviewer confirmed shutdown.
+The lead ran the PostgreSQL case separately and verified the choice
+between dated and undated flights in two Chromium sessions.

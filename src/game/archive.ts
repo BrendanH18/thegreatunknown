@@ -1,5 +1,5 @@
 import { currentRecord, flightEnvelope, verifyFlight as verify } from './flightRecord'
-import { latestFlightVersion } from '../core/cloudProtocol'
+import { latestFlightVersion, sha256 } from '../core/cloudProtocol'
 import type {
   Authority,
   DamagedSlot,
@@ -13,7 +13,15 @@ import type {
 } from '../core/contracts'
 import { limit, serialize } from './archiveCodec'
 import { saveDetails, type SaveDetails } from './saveDetails'
-import { acceptRemote, backupKey, baseKey, queueSave, syncLog, type SyncState } from './archiveSync'
+import {
+  acceptRemote,
+  backupKey,
+  baseKey,
+  browserKey,
+  queueSave,
+  syncLog,
+  type SyncState,
+} from './archiveSync'
 import {
   absent,
   access,
@@ -160,7 +168,7 @@ const verifier = { checksum, decode, selection, verify }
 
 interface PlayerProfile {
   namespace: string
-  changed(): void
+  changed(deferSync?: boolean): void
 }
 
 export function transferHeader(bytes: Uint8Array<ArrayBuffer>) {
@@ -190,11 +198,16 @@ function archive(profile?: PlayerProfile) {
     selections.set(result, { mark, ...(digest && { digest }), ...(details && { details }) })
     return result
   }
-  function rememberWrite(saved: SlotHeader, digest: string, details: SaveDetails) {
+  function rememberWrite(
+    saved: SlotHeader,
+    digest: string,
+    details: SaveDetails,
+    deferSync = false,
+  ) {
     const mark = saved.revision
     if (!lifetime.signal.aborted)
       verified.set(saved.mode, { header: saved, mark, digest, replace: true, details })
-    if (profile && !lifetime.signal.aborted) queueMicrotask(profile.changed)
+    if (profile && !lifetime.signal.aborted) queueMicrotask(() => profile.changed(deferSync))
     return selected(saved, mark, digest, details)
   }
   let writes = 0
@@ -443,7 +456,7 @@ function archive(profile?: PlayerProfile) {
           : Object.freeze(currentRecord(record))
       })
     },
-    async write(input, next, authority, caller) {
+    async write(input, next, authority, caller, options) {
       const expected = header(input)
       const { mode, revision } = expected
       return run(mode, caller, async (signal) => {
@@ -482,13 +495,21 @@ function archive(profile?: PlayerProfile) {
           mode,
           signal,
           { ...prior, next: row, revision: updated.revision, savedAt },
-          profile
-            ? { key: baseKey(mode), apply: (store) => queueSave(store, row, updated, details) }
+          profile || options?.preservePrevious
+            ? {
+                key: baseKey(mode),
+                apply(store, previous) {
+                  // Keep the displaced flight once, not a rolling copy of every tick.
+                  if (options?.preservePrevious && previous !== absent)
+                    store.put(previous, backupKey(mode))
+                  if (profile) queueSave(store, row, updated, details)
+                },
+              }
             : undefined,
         )
         // Never turn a durable commit into an apparent failure on late abort.
         writes++
-        return rememberWrite(updated, row.digest, details)
+        return rememberWrite(updated, row.digest, details, options?.deferSync)
       })
     },
     exportCopy: (mode, caller) =>
@@ -668,7 +689,11 @@ function archive(profile?: PlayerProfile) {
       data: Uint8Array<ArrayBuffer>,
       openWorld: OpenStoredWorld,
       caller: AbortSignal,
-      origin?: { savedAt?: number; remote?: { head: string; latest: boolean; digest: string } },
+      origin?: {
+        savedAt?: number
+        remote?: { head: string; latest: boolean; digest: string }
+        browserFingerprints?: readonly string[]
+      },
     ) {
       return run(mode, caller, async (signal) => {
         check(data.byteLength <= limit)
@@ -676,6 +701,14 @@ function archive(profile?: PlayerProfile) {
         const digest = await checksum(bytes)
         const remote = origin?.remote
         if (remote) check(!!profile && digest === remote.digest)
+        const batch = origin?.browserFingerprints
+        if (batch)
+          check(
+            !!remote?.latest &&
+              batch.length > 0 &&
+              batch.length <= 3 &&
+              batch.every((key) => sha256.test(key)),
+          )
         const source = decode({ bytes, digest }, mode)
         const record = await verifiedTransfer(source.header, source.record, openWorld, signal)
         const prior = await current(mode, signal)
@@ -686,19 +719,28 @@ function archive(profile?: PlayerProfile) {
         check(saved.mode === mode && saved.seed === source.header.seed)
         const encoded = await serialize(saved, record, signal)
         const next = { bytes: encoded, digest: await checksum(encoded) }
-        // A dated guest copy or cloud restore hasn't advanced the flight.
-        const savedAt = origin?.savedAt ?? Date.now()
+        // A transfer hasn't advanced the flight. Keep an undated cloud
+        // backup undated instead of making it the most recent flight.
+        const savedAt = origin?.remote ? origin.savedAt : (origin?.savedAt ?? Date.now())
         const details = saveDetails(record, savedAt)
         await access(
           open,
           mode,
           signal,
-          { previous: prior.row, mark: prior.mark, next, revision: saved.revision, savedAt },
+          {
+            previous: prior.row,
+            mark: prior.mark,
+            next,
+            revision: saved.revision,
+            ...(savedAt && { savedAt }),
+          },
           {
             key: baseKey(mode),
+            protectRecovery: !!batch,
             apply(store, previous, extra) {
               if (previous !== absent) store.put(previous, backupKey(mode))
               if (remote) acceptRemote(store, mode, extra, state, remote.head)
+              if (batch) store.put(batch, browserKey(mode))
               if (profile && !remote?.latest) queueSave(store, next, saved, details)
             },
           },

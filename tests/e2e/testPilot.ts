@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { RequestListener } from 'node:http'
 import { expect, type Browser, type Page } from '@playwright/test'
+import type { Mode } from '../../src/core/contracts'
 import { saveApi } from '../../tools/cloud/api.ts'
 import { accountHeaders } from '../../tools/cloud/server.ts'
 import { createHost, type Deployment } from '../../tools/host.ts'
 import { issuer, key, listen, signing, testStorage } from '../cloudFixture.ts'
+import { loadableSlot } from './flightAutosave.ts'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const ready = { timeout: 60_000 }
@@ -60,9 +62,10 @@ export async function testPilot(reporting?: Deployment['reporting']) {
       await button(page, 'Continue to flight').click()
       await expect(page).toHaveURL(origin + '/play')
     },
-    async saved(mode: 'sandbox' | 'sol') {
+    async saved(mode: Mode, deviceDigest?: string) {
       const owner = issuer + '/' + user
       const [version] = (await storage.history(owner))[mode]
+      if (deviceDigest) expect(version?.digest).toBe(deviceDigest)
       const copy = await storage.read(owner, mode, version!.id)
       const { record } = JSON.parse(copy!.data.toString('utf8'))
       return record
@@ -72,21 +75,19 @@ export async function testPilot(reporting?: Deployment['reporting']) {
 }
 type Pilot = Awaited<ReturnType<typeof testPilot>>
 
-// Start fresh on the second device to exercise the manual transfer
-// and Load controls independently of the automatic resume path.
+// Take the mode link on the second device before ordinary /play can
+// download the cloud flight. This journey exercises Restore and Load.
 export async function enter(page: Page, fresh: boolean, pilot?: Pilot) {
   if (pilot) {
+    if (fresh)
+      await page.route(
+        pilot.origin + '/play',
+        (route) => route.fulfill({ status: 302, headers: { Location: '/play?mode=sol' } }),
+        { times: 1 },
+      )
     await pilot.signIn(page)
-    if (fresh) await button(page, 'New flight').click()
   } else await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
-}
-
-export async function saved(page: Page, pilot?: Pilot) {
-  await expect(page.locator('.flight-menu > .notice')).toContainText(
-    pilot ? 'Cloud copy confirmed' : 'Flight saved on this device',
-    ready,
-  )
 }
 
 // Close the desktop page and carry a guest's saves to a phone.
@@ -106,14 +107,16 @@ export async function openPhone(page: Page, browser: Browser, pilot?: Pilot) {
 export async function restore(page: Page, mode: 'sandbox' | 'sol', pilot?: Pilot) {
   const tap = (name: string) => button(page, name).tap()
   await tap('Flights')
-  if (!pilot) return tap('New & saved flights')
-  await tap('Account & saves')
-  await expect(page.getByLabel('Save mode')).toHaveValue(mode, ready)
-  await tap('Restore from cloud')
-  await tap('Import save')
-  await expect(page.getByRole('dialog', { name: 'Account & saves' })).toContainText(
-    'Choose Saved flights',
-    ready,
-  )
-  await tap('Saved flights')
+  if (pilot) {
+    await tap('Account & saves')
+    // An earlier visit to Flights may also have autosaved the starting orbit.
+    const panel = page.getByRole('dialog', { name: 'Account & saves' })
+    await panel.getByLabel('Save mode').selectOption(mode)
+    await expect(button(page, 'Restore from cloud')).toBeEnabled(ready)
+    await tap('Restore from cloud')
+    await tap('Import save')
+    await expect(panel).toContainText('Choose Saved flights', ready)
+    await tap('Saved flights')
+  } else await tap('New & saved flights')
+  return loadableSlot(page, mode, !!pilot)
 }

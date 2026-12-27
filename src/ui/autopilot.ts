@@ -81,7 +81,7 @@ const markup = `
     Taking over cuts the engine, so the ship falls until you throttle up.
     To fly the last metres, choose Flights → Landing controls, then Rate or Manual.
     Watch the pad gap, sideways drift and tilt.</p>
-    <p>A save keeps the flight but not its autopilot. Engage again after loading.</p>
+    <p>Autopilot is off when you load a flight. Engage it again to continue.</p>
   </details>
 </section>
 <aside aria-label="Flight plan">

@@ -1,5 +1,6 @@
 import type { Mode } from '../core/contracts'
-import { saveModes } from '../core/cloudProtocol'
+import { isMode, saveModes } from '../core/cloudProtocol'
+import type { Autosave } from './autosave'
 
 const database = 'thegreatunknown-archive'
 const slots = 'slots'
@@ -15,11 +16,11 @@ export async function hasGuestFlight() {
       AbortSignal.timeout(3000),
       {},
       (store, done) => {
-        const manual = saveModes.map((mode) => store.getKey(mode))
+        const current = saveModes.map((mode) => store.getKey(mode))
         const copy = store.getKey(recoveryKey)
         // Requests in the same transaction finish in submission order.
         copy.onsuccess = () =>
-          done(copy.result !== undefined || manual.some((request) => request.result !== undefined))
+          done(copy.result !== undefined || current.some((request) => request.result !== undefined))
       },
     )
     return found === true
@@ -216,16 +217,30 @@ export function transact<T>(
   open: ReturnType<typeof connections>,
   key: IDBValidKey,
   signal: AbortSignal,
-  options: { track?: Mode; write?: boolean; create?: boolean; copy?: IDBValidKey },
+  options: {
+    track?: Mode
+    write?: boolean
+    create?: boolean
+    copy?: IDBValidKey
+    protectRecovery?: Mode
+  },
   visit: (value: unknown, store: IDBObjectStore, revision: number, copy: unknown) => T,
 ) {
   return transaction<T>(open, signal, options, (store, done, fail) => {
     const mark = options.track && store.openCursor(counter(options.track))
     const copy = options.copy !== undefined ? store.openCursor(options.copy) : undefined
+    const recovery = options.protectRecovery && store.openCursor(recoveryKey)
     const request = store.openCursor(key)
     request.onsuccess = () => {
       try {
         signal.throwIfAborted()
+        // A different tab can close while an import is verifying the world.
+        // Preserve its checkpoint and the revision it needs to resume.
+        if (recovery?.result) {
+          const record = (recovery.result.value as Autosave | undefined)?.record
+          const mode = record?.voyage?.snapshot?.journal?.mode
+          if (!mode || !isMode(mode) || mode === options.protectRecovery) conflict()
+        }
         const revision = mark?.result ? mark.result.value : 0
         if (!Number.isSafeInteger(revision) || (mark?.result && revision <= 0)) conflict()
         done(
@@ -319,6 +334,7 @@ export async function access(
   },
   commit?: {
     key: IDBValidKey
+    protectRecovery?: boolean
     apply(store: IDBObjectStore, previous: Row | typeof absent, extra: unknown): void
   },
 ): Promise<unknown> {
@@ -328,6 +344,7 @@ export async function access(
         write: !!compare.next,
         create: !!compare.next,
         ...(commit && { copy: commit.key }),
+        ...(commit?.protectRecovery && { protectRecovery: mode }),
       }
     : {}
   const result = await transact(open, mode, signal, options, (value, store, mark, extra) => {

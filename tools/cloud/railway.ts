@@ -11,6 +11,7 @@ import { flightLimit, type CloudHistory } from '../../src/core/cloudProtocol.ts'
 import {
   compare,
   digest,
+  insertVersion,
   retained,
   RetiredAccount,
   publicVersion,
@@ -158,7 +159,7 @@ export function postgresCatalog(url: string) {
         if (result !== undefined) return result
         const claimed = await tx`DELETE FROM tgu_save_garbage WHERE id = ${next.id} RETURNING id`
         if (!claimed.length) throw new Error('Save expired during upload')
-        const history = [next, ...versions]
+        const history = insertVersion(versions, next)
         for (const expired of history.slice(retained)) {
           await tx`INSERT INTO tgu_save_garbage (id) VALUES (${expired.id})`
         }

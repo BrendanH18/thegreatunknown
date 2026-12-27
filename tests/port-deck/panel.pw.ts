@@ -102,7 +102,7 @@ test('guided close, actual capture gate, safe retreat and explicit berth', async
   await capture(page, 'manual')
   await expect(page.getByRole('region', { name: 'Station controls' })).toContainText('Meridian')
   await expect(button(page, 'Capture')).toBeDisabled()
-  await expect(button(page, 'Save in Flights')).toBeHidden()
+  await expect(button(page, 'Flights')).toBeHidden()
   expect(await last(page)).toBeUndefined()
   await button(page, 'Guided approach').tap()
   expect(await last(page)).toEqual({ type: 'mode', mode: 'approach' })
@@ -329,7 +329,7 @@ test('service and one payload preserve the other fitting and respect departure l
   })
   await page.locator('#space').focus()
   await capture(page, 'berth')
-  await button(page, 'Save in Flights').press('Enter')
+  await button(page, 'Flights').press('Enter')
   expect(await last(page)).toEqual({ type: 'flights' })
   await button(page, 'Relay').tap()
   expect(await last(page)).toEqual({ type: 'fit', outfit: { finish: 'cobalt', payload: 'relay' } })
@@ -503,7 +503,7 @@ test('the deck stays in its camera strip with reachable 44 px controls', async (
       await present(
         page,
         state === 'bay'
-          ? aboard
+          ? { ...aboard, message: 'Berth secured' }
           : {
               berth: false,
               canPilot: true,
@@ -588,6 +588,9 @@ test('a phone with a home indicator keeps the sight, jets, abort and exit reacha
     expect(await last(page)).toEqual({ type: 'mode', mode: 'retreat' })
     await present(page, { ...aboard, message: 'Berth secured' })
     await button(page, 'Relay').tap()
+    await expect(button(page, 'Flights')).toBeInViewport({ ratio: 0.95 })
+    await button(page, 'Flights').tap()
+    expect(await last(page)).toEqual({ type: 'flights' })
     await expect(button(page, 'Depart')).toBeInViewport({ ratio: 0.95 })
     await button(page, 'Depart').tap()
     expect(await last(page)).toEqual({ type: 'depart' })

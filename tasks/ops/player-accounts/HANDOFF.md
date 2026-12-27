@@ -25,18 +25,16 @@ temporary `pilot-preview` service. Do not copy production data into it.
    disabled, open **Flights → New & saved flights → Import & restore**.
    Choose **Import file**.
    Confirm the seed and destination and choose **Load** to play.
-3. Signing in is optional. Start a flight with your pilot account and
-   choose **Copy guest save** to bring in a local guest flight. A new
-   manual save queues only that account's active mode. Existing guest
-   files remain on this browser.
-4. On a second browser, choose **Sign in**, use the same account
-   and choose **Continue to flight**. Under **Account** or **Flights →
-   Account & saves**, choose **Restore from cloud** and confirm the import.
-   Use **Saved flights → Load** to fly it. A restore changes a
-   saved slot. It never replaces a running flight. Two independent edits
-   require the pilot to select a copy. When a transfer replaces a local
-   slot, its predecessor remains available until the next transfer. The
-   cloud retains the latest three versions per mode.
+3. Signing in is optional. At signup or in account settings, choose
+   **Transfer browser flights** to copy your guest flights and backups
+   to the account. The originals stay in the browser. Choose **Continue
+   playing** after signup. Later progress syncs automatically.
+4. On another browser, choose **Sign in**, use the same account and
+   choose **Continue to flight**. Ordinary entry resumes the latest
+   flight. If the two devices changed a flight independently, choose
+   which to continue. **Account & saves** offers the three most recent
+   cloud versions per mode and one previous flight on this device.
+   See the [autosave checks](../autosave/HANDOFF.md).
 
 Offline play needs an already loaded game and working site storage. The
 upload queue survives reloads and retries on reconnection or the next visit.

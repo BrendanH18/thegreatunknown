@@ -150,7 +150,7 @@ test('finite burn compares its committed turning radius to the one-burn forecast
   await expect(manual.locator('p')).toBeHidden()
   await instructions.click()
   await expect(manual.locator('p')).toBeVisible()
-  await expect(manual).toContainText('advanced manual burns, save first')
+  await expect(manual).toContainText('This device keeps your previous Sol flight')
   await expect(manual).toContainText('stock engine and a full tank')
   await expect(manual).toContainText('Orbit → Moon course')
   await instructions.click()

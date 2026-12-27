@@ -33,7 +33,7 @@ function entryPage() {
     <div class="options"></div>
     <div class="identity"><div></div></div>
     <p class="account-help" hidden>To delete your account, choose Security, then Delete account. This also removes your cloud saves. Local copies stay in this browser.</p>
-    <footer>Guest saves stay on this device unless you copy them to your account.
+    <footer>Transfer copies guest flights and their backups to your account. The originals stay in this browser.
       <nav aria-label="Game information">
         <a href="/" target="_blank" rel="noopener noreferrer">About the game</a>
         <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a>
@@ -63,6 +63,7 @@ function entryPage() {
       } finally {
         control.disabled = false
         busy = false
+        if (control.classList.contains('transfer-browser')) control.focus()
       }
     }
     actions.append(control)
@@ -118,7 +119,7 @@ function mountForms(clerk: Clerk, panel: HTMLElement, note: HTMLElement) {
   function mount(emailAddress?: string) {
     const initialValues = emailAddress ? { emailAddress } : {}
     if (signup) {
-      note.textContent = 'Create an account to save flights across devices.'
+      note.textContent = 'Create an account to sync your flights automatically across devices.'
       clerk.mountSignUp(panel, {
         routing: 'hash',
         initialValues,
@@ -127,7 +128,7 @@ function mountForms(clerk: Clerk, panel: HTMLElement, note: HTMLElement) {
         signInForceRedirectUrl: signInUrl,
       })
     } else {
-      note.textContent = 'Sign in to save flights across devices.'
+      note.textContent = 'Sign in to sync your flights automatically across devices.'
       clerk.mountSignIn(panel, {
         routing: 'hash',
         initialValues,
@@ -208,6 +209,10 @@ export async function showAccount() {
     const pilot = user.primaryEmailAddress?.emailAddress ?? 'pilot ' + user.id.slice(-6)
     const session = clerk.session
     const previous = selectedPlayer(config)
+    const transfer = async (ready?: () => void) => {
+      const { showTransfer } = await import('./transferDialog')
+      await showTransfer({ config, clerk, session, owner: user.id, previous }, undefined, ready)
+    }
     const fly = async (guided?: boolean) => {
       const token = await session.getToken()
       if (
@@ -227,6 +232,7 @@ export async function showAccount() {
       if (clerk.user?.id !== user.id) throw new SessionChanged()
       showBriefing(main, button, fly, {
         pilot,
+        transfer,
         guest,
         leave: () => signOut(config, clerk, user.id),
       })
@@ -236,21 +242,21 @@ export async function showAccount() {
     note.textContent =
       'Signed in as ' +
       pilot +
-      (managing ? '. Cloud saves include' : '. Continuing enables cloud saves for') +
-      ' your ship, progress and discovery names. Local copies stay on this device.'
-    const launch = button(managing ? 'Use cloud saves' : 'Continue to flight', () => fly())
+      '. Flights save automatically in this browser. Your ship, progress and discovery names sync to the cloud across devices.'
+    const launch = button('Continue to flight', () => fly())
     launch.className = 'primary'
     note.id = 'cloud-choice'
     launch.setAttribute('aria-describedby', note.id)
-    const manage = () => {
+    button('Transfer browser flights', transfer).className = 'transfer-browser'
+    const manage = (focus: boolean) => {
       if (!panel.childElementCount) clerk.mountUserProfile(panel, { routing: 'hash' })
       main.querySelector<HTMLElement>('.account-help')!.hidden = false
-      panel.scrollIntoView({ block: 'start' })
+      if (focus) panel.scrollIntoView({ block: 'start' })
     }
-    button('Manage account', manage)
+    button('Manage account', () => manage(true))
     button('Switch to guest', guest)
     button('Sign out', () => signOut(config, clerk, user.id))
-    if (managing) manage()
+    if (managing) manage(false)
     else {
       const guide = document.createElement('a')
       guide.className = 'first-flight'

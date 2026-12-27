@@ -77,12 +77,12 @@
     }
     if (note)
       note.textContent = selected
-        ? 'Manual saves sync to your account. Autosaves stay on this device.'
+        ? 'Flights autosave here and sync to your account.'
         : returning
-          ? 'Your guest flight is saved on this device.'
+          ? 'Your guest flight autosaves in this browser.'
           : key
-            ? 'Sign in to save your sessions to the cloud.'
-            : 'Play in your browser. No installation required.'
+            ? 'Sign in to sync flights across devices automatically.'
+            : 'Flights autosave in this browser.'
   }
   updateLinks()
   window.addEventListener('pageshow', updateLinks)

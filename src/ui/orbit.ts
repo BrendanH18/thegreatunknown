@@ -33,7 +33,7 @@ const markup = `
   <div class="apsides"></div>
   <details class="manualMoon">
     <summary>How to fly a manual Moon course</summary>
-    <p>For advanced manual burns, save first. Start a fresh Sol flight with the stock engine and a full tank. Select Moon, then Orbit → Moon course.</p>
+    <p>Start a fresh Sol flight with the stock engine and a full tank. This device keeps your previous Sol flight. Select Moon, then Orbit → Moon course.</p>
   </details>
   <div class="lunar" hidden></div>
   <div class="pick"><select aria-label="Planned burn"></select><button>+ New</button></div>
@@ -194,7 +194,7 @@ export function createOrbit(
     write(reset, dirty ? 'Reset' : '+ New')
     const which = selected === 0 ? 'this' : 'the first'
     const computer = own ? `The autopilot is flying ${which} burn · any change takes over` : ''
-    write(status, dirty ? error || 'Unsaved changes' : computer)
+    write(status, dirty ? error || 'Draft burn' : computer)
     const sum = cost(dirty ? kept : plan)
     write(warning, sum <= budget ? reserveWarning(reserve, sum) : '')
     write(
@@ -261,6 +261,9 @@ export function createOrbit(
     else if (document.activeElement === controls[0]!.number) revealTime()
   })
   resize.observe(editor)
+  // The Moon course can return after a draft becomes a planned burn.
+  // Its row moves the time field without resizing the editor itself.
+  resize.observe(find('.lunar'))
   dialog.addEventListener('close', () => resize.disconnect(), { once: true })
   canvas.onpointerdown = (e) => {
     if (!editable || e.button !== 0 || drag) return

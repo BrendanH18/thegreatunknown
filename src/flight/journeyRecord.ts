@@ -82,7 +82,8 @@ export function trackFlight(
   }
   function problem() {
     if (broken) return 'Visit log unavailable'
-    if (t.ports?.active && !t.ports.attached) return 'Close station controls before saving'
+    if (t.ports?.active && !t.ports.attached)
+      return 'Close station controls or dock to resume autosaving'
     if (t.autopilot?.busy) return 'Disengage the autopilot first'
     if (t.planning.display.guidance || t.ship.hold === 'pilot')
       return 'Finish or abort the burn first'
@@ -90,7 +91,7 @@ export function trackFlight(
     if (t.ship.landed)
       return t.landing?.site() && !t.nav.nodes.length ? '' : 'Wait for stable ground support'
     if (t.landing?.local) return 'Wait for touchdown or reach open space'
-    if (t.inGas()) return 'Leave the atmosphere before saving'
+    if (t.inGas()) return 'Autosave resumes after landing or leaving the atmosphere'
     return t.planning.validate(t.current().time)
   }
   function snapshot(): FlightRecord {

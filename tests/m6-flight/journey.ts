@@ -1,6 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test, type Locator } from '@playwright/test'
 import type { FlightRecord, SlotHeader } from '../../src/core/contracts'
+import { autosaved } from '../e2e/flightAutosave'
+import { flightStorage } from '../e2e/flightStorage'
 import { away, earth, home, journalChecks, ocean, rock } from './journal'
 
 const sandboxStar = 'gen/1/10,0,0/0'
@@ -100,17 +102,13 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     await flight(mode, mode === 'unknown' ? home : 'sun', 18000)
   }
 
-  async function save(mode: Mode, revision: number) {
+  const revisions = new Map<Mode, number>()
+  async function exportFlight(mode: Mode) {
     await expect(menu.getByRole('heading', { level: 2 })).toHaveText(modes[mode])
-    await choose('Save flight')
-    if (revision > 1) {
-      await expect(alert).toContainText(/worlds? surveyed · Saved today/)
-      await choose('Cancel')
-      await expect(button('Load ' + modes[mode])).toHaveAccessibleDescription(/Saved today/)
-      await choose('Save flight')
-      await choose('Replace save')
-    }
-    await expect(menu.locator('.notice')).toContainText('Flight saved on this device', lookup)
+    const { version, revision } = await autosaved(page, mode)
+    await expect(button('Load ' + modes[mode])).toHaveAccessibleDescription(
+      /worlds? surveyed · Saved today/,
+    )
     // The ordinary Export button gives the pilot exact, unrounded evidence.
     const [file] = await Promise.all([
       page.waitForEvent('download', lookup),
@@ -122,15 +120,26 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
       await readFile(path, 'utf8'),
     )
     const { snapshot, events } = saved.voyage
+    expect(saved.version).toBe(version)
     expect(header).toEqual({ mode, seed: seeds[mode], revision, time: snapshot.time })
+    expect(header.revision).toBeGreaterThan(revisions.get(mode) ?? 0)
+    revisions.set(mode, header.revision)
     expect(snapshot.journal).toMatchObject({ mode, seed: seeds[mode] })
-    record('save ' + mode, { header, fuel: snapshot.ship.fuel, journal: snapshot.journal, events })
+    record('autosave ' + mode, {
+      header,
+      fuel: snapshot.ship.fuel,
+      journal: snapshot.journal,
+      events,
+    })
     return saved.voyage
   }
   async function load(mode: Mode) {
     await flights()
     await choose('Load ' + modes[mode])
     await expect(alert).toContainText(/worlds? surveyed · Saved today/)
+    await choose('Cancel')
+    await expect(button('Load ' + modes[mode])).toBeFocused()
+    await choose('Load ' + modes[mode])
     await choose('Load flight')
   }
 
@@ -200,7 +209,7 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     await capture('named-earth', solEntry)
     await choose('Return to flight')
     await flights()
-    const original = await save('sol', 1)
+    const original = await exportFlight('sol')
     expect(original.snapshot.journal).toMatchObject({
       data: 4,
       resources: 2,
@@ -215,15 +224,15 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     await choose('Return to flight')
     await expect(page.locator('.reserve')).not.toHaveText(reserve)
     await flights()
-    const replaced = await save('sol', 2)
-    expect(replaced.snapshot.journal).toMatchObject({
+    const upgraded = await exportFlight('sol')
+    expect(upgraded.snapshot.journal).toMatchObject({
       data: 1,
       resources: 1,
       upgrades: { engine: 1 },
       discoveries: original.snapshot.journal.discoveries,
     })
-    expect(replaced.snapshot.ship.fuel).toBe(original.snapshot.ship.fuel)
-    expect(replaced.snapshot.ship.deltaV).toBeGreaterThan(original.snapshot.ship.deltaV)
+    expect(upgraded.snapshot.ship.fuel).toBe(original.snapshot.ship.fuel)
+    expect(upgraded.snapshot.ship.deltaV).toBeGreaterThan(original.snapshot.ship.deltaV)
     await launch('unknown')
 
     await survey(ocean)
@@ -249,10 +258,11 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     await capture('named-arrival', destination)
     await choose('Return to flight')
     await flights()
-    const expedition = await save('unknown', 1)
+    const expedition = await exportFlight('unknown')
     expect(expedition.snapshot).toMatchObject({
       system: { id: away },
       ship: { frameId: rock.id, fuel: 17500 },
+      targetId: rock.id,
       journal: {
         data: 6,
         resources: 3,
@@ -276,11 +286,14 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     await load('unknown')
     await flight('restored', away, 17500, 'Basalt Reach')
 
-    // Save the loaded flight again, so the fresh export must come from the
-    // restored ship and journal instead of the original slot. The live
-    // objective can change as the drive cools.
+    // A changed target distinguishes a fresh autosave of the restored flight
+    // from a second export of the original expedition.
+    await choose('Select target')
+    await choose('No target')
+    await expect(button('Select target')).toHaveJSProperty('value', '')
     await flights()
-    const restored = await save('unknown', 2)
+    const restored = await exportFlight('unknown')
+    expect(restored.snapshot.targetId).toBeNull()
     expect(restored.snapshot.time).toBeGreaterThan(expedition.snapshot.time)
     expect(restored.snapshot.ship.fuel).toBe(expedition.snapshot.ship.fuel)
     expect(restored.events).toEqual(expedition.events)
@@ -335,6 +348,9 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     await capture('service-review', await alert.innerText())
     await choose('Confirm service')
     await flight('refuelled', sandboxStar, 18000)
+    await expect
+      .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
+      .toMatchObject({ version: 7, system: sandboxStar, fuel: 18000 })
 
     await load('sol')
     await flight('restored-sol', 'sun', 18000, 'Blue Harbour')

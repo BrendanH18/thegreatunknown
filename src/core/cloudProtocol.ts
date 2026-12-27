@@ -37,8 +37,18 @@ export interface CloudSave {
   readonly size: number
   readonly seed: number
   readonly time: number
+  /** Server receipt time, independent of the flight's position in history. */
   readonly savedAt: number
+  /** Original device date. Old clients omit it and undated backups use null. */
+  readonly sourceSavedAt?: number | null
   readonly preview?: SavePreview
+}
+
+export function flightDate({
+  savedAt,
+  sourceSavedAt,
+}: Partial<Pick<CloudSave, 'savedAt' | 'sourceSavedAt'>>) {
+  return sourceSavedAt === undefined ? savedAt : (sourceSavedAt ?? undefined)
 }
 
 export type CloudHistory = Record<Mode, CloudSave[]>
@@ -69,7 +79,11 @@ export function isSave(item: unknown): item is CloudSave {
     Number.isFinite(save.time) &&
     Number.isSafeInteger(save.savedAt) &&
     save.savedAt > 0 &&
-    save.savedAt < 8.64e15
+    save.savedAt < 8.64e15 &&
+    (save.sourceSavedAt == null ||
+      (Number.isSafeInteger(save.sourceSavedAt) &&
+        save.sourceSavedAt > 0 &&
+        save.sourceSavedAt <= save.savedAt))
   )
 }
 

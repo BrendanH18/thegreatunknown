@@ -1593,3 +1593,26 @@ flight panel. It draws the ground's relief with range rings below the
 ship and works on every world with a surface, including Earth. Browser
 checks use it over Mercury's night side in Chromium and WebKit. Frame
 times on real graphics hardware are still to be measured.
+
+## 2026-12-26 · Automatic flight saves
+
+Guest flights save in the browser. Signed-in pilots get a verified local
+copy and automatic cloud sync, including retries after going offline.
+There is no Save button, save shortcut or exit prompt. The game keeps
+the last safe flight through a loss, restores interrupted edits and
+protects against a second tab writing over newer progress.
+
+**Transfer browser flights** appears at registration, in account settings
+and in the game. It checks all three modes, backups and interrupted
+flights. The original guest flights stay on the device. A pilot can
+continue after transfer or start the tutorial. File import and export
+remain available for backups and the old Railway address.
+
+The original device date now determines resume order across modes,
+including when a transfer partially succeeds and retries later. During
+slow uploads the device keeps saving. The next routine cloud update
+coalesces those changes, while a pause or milestone can flush them sooner.
+
+Gemini Neon and Claude Opus 5.5 approved the integrated changes.
+The [integration report](tasks/ops/autosave/HANDOFF.md) includes
+the browser and database checks, screenshots and release limits.

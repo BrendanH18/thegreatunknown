@@ -1,9 +1,11 @@
-import { isPreview } from '../core/cloudProtocol'
+import { flightDate, isPreview } from '../core/cloudProtocol'
 import type { SaveDetails } from '../game/saveDetails'
 
 export const modeNames = { sol: 'Sol Campaign', unknown: 'The Great Unknown', sandbox: 'Sandbox' }
 
-export function saveDescription({ preview, savedAt }: SaveDetails, now = new Date()) {
+export function saveDescription(details: SaveDetails, now = new Date()) {
+  const { preview } = details
+  const savedAt = flightDate(details)
   const parts: string[] = []
   if (isPreview(preview)) {
     const n = preview.surveyed

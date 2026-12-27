@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { digest } from '../../tools/cloud/storage'
-import { testPilot } from './testPilot'
+import { enter, testPilot } from './testPilot'
 import { flightStorage } from './flightStorage'
 import { lowDetail } from './lowDetail'
 
@@ -21,7 +21,7 @@ const capture = async (page: Page, view: string) => {
 async function flights(page: Page) {
   await button(page, 'Flights').click()
   await button(page, 'New & saved flights').click()
-  await expect(button(page, 'Save flight')).toBeEnabled(ready)
+  await expect(button(page, 'New flight')).toBeEnabled(ready)
 }
 async function hide(page: Page) {
   await page.evaluate(() => {
@@ -40,228 +40,204 @@ test.beforeEach(async ({ page }) => {
   await lowDetail(page)
 })
 
-test('recover a guest scan and hidden-tab target without overwriting the manual save', async ({
+test('a guest scan and target autosave without opening Flights, and reload without a prompt', async ({
   page,
-  browserName,
 }) => {
   await page.setViewportSize({ width: 1050, height: 760 })
   await page.goto('/play')
   await button(page, 'Fly on my own').click()
   await opened(page)
-  await flights(page)
-  await button(page, 'Save flight').click()
-  const load = button(page, 'Load Sol Campaign')
-  await expect(load).toHaveAccessibleDescription(
-    /Earth orbit · 0 worlds surveyed · Saved today at \d\d:\d\d/,
-    ready,
-  )
-  const first = (await flightStorage(page, 'sol'))!.manual
-  expect(first.revision).toBe(1)
-  expect(first.stamp?.digest).toBe(first.digest)
-  expect(first.stamp?.savedAt).toBeGreaterThan(0)
-  expect(await warning(page)).toBe(false)
-  await button(page, 'Return to flight').click()
+  const storage = () => flightStorage(page, 'sol')
   await button(page, /^Scan/).click()
   await expect(button(page, /^Collect/)).toBeEnabled(ready)
-  const storage = () => flightStorage(page, 'sol')
   await expect
-    .poll(async () => (await storage())?.auto, ready)
-    .toMatchObject({ mode: 'sol', frame: 'earth', surveys: 1, target: 'earth' })
+    .poll(async () => (await storage())?.slot, ready)
+    .toMatchObject({
+      mode: 'sol',
+      frame: 'earth',
+      surveys: 1,
+      target: 'earth',
+    })
+  const first = (await storage())!.slot
+  expect(first.stamp?.digest).toBe(first.digest)
+  expect(first.stamp?.savedAt).toBeGreaterThan(0)
   await button(page, 'Select target').click()
   await button(page, 'Moon').click()
   await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon')
   await hide(page)
   await expect
-    .poll(async () => (await storage())?.auto, ready)
-    .toMatchObject({ surveys: 1, target: 'moon' })
-  expect((await storage())?.manual).toEqual(first)
-  expect(await warning(page)).toBe(true)
-
+    .poll(async () => (await storage())?.slot, ready)
+    .toMatchObject({
+      surveys: 1,
+      target: 'moon',
+    })
+  expect((await storage())!.slot.revision).toBeGreaterThan(first.revision!)
+  await expect.poll(async () => (await storage())?.auto).toBeNull()
+  expect(await warning(page)).toBe(false)
   const prompts: string[] = []
   page.on('dialog', (dialog) => {
     prompts.push(dialog.type())
     void dialog.accept()
   })
   await page.reload()
-  if (browserName === 'chromium') expect(prompts).toEqual(['beforeunload'])
-  const recover = button(page, 'Recover Sol Campaign')
-  await expect(recover).toHaveAccessibleDescription(
-    /Autosave · Earth orbit · 1 world surveyed · Saved today/,
-    ready,
-  )
-  await expect(button(page, 'Continue Sol Campaign')).toHaveAccessibleDescription(
-    /On this device · Earth orbit · 0 worlds surveyed · Saved today/,
-  )
-  await expect(page.locator('#status')).toContainText(
-    'The next autosave replaces this recovery copy',
-  )
-  await expect(button(page, 'New flight')).toBeVisible()
-  await expect(recover).toBeFocused()
-  await capture(page, 'recovery')
-  await page.setViewportSize({ width: 390, height: 844 })
-  await expect(button(page, 'New flight')).toBeInViewport()
-  await capture(page, 'phone-recovery')
-  await recover.click()
-  await opened(page)
-  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
-  expect((await storage())?.manual).toEqual(first)
-  await flights(page)
-  await button(page, 'Save flight').click()
-  const prompt = page.getByRole('alertdialog')
-  await expect(prompt).toContainText(/Earth orbit · 0 worlds surveyed · Saved today/)
-  await expect(prompt).not.toContainText(/Seed|Rev |J2000/)
-  await capture(page, 'phone-replace')
-  await button(page, 'Replace save').click()
-  await expect(load).toHaveAccessibleDescription(
-    /Earth orbit · 1 world surveyed · Saved today/,
-    ready,
-  )
-  expect((await storage())?.manual.revision).toBe(2)
-  expect((await storage())?.auto).toBeNull()
-  expect(await warning(page)).toBe(false)
-  await capture(page, 'phone-saves')
-  prompts.length = 0
-  await page.reload()
   await opened(page)
   expect(prompts).toEqual([])
-  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
-  expect(await warning(page)).toBe(false)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon')
+  await flights(page)
+  await expect(button(page, 'Save flight')).toHaveCount(0)
+  await expect(button(page, 'Replace save')).toHaveCount(0)
+  await expect(button(page, 'Load Sol Campaign')).toHaveAccessibleDescription(
+    /Earth orbit · 1 world surveyed · Saved today at \d\d:\d\d/,
+    ready,
+  )
+  await capture(page, 'guest-autosave')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(button(page, 'Load Sol Campaign')).toBeInViewport()
+  await capture(page, 'phone-saves')
 })
 
-test('an edit made as the tab closes is kept, and a stale Recover choice yields to a newer copy', async ({
+test('a stale tab cannot overwrite a later flight even after automatic retries', async ({
   page,
   context,
 }) => {
   await page.goto('/play?mode=sandbox')
   await opened(page)
   await button(page, 'Select target').click()
-  // Leave in the same task as the choice, before another frame can draw.
-  await button(page, 'Moon').evaluate((moon: HTMLElement) => {
-    moon.click()
-    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
-    document.dispatchEvent(new Event('visibilitychange'))
-    Reflect.deleteProperty(document, 'hidden')
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
-  const copy = async () => (await flightStorage(page, 'sandbox'))?.auto
-  await expect.poll(copy, ready).toMatchObject({ target: 'moon' })
-  page.on('dialog', (dialog) => void dialog.accept())
-  await page.goto('/play')
-  await expect(button(page, 'Recover Sandbox')).toBeVisible(ready)
+  await button(page, 'Moon').click()
+  const read = async () => (await flightStorage(page, 'sandbox'))?.slot
+  await expect.poll(read, ready).toMatchObject({ target: 'moon' })
+  // Keep the first tab at this revision while the other one boots.
+  // Both pages can remain visible to the browser's coast timer.
+  await flights(page)
   const other = await context.newPage()
-  await lowDetail(other)
-  await other.goto('/play')
-  await button(other, 'Recover Sandbox').click(ready)
-  await opened(other)
-  await button(other, 'Select target').click()
-  await button(other, 'Mars').click()
-  await hide(other)
-  await expect.poll(copy, ready).toMatchObject({ target: 'mars' })
-  const newer = await copy()
-  await button(page, 'Recover Sandbox').click()
-  await expect(page.locator('#status')).toContainText('Could not load that flight', ready)
-  await expect(button(page, 'Recover Sandbox')).toBeVisible(ready)
-  expect(await copy()).toEqual(newer)
-  await button(page, 'Recover Sandbox').click()
-  await opened(page)
-  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
+  try {
+    await lowDetail(other)
+    await other.goto('/play')
+    await opened(other)
+    await expect(button(other, 'Select target')).toHaveAccessibleDescription('Moon')
+    await button(other, 'Select target').click()
+    await button(other, 'Mars').click()
+    await flights(other)
+    await expect.poll(read, ready).toMatchObject({ target: 'mars' })
+    const newer = await read()
+    await page.bringToFront()
+    await button(page, 'Return to flight').click()
+    await button(page, 'Select target').click()
+    await button(page, 'Sun').click()
+    await flights(page)
+    await expect(page.locator('.flight-menu .autosave')).toContainText('Another flight changed')
+    await hide(page)
+    expect(await read()).toEqual(newer)
+    await button(page, 'Load Sandbox').click()
+    await button(page, 'Load flight').click()
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)
+  } finally {
+    await other.close()
+  }
 })
 
-test('a recovery-only guest can use Continue playing and special links leave that copy alone', async ({
+test('an edit made while closing becomes a verified autosave after a real reload', async ({
+  page,
+}) => {
+  await page.goto('/play?mode=sandbox')
+  await opened(page)
+  // Establish the connection and a known parent, then leave in the same
+  // task as the next edit. No frame or debounce can run before navigation.
+  await button(page, 'Select target').click()
+  await button(page, 'Moon').click()
+  const read = () => flightStorage(page, 'sandbox')
+  await expect.poll(async () => (await read())?.slot.target, ready).toBe('moon')
+  await button(page, 'Select target').click()
+  await Promise.all([
+    page.waitForEvent('framenavigated'),
+    button(page, 'Mars').evaluate((mars: HTMLElement) => {
+      mars.click()
+      location.reload()
+    }),
+  ])
+  await opened(page)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)
+  await expect.poll(async () => (await read())?.slot.target, ready).toBe('mars')
+  await expect.poll(async () => (await read())?.auto).toBeNull()
+})
+
+test('starting over retains the previous flight across an interrupted first edit', async ({
+  page,
+}) => {
+  const read = () => flightStorage(page, 'sol')
+  await page.goto('/play?mode=sol')
+  await opened(page)
+  await button(page, 'Select target').click()
+  await button(page, 'Moon').click()
+  await flights(page)
+  const original = (await read())!.slot
+  expect(original.target).toBe('moon')
+  await button(page, 'New flight').click()
+  await page.getByLabel('Seed', { exact: true }).fill('73')
+  await page.locator('.launch[data-mode=sol]').click()
+  await button(page, 'Start flight').click()
+  await expect(page.locator('dialog.flight-menu')).toHaveCount(0, ready)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Earth', ready)
+  await flights(page)
+  await expect(page.locator('.flight-menu .autosave')).toContainText('Autosave starts when you fly')
+  expect((await read())?.slot).toEqual(original)
+  await button(page, 'Return to flight').click()
+  await button(page, 'Select target').click()
+  await Promise.all([
+    page.waitForEvent('framenavigated'),
+    button(page, 'Mars').evaluate((target: HTMLElement) => {
+      target.click()
+      location.reload()
+    }),
+  ])
+  await opened(page)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)
+  await expect.poll(read, ready).toMatchObject({
+    slot: { target: 'mars', revision: original.revision! + 1 },
+    backup: original.digest,
+    auto: null,
+  })
+  await flights(page)
+  await expect(page.locator('.flight-menu .current')).toContainText('Seed 73')
+})
+
+test('an untouched shared link and the device lab preserve a guest flight until the pilot flies', async ({
   page,
 }) => {
   await page.goto('/play?mode=sandbox')
   await opened(page)
   await button(page, 'Select target').click()
   await button(page, 'Moon').click()
-  await hide(page)
-  const read = async () => (await flightStorage(page, 'sandbox'))?.auto
+  const read = async () => (await flightStorage(page, 'sandbox'))?.slot
   await expect.poll(read, ready).toMatchObject({ mode: 'sandbox', target: 'moon' })
-  await page.goto('/')
   const saved = await read()
+  await page.goto('/')
   const resume = page.getByRole('link', { name: 'Continue playing' })
   await expect(resume).toHaveCount(2)
   await resume.first().click()
-  await expect(button(page, 'Recover Sandbox')).toBeVisible(ready)
-  await expect(page.locator('#status')).toContainText(
-    'The next autosave replaces this recovery copy',
-  )
-  await button(page, 'New flight').click()
   await opened(page)
-  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Earth')
-  expect(await read()).toEqual(saved)
-  await page.goto('/play?seed=42&body=mars')
-  await opened(page)
-  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
-  expect(await warning(page)).toBe(false)
-  await button(page, 'Select target').click()
-  await button(page, 'Moon').click()
-  await hide(page)
-  await expect.poll(() => warning(page)).toBe(true)
-  expect(await read()).toEqual(saved)
-  // Retry the explicit Sol launch even though the briefing URL has
-  // already been consumed. An ordinary reload would offer Sandbox.
-  const boot = '**/assets/boot-*.js'
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.route(boot, (route) => route.abort())
-  await page.goto('/play?intro=1')
-  await expect(page.locator('#retry')).toBeVisible(ready)
-  await page.unroute(boot)
-  await page.locator('#retry').click()
-  await opened(page)
-  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Earth')
-  await button(page, 'Select target').click()
-  await button(page, 'Moon').click()
-  await expect.poll(() => warning(page)).toBe(true)
-  await hide(page)
-  await flights(page)
-  await expect(page.locator('.flight-menu > .notice')).toContainText('Autosave paused to protect')
-  await capture(page, 'phone-paused')
-  expect(await read()).toEqual(saved)
-  await button(page, 'Save flight').click()
-  await expect(page.locator('.flight-menu > .notice')).toContainText('Flight saved on this device')
-  await expect(page.locator('.flight-menu > .notice')).not.toContainText('Autosave paused')
-  expect(await warning(page)).toBe(false)
-  expect(await read()).toEqual(saved)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon')
   await page.goto('/play?selftest')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'lab', ready)
   expect(await read()).toEqual(saved)
-  await page.goto('/play')
-  await button(page, 'Recover Sandbox').click()
-  await opened(page)
-  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon')
-  expect((await flightStorage(page, 'sandbox'))?.manual.revision).toBeUndefined()
-})
-
-test('a shared flight can be saved and later progress recovered on reload', async ({ page }) => {
   const link = '/play?seed=42&body=mars'
   await page.goto(link)
   await opened(page)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
   await hide(page)
-  expect(await warning(page)).toBe(false)
-  expect((await flightStorage(page, 'sandbox'))?.auto).toBeFalsy()
   await expect(page).toHaveURL(link)
-  await flights(page)
-  await button(page, 'Save flight').click()
-  await expect(page.locator('.flight-menu > .notice')).toContainText('Flight saved on this device')
-  const manual = (await flightStorage(page, 'sandbox'))!.manual
-  expect(manual.revision).toBe(1)
-  expect(await warning(page)).toBe(false)
-  await button(page, 'Return to flight').click()
+  expect(await read()).toEqual(saved)
   await button(page, 'Select target').click()
   await button(page, 'Moon').click()
-  await expect.poll(() => warning(page)).toBe(true)
-  await hide(page)
-  await expect
-    .poll(async () => (await flightStorage(page, 'sandbox'))?.auto, ready)
-    .toMatchObject({ frame: 'mars', target: 'moon' })
   await expect(page).toHaveURL('/play')
-  page.on('dialog', (dialog) => void dialog.accept())
+  await expect.poll(read, ready).toMatchObject({ frame: 'mars', target: 'moon' })
   await page.reload()
-  await button(page, 'Recover Sandbox').click()
   await opened(page)
   await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon')
-  expect((await flightStorage(page, 'sandbox'))?.manual).toEqual(manual)
+  await flights(page)
+  await expect(button(page, 'Load Sandbox')).toHaveAccessibleDescription(/Mars orbit/, ready)
+  await button(page, 'Import & restore').click()
+  await expect(button(page, 'Restore previous local save')).toBeVisible()
 })
 
 test('a signed-in pilot continues a cloud-only flight on another device without re-uploading it', async ({
@@ -282,11 +258,11 @@ test('a signed-in pilot continues a cloud-only flight on another device without 
     await button(page, 'Select target').click()
     await button(page, 'Moon').click()
     await flights(page)
-    await button(page, 'Save flight').click()
-    await expect(page.locator('.flight-menu > .notice')).toContainText(
-      'Cloud copy confirmed',
+    await expect(page.locator('.flight-menu .autosave')).toContainText(
+      'Autosaved on this device',
       ready,
     )
+    await expect(page.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
     const onFile = await pilot.saved('sandbox')
     expect(onFile.voyage.snapshot.targetId).toBe('moon')
     const writes: string[] = []
@@ -313,17 +289,11 @@ test('a signed-in pilot continues a cloud-only flight on another device without 
     } finally {
       release()
     }
-    const resume = button(other, 'Continue Sandbox')
-    await expect(resume).toHaveAccessibleDescription(
-      /Cloud · Earth orbit · 0 worlds surveyed · Saved today/,
-      ready,
-    )
-    await capture(other, 'phone-cloud')
-    await resume.tap()
     await opened(other)
+    await capture(other, 'phone-cloud')
     await expect(button(other, 'Select target')).toHaveAccessibleDescription('Moon')
     expect(await warning(other)).toBe(false)
-    expect((await flightStorage(other, 'sandbox', true))?.manual.revision).toBe(1)
+    expect((await flightStorage(other, 'sandbox', true))?.slot.revision).toBe(1)
     expect(await flightStorage(other, 'sandbox')).toBeNull()
     await other.goto(pilot.origin)
     await other.getByRole('link', { name: 'Continue playing' }).first().tap()
@@ -348,13 +318,15 @@ test('a pilot can fly the device save without waiting for a slow cloud', async (
     await opened(page)
     await page.goto(pilot.origin + '/play?mode=sandbox')
     await opened(page)
+    await button(page, 'Select target').click()
+    await button(page, 'Moon').click()
     await flights(page)
-    await button(page, 'Save flight').click()
-    await expect(page.locator('.flight-menu > .notice')).toContainText(
-      'Cloud copy confirmed',
+    await expect(page.locator('.flight-menu .autosave')).toContainText(
+      'Autosaved on this device',
       ready,
     )
-    const { manual } = (await flightStorage(page, 'sandbox', true))!
+    await expect(page.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
+    const { slot } = (await flightStorage(page, 'sandbox', true))!
     // Another device's save arrives only after this pilot has moved on.
     const newer = {
       id: 'aaaaaaab-1111-4111-8111-bbbbbbbbbbbb',
@@ -376,7 +348,7 @@ test('a pilot can fly the device save without waiting for a slow cloud', async (
     await late
     await flights(page)
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active')
-    expect((await flightStorage(page, 'sandbox', true))?.manual).toEqual(manual)
+    expect((await flightStorage(page, 'sandbox', true))?.slot).toEqual(slot)
   } finally {
     release()
     await pilot.close()
@@ -418,8 +390,8 @@ test('let a pilot choose when one release save has no reliable date without rewr
       db.close()
     }
   }, rows)
-  const sol = (await flightStorage(page, 'sol'))?.manual
-  const sandbox = (await flightStorage(page, 'sandbox'))?.manual
+  const sol = (await flightStorage(page, 'sol'))?.slot
+  const sandbox = (await flightStorage(page, 'sandbox'))?.slot
   await page.goto('/')
   await page.getByRole('link', { name: 'Continue playing' }).first().click()
   await expect(button(page, 'Continue Sandbox')).toHaveAccessibleDescription(
@@ -437,11 +409,13 @@ test('let a pilot choose when one release save has no reliable date without rewr
   await expect(button(page, 'Load Sandbox')).toHaveAccessibleDescription(
     /Docked at Meridian .*Saved today/,
   )
-  expect((await flightStorage(page, 'sol'))?.manual).toEqual(sol)
-  expect((await flightStorage(page, 'sandbox'))?.manual).toEqual(sandbox)
+  expect((await flightStorage(page, 'sol'))?.slot).toEqual(sol)
+  expect((await flightStorage(page, 'sandbox'))?.slot).toEqual(sandbox)
 })
 
-test('confirmed account navigation bypasses the unsaved-flight prompt', async ({ page }, info) => {
+test('account navigation waits for guest autosave without an unsaved-flight prompt', async ({
+  page,
+}, info) => {
   test.skip(info.project.name !== 'chromium', 'Uses the isolated account fixture')
   const pilot = await testPilot()
   const dialogs: string[] = []
@@ -458,15 +432,152 @@ test('confirmed account navigation bypasses the unsaved-flight prompt', async ({
     await opened(page)
     await button(page, 'Select target').click()
     await button(page, 'Moon').click()
-    await expect.poll(() => warning(page)).toBe(true)
+    expect(await warning(page)).toBe(false)
     await button(page, 'Account').click()
     await button(page, 'Sign in or create account').click()
     await button(page, 'Cancel').click()
-    expect(await warning(page)).toBe(true)
+    expect(await warning(page)).toBe(false)
+    expect((await flightStorage(page, 'sol'))?.slot.target).toBe('moon')
     await button(page, 'Sign in or create account').click()
     await button(page, 'Continue').click()
     await expect(page).toHaveURL(pilot.origin + '/account')
     expect(dialogs).toEqual([])
+  } finally {
+    await pilot.close()
+  }
+})
+test('signed-in edits sync with no menus, survive an outage and resume on a second device', async ({
+  page,
+  browser,
+}, info) => {
+  test.skip(info.project.name !== 'chromium', 'Isolated signed-in account fixture')
+  const pilot = await testPilot()
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const local = async () => (await flightStorage(page, 'sol', true))?.slot
+  const target = async (name: string) => {
+    await button(page, 'Select target').click()
+    await button(page, name).click()
+  }
+  try {
+    await pilot.signIn(page)
+    await opened(page)
+    await target('Moon')
+    await expect.poll(async () => (await local())?.target, ready).toBe('moon')
+    await expect.poll(async () => (await local())?.pending, ready).toBeUndefined()
+    expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('moon')
+    await page.route(pilot.origin + '/api/saves**', (route) => route.abort())
+    await target('Mars')
+    await expect.poll(local, ready).toMatchObject({ target: 'mars', pending: expect.any(String) })
+    expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('moon')
+    await page.reload()
+    await opened(page)
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
+    await page.unroute(pilot.origin + '/api/saves**')
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect.poll(async () => (await local())?.pending, ready).toBeUndefined()
+    expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('mars')
+    await lowDetail(phone)
+    await pilot.signIn(phone)
+    await opened(phone)
+    await expect(button(phone, 'Select target')).toHaveAccessibleDescription('Mars')
+    expect(await flightStorage(phone, 'sol')).toBeNull()
+  } finally {
+    await phone.close()
+    await pilot.close()
+  }
+})
+
+test('an available flight in another mode preserves the upload interval until pause', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'chromium', 'Isolated signed-in account fixture')
+  const pilot = await testPilot()
+  const local = async () => (await flightStorage(page, 'sol', true))?.slot
+  const target = async (name: string) => {
+    await button(page, 'Select target').click()
+    await button(page, name).click()
+    await expect.poll(async () => (await local())?.target, ready).toBe(name.toLowerCase())
+  }
+  let uploads = 0
+  try {
+    await page.route(pilot.origin + '/api/saves', async (route) => {
+      const response = await route.fetch()
+      const history = await response.json()
+      history.sandbox = [
+        {
+          id: 'aaaaaaab-1111-4111-8111-bbbbbbbbbbbb',
+          digest: 'a'.repeat(64),
+          size: 14,
+          seed: 42,
+          time: 100,
+          savedAt: 1,
+        },
+      ]
+      await route.fulfill({ response, json: history })
+    })
+    page.on('request', (request) => {
+      if (request.method() === 'PUT') uploads++
+    })
+    await enter(page, true, pilot)
+    await target('Moon')
+    await expect.poll(async () => (await local())?.pending, ready).toBeUndefined()
+    expect(uploads).toBe(1)
+    await target('Mars')
+    await target('Moon')
+    expect(uploads).toBe(1)
+    expect((await local())?.pending).toBeTruthy()
+    await button(page, 'Flights').click()
+    await expect.poll(async () => (await local())?.pending, ready).toBeUndefined()
+    expect(uploads).toBe(2)
+    expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('moon')
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('a new autosave after a lost upload receipt follows its own cloud version on reload', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'chromium', 'Uses the isolated account fixture')
+  const pilot = await testPilot()
+  const local = async () => (await flightStorage(page, 'sol', true))?.slot
+  const aim = async (name: string) => {
+    await button(page, 'Select target').click()
+    await button(page, name).click()
+  }
+  const uploads: string[] = []
+  try {
+    await pilot.signIn(page)
+    await opened(page)
+    const endpoint = pilot.origin + '/api/saves/sol'
+    page.on('request', (req) => {
+      if (req.url() === endpoint && req.method() === 'PUT')
+        uploads.push(req.headers()['if-match'] ?? req.headers()['if-none-match']!)
+    })
+    let interrupted = false
+    await page.route(
+      endpoint,
+      async (route) => {
+        const response = await route.fetch()
+        expect(response.status()).toBe(200)
+        interrupted = true
+        await route.abort()
+      },
+      { times: 1 },
+    )
+    await aim('Moon')
+    await expect.poll(() => interrupted, ready).toBe(true)
+    await page.route(pilot.origin + '/api/saves', (route) => route.abort())
+    await aim('Mars')
+    await expect.poll(local, ready).toMatchObject({ target: 'mars', pending: expect.any(String) })
+    expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('moon')
+    await page.unroute(pilot.origin + '/api/saves')
+    await page.reload()
+    await opened(page)
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
+    await expect.poll(async () => (await local())?.pending, ready).toBeUndefined()
+    expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('mars')
+    expect(uploads).toEqual(['*', expect.stringMatching(/^"[a-f0-9-]+"$/)])
   } finally {
     await pilot.close()
   }

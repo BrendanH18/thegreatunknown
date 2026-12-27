@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enter, openPhone, restore, saved, testPilot } from './testPilot.ts'
+import { autosaved } from './flightAutosave'
 import { flightStorage } from './flightStorage'
+import { enter, openPhone, restore, testPilot } from './testPilot.ts'
 
 const ready = { timeout: 60000 }
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const deck = (p: Page) => p.getByRole('region', { name: 'Station controls' })
+const flights = (p: Page) => deck(p).getByRole('button', { name: 'Flights', exact: true })
 const outfit = { finish: 'cobalt', payload: 'spectrometer' }
 
 test('fly to Meridian, refit, restore on a phone and depart', async ({ page, browser }, info) => {
@@ -104,10 +106,11 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
     await capture(page, 'ready')
     await click('Capture')
     await expect(button(page, 'Depart')).toBeEnabled()
-    await expect
-      .poll(async () => (await flightStorage(page, 'sol', !!pilot))?.auto, ready)
-      .toMatchObject({ berth: 'earth', mode: 'sol' })
+    const read = async () => (await flightStorage(page, 'sol', !!pilot))?.slot
+    await expect.poll(read, ready).toMatchObject({ version: 7, berth: 'earth', mode: 'sol' })
+    expect((await read())?.fuel).toBeLessThan(18000)
     await click('Service ship')
+    await expect.poll(read, ready).toMatchObject({ berth: 'earth', fuel: 18000 })
     await click('Vermilion')
     await click('Relay')
     await expect(button(page, 'Relay')).toHaveAttribute('aria-pressed', 'true')
@@ -117,13 +120,13 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
     await expect(button(page, 'Spectrometer')).toHaveAttribute('aria-pressed', 'true')
     await expect(deck(page)).toContainText('Fitted · Cobalt · Spectrometer')
     await capture(page, 'fitted')
-    await click('Save in Flights')
+    await flights(page).click()
     await expect(page.getByRole('dialog', { name: 'Flight menu' })).toBeVisible()
     await expect(deck(page)).toBeHidden()
-    await click('Save flight')
-    await saved(page, pilot)
+    const slot = await autosaved(page, 'sol', !!pilot)
+    expect(slot).toMatchObject({ berth: 'earth', fuel: 18000 })
     if (pilot) {
-      const record = await pilot.saved('sol')
+      const record = await pilot.saved('sol', slot.digest)
       expect(record.missions).toMatchObject({
         active: { kind: 'shakedown', proofs: [{ type: 'dock', bodyId: 'earth', call: 1 }] },
       })
@@ -139,7 +142,12 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
       const p = await mobile.newPage()
       await open(p)
       const tap = (name: string) => button(p, name).tap()
-      await restore(p, 'sol', pilot)
+      const berth = await restore(p, 'sol', pilot)
+      if (!pilot) expect(berth.digest).toBe(slot.digest)
+      await expect(button(p, 'Load Sol Campaign')).toHaveAccessibleDescription(
+        /Docked at Meridian/,
+        ready,
+      )
       if (info.project.name === 'chrome' || info.project.name === 'dev') {
         await p.route(/\/assets\/portTools-[\w-]+\.js$/, (route) => route.abort(), { times: 1 })
         await tap('Load Sol Campaign')
@@ -149,6 +157,7 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
           ready,
         )
         await expect(deck(p)).toHaveCount(0)
+        expect((await flightStorage(p, 'sol'))?.slot).toEqual(berth)
       }
       await tap('Load Sol Campaign')
       await tap('Load flight')
@@ -160,12 +169,13 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
       await expect(p.locator('[data-scene-quality="temporary"]')).toHaveCount(0, ready)
       if (pilot) await expect(p.locator('.tgu:visible button.account')).toBeVisible()
       await capture(p, 'phone')
-      await tap('Save in Flights')
-      await expect(button(p, 'Save flight')).toBeEnabled(ready)
+      await flights(p).tap()
+      await expect(button(p, 'Load Sol Campaign')).toBeEnabled(ready)
+      await expect(button(p, 'Load Sol Campaign')).toHaveAccessibleDescription(/Docked at Meridian/)
       await tap('Return to flight')
       await expect(button(p, 'Spectrometer')).toHaveAttribute('aria-pressed', 'true')
       await p.setViewportSize({ width: 844, height: 390 })
-      await expect(button(p, 'Save in Flights')).toBeInViewport()
+      await expect(flights(p)).toBeInViewport()
       await expect(button(p, 'Depart')).toBeInViewport()
       await expect(button(p, 'Spectrometer')).toBeInViewport({ ratio: 0.99 })
       await capture(p, 'short')

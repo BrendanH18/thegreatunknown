@@ -321,7 +321,7 @@ export function buildMissionBoard(
     if (!done && bodyId === flight.primary.body.id && plan.steps[0] === 'sample') {
       if (needsReturnPlan(flight))
         warning =
-          ' The ship cannot return to orbit on one tank. Save before descent. ' +
+          ' The ship cannot return to orbit on one tank. Export a backup in Flights before descent. ' +
           (bodyId === 'earth'
             ? 'After launch, select Level and use full throttle. Cut thrust above 120 km. '
             : 'Climb clear of the atmosphere. ') +

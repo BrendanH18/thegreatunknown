@@ -2,13 +2,14 @@ import { expect, test, type Page } from '@playwright/test'
 import { playerSelection } from '../../src/core/cloudProtocol.ts'
 import { accountHeaders } from '../../tools/cloud/server.ts'
 import { createHost, type Deployment } from '../../tools/host.ts'
-import { issuer, key, listen } from '../cloudFixture.ts'
+import { issuer, key, listen, testStorage } from '../cloudFixture.ts'
+import { saveApi } from '../../tools/cloud/api.ts'
 import { flightStorage } from './flightStorage'
 
 test.use({ hasTouch: async ({ browserName }, use) => use(browserName === 'webkit') })
 
 // Exercise the built app and its actual redirect options. Simulate only
-// the identity provider and an empty remote catalogue.
+// the identity provider and use an isolated cloud archive.
 async function setup(
   page: Page,
   mode: 'account' | 'new-guest' | 'guest' | 'blocked-guest' = 'account',
@@ -16,19 +17,25 @@ async function setup(
   const requests: string[] = []
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
+  const store = testStorage()
   const cloud: NonNullable<Deployment['cloud']> = {
     host: '',
     key,
     headers: (interactive, agent) => accountHeaders(issuer, interactive, agent),
     api(req, res) {
       requests.push(req.method + ' ' + req.url)
-      res.writeHead(200, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ sol: [], unknown: [], sandbox: [] }))
+      return serve(req, res)
     },
   }
   const hosts: string[] = []
   const server = createHost('dist', { hosts, cloud })
   const origin = await listen(server)
+  const serve = saveApi({
+    origin,
+    issuer,
+    storage: store.storage,
+    authenticate: async (token) => (token === 'fixture' ? 'user_Pilot' : ''),
+  })
   cloud.host = new URL(origin).host
   hosts.push(cloud.host)
   const external: string[] = []
@@ -147,6 +154,7 @@ async function setup(
     async close() {
       server.closeAllConnections()
       await server[Symbol.asyncDispose]()
+      await store.close()
     },
   }
 }
@@ -196,7 +204,7 @@ test('an offline pilot can start a flight and resume a device save without signi
     await button('Moon').click()
     await button('Flights').click()
     await button('New & saved flights').click()
-    await button('Save flight').click()
+    await expect(page.locator('.flight-menu .autosave')).toContainText('Autosaved on this device')
     await expect(button('Load Sol Campaign')).toBeEnabled()
     await page.reload()
     await active()
@@ -246,7 +254,7 @@ test('Switch to guest resumes the guest archive even without database enumeratio
     await button('Moon').click()
     await button('Flights').click()
     await button('New & saved flights').click()
-    await button('Save flight').click()
+    await expect(page.locator('.flight-menu .autosave')).toContainText('Autosaved on this device')
     await expect(button('Load Sandbox')).toBeEnabled()
     await switchToGuest(page, origin)
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
@@ -258,24 +266,19 @@ test('Switch to guest resumes the guest archive even without database enumeratio
   }
 })
 
-test('Switch to guest offers an autosave-only flight without database enumeration', async ({
+test('Switch to guest resumes an automatic survey without database enumeration', async ({
   page,
 }) => {
   test.setTimeout(120000)
-  const { origin, button, requests, errors, selected, close } = await setup(page)
+  const { origin, requests, errors, selected, close } = await setup(page)
   try {
     await page.goto(origin + '/play')
     await page.getByRole('button', { name: /^Scan/ }).click()
     const read = () => flightStorage(page, 'sol')
-    await expect.poll(async () => (await read())?.auto?.surveys, { timeout: 15000 }).toBe(1)
-    expect((await read())?.manual.revision).toBeUndefined()
+    await expect.poll(async () => (await read())?.slot.surveys, { timeout: 15000 }).toBe(1)
     await switchToGuest(page, origin)
-    const recover = button('Recover Sol Campaign')
-    await expect(recover).toHaveAccessibleDescription(/Autosave · Earth orbit · 1 world surveyed/, {
-      timeout: 15000,
-    })
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
     expect(await selected()).toBeNull()
-    await recover.click()
     await expect(page.getByRole('button', { name: /^Collect/ })).toBeEnabled({ timeout: 60000 })
     expect(requests).toEqual([])
     expect(errors).toEqual([])
@@ -422,9 +425,7 @@ test('the header and hero open different Clerk forms and switching keeps the ema
     ).not.toContain('@')
     await button('Sign in test pilot').click()
     await expect(button('Continue to flight')).toBeVisible()
-    await expect(button('Continue to flight')).toHaveAccessibleDescription(
-      /Continuing enables cloud saves/,
-    )
+    await expect(button('Continue to flight')).toHaveAccessibleDescription(/automatic|autosave/i)
     expect(await selected()).toBeNull()
     await button('Sign out').click()
     await expect(page).toHaveURL(origin + '/')
@@ -479,7 +480,7 @@ test('guests can restart an interrupted lesson and replay after skipping without
     await expect(page.getByRole('listitem')).toHaveCount(3)
     await expect(page.getByRole('link', { name: /account/i })).toHaveCount(0)
     await expect(page.locator('canvas')).toHaveCount(0)
-    await expect(page.locator('.manual')).toContainText('in this browser')
+    await expect(page.locator('.boarding')).toContainText('in this browser')
     const dir = process.env.TGU_CLOUD_EVIDENCE
     if (dir)
       await page.screenshot({
@@ -520,7 +521,7 @@ test('a direct guest gets the same briefing once, without contacting Clerk or cr
     await page.goto(link)
     await expect(page.getByRole('heading', { name: 'Your first orbit' })).toBeFocused()
     await expect(page.getByRole('listitem')).toHaveCount(3)
-    await expect(page.locator('.manual')).toContainText('in this browser')
+    await expect(page.locator('.boarding')).toContainText('in this browser')
     await expect(button('Start tutorial')).toBeInViewport({ ratio: 1 })
     await expect(button('Fly on my own')).toBeInViewport({ ratio: 1 })
     await expect(page.locator('canvas')).toHaveCount(0)
@@ -529,7 +530,7 @@ test('a direct guest gets the same briefing once, without contacting Clerk or cr
     await button('Fly on my own').click()
     await expect(button('Replay lesson')).toBeVisible({ timeout: 45000 })
     await expect(page).toHaveURL(link)
-    const saved = async () => (await flightStorage(page, 'sol'))?.manual.revision
+    const saved = async () => (await flightStorage(page, 'sol'))?.slot.revision
     expect(await saved()).toBeUndefined()
     await page.goto(origin + '/play')
     await expect(button('Replay lesson')).toBeVisible({ timeout: 45000 })
@@ -687,7 +688,7 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     await expect(page.getByRole('listitem')).toHaveCount(3)
     for (const name of ['Start tutorial', 'Fly on my own']) {
       await expect(button(name)).toBeInViewport({ ratio: 1 })
-      await expect(button(name)).toHaveAccessibleDescription(/Cloud saves are ready/)
+      await expect(button(name)).toHaveAccessibleDescription(/automatic|autosave/i)
     }
     expect(await selected()).toBeNull()
     expect(requests).toEqual([])
@@ -744,8 +745,13 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     await stage('replay')
     await press('Replay lesson')
     await stage('orbit')
-    await expect.poll(() => requests.length).toBeGreaterThan(0)
-    expect(requests.every((request) => request === 'GET /api/saves')).toBe(true)
+    await expect.poll(() => requests).toContain('PUT /api/saves/sol')
+    await expect
+      .poll(async () => (await flightStorage(page, 'sol', true))?.slot.pending)
+      .toBeUndefined()
+    expect(
+      requests.every((request) => ['GET /api/saves', 'PUT /api/saves/sol'].includes(request)),
+    ).toBe(true)
     expect(errors).toEqual([])
   } finally {
     await close()

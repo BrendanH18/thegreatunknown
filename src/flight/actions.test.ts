@@ -271,7 +271,6 @@ it('keeps all diagnostics and sterile changes in memory, including reset and man
   const { dispatch, play, run, store } = rig(true)
   const fingerprint = 'a'.repeat(64)
   for (const action of [
-    { type: 'save' },
     { type: 'load' },
     { type: 'resumeVoyage', mode: 'sol' },
     { type: 'backupVoyage', mode: 'sol' },

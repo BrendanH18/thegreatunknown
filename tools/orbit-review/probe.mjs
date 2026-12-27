@@ -180,7 +180,7 @@ async function run(browser, [size, width, height]) {
       await page.mouse.move(b.x, b.y, { steps: 5 })
       await page.mouse.up()
     }
-    await expect(page.locator('.validation')).toContainText('Unsaved')
+    await expect(page.locator('.validation')).toHaveText('Draft burn')
     await expect(execute).toBeDisabled()
     const offset = Number(await time.inputValue())
     expect(Math.abs(offset - 1507)).toBeLessThan(100)

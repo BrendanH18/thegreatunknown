@@ -271,3 +271,11 @@ Each review used Opus 5.5 High in a separate worktree and its
 | FO-R2 | Guest choice on cold restart and concurrent saves | Opus 5.5 High requested a WebKit test fix on 61e78809. |
 | FO-R3 | Cold restart with a real module request in WebKit | Opus 5.5 approved d7b8029d, the tree shipped in 7b29d3fb. |
 | PRR-R1 | Switching to guest and leaving Earth Return | Opus 5.5 High approved 9bd2f9ac. |
+| AS-R1 | Autosave scheduling, safe resume and concurrent writers | Gemini Neon High requested changes on b2923875. |
+| AS-R2 | Browser flight transfer, identity and recovery | Gemini Neon High requested changes on 2560bf7e. |
+| AS-R3 | Gameplay autosave and resume recheck after AS-R1 | Gemini Neon High requested changes on 80706312. |
+| AS-R4 | Integrated transfer and cloud history recheck after AS-R2 | Gemini Neon High approved a7ae6b30. |
+| AS-R5 | Recovery cleanup, connection lifetime and upload cadence | Gemini Neon High approved b172c1f6. |
+| AS-R6 | Integrated autosave, account transfer and UI | Claude Opus 5.5 High approved b172c1f6. |
+| AS-R7 | Transfer retries, cloud dates, slow uploads and hover | Gemini Neon High requested changes on 7a644fe3. |
+| AS-R8 | Undated backups and clock changes during upload | Gemini Neon High approved 22ffb31d. |

@@ -6,6 +6,7 @@ import { postgresCatalog } from '../tools/cloud/railway.ts'
 import {
   cloudStorage,
   compare,
+  insertVersion,
   publicVersion,
   retained,
   RetiredAccount,
@@ -67,11 +68,12 @@ export function memoryCatalog(retired: ReadonlySet<string> = new Set()): Catalog
     },
     reserve: requireActive,
     async publish(owner, mode, next) {
+      if (retired.has(owner)) throw new RetiredAccount()
       const id = owner + '/' + mode
       const current = rows.get(id) ?? []
       const result = compare(current, next)
       if (result !== undefined) return result
-      rows.set(id, [next, ...current].slice(0, retained))
+      rows.set(id, insertVersion(current, next).slice(0, retained))
       return next
     },
     async reap() {},

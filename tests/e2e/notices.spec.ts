@@ -165,13 +165,15 @@ test('game information and privacy are public without scripts or an account', as
         await expect(page.locator('footer')).toContainText('Privacy policy')
       } else {
         const policy = page.getByRole('main')
-        await expect(policy.locator('time')).toHaveAttribute('datetime', '2026-12-21')
+        await expect(policy.locator('time')).toHaveAttribute('datetime', '2026-12-26')
         await expect(mail).toHaveAccessibleName('b9238156@gmail.com')
         await expect(mail).toHaveAttribute('href', 'mailto:b9238156@gmail.com')
         await expect(mail).toBeVisible()
         await expect(policy).not.toContainText('consent screen')
         for (const detail of [
           'Guest flights stay in this browser',
+          'your flights automatically sync to your account',
+          'At signup or in account settings you can choose to transfer your guest flights',
           'session cookies',
           'in-game location or Observatory target',
           'surface expeditions, docking history, refits and mission progress',

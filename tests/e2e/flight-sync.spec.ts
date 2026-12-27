@@ -101,9 +101,7 @@ test('a stale tab cannot clear a newer checkpoint or share it with another pilot
   })
 })
 
-test('a retry cannot replace its own previous checkpoint until the pilot recovers or saves', async ({
-  page,
-}) => {
+test('a retry cannot replace its own previous checkpoint without recovery', async ({ page }) => {
   const data = readFileSync('tests/fixtures/archive/flight-v6.txt', 'utf8')
   const result = await page.evaluate(async (text) => {
     const path = '/src/game/'
@@ -174,7 +172,7 @@ test('an immediate retry protects an opening write and rechecks a copy retired i
   })
 })
 
-test('manual saves retire the last committed checkpoint after a failed or unfinished replacement', async ({
+test('verified autosaves retire the last committed checkpoint after a failed or unfinished replacement', async ({
   page,
 }) => {
   const data = readFileSync('tests/fixtures/archive/flight-v6.txt', 'utf8')
@@ -405,9 +403,6 @@ test('a new pilot finds a Sandbox save and reviews a missing cloud copy before c
       lifetime.signal,
     )
     menu.button.onclick = () => menu.open('sol')
-    const receipt = document.createElement('output')
-    document.body.append(receipt)
-    menu.showReceipt(receipt, { mode: 'sol', revision: 1, seed: 42, time: 100 })
     window.addEventListener(
       'pagehide',
       () => {
@@ -424,7 +419,7 @@ test('a new pilot finds a Sandbox save and reviews a missing cloud copy before c
   await expect(picker).toHaveValue('sandbox')
   await expect(button('Restore from cloud')).toBeVisible()
   await picker.selectOption('sol')
-  await button('Sync now').click()
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await expect(picker).toHaveValue('sol')
   await expect(page.getByText('No cloud save yet.')).toBeVisible()
   await page.evaluate(async () => {
@@ -449,15 +444,15 @@ test('a new pilot finds a Sandbox save and reviews a missing cloud copy before c
       },
     )
   })
-  await button('Sync now').click()
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await button('Create cloud copy').click()
   await button('Cancel').click()
   expect(posted).toEqual([])
-  await expect(page.locator('output')).toContainText('Cloud copy missing')
+  await expect(page.locator('.flight-cloud header p')).toContainText('Cloud copy missing')
   await button('Create cloud copy').click()
   await button('Create cloud copy').click()
   await expect(page.locator('.flight-cloud header p')).toHaveText('Cloud save available')
-  await expect(page.locator('output')).toContainText('Cloud copy confirmed')
+  await expect(page.locator('.flight-cloud')).not.toContainText('Upload pending')
   expect(posted).toEqual(['PUT *'])
 })
 

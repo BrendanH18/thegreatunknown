@@ -45,6 +45,88 @@ test('a checkpoint waiting for the first insert cannot replace a newer one from 
   expect(result).toEqual({ written: [true, false, true], kept: true, clean: true })
 })
 
+test('the next interruption respects a different tab after a successful autosave', async ({
+  page,
+}) => {
+  const result = await page.evaluate(async (text) => {
+    const path = '/src/game/'
+    const { recoverySlot }: typeof Recovery = await import(path + 'autosave.ts')
+    const record: FlightRecord = JSON.parse(text).record
+    const slot = recoverySlot()
+    const other = recoverySlot()
+    const signal = new AbortController().signal
+    try {
+      await Promise.all([slot.prepare(), other.prepare()])
+      await slot.protectExisting(signal)
+      await slot.write(record, 0)
+      await slot.clear('sandbox')
+      await other.protectExisting(signal)
+      await other.write(record, 1)
+      const original = await other.read(signal)
+      return {
+        overwritten: await slot.write(record, 0),
+        intact: !!original && (await other.read(signal))?.id === original.id,
+        reserved: slot.reserved,
+      }
+    } finally {
+      slot.dispose()
+      other.dispose()
+    }
+  }, data)
+  expect(result).toEqual({ overwritten: false, intact: true, reserved: 'existing' })
+})
+
+test('a new interruption while clearing a verified checkpoint keeps the newer flight and stays writable', async ({
+  page,
+}) => {
+  const result = await page.evaluate(async (text) => {
+    const path = '/src/game/'
+    const { recoverySlot }: typeof Recovery = await import(path + 'autosave.ts')
+    const record: FlightRecord = JSON.parse(text).record
+    const slot = recoverySlot()
+    const signal = new AbortController().signal
+    try {
+      await slot.prepare()
+      await slot.protectExisting(signal)
+      await slot.write(record, 1)
+      const clearing = slot.clear('sandbox')
+      const written = await slot.write(record, 2)
+      await clearing
+      const kept = (await slot.read(signal))?.baseRevision
+      const next = await slot.write(record, 3)
+      return { written, kept, next, mode: slot.reserved ?? null }
+    } finally {
+      slot.dispose()
+    }
+  }, data)
+  expect(result).toEqual({ written: true, kept: 2, next: true, mode: null })
+})
+
+test('disposing with two edits queued keeps the last checkpoint even while the first insert finishes', async ({
+  page,
+}) => {
+  const result = await page.evaluate(async (text) => {
+    const path = '/src/game/'
+    const { recoverySlot }: typeof Recovery = await import(path + 'autosave.ts')
+    const record: FlightRecord = JSON.parse(text).record
+    const slot = recoverySlot()
+    const reader = recoverySlot()
+    const signal = new AbortController().signal
+    try {
+      await slot.protectExisting(signal)
+      await slot.prepare()
+      const first = slot.write(record, 4)
+      const last = slot.write(record, 5)
+      slot.dispose()
+      const written = await Promise.all([first, last])
+      return { written, revision: (await reader.read(signal))?.baseRevision }
+    } finally {
+      reader.dispose()
+    }
+  }, data)
+  expect(result).toEqual({ written: [true, true], revision: 5 })
+})
+
 test('a closing page can still write its first or next checkpoint', async ({ page }) => {
   for (const next of [false, true]) {
     const savedAt = await page.evaluate(

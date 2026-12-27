@@ -70,11 +70,9 @@ test('a shared approach and rejected links leave the existing campaign intact', 
     else await page.goto('/play?mode=sol')
     const base = new URL(page.url()).origin + '/play'
     await inspect(page, 'Sol Campaign')
-    await button(page, 'Save flight').click()
-    await expect(menu(page).locator(':scope > .notice')).toContainText(
-      pilot ? 'Cloud copy confirmed' : 'Flight saved on this device',
-      ready,
-    )
+    await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
+    if (pilot)
+      await expect(page.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
     const original = await slots(page)
     expect(original.length).toBeGreaterThan(0)
     const record = await pilot?.saved('sol')
@@ -138,7 +136,7 @@ test('consuming a launch choice cannot turn a mixed link into a location on relo
   await expect(page).toHaveURL('/play?sound=choice#pilot')
 })
 
-test('a seeded home shares a fresh orbit and can be explicitly saved and loaded again', async ({
+test('a seeded home shares a fresh orbit and autosaves after the pilot takes control', async ({
   page,
 }) => {
   await page.goto('/play?seed=42&body=' + encodeURIComponent(primary))
@@ -146,11 +144,11 @@ test('a seeded home shares a fresh orbit and can be explicitly saved and loaded 
   const url = await copy(page)
   expect(url.searchParams.get('body')).toBe(primary)
   expect(url.searchParams.size).toBe(2)
-  await button(page, 'Save flight').click()
-  await expect(menu(page).locator(':scope > .notice')).toContainText(
-    'Flight saved on this device',
-    ready,
-  )
+  await button(page, 'Return to flight').click()
+  await button(page, 'Increase time warp').click()
+  await button(page, 'Decrease time warp').click()
+  await inspect(page, 'Sandbox', 42)
+  await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
   const original = await slots(page)
   await page.goto('/play?seed=7&body=saturn')
   await inspect(page, 'Sandbox', 7)

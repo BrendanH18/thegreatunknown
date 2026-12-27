@@ -116,11 +116,9 @@ body.accounts > main.boarding {
       }
     }
   }
-  & .manual {
+  & .saving {
     font-size: 14px;
-    margin: 12px 0 0;
-    border-top: 1px solid #2a384a;
-    padding-top: 16px;
+    margin: 2px 0 8px;
     text-wrap: pretty;
   }
   & [role='status'] {
@@ -155,6 +153,11 @@ body.accounts > main.boarding {
   &.lesson-choice .options button {
     flex: 1 1 auto;
     padding-inline: 10px;
+  }
+  &.lesson-choice .options .transfer-browser {
+    flex-basis: 100%;
+    background: none;
+    border-color: #405872;
   }
   & :is(.account-access, footer) :is(button, a) {
     font: inherit;

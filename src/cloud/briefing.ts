@@ -3,12 +3,19 @@ import styles from './briefing.css?inline'
 
 type Button = (text: string, action: () => void | Promise<void>) => HTMLButtonElement
 
-// The briefing leaves archives untouched until the pilot chooses a flight.
+// Transferring guest flights is independent of choosing the tutorial.
 export function showBriefing(
   main: HTMLElement,
   button: Button,
   fly: (guided: boolean) => void | Promise<void>,
-  entry: Mode | { pilot: string; guest: () => void; leave: () => Promise<void> },
+  entry:
+    | Mode
+    | {
+        pilot: string
+        transfer: (ready: () => void) => Promise<void>
+        guest: () => void
+        leave: () => Promise<void>
+      },
 ) {
   const account = typeof entry === 'string' ? undefined : entry
   const mode = typeof entry === 'string' ? entry : 'sol'
@@ -20,11 +27,12 @@ export function showBriefing(
   const step = main.querySelector('small')!
   const note = main.querySelector<HTMLElement>('[role=status]')!
   const actions = main.querySelector<HTMLElement>('.options')!
-  const manual = document.createElement('p')
-  manual.className = 'manual'
-  const save = account ? 'To save your progress' : 'Guest saves stay in this browser. To save'
-  manual.innerHTML = `${save}, open <strong>Flights → New &amp; saved flights → Save flight</strong>.`
-  actions.after(manual)
+  const saving = document.createElement('p')
+  saving.className = 'saving'
+  saving.textContent = account
+    ? 'Copy guest flights and backups to this account. The originals stay in this browser.'
+    : 'Your flight saves automatically in this browser. Guest flights stay on this device.'
+  actions.after(saving)
   const footer = main.querySelector('footer')!
   footer.replaceChildren(footer.querySelector('nav')!)
   const scene = document.createElement('figure')
@@ -60,7 +68,8 @@ export function showBriefing(
       pilot.textContent = 'Signed in as ' + account.pilot
       const sync = document.createElement('p')
       sync.id = 'cloud-choice'
-      sync.textContent = 'Cloud saves are ready. Both choices sync manual saves across devices.'
+      sync.textContent =
+        'Cloud saves are ready. Flights save automatically here and sync across devices.'
       body.append(pilot, sync)
       for (const choice of [guided, solo]) choice.setAttribute('aria-describedby', sync.id)
       const access = document.createElement('div')
@@ -68,7 +77,21 @@ export function showBriefing(
       access.innerHTML = '<a href="/account?manage">Manage account</a>'
       access.prepend(button('Play as guest', account.guest))
       access.append(button('Sign out', account.leave))
-      actions.after(access)
+      const transfer = button('Transfer browser flights', () =>
+        account.transfer(() => {
+          // The ordinary /play launch now has a flight it can resume.
+          solo.textContent = 'Continue playing'
+          solo.className = 'primary'
+          guided.classList.remove('primary')
+          actions.prepend(solo)
+          saving.textContent =
+            'Choose Continue playing to resume. Your guest flights stay in this browser.'
+        }),
+      )
+      transfer.className = 'transfer-browser'
+      saving.id = 'guest-transfer-note'
+      transfer.setAttribute('aria-describedby', saving.id)
+      saving.after(access)
     }
   } else {
     const name = mode === 'unknown' ? 'The Great Unknown' : 'Sandbox'

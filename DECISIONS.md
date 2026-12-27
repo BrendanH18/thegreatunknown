@@ -916,3 +916,33 @@ It is off on every new flight and is not saved.
 - The December 13 prototype also recoloured the hull and marked the pads.
   The shipped landing gear and work lights now show both, so those parts
   are retired.
+
+## 2026-12-26 · Automatic flight saves
+
+The owner requested automatic browser and account saves, with the option
+to bring all existing guest flights into an account. This supersedes the
+manual save action and separate recovery-only policy.
+
+- Keep one current flight per mode, using the established verified archive.
+  Updating a signed-in flight also queues its upload in the same transaction.
+  A network failure leaves a playable local copy. A new pilot or a switch
+  to guest never inherits another pilot’s pending work.
+- Store only restorable states. Preserve the last good flight while
+  a manoeuvre is unfinished. A tab exit can leave a recovery record for
+  the next launch to validate and commit. Link it to the revision observed
+  by the closing flight. Preserve older formats.
+- Resume the latest unambiguous flight on ordinary entry. A conflict or
+  an unknown ordering calls for player choice. A shared view can be
+  explored without changing progress. Once the pilot flies it, autosave
+  takes over. Starting again retains one previous local version.
+- Offer **Transfer browser flights** at signup and in account settings.
+  Keep it opt-in for shared browsers. Retain guest originals, validate the
+  files and ask before replacing different account progress. File export
+  and import remain available for backups and the older Railway address.
+- Keep the newest guest flight current when copying its older versions.
+  Insert backups behind the current cloud flight against the exact
+  reviewed history. A retry after a lost response or newer play must
+  never roll back the pilot to an earlier guest flight.
+- Preserve the device save date separately from the upload time. A
+  delayed upload or partial transfer retry must keep the same order
+  across modes on a fresh device. Leave undated backups undated.

@@ -1,0 +1,72 @@
+dialog.browser-transfer {
+  color-scheme: dark;
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 460px;
+  max-width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: clamp(16px, 4vw, 26px);
+  background: #0b1726;
+  color: #f4f9ff;
+  border: 1px solid #405872;
+  border-radius: 14px;
+  font:
+    500 16px/1.5 'Avenir Next',
+    'Segoe UI',
+    Lato,
+    system-ui,
+    sans-serif;
+  text-align: left;
+  &::backdrop {
+    background: #010711c9;
+  }
+  & h2 {
+    font-size: 24px;
+    line-height: 1.2;
+    margin: 0 0 12px;
+  }
+  & p {
+    margin: 6px 0;
+  }
+  & strong {
+    display: block;
+    border-top: 1px solid #405872;
+    padding-top: 12px;
+    margin-top: 14px;
+  }
+  & div p,
+  & .originals {
+    color: #c0d6ea;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+  & footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  & button {
+    flex: auto;
+    font: inherit;
+    font-weight: 650;
+    color: inherit;
+    background: #16293f;
+    min-height: 46px;
+    padding: 8px 14px;
+    border: 1px solid #405872;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  & button:last-child {
+    color: #081422;
+    background: #ffc477;
+  }
+  & button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 3px;
+  }
+}

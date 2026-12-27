@@ -1,5 +1,11 @@
 import type { Mode, OpenStoredWorld, SlotHeader } from '../core/contracts'
-import { flightLimit, saveModes, type CloudHistory, type CloudSave } from '../core/cloudProtocol'
+import {
+  flightDate,
+  flightLimit,
+  saveModes,
+  type CloudHistory,
+  type CloudSave,
+} from '../core/cloudProtocol'
 import { createPlayerArchive, transferDetails } from '../game/archive'
 import { recoverySlot } from '../game/autosave'
 import type { SaveDetails } from '../game/saveDetails'
@@ -54,20 +60,28 @@ export function createPlayer(openWorld: OpenStoredWorld) {
   const remote = session && remoteSaves(session)
   const namespace = config && owner ? config.origin + '/' + owner : undefined
   const autosave = recoverySlot(namespace)
-  let leaving = false
-  window.addEventListener(
-    'pageshow',
-    () => {
-      leaving = false
-    },
-    { signal },
-  )
   const player = createPlayerArchive(
     namespace
       ? {
           namespace,
-          changed: () => {
-            // Invalidate a previous success even if a sync is already running.
+          changed: (routine) => {
+            // Continuous flight can produce several writes during a retry
+            // window. The newest request is already durable. Avoid retry
+            // storms while offline or rate-limited.
+            if (timer && (status === 'wait' || status === 'offline')) return
+            if (routine && active) {
+              again ??= 'routine'
+              return
+            }
+            // Another mode may still need a pilot's decision after this
+            // mode uploads. Keep its warning and the routine interval.
+            const settled = ['synced', 'available', 'conflict', 'missing', 'inspect'].includes(
+              status,
+            )
+            if (routine && (settled || deferred) && deferRoutine()) {
+              if (status === 'synced') update('pending')
+              return
+            }
             if (status === 'synced') update('checking')
             void refresh()
           },
@@ -77,18 +91,17 @@ export function createPlayer(openWorld: OpenStoredWorld) {
   const { log } = player.transfer
   let history: CloudHistory = { sol: [], unknown: [], sandbox: [] }
   let attention = new Map<Mode, Attention>()
-  // The account-wide status may describe a different mode than the flight just saved.
-  const confirmed = new Map<Mode, number>()
   let status: SyncStatus = remote ? 'checking' : config ? 'guest' : 'device'
   const listeners = new Set<() => void>()
   let active: Promise<void> | undefined
-  let again = false
+  let again: 'routine' | 'now' | undefined
   let timer = 0
   let retryMs = 5000
+  let nextRoutineSync = 0
+  let deferred = false
 
   function update(next: SyncStatus) {
     status = next
-    if (next === 'signIn' || next === 'checking') confirmed.clear()
     if (!signal.aborted) for (const fn of listeners) fn()
   }
 
@@ -105,11 +118,25 @@ export function createPlayer(openWorld: OpenStoredWorld) {
 
   function schedule(ms: number) {
     clearTimeout(timer)
-    if (!signal.aborted && session?.current()) timer = window.setTimeout(() => void refresh(), ms)
+    if (!signal.aborted && session?.current())
+      timer = window.setTimeout(() => {
+        timer = 0
+        void refresh()
+      }, ms)
   }
 
-  // Only a verified device write queues an upload. A remote head appearing
-  // on a second device is offered for review, never auto-loaded into play.
+  function deferRoutine() {
+    const wait = nextRoutineSync - performance.now()
+    if (wait <= 0) return false
+    if (!deferred) {
+      deferred = true
+      schedule(wait)
+    }
+    return true
+  }
+
+  // Only a verified device write queues an upload. Automatic resume can
+  // follow a newer cloud version at launch, never mid-flight.
   async function sync(remote: ReturnType<typeof remoteSaves>) {
     try {
       checkPlayer()
@@ -118,6 +145,8 @@ export function createPlayer(openWorld: OpenStoredWorld) {
       update('checking')
       const list = await remote.list(signal)
       checkPlayer()
+      // Edits made during the list request are already visible to this pass.
+      if (again === 'routine') again = undefined
       const issues = new Map<Mode, Attention>()
       let failure: Error | undefined
       for (const mode of saveModes) {
@@ -138,19 +167,34 @@ export function createPlayer(openWorld: OpenStoredWorld) {
         }
         if (!state.pending) {
           if (head && head.id !== state.base) issues.set(mode, 'available')
-          else if (head) confirmed.set(mode, state.revision)
           continue
         }
         if (head?.digest !== state.pending.digest && (head?.id ?? null) !== state.base) {
-          issues.set(mode, 'conflict')
-          continue
+          const previous = head && (await log.sent(mode, state, head.digest, signal))
+          if (!previous) {
+            issues.set(mode, 'conflict')
+            continue
+          }
+          // A newer local autosave superseded an upload whose response
+          // was lost. Advance its parent and keep the newest row queued.
+          state = await log.acknowledge(mode, previous, head.id, signal)
+          if (!state.pending) continue
         }
         // Still compare the remaining modes after one upload fails.
         if (failure) continue
-        const row = await player.transfer.queued(mode, state, signal).catch(() => {
-          signal.throwIfAborted()
-          return null
-        })
+        const row = await player.transfer
+          .queued(mode, state, signal)
+          .catch(async (error: unknown) => {
+            signal.throwIfAborted()
+            // A newer autosave warrants an immediate retry. If the same
+            // request no longer matches its slot, avoid retrying forever.
+            if (
+              error instanceof ArchiveConflict &&
+              (await log.state(mode, signal)).pending?.request !== state.pending?.request
+            )
+              throw error
+            return null
+          })
         if (!row) {
           issues.set(mode, 'inspect')
           continue
@@ -159,6 +203,7 @@ export function createPlayer(openWorld: OpenStoredWorld) {
         // Verify the local bytes even if we already have a matching receipt.
         const duplicate = head?.digest === row.digest
         try {
+          if (!duplicate) await log.sending(mode, state, signal)
           const result = duplicate
             ? head
             : await remote.upload(
@@ -167,13 +212,18 @@ export function createPlayer(openWorld: OpenStoredWorld) {
                 state.base,
                 state.pending.request,
                 signal,
-                state.pending.preview,
+                state.pending,
               )
           checkPlayer()
           const after = await log.acknowledge(mode, state, result.id, signal)
-          if (after.pending) again = true
-          else confirmed.set(mode, after.revision)
-          if (!duplicate) list[mode] = [result, ...list[mode]].slice(0, 3)
+          if (after.pending) again ??= 'routine'
+          if (!duplicate) {
+            list[mode] = [result, ...list[mode]].slice(0, 3)
+            // The device continues writing during long manoeuvres. Coalesce
+            // routine uploads so a few seconds of thrust cannot consume all
+            // three cloud versions. Milestones and pauses bypass this delay.
+            nextRoutineSync = performance.now() + 20000
+          }
         } catch (error) {
           failure = error as Error
         }
@@ -186,7 +236,10 @@ export function createPlayer(openWorld: OpenStoredWorld) {
       const priority = (['conflict', 'inspect', 'missing', 'available'] as const).find((kind) =>
         saveModes.some((mode) => issues.get(mode) === kind),
       )
-      update(priority ?? (again ? 'pending' : 'synced'))
+      // An edit can arrive before the preceding PUT sets its deadline.
+      // A pause or milestone during the same request still takes priority.
+      if (again === 'routine' && deferRoutine()) again = undefined
+      update(priority ?? (again || deferred ? 'pending' : 'synced'))
     } catch (error) {
       if (signal.aborted) return
       if (error instanceof SessionChanged) {
@@ -209,16 +262,18 @@ export function createPlayer(openWorld: OpenStoredWorld) {
     }
   }
   function refresh(): Promise<void> {
-    if (!remote || signal.aborted) return Promise.resolve()
+    if (!remote || signal.aborted || (status === 'wait' && timer)) return Promise.resolve()
     if (active) {
-      again = true
+      again = 'now'
       return active
     }
     clearTimeout(timer)
+    timer = 0
+    deferred = false
     active = Promise.resolve()
       .then(async () => {
         do {
-          again = false
+          again = undefined
           await sync(remote)
         } while (
           again &&
@@ -253,10 +308,9 @@ export function createPlayer(openWorld: OpenStoredWorld) {
   async function offer(
     bytes: Uint8Array<ArrayBuffer>,
     caller: AbortSignal,
-    savedAt?: number,
   ): Promise<TransferOffer> {
     checkPlayer()
-    const source = { ...transferDetails(bytes), ...(savedAt && { savedAt }) }
+    const source = transferDetails(bytes)
     const { mode } = source
     const state = await log.state(mode, caller)
     return {
@@ -274,17 +328,8 @@ export function createPlayer(openWorld: OpenStoredWorld) {
     details: player.transfer.details,
     autosave,
     current: () => !signal.aborted && (!config || owner === selectedPlayer(config)),
-    leaving: () => leaving,
-    // Reuse the in-flight confirmation. A cancelled or failed sign-out
-    // must immediately restore the accidental-navigation warning.
     openAccount() {
-      leaving = true
-      try {
-        location.assign('/account')
-      } catch (error) {
-        leaving = false
-        throw error
-      }
+      location.assign('/account')
     },
     firstOrbit: namespace ? firstOrbit(namespace) : guestOrbit,
     configured: !!config,
@@ -293,51 +338,29 @@ export function createPlayer(openWorld: OpenStoredWorld) {
     async leaveAccount(signingOut: boolean, caller: AbortSignal) {
       caller.throwIfAborted()
       if (!session || !config) throw new SessionChanged()
-      leaving = true
-      try {
-        if (signingOut) return await session.signOut(caller)
-        // Another tab may already have selected a different pilot.
-        if (!session.current() && selectedPlayer(config)) throw new SessionChanged()
-        playAsGuest(config)
-      } catch (error) {
-        leaving = false
-        throw error
-      }
+      if (signingOut) return await session.signOut(caller)
+      // Another tab may already have selected a different pilot.
+      if (!session.current() && selectedPlayer(config)) throw new SessionChanged()
+      playAsGuest(config)
     },
     status: () => status,
-    confirmed: (slot: SlotHeader) => confirmed.get(slot.mode) === slot.revision,
     watch(fn: () => void, until: AbortSignal) {
       listeners.add(fn)
       until.addEventListener('abort', () => listeners.delete(fn), { once: true })
     },
     refresh,
+    flushSync() {
+      if (deferred || (active && again === 'routine')) void refresh()
+    },
     initialSync: () => active,
     history: (mode: Mode) => history[mode],
     attention: (mode: Mode) => attention.get(mode),
     state: log.state,
     deviceSlot: player.transfer.summary,
     hasBackup: player.transfer.hasBackup,
-    async guestSlot(mode: Mode, caller: AbortSignal) {
-      const guest = createPlayerArchive()
-      try {
-        return await guest.transfer.summary(mode, caller)
-      } finally {
-        guest.live.dispose()
-      }
-    },
     async fromFile(file: Blob, caller: AbortSignal) {
       if (!file.size || file.size > flightLimit) throw new RangeError('Invalid file size')
       return offer(new Uint8Array(await file.arrayBuffer()), caller)
-    },
-    async fromGuest(mode: Mode, caller: AbortSignal) {
-      if (!session) throw new SessionChanged()
-      const guest = createPlayerArchive()
-      try {
-        const { bytes, savedAt } = await guest.transfer.source(mode, caller)
-        return await offer(bytes, caller, savedAt)
-      } finally {
-        guest.live.dispose()
-      }
     },
     async fromBackup(mode: Mode, caller: AbortSignal) {
       const file = await player.transfer.backup(mode, caller)
@@ -358,8 +381,9 @@ export function createPlayer(openWorld: OpenStoredWorld) {
           checkPlayer()
           const bytes = await remote.download(mode, save, s)
           checkPlayer()
+          const savedAt = flightDate(save)
           return player.transfer.replace(mode, state, bytes, openWorld, s, {
-            savedAt: save.savedAt,
+            ...(savedAt && { savedAt }),
             remote: { head: head.id, latest: head.id === save.id, digest: save.digest },
           })
         },

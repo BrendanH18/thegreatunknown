@@ -12,11 +12,50 @@ const url = 'http://127.0.0.1:5173/tools/flight-menu/'
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' })
 const actions = (page: Page) => page.evaluate(() => window.flightMenu.actions)
-// The fixture merges patches. An explicit undefined removes an earlier offer.
-type Patch = Partial<Omit<MenuSample, 'recovery'>> & { recovery?: MenuSample['recovery'] }
+// The fixture merges patches. An explicit undefined clears a previous value.
+type Patch = Partial<Omit<MenuSample, 'recovery' | 'autosave'>> & {
+  recovery?: MenuSample['recovery']
+  autosave?: MenuSample['autosave']
+}
 const update = (page: Page, patch: Patch) =>
   page.evaluate((value) => window.flightMenu.update(value as Partial<MenuSample>), patch)
 const saved = { mode: 'sol', revision: 5, seed: 3124099261, time: 21074220.5 } as const
+const sandbox = { mode: 'sandbox', revision: 3, seed: 0, time: 0 } as const
+
+test('autosave status stays separate from work, errors and load controls', async ({ page }) => {
+  await page.goto(url)
+  const menu = page.getByRole('dialog', { name: 'Flight menu' })
+  const status = menu.locator('.autosave')
+  const notice = menu.locator('.notice')
+  await expect(status).toHaveRole('status')
+  await expect(status).toBeHidden()
+  await expect(menu).toContainText('One autosave per mode')
+  await expect(
+    menu.locator('button').filter({ hasText: /^(Save flight|Replace save|Save unavailable)$/ }),
+  ).toHaveCount(0)
+  await update(page, { autosave: 'Autosaved on this device', canListPreserved: true })
+  await expect(status).toHaveText('Autosaved on this device')
+  await expect(notice).toBeEmpty()
+  await expect(button(page, 'Return to flight')).toBeFocused()
+  await update(page, { busy: true })
+  await expect(notice).toHaveText('Working…')
+  await expect(status).toHaveText('Autosaved on this device')
+  await update(page, {
+    busy: false,
+    canSave: false,
+    autosave: 'Autosave paused <img src=x>',
+    notice: 'Allow browser storage.',
+  })
+  await expect(status).toHaveText('Autosave paused <img src=x>')
+  await expect(notice).toHaveText('Allow browser storage.')
+  await expect(menu.locator('img')).toHaveCount(0)
+  await expect(button(page, 'Load Sol Campaign')).toBeEnabled()
+  await expect(button(page, 'Export Sol Campaign')).toBeEnabled()
+  await update(page, { autosave: undefined })
+  await expect(status).toBeHidden()
+  await expect(notice).toHaveText('Allow browser storage.')
+  expect(await actions(page)).toEqual([])
+})
 
 test('modal releases captured flight drag and keys, cycles focus and dismisses in order', async ({
   page,
@@ -44,16 +83,17 @@ test('modal releases captured flight drag and keys, cycles focus and dismisses i
   await page.keyboard.press('Tab')
   await expect(back).toBeFocused()
   await page.keyboard.press('Tab')
-  await page.keyboard.press('Enter')
+  await expect(button(page, 'Galaxy atlas')).toBeFocused()
+  await button(page, 'Load Sol Campaign').press('Enter')
   await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(/Save date unavailable/)
   await expect(page.getByRole('alertdialog')).not.toContainText(/Rev 5|J2000|21074220/)
   await expect(button(page, 'Cancel')).toBeFocused()
   await page.keyboard.press('Shift+Tab')
-  await expect(button(page, 'Replace save')).toBeFocused()
+  await expect(button(page, 'Load flight')).toBeFocused()
   await page.keyboard.down('Escape')
   await page.keyboard.down('Escape')
   await page.keyboard.up('Escape')
-  await expect(button(page, 'Save flight')).toBeFocused()
+  await expect(button(page, 'Load Sol Campaign')).toBeFocused()
   expect(await actions(page)).toEqual([])
   await page.keyboard.press('Escape')
   expect(await actions(page)).toEqual([{ type: 'panel', panel: 'flight' }])
@@ -83,9 +123,9 @@ test('a live slot or active flight change invalidates confirmation even with the
     { mode: 'sandbox' },
     { seed: 0 },
     { busy: true },
-    { canSave: false },
+    { canRecover: true },
   ] satisfies Partial<MenuSample>[]) {
-    await button(page, 'Save flight').click()
+    await button(page, 'Load Sol Campaign').click()
     await expect(button(page, 'Cancel')).toBeFocused()
     await update(page, patch)
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
@@ -96,11 +136,12 @@ test('a live slot or active flight change invalidates confirmation even with the
       seed: 4294967295,
       slots: [saved],
       busy: false,
-      canSave: true,
+      canRecover: false,
     })
   }
-  await button(page, 'Load Sol Campaign').click()
-  await update(page, { slots: [{ ...saved, revision: 7 }] })
+  await update(page, { slots: [saved, sandbox] })
+  await button(page, 'Load Sandbox').click()
+  await update(page, { slots: [saved, { ...sandbox, revision: 4 }] })
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await button(page, 'New flight').click()
   await button(page, /Sandbox/).click()
@@ -109,24 +150,21 @@ test('a live slot or active flight change invalidates confirmation even with the
   expect(await actions(page)).toEqual([])
 })
 
-test('only reviewed replacements dispatch and recoverable slots retain a local export', async ({
+test('only reviewed loads dispatch and recoverable slots retain a local export', async ({
   page,
 }) => {
   await page.goto(url)
   await expect(button(page, 'Load The Great Unknown')).toBeDisabled()
-  await button(page, 'Save flight').click()
-  await update(page, { slots: [{ ...saved }] })
-  await button(page, 'Replace save').click()
   await button(page, 'Load Sol Campaign').click()
+  await update(page, { slots: [{ ...saved }] })
   await button(page, 'Load flight').press('Space')
   await update(page, {
     slots: [],
     canTravel: false,
-    notice: 'Save rejected <img src=x>. Export to keep a copy.',
+    notice: 'Load rejected <img src=x>. Export to keep a copy.',
   })
   await expect(page.locator('img')).toHaveCount(0)
   await expect(button(page, 'Galaxy atlas')).toBeDisabled()
-  await expect(button(page, 'Save unavailable')).toBeDisabled()
   await expect(button(page, 'Load Sol Campaign')).toBeDisabled()
   await button(page, 'Export Sol Campaign').click()
   await update(page, { busy: true })
@@ -138,17 +176,16 @@ test('only reviewed replacements dispatch and recoverable slots retain a local e
     notice: '',
     slots: [{ mode: 'sol', revision: 0, time: null, seed: null }],
   })
-  await button(page, 'Save flight').click()
+  await expect(button(page, 'Load Sol Campaign')).toBeDisabled()
+  await expect(button(page, 'Export Sol Campaign')).toBeDisabled()
   await page.evaluate(() => window.flightMenu.fail(true))
   await button(page, 'Galaxy atlas').click()
   await expect(page.locator('.notice')).toHaveText(/Request failed/)
   await page.evaluate(() => window.flightMenu.fail(false))
   await button(page, 'Galaxy atlas').click()
   expect(await actions(page)).toEqual([
-    { type: 'save' },
     { type: 'resumeVoyage', mode: 'sol' },
     { type: 'backupVoyage', mode: 'sol' },
-    { type: 'save' },
     { type: 'panel', panel: 'galaxy' },
   ])
 })
@@ -169,10 +206,13 @@ test('new flights use only exact uint32 decimal seeds and explicit approval', as
   await update(page, { notice: 'Storage offline' })
   await button(page, /The Great Unknown/).click()
   await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(
-    /Seed 0.*unsaved progress/,
+    /Seed 0.*may replace the autosave for The Great Unknown.*ends your current flight/,
   )
   await button(page, 'Cancel').click()
   await button(page, /Sol Campaign/).click()
+  await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(
+    /Seed 0.*may replace the autosave for Sol Campaign.*You can restore this flight/,
+  )
   await button(page, 'Start flight').click()
   await seed.fill('4294967295')
   await button(page, /The Great Unknown/).click()
@@ -181,6 +221,75 @@ test('new flights use only exact uint32 decimal seeds and explicit approval', as
     { type: 'new', mode: 'sol', seed: 0 },
     { type: 'new', mode: 'unknown', seed: 4294967295 },
   ])
+})
+
+test('a new launch reviews the destination autosave again if it changes', async ({ page }) => {
+  await page.goto(url)
+  await button(page, 'New flight').click()
+  await button(page, /^Sandbox · Earth/).click()
+  await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(
+    /may replace the autosave for Sandbox.*You can restore this flight/,
+  )
+  await update(page, { slots: [{ ...saved, revision: 6 }, sandbox] })
+  await expect(button(page, 'Cancel')).toBeFocused()
+  await update(page, { slots: [saved, { ...sandbox, revision: 4 }] })
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await expect(page.locator('.notice')).toContainText('Review again')
+  await page.locator('.accept').evaluate((node: HTMLButtonElement) => node.click())
+  expect(await actions(page)).toEqual([])
+})
+
+test('starting again after a loss still warns about the chosen autosave', async ({ page }) => {
+  await page.goto(url + '?ended')
+  await expect(button(page, 'Back')).toBeFocused()
+  await expect(button(page, 'Galaxy atlas')).toHaveCount(0)
+  await expect(button(page, 'New flight')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, /Sol Campaign/).click()
+  const review = page.getByRole('alertdialog')
+  await expect(review).toHaveAccessibleDescription(/may replace the autosave for Sol Campaign/)
+  await expect(review).not.toContainText('ends your current flight')
+  await expect(button(page, 'Cancel')).toBeFocused()
+  await button(page, 'Cancel').click()
+  await button(page, 'Saved flights').click()
+  await expect(button(page, 'Load Sol Campaign')).toBeEnabled()
+  expect(await actions(page)).toEqual([])
+})
+
+test.describe('touch preview', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('browsing a shared orbit leaves the existing Sandbox flight alone', async ({ page }) => {
+    await page.goto(url + '?preview&safe')
+    const autosave = 'Shared preview · Your Sandbox autosave is unchanged.'
+    await update(page, { autosave, canListPreserved: true })
+    const menu = page.getByRole('dialog', { name: 'Flight menu' })
+    const status = menu.locator('.autosave')
+    await expect(status).toHaveText(autosave)
+    await expect(status).toBeInViewport({ ratio: 1 })
+    await expect(menu.locator('.row[data-slot] .record')).toHaveCount(3)
+    await expect(button(page, 'Copy link')).toBeEnabled()
+    await expect(button(page, 'Export Sandbox')).toBeEnabled()
+    await button(page, 'Load Sandbox').tap()
+    await button(page, 'Cancel').tap()
+    await button(page, 'Service').tap()
+    await button(page, 'Refuel').tap()
+    await expect(button(page, 'Confirm service')).toBeEnabled()
+    await button(page, 'Cancel').tap()
+    await page.setViewportSize({ width: 568, height: 320 })
+    await button(page, 'Landing').tap()
+    await button(page, 'Practice landing').tap()
+    await expect(page.getByRole('alertdialog')).toContainText(
+      'may replace the autosave for Sandbox',
+    )
+    for (const name of ['Cancel', 'Start flight']) {
+      await expect(button(page, name)).toBeInViewport({ ratio: 0.99 })
+    }
+    await button(page, 'Cancel').tap()
+    await button(page, 'Saved flights').tap()
+    await expect(status).toHaveText(autosave)
+    expect(await page.evaluate(() => window.flightMenu.services)).toEqual([])
+    expect(await actions(page)).toEqual([])
+  })
 })
 
 test('keyboard orbit choices only affect confirmed Sandbox starts', async ({ page }) => {
@@ -236,7 +345,8 @@ test('a damaged active slot needs its own review for every cancel, export and co
   await page.goto(url)
   await expect(button(page, 'Review recovery')).toHaveCount(0)
   await update(page, { canRecover: true })
-  await expect(button(page, 'Save unavailable')).toBeDisabled()
+  await expect(button(page, 'Load Sol Campaign')).toBeHidden()
+  await expect(button(page, 'Export Sol Campaign')).toBeEnabled()
   await expect(button(page, 'Load Sandbox')).toBeEnabled()
   await startReview(page)
   await page.keyboard.down('Escape')
