@@ -2,6 +2,59 @@ import { expect, it } from 'vitest'
 import type { Frame } from '../core/contracts'
 import { propagate } from '../physics'
 import { ellipse, Projection, range, trace } from './systemGeometry'
+import { nameMarkers, systemMatches } from './systemNames'
+import { Marker } from './systemPlot'
+
+function marker(id: string, catalogueName: string, parent?: Marker) {
+  const body = new Marker(id)
+  body.catalogueName = catalogueName
+  if (parent) body.parent = parent
+  return body
+}
+
+const discovery = (bodyId: string, name: string) => ({ bodyId, name, first: true, time: 0 })
+
+it('refreshes aliases and parent searches on the same markers without changing addresses', () => {
+  const home = marker('gen/1/8,0,1/3/disk/p0', 'World 1')
+  const child = marker(home.id + '/m0', 'Moon 1', home)
+  const markers = [home, child]
+  const byId = new Map(markers.map((m) => [m.id, m]))
+  nameMarkers(byId, [discovery(home.id, 'Café'), discovery('earth', 'World 1')])
+  expect(home.name).toBe('Café')
+  expect(home.label).toBe('Café (World 1)')
+  for (const query of ['  CAFE\u0301 ', 'world 1', home.id, 'af'])
+    expect(systemMatches(markers, query)).toEqual([home, child])
+  expect(systemMatches(markers, child.id)).toEqual([child])
+  nameMarkers(byId, [discovery(home.id, 'Blue Lantern')])
+  expect(systemMatches(markers, 'Café')).toEqual([])
+  expect(systemMatches(markers, 'Blue Lantern')[0]).toBe(home)
+  expect(systemMatches(markers, 'World 1')[0]).toBe(home)
+  expect(byId.get(home.id)).toBe(home)
+})
+
+it('distinguishes a journal Moon from the real Moon and puts the exact ID first', () => {
+  const earth = marker('earth', 'Earth')
+  const moon = marker('moon', 'Moon', earth)
+  const markers = [earth, moon]
+  nameMarkers(new Map(markers.map((m) => [m.id, m])), [discovery('earth', 'MOON')])
+  expect(earth.name).toBe('MOON (Earth)')
+  expect(moon.name).toBe('Moon')
+  expect(systemMatches(markers, 'moon')).toEqual([moon, earth])
+  expect(systemMatches(markers, 'ear')).toEqual([earth, moon])
+  expect(systemMatches(markers, '')).toEqual([earth, moon])
+})
+
+it('preserves stellar roles and uses IDs when even the catalogue names coincide', () => {
+  const a = marker('hyg/12', 'Twin')
+  const b = marker('hyg/12/binary/b', 'Twin', a)
+  a.star = b.star = true
+  const markers = [a, b]
+  nameMarkers(new Map(markers.map((m) => [m.id, m])), [])
+  expect(systemMatches(markers, 'primary')).toEqual([a])
+  expect(systemMatches(markers, 'companion')).toEqual([b])
+  expect(a.label).toBe('Twin (hyg/12)')
+  expect(b.label).toBe('Twin (hyg/12/binary/b)')
+})
 
 const zero = { x: 0, y: 0, z: 0 }
 const star: Frame = {

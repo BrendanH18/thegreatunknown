@@ -126,6 +126,18 @@
     padding: 12px var(--pad);
     text-align: center;
   }
+  & .epoch:has(time) {
+    flex-wrap: wrap;
+  }
+  & .epoch:has(time) span,
+  & .period bdi:first-child {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  & .epoch time {
+    margin-left: auto;
+  }
   & nav {
     margin: 4px auto 20px;
     background: #16263b;
@@ -168,8 +180,9 @@
     font-size: 14px;
   }
   & .period {
+    display: flex;
     min-height: 1.4em;
-    overflow-wrap: anywhere;
+    white-space: pre;
   }
   & strong {
     font-size: 24px;
@@ -220,13 +233,19 @@
     margin: 0 12px 1px 4px;
   }
   & strong.companion,
+  & .results .qualified span:first-child,
   & .results .companion span:first-child {
     white-space: normal;
     overflow-wrap: anywhere;
     text-wrap: balance;
   }
-  & strong.companion {
+  & strong.companion,
+  & .selection strong.qualified {
     font-size: 16px;
+  }
+  & .results .qualified span:first-child {
+    padding-right: 8px;
+    text-align: left;
   }
   & .results .moon span:first-child::before {
     margin-left: 23px;
@@ -300,6 +319,10 @@
     &[open] {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto minmax(270px, 1fr) clamp(220px, 36dvh, 330px);
+    }
+    /* Leave both rows of a name collision in view on a short phone. */
+    &[open]:has(.selection) {
+      grid-template-rows: auto minmax(170px, 1fr) clamp(256px, 36dvh, 330px);
     }
     & aside {
       border: 0;

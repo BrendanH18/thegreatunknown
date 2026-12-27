@@ -310,7 +310,7 @@ export function createAutopilot(
         if (input.name === held[0] && input.value === held[1]) input.focus({ preventScroll: true })
   }
 
-  function showHop(flight: Local) {
+  function showHop(flight: Local, preview: string | null) {
     const { target } = flight
     const first = firstHop(flight)
     hopId = first?.body.id
@@ -320,6 +320,8 @@ export function createAutopilot(
     else if (target?.body.kind === 'star') text = target.body.name + ' · stars are no destination'
     else if (first && !places.querySelector(`[value="${CSS.escape(first.body.id)}"]`))
       text = first.body.name + ' · no stable orbit there'
+    // The flight target still owns its first hop if the pilot switches back.
+    if (preview && preview !== hopId) text = ''
     write(hop, text)
     hide(hop, !text)
   }
@@ -456,7 +458,7 @@ export function createAutopilot(
       pick('plane', choice.plane ?? '')
       pick('circularize', choice.circularize)
       pick('coast', choice.coast)
-      showHop(flight)
+      showHop(flight, choice.destination)
       showApses(flight)
       showAmounts(choice, flight)
 
