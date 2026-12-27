@@ -6,6 +6,10 @@ export interface FlightStart {
   seed: number
 }
 
+// A normal visit resumes. A requested start reviews its own occupied
+// slot. Earth Return already asked for confirmation before the reload.
+export type EntryIntent = 'resume' | 'requested' | 'confirmed'
+
 export function readSeed(value: string) {
   if (/^[0-9]{1,10}$/.test(value) && Number(value) <= 0xffffffff) return Number(value)
 }

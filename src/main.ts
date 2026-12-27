@@ -77,9 +77,12 @@ if (location.pathname === '/account') {
 }
 
 async function launch() {
-  const { guestRetry, rejectedRetry, ...entry } = history.state ?? {}
+  const { guestRetry, rejectedRetry, earthRestart, ...entry } = history.state ?? {}
   // Parse before consuming mode or intro so mixed links never become valid.
-  const freshOrbit = location.hash === '#fresh-orbit'
+  const freshOrbit = earthRestart === true && location.hash === '#fresh-orbit'
+  // A copied fragment is not confirmation to replace this browser's flight.
+  if (!freshOrbit && location.hash === '#fresh-orbit')
+    history.replaceState(history.state, '', location.pathname + location.search)
   let spot = parseSpot(location.pathname, location.search)
   // Remember rejected previews before launch cleanup removes the location
   // keys. Pausing the fallback orbit must leave the last flight untouched.
@@ -125,7 +128,8 @@ async function launch() {
   }
   // Keep a pending choice through a failed briefing import. Once read,
   // an ordinary refresh must go back to the normal resume path.
-  if (guestRetry !== undefined || rejectedRetry !== undefined) history.replaceState(entry, '')
+  if (guestRetry !== undefined || rejectedRetry !== undefined || earthRestart !== undefined)
+    history.replaceState(entry, '')
   document.body.classList.add('flying')
   document.documentElement.dataset.build = __BUILD_SHA__
   const { start } = await import('./flight/boot')
@@ -136,7 +140,7 @@ async function launch() {
     failed,
     selected ?? { mode: 'sol', seed: 1 },
     rejected ? { rejected: true } : spot,
-    resume && !guestChoice,
+    freshOrbit ? 'confirmed' : resume && !guestChoice ? 'resume' : 'requested',
   )
   launched = document.body.dataset.flight === 'active'
   // Refreshing a live flight keeps the in-flight lesson invitation, even

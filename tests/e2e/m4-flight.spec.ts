@@ -31,7 +31,9 @@ test('Earth Return can start a fresh orbit after resuming an autosaved flight', 
   await tap('New & saved flights')
   const saved = await autosaved(page, 'sol')
   expect(saved).toMatchObject({ frame: 'earth', target: 'moon' })
-  await page.reload()
+  // A shared fragment alone cannot stand in for a confirmed menu choice.
+  await page.goto('/')
+  await page.goto('/play#fresh-orbit')
   await expect(page.getByRole('button', { name: 'Select target' })).toHaveAccessibleDescription(
     'Moon',
     { timeout: 60_000 },

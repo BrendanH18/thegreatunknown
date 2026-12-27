@@ -1,4 +1,4 @@
-import type { FlightStart } from '../core/flightStart'
+import type { EntryIntent, FlightStart } from '../core/flightStart'
 import { retired as finishJourney, refuseTransfer } from '../../tools/flight/orbit-transfer/index'
 import { mountFlightSound, type FlightSoundTicket } from '../audio/flightSound'
 import { createJobs, createRandom } from '../core'
@@ -130,7 +130,7 @@ export async function openGame(
   fail: (reason: unknown) => void,
   opening: FlightStart = { mode: 'sol', seed: 1 },
   spot?: OpeningSpot,
-  resume = false,
+  intent: EntryIntent = 'confirmed',
 ) {
   // The initial canvas has never drawn. A failed first load must leave
   // only the recovery screen. Later transfers keep a real flight visible.
@@ -394,7 +394,8 @@ export async function openGame(
             opened.progress?.unreadable ||
             location ||
             (!previous && spot) ||
-            (player.signedIn && (player.status() !== 'synced' || (!previous && !resume)))
+            (player.signedIn &&
+              (player.status() !== 'synced' || (!previous && intent !== 'resume')))
           ),
         ...(next.kind === 'recover' && { recovered: next.autosave.id }),
         resumed: !previous && next.kind === 'load',
@@ -515,12 +516,17 @@ export async function openGame(
         // Start over with the ordinary seed, never the rejected universe.
         await exchange({ kind: 'new', mode: 'sol', seed: 1 }, signal)
       }
-    } else if (spot || location.hash === '#fresh-orbit') {
+    } else if (spot || intent === 'confirmed') {
       // Observatory, rejected locations and the separately confirmed Earth
       // Return restart have their own entry paths. Never auto-load a save.
       await exchange({ kind: 'new', ...opening }, signal)
     } else {
-      const fresh = await continueFlight(player, signal, exchange, resume ? undefined : opening)
+      const fresh = await continueFlight(
+        player,
+        signal,
+        exchange,
+        intent === 'resume' ? undefined : opening,
+      )
       if (fresh) await exchange(fresh, signal)
     }
     return { dispose, preserve: () => view?.play.preserve() }
