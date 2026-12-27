@@ -471,8 +471,11 @@ publication and re-stages the same ship on exit. Only its preview clock moves.
 Restart, Return to menu and Fresh orbit keep the pathname and unrelated
 query options, including during transfer recovery. The restart helper
 carries `flightStarted` through reload so the briefing check recognises
-the active flight. A confirmed `#fresh-orbit` skips ordinary resume and
+the active flight. Earth Return sends `#fresh-orbit` together with
+`history.state.earthRestart`. Only this pair skips ordinary resume and
 consumes a valid shared location so that Sol starts with launch history.
+Startup consumes the one-use confirmation. A copied fragment alone
+follows normal entry.
 The orbital display clears the history state when it consumes `#flights`
 or `#fresh-orbit`. Once flight is active at `/play`, startup sets
 `flightStarted` again. The original Railway address also accepts `/`,

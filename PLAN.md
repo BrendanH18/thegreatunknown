@@ -421,3 +421,20 @@ Check every first purchase in The Great Unknown, then complete a stock
 Saturn survey above the air. Have Opus 5.6 independently verify the fixes.
 Test checkpoint retention when a possible encounter interrupts the
 forecast. Resume the earlier orbit, change target and verify the new save.
+
+### Pre-promotion polish
+
+Play through the opening briefing as a first-time guest and as a pilot.
+Interrupt the lesson after scanning, while editing, during a countdown
+and after completing the burn. Compare the forecast and measured orbit.
+Return to every occupied start, a shared location and a modified link.
+Cancel, reload and try again. Check the contents and dates of the current
+flight and backup, then recover earned progress after two restarts.
+
+Fly on desktop and narrow touch layouts. Read the instruments during a
+hover, touchdown, pause, guided docking, refit and Earth Return. Look for
+ambiguous targets, unhelpful advice, stale confirmations and changes of
+speed when moving between System, Autopilot, Atlas and the Observatory.
+Review the combined build independently. Keep evidence from simulated
+pilots and software graphics separate from the Dev sign-in check,
+uncoached first flights and native Apple device results.

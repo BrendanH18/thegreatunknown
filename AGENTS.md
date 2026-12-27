@@ -32,6 +32,12 @@ settings or store knowledge in agent memory.
   real player journeys, aiming for 5–15 minutes per pass. Agree on shared
   types and versioned local and cloud save migrations before splitting work.
   RunPod remains limited to the approved offline GPU work and budget below.
+* For the December 27 pre-promotion polish pass, the owner asked for at
+  least 20 subagents. Stage focused implementation, playthroughs and
+  independent reviews as Pi capacity permits. Judge the combined game
+  through the eyes of a new pilot and a returning pilot. Give tutorial
+  recovery, automatic saving and the clarity of real controls particular
+  attention. Check designs in play on desktop and touch layouts.
 * Except for the GPU work below, every project command runs on Boat, including
   installs, linters, builds, tests, servers, browsers, profiling, data generation
   and CI. Use ops/BOAT.md and ops/SANDBOXES.md. Start each fork with an
