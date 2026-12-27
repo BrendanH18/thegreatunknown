@@ -103,7 +103,8 @@ export async function showTransfer(
     <h2>Transfer browser flights</h2>
     <p role="status">Checking guest flights in this browser…</p>
     <div></div>
-    <p class="originals">The original guest flights stay in this browser.</p>
+    <p class="originals">Originals stay in this browser. Guest files in Preserved copies don’t transfer.
+      To export one, sign out and open Saved flights → Preserved copies.</p>
     <footer><button>Cancel</button><button hidden>Replace account flights</button></footer>`
   const title = dialog.querySelector('h2')!
   const status = dialog.querySelector('p')!
