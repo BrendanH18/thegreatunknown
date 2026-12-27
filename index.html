@@ -74,6 +74,9 @@
         overflow: hidden;
         overscroll-behavior: none;
       }
+      .flying:not([data-flight]) {
+        background: radial-gradient(ellipse at top, #132b43, #091522 48%, #070b11);
+      }
       .flying #space {
         touch-action: none;
         outline: none;
@@ -82,6 +85,12 @@
         position: absolute;
         width: min(calc(100% - 4rem), 29rem);
         max-height: calc(100dvh - 3rem);
+        font:
+          500 1rem/1.5 'Avenir Next',
+          'Segoe UI',
+          Lato,
+          system-ui,
+          sans-serif;
         overflow: auto;
         pointer-events: auto;
         top: 50%;
@@ -89,20 +98,25 @@
         margin: 0;
         transform: translate(-50%, -50%);
       }
-      .flying #startup::before {
+      .flying #startup h1::before {
         content: '';
-        display: block;
-        width: 3rem;
-        height: 3rem;
+        flex: 0 0 clamp(2.25rem, 10vw, 3rem);
+        aspect-ratio: 1;
         background: center / cover url('/horizon.svg');
       }
-      .flying h1 {
-        margin: 0.75rem 0 0.125rem;
-        font-weight: 600;
-        letter-spacing: -0.025em;
+      .flying #startup h1 {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin: 0 0 1.25rem;
+        font-weight: 700;
+        letter-spacing: -0.035em;
+        line-height: 1.2;
       }
       .flying #status {
-        margin-top: 0.35rem;
+        margin: 0 0 1.25rem;
+        color: #c0d6ea;
+        text-wrap: pretty;
       }
       .flight-choices {
         display: grid;
@@ -128,6 +142,7 @@
         color: #c0d6ea;
         font-size: 0.9rem;
         font-weight: 400;
+        text-wrap: balance;
       }
       .flight-choices [data-action='continue'] {
         background: #8ce3df;
@@ -147,16 +162,16 @@
           border-color: #e0f7ff;
         }
       }
-      .flight-choices button:focus-visible {
+      #startup :is(a, button):focus-visible {
         outline: 2px solid #e0f7ff;
         outline-offset: 3px;
       }
       @media (max-height: 510px) {
-        .flying #startup:has(.flight-choices)::before {
+        .flying #startup:has(.flight-choices) h1::before {
           display: none;
         }
         .flying #startup:has(.flight-choices) h1 {
-          margin-top: 0;
+          margin-bottom: 0.75rem;
           font-size: 1.15rem;
         }
       }
@@ -169,6 +184,7 @@
         border: 0;
         border-radius: 0.4rem;
         background: #ffc477;
+        cursor: pointer;
       }
       #credits {
         display: none;
@@ -272,18 +288,40 @@
         display: none;
       }
       #information {
-        margin-top: 1rem;
+        margin-top: 1.5rem;
+        border-top: 1px solid #314557;
       }
       #startup nav {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        column-gap: 1rem;
         color: #a4b4c8;
         font-size: 0.8125rem;
         pointer-events: auto;
       }
       #startup nav a {
         display: inline-block;
-        padding: 0.75rem 0.4rem;
+        padding: 0.75rem 0;
         color: #d3e3f5;
         text-underline-offset: 0.2rem;
+      }
+      #startup #information a {
+        font-size: 0.9375rem;
+        color: #ffcf90;
+      }
+      @media (max-width: 440px) {
+        .flying #startup {
+          width: calc(100% - 2rem);
+          padding-inline: 1rem;
+        }
+        #startup #licenses {
+          column-gap: 0.75rem;
+        }
+        #licenses span {
+          flex-basis: 100%;
+          margin-top: 0.25rem;
+        }
       }
     </style>
     <noscript>
@@ -314,7 +352,7 @@
           <a href="/privacy.html">Privacy policy</a>
         </nav>
         <nav id="licenses" aria-label="Software licences">
-          Licences
+          <span>Licences</span>
           <a href="/licenses/three.txt">Three.js</a>
           <a href="/licenses/rapier.txt">Rapier</a>
           <a href="/worlds/earth/CREDITS.md">NASA imagery</a>
