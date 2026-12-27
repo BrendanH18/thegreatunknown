@@ -1,4 +1,5 @@
 import type { Journal, Star, Voyage } from '../core/contracts'
+import { dustRange, scanRange } from '../game/payload'
 import { insertion } from './journeyOrbit'
 
 // Read only the opening cells in their stable cell and slot order. Resolve
@@ -13,6 +14,9 @@ export async function surveyDestinations(
 ) {
   signal.throwIfAborted()
   const { visited, discoveries, sampled } = journal
+  // Only rely on permanent scanner upgrades, even if the ship changes fittings.
+  const level = journal.upgrades.scanner
+  const scanner = scanRange(level)
   const seen = new Set(visited)
   seen.add(current)
   seen.add(voyage.home.id)
@@ -44,15 +48,15 @@ export async function surveyDestinations(
     if (!body || body.kind === 'star' || body.parentId !== id || seen.has(body.id)) continue
     const { x, y, z } = ship.position
     const height = Math.sqrt(x * x + y * y + z * z) - body.radius
-    // Collection is stricter than even the stock scanner's 1,000 km limit.
-    if (height >= 0 && height <= 500_000) targets.push(destination.star)
+    if (height >= 0 && height <= Math.min(scanner, dustRange(body))) targets.push(destination.star)
     if (targets.length === 6) break
   }
   signal.throwIfAborted()
   if (
     visited !== journal.visited ||
     discoveries !== journal.discoveries ||
-    sampled !== journal.sampled
+    sampled !== journal.sampled ||
+    level !== journal.upgrades.scanner
   )
     throw new DOMException('Survey changed', 'AbortError')
   return targets

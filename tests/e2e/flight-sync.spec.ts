@@ -7,6 +7,7 @@ import type * as Archive from '../../src/game/archive'
 import type * as Clerk from '../../src/cloud/clerk'
 import type * as Account from '../../src/cloud/account'
 import type * as Player from '../../src/cloud/player'
+import type * as Worlds from '../../src/flight/transferWorld'
 import type * as Menu from '../../src/ui/flightCloud'
 import type { FlightRecord, Mode } from '../../src/core/contracts'
 import type { Row } from '../../src/game/archiveStorage'
@@ -81,6 +82,123 @@ test('only the inspected bytes can prove an interrupted commit, and exports stay
     }
   }, data)
   expect(result).toEqual({ matching: true, detached: undefined, stale: undefined, portable: true })
+})
+
+test('a pilot can restore a retried approach and its earlier flight without changing the cloud cursor', async ({
+  page,
+}) => {
+  const orbit: FlightRecord = JSON.parse(
+    readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8'),
+  ).record
+  const descent: FlightRecord = JSON.parse(
+    readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8'),
+  )
+  const result = await page.evaluate(
+    async ({ orbit, descent }) => {
+      const path = '/src/'
+      const { createPlayerArchive }: typeof Archive = await import(path + 'game/archive.ts')
+      const { syncLog }: typeof Ledger = await import(path + 'game/archiveSync.ts')
+      const { connections, ArchiveConflict }: typeof Storage = await import(
+        path + 'game/archiveStorage.ts'
+      )
+      const { transferWorlds }: typeof Worlds = await import(path + 'flight/transferWorld.ts')
+      const open = transferWorlds({
+        async submit() {
+          throw Error('Unexpected star request in Sol')
+        },
+        stats: () => ({}),
+        dispose() {},
+      })
+      const signal = new AbortController().signal
+      const mode = 'sol'
+      const world = await open(mode, 1, signal)
+      const { authority } = world
+      const profile = { namespace: 'test-issuer/pilot', changed() {} }
+      const log = syncLog(connections(profile.namespace))
+      const first = createPlayerArchive(profile)
+      const other = createPlayerArchive(profile)
+      const guest = createPlayerArchive()
+      try {
+        const initial = await first.live.inspect(mode, signal)
+        // A new flight can become hazardous before its first durable write.
+        const start = await first.live.write(initial, descent, authority, signal, {
+          approach: true,
+          launch: orbit,
+        })
+        const queued = await log.state(mode, signal)
+        const stale = await other.live.inspect(mode, signal)
+        const current = await first.live.write(start, descent, authority, signal, {
+          approach: true,
+        })
+        const rejected = await other.live.read(stale, authority, signal, true).then(
+          () => false,
+          (error) => error instanceof ArchiveConflict,
+        )
+        const retry = { preservePrevious: true, retry: true }
+        const attempt = await first.live.write(current, orbit, authority, signal, retry)
+        await first.live.write(attempt, orbit, authority, signal)
+        const afterReload = await other.live.inspect(mode, signal)
+        await other.live.write(afterReload, orbit, authority, signal, retry)
+        const file = await other.transfer.backup(mode, signal)
+        const state = await log.state(mode, signal)
+        const restored = await other.transfer.replace(
+          mode,
+          state,
+          new Uint8Array(await file!.arrayBuffer()),
+          open,
+          signal,
+        )
+        const latest = await other.live.read(restored, authority, signal)
+        const before = await log.state(mode, signal)
+        const earlier = await other.live.read(restored, authority, signal, true)
+        const after = await log.state(mode, signal)
+        const safe = await other.live.write(restored, earlier!, authority, signal)
+        const clear = await other.live.inspect(mode, signal)
+        // An explicit new flight ends the retry chain and keeps the newly
+        // chosen flight as the previous save.
+        const standalone = await other.live.write(safe, descent, authority, signal, {
+          preservePrevious: true,
+          approach: true,
+        })
+        const advanced = await other.live.write(standalone, descent, authority, signal, {
+          approach: true,
+        })
+        const replaced = await other.transfer.backup(mode, signal)
+        return {
+          preview: queued.pending?.preview?.location,
+          staleRejected: rejected,
+          guest: (await guest.live.inspect(mode, signal)).revision,
+          restored: latest?.voyage.snapshot.ship.frameId,
+          earlier: earlier?.voyage.snapshot.ship.frameId,
+          upgrade: earlier?.voyage.snapshot.journal.upgrades.jump,
+          receipt:
+            before.pending?.request === after.pending?.request &&
+            after.revision === restored.revision,
+          checkpoint: other.transfer.hasCheckpoint(clear),
+          offered: [standalone, advanced].map(other.transfer.hasCheckpoint),
+          backup: JSON.parse(await replaced!.text()).record.voyage.snapshot.ship.frameId,
+        }
+      } finally {
+        world.dispose()
+        first.live.dispose()
+        other.live.dispose()
+        guest.live.dispose()
+      }
+    },
+    { orbit, descent },
+  )
+  expect(result).toEqual({
+    preview: 'Moon approach',
+    staleRejected: true,
+    guest: 0,
+    restored: 'moon',
+    earlier: 'earth',
+    upgrade: 1,
+    receipt: true,
+    checkpoint: false,
+    offered: [false, true],
+    backup: 'earth',
+  })
 })
 
 test('a stale tab cannot clear a newer checkpoint or share it with another pilot', async ({

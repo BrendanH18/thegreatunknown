@@ -1641,3 +1641,27 @@ The Observatory's `scratch` figure includes the current sky band,
 footprint offsets and weights, and all four catalogue projection
 arrays. The final texture remains in `decoded`. The dimensions, star
 order, brightness normalisation and seeded draw order are unchanged.
+
+## Checkpoints, drafts and survey rewards
+
+`trackFlight.checkpoint()` returns the verified flight candidate and an
+`approach` flag. The flight recorder checks the committed unpowered path.
+`saveProblem()` allows an unarmed over-budget plan to be omitted as a
+whole. `problem()` keeps the full checks for service and travel.
+
+The browser's revision stamp binds optional `checkpoint` and `retry`
+metadata to the current slot digest. The earlier row is stored under
+`['before-approach', mode]`. The corresponding backup, when present,
+uses `['previous-approach', mode]` and the displaced flight's digest.
+The same transaction moves the rows and the stamp. Checkpoint reads
+require a current inspected header and revalidate the earlier row.
+They keep the current write revision and cloud cursor. An interruption
+can carry the initial launch pose until the first approach commits.
+Only the latest flight goes through normal sync. Exported flights and
+the cloud protocol retain their existing versions.
+
+`driveTrade` computes eligibility and the exact credit from the journal.
+The upgrade action names the item being exchanged. Only the eligible
+first drive exchange permits a level decrease in the event log and
+history. `dustRange(body)` returns metres for collection, survey offers,
+navigation and display. Existing accepted surveys use the same function.

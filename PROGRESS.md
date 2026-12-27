@@ -1699,3 +1699,21 @@ its own interruption after a clock correction. A rejected link with
 a launch mode keeps the fallback in preview until the pilot flies.
 The [recheck](tasks/ops/game-recheck/HANDOFF.md#pr-41-review) records
 the separate verification and how to reproduce the original patch hash.
+
+## 2026-12-27 · Game fundamentals review
+
+The [independent review and reproductions](tasks/ops/game-fundamentals/HANDOFF.md)
+on `925069d1` found six open issues. Protect a usable checkpoint through
+an unsafe approach and repeated retries, keep autosave working with an
+unaffordable draft, and keep the impact warning visible during missions.
+The review also covers the first purchases in The Great Unknown and
+collecting orbital dust at Saturn.
+
+## 2026-12-27 · Recovery, warnings and reachable surveys
+
+The [fixes and replays](tasks/ops/game-fundamentals/HANDOFF.md#implementation-and-verification)
+cover all six findings. Keep a separate earlier checkpoint during an
+approach, preserve the original through retries and save flight progress
+when an unarmed plan becomes unaffordable. Show hazards during a mission.
+Offer a reviewed exchange for a first jump drive in The Great Unknown.
+Use the same air-aware collection range for orders, guidance and rewards.

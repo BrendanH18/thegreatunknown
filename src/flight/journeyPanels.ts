@@ -18,6 +18,7 @@ import type { createAtlasRoute } from './atlasRoute'
 import type { Passage } from './journey'
 import { canShareOrbit } from './journeyOrbit'
 import { trackFlight } from './journeyRecord'
+import { overBudget } from './planning'
 import { flightProgress } from './flightProgress'
 import { missionOffice } from './missionOffice'
 import { journeyRecovery, ReviewChanged } from './journeyRecovery'
@@ -168,7 +169,7 @@ export function connectJourney(
         slots,
         mode,
         seed,
-        canSave: !t.endCause && !log.problem(),
+        canSave: !t.endCause && !log.saveProblem(),
         ...recovery.sample(busy),
         canTravel: !t.ports?.active && !t.endCause && !t.ship.landed,
         busy,
@@ -217,13 +218,16 @@ export function connectJourney(
       ? {
           id: copy.id,
           mode: copy.record.voyage.snapshot.journal.mode,
-          ...saveDetails(copy.record, copy.savedAt),
+          ...saveDetails(copy.record, copy.savedAt, copy.approach),
         }
       : undefined
     if (t.endCause)
       return slots.length === modes.length && copy !== null ? '' : 'Some saves are unavailable.'
+    const problem = log.problem()
     return slots.length === modes.length
-      ? log.problem()
+      ? problem === overBudget
+        ? problem + ' · Autosave excludes these burns'
+        : problem
       : slots.length === 0
         ? 'Allow browser storage to autosave your flights'
         : 'Some slots unavailable · try Export or start a new flight'
@@ -303,7 +307,10 @@ export function connectJourney(
     } else if (a.type === 'resumeVoyage') {
       const expected = slots.find((s) => s.mode === a.mode)
       if (!expected) throw new Error('Unknown slot')
-      await passage.exchange({ kind: 'load', header: expected }, signal)
+      await passage.exchange(
+        { kind: 'load', header: expected, ...(a.checkpoint && { checkpoint: true }) },
+        signal,
+      )
     }
     return ''
   }
@@ -636,10 +643,12 @@ export function connectJourney(
         {
           retry: () => run({ type: 'retryFlight' }),
           recover: () => run({ type: 'recoverFlight' }),
-          load: (mode) => run({ type: 'resumeVoyage', mode }),
+          load: (mode, checkpoint) =>
+            run({ type: 'resumeVoyage', mode, ...(checkpoint && { checkpoint }) }),
           start: () => dispatch({ type: 'panel', panel: 'menu' }),
         },
         passage.player?.details,
+        passage.player?.hasCheckpoint,
       )
       document.addEventListener('visibilitychange', visibility)
       void run()
@@ -704,8 +713,12 @@ export function connectJourney(
           !passage.shared &&
           !passage.landing)
       )
+      const freshOrbit = !passage.record && !passage.landing && !passage.departure
       log.adopt()
       adopted = true
+      // A preview must not claim storage. Keep its small initial orbit in
+      // memory until the pilot makes the first actual change.
+      if (freshOrbit && passage.progress && !log.problem()) passage.progress.launch = log.snapshot()
       if (passage.player && passage.progress)
         progress = flightProgress(
           passage.player,
@@ -719,6 +732,7 @@ export function connectJourney(
         )
       if (passage.serviceNotice) actions.note(passage.serviceNotice)
       if (passage.recovered) actions.note('Flight recovered')
+      else if (passage.rewound) actions.note('Earlier checkpoint loaded')
       else if (passage.resumed) actions.note('Saved flight resumed')
     },
     switched: log.switched,

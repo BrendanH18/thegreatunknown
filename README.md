@@ -122,7 +122,7 @@
 
 - **Remapping & Input:** Rebind keys in **Settings** (`,`). Walking on foot and manual docking follow your pitch, yaw, and roll bindings. Gamepads and touchscreens are supported throughout flight, walking, and docking. Increasing time warp releases attitude holds and returns you to manual control.
 - **Quick Panels from Pause:** While paused, choose **Flights → Landing controls** or **Flights → Space stations** to resume with that deck open.
-- **Crash Recovery:** If an impact or overheating destroys your ship, **Try again** repeats the launch with a fresh ship (restarting the same mode, seed, and saved landing site or safe orbit in Sandbox), **Load save** recovers saved progress, and **New flight** lets you start elsewhere.
+- **Crash Recovery:** Choose **Load save** to recover your progress. During a dangerous approach you can **Load earlier checkpoint** when one is available on this device, or **Resume approach** to try the descent again. **Try again** restarts the same mode and seed with a fresh ship and journal. In Sandbox it also repeats the launch site or orbit. **New flight** lets you start elsewhere.
 - **Browser Requirements:** Any modern desktop or mobile browser with **WebGPU** or **WebGL2** (floating-point colour targets). Audio stays muted until you enable sound in flight or **Settings**, and all flight cues remain readable without sound.
 
 ---
@@ -245,7 +245,7 @@ Open **Flights → Missions → Board**, pick a job, and choose **Accept mission
 
 | Mission | Requirements | Merit |
 | :--- | :--- | ---: |
-| **First light** | Make the first scan of a world and collect its dust within 500 km. | 2 |
+| **First light** | Scan a new world and collect dust within the displayed range. The limit is 500 km or 100 km above the atmosphere, whichever is higher. At Saturn it’s 820 km. | 2 |
 | **Sea trials** | Dock at a station, fit a Spectrometer or Relay, and depart with it. | 2 |
 | **Two bearings** | Take two new scans of a known world at least 45° apart around its centre (return to `1×` for each scan). | 3 |
 | **Ground truth** | Collect field samples at two different surface sites and return to a bound orbit above air and terrain. | 4 |
@@ -287,6 +287,7 @@ The **Sol Campaign** survey completes when you return to a bound Earth orbit aft
 <br />
 
 - **Scan, name &amp; upgrade:** Target a world, scan (`F`), and collect orbital dust (`C`). Open **Flights → Flight journal** to name your discovery and compare it against Earth, then spend survey data and resources in **Flights → Upgrades**.
+- **Reaching the stars:** In The Great Unknown, if your first engine or heat shield leaves you short of a jump drive, choose **Review trade-in** in Upgrades before your second survey. Check the credit and remaining balance, then confirm to exchange that upgrade for the drive. You keep your scanner.
 - **Explore an unknown system:** Start **The Great Unknown** (try seed `42`), unlock the **Jump drive**, and open **Galaxy Atlas** (`G`) → **Browse stars → Survey targets**.
 - **Visit a binary star:** Start **Sandbox** (seed `0`), press `G`, browse **Explore regions** across the Milky Way, or choose **Browse stars → Binary stars** (`gen/1/0,10,0/1`) to preview the orbiting pair and jump. Return to Sol anytime via **Browse stars → Visits → Sol**.
 
@@ -321,9 +322,11 @@ Open **Flights → Observatory** (pauses flight automatically and costs no fuel)
 <br />
 
 **Automatic progress**
-The game keeps one current flight per mode. Progress saves as you fly, when you pause and after milestones such as surveys, landings, dockings and jumps. During an unfinished burn or an unsafe approach, the last safe position stays available. Choose **Continue playing** or open [`/play`](https://thegreatunknown.space/play) to resume. **Flights → New &amp; saved flights** shows your other flights with their location, survey count and date when known.
+The game keeps one current flight per mode. Progress saves as you fly, when you pause and after milestones such as surveys, landings, dockings and jumps. Choose **Continue playing** or open [`/play`](https://thegreatunknown.space/play) to resume. **Flights → New &amp; saved flights** shows your other flights with their location, survey count and date when known.
 
-Starting over keeps one previous flight per mode on this device. To bring it back, open **Account &amp; saves** (or **Import &amp; restore**), choose the mode and select **Restore previous local save**.
+If your path leads into the ground or atmosphere, the game keeps an earlier checkpoint on this device alongside the latest approach. Use **Earlier checkpoint** in New &amp; saved flights to go back. For a flight first received during descent, the earliest available position may already be hazardous. Saving waits during a guided burn. If an unarmed plan exceeds your remaining Δv, progress still saves. You can edit the plan in Orbit, but it won’t survive a reload until you can afford it.
+
+Starting over keeps one previous flight per mode on this device. Repeated **Try again** attempts preserve the original save. To bring it back, open **Account &amp; saves** (or **Import &amp; restore**), choose the mode and select **Restore previous local save**.
 
 **Playing across devices**
 Guest flights stay in this browser. Sign in with **Google**, **GitHub** or an **email code** to sync automatically. If you’re offline, progress stays on this device until the game is open and connected again. Check **Account &amp; saves** for cloud status and up to three versions per mode. If two devices changed the same flight offline, choose which one to continue.

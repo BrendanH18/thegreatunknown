@@ -2078,3 +2078,14 @@ verification command. Both save cases failed in Chromium on `e82b299a`.
 The [recheck](../tasks/ops/game-recheck/HANDOFF.md#pr-41-review) records
 the corrections and the separate runs. The patch command now compares
 with the recorded base and reproduces the earlier result after a commit.
+
+## FA · Game fundamentals · 27 December 2026
+
+**Changes requested on `925069d1`.** Claude Opus 5.6 High and Codex
+GPT-6.3 Astra reviewed the game independently. The lead confirmed the
+crash and retry losses in Chromium, reproduced the stale burn plan on
+Chromium and WebKit, and compared the impact display with and without
+a mission. First purchases in The Great Unknown and Saturn’s dust step
+also need a viable path forward. The [six findings](../tasks/ops/game-fundamentals/HANDOFF.md)
+include the controls, limits and acceptance checks. The 438 selected
+existing tests passed.

@@ -986,3 +986,22 @@ manual save action and separate recovery-only policy.
 - Keep scored flights independent of profilers and manual garbage
   collection. Keep all ten one-minute minima, including outliers, and
   use the original thresholds for both growth and slope.
+
+## 2026-12-27 · Flight recovery and viable survey routes
+
+- Preserve the latest approach for pilots who want to fly it. Also keep
+  the last clear position locally, using the unpowered trajectory, terrain
+  envelope and atmosphere. If the first available save is already on an
+  approach, keep that earliest position until the pilot reaches safety.
+- Keep the pre-retry flight across consecutive attempts. A deliberate new
+  flight or replacement starts a new backup sequence. The earlier position
+  follows its exact local backup when that backup is restored.
+- Save progress without an unaffordable draft. The whole plan stays
+  editable in Orbit and the existing flight checks still govern execution.
+  Show a predicted hazard before routine mission instructions.
+- Preserve the pilot's first purchase choice in The Great Unknown. Before
+  a second discovery, offer full credit for a blocking level-one engine
+  or shield in a confirmed exchange for the first drive. No repeat payout.
+- Set the orbital dust limit to the greater of 500 km and 100 km above
+  the atmosphere, rounding up to a whole kilometre for the display.
+  Check scanner reach separately when offering a mission.

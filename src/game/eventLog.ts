@@ -1,6 +1,7 @@
 import type { BodyKind, Flight, HistoryEvent, Journal, Save, VoyageRecord } from '../core/contracts'
 import { complete } from './guide'
 import { active, eventFull, primaryFits, rememberEvents } from './journalCapacity'
+import { driveTrade } from './upgradeCosts'
 import { epoch, items, journalLimit, validId, validName, validateSave } from './validation'
 
 const solid = new Set<BodyKind>(['rocky', 'ice', 'ocean', 'desert', 'volcanic', 'lava'])
@@ -43,6 +44,7 @@ export function createEventLog(start: VoyageRecord | { time: number; systemId: s
   // Number on every tick. Keep its backing storage stable across calls.
   const clock = new Float64Array([prefix.time])
   const upgrades = { engine: 0, scanner: 0, shield: 0, jump: 0 }
+  let tradeIn: 'engine' | 'shield' | undefined
   let system = prefix.systemId
   let frame: string | undefined
   let landed = false
@@ -61,6 +63,7 @@ export function createEventLog(start: VoyageRecord | { time: number; systemId: s
     bounded(j)
     clock[0] = save.time
     Object.assign(upgrades, j.upgrades)
+    tradeIn = driveTrade(j)?.item
     system = save.system.id
     frame = save.ship.frameId
     landed = save.ship.landed
@@ -103,7 +106,8 @@ export function createEventLog(start: VoyageRecord | { time: number; systemId: s
     for (let i = 0; i < items.length; i++) {
       const key = items[i]!
       const level = j.upgrades[key]
-      check(Number.isInteger(level) && level >= upgrades[key] && level <= 3)
+      const exchanged = key === tradeIn && j.upgrades.jump === 1 && level === 0
+      check(Number.isInteger(level) && (level >= upgrades[key] || exchanged) && level <= 3)
       check(j.mode !== 'sandbox' || level === 3)
     }
     return true
@@ -228,6 +232,7 @@ export function createEventLog(start: VoyageRecord | { time: number; systemId: s
     frame = id
     clock[0] = f.time
     if (changedLevels) Object.assign(upgrades, j.upgrades)
+    if (changedLevels || discovered || collected) tradeIn = driveTrade(j)?.item
     mode = j.mode
     seed = j.seed
     landed = settled

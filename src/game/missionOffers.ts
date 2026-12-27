@@ -1,10 +1,21 @@
+import { floorRadius } from '../autopilot/orbits'
 import type { MissionKind, MissionOrder, MissionScene, ReturnTarget } from '../core/contracts'
 import { sampleLimit } from '../core/field'
 import { fieldWorld, missionPlans, reportLimit, surveyWorld } from '../core/missions'
 import { portIds } from '../core/ports'
 import { engineExhaust } from '../ship/burn'
 import { remainingEvents } from './journalCapacity'
+import { scanRange } from './payload'
 import { journalLimit } from './validation'
+
+// Dust reaches above even a deep atmosphere. The scanner still needs to
+// reach a safe orbit of its own before we can offer a first survey.
+export function canScanAboveAir({ flight, journal, shipLog, merit }: MissionScene) {
+  const { body } = flight.primary
+  const floor = floorRadius(body, null) - body.radius
+  const range = scanRange(journal.upgrades.scanner, shipLog.outfit, merit)
+  return Math.ceil(floor / 1000) * 1000 <= range
+}
 
 /** Even a launch from the highest terrain on the equator must reach
  * orbital speed. Give the ship the benefit of its best engine and a
@@ -45,7 +56,7 @@ export function missionOffers(scene: MissionScene, targets: readonly ReturnTarge
   const events = remainingEvents(journal)
   const room = journal.discoveries.length < journalLimit && events > 0
   if (surveyWorld(body)) {
-    if (!surveyed && room) offer('survey')
+    if (!surveyed && room && canScanAboveAir(scene)) offer('survey')
     if (surveyed) offer('baseline')
     if (port && !shipLog.berth) offer('shakedown')
     // A campaign pilot can return via a jump from above the air.

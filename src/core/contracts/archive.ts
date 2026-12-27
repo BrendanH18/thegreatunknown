@@ -45,13 +45,28 @@ export interface SlotHeader {
 export interface FlightArchive extends Subsystem {
   inspect(mode: Mode, signal: AbortSignal): Promise<SlotHeader>
   /** Null only for a matching empty slot. A stale header rejects with a conflict. */
-  read(header: SlotHeader, authority: Authority, signal: AbortSignal): Promise<FlightRecord | null>
+  read(
+    header: SlotHeader,
+    authority: Authority,
+    signal: AbortSignal,
+    checkpoint?: boolean,
+  ): Promise<FlightRecord | null>
   write(
     expected: SlotHeader,
     next: FlightRecord,
     authority: Authority,
     signal: AbortSignal,
-    options?: { preservePrevious?: boolean | 'separate'; deferSync?: boolean; commitId?: string },
+    options?: {
+      preservePrevious?: boolean | 'separate'
+      deferSync?: boolean
+      commitId?: string
+      /** Keep the last clear flight alongside the current approach on this device. */
+      approach?: boolean
+      /** The first edit on a fresh attempt should keep the original campaign. */
+      retry?: boolean
+      /** A new flight may begin descending before its first durable edit. */
+      launch?: FlightRecord
+    },
   ): Promise<SlotHeader>
   /** Best effort JSON for recovery, including rejected records. Never interpret it as HTML. */
   exportCopy(mode: Mode, signal: AbortSignal): Promise<Blob | null>
@@ -93,7 +108,7 @@ export type OpenTransferWorld = (
   starter?: boolean,
 ) => Promise<
   Pick<Voyage, 'authority' | 'dispose'> & {
-    verifyStart(record: FlightRecord, limit?: AbortSignal): Promise<void>
+    verifyStart(record: FlightRecord, limit?: AbortSignal): Promise<void | { approach: true }>
   }
 >
 

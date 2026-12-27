@@ -27,6 +27,7 @@ import {
 import {
   absent,
   access,
+  checkpointKey,
   conflict,
   connections,
   counter,
@@ -36,6 +37,7 @@ import {
   observe,
   stamp,
   transact,
+  type LocalHistory,
   type Row,
 } from './archiveStorage'
 import {
@@ -63,6 +65,8 @@ function validSeed(seed: number | null): seed is number {
   return seed !== null && Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff
 }
 
+const backupCheckpoint = (mode: Mode) => ['previous-approach', mode]
+
 // The previous flight, its replacement and any cloud receipt must commit
 // together. Never overwrite an unrelated row at a preservation key.
 function savePrevious(
@@ -71,10 +75,16 @@ function savePrevious(
   previous: Row | typeof absent,
   key: IDBValidKey | undefined,
   copy: unknown,
+  earlier?: Row,
 ) {
   if (previous === absent) return
-  if (!key) store.put(previous, backupKey(mode))
-  else if (copy === absent) store.add(previous, key)
+  if (!key) {
+    store.put(previous, backupKey(mode))
+    // The previous flight may itself end on a dangerous approach. Restore
+    // the same escape route if that exact flight returns to the slot.
+    if (earlier) store.put({ owner: previous.digest, row: earlier }, backupCheckpoint(mode))
+    else store.delete(backupCheckpoint(mode))
+  } else if (copy === absent) store.add(previous, key)
   else if (!isRow(copy) || !equalRows(previous, copy)) conflict()
 }
 
@@ -211,7 +221,7 @@ function archive(profile?: PlayerProfile) {
   // its exact observation without adding fields to the public header.
   const selections = new WeakMap<
     SlotHeader,
-    { mark: number; digest?: string; details?: SaveDetails; commitId?: string }
+    { mark: number; digest?: string; details?: SaveDetails; commitId?: string; checkpoint?: string }
   >()
   function selected(
     saved: SlotHeader,
@@ -219,6 +229,7 @@ function archive(profile?: PlayerProfile) {
     digest?: string,
     details?: SaveDetails,
     commitId?: string,
+    checkpoint?: string,
   ) {
     const result = header(saved)
     selections.set(result, {
@@ -226,6 +237,7 @@ function archive(profile?: PlayerProfile) {
       ...(digest && { digest }),
       ...(details && { details }),
       ...(commitId && { commitId }),
+      ...(checkpoint && { checkpoint }),
     })
     return result
   }
@@ -234,12 +246,13 @@ function archive(profile?: PlayerProfile) {
     digest: string,
     details: SaveDetails,
     deferSync = false,
+    checkpoint?: string,
   ) {
     const mark = saved.revision
     if (!lifetime.signal.aborted)
       verified.set(saved.mode, { header: saved, mark, digest, replace: true, details })
     if (profile && !lifetime.signal.aborted) queueMicrotask(() => profile.changed(deferSync))
-    return selected(saved, mark, digest, details)
+    return selected(saved, mark, digest, details, undefined, checkpoint)
   }
   let writes = 0
   let reads = 0
@@ -247,6 +260,35 @@ function archive(profile?: PlayerProfile) {
   // Retain at most one bounded comparison per mode. A caller's fingerprint
   // cannot stand in for the original bytes at the second inspection.
   const assessments = new Map<Mode, Review>()
+
+  async function earlierRow(mode: Mode, mark: number, digest: string, signal: AbortSignal) {
+    const row = await transact(
+      open,
+      checkpointKey(mode),
+      signal,
+      { track: mode },
+      (value, _, revision) => {
+        if (revision !== mark || !isRow(value) || value.digest !== digest) conflict()
+        return value
+      },
+    )
+    if (row === absent || (await checksum(row.bytes)) !== digest) conflict()
+    return row
+  }
+
+  async function earlierBackup(mode: Mode, digest: string, signal: AbortSignal) {
+    const saved = await transact(
+      open,
+      backupCheckpoint(mode),
+      signal,
+      {},
+      (value) => value as { owner?: string; row?: unknown } | null,
+    )
+    if (saved === absent || saved?.owner !== digest) return
+    const row = saved.row
+    if (!isRow(row) || row.digest !== (await checksum(row.bytes))) conflict()
+    return row
+  }
 
   async function run<T>(
     mode: Mode,
@@ -278,7 +320,7 @@ function archive(profile?: PlayerProfile) {
       selection?: SlotHeader
     } = {},
   ) {
-    const { value: raw, mark, savedAt } = source ?? (await observe(open, mode, signal))
+    const { value: raw, mark, savedAt, checkpoint } = source ?? (await observe(open, mode, signal))
     signal.throwIfAborted()
     const known = verified.get(mode)
     const chosen = selection && selections.get(selection)
@@ -304,8 +346,8 @@ function archive(profile?: PlayerProfile) {
         ? { header: known.header, record: null, row: raw }
         : decode(raw, mode)
     checkRevision(slot.header.revision, mark, known, raw.digest)
-    const details = slot.record ? saveDetails(slot.record, savedAt) : known?.details
-    return { ...slot, mark, details }
+    const details = slot.record ? saveDetails(slot.record, savedAt, !!checkpoint) : known?.details
+    return { ...slot, mark, details, checkpoint }
   }
 
   // Keep a cold replacement's decoded graph out of the encode and CAS phases.
@@ -460,9 +502,10 @@ function archive(profile?: PlayerProfile) {
           row === absent ? undefined : row.digest,
           details,
           source.commitId,
+          source.checkpoint,
         )
       }),
-    async read(input, authority, caller) {
+    async read(input, authority, caller, checkpoint = false) {
       const expected = header(input)
       const { mode, seed } = expected
       return run(mode, caller, async (signal) => {
@@ -477,17 +520,29 @@ function archive(profile?: PlayerProfile) {
         } = await current(mode, signal, { read: true, selection: input })
         match(expected, saved)
         if (!source) return null
-        const record = await verify(source, authority, signal)
+        let chosen = source
+        if (checkpoint) {
+          const digest = selections.get(input)?.checkpoint
+          if (!digest) conflict()
+          const earlier = await earlierRow(mode, mark, digest, signal)
+          const copy = decode(earlier, mode)
+          if (copy.header.seed !== saved.seed || copy.header.revision > saved.revision) conflict()
+          chosen = copy.record
+        }
+        const record = await verify(chosen, authority, signal)
         // An authority lookup can span many tasks. Refuse a stale result.
         await access(open, mode, signal, { previous: row, mark })
         signal.throwIfAborted()
-        verified.set(mode, {
-          header: saved,
-          digest: row.digest,
-          mark,
-          replace: true,
-          ...(details && { details }),
-        })
+        // Reading the fallback verifies that record, never the current
+        // flight on its behalf. The write cursor stays on the live slot.
+        if (!checkpoint)
+          verified.set(mode, {
+            header: saved,
+            digest: row.digest,
+            mark,
+            replace: true,
+            ...(details && { details }),
+          })
         reads++
         return record.version === latestFlightVersion
           ? record
@@ -523,7 +578,8 @@ function archive(profile?: PlayerProfile) {
         )
         const updated = describe(record, revision + 1)
         check(updated.mode === mode && updated.seed === authority.seed)
-        const prior = await previous(expected, authority, signal, await pin(), input)
+        const source = await pin()
+        const prior = await previous(expected, authority, signal, source, input)
         // An intact archive whose starting position couldn't be verified
         // can be kept as a normal flight file, including large saves.
         const original =
@@ -533,7 +589,38 @@ function archive(profile?: PlayerProfile) {
         const bytes = await serialize(updated, record, signal)
         const row = { bytes, digest: await checksum(bytes) }
         const savedAt = Date.now()
-        const details = saveDetails(record, savedAt)
+        const details = saveDetails(record, savedAt, options?.approach)
+        const history: LocalHistory = {}
+        // Once a retry displaces a campaign, automatic saves and further
+        // retries keep that same backup. An explicit new flight ends the run.
+        const repeating =
+          options?.retry &&
+          source.retry &&
+          options.preservePrevious === true &&
+          (await hasKey(open, backupKey(mode), signal))
+        const earlier =
+          options?.preservePrevious === true && !repeating && source.checkpoint
+            ? await earlierRow(mode, prior.mark, source.checkpoint, signal)
+            : undefined
+        if (options?.preservePrevious ? options.retry : source.retry) history.retry = true
+        let keep: Row | undefined
+        if (options?.approach) {
+          if (!options.preservePrevious && source.checkpoint) history.checkpoint = source.checkpoint
+          else {
+            // A real flight can descend before its first save. For an old
+            // approach without any earlier state, keep its first verified
+            // pose rather than chasing the ship all the way to impact.
+            if (!options.preservePrevious && prior.previous !== absent) keep = prior.previous
+            else if (options.launch) {
+              const launch = await verify(options.launch, authority, signal)
+              const start = describe(launch, updated.revision)
+              check(start.mode === mode && start.seed === updated.seed)
+              const bytes = await serialize(start, launch, signal)
+              keep = { bytes, digest: await checksum(bytes) }
+            } else keep = row
+            history.checkpoint = keep.digest
+          }
+        }
         await access(
           open,
           mode,
@@ -543,14 +630,17 @@ function archive(profile?: PlayerProfile) {
             next: row,
             revision: updated.revision,
             savedAt,
+            history,
             ...(options?.commitId && { commitId: options.commitId }),
           },
-          profile || options?.preservePrevious
+          profile || options?.preservePrevious || keep
             ? {
                 ...(original && { original }),
                 apply(store, previous, _, copy) {
                   // Keep the displaced flight once, not a rolling copy of every tick.
-                  if (options?.preservePrevious) savePrevious(store, mode, previous, original, copy)
+                  if (keep) store.put(keep, checkpointKey(mode))
+                  if (options?.preservePrevious && !repeating)
+                    savePrevious(store, mode, previous, original, copy, earlier)
                   if (profile) queueSave(store, row, updated, details)
                 },
               }
@@ -558,7 +648,7 @@ function archive(profile?: PlayerProfile) {
         )
         // Never turn a durable commit into an apparent failure on late abort.
         writes++
-        return rememberWrite(updated, row.digest, details, options?.deferSync)
+        return rememberWrite(updated, row.digest, details, options?.deferSync, history.checkpoint)
       })
     },
     exportCopy: (mode, caller) =>
@@ -621,7 +711,14 @@ function archive(profile?: PlayerProfile) {
       verified.set(mode, { ...proof, replace: !!prior?.replace && prior.digest === proof.digest })
       return {
         kind: 'healthy' as const,
-        header: selected(proof.header, proof.mark, proof.digest, proof.details),
+        header: selected(
+          proof.header,
+          proof.mark,
+          proof.digest,
+          proof.details,
+          undefined,
+          proof.checkpoint,
+        ),
       }
     })
   }
@@ -694,11 +791,11 @@ function archive(profile?: PlayerProfile) {
       check(world.authority.seed === saved.seed)
       const verified = await verify(record, world.authority, signal)
       let separate = false
-      if (incoming) await world.verifyStart(verified)
-      else if (await hasKey(open, backupKey(saved.mode), signal))
+      const start = incoming ? await world.verifyStart(verified) : undefined
+      if (!incoming && (await hasKey(open, backupKey(saved.mode), signal)))
         separate = !(await canBackUp(world, verified, signal))
       signal.throwIfAborted()
-      return { record: verified, separate }
+      return { record: verified, separate, approach: !!start?.approach }
     } finally {
       world.dispose()
     }
@@ -711,6 +808,12 @@ function archive(profile?: PlayerProfile) {
     log,
     keptSeparate: (header: SlotHeader) => keptSeparate.has(header),
     details: (header: SlotHeader) => selections.get(header)?.details ?? {},
+    hasCheckpoint(header: SlotHeader) {
+      // The first available pose in an imported descent is the fallback
+      // for later saves. Until it advances there is only one choice.
+      const selected = selections.get(header)
+      return !!selected?.checkpoint && selected.checkpoint !== selected.digest
+    },
     commitId: (header: SlotHeader) => selections.get(header)?.commitId,
     // Reading a transfer card must not lock the mode or compete for the
     // three foreground opens used when the pilot returns to Saved flights.
@@ -769,7 +872,7 @@ function archive(profile?: PlayerProfile) {
               batch.every((key) => sha256.test(key)),
           )
         const source = decode({ bytes, digest }, mode)
-        const { record } = await verifiedTransfer(
+        const { record, approach } = await verifiedTransfer(
           source.header,
           source.record,
           openWorld,
@@ -785,6 +888,10 @@ function archive(profile?: PlayerProfile) {
           (await verifiedTransfer(prior.header, prior.record, openWorld, signal, false))
         const original =
           outgoing?.separate && prior.row !== absent ? preserved(mode, prior.row.digest) : undefined
+        const earlier =
+          !original && prior.record && prior.checkpoint
+            ? await earlierRow(mode, prior.mark, prior.checkpoint, signal)
+            : undefined
         // Revisions are device-local. Never copy the remote high-water mark.
         const saved = describe(record, state.revision + 1)
         check(saved.mode === mode && saved.seed === source.header.seed)
@@ -793,7 +900,8 @@ function archive(profile?: PlayerProfile) {
         // A transfer hasn't advanced the flight. Keep an undated cloud
         // backup undated instead of making it the most recent flight.
         const savedAt = origin?.remote ? origin.savedAt : (origin?.savedAt ?? Date.now())
-        const details = saveDetails(record, savedAt)
+        const details = saveDetails(record, savedAt, approach)
+        const keep = approach ? ((await earlierBackup(mode, digest, signal)) ?? next) : undefined
         await access(
           open,
           mode,
@@ -803,6 +911,7 @@ function archive(profile?: PlayerProfile) {
             mark: prior.mark,
             next,
             revision: saved.revision,
+            ...(keep && { history: { checkpoint: keep.digest } }),
             ...(savedAt && { savedAt }),
           },
           {
@@ -810,7 +919,8 @@ function archive(profile?: PlayerProfile) {
             ...(original && { original }),
             protectRecovery: !!batch,
             apply(store, previous, extra, copy) {
-              savePrevious(store, mode, previous, original, copy)
+              savePrevious(store, mode, previous, original, copy, earlier)
+              if (keep) store.put(keep, checkpointKey(mode))
               if (remote) acceptRemote(store, mode, extra, state, remote.head)
               if (batch) store.put(batch, browserKey(mode))
               if (profile && !remote?.latest) queueSave(store, next, saved, details)
@@ -818,7 +928,7 @@ function archive(profile?: PlayerProfile) {
           },
         )
         writes++
-        const selected = rememberWrite(saved, next.digest, details)
+        const selected = rememberWrite(saved, next.digest, details, false, keep?.digest)
         if (original) keptSeparate.add(selected)
         return selected
       })

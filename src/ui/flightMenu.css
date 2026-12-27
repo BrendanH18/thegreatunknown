@@ -17,6 +17,11 @@
     gap: 10px;
     padding: var(--pad);
   }
+  & #retry-note {
+    margin: 0;
+    color: var(--ice);
+    font-size: 14px;
+  }
   & .recover span {
     display: block;
     margin-top: 3px;
@@ -232,6 +237,13 @@
   }
   & .row .line {
     flex: none;
+  }
+  & .row:has(.rewind:not([hidden])) {
+    flex-wrap: wrap;
+    & .rewind {
+      flex-basis: 100%;
+      margin-top: 8px;
+    }
   }
   & strong {
     display: block;

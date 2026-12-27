@@ -1,0 +1,130 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, expect, test, vi } from 'vitest'
+import { arrivalTime, arrive, circularStart } from '../src/flight/arrival'
+import { restoredShip } from '../src/flight/journeyOrbit'
+import { overBudget } from '../src/flight/planning'
+import { verifyFlight } from '../src/game/flightRecord'
+import { flightWarning } from '../src/game/guide'
+import { previewFlight } from '../src/game/saveDetails'
+import { createShip } from '../src/ship'
+import { solarSystem } from '../src/universe'
+import { openJourney } from './fixtures/journey'
+import { openVoyage } from './fixtures/voyage'
+
+const sol = solarSystem()
+const earth = sol.bodies.find((body) => body.id === 'earth')!
+const moon = sol.bodies.find((body) => body.id === 'moon')!
+afterEach(() => vi.unstubAllGlobals())
+
+test('the flight status explains why a ship below the terrain envelope must wait', () => {
+  const ship = circularStart(moon, arrivalTime, 13_000, 0, 0, 90)
+  const run = openJourney(sol, 1, 'sol', { ship, time: arrivalTime })
+  try {
+    expect(run.log.saveProblem()).toMatch(/terrain/)
+    expect(() => run.log.checkpoint()).toThrow(/terrain/)
+  } finally {
+    run.close()
+  }
+})
+
+test.each([15_000, 17_000])(
+  'a circular Moon orbit at %i m can advance the recovery point',
+  (height) => {
+    const ship = circularStart(moon, arrivalTime, height, 0, 0, 90)
+    const run = openJourney(sol, 1, 'sol', { ship, time: arrivalTime })
+    try {
+      const { t, log } = run
+      const finish = arrivalTime + t.current().orbit.period!
+      for (let step = 0; t.current().time < finish && step < 1000; step++) {
+        if (t.current().warp !== 1000) t.warp(1000)
+        run.play.step(1 / 60)
+        log.switched()
+        if (step % 30 === 0) {
+          const { record, approach } = log.checkpoint()
+          expect(approach).toBe(false)
+          expect(restoredShip(sol, record)).toEqual(ship)
+        }
+      }
+      expect(t.current().time).toBeGreaterThanOrEqual(finish)
+      expect(t.endCause).toBeFalsy()
+    } finally {
+      run.close()
+    }
+  },
+)
+
+test.each([
+  [moon, 190_000, -1750, 60, true],
+  [moon, 190_000, 1750, 60, true],
+  [moon, 190_000, 3000, 60, false],
+  [moon, 190_000, -3000, 0, true],
+  [earth, 400_000, 0, 7300, true],
+] as const)(
+  'check future ground and air contact in %s flight at %i m with radial speed %i',
+  (body, height, radial, across, expected) => {
+    const ship = createShip(body.id, {
+      position: { x: body.radius + height, y: 0, z: 0 },
+      velocity: { x: radial, y: across, z: 0 },
+    })
+    const run = openJourney(sol, 1, 'sol', { ship, time: arrivalTime })
+    try {
+      const { approach, record } = run.log.checkpoint()
+      expect(approach).toBe(expected)
+      expect(!!flightWarning(run.t.current())).toBe(expected)
+      expect(previewFlight(record, approach)?.location).toBe(
+        body.name + (expected ? ' approach' : ' orbit'),
+      )
+      expect(restoredShip(sol, record)).toEqual(ship)
+    } finally {
+      run.close()
+    }
+  },
+)
+
+test('a draft over budget stays editable and the entire flight still round-trips without it', async () => {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const signal = new AbortController().signal
+  const voyage = await openVoyage('sol', 1, signal)
+  const { game, t, play, log, close } = openJourney(sol, 1, 'sol', arrive(earth, false))
+  try {
+    const nodes = [
+      { time: arrivalTime + 1000, prograde: 10, normal: 0, radial: 0 },
+      { time: arrivalTime + 86400, prograde: 6107, normal: 0, radial: 0 },
+    ]
+    expect(t.planning.edit(nodes, arrivalTime)).toBe('')
+    expect(log.snapshot().voyage.snapshot.nodes).toEqual(nodes)
+    play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
+    for (let i = 0; i < 60; i++) play.step(1 / 60)
+    play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+    t.select('earth')
+    expect(game.act({ type: 'scan' }, t.current()).accepted).toBe(true)
+    for (let i = 0; i < 300; i++) {
+      play.step(1 / 60)
+      game.advance(t.current(), 1 / 60)
+      log.observe()
+    }
+    expect(game.act({ type: 'collect' }, t.current()).accepted).toBe(true)
+    log.observe()
+    t.select('moon')
+    expect(log.problem()).toBe(overBudget)
+    expect(log.saveProblem()).toBe('')
+    const saved = await verifyFlight(log.snapshot(), voyage.authority, signal)
+    expect(saved.voyage.snapshot).toMatchObject({
+      nodes: [],
+      targetId: 'moon',
+      journal: { sampled: ['earth'], data: 4, resources: 2 },
+      ship: { fuel: t.ship.fuel },
+    })
+    expect(t.ship.fuel).toBeLessThan(17985)
+    expect(t.nav.nodes).toEqual(nodes)
+    expect(t.planning.validate(t.current().time)).toBe(overBudget)
+    expect(t.planning.edit(nodes, t.current().time)).toBe(overBudget)
+    expect(t.planning.edit(nodes.slice(0, 1), t.current().time)).toBe('')
+    expect(log.snapshot().voyage.snapshot.nodes).toEqual(nodes.slice(0, 1))
+    t.ship.hold = 'pilot'
+    expect(() => log.snapshot()).toThrow(/abort the burn/)
+  } finally {
+    close()
+    voyage.dispose()
+  }
+})

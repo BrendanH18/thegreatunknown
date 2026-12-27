@@ -436,7 +436,10 @@ function setup({ hovering = false, preview = false, recovered = '' } = {}) {
     player as unknown as FlightPlayer,
     ticks as unknown as Ticks,
     { journal } as unknown as Progression,
-    { snapshot, problem: () => '' } as unknown as ReturnType<typeof trackFlight>,
+    {
+      checkpoint: () => ({ record: snapshot(), approach: false }),
+      saveProblem: () => '',
+    } as unknown as ReturnType<typeof trackFlight>,
     failed,
     {
       voyage: { authority: { mode: 'sol', seed: 1 } } as Passage['voyage'],
@@ -589,7 +592,7 @@ test('a hidden tab captures a synchronous fallback and a newer edit wins over an
   expect(write).toHaveBeenCalledOnce()
   const commitId = write.mock.calls[0]![4]!.commitId
   expect(commitId).toBeTruthy()
-  expect(autosave.write).toHaveBeenCalledWith({ target: 'mars' }, 1, false, commitId, undefined)
+  expect(autosave.write).toHaveBeenCalledWith({ target: 'mars' }, 1, false, commitId, undefined, {})
   finish({ ...slot.header, revision: 2 })
   await pending
   expect(write).toHaveBeenCalledTimes(2)
@@ -597,7 +600,14 @@ test('a hidden tab captures a synchronous fallback and a newer edit wins over an
   expect(write.mock.calls[1]![1]).toMatchObject({ target: 'mars' })
   const nextId = write.mock.calls[1]![4]!.commitId
   expect(nextId).not.toBe(commitId)
-  expect(autosave.write).toHaveBeenLastCalledWith({ target: 'mars' }, 2, false, nextId, commitId)
+  expect(autosave.write).toHaveBeenLastCalledWith(
+    { target: 'mars' },
+    2,
+    false,
+    nextId,
+    commitId,
+    {},
+  )
   expect(autosave.clear).toHaveBeenCalledOnce()
   expect(slot.revision).toBe(3)
 })
@@ -611,7 +621,7 @@ test('a hidden tab reserves the commit before starting the write', async () => {
   expect(autosave.write).toHaveBeenCalledOnce()
   const commitId = write.mock.calls[0]![4]!.commitId
   expect(commitId).toBeTruthy()
-  expect(autosave.write).toHaveBeenCalledWith({ target: 'moon' }, 1, false, commitId, undefined)
+  expect(autosave.write).toHaveBeenCalledWith({ target: 'moon' }, 1, false, commitId, undefined, {})
   await progress.flush()
   expect(autosave.clear).toHaveBeenCalledOnce()
 })
@@ -663,6 +673,7 @@ test('time passing at high warp reaches both a pause and an immediate exit', asy
     true,
     expect.any(String),
     undefined,
+    {},
   )
 })
 

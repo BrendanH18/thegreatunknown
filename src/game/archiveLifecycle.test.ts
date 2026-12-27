@@ -189,7 +189,8 @@ it.each([3, 4, 5, 6, 7] as const)(
     ])
     // Neither an old queued flight nor a lost response for that flight
     // may change the base after we adopt a cloud version.
-    expect(store.delete).toHaveBeenCalledTimes(2)
+    expect(store.delete).toHaveBeenCalledTimes(3)
+    expect(store.delete).toHaveBeenCalledWith(['previous-approach', header.mode])
     expect(store.delete).toHaveBeenCalledWith(['pending', header.mode])
     expect(store.delete).toHaveBeenCalledWith(['uploading', header.mode])
     expect(observe).toHaveBeenCalled()

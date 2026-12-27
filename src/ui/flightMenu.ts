@@ -114,6 +114,7 @@ const template = `
     <button class="prepareRecovery" hidden>Review recovery</button>
     <button class="backup" aria-label="Export ${names[mode]}">Export</button>
     <button class="listPreserved" aria-label="Preserved copies · ${names[mode]}" hidden>Preserved copies</button></div>
+    <button class="rewind" aria-label="Earlier checkpoint · ${names[mode]}" hidden>Earlier checkpoint</button>
   </div>`,
     )
     .join('')}
@@ -178,8 +179,14 @@ export function createFlightEnd(
   body: string,
   integrity: number,
   mode: Mode,
-  actions: { retry(): void; recover?(): void; load(mode: Mode): void; start(): void },
+  actions: {
+    retry(): void
+    recover?(): void
+    load(mode: Mode, checkpoint?: true): void
+    start(): void
+  },
   details?: TransferMenu['player']['details'],
+  hasCheckpoint?: TransferMenu['player']['hasCheckpoint'],
 ) {
   const card = document.createElement('dialog')
   card.className = 'flight-menu flight-ended'
@@ -190,13 +197,15 @@ export function createFlightEnd(
   </header>
   <div role="status" class="notice"></div>
   <div class="choices">
-    <button class="primary retry">Try again</button>
+    <button class="rewind" hidden>Load earlier checkpoint</button>
     <button class="recover" aria-label="Recover" hidden>Recover<span></span></button>
     <div class="loadSlot" hidden>
       <select aria-label="Saved flight"></select>
       <button>Load save</button>
       <div class="record"></div>
     </div>
+    <button class="retry" aria-describedby="retry-note">Try again</button>
+    <p id="retry-note">Restart ${names[mode]} with a fresh ship and journal.<span hidden> Your original save stays in Restore previous local save through further retries.</span></p>
     <button class="start">New flight</button>
   </div>`
   const style = document.createElement('style')
@@ -213,6 +222,9 @@ export function createFlightEnd(
   const record = row.querySelector<HTMLElement>('.record')!
   const buttons = card.querySelectorAll('button')
   const recover = card.querySelector<HTMLButtonElement>('.recover')!
+  const rewind = card.querySelector<HTMLButtonElement>('.rewind')!
+  const backupNote = card.querySelector<HTMLElement>('#retry-note span')!
+  const retry = card.querySelector<HTMLButtonElement>('.retry')!
   const load = row.querySelector('button')!
   const lifetime = new AbortController()
   const { signal } = lifetime
@@ -224,6 +236,10 @@ export function createFlightEnd(
     record.textContent = text
     record.hidden = !text
     choice.ariaDescription = load.ariaDescription = text
+    rewind.hidden = !slot || !hasCheckpoint?.(slot)
+    load.textContent = rewind.hidden ? 'Load save' : 'Resume approach'
+    const primary = !rewind.hidden ? rewind : !recover.hidden ? recover : slot ? load : retry
+    for (const button of buttons) button.classList.toggle('primary', button === primary)
   }
   choice.addEventListener(
     'change',
@@ -233,7 +249,15 @@ export function createFlightEnd(
     },
     { signal },
   )
-  card.querySelector('.retry')!.addEventListener('click', actions.retry, { signal })
+  retry.addEventListener('click', actions.retry, { signal })
+  rewind.addEventListener(
+    'click',
+    () => {
+      const selected = saves.find((s) => s.mode === choice.value)
+      if (selected && hasCheckpoint?.(selected)) actions.load(selected.mode, true)
+    },
+    { signal },
+  )
   if (actions.recover) recover.addEventListener('click', actions.recover, { signal })
   load.addEventListener(
     'click',
@@ -264,6 +288,7 @@ export function createFlightEnd(
           choice.add(new Option(names[m], m, false, m === picked))
       }
       saves = slots
+      backupNote.hidden = !slotFor({ slots }, mode)?.revision
       describe()
       row.hidden = !choice.length
       choice.disabled = busy || choice.length < 2
@@ -351,6 +376,7 @@ export function createFlightMenu(
     load: button(`[data-slot="${mode}"] button`),
     prepare: button(`[data-slot="${mode}"] .prepareRecovery`),
     backup: button(`[data-slot="${mode}"] .backup`),
+    rewind: button(`[data-slot="${mode}"] .rewind`),
     list: button(`[data-slot="${mode}"] .listPreserved`),
     launch: button(`[data-mode="${mode}"]`),
   }))
@@ -545,7 +571,7 @@ export function createFlightMenu(
     },
     { signal },
   )
-  for (const { mode, launch, load, backup, prepare, list } of rows) {
+  for (const { mode, launch, load, backup, prepare, list, rewind } of rows) {
     click(list, () => {
       if (!sample.canListPreserved || sample.recovery || document.hidden) return
       listSource = list
@@ -558,6 +584,18 @@ export function createFlightMenu(
       if (requested) send({ type: 'prepareRecovery', mode })
     })
     click(backup, () => send({ type: 'backupVoyage', mode }))
+    click(rewind, () => {
+      const slot = slotFor(sample, mode)
+      if (!slot || !transfers?.player.hasCheckpoint(slot)) return
+      ask(
+        rewind,
+        { type: 'resumeVoyage', mode, checkpoint: true },
+        `Load earlier ${names[mode]} checkpoint?`,
+        'Flying from this point replaces the current approach. Progress since the checkpoint will be lost.' +
+          leaveWarning,
+        'Load checkpoint',
+      )
+    })
     click(load, () => {
       const slot = slotFor(sample, mode)
       if (!slot?.revision) return
@@ -751,7 +789,7 @@ export function createFlightMenu(
         if (servicing) back.disabled = false
       }
       atlas.disabled = busy || !value.canTravel
-      for (const { mode, record, load, backup, prepare, list } of rows) {
+      for (const { mode, record, load, backup, prepare, list, rewind } of rows) {
         list.hidden = !value.canListPreserved
         list.disabled = busy || !!value.recovery
         const slot = slotFor(value, mode)
@@ -768,6 +806,8 @@ export function createFlightMenu(
               ? details(slot)
               : 'Empty'
         load.disabled = busy || damaged || !slot?.revision
+        rewind.hidden = !slot?.revision || !transfers?.player.hasCheckpoint(slot)
+        rewind.disabled = busy || damaged
         backup.disabled = busy || slot?.revision === 0
         load.ariaDescription = backup.ariaDescription = record.textContent
       }

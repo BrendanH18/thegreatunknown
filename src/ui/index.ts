@@ -1,5 +1,6 @@
 import type { FlightSoundControls } from '../audio/flightSound'
 import type { AutopilotDisplay, BurnPhase, Dispatch, Hud, Session } from '../core/contracts'
+import { flightWarning } from '../game/guide'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
@@ -414,10 +415,19 @@ export function createHud(
     write('.cycleView span', view)
     hud.classList.toggle('cockpit', view === 'cockpit')
     hud.classList.toggle('walking', !!flight.excursion)
-    const objective = session.assignment || journal.objective
+    const warning = flightWarning(flight)
+    const objective = warning || session.assignment || journal.objective
     write(
       '.mission small',
-      message ? 'Flight log' : session.assignment ? 'Mission' : objective ? 'Objective' : '',
+      message
+        ? 'Flight log'
+        : warning
+          ? 'Flight warning'
+          : session.assignment
+            ? 'Mission'
+            : objective
+              ? 'Objective'
+              : '',
     )
     // Keep the complete status announcement even when the compact Cancel
     // button already gives the pilot the same instruction.
@@ -427,8 +437,8 @@ export function createHud(
       reminder ? message.slice(0, -cancelReminder.length) : message || objective,
     )
     write('.cancelReminder', reminder ? cancelReminder : '')
-    const empty = !message && (!!offered || !objective)
-    mission.classList.toggle('feedback', !!message)
+    const empty = !message && !warning && (!!offered || !objective)
+    mission.classList.toggle('feedback', !!message || !!warning)
     if (mission.hidden !== empty) mission.hidden = empty
     // Progression replaces these lists on discovery, rename and collection.
     // A weak identity check also catches a same-length replacement on load.

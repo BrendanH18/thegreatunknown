@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { relativeState } from '../core'
 import type { Destination, StarSystem } from '../core/contracts'
 import { createEphemeris } from '../physics'
+import { flightReliefBound } from '../planet/flightGround'
 import { solarSystem } from '../universe'
 import { arrivalTime, arrive } from './arrival'
 import { checkOrbit, insertion } from './journeyOrbit'
@@ -71,7 +72,9 @@ describe('campaign arrival and recovery', () => {
     }
     const moon = sol.bodies.find((body) => body.id === 'moon')!
     ship.frameId = moon.id
-    ship.position = { x: moon.radius + 16000, y: 0, z: 0 }
+    ship.position = { x: moon.radius + flightReliefBound(moon), y: 0, z: 0 }
     expect(() => checkOrbit(sol, ship, arrivalTime)).toThrow(/open space/)
+    ship.position.x = moon.radius + 15_000
+    expect(() => checkOrbit(sol, ship, arrivalTime)).not.toThrow()
   })
 })

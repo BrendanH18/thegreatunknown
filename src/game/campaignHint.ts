@@ -1,8 +1,9 @@
 import { relativeState } from '../core'
 import type { Destination, Flight, Journal, Session, Star } from '../core/contracts'
 import { fuelLabel, quoteJump, stationJumpBlock } from './jump'
-import { scanRange } from './payload'
-import { dataAward, journalLimit, price, validateJournal, validId, validStar } from './validation'
+import { dustRange, scanRange } from './payload'
+import { driveTrade, price } from './upgradeCosts'
+import { dataAward, journalLimit, validateJournal, validId, validStar } from './validation'
 
 export interface CampaignHint {
   readonly title: string
@@ -87,7 +88,8 @@ function survey(f: Flight, j: Journal, needs: string[]) {
     const distance = height(f, source)
     if (!(distance >= 0 && Number.isFinite(distance))) continue
     const known = j.discoveries.find((d) => d.bodyId === id)?.name
-    const range = known ? 500_000 : limit
+    const dust = dustRange(source.body)
+    const range = known ? dust : limit
     const label = known ?? name
     const requirement = 'Within ' + range / 1000 + ' km of ' + label
     const action = known ? 'Collect orbital dust' : 'Scan ' + label
@@ -111,15 +113,10 @@ function survey(f: Flight, j: Journal, needs: string[]) {
         id,
       )
     if (known)
-      return hint(
-        action,
-        'Within 500 km of ' + label + ' · 2 resources once per surveyed body.',
-        needs,
-        id,
-      )
+      return hint(action, requirement + ' · 2 resources once per surveyed body.', needs, id)
     return hint(
       action,
-      `Stay within ${range / 1000} km for ${dataAward(id)} data. Then collect dust within 500 km.`,
+      `Stay within ${range / 1000} km for ${dataAward(id)} data. Then collect dust within ${dust / 1000} km.`,
       needs,
       id,
     )
@@ -239,6 +236,13 @@ export function campaignHint(
   if (!drive) {
     const next = offer(j, 'jump', 'Reserve this amount for paid travel before buying other gear.')
     if (!next.unmet.length) return next.review
+    const trade = driveTrade(j)
+    if (trade)
+      return hint(
+        'Review drive trade-in',
+        `Flights → Upgrades · Trade your ${trade.item} upgrade for Jump drive 1 before your next survey.`,
+        next.unmet,
+      )
     return (
       survey(f, j, next.unmet) ??
       hint(

@@ -1,0 +1,235 @@
+import { readFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+import type { FlightRecord } from '../../src/core/contracts'
+import { flightStorage } from './flightStorage'
+import { lowDetail } from './lowDetail'
+
+const ready = { timeout: 60_000 }
+const button = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name, exact: typeof name === 'string' })
+const active = (page: Page) =>
+  expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(240_000)
+  await page.setViewportSize({ width: 1220, height: 790 })
+  await lowDetail(page)
+})
+
+async function resume(page: Page, record: FlightRecord) {
+  await page.goto('/about.html')
+  const { mode } = record.voyage.snapshot.journal
+  const baseRevision = (await flightStorage(page, mode))?.slot.revision ?? 0
+  await page.evaluate(
+    ({ record, baseRevision }) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('thegreatunknown-archive', 1)
+        open.onupgradeneeded = () => open.result.createObjectStore('slots')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const tx = open.result.transaction('slots', 'readwrite')
+          tx.objectStore('slots').put(
+            { id: crypto.randomUUID(), savedAt: Date.now(), record, baseRevision },
+            ['autosave', 1],
+          )
+          tx.onabort = () => reject(tx.error)
+          tx.oncomplete = () => resolve()
+          open.result.close()
+        }
+      }),
+    { record, baseRevision },
+  )
+  await page.goto('/play')
+  await active(page)
+  await expect
+    .poll(async () => (await flightStorage(page, mode))?.slot.revision, ready)
+    .toBeGreaterThan(baseRevision)
+  await expect.poll(async () => (await flightStorage(page, mode))?.auto, ready).toBeNull()
+}
+
+// A verified First light mission 190 km above the Moon, with a completed
+// Earth survey. Only the velocity changes between orbit and descent.
+async function resumeMoon(page: Page, descending: boolean) {
+  const record = JSON.parse(
+    readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8'),
+  ) as FlightRecord
+  if (!descending) Object.assign(record.voyage.snapshot.ship.velocity, { x: 0, y: 1600 })
+  await resume(page, record)
+}
+
+test('First light keeps the warning, the latest approach and a way back after two impacts', async ({
+  page,
+}) => {
+  const hint = page.locator('.mission:visible .objectiveText')
+  const ended = page.getByRole('dialog', { name: 'Flight ended' })
+  await resumeMoon(page, false)
+  await expect(hint).toContainText('Scan this world', ready)
+  await resumeMoon(page, true)
+  await expect(hint).toContainText('Impact risk', ready)
+  if (process.env.RESUME_CAPTURE)
+    await page.screenshot({ path: process.env.RESUME_CAPTURE + '/risk.png' })
+  for (let i = 0; i < 3; i++) await page.keyboard.press(']')
+  await expect
+    .poll(async () => parseFloat(await page.locator('.range .height').innerText()), ready)
+    .toBeLessThan(65)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.factor')).toHaveText('Paused', ready)
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  await expect(button(page, /^Earlier checkpoint/)).toBeEnabled(ready)
+  await expect(page.locator('[data-slot="sol"] .record')).toContainText('Moon approach')
+  await button(page, 'Return to flight').click()
+  await expect(page.locator('#space')).toBeFocused(ready)
+  if (await button(page, 'Resume').isVisible()) await button(page, 'Resume').click()
+  await expect(page.locator('.factor')).not.toHaveText('Paused')
+  await expect(ended).toBeVisible(ready)
+  const rewind = button(page, 'Load earlier checkpoint')
+  await expect(rewind).toBeEnabled(ready)
+  await expect(button(page, 'Resume approach')).toHaveAccessibleDescription(/Moon approach/)
+  if (process.env.RESUME_CAPTURE)
+    await page.screenshot({ path: process.env.RESUME_CAPTURE + '/checkpoint.png' })
+  await button(page, 'Resume approach').click()
+  await expect(ended).toHaveCount(0, ready)
+  await expect(hint).toContainText('Impact risk', ready)
+  expect(parseFloat(await page.locator('.range .height').innerText())).toBeLessThan(65)
+  await expect(ended).toBeVisible(ready)
+  await rewind.click()
+  await expect(ended).toHaveCount(0, ready)
+  await expect(hint).toContainText('Scan this world', ready)
+  expect(parseFloat(await page.locator('.range .height').innerText())).toBeGreaterThan(185)
+  await button(page, 'Select target').click()
+  await button(page, 'Earth').click()
+  await expect
+    .poll(async () => (await flightStorage(page, 'sol'))?.slot.target, ready)
+    .toBe('earth')
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  await expect(page.locator('[data-slot="sol"] .record')).toContainText('Moon orbit', ready)
+  await expect(button(page, /^Earlier checkpoint/)).toHaveCount(0)
+})
+
+test('an over-budget draft cannot block a survey save or a same-task target change on reload', async ({
+  page,
+}) => {
+  await page.goto('/play?mode=sol')
+  await active(page)
+  await expect(page.locator('#space')).toBeFocused(ready)
+  await page.keyboard.press('m')
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  await chart.locator('input[name=prograde]').fill('6117')
+  await chart.locator('input[name=time]').fill('86400')
+  await button(page, 'Add burn').click()
+  await expect(button(page, 'Clear all burns')).toBeVisible()
+  await button(page, 'Return to flight').click()
+  const storage = () => flightStorage(page, 'sol')
+  await expect.poll(async () => (await storage())?.slot.revision, ready).toBeGreaterThan(0)
+  await page.keyboard.down('Space')
+  await expect
+    .poll(async () => parseFloat(await page.locator('.mass').innerText()), ready)
+    .toBeLessThan(17985)
+  await page.keyboard.up('Space')
+  await button(page, /^Scan/).click()
+  await expect(button(page, /^Collect/)).toBeEnabled(ready)
+  await button(page, /^Collect/).click()
+  await expect.poll(async () => (await storage())?.slot.surveys, ready).toBe(1)
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  await expect(page.locator('dialog.flight-menu')).toContainText(
+    'Autosave excludes these burns',
+    ready,
+  )
+  await button(page, 'Return to flight').click()
+  await button(page, 'Select target').click()
+  await Promise.all([
+    page.waitForEvent('framenavigated'),
+    button(page, 'Moon').evaluate((moon: HTMLElement) => {
+      moon.click()
+      location.reload()
+    }),
+  ])
+  await active(page)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
+  await expect
+    .poll(async () => (await storage())?.slot, ready)
+    .toMatchObject({ surveys: 1, target: 'moon' })
+  expect((await storage())!.slot.fuel!).toBeLessThan(17985)
+  await page.keyboard.press('m')
+  await expect(chart).toBeVisible()
+  await expect(button(page, 'Clear all burns')).toHaveCount(0)
+})
+
+test('two committed retries keep the original landing available through Restore previous local save', async ({
+  page,
+}) => {
+  test.setTimeout(450_000)
+  const storage = () => flightStorage(page, 'sandbox')
+  const choose = (name: string) => button(page, name).click()
+  const deck = page.locator('.landingDeck:visible')
+  const launch = button(page, 'Launch')
+  const ended = page.getByRole('dialog', { name: 'Flight ended' })
+  // The released v4 Moon fixture starts on the ground at 15° N, 112° E.
+  await resume(
+    page,
+    JSON.parse(readFileSync('tests/fixtures/archive/flight-v4.txt', 'utf8')).record,
+  )
+  await expect(launch).toBeVisible(ready)
+  await choose('Close surface flight')
+  await button(page, /^Scan/).click()
+  await expect(button(page, /^Collect/)).toBeEnabled(ready)
+  const scan = (await storage())!.slot.revision!
+  await button(page, /^Collect/).click()
+  await expect.poll(async () => (await storage())?.slot.revision, ready).toBeGreaterThan(scan)
+  await page.goto('/play')
+  await active(page)
+  await expect(launch).toBeVisible(ready)
+  const original = (await storage())!.slot
+  expect(original.surveys).toBe(1)
+  for (const attempt of [1, 2]) {
+    await choose('Launch')
+    await expect
+      .poll(async () => parseFloat(await deck.locator('.ldMotion b').first().innerText()), ready)
+      .toBeGreaterThan(6)
+    await choose('Cut thrust')
+    await expect(ended).toBeVisible(ready)
+    await expect(button(page, 'Load save')).toHaveClass(/primary/, ready)
+    await expect(button(page, 'Try again')).toHaveAccessibleDescription(/fresh ship and journal/)
+    if (process.env.RESUME_CAPTURE)
+      await page.screenshot({ path: process.env.RESUME_CAPTURE + '/retry-' + attempt + '.png' })
+    await choose('Try again')
+    await expect(deck.locator('.ldBody')).toHaveText('Moon', ready)
+    const before = (await storage())!.slot.revision!
+    await deck.locator('.ldSettle').click()
+    await deck.locator('.ldPace').click()
+    await expect(launch).toBeVisible({ timeout: 135_000 })
+    // The previous slot was also landed. Wait for this attempt's commit.
+    await expect.poll(async () => (await storage())?.slot.revision, ready).toBeGreaterThan(before)
+    expect(await storage()).toMatchObject({
+      slot: { landed: true, surveys: 0 },
+      backup: original.digest,
+    })
+    if (attempt === 1) {
+      await page.goto('/play')
+      await active(page)
+      await expect(launch).toBeVisible(ready)
+    }
+  }
+  await choose('Flights')
+  await choose('New & saved flights')
+  await choose('Import & restore')
+  await choose('Restore previous local save')
+  await expect(page.locator('.transfer-review')).toContainText('1 world surveyed', ready)
+  await choose('Replace local save')
+  await expect
+    .poll(async () => (await storage())?.slot, ready)
+    .toMatchObject({
+      frame: 'moon',
+      landed: true,
+      surveys: 1,
+      fuel: original.fuel,
+    })
+  await page.goto('/play')
+  await active(page)
+  await expect(launch).toBeVisible(ready)
+  await choose('Close surface flight')
+  await expect(button(page, /^Inspect/)).toBeEnabled(ready)
+})

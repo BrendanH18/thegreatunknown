@@ -400,3 +400,12 @@ that the seeded imagery, station safety and mission history survive
 the memory changes. Score independent Chrome flights and consecutive
 ten-minute windows with the existing limits. Preserve failed readings
 and report native hardware separately.
+
+### Flight recovery and progression
+
+Repeat the [six gameplay failures](tasks/ops/game-fundamentals/HANDOFF.md).
+Keep an earlier checkpoint through a dangerous approach and preserve the
+original save through repeated retries. Fly with an unaffordable draft
+and an active mission. Verify warnings, reloads and interrupted saves.
+Check every first purchase in The Great Unknown, then complete a stock
+Saturn survey above the air. Have Opus 5.6 independently verify the fixes.

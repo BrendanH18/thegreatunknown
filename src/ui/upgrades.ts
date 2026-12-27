@@ -1,4 +1,4 @@
-import type { Outfit, Upgrade } from '../core/contracts'
+import type { Action, Outfit, Upgrade } from '../core/contracts'
 import { fuelLabel } from '../game/jump'
 import { baseScanSeconds, jumpCost, scanRange, scannerScale } from '../game/payload'
 import type { JournalSample } from './codex'
@@ -44,7 +44,7 @@ function purchase(records: Records, item: Upgrade, cost: { data: number; resourc
     {
       engine: 'Delta-v updates now. From the next tick, the same thrust uses less fuel.',
       shield: 'From the next flight tick, each kg absorbs more heat. No refill or repair.',
-      scanner: 'Scan faster and farther. Collect dust within 500 km as before.',
+      scanner: 'Scan faster and farther. Dust collection range stays the same.',
       jump: 'Applies to the next jump. Any current cooldown continues.',
     }[item],
   ]
@@ -57,8 +57,15 @@ function purchase(records: Records, item: Upgrade, cost: { data: number; resourc
     const missing = []
     if (data > 0) missing.push(data + ' data')
     if (resources > 0) missing.push(resources + (resources === 1 ? ' resource' : ' resources'))
-    if (missing.length)
+    if (missing.length) {
       lines.push('Short of Jump drive 1 by ' + missing.join(' and ') + '. Each body pays once.')
+      if (
+        records.mode === 'unknown' &&
+        records.discoveredIds.length === 1 &&
+        (item === 'engine' || item === 'shield')
+      )
+        lines.push('You can trade this upgrade for the drive before your next survey.')
+    }
   }
   return lines.join('\n')
 }
@@ -66,7 +73,12 @@ function purchase(records: Records, item: Upgrade, cost: { data: number; resourc
 export function upgrades(
   host: HTMLElement,
   { records, busy, outfit, merit }: Pick<JournalSample, 'records' | 'busy' | 'outfit' | 'merit'>,
-  ask: (button: HTMLButtonElement, item: Upgrade, title: string, detail: string) => void,
+  ask: (
+    button: HTMLButtonElement,
+    action: Extract<Action, { type: 'upgrade' }>,
+    title: string,
+    detail: string,
+  ) => void,
 ) {
   host.replaceChildren()
   for (const { item, level, next } of records.upgrades) {
@@ -79,7 +91,8 @@ export function upgrades(
     card.querySelector('p')!.textContent = effect(item, level, outfit, merit)
     const button = card.querySelector('button')!
     const price = card.querySelector('.price')!
-    button.disabled = !!busy || !next?.affordable
+    const trade = item === 'jump' ? records.driveTrade : null
+    button.disabled = !!busy || (!next?.affordable && !trade)
     button.textContent = 'Maximum level'
     if (next) {
       const target = effect(item, next.level, outfit, merit)
@@ -90,7 +103,35 @@ export function upgrades(
         button.className = 'primary'
         button.textContent = 'Review ' + name.toLowerCase()
         button.onclick = () =>
-          ask(button, item, title, target + '\n\n' + purchase(records, item, next.cost))
+          ask(
+            button,
+            { type: 'upgrade', item },
+            title,
+            target + '\n\n' + purchase(records, item, next.cost),
+          )
+      } else if (trade) {
+        const part = labels[trade.item].toLowerCase()
+        button.className = 'primary'
+        button.textContent = 'Review trade-in'
+        price.textContent += ` · Trade in your ${part} upgrade`
+        button.ariaDescription = `Trade your ${part} upgrade for Jump drive 1`
+        button.onclick = () =>
+          ask(
+            button,
+            { type: 'upgrade', item, tradeIn: trade.item },
+            'Trade for Jump drive 1',
+            [
+              target,
+              '',
+              `Trade in your level 1 ${part}.`,
+              'Credit · ' + balance(trade.credit),
+              'Drive cost · ' + balance(next.cost),
+              'Remaining · ' + balance(trade.remaining),
+              trade.item === 'engine'
+                ? 'Your engine returns to level 0. Delta-v drops immediately.'
+                : 'Your heat shield returns to level 0. No refill or repair.',
+            ].join('\n'),
+          )
       } else {
         const { data, resources } = next.missing
         button.textContent =

@@ -3,13 +3,13 @@ import type { Flight, Journal, MissionScans, Mode, Outcome, Progression } from '
 import { complete, instruction, milestone } from './guide'
 import { eventFull, primaryFits, remainingEvents, trackCapacity } from './journalCapacity'
 import { fuelLabel, quoteJump as driveQuote } from './jump'
-import { baseScanSeconds, scanRange, scannerScale } from './payload'
+import { baseScanSeconds, dustRange, scanRange, scannerScale } from './payload'
+import { driveTrade, price } from './upgradeCosts'
 import {
   dataAward,
   items,
   journalLimit,
   nameKey,
-  price,
   validateJournal,
   validId,
   validName,
@@ -152,7 +152,10 @@ export function createProgression(
       return mode === 'sol' ? 'Galaxy · Review a return to Sol' : goal
     }
     if (!f.target) return 'Select a survey target'
-    if (surveyed) return near(f, 500_000) ? 'Collect orbital dust' : 'Check dust range · 500 km'
+    if (surveyed) {
+      const limit = dustRange(f.target.body)
+      return near(f, limit) ? 'Collect orbital dust' : `Check dust range · ${limit / 1000} km`
+    }
     if (!near(f, range)) return 'Check scanner range'
     return mode === 'unknown' && !j.discoveries.length && f.target === f.primary
       ? goal
@@ -274,7 +277,8 @@ export function createProgression(
           }
           if (scanning || !known) return reject(`Finish scanning ${body.name} first`)
           if (j.sampled.includes(body.id)) return reject(`${known.name} already sampled`)
-          if (!near(f, 500_000)) return reject(`Approach within 500 km of ${known.name}`)
+          const range = dustRange(body)
+          if (!near(f, range)) return reject(`Approach within ${range / 1000} km of ${known.name}`)
           j.sampled = [...j.sampled, body.id]
           j.resources += 2
           guide(f, true)
@@ -292,6 +296,16 @@ export function createProgression(
         case 'upgrade': {
           const item = action.item
           if (!items.includes(item)) return reject('Unknown upgrade')
+          if (action.tradeIn !== undefined) {
+            const trade = driveTrade(j)
+            if (item !== 'jump' || !trade || action.tradeIn !== trade.item)
+              return reject('Trade-in unavailable · review upgrades again')
+            j.data = trade.remaining.data
+            j.resources = trade.remaining.resources
+            j.upgrades = { ...j.upgrades, [trade.item]: 0, jump: 1 }
+            guide(f, true)
+            return accept(`Traded ${trade.item} upgrade for Jump drive 1`)
+          }
           const n = j.upgrades[item] + 1
           if (n > 3) return reject('Maximum level')
           const { data, resources } = price(item, n)

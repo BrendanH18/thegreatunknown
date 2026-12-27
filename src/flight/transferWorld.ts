@@ -4,7 +4,7 @@ import { untilAborted } from '../core/untilAborted'
 import { verifyBerth } from '../physics/ports'
 import { createPilot } from '../ship'
 import { createVoyage } from '../universe'
-import { restoredShip } from './journeyOrbit'
+import { approaching } from './journeyOrbit'
 import { planProblem } from './planning'
 
 // Exercise the same restore checks as a passage without opening a view,
@@ -30,7 +30,15 @@ async function verifyStart(voyage: Voyage, record: FlightRecord, signal: AbortSi
     signal.throwIfAborted()
     return
   }
-  const ship = restoredShip(system, record)
+  if (system.star.id !== star.id) throw new Error('Wrong system')
+  const ship = structuredClone(record.voyage.snapshot.ship)
+  const approach = approaching(
+    system,
+    ship,
+    time,
+    journal.seed,
+    'shipLog' in record && !!record.shipLog.berth,
+  )
   if ('shipLog' in record && record.shipLog.berth) verifyBerth(system, ship, time, record.shipLog)
   if (nodes.length) {
     // Load recalculates the budget from the fuel and engine, even for older files.
@@ -38,6 +46,7 @@ async function verifyStart(voyage: Voyage, record: FlightRecord, signal: AbortSi
     const problem = planProblem(nodes, time, ship.deltaV)
     if (problem) throw new RangeError(problem)
   }
+  if (approach) return { approach: true } as const
 }
 
 export function transferWorlds(jobs: JobPool): OpenTransferWorld {

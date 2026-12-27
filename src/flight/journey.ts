@@ -62,6 +62,10 @@ export interface FlightSlot {
   header?: SlotHeader
   /** Keep one backup when the first real change takes over another flight. */
   replacing: boolean
+  /** A crash retry must never rotate the original backup on a later attempt. */
+  retry?: true
+  /** Starting pose of a new flight until its first successful save. */
+  launch?: FlightRecord
 }
 
 type Transfer =
@@ -89,6 +93,7 @@ export interface Passage extends Selection {
   readonly initial: boolean
   readonly recovered?: string
   readonly resumed?: boolean
+  readonly rewound?: boolean
   readonly shared?: boolean
   readonly preview?: boolean
   readonly generation: number
@@ -240,7 +245,7 @@ export async function openGame(
       if (restoring) {
         const saved =
           next.kind === 'load'
-            ? await archive.read(next.header, opened.voyage.authority, pending)
+            ? await archive.read(next.header, opened.voyage.authority, pending, next.checkpoint)
             : await verifyFlight(next.autosave.record, opened.voyage.authority, pending)
         if (!saved) throw new Error('Save unavailable')
         record = currentRecord(saved)
@@ -354,6 +359,17 @@ export async function openGame(
                 !followsCommit(next.autosave, header, player.commitId) &&
                 (next.autosave.replacing || next.autosave.baseRevision !== revision))),
         }
+        if (
+          opened.progress.replacing &&
+          ((next.kind === 'new' && next.retry) || (next.kind === 'recover' && next.autosave.retry))
+        )
+          opened.progress.retry = true
+        if (
+          next.kind === 'recover' &&
+          next.autosave.launch &&
+          !followsCommit(next.autosave, header, player.commitId)
+        )
+          opened.progress.launch = next.autosave.launch
       }
       const passage: Passage = {
         ...opened,
@@ -371,6 +387,7 @@ export async function openGame(
           ),
         ...(next.kind === 'recover' && { recovered: next.autosave.id }),
         resumed: !previous && next.kind === 'load',
+        rewound: next.kind === 'load' && !!next.checkpoint,
         ...(!previous && spot && 'observatory' in spot && { observatory: spot.observatory }),
         generation: id,
         framePrimary:

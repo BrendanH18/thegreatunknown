@@ -1,5 +1,5 @@
 import type { Burn, Flight, Session, State } from '../core/contracts'
-import { scanRange } from '../game/payload'
+import { dustRange, scanRange } from '../game/payload'
 import { engineExhaust, scheduleBurn } from '../ship/burn'
 import { describe } from './conics'
 import { coast, distance, dot, empty, length } from './integration'
@@ -165,7 +165,7 @@ function brake(f: Flight, time: number, prograde: number, lower: boolean): Sugge
       'Brake at Moon',
       'Stock flyby · Closest approach rounded to a minute. Check for a bound orbit after braking.',
     )
-  if (altitude > 500_000) return manual()
+  if (altitude > dustRange(f.primary.body)) return manual()
   return propose(
     f,
     burn,
@@ -188,11 +188,12 @@ function moon(f: Flight, scanner: number): Suggestion {
   }
   if (!(orbit.energy < 0 && period && periapsis > radius + 16_000 && apoapsis < primary.soi))
     return manual()
-  if (periapsis <= radius + 500_000) {
+  const dust = dustRange(primary.body)
+  if (periapsis <= radius + dust) {
     const rangeKm = scanRange(scanner, f.outfit, f.merit) / 1000
     return {
       title: 'Sample pass',
-      detail: `Coast toward periapsis. Scan within ${rangeKm.toLocaleString('en')} km and collect within 500 km.`,
+      detail: `Coast toward periapsis. Scan within ${rangeKm.toLocaleString('en')} km and collect within ${dust / 1000} km.`,
     }
   }
   if (!fuelFits(ship.fuel, cost(departure) + cost(correction) + braking, 3)) return manual()

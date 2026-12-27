@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three/webgpu'
+import { troubleAhead } from '../autopilot/flightPlan'
 import { bodyRotation, relativeState } from '../core'
 import type {
   Body,
@@ -29,7 +30,12 @@ function starlight(body: Body, star: Frame, frame: Frame, time: number) {
   return new Vector3().copy(light.position).applyQuaternion(rotation.invert())
 }
 
-// Keep the existing open-space save envelope, including on older flights.
+// Match the conservative air and terrain envelope used by the flight
+// computer. The maximum displacement scales down on smaller worlds.
+function clearance(body: Body) {
+  return body.radius + Math.max(body.atmosphere?.top ?? 0, flightReliefBound(body))
+}
+
 export function checkOrbit(system: StarSystem, ship: Ship, time: number) {
   const tree = createEphemeris(system)
   tree.sample(time)
@@ -44,7 +50,7 @@ export function checkOrbit(system: StarSystem, ship: Ship, time: number) {
     !(ship.integrity > 0) ||
     !Number.isFinite(radius + speed) ||
     radius >= primary.soi ||
-    !(radius > primary.body.radius + Math.max(primary.body.atmosphere?.top ?? 0, 16_000)) ||
+    !(radius > clearance(primary.body)) ||
     !(Math.hypot(ship.angularVelocity.x, ship.angularVelocity.y, ship.angularVelocity.z) < 100)
   )
     throw new RangeError('Choose a flight in open space')
@@ -55,11 +61,25 @@ export function checkOrbit(system: StarSystem, ship: Ship, time: number) {
     const p = relative.position
     const r = Math.hypot(x - p.x, y - p.y, z - p.z)
     if (
-      !(r > source.body.radius + Math.max(16_000, source.body.atmosphere?.top ?? 0)) ||
+      !(r > clearance(source.body)) ||
       (source.body.parentId === primary.body.id && r <= source.soi)
     )
       throw new RangeError('Saved flight is inside another body or sphere of influence')
   }
+  return tree
+}
+
+// Only the unpowered continuation is relevant to recovery. A draft burn
+// may never be armed and a docked ship follows its station.
+export function approaching(
+  system: StarSystem,
+  ship: Ship,
+  time: number,
+  seed: number,
+  docked: boolean,
+) {
+  const tree = checkOrbit(system, ship, time)
+  return !docked && !!troubleAhead({ ship, tree, terrain: flightSurface(seed) })
 }
 
 // A jump is an explicit assisted insertion. Prefer a planet with a

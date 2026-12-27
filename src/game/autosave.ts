@@ -5,7 +5,13 @@ import { flightEnvelope } from './flightRecord'
 
 // Native structured cloning preserves signed zero and avoids encoding a large
 // journal or waiting for a catalogue worker while the page is going away.
-export interface Autosave {
+export interface RecoveryContext {
+  readonly retry?: true
+  readonly approach?: true
+  readonly launch?: FlightRecord
+}
+
+export interface Autosave extends RecoveryContext {
   readonly id: string
   readonly savedAt: number
   /** Absent on older recovery copies. Only promote over the same observed revision. */
@@ -153,7 +159,17 @@ export function recoverySlot(namespace?: string) {
     async read(signal: AbortSignal): Promise<Autosave | undefined> {
       const value = await transact(open, recoveryKey, signal, {}, (row) => row)
       if (value === absent) return
-      const { id, savedAt, record, baseRevision, pendingCommit, replacing } = value as Autosave
+      const {
+        id,
+        savedAt,
+        record,
+        baseRevision,
+        pendingCommit,
+        replacing,
+        retry,
+        approach,
+        launch,
+      } = value as Autosave
       if (!uuid.test(id) || !Number.isSafeInteger(savedAt) || savedAt <= 0 || savedAt >= 8.64e15)
         throw new Error('Invalid recovery slot')
       const captured = flightEnvelope(record)
@@ -163,6 +179,8 @@ export function recoverySlot(namespace?: string) {
       if (baseRevision !== undefined && (!Number.isSafeInteger(baseRevision) || baseRevision < 0))
         throw new Error('Invalid recovery revision')
       if (replacing !== undefined && replacing !== true) throw new Error('Invalid recovery launch')
+      if (retry !== undefined && (retry !== true || !replacing)) throw new Error('Invalid retry')
+      if (approach !== undefined && approach !== true) throw new Error('Invalid approach')
       return {
         id,
         savedAt,
@@ -170,6 +188,9 @@ export function recoverySlot(namespace?: string) {
         ...(baseRevision !== undefined && { baseRevision }),
         ...(typeof pendingCommit === 'string' && uuid.test(pendingCommit) && { pendingCommit }),
         ...(replacing && { replacing }),
+        ...(retry && { retry }),
+        ...(approach && { approach }),
+        ...(approach && launch && { launch: flightEnvelope(launch) }),
       }
     },
     claim(id: string, mode: Mode) {
@@ -184,6 +205,7 @@ export function recoverySlot(namespace?: string) {
       replacing = false,
       pendingCommit?: string,
       refreshOf?: string,
+      context?: RecoveryContext,
     ) {
       if (disposed || reserved) return false
       starting++
@@ -195,6 +217,7 @@ export function recoverySlot(namespace?: string) {
           ...(baseRevision !== undefined && { baseRevision }),
           ...(pendingCommit && { pendingCommit }),
           ...(replacing && { replacing }),
+          ...context,
         }
         const next = { id: checkpoint.id, mode: record.voyage.snapshot.journal.mode }
         waiting = next

@@ -183,13 +183,14 @@ export type Action =
   | { type: 'settings'; patch: Partial<Settings> }
   | { type: 'control'; axis: keyof Controls; value: number }
   | { type: 'new'; mode: Mode; seed: number; orbit?: SandboxOrbit; approach?: PracticeApproach }
-  | { type: 'resumeVoyage' | 'backupVoyage'; mode: Mode }
+  | { type: 'resumeVoyage'; mode: Mode; checkpoint?: true }
+  | { type: 'backupVoyage'; mode: Mode }
   | { type: 'prepareRecovery'; mode: Mode }
   | { type: 'recoverVoyage'; mode: Mode; fingerprint: string }
   | { type: 'listPreserved'; mode: Mode; after: string | null }
   | { type: 'exportPreserved'; mode: Mode; fingerprint: string }
   | { type: 'rename'; id: string; name: string }
-  | { type: 'upgrade'; item: Upgrade }
+  | { type: 'upgrade'; item: Upgrade; tradeIn?: 'engine' | 'shield' }
   | { type: 'jump'; star: Star }
   | { type: 'pause' | 'scan' | 'load' | 'collect' | 'capture' | 'debug' | 'execute' }
 

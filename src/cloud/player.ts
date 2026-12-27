@@ -326,6 +326,7 @@ export function createPlayer(openWorld: OpenTransferWorld) {
   return {
     archive: player.live,
     details: player.transfer.details,
+    hasCheckpoint: player.transfer.hasCheckpoint,
     commitId: player.transfer.commitId,
     keptSeparate: player.transfer.keptSeparate,
     autosave,

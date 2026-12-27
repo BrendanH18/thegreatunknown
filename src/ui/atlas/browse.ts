@@ -7,7 +7,7 @@ const choices = [
   ['regions', 'Regions', 'Across the spiral arms'],
   ['visits', 'Visits', 'Systems you’ve visited'],
   ['binaries', 'Binary stars', 'Explore a pair in Star details'],
-  ['surveys', 'Survey targets', 'New planets within 500 km on arrival'],
+  ['surveys', 'Survey targets', 'New planets in survey range on arrival'],
 ] as const
 
 function address(query: AtlasQuery) {

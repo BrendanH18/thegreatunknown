@@ -6,7 +6,7 @@ import { saveDetails, type SaveDetails } from '../game/saveDetails'
 import { checkCloud, chooseFlight } from '../ui/chooseFlight'
 
 export type SavedFlight =
-  | { kind: 'load'; header: SlotHeader }
+  | { kind: 'load'; header: SlotHeader; checkpoint?: true }
   | { kind: 'recover'; autosave: Autosave; previous?: SlotHeader }
 
 export interface OpeningChoice extends SaveDetails {
@@ -82,7 +82,7 @@ async function available(
       mode,
       source: 'autosave',
       review,
-      ...saveDetails(autosave.record, autosave.savedAt),
+      ...saveDetails(autosave.record, autosave.savedAt, autosave.approach),
       // Another tab can replace or clear the copy while the choices are open.
       async load() {
         const current = await player.autosave.read(

@@ -114,7 +114,7 @@ function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
     const world = await openWorld(mode, seed, signal, starterLayout(record.voyage.snapshot.journal))
     try {
       const verified = await verifyFlight(record, world.authority, signal)
-      await world.verifyStart(verified)
+      const start = await world.verifyStart(verified)
       const header = { mode, revision, seed, time }
       const bytes = await serialize(header, verified, signal)
       const digest = await checksum(bytes)
@@ -128,7 +128,7 @@ function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
         source,
         digest,
         fingerprint,
-        ...saveDetails(verified, savedAt),
+        ...saveDetails(verified, savedAt, start?.approach),
         ...(checkpoint && { checkpoint }),
       }
       // An earlier import may already have uploaded this as revision one.

@@ -1,5 +1,5 @@
 import type { Mode } from '../core/contracts'
-import { isMode, saveModes, uuid } from '../core/cloudProtocol'
+import { isMode, saveModes, sha256, uuid } from '../core/cloudProtocol'
 import type { Autosave } from './autosave'
 
 const database = 'thegreatunknown-archive'
@@ -135,15 +135,30 @@ export function counter(mode: Mode) {
 // Leave the four-field transfer header and its digest unchanged. A previous
 // client can still write a slot, so only trust a date bound to these bytes.
 const dateKey = (mode: Mode) => ['saved-at', mode]
+export const checkpointKey = (mode: Mode) => ['before-approach', mode]
+
+// These belong to this device's exact revision. Neither changes the
+// exported flight format or follows an unrelated file into the slot.
+export interface LocalHistory {
+  checkpoint?: string
+  retry?: true
+}
 
 export function stamp(
   store: IDBObjectStore,
   mode: Mode,
   digest: string,
-  savedAt: number,
+  savedAt: number | undefined,
   commitId?: string,
+  history?: LocalHistory,
 ) {
-  store.put({ digest, savedAt, ...(commitId && { commitId }) }, dateKey(mode))
+  if (savedAt || history?.checkpoint)
+    store.put(
+      { digest, ...(savedAt && { savedAt }), ...(commitId && { commitId }), ...history },
+      dateKey(mode),
+    )
+  else store.delete(dateKey(mode))
+  if (!history?.checkpoint) store.delete(checkpointKey(mode))
 }
 
 // Start requests synchronously. Cancellation rolls back the entire batch.
@@ -315,19 +330,22 @@ export async function observe(
   open: ReturnType<typeof connections>,
   mode: Mode,
   signal: AbortSignal,
-): Promise<{ value: unknown; mark: number; savedAt?: number; commitId?: string }> {
+): Promise<{ value: unknown; mark: number; savedAt?: number; commitId?: string } & LocalHistory> {
   const snapshot = await transact(
     open,
     mode,
     signal,
     { track: mode, copy: dateKey(mode) },
     (value, _, mark, copy) => {
-      const stamp = copy as { digest?: string; savedAt?: number; commitId?: string } | null
+      const stamp = copy as
+        ({ digest?: string; savedAt?: number; commitId?: string } & LocalHistory) | null
       if (!isRow(value) || stamp?.digest !== value.digest) return { value, mark }
-      const { savedAt, commitId } = stamp
+      const { savedAt, commitId, checkpoint, retry } = stamp
       return {
         value,
         mark,
+        ...(typeof checkpoint === 'string' && sha256.test(checkpoint) && { checkpoint }),
+        ...(retry === true && { retry }),
         ...(typeof commitId === 'string' && uuid.test(commitId) && { commitId }),
         ...(savedAt &&
           Number.isSafeInteger(savedAt) &&
@@ -351,6 +369,7 @@ export async function access(
     revision?: number
     savedAt?: number
     commitId?: string
+    history?: LocalHistory
   },
   commit?: {
     key?: IDBValidKey
@@ -395,7 +414,7 @@ export async function access(
         if (!revision || revision <= mark) conflict()
         store.put(next, mode)
         store.put(revision, counter(mode))
-        if (compare.savedAt) stamp(store, mode, next.digest, compare.savedAt, compare.commitId)
+        stamp(store, mode, next.digest, compare.savedAt, compare.commitId, compare.history)
         release(next)
       }
       return true

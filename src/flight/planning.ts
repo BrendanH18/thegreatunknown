@@ -15,6 +15,8 @@ import { pilotPlan } from '../core/burns'
 import { createBurnGuidance } from '../ship'
 import type { Navigation } from './telemetry'
 
+export const overBudget = 'Plan exceeds remaining Δv'
+
 export function planProblem(input: readonly Burn[], now: number, budget: number) {
   if (!Array.isArray(input) || input.length > 1024) return 'Maximum 1,024 burns'
   let previous = now
@@ -29,7 +31,7 @@ export function planProblem(input: readonly Burn[], now: number, budget: number)
     cost += speed
     previous = node.time
   }
-  return cost > budget ? 'Plan exceeds remaining Δv' : ''
+  return cost > budget ? overBudget : ''
 }
 
 // Forecasts belong to a single paused chart session. The stepper owns a

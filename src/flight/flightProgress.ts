@@ -1,5 +1,5 @@
 import type { FlightPlayer } from '../cloud/player'
-import type { FlightRecord, Progression, SlotHeader } from '../core/contracts'
+import type { Progression, SlotHeader } from '../core/contracts'
 import { spotKeys } from '../core/spot'
 import { ArchiveConflict } from '../game/archiveStorage'
 import type { FlightSlot, Passage } from './journey'
@@ -11,6 +11,7 @@ import type { Ticks } from './ticks'
 const editDelay = 900
 const continuousDelay = 4000
 const coastInterval = 30000
+type Capture = ReturnType<ReturnType<typeof trackFlight>['checkpoint']>
 
 // A candidate scene must not own storage until it has actually been adopted.
 export function flightProgress(
@@ -111,6 +112,8 @@ export function flightProgress(
     slot.header = header
     slot.revision = header.revision
     slot.replacing = false
+    delete slot.retry
+    delete slot.launch
     delete slot.unreadable
     preview = false
     savedTime = header.time!
@@ -128,11 +131,11 @@ export function flightProgress(
   async function commit() {
     if (signal.aborted || conflict || !dirty || !player.current()) return
     writing = generation
-    let record: FlightRecord
+    let state: Capture
     try {
       // The last good orbit, berth or supported landing remains available
       // throughout unsafe flight and after a loss.
-      record = log.snapshot()
+      state = log.checkpoint()
     } catch {
       if (!t.endCause && !t.nav.paused) schedule(2000)
       return
@@ -147,7 +150,7 @@ export function flightProgress(
           ? preserved.commitId
           : crypto.randomUUID()
       if (preserved && preserved.commitId !== pendingCommit)
-        capture(record, pendingCommit, preserved.commitId)
+        capture(state, pendingCommit, preserved.commitId)
       const expected = slot.header ?? (await player.archive.inspect(mode, write))
       // A blocked launch starts with revision zero and can acquire
       // only an empty slot without selecting a flight again.
@@ -162,8 +165,9 @@ export function flightProgress(
         pendingCommit = undefined
         return
       }
-      const written = await player.archive.write(expected, record, authority, write, {
+      const written = await player.archive.write(expected, state.record, authority, write, {
         preservePrevious: previous ?? slot.replacing,
+        ...context(state),
         deferSync: !urgent,
         commitId: pendingCommit,
       })
@@ -227,11 +231,18 @@ export function flightProgress(
     })
   }
 
-  function capture(record: FlightRecord, commitId: string, refreshOf?: string) {
+  function context({ approach }: Capture) {
+    return {
+      ...(slot.retry && { retry: slot.retry }),
+      ...(approach && { approach, ...(slot.launch && { launch: slot.launch }) }),
+    }
+  }
+
+  function capture(state: Capture, commitId: string, refreshOf?: string) {
     const copy = { generation, revision: slot.revision, commitId }
     preserved = copy
     void player.autosave
-      .write(record, slot.revision, slot.replacing, commitId, refreshOf)
+      .write(state.record, slot.revision, slot.replacing, commitId, refreshOf, context(state))
       .catch(() => {
         if (preserved !== copy) return
         preserved = undefined
@@ -249,7 +260,7 @@ export function flightProgress(
     if (!dirty || player.autosave.reserved) return
     if (preserved?.generation === generation && preserved.revision === slot.revision) return
     try {
-      capture(log.snapshot(), pendingCommit ?? crypto.randomUUID())
+      capture(log.checkpoint(), pendingCommit ?? crypto.randomUUID())
     } catch {
       // No restorable state right now. Leave the last good copy intact.
     }
@@ -364,7 +375,7 @@ export function flightProgress(
       if (!player.current()) return 'Pilot changed · reopen the game to continue'
       if (error) return error
       if (active) return 'Autosaving…'
-      if (dirty) return log.problem() ? 'Autosave waiting for safe flight' : 'Autosave pending'
+      if (dirty) return log.saveProblem() ? 'Autosave waiting for safe flight' : 'Autosave pending'
       if (slot.unreadable) return 'Autosave unavailable · check browser storage'
       if (preview) return 'Autosave starts when you fly'
       if (!slot.header) return 'Autosave on'

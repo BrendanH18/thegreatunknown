@@ -1,4 +1,5 @@
 import type {
+  Body,
   Discovery,
   FieldSample,
   Mission,
@@ -24,8 +25,8 @@ import {
   transectDegrees,
 } from '../core/missions'
 import { pilotRange, portNames } from '../core/ports'
-import { missionOffers, needsReturnPlan } from './missionOffers'
-import { relayDiscountPercent, scanRange, spectrometerBonusPercent } from './payload'
+import { canScanAboveAir, missionOffers, needsReturnPlan } from './missionOffers'
+import { dustRange, relayDiscountPercent, scanRange, spectrometerBonusPercent } from './payload'
 
 const purpose: Record<MissionKind, string> = {
   survey: 'Start a record of this world. Pair its first scan with a sample of the dust in orbit.',
@@ -84,6 +85,7 @@ function instruction(
   index: number,
   name: string,
   travel: string,
+  body?: Body,
   reference?: FieldSample,
 ): MissionStep {
   const { kind } = order
@@ -98,14 +100,20 @@ function instruction(
             label: 'Make the first scan',
             hint: 'Select this world in Target, then Scan. Stay in range without pausing until the scan finishes.',
           }
-    case 'dust':
+    case 'dust': {
+      // A voyage may not have chosen a world yet. A mission's home system
+      // may also be out of view. Never guess the height from its name.
+      const label = kind === 'voyage' ? 'Collect dust at the new world' : 'Collect orbital dust'
+      if (!body) return { label, hint: `Target ${name}. Choose Collect in the range shown.` }
+      const km = dustRange(body) / 1000
+      const air = body.atmosphere?.top
       return {
-        label:
-          kind === 'voyage'
-            ? 'Collect dust at the new world'
-            : 'Collect orbital dust within 500 km',
-        hint: `Target ${name}. Choose Collect at a height of 0–500 km above its mean surface.`,
+        label: kind === 'voyage' ? label : `${label} within ${km} km`,
+        hint: air
+          ? `Target ${name}. Stay above ${Math.ceil(air / 1000)} km to avoid the atmosphere. Choose Collect within ${km} km.`
+          : `Target ${name}. Choose Collect at a height of 0–${km} km above its mean surface.`,
       }
+    }
     case 'reading':
       if (kind === 'baseline' && index === 1)
         return {
@@ -241,11 +249,11 @@ export function buildMissionBoard(
   const star = flight.sources[0]?.body
   const discoveries = new Map<string, Discovery>()
   for (const d of journal.discoveries) discoveries.set(d.bodyId, d)
-  const localNames = new Map<string, string>()
+  const localBodies = new Map<string, Body>()
   const places = new Map<string, ReturnTarget>()
   if (star) {
     for (const { body } of flight.sources) {
-      localNames.set(body.id, body.name)
+      localBodies.set(body.id, body)
       places.set(body.id, {
         bodyId: body.id,
         name: discoveries.get(body.id)?.name ?? body.name,
@@ -262,7 +270,7 @@ export function buildMissionBoard(
     if (flight.excursion) return 'Board and launch into orbit. '
     if (flight.ship.landed) return 'Launch into orbit. '
     if (id === flight.primary.body.id) return ''
-    const localName = localNames.get(id)
+    const localName = localBodies.get(id)?.name
     return localName ? `Use Autopilot → Fly to… → ${localName}. ` : 'Fly to the selected world. '
   }
   function route(order: MissionOrder, index: number, first?: MissionProof) {
@@ -278,7 +286,7 @@ export function buildMissionBoard(
       return
     const { bodyId, systemId } = place
     const nearby = systemId === star?.id
-    if (nearby && !localNames.has(bodyId)) return
+    if (nearby && !localBodies.has(bodyId)) return
     if (
       nearby &&
       bodyId === flight.primary.body.id &&
@@ -310,13 +318,21 @@ export function buildMissionBoard(
         id && (type === 'reading' || type === 'dock' || (type === 'orbit' && systemId !== star?.id))
           ? travelTo(id, systemId)
           : ''
-      const step = instruction(order, type, i, id ? name(id) : 'the new world', travel, reference)
+      const step = instruction(
+        order,
+        type,
+        i,
+        id ? name(id) : 'the new world',
+        travel,
+        id ? localBodies.get(id) : undefined,
+        reference,
+      )
       if (proof && m) return { ...step, detail: measurement(proof, scene, name(proof.bodyId), m) }
       if (m && i === completed) return { ...step, detail: missionHint(scene) }
       return step
     })
     const destination = name(bodyId)
-    const catalogueName = place?.catalogueName ?? localNames.get(bodyId)
+    const catalogueName = place?.catalogueName ?? localBodies.get(bodyId)?.name
     let warning = ''
     if (!done && bodyId === flight.primary.body.id && plan.steps[0] === 'sample') {
       if (needsReturnPlan(flight))
@@ -409,9 +425,10 @@ function scanHint(
   if (altitude < 0) return 'Climb above the mean surface'
   if (type === 'dust') {
     if (!selected) return 'Target this world to collect dust'
-    return altitude > 500_000
-      ? 'Approach within 500 km for dust'
-      : 'Collect orbital dust · Within 500 km'
+    const limit = dustRange(primary.body)
+    return altitude > limit
+      ? `Approach within ${limit / 1000} km for dust`
+      : `Collect orbital dust · Within ${limit / 1000} km`
   }
   let bearing = ''
   if (type === 'reading') {
@@ -437,6 +454,7 @@ function scanHint(
     if (flight.warp !== 1 || flight.rails) return bearing + 'Return to 1× to scan'
   }
   if (!selected) return bearing + 'Target this world to scan'
+  if (type === 'discover' && !canScanAboveAir(scene)) return 'Upgrade scanner to stay above air'
   const limit = scanRange(journal.upgrades.scanner, shipLog.outfit, merit)
   if (altitude > limit) return bearing + `Approach within ${limit / 1000} km`
   return bearing + (type === 'discover' ? 'Scan this world' : 'Scan at 1× for a new reading')
@@ -491,7 +509,8 @@ export function missionHint(scene: MissionScene): string {
       return (
         'Fly to ' + id[0]!.toUpperCase() + id.slice(1) + ' · Dock at ' + portNames[id as PortId]
       )
-    if (next === 'dust' && flight.target?.body.id === id) return 'Collect dust within 500 km'
+    if (next === 'dust' && flight.target?.body.id === id)
+      return `Collect dust within ${dustRange(flight.target.body) / 1000} km`
     if (next === 'discover' && flight.target?.body.id === id) return 'Scan the target when in range'
     if (next === 'dust' && m.kind === 'voyage') return 'Return to the new world for dust'
     return flight.target?.body.id === id
