@@ -310,12 +310,14 @@ it('updates the invitation from the current journal even without starting a less
 })
 
 it.each([
-  [120, true],
-  [1500, true],
-  [1500, false],
+  [120, true, false],
+  [1500, true, false],
+  [1500, false, false],
+  [1500, true, true],
+  [1500, false, true],
 ] as const)(
-  'credits a verified retry after aborting %i ticks in (via lesson button %s)',
-  (elapsed, button) => {
+  'credits a verified retry after aborting %i ticks in (via lesson button %s, backed out %s)',
+  (elapsed, button, backOut) => {
     const { ticks, act, sample, advance, ready, render, dispose } = setup(
       'sol',
       surveyed(),
@@ -343,6 +345,17 @@ it.each([
     act({ type: 'panel', panel: 'orbit' })
     ready()
     expect(render!(editor)).toMatchObject({ stage: 'review' })
+    if (backOut) {
+      expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
+      expect(render!(editor, 'compared')).toMatchObject({ stage: 'consent' })
+      act({ type: 'panel', panel: 'flight' })
+      advance(120)
+      expect(render!(idle)).toMatchObject({ stage: 'stopped', plan: 'saved' })
+      expect(ticks.nav.nodes).toEqual([node])
+      act({ type: 'panel', panel: 'orbit' })
+      ready()
+      expect(render!(editor)).toMatchObject({ stage: 'review' })
+    }
     if (button) {
       expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
       expect(render!(editor, 'compared')).toMatchObject({ stage: 'consent' })

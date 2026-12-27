@@ -134,6 +134,12 @@ test('a late abort offers the same burn and remembers success before opening the
   await snap(page, 'late-stop')
   // Both the CTA background and its label used to be dark blue here.
   await readableAction(review)
+  await review.click()
+  await stage(page, 'compare')
+  await button(page, 'Return to flight').click()
+  await advance(page, 120)
+  await stage(page, 'stopped')
+  await reachable(review)
   if (test.info().project.name === 'webkit') {
     await page.keyboard.press('m')
     await stage(page, 'review')

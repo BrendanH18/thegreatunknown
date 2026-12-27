@@ -363,6 +363,16 @@ export function createTutorial() {
       values.seconds = g.ignition - f.time
       return 'countdown'
     }
+    // Leaving a retry preview cancels the comparison, not the aborted
+    // burn. Reopening Orbit must verify this exact node and forecast again.
+    if (
+      retrying &&
+      !outcome &&
+      panel !== 'orbit' &&
+      nodes.length === 1 &&
+      matches(nodes[0]!, burnTime)
+    )
+      outcome = 'stopped'
     // The pilot can open Orbit directly after Abort, bypassing the lesson
     // button. Keep Review visible, but verify the same paused forecast
     // that the button would show before accepting an explicit Execute.
