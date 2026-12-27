@@ -264,8 +264,23 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   panel.addEventListener(
     'keydown',
     (event) => {
+      // Some browsers stop honouring cancel.preventDefault() after several
+      // Escapes. Handle the key here while the return is ready for review.
+      if (event.key === 'Escape' && stage === 'prepared') {
+        event.preventDefault()
+        cancel.focus()
+        return
+      }
       if (event.repeat && (event.key === 'Enter' || event.key === ' ' || event.key === 'Escape'))
         event.preventDefault()
+    },
+    options,
+  )
+  panel.addEventListener(
+    'close',
+    () => {
+      // A platform dismiss gesture can force a native dialog closed.
+      if (!panel.open && stage !== 'off') back()
     },
     options,
   )

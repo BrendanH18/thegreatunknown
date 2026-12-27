@@ -43,7 +43,7 @@ for (const touch of [false, true]) {
         )
       } else {
         await expect(button('Transfer')).toBeFocused()
-        await page.keyboard.press('Escape')
+        for (let press = 0; press < 5; press++) await page.keyboard.press('Escape')
         await expect(button('Cancel')).toBeFocused()
       }
       await expect(panel).toHaveAttribute('data-phase', 'prepared')
