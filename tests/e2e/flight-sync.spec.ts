@@ -134,7 +134,7 @@ test('a previous local save keeps its original date through preview, cancellatio
   const review = page.locator('.transfer-review p')
   await restore.click()
   await expect(review).toHaveText(
-    /Incoming · .*Saved .*17.*2026 at 08:14\s+Replacing · .*Saved today at 08:14/,
+    /Previous local save · .*Saved .*17.*2026 at 08:14\s+Replacing · .*Saved today at 08:14/,
   )
   if (process.env.TGU_CLOUD_EVIDENCE)
     await page.screenshot({
@@ -164,7 +164,7 @@ test('a previous local save keeps its original date through preview, cancellatio
   expect(failure).toBe('QuotaExceededError')
   expect(await flightStorage(page, 'sol')).toEqual(pending)
   await restore.click()
-  await expect(review).toHaveText(/Incoming · .*Saved .*17.*2026 at 08:14/)
+  await expect(review).toHaveText(/Previous local save · .*Saved .*17.*2026 at 08:14/)
   await page.getByRole('button', { name: 'Replace local save' }).click()
   await expect(page.locator('.transfer-message')).toContainText('saved.')
   const restored = (await flightStorage(page, 'sol'))!
@@ -177,7 +177,7 @@ test('a previous local save keeps its original date through preview, cancellatio
   })
   await restore.click()
   await expect(review).toHaveText(
-    /Incoming · .*Saved today at 08:14\s+Replacing · .*Saved .*17.*2026 at 08:14/,
+    /Previous local save · .*Saved today at 08:14\s+Replacing · .*Saved .*17.*2026 at 08:14/,
   )
   await player.evaluate(({ player }) => player.dispose())
 })

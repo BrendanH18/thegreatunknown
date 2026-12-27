@@ -12,6 +12,8 @@ export type SavedFlight =
 
 export interface OpeningChoice extends SaveDetails {
   mode: Mode
+  /** Verified local seed for distinguishing distant starts. */
+  seed?: number
   source: 'device' | 'autosave' | 'cloud'
   replaces?: boolean
   /** A stale recovery, unrelated device flight or offline fork needs a choice. */
@@ -72,6 +74,7 @@ async function available(
     choices.push({
       mode,
       source: 'device',
+      ...(mode === 'unknown' && header.seed !== null && { seed: header.seed }),
       ...player.details(header),
       load: async () => ({ kind: 'load', header }),
     })
@@ -89,6 +92,7 @@ async function available(
     choices.push({
       mode,
       source: 'autosave',
+      ...(mode === 'unknown' && { seed: autosave.record.voyage.snapshot.journal.seed }),
       review,
       ...saveDetails(autosave.record, autosave.savedAt, autosave.approach),
       // Another tab can replace or clear the copy while the choices are open.
@@ -185,7 +189,12 @@ export async function continueFlight(
       (!requested && !message && recent) ||
       (await chooseFlight(choices, message, signal, signIn, {
         start,
-        previous: previous?.revision ? player.details(previous) : undefined,
+        previous: previous?.revision
+          ? {
+              ...player.details(previous),
+              ...(previous.mode === 'unknown' && previous.seed !== null && { seed: previous.seed }),
+            }
+          : undefined,
         backup:
           !!previous?.revision &&
           (await player

@@ -737,6 +737,8 @@ test('importing a landing over an older damaged berth keeps the walk playable', 
   const prior = (await read())!
   expect(prior.backup).toBeTruthy()
   await page.goto('/play?mode=sandbox')
+  await button(page, 'Start over…').click(ready)
+  await button(page, 'Start flight').click()
   await button(page, 'Flights').click(ready)
   await button(page, 'New & saved flights').click()
   await button(page, 'Import & restore').click()
@@ -761,7 +763,7 @@ test('importing a landing over an older damaged berth keeps the walk playable', 
   })
   await button(page, 'Restore previous local save').click()
   await expect(dialog.locator('.transfer-review')).toContainText(
-    /Incoming · Exploring Moon · .*Save date unavailable/,
+    /Previous local save · Exploring Moon · .*Save date unavailable/,
   )
   await button(page, 'Replace local save').click()
   await expect(dialog).toContainText('Go back to Saved flights', ready)

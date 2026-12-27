@@ -214,16 +214,20 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
   expect(await page.evaluate(() => localStorage.getItem('tgu.firstOrbit.dismissed.v1'))).toBeNull()
   await page.goto('/play?intro=1&mode=unknown')
   await expect(button(page, 'Continue ' + unknownFlight)).toHaveAccessibleDescription(
-    'On this device · ' + description,
+    'On this device · ' + description + ' · Seed 42',
     ready,
   )
   await expect(button(page, 'Continue Sandbox')).toHaveCount(0)
   await button(page, 'Start over…').click()
   await expect(button(page, 'Cancel')).toBeFocused()
+  await expect(page.locator('#status')).toContainText('Seed 1')
+  await expect(button(page, 'Start flight')).toHaveAccessibleDescription(
+    'Replacing · ' + description + ' · Seed 42',
+  )
   await button(page, 'Start flight').click()
   await activeFlight(page, unknownFlight)
   await expect(page).toHaveURL('/play')
-  await expect(saved).toHaveAttribute('aria-description', description!)
+  await expect(saved).toHaveAttribute('aria-description', description + ' · Seed 42')
   await page.goto('/')
   const resume = page.getByRole('link', { name: 'Continue playing' })
   await expect(resume).toHaveCount(2)

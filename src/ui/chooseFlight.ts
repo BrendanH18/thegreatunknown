@@ -3,6 +3,10 @@ import type { OpeningChoice } from '../flight/continueFlight'
 import type { SaveDetails } from '../game/saveDetails'
 import { flightNames, saveDescription } from './saveDescription'
 
+function describe(save: SaveDetails & { seed?: number }) {
+  return saveDescription(save) + (save.seed === undefined ? '' : ' · Seed ' + save.seed)
+}
+
 // Allow offline play during a slow sign-in or a pending upload. A slow
 // response alone never counts as evidence that this is a first flight.
 export async function checkCloud(sync: Promise<void>, signal: AbortSignal) {
@@ -40,7 +44,7 @@ export function chooseFlight(
   signIn: (() => void) | undefined,
   launch: {
     start: FlightStart
-    previous: SaveDetails | undefined
+    previous: (SaveDetails & { seed?: number }) | undefined
     backup: boolean | undefined
   },
 ) {
@@ -101,7 +105,7 @@ export function chooseFlight(
         'Replace the ' +
           flightNames[cloud.mode] +
           ' save on this device? ' +
-          (device ? saveDescription(device) + '. ' : '') +
+          (device ? describe(device) + '. ' : '') +
           'You can restore one previous flight per slot.',
         'Replace device save',
         'Cloud · ' + saveDescription(cloud),
@@ -116,7 +120,7 @@ export function chooseFlight(
       caution(
         'Start over in ' + destination + '? ' + local,
         'Start flight',
-        previous ? 'Replacing · ' + saveDescription(previous) : destination,
+        previous ? 'Replacing · ' + describe(previous) : destination,
         () => finish(),
       )
     }
@@ -144,7 +148,7 @@ export function chooseFlight(
         const source = recover ? 'Autosave' : cloud ? 'Cloud' : 'On this device'
         button(
           title,
-          source + ' · ' + saveDescription(option),
+          source + ' · ' + describe(option),
           () => (option.replaces ? confirm(option) : finish(option)),
           options.length === 1 && !option.replaces ? 'continue' : undefined,
         )
