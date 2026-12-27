@@ -282,14 +282,17 @@
   &.paused .pause svg:first-child {
     display: none;
   }
-  &.paused .pause {
+  &.paused header .pause:enabled {
     color: #061c29;
     flex-direction: column;
     width: 44px;
     gap: 0;
     border-radius: 5px;
-    background: var(--accent);
+    background: var(--signal);
     text-shadow: none;
+    & svg {
+      filter: none;
+    }
     /* Keep the same tap target and use the current accessible name. */
     &::after {
       content: attr(aria-label);
@@ -1476,6 +1479,17 @@
       }
       &:not(:has(> .lesson)) > .guidance[hidden] ~ .mission {
         margin-top: 74px;
+      }
+      /* The credits lift the instruments. Keep the objective directly
+         below Replay instead of anchoring it to the centre of the view. */
+      &:has(> section[hidden]) > .guidance[hidden] ~ .lesson[data-stage='replay'] ~ .mission {
+        position: static;
+        margin-top: 4px;
+        font-size: 13px;
+        max-width: none;
+        & small {
+          display: none;
+        }
       }
       &:has(> section[hidden]) > .lesson[data-stage='offer'] {
         display: flex;
