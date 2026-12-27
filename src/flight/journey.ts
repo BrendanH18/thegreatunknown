@@ -110,6 +110,8 @@ export interface Passage extends Selection {
   landing?: Awaited<ReturnType<typeof nearSurfaceStart>>
   serviceNotice?: string
   departure?: Departure
+  /** Installed by the flight controls, called once after a successful reveal. */
+  startAutosave?: () => void
   archive: VerifiedArchive
   player?: FlightPlayer
   openStored: OpenStoredWorld
@@ -457,6 +459,10 @@ export async function openGame(
       audioTicket.commit(candidate.canvas)
       current = opened
       view = candidate
+      // Activation can reject the canvas exchange. Once it succeeds, queue
+      // recovery before a visibility observer or another tab can get ahead.
+      passage.startAutosave?.()
+      delete passage.startAutosave
       previous?.dispose()
       // The outgoing modal makes the new canvas inert until its owning
       // flight is disposed. Only now can a browser honour the focus call.

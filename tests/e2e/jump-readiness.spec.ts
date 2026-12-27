@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { flightStorage } from './flightStorage'
 import { open } from './lowDetail'
 
 const ready = { timeout: 60_000 }
@@ -33,6 +34,60 @@ async function earnDrive(page: Page) {
   await button(page, 'Return to flight').click()
   await expect(page.locator('#space')).toBeFocused()
 }
+
+test('a paid jump survives a reload before the arrival finishes saving', async ({ page }) => {
+  const read = () => flightStorage(page, 'sol')
+  await earnDrive(page)
+  await page.keyboard.press('g')
+  await page.locator('.results button[data-id="hyg/16496"]').click(ready)
+  await button(page, 'Review jump').click()
+  await expect
+    .poll(async () => (await read())?.slot, ready)
+    .toMatchObject({
+      system: 'sun',
+      surveys: 1,
+      fuel: 18000,
+    })
+
+  // At the first observable reveal another tab can queue a writer and
+  // block later transactions until navigation discards them. Queue a read
+  // at that exact boundary. Only hold verification after the canvas swaps.
+  const reveal = await page.evaluateHandle(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open('thegreatunknown-archive')
+      open.onsuccess = () => resolve(open.result)
+      open.onerror = () => reject(open.error)
+    })
+    const departure = document.querySelector('#space')!
+    const digest = crypto.subtle.digest.bind(crypto.subtle)
+    crypto.subtle.digest = (algorithm, data) =>
+      departure.isConnected ? digest(algorithm, data) : new Promise<ArrayBuffer>(() => {})
+    const copy = new Promise<IDBValidKey | undefined>((resolve, reject) => {
+      const observer = new MutationObserver(() => {
+        if (departure.isConnected) return
+        observer.disconnect()
+        const get = db.transaction('slots').objectStore('slots').getKey(['autosave', 1])
+        get.onsuccess = () => resolve(get.result)
+        get.onerror = () => reject(get.error)
+        db.close()
+      })
+      observer.observe(document.body, { attributes: true, childList: true, subtree: true })
+    })
+    return { copy }
+  })
+  await button(page, 'Confirm jump').click()
+  await expect(page.locator('.tgu:visible .mass')).toHaveText('17500 kg', ready)
+  expect(await reveal.evaluate(({ copy }) => copy)).toEqual(['autosave', 1])
+  const arrival = { system: 'hyg/16496', surveys: 1, fuel: 17500 }
+  const interrupted = await read()
+  expect(interrupted?.slot.system).toBe('sun')
+  expect(interrupted?.auto).toMatchObject(arrival)
+
+  await page.reload()
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+  await expect(page.locator('.mass')).toHaveText('17500 kg')
+  await expect.poll(read, ready).toMatchObject({ slot: arrival, auto: null })
+})
 
 test('an Unknown pilot can budget multiple burns and review a paused, warped jump to Sol', async ({
   page,

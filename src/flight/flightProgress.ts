@@ -22,7 +22,7 @@ export function flightProgress(
   failed: (message: string) => void,
   passage: Pick<Passage, 'voyage' | 'verifyPrevious' | 'shared' | 'preview' | 'recovered' | 'time'>,
   slot: FlightSlot,
-  checkpoint: boolean,
+  saveOnAdoption: boolean,
 ) {
   const { authority } = passage.voyage
   const { mode } = authority
@@ -149,8 +149,12 @@ export function flightProgress(
         preserved?.generation === version && preserved.revision === slot.revision
           ? preserved.commitId
           : crypto.randomUUID()
-      if (preserved && preserved.commitId !== pendingCommit)
-        capture(state, pendingCommit, preserved.commitId)
+      // A paid arrival is visible before the archive finishes verifying it.
+      // WebKit can discard a queued exit transaction behind another writer.
+      // Protect the adopted pose now, using the same snapshot and write ID.
+      const firstSave = saveOnAdoption && checkpoints === 0
+      if (preserved ? preserved.commitId !== pendingCommit : firstSave)
+        capture(state, pendingCommit)
       const expected = slot.header ?? (await player.archive.inspect(mode, write))
       // A blocked launch starts with revision zero and can acquire
       // only an empty slot without selecting a flight again.
@@ -238,7 +242,10 @@ export function flightProgress(
     }
   }
 
-  function capture(state: Capture, commitId: string, refreshOf?: string) {
+  function capture(state: Capture, commitId: string) {
+    if (player.autosave.reserved) return
+    // A later edit may replace our arrival copy, never another tab's.
+    const refreshOf = preserved?.commitId
     const copy = { generation, revision: slot.revision, commitId }
     preserved = copy
     void player.autosave
@@ -357,7 +364,7 @@ export function flightProgress(
   // Warm before input is enabled. A first edit and a reload can happen
   // in the same task, leaving no time to open IndexedDB in pagehide.
   if (!player.autosave.reserved) void player.autosave.prepare()
-  if (passage.recovered || checkpoint) {
+  if (passage.recovered || saveOnAdoption) {
     edited()
     void flush()
   }

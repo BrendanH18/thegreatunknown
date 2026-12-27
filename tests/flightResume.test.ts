@@ -398,7 +398,13 @@ test('a changed recovery copy requires a fresh choice and a removed one disappea
   expect(card.update.mock.lastCall?.[2]).toMatch(/Autosave changed/)
 })
 
-function setup({ hovering = false, preview = false, recovered = '' } = {}) {
+function setup({
+  hovering = false,
+  preview = false,
+  recovered = '',
+  checkpoint = false,
+  reserved = false,
+} = {}) {
   vi.useFakeTimers()
   const doc = Object.assign(new EventTarget(), { hidden: false })
   vi.stubGlobal('document', doc)
@@ -414,7 +420,7 @@ function setup({ hovering = false, preview = false, recovered = '' } = {}) {
   const journal = { discoveries: [], sampled: [], visited: [], upgrades: [] }
   const snapshot = vi.fn(() => ({ target: ticks.nav.target }) as unknown as FlightRecord)
   const autosave = {
-    reserved: false,
+    reserved,
     prepare: vi.fn(),
     claim: vi.fn(),
     write: vi.fn().mockResolvedValue(true),
@@ -453,7 +459,7 @@ function setup({ hovering = false, preview = false, recovered = '' } = {}) {
       verifyPrevious: vi.fn(),
     },
     slot,
-    false,
+    checkpoint,
   )
   disposeCard = progress.dispose
   const hide = () => {
@@ -567,6 +573,7 @@ test('a stable landing, survey, docking or mission writes immediately and retrie
 test('a recovery is verified automatically and an unrelated reserved copy is never cleared', async () => {
   const { progress, autosave, write, ticks } = setup({ recovered: 'claimed' })
   expect(autosave.claim).toHaveBeenCalledWith('claimed', 'sol')
+  expect(autosave.write).not.toHaveBeenCalled()
   await progress.flush()
   expect(write).toHaveBeenCalledOnce()
   expect(autosave.clear).toHaveBeenCalledWith('sol')
@@ -575,6 +582,57 @@ test('a recovery is verified automatically and an unrelated reserved copy is nev
   progress.observe()
   await progress.flush()
   expect(write).toHaveBeenCalledTimes(2)
+  expect(autosave.clear).toHaveBeenCalledOnce()
+})
+
+test('a newly adopted scene protects its first save before verification or page exit', async () => {
+  const { progress, autosave, snapshot, write, hide } = setup({ checkpoint: true })
+  const [parent, record, , , options] = write.mock.calls[0]!
+  expect(options?.commitId).toBeTruthy()
+  expect(autosave.write).toHaveBeenCalledBefore(write)
+  expect(autosave.write).toHaveBeenCalledWith(
+    record,
+    parent.revision,
+    false,
+    options!.commitId,
+    undefined,
+    {},
+  )
+  expect(autosave.clear).not.toHaveBeenCalled()
+  hide()
+  expect(snapshot).toHaveBeenCalledOnce()
+  expect(autosave.write).toHaveBeenCalledOnce()
+  await progress.flush()
+  expect(write).toHaveBeenCalledOnce()
+  expect(autosave.clear).toHaveBeenCalledWith('sol')
+})
+
+test('a new scene leaves a reserved interruption with its original flight', async () => {
+  const { progress, autosave, write, hide } = setup({ checkpoint: true, reserved: true })
+  hide()
+  await progress.flush()
+  expect(write).toHaveBeenCalledOnce()
+  expect(autosave.write).not.toHaveBeenCalled()
+  expect(autosave.clear).not.toHaveBeenCalled()
+})
+
+test('an edit during the first save can refresh only the arrival it follows', async () => {
+  const { progress, autosave, write, ticks, hide } = setup({ checkpoint: true })
+  const arrival = write.mock.calls[0]![4]!.commitId
+  ticks.nav.target = 'mars'
+  hide()
+  expect(autosave.write).toHaveBeenLastCalledWith(
+    { target: 'mars' },
+    1,
+    false,
+    arrival,
+    arrival,
+    {},
+  )
+  await progress.flush()
+  const next = write.mock.calls[1]![4]!.commitId
+  expect(next).not.toBe(arrival)
+  expect(autosave.write).toHaveBeenLastCalledWith({ target: 'mars' }, 2, false, next, arrival, {})
   expect(autosave.clear).toHaveBeenCalledOnce()
 })
 

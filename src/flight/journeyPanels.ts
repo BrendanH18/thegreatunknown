@@ -719,17 +719,20 @@ export function connectJourney(
       // A preview must not claim storage. Keep its small initial orbit in
       // memory until the pilot makes the first actual change.
       if (freshOrbit && passage.progress && !log.problem()) passage.progress.launch = log.snapshot()
-      if (passage.player && passage.progress)
-        progress = flightProgress(
-          passage.player,
-          t,
-          game,
-          log,
-          (message) => actions.note(message, 'alert'),
-          passage,
-          passage.progress,
-          checkpoint,
-        )
+      const { player, progress: slot } = passage
+      if (player && slot)
+        passage.startAutosave = () => {
+          progress = flightProgress(
+            player,
+            t,
+            game,
+            log,
+            (message) => actions.note(message, 'alert'),
+            passage,
+            slot,
+            checkpoint,
+          )
+        }
       if (passage.serviceNotice) actions.note(passage.serviceNotice)
       if (passage.recovered) actions.note('Flight recovered')
       else if (passage.rewound) actions.note('Earlier checkpoint loaded')
