@@ -455,7 +455,7 @@ function setup({
       voyage: { authority: { mode: 'sol', seed: 1 } } as Passage['voyage'],
       time: 10,
       preview,
-      ...(recovered && { recovered }),
+      ...(recovered && { recovered: { id: recovered, pendingCommit: 'source' } }),
       verifyPrevious: vi.fn(),
     },
     slot,
@@ -582,6 +582,19 @@ test('a recovery is verified automatically and an unrelated reserved copy is nev
   progress.observe()
   await progress.flush()
   expect(write).toHaveBeenCalledTimes(2)
+  expect(autosave.clear).toHaveBeenCalledOnce()
+})
+
+test('two tabs recovering one arrival can refresh only the copy they claimed', async () => {
+  const { progress, autosave, write, ticks, hide } = setup({ recovered: 'claimed' })
+  hide()
+  expect(autosave.write).not.toHaveBeenCalled()
+  ticks.nav.target = 'mars'
+  hide()
+  const commit = write.mock.calls[0]![4]!.commitId
+  expect(commit).not.toBe('source')
+  expect(autosave.write).toHaveBeenCalledWith({ target: 'mars' }, 1, false, commit, 'source', {})
+  await progress.flush()
   expect(autosave.clear).toHaveBeenCalledOnce()
 })
 

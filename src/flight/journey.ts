@@ -93,7 +93,7 @@ export interface Departure {
 
 export interface Passage extends Selection {
   readonly initial: boolean
-  readonly recovered?: string
+  readonly recovered?: { id: string; pendingCommit: string | undefined }
   readonly resumed?: boolean
   readonly rewound?: boolean
   readonly shared?: boolean
@@ -399,7 +399,9 @@ export async function openGame(
             (player.signedIn &&
               (player.status() !== 'synced' || (!previous && intent !== 'resume')))
           ),
-        ...(next.kind === 'recover' && { recovered: next.autosave.id }),
+        ...(next.kind === 'recover' && {
+          recovered: { id: next.autosave.id, pendingCommit: next.autosave.pendingCommit },
+        }),
         resumed: !previous && next.kind === 'load',
         rewound: next.kind === 'load' && !!next.checkpoint,
         ...(!previous && spot && 'observatory' in spot && { observatory: spot.observatory }),

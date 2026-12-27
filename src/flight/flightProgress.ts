@@ -37,6 +37,7 @@ export function flightProgress(
   let again = false
   let urgent = false
   let preserved: { generation: number; revision: number; commitId: string } | undefined
+  let claimed: { generation: number; commitId: string | undefined } | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let error = ''
   let conflict = false
@@ -124,6 +125,7 @@ export function flightProgress(
     if (version !== generation || signal.aborted) return
     dirty = false
     preserved = undefined
+    claimed = undefined
     if (t.nav.warp <= 1) window.removeEventListener('beforeunload', preserve)
     if (!player.autosave.reserved) await player.autosave.clear(mode).catch(() => {})
   }
@@ -245,7 +247,7 @@ export function flightProgress(
   function capture(state: Capture, commitId: string) {
     if (player.autosave.reserved) return
     // A later edit may replace our arrival copy, never another tab's.
-    const refreshOf = preserved?.commitId
+    const refreshOf = preserved?.commitId ?? claimed?.commitId
     const copy = { generation, revision: slot.revision, commitId }
     preserved = copy
     void player.autosave
@@ -265,6 +267,9 @@ export function flightProgress(
     observe()
     coastProgress()
     if (!dirty || player.autosave.reserved) return
+    // Two tabs can recover the same copy. Hiding an untouched recovery
+    // must not displace a newer edit in the other tab.
+    if (claimed?.generation === generation) return
     if (preserved?.generation === generation && preserved.revision === slot.revision) return
     try {
       capture(log.checkpoint(), pendingCommit ?? crypto.randomUUID())
@@ -360,12 +365,13 @@ export function flightProgress(
       void flush(false)
     }
   }, coastInterval)
-  if (passage.recovered) player.autosave.claim(passage.recovered, mode)
+  if (passage.recovered) player.autosave.claim(passage.recovered.id, mode)
   // Warm before input is enabled. A first edit and a reload can happen
   // in the same task, leaving no time to open IndexedDB in pagehide.
   if (!player.autosave.reserved) void player.autosave.prepare()
   if (passage.recovered || saveOnAdoption) {
     edited()
+    if (passage.recovered) claimed = { generation, commitId: passage.recovered.pendingCommit }
     void flush()
   }
 
