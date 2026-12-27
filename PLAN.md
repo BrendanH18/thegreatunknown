@@ -384,3 +384,19 @@ original flight. Verify that leaving Earth Return keeps an existing guest
 in the game and that switching away from a pilot respects the guest's
 own briefing and saves. Record hardware results separately from the
 [Boat and production checks](tasks/ops/public-release/HANDOFF.md).
+
+### Whole-game verification
+
+Exercise guest and pilot entry through flight, travel, surveys, missions,
+surface work, stations, observation and return. Check the same progress
+after a reload, interrupted save, upgrade and transfer. A rejected link
+or unplayable import must leave playable progress available. Replay
+the failures with the combined changes and record software and hardware
+coverage separately in the [verification report](tasks/ops/game-verification/HANDOFF.md).
+
+The [follow-up](tasks/ops/game-recheck/HANDOFF.md) repeats the browser
+journeys on Firefox and Edge as well as the release projects. Check
+that the seeded imagery, station safety and mission history survive
+the memory changes. Score independent Chrome flights and consecutive
+ten-minute windows with the existing limits. Preserve failed readings
+and report native hardware separately.

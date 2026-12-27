@@ -946,3 +946,43 @@ manual save action and separate recovery-only policy.
 - Preserve the device save date separately from the upload time. A
   delayed upload or partial transfer retry must keep the same order
   across modes on a fresh device. Leave undated backups undated.
+
+## 2026-12-27 · Interrupted flights and transfer safety
+
+- Use a device-local write ID to recognise a closing page's own in-flight
+  autosave. A revision alone cannot distinguish another tab's edit. Keep
+  that ID out of portable files and cloud records. A refresh may update
+  its own interruption copy without claiming a different tab's copy.
+- Before adopting a flight, check that its original system can open it.
+  Derive the burn budget from the ship, the walk origin from its actual
+  position and the landing footprint from its actual contact terrain.
+  The account page can test a stationary pose without starting the
+  renderer or downloading the live dynamics engine.
+- Keep an older playable backup if the current flight fails its start
+  check or needs terrain that cannot load offline. Once the archive
+  and its world have been verified, save its exact JSON separately in
+  the same transaction as the new flight. The pilot can import it again
+  after reconnecting. A failed preservation leaves both earlier slots
+  alone. Apply the same check when replacing the device slot from a
+  file, a cloud version or a guest transfer. Verify incoming flights
+  before changing either slot. Keep preserved files out of bulk uploads.
+- Treat a rejected location as a preview until the pilot actually flies.
+  Pausing or waiting at the fallback must not change the next resume.
+
+## 2026-12-27 · Flight memory and Firefox verification
+
+- Overwrite the visible Earth runs before trimming the list. Keep
+  each mesh's original index and each surviving draw range. Keep
+  station samples private to the simulation or presentation that
+  requested them. Preserve the original orbital solver.
+- Accumulate starlight in bands of 32 rows. A star crossing a boundary
+  uses its whole footprint for normalisation, in catalogue order.
+  Release the temporary arrays when the texture is ready. Avoid
+  keeping a second image or a cache between visits.
+- In Firefox, preserve touch and the chosen screen size while allowing
+  held mouse input. Use the Chromium protocol only in Chromium engines.
+  Compare adjacent edges at the same coordinate precision and require
+  the layout check to detect an intentional overlap.
+- Keep scored flights independent of profilers and manual garbage
+  collection. Keep all ten one-minute minima, including outliers, and
+  use the original thresholds for both growth and slope.

@@ -1153,14 +1153,16 @@ identical time. It still owns its own published and staged vectors.
   remembered pilot with no local flight and a `signIn` sync status
   gets a direct **Sign in** action to `/account` alongside **New flight**.
 - Keep the four-field `SlotHeader` and original v3–v7 bytes. Each device
-  write stores `{digest, savedAt}` under `['saved-at', mode]` in the same
-  transaction. Ignore dates for other bytes. Use epoch milliseconds
+  write stores `{digest, savedAt, commitId?}` under `['saved-at', mode]` in
+  the same transaction. Ignore dates and IDs for other bytes. The optional
+  UUID belongs only to the observed local header. Use epoch milliseconds
   for ordering across modes. Derive the location and count from the
   saved primary, berth, expedition and survey log. A guest transfer carries
   its verified date into the account's device slot. Commit the matching
   cloud receipt directly. A file import instead queues a new upload.
 - `['autosave', 1]` holds a structured clone of
-  `{id, savedAt, record, baseRevision?, replacing?}` in the pilot's own slots store.
+  `{id, savedAt, record, baseRevision?, replacing?, pendingCommit?}` in
+  the pilot's own slots store.
   This interruption copy has no upload queue of its own. The game can
   resume it automatically over the observed revision. Older copies without
   a parent need a choice if a slot already exists. Verify and adopt a
@@ -1168,6 +1170,13 @@ identical time. It still owns its own published and staged vectors.
   writer can retire only its own committed or recovered ID. A new flight
   that interrupted its first edit sets `replacing` to preserve the prior
   version on recovery.
+  On hide or flush reserve one local commit UUID for the edit and its
+  observed parent revision. A copy follows a completed write only when
+  the mode, next revision and digest-bound `commitId` match its
+  `pendingCommit`. This allows a later edit to resume without rotating
+  the backup again. A different writer or a missing ID cannot prove
+  that relationship. A refresh of a pending write must check the older
+  ID before replacing an existing interruption record.
   A delayed open, or a write that waited for an earlier insert, compares
   dates within the write transaction so an older capture cannot replace a
   newer checkpoint. A warm connection can queue
@@ -1177,6 +1186,28 @@ identical time. It still owns its own published and staged vectors.
   **Flight ended** presents a local **Recover** action with the location,
   survey count and date. Recheck the displayed checkpoint ID when
   it is chosen and again before adopting the flight. A retry protects the prior copy even during the initial read.
+- `OpenTransferWorld` supplies the seeded authority, `verifyStart` and
+  disposal. Verify an incoming file or guest copy against the original
+  layout before changing the destination. Check the orbit or berth,
+  affordable manoeuvres, terrain, ship support and walker as applicable.
+  Use the ship-derived site for the walk even when stored coordinates
+  are rounded. Live contact still opens with the flight. A bad current
+  pose cannot prevent restoring a playable backup. When a first edit,
+  import or cloud transfer would displace an existing backup, only
+  promote a flight with a verified start to that backup. If the archive
+  is readable but its pose is invalid or cannot be checked within four seconds,
+  keep the backup and store the displaced flight under `['preserved', mode, digest]`
+  in the same transaction. This key uses the digest of the exact JSON
+  file. Export checks the bytes again before returning that file.
+  Older raw originals still use the fingerprint of the complete encoded
+  row and retain their binary export. Cancellation, a failed archive
+  read, a concurrent edit or failure to preserve the original aborts
+  the replacement. Show the pilot where to find **Preserved copies**.
+  The four-second deadline applies only to deciding whether an outgoing
+  flight can take the backup slot. Incoming flights require verification.
+  For a remote replacement, compare the expected cloud base and any
+  existing preserved file in the same transaction as the slot write.
+  Reject a different preserved row. An identical file can be reused.
 - The `account` panel pauses flight. Both it and the transfer menu share
   the same player. `/account?manage` opens Clerk's profile in a separate
   tab. Session changes invalidate cloud access in the flight tab.
@@ -1522,11 +1553,12 @@ local terrain with the landing controls active. When offering or opening
 a sloped site, check adjacent footprints for movement as the gear settles.
 Keep the exact coordinates and the original contact limits. Reject unavailable
 destinations and unsuitable ground before replacing the flight. A
-rejected location falls back to regular startup. Opening a location
-does not load, replace or save a slot. Keep the original URL for an
-untouched preview, including the initial automatic hover. Once the
-pilot makes a change eligible for autosaving, return to the ordinary
-play URL so a reload can resume the flight.
+rejected location opens the fallback as a preview. Opening either a
+valid or rejected location does not load, replace or save a slot.
+Keep the original URL for an untouched preview, including the initial
+automatic hover. Once the pilot makes a change eligible for autosaving,
+remove the location keys so a reload can resume the flight. Retain
+unrelated parameters and the fragment.
 
 A remote Sandbox starts its v2 history with an arrival from Sol followed
 by the primary. A first primary under `/start/` selects the assisted
@@ -1597,3 +1629,15 @@ Only pilot requests opt into releasing a pointing hold on warp. The walking
 and docking decks map pitch, yaw and roll through the live settings. The
 lesson can suggest a destination to the Autopilot panel without changing
 the ship's target. These choices add no save or settings fields.
+
+The committed station and each interpolated presentation keep separate
+poses. A sampler may reuse its own pose only at the same port and the
+same simulation time. Range, approach safety and readiness still use
+the current ship. The mission tracker and visit log read one committed
+flight per observation. The target picker copies IDs and labels in
+source order, with **No target** first. It retains no borrowed frames.
+
+The Observatory's `scratch` figure includes the current sky band,
+footprint offsets and weights, and all four catalogue projection
+arrays. The final texture remains in `decoded`. The dimensions, star
+order, brightness normalisation and seeded draw order are unchanged.

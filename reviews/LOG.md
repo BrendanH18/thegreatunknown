@@ -1899,3 +1899,174 @@ All three TypeScript targets, lint, formatting, the production bundle
 and 153 tests passed on `bx_8b7av8x3`. The reviewer confirmed shutdown.
 The lead ran the PostgreSQL case separately and verified the choice
 between dated and undated flights in two Chromium sessions.
+
+## V-R1 to V-R3 · Interrupted coast saves
+
+On 27 December 2026 UTC, Claude Opus 5.5 High confirmed the single-tab
+conflict on `565a4a67`. Choosing the unnecessary recovery option also
+rotated the previous flight. The first change covered an exit while the
+slot transaction was in progress. V-R2 found that a page hidden just
+before the transaction began could still reproduce the conflict.
+
+V-R3 approved the revised reservation, which ties a checkpoint to both
+the edit and its observed parent. The lead also tested an interrupted
+signed-in write while offline and a background refresh racing another
+tab. The independent recheck included a browser run outside its assigned
+scope. Browser results in the handoff come from the Codex Astra passes.
+
+## V-R4 · Restoration after transfer
+
+Gemini Neon High found that the walker check used the filed site while
+live flight used the ship position. On the v5 lunar fixture both files
+placed the walker 5.15 m from the filed site. Their distances to the
+actual ship were 4.907 m and 5.393 m. The first file passed the old
+import check and failed to open. The lead reproduced the missing refusal,
+shared the ship-derived site calculation with live flight and checked
+downward gravity during static support verification. Both Chromium and
+WebKit refused the first file without changing either slot and opened
+the second twice. All 27 practice worlds still passed.
+
+## V-R5 and V-R6 · Gameplay and integration
+
+Claude Opus 5.5 High approved the short landscape HUD, coast notice,
+location handling, representative flight captures and journey tests.
+V-R5 independently checked the coverage data and ran 319 tests. V-R6
+approved recovery and physical admission on the same pre-correction
+candidate after all 269 unit files, type checks, lint and bundling.
+Both reviewers noted that checking the displaced flight adds work to
+the first replacement write when a backup already exists. Neither
+review included the subsequent V-R4 correction.
+
+## V-R7 · Start checks without a connection
+
+Claude Opus 5.5 High approved the ship-derived walk origin and the
+downward-gravity check after reviewing the integrated changes and
+running 583 tests. The reviewer flagged a network dependency when a
+new flight replaces a landed save and there is already a backup.
+
+The lead disconnected Chromium before the first new edit. The old
+Moon landing needed a module that was missing from the cache. The
+game reported a storage failure and never saved Mars. The new code
+keeps that earlier flight separate if the optional start check fails.
+Chromium, Chrome and WebKit saved Mars offline, retained the docked
+backup and reimported the exported Moon file after reconnecting.
+
+## V-R8 · Preserved flights
+
+Claude Opus 5.5 High approved the offline correction and ran 80 tests.
+The reviewer flagged a stalled download using the whole save deadline,
+and the difficulty of finding the kept flight. The lead reproduced a
+stalled module request in Chromium. The new slot was still unchanged
+after 15 seconds. The optional start check now has four seconds. The
+Flights menu identifies **Preserved copies** after the write succeeds.
+The owner of the write can still cancel it.
+
+Chromium, Chrome and WebKit passed both network failures. The lead also
+held the actual Earth coastline request open in Chromium and WebKit.
+Both saved, retained the backup, exported the previous flight and
+restored the exact landing site and fuel. Preserved originals remain
+device-local and outside the bulk guest transfer.
+
+The original reviewer approved the revised integration after a separate
+type check, 80 passing tests in four suites and inspection of all five
+screenshots. A slow check can put a healthy flight in **Preserved copies**.
+In that case restoring the backup still loads the older flight. Exporting
+and reimporting the preserved copy recovers the more recent one. Each
+separate copy uses local storage. The review covered code and the supplied
+captures. It did not assess physical devices or endurance.
+
+The same reviewer approved the test-only correction after Firefox
+reached the Moon surface before the test read the orbital selector.
+The reviewer checked the new panel and storage assertions against the
+game and retained the implementation approval. The lead compared the
+two full patches. Only `tests/e2e/browser-transfer.spec.ts` changed
+between `7cb64593` and `38d370e8` (SHA-256 prefixes of the source and
+test patches). Both recovery cases passed on all five browsers.
+
+The lead then found a separate way to lose the backup. Importing
+a valid landing over an old damaged berth put the berth in the
+backup slot and removed a playable walk. Chromium, Chrome and WebKit
+all reproduced this. The corrected transfer now checks the previous
+flight before allowing it to replace a backup, including after a cached
+read. The originating device keeps the exact file separately when that
+check fails. The cloud receipt and any existing preserved file are
+compared inside the same transaction as the replacement.
+
+The original reviewer approved this revision (`87706a73`, source and
+test patch). All 82 selected tests and the app type check passed.
+The reviewer examined the WebKit import and Firefox account captures.
+The reviewer did not drive a browser or sign off on timing or devices.
+The notice belongs to the returned header and may disappear on a new
+inspection. The file remains available under **Preserved copies**.
+The backup existence check precedes the transaction. A competing
+in-game replacement also changes the observed slot and revision,
+which the transaction compares before writing.
+
+The [task card](../tasks/ops/game-verification.md) identifies the
+independent environments and the [handoff](../tasks/ops/game-verification/HANDOFF.md)
+records the integration results and limits.
+
+## F-R1 · Flight controls, targets and station timing
+
+Opus 5.5 High approved these changes on the source and test patch
+`285df0b6`. The reviewer checked the Firefox capture, the test driver
+and the shared layout measurement. Chromium still drives simultaneous
+touch contacts. The Firefox held mouse and touch path cannot establish
+how two fingers behave on a phone. The check still reports a deliberate
+overlap of 0.125 CSS pixels.
+
+The reviewer passed type, style and lint checks, 490 flight, interface
+and core tests, and nine targeted tests. Two negative checks confirmed
+that the station tests detect reuse on the wrong world and repeated
+sampling at the same instant. The mission and visit log can use the
+same committed reading because recording a visit leaves that state
+unchanged. The first Firefox report predated the target-list changes.
+The lead then checked the revised list on all five engines and repeated
+the Firefox journeys on `659876db`. The optional full Firefox and Edge
+command is in the [development instructions](../README.md#local-development).
+
+## F-R2 · Visibility and the Observatory
+
+Opus 5.5 High approved the graphics portion of `659876db` after reviewing
+the source and the desktop, phone, WebKit and recovery captures. The
+reviewer passed 360 tests across 51 files, all three type checks and
+lint and formatting on the six files. A separate comparison of 16,384
+stars covered the poles, seam, band boundaries, skipped entries and
+overlapping stars. Both texture tiers matched byte for byte. Four
+cancellations produced no texture. The reviewer confirmed that the
+Earth draw ranges and admission charges retained their semantics.
+
+The [assignments](../tasks/ops/game-recheck.md) identify the separate
+environments. The [recheck](../tasks/ops/game-recheck/HANDOFF.md)
+records the longer measurements. Neither approval certifies device
+performance or heap stability.
+
+## F-R3 · Timed flights and browser coverage
+
+Opus 5.5 High independently scored the raw Chrome samples with a separate
+implementation of the calculation. The two 600-second flights and both
+halves of one 1,200-second flight on `659876db` passed. Every reading fell
+in its own second, the minima varied and the live resource counts held.
+The reviewer reproduced the two earlier failing windows on `87706a73`.
+The narrowest margin was in minutes 11–20 of the new continuous flight.
+These measurements cover software graphics on Linux for the stated
+durations.
+
+The reviewer flagged the new requirement to wait for the full Earth map
+relative to `main`. The lead compared the endurance changes in the five
+saved patches. The same map checks were already in both earlier failing
+flights and all three new flights. The SHA-256 for the endurance portion
+was `85453a86286aba4edb9527d1d7f1695aba528944227ce32889de2f9f80bde449`
+in all five. No score threshold, sampling interval or flight action changed
+between those runs.
+
+All 20 browser groups exited successfully. The reviewer counted 1,373
+passes and 37 exclusions and kept the 33 supplemental passes separate.
+The lead matched every title to the fresh list, confirmed the extra cases
+each correspond to one exclusion, and checked the multiline guard for
+the contact-engine failure in [landing-flight.spec.ts](../tests/e2e/landing-flight.spec.ts).
+It runs on the Chromium engine except the Chrome project.
+
+The review predates the stress test that exposed an early simulated
+page close in the new two-tab test. See the [recheck](../tasks/ops/game-recheck/HANDOFF.md)
+for that change and the separate reruns on `793ec705`.

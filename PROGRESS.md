@@ -1616,3 +1616,79 @@ coalesces those changes, while a pause or milestone can flush them sooner.
 Gemini Neon and Claude Opus 5.5 approved the integrated changes.
 The [integration report](tasks/ops/autosave/HANDOFF.md) includes
 the browser and database checks, screenshots and release limits.
+
+## 2026-12-27 · Whole-game verification
+
+Reproduced the guest reload failure from the checks on `565a4a67`.
+The game now recognises an interrupted save that completed on that
+page while keeping a real conflict between tabs visible. Rejected
+locations stay in preview until the pilot flies. A coasting pilot sees
+that autopilot will be off after reload.
+
+Verified physical restoration before accepting an imported flight.
+Damaged orbits, landings, walks, berths and burns no longer displace
+a playable slot. When an old build already accepted one, the first
+replacement edit protects the earlier backup and preserves the damaged
+original. The same protection applies if checking the old landing needs
+terrain that cannot load within four seconds. Chromium, Chrome, WebKit,
+Firefox and Edge saved the new target offline, kept the docked backup,
+exported the previous landing as exact JSON and reopened it after
+reconnecting. All five also saved during a stalled download.
+
+The same problem was reproducible when a valid Moon landing replaced
+a damaged berth. Importing a file and transferring a guest save now
+keep the last playable walk in the backup slot. A different file in
+the preservation slot stops the write without changing any rows.
+
+The revised game passed all 2,603 tests in 269 files and 61 Chromium
+journeys against PostgreSQL 16. In the three release browser projects
+821 checks passed with 19 planned exclusions. The expanded Firefox
+run still flags the edges of two adjacent time-warp controls, although
+hit tests and the command passed. [V-R8](reviews/LOG.md#v-r8--preserved-flights)
+approved the revised recovery, Moon landing check and transfer paths.
+The custom domain and legacy Railway host still serve `678e2be5`.
+
+The [long flight results](tasks/ops/game-verification/windows.csv) keep
+endurance open. The latest ten-minute control exceeded the limits at
+7.10% growth and 0.73% per minute. Earlier local and public ten-minute
+controls passed. Longer flights on both builds exceeded the heap limits.
+The thirty-minute flight recovered in its last ten minutes. A separate
+trace showed one-second samples missing low points after collection.
+There was no sustained rise across 120 repeated visits after warmup
+and forced collections. Native device results are still outstanding.
+
+The [verification handoff](tasks/ops/game-verification/HANDOFF.md)
+distinguishes the public hosts, local builds, browser journeys,
+endurance measurements and outstanding hardware checks.
+
+## 2026-12-27 · Browser and memory recheck
+
+The [recheck](tasks/ops/game-recheck/HANDOFF.md) cleared all 18 Firefox
+failures. The input driver keeps touch enabled and checks held mouse
+input. The warp control layout check accepts adjacent edges while still
+detecting a deliberate 0.125 px overlap. All five browsers ran the same
+282 cases, with 1,373 passes and 37 planned exclusions overall. Separate
+pilot and network tests passed 33 of the excluded cases. For the other
+four, simulated safe areas kept both panels clear in Firefox and WebKit.
+
+The game now reuses Earth draw ranges, menu entries and private station
+samples. It computes the star texture in 32-row bands. The new textures
+matched the old output byte for byte. Two independent ten-minute Chrome
+flights and both halves of one uninterrupted twenty-minute flight passed
+the original memory limits. The last window measured +1.02% growth
+and +0.116% per minute. The [scores](tasks/ops/game-recheck/windows.csv)
+retain the earlier failures. A separate diagnostic retired 243 of 244
+graphics contexts after 240 Observatory visits.
+
+The revised game passed 2,605 unit tests and 61 account and recovery
+checks against PostgreSQL 16. Earth Return finished on desktop and phone.
+The four-burn lunar flight earned its sample. The planner and lesson
+sequence passed 14 checks after one WebKit process crashed during setup.
+
+Repeating the new two-tab test exposed a simulated close firing on the
+normal 30-second coast save. Both ships now pause before the test
+interrupts the chosen edit. All 12 repeat checks and all 85 cases in
+the previously failing Chromium group passed. No production code changed
+after the five-browser run. The results are local. GitHub still shows
+the earlier main failure, and native hardware and completed Clerk
+sign-in remain unverified.
