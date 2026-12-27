@@ -9,7 +9,9 @@ test.use(touchViewport(390, 844))
 test('the phone speaker keeps its place through steering, docking and landing controls', async ({
   page,
 }) => {
-  test.setTimeout(120000)
+  // Keep one live signed-in flight across three sizes and four panels.
+  // Software rendering can delay each tap. Keep the individual hit checks.
+  test.setTimeout(240_000)
   const pilot = await testPilot()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const speaker = button('Flying silently · Sound options')
@@ -70,6 +72,8 @@ test('the phone speaker keeps its place through steering, docking and landing co
     await reachable(enable)
     await reachable(button('Skip lesson'))
     await speaker.tap()
+    await expect(enable).toBeHidden()
+    await expect(button('Cut thrust')).toBeVisible()
   } finally {
     await pilot.close()
   }
