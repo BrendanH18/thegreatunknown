@@ -18,6 +18,25 @@ test('the phone speaker keeps its place through steering, docking and landing co
     await lowDetail(page)
     await enter(page, false, pilot)
     await button('Fly silent').tap()
+    await page.setViewportSize({ width: 320, height: 480 })
+    await reachable(speaker)
+    await speaker.tap()
+    await reachable(enable)
+    await reachable(button('Flights'))
+    await reachable(button('Pause'))
+    await reachable(button('Skip lesson'))
+    if (process.env.TGU_CLOUD_EVIDENCE)
+      await page.screenshot({
+        path: process.env.TGU_CLOUD_EVIDENCE + '/' + test.info().project.name + '-pilot-small.png',
+      })
+    await speaker.tap()
+    // The shortest header puts the account inside Flights.
+    await button('Flights').tap()
+    await reachable(button('Account & saves'))
+    await button('Account & saves').tap()
+    await expect(page.getByRole('dialog', { name: 'Account & saves' })).toBeVisible()
+    await button('Return to flight').tap()
+    await page.setViewportSize({ width: 390, height: 844 })
     await reachable(speaker)
     const position = await speaker.boundingBox()
     async function checkSpeaker() {
