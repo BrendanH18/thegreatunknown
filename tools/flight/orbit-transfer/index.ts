@@ -133,13 +133,14 @@ async function bounded(stream: ReadableStream<Uint8Array>, size: number) {
   }
 }
 function install(stop: (() => void) | undefined, signal: AbortSignal) {
-  const panel = document.createElement('section')
+  const panel = document.createElement('dialog')
   panel.id = 'return-transfer'
   panel.setAttribute('aria-label', 'Earth Return')
-  panel.hidden = true
   const title = document.createElement('strong')
   title.textContent = 'Earth Return'
   const info = document.createElement('p')
+  info.id = 'return-status'
+  panel.setAttribute('aria-describedby', info.id)
   info.setAttribute('role', 'status')
   info.tabIndex = -1
   let command = document.createElement('button')
@@ -183,11 +184,10 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
 
   function show(key: string, description: string, text: string) {
     if (stage === key) return
-    const focus = panel.contains(document.activeElement) || explicit
     explicit = false
     stage = key
     panel.dataset.phase = key
-    panel.hidden = key === 'off'
+    if (key === 'off') panel.close()
     info.textContent = description
     // Withdraw the old element. A delayed activation must not become the
     // next command, even when the panel is in the same place.
@@ -199,7 +199,11 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     command.hidden = !text
     cancel.hidden = key === 'off'
     cancel.textContent = key === 'preparing' || key === 'prepared' ? 'Cancel' : 'Back'
-    if (focus && key !== 'off') (text ? command : cancel).focus({ preventScroll: true })
+    if (key !== 'off') {
+      if (!panel.open) panel.showModal()
+      const action = text ? command : cancel
+      action.focus({ preventScroll: true })
+    }
   }
   function revoke(owner: Source) {
     if (!transferring && bound === owner) clear()
@@ -246,25 +250,29 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   )
   document.addEventListener('visibilitychange', lost, options)
   window.addEventListener('pagehide', lost, options)
+  panel.addEventListener(
+    'cancel',
+    (event) => {
+      event.preventDefault()
+      // Escape must not silently discard a checked approach. Let the pilot
+      // confirm Cancel or move back to Transfer without preparing again.
+      if (stage === 'prepared') cancel.focus()
+      else back()
+    },
+    options,
+  )
+  panel.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.repeat && (event.key === 'Enter' || event.key === ' ' || event.key === 'Escape'))
+        event.preventDefault()
+    },
+    options,
+  )
   function other(event: Event) {
-    if (
-      event instanceof KeyboardEvent &&
-      event.repeat &&
-      (event.key === 'Enter' || event.key === ' ') &&
-      panel.contains(event.target as Node)
-    ) {
-      event.preventDefault()
-      return
-    }
-    if (
-      event instanceof KeyboardEvent &&
-      event.key === 'Escape' &&
-      panel.contains(event.target as Node)
-    ) {
-      event.preventDefault()
-      return back()
-    }
-    if (closed || transferring || session || panel.contains(event.target as Node)) return
+    // A different action can supersede the menu request before the paused
+    // frame arrives. Once visible, the dialog owns the decision.
+    if (!explicit || panel.open || closed || transferring || session) return
     if (event instanceof KeyboardEvent && event.key === 'Tab') return
     clear()
   }
@@ -539,7 +547,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     else
       show(
         'prepared',
-        'Transfer ends this orbit and starts guided descent. Cancel to check your autosave in Flights.',
+        'Transfer ends this orbit and starts guided descent. Cancel keeps the orbit paused so you can check your autosave in Flights.',
         'Transfer',
       )
   }
