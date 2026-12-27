@@ -1221,7 +1221,7 @@
       & .guidance[hidden] ~ .mission {
         position: absolute;
         top: 4px;
-        max-width: calc(100% - 288px);
+        max-width: calc(100% - 2 * var(--edge) - 288px);
       }
     }
   }

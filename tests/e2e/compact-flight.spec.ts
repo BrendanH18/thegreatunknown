@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { layout } from '../../tools/compact-flight/layout'
+import { advance, installClock } from '../lunar/clock'
+import { lowDetail } from './lowDetail'
 const url = 'http://127.0.0.1:5173/tools/'
 const thrust = (page: Page) => page.getByRole('button', { name: /^Thrust/ })
 const capture = process.env.COMPACT_CAPTURE
@@ -12,6 +14,73 @@ async function save(page: Page, name: string, info?: unknown) {
   if (info) await writeFile(path + '.json', JSON.stringify(info, null, 2))
 }
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 480 } })
+
+test('survey rewards, sound and abort stay clear of the instruments through rotation', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await lowDetail(page)
+  await page.addInitScript(installClock)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const speaker = page.locator('.flight-sound .soundOptions')
+  const stage = (name: string) =>
+    expect(page.locator('.lesson')).toHaveAttribute('data-stage', name)
+  const feedback = page.locator('.mission.feedback:visible')
+  const check = async (state: string) => {
+    const result = await page.evaluate(layout)
+    expect(result.issues, state).toEqual([])
+    await save(page, state, result)
+  }
+  await page.goto('/play')
+  await button('Start tutorial').tap()
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
+  await stage('scan')
+  await page.locator('.scan').tap()
+  await advance(page, 260)
+  await stage('collect')
+  await expect(feedback).toContainText('+4 data')
+  await expect(page.locator('.entry:visible')).toContainText(/\d+ K/)
+  await check('survey')
+  await page.setViewportSize({ width: 375, height: 667 })
+  await expect(button('Fly silent')).toBeVisible()
+  await expect(button('Skip lesson')).toBeVisible()
+  await check('survey-sound')
+  await page.locator('.scan').tap()
+  await stage('orbit')
+  await page.setViewportSize({ width: 320, height: 480 })
+  await speaker.tap()
+  await expect(feedback).toContainText('+2 resources')
+  await check('sample-sound')
+  await speaker.tap()
+  await page.setViewportSize({ width: 480, height: 320 })
+  await check('sample-landscape')
+  await button('Open Orbit').tap()
+  await stage('edit')
+  await button('Use 10 m/s').tap()
+  await button('Add burn').tap()
+  await button('Review burn').tap()
+  await button('Execute next burn').tap()
+  await stage('countdown')
+  await expect(button('Hide tips')).toBeVisible()
+  await check('countdown-landscape')
+  await button('Controls').tap()
+  await page.setViewportSize({ width: 320, height: 480 })
+  await speaker.tap()
+  await expect(button('Fly silent')).toBeVisible()
+  await expect(page.locator('.axes button:visible')).toHaveCount(14)
+  await expect(button('Abort burn')).toBeVisible()
+  await expect(page.locator('.guidance .remaining')).toBeVisible()
+  await check('countdown-tray-sound')
+  await button('Abort burn').tap()
+  await stage('stopped')
+  await page.setViewportSize({ width: 480, height: 320 })
+  await check('aborted-tray-landscape')
+  await button('Controls').tap()
+  await page.setViewportSize({ width: 320, height: 480 })
+  await expect(feedback).toContainText('Burn aborted')
+  await expect(button('Review saved burn')).toBeVisible()
+  await check('aborted')
+})
 
 test('mass remains legible beside live warnings, guidance and all held controls', async ({
   page,

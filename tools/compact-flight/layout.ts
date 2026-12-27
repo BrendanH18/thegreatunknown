@@ -28,7 +28,7 @@ export function layout() {
     issues.push('fuel')
   const items = [
     ...document.querySelectorAll(
-      '.tgu button,.bore,.phase,.guidance div,.flight,.objective,.range,.detail,.brief,.warp div',
+      '.tgu button,.flight-sound button,.bore,.phase,.guidance div,.flight,.objective,.range,.detail,.brief,.warp div',
     ),
   ].filter((el) => el.getClientRects().length)
   const label = (el: Element) => el.getAttribute('class') || el.textContent?.trim().slice(0, 12)

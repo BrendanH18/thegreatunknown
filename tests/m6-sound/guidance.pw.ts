@@ -60,7 +60,7 @@ test('the speaker cannot take over Abort while the lesson yields to a pilot burn
       const sight = (await page.locator('.bore').boundingBox())!
       const bar = (await sound.boundingBox())!
       expect(bar.x > sight.x + sight.width || bar.y + bar.height < sight.y).toBe(true)
-      await touchTarget(button(page, 'Skip lesson'))
+      await touchTarget(button(page, 'Hide tips'))
     }
     await armed()
     expect(await states(page)).toEqual([])
