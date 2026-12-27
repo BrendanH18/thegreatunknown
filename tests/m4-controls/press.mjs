@@ -29,6 +29,7 @@ for (const engine of [chromium, webkit]) {
       [1280, 720],
       [390, 844],
       [844, 390],
+      [568, 320],
       [320, 480],
     ]) {
       await page.setViewportSize({ width, height })
@@ -38,8 +39,32 @@ for (const engine of [chromium, webkit]) {
         .locator('[data-command]')
         .evaluateAll((list) => list.map((b) => b.dataset.command))
       assert.deepEqual(shown.sort(), offered.sort())
+      const brief = await page.locator('.ri-brief').innerText()
+      assert.match(brief, /Wait resumes descent in real time/)
+      assert.match(brief, /before 830 m AGL or the return ends/)
+      const gauges = page.locator('.return-gauges dl div')
+      assert.equal(await gauges.count(), 12)
+      for (const [label, value] of [
+        ['Surface m/s', '245.1'],
+        ['Ambient kPa', '46.6'],
+        ['Dynamic kPa', '15.8'],
+        ['Hull heat %', '66'],
+        ['Shield kg', '1.8'],
+        ['Shield K', '1142.0'],
+      ]) {
+        const pair = gauges.filter({ has: page.getByText(label, { exact: true }) })
+        assert.equal(await pair.locator('dd').innerText(), value)
+      }
       const errors = await page.evaluate(() => {
         const problems = []
+        for (const item of document.querySelectorAll('.return-gauges :is(dt, dd)')) {
+          const range = document.createRange()
+          range.selectNodeContents(item)
+          const text = range.getBoundingClientRect()
+          const cell = item.parentElement.getBoundingClientRect()
+          if (text.width > cell.width || text.top < 0 || text.bottom > window.innerHeight)
+            problems.push(item.textContent)
+        }
         for (const b of document.querySelectorAll('button')) {
           const r = b.getBoundingClientRect()
           if (r.width < 44 || r.height < 44) problems.push(b.textContent)
@@ -53,7 +78,11 @@ for (const engine of [chromium, webkit]) {
       await button('pause').tap()
       await button('reverse').press('Enter')
       await button('speed').press('Space')
+      await offer('deferred', [...tools, 'descend', 'climb'])
+      assert.equal(await button('speed').isDisabled(), true)
+      assert.equal(await button('speed').innerText(), 'Real time')
       await offer('gate', [...tools, 'land', 'climb'])
+      assert.equal(await button('speed').isEnabled(), true)
       const r = await button('land').boundingBox()
       await page.mouse.move(r.x + 10, r.y + 10)
       await page.mouse.down()
@@ -71,6 +100,18 @@ for (const engine of [chromium, webkit]) {
       ])
       console.log(engine.name(), width, height, 'touch, keyboard, revoked Land and hits passed')
     }
+    await page.evaluate(() =>
+      window.deck.offer(
+        'refused',
+        ['close'],
+        undefined,
+        'Final decision expired at 830 m clearance',
+      ),
+    )
+    const expiry = await page.locator('.ri-brief').innerText()
+    assert.match(expiry, /Decision expired/)
+    assert.match(expiry, /return ended at 830 m AGL/)
+    assert.doesNotMatch(expiry, /guidance/i)
     for (const [reason, heading] of [
       ['Unstable landing', 'Landing stopped'],
       ['Unseparated', 'Liftoff stopped'],

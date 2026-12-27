@@ -7,7 +7,7 @@ export const shell = `
     <div class="ri-console">
       <div class="ri-brief" role="status" aria-atomic="true">
         <h1>Earth return</h1>
-        <p>Preparing the view from orbit…</p>
+        <p id="ri-advice">Preparing the view from orbit…</p>
       </div>
       <div class="ri-audio"></div>
       <div class="ri-actions">
@@ -23,7 +23,10 @@ export const shell = `
   </main>`
 
 const advice = {
-  ready: ['Earth return', 'Begin a 300 m/s deorbit burn. Guidance stops for your decisions.'],
+  ready: [
+    'Earth return',
+    'Speed is now relative to Earth’s rotating surface. Begin return clears Meridian, then starts the 300 m/s deorbit burn.',
+  ],
   clearing: ['Clearing the station', 'Thrusting sideways. Meridian is right behind you.'],
   planning: ['Planning the burn', 'Calculating a path into the atmosphere.'],
   deorbit: ['Leaving orbit', 'Burning against your direction of travel.'],
@@ -36,8 +39,12 @@ const advice = {
   approach: ['Arm approach', 'Flight held. Engage guidance for powered descent.'],
   armed: ['Approach armed', 'Guidance is taking over the descent.'],
   tracking: ['Powered approach', 'Guidance is steadying your descent.'],
-  offer: ['Approach stable', 'Descend to 54 m, climb away or wait under power.'],
-  deferred: ['Still descending', 'Choose Descend or Climb before 830 m.'],
+  offer: [
+    'Approach stable',
+    'Flight held. Wait resumes descent in real time. Choose Descend (54 m) or Climb before 830 m AGL or the return ends.',
+  ],
+  deferred: ['Still descending', 'Choose Descend or Climb before 830 m AGL or the return ends.'],
+  climbing: ['Climbing away', 'Rising 100 m under power.'],
   descending: ['Descending', 'Guidance will hold at 54 m.'],
   hover: ['Holding under power', 'Stabilising for ten seconds.'],
   checkpoint: ['Hover established', 'Lower to 16 m or climb away.'],
@@ -92,14 +99,19 @@ export function instruments(root) {
     if (heading.textContent !== title) heading.textContent = title
     if (hint.textContent !== text) hint.textContent = text
   }
-  function speed(fast) {
+  function speed(fast, deciding = false) {
     const button = buttonsByName.get('speed')
     if (!button) return
     button.textContent = fast ? 'Fast assist' : 'Real time'
     button.setAttribute('aria-pressed', String(fast))
-    button.title = fast ? 'Switch to real time' : 'Switch to fast assist'
+    button.disabled = deciding
+    button.title = deciding
+      ? 'Real time until you choose Descend or Climb'
+      : fast
+        ? 'Switch to real time'
+        : 'Switch to fast assist'
   }
-  function buttons(list, fast) {
+  function buttons(list, fast, deciding = false) {
     const key = list.join(' ')
     if (layout === key) return
     layout = key
@@ -117,6 +129,7 @@ export function instruments(root) {
       b.type = 'button'
       b.dataset.command = name
       b.textContent = labels[name] ?? name[0].toUpperCase() + name.slice(1)
+      if (name === 'defer') b.setAttribute('aria-describedby', 'ri-advice')
       if (name === 'reverse') b.title = 'Cycle chase, close-up and cockpit views'
       if (name === 'pause' || name === 'resume') b.setAttribute('aria-keyshortcuts', 'Escape P')
       if (tools.includes(name)) {
@@ -128,14 +141,24 @@ export function instruments(root) {
       } else get('.ri-decisions').append(b)
       buttonsByName.set(name, b)
     }
-    speed(fast)
+    speed(fast, deciding)
   }
   return {
     buttons,
     speed,
-    show(page, report) {
+    show(page, report, deciding = false) {
       const status = phase(page)
-      if (status === 'refused' && page.picture.reason === 'Unstable landing')
+      if (
+        status === 'refused' &&
+        page.picture.notice === 'Final decision expired at 830 m clearance'
+      )
+        describe([
+          'Decision expired',
+          'The return ended at 830 m AGL without a Descend or Climb command. Close to try again.',
+        ])
+      else if (status === 'paused' && deciding)
+        describe(['Flight paused', 'After Resume, choose Descend or Climb before 830 m AGL.'])
+      else if (status === 'refused' && page.picture.reason === 'Unstable landing')
         describe([
           'Landing stopped',
           'Stable ground support was not confirmed. Close to try again.',

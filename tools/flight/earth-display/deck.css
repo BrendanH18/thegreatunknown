@@ -115,7 +115,7 @@ main[data-stage] {
 
 .ri-deck {
   grid-area: deck;
-  width: min(100%, 840px);
+  width: min(100%, 1008px);
   justify-self: center;
 }
 
@@ -159,7 +159,12 @@ main[data-stage] {
     color: var(--accent);
     border-color: var(--accent);
   }
-  &:hover {
+  &:disabled {
+    color: #c3d5df;
+    border-color: #526b7a;
+    cursor: default;
+  }
+  &:not(:disabled):hover {
     border-color: white;
   }
   &:focus-visible {
@@ -209,6 +214,12 @@ main[data-stage] {
   }
 }
 
+@media (max-width: 469px) {
+  .ri-decisions:has(button:only-child) {
+    justify-content: flex-end;
+  }
+}
+
 @media (min-width: 470px) and (max-height: 460px) {
   main[data-stage] {
     --edge: 5px;
@@ -224,8 +235,19 @@ main[data-stage] {
     font-size: 12px;
     line-height: 1.2;
   }
-  .ri-decisions:not(:empty) {
-    margin-bottom: 4px;
+  /* Leave the centre clear for the ship, including during the turn for entry. */
+  .ri-deck:has(.return-gauges) {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    align-items: end;
+    & .ri-gauges {
+      width: clamp(234px, 40%, 324px);
+    }
+    & .ri-decisions {
+      flex-direction: column;
+      margin-bottom: 0;
+    }
   }
 }
 

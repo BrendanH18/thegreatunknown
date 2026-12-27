@@ -22,6 +22,8 @@ export function mountReturn() {
   const backend = accepted.backend
   const size = resolution(host.clientWidth, host.clientHeight, accepted.quality, accepted.scale)
   let clock = pace(true)
+  let preferredFast = true
+  let deciding = false
   const owner = new AbortController()
   const { signal } = owner
   const now = () => performance.now()
@@ -108,6 +110,11 @@ export function mountReturn() {
     clock.reset()
     view?.cancel()
   }
+  function setPace(fast) {
+    if (fast === report.fast) return
+    report.fast = fast
+    clock = pace(fast)
+  }
   function stage() {
     if (signal.aborted || document.hidden || watch) return
     pending = true
@@ -124,8 +131,9 @@ export function mountReturn() {
       const page = flight.read()
       if (!pending && page !== active) return
       if (!pending && key === 'speed' && !page.done) {
-        report.fast = !report.fast
-        clock = pace(report.fast)
+        if (deciding) return
+        preferredFast = !preferredFast
+        setPace(preferredFast)
         return panel.speed(report.fast)
       }
       if (!pending && key === 'sunset' && canWatch(page)) {
@@ -190,6 +198,10 @@ export function mountReturn() {
     stagingSince = undefined
     report.frames++
     const p = page.picture
+    // Wait resumes a short, live decision window. Keep it at real time
+    // through pauses and camera changes, then restore the pilot's pace.
+    if (!page.paused) deciding = p.phase === 'deferred'
+    setPace(preferredFast && !deciding)
     if (p.phase === 'airborne' && report.air.at(-1)?.sample.tick !== p.tick) {
       // Keep only recent displayed endpoints. The pilot validates each
       // intervening 60 Hz tick, including batches that stop at a decision.
@@ -212,12 +224,12 @@ export function mountReturn() {
       if (report.history.length > 128) report.history.shift()
     }
     root.dataset.stage = phase(page)
-    panel.show(page, report)
+    panel.show(page, report, deciding)
     cockpit.show(page, side)
     audio.show(page)
     const list = page.done ? ['reverse', 'close'] : ['speed', 'reverse', ...choices(page, false)]
     if (canWatch(page)) list.push('sunset')
-    panel.buttons(list, report.fast)
+    panel.buttons(list, report.fast, deciding)
     if (advancing(page)) frame = requestAnimationFrame(draw)
   }
 

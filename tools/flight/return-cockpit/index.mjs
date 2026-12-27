@@ -8,12 +8,12 @@ const style = `
   }
   .return-gauges dl {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin: 0;
     background: #08131eee;
     border-radius: 6px;
     padding: 3px 0;
-    row-gap: 2px;
+    row-gap: 4px;
     text-align: center;
     white-space: nowrap;
   }
@@ -21,11 +21,14 @@ const style = `
   .return-gauges dd { margin: 0; font: inherit }
   .return-gauges [data-alert] { color: #ffbe63 }
   .return-gauges [data-alert="danger"] { color: #ff807a }
-  @container (min-width: 680px) {
-    .return-gauges dl { grid-template-columns: repeat(10, minmax(0, 1fr)) }
+  @container (min-width: 470px) {
+    .return-gauges dl { grid-template-columns: repeat(6, minmax(0, 1fr)) }
+  }
+  @container (min-width: 940px) {
+    .return-gauges dl { grid-template-columns: repeat(12, minmax(0, 1fr)) }
   }
   @container (max-width: 299px) {
-    .return-gauges dl { grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)) }
+    .return-gauges dl { grid-template-columns: repeat(3, minmax(0, 1fr)) }
   }
 `
 
@@ -33,6 +36,11 @@ function rate(value) {
   const n = Math.abs(value)
   const text = n.toFixed(n < 9.995 ? 2 : n < 999.95 ? 1 : 0)
   return value < 0 && Number(text) ? '−' + text : text
+}
+
+function pressure(gauge, label, pa) {
+  if (pa >= 1000) gauge(label + ' kPa', (pa / 1000).toFixed(1))
+  else gauge(label + ' Pa', pa > 0 && pa < 0.05 ? '<0.1' : pa.toFixed(1))
 }
 
 // Use the published endpoint verbatim. In contact only the mesh receipt
@@ -69,14 +77,15 @@ export function mountCockpit(host) {
   const drift = gauge('Horizontal speed relative to the surface')
   const fuel = gauge('Fuel remaining')
   const engine = gauge('Commanded throttle')
-  const shield = gauge('Heat shield mass remaining')
   const heat = gauge('Hull heat')
-  const pressure = gauge('Ambient pressure')
+  const shield = gauge('Heat shield mass remaining')
+  const temperature = gauge('Heat shield temperature')
+  const ambient = gauge('Ambient pressure')
+  const dynamic = gauge('Dynamic pressure')
   function show({ picture: s }, side) {
     const view = side === 2 ? 'cockpit' : side === -1 ? 'reverse' : 'chase'
     if (root.dataset.view !== view) root.dataset.view = view
     const gap = s.contact?.stats.padClearance ?? s.padGap
-    const pa = s.air.pressurePa
     const hull = s.shield.hullWarning
     const status = s.shield.shieldWarning
     if (s.altitude >= 10000) altitude('Alt km', (s.altitude / 1000).toFixed(1))
@@ -86,15 +95,16 @@ export function mountCockpit(host) {
       else ground('Pads m', rate(gap))
     } else if (s.clearance >= 10000) ground('AGL km', (s.clearance / 1000).toFixed(1))
     else ground('AGL m', rate(s.clearance))
-    speed('Speed m/s', rate(s.relativeSpeed))
+    speed('Surface m/s', rate(s.relativeSpeed))
     up('Up m/s', rate(s.up))
     drift('Drift m/s', rate(s.drift))
     fuel('Fuel kg', s.fuel.toFixed(0))
     engine('Engine %', s.throttle > 0 && s.throttle < 0.005 ? '<1' : (100 * s.throttle).toFixed(0))
     shield('Shield kg', s.ablator.toFixed(1), status === 'depleted' ? 'danger' : status)
-    heat('Heat %', (100 * s.ship.heat).toFixed(0), hull && hull !== 'hot' ? 'danger' : hull)
-    if (pa >= 1000) pressure('Air kPa', (pa / 1000).toFixed(1))
-    else pressure('Air Pa', pa > 0 && pa < 0.05 ? '<0.1' : pa.toFixed(1))
+    heat('Hull heat %', (100 * s.ship.heat).toFixed(0), hull && hull !== 'hot' ? 'danger' : hull)
+    temperature('Shield K', s.shield.temperatureK.toFixed(1))
+    pressure(ambient, 'Ambient', s.air.pressurePa)
+    pressure(dynamic, 'Dynamic', s.air.dynamicPa)
   }
   return { show, dispose: () => root.remove() }
 }

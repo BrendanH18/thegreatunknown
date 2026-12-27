@@ -1,5 +1,6 @@
 /* global document,AbortController */
 import { instruments, shell } from '../../tools/flight/earth-display/instruments.mjs'
+import { mountCockpit } from '../../tools/flight/return-cockpit/index.mjs'
 import { bind } from '../../tools/flight/return-instruments/press.mjs'
 import sheet from '../../tools/flight/earth-display/deck.css?inline'
 
@@ -9,9 +10,7 @@ document.head.append(style)
 document.body.innerHTML = shell
 const root = document.querySelector('main')
 root.querySelector('.ri-cancel').remove()
-// Reserve the agreed phone gauge height. The mission itself runs in W10's
-// integrated flight, not in this component check.
-root.querySelector('.ri-gauges').style.height = '72px'
+const cockpit = mountCockpit(root.querySelector('.ri-gauges'))
 const deck = instruments(root)
 export const sent = []
 bind(
@@ -21,10 +20,29 @@ bind(
   new AbortController().signal,
 )
 
-export function offer(state, actions, reason) {
+export function offer(state, actions, reason, notice) {
   root.dataset.stage = state
-  deck.show({ picture: { phase: state, reason } }, {})
-  deck.buttons(actions, true)
+  const deciding = state === 'deferred'
+  deck.show({ picture: { phase: state, reason, notice } }, {}, deciding)
+  deck.buttons(actions, !deciding, deciding)
+  cockpit.show(
+    {
+      picture: {
+        altitude: 6600,
+        clearance: 6416,
+        relativeSpeed: 245.1,
+        up: -245.1,
+        drift: 0.04,
+        fuel: 9000,
+        throttle: 0,
+        ablator: 1.8,
+        ship: { heat: 0.66 },
+        shield: { temperatureK: 1142, shieldWarning: 'low' },
+        air: { pressurePa: 46600, dynamicPa: 15800 },
+      },
+    },
+    1,
+  )
 }
 
 export function finish() {
