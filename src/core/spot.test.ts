@@ -1,8 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import { targets } from '../observatory/contracts'
-import { parseSpot, spotLink } from './spot'
+import { parseSpot, spotLink, untaggedSpot } from './spot'
 
 describe('shared location links', () => {
+  it('only offers an explicit retry for a complete location with unique campaign tags', () => {
+    const clean = '?seed=1&body=moon&lat=15&lon=112'
+    const tagged = clean + '&utm_source=launch&utm_medium=social'
+    expect(parseSpot('/play', tagged)).toBeUndefined()
+    expect(untaggedSpot('/play', tagged)).toBe('/play' + clean)
+    expect(untaggedSpot('/play', '?utm_campaign=test&observatory=sun')).toBe(
+      '/play?observatory=sun',
+    )
+    expect(untaggedSpot('/', tagged)).toBeUndefined()
+    for (const extra of [
+      '&utm_source=other',
+      '&seed=1',
+      '&body=venus',
+      '&intro=1',
+      '&mode=sol',
+      '&selftest',
+      '&sound=choice',
+      '&pilot=guest',
+      '&&',
+      'a'.repeat(256),
+    ])
+      expect(untaggedSpot('/play', tagged + extra)).toBeUndefined()
+    for (const link of [clean, '?seed=1&utm_source=x', '?seed=1&body=moon&lat=1&utm_source=x'])
+      expect(untaggedSpot('/play', link)).toBeUndefined()
+  })
+
   it('builds a clean link from the origin and location alone', () => {
     const location = {
       seed: 4294967295,

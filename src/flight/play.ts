@@ -420,6 +420,7 @@ export function createPlay({
     t.landing ? toggleLanding : undefined,
     t.ports ? openPort : undefined,
     passage?.sound?.controls,
+    passage?.rejectedLocation,
   )
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
     ? null

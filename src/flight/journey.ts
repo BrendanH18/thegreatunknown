@@ -97,6 +97,7 @@ export interface Passage extends Selection {
   readonly resumed?: boolean
   readonly rewound?: boolean
   readonly shared?: boolean
+  readonly rejectedLocation?: Mode
   readonly preview?: boolean
   readonly generation: number
   readonly framePrimary?: boolean
@@ -381,6 +382,10 @@ export async function openGame(
         ...opened,
         initial: !previous,
         shared: !!location || !!(spot && !previous),
+        ...(!previous &&
+          spot &&
+          !location &&
+          !('observatory' in spot) && { rejectedLocation: mode }),
         preview:
           next.kind === 'new' &&
           !!(

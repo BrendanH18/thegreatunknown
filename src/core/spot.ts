@@ -53,6 +53,21 @@ export function parseSpot(path: string, search: string): Spot | undefined {
     return { seed, body, site: { latitude, longitude } }
 }
 
+// A campaign tag still invalidates a location. Offer a separate, explicit
+// navigation only when removing known tags leaves a complete valid link.
+// The destination still goes through the normal world and terrain checks.
+const tags = new Set(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'])
+export function untaggedSpot(path: string, search: string) {
+  if (path !== '/play' || search.length > 256 || !search.startsWith('?')) return
+  const query = new URLSearchParams(search)
+  if (query.size !== search.split('&').length || new Set(query.keys()).size !== query.size) return
+  const size = query.size
+  for (const tag of tags) query.delete(tag)
+  if (query.size === size) return
+  const clean = '?' + query
+  if (parseSpot(path, clean)) return '/play' + clean
+}
+
 // Fixed-point degrees keep metre-scale sites precise without exponent syntax.
 function decimal(value: number) {
   return value.toFixed(10).replace(/\.?0+$/, '')

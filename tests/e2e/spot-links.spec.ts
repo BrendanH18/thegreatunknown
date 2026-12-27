@@ -110,6 +110,11 @@ test('a shared approach and rejected links leave the existing campaign intact', 
       '?seed=42&body=moon&sound=choice#picture',
     ]) {
       await page.goto(base + query)
+      await flight(page)
+      await expect(page.getByRole('complementary', { name: 'Shared location' })).toContainText(
+        'Location unavailable',
+      )
+      await expect(page.getByRole('link', { name: 'Open clean link' })).toHaveCount(0)
       await inspect(page, 'Exploration · Earth')
       await expect(page).toHaveURL(base + query)
     }
@@ -120,6 +125,39 @@ test('a shared approach and rejected links leave the existing campaign intact', 
   } finally {
     await pilot?.close()
   }
+})
+
+test('a tagged location stays a preview until the pilot explicitly opens the clean link', async ({
+  page,
+}) => {
+  const link = '/play?seed=1&body=moon&lat=15&lon=112'
+  const tagged = link + '&utm_source=launch#pilot'
+  const notice = page.getByRole('complementary', { name: 'Shared location' })
+  const retry = page.getByRole('link', { name: 'Open clean link' })
+  await page.goto('/play?mode=unknown')
+  await inspect(page, 'Exploration · The Great Unknown')
+  await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
+  const original = await slots(page)
+  await page.goto(tagged)
+  await flight(page)
+  await expect(notice).toContainText('Previewing Earth')
+  await expect(retry).toHaveAttribute('href', link)
+  await expect(retry).toBeInViewport()
+  await expect(page).toHaveURL(tagged)
+  await capture(page, 'tagged')
+  await button(page, 'Dismiss').click()
+  await expect(notice).toHaveCount(0)
+  await expect(page.locator('#space')).toBeFocused()
+  await expect(page).toHaveURL(tagged)
+  expect(await slots(page)).toEqual(original)
+  await page.reload()
+  await flight(page)
+  await retry.click()
+  await expect(page).toHaveURL(link)
+  await expect(page.locator('.landingDeck:visible .ldBody')).toHaveText('Moon', ready)
+  await expect(notice).toHaveCount(0)
+  await capture(page, 'untagged')
+  expect(await slots(page)).toEqual(original)
 })
 
 test('a rejected location leaves the latest flight alone until the guest flies', async ({

@@ -1,5 +1,5 @@
 import type { FlightSoundControls } from '../audio/flightSound'
-import type { AutopilotDisplay, BurnPhase, Dispatch, Hud, Session } from '../core/contracts'
+import type { AutopilotDisplay, BurnPhase, Dispatch, Hud, Mode, Session } from '../core/contracts'
 import { flightWarning } from '../game/guide'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
@@ -9,6 +9,7 @@ import { lessonView, closedEditor, type LessonAdapter } from './lesson'
 import { focusFlight, menus } from './menus'
 import { disable, key, measure, write as writeText, writeReading } from './readings'
 import { createSettings } from './settings'
+import { locationNotice } from './locationNotice'
 import { surveyReadout } from './surveyReadout'
 import { flightPress } from './touch'
 import type { createAutopilot } from './autopilot'
@@ -48,6 +49,7 @@ export function createHud(
   landing?: () => void,
   station?: () => void,
   sound?: FlightSoundControls,
+  rejectedLocation?: Mode,
 ): Hud & {
   landingVisible(visible: boolean): void
   stationVisible(visible: boolean): void
@@ -78,6 +80,7 @@ export function createHud(
   const toggle = find('.controls')
   const instruments = entry && entryInstruments(hud, toggle, entry, lifetime.signal)
   const mission = find('.mission')
+  const notice = rejectedLocation && locationNotice(mission, rejectedLocation)
   const guidance = find('.guidance')
   const readGuidance = guidanceBox(guidance)
   let phase: BurnPhase | undefined
@@ -540,6 +543,16 @@ export function createHud(
     update(session) {
       const now = performance.now()
       if (lifetime.signal.aborted) return
+      if (
+        notice?.isConnected &&
+        (session.panel !== 'flight' ||
+          session.message ||
+          session.scanProgress ||
+          session.flight.controls.throttle ||
+          session.flight.warp !== 1 ||
+          session.flight.target?.body.id !== session.flight.primary.body.id)
+      )
+        notice.remove()
       if (chart && session.panel !== activeChart) closeChart()
       if (settings && session.panel !== 'settings') {
         settings.dispose()
@@ -576,7 +589,7 @@ export function createHud(
         return
       }
       transferDestination = undefined
-      guide?.display(session.settings.bindings, hud)
+      if (!notice?.isConnected) guide?.display(session.settings.bindings, hud)
       instruments?.update(now)
       if (
         now < next &&
