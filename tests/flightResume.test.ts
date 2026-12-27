@@ -136,6 +136,7 @@ test('a recovery choice left open never adopts a copy that another tab replaced 
     expect(await flown).toBe(false)
     expect(exchange).not.toHaveBeenCalled()
     expect(offers.map((o) => o.map((c) => c.savedAt))).toEqual([[1], next ? [2] : []])
+    expect(vi.mocked(chooseFlight).mock.lastCall?.[1]).toMatch(/autosave changed in another tab/)
   }
   const copy = flightCopy('first', 1)
   const same = resume({ autosave: { read: async () => copy } })

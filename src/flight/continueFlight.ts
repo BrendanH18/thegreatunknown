@@ -10,6 +10,9 @@ export type SavedFlight =
   | { kind: 'load'; header: SlotHeader; checkpoint?: true }
   | { kind: 'recover'; autosave: Autosave; previous?: SlotHeader }
 
+// A second tab can finish saving while the chooser or its new view opens.
+export class RecoveryChanged extends Error {}
+
 export interface OpeningChoice extends SaveDetails {
   mode: Mode
   /** Verified local seed for distinguishing distant starts. */
@@ -100,7 +103,7 @@ async function available(
         const current = await player.autosave.read(
           AbortSignal.any([signal, AbortSignal.timeout(15000)]),
         )
-        if (current?.id !== autosave.id) throw new Error('Autosave changed')
+        if (current?.id !== autosave.id) throw new RecoveryChanged()
         return { kind: 'recover', autosave: current, ...(previous && { previous }) }
       },
     })
@@ -235,9 +238,12 @@ export async function continueFlight(
       if (!player.current()) break
       await exchange(next, signal)
       return
-    } catch {
+    } catch (error) {
       signal.throwIfAborted()
-      failure = 'Could not load that flight. Try again or choose another flight.'
+      failure =
+        error instanceof RecoveryChanged
+          ? 'The autosave changed in another tab. Review the available flights.'
+          : 'Could not load that flight. Try again or choose another flight.'
     }
   }
   throw new Error('Pilot changed')

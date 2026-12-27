@@ -58,9 +58,11 @@ export async function start(
   try {
     status.textContent = spot
       ? 'Checking shared location…'
-      : opening.mode === 'unknown'
-        ? 'Preparing a distant orbit…'
-        : 'Preparing Earth orbit…'
+      : intent === 'resume'
+        ? 'Checking saved flights…'
+        : opening.mode === 'unknown'
+          ? 'Preparing a distant orbit…'
+          : 'Preparing Earth orbit…'
     const lab = testing ? (await import('./deviceScene')).deviceScenes(failed) : undefined
     signal.throwIfAborted()
     idle = lab

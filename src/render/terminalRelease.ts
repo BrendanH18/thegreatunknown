@@ -25,21 +25,43 @@ export class TerminalRelease {
   async request(gpu: GPU) {
     // Match the r187 non-XR adapter and feature policy. A refusal selects
     // WebGL directly, never a second attempt to acquire a device.
+    // A busy GPU process can leave either request pending across tabs.
+    // Bound acquisition only. The actual flight has its own lifetime.
+    let timer: ReturnType<typeof setTimeout>
+    const timeout = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), 8000)
+    })
     try {
-      const adapter = await gpu.requestAdapter({
-        featureLevel: 'compatibility',
-        xrCompatible: false,
-      } as GPURequestAdapterOptions)
+      const adapter = await Promise.race([
+        gpu.requestAdapter({
+          featureLevel: 'compatibility',
+          xrCompatible: false,
+        } as GPURequestAdapterOptions),
+        timeout,
+      ])
       if (adapter && !this.departed) {
         // The pinned renderer knows newer features than lib.dom. Ask
         // only for names actually advertised by this adapter.
         const requiredFeatures = Object.values(features).filter((name) =>
           adapter.features.has(name),
         ) as GPUFeatureName[]
-        this.device = await adapter.requestDevice({ requiredFeatures })
+        const requested = adapter.requestDevice({ requiredFeatures })
+        const device = await Promise.race([requested, timeout])
+        if (!device) {
+          // A late device has never owned the canvas. Leave the WebGL
+          // surface alone and retire only the resource we requested.
+          void requested.then(
+            (late) => late.destroy(),
+            () => {},
+          )
+          return undefined
+        }
+        this.device = device
       }
     } catch {
       return undefined
+    } finally {
+      clearTimeout(timer!)
     }
     if (this.departed) this.release()
     return this.device

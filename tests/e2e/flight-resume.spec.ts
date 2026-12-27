@@ -96,6 +96,38 @@ test('a guest scan and target autosave without opening Flights, and reload witho
   await capture(page, 'phone-saves')
 })
 
+test('a stalled GPU request can retry or finish loading the saved flight in WebGL', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'chromium', 'Exercise a stalled WebGPU adapter on Chromium')
+  await page.setViewportSize({ width: 320, height: 480 })
+  await page.goto('/play?mode=sol')
+  await opened(page)
+  await button(page, 'Select target').click()
+  await button(page, 'Moon').click()
+  const read = () => flightStorage(page, 'sol')
+  await expect.poll(read, ready).toMatchObject({ slot: { target: 'moon' }, auto: null })
+  const previous = await read()
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'gpu', {
+      value: { requestAdapter: () => new Promise(() => {}) },
+    })
+  })
+  await page.reload()
+  const retry = button(page, 'Retry loading')
+  await expect(retry).toBeInViewport({ ratio: 1, timeout: 15000 })
+  await expect(page.locator('#status')).toContainText('graphics')
+  expect(await read()).toEqual(previous)
+  await capture(page, 'retry-graphics')
+  await retry.click()
+  await expect(retry).toBeVisible({ timeout: 15000 })
+  await opened(page)
+  await expect(retry).toBeHidden()
+  await expect(page.locator('#space')).toHaveAttribute('data-backend', 'webgl2')
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon')
+  expect(await read()).toEqual(previous)
+})
+
 test('a stale tab cannot overwrite a later flight even after automatic retries', async ({
   page,
   context,

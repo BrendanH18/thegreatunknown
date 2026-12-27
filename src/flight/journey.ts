@@ -42,7 +42,7 @@ import {
 import { verifiedService, type ServiceTransfer } from './journeyService'
 import { createSceneBudget, retired, type SceneLease } from './sceneBudget'
 import { flightDisplay, openView, taskWorker } from './view'
-import { continueFlight, type SavedFlight } from './continueFlight'
+import { continueFlight, RecoveryChanged, type SavedFlight } from './continueFlight'
 import { transferWorlds } from './transferWorld'
 
 class SpotUnavailable extends Error {}
@@ -123,6 +123,30 @@ export interface Passage extends Selection {
     signal: AbortSignal,
     checkStart: boolean,
   ): Promise<'separate' | undefined>
+}
+
+function graphicsWait(signal: AbortSignal) {
+  // Startup can outlast verification on a busy graphics device. Retrying
+  // uses the same entry and checks the saves again before adopting a view.
+  const status = document.querySelector<HTMLElement>('#status')!
+  const retry = document.querySelector<HTMLButtonElement>('#retry')!
+  const message = status.textContent
+  const label = retry.textContent
+  const waiting = 'Flight graphics are taking longer than usual. You can wait or retry.'
+  const timer = setTimeout(() => {
+    if (signal.aborted) return
+    status.textContent = waiting
+    retry.textContent = 'Retry loading'
+    retry.hidden = false
+  }, 4000)
+  return () => {
+    clearTimeout(timer)
+    if (status.textContent === waiting) {
+      status.textContent = message
+      retry.hidden = true
+    }
+    retry.textContent = label
+  }
 }
 
 // One lifetime for a seed and its worker-backed catalogue. New modes and
@@ -432,10 +456,19 @@ export async function openGame(
       lease = budget.reserve(display)
       audioTicket = sound.prepare()
       passage.sound = audioTicket
-      candidate = await openView('game', pending, loss.report, passage, display, lease)
+      const stopWaiting = previous ? undefined : graphicsWait(pending)
+      try {
+        candidate = await openView('game', pending, loss.report, passage, display, lease)
+      } finally {
+        stopWaiting?.()
+      }
       // Adoption claims this copy. Never claim one that another tab has replaced.
-      if (next.kind === 'recover' && (await player.autosave.read(pending))?.id !== next.autosave.id)
-        throw new Error('Autosave changed')
+      if (
+        next.kind === 'recover' &&
+        (await player.autosave.read(AbortSignal.any([pending, AbortSignal.timeout(15000)])))?.id !==
+          next.autosave.id
+      )
+        throw new RecoveryChanged()
       if (previous) conceal()
       pending.throwIfAborted()
       if (id !== serial || disposed || !loss.ready(candidate)) throw new Error('Flight changed')
