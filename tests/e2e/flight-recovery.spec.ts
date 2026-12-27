@@ -160,7 +160,13 @@ test('an over-budget draft cannot block a survey save or a same-task target chan
   await chart.locator('input[name=time]').fill('86400')
   await button(page, 'Add burn').click()
   await expect(button(page, 'Clear all burns')).toBeVisible()
-  await button(page, 'Return to flight').click()
+  // The save can be ready before the next frame. A key pressed straight
+  // after closing the chart must reach the ship, not the old modal.
+  const readyForInput = await button(page, 'Return to flight').evaluate((back: HTMLElement) => {
+    back.click()
+    return !document.querySelector('dialog[open]') && document.activeElement?.id === 'space'
+  })
+  expect(readyForInput).toBe(true)
   const storage = () => flightStorage(page, 'sol')
   await expect.poll(async () => (await storage())?.slot.revision, ready).toBeGreaterThan(0)
   await page.keyboard.down('Space')

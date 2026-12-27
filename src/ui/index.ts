@@ -177,7 +177,14 @@ export function createHud(
     dialog.style.pointerEvents = 'auto'
     const back = document.createElement('button')
     back.textContent = `Loading ${name.toLowerCase()}… Return to flight`
-    const close = () => dispatch({ type: 'panel', panel: 'flight' })
+    const close = () => {
+      if (chart !== dialog) return
+      // The canvas is inert while a modal is open. Remove it before the
+      // flight takes focus so the first key after Return reaches the ship,
+      // even when the next graphics frame is delayed.
+      closeChart()
+      dispatch({ type: 'panel', panel: 'flight' })
+    }
     back.onclick = close
     dialog.oncancel = (e) => {
       e.preventDefault()
