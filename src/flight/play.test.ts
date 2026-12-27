@@ -9,7 +9,7 @@ const update = vi.fn<(session: Session) => void>()
 vi.mock('../ui', () => ({
   createHud(_root: HTMLElement, dispatch: Dispatch) {
     human = dispatch
-    return { update, dispose() {} }
+    return { update, dismissPanel() {}, dispose() {} }
   },
 }))
 afterEach(() => vi.unstubAllGlobals())

@@ -7,6 +7,7 @@ import { advance, installClock } from '../lunar/clock'
 import { reachable } from '../m6-onboarding/view'
 import { saveApi } from '../../tools/cloud/api.ts'
 import { flightStorage } from './flightStorage'
+import { returnToControls } from './flightFocus'
 
 test.use({ hasTouch: async ({ browserName }, use) => use(browserName === 'webkit') })
 
@@ -689,7 +690,7 @@ test('a guest can review the original burn after collection, planning and an int
     await expect(button('Execute next burn')).not.toBeFocused()
     await press('Review burn')
     await stage('consent')
-    await press('Execute next burn')
+    await returnToControls(button('Execute next burn'), phone ? 'tap' : 'Enter')
     await stage('countdown')
     await advance(page, 180)
     await press('Pause')

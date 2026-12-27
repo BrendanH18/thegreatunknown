@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { returnToControls } from './flightFocus'
 
 // The real game, not a fixture: the flight computer plans, warps and burns on
 // its own clock. Software graphics run the simulation at a fraction of real
@@ -126,7 +127,7 @@ test.describe('desktop', () => {
     await dialog.getByText('Change altitude', { exact: true }).click()
     await expect(dialog.getByRole('radio', { name: 'Change altitude' })).toBeChecked()
     await chooseAltitude(page, '600')
-    await dialog.getByRole('button', { name: 'Engage' }).click()
+    await returnToControls(dialog.getByRole('button', { name: 'Engage' }))
 
     await expect(dialog).toHaveCount(0)
     await expect(page.locator('#space')).toBeFocused()

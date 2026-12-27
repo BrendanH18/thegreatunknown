@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { layout } from '../../tools/compact-flight/layout'
 import { open } from './lowDetail'
+import { returnToControls } from './flightFocus'
 
 async function checkTray(page: Page, keyboard: boolean) {
   const tray = page.getByRole('region', { name: 'Flight controls' })
@@ -64,7 +65,7 @@ test('manual flight leaves the hull clear and shows full keys after a swap', asy
     await settings.getByRole('button', { name: second }).click()
     await settings.getByRole('button', { name: 'Swap' }).click()
   }
-  await settings.getByRole('button', { name: 'Done' }).click()
+  await returnToControls(settings.getByRole('button', { name: 'Done' }))
   await page.setViewportSize({ width: 768, height: 1024 })
   await toggle.press('Enter')
   await expect(thrust.locator('kbd')).toHaveText('W')

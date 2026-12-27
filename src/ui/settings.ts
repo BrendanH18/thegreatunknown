@@ -269,10 +269,6 @@ export function createSettings(root: HTMLElement, dispatch: Dispatch, sound?: Fl
       window.clearInterval(timer)
       dialog.close()
       dialog.remove()
-      // Until close(), the native modal makes the canvas inert. A touch
-      // opener may be a HUD button that is now hidden.
-      if (returning && !document.hidden && canvas?.isConnected)
-        canvas.focus({ preventScroll: true })
     },
   }
 }

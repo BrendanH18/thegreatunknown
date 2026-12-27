@@ -61,6 +61,7 @@ export function createHud(
   surface?: () => LandingDisplay | null,
   rejectedLocation?: Mode,
 ): Hud & {
+  dismissPanel(): void
   landingVisible(visible: boolean): void
   stationVisible(visible: boolean): void
 } {
@@ -179,10 +180,6 @@ export function createHud(
     back.textContent = `Loading ${name.toLowerCase()}… Return to flight`
     const close = () => {
       if (chart !== dialog) return
-      // The canvas is inert while a modal is open. Remove it before the
-      // flight takes focus so the first key after Return reaches the ship,
-      // even when the next graphics frame is delayed.
-      closeChart()
       dispatch({ type: 'panel', panel: 'flight' })
     }
     back.onclick = close
@@ -227,11 +224,13 @@ export function createHud(
       },
     )
   }
-  function closeChart() {
+  function dismissPanel() {
     if (panelView && 'dispose' in panelView) panelView.dispose()
     chart?.close()
     chart?.remove()
     chart = panelView = activeChart = undefined
+    settings?.dispose()
+    settings = undefined
   }
   function expand(open: boolean) {
     tray.hidden = !open
@@ -597,6 +596,7 @@ export function createHud(
   }
 
   return {
+    dismissPanel,
     stationVisible(visible) {
       if (visible) expand(false)
       hud.classList.toggle('stationOpen', visible)
@@ -619,11 +619,8 @@ export function createHud(
           session.flight.target?.body.id !== session.flight.primary.body.id)
       )
         notice.remove()
-      if (chart && session.panel !== activeChart) closeChart()
-      if (settings && session.panel !== 'settings') {
-        settings.dispose()
-        settings = undefined
-      }
+      if ((chart && session.panel !== activeChart) || (settings && session.panel !== 'settings'))
+        dismissPanel()
       if (session.panel !== 'flight') {
         if (!hud.hidden) {
           cancelAbort()
@@ -697,8 +694,7 @@ export function createHud(
       pilot.clear()
       picker.close()
       guide?.dispose()
-      closeChart()
-      settings?.dispose()
+      dismissPanel()
       hud.remove()
     },
   }

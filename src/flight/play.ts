@@ -213,7 +213,13 @@ export function createPlay({
     ...(campaign && { campaign }),
     isolated,
     store: writeSettings,
-    focus,
+    focus() {
+      // The modal makes the canvas inert. Dismiss it on an accepted return
+      // (including Execute and Engage) before the next key can arrive.
+      // A rejected command keeps its panel open to explain the problem.
+      hud.dismissPanel()
+      focus()
+    },
     diagnostics: () => ({
       ...diagnostics(),
       hud: hud.stats(),
