@@ -69,7 +69,7 @@ test('a shared approach and rejected links leave the existing campaign intact', 
     if (pilot) await pilot.signIn(page)
     else await page.goto('/play?mode=sol')
     const base = new URL(page.url()).origin + '/play'
-    await inspect(page, 'Sol Campaign')
+    await inspect(page, 'Exploration · Earth')
     await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
     if (pilot)
       await expect(page.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
@@ -110,7 +110,7 @@ test('a shared approach and rejected links leave the existing campaign intact', 
       '?seed=42&body=moon&sound=choice#picture',
     ]) {
       await page.goto(base + query)
-      await inspect(page, 'Sol Campaign')
+      await inspect(page, 'Exploration · Earth')
       await expect(page).toHaveURL(base + query)
     }
     expect((await copy(page)).href).toBe(base + '?seed=1&body=earth')
@@ -126,9 +126,9 @@ test('consuming a launch choice cannot turn a mixed link into a location on relo
   page,
 }) => {
   await page.goto('/play?mode=sol&seed=42&body=moon&lat=0&lon=0')
-  await inspect(page, 'Sol Campaign')
+  await inspect(page, 'Exploration · Earth')
   await page.reload()
-  await inspect(page, 'Sol Campaign')
+  await inspect(page, 'Exploration · Earth')
   await expect(page).toHaveURL('/play')
 
   await page.goto('/play?intro=0&observatory=sun&sound=choice#pilot')
@@ -184,7 +184,7 @@ test('an Observatory link opens the exact view and shares the current target wit
   await page.keyboard.press('Escape')
   await expect(deck).toBeHidden()
   await expect(page.locator('#space')).toBeFocused()
-  await inspect(page, 'Sol Campaign')
+  await inspect(page, 'Exploration · Earth')
 })
 
 test('a failed graphics context keeps the original link for an explicit retry', async ({

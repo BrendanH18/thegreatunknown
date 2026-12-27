@@ -83,6 +83,7 @@ test('Sandbox seed 0 · resume at a binary, reload the autosave and fly home', a
     await menuOpen()
     await choose('New flight')
     await page.getByRole('textbox', { name: 'Seed', exact: true }).fill('0')
+    await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
     await press(menu.locator('.launch[data-mode=sandbox]'))
     await choose('Start flight')
     await checkFlight('sun', 18000, 'sandbox')

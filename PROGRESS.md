@@ -1616,3 +1616,9 @@ coalesces those changes, while a pause or milestone can flush them sooner.
 Gemini Neon and Claude Opus 5.5 approved the integrated changes.
 The [integration report](tasks/ops/autosave/HANDOFF.md) includes
 the browser and database checks, screenshots and release limits.
+
+## 2026-12-27 · Exploration and Sandbox
+
+The [flight mode update](tasks/ops/exploration/HANDOFF.md) groups the two
+Exploration starts and keeps Sandbox available separately. Earth is the
+default first flight. Returning players still resume their latest flight.

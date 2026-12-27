@@ -1,0 +1,31 @@
+import type { Mode } from './contracts'
+
+/** Mode is the stable archive key, including the two Exploration origins. */
+export interface FlightStart {
+  mode: Mode
+  seed: number
+}
+
+export function readSeed(value: string) {
+  if (/^[0-9]{1,10}$/.test(value) && Number(value) <= 0xffffffff) return Number(value)
+}
+
+export function rerollSeed() {
+  return String(crypto.getRandomValues(new Uint32Array(1))[0])
+}
+
+// A pilot leaves the account page to start a flight. Keep the galaxy choice
+// distinct from the seed/body pair reserved for shared Sandbox locations.
+export function launchQuery({ mode, seed }: FlightStart) {
+  const query = new URLSearchParams({ mode })
+  if (mode === 'unknown' && seed !== 1) query.set('galaxy', String(seed))
+  return query
+}
+
+export function readLaunch(query: URLSearchParams): FlightStart {
+  const modes = query.getAll('mode')
+  const mode = modes.length === 1 ? modes[0] : undefined
+  if (mode !== 'unknown') return { mode: mode === 'sandbox' ? mode : 'sol', seed: 1 }
+  const galaxy = query.size === 2 ? query.get('galaxy') : null
+  return { mode, seed: readSeed(galaxy ?? '') ?? 1 }
+}

@@ -946,3 +946,15 @@ manual save action and separate recovery-only policy.
 - Preserve the device save date separately from the upload time. A
   delayed upload or partial transfer retry must keep the same order
   across modes on a fresh device. Leave undated backups undated.
+
+## 2026-12-27 · Exploration and Sandbox
+
+Earth and The Great Unknown share the Exploration mode. Earth keeps
+the introductory lesson and lunar survey. The distant start keeps its
+generated home and jump-drive objective. Sandbox keeps its unlocks,
+orbit selector, practice sites and free service.
+
+The start determines which flight the pilot is playing. Renaming the
+existing slots preserves independent discoveries, mission history, guest
+copies and cloud versions without rewriting records. Show the origin
+alongside Exploration when loading, transferring or replacing a save.

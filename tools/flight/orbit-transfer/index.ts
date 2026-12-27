@@ -457,7 +457,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       if (stage === 'unavailable') {
         show(
           'restart',
-          'Start a new Earth orbit? This may replace the autosave for Sol Campaign.',
+          'Start a new Earth orbit? This may replace your Exploration autosave for the Earth start.',
           'Start fresh',
         )
         return

@@ -85,7 +85,7 @@ for (const [profile, width, height, touch] of [
       const skip = button(page, 'Skip lesson')
       const controls = page.locator('.tgu .controls')
       const back = button(page, 'Return to flight')
-      const load = button(page, 'Load Sol Campaign')
+      const load = button(page, 'Load Exploration · Earth')
       const dismiss = button(page, 'Dismiss survey guide')
       const guideBody = menu(page).locator('.sg-body')
       for (const node of [start, skip, silent, controls]) await reachable(node)
@@ -161,14 +161,16 @@ for (const [profile, width, height, touch] of [
       await snap(page, 'modes')
       const other = menu(page).locator('[data-mode=unknown]')
       await press(other)
-      await expect(page.getByRole('alertdialog')).toHaveAccessibleName('Start The Great Unknown?')
+      await expect(page.getByRole('alertdialog')).toHaveAccessibleName(
+        'Start Exploration · The Great Unknown?',
+      )
       await expect(page.getByRole('alertdialog')).toContainText(
-        /Seed 42.*may replace the autosave for The Great Unknown.*ends your current flight/s,
+        /Seed 42.*may replace the autosave for Exploration · The Great Unknown.*ends your current flight/s,
       )
       await expect(button(page, 'Cancel')).toBeFocused()
       await page.keyboard.press('Escape')
       await expect(other).toBeFocused()
-      await expect(menu(page).locator('h2')).toHaveText('Sol Campaign')
+      await expect(menu(page).locator('h2')).toHaveText('Exploration · Earth')
       await choose('Saved flights')
       await press(dismiss)
       await expect(guide(page)).toBeHidden()

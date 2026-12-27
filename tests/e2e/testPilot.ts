@@ -111,7 +111,7 @@ export async function restore(page: Page, mode: 'sandbox' | 'sol', pilot?: Pilot
     await tap('Account & saves')
     // An earlier visit to Flights may also have autosaved the starting orbit.
     const panel = page.getByRole('dialog', { name: 'Account & saves' })
-    await panel.getByLabel('Save mode').selectOption(mode)
+    await panel.getByLabel('Save slot').selectOption(mode)
     await expect(button(page, 'Restore from cloud')).toBeEnabled(ready)
     await tap('Restore from cloud')
     await tap('Import save')

@@ -1,12 +1,12 @@
 import type { Action, Dispatch } from '../core/contracts'
 import { rankFor } from '../core/missions'
 import { evidence, physical, type JournalSample } from './codex'
+import { flightNames } from './saveDescription'
 import { tabCycle } from './tabCycle'
 import { upgrades } from './upgrades'
 import styles from './journal.css?inline'
 import plateStyles from './fieldPlate.css?inline'
 
-const modes = { sol: 'Sol Campaign', unknown: 'The Great Unknown', sandbox: 'Sandbox' }
 const template = `
 <header class="line">
   <svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -404,7 +404,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
       sample = value
       updates++
       const { records, busy } = value
-      find('header small').textContent = modes[records.mode]
+      find('header small').textContent = flightNames[records.mode]
       find('.funds').textContent =
         `${records.data} data · ${records.resources} resource${records.resources === 1 ? '' : 's'}`
       tabs[0]!.textContent = 'Surveyed ' + records.discoveredIds.length

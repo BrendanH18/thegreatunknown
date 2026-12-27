@@ -19,7 +19,7 @@ const cases = {
 async function run(browser, item) {
   const { mode, data, resources, missing } = cases[item]
   const phone = item === 'shield'
-  const slot = mode === 'sol' ? 'Sol Campaign' : 'The Great Unknown'
+  const slot = mode === 'sol' ? 'Exploration · Earth' : 'Exploration · The Great Unknown'
   const viewport = phone ? { width: 390, height: 844 } : { width: 1280, height: 720 }
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1, hasTouch: phone })
   const errors = []

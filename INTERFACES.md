@@ -1597,3 +1597,17 @@ Only pilot requests opt into releasing a pointing hold on warp. The walking
 and docking decks map pitch, yaw and roll through the live settings. The
 lesson can suggest a destination to the Autopilot panel without changing
 the ship's target. These choices add no save or settings fields.
+
+## Exploration starts and save slots
+
+The two player-facing modes are Exploration and Sandbox. The existing
+Mode type remains the archive and journey key. Exploration from Earth
+uses `sol`, Exploration from The Great Unknown uses `unknown`, and Sandbox
+uses `sandbox`. Keep these keys on disk, over the wire and in launch links.
+
+The first briefing returns a tutorial choice or a FlightStart containing
+the selected key and a uint32 seed. A signed-in pilot choosing a custom
+distant start passes through `/play?mode=unknown&galaxy=N`. Consume this
+value only for that exact pair of query keys. The existing `seed` and
+`body` pair still belongs to shared Sandbox locations. Normal entry and
+Continue playing after a transfer still use the latest saved flight.

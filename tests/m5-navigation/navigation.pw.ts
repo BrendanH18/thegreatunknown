@@ -91,6 +91,7 @@ test.describe('touch', () => {
     await tap('New & saved flights')
     await tap('New flight')
     await page.getByLabel('Seed', { exact: true }).fill('0')
+    await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
     await page.getByRole('button', { name: /^Sandbox/ }).tap()
     await tap('Start flight')
     await expect(page.locator('#space')).toBeFocused()

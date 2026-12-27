@@ -1,5 +1,6 @@
 import { clerkUser, isMode } from '../core/cloudProtocol'
 import type { Mode } from '../core/contracts'
+import { launchQuery, type FlightStart } from '../core/flightStart'
 import { hasGuestFlight } from '../game/archiveStorage'
 import { firstOrbit, guestOrbit } from '../game/firstOrbit'
 import {
@@ -80,15 +81,32 @@ function entryPage() {
 
 // Only an explicit choice starts a new flight. An absent choice leaves
 // the caller's normal save lookup or an explicit launch URL in charge.
-export type GuestChoice = 'tutorial' | Mode
+export type GuestChoice = 'tutorial' | FlightStart
+
+function retryChoice(value: unknown): GuestChoice | undefined {
+  if (value === 'tutorial') return value
+  if (typeof value === 'string' && isMode(value)) return { mode: value, seed: 1 }
+  if (!value || typeof value !== 'object' || !('mode' in value) || !('seed' in value)) return
+  const { mode, seed } = value
+  if (
+    mode === 'unknown' &&
+    typeof seed === 'number' &&
+    Number.isInteger(seed) &&
+    seed >= 0 &&
+    seed <= 0xffffffff
+  )
+    return { mode, seed }
+  if ((mode === 'sol' || mode === 'sandbox') && seed === 1) return { mode, seed }
+}
 
 export async function briefGuest(mode: Mode, retry?: unknown): Promise<GuestChoice | undefined> {
   const config = configuration()
   const hasPilot = () => config && selectedPlayer(config)
   if (hasPilot()) return
-  if (typeof retry === 'string' && (retry === 'tutorial' || isMode(retry))) {
-    guestOrbit.choose(retry === 'tutorial')
-    return retry
+  const choice = retryChoice(retry)
+  if (choice) {
+    guestOrbit.choose(choice === 'tutorial')
+    return choice
   }
   if (guestOrbit.remembered() || (await hasGuestFlight())) return
   const { showBriefing } = await import('./briefing')
@@ -99,11 +117,11 @@ export async function briefGuest(mode: Mode, retry?: unknown): Promise<GuestChoi
       showBriefing(
         main,
         button,
-        (guided) => {
+        (flight) => {
           // A different tab may have selected a pilot during the briefing.
           if (hasPilot()) return location.replace('/')
-          guestOrbit.choose(guided)
-          resolve(guided ? 'tutorial' : mode)
+          guestOrbit.choose(flight === 'tutorial')
+          resolve(flight)
         },
         mode,
       )
@@ -213,7 +231,7 @@ export async function showAccount() {
       const { showTransfer } = await import('./transferDialog')
       await showTransfer({ config, clerk, session, owner: user.id, previous }, undefined, ready)
     }
-    const fly = async (guided?: boolean) => {
+    const fly = async (choice?: GuestChoice) => {
       const token = await session.getToken()
       if (
         !token ||
@@ -224,8 +242,12 @@ export async function showAccount() {
       )
         throw new SessionChanged()
       localStorage.setItem(config.selection, user.id)
-      if (guided !== undefined) firstOrbit(config.origin + '/' + user.id).choose(guided)
-      location.replace(guided ? '/play?mode=sol' : '/play')
+      if (choice !== undefined)
+        firstOrbit(config.origin + '/' + user.id).choose(choice === 'tutorial')
+      // Ordinary entry can resume an existing or newly transferred flight.
+      if (choice === 'tutorial') location.replace('/play?mode=sol')
+      else if (!choice || choice.mode === 'sol') location.replace('/play')
+      else location.replace('/play?' + launchQuery(choice))
     }
     if (welcome) {
       const { showBriefing } = await import('./briefing')

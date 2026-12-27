@@ -86,13 +86,13 @@ test('a guest scan and target autosave without opening Flights, and reload witho
   await flights(page)
   await expect(button(page, 'Save flight')).toHaveCount(0)
   await expect(button(page, 'Replace save')).toHaveCount(0)
-  await expect(button(page, 'Load Sol Campaign')).toHaveAccessibleDescription(
+  await expect(button(page, 'Load Exploration · Earth')).toHaveAccessibleDescription(
     /Earth orbit · 1 world surveyed · Saved today at \d\d:\d\d/,
     ready,
   )
   await capture(page, 'guest-autosave')
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(button(page, 'Load Sol Campaign')).toBeInViewport()
+  await expect(button(page, 'Load Exploration · Earth')).toBeInViewport()
   await capture(page, 'phone-saves')
 })
 
@@ -398,7 +398,7 @@ test('let a pilot choose when one release save has no reliable date without rewr
     /Docked at Meridian .*Saved today/,
     ready,
   )
-  const choice = button(page, 'Continue Sol Campaign')
+  const choice = button(page, 'Continue Exploration · Earth')
   await expect(choice).toHaveAccessibleDescription(
     /Earth orbit · 1 world surveyed · Save date unavailable/,
   )

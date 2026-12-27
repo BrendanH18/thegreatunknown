@@ -1,5 +1,5 @@
 import type { GuestChoice } from './cloud/account'
-import type { Mode } from './core/contracts'
+import { launchQuery, readLaunch, type FlightStart } from './core/flightStart'
 import { parseSpot } from './core/spot'
 
 declare const __BUILD_SHA__: string
@@ -16,7 +16,7 @@ const reporting = dsn
       .then(({ startReporting }) => startReporting(dsn, __BUILD_SHA__))
       .catch(() => undefined)
   : undefined
-let openingMode: Mode | undefined
+let opening: FlightStart | undefined
 let guestChoice: GuestChoice | undefined
 let launched = false
 retry.addEventListener('click', () => {
@@ -27,9 +27,9 @@ retry.addEventListener('click', () => {
     // including when local and session storage are both disabled.
     history.replaceState({ ...history.state, guestRetry: guestChoice }, '')
     location.reload()
-  } else if (!launched && openingMode) {
+  } else if (!launched && opening) {
     const url = new URL(location.href)
-    url.searchParams.set('mode', openingMode)
+    launchQuery(opening).forEach((value, key) => url.searchParams.set(key, value))
     location.replace(url)
   } else location.reload()
 })
@@ -102,13 +102,12 @@ async function launch() {
     !query.has('selftest') &&
     (query.has('mode') || query.has('intro'))
   ) {
-    const modes = query.getAll('mode')
-    const mode = modes.length === 1 ? modes[0] : undefined
-    openingMode = mode === 'unknown' || mode === 'sandbox' ? mode : 'sol'
+    opening = readLaunch(query)
     if (query.get('intro') === '1') {
       const { briefGuest } = await import('./cloud/account')
-      guestChoice = await briefGuest(openingMode)
+      guestChoice = await briefGuest(opening.mode)
     }
+    if (opening.mode === 'unknown') query.delete('galaxy')
     // Removing only the launch keys could turn a rejected mixed URL into
     // a valid location on reload. Keep unrelated options and the fragment.
     for (const key of ['mode', 'intro', 'seed', 'body', 'lat', 'lon', 'observatory'])
@@ -122,8 +121,15 @@ async function launch() {
   document.body.classList.add('flying')
   document.documentElement.dataset.build = __BUILD_SHA__
   const { start } = await import('./flight/boot')
-  const mode = guestChoice === 'tutorial' ? 'sol' : (guestChoice ?? openingMode ?? 'sol')
-  await start(__BUILD_SHA__, query.has('selftest'), failed, mode, spot, resume && !guestChoice)
+  const selected = guestChoice === 'tutorial' ? undefined : (guestChoice ?? opening)
+  await start(
+    __BUILD_SHA__,
+    query.has('selftest'),
+    failed,
+    selected ?? { mode: 'sol', seed: 1 },
+    spot,
+    resume && !guestChoice,
+  )
   launched = document.body.dataset.flight === 'active'
   // Refreshing a live flight keeps the in-flight lesson invitation, even
   // before the first autosave. This flag belongs only to this history entry.

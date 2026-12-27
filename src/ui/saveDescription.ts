@@ -1,7 +1,13 @@
 import { flightDate, isPreview } from '../core/cloudProtocol'
 import type { SaveDetails } from '../game/saveDetails'
 
-export const modeNames = { sol: 'Sol Campaign', unknown: 'The Great Unknown', sandbox: 'Sandbox' }
+// These are the three independent save slots. The two Exploration starts
+// keep their original archive identifiers even after leaving their home star.
+export const flightNames = {
+  sol: 'Exploration · Earth',
+  unknown: 'Exploration · The Great Unknown',
+  sandbox: 'Sandbox',
+}
 
 export function saveDescription(details: SaveDetails, now = new Date()) {
   const { preview } = details

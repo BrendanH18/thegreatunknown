@@ -6,7 +6,11 @@ import { flightStorage } from '../e2e/flightStorage'
 import { away, earth, home, journalChecks, ocean, rock } from './journal'
 
 const sandboxStar = 'gen/1/10,0,0/0'
-const modes = { sol: 'Sol Campaign', unknown: 'The Great Unknown', sandbox: 'Sandbox' }
+const modes = {
+  sol: 'Exploration · Earth',
+  unknown: 'Exploration · The Great Unknown',
+  sandbox: 'Sandbox',
+}
 const seeds = { sol: 1, unknown: 42, sandbox: 0 }
 type Mode = keyof typeof modes
 const ready = { timeout: 60000 }
@@ -94,6 +98,7 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
   async function launch(mode: 'unknown' | 'sandbox') {
     await choose('New flight')
     await menu.getByRole('textbox', { name: 'Seed', exact: true }).fill(String(seeds[mode]))
+    if (mode === 'sandbox') await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
     await press(menu.locator('.launch[data-mode="' + mode + '"]'))
     const title = mode === 'sandbox' ? 'Sandbox · Earth' : modes[mode]
     await expect(alert).toHaveAccessibleName('Start ' + title + '?')

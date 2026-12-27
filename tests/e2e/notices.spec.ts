@@ -151,11 +151,21 @@ test('game information and privacy are public without scripts or an account', as
         await expect(page.locator('[data-account]:visible')).toHaveCount(0)
         await expect(page.locator('[data-play][href="/play?intro=1"]:visible')).toHaveCount(2)
         const modes = page.locator('#modes')
+        await expect(modes.getByRole('heading', { level: 3 })).toHaveText([
+          'Exploration',
+          'Sandbox',
+        ])
+        await expect(
+          modes.getByRole('region', { name: 'Exploration' }).getByRole('link'),
+        ).toHaveCount(2)
+        await expect(modes.getByRole('region', { name: 'Sandbox' }).getByRole('link')).toHaveCount(
+          1,
+        )
         await expect(modes.getByRole('link')).toHaveCount(3)
         for (const [name, mode] of [
-          ['Sol Campaign', ''],
+          ['Earth', ''],
           ['The Great Unknown', '&mode=unknown'],
-          ['Sandbox', '&mode=sandbox'],
+          ['Launch Sandbox', '&mode=sandbox'],
         ] as const) {
           const link = modes.getByRole('link', { name, exact: true })
           await expect(link).toHaveAttribute('href', '/play?intro=1' + mode)
@@ -165,7 +175,7 @@ test('game information and privacy are public without scripts or an account', as
         await expect(page.locator('footer')).toContainText('Privacy policy')
       } else {
         const policy = page.getByRole('main')
-        await expect(policy.locator('time')).toHaveAttribute('datetime', '2026-12-26')
+        await expect(policy.locator('time')).toHaveAttribute('datetime', '2026-12-27')
         await expect(mail).toHaveAccessibleName('b9238156@gmail.com')
         await expect(mail).toHaveAttribute('href', 'mailto:b9238156@gmail.com')
         await expect(mail).toBeVisible()
@@ -177,7 +187,7 @@ test('game information and privacy are public without scripts or an account', as
           'session cookies',
           'in-game location or Observatory target',
           'surface expeditions, docking history, refits and mission progress',
-          'latest three cloud versions per mode',
+          'latest three cloud versions per slot',
           'private PostgreSQL database',
           'private object storage',
           'browser and server send Sentry only',

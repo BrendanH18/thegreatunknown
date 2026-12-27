@@ -205,7 +205,7 @@ test('an offline pilot can start a flight and resume a device save without signi
     await button('Flights').click()
     await button('New & saved flights').click()
     await expect(page.locator('.flight-menu .autosave')).toContainText('Autosaved on this device')
-    await expect(button('Load Sol Campaign')).toBeEnabled()
+    await expect(button('Load Exploration · Earth')).toBeEnabled()
     await page.reload()
     await active()
     await expect(button('Select target')).toHaveAccessibleDescription('Moon')
@@ -319,6 +319,34 @@ test('Switch to guest keeps the first briefing for absent and empty archives', a
     await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan', { timeout: 45000 })
     expect(requests).toEqual([])
     expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('a new pilot can start Exploration in a seeded system without an Earth flight', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const { origin, button, requests, close } = await setup(page)
+  try {
+    await page.goto(origin + '/account?signup')
+    await button('Create test pilot').click()
+    await page.getByLabel('Starting point').selectOption('unknown')
+    await page.getByLabel('Seed', { exact: true }).fill('42')
+    await expect(button('Launch The Great Unknown')).toHaveAccessibleDescription(/automatic/)
+    await button('Launch The Great Unknown').click()
+    await expect(page).toHaveURL(origin + '/play')
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+    // An explicit launch remains a preview until the pilot acts.
+    await page.getByRole('button', { name: /^Scan/ }).click()
+    await expect(page.getByRole('button', { name: /^Collect/ })).toBeEnabled({ timeout: 30000 })
+    await button('Flights').click()
+    await button('New & saved flights').click()
+    await expect(page.locator('.flight-menu h2')).toHaveText('Exploration · The Great Unknown')
+    await expect(page.locator('.flight-menu .current')).toContainText('Seed 42')
+    await expect.poll(() => requests, { timeout: 30000 }).toContain('PUT /api/saves/unknown')
+    expect(requests).not.toContain('PUT /api/saves/sol')
   } finally {
     await close()
   }

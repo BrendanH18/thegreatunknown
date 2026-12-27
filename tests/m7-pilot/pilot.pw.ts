@@ -197,7 +197,7 @@ test.describe('compact pilot', () => {
       .toMatchObject({ mode: 'sol' })
     page.on('dialog', (dialog) => void dialog.accept())
     await page.reload()
-    await button(page, 'Recover Sol Campaign').tap()
+    await button(page, 'Recover Exploration · Earth').tap()
     await expect(view).toBeFocused({ timeout: 60_000 })
     await page.keyboard.press('f')
     await expect(page.locator('.tgu')).toHaveClass(/cockpit/)

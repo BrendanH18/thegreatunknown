@@ -413,7 +413,7 @@ test('a new pilot finds a Sandbox save and reviews a missing cloud copy before c
     )
   })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  const picker = page.getByLabel('Save mode')
+  const picker = page.getByLabel('Save slot')
   await expect(page.locator('.player-entry span')).toHaveText('Cloud save available')
   await button('Account & saves').click()
   await expect(picker).toHaveValue('sandbox')

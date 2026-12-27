@@ -108,10 +108,15 @@ settings or store knowledge in agent memory.
   a local save. Use real gameplay
   captures for landings, walks, stations, refits and return missions in
   the README and on the homepage. Keep homepage screenshots inline
-  without links to image files. Make all three flight modes launchable
+  without links to image files. Make both flight modes and both Exploration starts launchable
   there. Keep a short cloud save note near the launch buttons and a
   GitHub link in the footer. Keep detailed save instructions in the
   account and game UI.
+* Offer two flight modes. Default to Exploration, with Earth recommended
+  for a first flight and The Great Unknown as a seeded distant start.
+  Keep Sandbox separate, with all ship upgrades and free service. Preserve
+  independent Earth, The Great Unknown and Sandbox flights, the existing
+  save keys and launch links, and each start’s opening objectives.
 * Save flight progress automatically. Guests stay in this browser.
   A signed-in pilot's flights sync automatically to their account,
   including progress made offline once the connection returns. Keep
