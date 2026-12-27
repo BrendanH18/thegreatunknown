@@ -19,7 +19,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1194.0",
+    "@aws-sdk/client-s3": "3.1197.0",
     "@dimforge/rapier3d-compat": "0.21.0",
     "@sentry/browser": "10.78.2",
     "jose": "6.3.1",
