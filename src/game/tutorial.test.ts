@@ -309,50 +309,53 @@ it('updates the invitation from the current journal even without starting a less
   dispose()
 })
 
-it('reviews a saved Earth burn at its original time and credits only the verified new execution', () => {
-  const { ticks, act, sample, advance, ready, render, dispose } = setup(
-    'sol',
-    surveyed(),
-    undefined,
-    { live: true },
-  )
-  const node = { time: ticks.current().time + 60, prograde: 10, normal: 0, radial: 0 }
-  ticks.nav.nodes = [node]
-  advance(180)
-  expect(render!(idle)).toBe('saved')
-  expect(ticks.planning.display.guidance).toBeNull()
-  act({ type: 'panel', panel: 'orbit' })
-  const editor = { ...idle, canExecute: true }
-  expect(render!(idle, 'review')).toMatchObject({ stage: 'computing' })
-  ready()
-  expect(render!(editor)).toMatchObject({ stage: 'compare' })
-  expect(ticks.nav.nodes).toEqual([node])
-  expect(ticks.planning.display.guidance).toBeNull()
-  act({ type: 'execute' })
-  advance(120)
-  expect(render!(idle)).toMatchObject({ stage: 'countdown' })
-  act({ type: 'abortBurn' })
-  expect(render!(idle)).toMatchObject({ stage: 'stopped', plan: 'saved' })
-  expect(ticks.nav.nodes).toEqual([node])
-  act({ type: 'panel', panel: 'orbit' })
-  ready()
-  expect(render!(editor)).toMatchObject({ stage: 'review' })
-  expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
-  expect(ticks.planning.display.guidance).toBeNull()
-  expect(render!(editor, 'compared')).toMatchObject({ stage: 'consent' })
-  act({ type: 'execute' })
-  advance(3400)
-  const result = render!(idle)
-  if (!result || typeof result === 'string') throw Error('Missing recovered burn result')
-  expect(result.stage).toBe('check')
-  expect(result.values.actual - result.values.before).toBeGreaterThan(35000)
-  expect(Math.abs(result.values.actual - result.values.predicted)).toBeLessThan(1)
-  expect(sample().flight.nodes).toEqual([])
-  act({ type: 'panel', panel: 'orbit' })
-  ready()
-  expect(render!(idle)).toMatchObject({ stage: 'done' })
-  dispose()
-})
+it.each([120, 1500])(
+  'reviews a saved burn after aborting %i ticks in and credits only the verified new execution',
+  (elapsed) => {
+    const { ticks, act, sample, advance, ready, render, dispose } = setup(
+      'sol',
+      surveyed(),
+      undefined,
+      { live: true },
+    )
+    const node = { time: ticks.current().time + 60, prograde: 10, normal: 0, radial: 0 }
+    ticks.nav.nodes = [node]
+    advance(180)
+    expect(render!(idle)).toBe('saved')
+    expect(ticks.planning.display.guidance).toBeNull()
+    act({ type: 'panel', panel: 'orbit' })
+    const editor = { ...idle, canExecute: true }
+    expect(render!(idle, 'review')).toMatchObject({ stage: 'computing' })
+    ready()
+    expect(render!(editor)).toMatchObject({ stage: 'compare' })
+    expect(ticks.nav.nodes).toEqual([node])
+    expect(ticks.planning.display.guidance).toBeNull()
+    act({ type: 'execute' })
+    advance(elapsed)
+    expect(render!(idle)).toMatchObject({ stage: 'countdown' })
+    act({ type: 'abortBurn' })
+    expect(render!(idle)).toMatchObject({ stage: 'stopped', plan: 'saved' })
+    expect(ticks.nav.nodes).toEqual([node])
+    act({ type: 'panel', panel: 'orbit' })
+    ready()
+    expect(render!(editor)).toMatchObject({ stage: 'review' })
+    expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
+    expect(ticks.planning.display.guidance).toBeNull()
+    expect(render!(editor, 'compared')).toMatchObject({ stage: 'consent' })
+    act({ type: 'execute' })
+    advance(3520 - elapsed)
+    const result = render!(idle)
+    if (!result || typeof result === 'string') throw Error('Missing recovered burn result')
+    expect(result.stage).toBe('check')
+    expect(result.values.actual - result.values.before).toBeGreaterThan(35000)
+    expect(Math.abs(result.values.actual - result.values.predicted)).toBeLessThan(1)
+    expect(sample().flight.nodes).toEqual([])
+    act({ type: 'panel', panel: 'orbit' })
+    ready()
+    expect(render!(idle)).toMatchObject({ stage: 'done' })
+    dispose()
+  },
+)
 
 it('does not resume custom, late, unsurveyed, dirty or unverified plans', () => {
   const { guide, read, sample, dispose } = plan()

@@ -36,7 +36,9 @@ export function flightLesson(
     if (event) signals.event = event
     else if (signals.event) delete signals.event
     const hint = tutorial.observe(committed, signals)
-    if (hint?.stage === 'done' && !completed) {
+    // A verified complete burn earned the result even if the pilot
+    // reloads before opening the optional comparison.
+    if ((hint?.stage === 'check' || hint?.stage === 'done') && !completed) {
       completed = true
       preference.remember()
     }

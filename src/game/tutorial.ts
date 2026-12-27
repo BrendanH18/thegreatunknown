@@ -228,6 +228,7 @@ export function createTutorial() {
   let fuel = 0
   let armed = false
   let fired = false
+  let retrying = false
   let surveys = -1
   let samples = -1
   let known = false
@@ -249,7 +250,7 @@ export function createTutorial() {
     owner = undefined
     outcome = null
     draftEpoch = epoch = burnTime = NaN
-    armed = fired = false
+    armed = fired = retrying = false
     hint = null
     stage = null
     surveys = samples = -1
@@ -296,7 +297,11 @@ export function createTutorial() {
     )
       return 'custom'
     scheduleBurn(f.ship, node.time, speed, engineExhaust(s.journal.upgrades.engine), 1, schedule)
-    return schedule.ignition > f.time + alignment ? 'saved' : 'custom'
+    // An aborted lesson can return to the exact node it was already
+    // aligning for. A loaded or edited plan has no such provenance.
+    // Flight guidance still refuses a late or misaligned ignition.
+    const retry = outcome === 'stopped' && !fired && matches(node, burnTime)
+    return schedule.ignition > f.time + (retry ? 0 : alignment) ? 'saved' : 'custom'
   }
 
   function next(s: Session, signal: LessonSignals): Stage {
@@ -358,7 +363,7 @@ export function createTutorial() {
         f.time !== epoch ||
         nodes.length !== 1 ||
         !matches(nodes[0]!, burnTime) ||
-        !(g.ignition - f.time > alignment && g.ignition <= burnTime) ||
+        !(g.ignition - f.time > (retrying ? 0 : alignment) && g.ignition <= burnTime) ||
         !(Math.abs(g.requested - speed) < 1e-6)
       )
         return 'busy'
@@ -458,6 +463,7 @@ export function createTutorial() {
           recipe(s.flight.nodes[0]!, s.flight.time)) ||
           (signal.event === 'review' && !signal.draft && plan(s) === 'saved'))
       ) {
+        retrying = outcome === 'stopped' && signal.event === 'review' && !fired
         epoch = s.flight.time
         burnTime = s.flight.nodes[0]!.time
         outcome = null

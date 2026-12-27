@@ -1498,6 +1498,11 @@
   }
 }
 
+/* Leave two short lines for the saved burn action on narrow phones. */
+.tgu .lesson[data-resumable] button.lessonStart {
+  min-width: 82px;
+  text-wrap: balance;
+}
 .tgu.stationOpen {
   & > :is(footer, section, .guidance, .bore, .lesson, .mission),
   & > header :is(.warp, .cycleView, .recenter, .openAutopilot, .maps) {

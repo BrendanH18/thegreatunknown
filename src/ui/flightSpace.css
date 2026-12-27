@@ -648,9 +648,12 @@
       padding-left: 10px;
       border-left: 2px solid var(--signal);
     }
-    & .lesson .lessonStart,
+    & .lesson:is([data-stage='offer'], [data-stage='replay']) .lessonStart,
     .scan:enabled {
       background: #071928cc;
+    }
+    & .lesson .brief :is(b, em) {
+      display: inline-block;
     }
     & .entry:has(strong:empty),
     .frameTarget:enabled,

@@ -225,7 +225,10 @@ export function lessonView(
     const shortcut = action && shortcuts[action]
     const currentKey = shortcut && keys[shortcut]
     const values = hint?.values
-    const note = copy?.[1] ?? (hint ? explanation(hint) : '')
+    const manual = name === 'review' && currentPlan === 'custom'
+    const note = manual
+      ? 'Choose Clear all burns to try again, or Skip to keep this plan.'
+      : (copy?.[1] ?? (hint ? explanation(hint) : ''))
     const moved = box.parentElement !== host
     if (moved) {
       if (host === hud) header.after(box)
@@ -257,6 +260,7 @@ export function lessonView(
     predicted = values?.predicted ?? 0
     actual = values?.actual ?? 0
     box.dataset.stage = offer ? 'offer' : stage
+    box.toggleAttribute('data-resumable', currentPlan === 'saved')
     // Reserve the same space for Abort during the lesson and a pilot's own burn.
     box.toggleAttribute('data-guidance', name === 'busy' || action === 'abortBurn')
     const replay = value === 'replay'
@@ -313,7 +317,11 @@ export function lessonView(
           : 'Fly freely. You can replay the lesson later.'
     compare.hidden = name !== 'compare'
     moon.hidden = name !== 'done'
-    const selector = adjustment ? `input[name="${adjustment.field}"]` : hint && fields[hint.stage]
+    const selector = adjustment
+      ? `input[name="${adjustment.field}"]`
+      : manual
+        ? '.clearPlan'
+        : hint && fields[hint.stage]
     destination?.removeAttribute('data-lesson-field')
     destination = selector
       ? (host.closest('dialog')?.querySelector<HTMLElement>(selector) ?? null)
