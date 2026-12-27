@@ -39,7 +39,7 @@ test('a Moon approach needs explicit confirmation and does not replace the selec
   const review = page.getByRole('alertdialog')
   await expect(review).toHaveAccessibleName('Practice landing on Moon?')
   await expect(review).toHaveAccessibleDescription(
-    /Sandbox · Seed 596.*Sunlit site.*Replacing · Sandbox.*ends your current flight/,
+    /Sandbox · Seed 596.*Sunlit site.*Replacing · Sandbox.*You’ll leave Exploration · Earth\. These flights save separately\./,
   )
   await expect(button(page, 'Cancel')).toBeFocused()
   await page.keyboard.press('Escape')

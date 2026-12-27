@@ -184,6 +184,10 @@ function degrees(input: HTMLInputElement, limit: number) {
   return valid ? value : undefined
 }
 
+function checkpointWarning(mode: Mode) {
+  return `Flying from here replaces your ${names[mode]} save. You’ll lose progress made since the checkpoint.`
+}
+
 /** The journey checks the selected revision or checkpoint ID again before load. */
 export function createFlightEnd(
   root: HTMLElement,
@@ -210,7 +214,7 @@ export function createFlightEnd(
   <div role="status" class="notice"></div>
   <div class="choices">
     <button class="rewind" hidden aria-describedby="rewind-note">Load earlier checkpoint</button>
-    <p id="rewind-note" hidden>Flying from here replaces the current flight. You’ll lose progress made since the checkpoint.</p>
+    <p id="rewind-note" hidden></p>
     <button class="recover" aria-label="Recover" hidden>Recover<span></span></button>
     <div class="loadSlot" hidden>
       <select aria-label="Saved flight"></select>
@@ -253,6 +257,7 @@ export function createFlightEnd(
     choice.ariaDescription = load.ariaDescription = text
     rewind.hidden = !slot || !hasCheckpoint?.(slot)
     rewindNote.hidden = rewind.hidden
+    rewindNote.textContent = slot && !rewind.hidden ? checkpointWarning(slot.mode) : ''
     load.textContent = rewind.hidden
       ? 'Load save'
       : saved?.unchecked
@@ -565,7 +570,12 @@ export function createFlightMenu(
     const saved = saveDescription(transfers?.player.details(slot) ?? {})
     return slot.seed !== null && slot.seed !== seed ? saved + ' · Seed ' + slot.seed : saved
   }
-  const leaveWarning = ended ? '' : '\n\nThis ends your current flight.'
+  function leaveWarning(destination: Mode) {
+    if (ended) return ''
+    return destination === sample.mode
+      ? '\n\nThis ends your current flight.'
+      : `\n\nYou’ll leave ${names[sample.mode]}. These flights save separately.`
+  }
   function reviewStart(
     source: HTMLButtonElement,
     action: Extract<Action, { type: 'new' }>,
@@ -587,7 +597,14 @@ export function createFlightMenu(
         : backup
           ? 'The new backup replaces your previous local save.'
           : 'Any previous local save could be lost.'
-    ask(source, action, title, destination + '\n\n' + message + leaveWarning, 'Start flight', risk)
+    ask(
+      source,
+      action,
+      title,
+      destination + '\n\n' + message + leaveWarning(mode),
+      'Start flight',
+      risk,
+    )
   }
   click(cancel, dismiss)
   click(accept, () => {
@@ -683,8 +700,7 @@ export function createFlightMenu(
         rewind,
         { type: 'resumeVoyage', mode, checkpoint: true },
         `Load earlier ${names[mode]} checkpoint?`,
-        'Flying from this point replaces the current flight. Progress since the checkpoint will be lost.' +
-          leaveWarning,
+        checkpointWarning(mode) + leaveWarning(mode),
         'Load checkpoint',
       )
     })
@@ -695,7 +711,7 @@ export function createFlightMenu(
         load,
         { type: 'resumeVoyage', mode },
         `Load ${names[mode]}?`,
-        details(slot) + leaveWarning,
+        details(slot) + leaveWarning(mode),
         'Load flight',
       )
     })

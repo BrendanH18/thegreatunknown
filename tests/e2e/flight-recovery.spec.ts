@@ -87,7 +87,9 @@ test('First light keeps the warning, the latest approach and a way back after tw
   await expect(ended).toBeVisible(ready)
   const rewind = button(page, 'Load earlier checkpoint')
   await expect(rewind).toBeEnabled(ready)
-  await expect(rewind).toHaveAccessibleDescription(/lose progress made since the checkpoint/)
+  await expect(rewind).toHaveAccessibleDescription(
+    /replaces your Exploration · Earth save.*lose progress made since the checkpoint/,
+  )
   await expect(button(page, 'Resume approach')).toHaveAccessibleDescription(/Moon approach/)
   if (process.env.RESUME_CAPTURE)
     await page.screenshot({ path: process.env.RESUME_CAPTURE + '/checkpoint.png' })

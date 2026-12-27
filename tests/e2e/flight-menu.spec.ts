@@ -141,6 +141,9 @@ test('a live slot or active flight change invalidates confirmation even with the
   }
   await update(page, { slots: [saved, sandbox] })
   await button(page, 'Load Sandbox').click()
+  await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(
+    /You’ll leave Exploration · Earth\. These flights save separately\./,
+  )
   await update(page, { slots: [saved, { ...sandbox, revision: 4 }] })
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await button(page, 'New flight').click()
@@ -242,14 +245,15 @@ test('new flights use only exact uint32 decimal seeds and explicit approval', as
   await update(page, { notice: 'Storage offline' })
   await button(page, /The Great Unknown/).click()
   await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(
-    /Seed 0.*new Exploration · The Great Unknown save.*ends your current flight/,
+    /Seed 0.*new Exploration · The Great Unknown save.*You’ll leave Exploration · Earth\. These flights save separately\./,
   )
   await expect(page.getByRole('alertdialog')).not.toContainText(/backup|previous local save/i)
   await button(page, 'Cancel').click()
   await button(page, /^Earth\b/).click()
   await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(
-    /Seed 0.*Replacing · Exploration · Earth.*first autosave moves this flight to backup.*Any previous local save could be lost/,
+    /Seed 0.*Replacing · Exploration · Earth.*first autosave moves this flight to backup.*ends your current flight.*Any previous local save could be lost/,
   )
+  await expect(page.getByRole('alertdialog')).not.toContainText('save separately')
   await button(page, 'Start flight').click()
   await seed.fill('4294967295')
   await button(page, /The Great Unknown/).click()
@@ -287,6 +291,9 @@ test('starting again after a loss still warns about the chosen autosave', async 
   await expect(review).toHaveAccessibleDescription(/Replacing · Exploration · Earth/)
   await expect(review).not.toContainText('ends your current flight')
   await expect(button(page, 'Cancel')).toBeFocused()
+  await button(page, 'Cancel').click()
+  await button(page, /The Great Unknown/).click()
+  await expect(review).not.toContainText('You’ll leave')
   await button(page, 'Cancel').click()
   await button(page, 'Saved flights').click()
   await expect(page.locator('[data-slot][aria-current]')).toHaveCount(0)

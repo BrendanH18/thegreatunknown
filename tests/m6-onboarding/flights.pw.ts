@@ -167,9 +167,10 @@ for (const [profile, width, height, touch] of [
         'Start Exploration · The Great Unknown?',
       )
       await expect(page.getByRole('alertdialog')).toContainText(
-        /Seed 42.*starts a new Exploration · The Great Unknown save.*ends your current flight/s,
+        /Seed 42.*starts a new Exploration · The Great Unknown save.*You’ll leave Exploration · Earth\. These flights save separately\./s,
       )
       await expect(button(page, 'Cancel')).toBeFocused()
+      await snap(page, 'separate-saves')
       await page.keyboard.press('Escape')
       await expect(other).toBeFocused()
       expect(await flightStorage(page, 'unknown')).toEqual(unused)
@@ -190,6 +191,10 @@ for (const [profile, width, height, touch] of [
       await expect(page.locator('#space')).toBeFocused()
       await expect(page.locator('.mass')).toHaveText('18000 kg')
       await expect(lesson).toHaveAttribute('data-stage', 'replay')
+      await page.reload()
+      await expect(page.locator('#space')).toBeFocused({ timeout: 60_000 })
+      expect((await flightStorage(page, 'unknown'))?.slot).toEqual(unused?.slot)
+      expect((await flightStorage(page, 'sol'))?.slot).toEqual(slot)
     })
   })
 }
