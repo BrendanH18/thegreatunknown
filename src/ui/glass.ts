@@ -114,6 +114,9 @@ export const glass = (journeys: boolean, accounts = false) => `
   </footer>
   <section hidden aria-label="Flight controls">
     <div class="detail"></div>
+    <div class="axisLabels" aria-hidden="true">
+      <small>Rotate</small><small>Move</small><small>Engine</small>
+    </div>
     <div class="axes"></div>
   </section>
 `

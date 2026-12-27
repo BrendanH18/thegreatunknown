@@ -83,33 +83,23 @@
       pointer-events: none;
       border: 0;
       padding: 0;
-      width: min(360px, 100% - 16px);
+      width: calc(100% - 16px);
     }
     & .detail {
       /* Keep the controls still until the first sample after expansion. */
       min-height: 1lh;
       background: #061120ed;
+      border-radius: 4px;
       margin: 5px 0 0;
       padding: 3px;
     }
-    /* Split the touch grid around the sight without changing tab order. */
-    & .axes {
-      grid-template-columns: 1fr 1fr 56px 1fr 1fr;
-      &::before {
-        content: '';
-        grid-area: 1/3/5/4;
-      }
-      & button:nth-child(7) {
-        grid-area: 1/5/3;
-      }
-      & button:nth-child(14) {
-        grid-area: 3/5/5;
-      }
-      & button:nth-child(n + 4):nth-child(-n + 6) {
-        order: 1;
-      }
-      & button:nth-child(n + 11):nth-child(-n + 13) {
-        order: 2;
+    /* Below the sight a short phone needs the full gap for the ship. */
+    @media (max-height: 780px) {
+      &:not(.landingOpen) > section {
+        flex-direction: column;
+        & .detail {
+          margin: 0 0 5px;
+        }
       }
     }
   }
@@ -155,6 +145,42 @@
     }
   }
 }
+
+/* In portrait, pair each axis across a row. The outer two columns
+   under each thumb leave a clear view of the hull between them. */
+@media (max-width: 470px), (max-width: 760px) and (height > 680px) {
+  .tgu:where(:not(.landingOpen)) .axes {
+    --key-width: clamp(44px, 11.5%, 76px);
+    grid-template-columns: repeat(2, var(--key-width)) 1fr repeat(2, var(--key-width));
+    &::before {
+      content: '';
+      grid-area: 1/3/5/4;
+    }
+    & button[value='thrust'] {
+      grid-area: 4/4/5/6;
+    }
+    & button[value='cut'] {
+      grid-area: 4/1/5/3;
+    }
+    & button:nth-child(n + 4):nth-child(-n + 6) {
+      order: 1;
+    }
+    & button:nth-child(n + 11):nth-child(-n + 13) {
+      order: 2;
+    }
+    @media (height >= 480px) {
+      grid-auto-flow: column;
+      /* Leave both wing tips in view on the narrowest phones. */
+      & button:is([value='cut'], [value='thrust']) {
+        max-width: calc(25vw - 8px);
+      }
+      & button[value='thrust'] {
+        margin-left: auto;
+        width: 100%;
+      }
+    }
+  }
+}
 @media (min-width: 471px) and (max-width: 529px) and (max-height: 510px) {
   .tgu {
     --edge: 8px;
@@ -182,13 +208,6 @@
     }
     & .detail {
       display: none;
-    }
-    & .axes {
-      grid-template-columns: repeat(3, 46px) 1fr repeat(4, 46px);
-      &::before {
-        content: '';
-        grid-area: 1/4/3/5;
-      }
     }
     &:has(> section:not([hidden])) > .guidance .phase {
       grid-area: 1/2/2/-1;
