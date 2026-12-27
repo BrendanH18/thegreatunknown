@@ -1005,6 +1005,9 @@ alongside Exploration when loading, transferring or replacing a save.
   the last clear position locally, using the unpowered trajectory, terrain
   envelope and atmosphere. If the first available save is already on an
   approach, keep that earliest position until the pilot reaches safety.
+  When another body could change the coast before the return, keep the
+  checkpoint and describe the current flight by location. Only show an
+  approach warning when the predicted path reaches a hazard.
 - Keep the pre-retry flight across consecutive attempts. Preserve a retry
   that gained progress separately. Offer the latest such retry directly
   and retain older ones in Preserved copies. A practice landing alone

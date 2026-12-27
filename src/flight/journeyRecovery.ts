@@ -4,6 +4,7 @@ import type {
   FlightRecord,
   PreservedPage,
   RecoveryTicket,
+  SaveTrajectory,
   SlotHeader,
 } from '../core/contracts'
 import type { Passage } from './journey'
@@ -14,7 +15,7 @@ export class ReviewChanged extends Error {}
 // fingerprint, never a ticket, a high-water revision or an archive handle.
 export function journeyRecovery(
   { archive, openStored, voyage, progress }: Passage,
-  checkpoint: () => { record: FlightRecord; approach: boolean },
+  checkpoint: () => { record: FlightRecord; approach: SaveTrajectory },
 ) {
   const { mode } = voyage.authority
   let damaged: DamagedSlot | undefined

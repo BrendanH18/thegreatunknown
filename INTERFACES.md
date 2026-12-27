@@ -1663,11 +1663,13 @@ order, brightness normalisation and seeded draw order are unchanged.
 ## Checkpoints, drafts and survey rewards
 
 `trackFlight.checkpoint()` returns the verified flight candidate and an
-`approach` flag. The flight recorder checks the committed unpowered path.
+`approach` value for the committed unpowered path. A clear path returns
+`false`, a predicted hazard returns `true` and a possible intervening
+encounter returns `'unchecked'`. Only a clear path retires the checkpoint.
 `saveProblem()` allows an unarmed over-budget plan to be omitted as a
 whole. `problem()` keeps the full checks for service and travel.
 
-The browser's revision stamp binds optional `checkpoint` and `retry`
+The browser's revision stamp binds optional `checkpoint`, `unchecked` and `retry`
 metadata to the current slot digest. The earlier row is stored under
 `['before-approach', mode]`. The corresponding backup, when present,
 uses `['previous-approach', mode]` and the displaced flight's digest.

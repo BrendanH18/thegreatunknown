@@ -22,9 +22,10 @@ existing PR heads and live pilot data untouched.
 | FG restore review · Claude Opus 5.6 High | `bx_se7xkmgx` | Verify the combined revision and both directions of restore through another crash |
 | FG backup review · Claude Opus 5.6 High | `bx_645mkfft` | Recheck all six fixes with the correction for a damaged previous backup |
 | Combined delivery · Lead | `bx_7bf2e9uq` | Build, static checks, data tables and full simulation suite with the Exploration and Sandbox changes |
-| Combined browser checks · Lead | `bx_73395ure` | Flight starts, mixed links, crash recovery and progression on the combined build |
-| Startup retry · Lead | `bx_rs3z7qxa` | Reproduce and verify an interrupted launch from a rejected mixed link |
+| Combined browser checks · Lead | `bx_73395ure` | Flight starts, mixed links, crash recovery, progression and uncertain coasts on the combined build |
+| Startup retry and checkpoints · Lead | `bx_rs3z7qxa` | Reproduce and verify a failed start from a rejected mixed link and a return through the Moon's orbit |
 | Integration review · Claude Opus 5.6 High | `bx_85ans9m3` | Verify the flight menu integration, launch retry and preservation of the six fixes |
+| Coast review · Claude Opus 5.6 High | `bx_u324qsy3` | Verify checkpoint retention, the transition back to a clear orbit and recovery labels |
 
 Review the actual saves before and after two impacts, a pause and reload,
 two retries and an explicit restore. Test the same logic with a pilot

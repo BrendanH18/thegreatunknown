@@ -56,7 +56,7 @@ test.each([15_000, 17_000])(
 test.each([
   [moon, 190_000, -1750, 60, true],
   [moon, 190_000, 1750, 60, true],
-  [moon, 190_000, 3000, 60, false],
+  [moon, 190_000, 3000, 60, 'unchecked'],
   [moon, 190_000, -3000, 0, true],
   [earth, 400_000, 0, 7300, true],
 ] as const)(
@@ -70,9 +70,9 @@ test.each([
     try {
       const { approach, record } = run.log.checkpoint()
       expect(approach).toBe(expected)
-      expect(!!flightWarning(run.t.current())).toBe(expected)
+      expect(!!flightWarning(run.t.current())).toBe(expected === true)
       expect(previewFlight(record, approach)?.location).toBe(
-        body.name + (expected ? ' approach' : ' orbit'),
+        expected === 'unchecked' ? 'In flight near ' + body.name : body.name + ' approach',
       )
       expect(restoredShip(sol, record)).toEqual(ship)
     } finally {
@@ -80,6 +80,22 @@ test.each([
     }
   },
 )
+
+test('an outbound return through the Moon’s orbital band cannot advance the clear checkpoint', () => {
+  const ship = createShip(earth.id, {
+    position: { x: earth.radius + 400_000, y: 0, z: 0 },
+    velocity: { x: 3000, y: 10_380, z: 0 },
+  })
+  const run = openJourney(sol, 1, 'sol', { ship, time: arrivalTime })
+  try {
+    const orbit = run.t.current().orbit
+    expect(orbit.apoapsis).toBeGreaterThan(moon.orbit!.periapsis)
+    expect(orbit.periapsis).toBeLessThan(earth.radius)
+    expect(run.log.checkpoint().approach).toBe('unchecked')
+  } finally {
+    run.close()
+  }
+})
 
 test('a draft over budget stays editable and the entire flight still round-trips without it', async () => {
   vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))

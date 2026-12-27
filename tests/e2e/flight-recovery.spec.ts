@@ -110,6 +110,44 @@ test('First light keeps the warning, the latest approach and a way back after tw
   await expect(button(page, /^Earlier checkpoint/)).toHaveCount(0)
 })
 
+test('an unchecked outbound coast keeps the earlier Earth orbit through reload', async ({
+  page,
+}) => {
+  const orbit: FlightRecord = JSON.parse(
+    readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8'),
+  ).record
+  await resume(page, orbit)
+  const original = (await flightStorage(page, 'sol'))!.slot
+  expect(original.fuel).toBeGreaterThan(0)
+  const coast = structuredClone(orbit)
+  // The return intersects Earth, but the Moon could change the path first.
+  Object.assign(coast.voyage.snapshot.ship, {
+    position: { x: 6_771_000, y: 0, z: 0 },
+    velocity: { x: 3000, y: 10_380, z: 0 },
+    fuel: 0,
+  })
+  await resume(page, coast)
+  await page.reload()
+  await active(page)
+  expect((await flightStorage(page, 'sol'))!.slot.fuel).toBe(0)
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  const earlier = button(page, /^Earlier checkpoint/)
+  await expect(earlier).toBeVisible()
+  await expect(page.locator('[data-slot="sol"] .record')).toContainText('In flight near Earth')
+  await earlier.click()
+  await button(page, 'Load checkpoint').click()
+  // Loading alone leaves the latest flight intact. Fly from the earlier
+  // orbit before expecting it to become the current save.
+  await expect(earlier).toHaveCount(0, ready)
+  await expect(page.locator('.mass')).toHaveText(original.fuel + ' kg', ready)
+  await button(page, 'Select target').click()
+  await button(page, 'Moon').click()
+  await expect
+    .poll(async () => (await flightStorage(page, 'sol'))?.slot, ready)
+    .toMatchObject({ fuel: original.fuel, target: 'moon' })
+})
+
 test('an over-budget draft cannot block a survey save or a same-task target change on reload', async ({
   page,
 }) => {

@@ -90,10 +90,10 @@ function planar({ position, velocity }: Borrowed<State>): State {
   return radial(state) ? { position, velocity: add(velocity, aside(unit(position))) } : state
 }
 
-/** How the path ends with the engine off, e.g. "meets Moon". Empty when it
- * stays clear, or when another body may bend it first. */
+/** How the coast ends, e.g. "meets Moon". Empty means clear. Null means
+ * another body may change the path before we can judge the return. */
 export function troubleAhead(place: Place) {
-  return dangerOf(planar(place.ship), zoneOf(place), Infinity) || ''
+  return dangerOf(planar(place.ship), zoneOf(place), Infinity)
 }
 
 /** Walk the whole plan on a shrinking tank, and along its burns and conics until

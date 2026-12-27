@@ -419,3 +419,5 @@ Fly with an unaffordable draft and an active mission. Verify warnings,
 reloads and interrupted saves.
 Check every first purchase in The Great Unknown, then complete a stock
 Saturn survey above the air. Have Opus 5.6 independently verify the fixes.
+Test checkpoint retention when a possible encounter interrupts the
+forecast. Resume the earlier orbit, change target and verify the new save.

@@ -2151,3 +2151,11 @@ The [final verification](../tasks/ops/game-fundamentals/HANDOFF.md#final-verific
 records the real browser tests and storage limits. In particular a
 conflicting checkpoint or an original that cannot be encoded safely
 still stops the retry save. No blocking findings remain on the six issues.
+
+**Combined menu and launch retry approved.** Claude Opus 5.6 High verified
+`f27dcb64` and the two production files changed in `6b53097a`. Of 228
+startup simulations, 48 failed on `c5523f08` and all passed after the fix.
+The reviewer ran 132 focused tests and 480 first-purchase journeys across
+117 seeds. Each pilot could buy a jump drive or exchange for one and
+leave for Sol. The reviewer checked the lead's phone and desktop captures
+for the longer Exploration label. Browser runs are the lead's evidence.

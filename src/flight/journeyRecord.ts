@@ -1,4 +1,4 @@
-import type { Flight, FlightRecord, Progression } from '../core/contracts'
+import type { Flight, FlightRecord, Progression, SaveTrajectory } from '../core/contracts'
 import { emptyMissions } from '../core/missions'
 import { emptyShipLog } from '../core/ports'
 import { createEventLog } from '../game'
@@ -104,7 +104,7 @@ export function trackFlight(
   // the plan in Orbit for editing and keep the full check for departure,
   // guidance and service. Never replay only a prefix of a multi-burn plan.
   let warned = false
-  function checkpoint(): { record: FlightRecord; approach: boolean } {
+  function checkpoint(): { record: FlightRecord; approach: SaveTrajectory } {
     observe()
     const message = problem()
     const omitPlan = message === overBudget

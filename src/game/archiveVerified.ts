@@ -19,6 +19,7 @@ import {
   observe,
   transact,
   type connections,
+  type LocalHistory,
   type Row,
 } from './archiveStorage'
 import { exact, journalLimit } from './validation'
@@ -157,7 +158,7 @@ async function classify(
   open: OpenStoredWorld,
   verifier: Verifier,
   signal: AbortSignal,
-  checkpoint?: string,
+  { checkpoint, unchecked }: LocalHistory,
 ): Promise<Finding> {
   if (known && mark < known.mark) conflict()
   // A raw object (including I118 version 999) has no row envelope.
@@ -209,7 +210,7 @@ async function classify(
         digest,
         mark,
         ...(checkpoint && { checkpoint }),
-        details: saveDetails(record, undefined, !!checkpoint),
+        details: saveDetails(record, undefined, unchecked ? 'unchecked' : !!checkpoint),
       },
     }
   } finally {
@@ -233,7 +234,8 @@ export async function assess(
   verifier: Verifier,
   signal: AbortSignal,
 ): Promise<Verdict> {
-  const { value, mark, savedAt, checkpoint } = await observe(db, mode, signal)
+  const source = await observe(db, mode, signal)
+  const { value, mark, savedAt } = source
   if (value === absent) {
     checkRevision(0, mark, known)
     return { kind: 'missing' }
@@ -241,7 +243,7 @@ export async function assess(
   const bytes = encodeOriginal(value)
   let decision: Verdict
   try {
-    const finding = await classify(value, mode, mark, known, open, verifier, signal, checkpoint)
+    const finding = await classify(value, mode, mark, known, open, verifier, signal, source)
     if (finding.kind !== 'defect') {
       if (finding.kind === 'verified' && savedAt)
         finding.proof.details = { ...finding.proof.details, savedAt }

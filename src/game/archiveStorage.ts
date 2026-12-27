@@ -137,10 +137,11 @@ export function counter(mode: Mode) {
 const dateKey = (mode: Mode) => ['saved-at', mode]
 export const checkpointKey = (mode: Mode) => ['before-approach', mode]
 
-// These belong to this device's exact revision. Neither changes the
-// exported flight format or follows an unrelated file into the slot.
+// This history belongs to this device's exact revision. It stays out of
+// exported flights and never follows an unrelated file into the slot.
 export interface LocalHistory {
   checkpoint?: string
+  unchecked?: true
   retry?: true
 }
 
@@ -340,11 +341,12 @@ export async function observe(
       const stamp = copy as
         ({ digest?: string; savedAt?: number; commitId?: string } & LocalHistory) | null
       if (!isRow(value) || stamp?.digest !== value.digest) return { value, mark }
-      const { savedAt, commitId, checkpoint, retry } = stamp
+      const { savedAt, commitId, checkpoint, retry, unchecked } = stamp
       return {
         value,
         mark,
-        ...(typeof checkpoint === 'string' && sha256.test(checkpoint) && { checkpoint }),
+        ...(typeof checkpoint === 'string' &&
+          sha256.test(checkpoint) && { checkpoint, ...(unchecked === true && { unchecked }) }),
         ...(retry === true && { retry }),
         ...(typeof commitId === 'string' && uuid.test(commitId) && { commitId }),
         ...(savedAt &&

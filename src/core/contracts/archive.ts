@@ -42,9 +42,12 @@ export interface SlotHeader {
   readonly time: number | null
 }
 
+/** Only false establishes that an unpowered coast is clear. */
+export type SaveTrajectory = boolean | 'unchecked'
+
 export interface SavePosition {
-  /** Keep the last clear flight alongside the current approach on this device. */
-  readonly approach?: boolean
+  /** Retain the last clear flight through both hazards and uncertain encounters. */
+  readonly approach?: SaveTrajectory
   /** A new flight may begin descending before its first durable edit. */
   readonly launch?: FlightRecord
 }
@@ -116,7 +119,10 @@ export type OpenTransferWorld = (
   starter?: boolean,
 ) => Promise<
   Pick<Voyage, 'authority' | 'dispose'> & {
-    verifyStart(record: FlightRecord, limit?: AbortSignal): Promise<void | { approach: true }>
+    verifyStart(
+      record: FlightRecord,
+      limit?: AbortSignal,
+    ): Promise<void | { approach: true | 'unchecked' }>
   }
 >
 

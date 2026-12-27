@@ -203,7 +203,7 @@ export function createFlightEnd(
   <div role="status" class="notice"></div>
   <div class="choices">
     <button class="rewind" hidden aria-describedby="rewind-note">Load earlier checkpoint</button>
-    <p id="rewind-note" hidden>Flying from here replaces this approach. You’ll lose progress made since the checkpoint.</p>
+    <p id="rewind-note" hidden>Flying from here replaces the current flight. You’ll lose progress made since the checkpoint.</p>
     <button class="recover" aria-label="Recover" hidden>Recover<span></span></button>
     <div class="loadSlot" hidden>
       <select aria-label="Saved flight"></select>
@@ -239,13 +239,18 @@ export function createFlightEnd(
   let picked: string = mode
   function describe() {
     const slot = saves.find((s) => s.mode === choice.value)
-    const text = slot && details ? saveDescription(details(slot)) : ''
+    const saved = slot && details?.(slot)
+    const text = saved ? saveDescription(saved) : ''
     record.textContent = text
     record.hidden = !text
     choice.ariaDescription = load.ariaDescription = text
     rewind.hidden = !slot || !hasCheckpoint?.(slot)
     rewindNote.hidden = rewind.hidden
-    load.textContent = rewind.hidden ? 'Load save' : 'Resume approach'
+    load.textContent = rewind.hidden
+      ? 'Load save'
+      : saved?.unchecked
+        ? 'Resume flight'
+        : 'Resume approach'
     const primary = !rewind.hidden ? rewind : !recover.hidden ? recover : slot ? load : retry
     for (const button of buttons) button.classList.toggle('primary', button === primary)
   }
@@ -601,7 +606,7 @@ export function createFlightMenu(
         rewind,
         { type: 'resumeVoyage', mode, checkpoint: true },
         `Load earlier ${names[mode]} checkpoint?`,
-        'Flying from this point replaces the current approach. Progress since the checkpoint will be lost.' +
+        'Flying from this point replaces the current flight. Progress since the checkpoint will be lost.' +
           leaveWarning,
         'Load checkpoint',
       )

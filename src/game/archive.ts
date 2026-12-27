@@ -86,7 +86,7 @@ function earnedProgress(record: FlightRecord) {
 }
 
 type SavedRetry = SaveDetails & { digest: string }
-type BackupHistory = { owner: string; row?: Row; retry?: true; savedAt?: number }
+type BackupHistory = { owner: string; row?: Row; retry?: true; savedAt?: number; unchecked?: true }
 
 // Never overwrite an unrelated row at a preservation key.
 function preserve(store: IDBObjectStore, key: IDBValidKey, row: Row, copy: unknown) {
@@ -397,11 +397,16 @@ function archive(profile?: PlayerProfile) {
     if (paired && !repeat && (!isRow(paired) || paired.digest !== (await checksum(paired.bytes))))
       conflict()
     const original = damaged?.key ?? (digest && preserved(mode, digest))
+    const previous = repeat ? source : history
     const attempt: SavedRetry | undefined =
       flight && (repeat || history?.retry === true)
         ? {
             digest: flight.row.digest,
-            ...saveDetails(flight.record, repeat ? source.savedAt : history?.savedAt, !!paired),
+            ...saveDetails(
+              flight.record,
+              previous?.savedAt,
+              previous?.unchecked ? 'unchecked' : !!paired,
+            ),
           }
         : undefined
     return {
@@ -425,6 +430,7 @@ function archive(profile?: PlayerProfile) {
             const saved: BackupHistory = {
               owner: row.digest,
               ...(earlier && { row: earlier }),
+              ...(source.unchecked && { unchecked: true }),
               ...(source.retry && { retry: true }),
               ...(source.savedAt && { savedAt: source.savedAt }),
             }
@@ -465,7 +471,13 @@ function archive(profile?: PlayerProfile) {
       selection?: SlotHeader
     } = {},
   ) {
-    const { value: raw, mark, savedAt, checkpoint } = source ?? (await observe(open, mode, signal))
+    const {
+      value: raw,
+      mark,
+      savedAt,
+      checkpoint,
+      unchecked,
+    } = source ?? (await observe(open, mode, signal))
     signal.throwIfAborted()
     const known = verified.get(mode)
     const chosen = selection && selections.get(selection)
@@ -491,7 +503,9 @@ function archive(profile?: PlayerProfile) {
         ? { header: known.header, record: null, row: raw }
         : decode(raw, mode)
     checkRevision(slot.header.revision, mark, known, raw.digest)
-    const details = slot.record ? saveDetails(slot.record, savedAt, !!checkpoint) : known?.details
+    const details = slot.record
+      ? saveDetails(slot.record, savedAt, unchecked ? 'unchecked' : !!checkpoint)
+      : known?.details
     return { ...slot, mark, details, checkpoint }
   }
 
@@ -604,7 +618,7 @@ function archive(profile?: PlayerProfile) {
             const keep = position?.approach
               ? await firstApproach(updated, row, position.launch, authority, signal)
               : undefined
-            const details = saveDetails(record, savedAt, !!keep)
+            const details = saveDetails(record, savedAt, position?.approach)
             const key = preserved(mode, fingerprint)
             const committed = await transact(
               open,
@@ -626,7 +640,10 @@ function archive(profile?: PlayerProfile) {
                   row.digest,
                   savedAt,
                   undefined,
-                  keep && { checkpoint: keep.digest },
+                  keep && {
+                    checkpoint: keep.digest,
+                    ...(details.unchecked && { unchecked: true }),
+                  },
                 )
                 if (profile) queueSave(store, row, updated, details)
                 return true
@@ -753,6 +770,7 @@ function archive(profile?: PlayerProfile) {
         if (options?.preservePrevious ? options.retry : source.retry) history.retry = true
         let keep: Row | undefined
         if (options?.approach) {
+          if (details.unchecked) history.unchecked = true
           if (!options.preservePrevious && source.checkpoint) history.checkpoint = source.checkpoint
           else {
             // A real flight can descend before its first save. For an old
@@ -946,7 +964,7 @@ function archive(profile?: PlayerProfile) {
       if (!incoming && (await hasKey(open, backupKey(saved.mode), signal)))
         separate = !(await canBackUp(world, verified, signal))
       signal.throwIfAborted()
-      return { record: verified, separate, approach: !!start?.approach }
+      return { record: verified, separate, approach: start?.approach }
     } finally {
       world.dispose()
     }
@@ -1096,7 +1114,11 @@ function archive(profile?: PlayerProfile) {
             mark: prior.mark,
             next,
             revision: saved.revision,
-            history: { ...(keep && { checkpoint: keep.digest }), ...(retry && { retry: true }) },
+            history: {
+              ...(keep && { checkpoint: keep.digest }),
+              ...(details.unchecked && { unchecked: true }),
+              ...(retry && { retry: true }),
+            },
             ...(savedAt && { savedAt }),
           },
           {

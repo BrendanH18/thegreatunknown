@@ -1757,3 +1757,7 @@ passed all 2,628 simulation and integration tests. A separate browser
 test exposed an unwanted autosave after restarting a rejected launch.
 Chromium and WebKit now keep it in preview through a failed graphics
 start. A normal reload returns to the original Earth flight.
+
+An [outbound coast past the Moon's orbit](tasks/ops/game-fundamentals/HANDOFF.md#a-possible-lunar-encounter)
+exposed a second way to lose an earlier checkpoint. Chromium and WebKit
+now keep both saves across reload and can resume from the earlier orbit.

@@ -46,7 +46,7 @@ async function verifyStart(voyage: Voyage, record: FlightRecord, signal: AbortSi
     const problem = planProblem(nodes, time, ship.deltaV)
     if (problem) throw new RangeError(problem)
   }
-  if (approach) return { approach: true } as const
+  if (approach) return { approach } as const
 }
 
 export function transferWorlds(jobs: JobPool): OpenTransferWorld {

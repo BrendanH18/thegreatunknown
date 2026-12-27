@@ -481,3 +481,22 @@ and 1220 × 790 in Chromium and WebKit. Both browsers kept the selected
 save when the list emptied and refilled. The phone capture uses test
 slots. The [Moon impact](evidence/combined-checkpoint.png) is from
 the flight replay in the production bundle.
+
+## A possible lunar encounter
+
+Greptile identified an outbound Earth flight that could cross the Moon's
+path before returning below Earth's surface. The forecast stops at the
+possible encounter. On `6b53097a`, saving that flight with an empty tank
+deleted the earlier orbit in both Chromium and WebKit.
+
+The recorder now keeps the earlier checkpoint until a clear coast is
+confirmed. The latest save reads **In flight near Earth**. The
+[browser replay](../../../tests/e2e/flight-recovery.spec.ts) verifies
+the empty tank on reload, rewinds to the original fuel load, targets
+the Moon and checks that the new save came from the earlier orbit.
+Both Chromium and WebKit passed. The flight file format is unchanged.
+
+The combined CI run on `c5523f08` exceeded the five-second test limit
+while simulating two independent departure searches in one test.
+Separate cases now check departure and refusal, with the same search
+limits, flight assertions and timeout.

@@ -7,7 +7,7 @@ import { flightEnvelope } from './flightRecord'
 // journal or waiting for a catalogue worker while the page is going away.
 export interface RecoveryContext {
   readonly retry?: true
-  readonly approach?: true
+  readonly approach?: true | 'unchecked'
   readonly launch?: FlightRecord
 }
 
@@ -180,7 +180,8 @@ export function recoverySlot(namespace?: string) {
         throw new Error('Invalid recovery revision')
       if (replacing !== undefined && replacing !== true) throw new Error('Invalid recovery launch')
       if (retry !== undefined && (retry !== true || !replacing)) throw new Error('Invalid retry')
-      if (approach !== undefined && approach !== true) throw new Error('Invalid approach')
+      if (approach !== undefined && approach !== true && approach !== 'unchecked')
+        throw new Error('Invalid approach')
       return {
         id,
         savedAt,

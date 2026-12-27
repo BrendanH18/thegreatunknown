@@ -8,6 +8,7 @@ import type {
   Frame,
   Mode,
   SandboxOrbit,
+  SaveTrajectory,
   Ship,
   StarSystem,
 } from '../core/contracts'
@@ -77,9 +78,11 @@ export function approaching(
   time: number,
   seed: number,
   docked: boolean,
-) {
+): SaveTrajectory {
   const tree = checkOrbit(system, ship, time)
-  return !docked && !!troubleAhead({ ship, tree, terrain: flightSurface(seed) })
+  if (docked) return false
+  const danger = troubleAhead({ ship, tree, terrain: flightSurface(seed) })
+  return danger === null ? 'unchecked' : danger !== ''
 }
 
 // A jump is an explicit assisted insertion. Prefer a planet with a
