@@ -1175,11 +1175,11 @@ identical time. It still owns its own published and staged vectors.
   the mode, next revision and digest-bound `commitId` match its
   `pendingCommit`. This allows a later edit to resume without rotating
   the backup again. A different writer or a missing ID cannot prove
-  that relationship. A refresh of a pending write must check the older
-  ID before replacing an existing interruption record.
-  A delayed open, or a write that waited for an earlier insert, compares
-  dates within the write transaction so an older capture cannot replace a
-  newer checkpoint. A warm connection can queue
+  that relationship. A refresh may replace an existing interruption
+  record only when its previous commit ID matches, even if the clock
+  moved backwards. Other writes delayed by opening the database or by
+  an earlier insert compare dates within the transaction so an older
+  capture cannot replace a newer checkpoint. A warm connection can queue
   the write and commit inside the page lifecycle event.
   A mode, briefing or shared launch reserves an existing recovery copy
   for its original flight.
@@ -1543,9 +1543,9 @@ body-fixed degrees. Latitude spans −90 to 90 and longitude −180 to 180.
 Accept up to 12 fractional digits. Copy at 10 digits at most. Reject
 duplicate or additional keys, missing halves, mixed modes, exponents
 and queries over 256 characters. Keep mode, intro, sound and self-test
-handling independent. Consuming mode or intro also clears mixed location
-keys so a refresh cannot activate a rejected link. Leave unrelated
-parameters and fragments in place.
+handling independent. Remember a rejected location before consuming
+mode or intro. Clear the mixed location keys so a refresh cannot activate
+the rejected link. Leave unrelated parameters and fragments in place.
 
 Resolve bodies through the seeded authority. Share a circular orbit
 clear of air, rings and child spheres or a validated site 25 m above

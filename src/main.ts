@@ -78,6 +78,10 @@ async function launch() {
   // Parse before consuming mode or intro so mixed links never become valid.
   const freshOrbit = location.hash === '#fresh-orbit'
   let spot = parseSpot(location.pathname, location.search)
+  // Remember rejected previews before launch cleanup removes the location
+  // keys. Pausing the fallback orbit must leave the last flight untouched.
+  const rejected =
+    location.pathname === '/play' && !freshOrbit && !spot && spotKeys.some((key) => query.has(key))
   if (freshOrbit && spot) {
     // Start fresh leaves the shared location. A valid spot owns the whole
     // query, so unrelated options and root entry points are never removed.
@@ -116,10 +120,6 @@ async function launch() {
       '/play' + (query.size ? '?' + query : '') + location.hash,
     )
   }
-  // Invalid location parameters still identify a shared preview. Visiting
-  // the fallback orbit must not change which guest flight resumes.
-  const rejected =
-    location.pathname === '/play' && !freshOrbit && !spot && spotKeys.some((key) => query.has(key))
   document.body.classList.add('flying')
   document.documentElement.dataset.build = __BUILD_SHA__
   const { start } = await import('./flight/boot')

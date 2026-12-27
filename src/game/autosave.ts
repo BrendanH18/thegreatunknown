@@ -69,10 +69,10 @@ function commit(
     const request = store.get(recoveryKey)
     request.onsuccess = () => {
       const stored = request.result as Autosave | undefined
-      // A surviving page can follow up its own unfinished write. It must
-      // never refresh an interruption that now belongs to a different tab.
+      // The commit ID orders a refresh even if the clock went backwards.
+      // Only delayed writes without that identity rely on timestamps.
       if (refreshOf && stored && stored.pendingCommit !== refreshOf) return
-      if (stored && stored.savedAt > checkpoint.savedAt) return
+      if (!refreshOf && stored && stored.savedAt > checkpoint.savedAt) return
       try {
         put()
       } catch (error) {

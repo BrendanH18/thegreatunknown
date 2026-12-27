@@ -131,10 +131,15 @@ test('a rejected location leaves the latest flight alone until the guest flies',
   const original = await slots(page)
 
   const path = '/play?seed=42&body=moon&utm_source=chat#pilot'
-  await page.goto(path)
-  await inspect(page, 'Sol Campaign')
-  await expect(menu(page).locator('.autosave')).toContainText('Autosave starts when you fly', ready)
-  expect(await slots(page)).toEqual(original)
+  for (const rejected of [path, '/play?mode=sol&seed=42&body=moon']) {
+    await page.goto(rejected)
+    await inspect(page, 'Sol Campaign')
+    await expect(menu(page).locator('.autosave')).toContainText(
+      'Autosave starts when you fly',
+      ready,
+    )
+    expect(await slots(page)).toEqual(original)
+  }
   await page.goto('/play')
   await inspect(page, 'The Great Unknown')
 
