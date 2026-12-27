@@ -62,7 +62,11 @@ interface AtlasPosition {
 }
 type AtlasPanel = Atlas & { readonly closed?: boolean; position?(): AtlasPosition | undefined }
 
-export const createAtlas = (root: HTMLElement, dispatch: Dispatch, restored?: AtlasPosition): AtlasPanel => {
+export const createAtlas = (
+  root: HTMLElement,
+  dispatch: Dispatch,
+  restored?: AtlasPosition,
+): AtlasPanel => {
   const dialog = document.createElement('dialog')
   dialog.className = 'tgu-system tgu-atlas'
   dialog.ariaLabel = 'Galaxy atlas'
@@ -599,7 +603,11 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch, restored?: At
         search.value = position.filter
         page = position.page
         setScope(
-          position.scope === 'all' ? all : position.scope === 'visitable' ? visitable : button('.availability button:last-child'),
+          position.scope === 'all'
+            ? all
+            : position.scope === 'visitable'
+              ? visitable
+              : button('.availability button:last-child'),
         )
       }
       selected = index.get(selection)

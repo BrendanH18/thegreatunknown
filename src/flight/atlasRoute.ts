@@ -300,22 +300,27 @@ export function createAtlasRoute(
       nextQuery = local
       // The quote is for display. Only a confirmation emitted by the
       // current panel can start the independent journey transaction.
-      const panel: Panel = createAtlas(root, (action) => {
-        if (panel !== atlas) return
-        // Release modal focus now so a flight shortcut before the next
-        // frame reaches the canvas, even when native dismissal was prevented.
-        if (action.type === 'panel' && action.panel === 'flight') close()
-        if (action.type !== 'jump') return dispatch(action)
-        if (panel.closed || submitted || action.star.id !== selected || !unchanged(selected)) return
-        inspection?.abort()
-        submitted = selected
-        try {
-          dispatch(action)
-        } catch (error) {
-          submitted = ''
-          throw error
-        }
-      }, restore)
+      const panel: Panel = createAtlas(
+        root,
+        (action) => {
+          if (panel !== atlas) return
+          // Release modal focus now so a flight shortcut before the next
+          // frame reaches the canvas, even when native dismissal was prevented.
+          if (action.type === 'panel' && action.panel === 'flight') close()
+          if (action.type !== 'jump') return dispatch(action)
+          if (panel.closed || submitted || action.star.id !== selected || !unchanged(selected))
+            return
+          inspection?.abort()
+          submitted = selected
+          try {
+            dispatch(action)
+          } catch (error) {
+            submitted = ''
+            throw error
+          }
+        },
+        restore,
+      )
       atlas = panel
       epoch = preview().time
       if (snapshot) return open(snapshot, initial)
