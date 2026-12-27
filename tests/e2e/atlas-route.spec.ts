@@ -143,6 +143,61 @@ test('real atlas loads once, honours pause and distinguishes travel restrictions
   expect(failures).toEqual([])
 })
 
+test('returning to an Atlas lookup restores the star and filter but drops any jump approval', async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000)
+  await page.setViewportSize(
+    info.project.name === 'webkit' ? { width: 390, height: 844 } : { width: 1180, height: 780 },
+  )
+  await page.goto('/play?mode=sandbox')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
+  const dialog = atlas(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const filter = dialog.locator('.catalogue input')
+  async function returnToTab() {
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await expect(dialog).toHaveCount(0)
+    await page.evaluate(() => {
+      Reflect.deleteProperty(document, 'hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+  }
+  await page.keyboard.press('g')
+  await ready(page)
+  if (!(await filter.isVisible())) await button('Filter list').click()
+  await button('All stars').click()
+  await filter.fill('hyg/16496')
+  await filter.press('Enter')
+  await button('Star details').click()
+  await expect(page.locator('.starAddress')).toHaveText('hyg/16496')
+  await returnToTab()
+  await expect(page.locator('.starAddress')).toHaveText('hyg/16496')
+  await capture(page, info, 'restored-profile')
+  await page.keyboard.press('Escape')
+  await expect(dialog.locator('.identity small')).toContainText('hyg/16496')
+  await expect(filter).toHaveValue('hyg/16496')
+  await expect(dialog.locator('.allStars')).toHaveAttribute('aria-pressed', 'true')
+  await button('Review jump').click()
+  await expect(button('Confirm jump')).toBeVisible()
+  await returnToTab()
+  await expect(dialog.locator('.identity small')).toContainText('hyg/16496')
+  await expect(button('Confirm jump')).toHaveCount(0)
+  await expect(button('Review jump')).toBeEnabled()
+  await expect(filter).toHaveValue('hyg/16496')
+  await capture(page, info, 'rechecked-fare')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('.fuel')).toContainText('18000')
+  await page.keyboard.press('g')
+  await ready(page)
+  await expect(dialog.locator('.identity small')).toContainText('sun · Here')
+  await expect(filter).toHaveValue('')
+})
+
 test('closing or hiding while loading rejects late arrivals and allows retry', async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 400 })
   const errors: string[] = []

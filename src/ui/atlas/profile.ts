@@ -224,5 +224,5 @@ export function profile(atlas: HTMLDialogElement) {
     close()
     modal.remove()
   }
-  return { open, close, dispose }
+  return { open, close, dispose, showing: () => modal.open }
 }

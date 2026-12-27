@@ -46,6 +46,7 @@ export function createAtlasRoute(
   let quote: JumpQuote | null = null
   let revision = 0
   let nextQuery: AtlasQuery = local
+  let position: Parameters<typeof createAtlas>[2]
 
   function isOpen() {
     return !!atlas && !atlas.closed
@@ -277,7 +278,13 @@ export function createAtlasRoute(
 
   return {
     focusSystem(id: string) {
+      position = undefined
       nextQuery = { kind: 'exact', id }
+    },
+    suspend() {
+      if (!atlas) return
+      position = !atlas.closed && !submitted ? atlas.position?.() : undefined
+      close()
     },
     visible(show: boolean) {
       // The browser can dismiss a dialog between two galaxy frames. Never
@@ -287,7 +294,9 @@ export function createAtlasRoute(
       if (!show) return close()
       // Consume before loading. A cancelled opening must not redirect a
       // later visit, and a search never counts as jump confirmation.
-      const initial = nextQuery
+      const restore = position
+      position = undefined
+      const initial = restore?.query ?? nextQuery
       nextQuery = local
       // The quote is for display. Only a confirmation emitted by the
       // current panel can start the independent journey transaction.
@@ -306,7 +315,7 @@ export function createAtlasRoute(
           submitted = ''
           throw error
         }
-      })
+      }, restore)
       atlas = panel
       epoch = preview().time
       if (snapshot) return open(snapshot, initial)
@@ -328,6 +337,7 @@ export function createAtlasRoute(
       revision,
     }),
     dispose() {
+      position = undefined
       nextQuery = local
       close()
       snapshot?.voyage.dispose()

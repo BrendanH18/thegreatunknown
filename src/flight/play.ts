@@ -515,7 +515,7 @@ export function createPlay({
     document.addEventListener(
       'visibilitychange',
       () => {
-        if (document.hidden) atlas?.visible(false)
+        if (document.hidden && actions.read().panel === 'galaxy') atlas?.suspend()
       },
       options,
     )

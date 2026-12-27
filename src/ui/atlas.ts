@@ -58,10 +58,20 @@ const markup = `
   <div class="actions"><button autofocus>Cancel</button><button class="confirm">Confirm jump</button></div>
 </dialog>`
 
-// Only the browser host can lose its native modal between flight frames.
-type AtlasPanel = Atlas & { readonly closed?: boolean }
+// Only navigation preferences survive a hidden tab. The returning pilot
+// gets a new sample, a new inspection and a fresh, unconfirmed quote.
+interface AtlasPosition {
+  query: AtlasQuery
+  selection: string
+  filter: string
+  page: number
+  scope: 'all' | 'visitable' | 'observe'
+  profile: boolean
+  searching: boolean
+}
+type AtlasPanel = Atlas & { readonly closed?: boolean; position?(): AtlasPosition | undefined }
 
-export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel => {
+export const createAtlas = (root: HTMLElement, dispatch: Dispatch, restored?: AtlasPosition): AtlasPanel => {
   const dialog = document.createElement('dialog')
   dialog.className = 'tgu-system tgu-atlas'
   dialog.ariaLabel = 'Galaxy atlas'
@@ -484,6 +494,19 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
     get closed() {
       return !dialog.open || !dialog.isConnected
     },
+    position() {
+      if (disposed || !sample?.browse || loading() || pending || !selected || !sample.stars?.length)
+        return
+      return {
+        query: sample.browse.query,
+        selection: selected.star.id,
+        filter: search.value,
+        page,
+        scope: scope === all ? 'all' : scope === visitable ? 'visitable' : 'observe',
+        profile: profileView.showing(),
+        searching: dialog.classList.contains('searching'),
+      }
+    },
     update(value) {
       if (
         disposed ||
@@ -543,7 +566,10 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
       here = currentValid ? marker(value.current, value.current, value.visited) : undefined
       if (here) index.set(here.star.id, here)
       else canvas.width = 0
-      const target = focusReturned ? index.get(focusId) : undefined
+      const position = stars && restored?.query === value.browse?.query ? restored : undefined
+      if (stars) restored = undefined
+      const returning = position && index.get(position.selection)
+      const target = returning ?? (focusReturned ? index.get(focusId) : undefined)
       availability.hidden = !value.canVisit
       if (target && !inScope(target)) setScope(all)
       if (!pending && (reset || requested || target || value.browse?.busy)) {
@@ -552,6 +578,13 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
         page = 0
       }
       if (target) selection = target.star.id
+      if (position && returning) {
+        search.value = position.filter
+        page = position.page
+        setScope(
+          position.scope === 'all' ? all : position.scope === 'visitable' ? visitable : button('.availability button:last-child'),
+        )
+      }
       selected = index.get(selection)
       points = [...index.values()]
       // Retain the route's order and first selection for curated primary lists.
@@ -588,7 +621,9 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
               ? preset
               : index.get(preset?.star.id ?? ''),
         )
-      if (browsing) {
+      if (returning && position?.profile && value.inspect) inspect.click()
+      else if (returning && position?.searching) browse.click()
+      else if (browsing) {
         const row = Array.from(results.querySelectorAll('button')).find(
           (r) => r.dataset.id === browsing,
         )
