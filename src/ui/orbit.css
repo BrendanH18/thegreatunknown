@@ -240,6 +240,16 @@
   & .actions {
     flex-wrap: wrap;
   }
+  & .approval {
+    margin-top: 8px;
+  }
+  & .altitudeDetail,
+  & .mapStatus,
+  & .burnSummary,
+  & .editPlan,
+  & .chartData {
+    display: none;
+  }
   & .execute {
     width: 100%;
     border: 1px solid;
@@ -307,12 +317,6 @@
       grid-template-rows: auto minmax(220px, 1fr) clamp(215px, 100dvh - 360px, 438px);
     }
   }
-  @media (min-width: 370px) and (max-width: 640px) and (orientation: portrait) {
-    & .execute {
-      width: auto;
-      margin: 0;
-    }
-  }
   @media (max-height: 390px) {
     & .approach,
     & .legend,
@@ -326,6 +330,312 @@
 }
 .tgu-orbit .orbitNotes {
   display: contents;
+}
+
+/* The full planner stays available. During the first orbit put its extra
+   readings with the flight model, keeping warnings beside the controls. */
+.tgu-system.tgu-orbit.teaching {
+  & .legs:has(option:only-child) {
+    & select,
+    & button:disabled {
+      display: none;
+    }
+    & .mapStatus {
+      display: block;
+      color: var(--ice);
+      font-weight: 600;
+      padding: 4px 0;
+    }
+    &:has(button:disabled)::after {
+      content: 'Forecast ready';
+      color: var(--accent);
+    }
+  }
+  & .forecast,
+  & .live,
+  & .apsides,
+  & .geometry,
+  & .route,
+  & .approach,
+  & .remove:disabled,
+  & .validation:empty,
+  & .approval:has(.execute:disabled) {
+    display: none;
+  }
+  & .chartData {
+    display: block;
+    white-space: pre-line;
+    margin-bottom: 12px;
+  }
+  & .legend {
+    font-size: 13px;
+    gap: 2px 12px;
+  }
+  & .legend span.draggable {
+    color: var(--gold);
+  }
+  &.safe {
+    --gold: #ffeb80;
+  }
+  & .pick {
+    border: 0;
+    margin: 0;
+    padding-top: 0;
+  }
+  & .lessonFind:not(:hover, :active) {
+    color: var(--ice);
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  & .flightModel {
+    border-top: 1px solid var(--rule);
+    margin-top: 10px;
+    font-size: 14px;
+  }
+  &:where(:has(.lesson:is([data-stage='compare'], [data-stage='consent'], [data-stage='done']))) {
+    /* One spoken summary in the existing live region and one visible graph. */
+    & .brief > div {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    & .altitudeDetail {
+      display: block;
+      padding: 8px 0 20px;
+      border-bottom: 1px solid var(--rule);
+      margin-bottom: 14px;
+    }
+    & .rise {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    & .rise b {
+      font-size: 28px;
+      margin-right: 4px;
+      letter-spacing: -0.02em;
+    }
+    & .altitudeTitle {
+      color: var(--ice);
+      margin: 4px 0 12px;
+    }
+    & .altitudeScale {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 10px 12px;
+      align-items: center;
+    }
+    & .altitudeScale strong {
+      text-align: right;
+      font-size: 17px;
+      color: #f3f9ff;
+    }
+    & .altitudeScale i {
+      position: relative;
+      height: 2px;
+      background: linear-gradient(
+        90deg,
+        #668098 var(--origin),
+        currentColor var(--origin) var(--at),
+        #668098 var(--at)
+      );
+      color: var(--ice);
+      &::before,
+      &::after {
+        content: '';
+        position: absolute;
+      }
+      &::before {
+        inset: -3px 0 auto;
+        height: 7px;
+        background: linear-gradient(90deg, #668098 1px, transparent 1px) 0 0 / var(--tick) 100%;
+        border-right: 1px solid #668098;
+      }
+      &::after {
+        left: var(--at);
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: 9px;
+        height: 9px;
+        border: 2px solid;
+        border-radius: 50%;
+        background: #0c192a;
+      }
+      &:nth-of-type(2) {
+        color: #84d7ff;
+        &::after {
+          border-radius: 1px;
+          transform: translate(-50%, -50%) rotate(45deg);
+          width: 6px;
+          height: 6px;
+          background: currentColor;
+        }
+      }
+      &:nth-of-type(3) {
+        color: var(--accent);
+        &::after {
+          background: currentColor;
+        }
+      }
+    }
+    & .limits {
+      grid-column: 2;
+      display: flex;
+      justify-content: space-between;
+      color: var(--ice);
+      font-size: 12px;
+      border-top: 1px solid var(--rule);
+      padding-top: 4px;
+    }
+    & .residual {
+      text-align: right;
+      color: var(--accent);
+      font-size: 14px;
+      margin-top: 8px;
+    }
+    & .burnSummary {
+      display: block;
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+    & .execute {
+      margin: 12px 0;
+      font-weight: 700;
+      min-height: 50px;
+    }
+    & .editPlan {
+      display: block;
+      color: var(--ice);
+      text-decoration: underline;
+      margin: 0 auto;
+    }
+    & .message {
+      color: var(--ice);
+      font-size: 14px;
+      margin-block: 8px;
+    }
+  }
+  &:has(.lesson[data-stage='done']) .editPlan {
+    display: none;
+  }
+  &:has(.lesson:is([data-stage='compare'], [data-stage='consent'])):has(
+      .editPlan[aria-expanded='false']
+    ) {
+    & #burnFields,
+    & .actions,
+    & .clearPlan {
+      display: none;
+    }
+    /* Centre the whole decision when Review or Show control scrolls to
+       Execute. On shorter screens reserve the button's full hit area. */
+    & .editor {
+      flex: 1;
+      container-type: size;
+    }
+    & .execute {
+      scroll-margin-block-start: max(0px, 100cqh - 64px);
+    }
+  }
+  &:has(.lesson[data-stage='consent']) .execute:enabled {
+    color: #07111f;
+    background: var(--accent);
+    box-shadow: none;
+    border-color: var(--accent);
+  }
+  @media (max-width: 760px), (max-height: 540px) {
+    & section {
+      grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+    & .altitudeDetail:not(:empty) {
+      margin-bottom: 8px;
+      padding: 0 0 8px;
+    }
+    & .rise > b {
+      font-size: 21px;
+    }
+    & .altitudeDetail .altitudeTitle {
+      font-size: 13px;
+      margin: 0 0 5px;
+    }
+    & .altitudeDetail .altitudeScale {
+      gap: 4px 10px;
+    }
+    & .altitudeDetail .altitudeScale strong {
+      font-size: 15px;
+    }
+    & .altitudeScale .limits {
+      padding-top: 0;
+    }
+    & .approval .execute {
+      margin: 6px 0;
+      min-height: 44px;
+    }
+    & .approval .burnSummary {
+      margin-bottom: 2px;
+    }
+    & .message {
+      margin-block: 4px;
+    }
+    & .flightModel {
+      margin-top: 4px;
+    }
+  }
+  @media (max-width: 640px) and (orientation: portrait) {
+    &[open]:has(.lesson) {
+      grid-template-rows: auto minmax(0, 1fr) clamp(208px, 100dvh - 360px, 405px);
+    }
+  }
+  @media (max-width: 530px) and (orientation: landscape) {
+    &[open] {
+      grid-template-columns: minmax(0, 1fr) 46%;
+    }
+  }
+  @media (max-height: 355px), (max-height: 600px) and (orientation: portrait) {
+    & .altitudeDetail,
+    & .approval {
+      line-height: 1.2;
+    }
+    & .altitudeDetail:not(:empty) {
+      padding: 0;
+      border: none;
+      margin-bottom: 4px;
+    }
+    & .rise > b {
+      font-size: 17px;
+    }
+    & .altitudeDetail .altitudeTitle {
+      margin: 0;
+    }
+    & .altitudeDetail .altitudeScale {
+      gap: 1px 8px;
+    }
+    & .approval {
+      margin-top: 2px;
+    }
+    & .approval .model span {
+      display: none;
+    }
+    & .approval .execute {
+      margin: 3px 0;
+    }
+  }
+  @media (max-height: 540px), (max-width: 640px) and (max-height: 790px) {
+    &:has(.lesson[data-stage='add']) .editor {
+      display: flex;
+      flex-direction: column;
+      & > * {
+        flex-shrink: 0;
+      }
+      & .jumpReserve {
+        order: -2;
+      }
+      & .actions {
+        order: -1;
+        padding-block: 4px 8px;
+      }
+    }
+  }
 }
 .tgu-system.tgu-orbit:has(.lesson) {
   --gold: #ffc477;

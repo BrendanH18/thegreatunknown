@@ -1,6 +1,7 @@
 import type { Binding, Bindings } from '../core/contracts'
 import type { createTutorial, LessonSignals } from '../game/tutorial'
 import { focusFlight } from './menus'
+import { altitudePlot } from './orbitAltitude'
 import { key } from './readings'
 import { flightPress } from './touch'
 
@@ -97,9 +98,18 @@ function km(metres: number) {
   return (metres / 1000).toFixed(1)
 }
 
-export function apsides({ radius, before, predicted, actual }: Hint['values']) {
+export function apsides(
+  { radius, before, predicted, actual }: Hint['values'],
+  inset?: HTMLElement | null,
+) {
   if (!(predicted > before && before > 0)) return ''
   // Match the 400 km opening altitude. The full chart still uses radii.
+  if (inset)
+    inset.innerHTML = altitudePlot(
+      (before - radius) / 1000,
+      (predicted - radius) / 1000,
+      actual > 0 ? (actual - radius) / 1000 : undefined,
+    )
   const result =
     actual > 0
       ? ` · Measured ${km(actual - radius)} (${(actual - predicted).toFixed(2)} m vs preview)`
@@ -274,7 +284,9 @@ export function lessonView(
     }
     instruct(hint)
     reading.textContent =
-      values && host !== hud && ['compare', 'consent', 'done'].includes(name) ? apsides(values) : ''
+      values && host !== hud && ['compare', 'consent', 'done'].includes(name)
+        ? apsides(values, host.closest('dialog')?.querySelector('.altitudeDetail'))
+        : ''
     const review = plan === 'saved'
     const inspect = plan === 'custom'
     openOrbit = host === hud && (review || inspect || value === 'sampled' || action === 'orbit')

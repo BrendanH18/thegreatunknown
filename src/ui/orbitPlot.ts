@@ -79,6 +79,7 @@ type OrbitView = {
   safe: boolean
   /** The first burn is the autopilot's. */
   automatic: boolean
+  lesson: boolean
 }
 
 // Session data is borrowed. Compare the actual samples, including velocity
@@ -122,6 +123,7 @@ export function orbitPlot(canvas: HTMLCanvasElement) {
         cursor,
         safe,
         automatic,
+        request.lesson,
         closest?.time,
       ]
       if (
@@ -150,7 +152,7 @@ export function orbitPlot(canvas: HTMLCanvasElement) {
 
 function plot(
   surface: ChartSurface,
-  { flight, body, leg, detail, cursor, safe, automatic }: OrbitView,
+  { flight, body, leg, detail, cursor, safe, automatic, lesson }: OrbitView,
 ) {
   const { canvas, width: w, height: h, dpr } = surface
   if (!w || !h) return
@@ -239,7 +241,13 @@ function plot(
     const p = points[i]!,
       v = local[i - first]!
     g.lineTo(v.x, v.y)
-    if (p.time === flight.trajectory!.closest?.time) mark(i, 'Closest', '#fff')
+    // Closest to Earth repeats the near side during the Earth lesson. The
+    // numeric encounter remains in Flight model and units.
+    if (
+      p.time === flight.trajectory!.closest?.time &&
+      (!lesson || flight.target?.body.id !== body.id)
+    )
+      mark(i, 'Closest', '#fff')
     if (i > first && p.time === points[i - 1]!.time) {
       const index = flight.nodes.findIndex((n) => n.time === p.time)
       v.burn = index
@@ -254,7 +262,7 @@ function plot(
       const prior = points[i - 1]!
       mark(
         Math.abs(dot(prior.position, prior.velocity)) < Math.abs(rate) ? i - 1 : i,
-        direction > 0 ? 'Pe' : 'Ap',
+        direction > 0 ? 'Pe' : lesson && w >= 420 ? 'Ap · Far side' : 'Ap',
         blue,
       )
     }
@@ -277,6 +285,14 @@ function plot(
       g.fill()
       g.stroke()
     }
+    // Keep both exact positions, but give the draggable node the callout
+    // when a short lead puts the ship and ignition a few pixels apart.
+    if (
+      lesson &&
+      text === 'Ship' &&
+      labels.some((l) => l.color === gold && Math.hypot(x - l.x, y - l.y) < 32)
+    )
+      continue
     const span = g.measureText(text).width / 2 + 6
     placement: for (const dy of [-24, 24, -48, 48, 0, -70, 70])
       for (const side of [1, -1]) {

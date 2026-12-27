@@ -10,17 +10,20 @@ import type { LessonEditor } from './lesson'
 import './system.css'
 import './orbit.css'
 
+const teachingSteps = new Set(['edit', 'correct', 'add', 'compare', 'consent', 'done'])
+
 const markup = `
 <header><h2>${horizon}Orbit planner</h2><button>Return to flight</button></header>
 <section>
   <div class="legs">
+    <div class="mapStatus"></div>
     <select aria-label="Forecast leg"></select>
     <button aria-pressed="false">Close-up</button>
   </div>
   <canvas role="img" aria-label="Projected patched conics"></canvas>
   <div class="empty" hidden>Prediction unavailable</div>
   <div class="orbitNotes">
-    <div class="legend">Planes unfolded · True radii <span>■ Drag burn</span></div>
+    <div class="legend">Planes unfolded · True radii <span></span></div>
     <div class="geometry"></div>
     <div class="route"></div>
     <div class="approach"></div>
@@ -29,6 +32,7 @@ const markup = `
 <aside>
   <div class="forecast" role="status"></div>
   <div class="editor">
+  <div class="altitudeDetail" aria-hidden="true"></div>
   <div class="live"></div>
   <div class="apsides"></div>
   <details class="manualMoon">
@@ -36,6 +40,7 @@ const markup = `
     <p>Start a fresh Sol flight with the stock engine and a full tank. This device keeps your previous Sol flight. Select Moon, then Orbit → Moon course.</p>
   </details>
   <div class="lunar" hidden></div>
+  <div id="burnFields">
   <div class="pick"><select aria-label="Planned burn"></select><button>+ New</button></div>
   <div class="clock"></div>
   ${fields
@@ -48,14 +53,22 @@ const markup = `
     })
     .join('')}
   <div class="budget"></div>
+  </div>
   <div class="jumpReserve" id="burn-reserve" role="status"></div>
   <div class="validation" role="status"></div>
-  <div class="actions"><button class="remove">Delete</button><button class="apply" aria-describedby="burn-reserve"></button>
-  <div class="model">Plan assumes instant burns. Execute uses fuel at 1×.</div>
-  <button class="execute" aria-describedby="burn-reserve">Execute next burn</button></div>
+  <div class="actions"><button class="remove">Delete</button><button class="apply" aria-describedby="burn-reserve"></button></div>
+  <div class="approval">
+    <div class="burnSummary"></div>
+    <div class="model" id="burn-model"><span>Preview assumes instant thrust. </span>Execute uses fuel at 1×.</div>
+    <button class="execute" aria-describedby="burn-model burn-reserve">Execute next burn</button>
+  </div>
+  <button class="editPlan" aria-expanded="false" aria-controls="burnFields">Edit plan</button>
   <button class="clearPlan" hidden>Clear all burns</button>
   <div class="message" role="status"></div>
-  <details><summary>Flight model and units</summary><p><span class="epochNote"></span> T+ is measured from the paused flight time. Velocity components in m/s. Forecast uses instantaneous burns, without drag or manual thrust. Pe and Ap mark sampled periapsis and apoapsis. All radii from centre. Each patched conic is shown face-on in the direction of travel. The chart preserves sample radii and swept angles, omitting tilt between planes. Drag a square along the existing forecast or use the time field or slider. Ticks mark planned burns. The ring shows the draft until you apply it. ≈ marks interpolation between samples.</p></details>
+  <details class="flightModel"><summary>Flight model and units</summary>
+    <p class="chartData"></p>
+    <p><span class="epochNote"></span> T+ is measured from the paused flight time. Velocity components in m/s. Forecast uses instantaneous burns, without atmospheric drag or manual thrust. Pe and Ap mark sampled periapsis and apoapsis. All radii from centre. Each patched conic is shown face-on in the direction of travel. The chart preserves sample radii and swept angles, omitting tilt between planes. Drag a square along the existing forecast or use the time field or slider. Ticks mark planned burns. The ring shows the draft until you apply it. ≈ marks interpolation between samples.</p>
+  </details>
   </div>
 </aside>`
 
@@ -89,12 +102,18 @@ export function createOrbit(
   const remove = find('.remove')
   const clear = find('.clearPlan')
   const execute = find('.execute')
+  const editPlan = find('.editPlan')
   const canvas = find<HTMLCanvasElement>('canvas')
   const chart = orbitPlot(canvas)
   const status = find('.validation')
   const warning = find('.jumpReserve')
   let reserve: ReturnType<typeof jumpReserve> = null
   const editor = find<HTMLElement>('.editor')
+  const tips = dialog.getElementsByClassName('lesson')
+  const chartData = find<HTMLElement>('.chartData')
+  const readings = dialog.querySelectorAll(
+    '.forecast, .live, .apsides, .geometry, .route, .approach',
+  )
   const geometry = find<HTMLElement>('.geometry')
   const dragHint = find<HTMLElement>('.legend span')
   const ticks = find<HTMLElement>('.ticks')
@@ -115,6 +134,7 @@ export function createOrbit(
   let impulses: number | undefined
   let frame = ''
   let guiding = false
+  let lesson = false
   /** The pilot's plan behind a burn of the autopilot's, else null. */
   let own: readonly Burn[] | null = null
   /** What comes back when the computer stops. Not a burn that it has started. */
@@ -233,6 +253,18 @@ export function createOrbit(
     showSelection()
     edited?.()
   }
+  function expandEditor(expand: boolean) {
+    editPlan.ariaExpanded = String(expand)
+    write(editPlan, expand ? 'Hide editor' : 'Edit plan')
+  }
+  editPlan.onclick = () => {
+    const expand = editPlan.ariaExpanded !== 'true'
+    expandEditor(expand)
+    if (expand) {
+      pick.focus({ preventScroll: true })
+      showSelection()
+    } else editor.scrollTop = 0
+  }
   function showSelection() {
     editor.scrollTop = 0
     const bottom = controls[0]!.number.getBoundingClientRect().bottom
@@ -257,10 +289,19 @@ export function createOrbit(
   // Keep the selected burn and T+ in view when that or a new hint shrinks
   // the editor, without resetting the user's scroll on ordinary HUD updates.
   const resize = new ResizeObserver(() => {
+    // On accepting a lesson burn the picker folds away. Keep the next Tab
+    // on Review, without leaving Enter on a button that can arm thrust.
+    if (
+      tips[0]?.getAttribute('data-stage') === 'compare' &&
+      editPlan.ariaExpanded !== 'true' &&
+      (document.activeElement === pick || document.activeElement === document.body)
+    )
+      find<HTMLElement>('.brief').focus({ preventScroll: true })
     if (document.activeElement === pick) showSelection()
     else if (document.activeElement === controls[0]!.number) revealTime()
   })
   resize.observe(editor)
+  resize.observe(find('.altitudeDetail'))
   // The Moon course can return after a draft becomes a planned burn.
   // Its row moves the time field without resizing the editor itself.
   resize.observe(find('.lunar'))
@@ -320,6 +361,7 @@ export function createOrbit(
     execute.disabled = true
     snapshot = undefined
     requested = focusTime
+    if (editPlan.ariaExpanded === 'true') expandEditor(false)
     // Apply may become disabled on the very next sample. Keep keyboard
     // focus in the editor without implicitly arming the execution button.
     pick.focus({ preventScroll: true })
@@ -365,9 +407,11 @@ export function createOrbit(
       const { flight, settings, message, planner } = session
       const { ship, trajectory, nodes, primary, orbit, controls: axes } = flight
       const changed = !samePlan(nodes, plan) || !own !== !planner?.own
+      const teaching = teachingSteps.has(tips[0]?.getAttribute('data-stage') ?? '')
       if (
         stamp < next &&
         !changed &&
+        teaching === lesson &&
         state === planner?.state &&
         impulses === planner?.impulses &&
         guiding === !!planner?.guidance &&
@@ -381,6 +425,7 @@ export function createOrbit(
       if (changed || now !== flight.time || frame !== primary.body.id || budget !== ship.deltaV)
         moon.invalidate()
       state = planner?.state
+      lesson = teaching
       impulses = planner?.impulses
       guiding = !!planner?.guidance
       own = planner?.own ?? null
@@ -400,6 +445,13 @@ export function createOrbit(
         !!forecast &&
         editable &&
         forecast.legs.every((l) => flight.sources.some((s) => s.body.id === l.id))
+      dialog.classList.toggle('teaching', lesson && ready)
+      if (lesson) {
+        write(
+          find('.mapStatus'),
+          `${primary.body.name} · ${flight.paused ? 'Paused' : flight.warp + '×'}`,
+        )
+      }
       const safe = settings.palette === 'colorblind'
       dialog.classList.toggle('safe', safe)
       const thrust = Math.round(100 * axes.throttle)
@@ -433,6 +485,11 @@ export function createOrbit(
           ),
         )
         requested = undefined
+        const burn = plan[0]
+        write(
+          find('.burnSummary'),
+          burn ? `Prograde ${burn.prograde} m/s · T+${Math.round(burn.time - now)} s` : '',
+        )
       }
       const suggestion = moon.update(session, ready)
       if (suggestion && !dirty && !plan.length && reference === now) {
@@ -499,12 +556,14 @@ export function createOrbit(
             .join(' · '),
         )
         const view = chart.draw(
-          { flight, body, leg, detail, cursor: time, safe, automatic: !!own },
+          { flight, body, leg, detail, cursor: time, safe, automatic: !!own, lesson },
           changed,
         )
         track = view?.track ?? []
         write(geometry, view?.readout ?? '')
-        write(dragHint, track.some((v) => v.burn >= 0) ? '■ Drag burn' : 'Patched conics')
+        const draggable = editable && track.some((v) => v.burn >= 0)
+        dragHint.classList.toggle('draggable', draggable)
+        write(dragHint, draggable ? '■ Drag to adjust burn time' : 'Patched conics')
         disable(zoom, !view?.canZoom)
         if (zoom.disabled) {
           detail = false
@@ -521,6 +580,13 @@ export function createOrbit(
         write(route, primary.body.name + ' radius ' + measure(primary.body.radius))
       }
       if (leg) follow = false
+      if (lesson)
+        write(
+          chartData,
+          Array.from(readings, (el) => el.textContent)
+            .filter(Boolean)
+            .join('\n'),
+        )
       next = stamp + 200
       this.samples++
     },
