@@ -433,3 +433,17 @@ export async function access(
   if (compare && result === absent) conflict()
   return result
 }
+
+// Queue all the small metadata reads for one page in a single readonly
+// transaction. The caller supplies only the exact keys visible on that page.
+export async function readPageMetadata(
+  open: ReturnType<typeof connections>,
+  keys: IDBValidKey[],
+  signal: AbortSignal,
+) {
+  if (!keys.length) return []
+  const reads = await transaction<IDBRequest<unknown>[]>(open, signal, {}, (store, done) => {
+    done(keys.map((key) => store.get(key)))
+  })
+  return reads === absent ? [] : reads.map((read) => read.result)
+}

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { MenuSample, Mode, PreservedPage } from '../../src/core/contracts'
+import type * as Storage from '../../src/game/archiveStorage'
+import type * as Originals from '../../src/game/archiveRecovery'
 
 const url = 'http://127.0.0.1:5173/tools/flight-menu/'
 const keys = Array.from({ length: 16 }, (_, i) => i.toString(16).repeat(63) + '0')
@@ -25,6 +27,93 @@ test.beforeEach(async ({ page }) => {
   await page.goto(url)
   await expect(page.locator('.listPreserved:visible')).toHaveCount(0)
   await update(page, { canListPreserved: true })
+})
+
+test('a short screen keeps the chosen survey and fingerprint together during keyboard export', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await list(page, 'unknown').press('Enter')
+  const modal = dialog(page)
+  await reply(page, {
+    ...full,
+    summaries: {
+      [keys[0]!]: { preview: { location: 'Moon orbit', surveyed: 1 } },
+      [keys[1]!]: { preview: { location: 'Landed on World 3 · Kepler', surveyed: 4 } },
+    },
+  })
+  const rows = modal.locator('li')
+  await expect(rows.first().locator('strong')).toHaveText('Moon orbit · 1 world surveyed')
+  await expect(rows.first()).toContainText('Save date unavailable')
+  await expect(rows.nth(2)).toContainText('Flight details unavailable')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  const selected = rows.nth(1)
+  const button = selected.getByRole('button', {
+    name: /Landed on World 3 · Kepler · 4 worlds surveyed/,
+  })
+  await expect(button).toBeFocused()
+  await expect(button).toHaveAccessibleDescription('SHA-256 · ' + keys[1])
+  await expect(selected.locator('strong')).toBeInViewport({ ratio: 1 })
+  await expect(selected.locator('code')).toHaveText(keys[1]!)
+  await expect(button).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Space')
+  expect((await actions(page)).at(-1)).toEqual({
+    type: 'exportPreserved',
+    mode: 'unknown',
+    fingerprint: keys[1],
+  })
+})
+
+test('a page reads only matching display metadata for its visible fingerprints', async ({
+  page,
+}) => {
+  const first = await page.evaluate(
+    async (digests) => {
+      const path = '/src/game/'
+      const { connections, transact }: typeof Storage = await import(path + 'archiveStorage.ts')
+      const { pageOriginals }: typeof Originals = await import(path + 'archiveRecovery.ts')
+      const open = connections()
+      const signal = new AbortController().signal
+      const mode = 'unknown'
+      const preview = { location: 'Moon orbit', surveyed: 2 }
+      await transact(open, mode, signal, { create: true, write: true }, (_, store) => {
+        for (const digest of digests) store.put('legacy', ['preserved', mode, digest])
+        const add = (i: number, changes: object) => {
+          const digest = digests[i]!
+          store.put({ mode, digest, preview, ...changes }, ['preserved-info', mode, digest])
+        }
+        add(0, { savedAt: 1704000000000 })
+        add(1, { savedAt: -1 })
+        add(2, { digest: digests[1] })
+        add(3, { mode: 'sol' })
+        add(4, { preview: { ...preview, location: '<img>' } })
+        add(5, { preview: { ...preview, surveyed: -1 } })
+        add(16, {})
+      })
+      const reads: unknown[] = []
+      const get = IDBObjectStore.prototype.get
+      IDBObjectStore.prototype.get = function (key) {
+        reads.push(key)
+        return get.call(this, key)
+      }
+      try {
+        return { page: await pageOriginals(open, mode, null, signal), reads }
+      } finally {
+        IDBObjectStore.prototype.get = get
+      }
+    },
+    [...keys, finalKey],
+  )
+  expect(first.reads).toEqual(keys.map((digest) => ['preserved-info', 'unknown', digest]))
+  const preview = { location: 'Moon orbit', surveyed: 2 }
+  expect(first.page).toEqual({
+    ...full,
+    summaries: {
+      [keys[0]!]: { preview, savedAt: 1704000000000 },
+      [keys[1]!]: { preview },
+    },
+  })
 })
 
 test('keyboard paging in an empty mode exports exactly the displayed key and mode', async ({

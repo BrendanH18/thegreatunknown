@@ -771,6 +771,11 @@
       padding: 0 var(--pad);
       scroll-padding: 10px;
     }
+    & p {
+      margin: 12px 0;
+      font-size: 15px;
+      text-wrap: pretty;
+    }
     & [role='status'] {
       margin-block: 14px;
       white-space: pre-line;
@@ -784,11 +789,24 @@
       border-top: 1px solid #283e55;
       padding-block: 12px;
     }
+    & li strong {
+      display: block;
+      text-wrap: balance;
+    }
+    & .fingerprint {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 2px 8px;
+      margin-top: 5px;
+      font-size: 12px;
+      color: var(--ice);
+    }
     & code {
       display: block;
-      max-width: 32.5ch;
-      font: 14px/1.45 monospace;
-      color: #f4f9ff;
+      width: 32.5ch;
+      max-width: 100%;
+      font: 13px/1.45 monospace;
       overflow-wrap: anywhere;
       user-select: all;
     }
@@ -815,7 +833,7 @@
         gap: 8px;
       }
       & .exportPreserved {
-        scroll-margin-block-start: 54px;
+        scroll-margin-block-start: 128px;
       }
       & code {
         font-size: clamp(12px, 3.8vw, 14px);

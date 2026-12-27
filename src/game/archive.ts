@@ -48,6 +48,7 @@ import {
   exportOriginal,
   pageOriginals,
   preserved,
+  preservedInfo,
   type Review,
 } from './archiveRecovery'
 import {
@@ -430,6 +431,17 @@ function archive(profile?: PlayerProfile) {
         }
         if (flight && original) {
           preserve(store, original, flight.row, copy)
+          const details =
+            attempt ??
+            saveDetails(
+              flight.record,
+              isSaveDate(previous?.savedAt) ? previous.savedAt : undefined,
+              !previous || previous.unchecked ? 'unchecked' : !!paired,
+            )
+          store.put(
+            { ...details, mode, digest: flight.row.digest },
+            preservedInfo(mode, flight.row.digest),
+          )
           if (attempt) store.put(attempt, latestRetry(mode))
           if (paired) store.put(paired, retryCheckpoint(mode, flight.row.digest))
         }

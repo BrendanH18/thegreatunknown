@@ -1,4 +1,5 @@
 import type { Action, MenuSample, Mode, PreservedPage } from '../core/contracts'
+import { saveDescription } from './saveDescription'
 
 // A page belongs to one request. Never sort or filter a bad reply into a
 // different page, or continue from a cursor the pilot hasn't seen.
@@ -12,7 +13,12 @@ export function checkedPage(page: PreservedPage | undefined, mode: Mode, after: 
     previous = key
   }
   if (page.next !== null && (keys.length !== 16 || page.next !== previous)) return
-  return { mode, fingerprints: [...keys], next: page.next }
+  return {
+    mode,
+    fingerprints: [...keys],
+    next: page.next,
+    ...(page.summaries && { summaries: page.summaries }),
+  }
 }
 
 function samePage(a: PreservedPage, b: PreservedPage) {
@@ -107,16 +113,30 @@ export function preservedDialog(
       : after
         ? 'No more preserved copies.'
         : 'No preserved copies for this slot.'
-    reset([summary, notice, count && 'File fingerprints · SHA-256'].filter(Boolean).join('\n'))
+    reset([summary, notice].filter(Boolean).join('\n'))
     for (const fingerprint of current.fingerprints) {
       const row = document.createElement('li')
+      const identity = document.createElement('div')
+      const label = document.createElement('strong')
+      const details = current.summaries?.[fingerprint]
+      const description = details ? saveDescription(details) : 'Flight details unavailable'
+      // The date is last. Keep any separators in a distant world's name intact.
+      const date = description.lastIndexOf(' · ')
+      label.textContent = date === -1 ? description : description.slice(0, date)
+      identity.append(label)
+      if (date !== -1) identity.append(description.slice(date + 3))
+      const hash = document.createElement('div')
+      hash.className = 'fingerprint'
       const code = document.createElement('code')
       code.textContent = fingerprint
+      hash.append('SHA-256', code)
+      identity.append(hash)
       const save = button('Export copy', 'exportPreserved', () => {
         send({ type: 'exportPreserved', mode, fingerprint })
       })
-      save.ariaLabel = 'Export copy · ' + name + ' · ' + fingerprint
-      row.append(code, save)
+      save.ariaLabel = 'Export copy · ' + name + ' · ' + (details ? description : fingerprint)
+      if (details) save.ariaDescription = 'SHA-256 · ' + fingerprint
+      row.append(identity, save)
       rows.append(row)
     }
     restart()

@@ -85,12 +85,19 @@ test('two confirmed Earth Return restarts keep the original survey exportable', 
   await tap('Preserved copies · Exploration · Earth')
   const preserved = page.locator('dialog.preserved')
   await expect(preserved.locator('code')).toHaveText(survey.digest, ready)
+  await expect(preserved.locator('li strong')).toHaveText('Earth orbit · 1 world surveyed')
+  await expect(preserved.locator('li')).toContainText(/Saved .+ at \d\d:\d\d/)
+  const exportCopy = preserved.getByRole('button', { name: /^Export copy/ })
+  await expect(exportCopy).toHaveAccessibleName(
+    /^Export copy · Exploration · Earth · Earth orbit · 1 world surveyed · Saved /,
+  )
+  await expect(exportCopy).toHaveAccessibleDescription('SHA-256 · ' + survey.digest)
   if (process.env.RESUME_CAPTURE)
     await page.screenshot({
       path: process.env.RESUME_CAPTURE + '/' + info.project.name + '-earned-survey.png',
     })
   const download = page.waitForEvent('download')
-  await preserved.getByRole('button', { name: /^Export copy/ }).tap()
+  await exportCopy.tap()
   const exported = await readFile(await (await download).path())
   expect(digest(exported)).toBe(survey.digest)
   expect(JSON.parse(exported.toString()).record.voyage.snapshot.targetId).toBe('moon')
