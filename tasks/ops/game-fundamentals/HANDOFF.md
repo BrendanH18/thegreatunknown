@@ -392,7 +392,8 @@ checkpoints, 300 first purchase sequences and both sides of Saturn's
   production build, 127 focused tests and all 30 Chromium cases in
   `flight-sync` and `mode-start`. The combined delivery uses those
   exact resolutions in the README, flight menu and its stylesheet.
-  The game code and tests match that tested tree.
+  The integration commit `c5523f08` matches that tested game code and
+  test suite.
 - Eight additional tests used real IndexedDB in Chromium and WebKit.
   Each engine covered both guest and pilot flight saves and saved retry
   restores. A second writer changed a backup between reading it and
@@ -444,3 +445,22 @@ xvfb-run -a pnpm exec playwright test \
 - These runs use software graphics, isolated profiles and a local test
   database. They do not establish native device performance or exercise
   production sign-in or storage.
+
+## Combined delivery
+
+The combined build at `c5523f08` includes the save protections from
+`925069d1`, the two flight modes from `cfe0ab9d` and the six fixes above.
+All 2,628 tests across 274 files passed with the full sweeps and
+PostgreSQL 16. The production build, type checks, formatting, lint,
+third-party notices, packaged tables and eight HTTP checks passed.
+
+One additional case failed in Chromium and WebKit. Save Earth, open
+`/play?mode=unknown&galaxy=42&seed=7&body=moon`, interrupt graphics
+startup and select **Restart flight**. The original launch rejected
+the mixed parameters. The retry received only the mode and saved a new
+flight before the pilot used a flight control.
+
+The [mixed-link test](../../../tests/e2e/spot-links.spec.ts) now checks
+both an uninterrupted launch and a failed first graphics context.
+With the one-use preview flag, both browsers left the archive unchanged
+after pausing and resumed the original Earth flight on reload.

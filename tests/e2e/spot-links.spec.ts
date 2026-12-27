@@ -219,9 +219,7 @@ test('an Observatory link opens the exact view and shares the current target wit
   await inspect(page, 'Exploration · Earth')
 })
 
-test('a failed graphics context keeps the original link for an explicit retry', async ({
-  page,
-}) => {
+async function failNextFlightContext(page: Page) {
   await page.addInitScript(() => {
     if (sessionStorage.getItem('lost-canvas')) return
     let failed: HTMLCanvasElement | undefined
@@ -242,6 +240,12 @@ test('a failed graphics context keeps the original link for an explicit retry', 
       },
     })
   })
+}
+
+test('a failed graphics context keeps the original link for an explicit retry', async ({
+  page,
+}) => {
+  await failNextFlightContext(page)
   const path = '/play?seed=42&body=saturn'
   await page.goto(path)
   await expect(page.locator('#retry')).toBeVisible(ready)
@@ -261,11 +265,21 @@ test('a distant start mixed with a shared orbit leaves Earth as the latest fligh
 
   // Neither seed belongs to a valid launch. Pausing this preview must not
   // create a distant save or make it the flight selected on the next visit.
-  await page.goto('/play?mode=unknown&galaxy=42&seed=7&body=moon')
-  await inspect(page, 'Exploration · The Great Unknown', 1)
-  await expect(menu(page).locator('.autosave')).toContainText('Autosave starts when you fly', ready)
-  await expect(page).toHaveURL('/play')
-  expect(await slots(page)).toEqual(original)
+  for (const retry of [false, true]) {
+    if (retry) await failNextFlightContext(page)
+    await page.goto('/play?mode=unknown&galaxy=42&seed=7&body=moon')
+    if (retry) {
+      await expect(page.locator('#retry')).toBeVisible(ready)
+      await page.locator('#retry').click()
+    }
+    await inspect(page, 'Exploration · The Great Unknown', 1)
+    await expect(menu(page).locator('.autosave')).toContainText(
+      'Autosave starts when you fly',
+      ready,
+    )
+    await expect(page).toHaveURL('/play')
+    expect(await slots(page)).toEqual(original)
+  }
   await page.reload()
   await inspect(page, 'Exploration · Earth')
 })

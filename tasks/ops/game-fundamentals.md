@@ -23,6 +23,8 @@ existing PR heads and live pilot data untouched.
 | FG backup review · Claude Opus 5.6 High | `bx_645mkfft` | Recheck all six fixes with the correction for a damaged previous backup |
 | Combined delivery · Lead | `bx_7bf2e9uq` | Build, static checks, data tables and full simulation suite with the Exploration and Sandbox changes |
 | Combined browser checks · Lead | `bx_73395ure` | Flight starts, mixed links, crash recovery and progression on the combined build |
+| Startup retry · Lead | `bx_rs3z7qxa` | Reproduce and verify an interrupted launch from a rejected mixed link |
+| Integration review · Claude Opus 5.6 High | `bx_85ans9m3` | Verify the flight menu integration, launch retry and preservation of the six fixes |
 
 Review the actual saves before and after two impacts, a pause and reload,
 two retries and an explicit restore. Test the same logic with a pilot

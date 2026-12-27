@@ -1751,3 +1751,9 @@ with the recovery changes. The crash card offers recovery first and
 explains what a fresh retry keeps. Both Exploration starts and Sandbox
 retain their original save keys and links. The game code and tests
 match the combined tree checked in the [final verification](tasks/ops/game-fundamentals/HANDOFF.md#final-verification).
+
+The [combined checks](tasks/ops/game-fundamentals/HANDOFF.md#combined-delivery)
+passed all 2,628 simulation and integration tests. A separate browser
+test exposed an unwanted autosave after restarting a rejected launch.
+Chromium and WebKit now keep it in preview through a failed graphics
+start. A normal reload returns to the original Earth flight.

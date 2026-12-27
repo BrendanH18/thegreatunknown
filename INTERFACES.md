@@ -1546,6 +1546,10 @@ and queries over 256 characters. Keep mode, intro, sound and self-test
 handling independent. Remember a rejected location before consuming
 mode or intro. Clear the mixed location keys so a refresh cannot activate
 the rejected link. Leave unrelated parameters and fragments in place.
+If startup fails after that cleanup, **Restart flight** carries the
+preview flag in the current history entry for one retry. Do not
+reconstruct the rejected location. A normal reload still resumes
+the last flight.
 
 Resolve bodies through the seeded authority. Share a circular orbit
 clear of air, rings and child spheres or a validated site 25 m above
