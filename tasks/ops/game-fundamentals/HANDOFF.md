@@ -219,6 +219,11 @@ cross-device recovery separately when the save policy changes.
    and braked at full thrust. The minimum heights were 118.9 km on
    Chromium and 119.5 km on WebKit. All 418 low-orbit checkpoints at 15
    and 17 km passed across 1× and 1,000×.
+   A follow-up on `afa84fd5` found that manual repair of a damaged slot
+   lost the launch pose and reported an orbit. The repair now preserves
+   that pose and reports **Moon approach** before and after reopening.
+   A file preview says **In flight near Moon** until verification. The
+   regression failed before the repair and passed on Chromium and WebKit.
 2. The crash screen explains the fresh ship and journal. Two committed
    retries, separated by a reload, kept the original surveyed landing
    available via **Restore previous local save**. The pilot archive test
@@ -236,6 +241,9 @@ cross-device recovery separately when the save policy changes.
    credit and resulting balance. A scanner stays fitted. All 300 purchase
    sequences across seeds 0–49 funded the drive. The matrix covered each
    first upgrade and both orders of a scanner and shield.
+   On a 390 × 844 viewport in Chromium and WebKit, a seed 42 pilot traded
+   the engine for the drive, jumped to Sol and resumed over Earth with
+   one survey and 17,500 kg of fuel.
 6. The range rule now follows the atmosphere. In Chromium and WebKit a
    stock Sol pilot accepted **First light** at Saturn, scanned, resumed at
    740 km, collected in vacuum and filed for two merit. Board, HUD and

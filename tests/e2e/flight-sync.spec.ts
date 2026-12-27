@@ -201,6 +201,77 @@ test('a pilot can restore a retried approach and its earlier flight without chan
   })
 })
 
+test('a damaged slot repaired during descent keeps the launch and an accurate flight label', async ({
+  page,
+}) => {
+  const orbit: FlightRecord = JSON.parse(
+    readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8'),
+  ).record
+  const descent: FlightRecord = JSON.parse(
+    readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8'),
+  )
+  const result = await page.evaluate(
+    async ({ orbit, descent }) => {
+      const path = '/src/'
+      const { createPlayerArchive, transferDetails }: typeof Archive = await import(
+        path + 'game/archive.ts'
+      )
+      const { connections, transact }: typeof Storage = await import(
+        path + 'game/archiveStorage.ts'
+      )
+      const { transferWorlds }: typeof Worlds = await import(path + 'flight/transferWorld.ts')
+      const open = transferWorlds({
+        async submit() {
+          throw Error('Unexpected star request in Sol')
+        },
+        stats: () => ({}),
+        dispose() {},
+      })
+      const signal = new AbortController().signal
+      const mode = 'sol'
+      const world = await open(mode, 1, signal)
+      const { live, transfer } = createPlayerArchive()
+      try {
+        await transact(connections(), mode, signal, { create: true, write: true }, (_, store) => {
+          store.put({ broken: true }, mode)
+        })
+        const problem = await live.assessSlot(mode, open, signal)
+        if (problem.kind !== 'damaged') throw new Error('Expected a damaged save')
+        const review = await live.reviewSlot(problem, open, signal)
+        if (review.kind !== 'ready') throw new Error('Expected a recovery review')
+        const saved = await review.ticket.replace(descent, world.authority, signal, {
+          approach: true,
+          launch: orbit,
+        })
+        const file = await live.exportCopy(mode, signal)
+        const incoming = transferDetails(new Uint8Array(await file!.arrayBuffer()))
+        const inspected = await live.inspect(mode, signal)
+        const earlier = transfer.hasCheckpoint(inspected)
+          ? await live.read(inspected, world.authority, signal, true)
+          : undefined
+        return {
+          saved: transfer.details(saved).preview?.location,
+          after: transfer.details(inspected).preview?.location,
+          earlier: earlier?.voyage.snapshot.ship.frameId,
+          incoming: incoming.preview?.location,
+          preserved: (await live.listPreserved(mode, null, signal)).fingerprints,
+        }
+      } finally {
+        world.dispose()
+        live.dispose()
+      }
+    },
+    { orbit, descent },
+  )
+  expect(result).toEqual({
+    saved: 'Moon approach',
+    after: 'Moon approach',
+    earlier: 'earth',
+    incoming: 'In flight near Moon',
+    preserved: [expect.any(String)],
+  })
+})
+
 test('a stale tab cannot clear a newer checkpoint or share it with another pilot', async ({
   page,
 }) => {

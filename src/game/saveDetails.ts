@@ -9,7 +9,10 @@ export interface SaveDetails {
 
 // Derive labels from the saved frame, never from a selected target, player
 // alias or a running simulation. Older records have the same snapshot.
-export function previewFlight(record: FlightRecord, approach = false): SavePreview | undefined {
+export function previewFlight(
+  record: FlightRecord,
+  approach: boolean | 'unchecked' = false,
+): SavePreview | undefined {
   const snapshot = record?.voyage?.snapshot
   const id = snapshot?.ship?.frameId
   if (typeof id !== 'string' || !Array.isArray(snapshot.journal?.discoveries)) return
@@ -31,13 +34,19 @@ export function previewFlight(record: FlightRecord, approach = false): SavePrevi
       ? 'Exploring ' + world
       : snapshot.ship.landed
         ? 'Landed on ' + world
-        : world + (approach ? ' approach' : ' orbit')
+        : approach === 'unchecked'
+          ? 'In flight near ' + world
+          : world + (approach ? ' approach' : ' orbit')
   const location = generated ? place + ' · ' + snapshot.system?.name : place
   const preview = { location, surveyed: snapshot.journal.discoveries.length }
   return isPreview(preview) ? preview : undefined
 }
 
-export function saveDetails(record: FlightRecord, savedAt?: number, approach = false): SaveDetails {
+export function saveDetails(
+  record: FlightRecord,
+  savedAt?: number,
+  approach: boolean | 'unchecked' = false,
+): SaveDetails {
   const preview = previewFlight(record, approach)
   return { ...(preview && { preview }), ...(savedAt && { savedAt }) }
 }

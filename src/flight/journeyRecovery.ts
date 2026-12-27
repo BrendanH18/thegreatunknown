@@ -13,8 +13,8 @@ export class ReviewChanged extends Error {}
 // A paused menu owns at most one offer or one page. The audience sees a
 // fingerprint, never a ticket, a high-water revision or an archive handle.
 export function journeyRecovery(
-  { archive, openStored, voyage }: Passage,
-  checkpoint: () => FlightRecord,
+  { archive, openStored, voyage, progress }: Passage,
+  checkpoint: () => { record: FlightRecord; approach: boolean },
 ) {
   const { mode } = voyage.authority
   let damaged: DamagedSlot | undefined
@@ -77,7 +77,7 @@ export function journeyRecovery(
     const expected = damaged
     if (!expected || requested !== mode || review || page || document.hidden)
       throw new ReviewChanged()
-    const time = checkpoint().voyage.snapshot.time
+    const time = checkpoint().record.voyage.snapshot.time
     // A previous confirmation or cancellation consumes the archive's
     // assessment. Compare a new assessment with the one shown in this menu.
     if (consumed) {
@@ -118,10 +118,13 @@ export function journeyRecovery(
     try {
       if (document.hidden || mode !== a.mode || a.fingerprint !== held.ticket.offer.fingerprint)
         throw new ReviewChanged()
-      const record = checkpoint()
+      const { record, approach } = checkpoint()
       if (record.voyage.snapshot.time !== held.time) throw new ReviewChanged()
       // Never turn a durable commit into an apparent failure on late abort.
-      const saved = await held.ticket.replace(record, voyage.authority, signal)
+      const saved = await held.ticket.replace(record, voyage.authority, signal, {
+        approach,
+        ...(approach && progress?.launch && { launch: progress.launch }),
+      })
       damaged = undefined
       return saved
     } finally {

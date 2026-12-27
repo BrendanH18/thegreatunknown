@@ -42,6 +42,13 @@ export interface SlotHeader {
   readonly time: number | null
 }
 
+export interface SavePosition {
+  /** Keep the last clear flight alongside the current approach on this device. */
+  readonly approach?: boolean
+  /** A new flight may begin descending before its first durable edit. */
+  readonly launch?: FlightRecord
+}
+
 export interface FlightArchive extends Subsystem {
   inspect(mode: Mode, signal: AbortSignal): Promise<SlotHeader>
   /** Null only for a matching empty slot. A stale header rejects with a conflict. */
@@ -56,16 +63,12 @@ export interface FlightArchive extends Subsystem {
     next: FlightRecord,
     authority: Authority,
     signal: AbortSignal,
-    options?: {
+    options?: SavePosition & {
       preservePrevious?: boolean | 'separate'
       deferSync?: boolean
       commitId?: string
-      /** Keep the last clear flight alongside the current approach on this device. */
-      approach?: boolean
       /** The first edit on a fresh attempt should keep the original campaign. */
       retry?: boolean
-      /** A new flight may begin descending before its first durable edit. */
-      launch?: FlightRecord
     },
   ): Promise<SlotHeader>
   /** Best effort JSON for recovery, including rejected records. Never interpret it as HTML. */
@@ -84,7 +87,12 @@ export interface RecoveryOffer {
 /** Kept by the archive owner during review. One attempt consumes it. */
 export interface RecoveryTicket extends Subsystem {
   readonly offer: RecoveryOffer
-  replace(next: FlightRecord, authority: Authority, signal: AbortSignal): Promise<SlotHeader>
+  replace(
+    next: FlightRecord,
+    authority: Authority,
+    signal: AbortSignal,
+    position?: SavePosition,
+  ): Promise<SlotHeader>
 }
 
 /** C1407 storage experiment only. It cannot authorize the live recovery menu. */

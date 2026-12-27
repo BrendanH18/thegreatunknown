@@ -1657,8 +1657,10 @@ The same transaction moves the rows and the stamp. Checkpoint reads
 require a current inspected header and revalidate the earlier row.
 They keep the current write revision and cloud cursor. An interruption
 can carry the initial launch pose until the first approach commits.
-Only the latest flight goes through normal sync. Exported flights and
-the cloud protocol retain their existing versions.
+Repairing a damaged slot uses the same initial pose when available.
+Only the latest flight goes through normal sync. A file preview reports
+the body and survey count without guessing an unverified trajectory.
+Exported flights and the cloud protocol retain their existing versions.
 
 `driveTrade` computes eligibility and the exact credit from the journal.
 The upgrade action names the item being exchanged. Only the eligible

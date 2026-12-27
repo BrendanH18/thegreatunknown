@@ -128,7 +128,7 @@ export function connectJourney(
     active,
     () => log.stats().broken,
   )
-  const recovery = journeyRecovery(passage, log.snapshot)
+  const recovery = journeyRecovery(passage, log.checkpoint)
   let panel: Panel = 'flight'
   let menu: ReturnType<typeof createFlightMenu> | undefined
   let ended: ReturnType<typeof createFlightEnd> | undefined

@@ -290,7 +290,10 @@ test('a damaged save replaced just before the menu closes still counts as saved'
       },
       voyage: { authority: { mode: 'sol' } },
     } as unknown as Passage,
-    () => ({ voyage: { snapshot: { time: 0 } } }) as FlightRecord,
+    () => ({
+      record: { voyage: { snapshot: { time: 0 } } } as FlightRecord,
+      approach: false,
+    }),
   )
   await recovery.inspect(life.signal)
   await recovery.prepare('sol', life.signal)

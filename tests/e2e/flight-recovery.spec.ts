@@ -10,8 +10,9 @@ const button = (page: Page, name: string | RegExp) =>
 const active = (page: Page) =>
   expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
 
+test.describe.configure({ timeout: 240_000 })
+
 test.beforeEach(async ({ page }) => {
-  test.setTimeout(240_000)
   await page.setViewportSize({ width: 1220, height: 790 })
   await lowDetail(page)
 })

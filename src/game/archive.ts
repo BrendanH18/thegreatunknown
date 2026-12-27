@@ -10,6 +10,7 @@ import type {
   OpenTransferWorld,
   RecoverableArchive,
   RecoveryTicket,
+  SavePosition,
   SlotHeader,
   VerifiedArchive,
 } from '../core/contracts'
@@ -129,6 +130,23 @@ function describe(record: FlightRecord, revision: number) {
   return header({ mode, revision, seed, time })
 }
 
+// A damaged or empty slot has no trustworthy earlier row. The new flight
+// may still have its launch pose, including after an interrupted first edit.
+async function firstApproach(
+  updated: SlotHeader,
+  row: Row,
+  launch: FlightRecord | undefined,
+  authority: Authority,
+  signal: AbortSignal,
+) {
+  if (!launch) return row
+  const record = await verify(launch, authority, signal)
+  const start = describe(record, updated.revision)
+  check(start.mode === updated.mode && start.seed === updated.seed)
+  const bytes = await serialize(start, record, signal)
+  return { bytes, digest: await checksum(bytes) }
+}
+
 function parse(bytes: Uint8Array<ArrayBuffer>) {
   check(bytes.length <= limit)
   return JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes))
@@ -206,7 +224,9 @@ export function transferHeader(bytes: Uint8Array<ArrayBuffer>) {
 
 export function transferDetails(bytes: Uint8Array<ArrayBuffer>) {
   const value = parse(bytes)
-  return { ...header(value?.header), ...saveDetails(value?.record) }
+  // A portable file has no local trajectory stamp. The world is verified
+  // only after confirmation, so never promise a safe orbit in this preview.
+  return { ...header(value?.header), ...saveDetails(value?.record, undefined, 'unchecked') }
 }
 
 function archive(profile?: PlayerProfile) {
@@ -440,7 +460,12 @@ function archive(profile?: PlayerProfile) {
       offer,
       dispose,
       stats: () => ({ active: !!held, disposed: lifetimeSignal.aborted }),
-      async replace(next: FlightRecord, authority: Authority, caller: AbortSignal) {
+      async replace(
+        next: FlightRecord,
+        authority: Authority,
+        caller: AbortSignal,
+        position?: SavePosition,
+      ) {
         if (!held) throw new Error('Review expired. Inspect the slot again.')
         const attempt = held
         held = undefined
@@ -456,7 +481,10 @@ function archive(profile?: PlayerProfile) {
             const bytes = await serialize(updated, record, signal)
             const row = { bytes, digest: await checksum(bytes) }
             const savedAt = Date.now()
-            const details = saveDetails(record, savedAt)
+            const keep = position?.approach
+              ? await firstApproach(updated, row, position.launch, authority, signal)
+              : undefined
+            const details = saveDetails(record, savedAt, !!keep)
             const key = preserved(mode, fingerprint)
             const committed = await transact(
               open,
@@ -471,14 +499,22 @@ function archive(profile?: PlayerProfile) {
                 else compareOriginal(attempt, copy, mark)
                 store.put(row, mode)
                 store.put(updated.revision, counter(mode))
-                stamp(store, mode, row.digest, savedAt)
+                if (keep) store.put(keep, checkpointKey(mode))
+                stamp(
+                  store,
+                  mode,
+                  row.digest,
+                  savedAt,
+                  undefined,
+                  keep && { checkpoint: keep.digest },
+                )
                 if (profile) queueSave(store, row, updated, details)
                 return true
               },
             )
             if (committed === absent) conflict()
             writes++
-            return rememberWrite(updated, row.digest, details)
+            return rememberWrite(updated, row.digest, details, false, keep?.digest)
           })
         } finally {
           dispose()
@@ -610,14 +646,10 @@ function archive(profile?: PlayerProfile) {
             // A real flight can descend before its first save. For an old
             // approach without any earlier state, keep its first verified
             // pose rather than chasing the ship all the way to impact.
-            if (!options.preservePrevious && prior.previous !== absent) keep = prior.previous
-            else if (options.launch) {
-              const launch = await verify(options.launch, authority, signal)
-              const start = describe(launch, updated.revision)
-              check(start.mode === mode && start.seed === updated.seed)
-              const bytes = await serialize(start, launch, signal)
-              keep = { bytes, digest: await checksum(bytes) }
-            } else keep = row
+            keep =
+              !options.preservePrevious && prior.previous !== absent
+                ? prior.previous
+                : await firstApproach(updated, row, options.launch, authority, signal)
             history.checkpoint = keep.digest
           }
         }
