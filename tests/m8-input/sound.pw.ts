@@ -21,7 +21,10 @@ test('Fly silent survives a return visit without granting permission to play', a
 
   // A deliberate choice link offers sound again without clearing the
   // opt-out. The next normal flight is quiet until the pilot opts in.
-  await flight(page, '?mode=sol&sound=choice')
+  await page.goto('/play?mode=sol&sound=choice')
+  await button(page, 'Continue Exploration · Earth').tap(ready)
+  await expect(sound).toHaveAttribute('data-phase', 'fresh', ready)
+  expect(await states(page)).toEqual([])
   await touchTarget(enable)
   await page.goto('/play?mode=sandbox')
   await expect(sound).toHaveAttribute('data-phase', 'silent', ready)

@@ -153,9 +153,13 @@ async function fly(mode, voyage, archive, signal) {
         'Missing stellar provenance',
       )
     } else if (route.length) {
+      const number = route.length + 1
+      const local = ticks.current().sources.map((source) => source.body.name)
       check(
-        d.body.label === 'World 1' && d.name === 'World ' + (route.length + 1),
-        'Lost generated name collision',
+        d.body.label === 'World 1' &&
+          !local.includes(d.name) &&
+          d.name === (local.includes('World ' + number) ? 'Survey ' : 'World ') + number,
+        'Survey alias must distinguish two worlds with the same chart name',
       )
       const name = 'world 1'
       check(indexRecords(j).proposedName(id, name) === null, 'Duplicate alias preview')

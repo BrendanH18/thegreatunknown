@@ -80,7 +80,7 @@ test('Sol keeps model, alias and evidence distinct through preview, commit and r
   await page.keyboard.press('Enter')
   const alias = page.getByLabel('New alias')
   await expect(alias).toBeFocused()
-  for (const value of ['world 2', '<script>', ' ', 'a'.repeat(49)]) {
+  for (const value of ['survey 2', '<script>', ' ', 'a'.repeat(49)]) {
     await alias.fill(value)
     await expect(alias).toHaveAttribute('aria-invalid', 'true')
     await expect(button(page, 'Apply alias')).toBeDisabled()
@@ -103,7 +103,7 @@ test('Sol keeps model, alias and evidence distinct through preview, commit and r
   await page.getByRole('searchbox').fill('gen/1/')
   await expect(facts).toContainText('Generated')
   await expect(facts).toContainText('World 1')
-  await expect(page.locator('article h3')).toHaveText('World 2')
+  await expect(page.locator('article h3')).toHaveText('Survey 2')
   await expect(page.locator('.notice')).toHaveText('Survey closed')
   await capture(page, 'generated')
 })
@@ -274,7 +274,7 @@ test('Unknown Start at phone width allows touch navigation and cancellation', as
     await expect(page.locator('.facts')).toContainText('Generated')
     await capture(page, 'detail')
     await button(page, 'Rename').tap()
-    await page.getByLabel('New alias').fill('world 2')
+    await page.getByLabel('New alias').fill('survey 2')
     await capture(page, 'invalid')
     await button(page, 'Cancel').tap()
     await button(page, /Back to list/).tap()
