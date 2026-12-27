@@ -419,6 +419,46 @@ test('an untouched shared link and the device lab preserve a guest flight until 
   await expect(button(page, 'Restore previous local save')).toBeVisible()
 })
 
+test('an explicit start on a new phone checks the requested cloud slot before flying', async ({
+  page,
+  browser,
+}, info) => {
+  test.skip(info.project.name !== 'chromium', 'Isolated signed-in account fixture')
+  const pilot = await testPilot()
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  try {
+    await pilot.signIn(page)
+    await opened(page)
+    await button(page, 'Select target').click()
+    await button(page, 'Moon').click()
+    await flights(page)
+    await expect(page.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
+    const original = await pilot.saved('sol')
+    expect(original.voyage.snapshot.targetId).toBe('moon')
+    await lowDetail(phone)
+    await phone.route(
+      pilot.origin + '/play',
+      (route) => route.fulfill({ status: 302, headers: { Location: '/play?mode=sol' } }),
+      { times: 1 },
+    )
+    await pilot.signIn(phone)
+    const resume = button(phone, 'Continue Exploration · Earth')
+    await expect(resume).toHaveAccessibleDescription(/^Cloud · Earth orbit/, ready)
+    await capture(phone, 'cloud-start')
+    await button(phone, 'Start over…').tap()
+    await button(phone, 'Cancel').tap()
+    expect(await flightStorage(phone, 'sol', true)).toBeNull()
+    await resume.tap()
+    await opened(phone)
+    await expect(button(phone, 'Select target')).toHaveAccessibleDescription('Moon')
+    expect(await pilot.saved('sol')).toEqual(original)
+    expect(await flightStorage(phone, 'sol')).toBeNull()
+  } finally {
+    await phone.close()
+    await pilot.close()
+  }
+})
+
 test('a signed-in pilot continues a cloud-only flight on another device without re-uploading it', async ({
   page,
   browser,
