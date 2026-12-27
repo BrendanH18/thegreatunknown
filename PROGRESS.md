@@ -1769,3 +1769,6 @@ The [Saturn restore check](tasks/ops/game-fundamentals/HANDOFF.md#sandbox-orbits
 caught a classification error for stable orbits between moons. The
 forecast now recognises the clear Mars and Saturn starts while keeping
 the previous checkpoint for paths that could encounter a moon.
+Two simulated Phobos collisions showed why the physical surface also
+matters. Opus 5.6 High approved the correction on `8d07361a`. All 2,632
+tests passed, along with the Saturn and Earth replays in three browsers.

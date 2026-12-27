@@ -2185,3 +2185,16 @@ The lead separately reproduced two [Phobos impacts](../tasks/ops/game-fundamenta
 outside its sphere of influence. This exposed a limit of the review's
 gravity check. The follow-up checks the physical envelope on both
 sides of the orbit as well.
+
+**Surface and gravity checks approved on `8d07361a`.** Claude Opus 5.6
+High checked about 322,000 orbits in Sol and six generated home systems.
+All 237,015 orbits classified as clear stayed within the parent sphere,
+above the parent's hazard envelope and outside the moons' orbital bands.
+The independent calculation used the game's orbital elements. It checked
+the forecast classification, leaving the ephemeris itself out of scope.
+
+The reviewer also flew separate passes on both sides of the Phobos
+orbit. Both forecasts retained checkpoint protection before surface
+impact. The Earth return through the Moon's orbit remained uncertain.
+All 83 focused tests passed. A planned burn near Phobos can now trigger
+the existing encounter caution about 3.9 km earlier.
