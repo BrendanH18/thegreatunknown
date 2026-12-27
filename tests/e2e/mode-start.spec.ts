@@ -217,6 +217,7 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
   await page.goto('/play?intro=1&mode=sandbox')
   await expect(button(page, 'Continue Sandbox')).toBeFocused(ready)
   await button(page, 'Start over…').click()
+  await expect(page).toHaveURL('/play')
   await page.reload()
   await expect(button(page, 'Continue Sandbox')).toBeFocused(ready)
   await expect(button(page, 'Continue ' + unknownFlight)).toHaveCount(0)

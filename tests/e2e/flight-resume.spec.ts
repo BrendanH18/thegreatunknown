@@ -466,6 +466,63 @@ test('an explicit start on a new phone checks the requested cloud slot before fl
   }
 })
 
+test('flying from a shared place cannot displace an unseen cloud flight on a second device', async ({
+  page,
+  browser,
+}, info) => {
+  test.skip(info.project.name !== 'chromium', 'Isolated signed-in account fixture')
+  const pilot = await testPilot()
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  try {
+    await lowDetail(phone)
+    await pilot.signIn(page)
+    await opened(page)
+    await pilot.signIn(phone)
+    await opened(phone)
+    await page.goto(pilot.origin + '/play?mode=sandbox')
+    await opened(page)
+    await button(page, 'Select target').click()
+    await button(page, 'Moon').click()
+    await flights(page)
+    await expect(page.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
+    const original = await pilot.saved('sandbox')
+    expect(original.voyage.snapshot.targetId).toBe('moon')
+    const local = () => flightStorage(phone, 'sandbox', true)
+    await phone.goto(pilot.origin + '/play?seed=1&body=mars')
+    await opened(phone)
+    await expect(button(phone, 'Select target')).toHaveAccessibleDescription('Mars')
+    expect((await local())?.slot.revision).toBeUndefined()
+    await button(phone, 'Select target').tap()
+    await button(phone, 'Sun').tap()
+    await flights(phone)
+    await expect.poll(local, ready).toMatchObject({ slot: { frame: 'mars', target: 'sun' } })
+    await expect(phone.locator('.player-entry span')).toHaveText(
+      'Two saves · Choose which to keep',
+      ready,
+    )
+    expect(await pilot.saved('sandbox')).toEqual(original)
+    await capture(phone, 'cloud-conflict')
+    await phone.reload()
+    const review = button(phone, 'Review cloud save for Sandbox')
+    await expect(review).toBeVisible(ready)
+    await expect(button(phone, 'Continue Sandbox')).toHaveAccessibleDescription(/Mars orbit/)
+    await review.tap()
+    await expect(button(phone, 'Cancel')).toBeFocused()
+    await button(phone, 'Cancel').tap()
+    expect((await local())?.slot.target).toBe('sun')
+    expect(await pilot.saved('sandbox')).toEqual(original)
+    await review.tap()
+    await button(phone, 'Replace device save').tap()
+    await opened(phone)
+    await expect(button(phone, 'Select target')).toHaveAccessibleDescription('Moon')
+    expect((await local())?.backup).toBeTruthy()
+    expect(await pilot.saved('sandbox')).toEqual(original)
+  } finally {
+    await phone.close()
+    await pilot.close()
+  }
+})
+
 test('a signed-in pilot continues a cloud-only flight on another device without re-uploading it', async ({
   page,
   browser,

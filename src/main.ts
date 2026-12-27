@@ -77,8 +77,7 @@ if (location.pathname === '/account') {
 }
 
 async function launch() {
-  let pendingPath: string | undefined
-  const { guestRetry, rejectedRetry, earthRestart, ...entry } = history.state ?? {}
+  const { guestRetry, rejectedRetry, earthRestart, pendingStart, ...entry } = history.state ?? {}
   // Parse before consuming mode or intro so mixed links never become valid.
   const freshOrbit = earthRestart === true && location.hash === '#fresh-orbit'
   // A copied fragment is not confirmation to replace this browser's flight.
@@ -102,7 +101,11 @@ async function launch() {
     location.pathname === '/play' &&
     !freshOrbit &&
     !['selftest', 'intro', 'mode', ...spotKeys].some((key) => query.has(key))
-  if (resume && !history.state?.flightStarted) {
+  if (resume && typeof pendingStart === 'string' && !rejected && !guestRetry) {
+    // This is the same tab returning to an unanswered flight choice.
+    // A copied /play link still resumes the recipient's own latest save.
+    opening = readLaunch(new URLSearchParams(pendingStart))
+  } else if (resume && !history.state?.flightStarted) {
     // A bookmark, an installed app and a guest launch deserve the same
     // introduction. Keep ordinary resume (including cloud recovery) intact.
     const { briefGuest } = await import('./cloud/account')
@@ -121,35 +124,46 @@ async function launch() {
     // Removing only the launch keys could turn a rejected mixed URL into
     // a valid location on reload. Keep unrelated options and the fragment.
     for (const key of ['mode', 'intro', ...spotKeys]) query.delete(key)
-    const path = '/play' + (query.size ? '?' + query : '') + location.hash
-    // Refreshing an unanswered Continue / Start over prompt must ask
-    // about the same slot. Strip mixed links before opening any preview.
-    if (rejected || guestChoice || freshOrbit) history.replaceState(history.state, '', path)
-    else pendingPath = path
+    // Remember only the mode and validated seed. A reload can repeat the
+    // question, never an answer or permission to replace a flight.
+    const state =
+      rejected || guestChoice || freshOrbit
+        ? entry
+        : { ...entry, pendingStart: launchQuery(opening).toString() }
+    history.replaceState(state, '', '/play' + (query.size ? '?' + query : '') + location.hash)
   }
   // Keep a pending choice through a failed briefing import. Once read,
   // an ordinary refresh must go back to the normal resume path.
-  if (guestRetry !== undefined || rejectedRetry !== undefined || earthRestart !== undefined)
+  if (
+    !opening &&
+    (guestRetry !== undefined ||
+      rejectedRetry !== undefined ||
+      earthRestart !== undefined ||
+      pendingStart !== undefined)
+  )
     history.replaceState(entry, '')
   document.body.classList.add('flying')
   document.documentElement.dataset.build = __BUILD_SHA__
-  try {
-    const { start } = await import('./flight/boot')
-    const selected = guestChoice === 'tutorial' ? undefined : (guestChoice ?? opening)
-    await start(
-      __BUILD_SHA__,
-      query.has('selftest'),
-      failed,
-      selected ?? { mode: 'sol', seed: 1 },
-      rejected ? { rejected: true } : spot,
-      freshOrbit ? 'confirmed' : resume && !guestChoice ? 'resume' : 'requested',
-    )
-  } finally {
-    if (pendingPath) history.replaceState(history.state, '', pendingPath)
-  }
+  const { start } = await import('./flight/boot')
+  const selected = guestChoice === 'tutorial' ? undefined : (guestChoice ?? opening)
+  await start(
+    __BUILD_SHA__,
+    query.has('selftest'),
+    failed,
+    selected ?? { mode: 'sol', seed: 1 },
+    rejected ? { rejected: true } : spot,
+    freshOrbit ? 'confirmed' : resume && !guestChoice && !opening ? 'resume' : 'requested',
+  )
   launched = document.body.dataset.flight === 'active'
   // Refreshing a live flight keeps the in-flight lesson invitation, even
   // before the first autosave. This flag belongs only to this history entry.
-  if (launched && location.pathname === '/play' && !history.state?.flightStarted)
-    history.replaceState({ ...history.state, flightStarted: true }, '')
+  if (
+    launched &&
+    location.pathname === '/play' &&
+    (!history.state?.flightStarted || history.state?.pendingStart)
+  ) {
+    const state = { ...history.state, flightStarted: true }
+    delete state.pendingStart
+    history.replaceState(state, '')
+  }
 }
