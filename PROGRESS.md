@@ -1764,3 +1764,8 @@ now keep both saves across reload and can resume from the earlier orbit.
 The [combined verification](tasks/ops/game-fundamentals/HANDOFF.md#combined-verification-after-review)
 passed 2,630 tests. Claude Opus 5.6 High approved the correction on
 `06080f6c`. The same recovery succeeded in Chrome, Edge and Firefox.
+
+The [Saturn restore check](tasks/ops/game-fundamentals/HANDOFF.md#sandbox-orbits-between-moons)
+caught a classification error for stable orbits between moons. The
+forecast now recognises the clear Mars and Saturn starts while keeping
+the previous checkpoint for paths that could encounter a moon.

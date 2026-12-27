@@ -5,7 +5,7 @@ import type { SandboxOrbit } from '../core/contracts'
 import { createEphemeris } from '../physics'
 import { solarSystem } from '../universe'
 import { createCamera } from './arrival'
-import { checkOrbit, frameSandboxOrbit, sandboxStart } from './journeyOrbit'
+import { approaching, checkOrbit, frameSandboxOrbit, sandboxStart } from './journeyOrbit'
 import { translation } from './telemetry'
 
 const system = solarSystem()
@@ -30,11 +30,23 @@ it.each(starts)('places a circular %s orbit clear of rings and moon encounters',
   expect(new Vector3().copy(light.position).normalize().dot(r) / distance).toBeGreaterThan(0.25)
   expect(v.normalize().dot(r.normalize())).toBeCloseTo(0, 12)
   expect(() => checkOrbit(system, ship, time)).not.toThrow()
+  expect(approaching(system, ship, time, 42, false)).toBe(false)
   for (const source of tree.sources) {
     const { parentId, orbit } = source.body
     if (parentId !== id || !orbit) continue
     const far = (orbit.periapsis * (1 + orbit.eccentricity)) / (1 - orbit.eccentricity)
     expect(distance < orbit.periapsis - source.soi || distance > far + source.soi).toBe(true)
+  }
+})
+
+it('keeps the checkpoint when a burn from the Saturn overlook reaches either neighbouring moon', () => {
+  const { ship, time } = sandboxStart(system, 'sandbox', 'saturn')
+  const circular = new Vector3().copy(ship.velocity)
+  // The overlook sits between Tethys and Dione. Lowering periapsis or
+  // raising apoapsis into either band makes the future coast uncertain.
+  for (const factor of [0.94, 1.02]) {
+    ship.velocity = circular.clone().multiplyScalar(factor)
+    expect(approaching(system, ship, time, 42, false)).toBe('unchecked')
   }
 })
 

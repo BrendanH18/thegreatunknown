@@ -26,6 +26,9 @@ existing PR heads and live pilot data untouched.
 | Startup retry and checkpoints · Lead | `bx_rs3z7qxa` | Reproduce and verify a failed start from a rejected mixed link and a return through the Moon's orbit |
 | Integration review · Claude Opus 5.6 High | `bx_85ans9m3` | Verify the flight menu integration, launch retry and preservation of the six fixes |
 | Coast review · Claude Opus 5.6 High | `bx_u324qsy3` | Verify checkpoint retention, the transition back to a clear orbit and recovery labels |
+| Sandbox orbits · Lead | `bx_676shmyy` | Reproduce the WebKit failure and replay the Saturn and Earth recovery cases |
+| Orbital checks · Lead | `bx_djany3d3` | Verify the combined build, database and simulation suite after the orbit correction |
+| Orbit review · Claude Opus 5.6 High | `bx_cpybthdc` | Check that clear orbits between moons and possible encounters remain distinct |
 
 Review the actual saves before and after two impacts, a pause and reload,
 two retries and an explicit restore. Test the same logic with a pilot

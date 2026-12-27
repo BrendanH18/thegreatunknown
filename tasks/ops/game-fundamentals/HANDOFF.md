@@ -521,3 +521,18 @@ The [Opus review](../../../reviews/LOG.md) covers failed writes and the
 limit on long trips. If a ship coasts from Earth to Mars without reaching
 another confirmed clear orbit, its earlier checkpoint may be back at Earth.
 The latest flight stays available until the pilot flies from the checkpoint.
+
+## Sandbox orbits between moons
+
+The WebKit Saturn restore failed on `8866e09a`. The pilot still had the
+right ship and target, but the save said **In flight near Saturn**. The
+forecast stopped at the innermost moon even when the ship stayed entirely
+outside its reach. The same problem affected the Mars start.
+
+The [orbit checks](../../../src/flight/sandboxOrbit.test.ts) now require
+all four authored Sandbox orbits to advance the checkpoint. Burns from
+the Saturn start towards Tethys or Dione must retain it. Both the Mars
+and Saturn cases failed before the fix. All 80 focused checks passed
+afterwards, including the uncertain Earth return. WebKit passed the
+original [Saturn restore](../../../tests/e2e/sandbox-orbits.spec.ts)
+with the same label, target, view, fuel and refuelling assertions.

@@ -1666,6 +1666,9 @@ order, brightness normalisation and seeded draw order are unchanged.
 `approach` value for the committed unpowered path. A clear path returns
 `false`, a predicted hazard returns `true` and a possible intervening
 encounter returns `'unchecked'`. Only a clear path retires the checkpoint.
+For a bound coast, an inner moon cannot affect the path if its entire
+sphere of influence at apoapsis stays below the ship's periapsis.
+This test applies to a single coast. Later burns can change the orbit.
 `saveProblem()` allows an unarmed over-budget plan to be omitted as a
 whole. `problem()` keeps the full checks for service and travel.
 
