@@ -5,6 +5,7 @@ import { smooth as ease } from '../core/smooth'
 import { walkAxes } from '../render/walkAxes'
 
 const rad = Math.PI / 180
+const shortArm = 1.5
 
 /** Overwrite the ordinary camera's borrowed pose for this draw only. */
 export function createWalkCamera(surface: Surface) {
@@ -22,15 +23,18 @@ export function createWalkCamera(surface: Surface) {
     if (!flight.excursion) return pose
     const { walker, shipDistance, shipBearing } = flight.excursion
     const { body, frame } = flight.primary
-    walkAxes(walker, up, forward, yaw)
-    right.crossVectors(forward, up)
-
     // Keep both feet above the bottom sheet, or between the navigation
     // panel and the thumb controls. Pull back for the return to the ship.
     const width = typeof window === 'undefined' ? aspect * 844 : window.innerWidth
     const portrait = width < 760 && aspect <= 1
     const facing = Math.cos((walker.heading - shipBearing) * rad - yaw)
     const approach = ease((52 - shipDistance) / 46) * ease((facing - 0.35) / 0.6)
+    const close = ease((-facing - 0.22) / 0.65)
+    // The swept vanes reach 8.6 m from the ship, beyond the boarding
+    // circle. Look past the helmet until the eye is clear of the tips.
+    const underWing = close * ease((14 - shipDistance) / 4.5)
+    walkAxes(walker, up, forward, yaw - 11 * rad * underWing)
+    right.crossVectors(forward, up)
     // See over the pack on the last steps toward a guided specimen.
     // Use range alone so passing over the site cannot flip the view.
     const { selected, distance: siteRange } = flight.excursion
@@ -41,15 +45,13 @@ export function createWalkCamera(surface: Surface) {
     const arm = range + approach * ((portrait ? 9.8 : 8.6) - range)
     const elevation = (portrait ? 22 : 25) - 11 * approach + 39 * inspect
     const angle = Math.min(1.13, Math.max(0, elevation * rad - pitch))
-    // As the pilot walks out from under the wings, retract the boom
-    // before it crosses the splayed legs. Release it smoothly on turning.
+    // Follow the pilot out from underneath before extending the boom.
     const reach = arm * Math.cos(angle)
-    const room = Math.max(1.35, shipDistance - 3.9)
-    const close = ease((-facing - 0.22) / 0.65)
+    const room = Math.max(shortArm, shipDistance - 8.9)
     const distance = reach - Math.max(0, reach - room) * close
     const side = portrait
-      ? Math.min(0.25, aspect * 0.54) * (1 - approach) * ease((distance - 1.35) / 1.5)
-      : Math.min(0.72, aspect * 0.54) * ease((width - 580) / 550)
+      ? Math.min(0.25, aspect * 0.54) * (1 - approach) * (1 - 0.25 * underWing)
+      : Math.min(0.72, aspect * 0.54) * ease((width - 580) / 550) * (1 - 0.75 * underWing)
     const radius = body.radius + walker.altitude
     eye
       .copy(up)
@@ -59,7 +61,14 @@ export function createWalkCamera(surface: Surface) {
     const floor = surface.height(body, probe.copy(eye).normalize()) - walker.altitude
     // Also clear the spherical proxy during a cold terrain load. Leave
     // enough margin for the ordinary 2 m photo safety check to do nothing.
-    const height = Math.max(2.15 + Math.max(0, floor), distance * Math.tan(angle))
+    // Ease up over the pack as the wing clears. Basing the whole lift on
+    // the extending arm would swing the view up in a single stride.
+    const rise = arm * Math.sin(angle)
+    const height = Math.max(
+      2.15 + Math.max(0, floor),
+      Math.min(shortArm, distance) * Math.tan(angle),
+      rise - underWing * Math.max(0, rise - 2.15),
+    )
     eye.addScaledVector(up, height)
     const wide = fov + approach * ((portrait ? 104 : 86) - fov)
     const field = Math.tan(wide * rad * 0.5)
@@ -68,8 +77,11 @@ export function createWalkCamera(surface: Surface) {
     const boots = portrait
       ? 0.53 + approach * 0.025 + lookUp * 0.014 + inspect * 0.02
       : 0.7 + approach * 0.055 + lookUp * 0.035 + inspect * 0.03
-    const tilt =
+    const aim =
       Math.atan2(height, distance) - Math.atan((2 * boots - 1) * Math.tan(pose.fov * rad * 0.5))
+    // Keep the upper edge just above the horizon below the low-running
+    // navigation light. A deliberate look up still reveals the wing.
+    const tilt = aim + underWing * (1 - lookUp) * Math.max(0, (pose.fov * 0.5 - 2.25) * rad - aim)
     back.copy(forward).multiplyScalar(-Math.cos(tilt)).addScaledVector(up, Math.sin(tilt))
     vertical.crossVectors(back, right)
     bodyRotation(body, flight.time, spin)

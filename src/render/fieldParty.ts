@@ -20,6 +20,7 @@ import type {
   Vec3,
 } from '../core/contracts'
 import { bodyRotation, relativePosition } from '../core/frames'
+import { smooth } from '../core/smooth'
 import { flightGround } from '../planet/flightGround'
 import { siteBearing } from '../planet/footing'
 import { beacon, hint, pin, specimen } from './fieldMarks'
@@ -262,7 +263,10 @@ function assemble(scene: Scene) {
     }
     // Measure at marker height. After passing a site the camera can
     // cross directly over it. A fixed minimum size would fill the view.
-    guide.position.addScaledVector(guide.up, target ? 1.96 : 1.1)
+    // When the boom retracts under a wing, nest the diamond just above
+    // its chevron so the steeper view still shows the whole marker.
+    const height = target ? 1.2 + 0.76 * smooth((suit.root.position.length() - 2.7) / 3) : 1.1
+    guide.position.addScaledVector(guide.up, height)
     const size = guide.position.length() * 0.055
     if (size < 0.003) {
       guide.visible = false

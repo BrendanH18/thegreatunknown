@@ -1,9 +1,10 @@
-import { Quaternion, Vector3 } from 'three/webgpu'
+import { Quaternion, Scene, Vector3 } from 'three/webgpu'
 import { expect, test, vi } from 'vitest'
 import { bodyRotation } from '../core/frames'
 import { createEphemeris } from '../physics/ephemeris'
 import { flightGround } from '../planet/flightGround'
 import { offsetPoint, siteBearing } from '../planet/footing'
+import { createFieldParty } from '../render/fieldParty'
 import { sample } from '../render/precision/route'
 import { solarSystem } from '../universe'
 import { arrivalTime, createGroundCheck } from './arrival'
@@ -82,8 +83,84 @@ function outside(latitude: number, longitude: number, range: number, id = 'moon'
       }
     }
   }
-  return { pose, flight, up, spin, boots, draw, walker, camera }
+  return { session, pose, flight, up, spin, boots, draw, walker, camera }
 }
+
+test.each([390 / 844, 1440 / 900])(
+  'looks under the vane at the first Moon site and leaves the diamond clear at aspect %s',
+  (aspect) => {
+    const { session, pose, flight, up, spin, boots, draw, walker } = outside(15, 112, 6.8)
+    const east = new Vector3(-Math.sin(112 * rad), Math.cos(112 * rad), 0).applyQuaternion(spin)
+    const north = up.clone().cross(east)
+    // Lowest corner of the port navigation light on the upright practice
+    // ship. The swept array extends beyond the pilot's starting position.
+    const tip = flight.ship.position
+      .clone()
+      .addScaledVector(east, 8.565)
+      .addScaledVector(north, 0.7)
+      .addScaledVector(up, -5.665)
+    const field = flight.excursion
+    field.selected = 0
+    field.distance = 8.7
+    field.bearing = 90
+    const site = {
+      ...offsetPoint(flight.primary.body.radius, walker, 90, field.distance, {
+        latitude: 0,
+        longitude: 0,
+      }),
+      altitude: walker.altitude,
+      kind: 'core' as const,
+      sampled: false,
+      name: 'Regolith core',
+      finding: '',
+    }
+    const project = draw(aspect)
+    expect(project(tip).y).toBeLessThan(0)
+    const helmet = project(boots.clone().addScaledVector(up, 2.03))
+    const eye = { id: 'eye', parent: pose.frame, position: pose.position, velocity: new Vector3() }
+    const scene = new Scene()
+    const party = createFieldParty(scene)
+    try {
+      const excursion = { ...field, sites: [site] }
+      party.update({ ...session, flight: { ...flight, excursion } }, eye, up)
+      const pin = scene.getObjectByName('Guide · site')!
+      const marker = project(pin.position.clone().add(pose.position))
+      const rock = project(boots.clone().addScaledVector(east, field.distance))
+      expect(marker.y).toBeGreaterThan(0.075)
+      expect(marker.y).toBeLessThan(rock.y - 0.04)
+      expect(marker.x).toBeGreaterThan(0.2)
+      expect(rock.x).toBeLessThan(helmet.x - 0.06)
+      expect(draw(aspect, 0, 0.95)(tip).y).toBeGreaterThan(0)
+      expect(draw(aspect)(tip).y).toBeLessThan(0)
+    } finally {
+      party.dispose()
+    }
+  },
+)
+
+test.each([390 / 844, 1440 / 900])(
+  'releases the boom gradually on the first walk to the core at aspect %s',
+  (aspect) => {
+    const { boots, flight, up, pose, draw } = outside(15, 112, 6.8)
+    const helmet = boots.clone().addScaledVector(up, 2.03)
+    const field = flight.excursion
+    field.selected = 0
+    field.bearing = 90
+    // Quarter-metre steps through the transition from under the vane
+    // to looking down on the nearby rock. Avoid a jump within one stride.
+    let previous
+    for (let range = 9; range <= 14; range += 0.25) {
+      field.shipDistance = range
+      field.distance = 15.5 - range
+      const { y } = draw(aspect)(helmet)
+      if (previous) {
+        expect(Math.abs(y - previous.y)).toBeLessThan(0.08)
+        expect(Math.abs(pose.fov - previous.fov)).toBeLessThan(7)
+      }
+      previous = { y, fov: pose.fov }
+    }
+  },
+)
 
 test('tracks the rotating boots and signed look, preserving the ship and a stable paused pose', () => {
   const { pose, flight, spin, boots, up, draw, camera } = outside(31, 179.999, 728)
