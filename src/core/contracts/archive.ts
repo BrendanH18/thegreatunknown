@@ -51,7 +51,7 @@ export interface FlightArchive extends Subsystem {
     next: FlightRecord,
     authority: Authority,
     signal: AbortSignal,
-    options?: { preservePrevious?: boolean; deferSync?: boolean },
+    options?: { preservePrevious?: boolean | 'separate'; deferSync?: boolean; commitId?: string },
   ): Promise<SlotHeader>
   /** Best effort JSON for recovery, including rejected records. Never interpret it as HTML. */
   exportCopy(mode: Mode, signal: AbortSignal): Promise<Blob | null>
@@ -84,6 +84,18 @@ export type OpenStoredWorld = (
   seed: number,
   signal: AbortSignal,
 ) => Promise<Pick<Voyage, 'authority' | 'dispose'>>
+
+/** A replacement must also be playable in the record's original layout. */
+export type OpenTransferWorld = (
+  mode: Mode,
+  seed: number,
+  signal: AbortSignal,
+  starter?: boolean,
+) => Promise<
+  Pick<Voyage, 'authority' | 'dispose'> & {
+    verifyStart(record: FlightRecord, limit?: AbortSignal): Promise<void>
+  }
+>
 
 /** Any uncertain failure keeps the slot intact and permits only a best-effort export. */
 export type RecoveryRefusal =

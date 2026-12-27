@@ -16,7 +16,7 @@ export function menus(
   landing?: () => void,
   station?: () => void,
 ) {
-  const targets = new Map<string, string>()
+  const targets = [{ id: '', name: 'No target' }]
   const shortcuts = { orbit: '', system: '', galaxy: '', autopilot: '' }
   const dialog = document.createElement('dialog')
   dialog.className = 'picker'
@@ -121,7 +121,7 @@ export function menus(
       add('Upgrades', () => dispatch({ type: 'panel', panel: 'upgrades' }))
       if (photo) add('Photograph', photo).setAttribute('aria-haspopup', 'dialog')
       if (observatory) add('Observatory', observatory).setAttribute('aria-haspopup', 'dialog')
-      if (earthReturn && targets.has('sun')) {
+      if (earthReturn && targets.some(({ id }) => id === 'sun')) {
         const entry = add('Earth Return', () => earthReturn?.(dispatch))
         entry.id = 'earth-return'
         entry.setAttribute('aria-controls', 'return-transfer')
@@ -135,7 +135,7 @@ export function menus(
         button.append(cap)
       }
     } else {
-      for (const [id, name] of targets) {
+      for (const { id, name } of targets) {
         const button = add(name, () => dispatch({ type: 'target', id: id || null }))
         if (id === current) button.setAttribute('aria-current', 'true')
       }

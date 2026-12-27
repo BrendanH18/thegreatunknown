@@ -236,7 +236,7 @@ function openPanel(
         'Your active flight will continue until you load the save.',
       revision ? 'Replace local save' : 'Import save',
       async () => {
-        await offer.apply(signal)
+        const saved = await offer.apply(signal)
         changed = true
         if (signal.aborted) {
           if (!owner.aborted && 'refresh' in origin) origin.refresh()
@@ -248,7 +248,10 @@ function openPanel(
           labels[mode] +
             ('dispatch' in origin
               ? ' saved. Choose Saved flights, then Load to play it.'
-              : ' saved. Go back to Saved flights and choose Load to play it.'),
+              : ' saved. Go back to Saved flights and choose Load to play it.') +
+            (player.keptSeparate(saved)
+              ? ' Your backup is unchanged. Your previous flight is in Preserved copies.'
+              : ''),
         )
       },
     )

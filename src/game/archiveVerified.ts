@@ -4,6 +4,7 @@ import type {
   FlightRecord,
   Mode,
   OpenStoredWorld,
+  OpenTransferWorld,
   RecoveryRefusal,
   SlotHeader,
 } from '../core/contracts'
@@ -33,6 +34,22 @@ export function check(ok: unknown): asserts ok {
 
 export function fields(value: object, names: readonly string[]) {
   check(exact(value, names))
+}
+
+// Only the displaced flight gets a deadline. Preserve it separately if
+// its pose is unusable or the terrain cannot be fetched in time.
+export async function canBackUp(
+  world: Awaited<ReturnType<OpenTransferWorld>>,
+  record: FlightRecord,
+  signal: AbortSignal,
+) {
+  try {
+    await world.verifyStart(record, AbortSignal.timeout(4000))
+    return true
+  } catch {
+    signal.throwIfAborted()
+    return false
+  }
 }
 
 interface Verifier {

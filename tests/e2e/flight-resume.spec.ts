@@ -201,6 +201,181 @@ test('starting over retains the previous flight across an interrupted first edit
   await expect(page.locator('.flight-menu .current')).toContainText('Seed 73')
 })
 
+// Deliver pagehide after IndexedDB has committed a replacement, but
+// before the flight gets its completion callback and advances its revision.
+async function interruptCommit(page: Page) {
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      const request = put.call(this, value, key)
+      if (key === 'sol') {
+        IDBObjectStore.prototype.put = put
+        const complete = this.transaction.oncomplete
+        this.transaction.oncomplete = function (event) {
+          window.dispatchEvent(new Event('pagehide'))
+          complete?.call(this, event)
+        }
+      }
+      return request
+    }
+  })
+}
+
+for (const timing of ['during commit', 'after hiding'] as const)
+  test(`closing ${timing} resumes a replacement without displacing the backup twice`, async ({
+    page,
+  }) => {
+    const read = () => flightStorage(page, 'sol')
+    await page.goto('/play?mode=sol')
+    await opened(page)
+    await button(page, 'Select target').click()
+    await button(page, 'Moon').click()
+    await flights(page)
+    const original = (await read())!.slot
+    expect(original.target).toBe('moon')
+    await page.goto('/play?mode=sol')
+    await opened(page)
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('Earth')
+    await interruptCommit(page)
+    await button(page, 'Select target').click()
+    await button(page, 'Mars').click()
+    if (timing === 'after hiding') await hide(page)
+    await expect.poll(read, ready).toMatchObject({
+      slot: { target: 'mars', revision: original.revision! + 1 },
+      backup: original.digest,
+      auto: { target: 'mars' },
+    })
+    await page.reload()
+    await opened(page)
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)
+    await expect.poll(read, ready).toMatchObject({
+      slot: { target: 'mars', revision: original.revision! + 2 },
+      backup: original.digest,
+      auto: null,
+    })
+  })
+
+test('an interrupted offline pilot replacement resumes once and syncs without losing its backup', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'chromium', 'Isolated signed-in account fixture')
+  const pilot = await testPilot()
+  const read = () => flightStorage(page, 'sol', true)
+  const api = pilot.origin + '/api/saves**'
+  try {
+    await pilot.signIn(page)
+    await opened(page)
+    await button(page, 'Select target').click()
+    await button(page, 'Moon').click()
+    await flights(page)
+    await expect(page.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
+    const original = (await read())!.slot
+    expect(original.target).toBe('moon')
+    await page.goto(pilot.origin + '/play?mode=sol')
+    await opened(page)
+    await page.route(api, (route) => route.abort())
+    await interruptCommit(page)
+    await button(page, 'Select target').click()
+    await button(page, 'Mars').click()
+    await hide(page)
+    await expect.poll(read, ready).toMatchObject({
+      slot: { target: 'mars', revision: original.revision! + 1, pending: expect.any(String) },
+      backup: original.digest,
+      auto: { target: 'mars' },
+    })
+    await page.reload()
+    await opened(page)
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)
+    await expect.poll(read, ready).toMatchObject({
+      slot: { target: 'mars', revision: original.revision! + 2, pending: expect.any(String) },
+      backup: original.digest,
+      auto: null,
+    })
+    expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('moon')
+    await page.unroute(api)
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect.poll(async () => (await read())?.slot.pending, ready).toBeUndefined()
+    const current = (await read())!
+    expect(current.backup).toBe(original.digest)
+    expect((await pilot.saved('sol', current.slot.digest)).voyage.snapshot.targetId).toBe('mars')
+    expect(await flightStorage(page, 'sol')).toBeNull()
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('the next revision from another tab still needs a choice after an interrupted write', async ({
+  page,
+  context,
+}) => {
+  const read = () => flightStorage(page, 'sol')
+  await page.goto('/play?mode=sol')
+  await opened(page)
+  await button(page, 'Select target').click()
+  await button(page, 'Moon').click()
+  // Keep both tabs on this revision until the deliberate target edits.
+  // A 30-second coast save can otherwise consume the pagehide hook.
+  await button(page, 'Pause').click()
+  await flights(page)
+  const original = (await read())!.slot
+  expect(original.target).toBe('moon')
+  const other = await context.newPage()
+  try {
+    await lowDetail(other)
+    await other.goto('/play')
+    await opened(other)
+    await button(other, 'Pause').click()
+    await flights(other)
+    await page.bringToFront()
+    await button(page, 'Return to flight').click()
+    await expect(page.locator('.factor')).toHaveText('Paused')
+    await button(page, 'Select target').click()
+    // Close after the writer starts checking its parent, before the
+    // replacement transaction. Only the interruption copy can land here.
+    await page.evaluate(() => {
+      const open = IDBObjectStore.prototype.openCursor
+      IDBObjectStore.prototype.openCursor = function (query, direction) {
+        const request = open.call(this, query, direction)
+        if (query === 'sol') {
+          IDBObjectStore.prototype.openCursor = open
+          window.dispatchEvent(new Event('pagehide'))
+        }
+        return request
+      }
+    })
+    await button(page, 'Sun').click()
+    await expect.poll(read, ready).toMatchObject({
+      slot: original,
+      auto: { target: 'sun' },
+    })
+    await other.bringToFront()
+    await button(other, 'Return to flight').click()
+    await expect(other.locator('.factor')).toHaveText('Paused')
+    await button(other, 'Select target').click()
+    await button(other, 'Mars').click()
+    await flights(other)
+    await expect.poll(read, ready).toMatchObject({
+      slot: { target: 'mars', revision: original.revision! + 1 },
+      auto: { target: 'sun' },
+    })
+    await page.bringToFront()
+    await page.reload()
+    await expect(button(page, 'Recover Exploration · Earth')).toBeVisible(ready)
+    await expect(button(page, 'Continue Exploration · Earth')).toBeVisible(ready)
+    const saved = (await read())!.slot
+    await button(page, 'Recover Exploration · Earth').click()
+    await opened(page)
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('Sun', ready)
+    await expect.poll(read, ready).toMatchObject({
+      slot: { target: 'sun', revision: original.revision! + 2 },
+      backup: saved.digest,
+      auto: null,
+    })
+  } finally {
+    await other.close()
+  }
+})
+
 test('an untouched shared link and the device lab preserve a guest flight until the pilot flies', async ({
   page,
 }) => {

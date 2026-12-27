@@ -99,6 +99,8 @@ test('ordinary Sol flight returns from repeated observations with one ship', asy
     await expect.poll(async () => (await page.evaluate(observe)).gl?.lost).toBe(index + 1)
     await page.keyboard.press('Backquote')
     await expect(stats).toContainText('resourcePreset high')
+    await expect(stats).toContainText('earthDetail full')
+    await expect(stats).toContainText('earthStatus ready')
     await expect(stats).toContainText('observatory   phase closed')
     await expect(stats).toContainText('graphics   devices 1    retiring 0')
     await expect(stats).toContainText('discoveries 1')

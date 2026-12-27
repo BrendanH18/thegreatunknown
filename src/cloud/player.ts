@@ -1,4 +1,4 @@
-import type { Mode, OpenStoredWorld, SlotHeader } from '../core/contracts'
+import type { Mode, OpenTransferWorld, SlotHeader } from '../core/contracts'
 import {
   flightDate,
   flightLimit,
@@ -51,7 +51,7 @@ export interface TransferOffer {
   apply(signal: AbortSignal): Promise<SlotHeader>
 }
 
-export function createPlayer(openWorld: OpenStoredWorld) {
+export function createPlayer(openWorld: OpenTransferWorld) {
   const lifetime = new AbortController()
   const { signal } = lifetime
   const config = configuration()
@@ -326,6 +326,8 @@ export function createPlayer(openWorld: OpenStoredWorld) {
   return {
     archive: player.live,
     details: player.transfer.details,
+    commitId: player.transfer.commitId,
+    keptSeparate: player.transfer.keptSeparate,
     autosave,
     current: () => !signal.aborted && (!config || owner === selectedPlayer(config)),
     openAccount() {

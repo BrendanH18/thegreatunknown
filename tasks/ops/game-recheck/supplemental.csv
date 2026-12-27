@@ -1,0 +1,34 @@
+engine,case,test
+chrome,landing-flight.spec.ts:223:1 › an unavailable contact engine leaves time and flight controls working,interrupted download
+chrome,flight-resume.spec.ts:258:1 › an interrupted offline pilot replacement resumes once and syncs without losing its backup,PostgreSQL 16 with local identity
+chrome,flight-resume.spec.ts:411:1 › a signed-in pilot continues a cloud-only flight on another device without re-uploading it,PostgreSQL 16 with local identity
+chrome,flight-resume.spec.ts:477:1 › a pilot can fly the device save without waiting for a slow cloud,PostgreSQL 16 with local identity
+chrome,flight-resume.spec.ts:584:1 › account navigation waits for guest autosave without an unsaved-flight prompt,PostgreSQL 16 with local identity
+chrome,"flight-resume.spec.ts:617:1 › signed-in edits sync with no menus, survive an outage and resume on a second device",PostgreSQL 16 with local identity
+chrome,flight-resume.spec.ts:658:1 › an available flight in another mode preserves the upload interval until pause,PostgreSQL 16 with local identity
+chrome,flight-resume.spec.ts:706:1 › a new autosave after a lost upload receipt follows its own cloud version on reload,PostgreSQL 16 with local identity
+webkit,landing-flight.spec.ts:170:1 › the landing view retries an interrupted load while the pilot stays paused,interrupted download
+webkit,landing-flight.spec.ts:223:1 › an unavailable contact engine leaves time and flight controls working,interrupted download
+webkit,flight-resume.spec.ts:258:1 › an interrupted offline pilot replacement resumes once and syncs without losing its backup,PostgreSQL 16 with local identity
+webkit,flight-resume.spec.ts:411:1 › a signed-in pilot continues a cloud-only flight on another device without re-uploading it,PostgreSQL 16 with local identity
+webkit,flight-resume.spec.ts:477:1 › a pilot can fly the device save without waiting for a slow cloud,PostgreSQL 16 with local identity
+webkit,flight-resume.spec.ts:584:1 › account navigation waits for guest autosave without an unsaved-flight prompt,PostgreSQL 16 with local identity
+webkit,"flight-resume.spec.ts:617:1 › signed-in edits sync with no menus, survive an outage and resume on a second device",PostgreSQL 16 with local identity
+webkit,flight-resume.spec.ts:658:1 › an available flight in another mode preserves the upload interval until pause,PostgreSQL 16 with local identity
+webkit,flight-resume.spec.ts:706:1 › a new autosave after a lost upload receipt follows its own cloud version on reload,PostgreSQL 16 with local identity
+firefox,landing-flight.spec.ts:170:1 › the landing view retries an interrupted load while the pilot stays paused,interrupted download
+firefox,landing-flight.spec.ts:223:1 › an unavailable contact engine leaves time and flight controls working,interrupted download
+firefox,flight-resume.spec.ts:258:1 › an interrupted offline pilot replacement resumes once and syncs without losing its backup,PostgreSQL 16 with local identity
+firefox,flight-resume.spec.ts:411:1 › a signed-in pilot continues a cloud-only flight on another device without re-uploading it,PostgreSQL 16 with local identity
+firefox,flight-resume.spec.ts:477:1 › a pilot can fly the device save without waiting for a slow cloud,PostgreSQL 16 with local identity
+firefox,flight-resume.spec.ts:584:1 › account navigation waits for guest autosave without an unsaved-flight prompt,PostgreSQL 16 with local identity
+firefox,"flight-resume.spec.ts:617:1 › signed-in edits sync with no menus, survive an outage and resume on a second device",PostgreSQL 16 with local identity
+firefox,flight-resume.spec.ts:658:1 › an available flight in another mode preserves the upload interval until pause,PostgreSQL 16 with local identity
+firefox,flight-resume.spec.ts:706:1 › a new autosave after a lost upload receipt follows its own cloud version on reload,PostgreSQL 16 with local identity
+edge,flight-resume.spec.ts:258:1 › an interrupted offline pilot replacement resumes once and syncs without losing its backup,PostgreSQL 16 with local identity
+edge,flight-resume.spec.ts:411:1 › a signed-in pilot continues a cloud-only flight on another device without re-uploading it,PostgreSQL 16 with local identity
+edge,flight-resume.spec.ts:477:1 › a pilot can fly the device save without waiting for a slow cloud,PostgreSQL 16 with local identity
+edge,flight-resume.spec.ts:584:1 › account navigation waits for guest autosave without an unsaved-flight prompt,PostgreSQL 16 with local identity
+edge,"flight-resume.spec.ts:617:1 › signed-in edits sync with no menus, survive an outage and resume on a second device",PostgreSQL 16 with local identity
+edge,flight-resume.spec.ts:658:1 › an available flight in another mode preserves the upload interval until pause,PostgreSQL 16 with local identity
+edge,flight-resume.spec.ts:706:1 › a new autosave after a lost upload receipt follows its own cloud version on reload,PostgreSQL 16 with local identity

@@ -43,6 +43,46 @@ test.beforeEach(async ({ page }) => {
   await page.goto('http://127.0.0.1:5173/__sync')
 })
 
+test('only the inspected bytes can prove an interrupted commit, and exports stay portable', async ({
+  page,
+}) => {
+  const data = readFileSync('tests/fixtures/archive/flight-v6.txt', 'utf8')
+  const result = await page.evaluate(async (text) => {
+    const source = (name: string) => import('/src/game/' + name + '.ts')
+    const { connections, counter, stamp, transact }: typeof Storage = await source('archiveStorage')
+    const { checksum, createPlayerArchive }: typeof Archive = await source('archive')
+    const { live, transfer } = createPlayerArchive()
+    const open = connections()
+    const signal = new AbortController().signal
+    const bytes = new TextEncoder().encode(text)
+    const digest = await checksum(bytes)
+    const id = crypto.randomUUID()
+    const mode = 'sandbox'
+    async function inspect(stamped: string) {
+      await transact(open, mode, signal, { create: true, write: true }, (_, store) => {
+        store.put({ bytes, digest }, mode)
+        store.put(1, counter(mode))
+        stamp(store, mode, stamped, Date.now(), id)
+      })
+      return live.inspect(mode, signal)
+    }
+    try {
+      const exact = await inspect(digest)
+      const portable = await (await live.exportCopy(mode, signal))?.text()
+      const unrelated = await inspect('0'.repeat(64))
+      return {
+        matching: transfer.commitId(exact) === id,
+        detached: transfer.commitId({ ...exact }),
+        stale: transfer.commitId(unrelated),
+        portable: portable === text,
+      }
+    } finally {
+      live.dispose()
+    }
+  }, data)
+  expect(result).toEqual({ matching: true, detached: undefined, stale: undefined, portable: true })
+})
+
 test('a stale tab cannot clear a newer checkpoint or share it with another pilot', async ({
   page,
 }) => {

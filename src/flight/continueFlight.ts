@@ -1,7 +1,7 @@
 import type { FlightPlayer } from '../cloud/player'
 import { flightDate, saveModes } from '../core/cloudProtocol'
 import type { Mode, SlotHeader } from '../core/contracts'
-import type { Autosave } from '../game/autosave'
+import { followsCommit, type Autosave } from '../game/autosave'
 import { saveDetails, type SaveDetails } from '../game/saveDetails'
 import { checkCloud, chooseFlight } from '../ui/chooseFlight'
 
@@ -75,7 +75,8 @@ async function available(
     const review =
       autosave.baseRevision === undefined
         ? !!previous?.revision
-        : autosave.baseRevision !== previous?.revision
+        : autosave.baseRevision !== previous?.revision &&
+          !followsCommit(autosave, previous, player.commitId)
     if (!review) supersede(mode)
     choices.push({
       mode,

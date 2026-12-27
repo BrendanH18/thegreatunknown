@@ -1,6 +1,7 @@
-import { createJobs, createRandom } from '../core'
+import { createJobs } from '../core'
 import { saveModes, type CloudSave } from '../core/cloudProtocol'
-import type { FlightRecord, Mode, OpenStoredWorld, SlotHeader } from '../core/contracts'
+import type { FlightRecord, Mode, OpenTransferWorld, SlotHeader } from '../core/contracts'
+import { starterLayout } from '../core/spot'
 import { checksum, createPlayerArchive, transferHeader } from '../game/archive'
 import { serialize } from '../game/archiveCodec'
 import { ArchiveConflict, conflict, connections, hasKey, transact } from '../game/archiveStorage'
@@ -9,7 +10,6 @@ import { check, fields } from '../game/archiveVerified'
 import { recoverySlot } from '../game/autosave'
 import { verifyFlight } from '../game/flightRecord'
 import { saveDetails, type SaveDetails } from '../game/saveDetails'
-import { createVoyage } from '../universe'
 import { SessionChanged } from './clerk'
 import { RateLimit, StaleSave, type remoteSaves } from './remote'
 
@@ -53,12 +53,13 @@ export interface TransferReport {
   outsideHistory: number
   blocked: Mode[]
   failed: Mode[]
+  preserved: Mode[]
   history: boolean
 }
 
 // Keep only descriptions between the scan and confirmation. A browser can
 // have seven large records. Reopen and compare each before sending its bytes.
-function guestFlights(openWorld: OpenStoredWorld, signal: AbortSignal) {
+function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
   const guest = createPlayerArchive()
   const recovery = recoverySlot()
   const open = connections()
@@ -110,9 +111,10 @@ function guestFlights(openWorld: OpenStoredWorld, signal: AbortSignal) {
       time,
       journal: { mode, seed },
     } = record.voyage.snapshot
-    const world = await openWorld(mode, seed, signal)
+    const world = await openWorld(mode, seed, signal, starterLayout(record.voyage.snapshot.journal))
     try {
       const verified = await verifyFlight(record, world.authority, signal)
+      await world.verifyStart(verified)
       const header = { mode, revision, seed, time }
       const bytes = await serialize(header, verified, signal)
       const digest = await checksum(bytes)
@@ -212,9 +214,10 @@ export async function transferFlights(
   const jobs = createJobs(
     () => new Worker(new URL('../workers/stars.worker.ts', import.meta.url), { type: 'module' }),
   )
-  const openWorld: OpenStoredWorld = (mode, seed, caller) => {
+  const openWorld: OpenTransferWorld = async (mode, seed, caller, starter) => {
+    const { transferWorlds } = await import('../flight/transferWorld')
     ui.checkSession()
-    return createVoyage(mode, seed, createRandom(seed), jobs, caller)
+    return transferWorlds(jobs)(mode, seed, caller, starter)
   }
   const guest = guestFlights(openWorld, signal)
   const account = createPlayerArchive({ namespace, changed: ui.changed })
@@ -328,11 +331,12 @@ export async function transferFlights(
       ui.checkSession()
       // The receipt, confirmed head, previous account slot and verified
       // browser flight are all committed in the same IndexedDB transaction.
-      await transfer.replace(mode, state, row.bytes, openWorld, signal, {
+      const saved = await transfer.replace(mode, state, row.bytes, openWorld, signal, {
         ...(incoming.savedAt && { savedAt: incoming.savedAt }),
         remote: { head: head.id, latest: true, digest: head.digest },
         browserFingerprints: fingerprints,
       })
+      if (transfer.keptSeparate(saved)) report.preserved.push(mode)
     } else {
       // A retry may find the whole batch already in cloud history, with
       // the pilot having flown on. Remember it without changing that flight.

@@ -453,9 +453,15 @@ export function createHud(
     const arc = throttle + ' 100'
     if (power.getAttribute('stroke-dasharray') !== arc) power.setAttribute('stroke-dasharray', arc)
 
-    picker.targets.clear()
-    picker.targets.set('', 'No target')
-    for (const { body } of sources) picker.targets.set(body.id, names.get(body.id) ?? body.name)
+    // Copy labels in source order without retaining borrowed frames or
+    // rebuilding a Map on every instrument update. Slot zero clears the target.
+    for (let i = 0; i < sources.length; i++) {
+      const { id, name } = sources[i]!.body
+      const item = (picker.targets[i + 1] ??= { id, name })
+      item.id = id
+      item.name = names.get(id) ?? name
+    }
+    picker.targets.length = sources.length + 1
     const idChanged = targetId !== target?.body.id
     targetId = target?.body.id
     const id = targetId ?? ''

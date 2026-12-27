@@ -51,6 +51,22 @@ function same(a: Readonly<Meeting>, b: Readonly<Meeting>) {
   )
 }
 
+// A guard step often starts at the last committed endpoint. Keep one
+// private pose per sampler. Only the station orbit depends solely on the
+// port and clock. The ship can move or change controls at that same time.
+function stationPose() {
+  const pose = portPose()
+  let previous: Port | undefined
+  let epoch = NaN
+  function sample(port: Port, time: number) {
+    if (previous === port && Object.is(epoch, time)) return
+    port.sample(time, pose)
+    previous = port
+    epoch = time
+  }
+  return { pose, sample }
+}
+
 /** A moving port has one committed pose. Each presentation sampler
  * receives its own scratch pose at the interpolated flight clock. */
 export function createPortControl(
@@ -68,7 +84,7 @@ export function createPortControl(
   let pilot: DockPilot | undefined
   let clock = epoch
   const ports = new Map<string, Port | null>()
-  const pose = portPose()
+  const { pose, sample } = stationPose()
   const reading = dockReading()
   const input = { ...neutral }
   // A tap can end before the next step reads it. Fly it for that one step.
@@ -102,10 +118,10 @@ export function createPortControl(
   }
 
   function sampler() {
-    const sample = portPose()
+    const station = stationPose()
     const view: Live<StationView> = {
       id: 'earth',
-      pose: sample,
+      pose: station.pose,
       range: 0,
       selected: false,
       docked: false,
@@ -118,8 +134,8 @@ export function createPortControl(
         Math.abs(Math.hypot(position.x, position.y, position.z) - port.radius) > stationRange
       )
         return null
-      port.sample(time, sample)
-      const p = sample.position
+      station.sample(port, time)
+      const p = station.pose.position
       const range = Math.hypot(p.x - position.x, p.y - position.y, p.z - position.z)
       if (range > stationRange) return null
       view.id = port.bodyId
@@ -153,7 +169,7 @@ export function createPortControl(
     d.calls = log.calls
     d.outfit = log.outfit
     if (port) {
-      port.sample(time, pose)
+      sample(port, time)
       readDock(ship, pose, reading)
     }
     d.reading = port ? reading : null
@@ -369,7 +385,7 @@ export function createPortControl(
         stationRange
     )
       return
-    port.sample(time, pose)
+    sample(port, time)
     readDock(ship, pose, reading)
     if (reading.range > stationRange) return
     fender.remember(reading)
@@ -398,7 +414,7 @@ export function createPortControl(
   }
   function carry(time: number) {
     if (!log.berth || !d.port) throw new Error('Lost station')
-    d.port.sample(time, pose)
+    sample(d.port, time)
     seatShip(ship, pose)
     update(time)
   }

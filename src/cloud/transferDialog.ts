@@ -37,6 +37,12 @@ function summary(report: TransferReport, problem: string) {
         : 'Could not verify ' + unverified + ' browser flights.',
     )
   const modes = (list: Mode[]) => list.map((mode) => flightNames[mode]).join(', ')
+  if (report.preserved.length)
+    lines.push(
+      'Backups kept for ' +
+        modes(report.preserved) +
+        '. Find previous device flights under Saved flights → Preserved copies.',
+    )
   if (blocked.length)
     lines.push(
       'Check ' +
@@ -111,6 +117,7 @@ export async function showTransfer(
     outsideHistory: 0,
     blocked: [],
     failed: [],
+    preserved: [],
     history: false,
   }
   let copying = false

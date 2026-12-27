@@ -7,6 +7,7 @@ import { accountHeaders } from '../../tools/cloud/server.ts'
 import { createHost, type Deployment } from '../../tools/host.ts'
 import { issuer, key, listen, signing, testStorage } from '../cloudFixture.ts'
 import { loadableSlot } from './flightAutosave.ts'
+import { mobileEmulation } from './touch.ts'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const ready = { timeout: 60_000 }
@@ -98,7 +99,7 @@ export async function openPhone(page: Page, browser: Browser, pilot?: Pilot) {
   return browser.newContext({
     baseURL,
     hasTouch: true,
-    isMobile: true,
+    isMobile: mobileEmulation(browser.browserType().name()),
     viewport: { width: 390, height: 844 },
     ...(storageState && { storageState }),
   })

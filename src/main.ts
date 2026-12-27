@@ -1,6 +1,6 @@
 import type { GuestChoice } from './cloud/account'
 import { launchQuery, readLaunch, type FlightStart } from './core/flightStart'
-import { parseSpot } from './core/spot'
+import { parseSpot, spotKeys } from './core/spot'
 
 declare const __BUILD_SHA__: string
 
@@ -78,6 +78,10 @@ async function launch() {
   // Parse before consuming mode or intro so mixed links never become valid.
   const freshOrbit = location.hash === '#fresh-orbit'
   let spot = parseSpot(location.pathname, location.search)
+  // Remember rejected previews before launch cleanup removes the location
+  // keys. Pausing the fallback orbit must leave the last flight untouched.
+  const rejected =
+    location.pathname === '/play' && !freshOrbit && !spot && spotKeys.some((key) => query.has(key))
   if (freshOrbit && spot) {
     // Start fresh leaves the shared location. A valid spot owns the whole
     // query, so unrelated options and root entry points are never removed.
@@ -87,9 +91,7 @@ async function launch() {
   const resume =
     location.pathname === '/play' &&
     !freshOrbit &&
-    !['selftest', 'intro', 'mode', 'seed', 'body', 'lat', 'lon', 'observatory'].some((key) =>
-      query.has(key),
-    )
+    !['selftest', 'intro', 'mode', ...spotKeys].some((key) => query.has(key))
   if (resume && !history.state?.flightStarted) {
     // A bookmark, an installed app and a guest launch deserve the same
     // introduction. Keep ordinary resume (including cloud recovery) intact.
@@ -110,8 +112,7 @@ async function launch() {
     if (opening.mode === 'unknown') query.delete('galaxy')
     // Removing only the launch keys could turn a rejected mixed URL into
     // a valid location on reload. Keep unrelated options and the fragment.
-    for (const key of ['mode', 'intro', 'seed', 'body', 'lat', 'lon', 'observatory'])
-      query.delete(key)
+    for (const key of ['mode', 'intro', ...spotKeys]) query.delete(key)
     history.replaceState(
       history.state,
       '',
@@ -127,7 +128,7 @@ async function launch() {
     query.has('selftest'),
     failed,
     selected ?? { mode: 'sol', seed: 1 },
-    spot,
+    rejected ? { rejected: true } : spot,
     resume && !guestChoice,
   )
   launched = document.body.dataset.flight === 'active'

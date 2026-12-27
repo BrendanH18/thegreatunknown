@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { contacts, point, probeAxes } from './touch'
+import { contacts, point, probeAxes, touchViewport } from './touch'
 
-test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+test.use(touchViewport(390, 844))
 
 const actions = (page: Page) => page.evaluate(() => window.targetView.actions)
 const frame = { type: 'frameTarget' }

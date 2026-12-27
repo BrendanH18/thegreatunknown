@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { openReturn, press } from './menu'
+import { flightStorage } from '../e2e/flightStorage'
 
 // The public display's detached readings. Never send input to a controller.
 type Picture = {
@@ -84,6 +85,8 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
   await expect(page.locator('.factor')).toHaveText('Paused')
   await expect(mass).toHaveText(fuel)
   await prepare()
+  const original = (await flightStorage(page, 'sol'))?.slot
+  expect(original).toMatchObject({ mode: 'sol', frame: 'earth', target: 'earth' })
   await select('Transfer')
 
   async function arrive(stage: string, next: string) {
@@ -220,7 +223,23 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
   await expect(page.locator('main')).toHaveAttribute('data-stage', 'closed')
   await shot('closed')
   await press(command('restart'), touch)
-  await openReturn(page, touch)
+  // Restart resumes the autosave on /play. Only a fresh orbit has the
+  // launch history needed to forecast another Earth Return.
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await press(button('Flights'), touch)
+  await press(button('Earth Return'), touch)
+  await expect(panel).toHaveAttribute('data-phase', 'unavailable')
+  await expect(panel).toContainText('Loaded flights')
+  const resumed = (await flightStorage(page, 'sol'))?.slot
+  expect(resumed).toMatchObject({ mode: 'sol', frame: 'earth', target: 'earth' })
+  expect(resumed?.fuel).toBe(original?.fuel)
+  await shot('resumed')
+  await select('Fresh orbit')
+  await select('Start fresh')
+  await expect(panel).toHaveAttribute('data-phase', 'offer', { timeout: 30000 })
+  await expect(button('Prepare return')).toBeVisible()
+  expect((await flightStorage(page, 'sol'))?.slot).toEqual(resumed)
   await expect(page.locator('html')).toHaveAttribute('data-build', build!)
   await shot('restarted')
   expect(errors).toEqual([])

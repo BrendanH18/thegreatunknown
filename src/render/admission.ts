@@ -259,7 +259,8 @@ export function createAdmission(
       maps = sampled(material)
       materials.set(material, maps)
     }
-    for (const map of maps) {
+    for (let i = 0; i < maps.length; i++) {
+      const map = maps[i]!
       if (stream?.managed.has(map)) continue
       const candidate = trial?.map === map ? trial : undefined
       const image = candidate?.image ?? (map.image as Dimensions | undefined)
@@ -301,10 +302,10 @@ export function createAdmission(
           geometry += color.array.byteLength
       }
       if (Array.isArray(node.material)) {
-        for (const material of node.material) inspect(material, visible)
+        for (let i = 0; i < node.material.length; i++) inspect(node.material[i]!, visible)
       } else inspect(node.material, visible)
     }
-    for (const child of node.children) visit(child, visible)
+    for (let i = 0; i < node.children.length; i++) visit(node.children[i]!, visible)
   }
 
   function measure(submit: boolean) {

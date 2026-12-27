@@ -122,6 +122,38 @@ test('a shared approach and rejected links leave the existing campaign intact', 
   }
 })
 
+test('a rejected location leaves the latest flight alone until the guest flies', async ({
+  page,
+}) => {
+  await page.goto('/play?mode=unknown')
+  await inspect(page, 'Exploration · The Great Unknown')
+  await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
+  const original = await slots(page)
+
+  const path = '/play?seed=42&body=moon&utm_source=chat#pilot'
+  for (const rejected of [path, '/play?mode=sol&seed=42&body=moon']) {
+    await page.goto(rejected)
+    await inspect(page, 'Exploration · Earth')
+    await expect(menu(page).locator('.autosave')).toContainText(
+      'Autosave starts when you fly',
+      ready,
+    )
+    expect(await slots(page)).toEqual(original)
+  }
+  await page.goto('/play')
+  await inspect(page, 'Exploration · The Great Unknown')
+
+  await page.goto(path)
+  await flight(page)
+  await button(page, 'Select target').click()
+  await button(page, 'Moon').click()
+  await inspect(page, 'Exploration · Earth')
+  await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
+  await expect(page).toHaveURL('/play?utm_source=chat#pilot')
+  await page.reload()
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
+})
+
 test('consuming a launch choice cannot turn a mixed link into a location on reload', async ({
   page,
 }) => {
@@ -217,4 +249,23 @@ test('a failed graphics context keeps the original link for an explicit retry', 
   await page.locator('#retry').click()
   await inspect(page, 'Sandbox', 42)
   expect((await copy(page)).search).toBe('?seed=42&body=saturn')
+})
+
+test('a distant start mixed with a shared orbit leaves Earth as the latest flight', async ({
+  page,
+}) => {
+  await page.goto('/play?mode=sol')
+  await inspect(page, 'Exploration · Earth')
+  await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
+  const original = await slots(page)
+
+  // Neither seed belongs to a valid launch. Pausing this preview must not
+  // create a distant save or make it the flight selected on the next visit.
+  await page.goto('/play?mode=unknown&galaxy=42&seed=7&body=moon')
+  await inspect(page, 'Exploration · The Great Unknown', 1)
+  await expect(menu(page).locator('.autosave')).toContainText('Autosave starts when you fly', ready)
+  await expect(page).toHaveURL('/play')
+  expect(await slots(page)).toEqual(original)
+  await page.reload()
+  await inspect(page, 'Exploration · Earth')
 })

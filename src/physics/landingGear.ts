@@ -8,7 +8,13 @@ const idle = { throttle: 0, pitch: 0, yaw: 0, roll: 0, strafe: 0, lift: 0, surge
 const tick = 1 / 60
 type Contact = ReturnType<typeof landingContact>
 
-function quiet({ pose, reading: a }: Contact) {
+export function quietSupport({
+  pose,
+  reading: a,
+}: {
+  pose: Contact['pose']
+  reading: Pick<Contact['reading'], 'hull' | 'tilt' | 'nearPads' | 'padClearance'>
+}) {
   return (
     !a.hull &&
     a.tilt <= 12 &&
@@ -156,7 +162,7 @@ function session(ship: Ship, surface: Surface) {
       if (!(a.gravity > 0 && a.padClearance >= -0.01 && !a.hull)) {
         fault('Landing gear obstructed')
       } else if (ship.landed) {
-        if (ship.hold !== 'manual' || !quiet(rig)) {
+        if (ship.hold !== 'manual' || !quietSupport(rig)) {
           fault('Saved gear position does not match the ground')
           return
         }
@@ -182,7 +188,7 @@ function session(ship: Ship, surface: Surface) {
   function supported(active: Contact) {
     const a = active.reading
     const p = active.pose.position
-    if (!quiet(active)) {
+    if (!quietSupport(active)) {
       streak = 0
       return false
     }

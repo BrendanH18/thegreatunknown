@@ -1,7 +1,7 @@
 import { mount } from '../../tools/flight/orbit-transfer/index'
 import type { DeviceAdapter, DeviceTest } from '../core/contracts'
 import type { FlightStart } from '../core/flightStart'
-import type { Spot } from '../core/spot'
+import type { OpeningSpot } from '../core/spot'
 import { createDevice } from './device'
 import { openGame } from './journey'
 
@@ -10,7 +10,7 @@ export async function start(
   testing: boolean,
   fail: (reason: unknown) => void,
   opening: FlightStart,
-  spot?: Spot,
+  spot?: OpeningSpot,
   resume = false,
 ) {
   const startup = document.querySelector<HTMLElement>('#startup')!

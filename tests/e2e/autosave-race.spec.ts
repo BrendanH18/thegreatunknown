@@ -45,6 +45,46 @@ test('a checkpoint waiting for the first insert cannot replace a newer one from 
   expect(result).toEqual({ written: [true, false, true], kept: true, clean: true })
 })
 
+test('a background refresh can only replace the interruption it follows', async ({ page }) => {
+  const result = await page.evaluate(async (text) => {
+    const path = '/src/game/'
+    const { recoverySlot }: typeof Recovery = await import(path + 'autosave.ts')
+    const record: FlightRecord = JSON.parse(text).record
+    const first = recoverySlot()
+    const other = recoverySlot()
+    const signal = new AbortController().signal
+    const now = Date.now
+    try {
+      await Promise.all([first.prepare(), other.prepare()])
+      await first.protectExisting(signal)
+      const a = crypto.randomUUID()
+      const b = crypto.randomUUID()
+      await first.write(record, 1, false, a)
+      // A clock correction changes the date, but the commit still belongs to this tab.
+      const earlier = now() - 60_000
+      Date.now = () => earlier
+      const own = await first.write(record, 2, false, b, a)
+      const original = await other.read(signal)
+      other.claim(original!.id, 'sandbox')
+      await other.write(record, 3, false, crypto.randomUUID())
+      const changed = await other.read(signal)
+      const overwritten = await first.write(record, 4, false, crypto.randomUUID(), b)
+      await first.clear('sandbox')
+      return {
+        own,
+        refreshed: original?.pendingCommit === b,
+        overwritten,
+        kept: (await other.read(signal))?.id === changed?.id,
+      }
+    } finally {
+      Date.now = now
+      first.dispose()
+      other.dispose()
+    }
+  }, data)
+  expect(result).toEqual({ own: true, refreshed: true, overwritten: false, kept: true })
+})
+
 test('the next interruption respects a different tab after a successful autosave', async ({
   page,
 }) => {

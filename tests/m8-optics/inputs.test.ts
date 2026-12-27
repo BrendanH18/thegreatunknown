@@ -39,6 +39,7 @@ test('release station retains every input texture and retires each exactly once'
     const { source } = await telescope.prepare(id, 0, 'compact')
     expect(source).toMatchObject({
       rows: 8281,
+      scratch: 12 * 1024 * (32 + 9) + 32 * 8281,
       catalogue: 3224,
       flux: 0.004131273975047851,
       storedFlux: 0.004129638035921038,
@@ -96,7 +97,8 @@ test.each([
   const { texture, proof } = await lensSky(stars, eye, '', tier, new AbortController().signal)
   try {
     expect(digest(texture)).toBe(expected)
-    expect(proof.scratch).toBe(12 * proof.width * (proof.height + 9))
+    expect(proof.scratch).toBe(12 * proof.width * (32 + 9) + 32 * stars.length)
+    expect(proof.scratch).toBeLessThan(proof.decoded / 4)
   } finally {
     texture.dispose()
   }

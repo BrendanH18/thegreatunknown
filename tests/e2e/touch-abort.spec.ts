@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
-import { contacts, point, probeAxes } from './touch'
+import { contacts, point, probeAxes, touchViewport } from './touch'
 
 const url = 'http://127.0.0.1:5173/tools/'
 const capture = process.env.ABORT_CAPTURE
 const abort = { type: 'abortBurn' }
 const thrust = { type: 'control', axis: 'throttle', value: 1 }
 const cut = { ...thrust, value: 0 }
-test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+test.use(touchViewport(390, 844))
 
 async function save(page: Page, label: string, results?: unknown) {
   if (!capture) return

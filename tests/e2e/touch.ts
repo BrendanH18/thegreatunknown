@@ -1,4 +1,16 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, test } from '@playwright/test'
+
+// Firefox mobile emulation drops mouse pointer events. Keep real taps and
+// held mouse presses together at the same viewport size in every engine.
+export const mobileEmulation = (browserName: string) => browserName !== 'firefox'
+
+export function touchViewport(width: number, height: number, hasTouch = true) {
+  return {
+    viewport: { width, height },
+    hasTouch,
+    isMobile: async ({ browserName }, use) => use(hasTouch && mobileEmulation(browserName)),
+  } satisfies Parameters<typeof test.use>[0]
+}
 
 export async function point(button: Locator, id: number) {
   const b = (await button.boundingBox())!

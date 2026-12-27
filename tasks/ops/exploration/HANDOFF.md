@@ -50,6 +50,17 @@ An isolated build on `925069d1` kept its rejected-link handling,
 preserved-copy reporting and recovery checks alongside the new labels
 and launch choices. No changes went into that branch.
 
+The submission uses that same base. The production build, all three
+TypeScript targets, lint, formatting, 78 focused tests and 12 Chromium
+checks passed on `bx_v8sgnb36`. One additional test passed in both
+Chromium and WebKit. It mixes a seeded Exploration start with a shared
+Moon orbit, pauses the preview and checks that the archive is unchanged.
+Reloading still resumes the original Earth flight.
+
+The separate gameplay audit and its fixes are outside this change.
+The audit's pending report entries apply cleanly to the combined
+project records.
+
 All 69 selected Chromium cases passed across runs covering the flight
 menu, starts, transfers, shared locations and resume. The first process
 ended after 65 results. Of the remaining four, the upload timing case

@@ -61,7 +61,7 @@ async function observe(browser, gpu, touch) {
     await expect(canvas).toHaveAttribute('data-backend', gpu ? 'webgpu' : 'webgl2')
   }
   try {
-    await page.goto('http://127.0.0.1:4177/')
+    await page.goto('http://127.0.0.1:4177/play?mode=sol')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 90000 })
     const opening = new Set(workers)
     record.initialWorkers = opening.size

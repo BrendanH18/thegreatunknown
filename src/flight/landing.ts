@@ -16,7 +16,7 @@ import { sampleReport } from '../game/fieldSites'
 import { createLandingGear } from '../physics/landingGear'
 import { relativePosition } from '../core/frames'
 import { hasFlightGround } from '../planet/flightGround'
-import { createLandingMap } from '../planet/landingMap'
+import { createLandingMap, shipSite } from '../planet/landingMap'
 import { thrust } from '../ship/burn'
 import { createLandingPilot } from '../ship/landingPilot'
 import type { createAutopilot } from './autopilot'
@@ -412,11 +412,8 @@ export function createLanding(
   }
   function site(): LandingSite | null {
     if (!ship.landed || gear.phase !== 'supported' || launching || failure) return null
-    const { latitude, longitude, hazard } = read().reading
-    const p = ship.position
-    return hazard
-      ? null
-      : { bodyId: body.id, latitude, longitude, altitude: Math.hypot(p.x, p.y, p.z) - body.radius }
+    const { reading } = read()
+    return reading.hazard ? null : shipSite(body, ship, reading)
   }
   function shareSite(): Coordinates | undefined {
     if (failure || body.id !== ship.frameId) return

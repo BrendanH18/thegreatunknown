@@ -1,0 +1,6 @@
+project,scope,passed,skipped,failed
+chromium,CI group 2,85,0,0
+chrome,flight-resume,9,7,0
+webkit,flight-resume,9,7,0
+firefox,flight-resume,9,7,0
+edge,flight-resume,9,7,0
