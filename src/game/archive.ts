@@ -315,10 +315,19 @@ function archive(profile?: PlayerProfile) {
     return transact(open, backupKey(mode), signal, {}, (value) => value)
   }
 
-  async function retiringBackup(mode: Mode, mark: number, signal: AbortSignal) {
+  async function retiringBackup(
+    mode: Mode,
+    mark: number,
+    signal: AbortSignal,
+    outgoing: string,
+    incoming?: string,
+  ) {
     const value = await backupValue(mode, signal)
     if (value === absent) return
     if (isRow(value) && value.digest === (await checksum(value.bytes))) {
+      // The next slot and backup will already contain these flights. A
+      // restore from another file or device can displace a third flight.
+      if (value.digest === incoming || value.digest === outgoing) return
       try {
         return earnedFlight(value, mode)
       } catch (error) {
@@ -359,7 +368,7 @@ function archive(profile?: PlayerProfile) {
   }
 
   // On a repeat the original stays in the backup, so the current attempt
-  // is at risk. A fresh start or first retry puts the backup at risk
+  // is at risk. A fresh start, transfer or first retry puts the backup at risk
   // instead. Keep earned progress in the same transaction as the new save.
   async function displacement(
     mode: Mode,
@@ -367,8 +376,9 @@ function archive(profile?: PlayerProfile) {
     row: Row | typeof absent,
     source: LocalHistory & { savedAt?: number },
     policy: boolean | 'separate' | undefined,
-    reason: 'start' | 'retry' | 'transfer',
+    retry: boolean,
     signal: AbortSignal,
+    incoming?: string,
   ) {
     if (!policy || row === absent) return
     if (policy === 'separate') {
@@ -380,13 +390,10 @@ function archive(profile?: PlayerProfile) {
         apply: (store: IDBObjectStore, copy: unknown) => preserve(store, original, row, copy),
       }
     }
-    const repeat =
-      reason === 'retry' && source.retry && (await hasKey(open, backupKey(mode), signal))
+    const repeat = retry && source.retry && (await hasKey(open, backupKey(mode), signal))
     const retiring = repeat
       ? earnedFlight(row, mode)
-      : reason !== 'transfer'
-        ? await retiringBackup(mode, mark, signal)
-        : undefined
+      : await retiringBackup(mode, mark, signal, row.digest, incoming)
     if (repeat && !retiring) return
     const damaged = retiring && 'damaged' in retiring ? retiring.damaged : undefined
     const flight = retiring && 'row' in retiring ? retiring : undefined
@@ -761,7 +768,7 @@ function archive(profile?: PlayerProfile) {
           prior.previous,
           source,
           options?.preservePrevious,
-          options?.retry ? 'retry' : 'start',
+          !!options?.retry,
           signal,
         )
         const bytes = await serialize(updated, record, signal)
@@ -800,10 +807,10 @@ function archive(profile?: PlayerProfile) {
           profile || options?.preservePrevious || keep
             ? {
                 ...(backup?.original && { original: backup.original }),
-                ...(backup?.checkBackup && { key: backupKey(mode) }),
-                apply(store, _previous, extra, copy) {
+                ...(backup?.checkBackup && { backup: backupKey(mode) }),
+                apply(store, _previous, _extra, copy, previousBackup) {
                   if (keep) store.put(keep, checkpointKey(mode))
-                  backup?.apply(store, copy, extra)
+                  backup?.apply(store, copy, previousBackup)
                   if (profile) queueSave(store, row, updated, details)
                 },
               }
@@ -1106,8 +1113,9 @@ function archive(profile?: PlayerProfile) {
           prior.row,
           local,
           outgoing?.separate ? 'separate' : true,
-          retry ? 'retry' : 'transfer',
+          retry,
           signal,
+          digest,
         )
         // Revisions are device-local. Never copy the remote high-water mark.
         const saved = describe(record, state.revision + 1)
@@ -1139,11 +1147,11 @@ function archive(profile?: PlayerProfile) {
           },
           {
             ...(remote && { key: baseKey(mode) }),
-            ...(backup?.checkBackup && { key: backupKey(mode) }),
+            ...(backup?.checkBackup && { backup: backupKey(mode) }),
             ...(backup?.original && { original: backup.original }),
             protectRecovery: !!batch,
-            apply(store, _previous, extra, copy) {
-              backup?.apply(store, copy, extra)
+            apply(store, _previous, extra, copy, previousBackup) {
+              backup?.apply(store, copy, previousBackup)
               if (keep) store.put(keep, checkpointKey(mode))
               if (remote) acceptRemote(store, mode, extra, state, remote.head)
               if (batch) store.put(batch, browserKey(mode))

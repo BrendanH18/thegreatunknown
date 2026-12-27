@@ -207,6 +207,93 @@ test('a previous local save keeps its original date through preview, cancellatio
   await player.evaluate(({ player }) => player.dispose())
 })
 
+for (const kind of ['file', 'cloud', 'previous'] as const)
+  test(`a ${kind} restore keeps each of three surveyed flights recoverable`, async ({ page }) => {
+    const text = readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8')
+    const result = await page.evaluate(
+      async ({ text, kind }) => {
+        const path = '/src/'
+        const { createPlayerArchive, checksum }: typeof Archive = await import(
+          path + 'game/archive.ts'
+        )
+        const { transferWorlds }: typeof Worlds = await import(path + 'flight/transferWorld.ts')
+        const open = transferWorlds({
+          async submit() {
+            throw Error('Unexpected star request in Sol')
+          },
+          stats: () => ({}),
+          dispose() {},
+        })
+        const mode = 'sol'
+        const signal = new AbortController().signal
+        const world = await open(mode, 1, signal)
+        const profile = kind === 'cloud' ? { namespace: 'test/survey', changed() {} } : undefined
+        const { live, transfer } = createPlayerArchive(profile)
+        try {
+          const record: FlightRecord = JSON.parse(text).record
+          let active = await live.inspect(mode, signal)
+          const source = async (targetId: string) => {
+            const flight = structuredClone(record)
+            Object.assign(flight.voyage.snapshot, { targetId })
+            active = await live.write(active, flight, world.authority, signal, {
+              preservePrevious: true,
+            })
+            return (await transfer.source(mode, signal)).bytes
+          }
+          const a = await source('moon')
+          const b = await source('mars')
+          const c = await source('sun')
+          const first = await checksum(a)
+          const middle = await checksum(b)
+          const last = await checksum(c)
+          const state = await transfer.log.state(mode, signal)
+          const head = crypto.randomUUID()
+          const original = await transfer.backup(mode, signal)
+          if (!original || (await checksum(original.bytes)) !== middle)
+            throw Error('Wrong middle backup')
+          await transfer.replace(
+            mode,
+            state,
+            kind === 'previous' ? original.bytes : a,
+            open,
+            signal,
+            kind === 'cloud'
+              ? { remote: { head, latest: true, digest: first } }
+              : kind === 'previous'
+                ? {}
+                : undefined,
+          )
+          const restored = await transfer.source(mode, signal)
+          const previous = await transfer.backup(mode, signal)
+          const kept = await live.listPreserved(mode, null, signal)
+          const exported = await live.exportPreserved(mode, middle, signal)
+          return {
+            current: JSON.parse(new TextDecoder().decode(restored.bytes)).record.voyage.snapshot
+              .targetId,
+            previous: !!previous && (await checksum(previous.bytes)) === last,
+            first: kept.fingerprints.includes(first),
+            middle: kept.fingerprints.includes(middle),
+            exact: !!exported && (await exported.text()) === new TextDecoder().decode(b),
+            receipt:
+              (await transfer.log.state(mode, signal)).base === (kind === 'cloud' ? head : null),
+          }
+        } finally {
+          world.dispose()
+          live.dispose()
+        }
+      },
+      { text, kind },
+    )
+    expect(result).toEqual({
+      current: kind === 'previous' ? 'mars' : 'moon',
+      previous: true,
+      first: true,
+      middle: kind !== 'previous',
+      exact: kind !== 'previous',
+      receipt: true,
+    })
+  })
+
 test('a pilot can restore a retried approach and its earlier flight without changing the cloud cursor', async ({
   page,
 }) => {
@@ -492,114 +579,127 @@ for (const pilot of [false, true]) {
   }
 }
 
-test('a damaged older backup cannot stop a retry from saving or erase the current flight', async ({
-  page,
-}) => {
-  const original: FlightRecord = JSON.parse(
-    readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8'),
-  ).record
-  const result = await page.evaluate(async (original) => {
-    const root = '/src/'
-    const { createPlayerArchive, checksum }: typeof Archive = await import(root + 'game/archive.ts')
-    const { connections, transact, ArchiveConflict, isRow }: typeof Storage = await import(
-      root + 'game/archiveStorage.ts'
-    )
-    const { encodeOriginal, preserved }: typeof Originals = await import(
-      root + 'game/archiveRecovery.ts'
-    )
-    const { backupKey }: typeof Ledger = await import(root + 'game/archiveSync.ts')
-    const { transferWorlds }: typeof Worlds = await import(root + 'flight/transferWorld.ts')
-    const open = transferWorlds({
-      async submit() {
-        throw Error('Unexpected star request in Sol')
-      },
-      stats: () => ({}),
-      dispose() {},
-    })
-    const mode = 'sol'
-    const signal = new AbortController().signal
-    const world = await open(mode, 1, signal)
-    const profile = { namespace: 'test/damaged-backup', changed() {} }
-    const db = connections(profile.namespace)
-    const { live, transfer } = createPlayerArchive(profile)
-    try {
-      const start = await live.write(
-        await live.inspect(mode, signal),
-        original,
-        world.authority,
-        signal,
-      )
-      const before = await (await live.exportCopy(mode, signal))!.text()
-      const receipt = (await transfer.log.state(mode, signal)).pending!.request
-      const damage = { bytes: Uint8Array.of(1, 2, 255, 0), digest: '1'.repeat(64) }
-      const fingerprint = await checksum(encodeOriginal(damage))
-      const key = preserved(mode, fingerprint)
-      await transact(db, mode, signal, { write: true }, (_, store) => {
-        store.put(damage, backupKey(mode))
-        store.add('unrelated file', key)
-      })
-      const dismissed = await transfer.backup(mode, signal).then(
-        () => false,
-        () => true,
-      )
-      const retry = () =>
-        live.write(start, original, world.authority, signal, {
-          preservePrevious: true,
-          retry: true,
+for (const cloud of [false, true])
+  test(`a damaged older backup stays recoverable through a ${cloud ? 'cloud restore' : 'retry'}`, async ({
+    page,
+  }) => {
+    const original: FlightRecord = JSON.parse(
+      readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8'),
+    ).record
+    const result = await page.evaluate(
+      async ({ original, cloud }) => {
+        const root = '/src/'
+        const { createPlayerArchive, checksum }: typeof Archive = await import(
+          root + 'game/archive.ts'
+        )
+        const { connections, transact, ArchiveConflict, isRow }: typeof Storage = await import(
+          root + 'game/archiveStorage.ts'
+        )
+        const { encodeOriginal, preserved }: typeof Originals = await import(
+          root + 'game/archiveRecovery.ts'
+        )
+        const { backupKey }: typeof Ledger = await import(root + 'game/archiveSync.ts')
+        const { transferWorlds }: typeof Worlds = await import(root + 'flight/transferWorld.ts')
+        const open = transferWorlds({
+          async submit() {
+            throw Error('Unexpected star request in Sol')
+          },
+          stats: () => ({}),
+          dispose() {},
         })
-      const conflict = await retry().then(
-        () => false,
-        (error) => error instanceof ArchiveConflict,
-      )
-      const untouched = await transact(
-        db,
-        key,
-        signal,
-        { write: true, copy: backupKey(mode) },
-        (value, store, _, backup) => {
-          store.delete(key)
-          return value === 'unrelated file' && isRow(backup) && backup.digest === damage.digest
-        },
-      )
-      const unchanged = (await transfer.log.state(mode, signal)).pending?.request === receipt
-      const next = await retry()
-      const file = await transfer.backup(mode, signal)
-      const { fingerprints } = await live.listPreserved(mode, null, signal)
-      const copy = await live.exportPreserved(mode, fingerprint, signal)
-      const raw = new Uint8Array(await copy!.arrayBuffer())
-      const state = await transfer.log.state(mode, signal)
-      return {
-        dismissed,
-        conflict,
-        untouched,
-        unchanged,
-        intact: new TextDecoder().decode(file!.bytes) === before,
-        revision: next.revision,
-        pending: state.pending?.revision,
-        count: fingerprints.length,
-        exact: (await checksum(raw)) === fingerprint,
-        payload: Array.from(raw.slice(-damage.bytes.length)),
-        retry: await transfer.savedRetry(mode, signal),
-      }
-    } finally {
-      live.dispose()
-      world.dispose()
-    }
-  }, original)
-  expect(result).toEqual({
-    dismissed: true,
-    conflict: true,
-    untouched: true,
-    unchanged: true,
-    intact: true,
-    revision: 2,
-    pending: 2,
-    count: 1,
-    exact: true,
-    payload: [1, 2, 255, 0],
-    retry: null,
+        const mode = 'sol'
+        const signal = new AbortController().signal
+        const world = await open(mode, 1, signal)
+        const profile = { namespace: 'test/damaged-backup', changed() {} }
+        const db = connections(profile.namespace)
+        const { live, transfer } = createPlayerArchive(profile)
+        try {
+          const start = await live.write(
+            await live.inspect(mode, signal),
+            original,
+            world.authority,
+            signal,
+          )
+          const before = await (await live.exportCopy(mode, signal))!.text()
+          const receipt = (await transfer.log.state(mode, signal)).pending!.request
+          const damage = { bytes: Uint8Array.of(1, 2, 255, 0), digest: '1'.repeat(64) }
+          const fingerprint = await checksum(encodeOriginal(damage))
+          const key = preserved(mode, fingerprint)
+          await transact(db, mode, signal, { write: true }, (_, store) => {
+            store.put(damage, backupKey(mode))
+            store.add('unrelated file', key)
+          })
+          const dismissed = await transfer.backup(mode, signal).then(
+            () => false,
+            () => true,
+          )
+          const bytes = new TextEncoder().encode(before)
+          const remote = { head: crypto.randomUUID(), latest: true, digest: await checksum(bytes) }
+          const local = await transfer.log.state(mode, signal)
+          const retry = () =>
+            cloud
+              ? transfer.replace(mode, local, bytes, open, signal, { remote })
+              : live.write(start, original, world.authority, signal, {
+                  preservePrevious: true,
+                  retry: true,
+                })
+          const conflict = await retry().then(
+            () => false,
+            (error) => error instanceof ArchiveConflict,
+          )
+          const untouched = await transact(
+            db,
+            key,
+            signal,
+            { write: true, copy: backupKey(mode) },
+            (value, store, _, backup) => {
+              store.delete(key)
+              return value === 'unrelated file' && isRow(backup) && backup.digest === damage.digest
+            },
+          )
+          const unchanged = (await transfer.log.state(mode, signal)).pending?.request === receipt
+          const next = await retry()
+          const file = await transfer.backup(mode, signal)
+          const { fingerprints } = await live.listPreserved(mode, null, signal)
+          const copy = await live.exportPreserved(mode, fingerprint, signal)
+          const raw = new Uint8Array(await copy!.arrayBuffer())
+          const state = await transfer.log.state(mode, signal)
+          return {
+            dismissed,
+            conflict,
+            untouched,
+            unchanged,
+            intact: new TextDecoder().decode(file!.bytes) === before,
+            revision: next.revision,
+            pending: state.pending?.revision,
+            receipt: state.base === (cloud ? remote.head : null),
+            count: fingerprints.length,
+            exact: (await checksum(raw)) === fingerprint,
+            payload: Array.from(raw.slice(-damage.bytes.length)),
+            retry: await transfer.savedRetry(mode, signal),
+          }
+        } finally {
+          live.dispose()
+          world.dispose()
+        }
+      },
+      { original, cloud },
+    )
+    expect(result).toEqual({
+      dismissed: true,
+      conflict: true,
+      untouched: true,
+      unchanged: true,
+      intact: true,
+      revision: 2,
+      pending: cloud ? undefined : 2,
+      receipt: true,
+      count: 1,
+      exact: true,
+      payload: [1, 2, 255, 0],
+      retry: null,
+    })
   })
-})
 
 test('a damaged slot repaired during descent keeps the launch and an accurate flight label', async ({
   page,

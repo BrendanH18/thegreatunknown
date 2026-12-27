@@ -249,6 +249,7 @@ export function transact<T>(
     create?: boolean
     copy?: IDBValidKey
     original?: IDBValidKey
+    backup?: IDBValidKey
     protectRecovery?: Mode
   },
   visit: (
@@ -257,14 +258,16 @@ export function transact<T>(
     revision: number,
     copy: unknown,
     original?: unknown,
+    backup?: unknown,
   ) => T,
 ) {
   return transaction<T>(open, signal, options, (store, done, fail) => {
     const mark = options.track && store.openCursor(counter(options.track))
     const copy = options.copy !== undefined ? store.openCursor(options.copy) : undefined
-    // A cloud restore may need to compare both the remote base and an
-    // existing preserved file before committing either change.
+    // A cloud restore can need three independent comparisons in one
+    // transaction: the remote base, preservation key and damaged backup.
     const original = options.original !== undefined ? store.openCursor(options.original) : undefined
+    const backup = options.backup !== undefined ? store.openCursor(options.backup) : undefined
     const recovery = options.protectRecovery && store.openCursor(recoveryKey)
     const request = store.openCursor(key)
     request.onsuccess = () => {
@@ -286,6 +289,7 @@ export function transact<T>(
             revision,
             copy?.result ? copy.result.value : absent,
             original?.result ? original.result.value : absent,
+            backup?.result ? backup.result.value : absent,
           ),
         )
       } catch (error) {
@@ -377,12 +381,14 @@ export async function access(
   commit?: {
     key?: IDBValidKey
     original?: IDBValidKey
+    backup?: IDBValidKey
     protectRecovery?: boolean
     apply(
       store: IDBObjectStore,
       previous: Row | typeof absent,
       extra: unknown,
       original?: unknown,
+      backup?: unknown,
     ): void
   },
 ): Promise<unknown> {
@@ -393,6 +399,7 @@ export async function access(
         create: !!compare.next,
         ...(commit?.key !== undefined && { copy: commit.key }),
         ...(commit?.original !== undefined && { original: commit.original }),
+        ...(commit?.backup !== undefined && { backup: commit.backup }),
         ...(commit?.protectRecovery && { protectRecovery: mode }),
       }
     : {}
@@ -401,7 +408,7 @@ export async function access(
     mode,
     signal,
     options,
-    (value, store, mark, extra, original) => {
+    (value, store, mark, extra, original, backup) => {
       if (!compare) return value
       if (mark !== compare.mark) conflict()
       const { previous, next, revision } = compare
@@ -411,7 +418,7 @@ export async function access(
         if (!isRow(value) || !equalRows(value, previous)) conflict()
         release(value)
       }
-      if (next && commit) commit.apply(store, previous, extra, original)
+      if (next && commit) commit.apply(store, previous, extra, original, backup)
       if (previous !== absent) release(previous)
       if (next) {
         if (!revision || revision <= mark) conflict()
