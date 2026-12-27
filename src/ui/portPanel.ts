@@ -34,7 +34,17 @@ const glyphs: Record<Payload, string> = {
     '<path d="m10 5 25 25A18 18 0 0 1 10 5Z" fill="#7894a9"/><path d="m10 5 25 25M17 12l14-3-3 14M10 28l-5 7h14l-3-6" stroke="#f5cd8b"/><circle cx="31" cy="9" r="3" fill="#ffca7b"/>',
 }
 const modes = ['approach', 'manual', 'brake', 'clear', 'retreat'] as const
+const modeLabels: Record<PortDisplay['mode'], string> = {
+  approach: 'Guided',
+  manual: 'Manual',
+  brake: 'Brake',
+  retreat: 'Abort',
+  clear: 'Move clear',
+}
 const clearHint = 'Uses fuel to move 125\u00a0m sideways and brake.'
+const readyHint = 'Ready to dock. Press Capture.'
+const closingWarning = 'Brake to 0.30 m/s or less'
+const closingLimit = 'Capture limit · 0.30 m/s closing speed'
 const bearings = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘']
 const point = (x: number, y: number) =>
   Math.hypot(x, y) < 0.005 ? '' : bearings[(Math.round((Math.atan2(y, x) * 4) / Math.PI) + 8) % 8]!
@@ -45,37 +55,78 @@ const seconds = (value: number) => {
     .join(':')
 }
 
+// The pilot plans before the next step. Use the current capture gate even
+// when the pilot's routine message still describes the previous reading.
+// Keep refusals, fender contacts and other flight notices verbatim.
+function notice(data: PortDisplay, ready: boolean) {
+  const { message } = data
+  switch (message) {
+    case 'Choose guided approach or fly the last kilometre by hand':
+    case 'Manual · release to coast':
+    case 'Approach · lining up':
+    case 'Approach · closing':
+    case 'Ready · choose Capture':
+      return ''
+    case 'Braking · matching port speed':
+    case 'Port speed matched':
+      return ready ? '' : message
+    case closingWarning:
+      return data.mode === 'manual' ? message : closingLimit
+    default:
+      return message
+  }
+}
+
 function advice(data: PortDisplay, r: Readonly<DockReading>, leaving: boolean) {
-  if (data.mode === 'clear')
-    return data.message || (data.fuel > 0 ? clearHint : 'Out of propellant')
-  if (data.mode === 'retreat') return data.message || 'Backing clear and braking.'
-  if (r.ready) return data.message || 'Ready · Capture now to secure the berth.'
-  if (data.fuel <= 0) return 'Fuel exhausted · Jets unavailable.'
+  if (data.mode === 'clear') return clearHint
+  if (data.mode === 'retreat') return 'Backing away and braking.'
+  if (r.ready) return readyHint
   if (r.gap < -0.3)
     return data.mode === 'approach'
-      ? 'Guidance is taking you around the station.'
-      : 'Behind the port · choose Guided approach to go around.'
-  if (data.mode === 'approach') return 'Auto stop at 0.4 m. Press Capture when ready.'
-  if (data.mode === 'brake') return 'Choose Guided approach or Manual to resume.'
-  if (leaving) return 'Leaving? Choose Move clear to pass the arrays.'
+      ? 'Guidance will bring you back around the station.'
+      : 'Behind the port. Choose Guided approach to go around.'
+  if (data.mode === 'approach') return 'Guidance brakes for you. Press Capture when ready.'
+  if (data.mode === 'brake') return 'Matching port speed.'
+  if (leaving) return 'To leave, use Move clear before a retrograde burn.'
   if (r.gap < 5 && r.closing > 0.3) return 'Brake now or Abort to back away.'
-  if (r.gap > 5 && r.closing > 0.1) return data.message || 'Brake early. Coast in below 0.2 m/s.'
-  if (r.gap > 5) return 'Use Guided approach to close, then Capture.'
+  if (r.gap > 5 && r.closing > 0.1) return 'Brake early. Coast in below 0.2 m/s.'
+  if (r.gap > 5) return 'You control braking. Release jets to coast.'
   return !data.align && r.angle > 5
-    ? 'Use Align to point the nose at the port.'
+    ? 'Use Align to point the nose. You control braking.'
     : 'Centre the diamond. Coast in below 0.2 m/s.'
 }
 
-// The normal closing phase exceeds capture speed. Do not instruct the pilot
-// to brake against an active assist. The capture control still gives the gate.
-function captureCue(mode: PortDisplay['mode'], r: Readonly<DockReading>) {
+function captureCue(data: PortDisplay, r: Readonly<DockReading>, leaving: boolean) {
+  const { mode, message } = data
   if (mode === 'clear') return ''
+  if (data.fuel <= 0) {
+    if (r.ready && mode !== 'retreat') return readyHint
+    return message === 'Out of propellant' ? '' : notice(data, r.ready)
+  }
+  if (r.ready || (message && message === r.warning)) return ''
   if (mode === 'retreat') return 'Choose Guided approach to try again.'
-  if (r.ready) return 'Aligned · Within capture limits'
+  if (leaving && r.warning === 'Moving away · match speed')
+    return message.startsWith('Released') ? '' : 'To dock, match the port’s speed.'
+  // Normal guided flight exceeds capture speed. Describe the target without
+  // telling the pilot to counteract the jets. Capture still exposes the gate.
   if (mode === 'approach' && r.gap < -0.3) return 'Wait for the collar to come into view.'
-  if (mode === 'approach' && r.gap > 0.85)
-    return (r.aligned ? 'Aligned' : 'Aligning') + ' · The pilot handles braking.'
+  if (mode === 'approach' && r.gap > 0.85) {
+    if (message === 'Approach · lining up') return 'Lining up · Target gap 0.4 m'
+    if (message === 'Approach · closing' && r.closing > 0) return 'Closing · Target gap 0.4 m'
+    return 'Target gap 0.4 m'
+  }
+  if (r.warning === closingWarning) return closingLimit
   return r.warning ? 'Capture check · ' + r.warning : ''
+}
+
+function controlHint(mode: PortDisplay['mode'], leaving: boolean, clear: boolean) {
+  if (clear) return 'Close station controls to return to flight.'
+  if (mode === 'clear' || leaving)
+    return 'Keep station controls open until you’re clear of the arrays.'
+  if (mode === 'brake') return 'Choose Guided approach or Manual to resume.'
+  if (mode === 'manual')
+    return 'Jets use fuel. Hold to accelerate. Align turns the nose. Pulse to centre the diamond.'
+  return 'Jets use fuel. Brake matches motion. Abort backs away and brakes.'
 }
 
 // +X is screen right. SVG +Y points down. The inner ring marks 65 cm.
@@ -110,25 +161,30 @@ export function createPortPanel(
         <circle cx="16" cy="16" r="7"/><path d="M1 16h7m16 0h7" stroke="#ffbc69" stroke-width="3"/>
         <path d="M16 1v8m0 14v8"/>
       </svg>
-      <div><b class="dpName"></b><small class="dpState"></small></div>
+      <div><b class="dpName"></b><small><strong class="dpMode"></strong> · <span class="dpState"></span></small></div>
       <button class="dpRetreat" aria-label="Abort" title="Back away from the collar and brake">Abort</button>
       <button class="dpClose" aria-label="Close station" title="Return to flight">
         <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 12 12m0-12L4 16"/></svg>
+        <span>Close</span>
       </button>
       <span class="dpVisits"></span>
     </div>
     <div class="dpBody">
       <div class="dpLocal">
-        <div class="dpInstruments">
-          ${sight()}
-          <div><small>Probe gap</small><b class="dpGap"></b></div>
-          <div><small class="dpTrend">Closing</small><b class="dpClosing"></b></div>
-          <div><small>Offset <span></span></small><b class="dpOffset"></b></div>
-          <div><small>Drift <span></span></small><b class="dpDrift"></b></div>
+        <div class="dpTelemetry">
+          <div class="dpInstruments">
+            ${sight()}
+            <div><small>Probe gap</small><b class="dpGap"></b></div>
+            <div><small class="dpTrend">Closing</small><b class="dpClosing"></b></div>
+            <div><small>Offset <span></span></small><b class="dpOffset"></b></div>
+            <div><small>Drift <span></span></small><b class="dpDrift"></b></div>
+          </div>
+          <div class="dpAttitude"><span>Range <b></b></span><span>Tilt <b></b></span><span>Spin <b></b></span></div>
         </div>
-        <div class="dpAttitude"><span>Range <b></b></span><span>Tilt <b></b></span><span>Spin <b></b></span></div>
-        <div class="dpAdvice" role="status"></div>
-        <div class="dpLimit" role="status"></div>
+        <div class="dpGuidance" role="status" aria-atomic="true">
+          <div class="dpAdvice"></div>
+          <div class="dpLimit"></div>
+        </div>
       </div>
       <div class="dpRemote">
         <div class="dpOrbit"></div>
@@ -156,7 +212,7 @@ export function createPortPanel(
         <div class="dpRow">
           <button class="dpAlign" aria-label="Align" title="Point the nose along the port axis"></button>
           <button class="dpPace" aria-label="Pace" title="Change the number of flight steps per frame"></button>
-          <button class="dpCapture dpPrimary">Capture</button>
+          <button class="dpCapture">Capture</button>
         </div>
         <div class="dpJets" role="group" aria-label="Hold to fire jets"></div>
         <div class="dpHint"></div>
@@ -189,8 +245,8 @@ export function createPortPanel(
       <div class="dpPeriod"></div>
     </div>
     <div class="dpLeave">
-      <button class="dpFlights" aria-haspopup="dialog" aria-description="Open new and saved flights">Flights</button>
-      <button class="dpDepart">Depart</button>
+      <button class="dpFlights" aria-label="Flights" aria-haspopup="dialog" aria-description="Check autosave status and open new or saved flights">Flights<span>Check autosave</span></button>
+      <button class="dpDepart" aria-label="Depart" aria-description="Release at 0.55 m/s, then use Move clear to pass the arrays">Depart<span>Release at 0.55 m/s</span></button>
     </div>`
   const style = document.createElement('style')
   style.textContent = styles
@@ -200,6 +256,7 @@ export function createPortPanel(
   const find = (selector: string) => deck.querySelector<HTMLElement>('.dp' + selector)!
   const button = (id: string) => deck.querySelector<HTMLButtonElement>('.dp' + label(id))!
   const name = find('Name'),
+    activeMode = find('Mode'),
     state = find('State'),
     visits = find('Visits')
   const body = find('Body'),
@@ -342,20 +399,35 @@ export function createPortPanel(
     writeReading(attitude[2]!, r.spin.toFixed(1) + '°/s')
     // Suggest the side step when drifting out beyond the capture speed.
     const leaving = mode === 'manual' && r.closing < -0.08 && r.gap >= -0.3 && data.fuel > 0
-    const cue = advice(data, r, leaving)
     const clearing = mode === 'clear'
+    const ready = r.ready && mode !== 'retreat' && !clearing
+    const clear = clearing && data.message === 'Clear of arrays · speed matched'
+    const feedback = notice(data, r.ready)
+    const cue =
+      data.fuel <= 0
+        ? 'Out of propellant · Jets unavailable.'
+        : feedback || advice(data, r, leaving)
     writeReading(tip, clearing ? '' : cue)
     writeReading(clearNote, clearing ? cue : clearHint)
-    writeReading(message, cue === data.message ? '' : data.message)
-    writeReading(limit, captureCue(data.mode, r))
-    local.classList.toggle('ready', r.ready && mode !== 'retreat' && !clearing)
+    writeReading(message, '')
+    writeReading(limit, captureCue(data, r, leaving))
+    writeReading(hint, controlHint(data.mode, leaving, clear))
+    local.classList.toggle('ready', ready)
+    capture.classList.toggle('dpPrimary', ready)
     local.classList.toggle('leaving', leaving)
+    close.classList.toggle('dpPrimary', clear)
     clearNote.classList.toggle('danger', clearing && data.fuel <= 0)
-    if (capture.ariaDescription !== r.warning) capture.ariaDescription = r.warning
+    const gate = mode !== 'manual' && r.warning === closingWarning ? closingLimit : r.warning
+    if (capture.ariaDescription !== gate) capture.ariaDescription = gate
     tip.classList.toggle(
       'danger',
-      !r.ready &&
-        (data.fuel <= 0 || r.gap < -0.3 || (mode === 'manual' && r.gap < 5 && r.closing > 0.3)),
+      data.fuel <= 0 ||
+        r.gap < -0.3 ||
+        feedback.startsWith('Safety fender') ||
+        feedback.startsWith('Visit log full') ||
+        feedback.startsWith('Too fast') ||
+        feedback.startsWith('Brake now') ||
+        (mode === 'manual' && r.gap < 5 && r.closing > 0.3),
     )
   }
 
@@ -371,12 +443,6 @@ export function createPortPanel(
     writeReading(pace, 'Pace ' + data.pace + '×')
     pace.ariaDescription = data.pace + ' steps per frame'
     jets.hidden = mode !== 'manual'
-    writeReading(
-      hint,
-      jets.hidden
-        ? 'Jets use fuel. Brake matches motion. Abort backs away and brakes.'
-        : 'Hold to accelerate. Release to coast. Align turns the nose. Centre the diamond with short pulses. Brake early, then tap In.',
-    )
   }
 
   function update(data: PortDisplay, visible: boolean) {
@@ -426,6 +492,7 @@ export function createPortPanel(
         local.hidden = tools.hidden = abort.hidden = !near
         bay.hidden = visits.hidden = leave.hidden = !berth
         close.hidden = berth || !!trip
+        close.classList.remove('dpPrimary')
         remote.hidden = near || berth
         cancel.hidden = confirm.hidden = cost.hidden = !trip
         period.hidden = !port || berth || !!trip
@@ -446,8 +513,30 @@ export function createPortPanel(
       outfit = data.outfit
       writeReading(name, port?.name ?? 'Orbital ports')
       const fuel = (data.fuel > 0 && data.fuel < 1 ? '<1' : data.fuel.toFixed(0)) + '\u00a0kg'
-      writeReading(state, (berth ? 'Berthed' : (port?.world ?? 'Station')) + ' · Fuel ' + fuel)
-      if (!near) writeReading(message, data.message)
+      writeReading(
+        activeMode,
+        berth ? 'Berthed' : near ? modeLabels[data.mode] : (port?.world ?? 'Station'),
+      )
+      writeReading(state, 'Fuel ' + fuel)
+      if (!near) {
+        // Only the flight menu has the verified autosave result. A fitting
+        // message confirms the change to the ship currently at the berth.
+        const fitted = berth && data.message.startsWith('Fitted · ')
+        message.classList.toggle(
+          'confirmed',
+          berth &&
+            (fitted ||
+              data.message.startsWith('Docked at ') ||
+              data.message.startsWith('Berth restored') ||
+              data.message.startsWith('Service complete')),
+        )
+        writeReading(
+          message,
+          fitted
+            ? `Refit applied · ${label(outfit.finish)} · ${label(outfit.payload)}`
+            : data.message,
+        )
+      }
       if (controlsChanged) {
         transfer.hidden = berth || (!trip && !canTransfer && near)
         quote.hidden = !!trip

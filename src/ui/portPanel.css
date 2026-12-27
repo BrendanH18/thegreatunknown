@@ -104,7 +104,7 @@
         outline-color: var(--night);
       }
     }
-    &.dpCapture:enabled {
+    &.dpCapture.dpPrimary:enabled {
       background: var(--mint);
     }
     @media (hover: hover) {
@@ -151,9 +151,17 @@
         sans-serif;
       letter-spacing: 0.01em;
     }
+    & .dpMode {
+      color: var(--ice);
+      font-weight: 700;
+    }
     & .dpClose {
       border-color: transparent;
       background: transparent;
+      &:not(.dpPrimary) span,
+      &.dpPrimary svg {
+        display: none;
+      }
     }
     & .dpRetreat {
       color: #ffc2ae;
@@ -175,11 +183,13 @@
     scrollbar-width: thin;
     scrollbar-color: #729bb8 var(--night);
     & > *,
-    & .dpLocal > * {
+    & .dpLocal > *,
+    & .dpTelemetry > * {
       flex: none;
     }
   }
-  & .dpLocal {
+  & .dpLocal,
+  & .dpTelemetry {
     display: contents;
   }
   & .dpInstruments {
@@ -229,14 +239,31 @@
     overflow-wrap: anywhere;
     color: var(--ice);
   }
+  & .dpGuidance {
+    border-inline-start: 3px solid currentColor;
+    color: var(--ice);
+    background: #8ecbee0c;
+    padding: 6px 8px;
+    &:has(.danger) {
+      color: #ffae9e;
+      background: #d655300e;
+    }
+    &:has(.dpAdvice:empty):has(.dpLimit:empty) {
+      display: none;
+    }
+  }
   & .dpAdvice {
+    text-wrap: pretty;
+    color: inherit;
+  }
+  & .dpHint {
     text-wrap: pretty;
   }
   & .dpMessage {
     color: #ffdb9e;
   }
-  & .dpLocal:not([hidden]) ~ .dpMessage {
-    color: var(--light);
+  & .dpMessage.confirmed {
+    color: var(--mint);
   }
   & .dpAdvice.danger,
   & .dpClearHint.danger {
@@ -250,7 +277,7 @@
       stroke-width: 3;
     }
     & .dpScope,
-    & .dpAdvice {
+    & .dpGuidance:not(:has(.danger)) {
       color: var(--mint);
     }
   }
@@ -281,10 +308,11 @@
     color: var(--ice);
     font-weight: 600;
   }
-  & .dpLocal.leaving ~ .dpTools .dpClear,
-  & .dpLocal:not(.ready, .clearing, .leaving) ~ .dpTools .dpApproach:not([aria-pressed='true']) {
+  & .dpLocal:not(.ready, .leaving) ~ .dpTools .dpRow:first-child [aria-pressed='true'],
+  & .dpLocal.leaving ~ .dpTools .dpClear {
     background: var(--ice);
     color: var(--night);
+    box-shadow: inset 0 -3px #42809a;
     &:focus {
       outline-color: var(--night);
     }
@@ -401,6 +429,14 @@
     border-top: 1px solid var(--line);
     & button {
       flex: 1;
+      flex-direction: column;
+      padding-inline: 2px;
+      gap: 2px;
+      & span {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--air);
+      }
     }
   }
   @media (height < 640px), (orientation: portrait) {
@@ -428,11 +464,14 @@
       font-size: 13px;
       line-height: 1.22;
     }
+    & .dpGuidance {
+      padding: 3px 6px;
+    }
     & .dpLimit {
-      order: 1;
+      line-height: 1.2;
     }
     & .dpHint {
-      padding-top: 5px;
+      line-height: 1.2;
     }
     & .dpBay > small {
       margin-top: 3px;
@@ -446,7 +485,60 @@
     & .dpLeave {
       padding-block: 1px;
     }
+    @container (width >= 324px) {
+      /* Keep all seven readings on the sight line, including when the
+         keyboard or a thumb brings the lowest row of jets into view. */
+      & .dpTelemetry {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 30%;
+        column-gap: 6px;
+      }
+      & .dpInstruments {
+        grid-template-columns: min(17cqi, 64px) repeat(2, minmax(0, 1fr));
+        column-gap: 5px;
+        & small {
+          font-family: inherit;
+          letter-spacing: 0.035em;
+        }
+      }
+      & .dpAttitude {
+        flex-flow: column nowrap;
+        padding: 2px 0 2px 6px;
+        font-size: 12px;
+        border-bottom: none;
+        border-left: 1px solid var(--line);
+        & span {
+          display: flex;
+          justify-content: space-between;
+          gap: 2px;
+        }
+      }
+    }
     @container (width >= 305px) {
+      /* Keep manual jets in place even as opening speed changes. When Move
+         clear is engaged its status stays beside the button. */
+      & .dpLocal:not(.clearing) ~ .dpTools {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        & .dpRow:first-child,
+        & .dpClearHint,
+        & .dpJets,
+        & .dpHint {
+          grid-column: 1 / -1;
+        }
+        & .dpRow:not(:first-child) {
+          display: contents;
+        }
+        & button {
+          padding-inline: 2px;
+        }
+        & .dpClearHint {
+          order: 1;
+          padding: 0;
+          &::before {
+            content: 'Move clear · ';
+          }
+        }
+      }
       & .dpPayload {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         & button {
@@ -485,6 +577,7 @@
         scroll-padding-top: 116px;
       }
       & .dpInstruments,
+      & .dpTelemetry,
       & .dpLocal.clearing ~ .dpTools .dpClearRow {
         position: sticky;
         top: 0;

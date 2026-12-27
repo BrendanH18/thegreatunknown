@@ -99,8 +99,11 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('guided close, actual capture gate, safe retreat and explicit berth', async ({ page }) => {
+  const guidance = page.locator('.dpGuidance')
   await capture(page, 'manual')
   await expect(page.getByRole('region', { name: 'Station controls' })).toContainText('Meridian')
+  await expect(page.locator('.dpMode')).toHaveText('Manual')
+  await expect(guidance).toContainText('You control braking')
   await expect(button(page, 'Capture')).toBeDisabled()
   await expect(button(page, 'Flights')).toBeHidden()
   expect(await last(page)).toBeUndefined()
@@ -125,9 +128,14 @@ test('guided close, actual capture gate, safe retreat and explicit berth', async
     },
   })
   await expect(button(page, 'Guided approach')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.dpMode')).toHaveText('Guided')
   await expect(button(page, 'Align')).toBeDisabled()
-  await expect(page.getByText('The pilot handles braking.', { exact: false })).toBeVisible()
-  await expect(button(page, 'Capture')).toHaveAccessibleDescription('Brake to 0.30 m/s or less')
+  await expect(guidance).toContainText('Guidance brakes for you. Press Capture when ready.')
+  await expect(guidance).toContainText('Closing · Target gap 0.4 m')
+  await expect(guidance).not.toContainText(/pilot handles braking|Brake to|Brake now/)
+  await expect(button(page, 'Capture')).toHaveAccessibleDescription(
+    'Capture limit · 0.30 m/s closing speed',
+  )
   await expect(button(page, 'Move in')).toBeHidden()
   await capture(page, 'guided')
   await button(page, 'Pace').press('Enter')
@@ -142,12 +150,62 @@ test('guided close, actual capture gate, safe retreat and explicit berth', async
   expect(await last(page)).toEqual({ type: 'mode', mode: 'retreat' })
   await present(page, { mode: 'retreat', reading: { ...start, closing: -1.7 } })
   await expect(page.getByText('Opening')).toBeVisible()
-  await present(page, { reading: ready, mode: 'approach', message: 'Ready · choose Capture' })
+  await present(page, { reading: ready, mode: 'approach', message: 'Approach · closing' })
+  await expect(guidance).toHaveText('Ready to dock. Press Capture.')
+  await present(page, { message: 'Ready · choose Capture' })
   await expect(button(page, 'Capture')).toBeEnabled()
   await expect(page.getByRole('status').filter({ hasText: 'Ready' })).toHaveCount(1)
   await capture(page, 'ready')
   await button(page, 'Capture').press('Enter')
   expect(await last(page)).toEqual({ type: 'capture' })
+})
+
+test('switching control keeps the current gate and urgent warnings ahead of routine advice', async ({
+  page,
+}) => {
+  const guidance = page.locator('.dpGuidance')
+  const fast = { ...start, gap: 2, closing: 1, warning: 'Brake to 0.30 m/s or less' }
+  await present(page, { mode: 'approach', message: 'Approach · lining up' })
+  await expect(guidance).toContainText('Lining up')
+  await button(page, 'Manual').press('Enter')
+  expect(await last(page)).toEqual({ type: 'mode', mode: 'manual' })
+  await present(page, { mode: 'manual', align: true, message: 'Manual · release to coast' })
+  await expect(page.locator('.dpMode')).toHaveText('Manual')
+  await expect(button(page, 'Align')).toHaveAttribute('aria-pressed', 'true')
+  await expect(guidance).toContainText('You control braking')
+  await expect(guidance).not.toContainText('Guidance')
+  await present(page, { reading: fast, message: 'Too fast · brake now' })
+  await expect(guidance).toContainText('Too fast · brake now')
+  await expect(guidance).toContainText('0.30 m/s')
+  await button(page, 'Guided approach').tap()
+  await present(page, {
+    mode: 'approach',
+    message: 'Too fast · braking',
+    reading: { ...fast, gap: 0.7 },
+  })
+  await expect(guidance).toContainText('Too fast · braking')
+  await expect(guidance).toContainText('0.30 m/s')
+  await expect(guidance).not.toContainText('Brake to')
+  await present(page, { message: fast.warning })
+  await expect(guidance).toHaveText('Capture limit · 0.30 m/s closing speed')
+  await present(page, { message: 'Ready · choose Capture' })
+  await expect(button(page, 'Capture')).toBeDisabled()
+  await expect(guidance).not.toContainText(/Ready ·|Ready to dock/)
+  await present(page, { fuel: 0, message: 'Out of propellant' })
+  await expect(guidance).toHaveText('Out of propellant · Jets unavailable.')
+  await present(page, {
+    mode: 'manual',
+    fuel: 100,
+    rebounds: 1,
+    message: 'Safety fender · clear the port and approach again',
+  })
+  await expect(guidance).toContainText('Safety fender')
+  await present(page, { message: fast.warning })
+  await expect(guidance).toHaveText(fast.warning)
+  await present(page, { reading: ready, message: 'Visit log full' })
+  await expect(guidance).toHaveText('Visit log full')
+  await present(page, { mode: 'brake', message: 'Port speed matched' })
+  await expect(guidance).toHaveText('Ready to dock. Press Capture.')
 })
 
 test('Move clear releases held jets and gives the departure pilot priority over capture cues', async ({
@@ -206,9 +264,15 @@ test('after release the pilot can move clear, change pace and explicitly return 
       berth: false,
       canPilot: true,
       reading: { ...ready, ready: false, closing: -0.55, warning: 'Moving away · match speed' },
-      message: 'Released · drifting out at 0.55 m/s',
+      message: 'Released · 0.55 m/s out. Move clear before a retrograde burn.',
       pace: 1,
     })
+    await expect(status.filter({ hasText: 'Released' })).toHaveText(
+      'Released · 0.55 m/s out. Move clear before a retrograde burn.',
+    )
+    await expect(page.getByText(/Leaving\?|Moving away · match speed/)).toHaveCount(0)
+    await expect(page.locator('.dpHint')).toContainText('clear of the arrays')
+    await expect(page.locator('.dpHint')).not.toContainText('centre the diamond')
     await expect(clear).toHaveAttribute('aria-pressed', 'false')
     if (width !== 568) await expect(clear).toBeInViewport({ ratio: 0.95 })
     await capture(page, 'release-' + width)
@@ -240,6 +304,8 @@ test('after release the pilot can move clear, change pace and explicitly return 
     await capture(page, 'complete-' + width)
     const feedback = status.filter({ hasText: complete })
     await expect(feedback).toHaveText(complete)
+    await expect(button(page, 'Close station').locator('span')).toBeVisible()
+    await expect(page.locator('.dpHint')).toHaveText('Close station controls to return to flight.')
     expect(
       await feedback.evaluate((node) => {
         const { x, y, width, height } = node.getBoundingClientRect()
@@ -322,11 +388,16 @@ test('service and one payload preserve the other fitting and respect departure l
     type: 'fit',
     outfit: { finish: 'cobalt', payload: 'spectrometer' },
   })
+  await expect(page.locator('.dpMessage')).not.toContainText('Refit applied')
   await present(page, {
     outfit: { finish: 'cobalt', payload: 'spectrometer' },
     canDepart: true,
-    message: '',
+    message: 'Fitted · Cobalt · Spectrometer',
   })
+  await expect(page.locator('.dpMessage')).toHaveText('Refit applied · Cobalt · Spectrometer')
+  await expect(page.locator('.dpMessage')).not.toContainText(/saved/i)
+  await expect(button(page, 'Flights')).toHaveAccessibleDescription(/Check autosave status/)
+  await expect(button(page, 'Depart')).toHaveAccessibleDescription(/0.55 m\/s.*Move clear/)
   await page.locator('#space').focus()
   await capture(page, 'berth')
   await button(page, 'Flights').press('Enter')
@@ -584,6 +655,10 @@ test('a phone with a home indicator keeps the sight, jets, abort and exit reacha
       neutral,
     ])
     await expect(page.locator('.dpScope')).toBeInViewport({ ratio: 0.95 })
+    if (width === 390) {
+      await expect(page.locator('.dpAttitude')).toBeInViewport({ ratio: 0.99 })
+      await expect(page.locator('.dpGuidance')).toBeInViewport({ ratio: 0.99 })
+    }
     await button(page, 'Abort').tap()
     expect(await last(page)).toEqual({ type: 'mode', mode: 'retreat' })
     await present(page, { ...aboard, message: 'Berth secured' })
