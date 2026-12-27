@@ -160,16 +160,19 @@ for (const [profile, width, height, touch] of [
       await seed.fill('42')
       await snap(page, 'modes')
       const other = menu(page).locator('[data-mode=unknown]')
+      const unused = await flightStorage(page, 'unknown')
+      expect(unused?.slot.digest).toBeUndefined()
       await press(other)
       await expect(page.getByRole('alertdialog')).toHaveAccessibleName(
         'Start Exploration · The Great Unknown?',
       )
       await expect(page.getByRole('alertdialog')).toContainText(
-        /Seed 42.*may replace the autosave for Exploration · The Great Unknown.*ends your current flight/s,
+        /Seed 42.*starts a new Exploration · The Great Unknown save.*ends your current flight/s,
       )
       await expect(button(page, 'Cancel')).toBeFocused()
       await page.keyboard.press('Escape')
       await expect(other).toBeFocused()
+      expect(await flightStorage(page, 'unknown')).toEqual(unused)
       await expect(menu(page).locator('h2')).toHaveText('Exploration · Earth')
       await choose('Saved flights')
       await press(dismiss)
