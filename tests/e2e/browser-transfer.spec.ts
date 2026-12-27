@@ -786,6 +786,9 @@ test('importing a landing over an older damaged berth keeps the walk playable', 
 test('a guest starting over can still recover an interrupted flight in an empty slot', async ({
   page,
 }) => {
+  // Two complete launches and two independently verified saves. Keep the
+  // per-save deadline below, even on a busy software renderer.
+  test.setTimeout(120000)
   const ready = { timeout: 60000 }
   await lowDetail(page)
   await page.goto('/privacy.html')
