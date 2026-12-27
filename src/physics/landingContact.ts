@@ -32,10 +32,28 @@ const identity = { ...zero, w: 1 }
 const inertia = vec(36000, 36000, 36000)
 const axes = ['x', 'y', 'z'] as const
 
+// The account page checks the same stationary footprint without running a solver.
+export const footRadius = 0.25
+export const nearPadGap = 0.015
+export const feet = [
+  [-3, -3, 7.75],
+  [-3, 3, 7.75],
+  [3, -3, 7.75],
+  [3, 3, 7.75],
+] as const
+// Half extents followed by centre in ship coordinates.
+export const hullBoxes = [
+  [1.6, 1.6, 6.65, 0, 0.24, -0.95],
+  [1.1, 1.15, 4.3, -4, -0.62, 0.45],
+  [1.95, 1.1, 3.1, -6.7, 0.3, 3],
+  [1.1, 1.15, 4.3, 4, -0.62, 0.45],
+  [1.95, 1.1, 3.1, 6.7, 0.3, 3],
+] as const
+
 // The Earth Return rig admits a fixed 25 cm grid and a 4 m corridor on
 // large bodies. Here the patch can move with a hovering pilot, including
 // on small moons. Use the same ENU, rotating field, pads and hull proxies.
-function terrain(body: Body, ship: Ship, surface: Surface, time: number) {
+export function landingPatch(body: Body, ship: Ship, surface: Surface, time: number) {
   const q = { ...identity }
   bodyRotation(body, time, q)
   const up = unit(ship.position)
@@ -90,7 +108,14 @@ function terrain(body: Body, ship: Ship, surface: Surface, time: number) {
     excluded: new Uint8Array(0),
   }
   const field = rotatingField(patch, body.spinRate, body.mu / anchor ** 2)
-  return { bridge, vertices, indices, field }
+  const pose: LocalPose = {
+    position: vec(),
+    velocity: vec(),
+    angularVelocity: vec(),
+    attitude: { ...identity },
+  }
+  bridge.toLocal(ship, pose)
+  return { bridge, vertices, indices, field, pose }
 }
 
 export function landingContact(
@@ -100,14 +125,7 @@ export function landingContact(
   surface: Surface,
   time: number,
 ) {
-  const { bridge, vertices, indices, field } = terrain(body, ship, surface, time)
-  const pose: LocalPose = {
-    position: vec(),
-    velocity: vec(),
-    angularVelocity: vec(),
-    attitude: { ...identity },
-  }
-  bridge.toLocal(ship, pose)
+  const { bridge, vertices, indices, field, pose } = landingPatch(body, ship, surface, time)
   const { position: p, velocity: v, angularVelocity: w, attitude: q } = pose
   const world = new R.World(vec())
   const events = new R.EventQueue(true)
@@ -132,15 +150,12 @@ export function landingContact(
         .setCcdEnabled(true),
     )
     const attach = (c: Rapier.ColliderDesc) => world.createCollider(material(c), rigid)
-    const pads: Rapier.Collider[] = []
-    for (const x of [-3, 3])
-      for (const y of [-3, 3])
-        pads.push(attach(R.ColliderDesc.ball(0.25).setTranslation(x, y, 7.75)))
-    const hull = [attach(R.ColliderDesc.cuboid(1.6, 1.6, 6.65).setTranslation(0, 0.24, -0.95))]
-    for (const sign of [-1, 1]) {
-      hull.push(attach(R.ColliderDesc.cuboid(1.1, 1.15, 4.3).setTranslation(4 * sign, -0.62, 0.45)))
-      hull.push(attach(R.ColliderDesc.cuboid(1.95, 1.1, 3.1).setTranslation(6.7 * sign, 0.3, 3)))
-    }
+    const pads = feet.map(([x, y, z]) =>
+      attach(R.ColliderDesc.ball(footRadius).setTranslation(x, y, z)),
+    )
+    const hull = hullBoxes.map(([a, b, c, x, y, z]) =>
+      attach(R.ColliderDesc.cuboid(a, b, c).setTranslation(x, y, z)),
+    )
 
     const reading = {
       padClearance: 0,
@@ -165,8 +180,9 @@ export function landingContact(
         if (!ground.projectPoint(point, false, projection)) throw Error('Missing ground')
         const b = projection.point
         const gap =
-          Math.sign(point.z - b.z) * Math.hypot(point.x - b.x, point.y - b.y, point.z - b.z) - 0.25
-        if (Math.abs(gap) < 0.015) reading.nearPads++
+          Math.sign(point.z - b.z) * Math.hypot(point.x - b.x, point.y - b.y, point.z - b.z) -
+          footRadius
+        if (Math.abs(gap) < nearPadGap) reading.nearPads++
         reading.padClearance = Math.min(gap, reading.padClearance)
       }
       for (const part of hull) if (ground.contactCollider(part, 0, contact)) reading.hull = true

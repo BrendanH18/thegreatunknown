@@ -61,9 +61,12 @@ export function earthVisibility(geometry: SphereGeometry, shell: number) {
 
     // Merge adjacent surviving patches into one draw. Runs and centres
     // belong to this geometry and can be reused even at maximum warp.
-    groups.length = 0
+    // Overwrite the previous runs before trimming so the backing array
+    // need not grow from empty on every frame.
+    let used = 0
     let range: (typeof groups)[number] | undefined
-    for (const { center, end, run } of blocks) {
+    for (let i = 0; i < blocks.length; i++) {
+      const { center, end, run } = blocks[i]!
       if (
         center.dot(eye) < horizon ||
         center.dot(sides[0]!) < limits[0]! ||
@@ -76,10 +79,11 @@ export function earthVisibility(geometry: SphereGeometry, shell: number) {
       }
       if (!range) {
         range = run
-        groups.push(range)
+        groups[used++] = range
       }
       range.count = end - range.start
     }
+    groups.length = used
     return true
   }
 }

@@ -4,6 +4,7 @@ import type {
   Borrowed,
   Coordinates,
   LandingMap,
+  LandingSite,
   Ship,
   Surface,
   Vec3,
@@ -18,6 +19,17 @@ const degrees = 180 / Math.PI
 const water = 'Water or shoreline'
 const shoreHeight = 6 // same dry bed margin as ground/contact
 const zero = { x: 0, y: 0, z: 0 }
+
+/** Use the ship's inertial position and the current ground reading for
+ * boarding and walking, including when validating an imported excursion. */
+export function shipSite(
+  body: Body,
+  ship: Borrowed<Ship>,
+  { latitude, longitude }: Coordinates,
+): LandingSite {
+  const p = ship.position
+  return { bodyId: body.id, latitude, longitude, altitude: Math.hypot(p.x, p.y, p.z) - body.radius }
+}
 
 // The pads sit at (±3, ±3) m. Check their circle at two headings, so the
 // assessment belongs to the site and won't change when the pilot turns.

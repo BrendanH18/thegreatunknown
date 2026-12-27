@@ -28,8 +28,9 @@ test('file First light and resume Two bearings on another screen', async ({
       })
   }
   async function board(p: Page) {
-    await button(p, 'Flights').click()
-    await button(p, 'Missions').click()
+    const activate = p === page ? 'click' : 'tap'
+    await button(p, 'Flights')[activate]()
+    await button(p, 'Missions')[activate]()
     await expect(office(p)).toBeVisible(ready)
   }
   try {

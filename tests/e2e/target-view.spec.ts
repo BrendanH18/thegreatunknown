@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { touchViewport } from './touch'
 import type { TargetView } from '../../tools/target-view/fixture'
 
 declare global {
@@ -87,6 +88,23 @@ test('picker cancellation, selection and framing are independent, including no t
   await expect(frame(page)).toBeDisabled()
 })
 
+test('target choices follow shorter and reordered lists and updated discovery names', async ({
+  page,
+}) => {
+  await page.goto(url)
+  const choices = page.locator('.picker .choices button')
+  await page.evaluate(() => window.targetView.replaceTargets(['earth', 'moon'], 'earth', 'Home'))
+  await choose(page).click()
+  await expect(choices).toHaveText(['No target', 'Home', 'Moon'])
+  await expect(choices.nth(1)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => window.targetView.replaceTargets(['mars', 'earth'], 'mars', 'Camp'))
+  await choose(page).click()
+  await expect(choices).toHaveText(['No target', 'Camp', 'Earth'])
+  await choices.nth(2).click()
+  expect(await actions(page)).toEqual([{ type: 'target', id: 'earth' }])
+})
+
 test('a cancelled press does nothing and a mouse click releases held flight keys', async ({
   page,
 }) => {
@@ -111,7 +129,7 @@ test('a cancelled press does nothing and a mouse click releases held flight keys
 })
 
 test.describe('touch', () => {
-  test.use({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true })
+  test.use(touchViewport(568, 320))
   test('recenter leaves a captured thrust control and burn guidance alone', async ({ page }) => {
     await page.goto(url + '?journeys')
     await page.evaluate(() => window.targetView.burn())

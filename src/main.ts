@@ -1,6 +1,6 @@
 import type { GuestChoice } from './cloud/account'
 import type { Mode } from './core/contracts'
-import { parseSpot } from './core/spot'
+import { parseSpot, spotKeys } from './core/spot'
 
 declare const __BUILD_SHA__: string
 
@@ -87,9 +87,7 @@ async function launch() {
   const resume =
     location.pathname === '/play' &&
     !freshOrbit &&
-    !['selftest', 'intro', 'mode', 'seed', 'body', 'lat', 'lon', 'observatory'].some((key) =>
-      query.has(key),
-    )
+    !['selftest', 'intro', 'mode', ...spotKeys].some((key) => query.has(key))
   if (resume && !history.state?.flightStarted) {
     // A bookmark, an installed app and a guest launch deserve the same
     // introduction. Keep ordinary resume (including cloud recovery) intact.
@@ -111,19 +109,29 @@ async function launch() {
     }
     // Removing only the launch keys could turn a rejected mixed URL into
     // a valid location on reload. Keep unrelated options and the fragment.
-    for (const key of ['mode', 'intro', 'seed', 'body', 'lat', 'lon', 'observatory'])
-      query.delete(key)
+    for (const key of ['mode', 'intro', ...spotKeys]) query.delete(key)
     history.replaceState(
       history.state,
       '',
       '/play' + (query.size ? '?' + query : '') + location.hash,
     )
   }
+  // Invalid location parameters still identify a shared preview. Visiting
+  // the fallback orbit must not change which guest flight resumes.
+  const rejected =
+    location.pathname === '/play' && !freshOrbit && !spot && spotKeys.some((key) => query.has(key))
   document.body.classList.add('flying')
   document.documentElement.dataset.build = __BUILD_SHA__
   const { start } = await import('./flight/boot')
   const mode = guestChoice === 'tutorial' ? 'sol' : (guestChoice ?? openingMode ?? 'sol')
-  await start(__BUILD_SHA__, query.has('selftest'), failed, mode, spot, resume && !guestChoice)
+  await start(
+    __BUILD_SHA__,
+    query.has('selftest'),
+    failed,
+    mode,
+    rejected ? { rejected: true } : spot,
+    resume && !guestChoice,
+  )
   launched = document.body.dataset.flight === 'active'
   // Refreshing a live flight keeps the in-flight lesson invitation, even
   // before the first autosave. This flag belongs only to this history entry.

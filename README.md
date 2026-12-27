@@ -382,6 +382,11 @@ pnpm test           # Run Vitest unit tests
 pnpm test:e2e       # Run Playwright end-to-end tests
 ```
 
+With a production bundle and Firefox and Edge installed, run
+`TGU_SCREEN_MATRIX=1 pnpm exec playwright test -c playwright.extended.config.ts`
+to repeat the browser journeys and screen sizes on both engines.
+Use `--project=firefox` or `--project=edge` to select one.
+
 ### Project Documentation
 
 - [PLAN.md](PLAN.md) — Milestone plan, stream boundaries, and acceptance criteria

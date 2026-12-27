@@ -4,7 +4,6 @@ import { createServer } from 'node:http'
 import { Readable } from 'node:stream'
 import { gunzipSync } from 'node:zlib'
 import { expect, test } from 'vitest'
-import { createRandom } from '../src/core'
 import type { FlightRecord, Mode } from '../src/core/contracts'
 import { isSave } from '../src/core/cloudProtocol'
 import { emptyMissions } from '../src/core/missions'
@@ -15,26 +14,24 @@ import { assembler, authorize, pieces } from '../src/game/chunkedCodec'
 import { currentRecord, verifyFlight } from '../src/game/flightRecord'
 import { previewFlight, saveDetails } from '../src/game/saveDetails'
 import { saveDescription } from '../src/ui/saveDescription'
-import { createVoyage } from '../src/universe'
+import { flightSurface } from '../src/flight/journeyOrbit'
+import { transferWorlds } from '../src/flight/transferWorld'
+import { offsetPoint, siteDistance } from '../src/planet/footing'
+import { createLandingMap } from '../src/planet/landingMap'
+import { solarSystem } from '../src/universe/sol'
 import { receive, saveApi } from '../tools/cloud/api'
 import { digest } from '../tools/cloud/storage'
 import { issuer, listen, signing, testStorage } from './cloudFixture'
 
 const signal = new AbortController().signal
-const open = (mode: Mode) =>
-  createVoyage(
-    mode,
-    1,
-    createRandom(1),
-    {
-      async submit() {
-        throw Error('Unexpected star request in Sol')
-      },
-      stats: () => ({}),
-      dispose() {},
-    },
-    signal,
-  )
+const worlds = transferWorlds({
+  async submit() {
+    throw Error('Unexpected star request in Sol')
+  },
+  stats: () => ({}),
+  dispose() {},
+})
+const open = (mode: Mode) => worlds(mode, 1, signal)
 
 // Saved by the codecs on ee964db0 (Earth survey), de23a79e (lunar landing),
 // 097d4c42 (lunar walk) and 162a7c52 (Earth berth). Keep the original bytes.
@@ -95,6 +92,7 @@ test.each([3, 4, 5, 6] as const)(
           expedition: { walker: { bodyId: 'moon' }, samples: [{ bodyId: 'moon', kind: 'core' }] },
         })
       const verified = await verifyFlight(record, world.authority, signal)
+      await world.verifyStart(verified)
       expect(Buffer.from(await serialize(header, verified, signal))).toEqual(bytes)
       const graph = assembler()
       const parts = [...pieces(header, verified)]
@@ -123,6 +121,74 @@ test.each([3, 4, 5, 6] as const)(
     }
   },
 )
+
+test.each([
+  [3, 'inside Earth'],
+  [3, 'empty burn'],
+  [3, 'unaffordable burn'],
+  [4, 'unsupported landing'],
+  [4, 'misplaced gear'],
+  [5, 'walker above the ground'],
+  [6, 'displaced berth'],
+] as const)('rejects an unplayable v%i transfer before adoption (%s)', async (version, damage) => {
+  const file = JSON.parse(legacy(version).toString())
+  const { ship, nodes, time } = file.record.voyage.snapshot
+  if (damage === 'inside Earth') ship.position = { x: 100, y: 200, z: 300 }
+  else if (damage === 'displaced berth') ship.position.x += 120
+  else if (damage === 'walker above the ground') file.record.expedition.walker.altitude += 120
+  else if (version === 4) {
+    // Matching position and altitude alone are insufficient to prove support.
+    const lift = damage === 'misplaced gear' ? 0.1 : 120
+    const p = ship.position
+    const ratio = 1 + lift / Math.hypot(p.x, p.y, p.z)
+    p.x *= ratio
+    p.y *= ratio
+    p.z *= ratio
+    file.record.surface.altitude += lift
+  } else {
+    const prograde = damage === 'empty burn' ? 0 : 24
+    ship.fuel = 1
+    nodes.push({ time: time + 60, prograde, normal: 0, radial: 0 })
+  }
+  const world = await open(file.header.mode)
+  try {
+    const record = await verifyFlight(file.record, world.authority, signal)
+    await expect(world.verifyStart(record)).rejects.toThrow(RangeError)
+  } finally {
+    world.dispose()
+  }
+})
+
+test('checks a walker against the ship even when the stored landing site is rounded', async () => {
+  const { record, header } = JSON.parse(legacy(5).toString())
+  const moon = solarSystem().bodies.find((body) => body.id === 'moon')!
+  const map = createLandingMap(flightSurface(header.seed))
+  const world = await open(header.mode)
+  try {
+    const { ship, time } = record.voyage.snapshot
+    const parked = map.read(moon, ship, time)
+    const { walker } = record.expedition
+    // Both descriptions are within the angular tolerance. Only the ship's
+    // actual position determines whether the suit is clear of its gear.
+    for (const direction of [-1, 1]) {
+      record.surface.latitude = parked.latitude + direction * 0.000008
+      offsetPoint(moon.radius, record.surface, 0, 5.15, walker)
+      walker.altitude = map.inspect(moon, walker).height
+      const verified = await verifyFlight(record, world.authority, signal)
+      expect(siteDistance(moon.radius, record.surface, walker)).toBeCloseTo(5.15)
+      if (direction < 0) {
+        expect(siteDistance(moon.radius, parked, walker)).toBeLessThan(5.1)
+        await expect(world.verifyStart(verified)).rejects.toThrow('Inconsistent surface walk')
+      } else {
+        expect(siteDistance(moon.radius, parked, walker)).toBeGreaterThan(5.1)
+        await world.verifyStart(verified)
+      }
+    }
+  } finally {
+    world.dispose()
+    map.dispose()
+  }
+})
 
 test('uploads a v5 expedition, v6 berth and v7 mission history and refuses stale devices', async () => {
   const original = legacy(5)

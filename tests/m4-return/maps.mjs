@@ -39,7 +39,7 @@ try {
               return key === this.MAX_TEXTURE_SIZE ? Math.min(value, 4096) : value
             }
           })
-        await page.goto('http://127.0.0.1:4175/')
+        await page.goto('http://127.0.0.1:4175/play?mode=sol')
         const panel = await openReturn(page, false)
         const canvas = page.locator('#space')
         await expect(canvas).toHaveAttribute('data-backend', 'webgl2')

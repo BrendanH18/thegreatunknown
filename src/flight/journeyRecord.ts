@@ -1,4 +1,4 @@
-import type { FlightRecord, Progression } from '../core/contracts'
+import type { Flight, FlightRecord, Progression } from '../core/contracts'
 import { emptyMissions } from '../core/missions'
 import { emptyShipLog } from '../core/ports'
 import { createEventLog } from '../game'
@@ -26,15 +26,16 @@ export function trackFlight(
   let broken = false
   let last = ''
   let landed = false
-  function observeMission() {
+  function observeMission(flight: Flight) {
     if (t.missions && t.ports && t.landing)
-      t.missions.observe(t.current(), game.journal, t.ports.log, t.landing.field.samples)
+      t.missions.observe(flight, game.journal, t.ports.log, t.landing.field.samples)
   }
   function observe() {
     if (broken) return
     try {
-      log.observe(systemId, t.current(), game.journal)
-      observeMission()
+      const flight = t.current()
+      log.observe(systemId, flight, game.journal)
+      observeMission(flight)
       last = t.ship.frameId
       landed = t.ship.landed
     } catch {
@@ -51,7 +52,7 @@ export function trackFlight(
     } else if (t.missions?.ledger.active && !broken) {
       // A powered ascent can enter and leave a qualifying orbit within
       // one rendered frame. Test the committed pose, never interpolation.
-      observeMission()
+      observeMission(t.current())
     }
   }
   function adopt() {
@@ -73,8 +74,9 @@ export function trackFlight(
       )
     }
     game.advance(t.current(), 0)
-    log.observe(systemId, t.current(), game.journal)
-    observeMission()
+    const flight = t.current()
+    log.observe(systemId, flight, game.journal)
+    observeMission(flight)
     last = t.ship.frameId
     landed = t.ship.landed
     delete passage.record

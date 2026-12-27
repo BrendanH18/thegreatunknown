@@ -1,4 +1,5 @@
 import type { Mode, PreservedPage, RecoveryOffer } from '../core/contracts'
+import { flightLimit } from '../core/cloudProtocol'
 import {
   absent,
   conflict,
@@ -144,6 +145,13 @@ export async function exportOriginal(
   const raw = await transact(open, preserved(mode, fingerprint), signal, {}, (value) => value)
   signal.throwIfAborted()
   if (raw === absent) return null
+  // Readable flights are keyed by their file digest. Keep the exact JSON
+  // so it can be imported again when the missing terrain is available.
+  if (isRow(raw) && raw.digest === fingerprint) {
+    safe(raw.bytes.length <= flightLimit && (await checksum(raw.bytes)) === fingerprint)
+    signal.throwIfAborted()
+    return new Blob([raw.bytes], { type: 'application/json' })
+  }
   const bytes = encodeOriginal(raw)
   safe((await checksum(bytes)) === fingerprint)
   signal.throwIfAborted()

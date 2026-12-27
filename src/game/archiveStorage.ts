@@ -1,5 +1,5 @@
 import type { Mode } from '../core/contracts'
-import { isMode, saveModes } from '../core/cloudProtocol'
+import { isMode, saveModes, uuid } from '../core/cloudProtocol'
 import type { Autosave } from './autosave'
 
 const database = 'thegreatunknown-archive'
@@ -115,7 +115,7 @@ export function equalBytes(a: Uint8Array, b: Uint8Array) {
   return true
 }
 
-function equal(a: Row, b: Row) {
+export function equalRows(a: Row, b: Row) {
   if (Object.keys(a)[0] !== Object.keys(b)[0]) return false
   return a.digest === b.digest && equalBytes(a.bytes, b.bytes)
 }
@@ -136,8 +136,14 @@ export function counter(mode: Mode) {
 // client can still write a slot, so only trust a date bound to these bytes.
 const dateKey = (mode: Mode) => ['saved-at', mode]
 
-export function stamp(store: IDBObjectStore, mode: Mode, digest: string, savedAt: number) {
-  store.put({ digest, savedAt }, dateKey(mode))
+export function stamp(
+  store: IDBObjectStore,
+  mode: Mode,
+  digest: string,
+  savedAt: number,
+  commitId?: string,
+) {
+  store.put({ digest, savedAt, ...(commitId && { commitId }) }, dateKey(mode))
 }
 
 // Start requests synchronously. Cancellation rolls back the entire batch.
@@ -222,13 +228,23 @@ export function transact<T>(
     write?: boolean
     create?: boolean
     copy?: IDBValidKey
+    original?: IDBValidKey
     protectRecovery?: Mode
   },
-  visit: (value: unknown, store: IDBObjectStore, revision: number, copy: unknown) => T,
+  visit: (
+    value: unknown,
+    store: IDBObjectStore,
+    revision: number,
+    copy: unknown,
+    original?: unknown,
+  ) => T,
 ) {
   return transaction<T>(open, signal, options, (store, done, fail) => {
     const mark = options.track && store.openCursor(counter(options.track))
     const copy = options.copy !== undefined ? store.openCursor(options.copy) : undefined
+    // A cloud restore may need to compare both the remote base and an
+    // existing preserved file before committing either change.
+    const original = options.original !== undefined ? store.openCursor(options.original) : undefined
     const recovery = options.protectRecovery && store.openCursor(recoveryKey)
     const request = store.openCursor(key)
     request.onsuccess = () => {
@@ -249,6 +265,7 @@ export function transact<T>(
             store,
             revision,
             copy?.result ? copy.result.value : absent,
+            original?.result ? original.result.value : absent,
           ),
         )
       } catch (error) {
@@ -298,18 +315,20 @@ export async function observe(
   open: ReturnType<typeof connections>,
   mode: Mode,
   signal: AbortSignal,
-): Promise<{ value: unknown; mark: number; savedAt?: number }> {
+): Promise<{ value: unknown; mark: number; savedAt?: number; commitId?: string }> {
   const snapshot = await transact(
     open,
     mode,
     signal,
     { track: mode, copy: dateKey(mode) },
     (value, _, mark, copy) => {
-      const stamp = copy as { digest?: string; savedAt?: number } | null
-      const savedAt = isRow(value) && stamp?.digest === value.digest ? stamp.savedAt : undefined
+      const stamp = copy as { digest?: string; savedAt?: number; commitId?: string } | null
+      if (!isRow(value) || stamp?.digest !== value.digest) return { value, mark }
+      const { savedAt, commitId } = stamp
       return {
         value,
         mark,
+        ...(typeof commitId === 'string' && uuid.test(commitId) && { commitId }),
         ...(savedAt &&
           Number.isSafeInteger(savedAt) &&
           savedAt > 0 &&
@@ -331,11 +350,18 @@ export async function access(
     next?: Row
     revision?: number
     savedAt?: number
+    commitId?: string
   },
   commit?: {
-    key: IDBValidKey
+    key?: IDBValidKey
+    original?: IDBValidKey
     protectRecovery?: boolean
-    apply(store: IDBObjectStore, previous: Row | typeof absent, extra: unknown): void
+    apply(
+      store: IDBObjectStore,
+      previous: Row | typeof absent,
+      extra: unknown,
+      original?: unknown,
+    ): void
   },
 ): Promise<unknown> {
   const options = compare
@@ -343,31 +369,38 @@ export async function access(
         track: mode,
         write: !!compare.next,
         create: !!compare.next,
-        ...(commit && { copy: commit.key }),
+        ...(commit?.key !== undefined && { copy: commit.key }),
+        ...(commit?.original !== undefined && { original: commit.original }),
         ...(commit?.protectRecovery && { protectRecovery: mode }),
       }
     : {}
-  const result = await transact(open, mode, signal, options, (value, store, mark, extra) => {
-    if (!compare) return value
-    if (mark !== compare.mark) conflict()
-    const { previous, next, revision } = compare
-    if (previous === absent) {
-      if (value !== absent) conflict()
-    } else {
-      if (!isRow(value) || !equal(value, previous)) conflict()
-      release(value)
-    }
-    if (next && commit) commit.apply(store, previous, extra)
-    if (previous !== absent) release(previous)
-    if (next) {
-      if (!revision || revision <= mark) conflict()
-      store.put(next, mode)
-      store.put(revision, counter(mode))
-      if (compare.savedAt) stamp(store, mode, next.digest, compare.savedAt)
-      release(next)
-    }
-    return true
-  })
+  const result = await transact(
+    open,
+    mode,
+    signal,
+    options,
+    (value, store, mark, extra, original) => {
+      if (!compare) return value
+      if (mark !== compare.mark) conflict()
+      const { previous, next, revision } = compare
+      if (previous === absent) {
+        if (value !== absent) conflict()
+      } else {
+        if (!isRow(value) || !equalRows(value, previous)) conflict()
+        release(value)
+      }
+      if (next && commit) commit.apply(store, previous, extra, original)
+      if (previous !== absent) release(previous)
+      if (next) {
+        if (!revision || revision <= mark) conflict()
+        store.put(next, mode)
+        store.put(revision, counter(mode))
+        if (compare.savedAt) stamp(store, mode, next.digest, compare.savedAt, compare.commitId)
+        release(next)
+      }
+      return true
+    },
+  )
   if (compare && result === absent) conflict()
   return result
 }

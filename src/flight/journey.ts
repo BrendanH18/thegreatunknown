@@ -1,10 +1,12 @@
 import { retired as finishJourney, refuseTransfer } from '../../tools/flight/orbit-transfer/index'
 import { mountFlightSound, type FlightSoundTicket } from '../audio/flightSound'
 import { createJobs, createRandom } from '../core'
-import { starterLayout, type Spot, type FlightSpot } from '../core/spot'
+import { starterLayout, type OpeningSpot, type FlightSpot } from '../core/spot'
 import type { Key } from '../observatory/contracts'
 import { currentRecord, verifyFlight } from '../game/flightRecord'
 import { ArchiveConflict } from '../game/archiveStorage'
+import { canBackUp } from '../game/archiveVerified'
+import { followsCommit } from '../game/autosave'
 import { verifyBerth } from '../physics/ports'
 import type {
   Flight,
@@ -40,6 +42,7 @@ import { verifiedService, type ServiceTransfer } from './journeyService'
 import { createSceneBudget, retired, type SceneLease } from './sceneBudget'
 import { flightDisplay, openView, taskWorker } from './view'
 import { continueFlight, type SavedFlight } from './continueFlight'
+import { transferWorlds } from './transferWorld'
 
 class SpotUnavailable extends Error {}
 
@@ -105,7 +108,11 @@ export interface Passage extends Selection {
   decoder?: MapDecoder
   jobs: JobPool
   exchange(next: Transfer, signal: AbortSignal): Promise<void>
-  verifyPrevious(header: SlotHeader, signal: AbortSignal): Promise<void>
+  verifyPrevious(
+    header: SlotHeader,
+    signal: AbortSignal,
+    checkStart: boolean,
+  ): Promise<'separate' | undefined>
 }
 
 // One lifetime for a seed and its worker-backed catalogue. New modes and
@@ -114,7 +121,7 @@ export async function openGame(
   signal: AbortSignal,
   fail: (reason: unknown) => void,
   mode: Mode = 'sol',
-  spot?: Spot,
+  spot?: OpeningSpot,
   resume = false,
 ) {
   // The initial canvas has never drawn. A failed first load must leave
@@ -158,19 +165,25 @@ export async function openGame(
 
   // A passage lives as long as its active view. Keep stored-world reads
   // out of exchange's scope, which includes the retired caller's signal.
-  const openStored: OpenStoredWorld = async (mode, seed, caller) =>
-    (await select(mode, seed, caller)).voyage
+  const openStored = transferWorlds(jobs)
   const player = createPlayer(openStored)
   const archive = player.archive
 
-  async function verifyPrevious(header: SlotHeader, caller: AbortSignal) {
+  async function verifyPrevious(header: SlotHeader, caller: AbortSignal, checkStart: boolean) {
     if (header.seed === null) return
-    const previous = await select(header.mode, header.seed, caller)
+    let previous = await openStored(header.mode, header.seed, caller)
     try {
-      if (!(await archive.read(header, previous.voyage.authority, caller)))
-        throw new ArchiveConflict()
+      const record = await archive.read(header, previous.authority, caller)
+      if (!record) throw new ArchiveConflict()
+      if (!checkStart) return
+      if (starterLayout(record.voyage.snapshot.journal)) {
+        const assisted = await openStored(header.mode, header.seed, caller, true)
+        previous.dispose()
+        previous = assisted
+      }
+      if (!(await canBackUp(previous, record, caller))) return 'separate' as const
     } finally {
-      previous.voyage.dispose()
+      previous.dispose()
     }
   }
 
@@ -338,13 +351,14 @@ export async function openGame(
             !!revision &&
             (next.kind === 'new' ||
               (next.kind === 'recover' &&
+                !followsCommit(next.autosave, header, player.commitId) &&
                 (next.autosave.replacing || next.autosave.baseRevision !== revision))),
         }
       }
       const passage: Passage = {
         ...opened,
         initial: !previous,
-        shared: !!location || !!(spot && 'observatory' in spot && !previous),
+        shared: !!location || !!(spot && !previous),
         preview:
           next.kind === 'new' &&
           !!(

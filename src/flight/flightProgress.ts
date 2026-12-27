@@ -1,5 +1,6 @@
 import type { FlightPlayer } from '../cloud/player'
 import type { FlightRecord, Progression, SlotHeader } from '../core/contracts'
+import { spotKeys } from '../core/spot'
 import { ArchiveConflict } from '../game/archiveStorage'
 import type { FlightSlot, Passage } from './journey'
 import type { trackFlight } from './journeyRecord'
@@ -30,9 +31,11 @@ export function flightProgress(
   let generation = 0
   let active: Promise<void> | undefined
   let writing = -1
+  let pendingCommit: string | undefined
+  let keptSeparate = !!slot.header && player.keptSeparate(slot.header)
   let again = false
   let urgent = false
-  let preserved = -1
+  let preserved: { generation: number; revision: number; commitId: string } | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let error = ''
   let conflict = false
@@ -71,8 +74,15 @@ export function flightProgress(
     dirty = true
     preview = false
     initialHover = false
-    if (passage.shared && location.search)
-      history.replaceState(history.state, '', '/play' + location.hash)
+    if (passage.shared && location.search) {
+      const query = new URLSearchParams(location.search)
+      for (const key of spotKeys) query.delete(key)
+      history.replaceState(
+        history.state,
+        '',
+        '/play' + (query.size ? '?' + query : '') + location.hash,
+      )
+    }
   }
 
   function report(message: string) {
@@ -110,6 +120,7 @@ export function flightProgress(
     conflict = false
     if (version !== generation || signal.aborted) return
     dirty = false
+    preserved = undefined
     if (t.nav.warp <= 1) window.removeEventListener('beforeunload', preserve)
     if (!player.autosave.reserved) await player.autosave.clear(mode).catch(() => {})
   }
@@ -129,20 +140,38 @@ export function flightProgress(
     const version = generation
     const write = AbortSignal.any([signal, AbortSignal.timeout(60000)])
     try {
+      // Visibility loss can queue the interruption copy before flush starts.
+      // Reuse its reservation only for the same edit and observed parent.
+      pendingCommit =
+        preserved?.generation === version && preserved.revision === slot.revision
+          ? preserved.commitId
+          : crypto.randomUUID()
+      if (preserved && preserved.commitId !== pendingCommit)
+        capture(record, pendingCommit, preserved.commitId)
       const expected = slot.header ?? (await player.archive.inspect(mode, write))
       // A blocked launch starts with revision zero and can acquire
       // only an empty slot without selecting a flight again.
       if (expected.revision !== slot.revision) throw new ArchiveConflict()
       delete slot.unreadable
-      if (expected.seed !== null && expected.seed !== authority.seed)
-        await passage.verifyPrevious(expected, write)
-      if (!player.current()) return
+      const checkBackup = slot.replacing && (await player.hasBackup(mode, write))
+      const previous =
+        expected.seed !== null && (expected.seed !== authority.seed || checkBackup)
+          ? await passage.verifyPrevious(expected, write, checkBackup)
+          : undefined
+      if (!player.current()) {
+        pendingCommit = undefined
+        return
+      }
       const written = await player.archive.write(expected, record, authority, write, {
-        preservePrevious: slot.replacing,
+        preservePrevious: previous ?? slot.replacing,
         deferSync: !urgent,
+        commitId: pendingCommit,
       })
+      pendingCommit = undefined
+      if (previous === 'separate') keptSeparate = true
       await saved(written, version)
     } catch (reason) {
+      pendingCommit = undefined
       if (signal.aborted) return
       if (reason instanceof ArchiveConflict) {
         stopStaleFlight()
@@ -198,6 +227,18 @@ export function flightProgress(
     })
   }
 
+  function capture(record: FlightRecord, commitId: string, refreshOf?: string) {
+    const copy = { generation, revision: slot.revision, commitId }
+    preserved = copy
+    void player.autosave
+      .write(record, slot.revision, slot.replacing, commitId, refreshOf)
+      .catch(() => {
+        if (preserved !== copy) return
+        preserved = undefined
+        if (dirty) report('Recovery unavailable · check browser storage')
+      })
+  }
+
   // Decoding, validation and hashing may outlive the closing page. Queue
   // a structured clone synchronously on the warmed connection, then let a
   // surviving tab finish the ordinary verified write whenever possible.
@@ -205,14 +246,10 @@ export function flightProgress(
     if (signal.aborted || conflict || !player.current()) return
     observe()
     coastProgress()
-    if (!dirty || player.autosave.reserved || preserved === generation) return
+    if (!dirty || player.autosave.reserved) return
+    if (preserved?.generation === generation && preserved.revision === slot.revision) return
     try {
-      const record = log.snapshot()
-      preserved = generation
-      void player.autosave.write(record, slot.revision, slot.replacing).catch(() => {
-        preserved = -1
-        if (dirty) report('Recovery unavailable · check browser storage')
-      })
+      capture(log.snapshot(), pendingCommit ?? crypto.randomUUID())
     } catch {
       // No restorable state right now. Leave the last good copy intact.
     }
@@ -330,7 +367,11 @@ export function flightProgress(
       if (dirty) return log.problem() ? 'Autosave waiting for safe flight' : 'Autosave pending'
       if (slot.unreadable) return 'Autosave unavailable · check browser storage'
       if (preview) return 'Autosave starts when you fly'
-      return slot.header ? 'Autosaved on this device' : 'Autosave on'
+      if (!slot.header) return 'Autosave on'
+      let status = 'Autosaved on this device'
+      if (t.autopilot?.engaged && !t.autopilot.busy) status += ' · Autopilot off on load'
+      if (keptSeparate) status += ' · Previous flight in Preserved copies'
+      return status
     },
     stats: () => ({ unsaved: dirty, checkpoints }),
     dispose() {

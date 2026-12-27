@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { touchViewport } from './touch'
 
 // The mouse and touch sequences can each pass 100 s on a slow CI runner.
 test.describe.configure({ timeout: 180_000 })
@@ -91,7 +92,7 @@ test.describe('flight menus', () => {
 })
 
 test.describe('touch menus', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  test.use(touchViewport(390, 844))
 
   test('phone choices and landscape cancellation restore flight', async ({ page }, info) => {
     const picker = page.locator('dialog.picker')

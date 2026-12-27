@@ -52,6 +52,10 @@ export async function controls(page: Page) {
           const text = document.querySelector('pre.telemetry')?.textContent
           return [
             'resourcePreset high',
+            // The compact globe retires buffers and textures once the full
+            // map is ready. Compare like-for-like graphics at every return.
+            'earthDetail full',
+            'earthStatus ready',
             'observatory   phase closed',
             'graphics   devices 1    retiring 0',
             'discoveries 1',

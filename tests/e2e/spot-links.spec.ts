@@ -122,6 +122,33 @@ test('a shared approach and rejected links leave the existing campaign intact', 
   }
 })
 
+test('a rejected location leaves the latest flight alone until the guest flies', async ({
+  page,
+}) => {
+  await page.goto('/play?mode=unknown')
+  await inspect(page, 'The Great Unknown')
+  await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
+  const original = await slots(page)
+
+  const path = '/play?seed=42&body=moon&utm_source=chat#pilot'
+  await page.goto(path)
+  await inspect(page, 'Sol Campaign')
+  await expect(menu(page).locator('.autosave')).toContainText('Autosave starts when you fly', ready)
+  expect(await slots(page)).toEqual(original)
+  await page.goto('/play')
+  await inspect(page, 'The Great Unknown')
+
+  await page.goto(path)
+  await flight(page)
+  await button(page, 'Select target').click()
+  await button(page, 'Moon').click()
+  await inspect(page, 'Sol Campaign')
+  await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
+  await expect(page).toHaveURL('/play?utm_source=chat#pilot')
+  await page.reload()
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
+})
+
 test('consuming a launch choice cannot turn a mixed link into a location on reload', async ({
   page,
 }) => {
