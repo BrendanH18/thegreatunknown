@@ -1,5 +1,3 @@
-import { farSide, floorRadius } from '../autopilot/orbits'
-import { accelerationOf } from '../autopilot/surfaceThrust'
 import type {
   Body,
   Discovery,
@@ -29,9 +27,7 @@ import {
 } from '../core/missions'
 import { highOrbitAltitude, highOrbitFeeKg, pilotRange, portNames } from '../core/ports'
 import { apsisSpeed } from '../physics/kepler'
-import { norm } from '../physics/vectors'
-import { ascentEstimate, ascentGoal } from '../ship/landingAscent'
-import { remainingEvents } from './journalCapacity'
+import { launchAdvice } from './missionLaunch'
 import { canScanAboveAir, missionOffers, needsReturnPlan } from './missionOffers'
 import { dustRange, relayDiscountPercent, scanRange, spectrometerBonusPercent } from './payload'
 
@@ -84,45 +80,6 @@ function stepBody(order: MissionOrder, index: number, first?: MissionProof) {
     if (order.kind === 'voyage') return first?.bodyId
   }
   return order.bodyId
-}
-
-function shortOfFuel(flight: Flight) {
-  const { ship, primary } = flight
-  if (!ship.fuel) return true
-  const { body } = primary
-  const r = norm(ship.position)
-  // On the pads all inertial speed comes from the world's rotation.
-  const speed = norm(ship.velocity)
-  if (body.atmosphere) {
-    // The instruction is only to clear the air. A suborbital arc can
-    // suffice for a jump, so check only the ideal energy to reach the top.
-    const top = body.radius + body.atmosphere.top
-    return r < top && ship.deltaV + speed < Math.sqrt(2 * body.mu * (1 / r - 1 / top))
-  }
-  const gravity = body.mu / (r * r)
-  const full = accelerationOf(ship)
-  const floor = floorRadius(body, null)
-  if (ship.deltaV + speed < Math.sqrt(body.mu * (2 / r - 1 / floor))) return true
-  const goal = ascentGoal(body, floor, farSide(flight, primary))
-  if (full <= gravity || goal < floor + 5_000) return false
-  return ship.deltaV < ascentEstimate(body, r, goal, gravity, 0, speed, full).need
-}
-
-// First scans and dust use mean height, even on the pads. A repeat
-// reading needs free flight. Neither mode offers refuelling on the ground.
-function surfaceAction(
-  { flight, journal }: MissionScene,
-  mission: Mission,
-  next: MissionProof['type'],
-  here: boolean,
-) {
-  if (flight.altitude < 0) return
-  if (next === 'dust' && here) return 'Collect'
-  if (next !== 'discover' || !remainingEvents(journal)) return
-  // A voyage names its home world until the first discovery abroad.
-  if (mission.kind === 'voyage')
-    return flight.sources[0]?.body.id !== mission.systemId ? 'Scan if new' : undefined
-  if (here) return 'Scan'
 }
 
 // An ordinary release leaves the pilot deep in Jupiter's gravity well.
@@ -312,7 +269,6 @@ export function buildMissionBoard(
   const { flight, journal, ledger, merit } = scene
   const { local, returns } = missionOffers(scene, targets)
   const star = flight.sources[0]?.body
-  const lowFuel = flight.ship.landed && shortOfFuel(flight)
   const discoveries = new Map<string, Discovery>()
   for (const d of journal.discoveries) discoveries.set(d.bodyId, d)
   const localBodies = new Map<string, Body>()
@@ -382,6 +338,7 @@ export function buildMissionBoard(
         : m
           ? scene.samples[m.reference!]
           : scene.samples.findLast((s) => s.bodyId === bodyId)
+    let climbing = false
     const steps = plan.steps.map((type, i) => {
       const proof = m?.proofs[i]
       const id = stepBody(order, i, m?.proofs[0])
@@ -398,11 +355,18 @@ export function buildMissionBoard(
         id ? localBodies.get(id) : undefined,
         reference,
       )
-      if (lowFuel && m && i === completed && (type !== 'sample' || id !== flight.primary.body.id)) {
-        const hint = surfaceAction(scene, m, type, id === flight.primary.body.id)
-          ? 'You can scan a new world and collect dust from the ground. Close the landing controls to use Target.'
-          : 'Check Flights → New & saved flights for an earlier checkpoint. There is no fuel service on the ground.'
-        return { ...step, hint, detail: missionHint(scene) }
+      if (m && i === completed && (type !== 'sample' || id !== flight.primary.body.id)) {
+        if (flight.excursion)
+          return {
+            ...step,
+            hint: 'Return to the ship to review the next step.',
+            detail: missionHint(scene),
+          }
+        const advice = launchAdvice(scene, m, type, id === flight.primary.body.id)
+        if (advice) {
+          climbing = true
+          return { ...step, ...advice }
+        }
       }
       if (lift && i === 1)
         return {
@@ -417,7 +381,13 @@ export function buildMissionBoard(
     const destination = name(bodyId)
     const catalogueName = place?.catalogueName ?? localBodies.get(bodyId)?.name
     let warning = ''
-    if (!done && !lowFuel && bodyId === flight.primary.body.id && plan.steps[0] === 'sample') {
+    if (
+      !done &&
+      !flight.ship.landed &&
+      !climbing &&
+      bodyId === flight.primary.body.id &&
+      plan.steps[0] === 'sample'
+    ) {
       if (needsReturnPlan(flight))
         warning =
           ' The ship cannot return to orbit on one tank. Export a backup in Flights before descent. ' +
@@ -427,16 +397,19 @@ export function buildMissionBoard(
           (journal.mode === 'sandbox'
             ? 'Use Sandbox refuelling if needed, then jump away and back.'
             : 'Reserve enough fuel to jump away and back.')
-      else if (bodyId === 'moon' && !flight.ship.landed && !completed)
+      else if (bodyId === 'moon' && !completed)
         warning =
           ' For a lunar round trip, refuel at Far Lantern, move clear and use Autopilot → Change altitude to reach a 104 km orbit.'
     }
-    if (!done && bodyId === 'earth' && kind === 'circuit')
+    if (!done && !climbing && bodyId === 'earth' && kind === 'circuit')
       warning =
         ' Refuel at Meridian and move clear before flying to the Moon. Lunar field missions are available there.'
     const summary = done ? result(m, scene, discoveries.get(bodyId)?.time) : undefined
     const link =
-      (m && lowFuel && !done) || (done && !('filed' in order)) || (lift && completed === 1)
+      climbing ||
+      (m && flight.ship.landed && !done) ||
+      (done && !('filed' in order)) ||
+      (lift && completed === 1)
         ? undefined
         : route(order, done ? 0 : completed, m?.proofs[0])
     return {
@@ -447,7 +420,7 @@ export function buildMissionBoard(
       destination,
       ...(kind === 'return' && catalogueName && catalogueName !== destination && { catalogueName }),
       system,
-      description: lift ? stormwatchPlan : purpose[kind] + warning,
+      description: lift && !climbing ? stormwatchPlan : purpose[kind] + warning,
       reward: plan.reward,
       steps,
       completed,
@@ -584,19 +557,8 @@ export function missionHint(scene: MissionScene): string {
       return excursion.canBoard
         ? 'Board the ship'
         : `Guide to ship · Board within ${boardingRadius} m`
-    if (ship.landed) {
-      if (shortOfFuel(flight)) {
-        const fuel = ship.fuel ? 'Low fuel · ' : 'Out of fuel · '
-        const action = surfaceAction(scene, m, next, here)
-        if (!action) return fuel + 'Check saved flights'
-        const selected = flight.target?.body.id === primary.body.id
-        if (scene.landingOpen) return fuel + 'Close panel → ' + (selected ? action : 'Target')
-        if (!selected) return fuel + 'Target this world'
-        return fuel + (action === 'Scan if new' ? action : action + ' from here')
-      }
-      if (next === 'orbit' && here && id === 'earth') return 'Launch → Level → Full throttle'
-      return primary.body.atmosphere ? 'Launch · Climb clear of air' : 'Launch · Auto → To orbit'
-    }
+    const advice = launchAdvice(scene, m, next, here)
+    if (advice) return advice.detail
   }
   if (m.kind === 'voyage' && next === 'discover')
     return homeSystem
