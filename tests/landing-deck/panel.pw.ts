@@ -654,7 +654,7 @@ test('Rate follows the full footprint across falling and rising ground', async (
     east: 0,
     vertical: 0,
   })
-  await expect(warning).toHaveText('Low gap · Raise Vertical to climb')
+  await expect(warning).toHaveText('Low gap · Set Vertical to +1 m/s')
   await expect(pilot).toBeEmpty()
   await publish(page, { phase: 'offline' })
   await expect(warning).toContainText('Landing gear offline')
@@ -1546,7 +1546,10 @@ for (const [width, height] of [
     expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 0 })
     await show(0, null, { ...climb, gap: 8.2, rate: 0 })
     await expect(warning).toContainText('Adjust East or North')
-    await reachable(button(page, /Settle/))
+    await reachable(button(page, /^East/))
+    await reachable(button(page, /^North/))
+    await expect(warning).toBeInViewport({ ratio: 0.99 })
+    await page.screenshot({ path: test.info().outputPath('move-again.png') })
 
     // Stop earlier on a short reserve. Even before the 15 s pilot
     // warning the slow descent can cost more fuel than remains.

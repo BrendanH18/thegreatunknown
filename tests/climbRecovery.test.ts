@@ -158,7 +158,7 @@ it.each([
   async (descent, speed, delay) => {
     await landingRuntime()
     const { deck, find, step, climb, east, respond, land } = approach(descent)
-    const low = respond(/Raise Vertical to climb/, delay)
+    const low = respond(/Set Vertical to \+1 m\/s/, delay)
     expect(low.hazard).toBe('Slope too steep')
     expect(low.gap).toBeLessThanOrEqual(5)
     let panel = climb(speed)

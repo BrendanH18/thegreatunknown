@@ -73,7 +73,7 @@ it('interrupts the turn as rising ground on Dione brings the gap below 5 m', () 
     expect(panel.cue).toBe('Low gap · Zero rates, then climb')
   }
   rate()
-  expect(step().cue).toBe('Low gap · Raise Vertical to climb')
+  expect(step().cue).toBe('Low gap · Set Vertical to +1 m/s')
 })
 
 it.each([
