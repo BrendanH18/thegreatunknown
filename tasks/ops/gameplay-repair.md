@@ -227,3 +227,5 @@ files and sends each change through independent Claude review.
 | RA55 | `bx_zyggz2ta` | Correcting a mistaken initial lesson burn and reviewing all active lesson, manual thrust, orbit and planner changes |
 | Lead | `bx_wzc9zb4c` | A delayed save after a flight switch and the on-screen guidance on a resumed solar coast |
 | RA58 | `bx_6gpju8bv` | Orbit and elapsed-time entry, Fast, manual takeover, instruments and integrated control displays |
+| RA59 | `bx_e7qt9jcw` | Verify the active writer, save and refresh across ownership changes and check the late completion guard |
+| Lead | `bx_8x8c3ggt` | Check flight after a first purchase and the return from Venus with jump drive, scanner and fuel constraints |
