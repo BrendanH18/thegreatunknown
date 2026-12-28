@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import type { FlightRecord } from '../../src/core/contracts'
 import { advance, installClock } from '../lunar/clock'
 import { reachable, snap } from '../m6-onboarding/view'
-import { open } from './lowDetail'
+import { lowDetail, open } from './lowDetail'
+import { resume } from './resumeGuest'
 
 test.use({ hasTouch: true })
 
@@ -113,4 +116,85 @@ test('Orbit names the coast and keeps speed and Abort available at a distant bur
   await expect(guidance).toBeHidden()
   await expect(page.locator('.state small:last-child')).toHaveText('prograde')
   await expect(page.locator('.objectiveText')).toContainText('Burn cancelled by manual hold')
+})
+
+test('Survey course turns the climb above Enceladus into a second bearing', async ({ page }) => {
+  test.setTimeout(180_000)
+  const button = (name: string | RegExp) =>
+    page.getByRole('button', { name, exact: typeof name === 'string' })
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const objective = page.locator('.objectiveText')
+  const normal = chart.locator('[name=normal]')
+  const course = button('Survey course')
+  const fill = button('Fill draft')
+  await page.setViewportSize({ width: 320, height: 480 })
+  await lowDetail(page)
+  await page.addInitScript(installClock)
+  // In surfaceSurvey.test.ts, take log.snapshot() just before the Enceladus
+  // reload with one bearing. Seed 1, 30° S, First light filed, Cut at Up
+  // 100 m/s, then Scan after reaching 3 km Pad gap.
+  const record = JSON.parse(
+    readFileSync('tests/fixtures/archive/enceladus-bearing.txt', 'utf8'),
+  ) as FlightRecord
+  await resume(page, record)
+  await advance(page, 5 * 60)
+  await expect(objective).toContainText('Orbit → Survey course', { timeout: 15_000 })
+  await expect(objective).toBeInViewport({ ratio: 0.99 })
+  await button('Open map').tap()
+  await button(/^Orbit/).tap()
+  await reachable(course)
+  await expect(button('Moon course')).toBeHidden()
+  await course.tap()
+
+  // A fresh suggestion must leave the pilot's edits alone until Reset.
+  await normal.fill('17')
+  await expect(fill).toBeDisabled()
+  await expect(normal).toHaveValue('17')
+  await button('Reset').tap()
+  // Centre the instructions between the proposed burn and its button.
+  await chart.locator('.courseNext').scrollIntoViewIfNeeded()
+  const offer = chart.locator('.courseEpoch')
+  await expect(offer).toBeInViewport({ ratio: 0.99 })
+  await reachable(fill)
+  const quote = await offer.innerText()
+  await snap(page, 'survey-course')
+  await fill.tap()
+  await expect(button('Add burn')).toBeEnabled()
+  const sideways = await normal.inputValue()
+  expect(Math.abs(Number(sideways))).toBeGreaterThan(0)
+  expect(quote).toContain(`Normal ${sideways} m/s`)
+  await expect(chart.locator('.execute')).toBeDisabled()
+  await button('Add burn').tap()
+  const execute = button('Coast at 100× and execute next burn')
+  await expect(execute).toBeEnabled()
+  await expect(chart.locator('.forecast')).toContainText('1 of 1 burns covered')
+  await expect(course).toBeHidden()
+  await expect(normal).toHaveValue(sideways)
+  const summary = chart.locator('.burnSummary')
+  await expect(summary).toContainText(`Normal ${sideways} m/s`)
+  await chart.locator('.approval').scrollIntoViewIfNeeded()
+  await reachable(execute)
+  await expect(summary).toBeInViewport({ ratio: 0.99 })
+  await snap(page, 'survey-burn')
+
+  await execute.tap()
+  await advance(page, 12)
+  await expect(page.locator('.factor')).toHaveText('100×')
+  await advance(page, 120 * 60, '.objectiveText', 'Burn complete')
+  await expect(objective).toContainText('Burn complete')
+  await expect(page.locator('.factor')).toHaveText('1×')
+  for (let i = 0; i < 4; i++) await button('Increase time warp').tap()
+  await advance(page, 40 * 60, '.objectiveText', 'Return to 1×')
+  await expect(objective).toContainText('Return to 1×')
+  for (let i = 0; i < 4; i++) await button('Decrease time warp').tap()
+  await advance(page, 16)
+  await button(/^Scan/).tap()
+  await advance(page, 5 * 60)
+  await expect(objective).toContainText('Reading recorded')
+  await button('Flights').tap()
+  await button('Missions').tap()
+  const office = page.getByRole('dialog', { name: 'Missions', exact: true })
+  await expect(office).toContainText('Two bearings')
+  await button('File report').tap()
+  await expect(office).toContainText('Navigator · 5 merit')
 })
