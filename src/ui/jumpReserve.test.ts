@@ -270,6 +270,24 @@ it('uses each fitted fare, local survey and station only while it can help after
   }
   const fresh = { ...journal, mode: 'sol' as const }
   const venus = at('venus')
+  const exchange = {
+    ...fresh,
+    upgrades: { ...fresh.upgrades, engine: 1 },
+    discoveries: [{ bodyId: 'venus', name: 'Venus', time: 0, first: true }],
+    sampled: ['venus'],
+    data: 1,
+    resources: 1,
+  }
+  const weak = {
+    ...venus,
+    orbit: { ...venus.orbit, apoapsis: 0.55 * venus.primary.soi },
+  }
+  expect(transferAlternative({ flight: weak, journal: exchange }, 'earth', shortfall)).toContain(
+    'Check the course',
+  )
+  expect(transferAlternative({ flight: venus, journal: exchange }, 'earth', shortfall)).toContain(
+    'Trade for a jump drive',
+  )
   const advice = (fuel: number) =>
     transferAlternative(
       {

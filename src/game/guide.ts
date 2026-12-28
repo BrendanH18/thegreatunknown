@@ -1,4 +1,4 @@
-import { floorRadius } from '../autopilot/orbits'
+import { floorRadius, strays } from '../autopilot/orbits'
 import type { Flight, Journal, PortId, Session } from '../core/contracts'
 import { portIds } from '../core/ports'
 import { engineExhaust } from '../ship/burn'
@@ -383,6 +383,14 @@ export function returnViaStar(f: Flight, j: Journal, status?: SurveyStatus) {
   return driveFunding(f, j, fareLevel(f, j, 2), status)
 }
 
+// Keep the current engine until the pilot has checked the approach.
+// Use the same outer orbit limit as Autopilot's "Here · enter orbit".
+export function tradeCourse(f: Flight) {
+  if (f.ship.landed) return
+  if (f.primary.body.kind === 'star') return 'transfer'
+  if (strays(f, f.primary, f.orbit.apoapsis)) return 'approach'
+}
+
 /** In a bound Jupiter orbit, after returnViaStar found no funded return. */
 export function jupiterDetour(f: Flight, j: Journal) {
   const drive = drivePrices[0]!
@@ -445,7 +453,10 @@ function backToEarth(f: Flight, j: Journal, range: number, status: SurveyStatus)
     return 'Maps → Galaxy · Jump to another star → Sol'
   }
   if (typeof via === 'number') return 'Flights → Upgrades → Jump drive ' + (j.upgrades.jump + 1)
-  if (via === 'trade') return 'Flights → Upgrades · Trade for jump drive'
+  if (via === 'trade')
+    return tradeCourse(f)
+      ? 'Autopilot · Review course in Fly to…'
+      : 'Flights → Upgrades · Trade for jump drive'
   if (via === 'scan' || via === 'dust') {
     const scan = via === 'scan'
     if (target?.body.id !== id)

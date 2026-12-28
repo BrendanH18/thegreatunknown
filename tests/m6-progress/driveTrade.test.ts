@@ -1,20 +1,83 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
-import { arrivalTime } from '../../src/flight/arrival'
+import { arrivalTime, circularStart } from '../../src/flight/arrival'
 import { insertion, restoredShip } from '../../src/flight/journeyOrbit'
+import { telemetry, zeroControls } from '../../src/flight/telemetry'
 import {
   advanceHistory,
   createEventLog,
+  createProgression,
   indexRecords,
   quoteJump,
   readHistory,
 } from '../../src/game'
 import { campaignHint } from '../../src/game/campaignHint'
 import { verifyFlight } from '../../src/game/flightRecord'
+import { createEphemeris } from '../../src/physics'
+import { times } from '../../src/physics/vectors'
+import { destinations } from '../../src/ui/autopilotPrograms'
 import { openJourney } from '../fixtures/journey'
 import { openVoyage } from '../fixtures/voyage'
 
 afterEach(() => vi.unstubAllGlobals())
+
+it.each([1, 7, 42])(
+  'keeps the engine during an interrupted distant transfer on seed %i',
+  async (seed) => {
+    vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+    const voyage = await openVoyage('unknown', seed, new AbortController().signal)
+    try {
+      const { home } = voyage
+      const system = voyage.system(home)
+      const first = insertion(system, (await voyage.resolve(home.id))!)
+      const tree = createEphemeris(system)
+      const game = createProgression('unknown', seed)
+      const nav = {
+        controls: zeroControls(),
+        target: first.frameId,
+        warp: 1,
+        paused: false,
+        rails: false,
+        nodes: [],
+        trajectory: null,
+      }
+      const view = telemetry(tree, nav, first)
+      const start = view.read(first, arrivalTime)
+      expect(game.act({ type: 'scan' }, start).accepted).toBe(true)
+      game.advance(start, 4)
+      expect(game.act({ type: 'collect' }, start).accepted).toBe(true)
+      expect(game.act({ type: 'upgrade', item: 'engine' }, start).accepted).toBe(true)
+      const signals = { home, scanning: false, journalProblem: '' }
+      const advice = (ship: typeof first) => {
+        const flight = view.read(ship, arrivalTime + 1000)
+        game.advance(flight, 0)
+        return campaignHint(
+          { flight, journal: game.journal, scanProgress: 0, panel: 'flight' },
+          signals,
+        )
+      }
+      expect(advice(first)?.title).toBe('Review drive trade-in')
+      const star = system.bodies.find((body) => body.id === home.id)!
+      const coast = circularStart(star, arrivalTime, 120e9, 0, 0, 0)
+      expect(advice(coast)?.title).toBe('Review the transfer')
+      expect(game.journal.objective).toContain('Review course')
+      const world = system.bodies.find((body) => body.name === 'World 2')!
+      const high = circularStart(world, arrivalTime, 5_000_000, 0, 0, 0)
+      const pass = { ...high, velocity: times(high.velocity, 1.5) }
+      expect(destinations(view.read(pass, arrivalTime))[0]?.title).toBe('Here · enter orbit')
+      expect(advice(pass)?.title).toBe('Review the approach')
+      expect(game.journal.objective).toContain('Review course')
+      const close = circularStart(world, arrivalTime, 400_000, 0, 0, 0)
+      expect(advice(close)?.title).toBe('Select World 2')
+      expect(game.journal.objective).toContain('World 2 → Scan')
+      expect(advice(first)?.title).toBe('Review drive trade-in')
+      expect(game.journal.objective).toContain('Trade engine')
+      expect(game.journal.upgrades).toMatchObject({ engine: 1, jump: 0 })
+    } finally {
+      voyage.dispose()
+    }
+  },
+)
 
 it.each([
   ['engine', false],

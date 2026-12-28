@@ -1,6 +1,6 @@
 import type { Session, TransferShortfall } from '../core/contracts'
 import { highOrbitFeeKg, portIds, portNames } from '../core/ports'
-import { jupiterDetour, returnViaStar, surveyMoonPlan } from '../game/guide'
+import { jupiterDetour, returnViaStar, surveyMoonPlan, tradeCourse } from '../game/guide'
 import { fuelLabel } from '../game/jump'
 import { needsStormwatchLift } from '../game/missionBrief'
 import { baseJumpFuelKg, dustRange, jumpCost, stationApproachFuelKg } from '../game/payload'
@@ -67,11 +67,13 @@ export function transferAlternative(
   }
   if (typeof via === 'number')
     return `${home}Flights → Upgrades. Reach Jump drive ${via}, then jump to another star and back to Sol.`
-  if (via === 'trade')
+  if (via === 'trade') {
+    if (tradeCourse(flight)) return home + 'Check the course before trading your upgrade.'
     return (
       home +
       'Flights → Upgrades · Trade for a jump drive. Then jump to another star and back to Sol.'
     )
+  }
   if (local && (via === 'scan' || via === 'dust')) {
     const dust = orbit.periapsis - primary.body.radius <= dustRange(primary.body)
     const action =

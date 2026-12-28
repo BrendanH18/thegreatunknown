@@ -1,6 +1,6 @@
 import { relativeState } from '../core'
 import type { Flight, Journal, MissionScans, Mode, Outcome, Progression } from '../core/contracts'
-import { complete, instruction, milestone, solReturn, surveyStatus } from './guide'
+import { complete, instruction, milestone, solReturn, surveyStatus, tradeCourse } from './guide'
 import { eventFull, primaryFits, remainingEvents, trackCapacity } from './journalCapacity'
 import { fuelLabel, quoteJump as driveQuote } from './jump'
 import { baseScanSeconds, dustRange, scanRange, scannerScale } from './payload'
@@ -62,6 +62,7 @@ export function createProgression(
   validateJournal(j)
   if (j.mode !== mode || j.seed !== seed) throw new RangeError('Wrong flight')
   let goal = milestone(j)
+  let exchange = mode === 'unknown' && !!driveTrade(j)
   j.objective = goal
   const visited = new Set(j.visited)
   const budget = trackCapacity(j, saved)
@@ -165,6 +166,7 @@ export function createProgression(
       const nearby = nearbySurvey(f, range)
       if (nearby) return nearby
       if (j.cooldown > 0) return 'Drive cooling · Wait in flight'
+      if (exchange && tradeCourse(f)) return 'Autopilot · Review course in Fly to…'
       return mode === 'sol' ? 'Galaxy · Review a return to Sol' : goal
     }
     if (!f.target) {
@@ -183,7 +185,10 @@ export function createProgression(
 
   function guide(f: Flight, changed = false) {
     if (goal === complete) return
-    if (changed) goal = milestone(j)
+    if (changed) {
+      goal = milestone(j)
+      exchange = mode === 'unknown' && !!driveTrade(j)
+    }
     if (mode === 'sandbox') return
     const field = mode === 'unknown' || !f.sources.some(isEarth)
     const id = field && f.target ? f.target.body.id : f.primary.body.id

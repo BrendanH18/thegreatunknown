@@ -217,6 +217,8 @@ it('checks the course on a high lunar flyby before offering to trade away the en
     })
   }
   const settled = orbit('moon', 5_000_000)
+  const wide = { ...settled, orbit: { ...settled.orbit, apoapsis: 0.55 * settled.primary.soi } }
+  expect(campaignHint(read(g.journal, wide), signals)?.title).toBe('Review the approach')
   expect(campaignHint(read(g.journal, settled), signals)?.title).toBe('Review drive trade-in')
 })
 

@@ -2065,8 +2065,11 @@ the fare for another jump. Preserve an explicitly selected survey when
 it can fund the trip. If fuel is short of even one fare, include the
 shortfall and a way back to saved flights. Before proposing a drive
 exchange, check for a solar coast or an unsettled planet or moon
-approach even if the pilot changed the target. A suggestion never
-engages a program, spends fuel or makes a trade.
+approach even if the pilot changed the target. This also applies at
+the star where The Great Unknown starts. Use the same outer limit as
+Autopilot's **Here · enter orbit**. A second world within survey range
+may pay for the drive without giving up an engine or shield upgrade.
+A suggestion never engages a program, spends fuel or makes a trade.
 
 In bound Jupiter orbit, try the local survey, existing upgrades and
 both fares before recommending a moon for the return to Earth.
