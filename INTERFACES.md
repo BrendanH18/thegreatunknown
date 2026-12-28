@@ -1324,8 +1324,9 @@ identical time. It still owns its own published and staged vectors.
   allow other modes to transfer. Legacy copies without a parent use dates.
   For a mixed batch with replacements, preselect only safe additions.
   An unchecked mode sends no files and gets no receipt. Include the
-  mode's history impact in the decision. A single replacement still
-  requires confirmation.
+  mode's history impact in the decision. When an in-flight review
+  includes the active mode, tell the pilot if the checked transfers
+  will end that flight. A single replacement still requires confirmation.
   Commit `['browser-transfer', 1, mode]` fingerprints alongside the new
   account slot and cloud receipt. Remember batches already in the cloud
   without changing newer account progress. Keep at most three fingerprints
@@ -1588,6 +1589,11 @@ and brings the tank up to 40 kg if necessary. The pilot still flies
 from staging at 160 m and chooses Capture. Inside 1 km, a free ship
 with an empty tank can request 40 kg without a transfer. Recheck range
 and fuel, release held jets and leave the trajectory unchanged.
+
+Keep Cancel available when quoting a transfer or tow. Delay Confirm
+for 450 ms when the quote appears, since it can occupy the same spot
+as the previous button on a phone. A double tap must not spend fuel
+or accept the journey.
 
 The optional sixth `planMeeting` argument `'highOrbit'` selects
 Stormwatch's high departure. Require a verified berth and a full

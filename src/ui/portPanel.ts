@@ -327,6 +327,17 @@ export function createPortPanel(
     confirm = button('confirm'),
     confirmTow = button('confirmTow'),
     confirmHigh = button('confirmHigh')
+  let enableConfirmation = 0
+  function guardConfirmation() {
+    // On a phone, Confirm can appear directly under the finger that asked
+    // for a quote. A second tap must not spend fuel or accept a long tow.
+    // Cancel stays available and telemetry updates never restart the delay.
+    clearTimeout(enableConfirmation)
+    confirm.disabled = confirmTow.disabled = true
+    enableConfirmation = window.setTimeout(() => {
+      confirm.disabled = confirmTow.disabled = false
+    }, 450)
+  }
   const close = button('close'),
     abort = button('retreat')
   const modeButtons = modes.map(button)
@@ -556,6 +567,7 @@ export function createPortPanel(
         else cancel.removeAttribute('aria-describedby')
         confirm.hidden = !trip || !!trip.tow || !!trip.highOrbit
         confirmTow.hidden = !trip?.tow || !!trip.highOrbit
+        if (trip && !high) guardConfirmation()
         writeReading(cancel, high ? 'Cancel' : trip?.tow ? 'Cancel tow' : 'Cancel transfer')
         writeReading(tripTitle, high ? highTitle : trip?.tow ? 'Station tow' : 'Two-burn transfer')
         writeReading(route, high ? highHint : trip?.tow ? towHint : transferHint)
@@ -681,6 +693,7 @@ export function createPortPanel(
     update,
     stats: () => ({ samples, commands, visible: !deck.hidden, view, mode, ...input.stats() }),
     dispose() {
+      clearTimeout(enableConfirmation)
       lifetime.abort()
       overflow.disconnect()
       input.clear()

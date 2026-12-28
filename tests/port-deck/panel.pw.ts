@@ -409,6 +409,37 @@ test('local emergency fuel needs an explicit request and releases held jets', as
   await expect(button(page, 'Service ship')).toBeEnabled()
 })
 
+for (const tow of [false, true]) {
+  test(
+    'a second tap on Quote cannot confirm ' + (tow ? 'a tow' : 'a paid transfer'),
+    async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.clock.install({ time: new Date('2026-12-28T00:00:00Z') })
+      await page.clock.pauseAt(new Date('2026-12-28T00:01:00Z'))
+      await present(page, { canPilot: false, canTransfer: true, fuel: tow ? 32 : 18_000 })
+      const quote = button(page, 'Quote transfer')
+      const box = (await quote.boundingBox())!
+      const tap = () => page.touchscreen.tap(box.x + 0.65 * box.width, box.y + box.height / 2)
+      await tap()
+      expect(await last(page)).toEqual({ type: 'quote' })
+      await present(page, {
+        canTransfer: false,
+        quote: tow
+          ? { ...longTrip, fuel: 0, tow: { required: 4851, available: 23, supply: 8 } }
+          : longTrip,
+      })
+      const confirm = button(page, tow ? 'Confirm tow' : 'Confirm transfer')
+      await page.clock.fastForward(200)
+      await tap()
+      expect(await last(page)).toEqual({ type: 'quote' })
+      await expect(confirm).toBeVisible()
+      await page.clock.fastForward(500)
+      await confirm.tap()
+      expect(await last(page)).toEqual({ type: tow ? 'confirmTow' : 'confirm' })
+    },
+  )
+}
+
 test('station tow discloses jet fuel and requires its own confirmation', async ({ page }) => {
   const far = {
     canPilot: false,
