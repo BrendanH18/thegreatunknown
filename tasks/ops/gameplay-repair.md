@@ -1005,3 +1005,6 @@ and run non-browser checks on their respective Boats.
 | G182 | `bx_5tup8d9a` | Reproduce OP125's loss on Io and compare steep-ground flights on Mars, Moon, Mercury and Io before and after, following the real panel. Add a regression. |
 | G183 | `bx_xv4nwxyk` | Exercise Rate on Mimas, Dione and other low-gravity moons. Prove whether a temporary tilt causes repeated stops, test gear safety and add a flight regression. |
 | G184 | `bx_p95av8g9` | Test the actual phone panel when crossing a steep slope with low fuel. Follow up on slow, high-tilt crossings and compare accessible controls and warning text. |
+| Lead | `bx_sy5u46am` | Combined · Both independent Exploration flights and saves |
+| Lead | `bx_uq9vf7qk` | Combined · Observatory return and opening guidance |
+| Lead | `bx_j6xrjgk2` | Combined · Flight controls, survey coverage and sound capacity |
