@@ -86,7 +86,7 @@
     }
     if (note)
       note.textContent = selected
-        ? 'Flights autosave here and sync to your account.'
+        ? 'Flights autosave here. Cloud sync needs an internet connection and an active sign-in.'
         : returning
           ? 'Your guest flight autosaves in this browser.'
           : key

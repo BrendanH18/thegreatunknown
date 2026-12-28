@@ -7,17 +7,28 @@ function describe(save: SaveDetails & { seed?: number }) {
   return saveDescription(save) + (save.seed === undefined ? '' : ' · Seed ' + save.seed)
 }
 
+function destinationName(start: FlightStart) {
+  return flightNames[start.mode] + (start.mode === 'unknown' ? ' · Seed ' + start.seed : '')
+}
+
 // Allow offline play during a slow sign-in or a pending upload. A slow
 // response alone never counts as evidence that this is a first flight.
-export async function checkCloud(sync: Promise<void>, signal: AbortSignal) {
+export async function checkCloud(
+  sync: Promise<void>,
+  signal: AbortSignal,
+  fresh: FlightStart | undefined,
+) {
   const status = document.querySelector<HTMLElement>('#status')!
   const skip = document.createElement('button')
   const group = document.createElement('div')
   group.className = 'flight-choices'
-  skip.textContent = 'Continue without checking cloud saves'
+  skip.textContent = fresh ? 'Start new flight · ' + destinationName(fresh) : 'Use device saves'
+  skip.setAttribute('aria-describedby', 'status')
   group.append(skip)
   const timer = setTimeout(() => {
-    status.textContent = 'Still checking cloud saves…'
+    status.textContent = fresh
+      ? 'Still checking cloud saves. No device save is available for this flight. Wait for the check or start a new flight here. If the saves differ, you can choose which to keep.'
+      : 'Still checking cloud saves. You can play offline, but this device may have older progress.'
     status.after(group)
   }, 3500)
   const cancel = () => skip.click()
@@ -52,9 +63,8 @@ export function chooseFlight(
   const group = document.createElement('div')
   group.className = 'flight-choices'
   const { start, previous, backup } = launch
-  const name = flightNames[start.mode]
   const occupied = previous || options.some((option) => option.mode === start.mode)
-  const destination = name + (start.mode === 'unknown' ? ' · Seed ' + start.seed : '')
+  const destination = destinationName(start)
   type Choice = OpeningChoice | 'retry' | undefined
   return new Promise<Choice>((resolve, reject) => {
     const cancel = () => {
@@ -158,6 +168,7 @@ export function chooseFlight(
             : 'Choose a saved flight to continue, or start a new one.')
       if (recovery) status.append(' Recovering continues that flight with autosave on.')
       group.replaceChildren()
+      if (signIn) button('Sign in', 'Check cloud saves', signIn, 'continue')
       for (const option of options) {
         const mode = flightNames[option.mode]
         const cloud = option.source === 'cloud'
@@ -172,11 +183,10 @@ export function chooseFlight(
           title,
           source + ' · ' + describe(option),
           () => (option.replaces ? confirm(option) : continueWith(option)),
-          options.length === 1 && !option.replaces ? 'continue' : undefined,
+          !signIn && options.length === 1 && !option.replaces ? 'continue' : undefined,
         )
       }
-      if (signIn) button('Sign in', '', signIn)
-      else if (notice) button('Check saves again', '', () => finish('retry'))
+      if (!signIn && notice) button('Check saves again', '', () => finish('retry'))
       button(
         occupied ? 'Start over…' : 'New flight',
         occupied ? 'New flight · ' + destination : 'Start ' + destination,

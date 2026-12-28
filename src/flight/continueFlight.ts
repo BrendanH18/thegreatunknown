@@ -7,6 +7,8 @@ import { followsCommit, type Autosave } from '../game/autosave'
 import { saveDetails, type SaveDetails } from '../game/saveDetails'
 import { checkCloud, chooseFlight } from '../ui/chooseFlight'
 
+const defaultStart: FlightStart = { mode: 'sol', seed: 1 }
+
 export type SavedFlight =
   | {
       kind: 'load'
@@ -47,7 +49,7 @@ export function recentFlights(choices: OpeningChoice[]) {
 async function available(
   player: FlightPlayer,
   signal: AbortSignal,
-  only?: Mode,
+  requested?: FlightStart,
   afterFailure = false,
   retried = false,
 ): Promise<{
@@ -57,6 +59,7 @@ async function available(
   previous: SlotHeader | null
 }> {
   const choices: OpeningChoice[] = []
+  const only = requested?.mode
   let notice = ''
   function unreadable(error: unknown) {
     // Private browsing can deny storage outright. Keep guest play usable.
@@ -145,18 +148,23 @@ async function available(
   // take ownership of a newer save that arrived while a prompt was open.
   const previous = inspected.get(only ?? 'sol') ?? null
   const sync = player.initialSync()
-  if (sync && !(await checkCloud(sync, signal))) return { choices, notice, previous }
-  if (player.signedIn && !choices.length) {
+  const fallback = choices.length ? undefined : (requested ?? defaultStart)
+  if (sync && !(await checkCloud(sync, signal, fallback))) return { choices, notice, previous }
+  // A remembered pilot selects a device archive even after sign-in expires.
+  // Until we can check the cloud, that archive may be behind another device.
+  if (player.signedIn) {
     const status = player.status()
-    if (status === 'signIn')
-      return {
-        choices,
-        previous,
-        notice: 'Sign in again to check your cloud saves, or start a new flight on this device.',
-        signIn: player.openAccount,
-      }
-    if (['offline', 'wait', 'pending'].includes(status))
-      notice ||= 'Could not check your cloud saves. Try again or start a new flight on this device.'
+    if (['signIn', 'offline', 'wait', 'pending'].includes(status)) {
+      const reason =
+        status === 'signIn'
+          ? 'Cloud sync is paused. Sign in again to check your cloud saves.'
+          : 'Could not confirm your latest cloud saves.'
+      const local = choices.length
+        ? 'You can play offline, but this device may have older progress.'
+        : 'You can start a new flight on this device.'
+      notice = [notice, reason, local].filter(Boolean).join(' ')
+      if (status === 'signIn') return { choices, previous, notice, signIn: player.openAccount }
+    }
   }
   for (const mode of modes) {
     const head = player.history(mode)[0]
@@ -167,7 +175,7 @@ async function available(
     if (!state || state.base === head.id) continue
     // Another tab saved during the check. Review that copy, not the older one.
     if (!retried && inspected.has(mode) && inspected.get(mode)?.revision !== state.revision)
-      return available(player, signal, only, afterFailure, true)
+      return available(player, signal, requested, afterFailure, true)
     // A clean device based on an older cloud receipt can follow its next
     // version. Offline changes or unrelated copies always need a decision.
     const review =
@@ -204,19 +212,19 @@ export async function continueFlight(
   requested?: FlightStart,
 ): Promise<(FlightStart & { kind: 'new'; previous: SlotHeader | null }) | undefined> {
   const status = document.querySelector<HTMLElement>('#status')!
-  const start = requested ?? { mode: 'sol', seed: 1 }
+  const start = requested ?? defaultStart
   let failure = ''
   while (player.current()) {
     status.textContent = 'Checking saved flights…'
     const { choices, notice, signIn, previous } = await available(
       player,
       signal,
-      requested?.mode,
+      requested,
       !!failure,
     )
     signal.throwIfAborted()
     if (!player.current()) break
-    const message = failure || notice
+    const message = [failure, notice].filter(Boolean).join(' ')
     const fresh = { kind: 'new' as const, ...start, previous }
     if (!message && !choices.length) return fresh
     const recent = recentFlights(choices)

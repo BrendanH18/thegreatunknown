@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { digest } from '../../tools/cloud/storage'
+import { issuer } from '../cloudFixture'
 import { savedTime } from './flightAutosave'
 import { enter, testPilot } from './testPilot'
 import { flightStorage } from './flightStorage'
@@ -324,6 +325,7 @@ test('an interrupted offline pilot replacement resumes once and syncs without lo
       auto: { target: 'mars' },
     })
     await page.reload()
+    await button(page, 'Recover Exploration · Earth').click(ready)
     await opened(page)
     await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)
     await expect.poll(read, ready).toMatchObject({
@@ -557,6 +559,164 @@ test('flying from a shared place cannot displace an unseen cloud flight on a sec
   }
 })
 
+test('a lapsed or mismatched sign-in offers the device copy before resuming a newer survey', async ({
+  page,
+  browser,
+}) => {
+  const pilot = await testPilot()
+  const other = await browser.newPage()
+  const device = () => flightStorage(page, 'sol', true)
+  try {
+    await pilot.signIn(page)
+    await opened(page)
+    await button(page, 'Select target').click()
+    await button(page, 'Moon').click()
+    await flights(page)
+    await expect(page.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
+    const original = await device()
+    expect(original?.slot).toMatchObject({ target: 'moon', surveys: 0 })
+    await page.goto(pilot.origin)
+    await expect(page.locator('.launch-note')).toContainText('active sign-in')
+
+    await lowDetail(other)
+    await pilot.signIn(other)
+    await opened(other)
+    await expect(button(other, 'Select target')).toHaveAccessibleDescription('Moon')
+    await button(other, 'Select target').click()
+    await button(other, 'Earth').click()
+    await expect(button(other, 'Select target')).toHaveAccessibleDescription('Earth')
+    await button(other, /^Scan/).click()
+    await expect(button(other, /^Collect/)).toBeEnabled(ready)
+    await flights(other)
+    await expect(other.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
+    const newer = await pilot.saved('sol', (await flightStorage(other, 'sol', true))!.slot.digest)
+    expect(newer.voyage.snapshot.journal.discoveries).toHaveLength(1)
+
+    const requests: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/api/saves')) requests.push(request.method())
+    })
+    await page.setViewportSize({ width: 360, height: 640 })
+    // Override only the next two flight documents. The account page can
+    // then restore the original pilot's session through the fixture.
+    for (const expired of [true, false]) {
+      const identity = expired
+        ? 'user:null,session:null'
+        : "user:{id:'user_different'},session:{getToken:async()=>'different-pilot'}"
+      await page.route(
+        issuer + '/**',
+        (route) =>
+          route.fulfill({
+            contentType: 'text/javascript',
+            headers: { 'Access-Control-Allow-Origin': '*' },
+            body: 'window.Clerk={load:async()=>{},' + identity + '}',
+          }),
+        { times: 1 },
+      )
+      await page.getByRole('link', { name: 'Continue playing' }).first().click()
+      await expect(button(page, 'Sign in')).toBeFocused(ready)
+      await expect(page.locator('#status')).toContainText('older progress')
+      await expect(page.locator('body')).not.toHaveAttribute('data-flight', 'active')
+      const local = button(page, 'Continue Exploration · Earth')
+      await expect(local).toHaveAccessibleDescription(/On this device · Earth orbit · 0 worlds/)
+      await expect(local).toBeInViewport({ ratio: 1 })
+      expect(await device()).toEqual(original)
+      expect(requests).toEqual([])
+      if (expired) {
+        await capture(page, 'expired-device')
+        await local.click()
+        await opened(page)
+        await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon')
+        await page.goto(pilot.origin)
+      }
+    }
+    await button(page, 'Sign in').click()
+    await expect(page).toHaveURL(pilot.origin + '/account')
+    await button(page, 'Continue to flight').click()
+    await opened(page)
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('Earth')
+    expect((await device())?.slot).toMatchObject({ target: 'earth', surveys: 1 })
+    expect(requests).toContain('GET')
+    expect(requests).not.toContain('PUT')
+    expect(await pilot.saved('sol')).toEqual(newer)
+    expect(await flightStorage(page, 'sol')).toBeNull()
+  } finally {
+    await other.close()
+    await pilot.close()
+  }
+})
+
+async function delayFirstCheck(page: Page, origin: string) {
+  let release!: () => void
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    origin + '/api/saves',
+    async (route) => {
+      await delayed
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  return release
+}
+
+test('starting a new flight during a slow check keeps both devices’ saves for review', async ({
+  page,
+  browser,
+}) => {
+  const pilot = await testPilot()
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const release = await delayFirstCheck(phone, pilot.origin)
+  try {
+    await pilot.signIn(page)
+    await opened(page)
+    await button(page, 'Select target').click()
+    await button(page, 'Moon').click()
+    await flights(page)
+    await expect(page.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
+    const original = await pilot.saved('sol')
+    expect(original.voyage.snapshot.targetId).toBe('moon')
+
+    await lowDetail(phone)
+    await pilot.signIn(phone)
+    const fresh = button(phone, 'Start new flight · Exploration · Earth')
+    await expect(fresh).toBeInViewport({ ratio: 1, ...ready })
+    await expect(phone.locator('#status')).toContainText('No device save')
+    await expect(phone.locator('#status')).toContainText('choose which to keep')
+    await expect(phone.locator('body')).not.toHaveAttribute('data-flight', 'active')
+    await capture(phone, 'slow-new')
+    await fresh.tap()
+    await opened(phone)
+    await expect(button(phone, 'Select target')).toHaveAccessibleDescription('Earth')
+    await button(phone, 'Select target').tap()
+    await button(phone, 'Mars').tap()
+    await flights(phone)
+    const local = () => flightStorage(phone, 'sol', true)
+    await expect
+      .poll(local, ready)
+      .toMatchObject({ slot: { target: 'mars', pending: expect.any(String) } })
+    release()
+    await expect(phone.locator('.player-entry span')).toHaveText(
+      'Two saves · Choose which to keep',
+      ready,
+    )
+    await phone.reload()
+    await expect(button(phone, 'Review cloud save for Exploration · Earth')).toBeVisible(ready)
+    await expect(button(phone, 'Continue Exploration · Earth')).toHaveAccessibleDescription(
+      /^On this device/,
+    )
+    await capture(phone, 'slow-conflict')
+    expect((await local())?.slot.target).toBe('mars')
+    expect(await pilot.saved('sol')).toEqual(original)
+  } finally {
+    release()
+    await phone.close()
+    await pilot.close()
+  }
+})
+
 test('a signed-in pilot continues a cloud-only flight on another device without re-uploading it', async ({
   page,
   browser,
@@ -587,21 +747,10 @@ test('a signed-in pilot continues a cloud-only flight on another device without 
       if (req.url().includes('/api/saves') && req.method() !== 'GET') writes.push(req.method())
     })
     await lowDetail(other)
-    let release!: () => void
-    const delayed = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    await other.route(
-      pilot.origin + '/api/saves',
-      async (route) => {
-        await delayed
-        await route.continue()
-      },
-      { times: 1 },
-    )
+    const release = await delayFirstCheck(other, pilot.origin)
     try {
       await pilot.signIn(other)
-      await expect(button(other, 'Continue without checking cloud saves')).toBeVisible(ready)
+      await expect(button(other, 'Start new flight · Exploration · Earth')).toBeVisible(ready)
       await expect(other.locator('body')).not.toHaveAttribute('data-flight', 'active')
     } finally {
       release()
@@ -657,8 +806,16 @@ test('a pilot can fly the device save without waiting for a slow cloud', async (
       await delayed
       await route.fulfill({ json: { sol: [], unknown: [], sandbox: [newer] } })
     })
-    await page.goto(pilot.origin + '/play')
-    await button(page, 'Continue without checking cloud saves').click(ready)
+    // A save in another mode cannot resume this explicit distant start.
+    await page.goto(pilot.origin + '/play?mode=unknown&galaxy=42')
+    await expect(
+      button(page, 'Start new flight · Exploration · The Great Unknown · Seed 42'),
+    ).toBeVisible(ready)
+    // A reload would preserve the unanswered request in this history entry.
+    await page.goto(pilot.origin)
+    await page.getByRole('link', { name: 'Continue playing' }).first().click()
+    await expect(page.locator('#status')).toContainText('older progress', ready)
+    await button(page, 'Use device saves').click()
     await opened(page)
     const late = page.waitForResponse('**/api/saves')
     release()
@@ -787,6 +944,7 @@ test('signed-in edits sync with no menus, survive an outage and resume on a seco
     await expect.poll(local, ready).toMatchObject({ target: 'mars', pending: expect.any(String) })
     expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('moon')
     await page.reload()
+    await button(page, 'Continue Exploration · Earth').click(ready)
     await opened(page)
     await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
     await page.unroute(pilot.origin + '/api/saves**')
