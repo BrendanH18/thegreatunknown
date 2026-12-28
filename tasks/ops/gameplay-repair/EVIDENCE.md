@@ -761,3 +761,12 @@ fuel check on airless worlds. This is a deliberately depleted arrival.
 It proves a pilot can finish this survey from the ground. It does not
 supply fuel for a return flight. Above a different site, mean height or
 terrain can prevent the same actions.
+
+In a separate [sideways flight](G149/HANDOFF.md), a small movement
+over clear ground at 8 m allowed the pilot to stop by selecting
+Settle. A faster sideways descent at 3 m crashed. Choosing Zero rates
+first gave the ship time to level. The [gear-down panel](lead/landing/gear-hover.png)
+shows Settle again after the stop. At a [rough site](lead/landing/rough-hover.png)
+the warning keeps the movement instructions. These two images come
+from the isolated panel fixture. All 180 panel and excursion cases
+passed on Chromium, Linux WebKit and Firefox in the focused run.

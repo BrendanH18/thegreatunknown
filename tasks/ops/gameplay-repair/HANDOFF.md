@@ -81,6 +81,12 @@ belong to the revisions identified there.
    point to Auto → Approach while there's still room to brake.
    Under external guidance the deck identifies the computer and
    [Manual hands control back at zero thrust](EVIDENCE.md#who-has-the-controls).
+   The [final approach](G144/HANDOFF.md) budgets time to change modes,
+   [finish at 0.5 m/s](G145/HANDOFF.md) and [stop sideways drift](G149/HANDOFF.md).
+   On a [short phone](EVIDENCE.md#a-low-fuel-moon-landing-at-320--480)
+   the pilot landed, saved, scanned and collected dust with just 13 kg left.
+   The [mission](G147/HANDOFF.md) names a reachable action on the ground
+   instead of asking for an unaffordable climb.
 
 ## Other routes and recovery
 
@@ -153,6 +159,26 @@ it newer than the interruption in the second tab. The test now pauses
 that flight in Flights and verifies the order before the jump. OP60
 also checked 716 simulated schedules. The original saves retained the
 other flight's interruption in every case.
+
+The [slow archive reproduction](G142/HANDOFF.md) showed that a single
+failed check could prevent an interruption copy for the rest of a
+flight. [Repeated slow opens](G148/HANDOFF.md) now have a second check
+in parallel with the writer. When both checks are slow, the arrival
+can still survive a reload before the normal receipt. A different
+flight's interruption retains its slot. A storage failure that
+prevents both writes still risks progress. The pilot now sees a
+warning if recovery is unavailable and verification is still pending.
+
+During a [cloud retry](G146/HANDOFF.md), a device flight can finish
+opening before the service responds. The offline message stays up
+until the server responds. A successful list starts the checking
+message. An upload must still finish before the pilot sees that
+the cloud copy is current.
+
+The [sound test](G143/HANDOFF.md) checks that the lesson is waiting
+behind the landing panel, closes the panel and uses the real Skip
+control. The silent flight waits for a verified Earth save before
+checking Continue. Leaving during a pending write can offer Recover.
 
 ## What to watch in a playtest
 

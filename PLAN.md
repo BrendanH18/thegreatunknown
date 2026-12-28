@@ -471,6 +471,12 @@ Before recommending promotion, check all of the following on the combined build.
   a laptop and a desktop. Exercise keyboard and simulated pad input.
 - Repeat the project checks, investigate failures and have Claude
   independently check the repairs and subsequent corrections.
+- Hold a paid arrival before the archive receipt. Test a slow first
+  check, a slow retry, an occupied slot and unavailable storage.
+  Reopen the flight and verify the destination and fuel.
+- Follow the fuel warning through touchdown on a short phone. Check
+  which survey actions the landed ship can actually perform, then read
+  the saved flight and step outside.
 
 Record the outcomes in the [repair handoff](tasks/ops/gameplay-repair/HANDOFF.md)
 and [Opus 5.6 High log](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high).

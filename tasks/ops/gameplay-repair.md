@@ -801,3 +801,4 @@ and run non-browser checks on their respective Boats.
 | OP94 | `bx_cf8wweb8` | Opus 5.6 High recheck OP92 at low hover, rough or moving sites, contact, and G149. Include the short phone flight and both surface buttons. |
 | OP95 | `bx_esjpsj82` | Opus 5.6 High check G147's landed mission steps, ascent budget and completion from the Moon with only 13 kg. Include the real trip and survey evidence. |
 | OP96 | `bx_8s5bd4x7` | Opus 5.6 High recheck of OP93 F1 and F2, G142, G146 and G148. Inspect adoption safety with a slow or unavailable writer and the online retry receipt. |
+| Lead | `bx_8h3g3np6` | Build the combined game after the short phone touchdown, mission survey and slow storage checks. Prepare clean copies for verification. |
