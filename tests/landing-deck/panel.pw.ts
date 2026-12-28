@@ -795,6 +795,7 @@ for (const [width, height] of [
     await expect(pilot).toContainText('Settle −0.5 below')
     const settle = button(page, /Settle/)
     await reachable(settle)
+    await page.screenshot({ path: test.info().outputPath('settle-ready.png') })
     await tap(settle)
     expect(await last(page)).toEqual({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
   })
