@@ -187,7 +187,7 @@ test('manual thrust that puts a burn over budget blocks review without resuming 
   await expect(page.locator('.factor')).toHaveText('Paused')
 })
 
-test('Fly to warns before spending the jump reserve and clears stale warnings on a phone', async ({
+test('Fly to keeps two jump fares for Mars and clears the estimate on a refused route', async ({
   page,
 }) => {
   await page.keyboard.press('m')
@@ -201,21 +201,24 @@ test('Fly to warns before spending the jump reserve and clears stale warnings on
   const pilot = page.getByRole('dialog', { name: 'Autopilot' })
   const choose = (name: string) => pilot.getByRole('radio', { name, exact: true }).click()
   const warning = pilot.locator('.jumpReserve')
+  const fuel = pilot.locator('#route-fuel')
   await choose('Mars')
   await expect(pilot.locator('.quote')).toHaveAttribute('data-state', 'ready', ready)
-  await expect(warning).toContainText(/500 kg.*jump.*Free refuelling at Sol stations/)
-  await expect(warning).toBeInViewport({ ratio: 1 })
-  await expect(button(page, 'Engage')).toHaveAccessibleDescription(/Low fuel/)
+  await expect(warning).toBeEmpty()
+  await expect(fuel).toContainText('1,100 kg')
+  await expect(fuel).toBeInViewport({ ratio: 1 })
+  await expect(button(page, 'Engage')).toHaveAccessibleDescription(/fuel after margins.*1,100 kg/)
   await expect(button(page, 'Engage')).toBeEnabled()
   await expect(button(page, 'Engage')).toBeInViewport({ ratio: 1 })
   await capture(page, 'phone-route')
   await page.setViewportSize({ width: 320, height: 568 })
   await expect(pilot.locator('.verdict')).toBeInViewport({ ratio: 1 })
-  await expect(warning).toBeInViewport({ ratio: 1 })
+  await expect(fuel).toBeInViewport({ ratio: 1 })
   await expect(button(page, 'Engage')).toBeInViewport({ ratio: 1 })
   await capture(page, 'small-route')
   await choose('Jupiter')
   await expect(pilot.locator('.quote')).toHaveAttribute('data-state', 'refused', ready)
+  await expect(fuel).toBeHidden()
   await expect(warning).toBeEmpty()
   await expect(button(page, 'Engage')).toBeDisabled()
   await choose('Moon')

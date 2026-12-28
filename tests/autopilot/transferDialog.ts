@@ -1,0 +1,82 @@
+import { available } from '../../src/autopilot/arrival'
+import { finish, fly, situationAt } from '../../src/autopilot/arrival.fixture'
+import { createTransfer } from '../../src/autopilot/transfer'
+import type { Action, AutopilotDraft, AutopilotQuote } from '../../src/core/contracts'
+import { arrive } from '../../src/flight/arrival'
+import { describe } from '../../src/physics'
+import { sample } from '../../src/render/precision/route'
+import { createAutopilot } from '../../src/ui/autopilot'
+import { solarSystem } from '../../src/universe'
+
+// The real opening orbit, transfer solver and paused panel. Vary the tank
+// independently of the orbit and record engagement without flying the leg.
+export function mount(departure: number | 'lunar return') {
+  const { bodies } = solarSystem()
+  const opening = arrive(
+    bodies.find((body) => body.id === 'earth')!,
+    false,
+  )
+  const fuel = typeof departure === 'number' ? departure : opening.ship.fuel
+  let start = situationAt('earth', opening.ship, opening.time, fuel)
+  if (departure === 'lunar return') {
+    const moon = createTransfer({ program: 'transfer', targetId: 'moon' }, bodies)
+    const result = finish(moon.quote(start))
+    if (!result.ok) throw new Error(result.reason)
+    start = fly((situation) => moon.next(situation), start).situation
+  }
+  const {
+    ship,
+    time,
+    tree: { sources },
+  } = start
+  const primary = sources.find((source) => source.body.id === ship.frameId)!
+  const { session } = sample(400_000)
+  const orbit = { ...session.flight.orbit }
+  describe(ship, primary.body.mu, orbit)
+  const flight = {
+    ...session.flight,
+    altitude: Math.hypot(ship.position.x, ship.position.y, ship.position.z) - primary.body.radius,
+    ship: { ...start.ship, deltaV: available(start) },
+    sources,
+    primary,
+    time,
+    orbit,
+  }
+  const autopilot = {
+    engaged: false,
+    request: null,
+    title: '',
+    label: '',
+    phase: 'idle' as const,
+    until: null,
+    steering: null,
+    cap: 100_000,
+    draft: null as AutopilotDraft | null,
+  }
+  const journal = { ...session.journal, mode: 'sol' as const }
+  const dialog = document.createElement('dialog')
+  document.body.append(dialog)
+  dialog.showModal()
+  const engagements: Action[] = []
+  function dispatch(action: Action) {
+    if (action.type === 'engage') engagements.push(action)
+    if (action.type !== 'quote' || action.request?.program !== 'transfer') return
+    const { request } = action
+    const result = finish(createTransfer(request, bodies).quote(start))
+    autopilot.draft = result.ok
+      ? { request, state: 'ready', quote: result.quote, reason: '' }
+      : { request, state: 'refused', quote: null, reason: result.reason }
+  }
+  const panel = createAutopilot(dialog, dispatch, () => dialog.close(), refresh)
+  function refresh() {
+    panel.update({ ...session, flight, journal, autopilot }, performance.now())
+  }
+  refresh()
+  return {
+    engagements,
+    // Change the same route while the button still shows its old approval.
+    revise(changes: Partial<AutopilotQuote>) {
+      Object.assign(autopilot.draft!.quote!, changes)
+    },
+  }
+}

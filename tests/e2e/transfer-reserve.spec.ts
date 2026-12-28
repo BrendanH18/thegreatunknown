@@ -1,0 +1,110 @@
+import { test, expect, type Page } from '@playwright/test'
+import type * as Fixture from '../autopilot/transferDialog'
+import { touchViewport } from './touch'
+
+async function open(page: Page, departure: number | 'lunar return') {
+  await page.route('**/transfer-reserve', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><body style="background:#070b11">',
+    }),
+  )
+  await page.goto('http://127.0.0.1:5173/transfer-reserve')
+  const host = await page.evaluateHandle(async (departure) => {
+    const path = '/tests/autopilot/transferDialog.ts'
+    const { mount }: typeof Fixture = await import(path)
+    return mount(departure)
+  }, departure)
+  const choose = (name: string) => page.getByRole('radio', { name, exact: true })
+  const engage = page.getByRole('button', { name: 'Engage' })
+  const risk = page.getByRole('checkbox', { name: /risk of being stranded/ })
+  const warning = page.locator('.jumpReserve')
+  const remaining = page.locator('#route-fuel')
+  const actions = () => host.evaluate((host) => host.engagements)
+  await choose(departure === 'lunar return' ? 'Earth' : 'Mars').click()
+  return { host, choose, engage, risk, warning, remaining, actions }
+}
+
+async function capture(page: Page, name: string) {
+  if (process.env.TGU_TRANSFER_PROOF)
+    await page.screenshot({
+      path: 'artifacts/transfer/' + test.info().project.name + '-' + name + '.png',
+    })
+}
+
+test('a stock return offers a lunar fuel stop without requiring confirmation', async ({ page }) => {
+  const { engage, risk, warning, remaining } = await open(page, 'lunar return')
+  await expect(page.locator('.orbitNow')).toContainText('Moon orbit')
+  await expect(remaining).toContainText('1,100 kg')
+  await expect(warning).toContainText(/refuel at Far Lantern.*Flights → Space stations/)
+  await expect(risk).toBeHidden()
+  await expect(engage).toBeEnabled()
+  await capture(page, 'lunar-return')
+})
+
+test('a first drive could make one jump but the pilot needs fuel for the return', async ({
+  page,
+}) => {
+  const { choose, engage, risk, warning, remaining, actions } = await open(page, 15_500)
+  await expect(remaining).toContainText('500 kg')
+  await expect(warning).toContainText(/one jump only.*basic drive.*500 kg.*Meridian/)
+  await expect(risk).toBeHidden()
+  await expect(engage).toBeEnabled()
+  await capture(page, 'one-jump')
+  await choose('Mars').press('Enter')
+  expect(await actions()).toEqual([
+    { type: 'engage', request: { program: 'transfer', targetId: 'mars' }, target: 'mars' },
+  ])
+})
+
+test.describe('low fuel before buying a drive', () => {
+  test.use(touchViewport(390, 844))
+
+  test('only explicit acceptance of the displayed transfer enables engagement', async ({
+    page,
+  }) => {
+    const { host, choose, engage, risk, warning, remaining, actions } = await open(page, 14_000)
+    await expect(remaining).toContainText('0 kg')
+    await expect(risk).toHaveAccessibleDescription(
+      /0 kg.*stranded.*500 kg.*Meridian.*Flights → Space stations/,
+    )
+    await expect(engage).toBeDisabled()
+    await capture(page, 'risk')
+    await page.setViewportSize({ width: 320, height: 568 })
+    for (const part of [remaining, warning, risk, engage])
+      await expect(part).toBeInViewport({ ratio: 1 })
+    await capture(page, 'short')
+    await choose('Mars').press('Enter')
+    await risk.press('Enter')
+    await expect(risk).not.toBeChecked()
+    await risk.tap()
+    await expect(engage).toBeEnabled()
+    await risk.press('Enter')
+    await choose('Mars').press('Enter')
+    expect(await actions()).toEqual([])
+    await choose('Jupiter').tap()
+    await expect(remaining).toBeHidden()
+    await expect(warning).toBeEmpty()
+    await choose('Mars').tap()
+    await expect(risk).not.toBeChecked()
+    await expect(engage).toBeDisabled()
+    await risk.press('Space')
+    await expect(engage).toBeEnabled()
+    await host.evaluate((host) => host.revise({ fuelAfter: 0.001 }))
+    await engage.tap()
+    expect(await actions()).toEqual([])
+    await expect(risk).not.toBeChecked()
+    await expect(engage).toBeDisabled()
+    await risk.tap()
+    await host.evaluate((host) => host.revise({ fuelAfter: NaN }))
+    await engage.tap()
+    await expect(engage).toBeDisabled()
+    await expect(warning).toContainText('Fuel estimate unavailable')
+    await expect(remaining).toBeHidden()
+    await choose('Jupiter').tap()
+    await choose('Mars').tap()
+    await risk.tap()
+    await engage.tap()
+    expect(await actions()).toHaveLength(1)
+  })
+})

@@ -30,7 +30,7 @@ import {
   type Local,
 } from './autopilotPrograms'
 import { horizon } from './glass'
-import { jumpReserve, reserveWarning } from './jumpReserve'
+import { jumpReserve, reserveWarning, transferReserve } from './jumpReserve'
 import { measure, write } from './readings'
 import './system.css'
 import './autopilot.css'
@@ -73,6 +73,9 @@ const markup = `
     faster. Slower flight feels every body. The computer plans again after every leg and corrects
     on the way. Close to the moons of a giant planet, slower warp can change the time and Δv of a
     flight.</p>
+    <p>Transfer estimates set aside fuel for corrections and steering. You may arrive with more
+    if you use less. Reaching a station depends on your orbit. To jump, you also need a drive
+    from Flights → Upgrades.</p>
     <p>Burns and the hover run at 1×, burns after about a minute to align. Use the warp arrows
     or keys to limit the speed of a coast. Reviewing a jump sets this limit to 1× even if you
     cancel. Raise it to speed up again.</p>
@@ -102,9 +105,14 @@ const markup = `
       <div class="totals"><span>Δv with margins</span><span class="needed"></span></div>
       <div class="bar" aria-hidden="true"><i></i></div>
       <div class="totals"><span>Arrival</span><span class="arrival"></span></div>
+      <div class="totals" id="route-fuel" hidden><span></span><b></b></div>
     </div>
     <div class="jumpReserve" id="route-reserve" role="status"></div>
-    <button class="engage" aria-describedby="route-reserve" disabled>Engage</button>
+    <label class="risk" hidden>
+      <input type="checkbox" aria-describedby="route-fuel route-reserve" autocomplete="off">
+      I accept the risk of being stranded
+    </label>
+    <button class="engage" aria-describedby="route-fuel route-reserve" disabled>Engage</button>
     <p class="hint">Steer at any time to take over</p>
     <p class="message" role="status"></p>
   </div>
@@ -134,6 +142,7 @@ function chip(group: string, value: string, name: string, color?: number) {
 
 const typing = 350
 const absent = { request: null, prompt: 'No flight computer here' }
+const kilograms = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 }).format
 
 export function createAutopilot(
   dialog: HTMLDialogElement,
@@ -154,7 +163,12 @@ export function createAutopilot(
   const needed = find('.needed')
   const bar = find('.bar i')
   const arrival = find('.arrival')
+  const fuel = find('#route-fuel')
+  const fuelLabel = find('#route-fuel span')
+  const remaining = find('#route-fuel b')
   const warning = find('.jumpReserve')
+  const risk = find('.risk')
+  const accept = find<HTMLInputElement>('.risk input')
   const engage = find<HTMLButtonElement>('.engage')
   const running = find('.running')
   const places = find('.places')
@@ -177,6 +191,7 @@ export function createAutopilot(
   let basis = ''
   let sent: AutopilotRequest | null = null
   let armed: AutopilotRequest | null = null
+  let transfer = ''
   let askAt = 0
   let askedAt = -Infinity
   let next = 0
@@ -192,6 +207,8 @@ export function createAutopilot(
   /** Invalidate the old choice before displaying or requesting the next one. */
   function changed(wait = 0) {
     armed = null
+    transfer = ''
+    accept.checked = false
     engage.disabled = true
     askAt = wait && performance.now() + wait
     next = 0
@@ -235,6 +252,10 @@ export function createAutopilot(
     }
   }
   find('header button').onclick = close
+  accept.onchange = () => {
+    next = 0
+    refresh?.()
+  }
   find('.disengage').onclick = () => {
     dispatch({ type: 'disengage' })
     next = 0
@@ -244,6 +265,15 @@ export function createAutopilot(
     if (!request) {
       askAt = 0
       return
+    }
+    // Re-read the paused computer even between HUD samples. A replacement
+    // estimate must be seen and accepted on its own terms.
+    if (request.program === 'transfer' && refresh) {
+      const reviewed = transfer
+      armed = null
+      next = 0
+      refresh()
+      if (!armed || reviewed !== transfer) return
     }
     changed()
     // Target the destination once engaged, but keep a farther target while
@@ -258,6 +288,8 @@ export function createAutopilot(
     // Buttons and the disclosure keep their own Enter.
     if (event.repeat || event.isComposing || !(event.target instanceof HTMLInputElement)) return
     event.preventDefault()
+    // Only activating the button itself commits a risky flight.
+    if (!risk.hidden || event.target === accept) return
     start()
   })
 
@@ -411,9 +443,27 @@ export function createAutopilot(
     const scale = `scaleX(${Math.round(share * 1000) / 1000})`
     if (bar.style.transform !== scale) bar.style.transform = scale
     write(arrival, ready ? 'T+ ' + duration(ready.arrival - flight.time) : '—')
-    write(warning, ready ? reserveWarning(jumpReserve(session), ready.deltaV) : '')
-    armed = ready && request
-    if (engage.disabled !== !ready) engage.disabled = !ready
+    const trip = request?.program === 'transfer' ? ready : null
+    const kg = trip?.fuelAfter
+    const known = kg !== undefined && Number.isFinite(kg) && kg >= 0
+    hide(fuel, !known)
+    write(fuelLabel, known ? 'Est. fuel after margins' : '')
+    write(remaining, known ? kilograms(kg) + ' kg' : '')
+    const advice = known ? transferReserve(session, kg) : null
+    const note = trip
+      ? (advice?.warning ?? 'Fuel estimate unavailable. Choose another route.')
+      : ready
+        ? reserveWarning(jumpReserve(session), ready.deltaV)
+        : ''
+    write(warning, note)
+    // Drafts are borrowed. Keep only a value snapshot, including the
+    // destination and the unrounded estimate behind the displayed kg.
+    const key = trip ? JSON.stringify([basis, request, trip, note]) : ''
+    if (transfer !== key) accept.checked = false
+    transfer = key
+    hide(risk, !advice?.confirm)
+    armed = ready && (!trip || known) && (!advice?.confirm || accept.checked) ? request : null
+    if (engage.disabled !== !armed) engage.disabled = !armed
   }
 
   return {
@@ -465,7 +515,10 @@ export function createAutopilot(
       // A change on board makes an older estimate worthless.
       const state = [
         primary.body.id,
+        flight.time,
+        ship.fuel,
         ship.deltaV,
+        session.journal.upgrades.engine,
         autopilot?.engaged,
         nodes.map((n) => n.time),
       ].join()

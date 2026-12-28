@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { sample } from '../render/precision/route'
-import { jumpReserve, reserveWarning } from './jumpReserve'
+import { jumpReserve, reserveWarning, transferReserve } from './jumpReserve'
 
 function pilot(jump: number, engine = 0, fuel = 18_000) {
   const { journal, flight } = sample(400_000).session
@@ -41,4 +41,38 @@ it('distinguishes the 500 kg reserve from the fitted fare after rank and relay s
   expect(reserveWarning(reserve, spendTo(501))).toBe('')
   expect(reserveWarning(reserve, spendTo(161))).toMatch(/Low reserve.*500 kg.*160 kg/)
   expect(reserveWarning(reserve, spendTo(159))).toMatch(/Low fuel.*160 kg/)
+})
+
+it('compares transfer margins with the real fare, even before buying a drive', () => {
+  const { flight, journal } = pilot(0)
+  expect(transferReserve({ flight, journal }, 499.99)).toMatchObject({
+    confirm: true,
+    warning: expect.stringMatching(/stranded.*basic drive.*500 kg/),
+  })
+  const outfit = { payload: 'relay', finish: 'graphite' } as const
+  const fitted = { flight: { ...flight, outfit, merit: 30 }, journal: pilot(2).journal }
+  expect(transferReserve(fitted, 159.99).confirm).toBe(true)
+  expect(transferReserve(fitted, 160)).toEqual({
+    confirm: false,
+    warning: expect.stringMatching(/one jump only.*Your drive.*160 kg/),
+  })
+  expect(transferReserve(fitted, 320)).toEqual({ confirm: false, warning: '' })
+})
+
+it('suggests a lunar fuel stop before departure and gives Sandbox its own service path', () => {
+  const { journal, flight } = pilot(0, 0, 3907)
+  const primary = { ...flight.primary, body: { ...flight.primary.body, id: 'moon' } }
+  const lunar = { ...flight, primary }
+  const pilotAtMoon = { flight: lunar, journal: { ...journal, mode: 'sol' as const } }
+  for (const kg of [0, 500, 1100]) {
+    expect(transferReserve(pilotAtMoon, kg)).toEqual({
+      confirm: kg < 500,
+      warning: expect.stringMatching(/Before leaving.*Far Lantern.*Flights → Space stations/),
+    })
+  }
+  const sandbox = { flight: lunar, journal: { ...journal, mode: 'sandbox' as const } }
+  expect(transferReserve(sandbox, 0)).toEqual({
+    confirm: false,
+    warning: expect.stringMatching(/Service → Refuel/),
+  })
 })
