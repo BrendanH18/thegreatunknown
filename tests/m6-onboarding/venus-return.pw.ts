@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { autosaved } from '../e2e/flightAutosave'
 import { flightStorage } from '../e2e/flightStorage'
 import { lowDetail } from '../e2e/lowDetail'
@@ -9,6 +9,16 @@ import { snap } from './view'
 test.use({ viewport: { width: 1280, height: 800 } })
 
 test('a first survey at Venus pays for a drive and a route home to Meridian', async ({ page }) => {
+  await returnFromVenus(page, false)
+})
+
+test('a pilot who bought an engine at Venus can trade it after reload and fly home', async ({
+  page,
+}) => {
+  await returnFromVenus(page, true)
+})
+
+async function returnFromVenus(page: Page, engineFirst: boolean) {
   test.setTimeout(1_200_000)
   page.on('pageerror', (error) => {
     throw error
@@ -77,6 +87,9 @@ test('a first survey at Venus pays for a drive and a route home to Meridian', as
     await panel.getByRole('radio', { name: 'Venus', exact: true }).click()
     await expect(engage).toBeEnabled(ready)
     await expect(panel.locator('#route-fuel b')).toHaveText('1,100 kg')
+    await expect(panel.locator('#route-reserve')).toContainText(
+      /No station at Venus.*two jumps.*500 kg/,
+    )
     evidence.quote = await panel.locator('.needed').innerText()
     await snap(page, 'quote')
     await engage.click()
@@ -94,6 +107,7 @@ test('a first survey at Venus pays for a drive and a route home to Meridian', as
     await expect(page.locator('.factor')).toHaveText('1×')
     await snap(page, 'arrival')
     await advance(page, 360)
+    await expect(log).toContainText(/Scan for jump drive data|Scan near periapsis/)
     evidence.objective = await log.innerText()
     await click('Flights')
     await click('New & saved flights')
@@ -118,6 +132,7 @@ test('a first survey at Venus pays for a drive and a route home to Meridian', as
     await panel.getByRole('radio', { name: 'Earth', exact: true }).click()
     const verdict = panel.locator('.verdict')
     await expect(verdict).toContainText(/Unavailable.*m\/s/, ready)
+    await expect(verdict).toContainText(/Scan Venus.*jump drive.*back to Sol/)
     await expect(engage).toBeDisabled()
     evidence.return = await verdict.innerText()
     await snap(page, 'refused')
@@ -138,11 +153,14 @@ test('a first survey at Venus pays for a drive and a route home to Meridian', as
     await expect(button(/^Collect/)).toBeVisible()
     await coastTo('Apoapsis')
     await advance(page, 360)
+    await expect(log).toHaveText('Collect dust near periapsis')
     await click(/^Collect/)
     await expect(log).toContainText('Approach within 500 km of Venus')
     await coastTo('Periapsis')
     await click(/^Collect/)
     await expect(page.locator('.scan')).toHaveAccessibleName(/^Inspect/)
+    await advance(page, 360)
+    await expect(log).toHaveText('Flights → Upgrades → Jump drive 1')
     await click('Flights')
     await click('New & saved flights')
     await click('Survey guide')
@@ -156,12 +174,39 @@ test('a first survey at Venus pays for a drive and a route home to Meridian', as
     await click('Upgrades')
     const funds = page.locator('.funds')
     await expect(funds).toHaveText('4 data · 2 resources')
-    await click('Review jump drive')
-    await expect(page.getByRole('dialog', { name: 'Jump drive · Level 1' })).toContainText(
-      'Spend 2 data · 1 resource',
-    )
-    await snap(page, 'drive')
-    await click('Buy upgrade')
+    if (engineFirst) {
+      await click('Review main engine')
+      await expect(page.locator('.flight-journal dialog')).toContainText('before your next survey')
+      await click('Buy upgrade')
+      await expect(funds).toHaveText('1 data · 1 resource')
+      await click('Return to flight')
+      await click('Flights')
+      await click('New & saved flights')
+      await autosaved(page, 'sol')
+      await page.reload()
+      await expect(primary).toHaveText('Venus', ready)
+      await advance(page, 360)
+      await expect(log).toContainText('Trade for jump drive')
+      await click('Flights')
+      await click('Upgrades')
+      await click('Review trade-in')
+      const trade = page.getByRole('dialog', { name: 'Trade for Jump drive 1' })
+      await expect(trade).toContainText('Credit · 3 data · 1 resource')
+      await expect(trade).toContainText('Remaining · 2 data · 1 resource')
+      await snap(page, 'trade')
+      await click('Cancel')
+      await expect(funds).toHaveText('1 data · 1 resource')
+      await click('Review trade-in')
+      await click('Confirm trade-in')
+      await expect(button('Review trade-in')).toHaveCount(0)
+    } else {
+      await click('Review jump drive')
+      await expect(page.getByRole('dialog', { name: 'Jump drive · Level 1' })).toContainText(
+        'Spend 2 data · 1 resource',
+      )
+      await snap(page, 'drive')
+      await click('Buy upgrade')
+    }
     await expect(funds).toHaveText('2 data · 1 resource')
     await click('Return to flight')
     await click('Flights')
@@ -169,13 +214,17 @@ test('a first survey at Venus pays for a drive and a route home to Meridian', as
     const purchased = await autosaved(page, 'sol')
     expect(purchased).toMatchObject({ frame: 'venus', surveys: 1, fuel: arrival })
     await click('Survey guide')
+    await expect(page.locator('.survey-guide')).toContainText('Return to Earth by jump drive')
     evidence.afterPurchase = await page.locator('.survey-guide').innerText()
+    await snap(page, 'how-to-return')
     await click('Return to flight')
     await page.reload()
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
     await expect(primary).toHaveText('Venus')
     await expect(button('Select target')).toHaveAccessibleDescription('Venus')
     await expect(page.locator('.scan')).toHaveAccessibleName(/^Inspect/)
+    await advance(page, 360)
+    await expect(log).toContainText(/Galaxy.*another star.*Sol/)
   })
 
   const home = await test.step('Pay both fares and return to Earth after cooldown', async () => {
@@ -188,7 +237,11 @@ test('a first survey at Venus pays for a drive and a route home to Meridian', as
     await expect(button('Review jump')).toBeDisabled()
     await snap(page, 'cooldown')
     await click('Return to flight')
-    await advance(page, 61 * 60)
+    await advance(page, 360)
+    await expect(log).toContainText('Drive cooling')
+    await advance(page, 55 * 60)
+    await expect(log).toContainText('Maps → Galaxy → Sol')
+    await snap(page, 'return-to-sol')
     await openMap(/^Galaxy/)
     await click('Sol')
     const remaining = await paidJump('Sol', 'sun', away)
@@ -228,8 +281,8 @@ test('a first survey at Venus pays for a drive and a route home to Meridian', as
     await page.reload()
     await expect(page.locator('.dpName')).toHaveText('Meridian', ready)
     await expect(page.locator('.dpMode')).toHaveText('Berthed')
-    await expect(page.locator('.dpState')).toHaveText('Fuel 18000 kg')
+    await expect(page.locator('.dpState')).toHaveText('Fuel 18,000 kg')
     await snap(page, 'serviced')
     await writeFile(test.info().outputPath('venus.json'), JSON.stringify(evidence, null, 2))
   })
-})
+}
