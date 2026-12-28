@@ -684,3 +684,6 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_7ggykxpq` | Check orbit-reached retirement, failed hover explanations and log ownership across new burns, trim and control handoffs. |
 | Lead | `bx_98kj3xcs` | Follow the 104 km station warning from fresh shared orbit through clearance, descent, settlement and return to flight. |
 | OP72 | `bx_3kd9ny2r` | Opus 5.6 High verification of the G125 short screen menu, the first Moon voyage and both engine replays on the updated tall phone layout. |
+| OP75 | `bx_43jz8m5e` | Opus 5.6 High recheck of OP73 stop messages, takeover log, paused braking and the OP70 late failure case on the combined landing implementation. |
+| G130 | `bx_s5q67mv8` | Keep refused Auto commands visible over distant terrain without obscuring active braking, fuel or near-ground hazards. Check the short layout with the panel tests. |
+| Lead | `bx_k8e9ctjq` | Reproduce the Earth orbit refusal through the real phone keys, check repeated taps, and compare marginal and feasible lunar fuel loads in the combined game. |
