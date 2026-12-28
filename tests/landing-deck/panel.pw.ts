@@ -5,6 +5,12 @@ import { button, last, mount, publish } from './fixture'
 
 test.beforeEach(mount)
 
+// Locator.tap() can silently scroll a clipped command into reach.
+async function tap(control: Locator) {
+  const { x, y, width, height } = (await control.boundingBox())!
+  await control.page().touchscreen.tap(x + width / 2, y + height / 2)
+}
+
 test('paused surface guidance distinguishes a coast forecast from loss of braking', async ({
   page,
 }) => {
@@ -154,11 +160,6 @@ for (const [width, height] of [
     const approach = button(page, 'Approach')
     const orbit = button(page, 'To orbit')
     const cut = button(page, 'Cut thrust')
-    // Locator.tap() can silently scroll a clipped command into reach.
-    async function tap(control: Locator) {
-      const { x, y, width, height } = (await control.boundingBox())!
-      await page.touchscreen.tap(x + width / 2, y + height / 2)
-    }
     const reading = await page.evaluate(() => window.display.reading)
     await publish(page, {
       mode: 'manual',
@@ -185,6 +186,116 @@ for (const [width, height] of [
     expect(await page.evaluate(() => window.commands)).toHaveLength(1)
   })
 }
+
+for (const [width, height] of [
+  [320, 480],
+  [375, 553],
+  [412, 732],
+] as const) {
+  test(`Auto explains both refusals over water at ${width} × ${height}`, async ({ page }) => {
+    await page.clock.install()
+    await page.setViewportSize({ width, height })
+    const auto = page.locator('.ldAuto')
+    const approach = button(page, 'Approach')
+    const orbit = button(page, 'To orbit')
+    const cut = button(page, 'Cut thrust')
+    const warning = page.locator('.ldWarn')
+    const reason = page.locator('.ldPilot')
+    const hazard = 'Water or shoreline'
+    const ground = await page.evaluate(() => window.display.reading)
+    const reading = { ...ground, gap: 399992, vertical: 0, east: 7190, hazard }
+    const mission = 'Inspect all four surface locations and return to the station'
+    const target = { latitude: 0, longitude: 0 }
+    await publish(page, { mode: 'manual', throttle: 0, reading, target }, true, mission)
+    await expect(warning).toHaveText(hazard)
+    await reachable(auto)
+    await tap(auto)
+    for (const key of [approach, orbit, auto, cut]) await reachable(key)
+    for (const [key, mode, message] of [
+      [approach, 'approach', 'Approach needs a pad gap of 5 km or less'],
+      [orbit, 'ascent', 'Start ascent from rest or a low hover'],
+    ] as const) {
+      // The pilot can read the mark and still see the next command's result.
+      await page.locator('.ldReadings').evaluate((el) => (el.scrollTop = el.scrollHeight))
+      await expect(page.locator('.ldBearing')).toBeInViewport({ ratio: 0.95 })
+      await tap(key)
+      expect(await last(page)).toEqual({ type: 'mode', mode })
+      await publish(page, { refused: true, message }, true, mission)
+      await expect(reason).toHaveText(message)
+      await expect(reason).toBeInViewport({ ratio: 0.99 })
+      await expect(warning).toBeEmpty()
+      await expect(page.locator('.ldNote')).toBeEmpty()
+      await expect(page.locator('.ldSite')).toHaveText('Check site')
+      await expect(page.locator('.ldFuel')).toBeInViewport({ ratio: 0.99 })
+      await expect(page.locator('.ldGauge')).toBeVisible()
+      for (const choice of [approach, orbit, auto, cut]) await reachable(choice)
+    }
+    await tap(auto)
+    for (const name of ['Manual', 'Level', 'Rate']) await reachable(button(page, name))
+    await page.clock.fastForward(5100)
+    await publish(page, { refused: false, message: '' }, true, mission)
+    await expect(reason).toBeEmpty()
+    await expect(warning).toHaveText(hazard)
+    await expect(warning).toBeInViewport({ ratio: 0.99 })
+    await reachable(auto)
+    expect(await page.evaluate(() => window.commands)).toHaveLength(2)
+  })
+}
+
+test('a refusal never replaces local terrain, fuel or gear warnings', async ({ page }) => {
+  const reading = await page.evaluate(() => window.display.reading)
+  const hazard = 'Water or shoreline'
+  const warning = page.locator('.ldWarn')
+  await publish(page, {
+    mode: 'manual',
+    reading: { ...reading, gap: 5000, hazard },
+    refused: true,
+    message: 'Start ascent from rest or a low hover',
+  })
+  await expect(warning).toHaveText(hazard)
+  await publish(page, { reading: { ...reading, gap: 400000, hazard }, fuel: 0, throttle: 0 })
+  await expect(warning).toHaveText(hazard + ' · Fuel exhausted')
+  await publish(page, { phase: 'offline', fuel: 15000 })
+  await expect(warning).toContainText('Landing gear offline')
+})
+
+test('an impact forecast outranks a refusal even over distant water', async ({ page }) => {
+  await page.evaluate(() => {
+    const reading = {
+      ...window.display.reading,
+      gap: 399992,
+      vertical: -10,
+      hazard: 'Water or shoreline',
+    }
+    const session = {
+      flight: {
+        time: 60,
+        altitude: 400000,
+        primary: { body: { id: 'earth', radius: 6371000 } },
+        orbit: { periapsis: 6000000 },
+        ship: {
+          frameId: 'earth',
+          position: { x: 6771000, y: 0, z: 0 },
+          velocity: { x: -10, y: 7300, z: 0 },
+          fuel: 15000,
+          dryMass: 6000,
+        },
+      },
+    } as Session
+    const message = 'Approach needs a pad gap of 5 km or less'
+    window.deck.update(
+      { ...window.display, mode: 'manual', reading, throttle: 0, refused: true, message },
+      true,
+      '',
+      false,
+      '',
+      session,
+    )
+  })
+  await expect(page.locator('.ldWarn')).toHaveText('Impact risk · Check periapsis')
+  await expect(page.locator('.ldPilot')).toBeEmpty()
+  await expect(page.locator('.ldNote')).toContainText('Approach needs')
+})
 
 test('opening Auto keeps keyboard focus and the warning until a pilot chooses', async ({
   page,

@@ -182,6 +182,7 @@ export function createLandingPanel(
     close = button('Close')
   const fold = button('Fold'),
     tools = find('.ldTools')
+  const readings = find('.ldReadings')
   const modeRow = find('.ldModes'),
     auto = button('Auto')
   const direct = { manual: button('Manual'), level: button('Level'), rate: button('Rate') }
@@ -385,14 +386,25 @@ export function createLandingPanel(
   const backLabel = document.createElement('span')
   backLabel.textContent = '‹ Modes'
   auto.replaceChildren(autoLabel, backLabel)
+  function revealChoice(choice: HTMLButtonElement) {
+    // The pilot may have scrolled down to a mark or mission. Reveal
+    // command feedback on a tap, without fighting later scrolling.
+    deck.scrollTop = readings.scrollTop = 0
+    choice.scrollIntoView({ block: 'nearest' })
+  }
   auto.onclick = () => {
     autoMenu = !autoMenu
     controls()
-    const revealed = autoMenu ? approach : auto
-    revealed.scrollIntoView({ block: 'nearest' })
+    revealChoice(autoMenu ? approach : auto)
   }
-  approach.onclick = () => issue({ type: 'mode', mode: 'approach' })
-  ascent.onclick = () => issue({ type: 'mode', mode: 'ascent' })
+  approach.onclick = () => {
+    revealChoice(approach)
+    issue({ type: 'mode', mode: 'approach' })
+  }
+  ascent.onclick = () => {
+    revealChoice(ascent)
+    issue({ type: 'mode', mode: 'ascent' })
+  }
   cut.onclick = () => issue({ type: 'cut' })
   close.onclick = () => {
     issue({ type: 'close' })
@@ -729,7 +741,10 @@ export function createLandingPanel(
     deck.classList.toggle('ldCritical', critical || urgent)
     const advice =
       descent || (sideways ? 'Reduce drift below 0.5 m/s' : tipped ? 'Level to under 5° tilt' : '')
-    let caution = hazard || (!ground.eligible ? 'Landing unavailable' : advice)
+    // Above the 5 km local approach, the site under the orbit can change
+    // every second. Keep “Check site” but give a refused command its line.
+    const deferSite = display.refused && flying && phase === 'free' && hasFuel && ground.gap > 5000
+    let caution = (!deferSite && hazard) || (!ground.eligible ? 'Landing unavailable' : advice)
     if (phase === 'offline')
       caution = hasFuel ? 'Landing gear offline · climb or retry' : 'Landing gear offline · retry'
     // The site still reads “Check site”. Keep a forecast or the brake
