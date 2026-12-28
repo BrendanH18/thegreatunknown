@@ -2,6 +2,7 @@ import { supply } from '../../tools/flight/orbit-transfer/index'
 import { bind as bindOrbit } from '../../tools/flight/orbit-hold/index'
 import { createAudio } from '../audio'
 import { createInput, writeSettings } from '../core'
+import { missionDone } from '../core/missions'
 import { surfaceModule } from '../core/surfaceModule'
 import type {
   Dispatch,
@@ -283,8 +284,9 @@ export function createPlay({
     if (!campaign?.live || !t.ports?.active || events.signal.aborted) return
     if (t.nav.paused || covered() || actions.read().panel !== 'flight' || document.hidden) return
     if (c.type === 'pause') return human({ type: 'pause' })
-    if (c.type === 'flights') {
-      if (t.ports.attached) human({ type: 'panel', panel: 'menu' })
+    if (c.type === 'flights' || c.type === 'missions') {
+      if (t.ports.attached)
+        human({ type: 'panel', panel: c.type === 'flights' ? 'menu' : 'missions' })
       return
     }
     // The drive cooldown and scans count real seconds, not the transfer coast.
@@ -307,7 +309,8 @@ export function createPlay({
       portVisible = visible
       if (!visible) t.ports.release()
     }
-    portPanel.update(t.ports.display, visible)
+    const active = t.missions?.ledger.active
+    portPanel.update(t.ports.display, visible, t.ports.attached && !!active && missionDone(active))
   }
   function installPort(tools: PortTools) {
     portPanel ??= tools.createPortPanel(root, portInput, focus, settings)

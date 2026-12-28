@@ -147,11 +147,12 @@ export interface PortDisplay {
   readonly message: string
 }
 export type PortCommand =
-  | { type: 'pause' | 'flights' | 'close' | 'align' | 'pace' | 'capture' | 'depart' | 'service' }
+  | { type: 'pause' | 'flights' | 'missions' | 'close' }
+  | { type: 'align' | 'pace' | 'capture' | 'depart' | 'service' }
   | { type: 'quote' | 'confirm' | 'confirmTow' | 'quoteHigh' | 'confirmHigh' | 'cancel' | 'supply' }
   | { type: 'mode'; mode: DockMode }
   | ({ type: 'move' } & DockInput)
   | { type: 'fit'; outfit: Outfit }
 export interface PortPanel extends Subsystem {
-  update(data: PortDisplay, visible: boolean): void
+  update(data: PortDisplay, visible: boolean, reportReady?: boolean): void
 }

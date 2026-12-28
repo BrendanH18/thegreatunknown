@@ -498,7 +498,8 @@ function scanHint(
 export function missionHint(scene: MissionScene): string {
   const m = scene.ledger.active
   if (!m) return ''
-  if (missionDone(m)) return 'Flights → Missions → File report'
+  if (missionDone(m))
+    return scene.shipLog.berth ? 'Missions → File report' : 'Flights → Missions → File report'
   const { flight, shipLog } = scene
   const { ship, excursion, primary } = flight
   if (!(ship.integrity > 0)) return ''

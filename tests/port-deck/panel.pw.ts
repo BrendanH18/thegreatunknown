@@ -51,13 +51,13 @@ const atStormwatch = (page: Page) =>
       port: { ...window.telemetry.port!, bodyId: 'jupiter', name: 'Stormwatch', world: 'Jupiter' },
     }
   })
-const present = (page: Page, patch: Partial<PortDisplay>, visible = true) =>
+const present = (page: Page, patch: Partial<PortDisplay>, visible = true, reportReady = false) =>
   page.evaluate(
-    ({ patch, visible }) => {
+    ({ patch, visible, reportReady }) => {
       window.telemetry = { ...window.telemetry, ...patch }
-      window.portConsole.update(window.telemetry, visible)
+      window.portConsole.update(window.telemetry, visible, reportReady)
     },
-    { patch, visible },
+    { patch, visible, reportReady },
   )
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const last = (page: Page) => page.evaluate(() => window.actions.at(-1))
@@ -124,7 +124,8 @@ test('guided close, actual capture gate, safe retreat and explicit berth', async
   await expect(page.locator('.dpMode')).toHaveText('Manual')
   await expect(guidance).toContainText('You control braking')
   await expect(button(page, 'Capture')).toBeDisabled()
-  await expect(button(page, 'Flights')).toBeHidden()
+  await expect(button(page, 'Saves')).toBeHidden()
+  await expect(button(page, 'Missions')).toBeHidden()
   expect(await last(page)).toBeUndefined()
   await button(page, 'Guided approach').tap()
   expect(await last(page)).toEqual({ type: 'mode', mode: 'approach' })
@@ -625,12 +626,17 @@ test('service and one payload preserve the other fitting and respect departure l
   })
   await expect(page.locator('.dpMessage')).toHaveText('Refit applied · Cobalt · Spectrometer')
   await expect(page.locator('.dpMessage')).not.toContainText(/saved/i)
-  await expect(button(page, 'Flights')).toHaveAccessibleDescription(/Check autosave status/)
+  await expect(button(page, 'Saves')).toHaveAccessibleDescription(/Check autosave status/)
+  await expect(button(page, 'Missions')).toHaveAccessibleDescription('Review')
   await expect(button(page, 'Depart')).toHaveAccessibleDescription(/0.55 m\/s.*Move clear/)
   await page.locator('#space').focus()
   await capture(page, 'berth')
-  await button(page, 'Flights').press('Enter')
+  await button(page, 'Saves').press('Enter')
   expect(await last(page)).toEqual({ type: 'flights' })
+  await page.keyboard.press('Tab')
+  await expect(button(page, 'Missions')).toBeFocused()
+  await page.keyboard.press('Enter')
+  expect(await last(page)).toEqual({ type: 'missions' })
   await button(page, 'Relay').tap()
   expect(await last(page)).toEqual({ type: 'fit', outfit: { finish: 'cobalt', payload: 'relay' } })
   await button(page, 'Depart').tap()
@@ -820,7 +826,11 @@ test('the deck stays in its camera strip with reachable 44 px controls', async (
               mode: state === 'clear' ? 'clear' : 'manual',
               message: state === 'clear' ? 'Moving clear of the arrays' : '',
             },
+        true,
+        state === 'bay',
       )
+      if (state === 'bay')
+        await expect(button(page, 'Missions')).toHaveAccessibleDescription('File report')
       const label = state + '-' + width
       if (width !== 1280) await capture(page, label)
       const issues = await page.evaluate(() => {
@@ -850,6 +860,8 @@ test('the deck stays in its camera strip with reachable 44 px controls', async (
           if (!button.getClientRects().length) continue
           button.scrollIntoView({ block: 'nearest' })
           const { x, y, width, height } = button.getBoundingClientRect()
+          if (button.closest('.dpLeave') && button.scrollWidth > button.clientWidth)
+            issues.push('Clipped berth action · ' + button.ariaLabel)
           if (
             width < 44 ||
             height < 44 ||
@@ -902,9 +914,12 @@ test('a phone with a home indicator keeps the sight, jets, abort and exit reacha
     expect(await last(page)).toEqual({ type: 'mode', mode: 'retreat' })
     await present(page, { ...aboard, message: 'Berth secured' })
     await button(page, 'Relay').tap()
-    await expect(button(page, 'Flights')).toBeInViewport({ ratio: 0.95 })
-    await button(page, 'Flights').tap()
+    await expect(button(page, 'Saves')).toBeInViewport({ ratio: 0.95 })
+    await button(page, 'Saves').tap()
     expect(await last(page)).toEqual({ type: 'flights' })
+    await expect(button(page, 'Missions')).toBeInViewport({ ratio: 0.95 })
+    await button(page, 'Missions').tap()
+    expect(await last(page)).toEqual({ type: 'missions' })
     await expect(button(page, 'Depart')).toBeInViewport({ ratio: 0.95 })
     await button(page, 'Depart').tap()
     expect(await last(page)).toEqual({ type: 'depart' })

@@ -464,7 +464,15 @@ it('follows every ordered port pair and times the two captures independently of 
     expect(board(s).active?.route?.bodyId).toBe(other)
     expect(missionHint(s)).toContain(portNames[other])
     const done = { ...active, proofs: [first, { ...dock, bodyId: other, time: 3701 }] }
-    expect(board(scene(done)).active?.result).toContain(
+    const arrived = scene(done, orbit(other))
+    expect(missionHint(arrived)).toBe('Flights → Missions → File report')
+    expect(
+      missionHint({
+        ...arrived,
+        shipLog: { ...arrived.shipLog, berth: { bodyId: other, time: 3701 } },
+      }),
+    ).toBe('Missions → File report')
+    expect(board(arrived).active?.result).toContain(
       `${portNames[id]} to ${portNames[other]} in 1 h 1 min`,
     )
   }

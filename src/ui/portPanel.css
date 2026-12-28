@@ -442,8 +442,7 @@
       font-weight: bold;
     }
   }
-  & .dpServiceRow,
-  & .dpLeave {
+  & .dpServiceRow {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -473,12 +472,14 @@
     }
   }
   & .dpLeave {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    gap: 4px;
     flex: none;
     background: #071625;
     padding: var(--gap) var(--inset);
     border-top: 1px solid var(--line);
     & button {
-      flex: 1;
       flex-direction: column;
       padding-inline: 2px;
       gap: 2px;
@@ -486,6 +487,10 @@
         font-size: 12px;
         font-weight: 500;
         color: var(--air);
+        &.ready {
+          color: var(--mint);
+          font-weight: bold;
+        }
       }
     }
   }
@@ -692,6 +697,7 @@
       gap: 1px;
     }
     & .dpRow button,
+    & .dpLeave button,
     & .dpServiceRow button {
       font-size: 13px;
       padding-inline: 2px;

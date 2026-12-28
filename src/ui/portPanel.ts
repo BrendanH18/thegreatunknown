@@ -266,8 +266,9 @@ export function createPortPanel(
       <div class="dpPeriod"></div>
     </div>
     <div class="dpLeave">
-      <button class="dpFlights" aria-label="Flights" aria-haspopup="dialog" aria-description="Check autosave status and open new or saved flights">Flights<span>Check autosave</span></button>
-      <button class="dpDepart" aria-label="Depart" aria-description="Release at 0.55 m/s, then use Move clear to pass the arrays">Depart<span>Release at 0.55 m/s</span></button>
+      <button class="dpFlights" aria-label="Saves" aria-haspopup="dialog" aria-description="Check autosave status and open new or saved flights">Saves<span>Check autosave</span></button>
+      <button class="dpMissions" aria-label="Missions" aria-haspopup="dialog" aria-describedby="port-mission">Missions<span id="port-mission"></span></button>
+      <button class="dpDepart" aria-label="Depart" aria-description="Release at 0.55 m/s, then use Move clear to pass the arrays">Depart<span>0.55 m/s</span></button>
     </div>`
   const style = document.createElement('style')
   style.textContent = styles
@@ -319,6 +320,7 @@ export function createPortPanel(
   const service = button('service'),
     highRow = find('HighOffer'),
     quoteHigh = button('quoteHigh'),
+    mission = find('Missions span'),
     depart = button('depart')
   const quote = button('quote'),
     cancel = button('cancel'),
@@ -401,6 +403,7 @@ export function createPortPanel(
     'confirmHigh',
     'service',
     'flights',
+    'missions',
     'depart',
     'close',
   ] as const)
@@ -484,7 +487,7 @@ export function createPortPanel(
     jets.hidden = mode !== 'manual'
   }
 
-  function update(data: PortDisplay, visible: boolean) {
+  function update(data: PortDisplay, visible: boolean, reportReady = false) {
     if (moving || lifetime.signal.aborted) return
     if (!visible) {
       if (!deck.hidden) {
@@ -621,6 +624,8 @@ export function createPortPanel(
       }
       if (near) instruments(data, reading!)
       else if (atBay) {
+        writeReading(mission, reportReady ? 'File report' : 'Review')
+        mission.classList.toggle('ready', reportReady)
         if (controlsChanged) {
           const count = data.calls.find((call) => call.bodyId === station)?.count
           writeReading(visits, count ? 'Visit ' + count : '')

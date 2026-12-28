@@ -1,13 +1,68 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import type { FlightRecord } from '../../src/core/contracts'
 import { autosaved } from './flightAutosave'
 import { flightStorage } from './flightStorage'
+import { lowDetail } from './lowDetail'
+import { resume } from './resumeGuest'
 import { enter, openPhone, restore, testPilot } from './testPilot.ts'
 
 const ready = { timeout: 60000 }
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const deck = (p: Page) => p.getByRole('region', { name: 'Station controls' })
-const flights = (p: Page) => deck(p).getByRole('button', { name: 'Flights', exact: true })
+const saves = (p: Page) => deck(p).getByRole('button', { name: 'Saves', exact: true })
 const outfit = { finish: 'cobalt', payload: 'spectrometer' }
+
+test('a guest files at Shepherd and resumes at the same berth', async ({ page }, info) => {
+  test.setTimeout(180_000)
+  await lowDetail(page)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await resume(
+    page,
+    JSON.parse(
+      readFileSync('tasks/ops/gameplay-repair/G16/evidence/shepherd.json', 'utf8'),
+    ) as FlightRecord,
+  )
+  const missions = deck(page).getByRole('button', { name: 'Missions', exact: true })
+  const office = page.getByRole('dialog', { name: 'Missions', exact: true })
+  const capture = async (name: string) => {
+    if (process.env.FIELD_CAPTURE)
+      await page.screenshot({
+        path:
+          'artifacts/expansion/stations/live/' + info.project.name + '-shepherd-' + name + '.png',
+      })
+  }
+  await expect(deck(page)).toContainText('Shepherd')
+  await expect(button(page, 'Flights')).toHaveCount(1)
+  await expect(missions).toHaveAccessibleDescription('File report')
+  await capture('ready')
+  await missions.click()
+  await expect(office).toContainText('Ready to file · +6 merit', ready)
+  await expect(office).toContainText('Station to station')
+  await button(page, 'File report').click()
+  await expect(office).toContainText('Navigator · 8 merit')
+  await button(page, 'Back to flight').click()
+  await expect(missions).toHaveAccessibleDescription('Review')
+  await saves(page).click()
+  expect(await autosaved(page, 'sol')).toMatchObject({ berth: 'saturn', fuel: 18000 })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.reload()
+  await expect(deck(page)).toContainText('Shepherd', ready)
+  await expect(missions).toHaveAccessibleDescription('Review')
+  await capture('resumed')
+  await missions.press('Enter')
+  await expect(office).toContainText('Navigator · 8 merit', ready)
+  await expect(button(page, 'Active')).toHaveCount(0)
+  await button(page, 'Reports').click()
+  const filed = office.getByRole('button', { name: /Station to station/ })
+  await expect(filed).toHaveCount(1)
+  await filed.click()
+  await capture('reported')
+  await button(page, 'Target Jupiter').click()
+  await expect(office).toContainText('Depart the station first')
+  await button(page, 'Back to flight').click()
+  await expect(button(page, 'Depart')).toBeEnabled()
+})
 
 test('fly to Meridian, refit, restore on a phone and depart', async ({ page, browser }, info) => {
   test.setTimeout(430000)
@@ -127,9 +182,9 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
     await click('Spectrometer')
     await expect(button(page, 'Spectrometer')).toHaveAttribute('aria-pressed', 'true')
     await expect(deck(page)).toContainText('Refit applied · Cobalt · Spectrometer')
-    await expect(flights(page)).toContainText('Check autosave')
+    await expect(saves(page)).toContainText('Check autosave')
     await capture(page, 'fitted')
-    await flights(page).click()
+    await saves(page).click()
     await expect(page.getByRole('dialog', { name: 'Flight menu' })).toBeVisible()
     await expect(deck(page)).toBeHidden()
     const slot = await autosaved(page, 'sol', !!pilot)
@@ -179,7 +234,7 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
       await expect(p.locator('[data-scene-quality="temporary"]')).toHaveCount(0, ready)
       if (pilot) await expect(p.locator('.tgu:visible button.account')).toBeVisible()
       await capture(p, 'phone')
-      await flights(p).tap()
+      await saves(p).tap()
       await expect(button(p, 'Load Exploration · Earth')).toBeEnabled(ready)
       await expect(button(p, 'Load Exploration · Earth')).toHaveAccessibleDescription(
         /Docked at Meridian/,
@@ -187,7 +242,7 @@ test('fly to Meridian, refit, restore on a phone and depart', async ({ page, bro
       await tap('Return to flight')
       await expect(button(p, 'Spectrometer')).toHaveAttribute('aria-pressed', 'true')
       await p.setViewportSize({ width: 844, height: 390 })
-      await expect(flights(p)).toBeInViewport()
+      await expect(saves(p)).toBeInViewport()
       await expect(button(p, 'Depart')).toBeInViewport()
       await expect(button(p, 'Spectrometer')).toBeInViewport({ ratio: 0.99 })
       await capture(p, 'short')
