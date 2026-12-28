@@ -123,3 +123,5 @@ files and sends each change through independent Claude review.
 | G47 | `bx_6mp8fh5e` | Hand off a sensible throttle from landing Rate and Approach without latching a braking burn |
 | G48 | `bx_59yy53ff` | Ensure Stop rotation can steady a trimmed manual landing without cutting main thrust |
 | G49 | `bx_xtvxhb5m` | Identify whether a blocked transfer needs the guest or account save and avoid duplicate preview warnings |
+| RA25 | `bx_hdwefren` | Verify the local reward warnings through busy manoeuvres, exit, stale ownership and storage failures |
+| Lead | `bx_vm2by8hb` | Repeat the first burn tutorial and both Moon drafts with exact times, dirty edits and unambiguous consent |
