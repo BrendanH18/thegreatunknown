@@ -283,3 +283,5 @@ and run non-browser checks on their respective Boats.
 | G82 | `bx_2kxdx6kq` | OP21 real refuel eligibility for priced refusals, even above half a tank, and unaffordable direct transfers |
 | OP16 | `bx_t3qmvtm9` | G60–76 handoffs, retained data and screenshot evidence, compare superseded claims with later notes and recent index additions |
 | OP22 | `bx_dur2dgrr` | OP07 and OP20 range rate, docking protection, held landing thrust, braking cue, OP17 heading modal readings and focus |
+| OP23 | `bx_u64cz7nb` | G77 and G78 plus landing preview, earlier checkpoint and shared URL adoption, jump and service refresh, active transfer guidance, routes and refusals after the last fare |
+| OP25 | `bx_kczfggp3` | G82, Hyperion climbing departure, full tank limits, no-brake quote and follow-up review of flight and capture economics |
