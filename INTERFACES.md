@@ -1967,8 +1967,11 @@ check a descending surface crossing within one minute of travel at
 current speed plus the stopping distance without gravity. Account for
 tangential speed, mass, attitude and current thrust before giving the
 warning priority. The open panel also checks the braking window in
-vacuum. Retain an earlier impact or terrain forecast as the panel opens
-and allow for the closer of the sampled pads and the HUD estimate.
+vacuum, even when the current mass makes hover impossible. Retain an
+earlier impact or terrain forecast as the panel opens and allow for
+the closer of the sampled pads and the HUD estimate. A rejected Rate
+request leaves the prior mode and thrust intact. Clear the weight
+warning when the remaining mass permits hover.
 These estimates rank the warning. They never set thrust.
 
 During a guided descent on an airless world, check that the ship has
@@ -2124,11 +2127,23 @@ If the first drive's 500 kg fare is out of reach, include the upgrade to
 the 250 kg fare when comparing local rewards and the exchange. Keep the
 option of trading before a scan which would otherwise close it.
 
+In Sol, check the *two* fares for leaving the system and coming back.
+If the trade followed by the next survey and dust can fund both, show
+the ordering before the second scan. The guide, cockpit and refused
+Earth transfer share this advice even for an unpriced refusal. Never
+count an inaccessible sample or spend a station reserve twice.
+
 Before suggesting a second scan that would end the shield exchange,
 check whether the pilot still needs dust for the drive. If so, agree
 on collection access in the guide and objective. For a lower orbit,
 budget the fitted jump fare and 100 kg for the station approach.
 The pilot must compare this limit to a live quote before scanning.
+For a long ellipse, `dustBrake` can instead price one retrograde burn
+at apoapsis. Use the engine still aboard, round to the editor's 0.1 m/s
+and check the resulting periapsis against the collection margin. Budget
+the actual fare and 25 m/s for steering. State explicitly when the
+extra 100 kg for the station approach does not fit. Recompute at the
+high point. A recommendation never arms the burn.
 
 In bound Jupiter orbit, try the local survey, existing upgrades and
 both fares before recommending a moon for the return to Earth.

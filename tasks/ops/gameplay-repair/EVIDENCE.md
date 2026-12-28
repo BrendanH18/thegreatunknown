@@ -9,6 +9,27 @@ the local handoff describes that assignment’s own captures.
 
 ## How to read the comparisons
 
+* The [split-screen run](G98/HANDOFF.md) includes touch, pointer,
+  daylight and the expanded sound controls. At full thrust with the
+  pointer over [Inspect](G98/hover-after/burning-inspect-471x511.png),
+  Chromium used 34,804 of the allowed 36,102 pixels at 471 × 511.
+* In `53b30a65` the pilot can inspect the planet at lesson completion.
+  Compare the desktop [collision](lead/cockpit/before/inspect-1280x720.png)
+  with the [clear preview](lead/cockpit/after/inspect-1280x720.png),
+  then the [short phone before](lead/cockpit/before/finish-390x560.png)
+  and [after](lead/cockpit/after/finish-390x560.png). In the
+  [390 × 480 WebKit run](lead/cockpit/after/finish-webkit-390x480.png),
+  the log and both actions fit around the panel. At 471 × 511, check
+  [time warp](lead/cockpit/after/coast-warp.png), the
+  [unarmed burn](lead/cockpit/after/saved.png) and
+  [missed ignition](lead/cockpit/after/expired.png).
+* For low fuel in The Great Unknown, compare the [phone guide](G104/flight/apo-phone.png)
+  and [result](G104/flight/apo-phone-pe.png) with the [desktop guide](G104/flight/apo-desktop.png)
+  and [result](G104/flight/apo-desktop-pe.png). The pilot lowered
+  periapsis to 450.1 km and kept 320 kg. See [G104](G104/HANDOFF.md).
+  [G105](G105/HANDOFF.md) records the separate open-panel braking checks
+  and identifies the simulated full-tank starts.
+
 * For the station tap check, start with too little fuel to transfer.
   Open **Flights → Space stations** and tap **Quote transfer** twice at
   the same screen position. The earlier compact layout could accept the

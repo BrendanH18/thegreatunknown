@@ -455,3 +455,10 @@ and run non-browser checks on their respective Boats.
 | OP49 | `bx_3nq2fq3w` | Verify OP44 fixes against G98 and the new pictures for Finish, Inspect, time warp, a saved burn and missed ignition |
 | OP50 | `bx_2xmmr4xs` | Recheck reserved-key commits on exit and the two offline launch paths in the Chromium fixture |
 | Lead | `bx_4m3f938y` | Build the complete cockpit and return guide candidate for fresh flight checks |
+| Lead | `bx_w9twtkcm` | Final · chromium · production flight and interface checks 3 of 4 on the revised cockpit and exit tests |
+| Lead | `bx_nuudscqc` | Final · chromium · production flight and interface checks 2 of 4 on the revised cockpit and exit tests |
+| Lead | `bx_6979je93` | Final · Check active tutorial, abort and comparison against HUD budget in chromium on the revised cockpit and exit tests |
+| Lead | `bx_f3s4c4mh` | Final · Measure offered lesson, cockpit, first ignition and feedback in chromium on the revised cockpit and exit tests |
+| Lead | `bx_ury2vq38` | Final · Check active tutorial, abort and comparison against HUD budget in webkit on the revised cockpit and exit tests |
+| Lead | `bx_7kppcxht` | Final · Measure offered lesson, cockpit, first ignition and feedback in webkit on the revised cockpit and exit tests |
+| G109 | `bx_kaj2zspk` | Check a low-eccentricity dust pass when circularization costs a jump fare, preserving affordable automatic choices |
