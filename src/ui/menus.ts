@@ -22,8 +22,10 @@ export function menus(
   dialog.className = 'picker'
   dialog.innerHTML = `<div class="heading">
     <h2></h2><span class="scrollHint" hidden></span><button>Cancel</button>
-  </div><div class="choices"></div>`
+  </div><p class="takeover" id="hold-takeover" hidden></p><div class="choices"></div>`
   const title = dialog.querySelector('h2')!
+  const cancel = dialog.querySelector('button')!
+  const takeover = dialog.querySelector<HTMLElement>('.takeover')!
   const hint = dialog.querySelector<HTMLElement>('.scrollHint')!
   const list = dialog.querySelector<HTMLElement>('.choices')!
   const guidance = hud.querySelector<HTMLElement>('.guidance')!
@@ -55,7 +57,7 @@ export function menus(
     dialog.remove()
     focusFlight()
   }
-  dialog.querySelector('button')!.onclick = close
+  cancel.onclick = close
   dialog.oncancel = (event) => {
     event.preventDefault()
     close()
@@ -113,7 +115,12 @@ export function menus(
     else if (next === count - 1) list.scrollTop = list.scrollHeight
   }
 
-  function show(kind: 'charts' | 'flights' | 'targets' | 'holds', current: string, attitude: Hold) {
+  function show(
+    kind: 'charts' | 'flights' | 'targets' | 'holds',
+    current: string,
+    attitude: Hold,
+    command?: 'abortBurn' | 'disengage',
+  ) {
     const label = {
       charts: 'Maps',
       flights: 'Flights',
@@ -123,6 +130,17 @@ export function menus(
     dialog.dataset.kind = kind
     dialog.setAttribute('aria-label', label)
     title.textContent = label
+    // Guidance borrows the ship's target hold for its own steering vector.
+    // No pilot hold is active, and the next Enter must not take over.
+    const guided = kind === 'holds' && !!command
+    takeover.hidden = !guided
+    if (guided) {
+      takeover.textContent =
+        command === 'disengage'
+          ? 'Choosing a hold disengages Autopilot.'
+          : 'Choosing a hold cancels the burn.'
+      dialog.setAttribute('aria-describedby', takeover.id)
+    } else dialog.removeAttribute('aria-describedby')
     list.replaceChildren()
     function add(name: string, choose: () => void, parent = list) {
       const button = document.createElement('button')
@@ -196,7 +214,7 @@ export function menus(
         ['target', 'Face target'],
       ] as const) {
         const button = add(label, () => dispatch({ type: 'hold', hold }))
-        if (hold === attitude) button.setAttribute('aria-current', 'true')
+        if (!guided && hold === attitude) button.setAttribute('aria-current', 'true')
         if (hold === 'target' && !current) button.disabled = true
       }
     } else if (kind === 'charts') {
@@ -217,8 +235,9 @@ export function menus(
     if (!guidance.hidden) dialog.prepend(guidance)
     hud.append(dialog)
     dialog.showModal()
-    const selected =
-      list.querySelector<HTMLButtonElement>('[aria-current]') ?? list.querySelector('button')!
+    const selected = guided
+      ? cancel
+      : (list.querySelector<HTMLButtonElement>('[aria-current]') ?? list.querySelector('button')!)
     selected.focus()
     selected.scrollIntoView({ block: 'nearest' })
     scrollHint()

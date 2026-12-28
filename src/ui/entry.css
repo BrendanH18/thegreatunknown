@@ -351,6 +351,13 @@
         width: 100%;
         align-items: end;
       }
+      /* Leave the last steering row clear above a three-line entry
+         warning. The entry button keeps its 44 px minimum. */
+      @media (width < 388px) and (height < 430px) {
+        & .entryBlock:has(.controls[aria-expanded='true']) .entry {
+          padding-block: 0;
+        }
+      }
       /* Give warnings and the open tray a full row. Keep Controls on
          the right edge so it stays under the same thumb. */
       &

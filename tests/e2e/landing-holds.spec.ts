@@ -106,6 +106,14 @@ test('pad holds and keyboard Damp leave a lunar Rate hover powered', async ({ pa
   // Closing the deck exposes Stop rotation while Rate is still flying.
   await deck.getByRole('button', { name: 'Close surface flight' }).click()
   await expect(page.locator('.mission')).toContainText('Surface assist on', ready)
+  await expect(page.locator('.state small:last-child')).toHaveText('rate')
+  await expect(page.getByRole('button', { name: 'Heading holds' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Select target' }).click()
+  await page.getByRole('button', { name: 'No target' }).click()
+  await expect(page.locator('.state small:last-child')).toHaveText('rate')
+  await page.locator('.controls').click()
+  await expect(page.getByRole('button', { name: 'Heading holds' })).toBeDisabled()
+  await page.screenshot({ path: info.outputPath('rate-no-target.png') })
   await page.getByRole('button', { name: /Stop rotation/ }).click()
   await expect(page.locator('.mission')).toContainText('Heading holds off')
   await expect(page.locator('.thrust')).toHaveText('16%')
@@ -208,6 +216,12 @@ test.describe('touch landing controls', () => {
     await expect(page.locator('.mission')).toContainText('Manual')
     await page.getByRole('button', { name: /Stop rotation/ }).tap()
     await expect(page.locator('.mission')).toContainText('Level on · Throttle unchanged')
+    await expect(page.locator('.state small:last-child')).toHaveText('level')
+    await expect(page.getByRole('button', { name: 'Heading holds' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: /Stop rotation/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
     await expect(deck).toBeHidden()
     await expect(page.locator('.thrust')).toHaveText('16%')
     await page.screenshot({ path: info.outputPath('touch-recovery.png') })

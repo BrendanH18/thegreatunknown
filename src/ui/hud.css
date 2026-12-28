@@ -750,6 +750,13 @@
     color: var(--signal);
     white-space: nowrap;
   }
+  & .takeover {
+    margin: 0;
+    padding: 8px 16px;
+    color: var(--signal);
+    font-size: 14px;
+    border-bottom: 1px solid var(--rule);
+  }
   & .choices {
     overflow: auto;
     overscroll-behavior: contain;

@@ -87,6 +87,9 @@ function guidance(phase: BurnPhase): BurnStatus {
 }
 const fixture = {
   actions,
+  alignWithoutTarget() {
+    show({}, { target: null, ship: { ...session.flight.ship, hold: 'target' } })
+  },
   /** The flight computer engages or moves to another leg. */
   engage(phase: AutopilotDisplay['phase'], label = 'Capture at Moon', until: number | null = null) {
     Object.assign(display, {

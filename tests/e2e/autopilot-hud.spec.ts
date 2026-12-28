@@ -22,6 +22,43 @@ async function open(page: Page) {
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1366, height: 768 } })
 
+  test('guided steering never selects a manual hold or defaults Enter to a takeover', async ({
+    page,
+  }) => {
+    await open(page)
+    await page.locator('.controls').click()
+    const holds = page.getByRole('button', { name: 'Heading holds' })
+    const dialog = page.getByRole('dialog', { name: 'Heading holds' })
+    const state = page.locator('.state small:last-child')
+    await page.evaluate(() => {
+      window.autopilotHud.alignWithoutTarget()
+      window.autopilotHud.burn('burning')
+    })
+    await expect(state).toHaveText('Guided')
+    await holds.press('Enter')
+    await expect(dialog).toHaveAccessibleDescription('Choosing a hold cancels the burn.')
+    await expect(dialog.getByText('Face target')).toBeDisabled()
+    await expect(dialog.locator('[aria-current]')).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(dialog).toBeHidden()
+    expect(await fixture(page)).toEqual([])
+
+    await page.evaluate(() => {
+      window.autopilotHud.burn(null)
+      window.autopilotHud.engage('steering')
+    })
+    await expect(state).toHaveText('Auto')
+    await holds.press('Enter')
+    await expect(dialog).toHaveAccessibleDescription('Choosing a hold disengages Autopilot.')
+    await expect(dialog.locator('[aria-current]')).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(dialog.getByText('Manual · free rotation')).toBeFocused()
+    await page.keyboard.press('Enter')
+    expect(await fixture(page)).toEqual([{ type: 'hold', hold: 'manual' }])
+  })
+
   test('the HUD and the Maps menu both open the autopilot', async ({ page }) => {
     await open(page)
     const button = page.locator('.openAutopilot')

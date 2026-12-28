@@ -453,7 +453,7 @@ export function createHud(
         cancelSurvey()
         cancelDamp()
         placeWarp(false) // The picker borrows guidance, but not the warp controls.
-        picker.show(kind, choose.value, attitude)
+        picker.show(kind, choose.value, attitude, command)
       })
   }
   find('.settings').onclick = () => dispatch({ type: 'panel', panel: 'settings' })
@@ -651,14 +651,18 @@ export function createHud(
     write('.state small', names.get(primary.body.id) ?? primary.body.name)
     attitude = ship.hold
     const unavailable = paused || !!ship.landed
-    disable(holds, unavailable)
+    // Surface assist can keep flying after the pilot closes its deck.
+    // The dedicated Damp action can still level a manually trimmed ship.
+    const holdsOff = unavailable || !!landing
+    disable(holds, holdsOff)
     disable(damp, unavailable)
-    if (unavailable && picker.dialog.open && picker.dialog.dataset.kind === 'holds') picker.close()
-    if (damp.ariaPressed !== String(attitude === 'damp'))
-      damp.ariaPressed = String(attitude === 'damp')
+    if (holdsOff && picker.dialog.open && picker.dialog.dataset.kind === 'holds') picker.close()
+    const damping = !command && !landing && attitude === 'damp'
+    if (damp.ariaPressed !== String(damping)) damp.ariaPressed = String(damping)
+    const steering = auto ? 'Auto' : burn ? 'Guided' : (landing?.mode ?? ship.hold)
     write(
       '.state small:last-child',
-      (ship.landed ? 'Landed' : ship.hold) + (rails ? ' · Rails' : ''),
+      (ship.landed ? 'Landed' : steering) + (rails ? ' · Rails' : ''),
     )
     write('.altLabel', ground ? 'Pad gap' : flight.clearance === undefined ? 'Altitude' : 'AGL')
     write('.flight small:has(+ .speed)', ground ? 'Surface' : 'Speed')
