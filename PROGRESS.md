@@ -1922,3 +1922,12 @@ used to put those keys back over the readings and sometimes the timer.
 They now leave the timer and manual takeover notice clear. All 14
 steering and pause checks passed in each browser. Swiping on the
 paused keys still scrolls back to Resume from the sound row.
+
+Opus found that the paused chase summary could still obscure the
+ignition time and the reason guidance stopped. The lead reproduced
+[both cases](tasks/ops/gameplay-repair/EVIDENCE.md#the-default-camera-during-pause)
+and moved the summary and keys down, leaving the landing panel alone.
+The [Io comparison](tasks/ops/gameplay-repair/G177/HANDOFF.md) found
+a four-second response could work on all 12 selected routes by
+warning half a metre earlier during slow descent. The change leaves
+the hover, fuel, gear and contact rules alone.

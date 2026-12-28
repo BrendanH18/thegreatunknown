@@ -1247,7 +1247,10 @@ alongside Exploration when loading, transferring or replacing a save.
   the usual 15 seconds of hover to spare. Keep the low fuel warning
   through a slow crossing onto rough ground, even after selecting
   Settle. A late pilot can still brake and descend together.
-- Give the pilot three seconds to stop a slow Settle on uneven ground.
+- Allow four seconds to stop a slow Settle over known uneven ground.
+  Show the stop instruction half a metre earlier on descent. Keep
+  the original hover and fuel thresholds. Extending them too cost
+  two otherwise successful landings on the Moon and Mars.
   A pilot who already asked to hover can finish braking below 3.5 m
   if the estimated stop stays clear of the gear. Keep the warning
   about fuel active through that change. Use the same decision over
@@ -1264,4 +1267,9 @@ alongside Exploration when loading, transferring or replacing a save.
   ordinary flight strip already gives fuel, throttle and the target.
   Apply that layout while paused on taller phones too. The sound
   row and credits move the keys up, into the space the instruments
-  would normally use. Keep the countdown above the keys.
+  would normally use. Keep the countdown and takeover notice above
+  the disabled keys in both views, including the chase summary row.
+- Tell returning guests that their saves stay in this browser
+  beside Continue playing. A remembered pilot can have an expired
+  session, so describe when cloud sync works without claiming that
+  it has already happened.

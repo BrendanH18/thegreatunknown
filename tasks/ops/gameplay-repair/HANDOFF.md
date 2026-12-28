@@ -99,8 +99,10 @@ belong to the revisions identified there.
    the [reserve warning](G157/HANDOFF.md) allows for changing modes
    and keeps the low fuel cue over rough ground. On [Io](EVIDENCE.md#when-adding-fuel-changed-the-instruction),
    stopping and moving sideways worked even when the pilot took
-   3.4 seconds to react. Adding fuel no longer redirected the pilot
-   into a costly climb.
+   [four seconds to react](G177/HANDOFF.md). Adding fuel no longer
+   redirected the pilot into a costly climb. Two other approaches
+   at that delay still ran dry. A late warning or a long crossing
+   can leave too little fuel.
 
 ## Other routes and recovery
 

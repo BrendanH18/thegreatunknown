@@ -1093,3 +1093,28 @@ passed on Chromium and Linux WebKit, 14 each. A separate Chromium
 swipe test returned from sound to the header. All 51 flight action
 and cockpit unit tests passed, including restoring the physical
 display. These checks used simulated touch on Boat.
+
+## The default camera during Pause
+
+Opus asked for the same test without first changing the camera.
+In chase on a 320 × 568 phone the [summary blocked the timer](lead/steering/chase-tpa-before.png)
+and [obscured the reason the engine stopped](lead/steering/chase-manual-before.png).
+The disabled keys now sit below the [whole countdown](lead/steering/chase-tpa-after.png)
+and the [manual takeover notice](lead/steering/chase-manual-after.png).
+The same notice was clear at [375 × 553 in WebKit](lead/steering/chase-webkit.png).
+The lead used `b05aab4f` with and without the CSS change in `ce9c7e58`.
+Only the cockpit moves its instruments. The separate landing controls
+keep their own placement.
+
+## More time to stop on Io
+
+In [matched approaches](G177/HANDOFF.md) the pilot waited four seconds
+after the rough ground warning before selecting Zero rates. Across
+three fuel levels and four directions, every attempt failed on the old
+timing. Moving the stop cue from 5.2 m to 5.7 m during slow descent
+let all 12 land, including one that used the last fuel on touchdown.
+The earlier warning kept all 48 successes at shorter delays. At the
+other rough starts, 22 of 24 four-second attempts landed, up from four.
+Giving the same advice earlier in a hover lost two good routes, so
+the hover and fuel limits stayed put. These are simulation results.
+Terrain can change between readings.

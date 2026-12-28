@@ -2389,8 +2389,9 @@ and drift is at least 0.08 m/s. With less time, Settle can combine
 braking a slow drift with descent. Gear limits and fuel use are unchanged.
 
 Over uneven ground, a powered Settle or slower Rate descent calls for
-Zero rates from 5.2 m down to 3.5 m. That includes 0.2 m for sampling
-and changes in clearance. Use the same stop instruction with or without
+Zero rates from 5.7 m down to 3.5 m. That allows four seconds at
+0.5 m/s and 0.2 m for sampling and changes in clearance. The 5.2 m
+hover and fuel thresholds stay fixed. Use the same stop instruction with or without
 a fuel warning. After the pilot selects zero vertical speed, keep the
 slow sidestep available in powered free flight above 3 m when the
 projected stop also clears 3 m. Estimate the stop from the current gap
