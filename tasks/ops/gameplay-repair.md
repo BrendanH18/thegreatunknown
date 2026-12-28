@@ -791,3 +791,4 @@ and run non-browser checks on their respective Boats.
 | G144 | `bx_ss9492ue` | Estimate the cost of slowing and settling all the way to touchdown. Preserve warnings in trim, during Settle and in a low hover. |
 | G145 | `bx_3v7gg2cw` | Fly the final 40 m in the OP91 reproductions. Check real fuel and advice across worlds, modes and delayed reactions. |
 | Lead | `bx_vsdgsj5j` | Keep the low fuel alert and the right control visible while following Approach, Rate and Settle on short phones. Verify fully reachable controls. |
+| G146 | `bx_ee54smsu` | Keep the offline resume notice accurate during a pending retry. Test both successful and delayed reconnects. |
