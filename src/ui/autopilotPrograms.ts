@@ -73,7 +73,7 @@ export function destinations(flight: Local) {
   else {
     const leg = moonReturn(sources, primary, flight.ship, flight.orbit, terrainOf(flight))
     if (leg) {
-      const title = leg === 'coast' ? 'Here · after apoapsis' : 'Here · review approach'
+      const title = leg === 'approach' ? 'Here · review approach' : 'Here · after apoapsis'
       groups.push({ title, bodies: [body], tooSmall: [] })
     }
   }

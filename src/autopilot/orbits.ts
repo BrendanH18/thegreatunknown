@@ -98,16 +98,17 @@ export function parkingRadius(source: GravitySource, terrain: Situation['terrain
 /** A transfer down from a moon can already be bound before it brakes.
  * No program survives a reload. Look for the inbound leg from a moon's
  * orbital range to the usual parking pass, allowing for the moon's pull.
- * Some exits still climb for a few minutes. Keep the destination in the
- * picker over the last half hour of that climb, but never price braking
- * before the ship turns. Only rehearsal can say how much is affordable. */
+ * Near the top of the return arc keep the destination in the picker,
+ * but never price braking before the ship turns. A small fraction of
+ * an outer moon's orbit can take hours. Only rehearsal can say how
+ * much is affordable. */
 export function moonReturn(
   sources: readonly GravitySource[],
   primary: GravitySource,
   ship: State,
   { periapsis, apoapsis }: Pick<Orbit, 'periapsis' | 'apoapsis'>,
   terrain: Situation['terrain'],
-): 'approach' | 'coast' | null {
+): 'approach' | { coastSeconds: number } | null {
   if (apoapsis === null) return null
   const parking = parkingRadius(primary, terrain)
   if (parking === null || Math.abs(periapsis - parking) > 0.04 * parking) return null
@@ -120,6 +121,8 @@ export function moonReturn(
   })
   if (!fromMoon) return null
   if (inner(ship.position, ship.velocity) < 0) return 'approach'
-  const untilHigh = nextApoapsis(conic(ship, primary.body.mu))
-  return untilHigh !== null && untilHigh <= 30 * 60 ? 'coast' : null
+  const path = conic(ship, primary.body.mu)
+  const untilHigh = nextApoapsis(path)
+  const window = Math.max(30 * 60, 0.01 * (path.period ?? 0))
+  return untilHigh !== null && untilHigh <= window ? { coastSeconds: untilHigh } : null
 }

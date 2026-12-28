@@ -453,8 +453,10 @@ export function createTransfer(
     const orbit = here === target && settledOrbit(situation, target)
     if (!orbit) return null
     const leg = moonReturn(tree.sources, target, ship, orbit, terrain)
-    if (leg === 'coast') return `Coast past apoapsis · then review ${name} again`
-    return leg ? null : already
+    if (!leg) return already
+    if (leg === 'approach') return null
+    const wait = leg.coastSeconds < 60 ? 'under a minute' : 'about ' + duration(leg.coastSeconds)
+    return `Coast past apoapsis (${wait}) using time warp · then review ${name} again`
   }
 
   function keep({ ship, time }: Situation, next: RoutePlan) {
