@@ -73,19 +73,26 @@ for (const program of ['Climb to orbit', 'Descend and hover']) {
     }
     await button('Flights').tap()
     await button('Landing controls').tap()
-    for (const size of [
-      { width: 320, height: 480 },
-      { width: 375, height: 553 },
-    ]) {
-      await page.setViewportSize(size)
+    for (const [width, height, tray] of [
+      [320, 480, false],
+      [375, 553, false],
+      [390, 844, true],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      if (tray) await button('Controls').tap()
       await advance(page, 8)
       await expect(guidance).toHaveAttribute('data-auto', 'steering')
       const panel = (await guidance.boundingBox())!
-      const face = instrumentFace(size.width, size.height)
-      expect(panel.y + panel.height).toBeLessThanOrEqual(face.top * size.height)
+      const face = instrumentFace(width, height)
+      expect(panel.y + panel.height).toBeLessThanOrEqual(face.top * height)
       await reachable(speaker)
       await speaker.tap()
-      await snap(page, 'landing-' + size.width)
+      await snap(page, 'landing-' + width)
+      await reachable(speaker)
+      if (tray) {
+        const sound = (await page.locator('.flight-sound').boundingBox())!
+        expect(sound.y).toBeGreaterThanOrEqual(panel.y + panel.height)
+      }
       for (const action of [
         'Pause',
         'Disengage',
@@ -96,6 +103,7 @@ for (const program of ['Climb to orbit', 'Descend and hover']) {
       ])
         await reachable(button(action))
       await speaker.tap()
+      if (tray) await button('Controls').tap()
     }
     await stop()
   })

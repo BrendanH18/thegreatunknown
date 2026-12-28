@@ -1395,6 +1395,14 @@
       }
     }
     @media (height > 740px) {
+      /* Steering and burns can fill two rows of readings. Keep the whole
+         panel between the header and the sound choices, including its plate. */
+      & .tgu.landingOpen:has(> section:not([hidden])) > .guidance:not([hidden]) {
+        top: 54px;
+        padding-block: 3px;
+        row-gap: 2px;
+        line-height: 1.15;
+      }
       &:has(.tgu.landingOpen > .guidance:not([hidden]) ~ section:not([hidden]))
         > .flight-sound:not([hidden]) {
         top: calc(env(safe-area-inset-top) + 154px);
