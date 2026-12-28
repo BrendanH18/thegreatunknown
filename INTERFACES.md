@@ -2241,9 +2241,22 @@ The computer retains control of its own warp. Refusal preserves the
 active hold, plan and throttle. Check for a changed trajectory as
 well as a changed frame, fuel, mass and engine. Replan the first leg
 after a long estimate. The later hover check is still necessary.
+Night, Mark and Pace leave this check running. Closing the deck before
+the handover cancels a pending request and can show a five-second notice.
+Closing after engagement keeps guidance active. If a separate Descend
+and hover already owns the flight, keep its chosen height. At hover
+the pilot can choose Approach to continue down to 8 m.
+
+On pause, local guidance can coast with zero measured throttle.
+`canBrake` checks the available Δv against the fall, braking, drift
+and a settling allowance. The ascent check above the atmosphere budgets
+the remaining speed to reach orbit. These are estimates for the warning
+display. Neither grants permission to fly a manoeuvre.
 
 For a nearby station, the altitude quote checks an immediate lowering
 burn before offering Engage. A close alignment through the fender
 blocks it. In the wider lane, check the crossing time when drift
-would take the ship clear by cutoff. The resulting caution lets the
-pilot proceed. The estimate covers departure in the current port frame.
+would take the ship clear by cutoff. During alignment also check
+sideways drift between the front and rear faces until ignition. The
+resulting caution lets the pilot proceed. The estimate covers departure
+in the current port frame.

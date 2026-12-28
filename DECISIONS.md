@@ -1179,3 +1179,6 @@ alongside Exploration when loading, transferring or replacing a save.
 - Put the short phone's Auto menu in the space occupied by the direct
   controls. Protect the change of target under a repeated tap while
   keeping Cut, keyboard commands and distinct touches available.
+- At low hover, show how to touch down beside the landing gauges.
+  On rough ground guide the pilot sideways first. Keep the flight's
+  longer objective available below the controls for the current step.

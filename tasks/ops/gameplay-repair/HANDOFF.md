@@ -65,7 +65,13 @@ belong to the revisions identified there.
    and return to orbit before it takes the controls. On the [stock Moon
    flight](EVIDENCE.md#fuel-for-the-first-lunar-descent) this saved the
    pilot two futile burns. A short phone now shows both [Auto choices](G125/HANDOFF.md)
-   as soon as the pilot asks for them.
+   as soon as the pilot asks for them. At the start of the tutorial,
+   the deck explains [both refusals over water](EVIDENCE.md#when-a-command-is-refused).
+   A long orbital check [slows the coast](G132/HANDOFF.md) and
+   a [second tap](EVIDENCE.md#returning-to-a-lunar-flight) no longer
+   switches the pilot into Manual when the keys change places.
+   [Night and Mark](G135/HANDOFF.md) leave the check running. At low
+   hover a pilot can [move off rough ground and land](EVIDENCE.md#from-time-warp-to-touchdown).
    Under external guidance the deck identifies the computer and
    [Manual hands control back at zero thrust](EVIDENCE.md#who-has-the-controls).
 
@@ -73,9 +79,13 @@ belong to the revisions identified there.
 
 - The [shared Moon flight](EVIDENCE.md#past-far-lantern-and-back-to-orbit)
   warns before a lowering burn would take the ship through Far Lantern.
+  The check considers [sideways drift](G133/HANDOFF.md), including a
+  turn back into the lane after moving clear.
   Following the instruction, the pilot landed, launched and flew back
   to orbit. With the landing controls open, [Pause](G129/HANDOFF.md)
   now distinguishes a guided approach from a real loss of thrust.
+  The [braking forecast](G134/HANDOFF.md) checks the remaining fuel,
+  including a tank that still has enough to hover briefly.
 
 - The [Jupiter to Saturn trip](G26/HANDOFF.md) used Stormwatch's
   high-orbit lift, reached Shepherd and filed its report. On the way
@@ -159,6 +169,11 @@ for the observer.
   Jupiter orbit crossing Io's band can omit a useful lift suggestion.
   From a refusal alone the game cannot tell whether the ship is already
   approaching a moon.
+- The station caution estimates the crossing at departure. It cannot
+  predict a later encounter. The [descent estimate](G128/HANDOFF.md)
+  checks the braking leg, a hover and a best-case climb. A long wait,
+  a different site, manual flight or extra time hovering can still
+  exhaust the tank.
 - Saving cannot replace a damaged oversized backup safely. Preserve
   the file and resolve the warning. Storage failure, unsafe flight
   and an occupied interruption slot can all prevent a new checkpoint.

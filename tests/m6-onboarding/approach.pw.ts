@@ -12,7 +12,7 @@ import { reachable, snap } from './view'
 
 test.use(touchViewport(375, 553))
 
-async function descentMenu(page: Page, fuel: number) {
+async function descentMenu(page: Page, fuel: number, fromWarp = false) {
   // Same lunar epoch and upgrades for both loads. Enter through the real
   // guest recovery flow and use only the pilot's controls from there.
   const record = JSON.parse(
@@ -30,6 +30,22 @@ async function descentMenu(page: Page, fuel: number) {
   await resume(page, record)
   await advance(page, 12)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
+  if (fromWarp) {
+    const controls = page.locator('.controls')
+    await controls.tap()
+    const tray = page.getByRole('region', { name: 'Flight controls' })
+    await tray.getByRole('button', { name: /Pitch ↑/ }).tap()
+    const stop = tray.getByRole('button', { name: /Stop rotation/ })
+    await stop.tap()
+    await advance(page, 5 * 60)
+    await expect(stop).toHaveAttribute('aria-pressed', 'true')
+    await controls.tap()
+    for (let i = 0; i < 4; i++) {
+      await button('Increase time warp').tap()
+      await advance(page, 8)
+    }
+    await expect(page.locator('.warp .factor')).toHaveText('100×')
+  }
   await button('Flights').tap()
   await button('Landing controls').tap()
   const deck = page.locator('.landingDeck:visible')
@@ -39,6 +55,68 @@ async function descentMenu(page: Page, fuel: number) {
   await reachable(approach)
   return { deck, approach, button, guidance: page.locator('.guidance') }
 }
+
+test('Approach from Damp at 100× shows how to land from the lunar hover', async ({ page }) => {
+  const { deck, approach, guidance } = await descentMenu(page, 14_000, true)
+  await expect(page.locator('.warp .factor')).toHaveText('100×')
+  await snap(page, 'before-warp-check')
+  await approach.tap()
+  await advance(page, 120)
+  await expect(guidance).toBeVisible()
+  await expect(deck.locator('.ldStatus')).toHaveText('Approach')
+  await snap(page, 'after-warp-check')
+  await advance(page, 150_000, '.guidance[hidden]')
+  await expect(guidance).toBeHidden()
+  await advance(page, 120 * 60, '.ldNote', 'Hover ·')
+  await expect(deck.locator('.ldNote')).toContainText('Hover ·')
+  await expect(deck.locator('.ldMotion > div').first()).toHaveText(/Pad gap[78]\.\d+\s*m/)
+  const hint = deck.locator('.ldPilot')
+  const warning = deck.locator('.ldWarn')
+  // A change of only a few metres along the orbit can put the pads over
+  // a rough patch. Follow the displayed instructions in either case.
+  const rough = (await deck.locator('.ldSite').textContent()) === 'Check site'
+  if (rough) {
+    await expect(warning).toContainText('Rate to move')
+    await expect(warning).toBeInViewport({ ratio: 0.99 })
+    await expect(hint).toBeEmpty()
+  } else {
+    await expect(hint).toContainText('Rate → Settle −0.5')
+    await expect(hint).toBeInViewport({ ratio: 0.99 })
+  }
+  await reachable(deck.locator('.ldRate'))
+  await snap(page, 'warp-hover')
+  await deck.locator('.ldRate').tap()
+  await advance(page, 60)
+  if (rough) {
+    await expect(warning).toContainText('Adjust East or North')
+    await snap(page, 'warp-move')
+    const east = deck.locator('.ldAxes button').filter({ hasText: 'East' })
+    const more = deck.locator('.ldMore')
+    const zero = deck.locator('.ldZero')
+    for (let attempts = 0; attempts < 3 && (await warning.textContent()); attempts++) {
+      await east.tap()
+      for (let i = 0; i < 3; i++) await more.tap()
+      await advance(page, 60)
+      await expect(deck.locator('.ldReadings')).toContainText('Zero rates to stop')
+      await advance(page, 45 * 60, '.ldSite', 'Clear site')
+      await zero.tap()
+      await advance(page, 10 * 60)
+    }
+  }
+  await expect(deck.locator('.ldSite')).toContainText('Clear site')
+  await expect(hint).toContainText('Settle −0.5 below')
+  await expect(hint).toBeInViewport({ ratio: 0.99 })
+  await snap(page, 'warp-rate')
+  const settle = deck.locator('.ldSettle')
+  await settle.scrollIntoViewIfNeeded()
+  await reachable(settle)
+  await settle.tap()
+  await advance(page, 90 * 60, '.ldStatus', 'Landed')
+  await advance(page, 6 * 60)
+  await expect(deck.locator('.ldStatus')).toHaveText('Landed')
+  await expect(deck.locator('.ldPower')).toHaveText('0.0%')
+  await snap(page, 'warp-landed')
+})
 
 test('a second tap on Approach keeps guidance until an intentional takeover', async ({ page }) => {
   const { deck, approach, button, guidance } = await descentMenu(page, 18_000)
@@ -67,6 +145,11 @@ test('the lunar fuel check refuses before spending the return reserve', async ({
   await expect(reason).toBeInViewport({ ratio: 0.99 })
   await expect(guidance).toBeHidden()
   await snap(page, 'reserve')
+  await page.setViewportSize({ width: 390, height: 700 })
+  await advance(page, 8)
+  await expect(reason).toBeInViewport({ ratio: 0.99 })
+  await reachable(deck.locator('.ldAuto'))
+  await snap(page, 'reserve-taller')
   await advance(page, 65 * 60)
   await expect(guidance).toBeHidden()
   await expect(deck.locator('.ldFuel')).toHaveText('7900 kg')

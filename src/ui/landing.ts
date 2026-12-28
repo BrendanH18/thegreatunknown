@@ -376,20 +376,23 @@ export function createLandingPanel(
       syncTrim()
     }
   // On a short phone the direct keys replace the Auto choices in place.
-  // The second half of a double tap still belongs to the original choice.
+  // Quick repeat taps still belong to the original choice.
   // Leave Cut, keyboard input and taps elsewhere available immediately.
   let lastChoice: { x: number; y: number; at: number } | undefined
+  function rememberChoice(event: MouseEvent) {
+    lastChoice =
+      event.detail > 0 ? { x: event.clientX, y: event.clientY, at: event.timeStamp } : undefined
+  }
   for (const key of ['manual', 'level', 'rate'] as const)
     direct[key].onclick = (event) => {
-      const previous = lastChoice
-      lastChoice = undefined
       if (
-        previous &&
+        lastChoice &&
         event.detail > 0 &&
-        event.timeStamp - previous.at < 300 &&
-        Math.hypot(event.clientX - previous.x, event.clientY - previous.y) <= 12
+        event.timeStamp - lastChoice.at < 300 &&
+        Math.hypot(event.clientX - lastChoice.x, event.clientY - lastChoice.y) <= 12
       )
         return
+      lastChoice = undefined
       autoMenu = false
       if (key !== mode || external) issue({ type: 'mode', mode: key })
       else controls()
@@ -405,8 +408,9 @@ export function createLandingPanel(
     deck.scrollTop = readings.scrollTop = 0
     choice.scrollIntoView({ block: 'nearest' })
   }
-  auto.onclick = () => {
-    lastChoice = undefined
+  auto.onclick = (event) => {
+    if (autoMenu) rememberChoice(event)
+    else lastChoice = undefined
     autoMenu = !autoMenu
     controls()
     revealChoice(autoMenu ? approach : auto)
@@ -416,8 +420,7 @@ export function createLandingPanel(
     [ascent, 'ascent'],
   ] as const)
     choice.onclick = (event) => {
-      lastChoice =
-        event.detail > 0 ? { x: event.clientX, y: event.clientY, at: event.timeStamp } : undefined
+      rememberChoice(event)
       revealChoice(choice)
       issue({ type: 'mode', mode: program })
     }
@@ -700,7 +703,6 @@ export function createLandingPanel(
 
     const drift = Math.hypot(ground.east, ground.north)
     const hovering =
-      paused &&
       enabled &&
       phase === 'free' &&
       mode === 'rate' &&
@@ -715,7 +717,7 @@ export function createLandingPanel(
     const assist = external || modes[mode]
     const state = settling
       ? 'Settling'
-      : phases[phase] || (hovering ? 'Rate assist · Hover' : enabled ? assist : 'Standby')
+      : phases[phase] || (paused && hovering ? 'Rate assist · Hover' : enabled ? assist : 'Standby')
     if (refresh || title.textContent !== ground.name)
       fold.ariaDescription = ground.name + ' · ' + state
     writeReading(title, ground.name)
@@ -771,6 +773,31 @@ export function createLandingPanel(
       const empty = throttleDemand > 0 ? 'No fuel · Thrust off' : 'Fuel exhausted'
       caution = caution ? caution + ' · ' + empty : empty
     }
+    // The mission below the gauges can be unrelated to the landing.
+    // At a low hover keep the next control in view, even on rough ground.
+    let landingStep = ''
+    if (
+      !paused &&
+      flying &&
+      !autoMenu &&
+      ground.gap < 10 &&
+      phase === 'free' &&
+      !display.refused &&
+      hasFuel &&
+      !display.message.startsWith('Low fuel')
+    ) {
+      const rough = caution === 'Uneven ground' || caution === 'Slope too steep'
+      if (mode === 'approach' && display.message.startsWith('Hover ·')) {
+        if (rough) caution += ' · Rate to move'
+        else landingStep = 'To land · Rate → Settle −0.5'
+      } else if (hovering) {
+        if (rough) caution += ' · Adjust East or North'
+        else landingStep = 'To land · choose Settle −0.5 below'
+      } else if (mode === 'rate' && !demand.vertical && (demand.east || demand.north)) {
+        if (rough) caution += ' · Zero rates to stop'
+        else landingStep = 'Zero rates to stop drift'
+      }
+    }
     // Short phones have space for one line above the thrust readout.
     const heavy =
       caution === thrustAdvice && display.refused && display.message === 'Too heavy to hover'
@@ -790,7 +817,7 @@ export function createLandingPanel(
       pilot,
       refusal
         ? display.message
-        : (!critical && !caution && holdHint) || (paused ? note.textContent : ''),
+        : (!critical && !caution && (holdHint || landingStep)) || (paused ? note.textContent : ''),
     )
     // A zero sample can be a deliberate coast. Level leaves thrust to
     // the pilot, and a scheduled burn need not brake the ship.

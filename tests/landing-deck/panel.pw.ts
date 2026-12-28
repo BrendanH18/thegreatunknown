@@ -15,7 +15,7 @@ for (const [program, name] of [
   ['approach', 'Approach'],
   ['ascent', 'To orbit'],
 ] as const) {
-  test('a double tap cannot replace ' + name + ' with a direct mode', async ({ page }) => {
+  test('repeated taps cannot replace ' + name + ' with a direct mode', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 553 })
     await publish(page, { mode: 'manual' })
     await tap(page.locator('.ldAuto'))
@@ -26,11 +26,42 @@ for (const [program, name] of [
     await repeat()
     await publish(page, { mode: program })
     await repeat()
+    await repeat()
     expect(await page.evaluate(() => window.commands)).toEqual([{ type: 'mode', mode: program }])
     await tap(button(page, 'Cut thrust'))
     expect(await last(page)).toEqual({ type: 'cut' })
   })
 }
+
+test('the edge of Modes cannot hand control to Rate on a repeated tap', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 553 })
+  await publish(page, { mode: 'manual' })
+  const auto = page.locator('.ldAuto')
+  await tap(auto)
+  const { x, y, height } = (await auto.boundingBox())!
+  const repeat = () => page.touchscreen.tap(x + 8, y + height / 2)
+  await repeat()
+  await repeat()
+  expect(await page.evaluate(() => window.commands)).toHaveLength(0)
+  await tap(button(page, 'Rate'))
+  expect(await last(page)).toEqual({ type: 'mode', mode: 'rate' })
+})
+
+test('a two-line orbital refusal fits between the readings and both rows of keys', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  const reading = await page.evaluate(() => window.display.reading)
+  await publish(page, {
+    reading: { ...reading, gap: 106_600, vertical: 0, east: 1625 },
+    mode: 'manual',
+    refused: true,
+    fuel: 7900,
+    message: 'Autopilot off · Needs more Δv than the 3,707 m/s left to hover and return',
+  })
+  await expect(page.locator('.ldPilot')).toBeInViewport({ ratio: 0.99, timeout: 1500 })
+  await reachable(page.locator('.ldAuto'))
+})
 
 function pausedSurface(page: Page) {
   return async (
@@ -440,6 +471,54 @@ test('Cut and tilt warn earlier than a steady descent at hover power', async ({ 
   await page.clock.fastForward(100)
   await publish(page, { reading: { ...reading, vertical: 1 } })
   await expect(warning).toBeEmpty()
+})
+
+test('a low hover shows how to land only at a clear site', async ({ page }) => {
+  const pilot = page.locator('.ldPilot')
+  const reading = await page.evaluate(() => ({
+    ...window.display.reading,
+    gap: 8,
+    vertical: 0,
+    tilt: 0,
+    east: 0,
+    north: 0,
+  }))
+  await page.clock.install()
+  for (const [width, height] of [
+    [375, 553],
+    [320, 480],
+    [390, 700],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await publish(
+      page,
+      { mode: 'approach', reading, message: 'Hover · take control to land' },
+      true,
+      'Scan this world',
+    )
+    await expect(pilot).toContainText('Rate → Settle −0.5')
+    await expect(pilot).toBeInViewport({ ratio: 0.99, timeout: 1500 })
+    await reachable(button(page, 'Rate'))
+    await publish(page, { mode: 'rate', message: 'Rate · tracking surface speeds' })
+    await expect(pilot).toContainText('Settle −0.5 below')
+    await expect(pilot).toBeInViewport({ ratio: 0.99, timeout: 1500 })
+    await page.clock.fastForward(120)
+    await publish(page, { reading: { ...reading, hazard: 'Uneven ground' } })
+    await expect(pilot).toBeEmpty()
+    const warning = page.locator('.ldWarn')
+    await expect(warning).toHaveText('Uneven ground · Adjust East or North')
+    await expect(warning).toBeInViewport({ ratio: 0.99, timeout: 1500 })
+    await publish(page, { mode: 'approach', message: 'Hover · use Rate to move sideways' })
+    await expect(warning).toHaveText('Uneven ground · Rate to move')
+    await expect(pilot).toBeEmpty()
+    await publish(page, { mode: 'rate', east: 0.3 })
+    await expect(warning).toHaveText('Uneven ground · Zero rates to stop')
+    await page.clock.fastForward(120)
+    await publish(page, { reading })
+    await expect(pilot).toHaveText('Zero rates to stop drift')
+    await publish(page, { mode: 'manual', east: 0 })
+  }
 })
 
 test('rate advice follows the requested motion as the ship lifts, hovers and settles', async ({

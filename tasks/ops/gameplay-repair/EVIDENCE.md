@@ -614,9 +614,39 @@ with 3,449 kg. The pilot still has to find a safe landing site.
 
 A quick double tap on Approach could [drop back into Manual](lead/landing/second-before.png)
 because the compact controls changed under the pilot's finger.
-The panel now ignores one repeat within 12 CSS pixels and 300 ms
-over a newly revealed direct mode. Cut and keyboard input are always
+The panel now ignores repeats over a newly revealed direct mode within
+12 CSS pixels and 300 ms of the original choice. This also covers the
+edge of **‹ Modes** above Rate. Cut and keyboard input are always
 available. The [recovered flight test](../../../tests/m6-onboarding/approach.pw.ts)
 failed in both engines before the change. Now [Approach stays on](lead/landing/second-tap.png)
 and a deliberate Manual tap cuts thrust. The panel checks also covered
 To orbit and Cut in Chromium, Firefox and WebKit.
+
+A [390 × 700 phone](lead/landing/reserve-taller.png) now shows both lines
+of the refusal above the fuel and controls. The [panel cases](../../../tests/landing-deck/panel.pw.ts)
+cover rapid taps, the edge of Modes and low hovers on both safe and
+rough ground, including a 320 × 480 layout.
+
+## From time warp to touchdown
+
+I resumed the 107 km Moon flight with 14,000 kg, pitched up, tapped
+Stop rotation and increased the clock to [100×](lead/landing/before-warp-check.png).
+[Approach](lead/landing/after-warp-check.png) took over and slowed the
+coast. At 8 m the [old view](lead/landing/hover-folded.png) left the
+next action below the visible keys. The deck now explains [which mode
+to use](lead/landing/warp-hover.png) and [where to find Settle](lead/landing/warp-rate.png).
+After [landing](lead/landing/warp-landed.png), the engine was off,
+the ship stayed supported for six seconds and the autosave warning
+had cleared.
+
+An early Linux WebKit run stopped with the ship [over uneven ground](lead/landing/warp-uneven.png).
+Slightly different departure times can put the feet on different
+patches of terrain. I changed the deck and the test to handle this
+outcome. The warning now points to Rate. I [adjusted East](lead/landing/warp-move.png)
+to 0.3 m/s, chose [Zero rates over clear ground](lead/landing/warp-stopped.png)
+and [landed there](lead/landing/warp-second-site.png). The four WebKit
+captures are from the successful replay. The flight above them used
+Chromium. Both used 375 × 553 touch layouts with scheduled frame times,
+software rendering, Low detail and the [real flight controls](../../../tests/m6-onboarding/approach.pw.ts).
+All six journeys passed on the combined code, along with 102 landing
+panel cases across Chromium, Firefox and Linux WebKit.

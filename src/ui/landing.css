@@ -273,11 +273,13 @@
     font-weight: 600;
     overflow-wrap: anywhere;
   }
-  /* On short phones keep the takeover note beside the numeric throttle
-     and leave a full row for the Level button. */
+  /* In portrait the note sits above the gauge. In short landscape
+     windows free its space to keep the takeover note in view. */
   @media (width < 540px) and (height < 640px) {
-    &:not(.ldPaused):has(.ldAuto:disabled) .ldGauge:has(+ .ldPilot:not(:empty)) {
-      display: none;
+    @media (orientation: landscape) {
+      &:not(.ldPaused):has(.ldAuto:disabled) .ldGauge:has(+ .ldPilot:not(:empty)) {
+        display: none;
+      }
     }
     &:not(.ldPaused) .ldPilot {
       font-size: 12px;
@@ -341,24 +343,22 @@
     }
   }
   /* Reserve the same space before and after opening Auto. Taller phones
-     show both rows. On shorter phones, keep the warning or refusal and
-     fuel above the keys. Extra readings and marks still scroll. */
+     show both rows. Keep the reason above the fuel even when it wraps
+     to a second line. Extra readings and marks still scroll. */
   @media (orientation: portrait) and (width < 760px) {
-    &:not(.ldPaused, .onFoot):has(.ldTools:not([hidden]) .ldModes:not([hidden]) .ldAuto:enabled) {
+    &:not(.ldPaused, .onFoot):has(.ldTools:not([hidden]) .ldModes:not([hidden])) {
       & .ldReadings {
+        display: grid;
         max-height: calc(var(--available) - 144px);
-      }
-      @media (height < 700px) {
-        & .ldReadings {
-          display: grid;
+        @media (height < 700px) {
           max-height: max(75px, var(--available) - 96px);
         }
-        & :is(.ldMotion, .ldWarn, .ldPilot) {
-          order: -2;
-        }
-        & .ldLine:has(.ldFuel) {
-          order: -1;
-        }
+      }
+      & :is(.ldMotion, .ldWarn, .ldPilot) {
+        order: -2;
+      }
+      & .ldLine:has(.ldFuel) {
+        order: -1;
       }
     }
   }
