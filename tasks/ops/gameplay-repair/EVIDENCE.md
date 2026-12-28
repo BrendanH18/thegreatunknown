@@ -562,3 +562,31 @@ The gauges and messages change together. A failed Approach remains
 readable after a 20-second absence. Cut replaces the reason with the
 current engine state. A planned burn interrupted with Manual names
 the landing controls and reports the remaining burn.
+
+### Past Far Lantern and back to orbit
+
+On the shared Moon start at seed 42 I asked Autopilot to lower the
+orbit to 104 km. The [initial quote](lead/landing/lower.png) let me
+fly through [Far Lantern](lead/landing/contact.png). The ship spent
+about 275 kg and the station stopped the burn. [G127](G127/HANDOFF.md)
+adds a [warning before ignition](lead/landing/blocked-104.png) with the
+steps to move clear. This covers a nearby station in the direct path
+of a lowering burn. It cannot predict a later encounter after a coast.
+
+I opened **Flights → Space stations** and chose **Move clear**.
+Compare [at the station](lead/landing/near-104.png), [clear of
+the arrays](lead/landing/clear-104.png) and [the 104 km orbit](lead/landing/arrived-104.png).
+The orbital controller handed over [near 245 m](lead/landing/handover-104.png).
+The local pilot [descended](lead/landing/descent-104.png) and settled
+into [a low hover](lead/landing/hover-104.png). The instruction on the
+deck led to **Rate → Settle −0.5**. Six seconds after [touchdown](lead/landing/landed-104.png)
+the ship was still supported and Step outside was enabled. [Launch](lead/landing/launched-104.png)
+set a 3 m/s climb. **Auto → To orbit** returned the ship to
+[manual flight with zero thrust](lead/landing/orbit-104.png).
+
+The initial Chromium checks used `2ad6582e`. The warning and last
+four frames above are from Linux WebKit on a 390 × 844 touch layout.
+Both engines completed the [full flight](../../../tests/lunar/approach.manual.ts)
+on the gameplay code in `1db11345`. The shared link opens a separate
+Sandbox flight. These checks used scheduled frame times and Low
+graphics with software rendering.

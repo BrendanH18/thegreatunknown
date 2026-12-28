@@ -688,3 +688,4 @@ and run non-browser checks on their respective Boats.
 | G130 | `bx_s5q67mv8` | Keep refused Auto commands visible over distant terrain without obscuring active braking, fuel or near-ground hazards. Check the short layout with the panel tests. |
 | Lead | `bx_k8e9ctjq` | Reproduce the Earth orbit refusal through the real phone keys, check repeated taps, and compare marginal and feasible lunar fuel loads in the combined game. |
 | OP76 | `bx_v7c4k33p` | Opus 5.6 High recheck of the 250 m descent quote, marginal-fuel refusal and safe cancellation with another controller still flying. |
+| OP74 | `bx_3afb5d7b` | Opus 5.6 High assessment of the Far Lantern warning, the move clear path and a launch after landing at the end of the updated voyage. |

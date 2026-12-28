@@ -71,6 +71,12 @@ belong to the revisions identified there.
 
 ## Other routes and recovery
 
+- The [shared Moon flight](EVIDENCE.md#past-far-lantern-and-back-to-orbit)
+  warns before a lowering burn would take the ship through Far Lantern.
+  Following the instruction, the pilot landed, launched and flew back
+  to orbit. With the landing controls open, [Pause](G129/HANDOFF.md)
+  now distinguishes a guided approach from a real loss of thrust.
+
 - The [Jupiter to Saturn trip](G26/HANDOFF.md) used Stormwatch's
   high-orbit lift, reached Shepherd and filed its report. On the way
   to [Callisto or Ganymede](G116/HANDOFF.md), pilots who lack fuel
