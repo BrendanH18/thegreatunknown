@@ -106,7 +106,7 @@ it('holds a serviced berth until separate consent, then hands control back in hi
   expect(before.voyage.snapshot.journal.objective).toBe('Service ship → Depart → Move clear')
   expect(after.voyage.snapshot.journal).toEqual({
     ...before.voyage.snapshot.journal,
-    objective: 'Autopilot · Check a stop at Mars',
+    objective: 'Check Autopilot → Fly to… → Callisto',
   })
   expect(after.missions).toEqual(before.missions)
   expect(restoredShip(system, after)).toEqual(ship)

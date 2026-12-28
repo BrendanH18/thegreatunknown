@@ -1,9 +1,10 @@
 import type { Session, TransferShortfall } from '../core/contracts'
 import { highOrbitFeeKg, portIds, portNames } from '../core/ports'
-import { returnViaStar } from '../game/guide'
+import { jupiterDetour, returnViaStar, surveyStatus } from '../game/guide'
 import { fuelLabel } from '../game/jump'
 import { needsStormwatchLift } from '../game/missionBrief'
 import { baseJumpFuelKg, dustRange, jumpCost, stationApproachFuelKg } from '../game/payload'
+import { price } from '../game/upgradeCosts'
 import { engineExhaust } from '../ship/burn'
 
 const service = 'Flights → New & saved flights → Service → Refuel.'
@@ -47,34 +48,57 @@ export function transferAlternative(
       return ` · Check for ${stop} at ${portNames[port]} via Flights → Space stations. Review the route again after service.`
     }
   }
-  if (target !== 'earth' || id === target || (id !== 'sun' && parentId !== 'sun'))
+  // A round trip through the Atlas always returns to Earth, even when
+  // the unaffordable departure from Jupiter was for a different planet.
+  const jovianDeparture = lift && local && shortfallDeltaV > 0
+  if (
+    (target !== 'earth' && !jovianDeparture) ||
+    id === target ||
+    (id !== 'sun' && parentId !== 'sun')
+  )
     return !lift && extra >= stationApproachFuelKg && shortfallDeltaV > gain
       ? ' · Even a full tank falls short of this estimate.'
       : ''
 
+  const home = target === 'earth' ? ' · ' : ' · For Earth instead · '
   const via = returnViaStar(flight, journal)
   if (via === 'jump') {
     const fare = jumpCost(journal.upgrades.jump, flight.outfit, flight.merit).fuelKg
-    return ` · In Maps → Galaxy, jump to another star, then back to Sol (${fuelLabel(fare)} each way).`
+    return `${home}In Maps → Galaxy, jump to another star, then back to Sol (${fuelLabel(fare)} each way).`
   }
   if (typeof via === 'number')
-    return ` · Flights → Upgrades. Fit Jump drive ${via}, then jump to another star and back to Sol.`
+    return `${home}Flights → Upgrades. Reach Jump drive ${via}, then jump to another star and back to Sol.`
   if (via === 'trade')
-    return ' · Flights → Upgrades · Trade for a jump drive. Then jump to another star and back to Sol.'
+    return (
+      home +
+      'Flights → Upgrades · Trade for a jump drive. Then jump to another star and back to Sol.'
+    )
   if (local && (via === 'scan' || via === 'dust')) {
     const dust = orbit.periapsis - primary.body.radius <= dustRange(primary.body)
     const action =
       via === 'dust'
         ? 'Collect dust here'
         : 'Scan ' + primary.body.name + (dust ? ' and collect dust' : '')
-    return ` · ${action} near periapsis. Check Flights → Upgrades for a jump drive, then jump out and back to Sol.`
+    return `${home}${action} near periapsis. Check Flights → Upgrades for a jump drive, then jump out and back to Sol.`
   }
   if (!local || id === 'sun') return ''
   if (id === 'saturn') return ' · Check Fly to… → Jupiter as a first stop.'
-  if (id === 'jupiter')
-    return needsStormwatchLift(flight)
-      ? ' · Check high orbit at Stormwatch via Flights → Space stations, then review a stop at Mars.'
-      : ' · Check a stop at Mars. A later departure may help.'
+  if (jovianDeparture) {
+    const detour = jupiterDetour(flight, journal)
+    if (detour === 'fuel')
+      return home + 'Check fuel for two jumps at Stormwatch via Flights → Space stations.'
+    if (detour === 'lift')
+      return ' · For a moon survey, dock at Stormwatch via Flights → Space stations. Service ship → Quote high orbit.'
+    if (!detour) return ' · Check Flights → New & saved flights for an earlier checkpoint.'
+    const fare = jumpCost(1, flight.outfit, flight.merit).fuelKg
+    const action =
+      journal.resources >= price('jump', 1).resources
+        ? 'Scan'
+        : surveyStatus(journal, detour.id) === 'scan'
+          ? 'Scan and collect dust'
+          : 'Collect dust'
+    return `${home}Check Fly to… → ${detour.name}. Only go if two fares remain (${fuelLabel(fare)} each). ${action} for Jump drive 1, then jump out and back to Sol.`
+  }
   if (!port)
     return ' · No station here. Check Flights → New & saved flights for an earlier checkpoint.'
   return ''

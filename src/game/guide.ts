@@ -1,6 +1,7 @@
 import { floorRadius } from '../autopilot/orbits'
 import type { Flight, Journal, PortId, Session } from '../core/contracts'
 import { portIds } from '../core/ports'
+import { engineExhaust } from '../ship/burn'
 import { needsStormwatchLift } from './missionBrief'
 import { dustRange, jumpCost, scanRange } from './payload'
 import { driveTrade, price } from './upgradeCosts'
@@ -260,12 +261,21 @@ export function surveyStatus(j: Journal, id: string) {
 }
 type SurveyStatus = ReturnType<typeof surveyStatus>
 
+// Rounded up from stock transfers out of Stormwatch's high orbit. These
+// screen out low tanks only. The pilot still needs a quote with both fares.
+const surveyMoons = [
+  { id: 'callisto', name: 'Callisto', deltaV: 4800 },
+  { id: 'ganymede', name: 'Ganymede', deltaV: 5300 },
+] as const
+
 // Mars has Aster Vale. Venus can offer a direct route with a substantial
-// reserve. Avoid treating a solar coast or an inbound pass as a departure.
+// reserve. Include the two moon surveys suggested from Jupiter, but never
+// treat a solar coast or an inbound pass as a departure.
 export function considerDetour({ primary, orbit, ship }: Flight) {
   const { id, parentId } = primary.body
   return (
-    parentId === 'sun' &&
+    (parentId === 'sun' ||
+      (parentId === 'jupiter' && surveyMoons.some((moon) => moon.id === id))) &&
     id !== 'earth' &&
     id !== 'mars' &&
     (id !== 'venus' || ship.fuel < 9000) &&
@@ -372,6 +382,23 @@ export function returnViaStar(f: Flight, j: Journal, status?: SurveyStatus) {
   return driveFunding(f, j, fareLevel(f, j, 2), status)
 }
 
+/** In a bound Jupiter orbit, after returnViaStar found no funded return. */
+export function jupiterDetour(f: Flight, j: Journal) {
+  const drive = drivePrices[0]!
+  if (j.upgrades.jump || (j.data >= drive.data && j.resources >= drive.resources) || driveTrade(j))
+    return 'fuel'
+  for (const moon of surveyMoons) {
+    const status = surveyStatus(j, moon.id)
+    // A second visit cannot repeat a scan payout. Dust alone buys the
+    // missing resource only if the pilot already has the data.
+    if (status === 'sampled' || (status === 'dust' && j.data < drive.data)) continue
+    const fares = 2 * jumpCost(1, f.outfit, f.merit).fuelKg
+    const { dryMass, fuel } = f.ship
+    const budget = engineExhaust(j.upgrades.engine) * Math.log((dryMass + fuel) / (dryMass + fares))
+    return needsStormwatchLift(f) || budget < moon.deltaV ? 'lift' : moon
+  }
+}
+
 function backToEarth(f: Flight, j: Journal, range: number, status: SurveyStatus) {
   const { primary, target, orbit, ship, station } = f
   const { id, parentId } = primary.body
@@ -387,12 +414,12 @@ function backToEarth(f: Flight, j: Journal, range: number, status: SurveyStatus)
   // be within reach. A reload disarms Autopilot without cancelling the trip.
   if (id === 'sun' || !orbit?.apoapsis || orbit.apoapsis >= primary.soi)
     return hasFuel ? 'Autopilot · Review course in Fly to…' : 'Check fuel reserve'
-  if (parentId !== 'sun') return 'Return to the parent planet'
   if (ship.fuel < 1800 && portIds.some((port) => id === port))
     return 'Low fuel · Flights → Space stations'
   // Only the flight computer can price a departure. In the inner system
   // a serviced ship can often fly directly. Check the quote before flying.
   if (!considerDetour(f)) {
+    if (parentId !== 'sun') return 'Return to the parent planet'
     if (id === 'mars' && ship.fuel < 9000) return 'Check fuel · Flights → Space stations'
     if (!hasFuel) return 'Check fuel reserve'
     return target?.body.id === 'earth' ? 'Check Autopilot → Fly to… → Earth' : 'Target Earth'
@@ -414,8 +441,12 @@ function backToEarth(f: Flight, j: Journal, range: number, status: SurveyStatus)
       return scan ? 'Scan near periapsis' : 'Collect dust near periapsis'
     return scan ? 'Scan for jump drive data' : 'Collect dust for the jump drive'
   }
-  if (id === 'jupiter' && needsStormwatchLift(f)) return 'Space stations · Check Stormwatch lift'
-  if (id === 'jupiter') return 'Autopilot · Check a stop at Mars'
+  if (id === 'jupiter') {
+    const detour = jupiterDetour(f, j)
+    if (detour === 'fuel') return 'Low fuel · Flights → Space stations'
+    if (detour === 'lift') return 'Space stations · Check Stormwatch lift'
+    return detour ? 'Check Autopilot → Fly to… → ' + detour.name : 'Check saved flights'
+  }
   if (id === 'saturn')
     return ship.fuel < 9000
       ? 'Check fuel · Flights → Space stations'

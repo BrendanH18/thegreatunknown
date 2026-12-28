@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
+import type { FlightRecord } from '../../src/core/contracts'
 import type * as Fixture from '../autopilot/transferDialog'
+import { lowDetail } from './lowDetail'
+import { resume } from './resumeGuest'
 import { touchViewport } from './touch'
 
 async function open(page: Page, departure: Fixture.Departure, flying = false) {
@@ -114,6 +118,28 @@ test('a stranded pilot gets directions to Aster Vale on a refused Earth quote', 
   await expect(risk).toBeHidden()
   await expect(engage).toBeDisabled()
   await capture(page, 'mars-return')
+})
+
+test('a refused Mars transfer from Jupiter identifies where the two paid jumps lead', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await lowDetail(page)
+  await page.setViewportSize({ width: 320, height: 568 })
+  // G16 earned this high orbit, the engine upgrades and Jump drive 1.
+  const file = 'tasks/ops/gameplay-repair/G16/evidence/high-orbit.json'
+  await resume(page, JSON.parse(readFileSync(file, 'utf8')) as FlightRecord)
+  await page.keyboard.press('y')
+  const computer = page.getByRole('dialog', { name: 'Autopilot' })
+  await computer.getByRole('radio', { name: 'Mars', exact: true }).click()
+  const verdict = computer.locator('.verdict')
+  await expect(verdict).toContainText(
+    /Needs .*after margins.*Earth instead.*Galaxy.*Sol.*500 kg each way/,
+    { timeout: 30_000 },
+  )
+  await expect(verdict).toBeInViewport({ ratio: 1 })
+  await expect(computer.locator('.engage')).toBeDisabled()
+  await capture(page, 'jupiter-mars')
 })
 
 test('a reopened Mars capture keeps the quoted jump and points to fuel after capture', async ({

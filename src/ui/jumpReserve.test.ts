@@ -109,7 +109,7 @@ it('uses fitted mass and engine, less the cost of repeating a high departure', (
   const advise = (shortfallDeltaV: number) =>
     transferAlternative(start, 'mars', { needsFuel: true, shortfallDeltaV })
   expect(advise(gain - 0.01)).toMatch(/fuel and high orbit at Stormwatch.*Review/)
-  expect(advise(gain + 0.01)).toBe('')
+  expect(advise(gain + 0.01)).toMatch(/moon survey.*Stormwatch.*Quote high orbit/)
   // A local moon flight does not require the tug.
   expect(
     transferAlternative(start, 'io', { needsFuel: true, shortfallDeltaV: gain + 1 }),
@@ -196,6 +196,7 @@ it.each(['ordinary-release', 'high-orbit'])(
       expect(advice).not.toMatch(/refuel|Stormwatch|high orbit/)
     }
     expect(transferAlternative(session, 'earth', {})).toBe('')
+    expect(transferAlternative(session, 'mars', {})).toBe('')
     expect(transferAlternative(session, 'saturn', {}).includes('Stormwatch')).toBe(
       name === 'ordinary-release',
     )
@@ -218,6 +219,45 @@ it.each(['ordinary-release', 'high-orbit'])(
     expect(hint).toContain(name === 'ordinary-release' ? 'dock at Stormwatch' : 'Service → Refuel')
   },
 )
+
+it('checks both fares and the fitted drive before offering Earth instead of another planet', () => {
+  const { ship, time } = highOrbit(0).voyage.snapshot
+  const { flight, journal } = cockpit({ ship, time }).play.read()
+  const outfit = { payload: 'relay', finish: 'graphite' } as const
+  const advice = (fuel: number, data = 0, resources = 0) =>
+    transferAlternative(
+      {
+        flight: { ...flight, ship: { ...ship, fuel }, outfit, merit: 30 },
+        journal: { ...journal, upgrades: { ...journal.upgrades, jump: 1 }, data, resources },
+      },
+      'venus',
+      { needsFuel: true, shortfallDeltaV: 9000 },
+    )
+  expect(advice(640)).toMatch(/Earth instead.*Galaxy.*another star.*Sol.*320 kg each way/)
+  expect(advice(639.99)).toMatch(/two jumps.*Stormwatch/)
+  expect(advice(639.99)).not.toMatch(/back to Sol|high orbit|Callisto/)
+  expect(advice(320, 4, 2)).toMatch(/Earth instead.*Jump drive 2.*back to Sol/)
+  expect(advice(320, 4, 1)).not.toContain('Jump drive 2')
+  expect(advice(319.99, 4, 2)).not.toContain('Jump drive 2')
+})
+
+it('checks which moon can still fund the first drive without offering an unpriced detour', () => {
+  const { ship, time } = highOrbit(0).voyage.snapshot
+  const { flight, journal } = cockpit({ ship, time }).play.read()
+  const discoveries = [{ bodyId: 'callisto', time, name: 'Callisto', first: true as const }]
+  const partial = { ...journal, discoveries }
+  const advice = (data: number, sampled: string[]) =>
+    transferAlternative({ flight, journal: { ...partial, data, sampled } }, 'mars', shortfall)
+  expect(advice(2, [])).toMatch(/Callisto.*Collect dust/)
+  expect(advice(2, [])).not.toContain('Scan')
+  expect(advice(1, [])).toMatch(/Ganymede.*two fares.*Scan and collect dust/)
+  expect(advice(0, ['callisto'])).toContain('Ganymede')
+  expect(advice(0, ['callisto', 'ganymede'])).toContain('earlier checkpoint')
+  expect(transferAlternative({ flight, journal }, 'mars', { needsFuel: true })).toBe('')
+  expect(transferAlternative({ flight, journal }, 'callisto', shortfall)).not.toContain('Callisto')
+  const inbound = { ...flight, orbit: { ...flight.orbit, apoapsis: null } }
+  expect(transferAlternative({ flight: inbound, journal }, 'mars', shortfall)).toBe('')
+})
 
 it('uses each fitted fare, local survey and station only while it can help after refusal', () => {
   const { flight, journal } = pilot(0, 0, 1139.31)

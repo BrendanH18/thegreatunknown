@@ -4,7 +4,14 @@ import { telemetry } from '../flight/telemetry'
 import { describe, propagate } from '../physics'
 import { createEphemeris } from '../physics/ephemeris'
 import { solarSystem } from '../universe'
-import { complete, flightWarning, stationHint, type GuideSession } from './guide'
+import {
+  complete,
+  considerDetour,
+  flightWarning,
+  returnHint,
+  stationHint,
+  type GuideSession,
+} from './guide'
 import { createProgression } from './index'
 
 const sol = solarSystem()
@@ -272,7 +279,7 @@ it('keeps solar coasts, other moons and the two Jupiter departures distinct', ()
   const low = { ...circular(jupiter, 176_176_000), target: earth }
   const high = { ...circular(jupiter, 6_000_000_000), target: earth }
   expect(hint(p, low)).toMatch(/Stormwatch/)
-  expect(hint(p, high)).toMatch(/Check a stop at Mars/)
+  expect(hint(p, high)).toBe('Check Autopilot → Fly to… → Callisto')
   const saturn = source('saturn', 54e9, sun, 0)
   expect(hint(p, { ...circular(saturn, 290e6), target: earth })).toMatch(/Check a stop at Jupiter/)
   const funded = departure()
@@ -280,6 +287,29 @@ it('keeps solar coasts, other moons and the two Jupiter departures distinct', ()
   expect(funded.act({ type: 'upgrade', item: 'jump' }, low).accepted).toBe(true)
   for (const flight of [low, high]) expect(hint(funded, flight)).toMatch(/Galaxy.*star.*Sol/)
   expect(hint(createProgression('sandbox', 5), low)).toContain('Sandbox')
+})
+
+it.each(['callisto', 'ganymede'])('respects a selected %s survey and a paid Earth return', (id) => {
+  const p = departure()
+  const lunar = circular(moon)
+  scan(p, lunar)
+  expect(p.act({ type: 'collect' }, lunar).accepted).toBe(true)
+  expect(hint(p, circular())).toBe(complete)
+  const flight = arrival(source(id, 25e6, null, 0), 1138)
+  expect(p.act({ type: 'upgrade', item: 'jump' }, flight).accepted).toBe(true)
+  const s = { journal: p.journal, flight, panel: 'flight' as const, scanProgress: 0 }
+  expect(considerDetour(flight)).toBe(true)
+  expect(returnHint(s)).toBe('Scan ' + flight.primary.body.name)
+  expect(returnHint({ ...s, flight: { ...flight, target: null } })).toContain('another star')
+  expect(returnHint({ ...s, flight: { ...flight, target: moon } })).toBeUndefined()
+  scan(p, flight)
+  expect(returnHint(s)).toBe('Collect orbital dust')
+  expect(p.act({ type: 'collect' }, flight).accepted).toBe(true)
+  expect(returnHint(s)).toContain('another star')
+  expect(p.journal.objective).toBe(complete)
+  const inbound = { ...flight, orbit: { ...flight.orbit, apoapsis: null } }
+  expect(considerDetour(inbound)).toBe(false)
+  expect(returnHint({ ...s, flight: inbound })).toBeUndefined()
 })
 
 it('keeps hazards, missions, controls and active plans ahead of a fuel stop', () => {
