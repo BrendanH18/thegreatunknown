@@ -719,3 +719,4 @@ and run non-browser checks on their respective Boats.
 | OP89 | `bx_qtnh5z79` | Opus 5.6 High recheck OP82 landings at 43591fa9. Verify G138 and lead's terrain, Rate and uphill collision handling, guidance and tests. |
 | OP90 | `bx_v7f9c23c` | Opus 5.6 High verify OP82 repeats at 43591fa9. Check G139 post-swap guard, intentional commands, tests and pictures. |
 | Lead | `bx_9ng9akva` | Verify the low fuel prompt, Auto navigation, level and manual trim on active and paused flight panels. Check real fuel reserves and landing. |
+| Lead | `bx_htt8u5nu` | Build the combined candidate with G139, G140 and G141 after the short phone and warning checks. Parent for fresh test sandboxes. |
