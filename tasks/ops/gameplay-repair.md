@@ -261,3 +261,6 @@ and run non-browser checks on their respective Boats.
 | G70 | `bx_ugqhkkk7` | HUD and guide for the last return fare after survey completion, preserve the journal marker |
 | G71 | `bx_jv64upa4` | Jump review warns of non-Sol travel on the last fare with the real fitted cost |
 | OP08 | `bx_scwxn94h` | Combined planetary transfer and capture solver, route advice, resumption, high-risk consent, failures and margins |
+| G72 | `bx_67bh39ba` | Brisk walk and pause, field and station pad masks and release on context change |
+| G73 | `bx_8mxyhfq5` | Identify genuine fuel refusals and point Sandbox pilots at refuelling |
+| G74 | `bx_s2m8k48s` | Reproduce Titan to Saturn reload and provide an achievable manual or guided continuation for a bound arrival |
