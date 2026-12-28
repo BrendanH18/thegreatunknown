@@ -1026,3 +1026,34 @@ alongside Exploration when loading, transferring or replacing a save.
 - Set the orbital dust limit to the greater of 500 km and 100 km above
   the atmosphere, rounding up to a whole kilometre for the display.
   Check scanner reach separately when offering a mission.
+
+## 2026-12-27 · First flight and returning pilots
+
+- Distinguish a request for a particular start from ordinary Continue.
+  On an occupied slot, put Continue first and explain the first autosave
+  before a restart. Retain the question in this tab across a reload.
+  A copied link never carries consent to overwrite a save. Pin the
+  revision the pilot reviewed, including an empty slot.
+- Preserve an older backup with earned progress when another restart,
+  file import or cloud restore takes its place. Keep these copies local,
+  labelled with their original location, progress and date when known.
+  Keep the active flight, previous save and recovery copy distinct.
+  Never silently delete an earned copy to make room.
+- After a paid jump, queue recovery as soon as the arrival is active.
+  A tab reopening the arrival must still own the copy before adopting
+  it. A slow graphics request can fall back to WebGL2. Retrying startup
+  runs the normal checks again.
+- Let the lesson recognise the current survey, sample and saved plan.
+  A matching unarmed burn is an invitation to review. Reopening the
+  chart checks the time and forecast again. A successful tutorial burn
+  counts even if the pilot leaves before comparing the result.
+- Keep the orbit plot at true scale. Use a separate altitude scale to
+  show the predicted difference and the actual result. Keep the ship
+  visible between the controls. In a paused landing, keep the same pad
+  gap, vertical speed and drift the pilot was using to fly.
+- Remember an explicit choice to fly silently on this browser. Enabling
+  sound still requires a gesture. A flight should remain usable when
+  the preference cannot be read or written.
+- Hand control back during the action that returns the pilot to flight.
+  Waiting for another frame with the modal open can swallow the next
+  command. Keep the panel open when the ship refuses a request.

@@ -438,3 +438,6 @@ speed when moving between System, Autopilot, Atlas and the Observatory.
 Review the combined build independently. Keep evidence from simulated
 pilots and software graphics separate from the Dev sign-in check,
 uncoached first flights and native Apple device results.
+
+See the [integrated results](tasks/ops/flight-polish/HANDOFF.md) and
+[first flight playtest](tasks/ops/flight-polish/PLAYTEST.md).

@@ -1772,3 +1772,28 @@ the previous checkpoint for paths that could encounter a moon.
 Two simulated Phobos collisions showed why the physical surface also
 matters. Opus 5.6 High approved the correction on `8d07361a`. All 2,632
 tests passed, along with the Saturn and Earth replays in three browsers.
+
+## 2026-12-27 · First flight and return visits
+
+Compared the public release `5066be86` with a local candidate built from
+`7e390bbd`. The [flight polish pass](tasks/ops/flight-polish/HANDOFF.md)
+protects guest progress across restarts and preserves earned backups.
+The tutorial can pick up a survey, a sample or a saved burn. The planner
+shows the predicted altitude change alongside the true-scale orbit and
+compares it with the result. Closing a successful command gives keyboard
+control back immediately. The ship, steering, sound, docking and landing
+readouts were checked in play at desktop and touch sizes.
+
+Thirty implementation and playthrough assignments and fifteen
+[independent reviews](reviews/LOG.md#flight-polish--27-december-2026)
+covered the changes. The combined game passed 2,691 simulation and
+integration checks, 50 checks with PostgreSQL and 1,016 browser cases
+across Chromium, Chrome and Linux WebKit. Both full Earth Return
+journeys passed. All 58 measured flight frames left at least 85% of the
+view clear. The shortest powered cockpit was close to that limit.
+
+The public game is unchanged. The next step is an
+[observed playtest](tasks/ops/flight-polish/PLAYTEST.md) on a matching
+build. Dev registration stopped at the verification screen. Real Clerk
+transfer and reconnect, native Apple hardware, sound and first flights
+without coaching are still open.

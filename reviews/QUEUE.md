@@ -291,3 +291,7 @@ Each review used Opus 5.5 High in a separate worktree and its
 | F-R1 | Flight input, target list, station timing and visit log | Opus 5.5 High approved the changes in 285df0b6. The lead repeated the browser checks on the combined build. |
 | F-R2 | Earth visibility, sky projection, atlas and resource accounting | Opus 5.5 High approved the graphics changes in 659876db and the supplied captures. Timed controls are assessed separately. |
 | F-R3 | Independent scoring and coverage audit | Opus 5.5 High approved all four timed windows on 659876db and confirmed the browser totals. The subsequent two-tab change affects the test alone. |
+| Flight polish R1–R11 | Save protection, tutorial, controls, Atlas, Observatory, Earth Return and startup | Fable 5.2 High requested changes in R1, R2 and R4. R8, R7 and R9 approved the corresponding fixes. See the [pass log](LOG.md#flight-polish--27-december-2026). |
+| Flight polish R12 | Flight focus after successful commands and the guest recovery test | Fable 5.2 High approved 835d708a. |
+| Flight polish R13 | Original findings, visual evidence and the last two test changes | Fable 5.2 High approved 3bdb4a49. The lead followed up on the distinction between switching and replacing flights. |
+| Flight polish R14 | Switching, replacing and selecting a checkpoint | Fable 5.2 High approved 7e390bbd. The lead added a three-browser check of the selected slot on the crash card. |

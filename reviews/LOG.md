@@ -2198,3 +2198,57 @@ orbit. Both forecasts retained checkpoint protection before surface
 impact. The Earth return through the Moon's orbit remained uncertain.
 All 83 focused tests passed. A planned burn near Phobos can now trigger
 the existing encounter caution about 3.9 km earlier.
+
+## Flight polish · 27 December 2026
+
+Claude Fable 5.2 High reviewed individual parts of the integrated game.
+The base was `5066be86`. Each verdict applies to the code and scope
+listed below. The [flight checks](../tasks/ops/flight-polish/HANDOFF.md)
+cover the later combined build.
+
+| Pass | Reviewed | Verdict | Findings and follow-up |
+| --- | --- | --- | --- |
+| R1 | `3282ea52` | Changes requested | Stale tabs could fail to load. Importing a save could displace an earned backup. Several tests expected older controls and preserved files lacked useful names. See R8. |
+| R2 | `3282ea52` | Changes requested | Late abort could leave the lesson stuck. A desktop action was invisible. Review could wrap and completion could be missed on reload. See R7. |
+| R3 | `65b2299b` | Pass | Shared previews and occupied starts protected the original. Later changes name the fallback, distinguish recovery from cloud access and preserve a pending choice in the same tab. |
+| R4 | `3cf4fb7e` | Changes requested | A paused hover check expected sound controls to be expanded. The ship and speaker needed more space at narrow widths. See R9. |
+| R5 | `e5d85cdc` | Approved | Atlas, names, framing and Autopilot. Follow-ups aligned alias wording and partial ID lookup and kept Disengage on one line. |
+| R6 | `e5d85cdc` | Approved | Earth Return, instruments and Observatory. Repeated Escape could cancel a prepared return. Fixed in `b278771a`. |
+| R7 | `4dfe7152` | Approved | Both R2 blockers resolved. Backing out of a retry before executing could still lose credit. Fixed in `f27a7f72` and replayed via the button and shortcut. |
+| R8a | `dc7f5bd2` | Approved | Paid jumps and multi-tab recovery. Recommended bounding a long startup. The third-tab trace located the delay after verification, during graphics startup. See R10. |
+| R8 | `9d1052f2` | Approved | Backup retention, imports, cloud restores, stale tabs and copy identification. Guest copy export after signup is explained in `43760fba`. Local preserved copies can accumulate. |
+| R9 | `aa85b48e` | Approved | Compact cockpit, sound controls, paused landing and hover. The signed-in test now reaches the account from Flights at 320 × 480. |
+| R10 | `e76fb79a` | Approved | Graphics fallback, recovery and account copy. Separated the loading action from the terminal failure signal in `d2bebd31` and verified a real reload and slow Earth imagery. |
+| R11 | `8d60924a` | Approved | Return to flight gives focus back on the closing event. The reviewer flagged other exits. The lead reproduced the gap after Execute and Engage in Chromium, Chrome and WebKit, and after Done in Settings in Chromium and WebKit. See R12. |
+| R12 | `835d708a` | Approved | Accepted actions dispose of the panel before focusing the canvas. Rejected requests stay open. Reviewed held keys, gamepad, lesson, modal cleanup and the test deadline for two guest launches. Type checks, scoped lint and 389 flight and UI tests passed. |
+| R13 | `3bdb4a49` | Approved | Reviewed original game frames, occupancy counts and the two test changes after R12. All five original findings were resolved in the supplied evidence. The reviewer flagged how a pilot might interpret switching slots, the timing of the cancellation check and the small amount of space left in the shortest cockpit. |
+| R14 | `7e390bbd` | Approved | Checked the messages against active and destination revisions, checkpoint selection, invalidation and the supplied desktop and phone captures. The switch prompt makes no claim that a failed save succeeded. A flight that could not save resumes at its last good save. |
+
+The lead repeated six control and recovery paths in each of Chromium,
+Chrome and WebKit. All 18 passed. Keyboard control returns on the
+activating event. The touch deck is drawn with the next frame. The
+separate two-launch guest recovery test passed nine times with the
+same per-save deadlines and a longer total test budget.
+
+The eight onboarding cases also passed independently in fresh WebKit
+processes. In `7e390bbd` the switch prompt names the active flight and
+explains that the two save slots are separate. A checkpoint warning
+names the affected slot. The cancellation test now compares the slots
+again after returning to flight and reloading.
+
+The lead checked both dialogs on a short screen. The additional
+[crash card test](../tests/e2e/save-safety.spec.ts) in `4563c026` selects
+Sandbox, switches to a slot without a checkpoint and then selects
+Sandbox again. The note follows the choice and only the final selection
+gets a rewind request. Chromium, Chrome and WebKit passed all 12 checks
+in that file. This test was added after R14.
+
+The lead also repeated the revised cancellation check in three layouts,
+including [landscape in Linux WebKit](../tasks/ops/flight-polish/evidence/switch-wide.png).
+The full three-browser run passed the recovery and practice landing
+cases. After that run, a midnight rollover exposed a date assumption in
+the test. A [next-day flight](../tasks/ops/flight-polish/evidence/next-day.png)
+checked the stored date, a second launch and the original survey. After a
+separate timeout on a busy Chrome worker, all six focused repeats of the
+three-layout hover passed with the additional Manual check. These later
+changes affect the tests alone.

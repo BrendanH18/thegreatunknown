@@ -1554,6 +1554,12 @@ preview flag in the current history entry for one retry. Do not
 reconstruct the rejected location. A normal reload still resumes
 the last flight.
 
+Known campaign tags (`utm_source`, `utm_medium`, `utm_campaign`,
+`utm_content`, `utm_term`) still invalidate an incoming location.
+`untaggedSpot` may offer **Open clean link** only if every key is unique
+and removing just those tags yields a valid location. The pilot must
+choose the clean URL and it must pass the usual world and terrain checks.
+
 Resolve bodies through the seeded authority. Share a circular orbit
 clear of air, rings and child spheres or a validated site 25 m above
 local terrain with the landing controls active. When offering or opening
@@ -1562,6 +1568,10 @@ Keep the exact coordinates and the original contact limits. Reject unavailable
 destinations and unsuitable ground before replacing the flight. A
 rejected location opens the fallback as a preview. Opening either a
 valid or rejected location does not load, replace or save a slot.
+If there is a local flight, show its details and offer review before
+letting a change start an autosave. Identify the fallback explicitly when
+the shared destination is unavailable. An unseen remote version remains
+subject to the normal cloud comparison and explicit conflict decision.
 Keep the original URL for an untouched preview, including the initial
 automatic hover. Once the pilot makes a change eligible for autosaving,
 remove the location keys so a reload can resume the flight. Retain
@@ -1617,6 +1627,11 @@ The active flight ticket supplies audio and a separate Settings control
 for the same gate. Only the adopted flight can read its phase or choose
 sound after the first volume update. Settings keeps focus in its dialog.
 The station's `flights` command opens the flight menu while berthed.
+Only **Fly silent** writes `tgu.flightSound.silent.v1` in local storage.
+Only a successful enable clears that choice. A new visit never inherits
+permission to play audio. `?sound=choice` requests the sound prompt.
+Failure to access the preference must leave flight and sound controls
+available.
 
 `ReturnTarget` and `MissionBrief` can include a verified `catalogueName`
 when a pilot has renamed a world. Search still matches the alias and
@@ -1637,6 +1652,32 @@ value only for that exact pair of query keys. The existing `seed` and
 `body` pair still belongs to shared Sandbox locations. Normal entry and
 Continue playing after a transfer still use the latest saved flight.
 
+`EntryIntent` distinguishes ordinary resume, a requested slot and the
+Earth Return restart confirmed by the pilot. An occupied requested slot
+offers Continue first. Preserve the inspected revision through the first
+write, including the empty-slot case. Another tab can invalidate this
+selection. An unanswered request survives reload as a canonical launch
+query in `history.state.pendingStart` on that entry only. Clear it when
+the flight becomes active. Never store a positive answer in that field.
+The one-use Earth Return restart needs both the current entry's
+`earthRestart` flag and `#fresh-orbit`. A copied fragment alone confers
+no authority to start over.
+
+When switching to another slot, name the flight being left and explain
+that the saves are independent. Only describe a replacement in the
+destination slot if it has a save. The recovery prompt and rewind action
+both refer to the selected slot, including after a selection change.
+
+The lesson reads the current Earth survey, sample and unarmed nodes.
+Offer review only for a matching node with sufficient lead and an
+eligible ship. After a pre-ignition abort, the same active lesson can
+recognise its exact absolute-time node while ignition is still ahead.
+Leaving the chart discards the comparison. Recheck the forecast, epoch,
+cost and guidance when it reopens. An imported or reloaded node has no
+proof of an earlier alignment. A verified completion records the lesson
+preference before the optional comparison. Drafts and the tutorial
+state machine stay transient.
+
 ## End of flight and pilot input
 
 `Ticks.endCause` reports a terminal loss separately from a manual pause.
@@ -1650,6 +1691,13 @@ Only pilot requests opt into releasing a pointing hold on warp. The walking
 and docking decks map pitch, yaw and roll through the live settings. The
 lesson can suggest a destination to the Autopilot panel without changing
 the ship's target. These choices add no save or settings fields.
+
+The flight focus callback calls `hud.dismissPanel()` before focusing the
+canvas. An accepted command can return to flight in the same event as
+the button press. Clean up the current chart or Settings synchronously
+so the next key works even if painting is delayed. The flight controller
+decides whether to accept the command. Keep the explanation and focus
+inside the panel when it refuses.
 
 The committed station and each interpolated presentation keep separate
 poses. A sampler may reuse its own pose only at the same port and the
@@ -1701,7 +1749,22 @@ The next retry protects whichever earned flight would otherwise disappear,
 including one that a restore moved into the backup. Older attempts remain
 exportable. These keys belong to the local pilot archive.
 
-If a retry would replace a damaged backup, use the same bounded raw
+Before an explicit restart, first retry, file import or cloud restore
+rotates a previous save out of the slot, retain its exact bytes if it
+has earned progress. Check both the outgoing and incoming digests so a
+simple swap does not create an extra copy. This includes surveys, orbital
+and surface samples, visits beyond the starting system, earned upgrades,
+station calls and active or reported missions. A practice landing or
+the standard Sandbox equipment alone does not count.
+
+For new preserved flights, write a small local description under
+`['preserved-info', mode, digest]` in the same transaction. The optional
+`PreservedPage.summaries` maps visible fingerprints to verified display
+details. Read at most 16 descriptions per page and keep legacy copies
+exportable even without a valid label. Authorise export by the checked
+mode, cursor and original bytes. Never use the label to select a file.
+
+If a replacement would displace a damaged backup, use the same bounded raw
 encoding and fingerprint as slot repair. Compare the backup again inside
 the slot transaction. Keep the exact original under its preservation key
 and put the healthy outgoing flight in the previous-save slot. Do not
@@ -1711,6 +1774,19 @@ an unsupported encoding or a failed read or write aborts the transaction.
 Only the latest flight goes through normal sync. A file preview reports
 the body and survey count without guessing an unverified trajectory.
 Exported flights and the cloud protocol retain their existing versions.
+
+After a paid jump, queue interruption recovery synchronously once the
+new view is active and before verification or disposal of the previous
+view. A rejected view must never claim a save. Keep the pending write identity
+when claiming that arrival. A stale tab hiding without an edit must not
+rewrite the recovery copy. Recheck ownership on an edit and retire only
+the interruption represented by the verified save.
+
+Check recovery ownership again after graphics startup. If the copy
+changed, show the updated choices. On a slow first view, expose **Retry
+loading** after four seconds. The adapter and device share an eight-second
+acquisition limit. A timeout selects WebGL2 without granting a late
+device ownership of the canvas. Neither limit changes save verification.
 
 `driveTrade` computes eligibility and the exact credit from the journal.
 The upgrade action names the item being exchanged. Only the eligible
