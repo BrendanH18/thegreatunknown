@@ -339,8 +339,7 @@ export function lowFuelCue(
   const correcting =
     rate &&
     !target &&
-    gap > 1.5 &&
-    tilt < 10 &&
+    (gap > 1.5 ? tilt < 10 : settling && tilt < 6) &&
     drift <= Math.min(1.5, 0.75 + (0.09 * gravity * gap) / settleSpeed)
   if (!(rate && traverse) && !correcting && (drift >= 0.5 || tilt >= 5)) {
     if (holding && !target && !hazard && gap > 1.5 && drift >= 0.5 && display.throttle > 0)
