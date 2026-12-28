@@ -376,3 +376,6 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_8yh77ryd` | Final · Read and fly a restored solar coast in webkit |
 | Lead | `bx_j4ghxvfs` | Final · Buy an engine and trade it for the drive on reload at Venus in webkit |
 | G93 | `bx_rjm5q83u` | Interpret the Chromium interruption trace on 36f2aca2 and verify the reason for a recovery prompt during a replacement commit |
+| G94 | `bx_z7pzxy6f` | Fix OP33 impact warning range on fast falls in atmosphere. Own src/ui/landingRisk.ts, its new tests and the localRange test in src/ui/index.ts |
+| G95 | `bx_7ek6tmz2` | Fix OP33 long false warning on ordinary Moon Autopilot approach and review Rate and touchdown wording. Own controlledLanding, warning text and approach behaviour in src/ui/index.ts plus distinct tests |
+| G96 | `bx_ep2hbndf` | Address OP32 spent Moon destination at Jupiter and reachable scan priority in distant settled orbit. Own src/game/campaignHint.ts and related guide tests |
