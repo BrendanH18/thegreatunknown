@@ -798,3 +798,4 @@ and run non-browser checks on their respective Boats.
 | G147 | `bx_zz25qjhr` | Keep mission advice honest when there is too little fuel for an orbital launch from stable ground. |
 | G148 | `bx_2358ne5s` | Make a second slow storage open safe and visible during jump or refit. Test OP93 F1 and recovery ownership. |
 | G149 | `bx_9adz9tdy` | Fly a zeroed sideways descent, gear-down low hover and a rough-ground shift in the real controller. Find safe guidance limits and add regression tests for OP92. |
+| OP94 | `bx_cf8wweb8` | Opus 5.6 High recheck OP92 at low hover, rough or moving sites, contact, and G149. Include the short phone flight and both surface buttons. |
