@@ -241,6 +241,8 @@ export type SurveySave =
   | 'pilot'
 
 export interface Session {
+  /** The short phone's steering tray carries the side readings of the cockpit. */
+  readonly trayInstruments?: boolean
   /** Installed only after the live flight takes ownership of its slot. */
   readonly surveySave?: (() => SurveySave) | undefined
   /** Compact in-flight instruction. Safety, pilot input and tutorial messages take precedence. */

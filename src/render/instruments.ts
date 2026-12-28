@@ -134,7 +134,11 @@ export function instruments() {
   // minification so ACES does not lift the fringe of every bright digit.
   const coverage = materialColor.r.smoothstep(0.09, 0.89)
   const text = mix(color(0x0c1e2c), ink.mul(1.65), coverage)
-  const readouts = mix(text, bar, line)
+  // On short phones the side keys cover both sets of figures. Keep the
+  // horizon and its graduations lit while the tray carries the readings.
+  const legends = uniform(1)
+  const show = positionLocal.x.abs().lessThan(55).select(1, legends)
+  const readouts = mix(color(0x0c1e2c), mix(text, bar, line), show)
   material.colorNode = mix(face, readouts, radius.smoothstep(0.98, 1))
   const mesh = new Mesh(geometry, material)
   mesh.name = 'instruments'
@@ -167,6 +171,7 @@ export function instruments() {
     mesh,
     up: up.value,
     update(session: Session) {
+      legends.value = session.trayInstruments ? 0 : 1
       const { flight } = session
       const ref = flight.primary.body
       const name = selected(session)

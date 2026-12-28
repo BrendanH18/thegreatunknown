@@ -230,6 +230,7 @@ export function createHud(
   surface?: () => LandingDisplay | null,
   rejectedLocation?: Mode,
 ): Hud & {
+  readonly trayInstruments: boolean
   dismissPanel(): void
   landingVisible(visible: boolean): void
   stationVisible(visible: boolean): void
@@ -298,6 +299,8 @@ export function createHud(
   const warpControls = find('.warp')
   const navigation = find('header nav')
   const narrow = matchMedia('(max-width: 470px)')
+  const short = matchMedia('(480px <= height < 640px)')
+  const detail = find('.detail')
   // On phones guidance occupies the normal warp row. Replace its duplicate
   // rate with the same controls, keeping their tab order ahead of Disengage.
   function placeWarp(inline: boolean) {
@@ -877,15 +880,27 @@ export function createHud(
     }
     if (!tray.hidden) {
       pilot.update(bindings, paused)
-      instrument(
-        '.detail',
-        `${view} · ${dry ? 'No thrust' : throttle + '% throttle'} · Fuel ${fuel} kg · Δv ${measure(ship.deltaV, true)}`,
-      )
+      detail.classList.toggle('insetReadings', !!session.trayInstruments)
+      if (session.trayInstruments) {
+        instrument('.trayPe', measure(flight.orbit.periapsis - primary.body.radius))
+        instrument('.trayHeat', Math.round(100 * ship.heat) + '%')
+        instrument('.trayReserve', measure(ship.deltaV, true))
+      } else {
+        instrument(
+          '.traySummary',
+          `${view} · ${dry ? 'No thrust' : throttle + '% throttle'} · Fuel ${fuel} kg · Δv ${measure(ship.deltaV, true)}`,
+        )
+      }
     }
   }
 
   return {
     dismissPanel,
+    get trayInstruments() {
+      return (
+        !tray.hidden && narrow.matches && short.matches && !hud.classList.contains('landingOpen')
+      )
+    },
     stationVisible(visible) {
       if (visible) expand(false)
       hud.classList.toggle('stationOpen', visible)
@@ -951,6 +966,7 @@ export function createHud(
         // Show camera switches and ignition/cut on the first presentation.
         // Changes between nonzero analog levels keep the normal cadence.
         displayedView === session.view &&
+        (tray.hidden || detail.classList.contains('insetReadings') === !!session.trayInstruments) &&
         firing === Boolean(session.flight.controls.throttle) &&
         scanning === Boolean(session.scanProgress) &&
         takingReading === !!session.reading &&

@@ -98,6 +98,7 @@ export function createActions(t: Ticks, io: IO) {
     planner: t.planning.display,
     ...(t.autopilot && { autopilot: t.autopilot.display }),
     view: 'chase' as View,
+    trayInstruments: false,
     panel: 'flight' as Panel,
     settings,
     journal: game.journal as Journal,
@@ -634,7 +635,7 @@ export function createActions(t: Ticks, io: IO) {
       note('Back to 1× · ' + t.stats().reason)
   }
 
-  function present(alpha: number, seconds: number): Session {
+  function present(alpha: number, seconds: number, trayInstruments = false): Session {
     if (session.panel === 'orbit') t.planning.slice(game.journal.upgrades.engine)
     if (session.panel === 'autopilot') {
       t.autopilot?.estimate()
@@ -708,6 +709,11 @@ export function createActions(t: Ticks, io: IO) {
         ? first
         : null
     session.flight = t.present(alpha)
+    session.trayInstruments =
+      trayInstruments &&
+      session.view === 'cockpit' &&
+      session.panel === 'flight' &&
+      !session.flight.paused
     // The camera takes its bearing once, from the first presented pose.
     // At high warp this can be far from the tick that received the command.
     if (frameTime !== undefined) {

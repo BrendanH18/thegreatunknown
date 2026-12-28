@@ -22,6 +22,7 @@ async function checkTray(page: Page, keyboard: boolean) {
       if (node.matches('button') && (rect.width < 44 || rect.height < 44))
         issues.push('small target ' + label)
       if (
+        !node.matches('.cockpit .detail.insetReadings') &&
         rect.left < innerWidth * 0.6 &&
         rect.right > innerWidth * 0.4 &&
         rect.top < innerHeight * 0.68 &&
@@ -140,6 +141,10 @@ test.describe('touch tray', () => {
     await button('Controls').tap()
     await expect(page.locator('.guidance .remaining')).toHaveText('20.00 m/s')
     await checkTray(page, false)
+    const readings = page.locator('.detail dl')
+    await expect(readings).toBeVisible()
+    await expect(readings.locator('dt')).toHaveText(['Pe', 'Heat', 'Δv'])
+    await expect(readings.locator('dd')).toHaveText(['400.0 km', '0%', /^\d\.\d{3} km\/s$/])
 
     const speaker = page.locator('.flight-sound .soundOptions')
     const spot = (await speaker.boundingBox())!
@@ -152,10 +157,14 @@ test.describe('touch tray', () => {
     await expect(button('Abort burn')).toBeVisible()
 
     for (const [width, height] of [
+      [320, 480],
+      [375, 520],
       [320, 568],
       [360, 640],
     ] as const) {
       await page.setViewportSize({ width, height })
+      if (height < 640) await expect(readings).toBeVisible()
+      else await expect(page.locator('.traySummary')).toBeVisible()
       const result = await page.evaluate(layout)
       expect(result.issues).toEqual([])
       const detail = (await page.locator('.detail').boundingBox())!
@@ -170,6 +179,15 @@ test.describe('touch tray', () => {
     await expect(page.locator('.guidance')).toBeHidden()
     await expect(page.locator('.state small:last-child')).toHaveText('manual')
     expect(await positions()).toEqual(before)
+    await expect(readings).toBeVisible()
+    await button('Controls').tap()
+    await expect(readings).toBeHidden()
+    await button('Controls').tap()
+    await expect(readings).toBeVisible()
+    await page.locator('.cycleView').tap()
+    await expect(page.locator('.tgu')).not.toHaveClass(/cockpit/)
+    await expect(readings).toBeHidden()
+    await checkTray(page, false)
   })
 
   test('stop rotation and change holds without losing the tray or the next flight key', async ({

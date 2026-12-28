@@ -541,7 +541,7 @@ export function createPlay({
     )
   }
   function update(alpha: number, seconds: number) {
-    const session = actions.present(alpha, seconds)
+    const session = actions.present(alpha, seconds, hud.trayInstruments)
     if (campaign?.live) journey?.update(session.panel, seconds)
     // Hidden preparation draws must not prime the HUD sample interval.
     if (!campaign || campaign.live) hud.update(session)

@@ -115,7 +115,14 @@ export const glass = (journeys: boolean, accounts = false) => `
     </div>
   </footer>
   <section hidden aria-label="Flight controls">
-    <div class="detail"></div>
+    <div class="detail">
+      <span class="traySummary"></span>
+      <dl aria-label="Cockpit instruments">
+        <dt><abbr title="Periapsis altitude">Pe</abbr></dt><dd class="trayPe"></dd>
+        <dt>Heat</dt><dd class="trayHeat"></dd>
+        <dt>Δv</dt><dd class="trayReserve"></dd>
+      </dl>
+    </div>
     <div class="axisLabels" aria-hidden="true">
       <small>Rotate</small><small>Move</small><small>Engine</small>
     </div>
