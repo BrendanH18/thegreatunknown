@@ -1106,6 +1106,9 @@ The lead used `b05aab4f` with and without the CSS change in `ce9c7e58`.
 Only the cockpit moves its instruments. The separate landing controls
 keep their own placement.
 
+All 15 steering and pause cases passed in each of Chromium and Linux
+WebKit, as did the separate Chromium swipe test and the type checks.
+
 ## More time to stop on Io
 
 In [matched approaches](G177/HANDOFF.md) the pilot waited four seconds
@@ -1147,7 +1150,10 @@ one sample and 17,943.74 kg after the burn. No account was selected
 and no account or external request was observed. The fixture used
 emulated touch and did not contact Clerk.
 
+The lead repeated the same trip in Linux WebKit before and after the
+copy change. Both runs credited the 35.4 km burn. In the repeat, the
+archive held one survey, one sample and 17,943.78 kg. The [guest
+line](lead/first/webkit-guest.png) appeared beside Continue playing,
+then the ship [reopened in orbit](lead/first/webkit-return.png).
 The tests for [account links](../../../tests/e2e/flight-cloud.spec.ts)
-also check the save note for guests and selected pilots. The paired
-steering checks above passed 15 cases apiece in Chromium and Linux
-WebKit, plus the separate Chromium swipe and the type checks.
+also check the note for guests and selected pilots.
