@@ -431,3 +431,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_xjdtqw4t` | Final · webkit · production flight and interface checks 3 of 4 |
 | Lead | `bx_p7gh55gm` | Final · webkit · production flight and interface checks 4 of 4 |
 | G103 | `bx_k4zhh22a` | Require a viable two-fare trade before scanning on return routes without service and recheck OP43 late Venus departures |
+| G104 | `bx_8rbevebh` | Price a periapsis change at apoapsis before sending a low-fuel pilot in a stretched orbit to Change altitude |
