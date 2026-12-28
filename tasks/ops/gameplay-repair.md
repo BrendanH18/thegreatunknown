@@ -572,3 +572,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_ezhu66p7` | Reproduce near-berth refusals, confirm stationary advice and check narrow touch states after closing Controls. |
 | OP64 | `bx_x7bqtcgt` | Recheck open steering, feedback, sound and lesson geometry across split screen, desktop and tablet in 37a78c8d. |
 | OP65 | `bx_fyk689ey` | Review phone Controls, steering, invitation and guided landscape cases from G120, G121 and G122. |
+| Lead | `bx_h8xdt9pb` | Typecheck and build the combined flight and controls changes before replaying the production checks. |
