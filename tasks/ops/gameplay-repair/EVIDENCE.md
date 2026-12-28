@@ -94,6 +94,39 @@ the local handoff describes that assignment’s own captures.
   passed the overlay budget while hiding the instrument readings.
   The [new result](G90/after/chromium/complete-360x780.png) keeps
   both the receipt and the measured change in apoapsis visible.
+* [G91](G91/HANDOFF.md) and [G92](G92/HANDOFF.md) show Inspect
+  during the burn on a [short landscape phone](G91/after/burning-inspect-480x320.png)
+  and a [portrait tablet](G92/after/burning-inspect-768x1024.png).
+  The lead then followed the same flight into the stages in the table
+  below. Keeping the overlay within budget alone did not prevent a lesson
+  button from covering the fuel and heat readings.
+* When the deck opens, compare the
+  [Mars braking cue](G99/mars-closed.png) with the
+  [same fall in the panel](G99/mars-opened.png) and [Rate engaged](G99/mars-rate.png).
+  The [Moon example](G99/moon-opened.png) starts with an earlier forecast.
+  A healthy [guided descent](G95/brake.png) can brake without intervention.
+  The [Titan cockpit](G100/titan-320.png) shows the reason To orbit
+  was refused while the ship holds its hover. See the
+  [refusal tests](G100/HANDOFF.md) for the thrust and clearance checks.
+
+## Lesson controls and instruments
+
+The lead repeated collection, an aborted burn and a completed lesson with
+touch input in the cockpit. These were focused WebGL2 comparisons on Boat
+`bx_p8jvftr7` with the `36f2aca2` build stamp. The second bundle included
+the working lesson and layout corrections through `554fe428`. The images
+show the two stages of that investigation. The final build was checked
+separately.
+
+| Chromium at DPR 1 | Before | After |
+| --- | --- | --- |
+| Open Orbit at 360 × 740 | [Original](lead/cockpit/before/orbit-360x740.png) | [Corrected](lead/cockpit/after/orbit-360x740.png) |
+| Review saved burn at 360 × 740 | [Original](lead/cockpit/before/stopped-360x740.png) | [Corrected](lead/cockpit/after/stopped-360x740.png) |
+| Preview Moon trip and Finish at 390 × 664 | [Original](lead/cockpit/before/done-390x664.png) | [Corrected](lead/cockpit/after/done-390x664.png) |
+
+At 320 × 610 in [Linux WebKit](lead/cockpit/after/webkit-done-320x610.png),
+Finish used 28,241 of 29,280 allowed pixels and covered none of the
+projected instrument face.
 
 ## Flight checks
 

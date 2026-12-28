@@ -408,3 +408,12 @@ and run non-browser checks on their respective Boats.
 | OP43 | `bx_7e6bukab` | Follow the advice through the last affordable fare and verify it against paid drive upgrades |
 | OP44 | `bx_pe635cqs` | Inspect the full lesson and instrument tests including the last panel, split screens and tablet conditions |
 | Lead | `bx_mjcg9bcp` | Reproduce queue recovery after six separated stalls and build the integrated game for the full replay |
+| Lead | `bx_a7bdzerv` | Final · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_uzf8cj4p` | Final · Earth Return full flight, landing, takeoff and recovery on desktop with Mesa |
+| Lead | `bx_tng3hkcc` | Final · Earth Return full flight, landing, takeoff and recovery on phone with Mesa |
+| Lead | `bx_u4rnpv8h` | Final · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_59s4nt58` | Final · Measure offered lesson, cockpit, first ignition and feedback in chromium |
+| Lead | `bx_dtgdy99q` | Final · Measure offered lesson, cockpit, first ignition and feedback in webkit |
+| Lead | `bx_muz43btn` | Assemble the release candidate with the updated refill guidance and the integrated controls, display and persistence fixes |
+| OP45 | `bx_3cykw44s` | Check G97 and G102 quotes against real costs for a full arrival on local and distant routes |
+| OP46 | `bx_j63ccnet` | Check graphics recovery on smooth displays with short stalls and on sustained slow transfers after OP40 |
