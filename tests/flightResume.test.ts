@@ -3,6 +3,8 @@ import type { FlightPlayer } from '../src/cloud/player'
 import type { FlightRecord, Mode, Progression, SlotHeader } from '../src/core/contracts'
 import type { FlightStart } from '../src/core/flightStart'
 import { ArchiveConflict } from '../src/game/archiveStorage'
+import * as storage from '../src/game/archiveStorage'
+import { recoverySlot, type Autosave } from '../src/game/autosave'
 import { BackupPreservationError } from '../src/game/archiveRecovery'
 import { isPreview } from '../src/core/cloudProtocol'
 import { continueFlight, recentFlights, type OpeningChoice } from '../src/flight/continueFlight'
@@ -967,6 +969,112 @@ test('a timed-out deletion and failed refresh still require the survey ID on ret
   expect(autosave.clear).toHaveBeenCalledTimes(2)
   expect(progress.surveySave()).toBe('ready')
 })
+
+test.each([
+  { scenario: 'quota failure', aborts: 1 },
+  { scenario: 'retry', aborts: 2 },
+  { scenario: 'other tab', aborts: 1 },
+  { scenario: 'pending insert', aborts: 0 },
+  { scenario: 'successful refresh', aborts: 0 },
+])(
+  'overlapping recovery writes respect the last stored copy ($scenario)',
+  async ({ scenario, aborts }) => {
+    const { progress, ticks, snapshot, player, write } = setup()
+    snapshot.mockImplementation(() => ({
+      ...flightCopy('', 1).record,
+      target: ticks.nav.target,
+    }))
+    // Run the real recovery writer and progress handlers. IndexedDB processes
+    // the requests in order, rolling back a failed put before the next read.
+    let stored: Autosave | undefined
+    let failures = 0
+    const other = { ...flightCopy(crypto.randomUUID(), 1), pendingCommit: crypto.randomUUID() }
+    const transaction = vi.fn(() => {
+      let pending: Autosave | undefined
+      const put = (copy: Autosave) => (pending = copy)
+      const request = {
+        get result() {
+          return stored
+        },
+        onsuccess: undefined as (() => void) | undefined,
+      }
+      const tx = {
+        objectStore: () => ({ get: () => request, add: put, put }),
+        commit() {},
+        error: new DOMException('Full', 'QuotaExceededError'),
+        onabort: undefined as (() => void) | undefined,
+        oncomplete: undefined as (() => void) | undefined,
+      }
+      queueMicrotask(() => {
+        request.onsuccess?.()
+        if (pending && failures > 0) {
+          failures--
+          tx.onabort?.()
+          if (scenario === 'other tab') stored = other
+          return
+        }
+        if (pending) stored = pending
+        tx.oncomplete?.()
+      })
+      return tx
+    })
+    const db = { transaction, close() {} } as unknown as IDBDatabase
+    vi.spyOn(storage, 'connections').mockReturnValue(async () => db)
+    vi.spyOn(storage, 'hasKey').mockResolvedValue(false)
+    vi.spyOn(storage, 'transact').mockImplementation(async (_, key, _signal, options, visit) => {
+      expect(key).toEqual(storage.recoveryKey)
+      expect(options.write).toBe(true)
+      const store = {
+        delete() {
+          stored = undefined
+        },
+      } as unknown as IDBObjectStore
+      return visit(stored, store, 0, storage.absent)
+    })
+    const recovery = recoverySlot()
+    try {
+      await recovery.protectExisting(new AbortController().signal)
+      await recovery.prepare()
+      Object.assign(player, { autosave: recovery })
+      ticks.nav.target = 'moon'
+      progress.preserve()
+      expect(transaction).toHaveBeenCalledOnce()
+      if (scenario !== 'pending insert') await vi.advanceTimersByTimeAsync(0)
+      const original = stored
+      if (scenario !== 'pending insert') expect(original?.record).toMatchObject({ target: 'moon' })
+
+      failures = aborts
+      ticks.nav.target = 'mars'
+      progress.preserve()
+      if (scenario !== 'pending insert') expect(transaction).toHaveBeenCalledTimes(2)
+      ticks.nav.target = 'venus'
+      progress.preserve()
+      await vi.advanceTimersByTimeAsync(0)
+      if (scenario === 'retry') {
+        expect(stored).toBe(original)
+        progress.preserve()
+        await vi.advanceTimersByTimeAsync(0)
+      }
+      expect(failures).toBe(0)
+      const latest = stored
+      await progress.flush()
+      expect(write).toHaveBeenCalledOnce()
+      expect(progress.stats()).toEqual({ unsaved: false, checkpoints: 1 })
+      if (scenario === 'other tab') {
+        expect(recovery.reserved).toBe('existing')
+        expect(stored).toBe(other)
+      } else {
+        expect(latest?.record).toMatchObject({ target: 'venus' })
+        expect(latest?.pendingCommit).toBe(write.mock.calls[0]![4]!.commitId)
+        expect(recovery.reserved).toBeUndefined()
+        expect(stored).toBeUndefined()
+      }
+    } finally {
+      recovery.dispose()
+      vi.restoreAllMocks()
+    }
+  },
+)
 
 test.each(['existing', 'unavailable'] as const)(
   'a new sample leaves a recovery slot marked %s alone',

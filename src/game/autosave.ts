@@ -106,6 +106,7 @@ export function recoverySlot(
   // After an empty launch check, another tab can still save while the
   // scene loads. Use an atomic add for the first checkpoint only.
   let first: 'empty' | Promise<boolean> | undefined
+  let refreshing: Promise<boolean> | undefined
   let disposed = false
   let starting = 0
 
@@ -144,7 +145,7 @@ export function recoverySlot(
     async protectExisting(signal: AbortSignal) {
       if (waiting) {
         await prepare()
-        if (first && first !== 'empty') await owned
+        if (refreshing || (first && first !== 'empty')) await owned
       }
       signal.throwIfAborted()
       owned = Promise.resolve(undefined)
@@ -241,22 +242,24 @@ export function recoverySlot(
           ...context,
         }
         const next = { id: checkpoint.id, mode: record.voyage.snapshot.journal.mode }
+        const superseding = !!waiting
         waiting = next
         let delayed = !ready
         const db = ready ?? (await prepare())
-        // Back-to-back edits must not mistake our own insert for a conflict.
-        if (first && first !== 'empty') {
-          delayed = true
-          await owned
-        }
-        // A legacy recovery can be claimed in two tabs without a prior
-        // commit UUID. Compare its exact copy ID before a reward replaces
-        // it. A warm first insert still queues without yielding.
+        // An overlapping refresh may name an aborted or superseded write.
+        // As for a legacy claim, follow the exact copy we actually own
+        // once that transaction settles. Ordinary warm writes don't wait.
+        const guarded = !!(pendingCommit || refreshOf)
         let refresh: Refresh | undefined
-        if (refreshOf) refresh = { key: 'pendingCommit', value: refreshOf }
-        else if (pendingCommit && !first) {
+        if (refreshOf && !first && !refreshing && !superseding)
+          refresh = { key: 'pendingCommit', value: refreshOf }
+        else if (guarded && first !== 'empty') {
           const owner = await owned
           if (owner?.mode === next.mode) refresh = { key: 'id', value: owner.id }
+        } else if (first && first !== 'empty') {
+          // Back-to-back edits must not mistake our own insert for a conflict.
+          delayed = true
+          await owned
         }
         if (waiting !== next) return false
         waiting = undefined
@@ -265,17 +268,20 @@ export function recoverySlot(
         // A verified write can race the transaction. Follow its outcome without
         // losing the last committed or claimed ID if this replacement fails.
         const previous = owned
-        const insert = first === 'empty' || (!!pendingCommit && !refresh)
+        const insert = first === 'empty' || (guarded && !refresh)
         const result = commit(db, checkpoint, delayed, insert, refresh)
         if (insert) first = result
+        else if (refresh) refreshing = result
         owned = result.then(
           (written) => {
             if (!written && (first === result || refresh)) reserved = 'existing'
             if (first === result) first = undefined
+            if (refreshing === result) refreshing = undefined
             return written ? next : previous
           },
           () => {
             if (first === result) first = 'empty'
+            if (refreshing === result) refreshing = undefined
             return previous
           },
         )

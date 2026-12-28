@@ -47,6 +47,7 @@ export function flightProgress(
   let again = false
   let urgent = false
   let preserved: { generation: number; revision: number; commitId: string } | undefined
+  let confirmed: typeof preserved
   let claimed: { generation: number; commitId: string | undefined } | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let recoveryWarning: ReturnType<typeof setTimeout> | undefined
@@ -197,6 +198,7 @@ export function flightProgress(
       return
     }
     if (preserved === retiring) preserved = undefined
+    if (confirmed === retiring) confirmed = undefined
     claimed = undefined
   }
 
@@ -317,19 +319,23 @@ export function flightProgress(
 
   function capture(state: Capture, commitId: string) {
     if (player.autosave.reserved) return
-    // A failed refresh leaves the previous copy in place. A retry must
-    // still check its identity before replacing it.
-    const previous = preserved
-    const refreshOf = previous?.commitId ?? claimed?.commitId
+    // Reserve the ID immediately for exit. If several refreshes fail in
+    // succession, only the last confirmed copy is a valid retry target.
+    const refreshOf = preserved?.commitId ?? claimed?.commitId
     const copy = { generation, revision: slot.revision, commitId }
     preserved = copy
     void player.autosave
       .write(state.record, slot.revision, slot.replacing, commitId, refreshOf, context(state))
-      .catch(() => {
-        if (preserved !== copy) return
-        preserved = previous
-        if (dirty) report(recoveryUnavailable)
-      })
+      .then(
+        (written) => {
+          if (written) confirmed = copy
+        },
+        () => {
+          if (preserved !== copy) return
+          preserved = confirmed
+          if (dirty) report(recoveryUnavailable)
+        },
+      )
     return commitId
   }
 
