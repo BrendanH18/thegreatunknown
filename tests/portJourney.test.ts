@@ -430,6 +430,9 @@ it.each(stranded.flatMap((state) => [32, 0].map((fuel) => ({ ...state, fuel })))
     })
     expect(a.t.current().time).toBe(trip.arrival)
     a.command({ type: 'close' })
+    // Refresh the objective on leaving the station screen without spending
+    // any of the fuel just supplied by the tug.
+    a.game.advance(a.t.current(), 0)
     const staged = currentRecord(a.log.snapshot())
     expect(staged.shipLog).toEqual(saved.shipLog)
     expect(staged.voyage.snapshot.journal).toEqual(saved.voyage.snapshot.journal)
@@ -439,9 +442,13 @@ it.each(stranded.flatMap((state) => [32, 0].map((fuel) => ({ ...state, fuel })))
     b.dock()
     expect(b.ship.fuel).toBeGreaterThan(0)
     expect(b.ship.fuel).toBeLessThan(40)
+    b.game.advance(b.t.current(), 0)
     const berthed = currentRecord(b.log.snapshot())
     expect(berthed.shipLog.calls).toMatchObject([{ bodyId: id, count: 1 }])
-    expect(berthed.voyage.snapshot.journal).toEqual(saved.voyage.snapshot.journal)
+    expect(berthed.voyage.snapshot.journal).toEqual({
+      ...saved.voyage.snapshot.journal,
+      ...(id === 'mars' && { objective: 'Service ship → Depart → Move clear' }),
+    })
     const c = flight(id, berthed)
     c.open()
     expect(c.ports.attached).toBe(true)

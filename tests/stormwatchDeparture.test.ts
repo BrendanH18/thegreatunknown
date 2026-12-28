@@ -48,7 +48,9 @@ function flight(record?: FlightRecord, id: 'jupiter' | 'mars' = 'jupiter') {
   expect(t.openPort({ createDockPilot, planMeeting })).toBe('')
   function command(c: PortCommand, level = game.journal.upgrades.engine) {
     const elapsed = t.portCommand(c, level, game.journal.upgrades.shield)
-    if (elapsed) game.advance(t.current(), 0)
+    // Refresh the same live advice that a tick at the berth would, without
+    // moving the ship or running down the cooldown.
+    if (elapsed || c.type === 'capture') game.advance(t.current(), 0)
     log.observe()
     return elapsed
   }
@@ -101,7 +103,11 @@ it('holds a serviced berth until separate consent, then hands control back in hi
   expect(t.present(0)).toMatchObject({ time: trip.arrival, station: null, ship })
   const after = currentRecord(log.snapshot())
   expect(after.shipLog).toEqual({ ...before.shipLog, berth: null })
-  expect(after.voyage.snapshot.journal).toEqual(before.voyage.snapshot.journal)
+  expect(before.voyage.snapshot.journal.objective).toBe('Service ship → Depart → Move clear')
+  expect(after.voyage.snapshot.journal).toEqual({
+    ...before.voyage.snapshot.journal,
+    objective: 'Autopilot · Check a stop at Mars',
+  })
   expect(after.missions).toEqual(before.missions)
   expect(restoredShip(system, after)).toEqual(ship)
   expect(t.hold('prograde')).toBe(true)
@@ -113,6 +119,7 @@ it('cancels or reloads the berth without retaining consent to depart', () => {
   const a = flight()
   a.command({ type: 'capture' })
   const saved = a.log.snapshot()
+  expect(saved.voyage.snapshot.journal.objective).toBe('Service ship → Depart → Move clear')
   for (const type of ['cancel', 'close'] as const) {
     a.command({ type: 'quoteHigh' })
     a.command({ type })
