@@ -290,3 +290,6 @@ and run non-browser checks on their respective Boats.
 | OP26 | `bx_k828p7ya` | OP23 survey receipts while hovering and coasting guidance without a planet selected, integration, evidence and test audit |
 | Lead | `bx_59mgn8w2` | Combined small-screen lesson from first survey to comparison, cockpit feedback in both browser engines and HUD masks |
 | Lead | `bx_bx9w4qup` | Check rewards during a landing, return via autosave, and a lost or changed Autopilot destination |
+| G83 | `bx_x5ytajz4` | OP25 separate missed passes from fuel exhaustion in approach estimates, cover the low-fuel Io Sandbox case and honest Refuel advice |
+| G84 | `bx_as9f2hvk` | OP25 verify and improve Jupiter onward choices and paid travel fallback when the Mars estimate is too high |
+| Lead | `bx_98v8r64u` | Longer climb out of Phoebe's orbit en route to Saturn. Confirm picker, coasting, pricing, engagement and resumed braking |
