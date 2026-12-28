@@ -16,6 +16,13 @@ test('the phone speaker keeps its place through steering, docking and landing co
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const speaker = button('Flying silently · Sound options')
   const enable = button('Enable sound')
+  const skip = button('Skip lesson')
+  const cut = button('Cut thrust')
+  const closeDeck = button('Close surface flight')
+  async function capture(name: string) {
+    const dir = process.env.TGU_CLOUD_EVIDENCE
+    if (dir) await page.screenshot({ path: `${dir}/${test.info().project.name}-pilot-${name}.png` })
+  }
   try {
     await lowDetail(page)
     await enter(page, false, pilot)
@@ -26,11 +33,8 @@ test('the phone speaker keeps its place through steering, docking and landing co
     await reachable(enable)
     await reachable(button('Flights'))
     await reachable(button('Pause'))
-    await reachable(button('Skip lesson'))
-    if (process.env.TGU_CLOUD_EVIDENCE)
-      await page.screenshot({
-        path: process.env.TGU_CLOUD_EVIDENCE + '/' + test.info().project.name + '-pilot-small.png',
-      })
+    await reachable(skip)
+    await capture('small')
     await speaker.tap()
     // The shortest header puts the account inside Flights.
     await button('Flights').tap()
@@ -62,18 +66,36 @@ test('the phone speaker keeps its place through steering, docking and landing co
     await button('Close station').tap()
     await button('Flights').tap()
     await button('Landing controls').tap()
-    await expect(button('Cut thrust')).toBeVisible()
+    await expect(cut).toBeVisible()
     await checkSpeaker()
-    await reachable(button('Cut thrust'))
-    // Wider phones move warp into the header. Skip must stay below sound.
+    await reachable(cut)
+    // The deck takes the lesson's space. Keep the invitation pending
+    // and the flight controls reachable with sound expanded.
     await page.setViewportSize({ width: 440, height: 956 })
     await reachable(speaker)
     await speaker.tap()
     await reachable(enable)
-    await reachable(button('Skip lesson'))
+    const lesson = page.locator('.lesson')
+    await expect(lesson).toHaveAttribute('data-stage', 'offer')
+    await expect(lesson).toBeHidden()
+    await reachable(button('Pause'))
+    await reachable(cut)
+    await reachable(closeDeck)
+    await capture('landing')
     await speaker.tap()
     await expect(enable).toBeHidden()
-    await expect(button('Cut thrust')).toBeVisible()
+    await reachable(cut)
+    // With warp in the wider header, the restored offer must clear sound.
+    await closeDeck.tap()
+    await expect(cut).toBeHidden()
+    await reachable(speaker)
+    await speaker.tap()
+    await reachable(enable)
+    await reachable(button('Start lesson'))
+    await reachable(skip)
+    await capture('offer')
+    await skip.tap()
+    await expect(button('Replay lesson')).toBeVisible()
   } finally {
     await pilot.close()
   }
