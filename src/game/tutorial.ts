@@ -94,7 +94,7 @@ const hints = {
   stopped: [
     'orbit',
     'Inspect your orbit',
-    'Guidance ended. Check for partial thrust before replanning.',
+    'Check your current orbit and remaining fuel before replanning.',
   ],
   review: ['orbit', 'Burn stopped', 'Your plan is intact. Nothing is armed.'],
   reset: [
@@ -594,10 +594,19 @@ export function createTutorial() {
         // timing and safety checks apply as for a reopened saved node.
         const added = (stage === 'add' || stage === 'correct') && signal.event === 'added'
         const updated = (stage === 'update' || stage === 'correct') && signal.event === 'updated'
+        // Updating the tracked burn from a paused countdown cancels the
+        // old guidance. Review the new plan from scratch before Execute.
+        const rescheduled =
+          signal.event === 'updated' && !!armed && !fired && s.flight.paused && !s.planner?.guidance
         const applied =
-          draftEpoch === s.flight.time && (added || updated) && nodeStatus(s, updated) === 'saved'
+          (rescheduled || (draftEpoch === s.flight.time && (added || updated))) &&
+          nodeStatus(s, updated || rescheduled) === 'saved'
         const reopened = !outcome && !Number.isFinite(epoch) && tracked(node)
         if (applied || ((signal.event === 'review' || reopened) && plan(s) === 'saved')) {
+          if (rescheduled) {
+            armed = null
+            values.seconds = 0
+          }
           retrying = outcome === 'stopped' && signal.event === 'review' && !fired
           epoch = s.flight.time
           accepted = node

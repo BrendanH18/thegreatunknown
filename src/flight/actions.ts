@@ -318,9 +318,11 @@ export function createActions(t: Ticks, io: IO) {
         const aborted = issue || planning.message()
         if (t.nav.nodes !== plan) t.autopilot?.disengage(issue || undefined)
         const stopped = t.autopilot?.message() || aborted
-        if (stopped) return note(stopped, 'alert')
-        if (a.nodes.length === 1 && t.nav.nodes !== plan && plan.length <= 1)
+        // An accepted edit can also end a countdown. Publish the changed
+        // node before showing that notice, never a rejected or spent burn.
+        if (!issue && a.nodes.length === 1 && t.nav.nodes !== plan && plan.length <= 1)
           lesson?.changed(plan.length ? 'updated' : 'added')
+        if (stopped) return note(stopped, 'alert')
         return note(a.nodes.length ? 'Plan updated · no burn armed' : 'Plan cleared')
       }
       // The chart shows the computer's own burn while it flies it.

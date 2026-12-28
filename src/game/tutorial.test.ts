@@ -1,17 +1,19 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { defaultSettings } from '../core'
 import type { Journal, Mode, Session } from '../core/contracts'
 import { createActions } from '../flight/actions'
 import { arrive } from '../flight/arrival'
+import type { LessonCampaign } from '../flight/lesson'
 import { createTicks } from '../flight/ticks'
 import { createForecast, createOrbitStepper } from '../physics'
 import { createPilot } from '../ship'
 import { solarSystem } from '../universe'
+import { firstOrbit } from './firstOrbit'
 import { complete } from './guide'
 import { createProgression } from './index'
 import { createTutorial, type LessonSignals } from './tutorial'
 
-function setup(mode: Mode = 'sol', saved?: Journal, fuel?: number, campaign?: { live: boolean }) {
+function setup(mode: Mode = 'sol', saved?: Journal, fuel?: number, campaign?: LessonCampaign) {
   const system = solarSystem()
   const { ship, time } = arrive(
     system.bodies.find((b) => b.id === 'earth')!,
@@ -602,6 +604,43 @@ it.each(['retime', 'review', 'expire'] as const)(
     advance(62 * 60)
     expect(ticks.planning.outcome).toBe('complete')
     expect(render!(idle)).toMatchObject({ stage: 'check' })
+    dispose()
+  },
+)
+
+it.each([10, 12])(
+  'rechecks a %i m/s update during a paused countdown before granting credit',
+  (prograde) => {
+    const remember = vi.fn()
+    const { act, advance, ticks, ready, render, dispose } = setup('sol', surveyed(), undefined, {
+      live: true,
+      firstOrbit: { ...firstOrbit(), remember },
+    })
+    const node = { time: ticks.current().time + 60, prograde: 10, normal: 0, radial: 0 }
+    ticks.nav.nodes = [node]
+    act({ type: 'panel', panel: 'orbit' })
+    ready()
+    const editor = { ...idle, canExecute: true }
+    expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
+    act({ type: 'execute' })
+    advance(120)
+    expect(render!(idle)).toMatchObject({ stage: 'countdown' })
+    act({ type: 'panel', panel: 'orbit' })
+    const draft = { ...node, time: ready().flight.time + 60, prograde }
+    render!({ ...idle, draft })
+    act({ type: 'burn', nodes: [draft] })
+    ready()
+    expect(ticks.planning.display.guidance).toBeNull()
+    expect(ticks.nav.nodes).toEqual([draft])
+    const updated = render!(editor)
+    if (prograde === 10) expect(updated).toMatchObject({ stage: 'compare' })
+    expect(remember).not.toHaveBeenCalled()
+    act({ type: 'execute' })
+    advance(62 * 60)
+    expect(ticks.planning.outcome).toBe('complete')
+    for (let i = 0; i < 3; i++)
+      expect(render!(idle)).toMatchObject({ stage: prograde === 10 ? 'check' : 'orbit' })
+    expect(remember).toHaveBeenCalledTimes(prograde === 10 ? 1 : 0)
     dispose()
   },
 )

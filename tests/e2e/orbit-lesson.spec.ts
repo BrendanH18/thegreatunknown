@@ -86,7 +86,7 @@ test('the first burn compares live altitudes and keeps arming separate from edit
   await expect(page.locator('.mass')).toHaveText('18000 kg')
 })
 
-test('Review saved burn allows a pilot to retime an aborted lesson and earn credit once', async ({
+test('Review saved burn allows a pilot to retime an aborted lesson and earn credit', async ({
   page,
 }) => {
   test.setTimeout(180_000)
@@ -114,6 +114,32 @@ test('Review saved burn allows a pilot to retime an aborted lesson and earn cred
   await stage('check')
   await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')
   await snap(page, 'retime-success')
+})
+
+test('editing a paused countdown cancels ignition and lets the pilot review the new time', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const { button, chart, stage } = await openLesson(page)
+  await button('Use 10 m/s').tap()
+  await button('Add burn').tap()
+  await stage('compare')
+  await button('Execute next burn').tap()
+  await advance(page, 120)
+  await page.keyboard.press('m')
+  await stage('frozen')
+  const time = chart.locator('[name=time]')
+  await expect(time).toHaveValue('58')
+  await time.fill('60')
+  await button('Update burn').tap()
+  await stage('compare')
+  await expect(button('Abort burn')).toBeHidden()
+  await snap(page, 'paused-update')
+  await button('Execute next burn').tap()
+  await stage('countdown')
+  await advance(page, 62 * 60)
+  await stage('check')
+  await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')
 })
 
 for (const wait of [6, 10, 20]) {
