@@ -6,6 +6,7 @@ import { createProgression } from '../../src/game'
 import { apsisSpeed, kepler } from '../../src/physics/kepler'
 import { vec } from '../../src/physics/vectors'
 import { createShip } from '../../src/ship'
+import { engineExhaust } from '../../src/ship/burn'
 import { transferAlternative } from '../../src/ui/jumpReserve'
 import { cockpit, system } from './flight'
 import { body, deltaVLeft, journey } from './transferFlight'
@@ -166,4 +167,69 @@ it('keeps the late search margin when the full-tank check is sliced', () => {
   })
   expect(situation.ship.fuel).toBe(1010)
   expect(review(start, 1025).draft.quote?.legs[0]?.label).toBe('Late capture at Jupiter')
+})
+
+const mars = { program: 'transfer', targetId: 'mars' } as const
+
+function outboundMars(seconds: number, excess: number, budget: number) {
+  const { mu, radius } = body('mars')
+  const r = radius + 280_000
+  const pass = { position: vec(r), velocity: vec(0, Math.sqrt((2 * mu) / r + excess ** 2)) }
+  const ship = createShip('mars', kepler(pass, mu, seconds))
+  ship.fuel = ship.dryMass * Math.expm1(budget / engineExhaust(level))
+  return cockpit({ ship, time: 3e7 }, { level })
+}
+
+it.each([
+  [1, 4000, 100],
+  [3600, 4000, 1100.5],
+  // This burn needs a later centre to leave enough time to turn.
+  [3600, 7000, 1100.5],
+])(
+  'can still brake %i s past Mars periapsis at %i m/s excess',
+  { timeout: 30_000 },
+  (seconds, excess, budget) => {
+    const c = outboundMars(seconds, excess, budget)
+    const draft = c.quote(mars)
+    expect(draft).toMatchObject({
+      state: 'refused',
+      reason: 'Too little fuel to brake at Mars',
+      needsFuel: true,
+    })
+    expect(draft.shortfallDeltaV).toBeGreaterThan(0)
+    expect(transferAlternative({ flight: c.flight(), journal }, 'mars', draft)).toContain(
+      'Service → Refuel',
+    )
+    expect(transferAlternative(c.play.read(), 'mars', draft)).toBe('')
+
+    c.ship.fuel = 18_000
+    const trip = journey(c, 'mars')
+    expect(trip.burns[0]?.label).toBe('Late capture at Mars')
+    expect(trip.message).toMatch(/^In orbit .* at Mars$/)
+    expect(trip.clearance.get('mars')).toBeGreaterThan(0)
+    expect(trip.used).toBeLessThan(trip.quote.quote!.deltaV)
+    const settled = c.quote(mars)
+    expect(settled.reason).toMatch(/^Already orbiting Mars/)
+    expect(settled.needsFuel).toBeUndefined()
+  },
+)
+
+it('keeps a missed outbound pass when the refuelled ship cannot brake', () => {
+  // The first estimate fits a full tank, but the later burn does not.
+  const c = outboundMars(1, 10_000, 100)
+  for (const fuel of [c.ship.fuel, 18_000]) {
+    c.ship.fuel = fuel
+    const draft = c.quote(mars)
+    expect(draft.reason).toBe('Flying past Mars too fast to stop')
+    expect(draft.needsFuel).toBeUndefined()
+    expect(draft.shortfallDeltaV).toBeUndefined()
+    expect(transferAlternative({ flight: c.flight(), journal }, 'mars', draft)).toBe('')
+    c.dispatch({ type: 'engage', request: mars })
+    expect(c.display().engaged).toBe(false)
+  }
+  c.dispatch({ type: 'panel', panel: 'flight' })
+  c.dispatch({ type: 'warp', factor: 10_000 })
+  for (let i = 0; i < 1000 && c.ship.frameId === 'mars'; i++) c.step()
+  expect(c.ship.frameId).toBe('sun')
+  expect(c.ship.fuel).toBe(18_000)
 })

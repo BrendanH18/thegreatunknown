@@ -22,8 +22,8 @@ const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 })
 /** Keep the cause of a stop through the transfer quote's rehearsal. */
 export type ArrivalStop = Extract<AutopilotLeg, { kind: 'stop' }> &
   TransferShortfall & {
-    /** A timely braking option exceeded its budget. The quote still has to
-     * check that the heavier, refuelled ship can brake on this pass. */
+    /** A braking option exceeded its budget. The quote still has to check
+     * that the heavier, refuelled ship can brake on this pass. */
     readonly brakingShortfall?: number
   }
 export const stop = (reason: string): ArrivalStop => ({ kind: 'stop', reason })
@@ -427,14 +427,15 @@ export function* capture(
   // Brake at periapsis, on this pass or after one more turn of a loose ellipse.
   const arrival = momentum / periapsis
   const closed = apoapsis !== null && apoapsis < source.soi
-  let rejectedCost = Infinity
-  // Each candidate must leave time to turn at its own burn centre. A late
-  // burn may still fit the clock when a burn at periapsis would not.
-  function recordRejection(at: number, burn: number, required = burn) {
-    if (required < rejectedCost && inTime(situation, at, burn)) rejectedCost = required
-  }
   // A long ellipse leaves the sphere of influence before it comes back around.
   const comes = closed || inner(ship.position, ship.velocity) < 0
+  let rejectedCost = Infinity
+  // On approach, check turn time at each candidate's own burn centre.
+  // On the way out, the late search can move the centre to allow time
+  // to turn, but only after the first estimate fits the fuel budget.
+  function recordRejection(at: number, burn: number, required = burn) {
+    if (required < rejectedCost && (!comes || inTime(situation, at, burn))) rejectedCost = required
+  }
   if (toLow !== null && comes && periapsis >= 0.99 * floor) {
     for (let turn = 0; turn < (closed ? 2 : 1); turn++) {
       const at = time + toLow + turn * (orbit.period ?? 0)
@@ -515,10 +516,9 @@ export function* capture(
       return towards(situation, 'Late capture at ' + name, at, deltaV)
     at += approach - (ignitionOf(situation, at, burn).ignition - time)
   }
-  // Keep a failed outbound flyby as a missed pass. Only check a refill
-  // for a pass still ahead, after exhausting the late alternatives.
+  // The quote keeps the missed pass unless a full-tank rehearsal succeeds.
   const missed = stop('Flying past ' + name + ' too fast to stop')
-  if (toLow === null || !comes || rejectedCost === Infinity) return missed
+  if (rejectedCost === Infinity) return missed
   const failure: ArrivalStop = { ...missed, brakingShortfall: rejectedCost - afterReserves }
   return failure
 }

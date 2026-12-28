@@ -123,7 +123,8 @@ it('uses fitted mass and engine, less the cost of repeating a high departure', (
 
 it.each([
   [280_000, -3600, 1100.5, 'Staying at Mars needs 1,497 m/s · 1,100 m/s left', true],
-  [280_000, 3600, 1100.5, 'Flying past Mars too fast to stop', false],
+  [280_000, 3600, 1100.5, 'Too little fuel to brake at Mars', true],
+  [280_000, 130_000, 1100.5, 'Flying past Mars too fast to stop', false],
   [-100_000, -3600, 70.5, 'Clearing Mars needs 109 m/s · 70 m/s left', true],
   [-100_000, -300, 70.5, 'Too late to climb clear of Mars', false],
 ] as const)(
