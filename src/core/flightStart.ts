@@ -44,10 +44,15 @@ export function rememberStartCommit(commitId: string) {
 // Only a verified device flight can be continued across repeated refreshes.
 // A new start or a load without local proof must forget the previous ID,
 // even when the pilot chose the same mode and seed.
-export function rememberContinuedStart(start: FlightStart, commitId: string | undefined) {
+export function rememberContinuedStart(
+  start: FlightStart,
+  commitId: string | undefined,
+  checkpoint = false,
+) {
   try {
     const entry = { ...history.state, pendingStart: pendingQuery(start).toString() }
-    if (commitId) entry.startCommit = { continued: commitId }
+    if (commitId)
+      entry.startCommit = { continued: commitId, ...(checkpoint && { checkpoint: true }) }
     else delete entry.startCommit
     history.replaceState(entry, '', flightUrlAfterSpot())
   } catch {
@@ -55,13 +60,18 @@ export function rememberContinuedStart(start: FlightStart, commitId: string | un
   }
 }
 
-export function readStartCommit(): { id: string; continued: boolean } | undefined {
+export function readStartCommit():
+  { id: string; continued: boolean; checkpoint?: boolean } | undefined {
   try {
     const { pendingStart, startCommit } = window.history?.state ?? {}
     if (!pendingStart) return
     if (typeof startCommit === 'string') return { id: startCommit, continued: false }
     if (typeof startCommit?.continued === 'string')
-      return { id: startCommit.continued, continued: true }
+      return {
+        id: startCommit.continued,
+        continued: true,
+        checkpoint: startCommit.checkpoint === true,
+      }
   } catch {
     // Without a local identity, run the usual occupied-slot checks.
   }

@@ -197,6 +197,56 @@ test('a competing interruption cannot redirect an explicit start on first edit a
   expect(await flightStorage(page, 'sandbox')).toEqual(previous)
 })
 
+test('refresh during recovery keeps the chosen interruption ahead of a newer mode', async ({
+  page,
+  context,
+}) => {
+  await lowDetail(context)
+  await page.goto('/play?mode=sol')
+  const target = button(page, 'Select target')
+  await expect(target).toHaveAccessibleDescription('Earth', ready)
+  await interruptSandbox(page)
+  const interrupted = await flightStorage(page, 'sandbox')
+  await target.click()
+  await button(page, 'Mars').click()
+  await expect.poll(async () => (await flightStorage(page, 'sol'))?.slot.target, ready).toBe('mars')
+  const earth = (await flightStorage(page, 'sol'))!.slot
+  expect(earth.stamp!.savedAt).toBeGreaterThan(interrupted!.auto!.savedAt)
+
+  await page.goto('/play?mode=sandbox')
+  const recover = button(page, 'Recover Sandbox')
+  await expect(recover).toBeVisible(ready)
+  // Delay the archive write in this document only. Reload before the
+  // verified Sandbox slot can take over from the interruption.
+  await page.evaluate(() => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle)
+    crypto.subtle.digest = (algorithm, input) => {
+      if (!new TextDecoder().decode(input).includes('"targetId":"moon"'))
+        return digest(algorithm, input)
+      document.body.dataset.verifying = 'moon'
+      return new Promise<ArrayBuffer>(() => {})
+    }
+  })
+  await recover.click()
+  await expect(target).toHaveAccessibleDescription('Moon', ready)
+  await expect(page.locator('body')).toHaveAttribute('data-verifying', 'moon')
+  expect(await flightStorage(page, 'sandbox')).toEqual(interrupted)
+  await page.reload()
+  await expect(recover.or(target)).toBeVisible(ready)
+  await expect(recover).toBeVisible()
+  expect(await flightStorage(page, 'sandbox')).toEqual(interrupted)
+  await recover.click()
+  await expect(target).toHaveAccessibleDescription('Moon', ready)
+  await expect
+    .poll(() => flightStorage(page, 'sandbox'), ready)
+    .toMatchObject({
+      slot: { target: 'moon' },
+      auto: null,
+    })
+  expect(await page.evaluate(() => history.state?.pendingStart)).toBeUndefined()
+  expect((await flightStorage(page, 'sol'))?.slot).toEqual(earth)
+})
+
 test('a competing interruption of the same mode and seed still needs a choice', async ({
   page,
   context,

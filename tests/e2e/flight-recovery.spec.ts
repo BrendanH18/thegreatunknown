@@ -136,6 +136,16 @@ test('an unchecked outbound coast keeps the earlier Earth orbit through reload',
   if (process.env.RESUME_CAPTURE)
     await page.screenshot({ path: process.env.RESUME_CAPTURE + '/hazard.png' })
   await page.keyboard.up('Space')
+  const latest = await flightStorage(page, 'sol')
+  await page.goto('/play?mode=sandbox')
+  await active(page)
+  await button(page, 'Select target').click()
+  await button(page, 'Mars').click()
+  await expect
+    .poll(async () => (await flightStorage(page, 'sandbox'))?.slot.target, ready)
+    .toBe('mars')
+  const sandbox = await flightStorage(page, 'sandbox')
+  expect(sandbox!.slot.stamp!.savedAt).toBeGreaterThan(latest!.slot.stamp!.savedAt)
   await button(page, 'Flights').click()
   await button(page, 'New & saved flights').click()
   const earlier = button(page, /^Earlier checkpoint/)
@@ -148,11 +158,23 @@ test('an unchecked outbound coast keeps the earlier Earth orbit through reload',
   await expect(earlier).toHaveCount(0, ready)
   await expect(page.locator('.mass')).toHaveText(original.fuel + ' kg', ready)
   await expect(page.locator('.dial small')).toHaveText('Throttle')
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('First Light')
+  // Reload the chosen orbit, not the newer Sandbox or the dry Earth coast.
+  for (let i = 0; i < 2; i++) {
+    await page.reload()
+    await active(page)
+    await expect(page.locator('.mass')).toHaveText(original.fuel + ' kg')
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('First Light')
+    expect(await flightStorage(page, 'sol')).toEqual(latest)
+    expect(await flightStorage(page, 'sandbox')).toEqual(sandbox)
+  }
   await button(page, 'Select target').click()
   await button(page, 'Moon').click()
   await expect
     .poll(async () => (await flightStorage(page, 'sol'))?.slot, ready)
     .toMatchObject({ fuel: original.fuel, target: 'moon' })
+  expect(await page.evaluate(() => history.state?.pendingStart)).toBeUndefined()
+  expect(await flightStorage(page, 'sandbox')).toEqual(sandbox)
 })
 
 test('an over-budget draft cannot block a survey save or a same-task target change on reload', async ({

@@ -267,7 +267,10 @@ export async function continueFlight(
       startCommit &&
       recent?.startCommit === startCommit.id &&
       (!startCommit.continued ||
-        (recent.source === 'device' && !future.length && !player.attention(start.mode)))
+        (recent.source === 'device' &&
+          !future.length &&
+          !player.attention(start.mode) &&
+          (!startCommit.checkpoint || (previous && player.hasCheckpoint(previous)))))
     const automatic = !message && (!requested || matches) && recent
     // Consume exit IDs once. An interrupted reload may recheck Continue,
     // but opening a new decision must retire it even if the pilot cancels.
@@ -322,11 +325,15 @@ export async function continueFlight(
       const next = await choice.load()
       signal.throwIfAborted()
       if (!player.current()) break
+      // Only the unchanged device write can select its earlier orbit.
+      // The archive still checks the checkpoint digest and flight on read.
+      if (automatic && startCommit?.checkpoint && next.kind === 'load') next.checkpoint = true
       await exchange(next, signal)
       if (
         requested &&
         (!automatic || startCommit?.continued) &&
         next.kind === 'load' &&
+        !next.checkpoint &&
         next.header.seed !== null &&
         player.current()
       ) {

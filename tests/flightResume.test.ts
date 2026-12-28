@@ -212,6 +212,39 @@ test('a continued device slot still requires review if its identity, clock or sy
   }
 })
 
+test('an earlier checkpoint needs the original device write and its distinct fallback on reload', async () => {
+  const requested = { mode: 'sol', seed: 1 } as const
+  const header = { ...requested, revision: 2, savedAt: Date.now() }
+  const id = crypto.randomUUID()
+  const entry = { pendingStart: 'mode=sol', startCommit: { continued: id, checkpoint: true } }
+  const history = {
+    state: entry,
+    replaceState(state: typeof entry) {
+      this.state = state
+    },
+  }
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('history', history)
+  const device = {
+    requested,
+    archive: { inspect: async () => header },
+    commitId: () => id,
+    hasCheckpoint: () => true,
+  }
+  const same = resume(device)
+  expect(await same.flown).toBe(true)
+  expect(same.exchange.mock.calls[0]![0]).toEqual({ kind: 'load', header, checkpoint: true })
+  expect(history.state).toEqual(entry)
+  for (const changed of [{ commitId: () => crypto.randomUUID() }, { hasCheckpoint: () => false }]) {
+    history.state = entry
+    const other = resume({ ...device, ...changed }, ([flight]) => flight)
+    expect(await other.flown).toBe(true)
+    expect(other.offers).toHaveLength(1)
+    expect(other.exchange.mock.calls[0]![0]).toEqual({ kind: 'load', header })
+    expect(history.state.startCommit).not.toHaveProperty('checkpoint')
+  }
+})
+
 test('a network outage can resume one verified device flight without bypassing a sign-in or conflict decision', async () => {
   const device = {
     signedIn: true,

@@ -505,15 +505,22 @@ export async function openGame(
       // recovery before a visibility observer or another tab can get ahead.
       passage.startAutosave?.()
       delete passage.startAutosave
-      // Remember only an adopted menu choice. A retry, practice approach
-      // or earlier checkpoint cannot be recreated from a mode and seed.
+      // An interruption has no verified replacement yet. Keep the chosen
+      // mode and seed without using the old device write to skip review.
+      const recoveryChoice = next.kind === 'recover' && (!!previous || intent === 'requested')
+      const rewind = next.kind === 'load' && next.checkpoint
       const menuChoice =
-        (next.kind === 'new' && !next.retry && !next.approach && !next.spot) ||
-        (next.kind === 'load' && !next.checkpoint)
-      if (previous && menuChoice && player.current() && globalThis.location?.pathname === '/play') {
+        previous &&
+        (next.kind === 'load' ||
+          (next.kind === 'new' && !next.retry && !next.approach && !next.spot))
+      if (
+        (menuChoice || recoveryChoice || rewind) &&
+        player.current() &&
+        globalThis.location?.pathname === '/play'
+      ) {
         // A confirmed switch supersedes the preview even before the first write.
         const commit = next.kind === 'load' ? player.commitId(next.header) : undefined
-        rememberContinuedStart(voyage.authority, commit)
+        rememberContinuedStart(voyage.authority, commit, rewind)
       } else if (restoring || previous) clearPendingStart()
       previous?.dispose()
       // The outgoing modal makes the new canvas inert until its owning
