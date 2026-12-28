@@ -859,3 +859,4 @@ and run non-browser checks on their respective Boats.
 | OP111 | `bx_6jgdry2y` | Opus 5.6 High recheck To orbit with a drive fitted and the paid manual departures after OP108. |
 | Lead | `bx_w4fzpwje` | Build the integrated game after the surface guidance changes and prepare clean copies for all release checks. |
 | G168 | `bx_39feahrq` | Keep the rough-ground reserve through Settle and wait for drift to stop when fuel allows. Retain timely last-tap guidance. |
+| G169 | `bx_unvzxhxv` | Follow the actual low-fuel cues through drift, braking onto a rough site and final Settle. Reproduce OP109 and add player regressions. |
