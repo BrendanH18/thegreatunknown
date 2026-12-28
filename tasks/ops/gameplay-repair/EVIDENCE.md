@@ -55,6 +55,29 @@ the local handoff describes that assignment’s own captures.
 * The transfer checks use a guest, a simulated account and isolated storage.
   They cover the warning, keyboard focus, a future timestamp, cancellation
   and the files that actually transfer. They do not connect to Clerk.
+* For the lunar receipt, open a fresh guest Moon hover, scan and collect
+  at 25 m. The revised deck names the action that can save the rewards.
+  Chromium and WebKit checked both rewards in the verified slot on
+  landing and again after reload. The 320 px frame has Controls open.
+* For the two Saturn returns, use the 12,000 kg departures in
+  [the flight test](../../../tests/autopilot/transfer.test.ts). Take a
+  guest checkpoint just inside Saturn's frame with the ship still rising.
+  Open Maps → Autopilot, close the panel, coast at 100× for Hyperion
+  or 10,000× for Phoebe and open the panel again. The WebKit captures
+  show the wait, remaining quote and a fresh engagement. The simulation
+  test continues through braking. These are isolated guest sessions.
+* At 3% thrust over the Moon, selecting Level leaves the impact alert
+  visible at 23.3 m. The older [G81](G81/HANDOFF.md) sequence showed
+  a four-second interruption.
+* The [combined lesson measurements](lead/lesson.csv) come from the
+  twelve guided-view and lesson-view tests on Boat `bx_59mgn8w2`.
+  The build stamp was `ff4e27bb` with the changes committed in
+  `62f1cd2f` applied. Chromium and Linux WebKit used touch emulation,
+  Low, software WebGL2, DPR 1, standard colours and 14 px text. All
+  92 measured frames met the 15% limit. The closest was alignment in
+  WebKit at 320 × 480 with the lesson offered, 22,976 of 23,040 pixels.
+  See [G79](G79/HANDOFF.md) and [G80](G80/HANDOFF.md) for the earlier
+  isolated comparisons, including the alpha masks.
 
 ## Flight checks
 
@@ -66,7 +89,15 @@ the local handoff describes that assignment’s own captures.
 | [Chromium · Alignment and four readings](lead/holds-burning.png) | 320 × 480 | `3fe54453` |
 | [Chromium · Coast countdown and actual warp after tapping Holds](lead/holds-coasting.png) | 320 × 480 | `e47691ed` |
 | [Chromium · Untouched Moon approach, before the first survey](lead/preview-hover.png) | 390 × 720 | `a3335aed` |
-| [Chromium · Reload warning after collecting in the same hover](lead/preview-sample.png) | 390 × 720 | `a3335aed` |
+| [Chromium · Landing instruction after collecting in the same hover](lead/preview-sample.png) | 390 × 720 | `c91a8a15` |
+| [Chromium · Sample receipt with Controls open](lead/preview-tray.png) | 320 × 480 | `c91a8a15` |
+| [Chromium · Impact warning on taking Level](lead/level-now.png) | 390 × 844 | `01ba0ac8` |
+| [WebKit · About seven minutes to apoapsis from Hyperion](lead/hyperion-high.png) | 390 × 844 | `8177aaba` |
+| [WebKit · Saturn braking quote from Hyperion](lead/hyperion-review.png) | 390 × 844 | `01ba0ac8` |
+| [WebKit · Resumed Saturn return from Hyperion](lead/hyperion-resume.png) | 390 × 844 | `01ba0ac8` |
+| [WebKit · About eight hours to apoapsis from Phoebe](lead/phoebe-high.png) | 390 × 844 | `8177aaba` |
+| [WebKit · Saturn braking quote from Phoebe](lead/phoebe-review.png) | 390 × 844 | `8177aaba` |
+| [WebKit · Resumed Saturn return from Phoebe](lead/phoebe-resume.png) | 390 × 844 | `8177aaba` |
 | [Chromium · Steering clearance and speeds](lead/holds-steering.png) | 320 × 480 | `3fe54453` |
 | [Chromium · Field instruction during ascent](lead/chromium-phone-climb.png) | 390 × 844 | `cb53ae24` |
 | [Fast coast from Jupiter to Saturn, early desktop layout](lead/desktop.png) | 1152 × 736 | `3087607f` |

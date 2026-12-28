@@ -947,9 +947,12 @@ refuelling in Flights. A navigation failure alone never requests fuel.
 
 After a reload, `moonReturn` recognises a safe bound approach whose high
 point is in a moon's orbital band and low point is within 4% of parking
-radius. During the last 30 minutes of a climb the picker can offer the
-planet for review and explain that the pilot must coast past apoapsis.
-This is a hint based on the current orbit. No prior program is restored.
+radius. Keep the planet in the picker over the last 1% of the orbital
+period before apoapsis, with a minimum window of 30 minutes. On a climb
+`moonReturn` gives the estimated seconds to the high point. The quote
+explains how long to coast using time warp. The separate Coast to
+program may reject the close departure from the moon. On descent
+`moonReturn` gives `approach`. No prior program is restored.
 Only a descending ship can accept a quote. Both rehearsals must lower
 the high point by at least 10% before the next apoapsis. When no such
 burn fits, one additional estimate with a full tank can distinguish a
@@ -1912,6 +1915,19 @@ and docking decks map pitch, yaw and roll through the live settings. The
 lesson can suggest a destination to the Autopilot panel without changing
 the ship's target. These choices add no save or settings fields.
 
+In closed-deck flight, `Session.messageIsStatus` identifies thermal
+and landing reminders, changes to trim and refusals of heading holds.
+These yield to critical alerts. During a dangerous descent on landing
+controls, a transient log entry also yields to impact and terrain risk.
+The open deck retains its own warnings. Throttle shows delivered thrust.
+`LandingDisplay.throttleDemand` preserves a request even at burnout.
+
+For Manual and Level, assess vertical acceleration at the current tilt
+and trim. Flag an unsafe descent if the ship can exceed 0.7 m/s down
+within ten seconds and the projected speed at the pads also exceeds
+that threshold. This estimate ranks the warning. It never sets thrust.
+Approach and Rate can coast intentionally while the controller brakes.
+
 The flight focus callback calls `hud.dismissPanel()` before focusing the
 canvas. An accepted command can return to flight in the same event as
 the button press. Clean up the current chart or Settings synchronously
@@ -1952,7 +1968,10 @@ preview, even if the pilot later hovers again. Storage errors and changes
 of pilot or slot take priority.
 `blocked` warns that autosave is paused. `blockedWithRewards` means the
 pilot has already earned a discovery or sample missing from the last
-verified checkpoint. A safe flight with an outstanding reward write is
+verified checkpoint. During an assisted descent, hover or local contact
+before touchdown, `landingWithRewards` directs the pilot to land or
+reach open space. This also applies after the temporary receipt expires.
+Landing does not itself certify a write. A safe flight with an outstanding reward write is
 `pending`.
 The HUD asks without taking a checkpoint. A reward earned when the ship
 cannot save gets an unsaved receipt. Keep the warning until the local
@@ -2033,3 +2052,13 @@ The upgrade action names the item being exchanged. Only the eligible
 first drive exchange permits a level decrease in the event log and
 history. `dustRange(body)` returns metres for collection, survey offers,
 navigation and display. Existing accepted surveys use the same function.
+
+The Survey guide uses the committed flight. After validating the journal
+and checking current input, keep an active scan or engaged transfer in
+view. Check flight hazards before resuming a solar route or considering
+the fare for another jump. Preserve an explicitly selected survey when
+it can fund the trip. If fuel is short of even one fare, include the
+shortfall and a way back to saved flights. Before proposing a drive
+exchange, check for a solar coast or unsettled planet approach even if
+the pilot changed the target. A suggestion never engages a program,
+spends fuel or makes a trade.

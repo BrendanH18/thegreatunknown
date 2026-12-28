@@ -1,5 +1,14 @@
 # G81 · Landing and empty-tank warnings
 
+**Integration update.** The original capture sequence below describes
+the first fix. In `62f1cd2f` Level, trim and Cut yield immediately to
+an active warning. The [recheck](../lead/level-now.png) shows “Impact
+risk · Check thrust” above the 3% setting. OP24 subsequently found that
+refused heading changes needed the same precedence. In `e0f49bf1`
+repeated inputs during a dangerous descent keep the warning visible.
+A ten-second look ahead prevents a small hover tilt from turning the
+log red for a projected impact many minutes in the future.
+
 On `86a51146` the flight log kept showing the landing reminder at 3% throttle
 and after burnout. A dry engine also left Drag or Cooling on screen when
 the pilot held Space. The HUD read delivered thrust alone, which is always

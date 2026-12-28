@@ -295,3 +295,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_98v8r64u` | Longer climb out of Phoebe's orbit en route to Saturn. Confirm picker, coasting, pricing, engagement and resumed braking |
 | G85 | `bx_523mwtyj` | OP24 verify ordinary feedback during the actual tutorial burn in cockpit, including warp and Inspect, and correct any material overlap |
 | Lead | `bx_4a2jysdg` | OP24 keep a red landing alert visible during refused actions, check high hover sensitivity against actual descent |
+| Lead | `bx_9f6jswx2` | Preflight of previous milestone suites, mission paths and visual reference checks against the combined repairs |
