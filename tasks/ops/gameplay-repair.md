@@ -793,3 +793,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_vsdgsj5j` | Keep the low fuel alert and the right control visible while following Approach, Rate and Settle on short phones. Verify fully reachable controls. |
 | G146 | `bx_ee54smsu` | Keep the offline resume notice accurate during a pending retry. Test both successful and delayed reconnects. |
 | OP92 | `bx_8u7w5hss` | Opus 5.6 High recheck of OP91, G144–145, warning consistency and the final 40 metres on short phones. |
+| OP93 | `bx_nfahcz34` | Opus 5.6 High recheck of slow storage on paid jumps, offline resume on a pending retry, and sound with a lesson or a verified Earth save. |
