@@ -82,6 +82,8 @@ function departureAllowance(situation: Situation, route: RoutePlan) {
 // for approaching the station. If the wider ellipse would not hold, try
 // a single jump home, then prioritise getting into a safe orbit at all.
 const onwardFuel = [onwardFuelKg, baseJumpFuelKg, 0] as const
+const fareRisk = 'High point uncertain · corrections may cost a jump'
+const captureRisk = 'Capture at risk · You may fly past with too little fuel to brake'
 
 function onwardSpeed(situation: Situation, kg: number) {
   return engineOf(situation).exhaust * Math.log1p(kg / situation.ship.dryMass)
@@ -381,10 +383,9 @@ export function createTransfer(
   let departed = resumed !== null
   /** Clear of the pull of the body left behind, or no longer waiting for it. */
   let cleared = false
-  /** A capture burn has begun. Approach corrections are over. */
-  let braked = false
-  // Like the departure plan, carry the quoted choice into the flight.
-  let fuelGoal: number = onwardFuel[0]
+  /** Once braking starts, finish approach corrections and let follow-up
+   * trims use the same budget. */
+  let brakingGoal: number | null = null
   // Every loop is finite. Give up honestly rather than go round for ever.
   const left = { legs: 120, searches: 3, pushes: 4, approaches: 6, brakes: 6 }
 
@@ -470,6 +471,12 @@ export function createTransfer(
     const path = inside ? null : yield* takeUp(situation, target, allowance, resume)
     if (typeof path === 'string') return refuse(path)
     const underway = inside || path !== null
+    // Round to milligrams so inverting the rocket equation does not
+    // report an exact fare as a fraction of a gram short.
+    const remaining = (deltaV: number) => {
+      const leftover = Math.max(0, total - deltaV) / engineOf(situation).exhaust
+      return Math.round(ship.dryMass * Math.expm1(leftover) * 1e6) / 1e6
+    }
     const result = (
       legs: QuoteLeg[],
       margin: number,
@@ -482,10 +489,7 @@ export function createTransfer(
       const deltaV = legs.reduce((sum, leg) => sum + leg.deltaV, 0)
       // Report what remains after the whole quote including allowances,
       // independent of whether this was an original or resumed route.
-      // Round to milligrams so inverting the rocket equation does not
-      // report an exact fare as a fraction of a gram short.
-      const leftover = Math.max(0, total - deltaV) / engineOf(situation).exhaust
-      const fuelAfter = Math.round(ship.dryMass * Math.expm1(leftover) * 1e6) / 1e6
+      const fuelAfter = remaining(deltaV)
       let outcome: string
       if (typeof orbit === 'string') outcome = orbit
       else {
@@ -510,7 +514,8 @@ export function createTransfer(
       // when necessary. The real ship still has the full braking budget.
       const limited = yield* rehearse(resume(entry ?? path!.plan, wanted), flown.start)
       // Keep a last chance to capture even if the full allowance does not fit.
-      const fallback = limited && typeof limited !== 'string' ? limited : flown
+      const covered = limited !== null && typeof limited !== 'string'
+      const fallback = covered ? limited : flown
       // A shorter capture can also skip a later trim. Show that burn and
       // its time if the uncorrected flight takes it. Cover the more costly
       // of the two flights, with steering still in hand in either case.
@@ -520,6 +525,14 @@ export function createTransfer(
       const { legs, end } = priced
       const margin = most - cost(priced)
       const timing = 'in ' + duration(end.time - situation.time)
+      if (!covered) return result(legs, margin, end.time, captureRisk, timing)
+      // At a fare boundary the far side jumps down as we spend the fare
+      // on braking. An intermediate correction can therefore leave a higher
+      // orbit than either rehearsal. Keep the conservative fuel estimate.
+      const best = remaining(cost(flown) + reserve)
+      const worst = remaining(most + reserve)
+      if (onwardFuel.some((kg) => worst < kg && kg <= best))
+        return result(legs, margin, end.time, fareRisk, timing)
       const { periapsis, apoapsis } = conic(flown.end.ship, mu)
       const other = conic(fallback.end.ship, mu).apoapsis!
       const orbit = {
@@ -560,10 +573,7 @@ export function createTransfer(
         reason:
           'This ' + shortfall(situation, spent + aside + captureFloor(situation, targetId, excess)),
       }
-    // Keep the original flight's best affordable fuel goal. Price the wider
-    // ellipse separately so that a precaution cannot spend a fare in flight.
     // A resumed path has already priced its next push from the actual state.
-    fuelGoal = base.kg
     const wanted = path ? aside : Math.max(aside, departureAllowance(free, route))
     const priced = wanted === aside ? base : price(wanted)
     // If even the widest capture cannot cover all the corrections, show how
@@ -589,19 +599,15 @@ export function createTransfer(
     const timing = path
       ? (drifting ? 'in up to ' : 'in ') + duration(flight)
       : duration(flight) + ' after departure'
-    if (!priced || priced.kg !== fuelGoal) {
-      const risk = priced
-        ? 'High point uncertain · corrections may cost a jump'
-        : 'Capture at risk · You may fly past with too little fuel to brake' +
-          (path ? '' : '. Try a later departure')
+    if (!priced) {
+      const risk = path ? captureRisk : captureRisk + '. Try a later departure'
       return result(legs, margin, arrival, risk, timing)
     }
-    // If corrections cost less than allowed, we can bring the far side down.
-    const most = total - reserve - onwardSpeed(situation, fuelGoal) - spent - (path?.push ?? 0)
-    const nearest =
-      braking >= priced.budget - 1
-        ? captureEstimate(situation, targetId, excess, most)?.apoapsis
-        : undefined
+    // If corrections cost less than allowed, we may keep another fare
+    // instead of bringing the far side down. Include any known push either way.
+    const best = price(path?.push ?? 0)
+    if (best?.kg !== priced.kg) return result(legs, margin, arrival, fareRisk, timing)
+    const nearest = braking >= priced.budget - 1 ? best.end.apoapsis : undefined
     return result(legs, margin, arrival, { ...priced.end, nearest }, timing)
   }
 
@@ -649,28 +655,28 @@ export function createTransfer(
   }
 
   function* arrive(situation: Situation, route: RoutePlan): Generator<void, AutopilotLeg, void> {
-    if (left.approaches > 0 && !braked) {
+    if (left.approaches > 0 && brakingGoal === null) {
       const leg = yield* correction(situation, route)
       if (leg?.kind === 'burn') left.approaches--
       if (leg) return leg
     }
-    // Recheck with the true arrival state. Never miss a necessary burn
-    // because a correction or a late departure cost more than expected.
+    // Recheck every fare from the actual approach, just as after a reload.
+    // A conservative departure quote or an earlier coast may have allowed
+    // for corrections the ship never needed.
     let leg: AutopilotLeg | undefined
     for (const kg of onwardFuel) {
-      if (kg > fuelGoal) continue
+      if (brakingGoal !== null && kg > brakingGoal) continue
       leg = yield* capture(situation, targetId, onwardSpeed(situation, kg) + correctionMargin)
       if (leg.kind !== 'stop' || kg === 0) {
-        fuelGoal = kg
+        if (leg.kind === 'burn') brakingGoal = kg
         break
       }
     }
     if (!leg) return stop('Could not calculate arrival at ' + name)
-    if (leg.kind === 'coast' && !braked) {
+    if (leg.kind === 'coast' && brakingGoal === null) {
       const wait = leg.until - situation.time
       return wait > glance ? { ...leg, until: leg.until - wait / 2 } : leg
     }
-    braked ||= leg.kind === 'burn'
     if (leg.kind !== 'burn' || left.brakes-- > 0) return leg
     const target = sourceOf(situation.tree, targetId)
     return settled(situation, target)

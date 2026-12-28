@@ -314,12 +314,15 @@ describe('closed loop', () => {
       expect(corrected.situation.ship.fuel).toBeGreaterThan(quote.fuelAfter!)
       expect(corrected.situation.ship.fuel < 500).toBe(fuel === 2050)
       expect(quote.fuelAfter! < 500).toBe(fuel === 2050)
+      if (fuel === 2050) expect(quote.summary).toMatch(/High point uncertain.*may cost a jump/)
+      else expect(quote.summary).toMatch(/^Orbit about .* × .*–.* km/)
     }
     // Do not refuse a last chance to capture when the full contingency
     // no longer fits, or offer one when even the minimum burn cannot fit.
     const last = travel(inbound(1400), 'mars')
     expect(last.flight.end.kind).toBe('done')
     expect(last.quote.fuelAfter).toBeLessThan(1)
+    expect(last.quote.summary).toMatch(/Capture at risk.*may use all fuel/)
     expect(last.quote.deltaV).toBeLessThanOrEqual(available(inbound(1400)))
     expect(reason(finish(flyTo('mars').quote(inbound(1300))))).toMatch(/Staying at Mars needs/)
   })

@@ -350,6 +350,53 @@ describe('transfers after reopening a flight', { timeout: 60_000 }, () => {
     expect(resumed.ship.fuel).toBeCloseTo(c.ship.fuel, 1)
   })
 
+  it.each([
+    { fuel: 14_400, quoted: 0, retained: 500 },
+    { fuel: 16_200, quoted: 500, retained: 1100 },
+  ])('keeps the same extra fare at Mars from $fuel kg', ({ fuel, quoted, retained }) => {
+    const c = cockpit()
+    c.ship.fuel = fuel
+    const request = { program: 'transfer', targetId: 'mars' } as const
+    const departure = c.engage(request).quote!
+    flyUntil(c, () => c.ship.frameId === 'sun')
+    const solar = reopen(c).quote(request).quote!
+    flyUntil(c, () => c.ship.frameId === 'mars')
+    const entry = reopen(c)
+    flyUntil(c, () => c.display().phase === 'burning')
+    expect(c.display().label).toBe('Set the approach to Mars')
+    flyUntil(c, () => c.display().phase === 'coasting')
+    expect(c.ship.fuel).toBeLessThan(entry.ship.fuel)
+    const approach = reopen(c)
+    flyUntil(c, () => !c.display().engaged)
+    expect(c.last()).toMatch(/^In orbit/)
+    expect(c.ship.fuel).toBeGreaterThan(retained)
+    expect(c.ship.fuel).toBeLessThan(retained + 50)
+    expect(c.flight().orbit.apoapsis!).toBeLessThan(0.5 * c.flight().primary.soi)
+
+    const quotes = [departure, solar]
+    for (const resumed of [entry, approach]) {
+      const trip = journey(resumed, 'mars')
+      expect(trip.message).toMatch(/^In orbit/)
+      expect(trip.used).toBeLessThan(trip.quote.quote!.deltaV)
+      expect(trip.clearance.get('mars')).toBeGreaterThan(0)
+      expect(resumed.ship.fuel).toBeCloseTo(c.ship.fuel, 1)
+      expect(resumed.flight().orbit.periapsis / c.flight().orbit.periapsis).toBeCloseTo(1, 4)
+      expect(resumed.flight().orbit.apoapsis! / c.flight().orbit.apoapsis!).toBeCloseTo(1, 4)
+      quotes.push(trip.quote.quote!)
+    }
+    // The full allowance can cost a fare and put us in a much lower orbit.
+    // An intermediate correction can give a higher orbit than either endpoint.
+    for (const quote of quotes) {
+      expect(quote.fuelAfter).toBeGreaterThanOrEqual(quoted)
+      expect(quote.fuelAfter).toBeLessThan(quoted + 1)
+      expect(quote.summary.includes('may use all fuel')).toBe(quoted === 0)
+      expect(quote.summary).toMatch(/High point uncertain.*may cost a jump/)
+      expect(quote.summary).not.toContain('×')
+      expect(quote.legs.at(-2)).toMatchObject({ label: 'Corrections' })
+      expect(quote.legs.at(-1)).toMatchObject({ label: 'Steering reserve', deltaV: 25 })
+    }
+  })
+
   it('replans the remaining braking after cutting a Mars capture partway through', () => {
     const c = cockpit()
     c.ship.fuel = 15_500
