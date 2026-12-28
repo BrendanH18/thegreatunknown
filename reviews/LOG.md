@@ -2335,3 +2335,11 @@ are outside these results.
 | RA22 | eca26a69 | Approved | Verified the retimed burn earns credit once and Fast cancels during a burn. The lead followed up on Reset, custom thrust and editing an armed countdown in 86ae3e28 and 97ddae1c. |
 | RA23 | bc1abb77 | Changes requested | The competing-writer race was fixed. An old exit receipt could survive a confirmed Earth restart and silently restore the old flight. The lead reproduced this and a stale offline test, then fixed both in 84aa231b. |
 | RA24 | b1e72ae2 | Changes requested | Hover worked. A stick nudge in Settle, climb or terminal Approach still cut power. G47 and G48 address steering and damping with trim. |
+| RA25 | 61aa2b8c | Approved | Confirmed the verified reward receipt, full departure and stale writer handling. The unrelated tow failure is covered by 6103ac54. |
+| RA26 | 65680e16 | Changes requested | Steering after a paid lift could immediately bring back a fuel stop suggestion. The lead reproduced that in simulation and WebKit. 9f57f1be used the existing approach allowance. RA32 rechecked it. |
+| RA27 | 7543bebc | Changes requested | A stale test offered a time-only repair after adding a Normal burn. d63c6434 checked both reset and correct timing. G51 followed up on custom edits in an unfired lesson. |
+| RA28 | db2892ad | Approved | Continue revalidates the chosen slot through repeated reloads. A confirmed Earth restart retires the old receipt. |
+| RA29 | a52ce870 | Changes requested | Level, Manual or a small stick input could still drop the ship while Approach settled or Rate coasted after Launch. 02b95962 covered both intervals on the Moon and Mars. |
+| RA30 | a52ce870 | Changes requested | The survey result and fuel hint coexist. G45 expected superseded messages. a921c714 updated them. The review also reproduced a 503 kg change after reloading an arrival. G52 reconsidered the capture budget in both flights. 9d04003c checked the revised warnings. |
+| RA31 | f3a57b04 | Approved | G49 points to the correct archive when a guest interruption blocks transfer. Both signup and account previews were inspected. |
+| RA32 | 01646a80 | Approved | After service, Depart and Move clear spent about 47 kg across all five stations. A lifted ship spending normal steering fuel no longer suggests the stop it just made. |

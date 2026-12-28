@@ -153,3 +153,39 @@ files and sends each change through independent Claude review.
 | Lead | `bx_5axnvayk` | Distinguish a pause before scanning from an earned reward at risk and recheck the capture advice |
 | RA34 | `bx_6whfmg9a` | Recheck landing takeover before hover confirmation and while coasting after liftoff |
 | RA36 | `bx_5auzyah3` | Recheck capture reserves on either side of a jump fare with a saved flight and no reload |
+| Lead | `bx_t9ygkr3r` | Production build with the revised arrival reserve, landing controls and autosave status |
+| Lead | `bx_z4ebx3ts` | chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_gcq9gnx8` | chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_h5k45wcm` | chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_45pd5qhh` | chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_2rsaag2m` | Cold start, controls and device reporting in five desktop browsers |
+| Lead | `bx_j95ahfu9` | Renderer pixels, idle and recovery, loopback HTTPS and Observatory revisit |
+| Lead | `bx_j8xrwmrh` | Full lunar and transfer sweeps, style, static checks and local HTTP |
+| Lead | `bx_d9rqq2fr` | Disposable PostgreSQL 16 and local archive verification, notices and shipped assets |
+| Lead | `bx_9235wfhq` | chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_227mq3a7` | chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_k88qdgg6` | chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_7jxyrhst` | chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_rc96dqx2` | Original Earth Return deorbit check with the first burn setting |
+| Lead | `bx_xjac5mu8` | chromium · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_dndp9wcx` | firefox · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_tt88jg53` | webkit · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_neyh9u69` | webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_hnx6395f` | webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_geu2dtp4` | webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_8keqjfdf` | webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_sx36xa5k` | Chromium · Survey before and after a verified Moon departure save on the revised capture and warning build |
+| Lead | `bx_8g6kwguu` | Chromium · Inbound Mars flight reload, capture and tow on the revised capture and warning build |
+| Lead | `bx_c6ftrapg` | WebKit · Survey before and after a verified Moon departure save on the revised capture and warning build |
+| Lead | `bx_ncqcsnwz` | WebKit · Inbound Mars flight reload, capture and tow on the revised capture and warning build |
+| Lead | `bx_gp66mhvf` | Chromium · Stock Moon survey, paid jumps, Meridian service on the revised capture and warning build |
+| Lead | `bx_m9hzjra9` | Chromium · First lift, departure intervals and Shepherd mission on the revised capture and warning build |
+| Lead | `bx_vgqse58b` | WebKit · Stock Moon survey, paid jumps, Meridian service on the revised capture and warning build |
+| Lead | `bx_s5szjx59` | WebKit · First lift, departure intervals and Shepherd mission on the revised capture and warning build |
+| Lead | `bx_zwrqzhvb` | Chromium · Teaching and flying freely across screen sizes |
+| Lead | `bx_be2pjycb` | WebKit · four timed lunar burns, orbital sampling and guest export |
+| Lead | `bx_gfsa5qyk` | First burn, elapsed time and Moon course |
+| Lead | `bx_dc6fv95p` | WebKit · Teaching and flying freely across screen sizes |
+| RA37 | `bx_y54fuypm` | Combined checkpoint, history, transfer ownership, restore, repeated refresh and archive protection review |
+| RA38 | `bx_7wuv2yed` | Integrated cloud and guest identity, sharing, transfer dialog, homepage and menu review |
+| RA39 | `bx_n7spxac9` | Earth Return, independent mode choice, launching from the menu, desktop and phone flight controls review |
