@@ -17,23 +17,30 @@ import { engineExhaust } from '../ship/burn'
 const service = 'Flights → New & saved flights → Service → Refuel.'
 const stormwatchDeparture =
   ' · Dock at Stormwatch via Flights → Space stations. Service ship → Quote high orbit. Recheck the route from there.'
+const shepherdDeparture =
+  ' · A full tank falls short here. Try Shepherd via Flights → Space stations. Dock, then Service ship → Depart → Move clear. Recheck the route.'
 const tankKg = 18_000
 // These moons priced above a full tank from Shepherd even at engine 3.
 const shortFromShepherd = new Set(['tethys', 'dione', 'rhea', 'hyperion'])
+// Only these departures were also ready with a stock engine at the berth.
+const readyFromShepherd = new Set(['titan', 'iapetus', 'phoebe'])
 
-// The escape budget says little about a moon transfer. Keep the lift
-// hint below the moons or in a circular orbit at Io's distance, well
-// clear of Io itself. A pass through the band can be an incoming ship.
-function lowJupiterOrbit({ orbit, primary, sources, ship }: Flight) {
+// A priced refusal can also be an incoming encounter. Around Saturn,
+// stay between moon bands, outside the four-SOI approach range used by
+// underway(). At Jupiter keep the lift below the moons or in a circular
+// orbit at Io's distance, well clear of Io itself.
+function stationDepartureOrbit({ orbit, primary, sources, ship }: Flight) {
   const high = orbit.apoapsis
   if (!high || high >= primary.soi) return false
   return sources.every(({ body, frame, soi }) => {
     if (body.parentId !== primary.body.id) return true
     if (!body.orbit) return false
     const { periapsis, eccentricity } = body.orbit
+    const far = (periapsis * (1 + eccentricity)) / (1 - eccentricity)
+    if (primary.body.id === 'saturn')
+      return high < periapsis - 4 * soi || orbit.periapsis > far + 4 * soi
     if (high < periapsis - soi) return true
     if (body.id !== 'io' || orbit.eccentricity >= 1e-4) return false
-    const far = (periapsis * (1 + eccentricity)) / (1 - eccentricity)
     const { x, y, z } = frame.position
     const p = ship.position
     return high <= far + soi && Math.hypot(p.x - x, p.y - y, p.z - z) > 2 * soi
@@ -82,12 +89,13 @@ export function transferAlternative(
   const port = portIds.find((port) => port === id)
   const local = orbit.apoapsis && orbit.apoapsis < primary.soi
   const jovianMoon = destination?.parentId === 'jupiter'
-  const canSuggestLift =
-    jovianMoon &&
-    (target === 'callisto' || target === 'ganymede') &&
+  const freeOrbit =
+    (jovianMoon || port === 'saturn') &&
+    local &&
     !flight.station?.docked &&
     !flight.station?.selected &&
     orbit.periapsis > floorRadius(primary.body, null)
+  const canSuggestLift = freeOrbit && jovianMoon && (target === 'callisto' || target === 'ganymede')
   if (fits && extra >= stationApproachFuelKg) {
     if (sandbox) return ' · ' + service
     if (port && port !== target && local) {
@@ -100,8 +108,14 @@ export function transferAlternative(
       return ` · Check for ${stop} at ${portNames[port]} via Flights → Space stations. Review the route again after service.`
     }
   }
-  if (canSuggestLift && shortfallDeltaV > 0 && !fits && lowJupiterOrbit(flight))
-    return stormwatchDeparture
+  const canSuggestShepherd = freeOrbit && port === 'saturn' && readyFromShepherd.has(target)
+  if (
+    (canSuggestLift || canSuggestShepherd) &&
+    shortfallDeltaV > 0 &&
+    !fits &&
+    stationDepartureOrbit(flight)
+  )
+    return canSuggestLift ? stormwatchDeparture : shepherdDeparture
   // A round trip through the Atlas always returns to Earth, even when
   // the unaffordable departure from Jupiter was for a different planet.
   const jovianDeparture = lift && local && shortfallDeltaV > 0

@@ -275,6 +275,64 @@ it.each([
 )
 
 it.each([
+  ['titan', 100_000_000, 0],
+  ['iapetus', 100_000_000, 3],
+  ['phoebe', 300_000_000, 0],
+] as const)(
+  'rechecks %s from Shepherd when a full tank here falls short',
+  (targetId, height, level) => {
+    const start = (fuel: number) =>
+      cockpit(parked('saturn', arrivalTime, { height, fuel, over: [0, 0, 90] }), { level })
+    const request = { program: 'transfer', targetId } as const
+    const c = start(3000)
+    const full = start(18_000)
+    const draft = c.quote(request)
+    const refilled = full.quote(request)
+    expect(draft).toMatchObject({ state: 'refused', needsFuel: true })
+    expect(refilled).toMatchObject({ state: 'refused', needsFuel: true })
+    const next = cockpit(afterService(c), { level }).quote(request)
+    expect(next.state).toBe('ready')
+    expect(next.quote?.underway).toBe(false)
+    const advice = transferAlternative(c.play.read(), targetId, draft)
+    expect(advice).toMatch(
+      /Shepherd.*Flights → Space stations.*Service ship → Depart → Move clear.*Recheck/,
+    )
+    expect(transferAlternative(full.play.read(), targetId, refilled)).toBe(advice)
+    if (level === 3) {
+      const sandbox = { flight: c.flight(), journal: createProgression('sandbox', 1).journal }
+      expect(transferAlternative(sandbox, targetId, draft)).toBe(advice)
+    }
+  },
+)
+
+it('keeps the Shepherd detour out of unpriced, unsafe and incoming flight advice', () => {
+  const c = cockpit(parked('saturn', arrivalTime, { height: 100_000_000, fuel: 3000 }))
+  const { flight, journal } = c.play.read()
+  const { orbit, primary } = flight
+  const titan = flight.sources.find(({ body }) => body.id === 'titan')!
+  const station = { id: 'saturn', pose: portPose(), range: 100, ready: false } as const
+  const refusal = { needsFuel: true, shortfallDeltaV: 6000 } as const
+  const advice = (change: Partial<typeof flight>) =>
+    transferAlternative({ flight: { ...flight, ...change }, journal }, 'titan', refusal)
+  expect(advice({})).toContain('Shepherd')
+  expect(transferAlternative(c.play.read(), 'titan', {})).toBe('')
+  expect(transferAlternative(c.play.read(), 'titan', { needsFuel: true })).toBe('')
+  for (const target of ['tethys', 'dione', 'rhea', 'hyperion', 'saturn'])
+    expect(transferAlternative(c.play.read(), target, refusal)).not.toContain('Shepherd')
+  for (const apoapsis of [null, primary.soi, titan.body.orbit!.periapsis])
+    expect(advice({ orbit: { ...orbit, apoapsis } })).not.toContain('Shepherd')
+  const near = titan.body.orbit!.periapsis - 3 * titan.soi
+  expect(advice({ orbit: { ...orbit, periapsis: near, apoapsis: near } })).not.toContain('Shepherd')
+  expect(advice({ orbit: { ...orbit, periapsis: primary.body.radius } })).not.toContain('Shepherd')
+  expect(advice({ station: { ...station, selected: true, docked: false } })).not.toContain(
+    'Shepherd',
+  )
+  expect(advice({ station: { ...station, selected: false, docked: true } })).not.toContain(
+    'Shepherd',
+  )
+})
+
+it.each([
   ['callisto', 0],
   ['callisto', 1],
   ['callisto', 2],
