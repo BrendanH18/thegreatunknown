@@ -355,12 +355,30 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
       if (
         j.mode === 'unknown' ||
         !localFunding(f, j, j.data - cost.data, j.resources - cost.resources)
-      )
+      ) {
+        // A changed target does not end a solar transfer. A fast pass
+        // also needs a course check before giving up the engine.
+        if (j.mode === 'sol' && !o.destination) {
+          if (f.primary.body.id === 'sun')
+            return hint(
+              'Review the transfer',
+              'Autopilot → Fly to… · Choose a planet and check the course and fuel.',
+            )
+          if (
+            f.primary.body.parentId === 'sun' &&
+            (f.orbit.apoapsis === null || f.orbit.apoapsis >= f.primary.soi)
+          )
+            return hint(
+              'Review the approach',
+              'Autopilot → Fly to… · Check whether you can enter orbit before trading your upgrade.',
+            )
+        }
         return hint(
           'Review drive trade-in',
           `Flights → Upgrades · Trade your ${trade.item} upgrade for Jump drive 1 before your next survey.`,
           next.unmet,
         )
+      }
     }
     return (
       survey(f, j, next.unmet) ??

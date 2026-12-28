@@ -188,6 +188,20 @@ it('keeps the engine on a Venus transfer, including a disarmed solar coast after
     reason: expect.stringContaining('survey'),
   })
   expect(campaignHint(s, signals)?.reason).toContain('Autopilot → Fly to…')
+  for (const changed of [null, sun.sources.find((s) => s.body.id === 'moon')!])
+    expect(campaignHint(read(g.journal, { ...sun, target: changed }), signals)).toMatchObject({
+      title: 'Review the transfer',
+      reason: expect.stringContaining('Choose a planet'),
+    })
+  const high = orbit('venus', 5_000_000)
+  for (const apoapsis of [null, high.primary.soi * 1.1]) {
+    const pass = { ...high, orbit: { ...high.orbit, apoapsis } }
+    expect(campaignHint(read(g.journal, pass), signals)).toMatchObject({
+      title: 'Review the approach',
+      reason: expect.stringContaining('enter orbit'),
+    })
+  }
+  expect(campaignHint(read(g.journal, high), signals)?.title).toBe('Review drive trade-in')
   expect(driveTrade(g.journal)?.item).toBe('engine')
 })
 
