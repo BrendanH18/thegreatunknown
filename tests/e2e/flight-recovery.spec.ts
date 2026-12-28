@@ -113,6 +113,25 @@ test('First light keeps the warning, the latest approach and a way back after tw
   await expect(button(page, /^Earlier checkpoint/)).toHaveCount(0)
 })
 
+test('a dry ship in a safe orbit reports zero thrust even with Space held', async ({ page }) => {
+  const { record } = JSON.parse(
+    readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8'),
+  ) as { record: FlightRecord }
+  record.voyage.snapshot.ship.fuel = 0
+  await resume(page, record)
+  await expect(page.locator('#space')).toBeFocused(ready)
+  await page.keyboard.down('Space')
+  await expect(page.locator('.mission .objectiveText')).toHaveText('Fuel empty · No thrust', ready)
+  await expect(page.locator('.dial small')).toHaveText('No fuel')
+  await expect(page.locator('.thrust')).toHaveText('0%')
+  if (process.env.RESUME_CAPTURE)
+    await page.screenshot({ path: process.env.RESUME_CAPTURE + '/empty.png' })
+  await page.keyboard.up('Space')
+  await expect(page.locator('.mission .objectiveText')).not.toContainText('No thrust')
+  await page.keyboard.press('m')
+  await expect(page.locator('.live')).toContainText('No fuel · No thrust')
+})
+
 test('an unchecked outbound coast keeps the earlier Earth orbit through reload', async ({
   page,
 }) => {
@@ -138,13 +157,11 @@ test('an unchecked outbound coast keeps the earlier Earth orbit through reload',
   await page.keyboard.down('Space')
   await expect(page.locator('.thrust')).toHaveText('0%')
   await expect(page.locator('.dial .power')).toHaveAttribute('stroke-dasharray', '0 100')
-  await expect(page.locator('.mission .objectiveText')).toHaveText('Fuel empty · No thrust', ready)
+  // A hazard takes precedence over the empty-tank reminder.
+  await expect(page.locator('.mission .objectiveText')).toContainText('Impact risk', ready)
   if (process.env.RESUME_CAPTURE)
-    await page.screenshot({ path: process.env.RESUME_CAPTURE + '/empty.png' })
+    await page.screenshot({ path: process.env.RESUME_CAPTURE + '/hazard.png' })
   await page.keyboard.up('Space')
-  await page.keyboard.press('m')
-  await expect(page.locator('.live')).toContainText('No fuel · No thrust')
-  await page.keyboard.press('Escape')
   await button(page, 'Flights').click()
   await button(page, 'New & saved flights').click()
   const earlier = button(page, /^Earlier checkpoint/)

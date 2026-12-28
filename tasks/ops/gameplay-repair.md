@@ -45,3 +45,8 @@ files and sends each change through independent Claude review.
 | G15 | `bx_ce6tnfry` | Clean shared links with campaign tags |
 | G16 | `bx_h9y6f984` | Jupiter to Saturn mission feasibility |
 | G17 | `bx_zfvsupd2` | Duplicate imports and damaged backup preservation |
+| G18 | `bx_z9emv2xb` | Select which browser flights to transfer |
+| G19 | `bx_hs28t3t7` | Ask the pilot when a device clock makes the latest save ambiguous |
+| G20 | `bx_764596zu` | New pilot from Earth to the Moon, through a jump, back to Meridian and service |
+| G21 | `bx_k6rw3tfa` | Recovery if the ship runs dry on final approach |
+| Lead | `bx_rr25h25u` | Combined chooser, settings and save guards |
