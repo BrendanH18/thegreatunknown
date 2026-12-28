@@ -4,16 +4,15 @@ import { launchQuery, type FlightStart } from '../core/flightStart'
 import { hasGuestFlight } from '../game/archiveStorage'
 import { firstOrbit, guestOrbit } from '../game/firstOrbit'
 import {
+  accountLinks,
   type Clerk,
   configuration,
   connectClerk,
   playAsGuest,
   selectedPlayer,
   SessionChanged,
-  signInUrl,
   signOut,
   signUpLanding,
-  signUpUrl,
 } from './clerk'
 import styles from './account.css?inline'
 
@@ -131,7 +130,12 @@ export async function briefGuest(mode: Mode, retry?: unknown): Promise<GuestChoi
   }
 }
 
-function mountForms(clerk: Clerk, panel: HTMLElement, note: HTMLElement) {
+function mountForms(
+  clerk: Clerk,
+  panel: HTMLElement,
+  note: HTMLElement,
+  { signInUrl, signUpUrl }: ReturnType<typeof accountLinks>,
+) {
   const registering = () => new URLSearchParams(location.search).has('signup')
   let signup = registering()
   function mount(emailAddress?: string) {
@@ -205,11 +209,14 @@ export async function showAccount() {
     note.textContent = 'Still connecting. You can return to the game at any time.'
   }, 10000)
   try {
-    const clerk = await connectClerk(config, true)
+    const query = new URLSearchParams(location.search)
+    query.delete('signup')
+    const links = accountLinks(query.toString())
+    const clerk = await connectClerk(config, links)
     const user = clerk.user
     if (!user || !clerk.session) {
       panel.parentElement!.after(actions)
-      mountForms(clerk, panel, note)
+      mountForms(clerk, panel, note, links)
       return
     }
     if (!clerkUser.test(user.id)) throw new Error('Invalid account')
@@ -221,7 +228,6 @@ export async function showAccount() {
       location.replace('/')
     })
     if (unsubscribe) window.addEventListener('pagehide', unsubscribe, { once: true })
-    const query = new URLSearchParams(location.search)
     const managing = query.has('manage')
     const welcome = query.get('welcome') === '1' && !managing
     const pilot = user.primaryEmailAddress?.emailAddress ?? 'pilot ' + user.id.slice(-6)
@@ -247,7 +253,7 @@ export async function showAccount() {
       // Ordinary entry can resume an existing or newly transferred flight.
       if (choice === 'tutorial') location.replace('/play?mode=sol')
       else if (choice) location.replace('/play?' + launchQuery(choice))
-      else location.replace('/play')
+      else location.replace(links.playUrl)
     }
     if (welcome) {
       const { showBriefing } = await import('./briefing')

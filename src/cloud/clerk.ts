@@ -1,4 +1,5 @@
 import { clerkOrigin, clerkUser, playerSelection } from '../core/cloudProtocol'
+import { launchQuery, readLaunch } from '../core/flightStart'
 
 interface FormOptions {
   routing: 'hash'
@@ -27,8 +28,21 @@ export interface Clerk {
 
 export class SessionChanged extends Error {}
 
-export const signInUrl = '/account'
-export const signUpUrl = '/account?signup'
+// Carry only a canonical pending start through sign-in. readLaunch alone
+// would turn malformed or unrelated queries into an explicit Earth start.
+export function accountLinks(pending: unknown) {
+  let start = ''
+  if (typeof pending === 'string' && pending) {
+    const query = launchQuery(readLaunch(new URLSearchParams(pending))).toString()
+    if (query === pending) start = query
+  }
+  return {
+    signInUrl: start ? '/account?' + start : '/account',
+    signUpUrl: start ? '/account?signup&' + start : '/account?signup',
+    playUrl: start ? '/play?' + start : '/play',
+  }
+}
+
 // Registration has a separate destination from ordinary sign-in, including
 // when a social sign-in transfers into account creation.
 export const signUpLanding = '/account?welcome=1'
@@ -102,7 +116,7 @@ function script(url: string, key?: string) {
 
 // Use Clerk's browser entrypoints only after explicit opt-in. Keep sign-in,
 // social redirects and interactive verification outside the flight document.
-export function connectClerk(config: AccountConfig, interactive = false) {
+export function connectClerk(config: AccountConfig, interactive?: ReturnType<typeof accountLinks>) {
   async function load() {
     const sdk = window as Window & { Clerk?: Clerk; __internal_ClerkUICtor?: unknown }
     if (interactive && !sdk.__internal_ClerkUICtor)
@@ -135,9 +149,9 @@ export function connectClerk(config: AccountConfig, interactive = false) {
             formFieldInput: { minHeight: '44px', fontSize: '16px' },
           },
         },
-        signInUrl,
-        signUpUrl,
-        signInForceRedirectUrl: signInUrl,
+        signInUrl: interactive.signInUrl,
+        signUpUrl: interactive.signUpUrl,
+        signInForceRedirectUrl: interactive.signInUrl,
         signUpForceRedirectUrl: signUpLanding,
         afterSignOutUrl: '/',
       }),

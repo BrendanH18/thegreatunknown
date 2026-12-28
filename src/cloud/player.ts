@@ -12,7 +12,14 @@ import type { SaveDetails } from '../game/saveDetails'
 import { ArchiveConflict, conflict } from '../game/archiveStorage'
 import { firstOrbit, guestOrbit } from '../game/firstOrbit'
 import type { SyncState } from '../game/archiveSync'
-import { configuration, playAsGuest, playerSession, selectedPlayer, SessionChanged } from './clerk'
+import {
+  accountLinks,
+  configuration,
+  playAsGuest,
+  playerSession,
+  selectedPlayer,
+  SessionChanged,
+} from './clerk'
 import { RateLimit, remoteSaves, StaleSave } from './remote'
 
 export type SyncStatus =
@@ -337,7 +344,9 @@ export function createPlayer(openWorld: OpenTransferWorld) {
     autosave,
     current: () => !signal.aborted && (!config || owner === selectedPlayer(config)),
     openAccount() {
-      location.assign('/account')
+      // A guest opening Account in flight isn't resuming a pilot launch.
+      const pending = session?.current() ? window.history.state?.pendingStart : undefined
+      location.assign(accountLinks(pending).signInUrl)
     },
     firstOrbit: namespace ? firstOrbit(namespace) : guestOrbit,
     configured: !!config,

@@ -462,6 +462,84 @@ test('a returning pilot can explicitly fly Earth while Sandbox is the newest sav
   }
 })
 
+test('an expired sign-in keeps the requested flight through the account redirect', async ({
+  page,
+}) => {
+  await lowDetail(page)
+  const pilot = await testPilot()
+  const target = button(page, 'Select target')
+  try {
+    await pilot.signIn(page)
+    await target.click(ready)
+    await button(page, 'Moon').click()
+    await button(page, 'Flights').click()
+    await button(page, 'New & saved flights').click()
+    const earth = await autosaved(page, 'sol', true)
+    // Use the real form's redirect option. Only the fixture can restore
+    // the local pilot's session on the next document.
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem('expired')) return
+      Object.assign(window, {
+        __internal_ClerkUICtor: class {},
+        Clerk: {
+          async load() {},
+          mountSignIn(panel: HTMLElement, options: { forceRedirectUrl: string }) {
+            const submit = document.createElement('button')
+            submit.textContent = 'Sign in test pilot'
+            submit.onclick = () => {
+              sessionStorage.removeItem('expired')
+              location.assign(options.forceRedirectUrl)
+            }
+            panel.append(submit)
+          },
+        },
+      })
+    })
+    const expire = async (query: string) => {
+      await page.evaluate(() => sessionStorage.setItem('expired', '1'))
+      await page.goto(pilot.origin + '/play?' + query)
+      await expect(button(page, 'Sign in')).toBeFocused(ready)
+    }
+    const signIn = async (start: string) => {
+      await button(page, 'Sign in').click()
+      await expect(page).toHaveURL(pilot.origin + '/account?' + start)
+      await button(page, 'Sign in test pilot').click()
+      await expect(page).toHaveURL(pilot.origin + '/account?' + start)
+      await button(page, 'Continue to flight').click()
+      await expect(page).toHaveURL(pilot.origin + '/play')
+    }
+    await expire('mode=unknown&galaxy=42')
+    await expect(button(page, 'New flight')).toHaveAccessibleDescription(/Seed 42/)
+    await signIn('mode=unknown&galaxy=42')
+    await expect(target).toHaveAccessibleDescription('World 1', ready)
+    await page.reload()
+    await activeFlight(page, unknownFlight, 42)
+    expect((await flightStorage(page, 'sol', true))?.slot).toEqual(earth)
+
+    // The request can also come from a cleaned history entry. It conveys
+    // no permission to replace an occupied flight or pass along other data.
+    await expire('mode=sol&ref=private#fragment')
+    await page.reload()
+    await expect(button(page, 'Sign in')).toBeFocused(ready)
+    await signIn('mode=sol')
+    await expect(button(page, 'Continue Exploration · Earth')).toBeFocused(ready)
+    await button(page, 'Start over…').click()
+    await page.reload()
+    await expect(button(page, 'Continue Exploration · Earth')).toBeFocused(ready)
+    expect((await flightStorage(page, 'sol', true))?.slot).toEqual(earth)
+
+    await expire('mode=sandbox')
+    await button(page, 'Sign in').click()
+    await expect(page).toHaveURL(pilot.origin + '/account?mode=sandbox')
+    await button(page, 'Switch to guest').click()
+    await expect(button(page, 'Start tutorial')).toBeVisible()
+    await expect(page.getByLabel('Flight mode')).toHaveValue('exploration')
+    await expect(page.getByLabel('Starting point')).toHaveValue('sol')
+  } finally {
+    await pilot.close()
+  }
+})
+
 test('a selected pilot skips the guest briefing and keeps the same account', async ({ page }) => {
   const pilot = await testPilot()
   const selection = () => page.evaluate((key) => localStorage.getItem(key), playerSelection(issuer))
