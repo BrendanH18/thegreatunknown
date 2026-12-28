@@ -855,3 +855,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_9v9sk6ye` | Show the immediate survey or recovery action in a live impact warning and verify a missed burn in flight. |
 | OP108 | `bx_a2gpvxnc` | Opus 5.6 High check the two Triton departures, paid ascent through Galaxy, the other climbs and the To orbit recommendation. |
 | OP109 | `bx_ecdqj4q9` | Opus 5.6 High recheck the low-fuel warning through the first clear approach, movement and braking with delayed responses. |
+| OP110 | `bx_kbx7waua` | Opus 5.6 High check the flight warning from the first reading through a missed burn, escape and landing. |
