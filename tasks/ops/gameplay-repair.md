@@ -700,3 +700,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_ur9nc6dd` | Play the Damp and 100× lunar handover in both mobile engines. Check the estimate, hover, reserve, Cut and intentional takeover. |
 | G134 | `bx_hkyfuajj` | Repair the low fuel braking forecast and recognize controlled Mars climbs above the atmosphere. Test paused and active guidance, landing and intentional Cut. |
 | G135 | `bx_ycvnvbna` | Retain deferred Approach through display changes and avoid a false guidance change after a dialog descent starts. Preserve cancellation and control authority. |
+| OP81 | `bx_c8fs7wy5` | Opus 5.6 High assessment of the OP80 corrections in 57bc96a0. Verify caution when drifting back after Move clear or passing the collar while aligning. |
