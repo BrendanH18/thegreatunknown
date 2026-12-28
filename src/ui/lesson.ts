@@ -5,7 +5,7 @@ import { altitudePlot } from './orbitAltitude'
 import { key } from './readings'
 import { flightPress } from './touch'
 
-export type LessonEditor = Readonly<Pick<LessonSignals, 'draft' | 'canExecute'>>
+export type LessonEditor = Readonly<Pick<LessonSignals, 'draft' | 'canExecute' | 'newBurn'>>
 export type LessonEdge = 'compared' | 'replay' | 'review' | 'dismiss'
 type Tutorial = ReturnType<typeof createTutorial>
 type Hint = NonNullable<ReturnType<Tutorial['observe']>>
@@ -24,6 +24,8 @@ const shortcuts: Partial<Record<Hint['action'], Binding>> = {
 }
 const fields: Partial<Record<Hint['stage'], string>> = {
   add: '.apply',
+  update: '.apply',
+  clearPlan: '.clearPlan',
   consent: '.execute',
   reset: '.pick button',
 }
@@ -38,6 +40,10 @@ const phase: Partial<Record<Hint['stage'], number>> = {
   computing: 2,
   edit: 2,
   correct: 2,
+  revise: 2,
+  update: 2,
+  replan: 2,
+  late: 2,
   add: 2,
   compare: 2,
   consent: 3,
@@ -63,7 +69,7 @@ const offers = {
 function explanation(hint: Hint) {
   if (hint.stage === 'countdown') {
     if (hint.values.seconds <= 10) return 'Watch your speed at zero.'
-    if (hint.values.seconds <= 40) return 'The burn lifts the far side first.'
+    if (hint.values.seconds <= 40) return 'Watch for a higher apoapsis after the burn.'
   }
   return hint.reason
 }
@@ -198,7 +204,12 @@ export function lessonView(
     coarse = pointer?.matches
     if (host !== hud && hint?.action === 'abortBurn')
       cue.textContent = 'Return to flight → Abort burn'
-    else if (!hint || (host !== hud && hint.action === 'orbit')) cue.textContent = ''
+    else if (
+      !hint ||
+      (host !== hud && hint.action === 'orbit') ||
+      (host === hud && hint.action === 'flight')
+    )
+      cue.textContent = ''
     else cue.textContent = control(hint, keys, coarse)
   }
   function render(value: LessonDisplay) {
@@ -228,7 +239,9 @@ export function lessonView(
     const manual = name === 'review' && currentPlan === 'custom'
     const note = manual
       ? 'Choose Clear all burns to try again, or Skip to keep this plan.'
-      : (copy?.[1] ?? (hint ? explanation(hint) : ''))
+      : name === 'review' && currentPlan === 'saved'
+        ? 'Review the saved burn or choose Clear all burns to replan.'
+        : (copy?.[1] ?? (hint ? explanation(hint) : ''))
     const moved = box.parentElement !== host
     if (moved) {
       if (host === hud) header.after(box)
@@ -273,12 +286,12 @@ export function lessonView(
       const gain = km(predicted - before)
       reason.textContent = `${hint.reason} This burn would raise it by ${gain} km.`
     } else if (name === 'check') {
-      title.textContent = `Far side raised by ${km(actual - before)} km`
+      title.textContent = `Apoapsis raised by ${km(actual - before)} km`
     } else if (name === 'done') {
       title.textContent = 'Lesson complete'
       const result =
         actual > before
-          ? `You raised the far side of your orbit by ${km(actual - before)} km. `
+          ? `You raised your apoapsis by ${km(actual - before)} km. `
           : 'Compare your new orbit with the preview. '
       reason.textContent =
         result +
@@ -331,7 +344,7 @@ export function lessonView(
       destination.setAttribute('data-lesson-field', '')
       fill.textContent = 'Use ' + adjustment.value + (adjustment.field === 'time' ? ' s' : ' m/s')
       fill.ariaDescription = adjustment.title + ' in the draft only.'
-      if (name === 'edit') destination.scrollIntoView({ block: 'nearest' })
+      if (name !== 'correct') destination.scrollIntoView({ block: 'nearest' })
     }
     find.hidden = !destination
   }

@@ -262,7 +262,7 @@ function plot(
       const prior = points[i - 1]!
       mark(
         Math.abs(dot(prior.position, prior.velocity)) < Math.abs(rate) ? i - 1 : i,
-        direction > 0 ? 'Pe' : lesson && w >= 420 ? 'Ap · Far side' : 'Ap',
+        direction > 0 ? 'Pe' : lesson && w >= 420 ? 'Ap · Apoapsis' : 'Ap',
         blue,
       )
     }

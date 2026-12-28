@@ -10,7 +10,18 @@ import type { LessonEditor } from './lesson'
 import './system.css'
 import './orbit.css'
 
-const teachingSteps = new Set(['edit', 'correct', 'add', 'compare', 'consent', 'done'])
+const teachingSteps = new Set([
+  'edit',
+  'correct',
+  'add',
+  'revise',
+  'late',
+  'replan',
+  'update',
+  'compare',
+  'consent',
+  'done',
+])
 
 const markup = `
 <header><h2>${horizon}Orbit planner</h2><button>Return to flight</button></header>
@@ -399,6 +410,7 @@ export function createOrbit(
     lessonEditor(): LessonEditor {
       return (snapshot ??= Object.freeze({
         draft: dirty ? Object.freeze(draft()) : null,
+        newBurn: selected === plan.length,
         canExecute: !execute.disabled && Number.isFinite(reference),
       }))
     },

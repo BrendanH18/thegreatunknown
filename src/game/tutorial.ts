@@ -1,4 +1,4 @@
-import type { Burn, Flight, Orbit, Session, Vec3 } from '../core/contracts'
+import type { Burn, BurnStatus, Flight, Orbit, Session, Vec3 } from '../core/contracts'
 import { describe } from '../physics'
 import { engineExhaust, scheduleBurn } from '../ship/burn'
 import { complete } from './guide'
@@ -10,6 +10,8 @@ export interface LessonSignals {
   scanning: boolean
   draft: Readonly<Burn> | null
   canExecute: boolean
+  newBurn?: boolean
+  stationContact?: boolean
   event?: 'added' | 'review' | 'compared' | 'armed' | 'complete' | 'stopped'
 }
 
@@ -41,9 +43,32 @@ const hints = {
   edit: [
     'prograde',
     'Set Prograde to 10 m/s',
-    'Prograde means forward along your orbit. Speeding up raises the far side.',
+    'Prograde means forward along your orbit. Watch how the highest point changes.',
   ],
   correct: ['draft', 'Check the highlighted field', 'Change one value at a time.'],
+  revise: [
+    'draft',
+    'Correct the planned burn',
+    'Negative Prograde slows the ship. Use +10 m/s and choose Update burn, or Clear all burns.',
+  ],
+  update: ['addBurn', 'Choose Update burn', 'Check the new forecast before executing.'],
+  expired: ['orbit', 'Missed ignition', 'Open Orbit to plan a new burn at T+60 s.'],
+  replan: ['prograde', 'Burn time passed', 'Plan again at T+60 s with Prograde at 10 m/s.'],
+  late: [
+    'draft',
+    'Too late for this burn',
+    'Set T+ to 60 s and choose Update burn to allow time to align.',
+  ],
+  clearPlan: [
+    'orbit',
+    'Station contact',
+    'Clear all burns in Orbit before using Space stations → Move clear.',
+  ],
+  clearStation: [
+    'flight',
+    'Move clear of the station',
+    'Choose Flights → Space stations → Move clear before replanning.',
+  ],
   add: [
     'addBurn',
     'Choose Add burn',
@@ -84,7 +109,6 @@ const hints = {
 
 type Stage = keyof typeof hints
 const lead = 60
-const alignment = 45
 const speed = 10
 // The editor displays time relative to the paused flight. Keep the
 // suggested input and the exact, absolute-time recipe in agreement.
@@ -226,7 +250,9 @@ export function createTutorial() {
   let burnTime = NaN
   let draftEpoch = NaN
   let fuel = 0
-  let armed = false
+  let armed: BurnStatus | null = null
+  let accepted: Readonly<Burn> | undefined
+  let late = false
   let fired = false
   let retrying = false
   let surveys = -1
@@ -250,7 +276,9 @@ export function createTutorial() {
     owner = undefined
     outcome = null
     draftEpoch = epoch = burnTime = NaN
-    armed = fired = retrying = false
+    accepted = undefined
+    armed = null
+    late = fired = retrying = false
     hint = null
     stage = null
     surveys = samples = -1
@@ -276,32 +304,43 @@ export function createTutorial() {
   }
 
   // Saves contain absolute nodes, not lesson provenance. A matching node
-  // is only an offer to review. Recheck the remaining alignment window and
+  // is only an offer to review. Recheck the scheduled ignition and
   // require a new paused forecast before any lesson can follow an execution.
-  function plan(s: Session, editing = false) {
+  function nodeStatus(s: Session) {
     if (s.planner?.guidance) return 'guiding'
     const f = s.flight
     const node = f.nodes[0]
     if (!node) return null
     if (
-      editing ||
       !sampled ||
       s.autopilot?.engaged ||
       f.target?.body.id !== 'earth' ||
       f.nodes.length !== 1 ||
       !atEarth(f) ||
-      !lessonImpulse(node) ||
-      !(node.time > f.time && node.time <= f.time + lead) ||
+      !Number.isFinite(node.time) ||
+      node.time > f.time + lead ||
       !(f.ship.deltaV >= 20) ||
-      (outcome && (outcome !== 'stopped' || node.time !== burnTime))
+      (outcome && (outcome !== 'stopped' || fired || node !== accepted))
     )
       return 'custom'
+    if (node.prograde < 0 && node.normal === 0 && node.radial === 0) return 'revise'
+    if (!lessonImpulse(node)) return 'custom'
     scheduleBurn(f.ship, node.time, speed, engineExhaust(s.journal.upgrades.engine), 1, schedule)
-    // An aborted lesson can return to the exact node it was already
-    // aligning for. A loaded or edited plan has no such provenance.
-    // Flight guidance still refuses a late or misaligned ignition.
-    const retry = outcome === 'stopped' && !fired && matches(node, burnTime)
-    return schedule.ignition > f.time + (retry ? 0 : alignment) ? 'saved' : 'custom'
+    // Guidance checks actual pointing and spin through ignition. A fixed
+    // alignment allowance here would reject burns the pilot can still fly.
+    return !late && schedule.ignition > f.time ? 'saved' : 'late'
+  }
+
+  function plan(s: Session, editing = false) {
+    const status = nodeStatus(s)
+    if (!status || status === 'guiding') return status
+    return !editing && status === 'saved' ? 'saved' : 'custom'
+  }
+
+  // Every accepted edit replaces the planner's nodes, even when the
+  // replacement has the same components and absolute time.
+  function tracked(node: Readonly<Burn>) {
+    return node === accepted && matches(node, burnTime)
   }
 
   function next(s: Session, signal: LessonSignals): Stage {
@@ -311,11 +350,11 @@ export function createTutorial() {
     const earth = atEarth(f)
     if (armed) {
       if (
-        g &&
+        g === armed &&
         signal.event !== 'stopped' &&
         earth &&
         nodes.length === 1 &&
-        matches(nodes[0]!, burnTime) &&
+        tracked(nodes[0]!) &&
         Math.abs(g.requested - speed) < 1e-6
       ) {
         values.seconds = Math.max(0, g.ignition - f.time)
@@ -323,10 +362,13 @@ export function createTutorial() {
         if (f.paused) return 'frozen'
         return fired ? 'firing' : 'countdown'
       }
-      armed = false
+      const phase = armed.phase
+      late = phase === 'late'
+      armed = null
       values.seconds = 0
       if (
         !g &&
+        phase === 'complete' &&
         signal.event === 'complete' &&
         fired &&
         earth &&
@@ -350,36 +392,43 @@ export function createTutorial() {
           !(stage === 'review' && retrying && outcome === 'stopped')) ||
         signal.event !== 'armed' ||
         !earth ||
+        planner.own ||
+        s.autopilot?.engaged ||
         f.time !== epoch ||
         nodes.length !== 1 ||
-        !matches(nodes[0]!, burnTime) ||
-        !(g.ignition - f.time > (retrying ? 0 : alignment) && g.ignition <= burnTime) ||
+        !tracked(nodes[0]!) ||
+        !(g.ignition > f.time && g.ignition <= burnTime) ||
         !(Math.abs(g.requested - speed) < 1e-6)
       )
         return 'busy'
       outcome = null
       fuel = ship.fuel
-      armed = true
+      armed = g
       values.seconds = g.ignition - f.time
       return 'countdown'
     }
+    if (earth && signal.stationContact && (!outcome || outcome === 'stopped'))
+      return nodes.length ? 'clearPlan' : 'clearStation'
     // Leaving a retry preview cancels the comparison, not the aborted
     // burn. Reopening Orbit must verify this exact node and forecast again.
-    if (
-      retrying &&
-      !outcome &&
-      panel !== 'orbit' &&
-      nodes.length === 1 &&
-      matches(nodes[0]!, burnTime)
-    )
+    if (retrying && !outcome && panel !== 'orbit' && nodes.length === 1 && tracked(nodes[0]!))
       outcome = 'stopped'
+    // An overdue ignition can still have a future centre time. Let the
+    // pilot retime that node, including when guidance could not align.
+    if (nodes.length === 1 && panel === 'orbit' && !signal.newBurn) {
+      const status = nodeStatus(s)
+      if (status === 'revise' || status === 'late') {
+        if (!signal.draft) return status
+        return recipe(signal.draft, f.time) ? 'update' : 'correct'
+      }
+    }
     // The pilot can open Orbit directly after Abort, bypassing the lesson
     // button. Keep Review visible, but verify the same paused forecast
     // that the button would show before accepting an explicit Execute.
     if (outcome) {
       if (!earth) return 'unsafe'
       if (outcome === 'stopped') {
-        if (panel !== 'orbit') return 'stopped'
+        if (panel !== 'orbit') return late ? 'expired' : 'stopped'
         if (signal.draft) return 'reset'
         if (!nodes.length) return 'retry'
         epoch = NaN
@@ -402,10 +451,7 @@ export function createTutorial() {
     const { flight: f, panel, planner } = s
     const { ship, primary, nodes, controls: c, orbit } = f
     const chart = panel === 'orbit'
-    if (
-      nodes.length &&
-      (!chart || nodes.length !== 1 || epoch !== f.time || !matches(nodes[0]!, burnTime))
-    )
+    if (nodes.length && (!chart || nodes.length !== 1 || epoch !== f.time || !tracked(nodes[0]!)))
       return 'busy'
     if (!chart && panel !== 'flight') return 'flight'
     if (!chart && f.paused) return 'pause'
@@ -436,7 +482,8 @@ export function createTutorial() {
       Number.isFinite(ship.deltaV)
     ))
       return 'fuel'
-    if (!chart) return 'orbit'
+    const expired = !nodes.length && f.time >= burnTime
+    if (!chart) return expired ? 'expired' : 'orbit'
     if (!f.paused || !planner || signal.scanning) return 'invalid'
     if (planner.state === 'computing') return 'computing'
     if (
@@ -447,8 +494,10 @@ export function createTutorial() {
       return 'invalid'
     const predicted = preview(f)
     if (!predicted) return 'invalid'
-    if (!nodes.length)
-      return !signal.draft ? 'edit' : recipe(signal.draft, f.time) ? 'add' : 'correct'
+    if (!nodes.length) {
+      if (!signal.draft) return expired ? 'replan' : 'edit'
+      return recipe(signal.draft, f.time) ? 'add' : 'correct'
+    }
     if (signal.draft || !signal.canExecute || predicted <= orbit.apoapsis!) return 'invalid'
     const compared =
       values.before === orbit.apoapsis &&
@@ -482,23 +531,44 @@ export function createTutorial() {
         return null
       }
       survey(s.journal)
+      const node = s.flight.nodes[0]
+      if (
+        !armed &&
+        !outcome &&
+        accepted &&
+        node !== accepted &&
+        (node || s.flight.time < burnTime)
+      ) {
+        accepted = undefined
+        burnTime = NaN
+      }
+      // Reopening Orbit directly can bypass Review saved burn. Only the
+      // exact node already admitted by this lesson can resume that way.
+      // An Update replaces the node and must match the corrected draft.
       if (
         s.panel === 'orbit' &&
         s.flight.nodes.length === 1 &&
-        ((stage === 'add' &&
-          draftEpoch === s.flight.time &&
-          signal.event === 'added' &&
-          recipe(s.flight.nodes[0]!, s.flight.time)) ||
-          (signal.event === 'review' && !signal.draft && plan(s) === 'saved'))
+        node &&
+        !signal.draft &&
+        !signal.stationContact
       ) {
-        retrying = outcome === 'stopped' && signal.event === 'review' && !fired
-        epoch = s.flight.time
-        burnTime = s.flight.nodes[0]!.time
-        outcome = null
-        fired = false
+        const added = stage === 'add' && signal.event === 'added'
+        const applied =
+          (added || stage === 'update') &&
+          draftEpoch === s.flight.time &&
+          recipe(node, s.flight.time)
+        const reopened = !outcome && !Number.isFinite(epoch) && tracked(node)
+        if (applied || ((signal.event === 'review' || reopened) && plan(s) === 'saved')) {
+          retrying = outcome === 'stopped' && signal.event === 'review' && !fired
+          epoch = s.flight.time
+          accepted = node
+          burnTime = node.time
+          outcome = null
+          late = fired = false
+        }
       }
       stage = next(s, signal)
-      if (stage === 'add') draftEpoch = s.flight.time
+      if (stage === 'add' || stage === 'update') draftEpoch = s.flight.time
       if (
         !armed &&
         stage !== 'compare' &&
@@ -510,11 +580,13 @@ export function createTutorial() {
           values.before = values.predicted = values.actual = 0
       }
       const change =
-        stage === 'edit'
+        stage === 'edit' || stage === 'revise' || stage === 'replan'
           ? adjustments.prograde
-          : stage === 'correct' && signal.draft
-            ? adjustment(signal.draft, s.flight.time)
-            : undefined
+          : stage === 'late'
+            ? adjustments.time
+            : stage === 'correct' && signal.draft
+              ? adjustment(signal.draft, s.flight.time)
+              : undefined
       const currentPlan =
         stage === 'review' ||
         stage === 'stopped' ||
@@ -522,12 +594,13 @@ export function createTutorial() {
           ? plan(s)
           : null
       if (hint?.stage !== stage || hint.adjustment !== change || hint.plan !== currentPlan) {
-        const [action, title, reason] = hints[stage === 'stopped' && currentPlan ? 'review' : stage]
+        const [action, title, reason] =
+          hints[stage === 'stopped' && currentPlan === 'saved' ? 'review' : stage]
         hint = {
           stage,
           action,
-          title: change?.title ?? title,
-          reason: change?.reason ?? reason,
+          title: stage === 'correct' && change ? change.title : title,
+          reason: stage === 'correct' && change ? change.reason : reason,
           plan: currentPlan,
           adjustment: change,
           values,
@@ -535,7 +608,7 @@ export function createTutorial() {
       }
       return hint
     },
-    stats: () => ({ enabled, stage: stage ?? '', armed, fired, disposed }),
+    stats: () => ({ enabled, stage: stage ?? '', armed: !!armed, fired, disposed }),
     dispose() {
       reset()
       enabled = false

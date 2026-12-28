@@ -22,7 +22,7 @@ export function altitudePlot(before: number, preview: number, measured?: number)
     `<span>${label}</span><i style="--at:${position(height)}%"></i><strong>${height.toFixed(1)}</strong>`
   return `
     <div class="rise"><b>+${gain.toFixed(1)} km</b> ${measured === undefined ? 'predicted' : 'measured'}</div>
-    <div class="altitudeTitle">Far side (Ap) · km above Earth</div>
+    <div class="altitudeTitle">Apoapsis (Ap) · km above Earth</div>
     <div class="altitudeScale" style="--origin:${position(before)}%;--tick:${spacing}%">
       ${mark('Before', before)}
       ${mark('Preview', preview)}

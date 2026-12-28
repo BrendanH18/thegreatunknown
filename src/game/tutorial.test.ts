@@ -28,6 +28,10 @@ function setup(mode: Mode = 'sol', saved?: Journal, fuel?: number, campaign?: { 
     createPilot(),
     0,
     beginPrediction,
+    undefined,
+    undefined,
+    system,
+    { createLanding: null },
   )
   const game = createProgression(mode, 1, saved)
   const inert = { stats: () => ({}), dispose() {} }
@@ -387,7 +391,6 @@ it('does not resume custom, late, unsurveyed, dirty or unverified plans', () => 
     [{ ...node, normal: -1 }],
     [{ ...node, radial: 1 }],
     [{ ...node, time: flight.time + 61 }],
-    [{ ...node, time: flight.time + 45 }],
     [node, { ...node, time: node.time + 60 }],
   ]) {
     guide.replay()
@@ -396,6 +399,19 @@ it('does not resume custom, late, unsurveyed, dirty or unverified plans', () => 
     expect(read(custom, review)).toBe('busy')
     expect(custom.flight.nodes).toBe(nodes)
   }
+  guide.replay()
+  // Ignition precedes node time by about half a second. The node can
+  // still be in the editor when the engine can no longer start on time.
+  const missed = {
+    ...current,
+    flight: { ...flight, nodes: [{ ...node, time: flight.time + 0.1 }] },
+  }
+  expect(guide.invitation(missed)).toBe('custom')
+  expect(guide.observe(missed, review)).toMatchObject({
+    stage: 'late',
+    adjustment: { field: 'time' },
+  })
+  expect(guide.stats().armed).toBe(false)
   guide.replay()
   const fresh = { ...current, journal: createProgression('sol', 1).journal }
   expect(guide.invitation(fresh)).toBe('custom')
@@ -408,6 +424,147 @@ it('does not resume custom, late, unsurveyed, dirty or unverified plans', () => 
   expect(read({ ...current, flight: { ...flight, density: 1 } }, review)).toBe('unsafe')
   expect(current.planner?.guidance).toBeNull()
   expect(flight.nodes).toEqual([node])
+  dispose()
+})
+
+it.each([10, 20, 35])(
+  'keeps the original node after a %i s reading break and credits only its verified execution',
+  (delay) => {
+    const { act, advance, ticks, sample, guide, read, ready, dispose } = plan()
+    const [node] = ticks.nav.nodes
+    const editor = { ...idle, canExecute: true }
+    act({ type: 'panel', panel: 'flight' })
+    advance(delay * 60)
+    expect(guide.observe(sample(), idle)).toMatchObject({ stage: 'busy', plan: 'saved' })
+    if (delay === 35) guide.replay()
+    act({ type: 'panel', panel: 'orbit' })
+    const chart = ready()
+    expect(ticks.nav.nodes[0]).toBe(node)
+    expect(read(chart, delay === 10 ? editor : { ...editor, event: 'review' })).toBe('compare')
+    expect(ticks.planning.display.guidance).toBeNull()
+    act({ type: 'execute' })
+    expect(read(sample(), { event: 'armed' })).toBe('countdown')
+    advance((60 - delay) * 60)
+    expect(read()).toBe('firing')
+    advance(60)
+    expect(ticks.planning.outcome).toBe('complete')
+    const result = guide.observe(sample(), { ...idle, event: ticks.planning.outcome })
+    expect(result?.stage).toBe('check')
+    expect(result!.values.actual - result!.values.before).toBeGreaterThan(35_000)
+    expect(ticks.nav.nodes).toHaveLength(0)
+    dispose()
+  },
+)
+
+it('a replacement at the same absolute time needs its own review', () => {
+  const { act, read, sample, ready, dispose } = plan()
+  const node = sample().flight.nodes[0]!
+  act({ type: 'burn', nodes: [] })
+  act({ type: 'burn', nodes: [{ ...node }] })
+  expect(read(ready(), { canExecute: true })).toBe('busy')
+  act({ type: 'execute' })
+  expect(read(sample(), { event: 'armed' })).toBe('busy')
+  dispose()
+})
+
+it('measures the change in apoapsis on replay away from either apsis', () => {
+  const { guide, ticks, advance, act, ready, sample, read, dispose } = fly(false)
+  guide.replay()
+  expect(ticks.warp(100)).toBe(true)
+  advance(1200)
+  expect(ticks.warp(1)).toBe(true)
+  act({ type: 'panel', panel: 'orbit' })
+  const flight = ready().flight
+  const before = flight.orbit.apoapsis!
+  expect(before - flight.orbit.periapsis).toBeGreaterThan(35_000)
+  const draft = { time: flight.time + 60, prograde: 10, normal: 0, radial: 0 }
+  expect(read(sample(), { draft })).toBe('add')
+  act({ type: 'burn', nodes: [draft] })
+  expect(read(ready(), { event: 'added', canExecute: true })).toBe('compare')
+  act({ type: 'execute' })
+  expect(read(sample(), { event: 'armed' })).toBe('countdown')
+  advance(3600)
+  expect(read()).toBe('firing')
+  for (let i = 0; i < 120 && ticks.planning.display.guidance; i++) advance(1)
+  const { actual, predicted } = guide.observe(sample(), {
+    ...idle,
+    event: ticks.planning.outcome,
+  })!.values
+  expect(actual).toBe(ticks.current().orbit.apoapsis)
+  expect(actual - before).toBeGreaterThan(0)
+  expect(actual - before).toBeLessThan(25_000)
+  expect(Math.abs(actual - predicted)).toBeLessThan(1)
+  dispose()
+})
+
+it('distinguishes an expired unarmed burn from a successful lesson', () => {
+  const { act, read, sample, advance, ready, dispose } = plan()
+  act({ type: 'panel', panel: 'flight' })
+  advance(61 * 60)
+  expect(sample().flight.nodes).toHaveLength(0)
+  expect(read()).toBe('expired')
+  act({ type: 'panel', panel: 'orbit' })
+  expect(read(ready())).toBe('replan')
+  expect(read(sample(), { event: 'complete' })).toBe('replan')
+  dispose()
+})
+
+it('offers a later time when guidance cannot align before ignition', () => {
+  const { act, advance, ticks, ready, render, dispose } = setup('sol', surveyed(), undefined, {
+    live: true,
+  })
+  const time = ticks.current().time
+  const node = { time: time + 0.6, prograde: 10, normal: 0, radial: 0 }
+  ticks.nav.nodes = [node]
+  act({ type: 'panel', panel: 'orbit' })
+  ready()
+  const editor = { ...idle, canExecute: true }
+  expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
+  act({ type: 'execute' })
+  advance(2)
+  expect(ticks.planning.outcome).toBe('stopped')
+  expect(ticks.planning.display.guidance).toBeNull()
+  expect(render!(idle)).toMatchObject({ stage: 'expired' })
+  act({ type: 'panel', panel: 'orbit' })
+  ready()
+  expect(render!(editor)).toMatchObject({ stage: 'late', adjustment: { field: 'time', value: 60 } })
+  const draft = { ...node, time: ticks.current().time + 60 }
+  expect(render!({ ...idle, draft })).toMatchObject({ stage: 'update' })
+  act({ type: 'burn', nodes: [draft] })
+  ready()
+  expect(render!(editor)).toMatchObject({ stage: 'compare', values: { actual: 0 } })
+  dispose()
+})
+
+it('prioritises clearing the plan and station after a real fender interruption', () => {
+  const { act, advance, ticks, ready, render, dispose } = setup('sol', surveyed(), undefined, {
+    live: true,
+  })
+  const editor = { ...idle, canExecute: true }
+  render!(idle, 'replay')
+  for (const prograde of [-10, 10]) {
+    act({ type: 'panel', panel: 'orbit' })
+    const draft = { time: ready().flight.time + 60, prograde, normal: 0, radial: 0 }
+    expect(render!({ ...idle, draft })).toMatchObject({ stage: prograde < 0 ? 'correct' : 'add' })
+    act({ type: 'burn', nodes: [draft] })
+    ready()
+    expect(render!(editor)).toMatchObject({ stage: prograde < 0 ? 'revise' : 'compare' })
+    act({ type: 'execute' })
+    advance(prograde < 0 ? 62 * 60 : 16 * 60)
+    if (prograde < 0) expect(render!(idle)).toMatchObject({ stage: 'orbit', values: { actual: 0 } })
+  }
+  expect(ticks.ports?.display.rebounds).toBeGreaterThan(0)
+  expect(ticks.planning.outcome).toBe('stopped')
+  expect(render!(idle)).toMatchObject({ stage: 'clearPlan', plan: null })
+  act({ type: 'panel', panel: 'orbit' })
+  ready()
+  expect(render!(editor)).toMatchObject({ stage: 'clearPlan', plan: null })
+  act({ type: 'burn', nodes: [] })
+  ready()
+  expect(render!(idle)).toMatchObject({ stage: 'clearStation', values: { actual: 0 } })
+  act({ type: 'panel', panel: 'flight' })
+  advance(75 * 60)
+  expect(render!(idle)).toMatchObject({ stage: 'stopped', plan: null })
   dispose()
 })
 

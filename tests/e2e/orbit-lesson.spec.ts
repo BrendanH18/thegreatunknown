@@ -1,14 +1,12 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { advance, installClock } from '../lunar/clock'
-import { reachable } from '../m6-onboarding/view'
+import { reachable, snap } from '../m6-onboarding/view'
+import { flightStorage } from './flightStorage'
 import { lowDetail } from './lowDetail'
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
 
-test('the first burn compares live altitudes and keeps arming separate from editing', async ({
-  page,
-}) => {
-  test.setTimeout(150_000)
+async function openLesson(page: Page) {
   await lowDetail(page)
   await page.addInitScript(installClock)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
@@ -26,6 +24,14 @@ test('the first burn compares live altitudes and keeps arming separate from edit
   await stage('orbit')
   await page.keyboard.press('m')
   await stage('edit')
+  return { button, chart, stage }
+}
+
+test('the first burn compares live altitudes and keeps arming separate from editing', async ({
+  page,
+}) => {
+  test.setTimeout(150_000)
+  const { button, chart, stage } = await openLesson(page)
   await button('Use 10 m/s').tap()
   await stage('add')
   await reachable(button('Add burn'))
@@ -79,3 +85,66 @@ test('the first burn compares live altitudes and keeps arming separate from edit
   await expect(page.locator('.guidance')).toBeHidden()
   await expect(page.locator('.mass')).toHaveText('18000 kg')
 })
+
+for (const wait of [10, 20]) {
+  test(`one lesson burn still counts after reading for ${wait} seconds in flight`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000)
+    if (wait === 10) await page.setViewportSize({ width: 1280, height: 800 })
+    const { button, chart, stage } = await openLesson(page)
+    if (wait === 20) {
+      const revision = async () => (await flightStorage(page, 'sol'))?.slot.revision ?? 0
+      const surveyed = await revision()
+      await chart.locator('[name=prograde]').fill('-10')
+      await button('Add burn').tap()
+      await stage('revise')
+      await expect(chart.locator('.brief')).toContainText('Update burn')
+      await expect(chart.locator('[name=prograde]')).toHaveAttribute('data-lesson-field', '')
+      await snap(page, 'wrong-sign')
+      await expect.poll(revision, { timeout: 20_000 }).toBeGreaterThan(surveyed)
+      await button('Use 10 m/s').tap()
+      await stage('update')
+      await reachable(button('Update burn'))
+      const before = await revision()
+      await button('Update burn').tap()
+      await stage('compare')
+      await expect.poll(revision, { timeout: 20_000 }).toBeGreaterThan(before)
+      await page.reload()
+      await stage('offer')
+      await expect(button('Abort burn')).toBeHidden()
+      await button('Review saved burn').tap()
+    } else {
+      await button('Use 10 m/s').tap()
+      await button('Add burn').tap()
+    }
+    await stage('compare')
+    await button('Review burn').tap()
+    await button('Return to flight').tap()
+    await advance(page, wait * 60)
+    await expect(button('Review saved burn')).toBeVisible()
+    if (wait === 20) await button('Review saved burn').tap()
+    else await page.keyboard.press('m')
+    await stage('compare')
+    await expect(chart.locator('[name=time]')).toHaveValue(String(60 - wait))
+    await expect(chart.locator('[name=prograde]')).toHaveValue('10')
+    // Skip the second comparison. The original absolute node must still fire.
+    await button('Execute next burn').tap()
+    await stage('countdown')
+    await advance(page, (62 - wait) * 60)
+    await stage('check')
+    await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')
+    await expect(page.locator('.mass')).toHaveText('17944 kg')
+    await snap(page, 'credited')
+    await button('Open Orbit').tap()
+    await stage('done')
+    await expect(chart.locator('.altitudeDetail strong')).toHaveText(['400.0', '435.4', '435.4'])
+    await expect(chart.locator('.execute')).toBeDisabled()
+    await snap(page, 'result')
+    await expect
+      .poll(async () => (await flightStorage(page, 'sol'))?.slot.fuel, { timeout: 20_000 })
+      .toBeLessThan(17950)
+    await page.reload()
+    await stage('replay')
+  })
+}
