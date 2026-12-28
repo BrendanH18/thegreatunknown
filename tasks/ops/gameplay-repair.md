@@ -1025,3 +1025,33 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_55cd3kbk` | Check Collect at the survey receipt in Chromium and WebKit and preserve the warning while its interruption copy retires. |
 | OP131 | `bx_7hdx45x3` | Opus 5.6 High Recheck OP127 with G189, G190 and the lead’s receipt timing, queued write and multi-tab failure tests on bd42c077. |
 | Lead | `bx_mn9qjvy4` | Build the combined game after testing overlapping writes and reload on the survey receipt. |
+| Lead | `bx_gtqw2trh` | Combined · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_rpmdgrdh` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_adhmrm6q` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_erq2b8ua` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_gu7m5g45` | Combined · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_8thtqceg` | Combined · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_jbpbwtg6` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_f34tuwy8` | Combined · chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_ez9fd32t` | Combined · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_by3wpuhg` | Combined · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_wzbjxf6b` | Combined · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_28bvrh4t` | Combined · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_tt3dgzys` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_q9nnnt3v` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_b54zat3c` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
+| Lead | `bx_3av655py` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
+| Lead | `bx_3k5e3upv` | Combined · Chromium · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_2wq7zky6` | Combined · WebKit · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_f8au59vj` | Confirm every material change has a review assignment, check the handoff links and verify the review records. |
+| Lead | `bx_vnu6kkzn` | Combined · Chromium · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_e75zu88t` | Combined · WebKit · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_b8eerc7z` | Combined · Chromium · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_fejwugzj` | Combined · WebKit · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_8gdfxzus` | Combined · Read and fly a restored solar coast in chromium |
+| Lead | `bx_d2axhz89` | Combined · Full lunar and transfer sweeps, style, static checks and local HTTP |
+| Lead | `bx_hedusrsq` | Combined · First survey from Venus all the way home in chromium |
+| Lead | `bx_g7z42bex` | Combined · Buy an engine and trade it for the drive on reload at Venus in chromium |
+| Lead | `bx_srb9vs2t` | Combined · First survey from Venus all the way home in webkit |
+| Lead | `bx_9x33855y` | Combined · Read and fly a restored solar coast in webkit |
+| OP132 | `bx_v3k723bq` | Opus 5.6 High Recheck the five mission, bearing and burn files changed after the first reviews. Verify the final survey departure, cancellation and return in the combined game. |
