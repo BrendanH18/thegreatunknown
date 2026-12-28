@@ -86,3 +86,6 @@ files and sends each change through independent Claude review.
 | RA10 | `bx_gqtb2cn9` | Recheck an Orbit lesson opened at 2×, missed-node recovery and manual burns |
 | G32 | `bx_mqtkx9u2` | Keep landing assist and trim intact when a pad or keyboard hold arrives, including Pause |
 | RA11 | `bx_25pundh4` | Compare saves at signup and resume, conflict choices, seconds and seeds |
+| G33 | `bx_6vwjhz9x` | Reconcile resumed capture fuel estimates with reserves and consent |
+| Lead | `bx_aq5kd3cx` | Earth and Mars service directions and Stormwatch access after a refused route |
+| RA12 | `bx_6j9v94rh` | Autopilot leg, risk and engagement review on small screens |
