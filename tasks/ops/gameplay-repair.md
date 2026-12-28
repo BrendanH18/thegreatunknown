@@ -264,3 +264,5 @@ and run non-browser checks on their respective Boats.
 | G72 | `bx_67bh39ba` | Brisk walk and pause, field and station pad masks and release on context change |
 | G73 | `bx_8mxyhfq5` | Identify genuine fuel refusals and point Sandbox pilots at refuelling |
 | G74 | `bx_s2m8k48s` | Reproduce Titan to Saturn reload and provide an achievable manual or guided continuation for a bound arrival |
+| G75 | `bx_fhkac5kc` | First flight invitation and guided lesson on short phones, preserve controls, contrast and active flight visibility |
+| G76 | `bx_ggbzfmxh` | Recover a prior checkpoint from Flights and refresh while the verified replacement is still pending |
