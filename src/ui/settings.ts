@@ -79,6 +79,10 @@ const markup = `
       <dt>Right stick</dt><dd>Slide and lift</dd>
       <dt>Shoulder buttons</dt><dd>Roll left and right</dd>
       <dt>D-pad up / down</dt><dd>Forward / backward</dd>
+      <dt>D-pad left / right</dt><dd>Retrograde / prograde</dd>
+      <dt>Left trigger</dt><dd>Stop rotation (Damp)</dd>
+      <dt>Press left stick</dt><dd>Manual rotation</dd>
+      <dt>Press right stick</dt><dd>Face target</dd>
       <dt>Right trigger</dt><dd>Main thrust</dd>
       <dt>East button</dt><dd>Cut thrust</dd>
       <dt>South button</dt><dd>Scan</dd>

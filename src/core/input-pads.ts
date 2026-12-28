@@ -33,7 +33,7 @@ function sample(pad: Gamepad) {
   return mask
 }
 
-export function createPads() {
+export function createPads(commandButtons = 0) {
   const slots: (Slot | undefined)[] = []
   const state = { index: -1, pressed: 0, throttle: 0 }
   let status = 'inactive'
@@ -82,7 +82,7 @@ export function createPads() {
       const mask = sample(pad)
       // The owner must release before another pad can claim the next sample.
       // Any unselected press, including simultaneous input, needs a new neutral.
-      const moving = mask > 0 && (mask & mapped) !== 0
+      const moving = mask > 0 && (mask & (mapped | commandButtons)) !== 0
       if (moving && slot.ready && !selected && (owner < 0 || owner === i)) {
         selected = pad
         state.pressed = mask & ~slot.mask

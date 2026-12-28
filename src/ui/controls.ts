@@ -20,6 +20,14 @@ const axes: [keyof Controls, string, Binding, string, number][] = [
 
 const contacts: Partial<Record<string, number>> = { ' ': -1, Enter: -2 }
 
+function shortcut(button: HTMLButtonElement, label: string) {
+  const cap = button.lastElementChild!
+  if (cap.textContent !== label) {
+    cap.textContent = label
+    button.ariaKeyShortcuts = label
+  }
+}
+
 // Let narrow touch targets put the direction on its own line.
 function caption(label: string) {
   const [name, direction] = label.split(' ')
@@ -87,6 +95,17 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
     }
     return { button, send }
   })
+  // These select a persistent attitude mode, unlike the momentary jets.
+  const damp = document.createElement('button')
+  damp.value = 'holdDamp'
+  damp.append('Stop rotation', document.createElement('kbd'))
+  damp.ariaLabel = 'Stop rotation (Damp)'
+  const holds = document.createElement('button')
+  holds.value = 'holds'
+  holds.textContent = 'Holds'
+  holds.ariaLabel = 'Heading holds'
+  holds.ariaHasPopup = 'dialog'
+  container.append(damp, holds)
   function stop(id: number) {
     const index = held.get(id)
     if (index === undefined) return
@@ -114,15 +133,13 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
   document.addEventListener('visibilitychange', clear, { signal })
   return {
     clear,
+    damp,
+    holds,
     update(bindings: Bindings, paused: boolean) {
+      shortcut(damp, key(bindings, 'holdDamp', 'Z'))
       buttons.forEach(({ button }, i) => {
         const [, , action, fallback] = axes[i]!
-        const label = key(bindings, action, fallback)
-        const cap = button.lastElementChild!
-        if (cap.textContent !== label) {
-          cap.textContent = label
-          button.ariaKeyShortcuts = label
-        }
+        shortcut(button, key(bindings, action, fallback))
         if (button.disabled !== paused) button.disabled = paused
       })
     },

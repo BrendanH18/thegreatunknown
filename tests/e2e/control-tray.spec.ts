@@ -5,8 +5,8 @@ import { returnToControls } from './flightFocus'
 
 async function checkTray(page: Page, keyboard: boolean) {
   const tray = page.getByRole('region', { name: 'Flight controls' })
-  await expect(tray.getByRole('button')).toHaveCount(14)
-  await expect(tray.locator('kbd:visible')).toHaveCount(keyboard ? 14 : 0)
+  await expect(tray.getByRole('button')).toHaveCount(16)
+  await expect(tray.locator('kbd:visible')).toHaveCount(keyboard ? 15 : 0)
   const faults = await tray.evaluate((panel) => {
     const issues: string[] = []
     // The chase hull is below the sight. A transparent panel can still
@@ -50,10 +50,17 @@ test('manual flight leaves the hull clear and shows full keys after a swap', asy
   await toggle.click()
   await expect(thrust.locator('kbd')).toHaveText('Space')
   await checkTray(page, true)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#space')).toBeFocused()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await page.keyboard.down('Space')
   await expect(page.locator('.thrust')).toHaveText('100%')
   await page.keyboard.up('Space')
   await expect(page.locator('.thrust')).toHaveText('0%')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.factor')).toHaveText('Paused')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.factor')).toHaveText('1×')
   await page.locator('.settings').click()
   const settings = page.getByRole('dialog', { name: 'Settings' })
   await settings.getByRole('button', { name: 'Key bindings' }).click()
@@ -83,14 +90,91 @@ test('manual flight leaves the hull clear and shows full keys after a swap', asy
   await expect(thrust).toHaveClass(/held/)
   await page.keyboard.press('Escape')
   await page.keyboard.up('Enter')
-  await expect(toggle).toBeFocused()
+  await expect(page.locator('#space')).toBeFocused()
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect(page.locator('.axes .held')).toHaveCount(0)
   await expect(page.locator('.thrust')).toHaveText('0%')
 })
 
+test('keyboard navigation skips an unavailable target and keeps Space local to focused buttons', async ({
+  page,
+}) => {
+  await page.goto('http://127.0.0.1:5173/tools/target-view/')
+  await expect(page.locator('#space')).toBeFocused()
+  await page.evaluate(() => window.targetView.select(null))
+  const toggle = page.locator('.controls')
+  await toggle.press('Space')
+  await expect(toggle).toBeFocused()
+  await page.getByRole('button', { name: 'Heading holds' }).press('Enter')
+  const picker = page.getByRole('dialog', { name: 'Heading holds' })
+  await expect(picker.getByText('Face target')).toBeDisabled()
+  await page.keyboard.press('End')
+  await expect(picker.getByText(/Retrograde/)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#space')).toBeFocused()
+  await toggle.press('Space')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(toggle).toBeFocused()
+  expect(await page.evaluate(() => window.targetView.actions)).toEqual([
+    { type: 'hold', hold: 'retrograde' },
+  ])
+})
+
 test.describe('touch tray', () => {
   test.use({ hasTouch: true })
+  test('stop rotation and change holds without losing the tray or the next flight key', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width: 320, height: 568 })
+    await open(page)
+    const canvas = page.locator('#space')
+    const tray = page.getByRole('region', { name: 'Flight controls' })
+    const status = page.locator('.state small:last-child')
+    const stop = tray.getByRole('button', { name: /Stop rotation/ })
+    const holds = tray.getByRole('button', { name: 'Heading holds' })
+    const dialog = page.getByRole('dialog', { name: 'Heading holds' })
+    await page.locator('.controls').tap()
+    await tray.getByRole('button', { name: /Pitch ↑/ }).tap()
+    await expect(status).toHaveText('manual')
+    await stop.tap()
+    await expect(status).toHaveText('damp')
+    await expect(stop).toHaveAttribute('aria-pressed', 'true')
+    await page.locator('.recenter').tap()
+    await expect(tray).toBeVisible()
+    await page.locator('.frameTarget').tap()
+    await expect(tray).toBeVisible()
+    await holds.tap()
+    await expect(dialog.locator('[aria-current]')).toContainText('Damp')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(tray).toBeVisible()
+    await expect(canvas).toBeFocused()
+    await page.setViewportSize({ width: 480, height: 320 })
+    for (const [name, expected] of [
+      [/Prograde/, 'prograde'],
+      [/Retrograde/, 'retrograde'],
+      [/Face target/, 'target'],
+      [/Manual/, 'manual'],
+    ] as const) {
+      await holds.tap()
+      await expect(dialog.getByText('Face target')).toBeInViewport({ ratio: 1 })
+      await dialog.getByRole('button', { name }).tap()
+      await expect(canvas).toBeFocused()
+      await expect(status).toHaveText(expected)
+      await expect(stop).toHaveAttribute('aria-pressed', 'false')
+    }
+    await holds.press('Space')
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(status).toHaveText('damp')
+    await page.keyboard.press('Escape')
+    await expect(tray).toBeHidden()
+    await expect(canvas).toBeFocused()
+    await expect(page.locator('.thrust')).toHaveText('0%')
+  })
+
   test('guidance, warning and all axes stay reachable around the ship', async ({ page }) => {
     await page.goto('http://127.0.0.1:5173/tools/entry-instruments/?mock&safe')
     await page.locator('.controls').tap()
@@ -109,6 +193,17 @@ test.describe('touch tray', () => {
       await expect(page.locator('.entry strong')).toContainText('Ablating')
       expect((await page.evaluate(layout)).issues, String(width)).toEqual([])
       await checkTray(page, false)
+    }
+    // Short screens move the engine keys alongside the optional sound row.
+    await page.locator('.tgu').evaluate((hud) => (hud.style.inset = '0'))
+    for (const [width, height] of [
+      [320, 430],
+      [360, 400],
+      [390, 320],
+      [438, 320],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      expect((await page.evaluate(layout)).issues, String(width)).toEqual([])
     }
   })
 })

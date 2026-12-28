@@ -1,5 +1,49 @@
 import { expect, test } from '@playwright/test'
 
+test('a neutral standard pad selects holds once per press and keeps flight axes independent', async ({
+  page,
+}) => {
+  await page.goto('http://127.0.0.1:5173/tools/target-view/')
+  await expect(page.locator('#space')).toBeFocused()
+  const result = await page.evaluate(() => {
+    const buttons = Array.from({ length: 17 }, () => ({ value: 0, pressed: false }))
+    const pad = {
+      index: 0,
+      id: 'test',
+      connected: true,
+      mapping: 'standard',
+      axes: [0, 0, 0, 0],
+      buttons,
+    }
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
+    const { actions, read } = window.targetView
+    function press(index: number, pressed: boolean) {
+      buttons[index] = { pressed, value: Number(pressed) }
+      return read()
+    }
+    // A button held on connection is unsafe until the first neutral sample.
+    press(6, true)
+    press(6, false)
+    for (const index of [6, 15, 14, 11, 10]) {
+      press(index, true)
+      read()
+      press(index, false)
+    }
+    press(7, true)
+    press(4, true)
+    press(12, true)
+    const axes = press(6, true)
+    return { actions, axes }
+  })
+  expect(result.actions).toEqual(
+    ['damp', 'prograde', 'retrograde', 'target', 'manual', 'damp'].map((hold) => ({
+      type: 'hold',
+      hold,
+    })),
+  )
+  expect(result.axes).toMatchObject({ roll: 1, surge: 1, throttle: 1 })
+})
+
 test('flight requires fresh input after handover and focus interruptions', async ({
   page,
 }, info) => {

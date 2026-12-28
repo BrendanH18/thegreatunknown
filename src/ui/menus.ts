@@ -1,4 +1,4 @@
-import type { Dispatch } from '../core/contracts'
+import type { Dispatch, Hold } from '../core/contracts'
 import { earthReturn } from './menuReturn'
 
 // Local HUD actions must not dispatch panel=flight and erase the flight log.
@@ -71,7 +71,7 @@ export function menus(
     }
     if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
-    const buttons = Array.from(list.querySelectorAll('button'))
+    const buttons = Array.from(list.querySelectorAll<HTMLButtonElement>('button:enabled'))
     const index = buttons.findIndex((button) => button === event.target)
     const count = buttons.length
     let next = -1
@@ -113,8 +113,13 @@ export function menus(
     else if (next === count - 1) list.scrollTop = list.scrollHeight
   }
 
-  function show(kind: 'charts' | 'flights' | 'targets', current: string) {
-    const label = { charts: 'Maps', flights: 'Flights', targets: 'Select target' }[kind]
+  function show(kind: 'charts' | 'flights' | 'targets' | 'holds', current: string, attitude: Hold) {
+    const label = {
+      charts: 'Maps',
+      flights: 'Flights',
+      targets: 'Select target',
+      holds: 'Heading holds',
+    }[kind]
     dialog.dataset.kind = kind
     dialog.setAttribute('aria-label', label)
     title.textContent = label
@@ -181,6 +186,18 @@ export function menus(
         const entry = explore('Earth Return', () => earthReturn?.(dispatch))
         entry.id = 'earth-return'
         entry.setAttribute('aria-controls', 'return-transfer')
+      }
+    } else if (kind === 'holds') {
+      for (const [hold, label] of [
+        ['manual', 'Manual · free rotation'],
+        ['damp', 'Stop rotation (Damp)'],
+        ['prograde', 'Prograde · along velocity'],
+        ['retrograde', 'Retrograde · against velocity'],
+        ['target', 'Face target'],
+      ] as const) {
+        const button = add(label, () => dispatch({ type: 'hold', hold }))
+        if (hold === attitude) button.setAttribute('aria-current', 'true')
+        if (hold === 'target' && !current) button.disabled = true
       }
     } else if (kind === 'charts') {
       for (const panel of ['orbit', 'system', 'galaxy', 'autopilot'] as const) {

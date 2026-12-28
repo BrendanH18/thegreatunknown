@@ -32,6 +32,11 @@ const padCommands: [number, Binding][] = [
   [3, 'orbit'],
   [0, 'scan'],
   [2, 'view'],
+  [6, 'holdDamp'],
+  [10, 'holdManual'],
+  [11, 'holdTarget'],
+  [14, 'holdRetrograde'],
+  [15, 'holdPrograde'],
 ]
 
 function button(pad: Gamepad, index: number) {
@@ -54,7 +59,7 @@ export function createInput(
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   const capture = { ...options, capture: true }
-  const pads = createPads()
+  const pads = createPads(padCommands.reduce((mask, [index]) => mask | (1 << index), 0))
   const stats = Object.assign(pads.stats, { keys: 0, dragging: false })
   let cut = false
   let pointer = -1

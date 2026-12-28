@@ -853,29 +853,30 @@
         }
       }
       @media (388px <= width <= 470px) and (height < 480px) {
+        /* Four keys now fill each bank. Keep the burn figures together
+           beside sound so the final one never sits under Stop rotation. */
         & > .flight-sound:not([hidden]) {
           right: calc(4px + env(safe-area-inset-right));
-          max-width: calc(100% - 160px - env(safe-area-inset-left) - env(safe-area-inset-right));
+          padding-inline: 2px;
+          gap: 0;
+          font-size: 13px;
+          & span {
+            max-width: 40px;
+            padding: 0;
+            border: 0;
+          }
+          & button {
+            padding-inline: 2px;
+          }
         }
-        /* Put the last figure just above the sight when all four
-           readings cannot fit alongside the disclosure. */
         & .tgu > .guidance {
-          width: min(100% - 240px, 168px);
-          grid-template-columns: auto auto 1fr;
-          &:not([data-auto='steering']) div:has(.remaining),
-          &[data-auto='steering'] div:has(.pointing) {
-            position: absolute;
-            grid-area: auto;
-            top: 91px;
-            left: 142px;
-
-            width: min(
-              70px,
-              100vw - 340px - env(safe-area-inset-left) - env(safe-area-inset-right)
-            );
-            & small {
-              white-space: nowrap;
-            }
+          width: calc(100% - 200px);
+          & small {
+            font-size: 10px;
+            line-height: 1.1;
+          }
+          & div:has(.remaining) small {
+            white-space: nowrap;
           }
         }
       }

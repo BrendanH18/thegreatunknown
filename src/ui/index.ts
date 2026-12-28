@@ -3,6 +3,7 @@ import type {
   AutopilotDisplay,
   BurnPhase,
   Dispatch,
+  Hold,
   Hud,
   LandingDisplay,
   Mode,
@@ -99,6 +100,8 @@ export function createHud(
   let leg: string | undefined
   let command: 'abortBurn' | 'disengage' | undefined
   const pilot = controls(find('.axes'), dispatch, lifetime.signal)
+  const { damp, holds } = pilot
+  let attitude: Hold = 'manual'
   const choose = find<HTMLButtonElement>('.choose')
   const frame = find<HTMLButtonElement>('.frameTarget')
   const picker = menus(
@@ -235,7 +238,10 @@ export function createHud(
   function expand(open: boolean) {
     tray.hidden = !open
     toggle.setAttribute('aria-expanded', String(open))
-    if (!open) pilot.clear()
+    if (!open) {
+      cancelDamp()
+      pilot.clear()
+    }
     next = 0
   }
   // A paused landing temporarily hides the steering tray. Keep its open
@@ -271,7 +277,15 @@ export function createHud(
   window.addEventListener(
     'keydown',
     (event) => {
-      if (tray.hidden || event.key !== 'Escape' || pausedLanding()) return
+      if (
+        tray.hidden ||
+        event.key !== 'Escape' ||
+        pausedLanding() ||
+        picker.dialog.open ||
+        event.defaultPrevented ||
+        event.isComposing
+      )
+        return
       if (
         event.target !== document.body &&
         !(event.target instanceof HTMLCanvasElement) &&
@@ -279,8 +293,9 @@ export function createHud(
       )
         return
       event.preventDefault()
+      if (event.repeat) return
       expand(false)
-      toggle.focus()
+      focusFlight()
     },
     { capture: true, signal: lifetime.signal },
   )
@@ -308,7 +323,10 @@ export function createHud(
       if (button.disabled || hud.hidden || picker.dialog.open || lifetime.signal.aborted) return
       // W1 clears held keys when a HUD control takes focus.
       button.focus({ preventScroll: true })
-      if (!pausedLanding()) expand(false)
+      // Frame and heading selection leave the steering tray available.
+      // End captured axes even when the tray stays on screen.
+      if (button === frame || button === holds) pilot.clear()
+      else if (!pausedLanding()) expand(false)
       action()
     }
     button.onpointerdown = (event) => {
@@ -373,6 +391,12 @@ export function createHud(
     dispatch({ type: 'frameTarget' })
     focusFlight()
   })
+  const cancelDamp = flightPress(
+    damp,
+    lifetime.signal,
+    () => !hud.hidden && !tray.hidden && !picker.dialog.open,
+    () => dispatch({ type: 'hold', hold: 'damp' }),
+  )
   if (accounts)
     bindAction(find<HTMLButtonElement>('.account'), () =>
       dispatch({ type: 'panel', panel: 'account' }),
@@ -381,14 +405,16 @@ export function createHud(
     [choose, 'targets'],
     [maps, 'charts'],
     [flights, 'flights'],
+    [holds, 'holds'],
   ] as const) {
     if (trigger)
       bindAction(trigger, () => {
         cancelAbort()
         cancelRecenter()
         cancelSurvey()
+        cancelDamp()
         placeWarp(false) // The picker borrows guidance, but not the warp controls.
-        picker.show(kind, choose.value)
+        picker.show(kind, choose.value, attitude)
       })
   }
   find('.settings').onclick = () => dispatch({ type: 'panel', panel: 'settings' })
@@ -523,6 +549,13 @@ export function createHud(
       indexed = new WeakSet([journal.discoveries])
     }
     write('.state small', names.get(primary.body.id) ?? primary.body.name)
+    attitude = ship.hold
+    const unavailable = paused || !!ship.landed
+    disable(holds, unavailable)
+    disable(damp, unavailable)
+    if (unavailable && picker.dialog.open && picker.dialog.dataset.kind === 'holds') picker.close()
+    if (damp.ariaPressed !== String(attitude === 'damp'))
+      damp.ariaPressed = String(attitude === 'damp')
     write(
       '.state small:last-child',
       (ship.landed ? 'Landed' : ship.hold) + (rails ? ' · Rails' : ''),

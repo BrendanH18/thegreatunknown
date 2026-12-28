@@ -8,7 +8,7 @@ async function openControls(page: Page, landing: boolean) {
   await open(page, landing ? '/play?seed=42&body=moon&lat=0&lon=0' : undefined)
   if (landing) await expect(page.locator('.landingDeck:visible .ldBody')).toHaveText('Moon')
   await page.getByRole('button', { name: 'Controls', exact: true }).tap()
-  await expect(page.locator('.axes:visible button')).toHaveCount(14)
+  await expect(page.locator('.axes button:visible')).toHaveCount(landing ? 14 : 16)
 }
 
 async function checkControls(page: Page, name: string) {
@@ -24,6 +24,11 @@ async function checkControls(page: Page, name: string) {
     if (tray.scrollWidth > tray.clientWidth || tray.scrollHeight > tray.clientHeight)
       blocked.push('tray overflow')
     for (const button of hud.querySelectorAll('.axes button, .controls, .entry')) {
+      if (
+        hud.classList.contains('landingOpen') &&
+        button.matches('[value="holds"], [value="holdDamp"]')
+      )
+        continue
       const { x, y, width, height, right, bottom } = button.getBoundingClientRect()
       const clear = (u: number, v: number) =>
         button.contains(document.elementFromPoint(x + u, y + v))
