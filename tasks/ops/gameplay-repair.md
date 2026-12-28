@@ -701,3 +701,4 @@ and run non-browser checks on their respective Boats.
 | G134 | `bx_hkyfuajj` | Repair the low fuel braking forecast and recognize controlled Mars climbs above the atmosphere. Test paused and active guidance, landing and intentional Cut. |
 | G135 | `bx_ycvnvbna` | Retain deferred Approach through display changes and avoid a false guidance change after a dialog descent starts. Preserve cancellation and control authority. |
 | OP81 | `bx_c8fs7wy5` | Opus 5.6 High assessment of the OP80 corrections in 57bc96a0. Verify caution when drifting back after Move clear or passing the collar while aligning. |
+| OP84 | `bx_jeunsyy3` | Opus 5.6 High recheck of G135 after OP79. Changing the display while Approach is pending must respect pilot intent, including Close, Cut and the 250 m target. |
