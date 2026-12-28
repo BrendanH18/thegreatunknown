@@ -1055,3 +1055,7 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_srb9vs2t` | Combined · First survey from Venus all the way home in webkit |
 | Lead | `bx_9x33855y` | Combined · Read and fly a restored solar coast in webkit |
 | OP132 | `bx_v3k723bq` | Opus 5.6 High Recheck the five mission, bearing and burn files changed after the first reviews. Verify the final survey departure, cancellation and return in the combined game. |
+| Lead | `bx_sm7hmqzy` | Combined · Buy an engine and trade it for the drive on reload at Venus in webkit |
+| Lead | `bx_h97mcmpv` | Combined · Renderer pixels, idle and recovery, loopback HTTPS and Observatory revisit |
+| Lead | `bx_5cqq5jxz` | Combined · Disposable PostgreSQL 16 and local archive verification, notices and shipped assets |
+| OP133 | `bx_vxn84k9n` | Opus 5.6 High Verify the remaining launch note, control and landing test changes made after the original file reviews on the integrated game. |
