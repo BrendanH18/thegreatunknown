@@ -115,3 +115,6 @@ files and sends each change through independent Claude review.
 | RA23 | `bx_mnz8dn6c` | Check explicit starts through first-edit interruption races, account recovery and offline mode |
 | G43 | `bx_eq4yj2qs` | Make elapsed time in the lesson readable without rounding away precise pilot or computer burns |
 | RA24 | `bx_b5v2ex5k` | Check Rate/Level steering handoff, direct thrust, Cut, paused control and landing deck instructions |
+| G44 | `bx_hr4jawfq` | Show earned survey completion alongside low fuel station guidance on desktop and touch |
+| G45 | `bx_wp7nk9a8` | Check a real saved transfer reload within an arrival sphere and verify the fuel quote through capture |
+| Lead | `bx_v6hn35uu` | Match refuelling suggestions to refused transfer reasons and clarify what an estimate means |
