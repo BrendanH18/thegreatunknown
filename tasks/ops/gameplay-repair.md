@@ -807,3 +807,4 @@ and run non-browser checks on their respective Boats.
 | G151 | `bx_pt5chcnf` | Correct OP95's false choice between launch and a previous save. Use reachable survey actions, affordable ascent and existing Sandbox service. |
 | G152 | `bx_wtd272qn` | Fly OP95's low Mars or Io and below-mean Moon cases, including the existing Sandbox return to service. Supply real control and cost evidence. |
 | OP97 | `bx_93gtnkm5` | Opus 5.6 High recheck of OP94’s late crossing and drift hazards on the actual controller and gear. Check G150, the deck and short phone evidence. |
+| Lead | `bx_2edcvugr` | Fly the dry Mars survey and the low Moon valley departure through the short phone panel. Check the game archive and mission after each. |

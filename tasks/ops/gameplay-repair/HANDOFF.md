@@ -84,7 +84,9 @@ belong to the revisions identified there.
    The [final approach](G144/HANDOFF.md) budgets time to change modes,
    [finish at 0.5 m/s](G145/HANDOFF.md) and [stop sideways drift](G149/HANDOFF.md).
    On a [short phone](EVIDENCE.md#a-low-fuel-moon-landing-at-320--480)
-   the pilot landed, saved, scanned and collected dust with just 13 kg left.
+   the pilot landed, saved, scanned and collected dust with just 12 kg
+   showing on the gauge. The [last few seconds of a sideways flight](G150/HANDOFF.md)
+   can call for Settle while the pilot is still slowing down.
    The [mission](G147/HANDOFF.md) names a reachable action on the ground
    instead of asking for an unaffordable climb.
 

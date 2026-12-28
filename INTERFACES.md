@@ -2317,9 +2317,13 @@ reach after the pads support the ship.
 Settle clears both lateral targets. At more than 5 m over a clear
 site, a slow traverse in Rate may brake during the descent. Limit the
 suggestion to a target of at most 1 m/s, drift at most 1.1 m/s and
-tilt below 10°. Close to the ground, ask for Zero rates before a
-sideways descent. Touchdown limits still apply. Rough sites need a
-move to clear ground before Settle.
+tilt below 10°. When only a short unpowered drop might save the ship,
+show the risk alongside Try Settle. For faster drift or near the
+pads, ask for Zero rates first. Show that the ship is braking, then
+offer Settle when the remaining descent can absorb the drift. Do not
+repeat the stop command once the target is zero. The display allows
+for the controller's small tilt during braking. The actual touchdown
+limits are unchanged. Move off rough ground before settling.
 
 On the pads, check the airless ascent estimate before recommending
 To orbit. In air, test the ideal energy for leaving the atmosphere.

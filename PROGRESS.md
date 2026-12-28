@@ -1840,7 +1840,7 @@ tracks what is verified, the remaining limits and the checks before
 promotion. No public release yet.
 
 The [short phone flight](tasks/ops/gameplay-repair/EVIDENCE.md#a-low-fuel-moon-landing-at-320--480)
-landed with 13 kg. The pilot closed the deck, scanned, collected dust
+showed 12 kg on the pads. The pilot closed the deck, scanned, collected dust
 and stepped outside in Chromium and Linux WebKit. Both saved proofs
 survived without a launch. The [slow arrival checks](tasks/ops/gameplay-repair/G148/HANDOFF.md)
 recovered a paid jump at 17,500 kg even when the first two archive

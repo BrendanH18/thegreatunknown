@@ -477,6 +477,9 @@ Before recommending promotion, check all of the following on the combined build.
 - Follow the fuel warning through touchdown on a short phone. Check
   which survey actions the landed ship can actually perform, then read
   the saved flight and step outside.
+- Move sideways to find a clear site. Follow the next warning at
+  the end of the fuel reserve. Check a low valley, a climb to service
+  in Sandbox and the actual cost of leaving Mars.
 
 Record the outcomes in the [repair handoff](tasks/ops/gameplay-repair/HANDOFF.md)
 and [Opus 5.6 High log](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high).
