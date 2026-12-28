@@ -909,3 +909,6 @@ and run non-browser checks on their respective Boats.
 | OP116 | `bx_vrwaadsz` | Opus 5.6 High replay the supported Mars landing through save and relaunch and check the new terrain contact normals across the landing cases. |
 | OP117 | `bx_pbzdm362` | Opus 5.6 High verify the low hover brake change on the integrated Io, Mars and earlier rough approaches. |
 | OP118 | `bx_5hbbm8k7` | Opus 5.6 High verify that accepted warps clear their own refusal without silencing flight alerts and survey confirmation. |
+| G174 | `bx_9gx923jk` | Keep the rough-ground stop and sidestep consistent as fuel and clearance change. Own the deck logic and focused braking tests. |
+| G175 | `bx_57mpbsrd` | Reproduce the Io 57 s and late hovering routes through real landing controller, tests/roughRecovery.test.ts and matched comparisons. |
+| G176 | `bx_jew99nt7` | Show the pilot a clear sidestep at both fuel levels and a late hover on the live touch panel with regression tests. |
