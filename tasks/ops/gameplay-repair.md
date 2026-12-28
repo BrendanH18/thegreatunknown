@@ -83,3 +83,6 @@ files and sends each change through independent Claude review.
 | RA9 | `bx_mghx3hjk` | Transfer fast-forward, pause, braking and pilot control |
 | Lead | `bx_rhd5qfm3` | Paused forecast and successful retry after a missed burn |
 | G31 | `bx_7ybdvz6u` | Keep survey rewards dependable during long Autopilot burns |
+| RA10 | `bx_gqtb2cn9` | Recheck an Orbit lesson opened at 2×, missed-node recovery and manual burns |
+| G32 | `bx_mqtkx9u2` | Keep landing assist and trim intact when a pad or keyboard hold arrives, including Pause |
+| RA11 | `bx_25pundh4` | Compare saves at signup and resume, conflict choices, seconds and seeds |
