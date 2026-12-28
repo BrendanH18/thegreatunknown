@@ -79,6 +79,22 @@ test('Z restores Level after steering and keeps trim until direct thrust takes o
   await expect(deck.locator('.ldPilot')).toBeHidden()
 })
 
+test('a held thrust key cannot set permanent power when switching to Level', async ({ page }) => {
+  await open(page, approach)
+  const deck = page.locator('.landingDeck:visible')
+  const power = deck.locator('.ldPower')
+  await expect(power).toHaveText(/1[56]\.\d%/, ready)
+  await page.locator('#space').focus()
+  await page.keyboard.down('Space')
+  await expect(power).toHaveText('100.0%')
+  await deck.getByRole('button', { name: 'Level' }).click()
+  await page.keyboard.up('Space')
+  await expect(deck.locator('.ldStatus')).toHaveText('Level assist')
+  await expect(power).toHaveText('0.0%')
+  await expect(deck.locator('.ldWarn')).toHaveText('Fast descent · Rate to brake', ready)
+  await expect(power).toHaveText('0.0%')
+})
+
 test('pad holds and keyboard Damp leave a lunar Rate hover powered', async ({ page }, info) => {
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1280, height: 800 })

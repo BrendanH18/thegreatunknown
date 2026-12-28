@@ -697,14 +697,20 @@ export function createLandingPanel(
     const final = flying && ground.gap < 40 && ground.vertical <= 0
     const canBrake =
       hasFuel && hoverLevel > 0 && hoverLevel < 1 && (mode === 'manual' || mode === 'level')
-    // Hover trim holds the current descent speed. Above the final 40 m,
-    // leave ten seconds to see the warning and select Rate in addition
-    // to the best-case upright braking distance at this mass.
+    // Project ten seconds at the current vertical thrust, then allow for
+    // upright braking at full power. Cut and tilt can make the ship fall
+    // much faster during that interval. Don't count on continuing lift.
     const down = -ground.vertical
-    const earlyBrake =
-      canBrake &&
-      ground.gap <= 5000 &&
-      ground.gap <= down * 10 + (down * down) / (2 * ground.gravity * (1 / hoverLevel - 1))
+    let earlyBrake = false
+    if (canBrake && down > 0.7 && ground.gap <= 5000) {
+      const seconds = 10
+      const maxLift = ground.gravity / hoverLevel
+      const lift = power * maxLift * Math.cos((ground.tilt * Math.PI) / 180)
+      const acceleration = Math.max(0, ground.gravity - lift)
+      const speed = down + acceleration * seconds
+      const fall = ((down + speed) / 2) * seconds
+      earlyBrake = ground.gap <= fall + (speed * speed) / (2 * (maxLift - ground.gravity))
+    }
     const fast = flying && down > 0.7 && (final || earlyBrake),
       sideways = final && drift >= 0.5
     const tipped = final && ground.tilt >= 5

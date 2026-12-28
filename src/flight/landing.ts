@@ -188,9 +188,9 @@ export function createLanding(
   function takeoverTrim() {
     if (computer?.engaged || planning.display.guidance) return 0
     if (!canFire(gear.phase === 'contact' && Boolean(gear.stats().settling))) return 0
-    // Pause clears the control sample, but the pilot's trim is still selected.
-    if (display?.mode === 'manual' || display?.mode === 'level')
-      return manual || nav.controls.throttle
+    // Only the deck sets persistent trim. A held key or trigger can supply
+    // a full-power sample here and must still stop on release.
+    if (display?.mode === 'manual' || display?.mode === 'level') return manual
     if (!canTrim) return 0
     // Match Set hover throttle at the current mass. The pilot now owns tilt
     // and velocity, so don't lock in a turn, climb or braking correction.

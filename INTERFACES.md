@@ -1424,6 +1424,8 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   settling, preparation and empty tanks still prevent a powered takeover.
   Do not inherit a braking burn. Cut or explicit thrust takes priority.
   In Manual the fixed trim no longer compensates for fuel burn or tilt.
+  A held key or trigger supplies temporary power. Switching between
+  Manual and Level retains only the trim set on the landing panel.
 * `src/physics/landingGear.ts` exports `createLandingGear(ship, surface): LandingGear`.
   The integrator calls enter once on safe approach at a nominal pad gap
   of 3 m or less, or to restore a supported save. Local contact owns ship
@@ -1442,7 +1444,11 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   owns its styles and touch/keyboard commands. The host owns its toggle,
   pause, normal flight inputs and visibility. The panel is nonmodal. Pilot
   input takes priority over assists. A marker indicates bearing and distance
-  only.
+  only. At up to 5 km in Manual and Level, the fast descent cue allows
+  ten seconds at the current vertical acceleration (ignoring net lift)
+  before full upright braking. This is an estimate for choosing Rate.
+  It does not model terrain ahead, drag, fuel exhaustion or the time
+  needed to turn upright.
 * In a fresh Sandbox, an optional `approach` on the `new` action chooses a
   solid body and coordinates instead of a starting orbit. The UI owns the
   choice. The lead passes it through the journey to

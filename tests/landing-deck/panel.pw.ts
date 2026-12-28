@@ -35,6 +35,25 @@ test('steering out of a fast Approach warns while Rate can still brake', async (
   await expect(warning).toBeEmpty()
 })
 
+test('Cut and tilt warn earlier than a steady descent at hover power', async ({ page }) => {
+  await page.clock.install()
+  const warning = page.locator('.ldWarn')
+  const ground = await page.evaluate(() => window.display.reading)
+  const reading = { ...ground, gravity: 3.71, gap: 300, vertical: -1, tilt: 0 }
+  await publish(page, { mode: 'manual', reading, hover: 0.37, throttle: 0.37 })
+  await expect(warning).toBeEmpty()
+  await publish(page, { throttle: 0 })
+  await expect(warning).toHaveText('Fast descent · Rate to brake')
+  await page.clock.fastForward(100) // The next telemetry sample.
+  await publish(page, { reading: { ...reading, gap: 450 } })
+  await expect(warning).toBeEmpty()
+  await publish(page, { reading: { ...reading, gap: 140, tilt: 65 }, throttle: 0.37 })
+  await expect(warning).toHaveText('Fast descent · Rate to brake')
+  await page.clock.fastForward(100)
+  await publish(page, { reading: { ...reading, vertical: 1 } })
+  await expect(warning).toBeEmpty()
+})
+
 test('rate advice follows the requested motion as the ship lifts, hovers and settles', async ({
   page,
 }) => {

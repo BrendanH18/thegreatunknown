@@ -63,6 +63,7 @@ const highTitle = `${quantity.format(highOrbitAltitude / 1000)} km above Jupiter
 const highHint = 'Two-body tug · Skip the coast, then plan a transfer to Saturn.'
 const closingWarning = 'Brake to 0.30 m/s or less'
 const closingLimit = 'Capture limit · 0.30 m/s closing speed'
+const rangeTrend = (closing: number) => (closing < -0.005 ? 'Opening' : 'Closing')
 const bearings = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘']
 const point = (x: number, y: number) =>
   Math.hypot(x, y) < 0.005 ? '' : bearings[(Math.round((Math.atan2(y, x) * 4) / Math.PI) + 8) % 8]!
@@ -444,7 +445,7 @@ export function createPortPanel(
       'translate(' + (r.right * scale).toFixed(1) + ' ' + (-r.up * scale).toFixed(1) + ')',
     )
     writeReading(gap, measure(r.gap))
-    writeReading(trend, r.closing < -0.005 ? 'Opening' : 'Closing')
+    writeReading(trend, rangeTrend(r.closing))
     writeReading(closing, measure(Math.abs(r.closing), true))
     writeReading(direction[0]!, point(r.right, r.up))
     writeReading(offset, measure(r.offset))
@@ -657,8 +658,10 @@ export function createPortPanel(
           port && reading
             ? 'Range ' +
                 grouped(measure(reading.range)) +
-                ' · Closing ' +
-                measure(reading.closing, true)
+                ' · ' +
+                rangeTrend(reading.closing) +
+                ' ' +
+                measure(Math.abs(reading.closing), true)
             : 'Local guidance begins within ' + measure(pilotRange) + '.',
         )
         transit.hidden = !canTransfer && !trip

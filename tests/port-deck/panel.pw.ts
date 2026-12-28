@@ -349,6 +349,9 @@ test('quoted time and fuel, refusal and no confirmation on presentation', async 
   await present(page, far)
   await expect(page.locator('.dpState')).toHaveText('Fuel 14,981 kg')
   await expect(page.locator('.dpOrbit')).toHaveText('Range 26.3 km · Closing 1.10 m/s')
+  await present(page, { ...far, reading: { ...far.reading, closing: -25.2, warning: '' } })
+  await expect(page.locator('.dpOrbit')).toHaveText('Range 26.3 km · Opening 25.2 m/s')
+  await present(page, far)
   await expect(button(page, 'Move clear')).toBeHidden()
   await button(page, 'Quote transfer').click()
   const v = { x: 0, y: 0, z: 0 }

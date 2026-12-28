@@ -1180,6 +1180,29 @@ it.each(['descent', 'ascent'] as const)(
   },
 )
 
+it.each(['manual', 'level'] as const)(
+  'selecting %s while holding thrust does not turn the temporary input into trim',
+  async (mode) => {
+    const { landing, play, t, step } = await flight()
+    step()
+    play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
+    step()
+    expect(landing.view()).toMatchObject({ mode: 'manual', throttle: 1 })
+    landing.command({ type: 'mode', mode })
+    play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+    step()
+    expect(t.nav.controls.throttle).toBe(0)
+    expect(landing.view()).toMatchObject({ mode, throttle: 0 })
+    expect(landing.trimmed).toBe(false)
+    // The deck's throttle setting, unlike a held key, is persistent.
+    landing.command({ type: 'throttle', value: 0.24 })
+    landing.command({ type: 'mode', mode })
+    play.release()
+    step()
+    expect(landing.view()).toMatchObject({ mode, throttle: 0.24 })
+  },
+)
+
 it('does not restore hover power after a quick thrust tap or the last fuel is spent', async () => {
   const { t, landing, ship, play, step } = await flight()
   step()
