@@ -120,3 +120,5 @@ files and sends each change through independent Claude review.
 | Lead | `bx_v6hn35uu` | Match refuelling suggestions to refused transfer reasons and clarify what an estimate means |
 | Lead | `bx_bu7srez2` | Test edits during a paused countdown and ensure the next flight message describes the actual outcome |
 | G46 | `bx_uqp57nnu` | Keep the explicitly continued flight on immediate refresh without changing ordinary latest-save entry |
+| G47 | `bx_6mp8fh5e` | Hand off a sensible throttle from landing Rate and Approach without latching a braking burn |
+| G48 | `bx_59yy53ff` | Ensure Stop rotation can steady a trimmed manual landing without cutting main thrust |
