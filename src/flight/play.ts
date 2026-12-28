@@ -440,6 +440,7 @@ export function createPlay({
         visible,
         actions.read().assignment,
         t.nav.paused ? actions.read().flight : undefined,
+        actions.landingHint(),
       )
   }
   const hud: ReturnType<typeof createHud> = createHud(

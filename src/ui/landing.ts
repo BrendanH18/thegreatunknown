@@ -527,6 +527,7 @@ export function createLandingPanel(
     visible: boolean,
     assignment = '',
     pausedFlight?: Flight,
+    holdHint = '',
   ) {
     if (lifetime.signal.aborted) return
     if (!visible || !display.active) {
@@ -727,7 +728,7 @@ export function createLandingPanel(
     writeReading(note, display.message === warning.textContent ? '' : display.message)
     // The live controls normally contain the pilot's message. Keep it
     // distinct from the unpowered forecast and local terrain warnings.
-    writeReading(pilot, paused ? note.textContent : '')
+    writeReading(pilot, (!critical && !caution && holdHint) || (paused ? note.textContent : ''))
     writeReading(
       forecast,
       pausedFlight && !settling && phase !== 'supported'

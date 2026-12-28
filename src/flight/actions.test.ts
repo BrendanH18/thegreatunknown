@@ -7,25 +7,38 @@ import { createPilot } from '../ship'
 import { solarSystem } from '../universe'
 import { createActions } from './actions'
 import { arrive } from './arrival'
+import { flightSurface } from './journeyOrbit'
+import { createLanding } from './landing'
+import { nearSurfaceStart } from './landingStart'
 import { zeroControls } from './telemetry'
 import { createTicks } from './ticks'
 const system = solarSystem()
 const earth = system.bodies.find((b) => b.id === 'earth')!
 const dt = 1 / 60
-function rig(isolated = false, measured = true, entryInstrument = false) {
-  const build = () => createOrbitStepper(system, { height: () => 0 })
-  const { dynamics: sim, beginPrediction } = createForecast(system, { height: () => 0 })
+function rig(
+  isolated = false,
+  measured = true,
+  entryInstrument = false,
+  start?: Awaited<ReturnType<typeof nearSurfaceStart>>,
+) {
+  const surface = start && flightSurface(1)
+  const ground = surface ?? { height: () => 0 }
+  const { dynamics: sim, beginPrediction } = createForecast(system, ground)
   const pilot = createPilot()
-  const { ship, time } = arrive(earth, measured)
+  const { ship, time } = start ?? arrive(earth, measured)
   const game = createProgression(isolated ? 'sandbox' : 'sol', 1)
   const t = createTicks(
     ship,
     time,
     sim,
-    build(),
+    createOrbitStepper(system, ground),
     pilot,
     game.journal.upgrades.engine,
     beginPrediction,
+    undefined,
+    surface,
+    undefined,
+    start && { createLanding, ...start },
   )
   const keys = zeroControls()
   const input = {
@@ -72,6 +85,66 @@ function rig(isolated = false, measured = true, entryInstrument = false) {
     focus,
   }
 }
+
+it('protects Rate and manual trim from heading commands even after closing the deck', async () => {
+  const start = await nearSurfaceStart(
+    system,
+    1,
+    { bodyId: 'moon', site: { latitude: 15, longitude: 112 } },
+    undefined,
+    new AbortController().signal,
+  )
+  const { dispatch, play, run, ship, t, keys } = rig(false, false, false, start)
+  const deck = t.landing!
+  run()
+  for (const mode of ['rate', 'manual'] as const) {
+    if (mode === 'manual') {
+      deck.command({ type: 'mode', mode })
+      deck.command({ type: 'throttle', value: deck.view()!.hover })
+      deck.command({ type: 'close' })
+    }
+    const { fuel, hold } = ship
+    for (const command of ['damp', 'manual', 'target', 'prograde', 'retrograde'] as const) {
+      dispatch({ type: 'hold', hold: command })
+      expect(run(30).message).toContain('Heading holds off')
+      expect(ship.hold).toBe(hold)
+      expect(deck.view()!.mode).toBe(mode)
+      expect(t.nav.controls.throttle).toBeCloseTo(0.162, 2)
+    }
+    expect(ship.fuel).toBeLessThan(fuel)
+    expect(deck.view()!.reading.gap).toBeCloseTo(25, 1)
+  }
+  keys.pitch = 0.25
+  expect(run().flight.controls).toMatchObject({ pitch: 0.25, throttle: expect.closeTo(0.162, 2) })
+  keys.throttle = 1
+  expect(run().flight.controls.throttle).toBe(1)
+  expect(deck.assisted).toBe(false)
+  expect(play.landingHint()).toBe('')
+  keys.pitch = keys.throttle = 0
+  deck.command({ type: 'toggle' })
+  expect(deck.active).toBe(true)
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(run().flight.ship.hold).toBe('damp')
+  play.dispose()
+})
+
+it('does not cancel a paused burn or queue a hold for resume', () => {
+  const r = rig()
+  arm(r)
+  const { dispatch, play, t, ship, run } = r
+  dispatch({ type: 'pause' })
+  dispatch({ type: 'hold', hold: 'retrograde' })
+  expect(run().message).toContain('while paused')
+  expect(t.planning.display.guidance?.phase).toBe('aligning')
+  dispatch({ type: 'pause' })
+  expect(run().message).not.toContain('while paused')
+  expect(ship.hold).toBe('target')
+  expect(t.planning.display.guidance).not.toBeNull()
+  dispatch({ type: 'hold', hold: 'retrograde' })
+  expect(t.planning.display.guidance).toBeNull()
+  expect(ship.hold).toBe('retrograde')
+  play.dispose()
+})
 
 it.each(['prograde', 'retrograde', 'target'] as const)(
   'releases %s only when the pilot actually enters time warp',

@@ -32,6 +32,8 @@ const defaultKeys = defaultSettings().bindings
 const keys = Object.keys(defaultKeys) as Binding[]
 const axes = Object.keys(zeroControls()) as (keyof Controls)[]
 const maxPitch = (89 * Math.PI) / 180
+const pausedHold = 'Heading holds locked while paused'
+const landingHold = 'Landing controls active · Heading holds off'
 
 function applyPatch(before: Settings, patch: Partial<Settings>): Settings | null {
   const next = { ...before, ...patch }
@@ -264,14 +266,14 @@ export function createActions(t: Ticks, io: IO) {
     if (isolated && !deviceAllowed(a))
       return note('New flights, saves and jumps are disabled during this test', 'alert')
     const planning = t.planning
-    // X doubles as Cut, and an attitude selection normally takes over
-    // from a landing assist. Keep a paused trim intact, but always allow
+    // X doubles as Cut. Keep a paused trim intact, but always allow
     // the pilot to abort an actual burn or guided descent.
     if (
+      a.type === 'abortBurn' &&
       t.nav.paused &&
       t.landing?.assisted &&
-      (a.type === 'hold' ||
-        (a.type === 'abortBurn' && !planning.display.guidance && !t.autopilot?.engaged))
+      !planning.display.guidance &&
+      !t.autopilot?.engaged
     )
       return
     if (a.type === 'quote') {
@@ -453,6 +455,10 @@ export function createActions(t: Ticks, io: IO) {
         return
       }
       case 'hold': {
+        // A heading command must never release a landing assist or a
+        // manually trimmed throttle, even with the deck closed.
+        if (t.nav.paused) return note(pausedHold, 'alert')
+        if (t.landing?.assisted) return note(landingHold, 'alert')
         if (!t.hold(a.hold)) return note('Attitude hold unavailable', 'alert')
         const aborted = planning.message()
         const stopped = t.autopilot?.message() || aborted
@@ -549,6 +555,11 @@ export function createActions(t: Ticks, io: IO) {
     if (!io.campaign || io.campaign.live) game.advance(t.current(), t.ports?.frozen ? 0 : seconds)
     lesson?.advanced(seconds)
     timeout -= seconds
+    if (
+      (session.message === pausedHold && !t.nav.paused) ||
+      (session.message === landingHold && (t.nav.paused || !t.landing?.assisted))
+    )
+      timeout = 0
     if (timeout <= 0) {
       if (io.entryInstrument || (thermalIn -= seconds) <= 0) {
         thermalIn = 0.25
@@ -647,6 +658,9 @@ export function createActions(t: Ticks, io: IO) {
     look,
     framing,
     read: (): Session => session,
+    // The surface deck replaces the ordinary flight log.
+    landingHint: () =>
+      session.message === (t.nav.paused ? pausedHold : landingHold) ? session.message : '',
     assign(hint: string) {
       session.assignment = hint
     },

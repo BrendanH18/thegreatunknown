@@ -1,0 +1,137 @@
+import { expect, test, type Page } from '@playwright/test'
+import { open } from './lowDetail'
+
+const approach = '/play?seed=1&body=moon&lat=15&lon=112'
+const ready = { timeout: 60_000 }
+
+// Feed the game's normal input loop. Wait for a real poll on each edge so
+// even a slow renderer sees neutral, press and release in separate reads.
+async function connectPad(page: Page) {
+  await page.locator('#space').focus()
+  const sample = await page.evaluateHandle(() => {
+    const buttons = Array.from({ length: 17 }, () => ({ value: 0, pressed: false }))
+    const pad = {
+      id: 'standard test pad',
+      index: 0,
+      mapping: 'standard',
+      connected: true,
+      axes: [0, 0, 0, 0],
+      buttons,
+    }
+    let sampled: (() => void) | undefined
+    Object.defineProperty(navigator, 'getGamepads', {
+      value: () => {
+        sampled?.()
+        sampled = undefined
+        return [pad]
+      },
+    })
+    return (index: number, pressed: boolean) =>
+      new Promise<void>((resolve) => {
+        buttons[index] = { pressed, value: Number(pressed) }
+        sampled = resolve
+      })
+  })
+  const set = (index: number, pressed: boolean) =>
+    sample.evaluate((poll, input) => poll(input.index, input.pressed), { index, pressed })
+  return async (index: number) => {
+    await set(index, false)
+    await set(index, true)
+    await set(index, false)
+  }
+}
+
+test('pad holds and keyboard Damp leave a lunar Rate hover powered', async ({ page }, info) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, approach)
+  const deck = page.locator('.landingDeck:visible')
+  const power = deck.locator('.ldPower')
+  const fuel = deck.locator('.ldFuel')
+  await expect(power).toHaveText(/1[56]\.\d%/, ready)
+  await page.locator('.controls').click()
+  await expect(page.locator('.axes')).toBeVisible()
+  const tap = await connectPad(page)
+  await page.keyboard.press('z')
+  await expect(deck.locator('.ldPilot')).toContainText('Heading holds off')
+  // WebKit rounds the deck's fractional line height at the scroll edge.
+  await expect(deck.locator('.ldPilot')).toBeInViewport({ ratio: 0.99 })
+  await page.screenshot({ path: info.outputPath('rate-controls.png') })
+  for (const button of [6, 10, 15, 11, 14]) {
+    await tap(button)
+    // Wait for fresh telemetry and verify this is still a powered hover.
+    await expect(fuel).not.toHaveText(await fuel.innerText(), ready)
+    await expect(deck.locator('.ldStatus')).toHaveText('Rate assist')
+    await expect(power).toHaveText(/1[56]\.\d%/)
+    await expect(deck.locator('.ldMotion b')).toHaveText(['25.0', '0.00', '0.00'])
+  }
+  // Closing the deck exposes Stop rotation while Rate is still flying.
+  await deck.getByRole('button', { name: 'Close surface flight' }).click()
+  await expect(page.locator('.mission')).toContainText('Surface assist on', ready)
+  await page.getByRole('button', { name: /Stop rotation/ }).click()
+  await expect(page.locator('.mission')).toContainText('Heading holds off')
+  await expect(page.locator('.thrust')).toHaveText('16%')
+})
+
+test.describe('touch landing controls', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('manual hover trim survives Damp and pause until the pilot cuts thrust', async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000)
+    await open(page, approach)
+    const deck = page.locator('.landingDeck:visible')
+    const power = deck.locator('.ldPower')
+    const hint = deck.locator('.ldPilot')
+    await expect(power).toHaveText(/1[56]\.\d%/, ready)
+    await deck.getByRole('button', { name: 'Manual', exact: true }).tap()
+    await deck.getByRole('button', { name: 'Set hover throttle' }).tap()
+    const tap = await connectPad(page)
+    await tap(6)
+    await expect(hint).toContainText('Heading holds off')
+    await expect(hint).toBeInViewport({ ratio: 0.99 })
+    await expect(deck.locator('.ldStatus')).toHaveText('Manual')
+    await expect(power).toHaveText(/1[56]\.\d%/)
+    await page.screenshot({ path: info.outputPath('phone-trim.png') })
+    await tap(9)
+    await expect(deck.locator('.ldPausedLabel')).toBeVisible()
+    await tap(15)
+    await expect(hint).toContainText('while paused')
+    await expect(deck.locator('.ldForecast')).toContainText('without thrust')
+    await page.screenshot({ path: info.outputPath('phone-paused.png') })
+    await tap(9)
+    await expect(deck.locator('.ldPausedLabel')).toBeHidden()
+    await expect(power).toHaveText(/1[56]\.\d%/)
+    await deck.getByRole('button', { name: 'Cut thrust' }).tap()
+    await expect(power).toHaveText('0.0%')
+    await expect(deck.locator('.ldWarn')).toContainText('Slow descent', ready)
+    await expect(hint).toBeHidden()
+  })
+})
+
+test('paused pad holds never carry into orbit and fresh presses still work', async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000)
+  await open(page)
+  const tap = await connectPad(page)
+  const state = page.locator('.state small:last-child')
+  await tap(6)
+  await expect(state).toHaveText('damp')
+  await tap(9)
+  await expect(page.locator('.factor')).toHaveText('Paused')
+  await tap(15)
+  await expect(page.locator('.mission')).toContainText('while paused')
+  await tap(9)
+  await expect(page.locator('.factor')).toHaveText('1×')
+  await expect(state).toHaveText('damp')
+  await tap(15)
+  await expect(state).toHaveText('prograde')
+  await page.locator('.settings').click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await settings.getByRole('button', { name: 'Gamepad' }).click()
+  await expect(settings.getByRole('region', { name: 'Standard gamepad' })).toContainText(
+    'landing assist and throttle trim',
+  )
+  await page.screenshot({ path: info.outputPath('gamepad-settings.png') })
+})
