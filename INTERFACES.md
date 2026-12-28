@@ -2176,3 +2176,37 @@ reaching a circular orbit, using the cheaper of the two apses as a
 starting point. Autopilot and the dust guide share this calculation.
 The guide uses it to reject an unaffordable suggestion early. Only a
 live quote accounts for all burn and steering costs.
+
+The Autopilot price names the burn that was actually priced. A failed
+transfer can have a correction cost without a complete capture estimate.
+The refusal shows the usable Δv after margins. The bar reports the
+ship's total before margins and hides the arrival while refused. Keep
+the distance unit with its reading at the metre, kilometre and gigametre
+boundaries.
+
+When a refill would make an estimate affordable, distinguish in-place
+Sandbox service from docking. The Stormwatch and Shepherd warnings cover
+departures that can cost more from the berth than from the pilot's orbit.
+For Callisto or Ganymede, explain how to request a separate paid lift
+and get a new quote. When even a full tank would fall short, limit that
+suggestion to orbits below the moons or circular orbits in Io's band
+more than two spheres of influence from Io. For Titan, Iapetus and
+Phoebe, suggest a fresh departure at Shepherd if the orbit clears
+every moon's band by more than four of that moon's spheres of influence.
+When the live flight still sees Shepherd within 30 km and a refill
+would be insufficient or add less than the approach allowance, tell
+the pilot to get clear, let time pass in flight and check again.
+These detours require a priced shortfall and a bound local orbit clear
+of the surface. They never guarantee a tow, an arrival or a return fare.
+
+The HUD uses the visible guidance state to position time controls.
+When the tray and map picker are closed and flight is running, move
+the controls next to the countdown during coasting or planning at
+widths up to 470 CSS pixels. Respond to the media query independently
+of the instrument refresh. Hide tips, Replay and the absence of a
+lesson have no effect on a pilot's authority to stop guidance.
+
+The flight sound strip can remain visible when the options toggle
+is closed. Account for starting, playing, interrupted and failed
+audio while positioning the log and the steering tray. Muting must
+leave an armed burn intact.

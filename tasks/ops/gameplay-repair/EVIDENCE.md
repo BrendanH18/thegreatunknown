@@ -372,8 +372,9 @@ ordinary view and the explicitly opened drawer separately.
 The [short portrait](G120/HANDOFF.md) and [landscape](G121/HANDOFF.md)
 checks cover the invitation and guidance on phones. With
 [Controls open at 320 × 480](G122/HANDOFF.md) the keys can still cover
-some duplicated side readings. The horizon, sight and flight controls
-stay visible. Closing the tray restores the full instrument display.
+some side readings, including periapsis (Pe), which the HUD does not
+repeat. The horizon, sight and flight controls stay visible. Closing
+the tray restores the full instrument display.
 
 ## Just clear of Shepherd
 
@@ -391,3 +392,40 @@ Both destinations showed the new advice in Chromium and WebKit, with
 Engage disabled. The [two quote tests](../../../src/ui/jumpReserve.test.ts)
 found a ready quote at the berth six days later in each case. They
 sample those later times directly. The game promises no fixed wait.
+
+Opus also coasted both flights from rest relative to the station,
+checking every half day. The first ready quotes came after one day
+for Iapetus and two and a half days for Phoebe. Follow **Depart →
+Move clear** before waiting. Drifting more than 30 km from the station
+removes the live reading. A later refusal can suggest the detour again.
+
+## Sound while steering
+
+On the distant start, enable sound, choose cockpit view, arm a
+20 m/s prograde burn and open **Controls**. The arrow keys and
+flight log stay on screen after the sound options close. Opus
+identified a conflict in this state. The lead reproduced it in
+WebKit with touch input on `362af020`.
+
+| View | Before | After |
+| --- | --- | --- |
+| 471 × 511 | [Abort covers the top of Mute](lead/sound/before-471.png) | [Each button has its own row](lead/sound/after-471.png) |
+| 390 × 844 | [Sound strip crosses the instrument face](lead/sound/before-390.png) | [Strip above the keys](lead/sound/after-390.png) |
+| 1024 × 600 | [Log and sound compete for space](lead/sound/before-1024.png) | [Log above the sound strip](lead/sound/after-1024.png) |
+
+The same 390 × 844 probe went from 1,433 pixels covering the
+instrument face to zero. The wide capture repeats the 2,700 s
+probe. For the two narrower captures, the [test](../../../tests/m6-onboarding/lesson-view.pw.ts)
+sets a 3,300 s countdown so alignment cannot start partway through
+the added rotations at 1,000×. It checks the centre and corners of
+both buttons, taps Mute, checks the coast is still running and later
+aborts the manoeuvre. The Autopilot case uses an unanswered tutorial
+offer. While steering on a tall phone the offer moves out of the
+way, keeping Disengage and the log clear.
+
+All four focused Chromium and WebKit cases passed. In a separate
+WebKit check, a synthetic blur interrupted real enabled audio in
+each flight. The [Resume and Fly silent buttons](lead/sound/interrupted.png)
+also stayed clear of Abort. The lead sampled eight sizes from
+375 × 760 to 1280 × 720 including 471 × 511. The two flights passed
+the instrument check with the sound interrupted.

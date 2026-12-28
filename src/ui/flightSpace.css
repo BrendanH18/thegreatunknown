@@ -1095,35 +1095,43 @@
     &:has(.tgu > section:not([hidden]), .tgu > .lesson[data-guidance]) > .flight-sound {
       top: calc(72px + env(safe-area-inset-top));
     }
-    /* The split-screen steering tray leaves one row below guidance.
-       Opening sound options must not cover Abort or Disengage. */
-    &:has(.tgu:not(.landingOpen, .stationOpen) > .guidance:not([hidden]) ~ section:not([hidden]))
-      > .flight-sound:has([aria-expanded='true']) {
-      top: calc(108px + env(safe-area-inset-top));
-      padding: 0 4px;
-      width: max-content;
-      flex-wrap: nowrap;
-      & span {
-        width: auto;
-        font-size: 12px;
-      }
-    }
-    &:has(> .flight-sound [aria-expanded='true'])
-      .tgu:not(.landingOpen, .stationOpen):has(> section:not([hidden]))
-      > .guidance:not([hidden])
-      ~ .mission {
-      max-width: calc(100% - 254px);
-    }
   }
   @media (min-width: 761px) and (max-width: 960px) and (min-height: 511px) {
     &:has(.tgu > section:not([hidden])) > .flight-sound {
       top: calc(160px + env(safe-area-inset-top));
     }
   }
-  @media (width > 960px) and (height > 510px) {
-    &:has(.tgu:not(.landingOpen, .stationOpen) > .guidance:not([hidden]) ~ section:not([hidden]))
-      > .flight-sound:has([aria-expanded='true']) {
-      top: calc(160px + env(safe-area-inset-top));
+  /* The strip stays visible while sound is playing or needs attention,
+     even when the speaker menu itself is closed. */
+  &:has(
+      > .flight-sound [aria-expanded='true'],
+      > .flight-sound:not(
+          [hidden],
+          [data-phase='fresh'],
+          [data-phase='silent'],
+          [data-phase='muted']
+        )
+    ):has(.tgu:not(.landingOpen, .stationOpen) > .guidance:not([hidden]) ~ section:not([hidden])) {
+    @media (width > 960px) and (height > 510px) {
+      & > .flight-sound {
+        top: calc(160px + env(safe-area-inset-top));
+      }
+    }
+    @media (471px <= width <= 760px) and (height > 510px) {
+      /* One row below guidance, shared with the flight log. */
+      & > .flight-sound {
+        top: calc(108px + env(safe-area-inset-top));
+        padding: 0 4px;
+        width: max-content;
+        flex-wrap: nowrap;
+        & span {
+          width: auto;
+          font-size: 12px;
+        }
+      }
+      & .tgu > .guidance:not([hidden]) ~ .mission {
+        max-width: calc(100% - 254px);
+      }
     }
   }
   @media (min-width: 471px) and (max-height: 510px) {
@@ -1302,6 +1310,19 @@
     /* Keep the choice below warp, above the ship's nose. Leave one
        row for sound before the lesson or, when hidden, the flight log. */
     @media (min-height: 741px) {
+      /* Keep the whole sound row between the instrument face and the
+         steering keys. Above 780px the summary sits below the keys. */
+      &:has(
+          .tgu.cockpit:not(.paused, .landingOpen, .stationOpen)
+            > .guidance:not([hidden])
+            ~ section:not([hidden])
+        )
+        > .flight-sound {
+        top: min(50% - 68px, 96dvh - 408px - env(safe-area-inset-bottom));
+        @media (min-height: 781px) {
+          top: min(50% - 68px, 96dvh - 436px - env(safe-area-inset-bottom));
+        }
+      }
       &:has(.tgu > .guidance[hidden] ~ section:not([hidden])) {
         & > .flight-sound {
           --sound-top: 118px;

@@ -324,20 +324,35 @@ for (const start of ['distant', 'offer', 'replay'] as const) {
 
           // Keep the same armed flight while opening the steering keys.
           // The lesson occupies the right column only on taller screens.
-          const trayViews = automatic ? [768, 1280, split.width] : [800, 1024, split.width]
+          const trayViews = automatic
+            ? [390, 768, 1280, split.width]
+            : [390, 800, 1024, split.width]
+          if (width === 390 && height !== 844) continue
           if (start !== (automatic ? 'offer' : 'distant') || !trayViews.includes(width)) continue
           await button('Controls').tap()
           await advance(page, 8)
           await steeringTray(page, label, face)
           expect.soft((await page.evaluate(layout)).issues, label + ' with controls').toEqual([])
           await reachable(stop)
-          if (width === split.width || width === 1024) {
+          if (width === split.width || width === 1024 || width === 390) {
             const sound = page.locator('.flight-sound .soundOptions')
             await sound.tap()
             await expect(sound).toHaveAttribute('aria-expanded', 'true')
             await reachable(stop)
             expect.soft((await page.evaluate(layout)).issues, label + ' with sound').toEqual([])
-            await sound.tap()
+            // After enabling audio the strip stays on screen even though
+            // the disclosure is closed. Mute must not trigger Abort.
+            if (phase === 'coast' && !automatic) {
+              await button('Enable sound').tap()
+              await expect(page.locator('.flight-sound')).toHaveAttribute('data-phase', 'enabled')
+              await reachable(stop)
+              await reachable(button('Mute'))
+              await steeringTray(page, label + '-enabled', face)
+              expect.soft((await page.evaluate(layout)).issues, label + ' with Mute').toEqual([])
+              await button('Mute').tap()
+              await expect(guidance).toHaveAttribute('data-auto', 'coasting')
+              await expect(sound).toBeVisible()
+            } else await sound.tap()
           }
           await button('Controls').tap()
           await advance(page, 8)
@@ -357,7 +372,9 @@ for (const start of ['distant', 'offer', 'replay'] as const) {
       } else {
         await picker.getByRole('button', { name: /^Orbit/ }).tap()
         const chart = page.getByRole('dialog', { name: 'Orbit planner' })
-        await chart.locator('[name=time]').fill('2700')
+        // Each rotation and drawer transition advances up to 133 s at
+        // 1,000×. Leave time for the last sound check before alignment.
+        await chart.locator('[name=time]').fill('3300')
         await chart.locator('[name=prograde]').fill('20')
         await button('Add burn').tap()
         await chart.getByRole('button', { name: /execute next burn/i }).tap()

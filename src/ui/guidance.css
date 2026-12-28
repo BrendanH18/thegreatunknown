@@ -152,6 +152,34 @@
   }
 }
 
+/* On tall phones the lesson can fit in chase view but occupies the
+   cockpit's instrument face. Bring it back when the steering tray closes. */
+@media (width <= 470px) and (height > 740px) {
+  #hud
+    .tgu.cockpit:not(.paused, .landingOpen, .stationOpen):has(> section:not([hidden]))
+    > .guidance:not([hidden]) {
+    & .abort {
+      width: max-content;
+      padding-inline: 4px;
+      white-space: nowrap;
+    }
+    & ~ .lesson[data-stage] {
+      display: none;
+    }
+    & ~ .mission {
+      position: absolute;
+      top: 180px;
+      margin: 0;
+      max-width: calc(100% - 2 * var(--edge));
+      font-size: 14px;
+      line-height: 1.2;
+      & small {
+        display: none;
+      }
+    }
+  }
+}
+
 /* When the steering keys are open, keep the burn on a single row above
    the cockpit display. The feedback sits next to the burn on a short
    tablet and below it if the lesson still needs the right column. */

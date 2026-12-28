@@ -1151,3 +1151,12 @@ alongside Exploration when loading, transferring or replacing a save.
   can fly a custom plan with the lesson open, unanswered or dismissed.
   Hide tips keeps guidance armed. Check both actions against the actual
   instrument face and confirm which control receives a tap.
+- Position guidance against the cockpit instruments even when there
+  is no lesson to display. Move the time controls on rotation without
+  waiting for the next flight reading. A coast still needs a countdown
+  and a way to stop. A burn needs all four live readings.
+- Separate the ship's current Δv from the usable estimate after margins.
+  Docking for fuel changes the departure orbit. Warn when leaving the
+  current orbit for a station may put a moon beyond a full tank. At
+  Jupiter the cost of escape alone cannot decide whether to suggest a
+  lift for Callisto or Ganymede. Check the orbit and nearby moons.
