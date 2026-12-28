@@ -67,6 +67,7 @@ const offers = {
 // In compact flight the action and its shortcut sit beside the tip.
 // Keep the live region and button descriptions intact on rotation.
 type Tip = readonly [string, string]
+const completed: Tip = ['Lesson complete', 'Preview in Autopilot. Engage to depart.']
 const shortTips: Partial<Record<Invitation | Hint['stage'] | 'replay', Tip>> = {
   offer: [offers.offer[0], 'Scan Earth. Try a short burn.'],
   guiding: ['', 'Burn stays armed.'],
@@ -82,7 +83,7 @@ const shortTips: Partial<Record<Invitation | Hint['stage'] | 'replay', Tip>> = {
   review: ['Burn stopped', 'Plan kept. Nothing armed.'],
   expired: ['Missed ignition', 'Replan at T+60 s.'],
   check: ['Burn complete', 'Compare with preview.'],
-  done: ['Lesson complete', 'Review in Autopilot. Engage to depart.'],
+  done: completed,
 }
 
 // Use the coast to explain why the altitude gauge barely moves at ignition.
@@ -237,17 +238,14 @@ export function lessonView(
     if (name === 'check') text = `Apoapsis raised by ${km(actual - before)} km`
     if (name === 'compare') note += ` This burn would raise it by ${km(predicted - before)} km.`
     if (name === 'done') {
-      text = 'Lesson complete'
+      text = completed[0]
       const result =
         actual > before
           ? `You raised your apoapsis by ${km(actual - before)} km. `
           : 'Compare your new orbit with the preview. '
-      if (!compact)
-        note =
-          host === hud
-            ? 'Review the transfer in Autopilot, then choose Engage to depart.'
-            : 'Finish to fly freely or preview a Moon trip in Autopilot.'
-      note = result + note
+      note =
+        result +
+        (host === hud ? completed[1] : 'Finish to fly freely or preview a Moon trip in Autopilot.')
     }
     title.textContent = text
     reason.textContent = note

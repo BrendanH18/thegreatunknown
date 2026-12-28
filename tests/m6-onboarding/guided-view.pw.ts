@@ -155,7 +155,7 @@ async function departure(page: Page, offered: boolean) {
     await advance(page, 8)
   }
   const tips = offered ? [button('Start lesson'), button('Hide tips')] : [button('Replay lesson')]
-  async function check(name: string) {
+  async function check(name: string, cockpit = false) {
     if (offered) {
       await expect(brief.locator('span')).toHaveText('Burn stays armed.')
       await expect(brief.locator('span')).toBeInViewport({ ratio: 1 })
@@ -174,7 +174,7 @@ async function departure(page: Page, offered: boolean) {
     await expect(scan).toHaveAccessibleDescription(/Autosave paused.*New rewards at risk/)
     for (const control of [exit, speaker, button('Pause'), ...tips, scan]) await reachable(control)
     expect((await page.evaluate(layout)).issues, name).toEqual([])
-    await opening(page, name, true)
+    await opening(page, name, true, cockpit ? instrumentFace(320, 480) : undefined)
   }
   await advance(page, 24_000, '.guidance[data-auto=burning]')
   await expect(guidance.locator('.ignition')).toHaveText(/^\d+\.\d s$/)
@@ -188,7 +188,7 @@ async function departure(page: Page, offered: boolean) {
   await page.locator('.cycleView').tap()
   await advance(page, 8)
   await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
-  await check('cockpit')
+  await check('cockpit', true)
   if (offered) {
     const sight = (await page.locator('.bore').boundingBox())!
     expect((await brief.boundingBox())!.y).toBeGreaterThan(sight.y + sight.height)
@@ -199,7 +199,7 @@ async function departure(page: Page, offered: boolean) {
     await scan.tap()
     await advance(page, 8)
     await cockpitFeedback('Approach within 1000 km of Moon')
-    await check('cockpit-range')
+    await check('cockpit-range', true)
 
     // The stock Moon departure is safe. Use a copy of the live status
     // region for a terrain alert while the simulation holds this firing.
@@ -234,10 +234,10 @@ async function departure(page: Page, offered: boolean) {
     await scan.locator('.surveyProgress').evaluate(async (bar) => {
       await Promise.all(bar.getAnimations().map((animation) => animation.finished))
     })
-    await opening(page, 'cockpit-scan', true)
+    await opening(page, 'cockpit-scan', true, instrumentFace(320, 480))
     await advance(page, 280)
     await cockpitFeedback(/Unsaved.*\+4 data/)
-    await opening(page, 'cockpit-survey', true)
+    await opening(page, 'cockpit-survey', true, instrumentFace(320, 480))
     await scan.tap()
     await advance(page, 8)
     for (const size of shortPhones) {
@@ -249,7 +249,12 @@ async function departure(page: Page, offered: boolean) {
         /To centre.*Height.*288 K.*Reload loses rewards/,
       )
       expect((await page.evaluate(layout)).issues).toEqual([])
-      await opening(page, 'cockpit-dust-' + size.width, true)
+      await opening(
+        page,
+        'cockpit-dust-' + size.width,
+        true,
+        instrumentFace(size.width, size.height),
+      )
     }
     await page.setViewportSize(shortPhones[0])
     await sound('cockpit-dust-sound', 'Hide tips')
@@ -314,14 +319,14 @@ test('first tutorial survey keeps Scan, Cancel, Skip and Replay accessible', asy
   await advance(page, 260)
   await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
   expect((await page.evaluate(layout)).issues).toEqual([])
-  await opening(page, 'survey-cockpit', true)
+  await opening(page, 'survey-cockpit', true, instrumentFace(320, 480))
   await scan.tap()
   await advance(page, 260)
   await expect(lesson).toHaveAttribute('data-stage', 'collect')
   await expect(lesson.locator('em')).toHaveText('Tap Collect')
   await reachable(scan)
   expect((await page.evaluate(layout)).issues).toEqual([])
-  await opening(page, 'collect', true)
+  await opening(page, 'collect', true, instrumentFace(320, 480))
   await page.setViewportSize({ width: 480, height: 320 })
   await advance(page, 8)
   await expect(lesson).toContainText('Collect dust for upgrades')

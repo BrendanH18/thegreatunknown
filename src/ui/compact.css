@@ -1111,11 +1111,11 @@
         }
       }
     }
-    /* When warp and sound return, keep the result below the sight and
-       put the log in the old lesson row above the cockpit instruments.
+    /* Without guidance, keep the lesson below the sight and put the
+       log in the old lesson row above the cockpit instruments.
        On short phones warp already occupies the space below the sight. */
     @media (height > 600px) {
-      &.cockpit > .guidance[hidden] ~ .lesson[data-stage='check'] {
+      &.cockpit > .guidance[hidden] ~ .lesson:not([hidden], [data-stage='replay']) {
         position: absolute;
         inset: calc(50% + 18px) var(--edge) auto;
         /* Move the sound strip's reserved margin with the log. */
@@ -1170,9 +1170,10 @@
          screen or taller sky can fit the full lesson text. */
       &:has(> .lesson:is([data-tip='countdown'], [data-tip='firing'])),
       &.cockpit:has(> .lesson:is([data-stage='countdown'], [data-stage='firing'])),
-      &.cockpit:has(> .lesson[data-stage='check']:not([data-tip])) {
+      &.cockpit:has(> .lesson:not([hidden], [data-tip], [data-stage='replay'])) {
         /* Keep the map cue crisp when the full result and sound choices return. */
-        &:has(> .lesson[data-stage='check']) .maps {
+        &:has(> .lesson:is([data-stage='orbit'], [data-stage='check'], [data-stage='stopped']))
+          .maps {
           box-shadow: 0 0 0 2px #ffc477;
         }
         &.cockpit > .lesson {

@@ -156,9 +156,12 @@
    toolbar. The cockpit display hangs lower on tablets and rises between
    the two panels on wider screens. */
 @media (min-width: 761px) and (height > 510px) {
-  .tgu:not(.paused):has(> section[hidden]):has(
-      > .guidance:not([data-auto])
-        ~ .lesson:is([data-stage='countdown'], [data-stage='firing'], [data-stage='check'])
+  .tgu:not(.paused):has(> section[hidden]):is(
+      :has(
+        > .guidance:not([data-auto])
+          ~ .lesson:is([data-stage='countdown'], [data-stage='firing'], [data-stage='check'])
+      ),
+      .cockpit:has(> .guidance[hidden] ~ .lesson:not([hidden], [data-stage='replay']))
     ) {
     --burn-width: clamp(350px, 50% - var(--edge) - 30vh - 8px, 420px);
     & > .guidance,
@@ -200,7 +203,7 @@
       & button {
         padding-inline: 6px;
       }
-      &[data-stage='check'] {
+      &:not([data-stage='countdown'], [data-stage='firing']) {
         left: var(--edge);
         right: auto;
       }

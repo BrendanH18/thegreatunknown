@@ -102,6 +102,11 @@ const screens = {
     { width: 568, height: 320 },
     { width: 844, height: 390 },
   ],
+  tablet: [
+    { width: 600, height: 800 },
+    { width: 720, height: 540 },
+    { width: 540, height: 720 },
+  ],
   large: [
     { width: 768, height: 1024 },
     { width: 1024, height: 768 },
@@ -111,7 +116,7 @@ const screens = {
 
 // Separate runs leave enough simulation ticks for both kinds of feedback
 // during the same one-second burn, even when the browser draws slowly.
-for (const profile of ['portrait', 'landscape', 'large'] as const)
+for (const profile of ['portrait', 'landscape', 'tablet', 'large'] as const)
   test(`cockpit feedback stays clear of the lesson through burn completion · ${profile}`, async ({
     page,
   }) => cockpitLesson(page, profile))
@@ -249,6 +254,54 @@ async function cockpitLesson(page: Page, profile: keyof typeof screens) {
     profile === 'portrait' ? [...views, narrow] : views,
   )
 }
+
+test('the cockpit stays clear after collecting dust, aborting and finishing the lesson', async ({
+  page,
+}) => {
+  const { button, feedback, stage, frame } = await survey(page)
+  await page.locator('.cycleView').tap()
+  await advance(page, 8)
+  const sizes = [
+    { width: 320, height: 610 },
+    { width: 360, height: 740 },
+    { width: 390, height: 664 },
+    { width: 471, height: 511 },
+    { width: 720, height: 540 },
+    { width: 1280, height: 720 },
+  ]
+  async function capture(name: string) {
+    await stage(name)
+    await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
+    for (const { width, height } of sizes) {
+      await page.setViewportSize({ width, height })
+      await advance(page, 8)
+      if (name !== 'done') await expect(feedback).toBeVisible()
+      await frame(`${name}-${width}x${height}`, instrumentFace(width, height))
+    }
+    await page.setViewportSize({ width: 320, height: 480 })
+    await advance(page, 8)
+  }
+  await capture('orbit')
+  await button('Open Orbit').tap()
+  await button('Use 10 m/s').tap()
+  await button('Add burn').tap()
+  await button('Execute next burn').tap()
+  await advance(page, 120)
+  await button('Abort burn').tap()
+  await advance(page, 8)
+  await expect(feedback).toContainText('Burn aborted')
+  await capture('stopped')
+  await button('Review saved burn').tap()
+  await button('Execute next burn').tap()
+  await advance(page, 3700)
+  await stage('check')
+  await button('Open Orbit').tap()
+  await button('Return to flight').tap()
+  await advance(page, 8)
+  await capture('done')
+  await button('Finish lesson').tap()
+  await stage('replay')
+})
 
 test('a pilot can stop, retime and finish the lesson burn on a short phone', async ({ page }) => {
   const { button, lesson, chart, guidance, feedback, stage, frame, portraits } = await survey(page)
