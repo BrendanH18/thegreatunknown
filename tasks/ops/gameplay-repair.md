@@ -43,3 +43,5 @@ files and sends each change through independent Claude review.
 | G13 | `bx_javpxub3` | Station directions before return and after depletion |
 | G14 | `bx_q33kmmhz` | Earth Return mode change and decision window |
 | G15 | `bx_ce6tnfry` | Clean shared links with campaign tags |
+| G16 | `bx_h9y6f984` | Jupiter to Saturn mission feasibility |
+| G17 | `bx_zfvsupd2` | Duplicate imports and damaged backup preservation |

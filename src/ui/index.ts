@@ -430,7 +430,11 @@ export function createHud(
     // or flying on surface trim, even on a rotating world.
     const landing = hud.classList.contains('landingOpen') ? null : surface?.()
     const ground = landing?.reading
-    const throttle = Math.round(100 * (landing ? landing.throttle : controls.throttle))
+    // Input stays live at burnout. The instruments describe available
+    // thrust, matching the cockpit, plume and engine sound.
+    const demand = landing ? landing.throttle : controls.throttle
+    const dry = ship.fuel === 0
+    const throttle = dry ? 0 : Math.round(100 * demand)
     displayedView = view
     firing = Boolean(controls.throttle)
     samples++
@@ -465,10 +469,9 @@ export function createHud(
     write('.cycleView span', view)
     hud.classList.toggle('cockpit', view === 'cockpit')
     hud.classList.toggle('walking', !!flight.excursion)
-    const warning = flightWarning(
-      flight,
-      landing ? (landing.throttle > 0 ? 'powered' : 'unpowered') : undefined,
-    )
+    const warning =
+      flightWarning(flight, landing ? (demand > 0 && !dry ? 'powered' : 'unpowered') : undefined) ||
+      (dry && demand > 0 && !flight.excursion ? 'Fuel empty · No thrust' : '')
     const objective = warning || session.assignment || journal.objective
     write(
       '.mission small',
@@ -538,6 +541,7 @@ export function createHud(
     const fuel = lastFuel > 0 && lastFuel < 1 ? '<1' : Math.round(lastFuel)
     instrument('.mass', fuel + ' kg')
     instrument('.reserve', 'Δv  ' + measure(ship.deltaV, true))
+    write('.dial small', dry ? 'No fuel' : 'Throttle')
     instrument('.thrust', throttle + '%')
     const arc = throttle + ' 100'
     if (power.getAttribute('stroke-dasharray') !== arc) power.setAttribute('stroke-dasharray', arc)
@@ -593,7 +597,7 @@ export function createHud(
       pilot.update(bindings, paused)
       instrument(
         '.detail',
-        `${view} · ${throttle}% throttle · Fuel ${fuel} kg · Δv ${measure(ship.deltaV, true)}`,
+        `${view} · ${dry ? 'No thrust' : throttle + '% throttle'} · Fuel ${fuel} kg · Δv ${measure(ship.deltaV, true)}`,
       )
     }
   }
@@ -668,7 +672,8 @@ export function createHud(
         discoveries === session.journal.discoveries.length &&
         collected === session.journal.sampled.length &&
         // A paused replacement or refuel can publish within the same HUD interval.
-        (!paused || lastFuel === session.flight.ship.fuel) &&
+        (lastFuel === session.flight.ship.fuel ||
+          (!paused && lastFuel > 0 && session.flight.ship.fuel > 0)) &&
         targetId === session.flight.target?.body.id &&
         paused === session.flight.paused &&
         phase === session.planner?.guidance?.phase &&

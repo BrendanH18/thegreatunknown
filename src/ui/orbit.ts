@@ -468,10 +468,13 @@ export function createOrbit(
       }
       const safe = settings.palette === 'colorblind'
       dialog.classList.toggle('safe', safe)
-      const thrust = Math.round(100 * axes.throttle)
+      const thrust =
+        ship.fuel > 0
+          ? 'Manual thrust ' + Math.round(100 * axes.throttle) + '%'
+          : 'No fuel · No thrust'
       write(
         find('.live'),
-        `${primary.body.name} · ${flight.paused ? 'Paused' : flight.warp + '×'} · Manual thrust ${thrust}%`,
+        `${primary.body.name} · ${flight.paused ? 'Paused' : flight.warp + '×'} · ${thrust}`,
       )
       write(
         find('.apsides'),

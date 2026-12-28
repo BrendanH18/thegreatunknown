@@ -202,11 +202,12 @@ export function instruments() {
         atlasUpdates++
       }
       dirty = false
-      levels.value.set(flight.ship.heat, flight.controls.throttle)
+      const throttle = flight.ship.fuel > 0 ? flight.controls.throttle : 0
+      levels.value.set(flight.ship.heat, throttle)
       writeNumber(Math.round(pe / scale), 0, 7)
       writeNumber(Math.round(flight.ship.fuel), 7, 5)
       writeNumber(Math.round(100 * flight.ship.heat), 12, 3)
-      writeNumber(Math.round(100 * flight.controls.throttle), 15, 3)
+      writeNumber(Math.round(100 * throttle), 15, 3)
       if (dirty) {
         digitUpdates++
         uv.needsUpdate = true
