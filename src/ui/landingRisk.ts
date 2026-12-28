@@ -5,6 +5,11 @@ import { rotate } from '../ship/attitude'
 import { thrust } from '../ship/burn'
 
 const localRange = 5000
+const finalGap = 40
+const hoverGap = 8
+const settleSpeed = 0.5
+const switchSeconds = 5
+const settleSeconds = 3
 
 // A ship already flying within the deck's touchdown limits doesn't need
 // three seconds to turn and stop. Loaded pads can also start slightly
@@ -40,32 +45,36 @@ function approachBrake(flight: Flight, gravity: number) {
 // back to the pads, even when the upward drift comes from fixed trim.
 function approachCost(reading: LandingReading, arrest: number) {
   const { gravity, gap, vertical, east, north } = reading
-  const cost = fallCost(vertical, gap - 8, gravity, arrest)
+  const cost = fallCost(vertical, Math.abs(gap - hoverGap), gravity, arrest)
   // The pilot's braking profile adds 2.25 v to v²/(2a). Integrating
   // the extra time (2.25 dv/v) down to hover speed gives a taper
   // that shortens near the ground. Then Settle 8 m at 0.5 m/s.
   const peak = cost / (1 + gravity / arrest)
-  const seconds = 2.25 * Math.log1p(peak / 0.08) + 8 / 0.5
+  const seconds = 2.25 * Math.log1p(peak / 0.08) + hoverGap / settleSpeed
   return cost + Math.hypot(east, north) + seconds * gravity
 }
 
-// Pay for the initial braking and the greater of holding the requested
-// speed for the remaining drop and falling and braking again.
+// Budget the initial stop, then hold the selected Rate until the deck
+// calls for Settle. A hover or fixed trim has no promised descent speed,
+// but the pilot still needs to cover the final gap at 0.5 m/s.
 function rateCost(reading: LandingReading, rate: number, brake: number) {
   const { vertical, gap, gravity } = reading
   const down = Math.max(0, -vertical)
   const remaining = Math.max(0, gap - (down * down) / (2 * brake))
-  const hold = rate < 0 ? (gravity * remaining) / -rate : 0
+  const final = Math.min(finalGap, remaining)
+  const cruise = rate < 0 ? (remaining - final) / -rate : 0
+  const finish = final / (rate < 0 && rate >= -0.7 ? -rate : settleSpeed)
+  const hold = gravity * (cruise + finish)
   return down * (1 + gravity / brake) + Math.max(hold, fallCost(0, remaining, gravity, brake))
 }
 
 // Only suggest the local command with room to turn, a clear site and
-// a few seconds to select Settle. Future terrain is still unknown.
+// time to select both Approach and Settle. Future terrain is still unknown.
 export function canTryApproach(flight: Flight, landing: LandingDisplay) {
   const { mode, reading } = landing
   const { gap, tilt, east, north, vertical, gravity } = reading
   const arrest = approachBrake(flight, gravity)
-  const down = Math.max(0, -vertical)
+  const down = Math.max(0, -vertical, mode === 'rate' ? -landing.vertical : 0)
   return (
     mode !== 'approach' &&
     mode !== 'ascent' &&
@@ -73,13 +82,14 @@ export function canTryApproach(flight: Flight, landing: LandingDisplay) {
     landing.phase === 'free' &&
     !landing.message.startsWith('Impact ') &&
     !reading.hazard &&
-    gap >= 40 &&
+    !landing.siteHazard &&
+    gap >= finalGap &&
     gap <= localRange &&
     tilt < 5 &&
     Math.hypot(east, north) < 0.5 &&
     arrest > 0 &&
-    gap - 8 > 3 * down + down ** 2 / (2 * arrest) &&
-    flight.ship.deltaV >= approachCost(reading, arrest) + 5 * gravity
+    gap - hoverGap > switchSeconds * down + down ** 2 / (2 * arrest) &&
+    flight.ship.deltaV >= approachCost(reading, arrest) + (switchSeconds + settleSeconds) * gravity
   )
 }
 
@@ -87,22 +97,33 @@ function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
   const { ship, primary, orbit } = flight
   const { reading, mode } = landing
   const { gravity, gap, vertical, east, north } = reading
-  if (gap < 40 || gap > localRange || primary.body.atmosphere) return false
+  if (
+    gap < 0 ||
+    gap > localRange ||
+    primary.body.atmosphere ||
+    landing.settling ||
+    landing.phase === 'supported' ||
+    landing.phase === 'lifting'
+  )
+    return false
   const radius = primary.body.radius + flight.altitude
   const pads = radius - gap
   if ((vertical >= 0 && orbit.energy >= 0) || orbit.periapsis > pads) return false
-  // Leave the pilot time to switch to Approach. Once flying Approach,
-  // only warn if the descent and Settle themselves look underfunded.
+  // Leave time to switch modes, including Rate → Settle at the 8 m hover.
   const drift = Math.hypot(east, north)
   const arrest = approachBrake(flight, gravity)
   if (drift <= 80 && arrest > 0) {
-    const reaction = mode === 'approach' ? 0 : 15
-    if (ship.deltaV < approachCost(reading, arrest) + reaction * gravity) return true
-    if (mode === 'rate' && landing.vertical < 0) {
-      const brake = thrust / (ship.dryMass + ship.fuel) - gravity
-      return ship.deltaV < rateCost(reading, landing.vertical, brake) + drift + 15 * gravity
-    }
-    return false
+    if (mode === 'approach')
+      return ship.deltaV < approachCost(reading, arrest) + (switchSeconds + settleSeconds) * gravity
+    // Below the final cue the pilot can go straight to the pads. Do
+    // not charge a ship already settling for climbing back to hover.
+    const reserve = 15 * gravity
+    if (gap > finalGap && ship.deltaV < approachCost(reading, arrest) + reserve) return true
+    if (gap > finalGap && (mode !== 'rate' || landing.vertical >= 0))
+      return ship.deltaV < (gravity * finalGap) / settleSpeed + drift + reserve
+    const brake = thrust / (ship.dryMass + ship.fuel) - gravity
+    const rate = mode === 'rate' ? landing.vertical : 0
+    return ship.deltaV < rateCost(reading, rate, brake) + drift + reserve
   }
   // Beyond the local pilot's drift limit, test only an ideal stop and
   // credit the radial support from sideways motion at the pads.
@@ -150,7 +171,7 @@ export function canBrake(
     const { tilt, east, north } = local.reading
     if (
       !(Math.cos((tilt * Math.PI) / 180) >= 0.7) ||
-      (local.mode === 'rate' && local.vertical < -0.7 && gap < 40) ||
+      (local.mode === 'rate' && local.vertical < -0.7 && gap < finalGap) ||
       local.message.startsWith('Low fuel')
     )
       return false
@@ -158,7 +179,7 @@ export function canBrake(
     if (local.mode === 'approach') {
       // Approach targets an 8 m hover and caps its braking acceleration.
       const arrest = Math.min(4, 0.6 * brake)
-      need = fallCost(vertical, gap - 8, gravity, arrest) + turn * gravity
+      need = fallCost(vertical, gap - hoverGap, gravity, arrest) + turn * gravity
     } else if (local.mode === 'rate' && local.vertical <= 0) {
       need = rateCost(local.reading, local.vertical, brake)
     }
