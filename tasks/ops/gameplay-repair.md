@@ -822,3 +822,14 @@ and run non-browser checks on their respective Boats.
 | OP103 | `bx_bkwszksc` | Opus 5.6 High recheck OP99. Verify instructions on a dry ship, on foot and after reload. Check purchase receipts, control labels and integrated phone views. |
 | OP102 | `bx_cpxk2t5c` | Opus 5.6 High recheck OP100 across the Mars and Io reserve warnings, rough ground, Rate and Approach handovers. Check the G158 WebKit evidence separately. |
 | Lead | `bx_c8b4pn3u` | Build the integrated game after the surface guidance changes and prepare clean copies for all release checks. |
+| Lead | `bx_nc9rjb29` | Combined · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_9y25dm5w` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_khqn6e26` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_uwgff39s` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_xrx5edp4` | Combined · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_szttsqnx` | Combined · chrome · production flight and interface checks 2 of 4 |
+| G159 | `bx_hhvtpjuk` | Fly past the first small moon bearing through real Circularize or another usable path to the second reading. Supply controller regressions. |
+| Lead | `bx_h5zprxsf` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_m5cxpwvw` | Combined · chrome · production flight and interface checks 4 of 4 |
+| G160 | `bx_4rk588jt` | Verify recoverable routes from the nearly vertical climb when circularization is unavailable. Test landing, alert timing and the small Deimos case. |
+| G161 | `bx_scjzrqqf` | Give the pilot time to Cut when pricing a paid climb. Keep instructions stable while burning and test the last affordable departure. |
