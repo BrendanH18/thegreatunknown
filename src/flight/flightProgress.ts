@@ -323,12 +323,15 @@ export function flightProgress(
     if (signal.aborted || conflict || !player.current()) return
     observe()
     coastProgress()
-    if (!dirty || player.autosave.reserved) return
+    if (!dirty) return
     // Two tabs can recover the same copy. Hiding an untouched recovery
     // must not displace a newer edit in the other tab.
     if (claimed?.generation === generation) return
+    // Losing the recovery insert does not cancel the same edit's archive
+    // write. Keep its ID for reload without touching the other tab's copy.
     if (preserved?.generation === generation && preserved.revision === slot.revision)
       return preserved.commitId
+    if (player.autosave.reserved) return
     try {
       return capture(log.checkpoint(), pendingCommit ?? crypto.randomUUID())
     } catch {

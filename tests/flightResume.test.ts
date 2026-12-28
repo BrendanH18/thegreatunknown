@@ -1189,6 +1189,45 @@ test.each(['during commit', 'after hiding'])(
   },
 )
 
+test.each(['beforeunload', 'pagehide', 'stale', 'disposed', 'changed pilot', 'later edit'])(
+  'losing the recovery insert during a hidden save handles %s without replacing the winner',
+  async (event) => {
+    const { ticks, progress, autosave, write, hide, player } = setup()
+    const state = { pendingStart: 'mode=sol' }
+    const history = { state, replaceState: vi.fn() }
+    vi.stubGlobal('history', history)
+    Object.assign(window, { history })
+    // The hidden edit can still commit to its own slot while another
+    // tab wins the first insert into the shared recovery key.
+    autosave.write.mockResolvedValueOnce(false)
+    let finish!: (header: SlotHeader) => void
+    write.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+    ticks.nav.target = 'mars'
+    hide()
+    const saving = progress.flush()
+    const [parent, , , , options] = write.mock.calls[0]!
+    autosave.reserved = true
+    if (event === 'stale') progress.inspected({ ...parent, revision: parent.revision + 1 })
+    if (event === 'disposed') progress.dispose()
+    if (event === 'changed pilot') player.current.mockReturnValue(false)
+    if (event === 'later edit') ticks.nav.target = 'moon'
+    if (event === 'beforeunload') window.dispatchEvent(new Event('beforeunload'))
+    else progress.preserve()
+    progress.dispose()
+    finish({ ...parent, revision: parent.revision + 1 })
+    await saving
+    expect(autosave.write).toHaveBeenCalledOnce()
+    expect(autosave.clear).not.toHaveBeenCalled()
+    if (event === 'beforeunload' || event === 'pagehide') {
+      expect(options?.commitId).toBeTruthy()
+      expect(history.replaceState).toHaveBeenCalledExactlyOnceWith(
+        { ...state, startCommit: options!.commitId },
+        '',
+      )
+    } else expect(history.replaceState).not.toHaveBeenCalled()
+  },
+)
+
 test('a hidden tab reserves the commit before starting the write', async () => {
   const { ticks, progress, autosave, write, hide } = setup()
   ticks.nav.target = 'moon'
