@@ -3,6 +3,7 @@ import type {
   AutopilotDisplay,
   BurnPhase,
   Dispatch,
+  Flight,
   Hold,
   Hud,
   LandingDisplay,
@@ -12,6 +13,8 @@ import type {
 } from '../core/contracts'
 import { burnArmed, complete, flightWarning, returnHint, stationHint } from '../game/guide'
 import { targetName } from '../game/targetName'
+import { inner } from '../physics/vectors'
+import { thrust } from '../ship/burn'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
@@ -59,10 +62,98 @@ function controlledLanding(landing: LandingDisplay) {
   const upright = Math.cos((reading.tilt * Math.PI) / 180)
   if (mode === 'approach' || mode === 'rate') {
     // The landing pilot inhibits thrust below this vertical projection.
-    if (landing.message.startsWith('Impact ') || upright < 0.7) return false
-    return mode === 'approach' || landing.vertical >= -0.7 || reading.gap >= 40
+    return !landing.message.startsWith('Impact ') && upright >= 0.7
   }
   return !trimRisk(reading, throttle, hover, upright)
+}
+
+// Orbital Descend (from Approach or the Autopilot panel) coasts and
+// brakes sideways before turning upright. Check that the ship could
+// still stop vertically, allowing the controller's three seconds to turn.
+function canBrake(flight: Flight, landing: LandingDisplay | null | undefined) {
+  const { ship, primary, altitude } = flight
+  if (!(ship.fuel > 0 && ship.integrity > 0) || primary.body.atmosphere) return false
+  if (landing && (!landing.canFly || landing.fuel <= 0 || landing.message.startsWith('Impact ')))
+    return false
+  const radius = primary.body.radius + altitude
+  const gap = landing?.reading.gap ?? (flight.clearance ?? altitude) - 8
+  const down = Math.max(0, -inner(ship.position, ship.velocity) / radius)
+  const brake = thrust / (ship.dryMass + ship.fuel) - primary.body.mu / (radius * radius)
+  return brake > 0 && gap > 3 * down + (down * down) / (2 * brake)
+}
+
+// One borrowed readout per HUD, reused across flight samples.
+export function createFlightAlert() {
+  const result = {
+    throttle: 0,
+    message: '',
+    warning: undefined as string | undefined,
+    critical: false,
+  }
+  return (session: Session, deckOpen: boolean, landing: LandingDisplay | null | undefined) => {
+    const { flight } = session
+    const { ship, controls } = flight
+    const delivered = landing?.throttle ?? controls.throttle
+    const demand = landing?.throttleDemand ?? delivered
+    const dry = ship.fuel === 0
+    const throttle = dry ? 0 : Math.round(100 * delivered)
+    const forecast = flightWarning(
+      flight,
+      landing ? (delivered > 0 && !dry ? 'powered' : 'unpowered') : undefined,
+    )
+    const auto = engaged(session.autopilot)
+    const descent = auto?.request?.program === 'descend'
+    const guided = descent && canBrake(flight, landing)
+    // A coast through the primary is expected under active braking. Keep
+    // independent forecasts for other bodies and failures of the controller.
+    const hazard =
+      (guided || landing?.settling) &&
+      (forecast?.startsWith('Impact risk') || forecast?.startsWith('Terrain risk'))
+        ? undefined
+        : forecast
+    const controlled = !!landing && !descent && controlledLanding(landing)
+    const fastRate =
+      controlled &&
+      !landing.settling &&
+      landing.mode === 'rate' &&
+      landing.vertical < -0.7 &&
+      landing.reading.gap < 40
+    const landingRisk = !!landing && (!controlled || fastRate)
+    const unsafeDescent =
+      !deckOpen &&
+      !guided &&
+      !flight.paused &&
+      !ship.landed &&
+      ship.integrity > 0 &&
+      (landing ? landing.reading.gap <= localRange && landingRisk : unassistedRisk(flight))
+    const collision = !!hazard && (hazard.startsWith('Impact ') || hazard.startsWith('Terrain '))
+    const emptyTank = dry && demand > 0 && !flight.excursion
+    const critical =
+      emptyTank ||
+      unsafeDescent ||
+      (collision && (!landing || hazard.startsWith('Impact forecast') || landingRisk))
+    // During the last metres of a manual descent the trim itself can
+    // be insufficient. The ship is already firing, so say what to check.
+    const lowTrim =
+      critical &&
+      (landing?.mode === 'manual' || landing?.mode === 'level') &&
+      delivered > 0 &&
+      !dry &&
+      hazard?.startsWith('Impact risk')
+    let warning = emptyTank && !collision ? emptyFuel : hazard
+    if (unsafeDescent && fastRate) warning = 'Slow descent to 0.5 m/s'
+    else if (unsafeDescent || lowTrim)
+      warning = delivered > 0 && !dry ? 'Impact risk · Check thrust' : 'Impact risk · Thrust off'
+    // Repeating an input (including Scan or a rejected warp request)
+    // must not hide a live impact warning for the rest of a descent.
+    const message = critical && (session.messageIsStatus || unsafeDescent) ? '' : session.message
+    result.throttle = throttle
+    // After Cut even the ordinary mission objective may describe a coast.
+    result.message = message || (!warning && landing?.settling ? 'Gear settling' : '')
+    result.warning = warning
+    result.critical = critical
+    return result
+  }
 }
 
 const saveWarnings: Record<SurveySave, readonly [string, string]> = {
@@ -507,6 +598,7 @@ export function createHud(
   for (const type of ['slower', 'faster', 'pause', 'cycleView'] as const)
     find('.' + type).onclick = () => dispatch({ type })
 
+  const alert = createFlightAlert()
   function sample(session: Session) {
     const {
       flight,
@@ -525,48 +617,8 @@ export function createHud(
     const ground = landing?.reading
     // Input stays live at burnout. The instruments describe available
     // thrust, matching the cockpit, plume and engine sound.
-    const delivered = landing?.throttle ?? controls.throttle
-    const demand = landing?.throttleDemand ?? delivered
+    const { throttle, message, warning, critical } = alert(session, deckOpen, landing)
     const dry = ship.fuel === 0
-    const throttle = dry ? 0 : Math.round(100 * delivered)
-    const hazard = flightWarning(
-      flight,
-      landing ? (delivered > 0 && !dry ? 'powered' : 'unpowered') : undefined,
-    )
-    // The orbital forecast reports air entry before periapsis. Near the
-    // ground use the live approach instead, even after releasing assist.
-    const landingRisk = !!landing && !controlledLanding(landing)
-    const unsafeDescent =
-      !deckOpen &&
-      !flight.paused &&
-      !ship.landed &&
-      ship.integrity > 0 &&
-      (landing ? landing.reading.gap <= localRange && landingRisk : unassistedRisk(flight))
-    const collision = !!hazard && (hazard.startsWith('Impact ') || hazard.startsWith('Terrain '))
-    const emptyTank = dry && demand > 0 && !flight.excursion
-    const critical =
-      emptyTank ||
-      unsafeDescent ||
-      (collision && (!landing || hazard.startsWith('Impact forecast') || landingRisk))
-    // During the last metres of a manual descent the trim itself can
-    // be insufficient. The ship is already firing, so say what to check.
-    const lowTrim =
-      critical &&
-      (landing?.mode === 'manual' || landing?.mode === 'level') &&
-      delivered > 0 &&
-      !dry &&
-      hazard?.startsWith('Impact risk')
-    const warning =
-      unsafeDescent || lowTrim
-        ? delivered > 0 && !dry
-          ? 'Impact risk · Check thrust'
-          : 'Impact risk · Thrust off'
-        : emptyTank && !collision
-          ? emptyFuel
-          : hazard
-    // Repeating an input (including Scan or a rejected warp request)
-    // must not hide a live impact warning for the rest of a descent.
-    const message = critical && (session.messageIsStatus || unsafeDescent) ? '' : session.message
     displayedView = view
     firing = Boolean(controls.throttle)
     samples++

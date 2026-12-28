@@ -508,7 +508,10 @@ export function createLanding(
     step,
     view,
     instruments() {
-      return ship.landed || controlled() ? view() : null
+      // Cut releases assist, but the pads can already be carrying the ship.
+      return ship.landed || controlled() || (gear.phase === 'contact' && gear.stats().settling)
+        ? view()
+        : null
     },
     updateClock,
     get active() {
