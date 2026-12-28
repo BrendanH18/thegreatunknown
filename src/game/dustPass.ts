@@ -1,6 +1,6 @@
 import { reserve as steering } from '../autopilot/arrival'
 import type { Flight, Journal } from '../core/contracts'
-import { apsisSpeed } from '../physics/kepler'
+import { apsisSpeed, leastAltitudeCost } from '../physics/kepler'
 import { engineExhaust } from '../ship/burn'
 import { fareLevel } from './guide'
 import { dustRange, jumpCost, scanRange } from './payload'
@@ -8,14 +8,22 @@ import { dustRange, jumpCost, scanRange } from './payload'
 export const passGuide = 'Flights → New & saved flights → Survey guide'
 
 // Called only for a settled orbit where a lower pass could fund a cheaper
-// drive. Leave nearly circular orbits to Change altitude. On a long ellipse
-// brake once at the high end, keeping the far side high. The Orbit editor's
-// default 60 s delay should span at most 1% of the orbit.
-export function dustBrake(f: Flight, j: Journal, level = fareLevel(f, j, 1)) {
+// drive. Keep Change altitude if its ideal cost fits the guide's limit or
+// Autopilot cannot coast to an apsis. Otherwise try just the first burn.
+export function dustBrake(
+  f: Flight,
+  j: Journal,
+  limit: number | 'reserve',
+  level = fareLevel(f, j, 1),
+) {
   const { apoapsis: high, periapsis: low, period, eccentricity } = f.orbit
-  if (!high || eccentricity < 0.1) return 'round'
+  if (!high || eccentricity < 1e-4) return 'round'
   const { body } = f.primary
   const height = dustRange(body) - 50_000
+  if (limit !== 'reserve' && leastAltitudeCost(body.mu, low, high, body.radius + height) < limit)
+    return 'round'
+
+  // The Orbit editor's default 60 s delay should span at most 1% of the orbit.
   if (
     !level ||
     !period ||

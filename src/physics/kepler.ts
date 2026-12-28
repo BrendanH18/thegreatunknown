@@ -180,3 +180,19 @@ function after(first: number, period: number, delay: number) {
 export function apsisSpeed(mu: number, r: number, other: number) {
   return Math.sqrt((2 * mu * other) / (r * (r + other)))
 }
+
+function altitudeCost(mu: number, near: number, far: number, goal: number, circular: number) {
+  return (
+    Math.abs(apsisSpeed(mu, near, goal) - apsisSpeed(mu, near, far)) +
+    Math.abs(apsisSpeed(mu, goal, near) - circular)
+  )
+}
+
+/** Ideal Δv to change altitude and circularize at the goal radius, starting at either apsis. */
+export function leastAltitudeCost(mu: number, low: number, high: number, goal: number) {
+  const circular = Math.sqrt(mu / goal)
+  return Math.min(
+    altitudeCost(mu, low, high, goal, circular),
+    altitudeCost(mu, high, low, goal, circular),
+  )
+}

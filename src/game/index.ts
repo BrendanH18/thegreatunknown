@@ -178,7 +178,7 @@ export function createProgression(
     if (cheaper === 'trade' && exchange)
       return 'Upgrades · Trade ' + exchange.item + ' before scanning'
     if (typeof cheaper === 'number' || cheaper === 'reserve') {
-      const brake = dustBrake(f, j)
+      const brake = dustBrake(f, j, cheaper)
       if (typeof brake === 'number') return passGuide
       if (brake === 'unsafe') return 'Low fuel · Check saved flights'
       if (typeof cheaper === 'number') return lowDust

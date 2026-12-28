@@ -4,9 +4,11 @@ import type { AutopilotRequest, Controls } from '../../src/core/contracts'
 import { arrivalTime, circularStart } from '../../src/flight/arrival'
 import { insertion } from '../../src/flight/journeyOrbit'
 import { readSurvey } from '../../src/flight/surveyGuide'
-import { createProgression, quoteJump } from '../../src/game'
+import { telemetry, zeroControls } from '../../src/flight/telemetry'
+import { createEventLog, createProgression, quoteJump } from '../../src/game'
 import { campaignHint } from '../../src/game/campaignHint'
 import { verifyFlight } from '../../src/game/flightRecord'
+import { createEphemeris } from '../../src/physics'
 import { openJourney } from '../fixtures/journey'
 import { openVoyage } from '../fixtures/voyage'
 
@@ -15,7 +17,7 @@ afterEach(() => vi.unstubAllGlobals())
 async function start(
   seed: number,
   item: 'shield' | 'engine',
-  orbit?: { height: number; fuel: number },
+  orbit?: { height: number; fuel: number; eccentricity?: number },
 ) {
   vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
   const signal = new AbortController().signal
@@ -40,11 +42,15 @@ async function start(
   run.play.dispatch({ type: 'upgrade', item })
   step(5)
   if (orbit) {
-    // For boundary checks only, place the earned journal at a known orbit.
+    // Put the earned journal at the low point of a known orbit.
     const saved = run.log.snapshot()
     const time = saved.voyage.snapshot.time + 100
     run.close()
     const ship = circularStart(world, time, orbit.height, 0, 0, 0)
+    const scale = Math.sqrt(1 + (orbit.eccentricity ?? 0))
+    ship.velocity.x *= scale
+    ship.velocity.y *= scale
+    ship.velocity.z *= scale
     ship.fuel = orbit.fuel
     run = openJourney(system, seed, 'unknown', { ship, time }, saved)
   }
@@ -53,13 +59,17 @@ async function start(
   dispatch({ type: 'target', id: world.id })
   const guide = () => readSurvey(t, game, play.read(), voyage, log.problem)!.hint!
   const display = () => play.read().autopilot!
-  const quote = (request: AutopilotRequest) => {
+  const draft = (request: AutopilotRequest) => {
     dispatch({ type: 'panel', panel: 'autopilot' })
     dispatch({ type: 'quote', request })
     for (let i = 0; display().draft?.state === 'computing' && i < 60_000; i++)
       play.present(1, 1 / 60)
-    expect(display().draft?.state).toBe('ready')
-    return display().draft!.quote!.deltaV
+    return display().draft!
+  }
+  const quote = (request: AutopilotRequest) => {
+    const result = draft(request)
+    expect(result.state).toBe('ready')
+    return result.quote!.deltaV
   }
   const fly = (request: AutopilotRequest) => {
     const estimate = quote(request)
@@ -103,8 +113,131 @@ async function start(
     run.close()
     voyage.dispose()
   }
-  return { ...run, world, sun, voyage, signal, guide, dispatch, step, quote, fly, finish, close }
+  return {
+    ...run,
+    world,
+    sun,
+    voyage,
+    signal,
+    guide,
+    dispatch,
+    step,
+    draft,
+    quote,
+    fly,
+    finish,
+    close,
+  }
 }
+
+// Stand in for the scene switch, carrying the paid fare and ledger to Sol.
+async function jumpHome(run: Awaited<ReturnType<typeof start>>) {
+  const { t, game, sun } = run
+  const record = run.log.snapshot()
+  const destination = (await run.voyage.resolve('sun'))!
+  const system = run.voyage.system(sun)
+  const time = t.current().time
+  const home = insertion(system, destination, time)
+  const result = game.act({ type: 'jump', star: sun }, t.current())
+  if (!result.accepted || !result.jump) throw Error(result.message)
+  expect(result.jump.fuelKg).toBe(250)
+  home.fuel = run.ship.fuel - result.jump.fuelKg
+  const nav = { ...t.nav, controls: zeroControls(), target: null }
+  const arrival = telemetry(createEphemeris(system), nav, home).read(home, time)
+  const log = createEventLog(record.voyage)
+  try {
+    log.observe('sun', arrival, game.journal)
+    game.advance(arrival, 0)
+    log.observe('sun', arrival, game.journal)
+    const voyage = log.snapshot({
+      ...record.voyage.snapshot,
+      system: sun,
+      ship: home,
+      journal: game.journal,
+      targetId: null,
+    })
+    const saved = await verifyFlight({ ...record, voyage }, run.voyage.authority, run.signal)
+    return saved.voyage.snapshot
+  } finally {
+    log.dispose()
+  }
+}
+
+it('lowers only periapsis when circularizing the seed 47 orbit would cost the fare', async () => {
+  const run = await start(47, 'shield', { height: 560_000, fuel: 475, eccentricity: 0.09 })
+  try {
+    const { guide, game, t, draft, dispatch, fly, play, step, world } = run
+    const first = guide()
+    const circular = draft({ program: 'altitude', altitude: 450_000 })
+    expect(circular.state).toBe('refused')
+    expect(circular.reason).toContain('Needs 595 m/s of Δv · 336 m/s left')
+    dispatch({ type: 'panel', panel: 'flight' })
+    expect(first.title).toBe('Coast to apoapsis')
+    expect(game.journal.objective).toContain('Survey guide')
+    expect(first.reason).toContain('Wait to trade or scan')
+    fly({ program: 'coast', to: 'apoapsis' })
+    const advice = guide()
+    expect(advice.title).toBe('Lower periapsis at apoapsis')
+    expect(advice.reason).toContain('Keep 100 kg extra')
+    expect(advice.reason).toMatch(/Pe near 450 km.*Coast to → Periapsis.*Trade your shield/)
+    const [, seconds, speed] = advice.reason.match(/T\+(\d+) s · Prograde (-[\d.]+) m\/s/)!
+    expect(seconds).toBe('60')
+    expect(speed).toBe('-29.8')
+    const node = {
+      time: t.current().time + Number(seconds),
+      prograde: Number(speed),
+      normal: 0,
+      radial: 0,
+    }
+    dispatch({ type: 'panel', panel: 'orbit' })
+    dispatch({ type: 'burn', nodes: [node] })
+    for (let i = 0; t.planning.display.state === 'computing' && i < 5000; i++)
+      play.present(1, 1 / 60)
+    dispatch({ type: 'execute' })
+    expect(t.planning.display.guidance).toBeTruthy()
+    for (let i = 0; t.planning.display.guidance && i < 6000; i++) step()
+    expect(play.read().message).toContain('Burn complete')
+    expect(t.planning.display.guidance).toBeFalsy()
+    expect(t.current().orbit.periapsis - world.radius).toBeCloseTo(450_000, -4)
+    expect(t.current().orbit.apoapsis! - world.radius).toBeGreaterThan(2_600_000)
+    fly({ program: 'coast', to: 'periapsis' })
+    expect(t.current().altitude).toBeLessThan(500_000)
+    run.finish()
+    const saved = await jumpHome(run)
+    expect(saved.ship.frameId).toBe('earth')
+    expect(saved.ship.fuel).toBeGreaterThan(100)
+    expect(saved.journal.upgrades.jump).toBe(2)
+  } finally {
+    run.close()
+  }
+})
+
+it('declines a one-burn pass when the 60 s delay exceeds 1% of the orbit', async () => {
+  const run = await start(47, 'shield', { height: 560_000, fuel: 475, eccentricity: 0.04 })
+  try {
+    expect(run.t.current().orbit.period).toBeLessThan(6000)
+    const check = run.guide()
+    expect(check.reason).toMatch(/No safe dust pass.*saved flights/)
+    expect(check.reason).not.toMatch(/Prograde|Coast to|Trade your/)
+    expect(run.game.journal.objective).toContain('Check saved flights')
+  } finally {
+    run.close()
+  }
+})
+
+it('switches the same small ellipse to one burn when Change altitude would spend the fare', async () => {
+  const run = await start(42, 'shield', { height: 550_000, fuel: 325, eccentricity: 0.003 })
+  try {
+    expect(run.guide().title).toBe('Coast to apoapsis')
+    expect(run.game.journal.objective).toContain('Survey guide')
+    // The computer will fly this descent, but then even Jump drive 2 is out of reach.
+    run.fly({ program: 'altitude', altitude: 450_000 })
+    expect(run.t.current().altitude).toBeLessThan(500_000)
+    expect(run.ship.fuel).toBeLessThan(250)
+  } finally {
+    run.close()
+  }
+})
 
 it.each([45, 84])(
   'protects the only fare after a World 2 transfer and manual burn on seed %i',
@@ -208,10 +341,14 @@ it.each(['engine', 'shield'] as const)(
   },
 )
 
-it.each(['engine', 'shield'] as const)(
-  'checks a lower orbit before the %s trade and the second survey',
-  async (item) => {
-    const run = await start(42, item, { height: 550_000, fuel: 475 })
+it.each([
+  ['engine', 0],
+  ['shield', 0],
+  ['shield', 0.003],
+] as const)(
+  'checks a lower orbit before the %s trade and the second survey at eccentricity %f',
+  async (item, eccentricity) => {
+    const run = await start(42, item, { height: 550_000, fuel: 475, eccentricity })
     try {
       const { guide, game, ship } = run
       const check = guide()

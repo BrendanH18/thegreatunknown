@@ -188,7 +188,7 @@ function shortFare(f: Flight, j: Journal, step?: ReturnType<typeof cheaperDrive>
     ? `Flights → Upgrades · Trade your ${trade.item} for Jump drive 1 before scanning. `
     : ''
   if (j.mode === 'unknown' && (typeof via === 'number' || via === 'reserve')) {
-    const brake = dustBrake(f, j, level)
+    const brake = dustBrake(f, j, via, level)
     if (brake === 'unsafe')
       return hint('Check fuel reserves', `${route} No safe dust pass to recommend. ${fallback}`)
     if (typeof brake === 'number') {
