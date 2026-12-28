@@ -151,3 +151,95 @@
     }
   }
 }
+
+/* Keep the lesson and all four burn readings side by side below the
+   toolbar. The cockpit display hangs lower on tablets and rises between
+   the two panels on wider screens. */
+@media (min-width: 761px) and (height > 510px) {
+  .tgu:not(.paused):has(> section[hidden]):has(
+      > .guidance:not([data-auto])
+        ~ .lesson:is([data-stage='countdown'], [data-stage='firing'], [data-stage='check'])
+    ) {
+    --burn-width: clamp(350px, 50% - var(--edge) - 30vh - 8px, 420px);
+    & > .guidance,
+    & > .lesson {
+      position: absolute;
+      top: calc(min(3vh, 34px) + 54px);
+      width: var(--burn-width);
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.2;
+      padding: 5px 8px;
+      gap: 2px 6px;
+    }
+    & > .guidance {
+      grid-template-columns: repeat(4, auto) 54px;
+      & .phase {
+        grid-column: 1 / 5;
+      }
+      & small {
+        letter-spacing: normal;
+      }
+      & .abort {
+        grid-area: 1/5/3;
+        padding: 0 4px;
+      }
+    }
+    & > .lesson {
+      right: var(--edge);
+      & .brief {
+        border: none;
+        padding: 0;
+        & small {
+          display: inline;
+        }
+      }
+      & b {
+        font-size: 14px;
+      }
+      & button {
+        padding-inline: 6px;
+      }
+      &[data-stage='check'] {
+        left: var(--edge);
+        right: auto;
+      }
+    }
+    & > .mission.feedback {
+      position: absolute;
+      top: calc(min(3vh, 34px) + 148px);
+      margin: 0;
+      max-width: min(43%, var(--burn-width));
+      box-sizing: border-box;
+    }
+    /* Below the display and beside the sight when there's no side lane. */
+    @media (width < 1200px), (aspect-ratio < 5/3) {
+      &.cockpit > .mission.feedback {
+        top: 46%;
+      }
+    }
+    /* On shorter displays, use the flight instruments' dark keyline
+       around the type in place of two full-width panels. */
+    @media (height < 720px), (width < 960px) and (height < 840px) {
+      & > :is(.guidance, .lesson) {
+        background: none;
+        text-shadow: var(--outline);
+        & .abort {
+          text-shadow: inherit;
+        }
+      }
+    }
+  }
+  /* Match the wider toolbar's reservation below Hide tips when the pilot
+     expands the speaker in chase view on a tablet. */
+  @media (max-width: 960px) {
+    #hud:has(
+        .tgu:not(.paused, .cockpit)
+          > .lesson:is([data-stage='countdown'], [data-stage='firing'])
+          ~ section[hidden]
+      )
+      > .flight-sound:has([aria-expanded='true']) {
+      top: calc(env(safe-area-inset-top) + min(3vh, 34px) + 144px);
+    }
+  }
+}
