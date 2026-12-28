@@ -132,6 +132,93 @@ it.each(['close', 'toggle'] as const)('announces a pending cancellation on %s', 
   expect(computer.stats.programs).toBe(0)
 })
 
+it.each(['X', 'paused X', 'deck Cut'])('cancels a pending check on Damp with %s', (cut) => {
+  const { deck, play, ship, step, computer } = lunar(12_000)
+  play.dispatch({ type: 'hold', hold: 'damp' })
+  step(120)
+  const clock = singleBatch()
+  deck.command(approach)
+  // A released thrust control alone is not a Cut.
+  play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+  expect(step(15).message).toBe('Checking fuel for hover and return')
+  expect(computer.engaged).toBe(false)
+  const { slices } = computer.stats
+  if (cut === 'deck Cut') {
+    play.release()
+    deck.command({ type: 'cut' })
+    expect(deck.view()?.message).toBe('Engines off')
+  } else {
+    if (cut === 'paused X') play.dispatch({ type: 'pause' })
+    play.dispatch({ type: 'abortBurn' })
+    play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+    expect(deck.view()?.message).toBe('Approach check cancelled')
+    expect(play.present(1, dt).message).toBe('Approach check cancelled')
+    if (cut === 'paused X') play.dispatch({ type: 'pause' })
+    expect(ship.hold).toBe('damp')
+  }
+  clock.mockRestore()
+  expect(step(400)).toMatchObject({ mode: 'manual', throttle: 0, fuel: 12_000 })
+  expect(computer.stats).toMatchObject({ programs: 0, slices })
+  expect(computer.engaged).toBe(false)
+  deck.command(approach)
+  expect(play.present(1, dt).message).not.toContain('cancelled')
+  expect(step(300).mode).toBe('approach')
+})
+
+it('withdraws a paused check without clearing the pilot’s trim', () => {
+  const { deck, play, step, computer } = lunar(12_000)
+  deck.command({ type: 'throttle', value: 0.02 })
+  const clock = singleBatch()
+  deck.command(approach)
+  expect(step(15).message).toContain('Checking')
+  play.dispatch({ type: 'pause' })
+  play.dispatch({ type: 'abortBurn' })
+  play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+  expect(deck.view()?.message).toContain('Approach check cancelled')
+  play.dispatch({ type: 'pause' })
+  clock.mockRestore()
+  expect(step(400).throttle).toBe(0.02)
+  expect(computer.stats.programs).toBe(0)
+})
+
+it('aborts the countdown and pending check but keeps the unspent node', () => {
+  const { deck, play, t, step, computer } = lunar(12_000)
+  const nodes = [{ time: arrivalTime + 5000, prograde: 20, normal: 0, radial: 0 }]
+  play.dispatch({ type: 'panel', panel: 'orbit' })
+  play.dispatch({ type: 'burn', nodes })
+  for (let i = 0; i < 1000 && t.planning.display.state === 'computing'; i++) t.planning.slice(0)
+  play.dispatch({ type: 'execute' })
+  const clock = singleBatch()
+  deck.command(approach)
+  expect(step(15).message).toContain('Checking')
+  expect(t.planning.display.guidance).not.toBeNull()
+  play.dispatch({ type: 'abortBurn' })
+  play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+  expect(play.present(1, dt).message).toContain('Burn aborted')
+  expect(deck.view()?.message).toBe('Approach check cancelled')
+  clock.mockRestore()
+  step(400)
+  expect(t.planning.display.guidance).toBeNull()
+  expect(t.nav.nodes).toEqual(nodes)
+  expect(computer.stats.programs).toBe(0)
+})
+
+it('shows the running pace during a check and applies the selected pace on refusal', () => {
+  const { deck, step, computer } = lunar(7900)
+  deck.command({ type: 'mode', mode: 'rate' })
+  step(2)
+  const clock = singleBatch()
+  deck.command(approach)
+  expect(step(5).message).toContain('Checking')
+  deck.command({ type: 'pace' })
+  expect(deck.pace).toBe(1)
+  expect(deck.view()?.pace).toBe(1)
+  clock.mockRestore()
+  expect(step(300)).toMatchObject({ mode: 'rate', pace: 4, refused: true })
+  expect(deck.pace).toBe(4)
+  expect(computer.stats.programs).toBe(0)
+})
+
 it.each([7900, 14_000])('protects a distant plan at 100× until the %i kg decision', (fuel) => {
   const { deck, t, computer, play, step, ship } = lunar(fuel)
   const nodes = [{ time: arrivalTime + 5000, prograde: 20, normal: 0, radial: 0 }]
@@ -275,6 +362,18 @@ it.each([250, 500])(
       expect(computer.engaged).toBe(false)
       return
     }
+    for (let i = 0; i < 600 * 60 && deck.view()!.reading.gap > 4800; i++) play.step(dt)
+    const { gap, vertical, east, north } = deck.view()!.reading
+    expect(gap).toBeLessThan(5000)
+    expect(vertical).toBeLessThan(0)
+    expect(Math.hypot(east, north)).toBeGreaterThan(80)
+    deck.command(approach)
+    expect(step()).toMatchObject({
+      refused: true,
+      message: 'Hover at 250 m active · try Approach at hover',
+    })
+    expect(computer.display.request).toBe(request)
+    expect(computer.stats.programs).toBe(1)
     for (let i = 0; i < 600 * 60 && !computer.display.steering?.phase.startsWith('Hover'); i++)
       play.step(dt)
     step(60)

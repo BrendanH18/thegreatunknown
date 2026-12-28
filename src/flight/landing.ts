@@ -19,7 +19,7 @@ import { relativePosition } from '../core/frames'
 import { hasFlightGround } from '../planet/flightGround'
 import { createLandingMap, shipSite } from '../planet/landingMap'
 import { thrust } from '../ship/burn'
-import { createLandingPilot } from '../ship/landingPilot'
+import { createLandingPilot, descentRequired } from '../ship/landingPilot'
 import { checkingDescent, type createAutopilot, type DescentCheck } from './autopilot'
 import { createExpedition, type FieldOptions } from './expedition'
 import type { createPlanning } from './planning'
@@ -96,6 +96,7 @@ export function createLanding(
   let descending = false
   let pending: DescentCheck | null = null
   let cancelledUntil = 0
+  let requestedPace = 1
   let manual = 0
   let canTrim = false
   let engine = 0
@@ -162,6 +163,21 @@ export function createLanding(
   function controlled() {
     return display && (display.mode !== 'manual' || manual > 0)
   }
+  function pace() {
+    // Keep the selection, but never run multiple planning slices per frame.
+    if (pending || (descending && computer?.display.phase === 'planning')) return 1
+    return requestedPace
+  }
+  function cancelApproachCheck() {
+    if (!pending) return false
+    pending = null
+    cancelledUntil = performance.now() + 5000
+    return true
+  }
+  function cancellationNotice() {
+    if (!cancelledUntil || performance.now() >= cancelledUntil) return ''
+    return manual > 0 ? 'Approach check cancelled · throttle set' : 'Approach check cancelled'
+  }
   function hovering() {
     return (
       display?.mode === 'rate' &&
@@ -187,17 +203,23 @@ export function createLanding(
     aim = null
     d.mode = mode
     d.vertical = d.east = d.north = 0
-    d.pace = 1
+    requestedPace = 1
     manual = 0
     canTrim = false
     nav.warp = 1
     nav.rails = false
     if (!descending) ship.hold = 'manual'
   }
-  function refuse(reason: string, request: AutopilotRequest | null = null) {
+  function refuse(reason: string) {
     // Keep the reason through normal pilot updates, even at accelerated pace.
-    refusal = reason
-    refusalRequest = request
+    const active = computer?.display
+    if (reason === descentRequired && active?.request?.program === 'descend') {
+      refusal = `${active.title} active · try Approach at hover`
+      refusalRequest = active.request
+    } else {
+      refusal = reason
+      refusalRequest = null
+    }
     refusalUntil = performance.now() + 5000
   }
   function clearStaleNotice() {
@@ -218,6 +240,8 @@ export function createLanding(
     if (!info.startsWith('Impact ') && !info.startsWith('Low fuel')) {
       if (refusal) return refusal
       if (pending) return checkingDescent
+      const cancelled = cancellationNotice()
+      if (cancelled) return cancelled
     }
     return (descending && computer?.display.label) || info || lastStop?.message || ''
   }
@@ -244,6 +268,7 @@ export function createLanding(
   }
   function override(thrustPressed = false) {
     pending = null
+    cancelledUntil = 0
     if (!controlled() || ship.landed) return
     const throttle = nav.controls.throttle
     const steering = throttle === 0 && !thrustPressed
@@ -292,11 +317,8 @@ export function createLanding(
         read()
       } else {
         // Closing withdraws a pending request. An engaged descent keeps flying.
-        if (pending) {
-          pending = null
-          cancelledUntil = performance.now() + 5000
-        }
-        if (display) display.pace = 1
+        cancelApproachCheck()
+        requestedPace = 1
       }
       return
     }
@@ -339,17 +361,18 @@ export function createLanding(
     if (ship.landed) return
     if (c.type === 'pace') {
       if (gear.phase === 'contact' && gear.stats().settling) {
-        d.pace = d.pace === 1 ? 4 : d.pace === 4 ? 16 : 1
+        requestedPace = requestedPace === 1 ? 4 : requestedPace === 4 ? 16 : 1
         return
       }
       if (d.reading.gap <= 4 || gear.phase !== 'free') return
-      if (d.mode === 'rate') d.pace = d.pace === 1 ? 4 : 1
+      if (d.mode === 'rate') requestedPace = requestedPace === 1 ? 4 : 1
       if (d.mode === 'approach' || d.mode === 'ascent')
-        d.pace = d.pace === 1 ? 4 : d.pace === 4 ? 16 : 1
+        requestedPace = requestedPace === 1 ? 4 : requestedPace === 4 ? 16 : 1
       return
     }
     // Night, Mark and Pace leave the current controls and fuel check intact.
     pending = null
+    cancelledUntil = 0
     if (!d.reading.eligible && !(c.type === 'mode' && c.mode === 'manual')) {
       info = d.reading.hazard || 'No solid ground here'
       return
@@ -364,9 +387,7 @@ export function createLanding(
       if (requested === 'approach' && !body.atmosphere && d.reading.gap > 5000 && computer) {
         // A dialog descent holds its quoted height. The pilot can still
         // choose the deck's lower hover once local Approach is available.
-        const { request, title } = computer.display
-        if (request?.program === 'descend')
-          return refuse(`${title} active · try Approach at hover`, request)
+        if (computer.display.request?.program === 'descend') return refuse(descentRequired)
         // engage takes ownership only on success, including any active burn.
         const result = computer.engage({ program: 'descend', clearance: 250 }, time, !!controlled())
         if (typeof result === 'function') {
@@ -459,11 +480,12 @@ export function createLanding(
     const g = d.reading
     if (!g.eligible) return
     if (gear.phase === 'free' && g.gap <= 5000) gear.warm()
-    if ((g.gap <= 4 || local()) && !(gear.phase === 'contact' && gear.stats().settling)) d.pace = 1
+    if ((g.gap <= 4 || local()) && !(gear.phase === 'contact' && gear.stats().settling))
+      requestedPace = 1
     if (gear.phase === 'offline' && !warnedOffline) {
       warnedOffline = true
       visible = true
-      d.pace = 1
+      requestedPace = 1
       // An assisted descent can brake with its own fuel. Manual pilots
       // retain full control, including the ability to cut or climb.
       if (d.mode === 'rate' && d.vertical < 0) d.vertical = 0
@@ -525,7 +547,7 @@ export function createLanding(
       aim = solution.aim
       ship.hold = aim ? 'target' : 'manual'
       canTrim = gear.phase !== 'preparing' && solution.canTrim
-      if (solution.outcome === 'hold') d.pace = 1
+      if (solution.outcome === 'hold') requestedPace = 1
       info = message
     }
   }
@@ -574,6 +596,7 @@ export function createLanding(
     clearStaleNotice()
     const d = visible || ship.landed || controlled() ? read() : display!
     d.active = visible
+    d.pace = pace()
     d.phase = gear.phase
     d.settling = d.phase === 'contact' && Boolean(gear.stats().settling)
     d.excursion = field.display
@@ -614,6 +637,7 @@ export function createLanding(
     site,
     shareSite,
     command,
+    cancelApproachCheck,
     override,
     prepare,
     step,
@@ -634,11 +658,11 @@ export function createLanding(
       return (visible && night && !failure && !field.display && display?.nightRings) || 0
     },
     get reminder() {
-      if (visible || descending) return ''
+      if (visible || descending) return cancellationNotice()
       if (gear.phase === 'offline') return 'Landing gear offline · open Flights to retry'
       if (ship.landed) return 'Landed · open Flights for landing controls'
-      if (cancelledUntil && performance.now() < cancelledUntil)
-        return manual > 0 ? 'Approach check cancelled · throttle set' : 'Approach check cancelled'
+      const cancelled = cancellationNotice()
+      if (cancelled) return cancelled
       if (display?.mode === 'level') return 'Level on · open Flights for landing controls'
       if (manual > 0) return 'Throttle set · open Flights for landing controls'
       if (controlled()) return 'Surface assist on · open Flights for landing controls'
@@ -657,9 +681,7 @@ export function createLanding(
       return display?.mode === 'manual' && manual > 0 && ship.fuel > 0
     },
     get pace() {
-      // An accelerated frame must not run multiple planning slices.
-      if (pending || (descending && computer?.display.phase === 'planning')) return 1
-      return display?.pace ?? 1
+      return pace()
     },
     get failure() {
       return failure
@@ -677,7 +699,7 @@ export function createLanding(
     stats: () => ({
       mode: display?.mode ?? 'manual',
       phase: gear.phase,
-      pace: display?.pace ?? 1,
+      pace: pace(),
       launching,
       descending,
       failure,

@@ -280,28 +280,23 @@ export function createActions(t: Ticks, io: IO) {
     if (isolated && !deviceAllowed(a))
       return note('New flights, saves and jumps are disabled during this test', 'alert')
     const planning = t.planning
-    // X doubles as Cut. Keep a paused trim intact, but always allow
-    // the pilot to abort an actual burn or guided descent.
-    if (
-      a.type === 'abortBurn' &&
-      t.nav.paused &&
-      t.landing?.assisted &&
-      !planning.display.guidance &&
-      !t.autopilot?.engaged
-    )
-      return
     if (a.type === 'quote') {
       if (session.panel === 'autopilot') quote(a.request)
       return
     }
     if (a.type === 'engage') return engage(a.request, a.target)
     if (a.type === 'abortBurn' || a.type === 'disengage') {
-      if (t.landing?.assisted) {
+      // A deferred Approach has no control of the ship yet. Cancel it even
+      // when X should leave paused trim alone or abort a separate countdown.
+      const cancelled = t.landing?.cancelApproachCheck()
+      const engaged = t.autopilot?.engaged
+      const keepTrim =
+        a.type === 'abortBurn' && t.nav.paused && !planning.display.guidance && !engaged
+      if (t.landing?.assisted && !keepTrim) {
         t.landing.command({ type: 'cut' })
         extra.throttle = 0
         return landingStatus('Landing controls released · engines off', 'alert')
       }
-      const engaged = t.autopilot?.engaged
       if (engaged || (planning.display.guidance && a.type === 'abortBurn')) {
         if (engaged) t.autopilot!.disengage()
         else planning.cancel()
@@ -309,6 +304,10 @@ export function createActions(t: Ticks, io: IO) {
         note(engaged ? t.autopilot!.message() : planning.message(), 'alert')
         // The disappearing Abort button must not retain keyboard or pad focus.
         if (lesson && session.panel === 'flight' && io.campaign?.live) io.focus()
+      } else if (cancelled) {
+        // Let the deck retire its HUD reminder immediately on a retry.
+        timeout = 0
+        audio.cue('alert')
       }
       return
     }

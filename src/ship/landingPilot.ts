@@ -5,6 +5,7 @@ import { inner, norm } from '../physics/vectors'
 import { rotate } from './attitude'
 import { createLandingAscent } from './landingAscent'
 
+export const descentRequired = 'Use Descend and hover first'
 const hoverGap = 8
 const nose = { x: 0, y: 0, z: -1 }
 
@@ -102,7 +103,7 @@ export function createLandingPilot(sources?: readonly GravitySource[]): LandingP
     }
     if (mode !== 'level' && full <= load) return abort('Too heavy to hover')
     if (mode === 'approach' && (stats.drift > 80 || gap > 5_000)) {
-      if (!body.atmosphere) return abort('Use Descend and hover first')
+      if (!body.atmosphere) return abort(descentRequired)
       return abort(
         gap > 5_000
           ? 'Approach needs a pad gap of 5 km or less'
