@@ -281,10 +281,15 @@ test('a pilot can follow the low fuel warning to touchdown on a short phone', as
 
 // Seed 1 landings from surfaceSurvey.test.ts, with fuel set on the
 // pads before verification. Keep every later control and save live.
-async function resumeSurvey(page: Page, file: string) {
+async function resumeSurvey(page: Page, file: string, fuel?: number) {
   const record = JSON.parse(
     readFileSync('tests/fixtures/archive/' + file + '.txt', 'utf8'),
   ) as FlightRecord
+  if (fuel !== undefined) {
+    const ship = record.voyage.snapshot.ship
+    ship.fuel = fuel
+    ship.deltaV = engineExhaust(0) * Math.log1p(fuel / ship.dryMass)
+  }
   await page.setViewportSize({ width: 320, height: 480 })
   await lowDetail(page)
   await page.addInitScript(installClock)
@@ -325,11 +330,32 @@ test('a dry Mars ship can still save both survey proofs without launching', asyn
   await surfaceSurvey(page, 'dry')
   const saved = { frame: 'mars', landed: true, fuel: 0, surveys: 1, samples: 1 }
   await expect.poll(async () => (await flightStorage(page, 'sol'))?.slot).toMatchObject(saved)
+  const checkReport = async () => {
+    await expect(deck.locator('.ldLaunch')).toBeDisabled()
+    await expect(warning).toHaveText('Fuel exhausted')
+    await expect(warning).toBeInViewport({ ratio: 0.99 })
+    const mission = deck.locator('.ldMission')
+    await expect(mission).toContainText('Flights → Missions → File report')
+    await expect(mission).toBeInViewport({ ratio: 0.99 })
+    await expect(deck.locator('.ldMotion')).toBeInViewport({ ratio: 0.99 })
+    await reachable(deck.locator('.ldStep'))
+  }
+  const tap = async (name: string) => page.getByRole('button', { name, exact: true }).tap()
+  await tap('Flights')
+  await tap('Landing controls')
+  await advance(page, 30)
+  await checkReport()
   await page.reload()
   await expect(deck.locator('.ldStatus')).toHaveText('Landed')
   await advance(page, 90)
-  await expect(deck.locator('.ldLaunch')).toBeDisabled()
+  await checkReport()
+  await snap(page, 'dry-report')
   expect((await flightStorage(page, 'sol'))?.slot).toMatchObject(saved)
+  await tap('Flights')
+  await tap('Missions')
+  await tap('File report')
+  await expect(page.getByRole('dialog', { name: 'Missions' })).toContainText('Surveyor · 2 merit')
+  await snap(page, 'dry-filed')
 })
 
 test('a survey in a lunar valley needs only a short climb and a landing', async ({ page }) => {
@@ -386,4 +412,85 @@ test('a survey in a lunar valley needs only a short climb and a landing', async 
     .poll(async () => (await flightStorage(page, 'sol'))?.slot)
     .toMatchObject({ frame: 'moon', landed: true, surveys: 1, samples: 1 })
   expect((await flightStorage(page, 'sol'))!.slot.fuel).toBeGreaterThan(700)
+})
+
+test('a parked crew can buy the drive for the journey home after its first Mars survey', async ({
+  page,
+}) => {
+  const deck = await resumeSurvey(page, 'dry-mars', 5000)
+  const mission = deck.locator('.ldMission')
+  const tap = async (name: string) => {
+    const target = page.getByRole('button', { name, exact: true })
+    await target.tap()
+    // The mission strip samples the ship every 0.2 s. Waiting on a
+    // locator alone cannot advance the paused test clock.
+    await advance(page, 24)
+  }
+  const checkGuidance = async (name: string, action: string) => {
+    await expect(mission).toContainText(action)
+    await expect(mission).toBeInViewport({ ratio: 0.99 })
+    await snap(page, 'drive-' + name)
+  }
+  await surfaceSurvey(page, 'stock')
+  await tap('Flights')
+  await tap('Missions')
+  await tap('File report')
+  await tap('Board')
+  await tap('Sea trials')
+  await tap('Accept mission')
+  const purchase = 'Flights → Upgrades → Jump drive 1'
+  const office = page.getByRole('dialog', { name: 'Missions' })
+  await expect(office).toContainText(purchase)
+  await snap(page, 'drive-trial')
+  await tap('Back to flight')
+  await tap('Flights')
+  await tap('Landing controls')
+  await checkGuidance('funds', purchase)
+  await tap('Flights')
+  await tap('Upgrades')
+  await expect(page.locator('.funds')).toHaveText('4 data · 2 resources')
+  await tap('Review jump drive')
+  await expect(page.getByRole('dialog', { name: 'Jump drive · Level 1' })).toContainText(
+    'Spend 2 data · 1 resource',
+  )
+  await snap(page, 'drive-review')
+  await tap('Buy upgrade')
+  await expect(page.locator('.funds')).toHaveText('2 data · 1 resource')
+  await expect(page.locator('.flight-journal .notice')).toHaveText(
+    'Jump drive 1 · Spent 2 data and 1 resource',
+  )
+  await snap(page, 'drive-paid')
+  await tap('Return to flight')
+  if (!(await deck.isVisible())) {
+    await tap('Flights')
+    await tap('Landing controls')
+  }
+  await checkGuidance('ready', 'Launch → Level → Full throttle · Jump')
+  await reachable(deck.locator('.ldLaunch'))
+  await deck.locator('.ldLaunch').tap()
+  await advance(page, 3 * 60)
+  await checkGuidance('up', 'Level · Full throttle to Up 1.000 km/s')
+  await reachable(deck.locator('.ldLevel'))
+  await deck.locator('.ldLevel').tap()
+  await advance(page, 20)
+  const trim = deck.getByRole('slider', { name: 'Throttle' })
+  await trim.scrollIntoViewIfNeeded()
+  await reachable(trim)
+  const { x, y, width, height } = (await trim.boundingBox())!
+  await page.touchscreen.tap(x + width - 2, y + height / 2)
+  await advance(page, 240)
+  await expect(trim).toHaveValue('1')
+  await checkGuidance('full', 'Level · Full throttle to Up 1.000 km/s')
+  await advance(page, 60 * 70, '.ldMission', 'Cut thrust')
+  await checkGuidance('cut', 'Cut thrust · Coast clear')
+  await reachable(deck.locator('.ldCut'))
+  await deck.locator('.ldCut').tap()
+  await advance(page, 120)
+  await checkGuidance('coast', 'Coast clear · Check jump fares')
+  await deck.locator('.ldClose').tap()
+  await advance(page, 60)
+  await tap('Flights')
+  await tap('Missions')
+  await expect(office).toContainText('Coast clear · Check jump fares')
+  await snap(page, 'drive-closed')
 })

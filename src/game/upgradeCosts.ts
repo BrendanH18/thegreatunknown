@@ -1,5 +1,12 @@
 import type { Journal, Upgrade } from '../core/contracts'
 
+export const upgradeNames = {
+  scanner: 'Scanner',
+  engine: 'Main engine',
+  shield: 'Heat shield',
+  jump: 'Jump drive',
+} satisfies Record<Upgrade, string>
+
 export function price(item: Upgrade, level: number) {
   const materials = item === 'scanner' ? 0 : item === 'shield' ? 2 : 1
   const science = item === 'engine' ? 3 : item === 'shield' ? 1 : 2

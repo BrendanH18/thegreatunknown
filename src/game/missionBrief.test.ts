@@ -400,7 +400,9 @@ it.each([
       detail: 'Flights → Upgrades → Jump drive 1',
       hint: expect.stringMatching(/Review jump drive → Buy upgrade.*1000 kg.*both jumps/),
     })
-    expect(currentStep({ ...crew, landingOpen: true }).detail).toContain('Close panel → Flights')
+    expect(currentStep({ ...crew, landingOpen: true }).detail).toBe(
+      'Flights → Upgrades → Jump drive 1',
+    )
     expect(game.act({ type: 'upgrade', item: 'jump' }, flight).accepted).toBe(true)
     expect(currentStep(crew).detail).toMatch(/Launch.*Level.*Jump/)
     tracker.dispose()

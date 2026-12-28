@@ -375,6 +375,28 @@
         & :is(.ldWarn, .ldMission, .ldLine:has(.ldFuel)) {
           order: -1;
         }
+        /* While supported, the speeds are near zero. Use one line for
+           them when a warning and a mission share the short display. */
+        @media (height < 550px) {
+          & .ldMotion {
+            margin-bottom: 10px;
+          }
+          & .ldReadings:has(.ldWarn:not(:empty)):has(.ldMission:not([hidden])) .ldMotion {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            & small {
+              display: inline;
+              margin-right: 4px;
+              letter-spacing: normal;
+              text-transform: none;
+              font-family: inherit;
+            }
+            & b {
+              font-size: 13px;
+            }
+          }
+        }
       }
     }
     &:not(.ldPaused, .onFoot):has(.ldTools:not([hidden]) .ldModes:not([hidden])) {

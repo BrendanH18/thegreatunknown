@@ -106,14 +106,20 @@ test('a short phone has room for the mission and both choices after touchdown', 
   ] as const) {
     await page.setViewportSize({ width, height })
     for (const fuel of [13, 0, 7200]) {
-      const mission = fuel > 13 ? 'Launch · Auto → To orbit' : 'Too little fuel to reach orbit'
+      const mission = !fuel
+        ? 'Flights → Missions → File report'
+        : fuel > 13
+          ? 'Launch · Auto → To orbit'
+          : 'Too little fuel to reach orbit'
       await publish(page, { phase: 'supported', fuel, mode: 'manual', throttle: 0 }, true, mission)
       await expect(page.locator('.ldFuel')).toBeInViewport({ ratio: 0.99 })
-      if (fuel) await expect(page.locator('.ldMission')).toBeInViewport({ ratio: 0.99 })
-      else {
-        await expect(page.locator('.ldMission')).toBeHidden()
+      await expect(page.locator('.ldMission')).toContainText(mission)
+      await expect(page.locator('.ldMission')).toBeInViewport({ ratio: 0.99 })
+      if (!fuel) {
         await expect(page.locator('.ldWarn')).toHaveText('Fuel exhausted')
         await expect(page.locator('.ldWarn')).toBeInViewport({ ratio: 0.99 })
+        await publish(page, {}, true, 'Step outside')
+        await expect(page.locator('.ldMission')).toContainText('Step outside')
       }
       await reachable(button(page, 'Step outside'))
       await reachable(button(page, 'Launch'))
@@ -122,11 +128,13 @@ test('a short phone has room for the mission and both choices after touchdown', 
         const action = 'Out of fuel · Close panel → Scan'
         await publish(page, {}, true, action)
         await expect(page.locator('.ldWarn')).toHaveText(action)
+        await expect(page.locator('.ldMission')).toBeHidden()
         await expect(page.locator('.ldWarn')).toBeInViewport({ ratio: 0.99 })
         await expect(button(page, 'Launch')).toHaveAccessibleDescription('No fuel for liftoff')
         await reachable(button(page, 'Step outside'))
         await publish(page, { phase: 'free' }, true, action)
         await expect(page.locator('.ldWarn')).toHaveText('Fuel exhausted')
+        await expect(page.locator('.ldMission')).toBeHidden()
       }
     }
   }

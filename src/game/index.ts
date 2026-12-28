@@ -16,7 +16,7 @@ import { eventFull, primaryFits, remainingEvents, trackCapacity } from './journa
 import { fuelLabel, quoteJump as driveQuote } from './jump'
 import { baseScanSeconds, dustRange, scanRange, scannerScale } from './payload'
 import { targetName } from './targetName'
-import { driveTrade, price } from './upgradeCosts'
+import { driveTrade, price, upgradeNames } from './upgradeCosts'
 import {
   dataAward,
   items,
@@ -376,7 +376,7 @@ export function createProgression(
             j.resources = trade.remaining.resources
             j.upgrades = { ...j.upgrades, [trade.item]: 0, jump: 1 }
             guide(f, true)
-            return accept(`Traded ${trade.item} upgrade for Jump drive 1`)
+            return accept(`Traded ${upgradeNames[trade.item]} 1 for Jump drive 1`)
           }
           const n = j.upgrades[item] + 1
           if (n > 3) return reject('Maximum level')
@@ -389,7 +389,7 @@ export function createProgression(
           j.resources -= resources
           j.upgrades = { ...j.upgrades, [item]: n }
           guide(f, true)
-          return accept(`${item} level ${n} · spent ${cost}`)
+          return accept(`${upgradeNames[item]} ${n} · Spent ${cost}`)
         }
         case 'jump': {
           const { blocked, fuelKg, afterJumpSeconds } = quoteJump(action.star, j, f)

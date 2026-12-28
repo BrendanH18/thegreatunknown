@@ -661,7 +661,9 @@ export function createLandingPanel(
       display.phase === 'fault' ||
       display.phase === 'offline' ||
       !fuelAvailable
-    const instruction = critical ? '' : assignment
+    // A dry tank rules out liftoff. It does not prevent a field
+    // excursion or filing the report that survived a reload.
+    let instruction = !critical || display.phase === 'supported' ? assignment : ''
     const returning = field.walking
     if (display.excursion) {
       phase = display.phase
@@ -848,9 +850,10 @@ export function createLandingPanel(
         !caution &&
         !throttleDemand &&
         assignment.startsWith('Out of fuel · ')
-      )
+      ) {
         caution = assignment
-      else caution = caution ? caution + ' · ' + empty : empty
+        instruction = ''
+      } else caution = caution ? caution + ' · ' + empty : empty
     }
     if (
       !critical &&

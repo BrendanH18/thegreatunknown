@@ -191,7 +191,7 @@ test('earned purchases require current review, show actual costs and deficits', 
   await expect(page.locator('dialog dialog')).toContainText('Remaining · 1 data · 2 resources')
   await capture(page, 'review')
   await button(page, 'Buy upgrade').click()
-  await expect(page.locator('.notice')).toHaveText('engine level 1 · spent 3 data and 1 resource')
+  await expect(page.locator('.notice')).toHaveText('Main engine 1 · Spent 3 data and 1 resource')
   await expect(page.locator('.funds')).toHaveText('1 data · 2 resources')
   await expect(button(page, 'Need 5 data')).toBeDisabled()
   await expect(button(page, 'Need 5 data and 1 resource')).toBeDisabled()

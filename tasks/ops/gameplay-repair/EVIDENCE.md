@@ -817,3 +817,50 @@ ran dry. All four Io recoveries in the controller test landed with full
 integrity. The [braking runs](G154/HANDOFF.md) distinguish a controlled
 turn above the ground from a tilt too close to touchdown. A pilot who
 ignores the first warning for nine seconds can still lose the ship.
+
+## Leaving Mars after the first survey
+
+The two starts use the same Mars landing. In the second run the test
+sets the tank to 5,000 kg before verifying the archive. The rest of the
+journey uses the displayed controls. These stills show the 320 × 480
+Chromium layout.
+
+With an empty tank the ship can still scan and collect. On [reloading
+the survey](lead/landing/dry-report.png), the fuel warning stays beside
+the instruction to file. Launch stays disabled. Choose Flights →
+Missions → File report. The [receipt](lead/landing/dry-filed.png)
+shows First light on Mars and two merit. A dry pilot can also follow
+a field assignment on foot. A local warning takes precedence.
+
+With 5,000 kg aboard, file First light and take [Sea trials](lead/landing/drive-trial.png).
+The [old advice](lead/landing/drive-before.png) sent the pilot to saved
+flights, even though the survey earned enough for a drive. The pilot can
+now follow [Flights → Upgrades](lead/landing/drive-funds.png) directly
+from the open landing deck.
+
+1. [Review Jump drive 1](lead/landing/drive-review.png). Of the four
+   data and two resources earned, it costs two data and one resource.
+   The [receipt](lead/landing/drive-paid.png) names the drive, shows
+   what it cost and agrees with the balance.
+2. [Launch](lead/landing/drive-ready.png). Once the pads lift clear,
+   [select Level](lead/landing/drive-up.png) and use [full throttle](lead/landing/drive-full.png).
+   [Cut thrust](lead/landing/drive-cut.png) when Up reaches 1.000 km/s.
+3. [Coast clear](lead/landing/drive-coast.png). The [mission board](lead/landing/drive-closed.png)
+   still points to both fares when the pilot closes the deck.
+
+The browser flight stops during the coast. The [controller flight](G156/HANDOFF.md)
+continues to 131 km Pad gap, pays 500 kg each way to Lalande 21185 and
+back, then restores at Earth with 1,308 kg and scans again. Sea trials
+stays active. The return to Earth does not complete the Mars docking
+objective. The [small moon flights](G155/HANDOFF.md) check the first
+bearing only.
+
+## Fuel warnings over uneven ground
+
+On Mars the warning used to disappear over rough ground with 71 kg
+left. The [repeat](G157/HANDOFF.md) kept the fuel warning beside the
+hazard. Moving west for three seconds, stopping and settling left 11.7 kg.
+Waiting in place until the fuel was gone lost the ship. The pilot
+chooses the direction. The controller checks also cover a handover from
+Approach to Rate or directly from Rate to Settle at 8 m on Mars and Io.
+All four ships reached support with the hull intact.

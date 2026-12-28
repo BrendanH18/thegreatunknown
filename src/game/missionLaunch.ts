@@ -8,7 +8,7 @@ import { engineExhaust, thrust } from '../ship/burn'
 import { ascentEstimate, ascentGoal } from '../ship/landingAscent'
 import { remainingEvents } from './journalCapacity'
 import { jumpCost } from './payload'
-import { driveTrade, price } from './upgradeCosts'
+import { driveTrade, price, upgradeNames } from './upgradeCosts'
 import { journalLimit } from './validation'
 
 // From rest on the pads all inertial speed comes from the world's rotation.
@@ -141,7 +141,7 @@ function driveAdvice(
   fuel: number,
   trade: ReturnType<typeof driveTrade>,
 ) {
-  const { journal, landingOpen, shipLog, merit } = scene
+  const { journal, shipLog, merit } = scene
   // The first jump to a new system can also log a first visit to the
   // arrival planet. Leave room for that row before selling a return trip.
   if (jumps === 2 && (remainingEvents(journal) < 3 || journal.visited.length > journalLimit - 3))
@@ -159,12 +159,12 @@ function driveAdvice(
     if (fuel < jumps * fare) continue
     const path = 'Flights → Upgrades → Jump drive ' + next
     const action = trade
-      ? `Review trade-in → Confirm trade-in to give up ${trade.item === 'engine' ? 'Main engine' : 'Heat shield'} 1.`
+      ? `Review trade-in → Confirm trade-in to give up ${upgradeNames[trade.item]} 1.`
       : 'Review jump drive → Buy upgrade.'
     const more = level > next ? ` Repeat through Jump drive ${level} before launching.` : ''
     const trip = jumps === 2 ? 'both jumps, away and back' : 'the return jump'
     return {
-      detail: (landingOpen ? 'Close panel → ' : '') + path,
+      detail: path,
       hint: `${path}. ${action}${more} After the Level climb, keep at least ${Math.ceil(jumps * fare)} kg for ${trip}. Check fares in Galaxy.`,
     }
   }
