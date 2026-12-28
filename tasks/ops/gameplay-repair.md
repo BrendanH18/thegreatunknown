@@ -796,3 +796,5 @@ and run non-browser checks on their respective Boats.
 | OP93 | `bx_nfahcz34` | Opus 5.6 High recheck of slow storage on paid jumps, offline resume on a pending retry, and sound with a lesson or a verified Earth save. |
 | Lead | `bx_euraxqep` | Build the combined game and prepare clean copies for release checks. |
 | G147 | `bx_zz25qjhr` | Keep mission advice honest when there is too little fuel for an orbital launch from stable ground. |
+| G148 | `bx_2358ne5s` | Make a second slow storage open safe and visible during jump or refit. Test OP93 F1 and recovery ownership. |
+| G149 | `bx_9adz9tdy` | Fly a zeroed sideways descent, gear-down low hover and a rough-ground shift in the real controller. Find safe guidance limits and add regression tests for OP92. |
