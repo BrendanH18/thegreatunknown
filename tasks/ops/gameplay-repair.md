@@ -474,3 +474,4 @@ and run non-browser checks on their respective Boats.
 | G110 | `bx_zhqfwjdy` | Check whether a low tank near Titan or Callisto gets a needless navigation detour on the way to a parent planet |
 | G111 | `bx_d4274u87` | Keep Abort reachable during a pilot's own armed burn with the tutorial visible on a split screen |
 | Lead | `bx_hy83yh5x` | Reconcile verified browser logs, static checks, mask counts and flight evidence against the review index |
+| OP51 | `bx_a7rua58d` | Recheck solar coast refuelling, high-speed arrival estimates, risk flags and normal journeys after OP45 |
