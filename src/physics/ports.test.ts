@@ -35,6 +35,27 @@ function logAt(bodyId: PortId, time: number): ShipLog {
   }
 }
 
+it.each(starts)('distinguishes range change from closing along the %s collar axis', (id) => {
+  const { pose, ship } = start(id)
+  const r = dockReading()
+  // The same 1 m/s push opens the range ahead of the station and
+  // closes it behind. A cross-track pass is momentarily at closest range.
+  ship.velocity = new Vector3().copy(pose.velocity).add(pose.out)
+  for (const side of [-1, 1]) {
+    ship.position = new Vector3().copy(pose.position).addScaledVector(pose.out, side * 26_000)
+    readDock(ship, pose, r)
+    expect(r.rangeRate).toBeCloseTo(side, 8)
+    expect(r.closing).toBeCloseTo(-1, 8)
+  }
+  ship.position = new Vector3().copy(pose.position).addScaledVector(pose.right, 3000)
+  readDock(ship, pose, r)
+  expect(r.rangeRate).toBeCloseTo(0, 8)
+  expect(r.closing).toBeCloseTo(-1, 8)
+  ship.position = new Vector3().copy(pose.position)
+  readDock(ship, pose, r)
+  expect(r.rangeRate).toBe(0)
+})
+
 it.each(starts)('trails the real %s opening by 160 m on the same circular orbit', (id) => {
   const { body, port, pose, ship, time } = start(id)
   expect(port).toMatchObject({ bodyId: id, name: portNames[id], world: body.name, mu: body.mu })

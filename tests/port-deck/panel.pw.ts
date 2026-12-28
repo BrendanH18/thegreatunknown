@@ -344,13 +344,15 @@ test('quoted time and fuel, refusal and no confirmation on presentation', async 
   const far = {
     canPilot: false,
     canTransfer: true,
-    reading: { ...start, range: 26344, closing: 1.1 },
+    reading: { ...start, range: 26344, rangeRate: -1.1, closing: -1.1 },
   }
   await present(page, far)
   await expect(page.locator('.dpState')).toHaveText('Fuel 14,981 kg')
   await expect(page.locator('.dpOrbit')).toHaveText('Range 26.3 km · Closing 1.10 m/s')
-  await present(page, { ...far, reading: { ...far.reading, closing: -25.2, warning: '' } })
+  await present(page, { ...far, reading: { ...far.reading, rangeRate: 25.2, warning: '' } })
   await expect(page.locator('.dpOrbit')).toHaveText('Range 26.3 km · Opening 25.2 m/s')
+  await present(page, { ...far, reading: { ...far.reading, rangeRate: -0.0003 } })
+  await expect(page.locator('.dpOrbit')).toHaveText('Range 26.3 km · Steady')
   await present(page, far)
   await expect(button(page, 'Move clear')).toBeHidden()
   await button(page, 'Quote transfer').click()
@@ -451,7 +453,7 @@ test('station tow discloses jet fuel and requires its own confirmation', async (
     canPilot: false,
     canTransfer: true,
     fuel: 32,
-    reading: { ...start, range: 10350542, closing: 5264 },
+    reading: { ...start, range: 10350542, rangeRate: -5264 },
     quote: null,
     message: 'Get a transfer quote. Low fuel? Check for a free tow.',
   }

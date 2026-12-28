@@ -530,6 +530,10 @@ Stop the viewport before disposing the common terrain queue.
   This rechecks the destination and departure conditions, sets the return
   to flight to 1× and obtains a fresh quote. The atlas stays paused.
   Only a confirmed, revalidated jump can debit fuel.
+  `JumpQuote.freeService` is true for Sandbox, where the pilot can refuel
+  after the jump. In a paid flight to a star other than Sol, warn before
+  spending the last affordable fare. Compare the unrounded fuel left to
+  a second jump at the current fitted cost.
 - `AtlasQuery` accepts `{kind:'binaries'}` for a bounded, lazy sample of
   generated addresses with two stars. `profile(dialog)` in
   `src/ui/atlas/profile.ts` returns `open(sample,id)`, `close()` and
@@ -1593,8 +1597,14 @@ epoch before admitting a replacement flight. Ordinary flight, landing,
 surface exploration and the other modal tools must not take simultaneous
 control of the ship.
 
+Outside local guidance, `DockReading.rangeRate` is the change in distance
+to the station in m/s. Positive means opening. Project the relative
+inertial velocity along the line from station to ship. At zero range
+report zero. This value is for display only and is never stored.
+
 The collar extends 8.4 m ahead of the ship centre. Measure gap from
-the collar, closing positive toward the port. The gate accepts a gap
+the collar along the rotating port axis. Positive `closing` reduces
+that gap regardless of which way the range is changing. The gate accepts a gap
 of −0.30 to 0.85 m, closing from −0.08 to 0.30 m/s, offset up to
 0.65 m, transverse drift at most 0.16 m/s, nose error at most 5° and
 relative spin up to 0.9°/s. Roll is free. The port panel controls

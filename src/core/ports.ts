@@ -44,6 +44,7 @@ export function portPose(): PortPose {
 export function dockReading(): DockReading {
   return {
     range: 0,
+    rangeRate: 0,
     gap: 0,
     right: 0,
     up: 0,

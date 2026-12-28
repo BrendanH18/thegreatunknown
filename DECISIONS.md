@@ -1099,8 +1099,9 @@ alongside Exploration when loading, transferring or replacing a save.
   the surface. Level can steady the ship at the pilot's trim. Point
   the pilot to Rate if a fast descent still needs braking. On a fast
   local approach the last 40 m can be too late. Warn at the upright
-  stopping distance plus ten seconds of travel at the present descent
-  rate, or immediately on takeover inside that range. Reserve 2.25
+  stopping distance after allowing ten seconds for the pilot to act.
+  Account for the additional fall under reduced or tilted thrust. Flag
+  an immediate takeover inside that range. Reserve 2.25
   seconds of travel in the local Approach speed profile itself.
   Warning alone left too little time to brake after taking control
   above Mars. Tilt, reaction time and terrain still matter.
@@ -1117,3 +1118,10 @@ alongside Exploration when loading, transferring or replacing a save.
   Offer full credit toward the drive before a second discovery, only
   if a direct purchase is unaffordable. Keep both jumps and the local
   transfer to Meridian at their ordinary prices.
+- Preserve a deliberate choice of an older save across refresh. An
+  interrupted recovery awaiting verification must be offered again.
+  Only a verified write permits the new flight to take its place. Keep
+  an untouched shared location independent of the saved flights.
+- Distinguish the change in range to a distant station from motion
+  along the docking axis. On the other side of a station, moving in
+  the direction of its outward normal brings the ship closer.

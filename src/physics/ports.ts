@@ -124,6 +124,10 @@ function captureWarning(r: DockReading) {
 export function readDock(ship: Borrowed<Ship>, pose: Borrowed<PortPose>, out: DockReading): void {
   displacement.subVectors(ship.position, pose.position)
   out.range = displacement.length()
+  // A distant ship can approach from any side. The docking axis only
+  // describes the gap at the collar, not the change in distance.
+  velocity.subVectors(ship.velocity, pose.velocity)
+  out.rangeRate = out.range > 0 ? displacement.dot(velocity) / out.range : 0
   out.right = displacement.dot(pose.right)
   out.up = displacement.dot(pose.up)
   out.gap = displacement.dot(pose.out) - collarOffset
@@ -131,7 +135,7 @@ export function readDock(ship: Borrowed<Ship>, pose: Borrowed<PortPose>, out: Do
 
   // Subtract the motion of the rotating frame at the ship centre.
   axis.crossVectors(pose.spin, displacement)
-  velocity.subVectors(ship.velocity, pose.velocity).sub(axis)
+  velocity.sub(axis)
   out.across = velocity.dot(pose.right)
   out.vertical = velocity.dot(pose.up)
   out.closing = -velocity.dot(pose.out)

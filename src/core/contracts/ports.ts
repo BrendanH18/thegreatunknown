@@ -47,12 +47,15 @@ export interface Port {
 export type MakePort = (system: StarSystem, bodyId: string) => Port | null
 
 /** Positive gap is clear of the lip. Right, up are ship offsets from the
- * centre line. Positive closing speed moves the ship towards the port. */
+ * centre line. */
 export interface DockReading {
   range: number
+  /** Inertial range derivative in m/s, positive when moving apart. */
+  rangeRate: number
   gap: number
   right: number
   up: number
+  /** Rate of decrease of the axial gap in the rotating port frame, m/s. */
   closing: number
   across: number
   vertical: number
