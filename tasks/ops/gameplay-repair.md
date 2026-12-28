@@ -258,3 +258,6 @@ and run non-browser checks on their respective Boats.
 | OP09 | `bx_wpj73c2w` | Stations, high orbit, tow and approach confirmation, station journey evidence and fuel economics |
 | OP10 | `bx_vxuh5f9b` | Input, keyboard, touch, gamepad, on-foot and field collection across session changes |
 | OP11 | `bx_aqwvn6ur` | Earth Return challenge, introduction, settings, design and instrumentation |
+| G70 | `bx_ugqhkkk7` | HUD and guide for the last return fare after survey completion, preserve the journal marker |
+| G71 | `bx_jv64upa4` | Jump review warns of non-Sol travel on the last fare with the real fitted cost |
+| OP08 | `bx_scwxn94h` | Combined planetary transfer and capture solver, route advice, resumption, high-risk consent, failures and margins |
