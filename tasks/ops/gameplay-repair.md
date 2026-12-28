@@ -904,3 +904,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_4jetpfd5` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
 | Lead | `bx_38bhkdt9` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
 | Lead | `bx_q9nhpphb` | Reproduce OP114 with Rate and steering held before a survey warp. Check refusal, release, acknowledgement and coast. |
+| OP115 | `bx_2c4f3qsa` | Opus 5.6 High check that rejected warp taps on Deimos explain why, that acknowledgement still works after releasing the controls and that the pilot can still brake. |
