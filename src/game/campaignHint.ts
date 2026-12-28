@@ -364,10 +364,7 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
               'Review the transfer',
               'Autopilot → Fly to… · Choose a planet and check the course and fuel.',
             )
-          if (
-            f.primary.body.parentId === 'sun' &&
-            (f.orbit.apoapsis === null || f.orbit.apoapsis >= f.primary.soi)
-          )
+          if (!f.ship.landed && (f.orbit.apoapsis === null || f.orbit.apoapsis >= f.primary.soi))
             return hint(
               'Review the approach',
               'Autopilot → Fly to… · Check whether you can enter orbit before trading your upgrade.',

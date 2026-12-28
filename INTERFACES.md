@@ -2059,6 +2059,6 @@ view. Check flight hazards before resuming a solar route or considering
 the fare for another jump. Preserve an explicitly selected survey when
 it can fund the trip. If fuel is short of even one fare, include the
 shortfall and a way back to saved flights. Before proposing a drive
-exchange, check for a solar coast or unsettled planet approach even if
+exchange, check for a solar coast or an unsettled planet or moon approach even if
 the pilot changed the target. A suggestion never engages a program,
 spends fuel or makes a trade.

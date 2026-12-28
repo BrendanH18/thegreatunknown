@@ -14,13 +14,13 @@ import { journalLimit } from './validation'
 const system = solarSystem()
 const home = system.star
 const signals = { home, scanning: false, journalProblem: '' }
-function orbit(id: string, altitude = 400_000) {
+function orbit(id: string, altitude = 400_000, speedRatio = 1) {
   const tree = createEphemeris(system)
   const b = tree.sources.find((s) => s.body.id === id)!.body
   const x = b.radius + altitude
   const ship = createShip(b.id, {
     position: { x, y: 0, z: 0 },
-    velocity: { x: 0, y: Math.sqrt(b.mu / x), z: 0 },
+    velocity: { x: 0, y: speedRatio * Math.sqrt(b.mu / x), z: 0 },
   })
   const nav = {
     controls: zeroControls(),
@@ -203,6 +203,21 @@ it('keeps the engine on a Venus transfer, including a disarmed solar coast after
   }
   expect(campaignHint(read(g.journal, high), signals)?.title).toBe('Review drive trade-in')
   expect(driveTrade(g.journal)?.item).toBe('engine')
+})
+
+it('checks the course on a high lunar flyby before offering to trade away the engine', () => {
+  const g = funded()
+  expect(g.act({ type: 'upgrade', item: 'engine' }, earth()).accepted).toBe(true)
+  const pass = orbit('moon', 5_000_000, 1.5)
+  expect(pass.orbit.apoapsis).toBeNull()
+  for (const target of [pass.primary, null]) {
+    expect(campaignHint(read(g.journal, { ...pass, target }), signals)).toMatchObject({
+      title: 'Review the approach',
+      reason: expect.stringContaining('enter orbit'),
+    })
+  }
+  const settled = orbit('moon', 5_000_000)
+  expect(campaignHint(read(g.journal, settled), signals)?.title).toBe('Review drive trade-in')
 })
 
 it('explains a deliberate last-fare shortfall even during cooldown and with a survey in reach', () => {

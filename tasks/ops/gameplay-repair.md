@@ -312,3 +312,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_f6g6zf4c` | m8-telescope · Telescope operation and rendering |
 | Lead | `bx_xacs76cu` | m8-worlds · World relief in motion |
 | Lead | `bx_2hbbvd5x` | Three manual burns from Earth to the Moon and a full orbit in webkit |
+| Lead | `bx_9gpubxun` | Verify engine trade advice on a manual moon flyby from OP26, and repeat related game and journey checks |
