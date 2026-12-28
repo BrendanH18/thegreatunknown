@@ -1,10 +1,18 @@
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
+import type { Coordinates } from '../src/core/contracts'
+import { createLocalPose } from '../src/core/localPose'
 import { nearSurfaceStart } from '../src/flight/landingStart'
 import { practiceGap } from '../src/flight/practiceWorlds'
 import { flightWarning } from '../src/game/guide'
 import { landingRuntime } from '../src/physics/landingContact'
-import { add, unit } from '../src/physics/vectors'
-import { canBrake, canTryApproach, fuelAdvice, panelDescentAdvice } from '../src/ui/landingRisk'
+import { add, unit, vec } from '../src/physics/vectors'
+import {
+  canBrake,
+  canTryApproach,
+  fuelAdvice,
+  lowFuelCue,
+  panelDescentAdvice,
+} from '../src/ui/landingRisk'
 import { solarSystem } from '../src/universe'
 import { openJourney } from './fixtures/journey'
 
@@ -13,7 +21,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function flight(bodyId: string, gap: number, fuel: number, vertical: number) {
+async function flight(
+  bodyId: string,
+  gap: number,
+  fuel: number,
+  vertical: number,
+  site?: Coordinates,
+) {
   const start = await nearSurfaceStart(
     system,
     1,
@@ -21,8 +35,32 @@ async function flight(bodyId: string, gap: number, fuel: number, vertical: numbe
     undefined,
     new AbortController().signal,
   )
-  const { position } = start.ship
-  start.ship.position = add(position, unit(position), gap - practiceGap)
+  if (site) {
+    // As in landingSite, a pilot can fly over ground a practice start would reject.
+    const body = system.bodies.find((b) => b.id === bodyId)!
+    const { height } = start.map.inspect(body, site)
+    const lat = (site.latitude * Math.PI) / 180
+    const lon = (site.longitude * Math.PI) / 180
+    const direction = vec(
+      Math.cos(lon) * Math.cos(lat),
+      Math.sin(lon) * Math.cos(lat),
+      Math.sin(lat),
+    )
+    const frame = { id: bodyId, parent: null, position: vec(), velocity: vec() }
+    const bridge = createLocalPose(body, frame, 0, direction, height, start.time)
+    bridge.toInertial(
+      {
+        position: vec(0, 0, 8 + gap),
+        velocity: vec(),
+        angularVelocity: vec(),
+        attitude: { x: 0, y: 1, z: 0, w: 0 },
+      },
+      start.ship,
+    )
+  } else {
+    const { position } = start.ship
+    start.ship.position = add(position, unit(position), gap - practiceGap)
+  }
   start.ship.fuel = fuel
   const { t, ship, play, close } = openJourney(system, 1, 'sandbox', start)
   onTestFinished(close)
@@ -46,6 +84,17 @@ async function flight(bodyId: string, gap: number, fuel: number, vertical: numbe
   }
   const session = () => play.present(1, 0)
   const advice = () => panelDescentAdvice(deck.view()!, session())
+  function fuelCue() {
+    const display = deck.view()!
+    const { active, canFly, phase, settling, fuel, message } = display
+    if (!active || !canFly || (phase !== 'free' && phase !== 'contact') || settling || fuel <= 0)
+      return ''
+    const current = session()
+    const descent = panelDescentAdvice(display, current)
+    return descent === fuelAdvice || (!descent && message.startsWith('Low fuel'))
+      ? lowFuelCue(display, current.flight)
+      : ''
+  }
   const suggestsApproach = () => canTryApproach(session().flight, deck.view()!)
   function pausedRisk() {
     play.pause(true)
@@ -92,18 +141,30 @@ async function flight(bodyId: string, gap: number, fuel: number, vertical: numbe
   async function flySettle(checkFuel?: () => void) {
     await landingRuntime()
     rate(-0.5)
-    for (let s = 0; s < 90 && !ship.landed && ship.fuel > 0; s += 0.5) {
+    // The pads can still support the ship after the last powered tick.
+    for (let s = 0; s < 90 && !ship.landed && ship.integrity > 0; s += 0.5) {
       await stepWithGear()
       if (ship.fuel > 0) checkFuel?.()
     }
   }
-  async function settleAndLand() {
+  async function settleAndLand(cue?: 'powered' | 'last chance') {
     const alert = status()
     expect(deck.view()!.mode, alert).toBe('rate')
-    await flySettle()
+    if (cue)
+      expect(fuelCue(), alert).toMatch(
+        cue === 'powered' ? /Low fuel.*Settle/ : /Impact risk.*Try Settle/,
+      )
+    await flySettle(() => {
+      if (!cue) return
+      const { phase, settling } = deck.view()!
+      if ((phase === 'free' || phase === 'contact') && !settling)
+        expect(fuelCue(), status()).toMatch(
+          cue === 'powered' ? /Low fuel.*Settle.*active/ : /Settle.*active/,
+        )
+    })
     expect(deck.view()!.phase, alert).toBe('supported')
     expect(ship.integrity).toBe(1)
-    expect(ship.fuel, alert).toBeGreaterThan(0)
+    if (cue !== 'last chance') expect(ship.fuel, alert).toBeGreaterThan(0)
   }
   async function selectRateAndLand() {
     // The panel reveals Settle after the pilot selects Rate.
@@ -119,6 +180,7 @@ async function flight(bodyId: string, gap: number, fuel: number, vertical: numbe
     rate,
     trim,
     advice,
+    fuelCue,
     pausedRisk,
     suggestsApproach,
     waitForFuel,
@@ -189,6 +251,45 @@ it.each([
   },
 )
 
+it.each([
+  ['clear', 56, undefined],
+  ['uneven', 60, { latitude: 23.221735527505416, longitude: -79.31661128997803 }],
+] as const)(
+  'keeps Settle available on the last fuel after crossing %s lunar ground',
+  async (_, fuel, site) => {
+    const pilot = await flight('moon', 8, fuel, 0, site)
+    const { deck, rate, step, fuelCue, status } = pilot
+    if (site) {
+      deck.command({ type: 'mode', mode: 'approach' })
+      expect(step(3).siteHazard).toBe('Uneven ground')
+      deck.command({ type: 'mode', mode: 'rate' })
+      step(3)
+      expect(fuelCue()).toContain('East')
+      rate(0, 0.3)
+      step(4.5)
+    } else {
+      rate(0, 1)
+      step(8)
+    }
+    expect(deck.view()!.siteHazard).toBe('')
+    expect(fuelCue()).toContain('Settle')
+    // During a three-second reaction, Zero rates would spend the last fuel hovering.
+    for (let i = 0; i < 6; i++) {
+      step()
+      expect(fuelCue(), status()).toContain('Settle')
+    }
+    await pilot.settleAndLand('last chance')
+  },
+)
+
+it('keeps Settle active while levelling through 5 m on the Moon', async () => {
+  const pilot = await flight('moon', 5.5, 60, 0)
+  pilot.rate(0, 1)
+  pilot.waitForFuel(10)
+  expect(pilot.step(3).reading.east).toBeGreaterThan(0.5)
+  await pilot.settleAndLand('powered')
+})
+
 it.each([0, 1])(
   'can still land from a 3 m lunar hover with the gear active and East set to %i m/s',
   async (east) => {
@@ -216,6 +317,27 @@ it.each([0, 1])(
       expect(pilot.advice()).toBe(fuelAdvice)
     }
     await pilot.settleAndLand()
+  },
+)
+
+it.each([
+  [1, 50],
+  [3, 75],
+] as const)(
+  'follows Zero rates and the first Settle cue from 3 m at East %i m/s',
+  async (east, fuel) => {
+    const pilot = await flight('moon', 3, fuel, 0)
+    await landingRuntime()
+    pilot.rate(0, east)
+    await pilot.stepWithGear()
+    expect(pilot.waitForFuel(20).phase).toBe('contact')
+    pilot.step(3)
+    expect(pilot.fuelCue()).toContain('Zero rates')
+    pilot.rate(0)
+    pilot.step()
+    if (east === 3) expect(pilot.fuelCue()).toContain('Stopping drift')
+    for (let s = 0.5; s < 15 && pilot.fuelCue().includes('Stopping drift'); s += 0.5) pilot.step()
+    await pilot.settleAndLand('powered')
   },
 )
 
