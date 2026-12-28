@@ -178,17 +178,25 @@ export function flightProgress(
     savedTime = header.time!
     lastWrite = performance.now()
     checkpoints++
+    error = ''
+    conflict = false
+    if (version === generation && !signal.aborted) {
+      dirty = false
+      if (t.nav.warp <= 1) window.removeEventListener('beforeunload', leaving)
+      await retireCopy()
+    }
+    // Until the old recovery copy retires, Collect needs a guarded
+    // read before it can write. Reloading on the receipt can discard
+    // that read. Keep the pilot's warning and the notification in sync.
     if (version >= rewardGeneration) rewardGeneration = 0
     try {
       channel?.postMessage(null)
     } catch {
       // Optional cross-tab notification must not fail a completed save.
     }
-    error = ''
-    conflict = false
-    if (version !== generation || signal.aborted) return
-    dirty = false
-    if (t.nav.warp <= 1) window.removeEventListener('beforeunload', leaving)
+  }
+
+  async function retireCopy() {
     // A collection during retirement must still compare against our copy.
     // A failed delete leaves that same ownership check for the next edit.
     const retiring = preserved
