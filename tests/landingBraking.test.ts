@@ -277,6 +277,68 @@ it('keeps a slow Rate crossing active only over known uneven ground through 40 m
   expect(lowRateCue(descent)).toBe('')
 })
 
+it('keeps the same steep crossing as the fuel warning appears', async () => {
+  const { rate, step, play } = await approach('io', 80)
+  rate(0, 1)
+  const display = step()
+  const session = play.present(1, 0)
+  const { flight } = session
+  const reading = { ...display.reading, gap: 8, vertical: 0, east: 1, north: 0, hazard: '' }
+  const budget = (seconds: number) => ({
+    ...flight,
+    ship: { ...flight.ship, deltaV: seconds * reading.gravity },
+  })
+  const clear = { ...display, reading, siteHazard: '' }
+  const steep = 'Slope too steep'
+  for (const crossing of [
+    { ...clear, siteHazard: steep },
+    { ...clear, reading: { ...reading, hazard: steep } },
+  ]) {
+    expect(panelDescentAdvice(crossing, { ...session, flight: budget(90) })).toBe('')
+    expect(lowRateCue(crossing)).toBe('Zero rates once clear')
+    expect(panelDescentAdvice(crossing, { ...session, flight: budget(25) })).toBe(fuelAdvice)
+    expect(lowFuelCue(crossing, budget(25))).toBe('Low fuel · Zero rates once clear')
+    expect(lowFuelCue(crossing, budget(18))).toBe('Low fuel · Move until clear')
+  }
+  expect(lowRateCue(clear)).toBe('')
+  expect(lowFuelCue(clear, budget(25))).toBe('Low fuel · Settle −0.5 now')
+
+  // The steep-site move is offered as soon as the gap exceeds 5 m.
+  const edge = { ...clear, siteHazard: steep, reading: { ...reading, gap: 5.1, east: 0, tilt: 0 } }
+  expect(lowFuelCue({ ...edge, east: 0 }, budget(25))).toContain('Adjust East or North')
+  expect(lowRateCue(edge)).toBe('Zero rates once clear')
+  expect(lowFuelCue(edge, budget(25))).toBe('Low fuel · Zero rates once clear')
+  const low = { ...edge, reading: { ...edge.reading, gap: 5 } }
+  expect(lowRateCue(low)).toBe('')
+  expect(lowFuelCue(low, budget(25))).toBe('Low fuel · Zero rates to stop')
+})
+
+it('allows the Rate lean only while crossing rough ground above the low hover window', async () => {
+  const { rate, step, play } = await approach('moon', 60)
+  rate(0, 1)
+  const display = step()
+  const { flight } = play.present(1, 0)
+  const reading = { ...display.reading, gap: 8, vertical: 0, east: 0.2, north: 0, hazard: '' }
+  for (const siteHazard of ['Uneven ground', 'Slope too steep']) {
+    for (const tilt of [11.6, (Math.atan(0.5) * 180) / Math.PI]) {
+      const crossing = { ...display, siteHazard, reading: { ...reading, tilt } }
+      expect(lowRateCue(crossing)).toBe('Zero rates once clear')
+      expect(lowFuelCue(crossing, flight)).toBe('Low fuel · Zero rates once clear')
+      for (const change of [
+        { siteHazard: '' },
+        { reading: { ...reading, tilt, gap: 5.2 } },
+        { reading: { ...reading, tilt, gap: 40.01 } },
+        { vertical: -0.5 },
+        { east: 0 },
+      ]) {
+        const outside = { ...crossing, ...change }
+        expect(lowRateCue(outside)).toBe('')
+        expect(lowFuelCue(outside, flight)).not.toContain('once clear')
+      }
+    }
+  }
+})
+
 it('withholds the crossing cue when an 8 m sidestep is unsafe or unpowered', async () => {
   const { rate, step, play } = await approach('moon', 60)
   rate(0, 1)
@@ -286,10 +348,10 @@ it('withholds the crossing cue when an 8 m sidestep is unsafe or unpowered', asy
   const moving = { ...display, reading, siteHazard: 'Uneven ground' }
   expect(lowRateCue(moving)).toBe('Zero rates once clear')
   for (const change of [
-    { siteHazard: 'Slope too steep' },
     { north: 0.1 },
     { reading: { ...reading, east: 1.11 } },
-    { reading: { ...reading, tilt: 10 } },
+    { reading: { ...reading, tilt: 27 } },
+    { reading: { ...reading, tilt: 26 }, hover: 0.95 },
     { phase: 'contact' },
     { settling: true },
     { canFly: false },

@@ -373,13 +373,14 @@ function lowRateAction(display: LandingDisplay) {
 
   const target = Math.hypot(display.east, display.north)
   const drift = Math.hypot(reading.east, reading.north)
-  // Rate can aim up to atan(0.5) ≈ 26.6° from vertical on a light moon.
-  // Allow that turn only during a powered crossing above the low hover
-  // window, with enough vertical thrust to hold the ship at this tilt.
-  const crossing =
-    roughSite(gap, hazard) && gap > roughHeight(settleSeconds) && target > 0 && vertical === 0
+  // The deck offers a move over steep slopes above 5 m. Only uneven
+  // ground also allows a low sidestep or an interrupted descent.
+  const crossing = roughSite(gap, hazard) && gap > lowGap && target > 0 && vertical === 0
   if (hazard && hazard !== 'Uneven ground' && !crossing) return ''
-  if (!slowTraverse(target, drift, tilt, crossing ? 27 : 10)) return ''
+  // Rate can aim up to atan(0.5) ≈ 26.6° from vertical on a light moon.
+  // Allow that turn above the low hover window with enough vertical thrust.
+  const tiltLimit = crossing && gap > roughHeight(settleSeconds) ? 27 : 10
+  if (!slowTraverse(target, drift, tilt, tiltLimit)) return ''
   if (crossing && hover >= Math.cos((tilt * Math.PI) / 180)) return ''
   const descending = slowDescent(display)
   const low = lowRateHeight(display, hazard, descending ? roughStopSeconds : settleSeconds)
