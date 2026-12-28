@@ -224,6 +224,24 @@ it('checks the course on a high lunar flyby before offering to trade away the en
   expect(campaignHint(read(g.journal, settled), signals)?.title).toBe('Review drive trade-in')
 })
 
+it('checks lunar dust access in both displays before ending a shield trade', () => {
+  const g = funded()
+  expect(g.act({ type: 'upgrade', item: 'shield' }, earth()).accepted).toBe(true)
+  const moon = orbit('moon', 800_000)
+  const guide = (f: Flight) => {
+    g.advance(f, 0)
+    return campaignHint(read(g.journal, f), signals)!
+  }
+  const check = guide(moon)
+  expect(check.title).toBe('Check dust range before scanning')
+  expect(g.journal.objective).toBe(check.title)
+  expect(check.reason).toMatch(/Change altitude.*450 km.*m\/s.*scan Moon.*shield/)
+  expect(guide({ ...moon, ship: { ...moon.ship, fuel: 475 } }).reason).toContain('Far Lantern')
+  expect(g.journal.objective).toContain('Space stations')
+  expect(guide(orbit('moon')).title).toBe('Scan Moon')
+  expect(g.journal.objective).toContain('Scan the Moon')
+})
+
 it.each(['moon', 'venus', 'mars', 'callisto'])(
   'uses the live scan window on a low %s flyby before suggesting a trade',
   (id) => {

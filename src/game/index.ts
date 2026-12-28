@@ -2,9 +2,11 @@ import { relativeState } from '../core'
 import type { Flight, Journal, MissionScans, Mode, Outcome, Progression } from '../core/contracts'
 import {
   beforeTrade,
+  cheaperDrive,
   checkDust,
   complete,
   instruction,
+  lowDust,
   milestone,
   solReturn,
   surveyStatus,
@@ -70,7 +72,7 @@ export function createProgression(
   validateJournal(j)
   if (j.mode !== mode || j.seed !== seed) throw new RangeError('Wrong flight')
   let goal = milestone(j)
-  let exchange = mode === 'unknown' && !!driveTrade(j)
+  let exchange = mode === 'unknown' ? driveTrade(j) : null
   j.objective = goal
   const visited = new Set(j.visited)
   const budget = trackCapacity(j, saved)
@@ -170,9 +172,21 @@ export function createProgression(
     const home = solReturn(f, j)
     if (home === 'last')
       return j.cooldown > 0 ? 'Drive cooling · Wait in flight' : 'Maps → Galaxy → Sol · Review jump'
-    const choice = exchange ? beforeTrade(f, j) : undefined
+    const cheaper = cheaperDrive(f, j, exchange, lastId === f.primary.body.id ? status : undefined)
+    if (cheaper === 'upgrade') return 'Flights → Upgrades → Jump drive ' + (j.upgrades.jump + 1)
+    if (cheaper === 'trade' && exchange)
+      return 'Upgrades · Trade ' + exchange.item + ' before scanning'
+    if (typeof cheaper === 'number') return lowDust
+    if (cheaper === 'scan' || cheaper === 'dust') {
+      const scan = cheaper === 'scan'
+      if (f.target !== f.primary)
+        return 'Target ' + f.primary.body.name + (scan ? ' → Scan' : ' → Collect dust')
+      if (f.altitude > (scan ? range : dustRange(f.primary.body)))
+        return scan ? 'Scan near periapsis' : 'Collect dust near periapsis'
+    }
+    const choice = cheaper ?? (exchange ? beforeTrade(f, j) : undefined)
     if (typeof choice === 'number') return checkDust
-    if (choice === 'fuel') return 'Low fuel · Check saved flights'
+    if (choice === 'fuel' || choice === 'reserve') return 'Low fuel · Check saved flights'
     if (choice === 'trade') return goal
     if (choice === 'transfer' || choice === 'approach')
       return 'Autopilot · Review course in Fly to…'
@@ -201,7 +215,7 @@ export function createProgression(
     if (goal === complete) return
     if (changed) {
       goal = milestone(j)
-      exchange = mode === 'unknown' && !!driveTrade(j)
+      exchange = mode === 'unknown' ? driveTrade(j) : null
     }
     if (mode === 'sandbox') return
     const field = mode === 'unknown' || !f.sources.some(isEarth)

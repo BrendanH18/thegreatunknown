@@ -3,6 +3,7 @@ import type { Destination, Flight, Journal, Star } from '../core/contracts'
 import { dockingFuel, pilotRange, portNames } from '../core/ports'
 import {
   beforeTrade,
+  cheaperDrive,
   checkDust,
   complete,
   considerDetour,
@@ -11,13 +12,14 @@ import {
   flightWarning,
   fuelStation,
   jupiterDetour,
+  lowDust,
   solReturn,
   returnViaStar,
   surveyMoonPlan,
   type GuideSession,
 } from './guide'
 import { fuelLabel, quoteJump, stationJumpBlock } from './jump'
-import { dustRange, jumpCost, scanRange } from './payload'
+import { dustRange, jumpCost, scanRange, stationApproachFuelKg } from './payload'
 import { targetName } from './targetName'
 import { driveTrade, price } from './upgradeCosts'
 import { dataAward, journalLimit, validateJournal, validId, validStar } from './validation'
@@ -158,27 +160,59 @@ function survey(f: Flight, j: Journal, needs: string[], localOnly = false) {
 
 // Waiting out cooldown cannot fix a shortfall. A cheaper drive may still
 // put Sol in reach, either now or after earning the missing funds here.
-function shortFare(f: Flight, j: Journal, fare: number) {
-  const warning = `Not enough fuel for the ${fuelLabel(fare)} fare. `
+function shortFare(f: Flight, j: Journal, step?: ReturnType<typeof cheaperDrive>) {
+  const current = jumpCost(j.upgrades.jump || 1, f.outfit, f.merit).fuelKg
+  const warning = `Not enough fuel for the ${fuelLabel(current)} fare. `
+  const fallback = 'Check Flights → New & saved flights for an earlier checkpoint.'
   const level = fareLevel(f, j, 1)
-  const via = driveFunding(f, j, level)
+  const funds = step ?? driveFunding(f, j, level)
+  // driveFunding returns a purchasable level. cheaperDrive already
+  // labels purchases and uses a number only for a descent limit.
+  const via = !step && typeof funds === 'number' ? 'upgrade' : funds
   const local = survey(f, j, [], true)
   const selected = local && f.target?.body.id === local.targetId
-  if (level && via) {
-    const cost = fuelLabel(jumpCost(level, f.outfit, f.merit).fuelKg)
-    const route = warning + `Jump drive ${level} lowers the fare to ${cost}.`
-    if (typeof via === 'number' && !selected) return offer(j, 'jump', route).review
-    if (local && (selected || local.targetId === f.primary.body.id)) {
-      const buy =
-        typeof via === 'number'
-          ? 'See Flights → Upgrades.'
-          : 'Use survey earnings in Flights → Upgrades.'
-      return { ...local, reason: `${route} ${local.reason} ${buy}` }
-    }
+  if (!level || !via || via === 'fuel') {
+    const reason = warning + fallback
+    if (j.mode === 'sol' && selected) return { ...local, reason: reason + ' ' + local.reason }
+    return hint('Check fuel reserves', reason)
   }
-  const reason = warning + 'Check Flights → New & saved flights for an earlier checkpoint.'
-  if (selected) return { ...local, reason: reason + ' ' + local.reason }
-  return hint('Check fuel reserves', reason)
+  const fare = fuelLabel(jumpCost(level, f.outfit, f.merit).fuelKg)
+  const route = warning + `Jump drive ${level} lowers the fare to ${fare}.`
+  if (via === 'upgrade' && (j.mode === 'unknown' || !selected))
+    return offer(j, 'jump', route).review
+  if (via === 'reserve')
+    return hint(
+      'Check fuel reserves',
+      `${route} No descent budget after reserving the fare and ${stationApproachFuelKg} kg for station approach. ${fallback}`,
+    )
+  const { body } = f.primary
+  const trade = driveTrade(j)
+  const exchange = trade
+    ? `Flights → Upgrades · Trade your ${trade.item} for Jump drive 1 before scanning. `
+    : ''
+  if (typeof via === 'number') {
+    const km = dustRange(body) / 1000 - 50
+    const scan = j.discoveries.some((d) => d.bodyId === body.id) ? '' : 'scan and '
+    return hint(
+      lowDust,
+      `${route} Check Autopilot → Change altitude → ${km} km. Only fly if the estimate is under ${via} m/s. ${exchange}At ${body.name}, ${scan}collect dust for Jump drive ${level}. Over budget? ${fallback}`,
+      [],
+      body.id,
+    )
+  }
+  if (via === 'trade')
+    return hint(
+      'Review drive trade-in',
+      `${exchange}${route} Scan ${body.name} and collect dust within ${dustRange(body) / 1000} km to buy Jump drive ${level}.`,
+      [],
+      body.id,
+    )
+  if (local && (selected || local.targetId === body.id)) {
+    const buy =
+      via === 'upgrade' ? 'See Flights → Upgrades.' : 'Use survey earnings in Flights → Upgrades.'
+    return { ...local, reason: `${route} ${local.reason} ${buy}` }
+  }
+  return hint('Check fuel reserves', warning + fallback)
 }
 
 function travel(f: Flight, j: Journal, o: Observations, atHome: boolean) {
@@ -331,9 +365,12 @@ export function campaignHint(session: GuideSession, o: Observations): CampaignHi
 
 function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasStation: boolean) {
   const drive = j.upgrades.jump
+  const trade = driveTrade(j)
+  const cheaper = cheaperDrive(f, j, trade)
+  if (cheaper && cheaper !== 'transfer' && cheaper !== 'approach') return shortFare(f, j, cheaper)
   if (j.mode === 'sol' && !atHome && drive) {
     const fare = jumpCost(drive, f.outfit, f.merit).fuelKg
-    if (f.ship.fuel < fare) return shortFare(f, j, fare)
+    if (f.ship.fuel < fare) return shortFare(f, j)
   }
   const detour = atHome && j.mode === 'sol' && considerDetour(f)
   if (
@@ -374,10 +411,9 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
           route.id,
         )
     }
-    const trade = driveTrade(j)
     // Keep the opening Moon survey on course after a purchase at Earth.
     if (trade && (j.mode === 'unknown' || f.primary.body.id !== 'earth')) {
-      const course = beforeTrade(f, j)
+      const course = cheaper ?? beforeTrade(f, j)
       if (course === 'survey') {
         const nearby = survey(f, j, next.unmet, true)
         if (nearby) return nearby
@@ -404,10 +440,10 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
           body.id,
         )
       }
-      if (course === 'fuel')
+      if (course === 'station')
         return hint(
-          'Check fuel reserves',
-          `Even after a trade, a jump needs ${fare}. Check Flights → New & saved flights for an earlier checkpoint.`,
+          'Check fuel before scanning',
+          'Check Far Lantern in Flights → Space stations before lowering your orbit. Scanning ends the shield trade-in.',
         )
       if (!course || course === 'trade') {
         return hint(

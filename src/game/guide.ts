@@ -4,13 +4,14 @@ import { portIds } from '../core/ports'
 import { engineExhaust } from '../ship/burn'
 import { fuelLabel } from './jump'
 import { needsStormwatchLift } from './missionBrief'
-import { dustRange, jumpCost, scanRange, stationApproachFuelKg } from './payload'
+import { baseJumpFuelKg, dustRange, jumpCost, scanRange, stationApproachFuelKg } from './payload'
 import { driveTrade, price } from './upgradeCosts'
 import { dataAward } from './validation'
 
 export const complete = 'Survey complete · Explore another world'
 export const burnArmed = 'Burn armed · steer to cancel'
 export const checkDust = 'Check dust range before scanning'
+export const lowDust = 'Low fuel · Check dust range first'
 const earthScan = 'Scan Earth'
 const earthDust = 'Collect Earth dust'
 const moonScan = 'Scan the Moon'
@@ -367,17 +368,28 @@ export function driveFunding(
 ) {
   if (!level) return
   if (level === j.upgrades.jump) return 'jump'
-  let data = j.data
-  let resources = j.resources
-  for (let next = j.upgrades.jump + 1; next <= level; next++) {
+  const via = fundingAt(f, j, level, status)
+  if (via) return via
+  if (level === 1 && driveTrade(j)) return 'trade'
+}
+
+function fundingAt(
+  f: Flight,
+  j: Journal,
+  level: number,
+  status?: SurveyStatus,
+  low?: number,
+  trade?: ReturnType<typeof driveTrade>,
+) {
+  const balance = trade?.remaining ?? j
+  let { data, resources } = balance
+  for (let next = trade ? 2 : j.upgrades.jump + 1; next <= level; next++) {
     const cost = drivePrices[next - 1]!
     data -= cost.data
     resources -= cost.resources
   }
   if (data >= 0 && resources >= 0) return level
-  const earn = localFunding(f, j, data, resources, status)
-  if (earn) return earn
-  if (level === 1 && driveTrade(j)) return 'trade'
+  return localFunding(f, j, data, resources, status, low)
 }
 
 export function returnViaStar(f: Flight, j: Journal, status?: SurveyStatus) {
@@ -390,6 +402,42 @@ export function tradeCourse(f: Flight) {
   if (f.ship.landed) return
   if (f.primary.body.kind === 'star') return 'transfer'
   if (strays(f, f.primary, f.orbit.apoapsis)) return 'approach'
+}
+
+// Change altitude quotes Δv. Reserve the fitted fare and the usual
+// station approach allowance before comparing the pilot's live estimate.
+function dustBudget(f: Flight, j: Journal, level: number) {
+  const reserve = jumpCost(level, f.outfit, f.merit).fuelKg + stationApproachFuelKg
+  const { dryMass, fuel } = f.ship
+  return Math.floor(
+    engineExhaust(j.upgrades.engine) * Math.log((dryMass + fuel) / (dryMass + reserve)),
+  )
+}
+
+// A second discovery closes the exchange. Price every level up to the
+// first affordable fare, including the irrevocable choice before scanning.
+export function cheaperDrive(
+  f: Flight,
+  j: Journal,
+  trade: ReturnType<typeof driveTrade>,
+  status?: SurveyStatus,
+) {
+  if (j.mode !== 'unknown' || !j.discoveries.length || f.ship.fuel >= baseJumpFuelKg) return
+  const level = fareLevel(f, j, 1)
+  if (level === (j.upgrades.jump || 1)) return
+  const course = tradeCourse(f)
+  if (trade && course) return course
+  if (!level) return 'fuel'
+  const low = course ? f.altitude : f.orbit.periapsis - f.primary.body.radius
+  const direct = fundingAt(f, j, level, status, low)
+  if (direct) return typeof direct === 'number' ? 'upgrade' : direct
+  if (trade && fundingAt(f, j, level, status, low, trade)) return 'trade'
+  if (!course && fundingAt(f, j, level, status, 0, trade)) {
+    // Quote and fly with the current engine. Trade only once dust is in reach.
+    const budget = dustBudget(f, j, level)
+    return budget > 0 ? budget : 'reserve'
+  }
+  return 'fuel'
 }
 
 // A current scan can pay for the drive even on a flyby. Count a later
@@ -412,20 +460,14 @@ export function beforeTrade(f: Flight, j: Journal) {
   // A second discovery ends the first shield exchange. When only the
   // scan is in reach, check the cost of getting dust before committing.
   if (
-    j.mode === 'unknown' &&
+    (j.mode === 'unknown' || f.primary.body.id === 'moon') &&
     j.resources < drive.resources &&
     !j.sampled.includes(f.primary.body.id) &&
     f.altitude <= scanRange(j.upgrades.scanner, f.outfit, f.merit)
   ) {
-    const fare = jumpCost(1, f.outfit, f.merit).fuelKg
-    const { dryMass, fuel } = f.ship
-    if (fuel < fare) return 'fuel'
-    // Change altitude quotes Δv. Reserve a jump to Sol and the
-    // usual station approach allowance before showing a limit in m/s.
-    const reserve = fare + stationApproachFuelKg
-    const budget =
-      engineExhaust(j.upgrades.engine) * Math.log((dryMass + fuel) / (dryMass + reserve))
-    return budget >= 1 ? Math.floor(budget) : 'trade'
+    const budget = dustBudget(f, j, 1)
+    if (budget > 0) return budget
+    return f.primary.body.id === 'moon' ? 'station' : 'trade'
   }
 }
 
@@ -569,6 +611,11 @@ export function instruction(
   if (!bound && !escape) return 'Check orbit telemetry'
   const captured = bound && orbit.apoapsis < primary.soi
   if (goal === home && local && captured) return complete
+  if (goal === moonScan && local && captured && journal.upgrades.shield && driveTrade(journal)) {
+    const course = beforeTrade(f, journal)
+    if (typeof course === 'number') return checkDust
+    if (course === 'station') return 'Low fuel · Flights → Space stations'
+  }
   if (!selected) return 'Target Earth'
   if (local && captured && height <= limit) return sample ? moonDust : lunarScan
 
