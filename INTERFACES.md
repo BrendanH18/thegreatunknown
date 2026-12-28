@@ -2158,10 +2158,18 @@ Stormwatch lift are separate actions. At either moon, show how to
 earn the missing data or resources, buy a drive and return via Sol.
 
 For a resumed unbound solar approach, `canBrake` checks a nominal
-finite burn before the plan promises capture. The result can raise the
-existing flyby warning. It changes neither the saved plan nor the price.
-The Sandbox refuelling check can repeat the estimate with a full tank
-without engaging or changing the active ship.
+finite burn at the quoted reserve, including the mass of that fuel.
+Try smaller reserves only if the larger one will not work. Report the
+first feasible reserve in m/s. Reduce the quoted remaining fuel when
+necessary and request the usual Exploration consent below one jump
+fare. If even the smallest reserve fails, return null and warn of a
+possible flyby. The pilot still decides whether to engage.
+
+If a moon encounter prevents a fresh departure, the incoming trajectory
+can still explain a fuel shortfall. Prefer an affordable alternative when
+one is available. The full-tank check for this fallback only rehearses
+the incoming pass. It cannot launch a second departure search. An orbit
+that is already safe may still be expensive to lower.
 
 `leastAltitudeCost` returns an ideal change in velocity in m/s for
 reaching a circular orbit, using the cheaper of the two apses as a
