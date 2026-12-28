@@ -702,3 +702,4 @@ and run non-browser checks on their respective Boats.
 | G135 | `bx_ycvnvbna` | Retain deferred Approach through display changes and avoid a false guidance change after a dialog descent starts. Preserve cancellation and control authority. |
 | OP81 | `bx_c8fs7wy5` | Opus 5.6 High assessment of the OP80 corrections in 57bc96a0. Verify caution when drifting back after Move clear or passing the collar while aligning. |
 | OP84 | `bx_jeunsyy3` | Opus 5.6 High recheck of G135 after OP79. Changing the display while Approach is pending must respect pilot intent, including Close, Cut and the 250 m target. |
+| OP83 | `bx_h23tuakp` | Opus 5.6 High G134 recheck of OP78 on low-fuel lunar approaches and powered Mars ascents in the pause and flight displays. |
