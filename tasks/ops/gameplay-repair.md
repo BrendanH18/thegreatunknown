@@ -319,3 +319,5 @@ and run non-browser checks on their respective Boats.
 | G86 | `bx_fhnv34rp` | Add deterministic sky worker cancellation coverage from OP30. Use tests/m8-sky and the task handoff only |
 | Lead | `bx_nx7c3vd3` | Reproduce advice on a distant start, check the cockpit objective and guide against the actual transfer options and keep real trade consent |
 | OP28 | `bx_bxhgmh2x` | Recheck G79–81 and G85 cockpit messages, descent, heading refusals and short lesson feedback, controls, measurements and test coverage |
+| Lead | `bx_ctxqrmav` | Build one integrated candidate for the full browser matrix, missions, account fixtures and release checks |
+| OP31 | `bx_bwqkarn7` | Check both Exploration starts before a trade, the outer capture limit, a reachable survey, and G86 sky worker startup cancellation |
