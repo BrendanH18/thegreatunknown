@@ -21,19 +21,15 @@ export function rememberStartCommit(commitId: string) {
   }
 }
 
-// Continue refers to an already verified device flight. Unlike a queued
-// exit, it can be checked again on every refresh of this entry. A legacy
-// or imported save with no local write ID will need another choice.
+// Only a verified device flight can be continued across repeated refreshes.
+// A new start or a load without local proof must forget the previous ID,
+// even when the pilot chose the same mode and seed.
 export function rememberContinuedStart(start: FlightStart, commitId: string | undefined) {
   try {
-    history.replaceState(
-      {
-        ...history.state,
-        pendingStart: launchQuery(start).toString(),
-        ...(commitId && { startCommit: { continued: commitId } }),
-      },
-      '',
-    )
+    const entry = { ...history.state, pendingStart: pendingQuery(start).toString() }
+    if (commitId) entry.startCommit = { continued: commitId }
+    else delete entry.startCommit
+    history.replaceState(entry, '')
   } catch {
     // History is optional. Never change the save to influence resume order.
   }
@@ -85,18 +81,29 @@ export function rerollSeed() {
   return String(crypto.getRandomValues(new Uint32Array(1))[0])
 }
 
-// A pilot leaves the account page to start a flight. Keep the galaxy choice
-// distinct from the seed/body pair reserved for shared Sandbox locations.
-export function launchQuery({ mode, seed }: FlightStart) {
+// Flights lets the pilot set the galaxy seed in every mode. Keep that
+// choice private to this entry when the public link cannot represent it.
+export function pendingQuery({ mode, seed }: FlightStart) {
   const query = new URLSearchParams({ mode })
-  if (mode === 'unknown' && seed !== 1) query.set('galaxy', String(seed))
+  if (seed !== 1) query.set('galaxy', String(seed))
   return query
 }
 
-export function readLaunch(query: URLSearchParams): FlightStart {
+export function readPendingLaunch(query: URLSearchParams): FlightStart {
   const modes = query.getAll('mode')
   const mode = modes.length === 1 ? modes[0] : undefined
-  if (mode !== 'unknown') return { mode: mode === 'sandbox' ? mode : 'sol', seed: 1 }
+  if (mode !== 'unknown' && mode !== 'sol' && mode !== 'sandbox') return { mode: 'sol', seed: 1 }
   const galaxy = query.size === 2 ? query.get('galaxy') : null
   return { mode, seed: readSeed(galaxy ?? '') ?? 1 }
+}
+
+// Public launch and account links accept a galaxy only for a distant start.
+// The seed/body pair remains reserved for shared Sandbox locations.
+export function launchQuery({ mode, seed }: FlightStart) {
+  return pendingQuery({ mode, seed: mode === 'unknown' ? seed : 1 })
+}
+
+export function readLaunch(query: URLSearchParams): FlightStart {
+  const start = readPendingLaunch(query)
+  return start.mode === 'unknown' ? start : { mode: start.mode, seed: 1 }
 }

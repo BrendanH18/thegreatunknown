@@ -250,6 +250,24 @@ it('accepts only a valid date bound to the exact, verified backup bytes', async 
   live.dispose()
 })
 
+it('keeps a verified menu selection’s write ID local to that observation', async () => {
+  const { live, transfer, observe, row, put } = await device(await checkpoint(7))
+  const commitId = crypto.randomUUID()
+  observe.mockResolvedValueOnce({ value: row, mark: header.revision, commitId })
+  const select = async () => {
+    const assessment = await live.assessSlot(header.mode, open, signal)
+    if (assessment.kind !== 'healthy') throw new Error('Expected a verified flight')
+    expect(assessment.header).toStrictEqual(header)
+    return assessment.header
+  }
+  const chosen = await select()
+  expect(transfer.commitId(chosen)).toBe(commitId)
+  expect(transfer.commitId(await select())).toBeUndefined()
+  expect(transfer.commitId(chosen)).toBe(commitId)
+  expect(put).not.toHaveBeenCalled()
+  live.dispose()
+})
+
 it.each(['original file', 'device export'])(
   'rechecks a duplicate %s without rotating history or queuing an upload',
   async (source) => {

@@ -1,8 +1,13 @@
-import { clearPendingStart, type EntryIntent, type FlightStart } from '../core/flightStart'
+import {
+  clearPendingStart,
+  rememberContinuedStart,
+  type EntryIntent,
+  type FlightStart,
+} from '../core/flightStart'
 import { retired as finishJourney, refuseTransfer } from '../../tools/flight/orbit-transfer/index'
 import { mountFlightSound, type FlightSoundTicket } from '../audio/flightSound'
 import { createJobs, createRandom } from '../core'
-import { starterLayout, type OpeningSpot, type FlightSpot } from '../core/spot'
+import { spotKeys, starterLayout, type OpeningSpot, type FlightSpot } from '../core/spot'
 import type { Key } from '../observatory/contracts'
 import { currentRecord, verifyFlight } from '../game/flightRecord'
 import { ArchiveConflict } from '../game/archiveStorage'
@@ -500,7 +505,18 @@ export async function openGame(
       // recovery before a visibility observer or another tab can get ahead.
       passage.startAutosave?.()
       delete passage.startAutosave
-      if (restoring || previous) clearPendingStart()
+      // Remember only an adopted menu choice. A retry, practice approach
+      // or earlier checkpoint cannot be recreated from a mode and seed.
+      const menuChoice =
+        (next.kind === 'new' && !next.retry && !next.approach && !next.spot) ||
+        (next.kind === 'load' && !next.checkpoint)
+      if (previous && menuChoice && player.current() && globalThis.location?.pathname === '/play') {
+        // A shared link owns this entry until the pilot flies it.
+        const query = new URLSearchParams(globalThis.location.search)
+        const commit = next.kind === 'load' ? player.commitId(next.header) : undefined
+        if (spotKeys.some((key) => query.has(key))) clearPendingStart()
+        else rememberContinuedStart(voyage.authority, commit)
+      } else if (restoring || previous) clearPendingStart()
       previous?.dispose()
       // The outgoing modal makes the new canvas inert until its owning
       // flight is disposed. Only now can a browser honour the focus call.

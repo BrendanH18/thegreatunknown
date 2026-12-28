@@ -923,7 +923,7 @@ function archive(profile?: PlayerProfile) {
           proof.mark,
           proof.digest,
           proof.details,
-          undefined,
+          result.commitId,
           proof.checkpoint,
         ),
       }
