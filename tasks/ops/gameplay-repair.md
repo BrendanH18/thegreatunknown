@@ -956,3 +956,4 @@ and run non-browser checks on their respective Boats.
 | G178 | `bx_2dnhsq9s` | Keep the instructions for crossing uneven ground consistent above 5.2 m and stop when the site clears. Test safe hover and refusal limits. |
 | G179 | `bx_b5jkey5u` | Reproduce a premature instruction to stop over uneven ground on the landing deck. Check the repaired cues on short and tall phones. |
 | G180 | `bx_rpewm5yj` | Compare literal panel guidance before and after the fix on an 8 m hover and 6 m descent with a slow slider or prompt pilot. |
+| Lead | `bx_th4r4qxw` | Combined · Buy an engine and trade it for the drive on reload at Venus in webkit |
