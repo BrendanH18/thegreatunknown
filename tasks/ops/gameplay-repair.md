@@ -709,3 +709,6 @@ and run non-browser checks on their respective Boats.
 | G137 | `bx_8vvzj9qw` | Correct the paused forecast on Rate, settled descents and low fuel per OP83. Use real landing and unsafe descent tests. Preserve healthy coasts and Cut. |
 | OP86 | `bx_mmt882gx` | Opus 5.6 High recheck OP85 on station departures in 15f26783. Verify cautions beside the arrays, during the burn and after a safe Move clear. |
 | OP87 | `bx_9pwpq4h4` | Opus 5.6 High verify OP84's pending Approach cancellation, hover message and pace. Include the short phone feedback and tests at 1a925169. |
+| Lead | `bx_s9sxxgmq` | Reproduce OP86's interrupted Move clear and test the instruction to try again. |
+| G138 | `bx_mb8b4kw3` | Check the whole footprint before advising a controlled descent on a site that looks clear from above. Cover OP82 and preserve the real ground contact rules. |
+| G139 | `bx_6j3sdbt4` | Respect the actual time when the deck changes keys during a deferred Approach. Keep an immediate, intentional takeover and Cut available. |
