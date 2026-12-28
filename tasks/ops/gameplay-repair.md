@@ -485,3 +485,5 @@ and run non-browser checks on their respective Boats.
 | OP56 | `bx_gsnca96s` | Verify that interrupted and clean offline reloads remain distinct and that a scheduled coast save cannot make the check race |
 | Lead | `bx_hy83yh5x` | Check custom burn, hide and abort on portrait phone, tablet and laptop after OP54 |
 | G114 | `bx_3jxrejdk` | Clear instrument readings on portrait phones during a pilot's custom burn with an invitation or lesson, with Hide tips and Abort |
+| G115 | `bx_87hsvezs` | Verify that a partial moon approach price cannot be mistaken for the fuel needed for capture |
+| G116 | `bx_53j3zrad` | Check the Stormwatch high orbit directions when a full ship cannot reach a large moon from low Jupiter orbit |
