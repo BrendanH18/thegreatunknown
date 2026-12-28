@@ -417,10 +417,19 @@ export function createTutorial() {
           // A separate burn also replaces an unfired retry. Its completion
           // must not bring back the earlier partial-thrust warning.
           if (outcome === 'stopped' && !fired) outcome = null
-          accepted = undefined
+          // A mistaken lesson edit has an identity but no verified time.
+          // Keep only that node for correction if the pilot cancels early.
+          if (
+            Number.isFinite(burnTime) ||
+            nodes.length !== 1 ||
+            nodes[0] !== accepted ||
+            planner.own
+          )
+            accepted = undefined
           epoch = burnTime = NaN
           late = retrying = false
         }
+        if (g.phase === 'burning') accepted = undefined
         return 'busy'
       }
       outcome = null
@@ -601,7 +610,11 @@ export function createTutorial() {
         // Updating the tracked burn from a paused countdown cancels the
         // old guidance. Review the new plan from scratch before Execute.
         const rescheduled =
-          signal.event === 'updated' && !!armed && !fired && s.flight.paused && !s.planner?.guidance
+          signal.event === 'updated' &&
+          (armed || (stage === 'busy' && draftEpoch === s.flight.time)) &&
+          !fired &&
+          s.flight.paused &&
+          !s.planner?.guidance
         // Keep a mistaken first Add available for the same field corrections
         // as an Update. An unrelated plan has no matching lesson draft.
         const committed = rescheduled || ((added || updated) && draftEpoch === s.flight.time)
@@ -644,9 +657,23 @@ export function createTutorial() {
       // Reset is still the shortcut for an accidental direction change.
       // Choosing Update instead only counts for the original unfired node.
       const editingRetry = stage === 'reset' && node && tracked(node) && !fired && !signal.newBurn
+      // A mistaken burn stays outside the lesson while guidance is active.
+      // Only an edit of that same unfired node can cancel it and start over.
+      const editingCountdown =
+        stage === 'busy' &&
+        node &&
+        node === accepted &&
+        s.panel === 'orbit' &&
+        s.flight.paused &&
+        s.planner?.guidance &&
+        !signal.newBurn
       draftEpoch =
         signal.draft &&
-        (stage === 'add' || stage === 'update' || stage === 'correct' || editingRetry)
+        (stage === 'add' ||
+          stage === 'update' ||
+          stage === 'correct' ||
+          editingRetry ||
+          editingCountdown)
           ? s.flight.time
           : NaN
       if (

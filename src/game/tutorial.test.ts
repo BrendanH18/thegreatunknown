@@ -637,8 +637,8 @@ function openBurnEditor(start: 'first' | 'abort' | 'pause') {
   return { ...run, remember, editor, node, now }
 }
 
-it('keeps a mistaken Add on Skip and treats it as a pre-existing plan on replay', () => {
-  const { act, ticks, ready, render, dispose, editor, node } = openBurnEditor('first')
+it.each([false, true])('keeps a mistaken Add separate on replay (armed %s)', (arm) => {
+  const { act, advance, ticks, ready, render, dispose, editor, node } = openBurnEditor('first')
   const custom = { ...node, prograde: 20 }
   render!({ ...idle, draft: custom, newBurn: true })
   act({ type: 'burn', nodes: [custom] })
@@ -649,6 +649,13 @@ it('keeps a mistaken Add on Skip and treats it as a pre-existing plan on replay'
   expect(ticks.nav.nodes[0]).toBe(original)
   expect(ticks.nav.nodes).toEqual([custom])
   expect(render!(editor, 'replay')).toMatchObject({ stage: 'busy', plan: 'custom' })
+  if (arm) {
+    act({ type: 'execute' })
+    advance(120)
+    act({ type: 'panel', panel: 'orbit' })
+    ready()
+    expect(render!(editor)).toMatchObject({ stage: 'busy', plan: 'guiding' })
+  }
   expect(render!({ ...idle, draft: node })).toMatchObject({ stage: 'busy' })
   act({ type: 'burn', nodes: [node] })
   ready()
@@ -746,6 +753,61 @@ it.each([
     expect(ticks.planning.outcome).toBe('complete')
     expect(render!(idle)).toMatchObject({ stage: custom ? 'orbit' : 'check' })
     expect(remember).toHaveBeenCalledTimes(custom ? 0 : 1)
+    dispose()
+  },
+)
+
+it.each([
+  ['abort', 'prograde', 20],
+  ['abort', 'time', 65],
+  ['steer', 'normal', 3],
+  ['edit', 'prograde', 20],
+  ['edit', 'time', 65],
+  ['coast', 'time', 65],
+] as const)(
+  'recovers an armed first Add with %s and %s = %i before ignition',
+  (action, field, value) => {
+    const { act, advance, ticks, ready, render, dispose, remember, editor, node, now } =
+      openBurnEditor('first')
+    const mistake = { ...node, [field]: field === 'time' ? now + value : value }
+    render!({ ...idle, draft: mistake, newBurn: true })
+    act({ type: 'burn', nodes: [mistake] })
+    ready()
+    expect(render!(editor)).toMatchObject({ adjustment: { field } })
+    const original = ticks.nav.nodes[0]
+    act({ type: 'execute' })
+    expect(render!(idle)).toMatchObject({ stage: 'busy', plan: 'guiding' })
+    advance(action === 'coast' ? 480 : 120)
+    if (action === 'steer') {
+      act({ type: 'control', axis: 'pitch', value: 1 })
+      advance(1)
+      act({ type: 'control', axis: 'pitch', value: 0 })
+      advance(5)
+    } else if (action !== 'edit') act({ type: 'abortBurn' })
+    render!(idle)
+    act({ type: 'panel', panel: 'orbit' })
+    const time = ready().flight.time
+    expect(ticks.nav.nodes[0]).toBe(original)
+    if (action === 'coast') {
+      expect(mistake.time - time).toBeCloseTo(57)
+    } else {
+      if (action === 'edit') expect(render!(editor)).toMatchObject({ plan: 'guiding' })
+      else
+        expect(render!(editor)).toMatchObject({ stage: 'correct', adjustment: { field: 'time' } })
+      const draft = { ...node, time: time + 60 }
+      render!({ ...idle, draft })
+      act({ type: 'burn', nodes: [draft] })
+      ready()
+    }
+    expect(ticks.planning.display.guidance).toBeNull()
+    expect(render!(editor)).toMatchObject({ stage: 'compare' })
+    expect(remember).not.toHaveBeenCalled()
+    act({ type: 'execute' })
+    expect(render!(idle)).toMatchObject({ stage: 'countdown' })
+    advance(62 * 60)
+    expect(ticks.planning.outcome).toBe('complete')
+    expect(render!(idle)).toMatchObject({ stage: 'check' })
+    expect(remember).toHaveBeenCalledTimes(1)
     dispose()
   },
 )
