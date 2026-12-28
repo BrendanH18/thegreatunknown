@@ -313,8 +313,15 @@ it('offers a hover for a final reading only when the bearings are already far en
   }
 })
 
-function lifting(fuel: number, altitude: number, up: number, throttle: number): Flight {
-  const f = landed(fuel, altitude, 'moon', 3)
+function lifting(
+  fuel: number,
+  altitude: number,
+  up: number,
+  throttle: number,
+  bodyId = 'moon',
+  engine = 3,
+): Flight {
+  const f = landed(fuel, altitude, bodyId, engine)
   const velocity = { ...f.ship.velocity, x: f.ship.velocity.x + up }
   const ship = { ...f.ship, velocity, landed: false }
   return {
@@ -340,6 +347,193 @@ it('guides the next control while the landing panel still covers Scan and Servic
   )
   expect(guide(lifting(18000, 15500, 210, 0))).toContain('Scan at 1×')
   expect(guide(lifting(13, 10, 3, 0.05))).not.toContain('Full throttle')
+})
+
+it('keeps the Second camp coast to Service when the pilot closes the panel early', () => {
+  const job = mission('transect', sample)
+  const start = scene(job, landed(600, 490, 'moon', 3))
+  expect(currentStep(start).hint).toContain('Up 300 m/s')
+  const coast = scene(job, lifting(181, 4000, 285, 0))
+  for (const landingOpen of [true, false])
+    expect(currentStep({ ...coast, landingOpen })).toMatchObject({
+      detail: 'Coast clear · Service → Refuel',
+      hint: expect.stringContaining('Flights → New & saved flights → Service → Refuel'),
+    })
+  expect(currentStep(scene(job, lifting(181, 15500, 210, 0))).detail).toContain('Service → Refuel')
+  expect(currentStep(scene(job, lifting(181, 4000, 20, 0))).detail).not.toContain('Coast clear')
+  expect(currentStep(scene(job, lifting(181, 4000, -285, 0))).detail).not.toContain('Service')
+})
+
+it.each([
+  ['mars', 5000, 821, 'shakedown'],
+  ['mars', 9000, 821, 'shakedown'],
+  ['moon', 3000, 490, 'shakedown'],
+  ['io', 3000, 152, 'baseline'],
+] as const)(
+  'spends First light earnings on %s with %i kg before leaving the pads',
+  (bodyId, fuel, altitude, kind) => {
+    const tracker = createMissionTracker()
+    const game = createProgression('sol', 1, undefined, tracker)
+    const { journal } = game
+    const shipLog = emptyShipLog()
+    let flight = landed(fuel, altitude, bodyId)
+    const order = { bodyId, systemId: 'sun' }
+    game.advance(flight, 0)
+    tracker.accept({ ...order, kind: 'survey' }, flight, journal, shipLog, [])
+    expect(game.act({ type: 'scan' }, flight).accepted).toBe(true)
+    flight = { ...flight, time: flight.time + 4 }
+    game.advance(flight, 4)
+    tracker.observe(flight, journal, shipLog, [])
+    expect(game.act({ type: 'collect' }, flight).accepted).toBe(true)
+    tracker.observe(flight, journal, shipLog, [])
+    expect(tracker.file(flight.time)).toContain('Report filed')
+    expect(tracker.accept({ ...order, kind }, flight, journal, shipLog, [])).toContain('accepted')
+    const crew = {
+      flight,
+      journal,
+      shipLog,
+      samples: [],
+      merit: tracker.merit,
+      ledger: tracker.ledger,
+    }
+    expect(currentStep(crew)).toMatchObject({
+      detail: 'Flights → Upgrades → Jump drive 1',
+      hint: expect.stringMatching(/Review jump drive → Buy upgrade.*1000 kg.*both jumps/),
+    })
+    expect(currentStep({ ...crew, landingOpen: true }).detail).toContain('Close panel → Flights')
+    expect(game.act({ type: 'upgrade', item: 'jump' }, flight).accepted).toBe(true)
+    expect(currentStep(crew).detail).toMatch(/Launch.*Level.*Jump/)
+    tracker.dispose()
+    game.dispose()
+  },
+)
+
+it('prices all upgrades, both fares and the event log before offering Ground truth a way back', () => {
+  const bodyId = 'mars'
+  const point = { ...sample, bodyId }
+  const job = { ...mission('field', { ...point, index: 0 }, point), bodyId, fromId: bodyId }
+  const crew = exploration(job, landed(3000, 821, bodyId))
+  const funded = { ...crew.journal, data: 2, resources: 1 }
+  const launch = { ...crew, flight: landed(5000, 821, bodyId), journal: funded }
+  expect(currentStep(launch).detail).toBe('Flights → Upgrades → Jump drive 1')
+  const full = { ...funded, visited: new Array<string>(journalLimit).fill(bodyId) }
+  expect(missionHint({ ...launch, journal: full })).toContain('Check saved flights')
+  function advice(data: number, resources: number, jump = 0, events = 4) {
+    const journal = {
+      ...crew.journal,
+      data,
+      resources,
+      upgrades: { ...crew.journal.upgrades, jump },
+    }
+    rememberEvents(journal, journalLimit - events)
+    return currentStep({ ...crew, journal })
+  }
+  expect(advice(4, 2).detail).toContain('Check saved flights')
+  expect(advice(6, 2).detail).toContain('Check saved flights')
+  expect(advice(6, 3).hint).toMatch(/Jump drive 2.*500 kg/)
+  expect(advice(4, 2, 1).detail).toBe('Flights → Upgrades → Jump drive 2')
+  expect(advice(4, 2, 1, 2).detail).toContain('Check saved flights')
+  expect(advice(4, 2, 1, 1).detail).toContain('Check saved flights')
+  expect(advice(4, 2, 2, 1).detail).toContain('Check saved flights')
+  expect(advice(4, 2, 2).detail).toMatch(/Launch.*Jump/)
+  const tight = { ...crew, flight: landed(2600, 821, bodyId) }
+  const journal = {
+    ...crew.journal,
+    data: 6,
+    resources: 3,
+    upgrades: { ...crew.journal.upgrades, jump: 2 },
+  }
+  expect(currentStep({ ...tight, journal }).hint).toMatch(/Jump drive 3.*334 kg/)
+  expect(currentStep({ ...tight, journal: { ...journal, data: 5 } }).detail).toContain(
+    'Check saved flights',
+  )
+  const relay = { ...tight.shipLog.outfit, payload: 'relay' } as const
+  expect(
+    currentStep({ ...tight, journal, shipLog: { ...tight.shipLog, outfit: relay }, merit: 5 })
+      .detail,
+  ).toMatch(/Launch.*Jump/)
+})
+
+it('reserves only the inbound fare and event for a return to another system', () => {
+  const job = { ...mission('return'), bodyId: remote.bodyId, systemId: remote.systemId }
+  const crew = exploration(job, landed(2600, 821, 'mars'), 1)
+  const journal = { ...crew.journal, data: 4, resources: 2 }
+  rememberEvents(journal, journalLimit - 1)
+  expect(currentStep({ ...crew, journal }).hint).toMatch(/Jump drive 2.*250 kg.*return jump/)
+  rememberEvents(journal, journalLimit)
+  expect(currentStep({ ...crew, journal }).detail).toContain('Check saved flights')
+})
+
+it.each(['engine', 'shield'] as const)(
+  'only offers a valid %s trade-in for Jump drive 1',
+  (item) => {
+    const bodyId = 'mars'
+    const job = { ...mission('shakedown'), bodyId, fromId: bodyId }
+    const game = createProgression('sol', 1)
+    const flight = landed(5000, 821, bodyId)
+    game.advance(flight, 0)
+    expect(game.act({ type: 'scan' }, flight).accepted).toBe(true)
+    game.advance(flight, 4)
+    expect(game.act({ type: 'collect' }, flight).accepted).toBe(true)
+    expect(game.act({ type: 'upgrade', item }, flight).accepted).toBe(true)
+    const { journal } = game
+    const crew = {
+      ...exploration(job, landed(5000, 821, bodyId, journal.upgrades.engine)),
+      journal,
+    }
+    expect(currentStep(crew).hint).toMatch(/Jump drive 1.*Review trade-in → Confirm trade-in/)
+    // At this mass Main engine 1 would cover the climb and both fares.
+    // A trade removes that engine before the first burn.
+    const low = { ...crew, flight: landed(3300, 821, bodyId, journal.upgrades.engine) }
+    expect(currentStep(low).detail).toContain('Check saved flights')
+    if (item === 'engine')
+      expect(
+        currentStep({ ...low, journal: { ...journal, data: 2, resources: 1 } }).hint,
+      ).toContain('Buy upgrade')
+    expect(game.act({ type: 'upgrade', item: 'jump', tradeIn: item }, flight).accepted).toBe(true)
+    expect(currentStep({ ...crew, flight }).detail).toMatch(/Launch.*Jump/)
+    game.dispose()
+  },
+)
+
+it.each(['enceladus', 'mimas', 'miranda', 'deimos'])(
+  'guides a first bearing where To orbit has no room on %s',
+  (bodyId) => {
+    const job = { ...mission('baseline'), bodyId, fromId: bodyId }
+    const step = currentStep(exploration(job, landed(18000, 8, bodyId)))
+    expect(step.detail).toMatch(/Launch.*Scan at 1×/)
+    expect(step.hint).toContain('first bearing')
+    if (bodyId === 'deimos') expect(step.hint).toMatch(/Rate.*3 m\/s.*Pad gap.* m choose Cut/)
+    else {
+      expect(step.hint).toContain(bodyId === 'mimas' ? 'Up 30 m/s' : 'Up 100 m/s')
+      expect(step.hint).toMatch(/Level.*Cut at Up.*Pad gap.*km/)
+    }
+    const repeat = { ...job, proofs: [{ ...reading, bodyId }] }
+    expect(currentStep(exploration(repeat, landed(18000, 8, bodyId))).detail).not.toContain('Scan')
+    expect(currentStep(exploration(job, landed(0, 8, bodyId))).detail).toContain(
+      'Check saved flights',
+    )
+  },
+)
+
+it('follows the Enceladus Level climb through Cut, the coast and the actual reading', () => {
+  const bodyId = 'enceladus'
+  const job = { ...mission('baseline'), bodyId, fromId: bodyId }
+  const guide = (flight: Flight, landingOpen = true) =>
+    currentStep({ ...exploration(job, flight), landingOpen })
+  expect(guide(landed(18000, -40, bodyId)).hint).toMatch(/Up 100 m\/s.*Pad gap 4 km/)
+  expect(guide(lifting(17900, 10, 10, 1, bodyId, 0)).detail).toContain(
+    'Full throttle to Up 100 m/s',
+  )
+  expect(guide(lifting(17455, 500, 100, 1, bodyId, 0)).detail).toContain('Cut thrust')
+  expect(guide(lifting(17455, 1000, 99, 0, bodyId, 0)).detail).toContain('Coast clear')
+  const clear = lifting(17455, 4360, 95, 0, bodyId, 0)
+  expect(guide(clear).detail).toBe('Close panel → Scan at 1×')
+  expect(guide({ ...clear, target: null }).detail).toBe('Close panel → Target')
+  expect(guide(clear, false).detail).toBe('Scan at 1× for a new reading')
+  const tracker = createMissionTracker({ active: job, reports: [] })
+  expect(tracker.finishReading(clear)).toContain('First bearing recorded')
+  tracker.dispose()
 })
 
 it('keeps two fitted jump fares after the Mars climb and rejects an unaffordable boost', () => {

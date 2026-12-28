@@ -8,6 +8,8 @@ import { engineExhaust, thrust } from '../ship/burn'
 import { ascentEstimate, ascentGoal } from '../ship/landingAscent'
 import { remainingEvents } from './journalCapacity'
 import { jumpCost } from './payload'
+import { driveTrade, price } from './upgradeCosts'
+import { journalLimit } from './validation'
 
 // From rest on the pads all inertial speed comes from the world's rotation.
 // Thin air still costs a full assisted ascent for an orbit or a station.
@@ -88,14 +90,21 @@ function upLabel(speed: number) {
 // Estimate a vertical Level burn at full throttle, then coast. Sample along
 // the pole for zero wind and no help from rotation. One-second steps only
 // price the instruction, including drag, a short Rate launch and time to Cut.
-function canBoost({ flight, journal }: MissionScene, speed: number, reserve: number, up = 3) {
+// Price the climb once for all possible fares. A negative balance rules
+// out the manoeuvre even without reserving fuel for a jump.
+function boostFuel(
+  { flight, journal }: MissionScene,
+  speed: number,
+  up = 3,
+  engine = journal.upgrades.engine,
+) {
   const { ship, primary, altitude } = flight
   const { body } = primary
   const { pole, mu, radius } = body
   let r = radius + altitude
   const g = mu / (r * r)
-  if (accelerationOf(ship) <= g) return false
-  const exhaust = engineExhaust(journal.upgrades.engine)
+  if (accelerationOf(ship) <= g) return -1
+  const exhaust = engineExhaust(engine)
   const rate = thrust / exhaust
   let mass = ship.dryMass + ship.fuel
   if (ship.landed) mass *= Math.exp(-(3 + 6 * g) / exhaust)
@@ -104,10 +113,10 @@ function canBoost({ flight, journal }: MissionScene, speed: number, reserve: num
   let cut = false
   const goal = ship.landed ? r + gapKm(flight) * 1000 : radius + openHeight(flight)
   for (let second = 0; second < 600 && up > 0; second++) {
-    if (r >= goal) return true
     if (up >= speed) cut = true
+    if (cut && r >= goal) return mass - ship.dryMass - rate
     const burn = cut ? 0 : rate
-    if (mass - burn < ship.dryMass + reserve + rate) return false
+    if (mass - burn < ship.dryMass + rate) return -1
     if (body.atmosphere) {
       const { position: p, velocity: v } = trial
       p.x = pole.x * r
@@ -123,7 +132,42 @@ function canBoost({ flight, journal }: MissionScene, speed: number, reserve: num
     up += change
     mass -= burn
   }
-  return false
+  return -1
+}
+
+function driveAdvice(
+  scene: MissionScene,
+  jumps: number,
+  fuel: number,
+  trade: ReturnType<typeof driveTrade>,
+) {
+  const { journal, landingOpen, shipLog, merit } = scene
+  // The first jump to a new system can also log a first visit to the
+  // arrival planet. Leave room for that row before selling a return trip.
+  if (jumps === 2 && (remainingEvents(journal) < 3 || journal.visited.length > journalLimit - 3))
+    return
+  const next = journal.upgrades.jump + 1
+  let { data, resources } = trade?.remaining ?? journal
+  for (let level = next; level <= 3; level++) {
+    if (!trade || level > 1) {
+      const cost = price('jump', level)
+      data -= cost.data
+      resources -= cost.resources
+      if (data < 0 || resources < 0) return
+    }
+    const fare = jumpCost(level, shipLog.outfit, merit).fuelKg
+    if (fuel < jumps * fare) continue
+    const path = 'Flights → Upgrades → Jump drive ' + next
+    const action = trade
+      ? `Review trade-in → Confirm trade-in to give up ${trade.item === 'engine' ? 'Main engine' : 'Heat shield'} 1.`
+      : 'Review jump drive → Buy upgrade.'
+    const more = level > next ? ` Repeat through Jump drive ${level} before launching.` : ''
+    const trip = jumps === 2 ? 'both jumps, away and back' : 'the return jump'
+    return {
+      detail: (landingOpen ? 'Close panel → ' : '') + path,
+      hint: `${path}. ${action}${more} After the Level climb, keep at least ${Math.ceil(jumps * fare)} kg for ${trip}. Check fares in Galaxy.`,
+    }
+  }
 }
 
 const service = 'Flights → New & saved flights → Service → Refuel'
@@ -132,28 +176,98 @@ function gapKm(flight: Flight) {
   return Math.ceil((openHeight(flight) - flight.altitude) / 1000) + 1
 }
 
-// Keep the instruction through a vertical climb. A normal pass, descent or
-// orbit insertion must keep its own guidance, even with little fuel left.
-function climbAdvice(
-  scene: MissionScene,
-  action: string | undefined,
-  jumps: number,
-  reserve: number,
-) {
+// Some small moons have no room for assisted insertion. A vertical climb
+// still permits the first bearing. Leave time to scan inside the same SOI.
+function firstBearing(scene: MissionScene, up: number) {
   const { flight, landingOpen } = scene
   const { primary, ship, altitude, controls, orbit } = flight
-  const { body } = primary
+  const { body, soi } = primary
+  const floor = floorRadius(body, null)
+  if (
+    body.atmosphere ||
+    ship.heat >= 1 ||
+    ascentGoal(body, floor, farSide(flight, primary)) >= floor + 5000
+  )
+    return
+  const top = openHeight(flight)
+  const room = soi - body.radius - top
+  if (room <= 0) return
+  // On Deimos even a 2 km coast would leave the moon. Keep Launch's
+  // +3 m/s Rate and take the reading just above the terrain bound.
+  const slow = room < 5000
+  const g = body.mu / (body.radius - top) ** 2
+  // Keep the usual Level target unless it would carry the ship out of
+  // the moon's sphere of influence (Mimas).
+  const normal = cutSpeed(flight)
+  const escape = Math.sqrt(2 * body.mu * (1 / (body.radius + top) - 1 / soi))
+  const speed = normal < escape ? normal : 10 * Math.ceil(Math.sqrt(2 * g * (2 * top + 2000)) / 10)
+  const scan =
+    'Close the panel, target this moon and Scan at 1× for the first bearing. ' +
+    (slow ? 'Scan before leaving the moon.' : 'Watch for descent.')
+  const available = soi - body.radius - Math.max(top, altitude)
+  if (available < 15 * Math.max(up, slow ? 3 : speed) + (slow ? 50 : 2000)) return
+  if (ship.landed) {
+    if (slow) {
+      const gap = Math.ceil(top - altitude) + 50
+      if (accelerationOf(ship) <= g || ship.deltaV < 3 + g * (gap / 3 + 15)) return
+      return {
+        detail: 'Launch · Rate +3 m/s → Scan at 1×',
+        hint: `Keep Rate at +3 m/s. At Pad gap ${gap} m choose Cut. ${scan}`,
+      }
+    }
+    if (boostFuel(scene, speed) < 0) return
+    return {
+      detail: 'Launch → Level → Cut → Scan at 1×',
+      hint: `At Pad gap 6 m choose Level and full throttle. Cut at Up ${upLabel(speed)}. Coast to Pad gap ${gapKm(flight)} km. ${scan}`,
+    }
+  }
+  if (altitude > top && (flight.clearance ?? altitude) > 0) {
+    if (!landingOpen && !controls.throttle) return
+    const action = flight.target?.body.id === body.id ? 'Scan at 1×' : 'Target'
+    return {
+      detail: (controls.throttle ? 'Cut → ' : '') + (landingOpen ? 'Close panel → ' : '') + action,
+      hint: scan,
+    }
+  }
+  if (up < 0.5) return
+  if (!controls.throttle && (orbit.apoapsis ?? Infinity) > body.radius + top)
+    return { detail: 'Coast clear → Scan at 1×', hint: scan }
+  if (!landingOpen) return
+  if (slow) return { detail: 'Rate +3 m/s · Climb clear', hint: scan }
+  if (up < speed && boostFuel(scene, speed, up) < 0) return
+  return {
+    detail:
+      up >= speed ? 'Cut thrust · Coast clear' : 'Level · Full throttle to Up ' + upLabel(speed),
+    hint: `Cut at Up ${upLabel(speed)}. ${scan}`,
+  }
+}
+
+// Keep the instruction through a vertical climb. A normal pass, descent or
+// orbit insertion must keep its own guidance, even with little fuel left.
+function climbSpeed({ primary, ship }: Flight) {
   const up = inner(ship.position, ship.velocity) / norm(ship.position)
   if (up < -0.1) return
   const { position: p, velocity: v } = ship
-  const { spinRate, pole } = body
+  const { spinRate, pole } = primary.body
   const radial = up / norm(p)
   const drift = Math.hypot(
     v.x - radial * p.x - spinRate * (pole.y * p.z - pole.z * p.y),
     v.y - radial * p.y - spinRate * (pole.z * p.x - pole.x * p.z),
     v.z - radial * p.z - spinRate * (pole.x * p.y - pole.y * p.x),
   )
-  if (drift > 60) return
+  if (drift <= 60) return up
+}
+
+function climbAdvice(
+  scene: MissionScene,
+  action: string | undefined,
+  jumps: number,
+  reserve: number,
+  up: number,
+) {
+  const { flight, landingOpen } = scene
+  const { primary, ship, altitude, controls, orbit } = flight
+  const { body } = primary
   if (action) {
     if (!landingOpen || altitude > 5000 || up > 11) return
     const target = flight.target?.body.id === body.id ? action : 'Target'
@@ -197,15 +311,16 @@ function climbAdvice(
           : route,
       hint: 'Cut thrust and release controls at 1×. ' + route + '.',
     }
-  if (!landingOpen) return
   const coasting =
     !controls.throttle && orbit.apoapsis && orbit.apoapsis > body.radius + openHeight(flight)
-  if (!coasting && up < speed && !canBoost(scene, speed, sandbox ? 0 : reserve, up)) return
-  const detail = coasting
-    ? 'Coast clear · ' + (sandbox ? 'Service → Refuel' : 'Check jump fares')
-    : up >= speed
-      ? 'Cut thrust · Coast clear'
-      : 'Level · Full throttle to Up ' + upLabel(speed)
+  if (coasting)
+    return {
+      detail: 'Coast clear · ' + (sandbox ? 'Service → Refuel' : 'Check jump fares'),
+      hint: 'Keep thrust off. Once clear at 1×, use ' + route + '.',
+    }
+  if (!landingOpen || (up < speed && boostFuel(scene, speed, up) < (sandbox ? 0 : reserve))) return
+  const detail =
+    up >= speed ? 'Cut thrust · Coast clear' : 'Level · Full throttle to Up ' + upLabel(speed)
   return { detail, hint: 'Cut at Up ' + upLabel(speed) + '. Once clear at 1×, use ' + route + '.' }
 }
 
@@ -224,11 +339,23 @@ export function launchAdvice(
       flight.station?.selected)
   )
     return
+  const up = ship.landed ? 0 : climbSpeed(flight)
+  if (up === undefined) return
+  if (
+    here &&
+    mission.kind === 'baseline' &&
+    !mission.proofs.length &&
+    flight.sources[0]?.body.id === mission.systemId &&
+    !journal.upgrades.jump
+  ) {
+    const bearing = firstBearing(scene, up)
+    if (bearing) return bearing
+  }
   const reading = next === 'reading' && here && localReading(flight, mission)
   const action = reading ? 'Scan at 1×' : surveyAction(scene, mission, next, here)
   const jumps = flight.sources[0]?.body.id === mission.systemId ? 2 : 1
   const reserve = jumps * jumpCost(journal.upgrades.jump, scene.shipLog.outfit, scene.merit).fuelKg
-  if (!ship.landed) return climbAdvice(scene, action, jumps, reserve)
+  if (!ship.landed) return climbAdvice(scene, action, jumps, reserve, up)
   const direct = canAscend(flight)
   const fuel = !ship.fuel ? 'Out of fuel · ' : direct || ship.fuel === 18000 ? '' : 'Low fuel · '
   if (action && !reading && altitude >= 0) {
@@ -262,19 +389,23 @@ export function launchAdvice(
 
   const sandbox = journal.mode === 'sandbox'
   const speed = cutSpeed(flight)
-  if (
-    (sandbox || (reserve && remainingEvents(journal) >= jumps)) &&
-    canBoost(scene, speed, sandbox ? 0 : reserve)
-  ) {
-    const km = gapKm(flight)
-    const route = sandbox
-      ? service
-      : jumps === 2
-        ? 'Galaxy to check both fares before jumping away and back'
-        : 'Galaxy to review the return jump'
-    return {
-      detail: 'Launch → Level → Full throttle · ' + (sandbox ? 'Service' : 'Jump'),
-      hint: `At Pad gap 6 m choose Level and full throttle. Cut at Up ${upLabel(speed)}. Coast to Pad gap ${km} km, close the panel at 1× and use ${route}.`,
+  if (sandbox || remainingEvents(journal) >= jumps) {
+    const trade = driveTrade(journal)
+    const left = boostFuel(scene, speed, 3, trade?.item === 'engine' ? 0 : journal.upgrades.engine)
+    if (!sandbox && (!reserve || left < reserve)) {
+      const purchase = driveAdvice(scene, jumps, left, trade)
+      if (purchase) return purchase
+    } else if (left >= 0) {
+      const km = gapKm(flight)
+      const route = sandbox
+        ? service
+        : jumps === 2
+          ? 'Galaxy to check both fares before jumping away and back'
+          : 'Galaxy to review the return jump'
+      return {
+        detail: 'Launch → Level → Full throttle · ' + (sandbox ? 'Service' : 'Jump'),
+        hint: `At Pad gap 6 m choose Level and full throttle. Cut at Up ${upLabel(speed)}. Coast to Pad gap ${km} km, close the panel at 1× and use ${route}.`,
+      }
     }
   }
   return {
