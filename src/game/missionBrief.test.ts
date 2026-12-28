@@ -155,6 +155,19 @@ it('uses the host offers, shared plan and current search state without issuing c
   ).toContain('one tank')
 })
 
+it('names the next field action when landing controls are already open', () => {
+  const low = orbit('moon', 35)
+  const field = mission('field')
+  const flying = scene(field, low)
+  expect(missionHint(flying)).toBe('Land via Flights → Landing controls')
+  expect(missionHint({ ...flying, landingOpen: true })).toBe(
+    'Land on clear ground to collect a sample',
+  )
+  const landed = scene(field, { ...low, ship: { ...low.ship, landed: true } })
+  expect(missionHint(landed)).toBe('Landing controls → Step outside')
+  expect(missionHint({ ...landed, landingOpen: true })).toBe('Step outside')
+})
+
 it('guides an Earth field crew through powered ascent to a suborbital jump', () => {
   const point = { ...sample, bodyId: 'earth' }
   const field = { ...mission('field', { ...point, index: 0 }, point), bodyId: 'earth' }

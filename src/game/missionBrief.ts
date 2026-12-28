@@ -416,17 +416,18 @@ export function buildMissionBoard(
   }
 }
 
-function fieldHint({ flight, samples }: MissionScene, m: Mission) {
+function fieldHint({ flight, samples, landingOpen }: MissionScene, m: Mission) {
   if (samples.length >= sampleLimit) return 'Field log full · Check Missions'
   const walk = flight.excursion
   const camp = m.reference !== null ? samples[m.reference] : undefined
   if (!walk) {
-    if (flight.ship.landed) return 'Landing controls → Step outside'
+    if (flight.ship.landed) return landingOpen ? 'Step outside' : 'Landing controls → Step outside'
     if (m.bodyId === 'moon' && flight.altitude > 300_000)
       return flight.ship.fuel < 14_000
         ? 'Refuel at Far Lantern before descent'
         : 'Autopilot → Change altitude to 104 km'
     if (camp) return `Land at least ${transectDegrees}° from camp`
+    if (landingOpen) return 'Land on clear ground to collect a sample'
     return 'Land via Flights → Landing controls'
   }
   const site = walk.sites[walk.selected]

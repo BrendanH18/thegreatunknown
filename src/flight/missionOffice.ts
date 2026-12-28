@@ -23,6 +23,7 @@ export function missionOffice(
   const tracker = missions
   const scene = (): MissionScene => ({
     flight: t.current(),
+    landingOpen: landing.active,
     journal: game.journal,
     shipLog: ports.log,
     samples: landing.field.samples,

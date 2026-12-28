@@ -100,6 +100,8 @@ export interface MissionTracker extends MissionScans, Subsystem {
 
 export interface MissionScene {
   readonly flight: Flight
+  /** The pilot can already operate the surface controls from here. */
+  readonly landingOpen?: boolean
   readonly journal: Journal
   readonly shipLog: ShipLog
   readonly samples: readonly FieldSample[]
