@@ -883,3 +883,15 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_wbxcw59p` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
 | OP114 | `bx_ckn8md5x` | Opus 5.6 High check expiry of the survey escape warning and acknowledgement on another takeoff, including manual controls. |
 | Lead | `bx_ku6z4sz8` | Build the integrated game after the survey escape warning fix and prepare clean copies for all release checks. |
+| Lead | `bx_dhrmurz3` | Combined · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_48jd86jq` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_9pq2yg22` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_2g4vqzba` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_wda6jy83` | Combined · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_95z9k24m` | Combined · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_9jyg5pdr` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_4d8j8p4j` | Combined · chrome · production flight and interface checks 4 of 4 |
+| G170 | `bx_fpmsxukq` | Preserve the fuel warning while braking just below the sidestep threshold. Check the real minimum near the ground. |
+| G171 | `bx_k4tgbfhx` | Verify Io with 2.5 seconds per tap and test the below-threshold recovery on rough terrain. |
+| G172 | `bx_v2zubxq5` | Resolve the stable two-pad Mars landing that blocks takeoff, keeping contact and impact rules intact. |
+| G173 | `bx_cc9uyavz` | Reproduce the stuck Mars landing and verify support, save, reload and a clean powered takeoff. |
