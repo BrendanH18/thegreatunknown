@@ -1,8 +1,48 @@
 import { expect, test, type Locator } from '@playwright/test'
+import type { Session } from '../../src/core/contracts'
 import { reachable } from '../m6-onboarding/view'
 import { button, last, mount, publish } from './fixture'
 
 test.beforeEach(mount)
+
+test('Manual can take over external guidance even at zero thrust', async ({ page }) => {
+  const manual = button(page, 'Manual')
+  const status = page.locator('.ldStatus')
+  const show = (owner: 'auto' | 'burn' | 'approach' | 'manual') =>
+    page.evaluate((owner) => {
+      // Keep the same control sample through a change of owner.
+      const session = {
+        flight: { paused: false },
+        autopilot: { engaged: owner === 'auto' || owner === 'approach' },
+        planner: { guidance: owner === 'burn' ? { phase: 'waiting' } : null },
+      } as Session
+      const mode = owner === 'approach' ? 'approach' : 'manual'
+      window.deck.update({ ...window.display, mode, throttle: 0 }, true, '', false, '', session)
+    }, owner)
+  await page.evaluate(() => {
+    const now = performance.now()
+    performance.now = () => now
+  })
+  await show('manual')
+  await manual.tap()
+  expect(await last(page)).toBeUndefined()
+  for (const owner of ['auto', 'burn'] as const) {
+    await show(owner)
+    await expect(status).toHaveText(owner === 'auto' ? 'Autopilot' : 'Guidance')
+    await expect(manual).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.locator('.ldPower')).toHaveText('0.0%')
+    await manual.tap()
+  }
+  expect(await page.evaluate(() => window.commands)).toEqual([
+    { type: 'mode', mode: 'manual' },
+    { type: 'mode', mode: 'manual' },
+  ])
+  await show('approach')
+  await expect(status).toHaveText('Approach')
+  await expect(button(page, 'Approach')).toHaveAttribute('aria-pressed', 'true')
+  await show('manual')
+  await expect(manual).toHaveAttribute('aria-pressed', 'true')
+})
 
 test('keeps impact risk and a refused Rate visible together on a heavy world', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })

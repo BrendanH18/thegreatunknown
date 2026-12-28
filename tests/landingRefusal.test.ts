@@ -162,6 +162,51 @@ it('does not mask an urgent braking warning with a refusal', async () => {
   })
 })
 
+it.each([
+  { program: 'descend', clearance: 500 },
+  { program: 'ascend', altitude: 150_000 },
+] as const)('clears Cut during $program and hands back at zero thrust', async (request) => {
+  const { deck, t, play, ship, step } = fly(await practice('moon'))
+  step(8)
+  deck.command({ type: 'cut' })
+  expect(step().message).toBe('Engines off')
+  deck.command({ type: 'close' })
+  play.dispatch({ type: 'engage', request })
+  const before = ship.fuel
+  for (let i = 0; i < 72; i++) play.step(dt)
+  deck.command({ type: 'toggle' })
+  // The climb can briefly cut its engine as it turns from vertical to
+  // horizontal. Read across the turn and into the sustained burn.
+  for (const ticks of [30, 30, 30, 180, 120]) {
+    const reading = step(ticks)
+    expect(t.autopilot!.display.phase).toBe('steering')
+    expect(deck.assisted).toBe(false)
+    expect(reading.message).toBe('')
+    expect(reading.throttle).toBe(t.nav.controls.throttle)
+    expect(reading.throttleDemand).toBe(reading.throttle)
+  }
+  expect(deck.view()!.throttle).toBeGreaterThan(0)
+  expect(ship.fuel).toBeLessThan(before)
+  play.pause(true)
+  expect(deck.view()?.message).toBe('')
+  play.pause(false)
+  expect(step().throttle).toBeGreaterThan(0)
+  deck.command({ type: 'mode', mode: 'manual' })
+  expect(t.autopilot!.engaged).toBe(false)
+  expect(ship.hold).toBe('manual')
+  expect(step()).toMatchObject({ mode: 'manual', throttle: 0, throttleDemand: 0 })
+})
+
+it('retires Cut as soon as the pilot restores thrust', async () => {
+  const { deck, play, step } = fly(await practice('moon'))
+  deck.command({ type: 'cut' })
+  deck.command({ type: 'throttle', value: 0.24 })
+  expect(deck.view()).toMatchObject({ throttle: 0.24, message: '' })
+  deck.command({ type: 'cut' })
+  play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
+  expect(step()).toMatchObject({ throttle: 1, message: '' })
+})
+
 it('leaves an orbital descent running on refusal, but releases it on Cut', () => {
   const moon = system.bodies.find((b) => b.id === 'moon')!
   const ship = circularStart(moon, arrivalTime, 104_000, 0, 0, 90)

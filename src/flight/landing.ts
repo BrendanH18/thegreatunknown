@@ -29,6 +29,8 @@ type Mutable<T> = { -readonly [P in keyof T]: T[P] }
 const deg = Math.PI / 180
 const stopped = zeroControls()
 const terrainWarning = 'Terrain data unavailable · reopen to retry'
+const cutNotice = 'Engines off'
+const manualNotice = 'Manual control'
 const limit = (v: number, max: number) => Math.min(max, Math.max(-max, v))
 
 export interface LandingOptions extends FieldOptions {
@@ -185,6 +187,13 @@ export function createLanding(
     refusal = reason
     refusalUntil = performance.now() + 5000
   }
+  function clearStaleNotice() {
+    // Guidance can start while the deck is closed, even on a coast.
+    // Retire the old acknowledgement without clearing safety warnings.
+    if (info !== cutNotice && info !== manualNotice) return
+    const powered = nav.controls.throttle > 0
+    if (computer?.engaged || planning.display.guidance || (info === cutNotice && powered)) info = ''
+  }
   function pilotMessage(hover: number) {
     // Burning fuel can restore enough lift before the refusal expires.
     if (hover < 1 && refusal === 'Too heavy to hover') refusal = ''
@@ -223,7 +232,7 @@ export function createLanding(
     setMode('manual')
     manual = trim
     nav.controls.throttle = throttle
-    info = 'Manual control'
+    info = manualNotice
     return trim > 0
   }
   function command(c: LandingCommand) {
@@ -277,7 +286,7 @@ export function createLanding(
       planning.cancel()
       setMode('manual')
       Object.assign(nav.controls, stopped)
-      info = 'Engines off'
+      info = cutNotice
       return
     }
     if (c.type === 'launch') {
@@ -378,6 +387,7 @@ export function createLanding(
   // Read the committed state before either solver can spend a tick.
   function prepare(now: number, level: number) {
     updateClock(now)
+    clearStaleNotice()
     engine = level
     aim = null
     canTrim = false
@@ -502,6 +512,7 @@ export function createLanding(
 
   function view(): LandingDisplay | null {
     if (!display && !visible) return null
+    clearStaleNotice()
     const d = visible || ship.landed || controlled() ? read() : display!
     d.active = visible
     d.phase = gear.phase

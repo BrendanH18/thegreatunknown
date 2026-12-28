@@ -53,6 +53,11 @@ function coordinates(lat: number, lon: number) {
   return fixed(lat, 5) + '°, ' + fixed(lon, 5) + '°'
 }
 
+function externalGuidance(session?: Pick<Session, 'autopilot' | 'planner'>) {
+  if (session?.autopilot?.engaged) return 'Autopilot'
+  return session?.planner?.guidance ? 'Guidance' : ''
+}
+
 export function createLandingPanel(
   root: HTMLElement,
   send: (command: LandingCommand) => void,
@@ -211,6 +216,7 @@ export function createLandingPanel(
     next = 0
   let phase: GearPhase = 'free',
     mode: LandingMode = 'manual',
+    external = '',
     axis: Axis = 'vertical'
   let flying = false,
     paused = false,
@@ -279,6 +285,7 @@ export function createLandingPanel(
     if (mode === 'approach') return 'At a low hover, choose Rate and Settle −0.5 over clear ground.'
     if (autoMenu)
       return 'Approach slows to a low hover. To orbit guides ascent. Neither follows a mark.'
+    if (external) return 'Manual cuts thrust. Adjusting throttle takes control.'
     if (mode === 'rate') {
       if (demand.vertical > 0)
         return '↑↓ adjust climb. Zero rates to hover. On airless worlds, try Auto → To orbit once clear.'
@@ -308,7 +315,8 @@ export function createLandingPanel(
     cut.hidden = paused || !flying
     modeRow.hidden = !fly
     for (const key of ['manual', 'level', 'rate'] as const)
-      direct[key].ariaPressed = String(mode === key)
+      direct[key].ariaPressed = String(!external && mode === key)
+    direct.manual.ariaDescription = external ? 'Take control and cut thrust' : ''
     auto.ariaExpanded = String(guided)
     auto.ariaPressed = String(pilot)
     auto.disabled = pilot
@@ -369,7 +377,7 @@ export function createLandingPanel(
   for (const key of ['manual', 'level', 'rate'] as const)
     direct[key].onclick = () => {
       autoMenu = false
-      if (key !== mode) issue({ type: 'mode', mode: key })
+      if (key !== mode || external) issue({ type: 'mode', mode: key })
       else controls()
     }
   const autoLabel = document.createElement('span')
@@ -536,7 +544,7 @@ export function createLandingPanel(
     assignment = '',
     flightPaused = false,
     holdHint = '',
-    session?: Pick<Session, 'flight' | 'autopilot'>,
+    session?: Pick<Session, 'flight' | 'autopilot' | 'planner'>,
   ) {
     if (lifetime.signal.aborted) return
     if (!visible || !display.active) {
@@ -583,8 +591,12 @@ export function createLandingPanel(
       display.phase !== 'fault' &&
       display.phase !== 'preparing'
     const now = performance.now()
+    // Manual means no local assist. A program started outside the deck can
+    // still own the ship. Orbital Approach uses the same computer itself.
+    const controller = display.mode === 'manual' ? externalGuidance(session) : ''
     const changed =
       returning ||
+      external !== controller ||
       mode !== display.mode ||
       phase !== display.phase ||
       enabled !== ready ||
@@ -627,6 +639,7 @@ export function createLandingPanel(
     }
     if (deck.hidden) deck.hidden = false
     mode = display.mode
+    external = controller
     phase = display.phase
     body = ground.bodyId
     hazard = ground.hazard
@@ -671,9 +684,10 @@ export function createLandingPanel(
       Math.abs(ground.vertical) < 0.08 &&
       drift < 0.08 &&
       ground.tilt < 5
+    const assist = external || modes[mode]
     const state = settling
       ? 'Settling'
-      : phases[phase] || (hovering ? 'Rate assist · Hover' : enabled ? modes[mode] : 'Standby')
+      : phases[phase] || (hovering ? 'Rate assist · Hover' : enabled ? assist : 'Standby')
     if (refresh || title.textContent !== ground.name)
       fold.ariaDescription = ground.name + ' · ' + state
     writeReading(title, ground.name)
