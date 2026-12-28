@@ -64,7 +64,8 @@ belong to the revisions identified there.
    [Approach](G124/HANDOFF.md) checks the fuel needed for braking, hover
    and return to orbit before it takes the controls. On the [stock Moon
    flight](EVIDENCE.md#fuel-for-the-first-lunar-descent) this saved the
-   pilot two futile burns.
+   pilot two futile burns. A short phone now shows both [Auto choices](G125/HANDOFF.md)
+   as soon as the pilot asks for them.
    Under external guidance the deck identifies the computer and
    [Manual hands control back at zero thrust](EVIDENCE.md#who-has-the-controls).
 

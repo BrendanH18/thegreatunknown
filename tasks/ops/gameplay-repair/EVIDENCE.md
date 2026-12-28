@@ -530,3 +530,18 @@ revised check tests both ends of each line of text for obstruction.
 This run also exposed a [menu below the fold](lead/landing/moon-menu.png).
 The automated tap could scroll to Approach before pressing it, masking
 the problem for a player who didn't know the choice was there.
+
+[G125](G125/HANDOFF.md) puts the choices in the first row of keys.
+The updated voyage checks each target before tapping Approach. On the
+375 × 553 Linux WebKit screen, compare [the menu](lead/landing/auto-menu.png)
+and [the reason for staying in orbit](lead/landing/auto-refusal.png).
+Both commands, the way back and Cut stay within reach. Extra help below
+the buttons can require scrolling. At 390 × 844 the [departure burn
+display](lead/landing/guided-burn.png) now identifies Autopilot, with
+Pause, Disengage and the sound choices around it.
+
+The three tests per engine passed in Chromium and Linux WebKit on
+`27b3721a` with the updated test. An earlier Chromium run waited on
+four separate button measurements during the five-second notice.
+A repeat with a single measurement confirmed that the text was visible
+until its timeout. The test now checks the notice first.

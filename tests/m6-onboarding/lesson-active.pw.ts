@@ -202,15 +202,21 @@ test('Approach explains the fuel shortfall before the first lunar descent', asyn
   await expect(deck.locator('.ldBody')).toHaveText('Moon')
   const tank = deck.locator('.ldFuel')
   const before = await tank.innerText()
-  await deck.locator('.ldAuto').tap()
-  await deck.getByRole('button', { name: 'Approach', exact: true }).tap()
+  const auto = deck.locator('.ldAuto')
+  const approach = button('Approach')
+  const choices = [approach, button('To orbit'), auto, button('Cut thrust')]
+  await auto.tap()
+  // A locator tap can scroll its target into view. Check the menu as
+  // the pilot sees it before requesting a descent.
+  for (const choice of choices) await reachable(choice)
+  await snap(page, 'moon-auto')
+  await approach.tap()
   await advance(page, 12)
-  await expect(guidance).toBeHidden()
-  await expect(deck.locator('.ldStatus')).toHaveText(/manual/i)
   const reason = deck.locator('.ldPilot')
   await expect(reason).toContainText(/(fuel|Δv).*hover/i)
-  // WebKit can round off the bottom padding. Check the actual text,
-  // including the last line if the reason wraps in a narrow window.
+  // The message lasts five real seconds. Check it before waiting for
+  // separate viewport observations on a slow renderer. WebKit can round
+  // off the bottom padding, so check the ends of the actual lines.
   expect(
     await reason.evaluate((label) => {
       const range = document.createRange()
@@ -227,6 +233,9 @@ test('Approach explains the fuel shortfall before the first lunar descent', asyn
     }),
   ).toBe(true)
   await snap(page, 'moon-refusal')
+  await expect(guidance).toBeHidden()
+  await expect(deck.locator('.ldStatus')).toHaveText(/manual/i)
+  for (const choice of choices) await reachable(choice)
   // Wait past the time at which the old shortcut fired the first burn.
   await advance(page, 65 * 60)
   await expect(guidance).toBeHidden()

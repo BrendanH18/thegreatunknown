@@ -679,3 +679,8 @@ and run non-browser checks on their respective Boats.
 | G127 | `bx_mupr8pxv` | Prevent a fresh lunar pilot commanding an immediate retrograde altitude change through Far Lantern without a Move clear prompt. Keep viable departures and station physics. |
 | Lead | `bx_hmw8kydc` | Check approach choices and fuel after the combined panel changes, cockpit invitation recovery and powered Manual handover in both browser engines. |
 | OP73 | `bx_58rewrsm` | Opus 5.6 High recheck of the unanswered invitation, deck and sound placement, powered Manual handover and the OP71 follow-ups. |
+| G128 | `bx_d5a4qphq` | Rehearse a marginal Approach from safe orbit before spending fuel. Preserve viable missions and distinguish suborbital rescue from a promised landing. |
+| G129 | `bx_y7e6d4mb` | Clarify the paused forecast during powered external guidance while keeping real unpowered impact warnings. |
+| Lead | `bx_7ggykxpq` | Check orbit-reached retirement, failed hover explanations and log ownership across new burns, trim and control handoffs. |
+| Lead | `bx_98kj3xcs` | Follow the 104 km station warning from fresh shared orbit through clearance, descent, settlement and return to flight. |
+| OP72 | `bx_3kd9ny2r` | Opus 5.6 High verification of the G125 short screen menu, the first Moon voyage and both engine replays on the updated tall phone layout. |
