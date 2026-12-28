@@ -697,3 +697,5 @@ and run non-browser checks on their respective Boats.
 | OP78 | `bx_d33g2vqx` | Opus 5.6 High recheck of the paused forecast during local surface guidance from OP75, including G129 and G131, handover, manual throttle and Cut. |
 | OP80 | `bx_atnrr7uu` | Opus 5.6 High G133 and G127 recheck of OP74 for immediate lowering burns past the station, borderline drift and the safe Move clear route. |
 | OP79 | `bx_n5wcyx4a` | Opus 5.6 High recheck of the orbital reserve estimate with an active pilot, high warp and a slow device after G132 and G128. Verify refusal, double orders and late burns. |
+| Lead | `bx_ur9nc6dd` | Play the Damp and 100× lunar handover in both mobile engines. Check the estimate, hover, reserve, Cut and intentional takeover. |
+| G134 | `bx_hkyfuajj` | Repair the low fuel braking forecast and recognize controlled Mars climbs above the atmosphere. Test paused and active guidance, landing and intentional Cut. |
