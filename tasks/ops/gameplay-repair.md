@@ -1017,3 +1017,4 @@ and run non-browser checks on their respective Boats.
 | OP127 | `bx_5q3k5mdx` | Opus 5.6 High Recheck the interrupted collection and legacy save repair across all slots, claimed copies, multiple tabs and safety guards at 4e8e54d8, including G186 and G187 code and tests. |
 | Lead | `bx_uxn23udd` | Build and prepare the combined game after the interruption and landing corrections. |
 | OP128 | `bx_58nsxsz6` | Opus 5.6 High Recheck the combined low-fuel stop and touch landing on Mercury, Io and the Moon, including G188, 6054fdc1 and the lead phone captures. |
+| OP129 | `bx_3arg276e` | Opus 5.6 High Recheck OP126 and the first-phone return stills. Climb speed, repeated taps and post-stop controls at b4d93e30. |
