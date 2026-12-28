@@ -705,3 +705,4 @@ and run non-browser checks on their respective Boats.
 | OP83 | `bx_h23tuakp` | Opus 5.6 High G134 recheck of OP78 on low-fuel lunar approaches and powered Mars ascents in the pause and flight displays. |
 | OP85 | `bx_8gr7237s` | Opus 5.6 High verify that the station departure caution now covers OP81 sideways drift during alignment through both faces without blocking a safe burn. |
 | G136 | `bx_vucwph2a` | Fix Cut from outside the deck while a fuel check is pending. Clarify feedback during an active descent and the requested pace during the check. |
+| OP82 | `bx_n8aj2prd` | Opus 5.6 High recheck OP77 and the low hover instructions after a 100× approach. Include the 375 × 553 uneven ground recovery and the 390 × 700 wrapped refusal. |
