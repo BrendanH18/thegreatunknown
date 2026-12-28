@@ -61,6 +61,24 @@ test('resume the latest clean device, cloud or interruption copy and stop on amb
   expect(recentFlights([later, { ...older, source: 'autosave', review: true }])).toBeUndefined()
 })
 
+test('a minute of skew is tolerated but future saves cannot decide between flights', () => {
+  const now = Date.UTC(2026, 11, 28)
+  vi.useFakeTimers({ now })
+  const current: OpeningChoice = { mode: 'sol', source: 'device', savedAt: now, load: vi.fn() }
+  const close: OpeningChoice = { ...current, mode: 'unknown', savedAt: now + 60_000 }
+  const future: OpeningChoice = { ...current, mode: 'sandbox', savedAt: now + 60_001 }
+  expect(recentFlights([current, close])).toBe(close)
+  expect(recentFlights([future])).toBe(future)
+  expect(recentFlights([{ ...future, review: true }])).toBeUndefined()
+  expect(recentFlights([future, { ...close, savedAt: now + 86_400_000 }])).toBeUndefined()
+  const choices = [future, current, close]
+  expect(recentFlights(choices)).toBeUndefined()
+  expect(choices).toEqual([close, current, future])
+  expect(future.savedAt).toBe(now + 60_001)
+  vi.setSystemTime(now + 60_001)
+  expect(recentFlights(choices)).toBe(future)
+})
+
 // Open the resume screen over a fake pilot. Each answer picks from what is on offer.
 function resume(
   overrides: object,
@@ -101,6 +119,44 @@ const flightCopy = (id: string, savedAt: number) => ({
   record: {
     voyage: { snapshot: { journal: { mode: 'sol', discoveries: [] } } },
   } as unknown as FlightRecord,
+})
+
+test('a future cloud or interruption date waits for a choice without applying either copy', async () => {
+  const now = Date.now()
+  const ahead = now + 86_400_000
+  const fromCloud = vi.fn()
+  const read = vi.fn().mockResolvedValue(flightCopy('closing', ahead))
+  const { flown, offers, exchange } = resume(
+    {
+      signedIn: true,
+      autosave: { read },
+      archive: {
+        inspect: async (mode: Mode) => ({
+          mode,
+          revision: mode === 'sandbox' ? 1 : 0,
+          savedAt: now,
+        }),
+      },
+      history: (mode: Mode) =>
+        mode === 'unknown' ? [{ id: 'cloud', savedAt: ahead + 100, sourceSavedAt: ahead + 1 }] : [],
+      attention: () => 'available',
+      state: async () => ({ revision: 0, base: null, pending: null }),
+      fromCloud,
+    },
+    ([first]) => first,
+  )
+  expect(await flown).toBe(true)
+  expect(offers[0]?.map((item) => item.source)).toEqual(['device', 'autosave', 'cloud'])
+  expect(vi.mocked(chooseFlight).mock.lastCall?.[4].future.map((item) => item.savedAt)).toEqual([
+    ahead,
+    ahead + 1,
+  ])
+  expect(exchange).toHaveBeenCalledWith(
+    { kind: 'load', header: expect.objectContaining({ mode: 'sandbox' }) },
+    expect.any(AbortSignal),
+  )
+  expect(fromCloud).not.toHaveBeenCalled()
+  expect(read).toHaveBeenCalledOnce()
 })
 
 test('later receipts cannot break a tie or supply a missing flight date on a clean device', async () => {

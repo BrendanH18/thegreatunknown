@@ -35,14 +35,22 @@ export interface OpeningChoice extends SaveDetails {
   load(): Promise<SavedFlight>
 }
 
-// Revision and simulation time are both local to a single voyage. A clock
-// from a different flight, or a higher revision, cannot break a tie.
-export function recentFlights(choices: OpeningChoice[]) {
-  choices.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))
+// Allow a minute of skew between devices. Use one clock reading for both
+// the decision and the chooser, without changing the original save dates.
+function futureFlights(choices: OpeningChoice[]) {
+  const latest = Date.now() + 60_000
+  return choices.filter((choice) => choice.savedAt !== undefined && choice.savedAt > latest)
+}
+
+// Put reliable dates first for keyboard focus. Neither revision nor
+// simulation time can establish the order of two different flights.
+export function recentFlights(choices: OpeningChoice[], future = futureFlights(choices)) {
+  const date = (choice: OpeningChoice) => (future.includes(choice) ? 0 : (choice.savedAt ?? 0))
+  choices.sort((a, b) => date(b) - date(a))
   const [first, second] = choices
   if (!first || choices.some((choice) => choice.review)) return
   if (!second) return first
-  if (choices.some((choice) => choice.savedAt === undefined)) return
+  if (future.length || choices.some((choice) => choice.savedAt === undefined)) return
   if (first.savedAt !== second.savedAt) return first
 }
 
@@ -227,10 +235,12 @@ export async function continueFlight(
     const message = [failure, notice].filter(Boolean).join(' ')
     const fresh = { kind: 'new' as const, ...start, previous }
     if (!message && !choices.length) return fresh
-    const recent = recentFlights(choices)
+    const future = futureFlights(choices)
+    const recent = recentFlights(choices, future)
     const choice =
       (!requested && !message && recent) ||
       (await chooseFlight(choices, message, signal, signIn, {
+        future,
         start,
         previous: previous?.revision
           ? {

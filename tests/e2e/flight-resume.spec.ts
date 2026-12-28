@@ -829,6 +829,60 @@ test('a pilot can fly the device save without waiting for a slow cloud', async (
   }
 })
 
+test('a corrected device clock leaves both flights available without favouring the future save', async ({
+  page,
+}) => {
+  const now = Date.now()
+  const ahead = now + 2 * 86_400_000
+  await page.clock.setFixedTime(ahead)
+  await page.goto('/play?mode=sandbox')
+  await opened(page)
+  await button(page, 'Select target').click()
+  await button(page, 'Moon').click()
+  await flights(page)
+  const sandbox = await flightStorage(page, 'sandbox')
+  expect(sandbox).toMatchObject({ slot: { target: 'moon', stamp: { savedAt: ahead } }, auto: null })
+
+  await page.clock.setFixedTime(now)
+  await page.goto('/play')
+  await opened(page)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon')
+  await page.goto('/play?mode=sol')
+  await opened(page)
+  await button(page, 'Select target').click()
+  await button(page, 'Mars').click()
+  await flights(page)
+  const earth = await flightStorage(page, 'sol')
+  expect(earth).toMatchObject({ slot: { target: 'mars', stamp: { savedAt: now } }, auto: null })
+
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Continue playing' }).first().click()
+  const current = button(page, 'Continue Exploration · Earth')
+  const future = button(page, 'Continue Sandbox')
+  await expect(page.locator('#status')).toContainText('ahead of this device', ready)
+  await expect(current).toBeFocused()
+  await expect(current).not.toHaveAccessibleDescription(/Future date/)
+  await expect(future).toHaveAccessibleDescription(
+    'On this device · Earth orbit · 0 worlds surveyed · ' +
+      (await savedTime(page, 'sandbox')) +
+      ' · Future date',
+  )
+  await expect(button(page, 'Check saves again')).toHaveCount(0)
+  await capture(page, 'clock-choice')
+  await current.press('Enter')
+  await opened(page)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.reload()
+  await expect(future).toBeInViewport({ ratio: 1, ...ready })
+  await capture(page, 'clock-choice-phone')
+  await future.click()
+  await opened(page)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon')
+  expect(await flightStorage(page, 'sol')).toEqual(earth)
+  expect(await flightStorage(page, 'sandbox')).toEqual(sandbox)
+})
+
 test('let a pilot choose when one release save has no reliable date without rewriting either', async ({
   page,
 }) => {

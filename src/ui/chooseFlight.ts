@@ -54,6 +54,7 @@ export function chooseFlight(
   signal: AbortSignal,
   signIn: (() => void) | undefined,
   launch: {
+    future: OpeningChoice[]
     start: FlightStart
     previous: (SaveDetails & { seed?: number }) | undefined
     backup: boolean | undefined
@@ -62,7 +63,7 @@ export function chooseFlight(
   const status = document.querySelector<HTMLElement>('#status')!
   const group = document.createElement('div')
   group.className = 'flight-choices'
-  const { start, previous, backup } = launch
+  const { start, previous, backup, future } = launch
   const occupied = previous || options.some((option) => option.mode === start.mode)
   const destination = destinationName(start)
   type Choice = OpeningChoice | 'retry' | undefined
@@ -167,6 +168,8 @@ export function chooseFlight(
             ? 'You have a saved flight. Continue where you left off or start over.'
             : 'Choose a saved flight to continue, or start a new one.')
       if (recovery) status.append(' Recovering continues that flight with autosave on.')
+      if (future.length && options.length > 1)
+        status.append(' A save time is ahead of this device’s clock.')
       group.replaceChildren()
       if (signIn) button('Sign in', 'Check cloud saves', signIn, 'continue')
       for (const option of options) {
@@ -181,7 +184,7 @@ export function chooseFlight(
         const source = recover ? 'Autosave' : cloud ? 'Cloud' : 'On this device'
         button(
           title,
-          source + ' · ' + describe(option),
+          source + ' · ' + describe(option) + (future.includes(option) ? ' · Future date' : ''),
           () => (option.replaces ? confirm(option) : continueWith(option)),
           !signIn && options.length === 1 && !option.replaces ? 'continue' : undefined,
         )
