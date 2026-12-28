@@ -908,6 +908,8 @@ test('importing a landing over an older damaged berth keeps the walk playable', 
   await button(page, 'Replace local save').click()
   await expect(dialog).toContainText('Preserved copies', ready)
   await capture(page, 'preserved-import')
+  // The verified import supersedes the unedited Start over choice.
+  expect(await page.evaluate(() => history.state?.pendingStart)).toBeUndefined()
   const imported = (await read())!
   expect(imported).toMatchObject({
     backup: prior.backup,

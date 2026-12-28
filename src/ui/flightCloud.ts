@@ -1,5 +1,6 @@
 import type { Dispatch, Mode, SlotHeader } from '../core/contracts'
 import { isMode, saveModes, transferTimeoutMs } from '../core/cloudProtocol'
+import { clearPendingStart } from '../core/flightStart'
 import { statusText, type FlightPlayer, type TransferOffer } from '../cloud/player'
 import { configuration, connectClerk, selectedPlayer, SessionChanged } from '../cloud/clerk'
 import { BackupPreservationError } from '../game/archiveRecovery'
@@ -319,7 +320,16 @@ function openPanel(
                 const header = await offer.apply(
                   AbortSignal.any([signal, AbortSignal.timeout(transferTimeoutMs)]),
                 )
-                if (header.revision !== revision) guard.replacement = header
+                if (header.revision !== revision) {
+                  // The pilot replaced this slot before the new flight made
+                  // its first save. Reload must not repeat that old request.
+                  clearPendingStart()
+                  guard.replacement = header
+                } else if (guard.revision !== revision) {
+                  // A duplicate file may match a newer save in another tab.
+                  guard.replacement ??= 'check'
+                  changed = true
+                }
                 return header
               })
             : await offer.apply(signal)
@@ -582,6 +592,7 @@ function openPanel(
             },
           )
         })
+        if (transferred && guard?.replacement) clearPendingStart()
         if (signal.aborted) return
         report(
           transferred && guard?.replacement

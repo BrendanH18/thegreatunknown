@@ -50,3 +50,6 @@ files and sends each change through independent Claude review.
 | G20 | `bx_764596zu` | New pilot from Earth to the Moon, through a jump, back to Meridian and service |
 | G21 | `bx_k6rw3tfa` | Recovery if the ship runs dry on final approach |
 | Lead | `bx_rr25h25u` | Combined chooser, settings and save guards |
+| G22 | `bx_yaq8tgxg` | Tug trajectory, clearance and release at high orbit |
+| G23 | `bx_fgy4epw8` | Stormwatch quote, revalidation, departure and recovery |
+| G24 | `bx_s6nwgevm` | Stormwatch review and confirmation on phones and desktop |
