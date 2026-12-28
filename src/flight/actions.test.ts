@@ -378,6 +378,25 @@ it('does not cancel a paused burn or queue a hold for resume', () => {
   play.dispose()
 })
 
+it('clears a warp refusal on a successful retry without silencing other messages', () => {
+  const { dispatch, play, run, t } = rig()
+  dispatch({ type: 'pause' })
+  dispatch({ type: 'faster' })
+  expect(run().message).toBe('Warp unavailable')
+  dispatch({ type: 'pause' })
+  dispatch({ type: 'faster' })
+  expect(t.nav.warp).toBe(2)
+  expect(play.read().message).not.toBe('Warp unavailable')
+  expect(run().message).not.toBe('Warp unavailable')
+  dispatch({ type: 'warp', factor: 27 })
+  expect(play.read().message).toBe('Warp unavailable')
+  dispatch({ type: 'target', id: 'missing' })
+  expect(play.read().message).toBe('No such target')
+  dispatch({ type: 'warp', factor: 100 })
+  expect(t.nav.warp).toBe(100)
+  expect(play.read().message).toBe('No such target')
+})
+
 it.each(['prograde', 'retrograde', 'target'] as const)(
   'releases %s only when the pilot actually enters time warp',
   (hold) => {

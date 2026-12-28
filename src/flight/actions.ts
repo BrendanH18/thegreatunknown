@@ -117,6 +117,7 @@ export function createActions(t: Ticks, io: IO) {
   let info = false
   let debugIn = 0
   let timeout = 0
+  let warpRefusal: string | null = null
   let restorePause = false
   let escapeNoticeFor: OrbitReading | null = null
   let disposed = false
@@ -138,6 +139,10 @@ export function createActions(t: Ticks, io: IO) {
     session.message = text
     session.messageIsStatus = false
     audio.cue(cue)
+  }
+  function refuseWarp(reason: string) {
+    warpRefusal = reason
+    note(reason, 'alert')
   }
   function steering() {
     return pressed !== null || axes.some((axis) => extra[axis] || keyboard[axis])
@@ -456,7 +461,7 @@ export function createActions(t: Ticks, io: IO) {
           return note(cap > 1 ? 'Autopilot · warp up to ' + cap + '×' : 'Autopilot · stays at 1×')
         }
         if (rate === undefined) return
-        if (rate > 1 && t.inGas()) return note('Atmosphere · time warp locked at 1×', 'alert')
+        if (rate > 1 && t.inGas()) return refuseWarp('Atmosphere · time warp locked at 1×')
         if (rate > 1 && planning.display.guidance && !planning.display.coasting) {
           const phase = planning.display.guidance.phase
           const status =
@@ -465,22 +470,29 @@ export function createActions(t: Ticks, io: IO) {
               : phase === 'waiting'
                 ? 'Waiting for ignition'
                 : 'Aligning'
-          return note(status + ' · time warp locked at 1×', 'alert')
+          return refuseWarp(status + ' · time warp locked at 1×')
         }
         if (rate > 1 && planning.coastLeft(t.current().time) <= 0)
-          return note('Approaching burn · execute or clear the plan', 'alert')
+          return refuseWarp('Approaching burn · execute or clear the plan')
         // An unavailable rate must not count as accepting the risk of escape.
-        if (t.nav.paused) return note('Warp unavailable', 'alert')
-        if (rate > 1 && t.landing?.assisted) return note(assistLock, 'alert')
+        if (t.nav.paused) return refuseWarp('Warp unavailable')
+        if (rate > 1 && t.landing?.assisted) return refuseWarp(assistLock)
         if (rate > 1 && session.firstBearing && !planning.display.guidance) {
-          if (t.landing?.local) return note('Landing gear · Warp locked at 1×', 'alert')
-          if (steering()) return note(steeringLock, 'alert')
+          if (t.landing?.local) return refuseWarp('Landing gear · Warp locked at 1×')
+          if (steering()) return refuseWarp(steeringLock)
           const limit = checkSurveyCoast(session.firstBearing)
-          if (limit === 'escape') return note(escapePrompt, 'alert')
-          if (rate > limit) return note('Check survey path · Warp limit ' + limit + '×', 'alert')
+          if (limit === 'escape') return refuseWarp(escapePrompt)
+          if (rate > limit) return refuseWarp('Check survey path · Warp limit ' + limit + '×')
         }
         const hold = t.ship.hold
-        if (!t.warp(rate, true)) return note('Warp unavailable', 'alert')
+        if (!t.warp(rate, true)) return refuseWarp('Warp unavailable')
+        // The next press can succeed before the earlier alert expires.
+        // Leave unrelated notices (e.g. survey progress) alone.
+        if (session.message === warpRefusal) {
+          session.message = ''
+          timeout = 0
+        }
+        warpRefusal = null
         if (t.ship.hold !== hold)
           return note(
             'Attitude hold released · ' + (rate >= 1000 ? 'Kepler coast' : 'Manual control'),
