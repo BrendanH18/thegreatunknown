@@ -438,9 +438,9 @@ offer at 390 × 844, 471 × 511 and 1024 × 600.
 The [first lesson with sound on](lead/sound/lesson.png) also had room
 at 1280 × 720. When Chromium emulated a 44 px top inset and a 34 px
 bottom inset at 375 × 812, the steering keys pushed the speaker over
-the lower edge of the display. Compare [before](lead/sound/inset-before.png)
-and [after](lead/sound/inset-after.png) a synthetic interruption with
-the same layout change as the wide capture. The original probe used
+the lower edge of the display. Compare the [original layout](lead/sound/inset-before.png)
+with the [corrected layout](lead/sound/inset-after.png). Both show the
+same synthetic sound interruption. The original probe used
 `14a0ebc9`. The corrected probe used `43bb86bc` with the tray changes.
 Keeping the summary between the keys on phones up to 830 px tall
 reduced the covered area from 255 pixels while playing and 419 when
