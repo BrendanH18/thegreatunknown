@@ -281,3 +281,5 @@ and run non-browser checks on their respective Boats.
 | G80 | `bx_ufuczr7b` | OP12 remaining short portrait lesson after Collect, through countdown, correction, firing and comparison including 390 × 844 |
 | G81 | `bx_8ug4465f` | OP12 impact and empty-tank warnings suppressed by landing reminders, Drag or Cooling with deck closed |
 | G82 | `bx_2kxdx6kq` | OP21 real refuel eligibility for priced refusals, even above half a tank, and unaffordable direct transfers |
+| OP16 | `bx_t3qmvtm9` | G60–76 handoffs, retained data and screenshot evidence, compare superseded claims with later notes and recent index additions |
+| OP22 | `bx_dur2dgrr` | OP07 and OP20 range rate, docking protection, held landing thrust, braking cue, OP17 heading modal readings and focus |
