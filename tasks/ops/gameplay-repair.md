@@ -528,3 +528,4 @@ and run non-browser checks on their respective Boats.
 | G117 | `bx_yqnkeznb` | Stabilise the newer Sandbox interruption fixture during Continue Earth on slow renders without weakening savedAt or real reload assertions |
 | Lead | `bx_475thbhb` | Check Earth cockpit Autopilot and replay on local and long coast flights and preserve Space station actions on smaller screens |
 | G118 | `bx_cu7mexwm` | Fix the two OP59 advice gaps for Hyperion from Shepherd and Callisto and Ganymede at intermediate fuel and heights |
+| OP60 | `bx_ydf53r9z` | Verify stricter multi-tab timed save and paid jump setup from G117 including the 30-second callback boundary |
