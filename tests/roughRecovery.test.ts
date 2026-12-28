@@ -48,7 +48,10 @@ function hover(id: string, latitude: number, longitude: number, gap: number, fue
     const advice = panelDescentAdvice(display, session)
     const alert = advice === fuelAdvice || (!advice && display.message.startsWith('Low fuel'))
     const cue = alert ? lowFuelCue(display, session.flight) : ''
-    if (warned) expect(cue, `lost the fuel cue with ${ship.fuel.toFixed(1)} kg`).not.toBe('')
+    if (warned) {
+      const gap = display.reading.gap.toFixed(2)
+      expect(cue, `lost the fuel cue at ${gap} m with ${ship.fuel.toFixed(1)} kg`).not.toBe('')
+    }
     if (cue) warned = true
     return { cue, hazard: display.siteHazard || display.reading.hazard, display }
   }
@@ -110,6 +113,8 @@ function hover(id: string, latitude: number, longitude: number, gap: number, fue
         rate(0, east, north)
         moved = true
       } else if (action === 'stop') {
+        const { reading } = display
+        expect(reading.east * east + reading.north * north).toBeGreaterThan(0.5)
         rate(0)
         stopped = true
       } else {
@@ -190,6 +195,62 @@ it('keeps the fuel warning if the pilot selects Settle early while braking on Io
   await pilot.recover(0, -1, 2)
   expect(pilot.ship.fuel).toBeGreaterThan(0)
 })
+
+it.each([
+  // A 53.6 s hover budget leaves 119.9 kg at the first reading, six ticks in.
+  ['prompt', 1, 120.2, 2.5],
+  ['late', 1, 120.2, 2.5],
+  // Take three seconds per warning and reverse onto a closer patch.
+  ['slower', -1, 119.9, 3],
+] as const)(
+  'keeps the sidestep cue after a %s stop on Io and lands after choosing North %i m/s',
+  async (timing, north, fuel, seconds) => {
+    await landingRuntime()
+    const pilot = hover('io', -15.787230748683214, -35.80138555727899, 8, fuel)
+    pilot.rate(0, 0, 1)
+    let panel = pilot.step()
+    function react(delay: number, cue = '', hazard = '') {
+      for (let i = 0; i <= delay * 10; i++) {
+        if (i) panel = pilot.step()
+        expect(panel.hazard).toBe(hazard)
+        expect(panel.cue).toBe(cue)
+      }
+    }
+
+    // The ordinary Zero rates and clear-hover Settle hints precede the fuel warning.
+    react(2.5)
+    expect(panel.display.reading.north).toBeGreaterThan(0.4)
+    pilot.rate(0)
+    const drift = () => Math.hypot(panel.display.reading.east, panel.display.reading.north)
+    for (let i = 0; i < 100 && drift() >= 0.08; i++) panel = pilot.step()
+    expect(drift()).toBeLessThan(0.08)
+    expect(panel.display.reading.gap).toBeCloseTo(8.16, 1)
+    react(2.5)
+    pilot.rate(-0.5)
+
+    // The late pilot notices the warning at 5 m as in the original flight,
+    // tapping Zero rates at 20.2 s. The others respond to the first warning.
+    const stopCue = 'Low fuel · Rough · Zero rates'
+    for (let i = 0; i < 100; i++) {
+      panel = pilot.step()
+      if (!panel.cue) continue
+      expect(panel.cue).toBe(stopCue)
+      if (timing !== 'late' || panel.display.reading.gap <= 5) break
+    }
+    expect(panel.display.reading.gap).toBeGreaterThan(4.9)
+    react(seconds, stopCue, 'Uneven ground')
+    pilot.rate(0)
+    // The ship keeps sinking while braking. A climb here costs the landing reserve.
+    panel = pilot.step()
+    expect(panel.display.reading.gap).toBeGreaterThan(3.5)
+    react(seconds, 'Low fuel · Rough · East or North ±1 m/s', 'Uneven ground')
+    if (timing === 'late') expect(panel.display.reading.gap).toBeLessThan(3.5)
+    pilot.rate(0, 0, north)
+    const { stopped } = await pilot.recover(0, north, seconds)
+    expect(stopped).toBe(true)
+    expect(pilot.ship.fuel).toBeGreaterThan(0)
+  },
+)
 
 it('allows a last-chance Settle while braking eastward drift on Mercury', async () => {
   await landingRuntime()
