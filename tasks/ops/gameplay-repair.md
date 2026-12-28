@@ -132,3 +132,5 @@ files and sends each change through independent Claude review.
 | RA30 | `bx_j8k9z7zs` | Review the combined survey result, on-screen reward risk and real arrival autosave test |
 | Lead | `bx_4b6xh6hk` | Prepare an isolated, pinned production build and stopped snapshot for the combined regression pass |
 | RA31 | `bx_msz8pdpt` | Check guest and account recovery directions, transfer consent and duplicate evidence |
+| RA28 | `bx_t56pxpfj` | Verify repeated refresh after Continue, Earth Return restart and stale recovery receipts on the same build |
+| G51 | `bx_vnx9ndzk` | Recognise an unfired lesson plan corrected after an intervening custom edit and preserve rejection of custom thrust |

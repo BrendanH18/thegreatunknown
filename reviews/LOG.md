@@ -2298,3 +2298,40 @@ test runs overlap. No individual ran every path or read the whole project.
 | BA20 | Reviewed prior claims and new gameplay captures. Recommended holding promotion. The lead verified that 45 minutes was a chosen lead time and repeated the save failure at the default 60 seconds. |
 
 See the [reproductions and proposed checks](../tasks/ops/basic-play/HANDOFF.md).
+
+## Gameplay repairs · 28 December 2026 UTC
+
+The [basic gameplay review](../tasks/ops/basic-play/HANDOFF.md) identified
+the failures. The [assignments](../tasks/ops/gameplay-repair.md) name the
+isolated Boat leases. Each row records a fresh Claude Fable 5.2 High
+review of the integrated tree against `28e6e9c2` within the stated scope.
+A verdict applies to that scope and revision. Subsequent changes and
+tests are called out separately. Live accounts and native Apple hardware
+are outside these results.
+
+| Pass | Revision | Verdict | Finding and follow-up |
+| --- | --- | --- | --- |
+| RA1 | b1c81901 | Approved | Countdown records load disarmed. Protected restore and interruption copies survive. Simplify offline resume when the flight is unambiguous. |
+| RA2 | b1c81901 | Changes requested | A clock correction could put an interrupted guest flight behind its parent on transfer. G34 checks lineage. G35 carries an explicit start through sign-in. |
+| RA3 | b1c81901 | Changes requested | A lesson at warp could report a successful burn as missed. A late attempt needed a direct replacement. Fixed in 42556261. |
+| RA4 | 86bb6225 | Changes requested | A standard pad hold could cut landing power. G32 guards heading changes in the dispatcher. |
+| RA5 | 64dd6712 | Changes requested | The starter return worked. After a reload the Mars approach could demand stranding consent despite retaining a fare. G33 repriced capture and the lead added arrival help. |
+| RA6 | 64dd6712 | Approved | Station service, emergency assistance and jump arrival. Checked 1,392 dry orbital quotes and varied the arrival geometry. |
+| RA7 | 64dd6712 | Approved | Stormwatch lift, report filing and transfer. Checked a saved berth through the trip to Shepherd. |
+| RA8 | afbf9c07 | Approved | Earth Return and the held decision. The explicit Earth request still needed to survive restart and refresh. G38 changed this. |
+| RA9 | afbf9c07 | Approved | Fast repeated the ordinary solver steps and yielded at events. The lead made the cancel command work during a burn too. |
+| RA10 | 6c5877f4 | Approved | Both RA3 cases passed. An unfired abort followed by a replacement still needed work. See 0f857e0d and RA17. |
+| RA11 | a0358438 | Changes requested | Startup distinguished similar saves. Signup still hid which version was incoming. G36 and G37 extended the comparison to transfer, retry and restore. |
+| RA12 | 57a99e25 | Changes requested | The phone decision was usable. Short laptop layouts still clipped the leg table. The lead removed a second scroll area in a50a9f56. |
+| RA13 | 58fd8451 | Approved | Mission guidance, docking estimates and paid high orbit. G39 later checked long-range capture uncertainty. The lead clarified tow pricing in fef0ac83. |
+| RA14 | 563700e0 | Changes requested | A reward could still look saved during 311 seconds of departure guidance or in a stale tab. G42 ties the warning and receipt to the local writer. |
+| RA15 | aaf76405 | Approved | G32 fixed the conflicting pad commands. G41 then took up the manual handoff from hover. |
+| RA16 | ff25ef94 | Approved | Mars reload and capture quotes passed. In 963 checks no quoted reserve exceeded actual fuel. G44 and G45 address the completion message and real reload evidence. |
+| RA17 | 3e6ce2e0 | Changes requested | Review saved burn followed by a time edit still lost lesson credit. The lead fixed the retry in 2c6d3da0. |
+| RA18 | a5e817d4 | Approved | Clock correction and competing saves through signup and account transfer passed. G49 addresses misleading recovery advice for a blocked guest flight. |
+| RA19 | fef0ac83 | Changes requested | A tow assertion was stale. The Earth restart contract needed an update. G46 addresses an immediate second refresh after Continue. |
+| RA20 | 4ec20fc0 | Changes requested | Same tow assertion, corrected in 6103ac54. Of 63 long routes checked, four warned of capture risk. Two of those missed Mars. The model gives estimates. |
+| RA21 | eca26a69 | Approved | Rechecked the four short laptop cases, phone layouts, visible legs and consent. |
+| RA22 | eca26a69 | Approved | Verified the retimed burn earns credit once and Fast cancels during a burn. The lead followed up on Reset, custom thrust and editing an armed countdown in 86ae3e28 and 97ddae1c. |
+| RA23 | bc1abb77 | Changes requested | The competing-writer race was fixed. An old exit receipt could survive a confirmed Earth restart and silently restore the old flight. The lead reproduced this and a stale offline test, then fixed both in 84aa231b. |
+| RA24 | b1e72ae2 | Changes requested | Hover worked. A stick nudge in Settle, climb or terminal Approach still cut power. G47 and G48 address steering and damping with trim. |

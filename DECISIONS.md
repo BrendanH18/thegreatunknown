@@ -389,7 +389,7 @@ including the pull of a moon the ship has just left.
   planet, or to a neighbour around the same parent. A star is never a
   destination. The dialog names the first stop for anything further.
 - Quotes include a 25 m/s reserve, a correction allowance and trims. The
-  allowance is 50 m/s, or 140 m/s between moons of a planet, where
+  original allowance was 50 m/s, or 140 m/s between moons of a planet, where
   measured corrections and capture overrun reached 124 m/s (Io to
   Europa). A capture that cannot afford a low circle ends in the lowest
   affordable ellipse and says so. A climb from a hover keeps the 25 m/s too.
@@ -1057,3 +1057,42 @@ alongside Exploration when loading, transferring or replacing a save.
 - Hand control back during the action that returns the pilot to flight.
   Waiting for another frame with the modal open can swallow the next
   command. Keep the panel open when the ship refuses a request.
+
+## Gameplay repairs · 28 December 2026 UTC
+
+- A bound orbit is enough to finish the Earth survey. When the orbit is
+  safe, prefer keeping two basic jumps and some manoeuvring fuel over
+  spending the entire tank to lower the far side. Keep deliberate one-way
+  flights possible with an estimate and consent. Corrections vary. A
+  long interplanetary flight may still miss capture.
+- Offer help to a pilot whose saved ship can no longer reach a station.
+  Recheck the actual transfer and charge time. A station tug can get a
+  stranded ship to staging. The pilot still flies the approach. Launching
+  from Stormwatch to high orbit is a separate paid service.
+- Show the full cost of a transfer in the same scrolling area as the
+  fuel decision. A folded list on a phone must be discoverable. Never
+  hide correction and steering rows in a second scroll area on a laptop.
+- Long transfer coasts may repeat existing physics steps with explicit
+  consent. Slow automatically before a burn or encounter. Preserve the
+  warp limit when cancelling this extra speed.
+- Protect the result of an earned survey or sample while a manual burn
+  counts down. Reopen disarmed. Keep the last usable checkpoint when
+  a new snapshot would represent an unsafe flight. A reward receipt
+  alone cannot establish that the change has been saved.
+- A lesson burn counts once after a verified change of orbit. Recheck
+  the actual node and forecast after a delay, edit or unfired abort.
+  Actual thrust changes the starting orbit for a retry.
+- The latest interrupted edit can have an earlier calendar date than
+  its verified parent after a clock correction. Use the proven lineage
+  and ask about unrelated versions. Show seconds and the distant seed
+  where available. A request for a particular flight survives refresh
+  until saved or superseded. An exit attempt alone cannot prove a write.
+- Budget extra corrections on long interplanetary routes when leaving
+  a deep gravity well. The allowance in [the flight contract](INTERFACES.md)
+  is empirical. Show risk when the higher correction would cost a fare
+  or prevent capture.
+- Distinguish an attitude command, manual steering and cutting thrust.
+  A heading button must not cancel a powered landing. When steering out
+  of powered Rate or the final Approach hover, use the upright hover
+  throttle at the current mass. Keeping the last braking command could
+  send the ship back up. Level can steady the ship at the pilot's trim.

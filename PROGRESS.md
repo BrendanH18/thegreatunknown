@@ -1812,3 +1812,22 @@ The lead [reproduced failures](tasks/ops/basic-play/HANDOFF.md) in
 lesson credit, progress during a countdown, flight selection, restore
 and control focus. Resolve the opening route, save and lesson issues
 before the next observed playtest. No build or public service changed.
+
+## Gameplay repairs · 28 December 2026 UTC
+
+The working branch now carries fixes for the [basic gameplay review](tasks/ops/basic-play/HANDOFF.md).
+In the [stock guest run](tasks/ops/gameplay-repair/G20/HANDOFF.md) the
+pilot surveyed Earth and the Moon, returned directly, bought the drive,
+made two paid jumps and docked at Meridian for service. The lead repeated
+the trip with 1,138.16 kg after returning to Earth. The [touch lesson](tasks/ops/gameplay-repair/G29/HANDOFF.md)
+led to a paid jump too. [Dry ships](tasks/ops/gameplay-repair/G11/HANDOFF.md)
+can request assistance. The [Stormwatch journey](tasks/ops/gameplay-repair/G26/HANDOFF.md)
+reached Shepherd from a saved berth and filed the report.
+
+Claude's [independent reviews](reviews/LOG.md#gameplay-repairs--28-december-2026-utc)
+caught mistakes in the repairs, including transfer order after a clock
+correction, a hidden route table on laptops, a hover losing throttle
+and lesson credit lost after an edit. The lead reproduced the lesson
+problem and verified a 35.4 km gain after correcting it. Further checks
+cover warnings while a write is pending or blocked, input transitions,
+saved arrivals and the whole integrated build. No public release yet.

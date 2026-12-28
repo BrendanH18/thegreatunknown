@@ -451,3 +451,23 @@ a stock ship, then continue playing. Check rewards on both sides of
 a reload during a countdown. Complete the first burn after taking
 time to read. Repeat the saved flight choices on a second device.
 Keep the native hardware and real account checks in the playtest plan.
+
+## Gameplay repairs · 28 December 2026 UTC
+
+Follow the [repair assignments](tasks/ops/gameplay-repair.md) and
+[review log](reviews/LOG.md#gameplay-repairs--28-december-2026-utc).
+Check a complete flight from a blank browser and from a damaged or
+depleted legacy save. Verify both modes and the separate Earth Return
+sequence. Keep physical controller, native Apple, real account and
+observed first-flight evidence separate from simulations.
+
+Before recommending promotion, check all of the following on the combined build.
+
+- Fly the guided and independent opening routes through a useful next
+  destination. Demonstrate a way back to service when the tank is empty.
+- Test default and delayed burns, takeovers, editing and saved-flight
+  recovery. Verify what the log, archive and next launch each report.
+- Compare the offered controls and fuel decisions on a short phone,
+  a laptop and a desktop. Exercise keyboard and simulated pad input.
+- Repeat the project checks, investigate failures and have Claude
+  independently check the repairs and subsequent corrections.

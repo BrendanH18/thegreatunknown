@@ -103,6 +103,8 @@
 
 Each Exploration start has its own save slot. Your former Sol Campaign flight is now **Exploration · Earth**. **Exploration · The Great Unknown** and **Sandbox** keep their own flights too. A different seed uses the same slot. If it’s occupied, choose **Continue** to keep flying or **Start over…** to review what the first autosave will replace.
 
+If you choose **Continue** on a particular flight, refreshing that tab checks the same flight again. The game can ask you to choose again if the save has changed. Opening the game in a new tab normally resumes your latest flight.
+
 ---
 
 ## Controls
@@ -157,6 +159,8 @@ Choose **Skip lesson** to leave early. During guidance, **Hide tips** leaves the
 
 For a **quick practice burn**, open **Orbit** (`M`), leave the burn time at `60 s`, enter `10 m/s` prograde and choose **Add burn**. Inspect the projected orbit and fuel margin, then choose **Execute next burn**. Steering or choosing **Abort burn** cancels the manoeuvre. Fuel already spent stays spent.
 
+If you stop before ignition, choose **Review saved burn**. You can fly the remaining countdown or set T+ to `60 s` again and choose **Update burn**. If the time has passed, plan a new burn. You earn lesson credit when the manoeuvre succeeds, even if you skip the comparison.
+
 When ignition is more than 90 seconds away and the coast is safe, the button offers a faster coast and names the rate. Choosing it arms the burn. Flight returns to `1×` before ignition so the ship can line up. To coast without arming anything, leave the plan in Orbit and return to flight.
 
 **Reach the Moon (stock ship from Earth):**
@@ -210,6 +214,7 @@ Open **Flights → New &amp; saved flights → Landing**. Choose the **Moon** an
 - On a world's dark side, choose **Night view** to see the ground's relief and range rings below the ship.
 - **Rate** mode holds your velocity relative to the rotating surface. Choose **Settle −0.5** to descend at 0.5 m/s, nudge **East** / **North** to move over clear ground if you see **Uneven ground**, then choose **Zero rates** to kill drift. Aim for under 0.5 m/s drift and less than 5° tilt until **Launch** appears.
 - **Manual** mode gives full attitude and throttle control (`↑`/`↓` or the thrust slider). Tap **Set hover throttle** to hold vertical speed when upright (re-trim as fuel burns), toggle **Level** to keep upright, or press `X` / **Cut** to shut down engines immediately.
+- Steering during powered **Rate** flight or the final hover in **Approach** switches to Manual at hover throttle. Steering out of **Level** keeps your own throttle setting. Watch your tilt, speed and drift. With manual power set, **Stop rotation** (`Z` or the left trigger) engages Level without cutting thrust. Choose **Rate** to hold speed again. Taking over from Autopilot’s separate **Descend and hover** program cuts power.
 
 **Step outside &amp; collect field samples:**
 1. Once resting on the pads, choose **Step outside**.
@@ -240,7 +245,7 @@ Five moving stations orbit worlds in Sol: **Meridian** (Earth), **Far Lantern** 
 
 **Short of fuel?** If a safe transfer costs more than you have, look for **Confirm tow**. The station tug powers both burns for free and tops up your approach fuel to 40 kg if needed. You still fly the last 160 m. If the tank runs dry inside 1 km, choose **Request 40 kg of emergency fuel**.
 
-**Heading from Jupiter to Saturn?** Dock at Stormwatch, choose **Service ship**, then **Quote high orbit**. Check the arrival time and 500 kg charge. **Confirm departure** takes you to a high orbit around Jupiter. From there, open **Autopilot → Fly to… → Saturn** to review the separate transfer.
+**Heading from Jupiter to Saturn?** Dock at Stormwatch, choose **Service ship**, then **Quote high orbit**. Check the arrival time and 500 kg charge. **Confirm departure** takes you to a high orbit around Jupiter. From there, open **Autopilot → Fly to… → Saturn** to review the separate transfer. If you see a warning about braking fuel, stay in orbit and check again later. A different departure date can make capture much cheaper.
 
 </details>
 
@@ -249,7 +254,7 @@ Five moving stations orbit worlds in Sol: **Meridian** (Earth), **Far Lantern** 
 
 <br />
 
-Open **Flights → Missions → Board**, pick a job, and choose **Accept mission** before starting the work. The current objective stays visible in flight; open **Active** to review steps or abandon a job without losing discoveries. Choose **File report** once every step is complete.
+Open **Flights → Missions → Board**, pick a job, and choose **Accept mission** before starting the work. The current objective stays visible in flight. Open **Active** to review steps or abandon a job without losing discoveries. Once every step is complete, choose **File report** to earn the reward. You can open **Missions** directly from the station while docked.
 
 | Mission | Requirements | Merit |
 | :--- | :--- | ---: |
@@ -285,7 +290,7 @@ The **Exploration → Earth** survey completes when you return to a bound Earth 
 3. Choose **Begin return** (thrusters clear Meridian, then a 300 m/s deorbit burn), then **Brake** to monitor dynamic pressure and heat-shield temperature, followed by **Approach** for powered descent. Read the time estimate while the flight is held. **Wait** resumes descent in real time. Choose **Descend** or **Climb** before clearance falls to 830 m.
 4. Choose **Descend** (54 m), **Lower** (16 m), and **Land** to settle onto the gear with engines off. Use **View** to switch cameras or **Sunset** to preview lighting without advancing the flight clock.
 5. Choose **Depart → Ascend → Hover** to finish 20 m above the terrain (or **Coast** after liftoff for a brief engine cut).
-6. Choose **Close → Restart** to return to the game or **Return to menu** to open Flights. On a normal launch at `/play`, Restart checks for saved flights and recovery copies. With no saves, you start in Earth orbit. At the original Railway address (`/`), Restart opens a fresh flight. Use Flights to load a save there.
+6. Choose **Close → Restart** to return to the game or **Return to menu** to open Flights. At `/play`, Restart checks for saved flights and recovery copies. If you just chose **Start Earth Exploration**, the game checks the Earth slot first, even after a refresh. Select **Continue** to keep an existing Earth flight. With no Earth flight, you start in Earth orbit. At the original Railway address (`/`), Restart opens a fresh flight. Use Flights to load a save there.
 
 </details>
 
@@ -335,6 +340,8 @@ The game keeps one current flight per slot. Progress saves as you fly, when you 
 If you’re heading into the ground or atmosphere, the game keeps an earlier checkpoint on this device alongside the latest approach. It also keeps that checkpoint when another body could change your path. On an interplanetary trip this can take you back to the orbit you left. Use **Earlier checkpoint** in New &amp; saved flights to go back. Flying from there replaces your latest flight, including any surveys you’ve made since. For a flight first received during descent, the earliest available position may already be hazardous.
 
 Autosave can keep surveys and samples earned while a manual burn is counting down or lining up. Reloading leaves the plan disarmed. Review it in **Orbit** before you execute it again. Saving waits while the engine fires. If a plan exceeds your remaining Δv, progress still saves, but the unaffordable plan is left out.
+
+If you see **Reload loses rewards**, scanning and collecting still work. Closing or reloading can take you back to the last safe save. Let Autopilot finish the manoeuvre and wait for **Rewards unsaved** to clear. If the warning stays, check **Flights → New &amp; saved flights** for the reason before leaving.
 
 If a tab closed with a different flight in progress, compare the interruption and device save. **Keep current flight** moves the interruption to **Preserved copies** and frees space for the next interruption. After you replace the active save, choose **Load restored flight** or load another flight to continue.
 

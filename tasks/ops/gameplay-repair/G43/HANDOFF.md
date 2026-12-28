@@ -1,5 +1,12 @@
 # G43 · Elapsed burn time
 
+The earlier captures below show the original draft prompt. On the
+combined build, changing Normal after Abort offers Reset. See the new
+[Chromium](../evidence/elapsed-chromium.png) and
+[WebKit](../evidence/elapsed-webkit.png) views. After typing a different
+time, Reset restores the original instant. The lead ran all 18 planner
+checks in both engines combined and both Moon drafts successfully.
+
 On Boat `bx_eq4yj2qs`, I applied the gameplay tree through `1236d35c` to
 the prepared `28e6e9c2` checkout. The build stamp still names the snapshot.
 All captures use Linux software WebGL2, Low, scale 0.5 and DPR 1.
