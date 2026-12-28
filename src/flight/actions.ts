@@ -310,7 +310,6 @@ export function createActions(t: Ticks, io: IO) {
         return note('Use the orbit planner in free flight', 'alert')
       if (t.landing?.assisted) return note('Cut landing controls before planning a burn', 'alert')
       if (a.type === 'burn') {
-        const first = !t.nav.nodes.length && a.nodes.length === 1
         const plan = t.nav.nodes
         const issue = planning.edit(a.nodes, t.current().time)
         // Any accepted edit replaces the list, and takes the ship back.
@@ -318,7 +317,8 @@ export function createActions(t: Ticks, io: IO) {
         if (t.nav.nodes !== plan) t.autopilot?.disengage(issue || undefined)
         const stopped = t.autopilot?.message() || aborted
         if (stopped) return note(stopped, 'alert')
-        if (first) lesson?.changed('added')
+        if (a.nodes.length === 1 && t.nav.nodes !== plan && plan.length <= 1)
+          lesson?.changed(plan.length ? 'updated' : 'added')
         return note(a.nodes.length ? 'Plan updated · no burn armed' : 'Plan cleared')
       }
       // The chart shows the computer's own burn while it flies it.
@@ -409,8 +409,11 @@ export function createActions(t: Ticks, io: IO) {
         const i = warpRates.findIndex((x) => x === t.nav.warp)
         const rate = a.type === 'warp' ? a.factor : warpRates[i + (a.type === 'faster' ? 1 : -1)]
         if (t.autopilot?.engaged && !t.nav.paused) {
+          const fast = t.autopilot.display.fastCoast
           const cap = t.autopilot.limit(a.type === 'warp' ? a.factor : a.type)
           if (cap === null) return
+          if (a.type === 'slower' && (fast === 'active' || fast === 'armed'))
+            return note('Fast coasts off · Warp limit ' + cap + '×')
           if (t.autopilot.display.fastCoast === 'active')
             return note('Fast coasts on · Decrease time warp to cancel')
           return note(cap > 1 ? 'Autopilot · warp up to ' + cap + '×' : 'Autopilot · stays at 1×')

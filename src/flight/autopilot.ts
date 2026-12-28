@@ -595,7 +595,7 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
       if (display.fastCoast === 'available') display.fastCoast = 'active'
       return display.cap
     }
-    if (change === 'slower' && display.fastCoast === 'active') {
+    if (change === 'slower' && (display.fastCoast === 'active' || display.fastCoast === 'armed')) {
       display.fastCoast = undefined
       return display.cap
     }

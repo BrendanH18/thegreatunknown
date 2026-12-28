@@ -12,7 +12,7 @@ export interface LessonSignals {
   canExecute: boolean
   newBurn?: boolean
   stationContact?: boolean
-  event?: 'added' | 'review' | 'compared' | 'armed' | 'complete' | 'stopped'
+  event?: 'added' | 'updated' | 'review' | 'compared' | 'armed' | 'complete' | 'stopped'
 }
 
 // Action identifiers let W8 resolve live bindings or point at visible controls.
@@ -316,7 +316,7 @@ export function createTutorial() {
   // Saves contain absolute nodes, not lesson provenance. A matching node
   // is only an offer to review. Recheck the scheduled ignition and
   // require a new paused forecast before any lesson can follow an execution.
-  function nodeStatus(s: Session) {
+  function nodeStatus(s: Session, replaced = false) {
     if (s.planner?.guidance) return 'guiding'
     const f = s.flight
     const node = f.nodes[0]
@@ -330,7 +330,7 @@ export function createTutorial() {
       !Number.isFinite(node.time) ||
       node.time > f.time + lead ||
       !(f.ship.deltaV >= 20) ||
-      (outcome && (outcome !== 'stopped' || fired || node !== accepted))
+      (outcome && (outcome !== 'stopped' || fired || (!replaced && node !== accepted)))
     )
       return 'custom'
     if (node.prograde < 0 && node.normal === 0 && node.radial === 0) return 'revise'
@@ -338,7 +338,7 @@ export function createTutorial() {
     scheduleBurn(f.ship, node.time, speed, engineExhaust(s.journal.upgrades.engine), 1, schedule)
     // Guidance checks actual pointing and spin through ignition. A fixed
     // alignment allowance here would reject burns the pilot can still fly.
-    return !late && schedule.ignition > f.time ? 'saved' : 'late'
+    return (replaced || !late) && schedule.ignition > f.time ? 'saved' : 'late'
   }
 
   function plan(s: Session, editing = false) {
@@ -444,7 +444,7 @@ export function createTutorial() {
     // pilot retime that node, including when guidance could not align.
     if (nodes.length === 1 && panel === 'orbit' && !signal.newBurn) {
       const status = nodeStatus(s)
-      const retiming = status === 'saved' && outcome === 'stopped'
+      const retiming = status === 'saved' && tracked(nodes[0]!)
       if (signal.draft && (status === 'revise' || status === 'late' || retiming))
         return recipe(signal.draft, f.time) ? 'update' : 'correct'
       if (status === 'revise' || status === 'late') return status
@@ -569,7 +569,8 @@ export function createTutorial() {
       }
       // Reopening Orbit directly can bypass Review saved burn. Only the
       // exact node already admitted by this lesson can resume that way.
-      // An Update replaces the node and must match the corrected draft.
+      // An explicit Update replaces the node. Only that accepted edit
+      // can supersede the identity and timing of a stopped attempt.
       if (
         s.panel === 'orbit' &&
         s.flight.nodes.length === 1 &&
@@ -580,9 +581,9 @@ export function createTutorial() {
         // Suggest a full minute in the editor. Once committed, the same
         // timing and safety checks apply as for a reopened saved node.
         const added = (stage === 'add' || stage === 'correct') && signal.event === 'added'
+        const updated = (stage === 'update' || stage === 'correct') && signal.event === 'updated'
         const applied =
-          draftEpoch === s.flight.time &&
-          ((added && plan(s) === 'saved') || (stage === 'update' && recipe(node, s.flight.time)))
+          draftEpoch === s.flight.time && (added || updated) && nodeStatus(s, updated) === 'saved'
         const reopened = !outcome && !Number.isFinite(epoch) && tracked(node)
         if (applied || ((signal.event === 'review' || reopened) && plan(s) === 'saved')) {
           retrying = outcome === 'stopped' && signal.event === 'review' && !fired

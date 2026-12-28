@@ -97,7 +97,7 @@ export function flightLesson(
 
   return {
     render,
-    changed(event: 'added' | 'armed') {
+    changed(event: 'added' | 'updated' | 'armed') {
       if (mode !== 'active') return
       signals.draft = null
       signals.canExecute = false
