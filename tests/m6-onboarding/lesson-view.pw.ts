@@ -90,6 +90,91 @@ test('an unarmed plan can expire and a partial burn still needs a new plan', asy
   await portraits('partial')
 })
 
+test('cockpit feedback stays clear of the active lesson through ignition', async ({ page }) => {
+  const { button, lesson, guidance, feedback, stage, frame } = await survey(page)
+  await button('Open Orbit').tap()
+  await button('Use 10 m/s').tap()
+  await button('Add burn').tap()
+  await button('Review burn').tap()
+  await button('Execute next burn').tap()
+  await advance(page, 8)
+  await page.locator('.cycleView').tap()
+  await advance(page, 8)
+  await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
+  await expect(guidance).toHaveAccessibleName('Burn guidance')
+  const inspect = page.getByRole('button', { name: /^Inspect/ })
+  const log = page.locator('.mission.feedback')
+  const speaker = page.locator('.flight-sound .soundOptions')
+  const phones = [
+    { width: 320, height: 480 },
+    { width: 390, height: 844 },
+  ]
+
+  async function message(name: string, text: string | RegExp, sizes = phones) {
+    for (const { width, height } of sizes) {
+      await page.setViewportSize({ width, height })
+      await advance(page, 8)
+      await expect(feedback).toHaveText(text, { useInnerText: true })
+      await expect(log).toBeInViewport({ ratio: 1 })
+      expect(
+        await feedback.evaluate(
+          (el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth,
+        ),
+      ).toBe(true)
+      const panel = (await log.boundingBox())!
+      const instruments = (await guidance.boundingBox())!
+      const sight = (await page.locator('.bore').boundingBox())!
+      expect(panel.y).toBeGreaterThan(instruments.y + instruments.height)
+      // The physical display starts around 28% down the portrait frame.
+      expect(panel.y + panel.height).toBeLessThan(height * 0.28)
+      expect((await lesson.boundingBox())!.y).toBeGreaterThan(sight.y + sight.height)
+      await reachable(inspect)
+      await reachable(speaker)
+      await frame(`${name}-${width}x${height}`)
+      if (width === 320 && height === 480 && name === 'burning-inspect') {
+        for (const reading of ['.centre', '.temperature'])
+          await expect(page.locator('.target ' + reading)).toHaveCSS('clip-path', 'none')
+        await page.screenshot({
+          path: test.info().outputPath('feedback-daylight.png'),
+          style: '#space {visibility:hidden!important} html,body {background:white!important}',
+        })
+      }
+    }
+    await page.setViewportSize({ width: 320, height: 480 })
+  }
+
+  for (const [phase, status] of [
+    ['aligning', 'Aligning'],
+    ['waiting', 'Waiting for ignition'],
+    ['burning', 'Firing'],
+  ] as const) {
+    if (phase === 'waiting') await advance(page, 1500)
+    if (phase === 'burning') await advance(page, 2200, '.lesson[data-stage=firing]')
+    await stage(phase === 'burning' ? 'firing' : 'countdown')
+    await expect(guidance.locator('.step')).toHaveText(phase)
+    await expect(page.locator('.thrust')).toHaveText(phase === 'burning' ? '100%' : '0%')
+    if (phase === 'waiting') await page.keyboard.press('KeyF')
+    else await inspect.tap()
+    // Also check the full firing explanation on a wide, short screen
+    // and a narrow, tall one. Both keep the longer lesson text.
+    const sizes =
+      phase === 'burning'
+        ? [...phones, { width: 390, height: 480 }, { width: 320, height: 640 }]
+        : phones
+    await message(phase + '-inspect', /^Earth · .* · already surveyed$/, sizes)
+    // The warp arrows give way to Abort, but the shortcut still works.
+    await page.keyboard.press('BracketRight')
+    await message(phase + '-warp', status + ' · time warp locked at 1×')
+  }
+  await expect(page.locator('.thrust')).toHaveText('100%')
+  await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
+  await advance(page, 120)
+  await stage('check')
+  await expect(lesson).toContainText('Apoapsis raised by 35.4 km')
+  await expect(feedback).toContainText('Burn complete')
+  await expect(page.locator('.thrust')).toHaveText('0%')
+})
+
 test('a pilot can stop, retime and finish the lesson burn on a short phone', async ({ page }) => {
   const { button, lesson, chart, guidance, feedback, stage, frame, portraits } = await survey(page)
   await portraits('orbit')

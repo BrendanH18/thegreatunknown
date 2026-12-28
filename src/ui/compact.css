@@ -592,21 +592,6 @@
        the same underlined action as Frame, with the full 44px target. */
     @media (height <= 560px) {
       &.cockpit:has(> .guidance:not([hidden]) ~ .lesson[data-tip]) {
-        & nav svg {
-          width: 18px;
-          height: 18px;
-        }
-        & .flight :is(.alt, .speed) {
-          font-size: 16px;
-        }
-        & .flight .fuel {
-          line-height: 1.15;
-          gap: 2px;
-          padding-inline: 1px;
-        }
-        & .flight .mass {
-          font-size: clamp(14px, 0.875rem, 18px);
-        }
         & .scan:enabled:not(:active, :hover, :focus-visible) {
           border-color: transparent;
           & .surveyAction {
@@ -615,17 +600,6 @@
         }
       }
       &.cockpit:has(> .guidance[data-auto='burning'] ~ .lesson[data-tip]) {
-        & :is(.entry, .lesson, .range, .guidance, .surveyLimit),
-        & :is(.flight, .guidance, .target) small,
-        & .mission.feedback:not(.critical) {
-          font-size: 11px;
-        }
-        & .mission.feedback:not(.critical) {
-          letter-spacing: -0.02em;
-        }
-        & :is(.target .name, .flight .thrust, .controls, .frameTarget, .flights, .guidance .abort) {
-          font-size: 12px;
-        }
         /* While the receipt is showing, prioritise height over centre
            distance. Both distance and temperature remain in Scan's
            description. Keep the range and action in their usual rows. */
@@ -721,6 +695,60 @@
         text-shadow: inherit;
       }
     }
+    /* Leave the physical console and the sight clear. The log uses the
+       vacant warp row, even when Inspect wraps to a second line. */
+    &.cockpit:has(> .lesson:is([data-stage='countdown'], [data-stage='firing'])) {
+      & > .lesson {
+        position: absolute;
+        inset: calc(50% + 18px) var(--edge) auto;
+        /* The sound strip reserves a margin for the in-flow chase tip. */
+        margin-top: 0 !important;
+      }
+      & > .mission.feedback {
+        position: absolute;
+        top: 125px;
+        left: var(--edge);
+        max-width: calc(100% - 2 * var(--edge));
+        margin: 0;
+        box-sizing: border-box;
+        line-height: 1.2;
+      }
+      @media (height > 560px) {
+        /* One row of readings beside Abort, as on an Autopilot burn. */
+        & > .guidance {
+          grid-template-columns: repeat(4, auto) max-content;
+          padding: 0;
+          border: none;
+          gap: 2px;
+          line-height: 1.15;
+          & .phase {
+            grid-area: 1/1/2/5;
+          }
+          & div {
+            grid-row: 2;
+          }
+          & small {
+            letter-spacing: normal;
+          }
+          & .abort {
+            grid-area: 1/5/3;
+            width: 54px;
+            padding: 0;
+          }
+        }
+      }
+      @media (height <= 560px) {
+        & > .guidance {
+          row-gap: 1px;
+        }
+        & > .mission.feedback {
+          top: 104px;
+          & svg {
+            display: none;
+          }
+        }
+      }
+    }
     &
       > .lesson:is(
         [data-stage='orbit'],
@@ -759,12 +787,13 @@
           text-wrap: pretty;
         }
       }
-      &:has(> .lesson:is([data-tip='countdown'], [data-tip='firing'])) {
-        /* Leave the overhead display and the sight clear. */
+    }
+    @media (height <= 680px) {
+      /* A short cockpit needs the compact readings even when the wider
+         screen or taller sky can fit the full lesson text. */
+      &:has(> .lesson:is([data-tip='countdown'], [data-tip='firing'])),
+      &.cockpit:has(> .lesson:is([data-stage='countdown'], [data-stage='firing'])) {
         &.cockpit > .lesson {
-          position: absolute;
-          inset: calc(50% + 14px) var(--edge) auto;
-          margin: 0;
           line-height: 1.1;
         }
         & .bore {
@@ -819,6 +848,51 @@
         & .scan:enabled:not(:active, :hover, :focus-visible) :is(.surveyAction, .surveyLimit) {
           background: none;
           box-shadow: none;
+        }
+      }
+    }
+    /* Share the compact cockpit instruments between the invitation and
+       the active lesson. Keep all readings in place as feedback changes. */
+    @media (height <= 560px) {
+      &.cockpit:has(
+          > .guidance[data-auto]:not([hidden]) ~ .lesson[data-stage='offer'][data-tip],
+          > .lesson:is([data-stage='countdown'], [data-stage='firing'])
+        ) {
+        & nav svg {
+          width: 18px;
+          height: 18px;
+        }
+        & .flight :is(.alt, .speed) {
+          font-size: 16px;
+        }
+        & .flight .fuel {
+          line-height: 1.15;
+          gap: 2px;
+          padding-inline: 1px;
+        }
+        & .flight .mass {
+          font-size: clamp(14px, 0.875rem, 18px);
+        }
+        &:has(> .guidance[data-auto='burning'], > .guidance:not([data-auto], [hidden])) {
+          & :is(.entry, .lesson, .range, .guidance, .surveyLimit),
+          & :is(.flight, .guidance, .target) small,
+          & .mission.feedback:not(.critical) {
+            font-size: 11px;
+          }
+          & .mission.feedback:not(.critical) {
+            letter-spacing: -0.02em;
+          }
+          &
+            :is(
+              .target .name,
+              .flight .thrust,
+              .controls,
+              .frameTarget,
+              .flights,
+              .guidance .abort
+            ) {
+            font-size: 12px;
+          }
         }
       }
     }
