@@ -100,3 +100,4 @@ files and sends each change through independent Claude review.
 | Lead | `bx_nxrcrsyb` | Resume the latest eligible offline flight and accurately label account and storage issues |
 | G38 | `bx_68qfvn97` | Preserve the chosen Earth Return mode through a reload or clearly distinguish Restart |
 | RA16 | `bx_q8hw38xe` | Recheck resumed arrivals, fuel reserves and low-fuel guidance from Mars and Earth |
+| RA17 | `bx_cq5amsk7` | Recheck lesson retries, timing, missed ignition, custom burns and earned credit |
