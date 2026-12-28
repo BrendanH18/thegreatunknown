@@ -22,3 +22,24 @@ files and sends each change through independent Claude review.
   focus, collect on foot and offer the right advice during ascent.
 * Inspect representative desktop and touch views, the earlier edge
   cases and the complete diff including tests on the integrated build.
+
+## Implementation and playthroughs
+
+| Assignment | Boat | Focus |
+| --- | --- | --- |
+| G01 | `bx_bps3ugwk` | Tutorial timing, feedback and recovery |
+| G02 | `bx_k34ss6pr` | Autosave while aligning or waiting |
+| G03 | `bx_cys6hwx3` | Meridian rendezvous after a paid jump |
+| G04 | `bx_2tfta57p` | Accessible heading holds and focus |
+| G05 | `bx_zyhhqzaf` | Explicit launches and refresh |
+| G06 | `bx_4sxhfd69` | Manual burn coast, braking and takeover |
+| G07 | `bx_pjnzev8g` | Local and cloud status at startup |
+| G08 | `bx_y8g9sp8z` | Interruption copy retention and retirement |
+| G09 | `bx_z7mbwgby` | On-foot collection and Rate ascent |
+| G10 | `bx_v5zh76fy` | Safe exit after replacing a live flight |
+| G11 | `bx_bn8x7962` | Station assistance for stranded saves |
+| G12 | `bx_vhkgeawj` | Transfer estimates and low fuel decisions |
+| Lead | `bx_827yugx4` | Capture budgets and guidance through the opening route |
+| G13 | `bx_javpxub3` | Station directions before return and after depletion |
+| G14 | `bx_q33kmmhz` | Earth Return mode change and decision window |
+| G15 | `bx_ce6tnfry` | Clean shared links with campaign tags |

@@ -464,8 +464,10 @@ export function createTransfer(
       const deltaV = legs.reduce((sum, leg) => sum + leg.deltaV, 0)
       // Report what remains after the whole quote including allowances,
       // independent of whether this was an original or resumed route.
-      const fuelAfter =
-        ship.dryMass * Math.expm1(Math.max(0, total - deltaV) / engineOf(situation).exhaust)
+      // Round to milligrams so inverting the rocket equation does not
+      // report an exact fare as a fraction of a gram short.
+      const leftover = Math.max(0, total - deltaV) / engineOf(situation).exhaust
+      const fuelAfter = Math.round(ship.dryMass * Math.expm1(leftover) * 1e6) / 1e6
       const summary =
         `Orbit ${size.includes('×') ? '' : 'at '}about ${size} · ${timing}` +
         (fuelAfter < 0.5 ? ' · uses all fuel' : '')

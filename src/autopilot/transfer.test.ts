@@ -152,6 +152,24 @@ describe('whole flights', () => {
     expect(flight.lowest.get('mars')).toBeGreaterThan(1)
   })
 
+  it.each([
+    [18_000, 1100],
+    [15_500, 500],
+    [14_000, 0],
+  ])('keeps as much onward fuel as a safe Mars capture allows from %i kg', (fuel, goal) => {
+    const from = { ...start, ship: { ...start.ship, fuel } }
+    const { quote, flight } = travel(from, 'mars')
+    expect(quote.fuelAfter).toBe(goal)
+    expect(quote.summary.includes('uses all fuel')).toBe(goal === 0)
+    expect(flight.end.kind).toBe('done')
+    expect(flight.situation.ship.fuel).toBeGreaterThan(goal)
+    expect(flight.situation.ship.fuel).toBeLessThan(goal + 100)
+    expect(total(flight)).toBeLessThan(quote.deltaV)
+    const orbit = altitudes(flight.situation)
+    expect(orbit.periapsis).toBeGreaterThan(195)
+    expect(orbit.apoapsis).toBeLessThan(50_000)
+  })
+
   it('crosses between moons, with rough burns and coasts cut short', () => {
     const { flight } = travel(parked('europa', 3e7), 'ganymede', {
       miss: (burn, velocity) => add(velocity, vec(4, -3, 2), burn ? 0 : 1),
