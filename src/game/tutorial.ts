@@ -32,7 +32,11 @@ const hints = {
   scanning: ['wait', 'Scanning Earth', 'Keep Earth selected until the scan finishes.'],
   collect: ['collect', 'Collect orbital dust', 'Earth surveyed. Collect dust for upgrades.'],
   coast: ['wait', 'Coast at 1×', 'Release flight controls before planning.'],
-  fuel: ['dismiss', 'Leave the lesson', 'Keep 20 m/s available for thrust and steering.'],
+  fuel: [
+    'dismiss',
+    'Refuel before the burn',
+    'Check Flights → Space stations. Keep 20 m/s for thrust and steering.',
+  ],
   orbit: ['orbit', 'Dust collected', 'Flight pauses while you plan.'],
   computing: ['wait', 'Wait for the forecast', 'Check the whole path before deciding.'],
   invalid: [
@@ -237,6 +241,12 @@ function preview(f: Flight) {
   return result && safe(result, f) && end >= node.time + result.period! - 0.001
     ? result.apoapsis
     : null
+}
+
+function enoughForLesson({ ship }: Flight) {
+  return (
+    ship.fuel > 0 && Number.isFinite(ship.fuel) && ship.deltaV >= 20 && Number.isFinite(ship.deltaV)
+  )
 }
 
 export function createTutorial() {
@@ -449,7 +459,7 @@ export function createTutorial() {
 
   function forecast(s: Session, signal: LessonSignals): Stage {
     const { flight: f, panel, planner } = s
-    const { ship, primary, nodes, controls: c, orbit } = f
+    const { primary, nodes, controls: c, orbit } = f
     const chart = panel === 'orbit'
     if (nodes.length && (!chart || nodes.length !== 1 || epoch !== f.time || !tracked(nodes[0]!)))
       return 'busy'
@@ -475,13 +485,7 @@ export function createTutorial() {
       if (signal.scanning || s.scanProgress > 0) return 'scanning'
       return known ? 'collect' : 'scan'
     }
-    if (!(
-      ship.fuel > 0 &&
-      Number.isFinite(ship.fuel) &&
-      ship.deltaV >= 20 &&
-      Number.isFinite(ship.deltaV)
-    ))
-      return 'fuel'
+    if (!enoughForLesson(f)) return 'fuel'
     const expired = !nodes.length && f.time >= burnTime
     if (!chart) return expired ? 'expired' : 'orbit'
     if (!f.paused || !planner || signal.scanning) return 'invalid'
@@ -514,6 +518,9 @@ export function createTutorial() {
       survey(s.journal)
       const existing = plan(s, editing)
       if (existing) return existing
+      // Return the HUD to survey or station guidance. An invitation to
+      // plan a burn makes no sense on a depleted save. Recheck after service.
+      if (!enoughForLesson(s.flight)) return null
       if (sampled) return s.flight.target?.body.id === 'earth' ? 'sampled' : 'retarget'
       return known ? 'surveyed' : 'offer'
     },

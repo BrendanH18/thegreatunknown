@@ -120,6 +120,7 @@ test('a dry ship in a safe orbit reports zero thrust even with Space held', asyn
   record.voyage.snapshot.ship.fuel = 0
   await resume(page, record)
   await expect(page.locator('#space')).toBeFocused(ready)
+  await expect(page.locator('.lesson')).toHaveCount(0)
   await page.keyboard.down('Space')
   await expect(page.locator('.mission .objectiveText')).toHaveText('Fuel empty · No thrust', ready)
   await expect(page.locator('.dial small')).toHaveText('No fuel')
@@ -127,7 +128,10 @@ test('a dry ship in a safe orbit reports zero thrust even with Space held', asyn
   if (process.env.RESUME_CAPTURE)
     await page.screenshot({ path: process.env.RESUME_CAPTURE + '/empty.png' })
   await page.keyboard.up('Space')
-  await expect(page.locator('.mission .objectiveText')).not.toContainText('No thrust')
+  await expect(page.locator('.mission .objectiveText')).toContainText(
+    'Flights → Space stations',
+    ready,
+  )
   await page.keyboard.press('m')
   await expect(page.locator('.live')).toContainText('No fuel · No thrust')
 })

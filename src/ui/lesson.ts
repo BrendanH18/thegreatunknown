@@ -9,7 +9,7 @@ export type LessonEditor = Readonly<Pick<LessonSignals, 'draft' | 'canExecute' |
 export type LessonEdge = 'compared' | 'replay' | 'review' | 'dismiss'
 type Tutorial = ReturnType<typeof createTutorial>
 type Hint = NonNullable<ReturnType<Tutorial['observe']>>
-type Invitation = ReturnType<Tutorial['invitation']>
+type Invitation = NonNullable<ReturnType<Tutorial['invitation']>>
 export type LessonDisplay = Hint | Invitation | 'replay' | null
 export type LessonAdapter = (editor: LessonEditor, edge?: LessonEdge) => LessonDisplay
 export const closedEditor: LessonEditor = Object.freeze({ draft: null, canExecute: false })

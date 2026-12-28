@@ -147,6 +147,7 @@ it('resumes a renamed discovery, skips completed and non-Sol journeys and refuse
 
 it('leaves a dry pilot unarmed and refuses a stale add across chart epochs', () => {
   const dry = setup('sol', surveyed(), 0)
+  expect(dry.guide.invitation(dry.sample())).toBeNull()
   dry.guide.replay()
   expect(dry.sample().flight.ship.deltaV).toBe(0)
   expect(dry.read()).toBe('fuel')
