@@ -666,3 +666,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_r794kybf` | Combined · m7-deck · Deck layout and optical controls |
 | Lead | `bx_sz7epup5` | Exercise guidance with the landing deck and steering on WebKit and Chromium, including an approach near the lunar surface. |
 | G124 | `bx_u8x3u25x` | Refuse an unaffordable orbital Approach before taking control. Explain any later refusal on the landing deck. |
+| OP69 | `bx_4cbjsd84` | Recheck OP68, steering during approach, sound and the landing deck on short phones, including a real lower-edge Pause tap. |

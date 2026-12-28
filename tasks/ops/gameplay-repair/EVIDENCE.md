@@ -455,3 +455,22 @@ A pilot can engage a Moon transfer while still learning to fly. A tap
 [G123 captures and touch checks](G123/HANDOFF.md) follow that pilot
 through the transfer, a fuel stop and lunar descent. They also cover
 a manual burn with the tutorial still active.
+
+### Opening Landing controls during that same coast
+
+OP68 found a second way to reproduce the collision. With Landing controls
+open, the lesson steps aside and the guidance strip used the top row
+again. In Chromium on `5bc1f5f4`, a tap 5 px inside the lower edge of
+[Pause](lead/landing/before.png) [cancelled the transfer](lead/landing/cancelled.png).
+The same tap on [the revised deck](lead/landing/deck-coast.png) paused the
+ship and Resume kept the Moon transfer active. The test also checks
+[the sound choices](lead/landing/deck-cockpit-sound.png), [opening both
+control panels](lead/landing/deck-steering-sound.png) and [time warp after
+a deliberate Disengage](lead/landing/deck-after.png).
+
+While checking the change, I found the [lateral speed over the cockpit
+instruments](lead/landing/steering-overlap.png) during guided descent.
+[The revised 320 × 480 layout](lead/landing/steering.png) fits the three
+steering readings above the instrument face. All three cases passed in
+Chromium and Linux WebKit on the code in `e75ff678`. These are emulated
+touch views. Native hardware remains untested.
