@@ -1538,6 +1538,32 @@
   }
 }
 
+/* Abort occupies the speaker's usual header slot. Keep the disclosure
+   beside its choices on the tray's sound row, including on the second tap. */
+@media (width < 388px) and (480px <= height <= 600px) {
+  #hud:has(
+      .tgu.cockpit:not(.paused, .landingOpen, [hidden])
+        > .guidance:not([hidden])
+        ~ section:not([hidden])
+    )
+    > .flight-sound:not([hidden])
+    .soundOptions {
+    position: static;
+  }
+}
+
+/* A strip above the keys crosses the cockpit horizon on mid-height phones.
+   Use the gap below the sight, leaving two keys and their gaps on each side. */
+@media (width <= 470px) and (568px <= height <= 740px) {
+  .tgu.cockpit:not(.paused, .landingOpen) > section:not([hidden]) .detail {
+    position: absolute;
+    inset: auto max(96px, 25%) 0;
+    margin: 0;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+}
+
 /* The pause strip owns its own row. On short displays the controls and
    readings can require more height than remains under enlarged text. */
 #hud:has(> #credits):not(:has(dialog[open])) > div:not([hidden]) > .tgu.paused:not([hidden]) {

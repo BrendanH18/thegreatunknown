@@ -122,6 +122,56 @@ test('keyboard navigation skips an unavailable target and keeps Space local to f
 
 test.describe('touch tray', () => {
   test.use({ hasTouch: true })
+  test('cockpit sound stays separate from Abort and steering takes over in place', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width: 320, height: 480 })
+    await open(page, '/play?mode=unknown&galaxy=42')
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await page.locator('.cycleView').tap()
+    await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
+    await button('Open map').tap()
+    await page.getByRole('button', { name: /^Orbit/ }).tap()
+    const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+    await chart.locator('[name=prograde]').fill('20')
+    await button('Add burn').tap()
+    await button('Execute next burn').tap()
+    await button('Controls').tap()
+    await expect(page.locator('.guidance .remaining')).toHaveText('20.00 m/s')
+    await checkTray(page, false)
+
+    const speaker = page.locator('.flight-sound .soundOptions')
+    const spot = (await speaker.boundingBox())!
+    await speaker.tap()
+    await expect(button('Fly silent')).toBeVisible()
+    await expect(button('Enable sound')).toBeVisible()
+    expect((await page.evaluate(layout)).issues).toEqual([])
+    await page.touchscreen.tap(spot.x + spot.width / 2, spot.y + spot.height / 2)
+    await expect(speaker).toHaveAttribute('aria-expanded', 'false')
+    await expect(button('Abort burn')).toBeVisible()
+
+    for (const [width, height] of [
+      [320, 568],
+      [360, 640],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      const result = await page.evaluate(layout)
+      expect(result.issues).toEqual([])
+      const detail = (await page.locator('.detail').boundingBox())!
+      expect(detail.y).toBeGreaterThan(result.reticle.bottom)
+    }
+    await page.setViewportSize({ width: 320, height: 480 })
+    const keys = page.locator('.axes button')
+    const positions = () =>
+      keys.evaluateAll((buttons) => buttons.map((key) => key.getBoundingClientRect().toJSON()))
+    const before = await positions()
+    await page.getByRole('button', { name: /Pitch ↑/ }).tap()
+    await expect(page.locator('.guidance')).toBeHidden()
+    await expect(page.locator('.state small:last-child')).toHaveText('manual')
+    expect(await positions()).toEqual(before)
+  })
+
   test('stop rotation and change holds without losing the tray or the next flight key', async ({
     page,
   }) => {
