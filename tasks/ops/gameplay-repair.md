@@ -720,3 +720,4 @@ and run non-browser checks on their respective Boats.
 | OP90 | `bx_v7f9c23c` | Opus 5.6 High verify OP82 repeats at 43591fa9. Check G139 post-swap guard, intentional commands, tests and pictures. |
 | Lead | `bx_9ng9akva` | Verify the low fuel prompt, Auto navigation, level and manual trim on active and paused flight panels. Check real fuel reserves and landing. |
 | Lead | `bx_htt8u5nu` | Build the combined candidate with G139, G140 and G141 after the short phone and warning checks. Parent for fresh test sandboxes. |
+| OP91 | `bx_c92vtg3y` | Opus 5.6 High recheck OP88 with G140, G141 and lead controls at 2ec7e0f8. Verify the suggestion is timely, the panel key works on a short phone and healthy coasts still fly. |
