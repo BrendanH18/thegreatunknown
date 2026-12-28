@@ -471,3 +471,8 @@ Before recommending promotion, check all of the following on the combined build.
   a laptop and a desktop. Exercise keyboard and simulated pad input.
 - Repeat the project checks, investigate failures and have Claude
   independently check the repairs and subsequent corrections.
+
+Record the outcomes in the [repair handoff](tasks/ops/gameplay-repair/HANDOFF.md)
+and [Opus 5.6 High log](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high).
+Keep [observed play and real devices](tasks/ops/flight-polish/PLAYTEST.md)
+as a separate decision before promotion.

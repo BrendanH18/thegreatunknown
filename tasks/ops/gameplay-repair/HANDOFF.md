@@ -1,0 +1,145 @@
+# Gameplay repairs · 28 December 2026 UTC
+
+The [earlier review](../basic-play/HANDOFF.md) found five ways to lose a
+first flight or lose confidence in the controls. This pass starts from
+`28e6e9c2`. The [assignment list](../gameplay-repair.md) and
+[review log](../../../reviews/LOG.md#gameplay-repairs--28-december-2026-utc)
+record the work that followed. The [flight captures](EVIDENCE.md) show
+what changed on screen. Earlier screenshots in individual handoffs
+belong to the revisions identified there.
+
+## What a pilot can do now
+
+1. **Fly home and keep playing.** The [stock guest flight](G20/HANDOFF.md)
+   surveyed Earth and the Moon, returned directly and bought a drive.
+   The lead's repeat had 1,138.16 kg back at Earth. The pilot paid
+   500 kg each way to Lalande 21185 and back to Sol, reached Meridian,
+   docked and filled the tank. The [touch tutorial](G29/HANDOFF.md)
+   led to a paid jump too. [Far Lantern](G13/HANDOFF.md) offers a
+   fuel stop before returning. If a local station route is viable but
+   unaffordable, [Station tow](G11/HANDOFF.md) can bring a dry ship to
+   the approach. A ship that runs dry again within 1 km of the collar
+   can [request 40 kg of emergency fuel](G21/HANDOFF.md). The pilot
+   still needs to dock for a full tank.
+2. **Keep a survey through a countdown.** Both the ordinary save and
+   the interruption copy retain the [sample, four data, two resources
+   and an unarmed 10 m/s plan](G02/HANDOFF.md). A reload cannot start the
+   engine. Long waits offer a [coast rate](G06/HANDOFF.md) when safe.
+   Saving still pauses in unsafe states, including firing. The
+   [flight warning](G42/HANDOFF.md) distinguishes a paused save, rewards
+   at risk and a write awaiting confirmation. After a restore,
+   [load the restored flight](G10/HANDOFF.md) before playing on.
+3. **Read the lesson at your own pace.** [Credit](G01/HANDOFF.md)
+   follows the manoeuvre actually flown. A delayed or edited first
+   burn still raised the far side by 35.4 km. The pilot can skip the
+   comparison, correct the plan or [retime a missed burn](G43/HANDOFF.md).
+   On an eccentric replay, the high point matched the forecast to
+   within one metre.
+   On a custom plan, Hide tips keeps guidance armed. Abort stops it.
+   See the [two taps](G111/HANDOFF.md), [Replay](G113/HANDOFF.md) and
+   [portrait phone](G114/HANDOFF.md). The lesson and flight log now
+   leave the cockpit instruments clear in the [measured views](EVIDENCE.md#guided-flight-without-a-lesson).
+   A [distant start](EVIDENCE.md#guided-flight-without-a-lesson) needs the
+   same space for the burn and the flight log without a lesson.
+4. **Resume the chosen flight.** [Refresh](G05/HANDOFF.md) remembers
+   the chosen start before the first verified save. [Sign-in](G35/HANDOFF.md)
+   preserves explicit choices. The [device and account prompts](G07/HANDOFF.md)
+   explain stale, slow and offline copies. A [clock correction](G19/HANDOFF.md)
+   can trigger a choice. Browser flights can be [transferred separately](G18/HANDOFF.md).
+   Pilots can [keep the current save](G08/HANDOFF.md) and settle an
+   interruption. A [duplicate import](G17/HANDOFF.md) preserves the backup.
+   Leaving a [shared location](G69/HANDOFF.md) for a saved flight also
+   changes what refresh opens.
+5. **Recover control without a keyboard.** [Stop rotation and heading
+   holds](G04/HANDOFF.md) work on touch and simulated standard pads.
+   Framing a target keeps steering available. Escape returns input
+   from the tray. The [on-foot shortcut](G09/HANDOFF.md) uses the
+   visible sample action, Rate describes a climb and [Pause](G72/HANDOFF.md)
+   works during a brisk walk. [Impact cues](G105/HANDOFF.md) stay visible
+   with the landing controls open. A refused assist preserves braking.
+   A request for thrust on an empty tank now triggers a [warning](G81/HANDOFF.md)
+   even though the engine delivers no thrust.
+
+## Other routes and recovery
+
+- The [Jupiter to Saturn trip](G26/HANDOFF.md) used Stormwatch's
+  high-orbit lift, reached Shepherd and filed its report. On the way
+  to [Callisto or Ganymede](G116/HANDOFF.md), pilots who lack fuel
+  to depart low Jupiter orbit can also get directions to that lift.
+  Its confirmation now points to **Autopilot → Fly to…**. All 57
+  station panel cases passed across Chromium, Firefox and WebKit.
+- [Docking changes the departure orbit](G118/HANDOFF.md). A pilot
+  near Saturn sees a warning if a full ship at Shepherd could still
+  fall short, as at Hyperion. The [opposite case](G119/HANDOFF.md)
+  matters too. In 16 of 210 starts, a full tank fell short where
+  the ship was, yet a fresh quote at Shepherd was viable. The
+  [pilot now sees the route](EVIDENCE.md#a-different-departure-from-saturn)
+  to that berth. A pilot [already near Shepherd](EVIDENCE.md#just-clear-of-shepherd)
+  can wait for a better departure window after moving clear. A quote
+  can still use the whole tank.
+- In the [Callisto test](G115/HANDOFF.md), the ship needed 92 m/s
+  to correct its course. When the pilot could afford the correction,
+  the planner showed a capture estimate of 755 m/s. The refusal now
+  names the manoeuvre it priced.
+- The [Venus route](G103/HANDOFF.md) can depend on trading before a survey.
+  On a distant start, a [low pass](G109/HANDOFF.md) can leave enough
+  fuel for the jump back when circularising would spend the fare.
+- The quote checks the approach before it recommends a [refill](G107/HANDOFF.md).
+  A [fast solar approach](G112/HANDOFF.md) can require spending an
+  onward fare on braking. Exploration asks for consent when the
+  estimate falls below a fare. The pilot can still choose a risky trip.
+- [Earth Return](G14/HANDOFF.md) asks for **Start Earth Exploration**
+  when a pilot leaves Sandbox to start a fresh orbit.
+  The first decision holds the descent while the pilot reads. The
+  estimate after Wait depends on the flight. Known campaign tags can
+  be removed through [Open clean link](G15/HANDOFF.md). Unrecognised
+  fields do not become launch instructions.
+
+## What interruption testing established
+
+The [replacement test](G93/HANDOFF.md) and [occupied recovery slot](G106/HANDOFF.md)
+exercise the moment IndexedDB commits and the game has yet to see the
+result. A second flight's protected copy stays intact. The same check
+with a simulated account and no network kept Mars locally and the Moon
+in the cloud. On reconnect Mars synced once. Only a replacement moved
+the earlier Moon save to backup.
+
+Two runs of the ordinary offline test reloaded 32.8 and 33.69 seconds
+into flight. A scheduled 30-second coast save was still finishing, so
+the game reported recovery. The test now proves the edit saved with
+menus closed before pausing for the ordinary reload. Four ordinary
+repeats and three combined cases passed. The separate interruption
+test still requires the real transaction completion marker. OP56
+replayed 3,155 unpaused and 605 paused timings in simulation. All kept
+Mars, including 342 recoveries. A browser can still be killed before it
+writes an action, particularly when the interruption slot is occupied.
+
+The [two-tab jump check](G117/HANDOFF.md) exposed another timing issue.
+If the original flight kept coasting, its 30-second autosave could make
+it newer than the interruption in the second tab. The test now pauses
+that flight in Flights and verifies the order before the jump. OP60
+also checked 716 simulated schedules. The original saves retained the
+other flight's interruption in every case.
+
+## Limits before promotion
+
+- A station tow requires a viable local approach. Outcomes vary with
+  departure, engine, orbit and fuel. Near a fare boundary the estimate
+  can request consent even if the ship will keep the fare. Reopening
+  a transfer can change the estimate. The dust guide declines some
+  manually possible passes on short or circular orbits. An eccentric
+  Jupiter orbit crossing Io's band can omit a useful lift suggestion.
+  From a refusal alone the game cannot tell whether the ship is already
+  approaching a moon.
+- Saving cannot replace a damaged oversized backup safely. Preserve
+  the file and resolve the warning. Storage failure, unsafe flight
+  and an occupied interruption slot can all prevent a new checkpoint.
+- On the smallest phones, the [open steering keys](EVIDENCE.md#steering-with-a-burn-armed)
+  can hide some side readings, including periapsis. Closing Controls
+  restores them. The keys retain their 44 px touch targets.
+- The controlled runs used isolated Boat profiles, software rendering,
+  emulated touch, simulated controller input and test accounts. Linux
+  WebKit does not establish native Safari behaviour. Live account sync,
+  physical controller input, Apple hardware and an uncoached first
+  flight remain [release checks](../flight-polish/PLAYTEST.md).
+  This pass did not publish the game.

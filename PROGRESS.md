@@ -1828,6 +1828,13 @@ Claude's [independent reviews](reviews/LOG.md#gameplay-repairs--28-december-2026
 caught mistakes in the repairs, including transfer order after a clock
 correction, a hidden route table on laptops, a hover losing throttle
 and lesson credit lost after an edit. The lead reproduced the lesson
-problem and verified a 35.4 km gain after correcting it. Further checks
-cover warnings while a write is pending or blocked, input transitions,
-saved arrivals and the whole integrated build. No public release yet.
+problem and verified a 35.4 km gain after correcting it.
+
+Opus 5.6 High also identified an instruction to return to a station
+that the pilot had just left, conflicting controls on an armed
+flight and a second collision after enabling sound. The lead reproduced
+those cases. The [departure checks](tasks/ops/gameplay-repair/EVIDENCE.md#just-clear-of-shepherd)
+and [sound and steering captures](tasks/ops/gameplay-repair/EVIDENCE.md#sound-while-steering)
+show the corrections. The [repair handoff](tasks/ops/gameplay-repair/HANDOFF.md)
+tracks what is verified, the remaining limits and the checks before
+promotion. No public release yet.
