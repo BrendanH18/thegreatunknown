@@ -375,7 +375,7 @@ describe('closed loop', () => {
     const lowFuel = situationAt('moon', state, time, 300)
     expect(finish(flyTo('earth').quote(lowFuel))).toEqual({
       ok: false,
-      reason: 'Reaching Earth needs 295 m/s · 215 m/s left',
+      reason: 'Setting the approach to Earth needs 295 m/s · 215 m/s left',
       needsFuel: true,
       shortfallDeltaV: expect.closeTo(79.6, 1),
     })

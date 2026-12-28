@@ -285,7 +285,7 @@ function* fallHome(
   const aimed = low >= floor && low <= 1.1 * parking
   const most = push.deltaV + allowances.moons
   if (!aimed && most > available(situation) - reserve)
-    return fuelStop(situation, 'Reaching ' + body.name, most)
+    return fuelStop(situation, 'Setting the approach to ' + body.name, most)
   return { plan, push: 0, arrival: end.time, flown }
 }
 
@@ -326,10 +326,7 @@ function* takeUp(
     typeof plot(free, id) !== 'string'
   if ('kind' in found) {
     if (!waits) return found
-    if (!path.enters || !found.needsFuel) return null
-    // The correction stopped the estimate before we could price capture.
-    const reason = found.reason.replace(/^Reaching /, 'Correcting course to ')
-    return { shortfall: { ...found, reason } }
+    return path.enters && found.needsFuel ? { shortfall: found } : null
   }
   const { arrival, excess } = corrected(path, target, found)
   const least =

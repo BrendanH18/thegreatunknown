@@ -154,7 +154,7 @@ it('retains a priced correction refusal while still approaching Mars in solar or
   const c = cockpit({ ship, time })
   expect(c.quote({ program: 'transfer', targetId: 'mars' })).toMatchObject({
     state: 'refused',
-    reason: 'Reaching Mars needs 26 m/s · 7 m/s left',
+    reason: 'Correcting course to Mars needs 26 m/s · 7 m/s left',
     needsFuel: true,
   })
 })

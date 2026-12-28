@@ -184,7 +184,7 @@ export function* findCorrection(
   if (!best) return safe ? null : stop('No way back to ' + target.name + ' from here')
   if (safe && best.cost < 0.3) return null
   if (best.cost <= available(situation) - reserve) return best
-  return safe ? null : fuelStop(situation, 'Reaching ' + target.name, best.cost)
+  return safe ? null : fuelStop(situation, 'Correcting course to ' + target.name, best.cost)
 }
 
 /** Correct the path towards periapsis at the target's parking radius. Null when

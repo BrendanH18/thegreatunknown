@@ -16,11 +16,11 @@ level 3. Only the fuel changes between requests.
   tank**, omits the deficit and offers no refill. The ordinary
   interrupted G110 approach still prices capture at 480 m/s.
 
-Only the incoming moon correction fallback changes its wording.
-It replaces the opening word of the existing refusal so the amounts,
-rounding and fuel flags come from the same calculation. A change to
-the shared **Reaching** prefix will require checking these two tests.
-No solver, departure priority, service, fare or engagement rules changed.
+The first patch changed the moon refusal after the estimate. In the
+integrated build the planner names the manoeuvre where it calculates
+the price. This also distinguishes a course correction on a solar
+approach to Mars from setting up an Earth approach after leaving the
+Moon. The costs, rounding and fuel flags are unchanged.
 
 ## Verification
 
