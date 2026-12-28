@@ -818,3 +818,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_2edcvugr` | File First light on a short phone and test the steps to buy a drive on the Mars landing. Compare them with the flight after the purchase. |
 | G157 | `bx_adwxwg26` | Keep needed warnings above rough Mars ground and through the last eight metres of an atmospheric hover. Recheck actual Settle costs. |
 | G158 | `bx_ybj9ncwb` | Identify and fix the intermittent WebKit timeout before the isolated panel appears. Verify with the real two flight control cases. |
+| OP101 | `bx_748jn2ha` | Opus 5.6 High recheck OP98 across G155, G156 and the real touch departure from Mars. Check small-moon readings, eligible drive purchases, trade-ins, coasting and both fares. |
