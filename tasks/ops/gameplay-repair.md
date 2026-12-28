@@ -449,3 +449,4 @@ and run non-browser checks on their respective Boats.
 | G106 | `bx_7uwmpf86` | Replay page exit during a real write with the recovery key reserved since launch, including after Continue |
 | OP47 | `bx_tgrsj2gx` | Verify G105's heavy-world braking, hidden and open warnings and the unchanged power assertions in the held-key replay |
 | Lead | `bx_qu88ue2v` | Exercise real key press, trim, rotation, Rate, high gravity and control takeovers on the merged build |
+| OP48 | `bx_ampeykqd` | Verify G103 and G104 together through four paid Venus returns and stretched low-fuel dust passes |
