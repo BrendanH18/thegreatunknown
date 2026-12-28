@@ -117,6 +117,7 @@ it('follows the Venus-only survey through a paid return without diverting the pi
     targetId: 'sun',
     reason: expect.stringContaining('Maps → Galaxy → Sol'),
   })
+  expect(decision(distant).reason).not.toMatch(/Earth|Moon/)
   expect(away.journal.objective).toContain('Maps → Galaxy → Sol')
   expect(decision({ ...distant, target: world.primary }).title).toBe('Scan Mars')
   expect(away.journal.objective).toBe('Scan the selected target')

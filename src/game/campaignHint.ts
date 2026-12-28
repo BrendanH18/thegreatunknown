@@ -178,8 +178,7 @@ function travel(f: Flight, j: Journal, o: Observations, atHome: boolean) {
       j.mode === 'sol' ? 'Review a return to Sol' : 'Review a return home',
       cost +
         (j.mode === 'sol'
-          ? 'Maps → Galaxy → Sol → Review jump. ' +
-            (f.nodes.length ? note : 'Arrive in Earth orbit.')
+          ? 'Maps → Galaxy → Sol → Review jump.' + (f.nodes.length ? ' ' + note : '')
           : 'Browse stars for ' + home.name + '. ' + note),
       [],
       home.id,
