@@ -433,59 +433,67 @@ for (const choice of ['a fresh launch', 'Start over', 'Continue'] as const)
     expect(await retainedCopies(page)).toEqual(expected)
   })
 
-test('an interrupted offline pilot replacement resumes once and syncs without losing its backup', async ({
-  page,
-}, info) => {
-  test.skip(info.project.name !== 'chromium', 'Isolated signed-in account fixture')
-  const pilot = await testPilot()
-  const read = () => flightStorage(page, 'sol', true)
-  const api = pilot.origin + '/api/saves**'
-  try {
-    await pilot.signIn(page)
-    await opened(page)
-    await button(page, 'Select target').click()
-    await button(page, 'Moon').click()
-    await flights(page)
-    await expect(page.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
-    const original = (await read())!.slot
-    expect(original.target).toBe('moon')
-    await page.goto(pilot.origin + '/play?mode=sol')
-    await button(page, 'Start over…').click(ready)
-    await button(page, 'Start flight').click()
-    await opened(page)
-    await page.route(api, (route) => route.abort())
-    await interruptCommit(page)
-    await button(page, 'Select target').click()
-    await button(page, 'Mars').click()
-    await hide(page)
-    await expect.poll(read, ready).toMatchObject({
-      slot: { target: 'mars', revision: original.revision! + 1, pending: expect.any(String) },
-      backup: original.digest,
-      auto: { target: 'mars' },
-    })
-    await page.reload()
-    await opened(page)
-    await expect(page.locator('.mission')).toContainText(
-      'Offline · Flight recovered on this device',
-    )
-    await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)
-    await expect.poll(read, ready).toMatchObject({
-      slot: { target: 'mars', revision: original.revision! + 2, pending: expect.any(String) },
-      backup: original.digest,
-      auto: null,
-    })
-    expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('moon')
-    await page.unroute(api)
-    await page.evaluate(() => window.dispatchEvent(new Event('online')))
-    await expect.poll(async () => (await read())?.slot.pending, ready).toBeUndefined()
-    const current = (await read())!
-    expect(current.backup).toBe(original.digest)
-    expect((await pilot.saved('sol', current.slot.digest)).voyage.snapshot.targetId).toBe('mars')
-    expect(await flightStorage(page, 'sol')).toBeNull()
-  } finally {
-    await pilot.close()
-  }
-})
+for (const launch of ['ordinary flight', 'replacement'] as const)
+  test(`an interrupted offline save resumes once and syncs with the correct backup · ${launch}`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'chromium', 'Isolated signed-in account fixture')
+    const pilot = await testPilot()
+    const read = () => flightStorage(page, 'sol', true)
+    const api = pilot.origin + '/api/saves**'
+    try {
+      await pilot.signIn(page)
+      await opened(page)
+      await button(page, 'Select target').click()
+      await button(page, 'Moon').click()
+      await flights(page)
+      await expect(page.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
+      const { slot: original, backup } = (await read())!
+      expect(original.target).toBe('moon')
+      const expectedBackup = launch === 'replacement' ? original.digest : backup
+      if (launch === 'replacement') {
+        await page.goto(pilot.origin + '/play?mode=sol')
+        await button(page, 'Start over…').click(ready)
+        await button(page, 'Start flight').click()
+      } else {
+        await page.goto(pilot.origin + '/play')
+        await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
+      }
+      await opened(page)
+      await page.route(api, (route) => route.abort())
+      await interruptCommit(page)
+      await button(page, 'Select target').click()
+      await button(page, 'Mars').click()
+      await hide(page)
+      await expect(page.locator('body')).toHaveAttribute('data-exit-during-commit', 'true', ready)
+      await expect.poll(read, ready).toMatchObject({
+        slot: { target: 'mars', revision: original.revision! + 1, pending: expect.any(String) },
+        backup: expectedBackup,
+        auto: { target: 'mars' },
+      })
+      await page.reload()
+      await opened(page)
+      await expect(page.locator('.mission')).toContainText(
+        'Offline · Flight recovered on this device',
+      )
+      await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)
+      await expect.poll(read, ready).toMatchObject({
+        slot: { target: 'mars', revision: original.revision! + 2, pending: expect.any(String) },
+        backup: expectedBackup,
+        auto: null,
+      })
+      expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('moon')
+      await page.unroute(api)
+      await page.evaluate(() => window.dispatchEvent(new Event('online')))
+      await expect.poll(async () => (await read())?.slot.pending, ready).toBeUndefined()
+      const current = (await read())!
+      expect(current.backup).toBe(expectedBackup)
+      expect((await pilot.saved('sol', current.slot.digest)).voyage.snapshot.targetId).toBe('mars')
+      expect(await flightStorage(page, 'sol')).toBeNull()
+    } finally {
+      await pilot.close()
+    }
+  })
 
 test('the next revision from another tab still needs a choice after an interrupted write', async ({
   page,
