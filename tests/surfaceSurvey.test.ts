@@ -10,6 +10,7 @@ import { trackFlight } from '../src/flight/journeyRecord'
 import { serviceFlight, verifiedService } from '../src/flight/journeyService'
 import { createLanding } from '../src/flight/landing'
 import { nearSurfaceStart } from '../src/flight/landingStart'
+import { pacedSteps } from '../src/flight/pace'
 import type { SceneLease } from '../src/flight/sceneBudget'
 import { createTicks } from '../src/flight/ticks'
 import { createProgression } from '../src/game'
@@ -17,6 +18,7 @@ import { currentRecord, verifyFlight } from '../src/game/flightRecord'
 import { quoteJump } from '../src/game/jump'
 import { surveyCourse } from '../src/game/missionBearing'
 import { buildMissionBoard, missionHint } from '../src/game/missionBrief'
+import { separation } from '../src/game/missionOrbit'
 import { createMissionTracker } from '../src/game/missionTracker'
 import { createForecast, createOrbitStepper } from '../src/physics'
 import { createPilot } from '../src/ship'
@@ -79,8 +81,7 @@ function flightControls(flight: FlightRun) {
 
   async function until(done: () => boolean, seconds: number) {
     for (let i = 0; i < seconds / dt && !done() && !t.nav.paused; i++) {
-      play.step(dt)
-      log.switched()
+      pacedSteps(t, play.step, log.switched, dt)
       if (!t.stats().accepted && deck.local) {
         // Loading the gear solver suspends the simulation clock.
         await new Promise((resolve) => setTimeout(resolve, 2))
@@ -131,6 +132,8 @@ function flightControls(flight: FlightRun) {
     merit: missions.merit,
     landingOpen: deck.active,
     ascending: deck.ascending,
+    zeroRates: deck.hovering,
+    approaching: deck.approaching,
   })
 
   async function nextMission(kind: 'shakedown' | 'baseline') {
@@ -546,17 +549,21 @@ it('lets a pilot leave Enceladus after turning for the first bearing', async () 
   expect(t.missions!.ledger.active?.proofs).toHaveLength(1)
 }, 30000)
 
+function flightInstruments({ play, missionScene, deck }: ReturnType<typeof flightControls>) {
+  const alert = createFlightAlert()
+  return () => {
+    play.assign(missionHint(missionScene()))
+    return alert(play.present(1, 0), deck.active, deck.instruments())
+  }
+}
+
 it('shows the recovery action in the live impact warning after a missed survey turn', async () => {
   const record = JSON.parse(
     readFileSync('tests/fixtures/archive/enceladus-bearing.txt', 'utf8'),
   ) as FlightRecord
   const run = await openFlight(record)
-  const { play, missionScene, t, deck, until } = run
-  const alert = createFlightAlert()
-  const instruments = () => {
-    play.assign(missionHint(missionScene()))
-    return alert(play.present(1, 0), deck.active, deck.instruments())
-  }
+  const { play, t, deck, until } = run
+  const instruments = flightInstruments(run)
   expect(instruments().warning).toContain('Orbit → Survey course')
   const node = await planSurvey(run)
   play.dispatch({ type: 'panel', panel: 'flight' })
@@ -586,6 +593,126 @@ it('shows the recovery action in the live impact warning after a missed survey t
   expect(t.missions!.ledger.active?.proofs).toHaveLength(1)
 }, 30000)
 
+async function firstBearing(bodyId: string, latitude: number, speed: number) {
+  const moon = await land(bodyId, 'sol', 18000, latitude)
+  await moon.nextMission('baseline')
+  const { deck, play, t, log, ship, game, climb, until, reading } = await openFlight(
+    moon.log.snapshot(),
+  )
+  expect(ship).toMatchObject({ landed: true, fuel: 18000 })
+  deck.command({ type: 'close' })
+  play.dispatch({ type: 'scan' })
+  expect(game.stats().scanning).toBe('')
+  expect(t.missions!.ledger.active?.proofs).toEqual([])
+  deck.command({ type: 'toggle' })
+  if (bodyId === 'deimos') {
+    deck.command({ type: 'launch' })
+    await until(() => reading().gap >= 89, 60)
+    deck.command({ type: 'cut' })
+  } else {
+    expect(await climb(speed)).toContain('No room for a safe orbit')
+    await until(() => reading().gap >= 3000, 180)
+  }
+  deck.command({ type: 'close' })
+  play.dispatch({ type: 'scan' })
+  expect(game.stats().scanning).toBe(bodyId)
+  await until(() => t.missions!.ledger.active?.proofs.length === 1, 5)
+  return resume(log.snapshot())
+}
+
+it.each([
+  { bodyId: 'enceladus', percent: 50, latitude: -30, cutSpeed: 100, needsRate: true },
+  { bodyId: 'mimas', percent: 75, latitude: 0, cutSpeed: 30, needsRate: true },
+  { bodyId: 'enceladus', percent: 25, latitude: -30, cutSpeed: 100, needsRate: false },
+])(
+  'lands on $bodyId with the first bearing after Abort at $percent% of the survey burn',
+  async ({ bodyId, percent, latitude, cutSpeed, needsRate }) => {
+    const run = await firstBearing(bodyId, latitude, cutSpeed)
+    const { t, play, ship, log, deck, reading, missionScene, rate, until } = run
+    const proof = structuredClone(play.present(1, 0).firstBearing!)
+    expect(proof).toMatchObject({ type: 'reading', bodyId })
+    const instruments = flightInstruments(run)
+    const hint = () => missionHint(missionScene())
+    const drift = () => Math.hypot(reading().east, reading().north)
+    async function wait(seconds: number) {
+      const end = t.current().time + seconds * deck.pace
+      await until(() => t.current().time >= end, seconds + 1)
+    }
+
+    await planSurvey(run)
+    play.dispatch({ type: 'execute' })
+    await until(() => play.read().planner?.guidance?.phase === 'burning', 120)
+    // Use the settled ignition time, excluding the long coast and alignment.
+    const { ignition, duration } = play.read().planner!.guidance!
+    await until(() => t.current().time >= ignition + (duration * percent) / 100, 30)
+    expect(play.read().planner?.guidance?.phase).toBe('burning')
+    play.dispatch({ type: 'abortBurn' })
+    expect(play.read().message).toContain('Burn aborted')
+    play.dispatch({ type: 'warp', factor: 100 })
+    expect(t.nav.warp).toBe(100)
+    await until(() => t.nav.warp === 1, 60)
+    expect(t.current().clearance ?? t.current().altitude).toBeGreaterThan(4000)
+    expect(instruments().warning).toBe(
+      needsRate ? 'Impact risk · Landing → Rate → Zero rates' : 'Impact risk · Landing → Approach',
+    )
+    await wait(3)
+    deck.command({ type: 'toggle' })
+    expect(reading().vertical).toBeLessThan(0)
+    const fuel = ship.fuel
+    if (needsRate) {
+      expect(drift()).toBeGreaterThan(80)
+      expect(hint()).toBe('Rate → Zero rates')
+      await wait(2)
+      deck.command({ type: 'mode', mode: 'rate' })
+      await wait(1)
+      rate(0)
+      await wait(2)
+      const slowing = hint()
+      expect(slowing).toContain('Slowing to 75 m/s')
+      deck.command({ type: 'pace' })
+      expect(deck.pace).toBe(4)
+      // On Mimas the angle passes 45° while still braking. Follow the
+      // pilot's cue, including any premature switch to Scan or Approach.
+      await until(() => hint() !== slowing, 500)
+      if (bodyId === 'mimas') expect(separation(t.current(), proof)).toBeGreaterThanOrEqual(45)
+      expect(ship.fuel).toBeLessThan(fuel)
+    }
+    expect(drift()).toBeLessThanOrEqual(75)
+    expect(hint()).toBe('Auto → Approach')
+    await wait(2)
+    expect(hint()).toBe('Auto → Approach')
+    deck.command({ type: 'mode', mode: 'approach' })
+    expect(deck.view()).toMatchObject({ mode: 'approach', refused: false })
+    await wait(2)
+    deck.command({ type: 'pace' })
+    expect(deck.pace).toBe(4)
+    // Drift can rise again in the coast to the braking manoeuvre.
+    // Don't switch back to Rate or send the pilot away to scan.
+    if (needsRate) {
+      await until(() => reading().gap <= 50 || hint() !== 'Approach in progress', 900)
+      expect(hint()).toBe('Approach in progress')
+      expect(separation(t.current(), proof)).toBeGreaterThanOrEqual(45)
+    }
+    await until(() => deck.view()?.message === 'Hover · take control to land', 60)
+    expect(deck.pace).toBe(1)
+    await wait(2)
+    deck.command({ type: 'mode', mode: 'rate' })
+    await wait(1)
+    rate(-0.5)
+    await until(() => ship.landed, 60)
+    expect(deck.view()?.phase).toBe('supported')
+    expect(ship).toMatchObject({ frameId: bodyId, integrity: 1 })
+    expect(ship.fuel).toBeLessThan(fuel)
+    expect(log.saveProblem()).toBe('')
+    const saved = await verifyFlight(log.snapshot(), current.passage.voyage.authority, signal)
+    expect(currentRecord(saved)).toMatchObject({
+      surface: { bodyId },
+      missions: { active: { kind: 'baseline', proofs: [proof] } },
+    })
+  },
+  120000,
+)
+
 it.each([
   ['enceladus', -30, 100],
   ['miranda', -15, 100],
@@ -594,30 +721,7 @@ it.each([
 ] as const)(
   'flies and files Two bearings above %s without an assisted orbit',
   async (bodyId, latitude, speed) => {
-    const moon = await land(bodyId, 'sol', 18000, latitude)
-    await moon.nextMission('baseline')
-    const { deck, play, t, log, ship, game, climb, until, reading } = await openFlight(
-      moon.log.snapshot(),
-    )
-    expect(ship).toMatchObject({ landed: true, fuel: 18000 })
-    deck.command({ type: 'close' })
-    play.dispatch({ type: 'scan' })
-    expect(game.stats().scanning).toBe('')
-    expect(t.missions!.ledger.active?.proofs).toEqual([])
-    deck.command({ type: 'toggle' })
-    if (bodyId === 'deimos') {
-      deck.command({ type: 'launch' })
-      await until(() => reading().gap >= 89, 60)
-      deck.command({ type: 'cut' })
-    } else {
-      expect(await climb(speed)).toContain('No room for a safe orbit')
-      await until(() => reading().gap >= 3000, 180)
-    }
-    deck.command({ type: 'close' })
-    play.dispatch({ type: 'scan' })
-    expect(game.stats().scanning).toBe(bodyId)
-    await until(() => t.missions!.ledger.active?.proofs.length === 1, 5)
-    const restored = await resume(log.snapshot())
+    const restored = await firstBearing(bodyId, latitude, speed)
     const missions = restored.t.missions!
     expect(restored.game.journal.discoveries).toHaveLength(1)
     expect(missions.ledger.active).toMatchObject({
