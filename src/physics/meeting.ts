@@ -10,7 +10,14 @@ import type {
   State,
   Vec3,
 } from '../core/contracts'
-import { pilotRange, portIds, portPose, stagingRange, stationRange } from '../core/ports'
+import {
+  dockingFuel,
+  pilotRange,
+  portIds,
+  portPose,
+  stagingRange,
+  stationRange,
+} from '../core/ports'
 import { engineExhaust } from '../ship/burn'
 import { propagate } from './conics'
 import { createEphemeris } from './ephemeris'
@@ -21,9 +28,6 @@ import { add, cross, inner, norm, sub, unit } from './vectors'
 const turn = Math.PI * 2
 // Enclose the station's 55 m radius, 42 m deep hull and the approaching ship.
 const keepOut = Math.hypot(55, 42) + 12
-// About 20 m/s on the stock translation jets, including room to turn
-// and brake on the guided approach. A tow only supplies the shortfall.
-const dockingFuel = 40
 const refuse = (message: string) => ({ ok: false as const, message })
 const validEpoch = (t: number) => Number.isFinite(t) && t + 1 / 60 > t && t - 1 / 60 < t
 

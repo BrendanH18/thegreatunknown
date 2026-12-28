@@ -173,6 +173,9 @@
     content: ' ↓';
     color: var(--ice);
   }
+  & .dpSupply {
+    margin: var(--gap) var(--inset) 0;
+  }
   & .dpBody {
     display: flex;
     flex-direction: column;

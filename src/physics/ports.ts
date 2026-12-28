@@ -94,7 +94,7 @@ const metreError = 1e-7
 const speedError = 1e-11
 const degreeError = 1e-12
 
-function warning(ship: Borrowed<Ship>, r: DockReading) {
+export function dockFlightProblem(ship: Borrowed<Ship>, r: Readonly<DockReading>) {
   if (ship.landed || ship.hold === 'pilot') return 'Return to free flight'
   if (!(ship.integrity > 0 && ship.integrity <= 1)) return 'Hull lost'
   const q = ship.attitude
@@ -106,6 +106,10 @@ function warning(ship: Borrowed<Ship>, r: DockReading) {
     !Number.isFinite(r.range + r.offset + r.gap + r.closing + r.drift + r.angle + r.spin)
   )
     return 'Invalid flight state'
+  return ''
+}
+
+function captureWarning(r: DockReading) {
   if (r.gap < -0.3 - metreError) return 'Past the collar · back away'
   if (r.closing > 0.3 + speedError) return 'Brake to 0.30 m/s or less'
   if (r.closing < -0.08 - speedError) return 'Moving away · match speed'
@@ -141,7 +145,7 @@ export function readDock(ship: Borrowed<Ship>, pose: Borrowed<PortPose>, out: Do
   axis.copy(ship.angularVelocity).applyQuaternion(ship.attitude)
   out.spin = axis.distanceTo(pose.spin) * degrees
   out.aligned = out.offset <= 0.65 + metreError && out.angle <= 5 + degreeError
-  out.warning = warning(ship, out)
+  out.warning = dockFlightProblem(ship, out) || captureWarning(out)
   out.ready = out.warning === ''
 }
 

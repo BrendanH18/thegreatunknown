@@ -28,6 +28,7 @@ const ready = { ...dockReading(), gap: 0.4, range: 8.8, ready: true, aligned: tr
 const aboard = {
   berth: true,
   canPilot: false,
+  canSupply: false,
   canService: true,
   canDepart: true,
   calls: [{ bodyId: 'earth', first: 6, last: 9, count: 2 }],
@@ -72,6 +73,7 @@ test.beforeEach(async ({ page }) => {
       mode: 'manual',
       align: false,
       canPilot: true,
+      canSupply: false,
       canTransfer: false,
       canService: false,
       canDepart: false,
@@ -360,6 +362,34 @@ test('quoted time and fuel, refusal and no confirmation on presentation', async 
   await expect(button(page, 'Quote transfer')).toBeDisabled()
 })
 
+test('local emergency fuel needs an explicit request and releases held jets', async ({ page }) => {
+  const supply = button(page, 'Request 40 kg of emergency fuel')
+  await expect(supply).toBeHidden()
+  await present(page, { fuel: 0.001, message: 'Manual · release to coast' })
+  await expect(supply).toBeHidden()
+  await page.keyboard.down('d')
+  await present(page, { fuel: 0, canSupply: true, message: 'Out of propellant' })
+  await expect(supply).toHaveAccessibleDescription(/Free station supply.*Dock for full service/)
+  await expect(button(page, 'Service ship')).toBeHidden()
+  await expect(button(page, 'Capture')).toBeDisabled()
+  expect(await last(page)).toEqual({ ...neutral, right: 1 })
+  await supply.press('Enter')
+  await page.keyboard.up('d')
+  expect(await page.evaluate(() => window.actions.slice(-2))).toEqual([neutral, { type: 'supply' }])
+  await present(page, { fuel: 40, canSupply: false, message: 'Station supplied 40 kg' })
+  await expect(supply).toBeHidden()
+  await expect(page.locator('.dpState')).toHaveText('Fuel 40 kg')
+  await expect(page.locator('.dpAdvice')).toHaveText('Station supplied 40 kg')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await present(page, { fuel: 0, canSupply: true, mode: 'approach', message: 'Out of propellant' })
+  await expect(supply).toBeInViewport({ ratio: 1 })
+  await supply.tap()
+  expect(await last(page)).toEqual({ type: 'supply' })
+  await present(page, aboard)
+  await expect(supply).toBeHidden()
+  await expect(button(page, 'Service ship')).toBeEnabled()
+})
+
 test('emergency tow discloses jet fuel and requires its own confirmation', async ({ page }) => {
   const far = {
     canPilot: false,
@@ -620,6 +650,14 @@ test('standard controllers require neutral, navigate actions and release after b
   await poll()
   await poll(0, 0, 0)
   expect(await last(page)).toEqual({ type: 'mode', mode: 'clear' })
+  await poll()
+  await present(page, { canSupply: true, fuel: 0, message: 'Out of propellant' })
+  await button(page, 'Close station').focus()
+  await poll(0, 0, 13)
+  await expect(button(page, 'Request 40 kg of emergency fuel')).toBeFocused()
+  await poll()
+  await poll(0, 0, 0)
+  expect(await last(page)).toEqual({ type: 'supply' })
 })
 
 test('the deck stays in its camera strip with reachable 44 px controls', async ({ page }) => {
@@ -631,7 +669,7 @@ test('the deck stays in its camera strip with reachable 44 px controls', async (
     [568, 320],
   ] as const) {
     await page.setViewportSize({ width, height })
-    for (const state of ['flight', 'clear', 'bay'] as const) {
+    for (const state of ['flight', 'clear', 'dry', 'bay'] as const) {
       await present(
         page,
         state === 'bay'
@@ -639,6 +677,8 @@ test('the deck stays in its camera strip with reachable 44 px controls', async (
           : {
               berth: false,
               canPilot: true,
+              canSupply: state === 'dry',
+              fuel: state === 'dry' ? 0 : 40,
               mode: state === 'clear' ? 'clear' : 'manual',
               message: state === 'clear' ? 'Moving clear of the arrays' : '',
             },

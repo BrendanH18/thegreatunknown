@@ -296,6 +296,20 @@ it('sweeps a full hull crossing between two ticks without capturing', () => {
   expect(a.ports.attached).toBe(false)
 })
 
+it('allows dry capture and reserves full service for the actual berth', () => {
+  const a = flight()
+  intercept(a.ship, a.time, 0, 0.4, 0)
+  a.ship.fuel = 0
+  a.open()
+  a.command({ type: 'capture' })
+  expect(a.ports.attached).toBe(true)
+  expect(a.ports.display.canSupply).toBe(false)
+  a.command({ type: 'supply' })
+  expect(a.ship.fuel).toBe(0)
+  a.command({ type: 'service' })
+  expect(a.ship.fuel).toBe(18000)
+})
+
 it('does not allow a new call without the corresponding primary visit', () => {
   const a = flight('earth', undefined, true)
   intercept(a.ship, a.time, 0, 0.4, 0)
@@ -467,3 +481,71 @@ it('rejects a misplaced ship before carrying it to a stored berth', () => {
   expect(() => verifyBerth(system, a.ship, a.time, shipLog)).toThrow(/moving berth/)
   expect(a.t.current().station!.range).toBeCloseTo(160, 1)
 })
+
+it('recovers a dry approach after abort and reload without granting a berth or service', () => {
+  const state = stranded[0]
+  const ship = { ...createShip(state.id, state), attitude: { ...state.attitude }, fuel: 0 }
+  const start = openJourney(system, seed, 'sol', { ship, time: state.time })
+  cleanup.push(start.close)
+  ship.integrity = 0.8
+  const a = flight('earth', currentRecord(start.log.snapshot()))
+  a.open()
+  a.command({ type: 'supply' })
+  expect(a.ship.fuel).toBe(0)
+  a.command({ type: 'quote' })
+  a.command({ type: 'supply' })
+  expect(a.ports.frozen).toBe(true)
+  expect(a.ship.fuel).toBe(0)
+  a.command({ type: 'confirmTow' })
+  expect(a.ship.fuel).toBe(40)
+  for (const mode of ['approach', 'retreat', 'approach'] as const) {
+    a.command({ type: 'mode', mode })
+    a.step(60 * 30)
+  }
+  expect(a.ports.display).toMatchObject({
+    fuel: 0,
+    canPilot: true,
+    canSupply: true,
+    canTransfer: false,
+    canService: false,
+    message: 'Out of propellant',
+  })
+  expect(a.ports.display.reading!.range).toBeLessThan(100)
+  a.command({ type: 'close' })
+  const dry = currentRecord(a.log.snapshot())
+  const b = flight('earth', dry)
+  b.open()
+  b.command({ type: 'quote' })
+  b.command({ type: 'capture' })
+  b.command({ type: 'service' })
+  b.command({ type: 'mode', mode: 'approach' })
+  b.step(60)
+  expect(b.ports.display).toMatchObject({ fuel: 0, quote: null, berth: false, canSupply: true })
+  const before = structuredClone(b.ship)
+  const time = b.t.current().time
+  expect(b.command({ type: 'supply' })).toBe(0)
+  expect(b.t.current().time).toBe(time)
+  expect(b.ship).toEqual({ ...before, fuel: 40, deltaV: expect.any(Number) })
+  expect(b.ship.deltaV).toBeGreaterThan(0)
+  expect(b.ports.display).toMatchObject({
+    canSupply: false,
+    canService: false,
+    mode: 'approach',
+    message: expect.stringContaining('40 kg'),
+  })
+  expect(b.ports.log).toEqual(dry.shipLog)
+  b.step(60)
+  const remaining = b.ship.fuel
+  expect(remaining).toBeLessThan(40)
+  b.command({ type: 'supply' })
+  b.command({ type: 'service' })
+  expect(b.ship.fuel).toBe(remaining)
+  expect(b.ship.integrity).toBe(0.8)
+  b.dock()
+  expect(b.ship.fuel).toBeGreaterThan(0)
+  const berthed = currentRecord(b.log.snapshot())
+  expect(berthed.shipLog.calls).toMatchObject([{ bodyId: 'earth', count: 1 }])
+  expect(berthed.voyage.snapshot.journal).toEqual(dry.voyage.snapshot.journal)
+  b.command({ type: 'service' })
+  expect(b.ship).toMatchObject({ fuel: 18000, integrity: 1 })
+}, 20000)

@@ -26,6 +26,8 @@ export const stationFenderBack = -54
 export const stagingRange = 160
 export const pilotRange = 1000
 export const stationRange = 30_000
+// Emergency supply level in kg, about 20 m/s on the stock translation jets.
+export const dockingFuel = 40
 
 export function portPose(): PortPose {
   return {

@@ -130,6 +130,8 @@ export interface PortDisplay {
   readonly mode: DockMode
   readonly align: boolean
   readonly canPilot: boolean
+  /** Local emergency jet fuel is available only with an empty tank. */
+  readonly canSupply: boolean
   readonly canTransfer: boolean
   readonly canService: boolean
   /** A refusal or in-progress transition prevents leaving the collar. */
@@ -146,7 +148,7 @@ export interface PortDisplay {
 }
 export type PortCommand =
   | { type: 'pause' | 'flights' | 'close' | 'align' | 'pace' | 'capture' | 'depart' | 'service' }
-  | { type: 'quote' | 'confirm' | 'confirmTow' | 'quoteHigh' | 'confirmHigh' | 'cancel' }
+  | { type: 'quote' | 'confirm' | 'confirmTow' | 'quoteHigh' | 'confirmHigh' | 'cancel' | 'supply' }
   | { type: 'mode'; mode: DockMode }
   | ({ type: 'move' } & DockInput)
   | { type: 'fit'; outfit: Outfit }

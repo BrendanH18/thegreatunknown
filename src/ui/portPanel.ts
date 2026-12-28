@@ -9,7 +9,7 @@ import type {
   Settings,
 } from '../core/contracts'
 import { label } from '../core/labels'
-import { finishes, payloads, pilotRange, stagingRange } from '../core/ports'
+import { dockingFuel, finishes, payloads, pilotRange, stagingRange } from '../core/ports'
 import { relayDiscountPercent, spectrometerBonusPercent } from '../game/payload'
 import { portInput } from './portInput'
 import { measure, writeReading } from './readings'
@@ -171,6 +171,7 @@ export function createPortPanel(
       </button>
       <span class="dpVisits"></span>
     </div>
+    <button class="dpSupply dpPrimary" hidden aria-description="Free station supply for the approach. Dock for full service.">Request ${dockingFuel} kg of emergency fuel</button>
     <div class="dpBody">
       <div class="dpLocal">
         <div class="dpTelemetry">
@@ -294,6 +295,7 @@ export function createPortPanel(
     cost = find('Cost'),
     values = cost.querySelectorAll('b')
   const align = button('align'),
+    requestFuel = button('supply'),
     pace = button('pace'),
     capture = button('capture')
   const service = button('service'),
@@ -369,6 +371,7 @@ export function createPortPanel(
     'align',
     'pace',
     'capture',
+    'supply',
     'quote',
     'cancel',
     'confirm',
@@ -470,6 +473,7 @@ export function createPortPanel(
     }
     const { port, reading, berth, canPilot, canTransfer, quote: trip } = data
     const near = !!(canPilot && reading && port && !berth && !trip)
+    const offerSupply = near && data.canSupply
     const phase = berth
       ? 'berthed'
       : trip?.tow
@@ -483,6 +487,7 @@ export function createPortPanel(
     const now = performance.now()
     const controlsChanged =
       changed ||
+      requestFuel.hidden === offerSupply ||
       mode !== data.mode ||
       (near &&
         (capture.disabled === reading?.ready || autoAlign !== data.align || rate !== data.pace)) ||
@@ -561,6 +566,7 @@ export function createPortPanel(
         )
       }
       if (controlsChanged) {
+        requestFuel.hidden = !offerSupply
         transfer.hidden = berth || (!trip && !canTransfer && near)
         quote.hidden = !!trip
         quote.disabled = !canTransfer

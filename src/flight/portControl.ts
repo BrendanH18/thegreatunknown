@@ -13,6 +13,7 @@ import type {
 } from '../core/contracts'
 import { label } from '../core/labels'
 import {
+  dockingFuel,
   dockReading,
   emptyShipLog,
   finishes,
@@ -21,7 +22,7 @@ import {
   portPose,
   stationRange,
 } from '../core/ports'
-import { makePort, readDock, seatShip, verifyBerth } from '../physics/ports'
+import { dockFlightProblem, makePort, readDock, seatShip, verifyBerth } from '../physics/ports'
 import { portGuard } from './portGuard'
 import { copyTranslation, type Navigation, zeroControls } from './telemetry'
 
@@ -110,6 +111,7 @@ export function createPortControl(
     mode: 'manual',
     align: false,
     canPilot: false,
+    canSupply: false,
     canTransfer: false,
     canService: false,
     canDepart: false,
@@ -185,6 +187,7 @@ export function createPortControl(
     d.reading = port ? reading : null
     d.canPilot =
       !!port && !d.berth && reading.range <= pilotRange && !ship.landed && ship.integrity > 0
+    d.canSupply = d.canPilot && ship.fuel === 0 && !d.quote && !dockFlightProblem(ship, reading)
     d.canTransfer =
       !!port && reading.range > pilotRange && !d.berth && !ship.landed && ship.integrity > 0
   }
@@ -318,6 +321,15 @@ export function createPortControl(
     }
     if (!d.canPilot) return
     switch (c.type) {
+      case 'supply':
+        if (!d.canSupply || !Number.isInteger(level) || level < 0 || level > 3) return
+        // Discard any jet pulse queued while dry. Keep the current flight and guidance.
+        release()
+        ship.fuel = dockingFuel
+        apply()
+        holdNoticeUntil = clock + 3
+        d.message = `Station supplied ${dockingFuel} kg · Dock for full service.`
+        break
       case 'mode':
         release()
         pilot?.reset()
