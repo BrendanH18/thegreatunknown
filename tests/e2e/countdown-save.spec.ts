@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import type { FlightRecord } from '../../src/core/contracts'
 import { advance, installClock } from '../lunar/clock'
 import { flightStorage } from './flightStorage'
 import { open } from './lowDetail'
@@ -35,17 +36,33 @@ function readDuringReload() {
   )
 }
 
-// A receipt sent before retiring the survey copy used to cost the next
-// reward. Dispatch both actions in the receipt task without a Playwright
-// round trip or a storage read in between.
+// Collect can appear while the burn plan is still saving. Every save
+// posts the same null message. Subscribe only once this single writer
+// queues the Earth survey, before it can notify us or retire its copy.
 function collectOnSurveyReceipt() {
-  const saved = new BroadcastChannel('thegreatunknown.flight.sol')
-  saved.onmessage = () => {
-    const control = document.querySelector<HTMLButtonElement>('.scan')
-    if (control?.querySelector('span')?.textContent !== 'Collect' || control.disabled) return
-    saved.close()
-    control.click()
-    location.reload()
+  const channel = 'thegreatunknown.flight.sol'
+  const put = IDBObjectStore.prototype.put
+  IDBObjectStore.prototype.put = function (value, key) {
+    const request = put.call(this, value, key)
+    if (this.name !== 'slots' || key !== 'sol') return request
+    const { record } = JSON.parse(new TextDecoder().decode(value.bytes)) as { record: FlightRecord }
+    if (!record.voyage.snapshot.journal.discoveries.length) return request
+    IDBObjectStore.prototype.put = put
+
+    // Exercise an unrelated notification before the survey commits.
+    const earlier = new BroadcastChannel(channel)
+    earlier.postMessage(null)
+    earlier.close()
+    const saved = new BroadcastChannel(channel)
+    saved.onmessage = () => {
+      const control = document.querySelector<HTMLButtonElement>('.scan')
+      if (control?.querySelector('span')?.textContent !== 'Collect' || control.disabled) return
+      saved.close()
+      // Keep both actions in the receipt task, with no intervening read.
+      control.click()
+      location.reload()
+    }
+    return request
   }
   window.lunarClock.schedule(5 * 60, '.scan span', 'Collect')
 }
