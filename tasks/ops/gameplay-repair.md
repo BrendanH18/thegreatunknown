@@ -112,3 +112,4 @@ files and sends each change through independent Claude review.
 | RA20 | `bx_cwz2xgru` | Review revised planetary capture estimates, marginal departures, station assistance and full approach |
 | RA21 | `bx_uhrv45nj` | Verify G25 and the corrected desktop transfer estimates, scrolling and consent on short laptops and phones |
 | RA22 | `bx_56ac6w9c` | Verify retimed tutorial updates from Review saved burn and Fast cancellation during burns |
+| RA23 | `bx_mnz8dn6c` | Check explicit starts through first-edit interruption races, account recovery and offline mode |
