@@ -703,7 +703,9 @@ export function createLandingPanel(
     tilt.classList.toggle('ldCaution', tipped)
     deck.classList.toggle('ldCritical', critical)
     const advice = fast
-      ? 'Slow descent to 0.5 m/s'
+      ? hasFuel && hoverLevel < 1 && (mode === 'manual' || mode === 'level')
+        ? 'Fast descent · Rate to brake'
+        : 'Slow descent to 0.5 m/s'
       : sideways
         ? 'Reduce drift below 0.5 m/s'
         : tipped

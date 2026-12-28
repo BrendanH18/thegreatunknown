@@ -164,10 +164,9 @@ export function createLandingPilot(sources?: readonly GravitySource[]): LandingP
       else {
         const available = full * stats.up
         controls.throttle = Math.max(0, Math.min(1, lift / available))
-        // Rate can coast briefly while a climb slows. Approach can already
-        // be easing into hover before the stricter hold check is satisfied.
-        result.canTrim =
-          mode === 'rate' || (gap <= 2 * hoverGap && Math.abs(vertical) <= 1 && stats.drift <= 1)
+        // Rate and local Approach both own vertical thrust. Coasting and
+        // braking are transient commands, never a pilot's throttle setting.
+        result.canTrim = true
         if (vertical < -1 && vertical * vertical > 2 * gap * (available - load))
           result.message = 'Impact risk · little room to brake'
         else if (budget(ship, level) < 15 * load) result.message = 'Low fuel · under 15 s of hover'

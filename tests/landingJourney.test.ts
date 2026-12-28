@@ -1075,7 +1075,46 @@ it.each([
   },
 )
 
-it.each(['approach', 'descent', 'ascent'] as const)(
+it.each(['moon', 'mars'])(
+  'hands over the whole local %s Approach and lets Rate brake the descent',
+  async (body) => {
+    for (const [gap, input] of [
+      [25, 'manual'],
+      [16, 'stick'],
+      [13, 'level'],
+      [10.5, 'manual'],
+    ] as const) {
+      const { landing, t, play, step, until } = await flight(body)
+      const deck = () => landing.view()!
+      landing.command({ type: 'mode', mode: 'approach' })
+      step()
+      await until(() => deck().reading.gap <= gap)
+      const { hover, throttle, reading } = deck()
+      if (gap === 25) expect(throttle).toBe(0)
+      else {
+        expect(throttle).toBeGreaterThan(0)
+        expect(reading.vertical).toBeLessThan(-1)
+      }
+      if (input === 'stick') play.dispatch({ type: 'control', axis: 'pitch', value: axis(0.2) })
+      else landing.command({ type: 'mode', mode: input })
+      step()
+      expect(deck()).toMatchObject({
+        mode: input === 'level' ? 'level' : 'manual',
+        throttle: hover,
+      })
+      for (let i = 1; i < 15; i++) step()
+      play.dispatch({ type: 'control', axis: 'pitch', value: 0 })
+      expect(deck().throttle).toBe(hover)
+      // Hover trim balances weight. The pilot still needs to stop any sink.
+      landing.command({ type: 'mode', mode: 'rate' })
+      await until(() => Math.abs(deck().reading.vertical) < 0.05)
+      expect(deck().reading.gap).toBeGreaterThan(4)
+      expect(t.endCause).toBe('')
+    }
+  },
+)
+
+it.each(['descent', 'ascent'] as const)(
   'leaves thrust off when steering during %s',
   async (stage) => {
     const { t, landing, ship, play, step, until } = await flight(
@@ -1084,12 +1123,11 @@ it.each(['approach', 'descent', 'ascent'] as const)(
       stage === 'descent' ? 'orbit' : undefined,
     )
     step()
-    if (stage === 'descent' || stage === 'approach') {
+    if (stage === 'descent') {
       landing.command({ type: 'mode', mode: 'approach' })
       step()
       await until(() => t.nav.controls.throttle > 0)
-      expect(t.autopilot?.engaged).toBe(stage === 'descent')
-      if (stage === 'approach') expect(landing.view()!.reading.gap).toBeGreaterThan(10)
+      expect(t.autopilot?.engaged).toBe(true)
     } else {
       landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
       await until(() => ship.landed)

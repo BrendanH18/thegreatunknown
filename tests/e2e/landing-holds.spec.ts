@@ -113,6 +113,35 @@ test('pad holds and keyboard Damp leave a lunar Rate hover powered', async ({ pa
 
 test.describe('touch landing controls', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('Level keeps thrust in a fast Approach and Rate stops the descent', async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000)
+    await open(page, approach)
+    const deck = page.locator('.landingDeck:visible')
+    const power = deck.locator('.ldPower')
+    const gap = deck.locator('.ldMotion b').first()
+    const vertical = deck.locator('.ldMotion b').nth(1)
+    await expect(power).toHaveText(/1[56]\.\d%/, ready)
+    await deck.locator('.ldAuto').tap()
+    await deck.getByRole('button', { name: 'Approach' }).tap()
+    await expect(gap).toHaveText(/^1[3-6]\./, ready)
+    await deck.getByRole('button', { name: 'Level', exact: true }).tap()
+    await expect(deck.locator('.ldStatus')).toHaveText('Level assist')
+    await expect(power).toHaveText(/1[56]\.\d%/)
+    const warning = deck.locator('.ldWarn')
+    await expect(warning).toHaveText('Fast descent · Rate to brake')
+    await expect(warning).toBeInViewport({ ratio: 0.99 })
+    await page.screenshot({ path: info.outputPath('approach-braking.png') })
+    await deck.getByRole('button', { name: 'Rate', exact: true }).tap()
+    await expect(deck.locator('.ldStatus')).toContainText('Rate assist')
+    await expect(vertical).toHaveText(/^[−-]?0\.0[0-4]$/, ready)
+    await expect(warning).toBeEmpty()
+    await expect(power).toHaveText(/1[56]\.\d%/, ready)
+    expect(Number(await gap.innerText())).toBeGreaterThan(1)
+    await page.screenshot({ path: info.outputPath('approach-recovered.png') })
+  })
+
   test('taking over while Approach is still slowing sets hover throttle', async ({
     page,
   }, info) => {
@@ -218,7 +247,7 @@ test.describe('touch landing controls', () => {
     await expect(power).toHaveText(/1[56]\.\d%/)
     await deck.getByRole('button', { name: 'Cut thrust' }).tap()
     await expect(power).toHaveText('0.0%')
-    await expect(deck.locator('.ldWarn')).toContainText('Slow descent', ready)
+    await expect(deck.locator('.ldWarn')).toHaveText('Fast descent · Rate to brake', ready)
     await expect(hint).toBeHidden()
   })
 })
