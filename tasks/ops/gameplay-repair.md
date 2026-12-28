@@ -833,3 +833,13 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_m5cxpwvw` | Combined · chrome · production flight and interface checks 4 of 4 |
 | G160 | `bx_4rk588jt` | Verify recoverable routes from the nearly vertical climb when circularization is unavailable. Test landing, alert timing and the small Deimos case. |
 | G161 | `bx_scjzrqqf` | Give the pilot time to Cut when pricing a paid climb. Keep instructions stable while burning and test the last affordable departure. |
+| Lead | `bx_hgmjy29s` | Combined · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_6ghy66ch` | Combined · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_xfmc4h6v` | Combined · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_w33b5c4d` | Combined · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_2wt5tp55` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_3nk8jy56` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_g59kyu38` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
+| Lead | `bx_kt3sg6cm` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
+| Lead | `bx_h3vgjyzx` | Make the mission board, the scanner and the flight strip agree on the safe route after a first reading. |
+| G162 | `bx_mhdrjcm5` | Keep the low-fuel sidestep open 4–5 m up and verify a real landing on rough Mars and Moon terrain. |
