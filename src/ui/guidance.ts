@@ -30,7 +30,7 @@ function programReadings(auto: AutopilotDisplay, flight: Session['flight']): rea
     auto.phase === 'planning' ? 'Planning…' : until === null ? '—' : countdown(until - flight.time)
   return [
     ['Next event', next],
-    ['Warp', flight.warp + '×'],
+    ['Warp', auto.fastCoast === 'active' ? 'Fast' : flight.warp + '×'],
   ]
 }
 

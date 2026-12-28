@@ -127,6 +127,9 @@ export interface AutopilotDisplay {
   readonly steering: SteeringStatus | null
   /** Fastest warp the pilot allows while it coasts. */
   readonly cap: number
+  /** An extra press at maximum warp can batch normal ticks on a long
+   * transfer. Armed between eligible coasts, cleared on takeover or reload. */
+  readonly fastCoast?: 'available' | 'armed' | 'active' | undefined
   /** The program being considered in the dialog. */
   readonly draft: AutopilotDraft | null
 }

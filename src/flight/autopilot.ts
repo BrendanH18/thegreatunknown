@@ -147,6 +147,7 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     worstMs: 0,
     disengagements: 0,
     reusedTransfers: 0,
+    fastCoastSteps: 0,
   }
   let tree: Ephemeris | null = null
   let program: AutopilotProgram | null = null
@@ -224,6 +225,7 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     program = work = steering = burn = null
     rate = 1
     display.engaged = false
+    display.fastCoast = undefined
     display.request = display.until = display.steering = null
     display.title = display.label = ''
     display.phase = 'idle'
@@ -572,14 +574,38 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     return ''
   }
 
+  // Only batch already accepted, ordinary on-rails flight. Leave at least
+  // two seconds at the normal top speed before the next planned event.
+  // A departure, approach or frame change drops the actual warp to 1×.
+  function pace(time: number) {
+    if (display.request?.program !== 'transfer') return
+    const enabled = display.fastCoast === 'active' || display.fastCoast === 'armed'
+    const clear =
+      display.phase === 'coasting' &&
+      nav.rails &&
+      nav.warp === fastest &&
+      display.cap === fastest &&
+      until - time > fastest * (enabled ? 2 : 10)
+    display.fastCoast = enabled ? (clear ? 'active' : 'armed') : clear ? 'available' : undefined
+  }
+
   /** The pilot's warp keys set a ceiling instead of fighting over the rate. */
   function limit(change: 'slower' | 'faster' | number) {
+    if (change === 'faster' && display.fastCoast) {
+      if (display.fastCoast === 'available') display.fastCoast = 'active'
+      return display.cap
+    }
+    if (change === 'slower' && display.fastCoast === 'active') {
+      display.fastCoast = undefined
+      return display.cap
+    }
     const from = change === 'slower' && rate > 1 ? rate : display.cap
     const value =
       typeof change === 'number'
         ? change
         : (rates[rates.indexOf(from) + (change === 'faster' ? 1 : -1)] ?? from)
     if (!rates.includes(value)) return null
+    display.fastCoast = undefined
     display.cap = value
     nav.warp = rate = Math.min(rate, value)
     return value
@@ -608,6 +634,7 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     update,
     prepare,
     limit,
+    pace,
     /** Never warp past the end of a coast. */
     coastLeft: (time: number) => (display.phase === 'coasting' ? until - time : Infinity),
     message() {

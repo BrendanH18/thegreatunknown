@@ -409,6 +409,8 @@ export function createActions(t: Ticks, io: IO) {
         if (t.autopilot?.engaged && !t.nav.paused) {
           const cap = t.autopilot.limit(a.type === 'warp' ? a.factor : a.type)
           if (cap === null) return
+          if (t.autopilot.display.fastCoast === 'active')
+            return note('Fast coasts on · Decrease time warp to cancel')
           return note(cap > 1 ? 'Autopilot · warp up to ' + cap + '×' : 'Autopilot · stays at 1×')
         }
         if (rate === undefined) return

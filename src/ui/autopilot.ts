@@ -79,6 +79,9 @@ const markup = `
     <p>Burns and the hover run at 1×, burns after about a minute to align. Use the warp arrows
     or keys to limit the speed of a coast. Reviewing a jump sets this limit to 1× even if you
     cancel. Raise it to speed up again.</p>
+    <p>On long transfers, look for Fast → at 100,000×. Increase warp once more to
+    fast-forward the quiet stretches. The ship still slows for encounters and burns.
+    Decrease warp to cancel. The setting lasts for this transfer only.</p>
     <p>The hover never touches down. Left alone it lasts until only the fuel for the climb back is
     left, and then returns to orbit. The Δv in its plan covers one minute.
     Taking over cuts the engine, so the ship falls until you throttle up.

@@ -483,14 +483,27 @@ export function createHud(
         !picker.dialog.open &&
         narrow.matches,
     )
-    write('.factor', paused ? 'Paused' : warp + '×')
+    const fast = auto?.fastCoast
+    const canFastForward = fast === 'available'
+    write('.factor', paused ? 'Paused' : fast === 'active' ? 'Fast' : warp + '×')
     const capped = auto && auto.cap < 100000
-    write('.warp small', capped ? 'Max ' + auto.cap + '×' : 'Time warp')
+    write(
+      '.warp small',
+      capped
+        ? 'Max ' + auto.cap + '×'
+        : canFastForward
+          ? 'Fast →'
+          : fast === 'armed'
+            ? 'Fast set'
+            : 'Time warp',
+    )
     // With the autopilot engaged they set its cap, also while it holds 1×.
     disable(slower, paused || (auto?.cap ?? warp) <= 1)
     disable(
       faster,
-      paused || (auto ? auto.cap : burn && !session.planner?.coasting ? Infinity : warp) >= 100000,
+      paused ||
+        (!canFastForward &&
+          (auto ? auto.cap : burn && !session.planner?.coasting ? Infinity : warp) >= 100000),
     )
     write('.cycleView span', view)
     hud.classList.toggle('cockpit', view === 'cockpit')
@@ -625,8 +638,16 @@ export function createHud(
       ['.recenter', 'Recenter camera', key(bindings, 'recenter', '0')],
       ['.openAutopilot', 'Autopilot', picker.shortcuts.autopilot],
       ['.settings', 'Settings', key(bindings, 'settings', 'Comma')],
-      ['.slower', 'Decrease time warp', key(bindings, 'slower', 'BracketLeft')],
-      ['.faster', 'Increase time warp', key(bindings, 'faster', 'BracketRight')],
+      [
+        '.slower',
+        fast === 'active' || fast === 'armed' ? 'Cancel fast coasts' : 'Decrease time warp',
+        key(bindings, 'slower', 'BracketLeft'),
+      ],
+      [
+        '.faster',
+        canFastForward ? 'Fast-forward transfer coasts' : 'Increase time warp',
+        key(bindings, 'faster', 'BracketRight'),
+      ],
     ] as const) {
       const button = find(selector)
       if (button.ariaLabel !== title) button.ariaLabel = title

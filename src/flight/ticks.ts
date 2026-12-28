@@ -508,6 +508,7 @@ export function createTicks(
       pause(true)
     } else if (deflected) synchronize()
     else snapshots.push(ship, time, !powered)
+    computer?.pace(time)
   }
   function present(alpha: number) {
     const pose = snapshots.sample(alpha)

@@ -31,6 +31,7 @@ import { createAtlasRoute } from './atlasRoute'
 import { createLanding } from './landing'
 import { flightObservatory } from './observatory'
 import { orbitFraming } from './orbitFraming'
+import { pacedSteps } from './pace'
 import { flightPhotos, type PhotoView } from './photos'
 import { createTicks } from './ticks'
 import { createWalkCamera } from './walkCamera'
@@ -584,19 +585,7 @@ export function createPlay({
     photos,
     step(dt: number) {
       if (covered()) return
-      // Pacing repeats real short steps. Contacts, operator takeover and
-      // the visit log can all change the permitted rate during this batch.
-      const count = t.ports?.active ? t.ports.pace : (t.landing?.pace ?? 1)
-      for (let i = 0; i < count; i++) {
-        actions.step(dt)
-        if (campaign?.live) journey?.switched()
-        if (
-          t.nav.paused ||
-          (t.ports?.active ? t.ports.pace : (t.landing?.pace ?? 1)) < count ||
-          t.stats().accepted === 0
-        )
-          break
-      }
+      pacedSteps(t, actions.step, campaign?.live ? journey?.switched : undefined, dt)
     },
     read: actions.read,
     look: actions.look,
