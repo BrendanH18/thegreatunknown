@@ -254,6 +254,8 @@ it.each([
   ['moon', 104, 'in', 40, 'caution'],
   ['moon', 104, 'left after clearing', 12, 'clear'],
   ['moon', 104, 'left after clearing', 16, 'caution'],
+  ['moon', 104, 'left after moving in', 16, 'clear'],
+  ['moon', 104, 'left after moving in', 20, 'caution'],
   ['mars', 250, 'back', 32, 'caution'],
   ['saturn', 100_000, 'back', 24, 'caution'],
 ] as const)(
@@ -262,14 +264,19 @@ it.each([
     const a = flight(id)
     const { actions, t, ports } = a
     a.open()
-    if (direction === 'left after clearing') {
+    const fromClear = direction === 'left after clearing' || direction === 'left after moving in'
+    if (fromClear) {
       a.command({ type: 'mode', mode: 'clear' })
       a.step(150 * 60)
       expect(ports.display.message).toBe('Clear of arrays · speed matched')
     }
     a.command({ type: 'mode', mode: 'manual' })
+    if (direction === 'left after moving in') {
+      a.command({ type: 'move', forward: 1, right: 0, up: 0 })
+      a.step(40 * 60)
+    }
     const forward = direction === 'in' ? 1 : direction === 'back' ? -1 : 0
-    const right = direction === 'right' ? 1 : direction === 'left after clearing' ? -1 : 0
+    const right = direction === 'right' ? 1 : fromClear ? -1 : 0
     a.command({ type: 'move', forward, right, up: 0 })
     a.step(seconds * 60)
     a.command({ type: 'close' })

@@ -20,7 +20,14 @@ import {
   strays,
 } from '../autopilot/orbits'
 import { hopBetween, type Hop } from '../autopilot/route'
-import { dockReading, pilotRange, stagingRange, stationFenderRadius } from '../core/ports'
+import {
+  collarOffset,
+  dockReading,
+  pilotRange,
+  stagingRange,
+  stationFenderBack,
+  stationFenderRadius,
+} from '../core/ports'
 import { readDock } from '../physics/ports'
 import { inner, norm } from '../physics/vectors'
 import { engineExhaust, scheduleBurn, thrust } from '../ship/burn'
@@ -77,6 +84,13 @@ export function stationDeparture(
     let crossing: number
     if (gap <= 0) {
       crossing = dock.closing > 0 ? dock.gap / dock.closing : 0
+      // A diagonal coast can clear the collar then clip the side. Check
+      // closest approach between the faces, ending the coast at ignition.
+      if (dock.closing > 0 && dock.drift > 0) {
+        const exit = (dock.gap + collarOffset - stationFenderBack) / dock.closing
+        const nearest = -(dock.right * dock.across + dock.up * dock.vertical) / dock.drift ** 2
+        crossing = Math.max(crossing, Math.min(nearest, exit, wait))
+      }
     } else {
       if (gap > pilotRange || travel + dock.closing * burn.duration < gap) return null
       // Solve gap = closing * t + a * t² / 2. Initial acceleration slightly

@@ -141,6 +141,13 @@ describe('station clearance on an altitude quote', () => {
     expect(stationDeparture(near(0, 110, 2, -2.5), request, leg, level)).toBeNull()
   })
 
+  it('accounts for the side of the station while aligning, only up to the rear face', () => {
+    // Cross the front at 20 s and the rear at about 45 s. The ship
+    // clears the collar in both cases but drifts into the side in one.
+    expect(stationDeparture(near(112, 50, -1.25, -2.5), request, leg, level)?.blocked).toBe(false)
+    expect(stationDeparture(near(112, 50, -1, -2.5), request, leg, level)).toBeNull()
+  })
+
   it('stays quiet after Move clear, behind the station, passing across it or far away', () => {
     for (const flight of [near(125), near(0, -160), near(0, stagingRange, 3), near(0, 20_000)])
       expect(stationDeparture(flight, request, leg, level)).toBeNull()
