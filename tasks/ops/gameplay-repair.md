@@ -73,3 +73,4 @@ files and sends each change through independent Claude review.
 | G25 | `bx_aphe52bs` | Autopilot route review on small phones |
 | G26 | `bx_f3pjx43d` | Fly the outward mission in the game with real controls |
 | Lead | `bx_xvcvvugn` | Optional fast-forward on extended unpowered transfer coasts |
+| G27 | `bx_rv75up3j` | Review and file a completed docking mission from the berth |
