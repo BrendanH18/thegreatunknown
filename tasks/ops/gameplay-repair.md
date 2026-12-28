@@ -316,3 +316,5 @@ and run non-browser checks on their respective Boats.
 | OP30 | `bx_3np8yjxk` | Independent recheck of late OP26 lunar flyby and preflight regressions in journal naming and sky rendering, including previous control and visual checks |
 | Lead | `bx_wh5wbfxg` | Verify the stock Survey guide and refused transfer agree on a moon survey from Jupiter and protect both jump fares |
 | OP29 | `bx_dyhdtt87` | Recheck G83 and G84, trajectory rejections, low fuel, survey advice, paid routes, evidence and tests after the OP25 and OP26 findings |
+| G86 | `bx_fhnv34rp` | Add deterministic sky worker cancellation coverage from OP30. Use tests/m8-sky and the task handoff only |
+| Lead | `bx_nx7c3vd3` | Reproduce advice on a distant start, check the cockpit objective and guide against the actual transfer options and keep real trade consent |
