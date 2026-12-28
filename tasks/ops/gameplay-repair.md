@@ -795,3 +795,4 @@ and run non-browser checks on their respective Boats.
 | OP92 | `bx_8u7w5hss` | Opus 5.6 High recheck of OP91, G144–145, warning consistency and the final 40 metres on short phones. |
 | OP93 | `bx_nfahcz34` | Opus 5.6 High recheck of slow storage on paid jumps, offline resume on a pending retry, and sound with a lesson or a verified Earth save. |
 | Lead | `bx_euraxqep` | Build the combined game and prepare clean copies for release checks. |
+| G147 | `bx_zz25qjhr` | Keep mission advice honest when there is too little fuel for an orbital launch from stable ground. |
