@@ -608,6 +608,28 @@ it.each(['retime', 'review', 'expire'] as const)(
   },
 )
 
+function openInterruptedBurn(stop: 'abort' | 'pause') {
+  const remember = vi.fn()
+  const run = setup('sol', surveyed(), undefined, {
+    live: true,
+    firstOrbit: { ...firstOrbit(), remember },
+  })
+  const { act, advance, ticks, ready, render } = run
+  const node = { time: ticks.current().time + 60, prograde: 10, normal: 0, radial: 0 }
+  ticks.nav.nodes = [node]
+  const editor = { ...idle, canExecute: true }
+  act({ type: 'panel', panel: 'orbit' })
+  ready()
+  expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
+  act({ type: 'execute' })
+  advance(120)
+  if (stop === 'abort') act({ type: 'abortBurn' })
+  act({ type: 'panel', panel: 'orbit' })
+  const now = ready().flight.time
+  expect(render!(editor)).toMatchObject({ stage: stop === 'abort' ? 'review' : 'frozen' })
+  return { ...run, remember, editor, node, now }
+}
+
 it.each([
   ['abort', 'time', 120, true],
   ['abort', 'normal', 3, true],
@@ -620,23 +642,8 @@ it.each([
 ] as const)(
   '%s then commit %s = %i before flying (corrected %s)',
   (stop, field, value, correct) => {
-    const remember = vi.fn()
-    const { act, advance, ticks, ready, render, dispose } = setup('sol', surveyed(), undefined, {
-      live: true,
-      firstOrbit: { ...firstOrbit(), remember },
-    })
-    const node = { time: ticks.current().time + 60, prograde: 10, normal: 0, radial: 0 }
-    ticks.nav.nodes = [node]
-    const editor = { ...idle, canExecute: true }
-    act({ type: 'panel', panel: 'orbit' })
-    ready()
-    expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
-    act({ type: 'execute' })
-    advance(120)
-    if (stop === 'abort') act({ type: 'abortBurn' })
-    act({ type: 'panel', panel: 'orbit' })
-    const now = ready().flight.time
-    expect(render!(editor)).toMatchObject({ stage: stop === 'abort' ? 'review' : 'frozen' })
+    const { act, advance, ticks, ready, render, dispose, remember, editor, node, now } =
+      openInterruptedBurn(stop)
     const lesson = { ...node, time: now + 60 }
     const custom = { ...lesson, [field]: field === 'time' ? now + value : value }
     render!({ ...idle, draft: custom })
@@ -659,6 +666,47 @@ it.each([
     for (let i = 0; i < 2; i++)
       expect(render!(idle)).toMatchObject({ stage: correct ? 'check' : 'orbit' })
     expect(remember).toHaveBeenCalledTimes(correct ? 1 : 0)
+    dispose()
+  },
+)
+
+it.each([
+  ['abort', 65, 8, 'execute'],
+  ['pause', 65, 8, 'retime'],
+  ['pause', 120, 70, 'execute'],
+  ['abort', 120, 70, 'retime'],
+  ['abort', 65, 8, 'custom'],
+] as const)(
+  '%s then revise to T+%i, coast %i s and %s via Orbit without Review',
+  (stop, lead, wait, action) => {
+    const { act, advance, ticks, ready, render, dispose, remember, editor, node, now } =
+      openInterruptedBurn(stop)
+    const custom = action === 'custom'
+    const revised = { ...node, time: now + lead, normal: custom ? 3 : 0 }
+    render!({ ...idle, draft: revised })
+    act({ type: 'burn', nodes: [revised] })
+    ready()
+    expect(render!(editor)).toMatchObject({ stage: 'correct', adjustment: { field: 'time' } })
+    act({ type: 'panel', panel: 'flight' })
+    advance(wait * 60)
+    expect(render!(idle)).toMatchObject({ plan: custom ? 'custom' : 'saved' })
+    act({ type: 'panel', panel: 'orbit' })
+    const time = ready().flight.time
+    render!(editor)
+    if (action === 'retime') {
+      const draft = { ...node, time: time + 60 }
+      expect(render!({ ...idle, draft })).toMatchObject({ stage: 'update' })
+      act({ type: 'burn', nodes: [draft] })
+      ready()
+      expect(render!(editor)).toMatchObject({ stage: 'compare' })
+    }
+    expect(remember).not.toHaveBeenCalled()
+    act({ type: 'execute' })
+    expect(render!(idle)).toMatchObject({ stage: custom ? 'busy' : 'countdown' })
+    advance(62 * 60)
+    expect(ticks.planning.outcome).toBe('complete')
+    expect(render!(idle)).toMatchObject({ stage: custom ? 'orbit' : 'check' })
+    expect(remember).toHaveBeenCalledTimes(custom ? 0 : 1)
     dispose()
   },
 )

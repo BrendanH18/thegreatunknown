@@ -605,6 +605,16 @@ export function createTutorial() {
         const replacement = rescheduled || (updated && draftEpoch === s.flight.time)
         const status =
           replacement || (added && draftEpoch === s.flight.time) ? nodeStatus(s, replacement) : null
+        // A longer delay can enter the lesson window while coasting. Restore
+        // only this unfired edit's time. Orbit still has to verify its forecast.
+        if (
+          node === accepted &&
+          !Number.isFinite(burnTime) &&
+          !armed &&
+          !fired &&
+          plan(s) === 'saved'
+        )
+          burnTime = node.time
         const reopened = !outcome && !Number.isFinite(epoch) && tracked(node)
         if (replacement && (status === 'correct' || status === 'revise' || status === 'late')) {
           // Follow edits to this node, but never reuse the cancelled burn's
