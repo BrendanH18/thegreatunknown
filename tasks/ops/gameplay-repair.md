@@ -905,3 +905,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_38bhkdt9` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
 | Lead | `bx_q9nhpphb` | Reproduce OP114 with Rate and steering held before a survey warp. Check refusal, release, acknowledgement and coast. |
 | OP115 | `bx_2c4f3qsa` | Opus 5.6 High check that rejected warp taps on Deimos explain why, that acknowledgement still works after releasing the controls and that the pilot can still brake. |
+| Lead | `bx_pk5tftx2` | Find a readable place for periapsis on a short phone while steering. Compare actual cockpit captures at both sizes. |
+| OP116 | `bx_vrwaadsz` | Opus 5.6 High replay the supported Mars landing through save and relaunch and check the new terrain contact normals across the landing cases. |
