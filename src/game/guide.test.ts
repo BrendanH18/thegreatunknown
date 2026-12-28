@@ -4,7 +4,7 @@ import { telemetry } from '../flight/telemetry'
 import { describe, propagate } from '../physics'
 import { createEphemeris } from '../physics/ephemeris'
 import { solarSystem } from '../universe'
-import { flightWarning } from './guide'
+import { complete, flightWarning, stationHint, type GuideSession } from './guide'
 import { createProgression } from './index'
 
 const sol = solarSystem()
@@ -150,6 +150,72 @@ function departure() {
   expect(p.journal.objective).toBe('Target the Moon')
   return p
 }
+
+function arrival(primary: GravitySource, fuel: number) {
+  const f = circular(primary)
+  f.ship.fuel = fuel
+  const tree = createEphemeris(sol)
+  tree.sample(f.time)
+  return telemetry(tree, { ...f, target: primary.body.id }, f.ship).read(f.ship, f.time)
+}
+
+it('offers a lunar fuel stop after sampling and preserves the durable return marker', () => {
+  const p = departure()
+  const flight = arrival(moon, 3907)
+  const session = { journal: p.journal, panel: 'flight' as const, scanProgress: 0, flight }
+  hint(p, flight)
+  expect(stationHint(session)).toBeUndefined()
+  scan(p, flight)
+  expect(stationHint(session)).toBeUndefined()
+  expect(p.act({ type: 'collect' }, flight).accepted).toBe(true)
+  expect(stationHint(session)).toBe('Fuel for Earth · Flights → Space stations')
+  expect(p.journal.objective).toBe('Target Earth')
+  expect(stationHint({ ...session, flight: arrival(moon, 17995) })).toBeUndefined()
+  const home = arrival(earth, 32)
+  expect(hint(p, home)).toBe(complete)
+  const restored = createProgression('sol', 5, p.journal)
+  const loaded = { ...session, journal: restored.journal, flight: home }
+  expect(stationHint(loaded)).toBe('Low fuel · Flights → Space stations')
+  expect(stationHint({ ...loaded, flight: arrival(earth, 1100) })).toBeUndefined()
+  expect(stationHint({ ...loaded, flight })).toBeUndefined()
+  expect(restored.journal.objective).toBe(complete)
+})
+
+it('keeps hazards, missions, controls and active plans ahead of a fuel stop', () => {
+  const journal = departure().journal
+  const flight = arrival(earth, 0)
+  const session = { journal, flight, panel: 'flight' as const, scanProgress: 0 }
+  const { orbit, primary, controls, ship } = flight
+  expect(stationHint(session)).toContain('Flights → Space stations')
+  expect(stationHint({} as GuideSession)).toBeUndefined()
+  expect(stationHint({ ...session, assignment: 'Dock at Meridian' })).toBeUndefined()
+  expect(stationHint({ ...session, scanProgress: 0.2 })).toBeUndefined()
+  expect(stationHint({ ...session, panel: 'orbit' })).toBeUndefined()
+  expect(
+    stationHint({ ...session, journal: createProgression('sandbox', 5).journal }),
+  ).toBeUndefined()
+  const autopilot = { engaged: true, phase: 'coasting' } as NonNullable<GuideSession['autopilot']>
+  expect(stationHint({ ...session, autopilot })).toBeUndefined()
+  const floor = primary.body.radius + primary.body.atmosphere!.top + 20_000
+  const blocked: Partial<Flight>[] = [
+    { sources: [primary] },
+    { warp: 10 },
+    { rails: true },
+    { paused: true },
+    { nodes: [{ time: 500, prograde: 1, radial: 0, normal: 0 }] },
+    { controls: { ...controls, throttle: 1 } },
+    { controls: { ...controls, yaw: 1 } },
+    { ship: { ...ship, landed: true } },
+    { ship: { ...ship, hold: 'pilot' } },
+    { ship: { ...ship, heat: 1 } },
+    { orbit: { ...orbit, periapsis: floor } },
+    { orbit: { ...orbit, apoapsis: primary.soi } },
+    { orbit: { ...orbit, energy: 1, period: null, apoapsis: null } },
+    { trajectory: predict(flight, primary, primary.body.radius) },
+  ]
+  for (const change of blocked)
+    expect(stationHint({ ...session, flight: { ...flight, ...change } })).toBeUndefined()
+})
 
 it.each([
   { primary: earth, expected: 'Autopilot → Fly to… → Moon' },

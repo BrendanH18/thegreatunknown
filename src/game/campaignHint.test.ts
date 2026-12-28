@@ -56,6 +56,81 @@ function ready() {
   return g
 }
 
+function lowOrbit(id: string, fuel = 32) {
+  const f = orbit(id, id === 'jupiter' || id === 'saturn' ? 1_000_000 : 400_000)
+  return { ...f, ship: { ...f.ship, fuel } }
+}
+
+it('adds a Far Lantern route before Earth without replacing a survey or the drive offer', () => {
+  const g = funded()
+  const f = lowOrbit('moon', 3907)
+  const guide = () => campaignHint(read(g.journal, f), signals)!
+  expect(guide().reason).not.toContain('Far Lantern')
+  expect(g.act({ type: 'scan' }, f).accepted).toBe(true)
+  g.advance(f, 4)
+  expect(g.act({ type: 'collect' }, f).accepted).toBe(true)
+  expect(guide()).toMatchObject({
+    title: 'Review Jump drive 1',
+    reason: expect.stringContaining('2 data + 1 resource'),
+  })
+  expect(guide().reason).toMatch(
+    /Earth.*Far Lantern.*Flights → Space stations → Quote transfer.*Guided approach.*Capture.*Service ship/,
+  )
+  expect(campaignHint(read(g.journal, orbit('moon')), signals)?.reason).not.toContain('Far Lantern')
+})
+
+it.each([
+  ['earth', 'Meridian'],
+  ['moon', 'Far Lantern'],
+  ['mars', 'Aster Vale'],
+  ['jupiter', 'Stormwatch'],
+  ['saturn', 'Shepherd'],
+])('offers the local station at %s even outside the station pose range', (id, name) => {
+  const f = lowOrbit(id)
+  expect(f.station).toBeNull()
+  const s = read(ready().journal, f)
+  const advice = campaignHint(s, signals)!
+  expect(advice.reason).toContain(name)
+  expect(advice.reason).toContain('Flights → Space stations → Quote transfer')
+  expect(campaignHint({ ...s, assignment: 'Survey this world' }, signals)?.reason).not.toContain(
+    name,
+  )
+})
+
+it('checks the fitted fare and the actual transfer controls without promising service', () => {
+  const g = funded()
+  const f = lowOrbit('earth', 0)
+  expect(g.act({ type: 'upgrade', item: 'jump' }, f).accepted).toBe(true)
+  const next = (flight: Flight) => campaignHint(read(g.journal, flight), signals)!
+  expect(next(f)).toMatchObject({
+    title: 'Check fuel reserves',
+    reason: expect.stringContaining('Flights → Space stations → Quote transfer'),
+    unmet: ['500 kg required'],
+  })
+  expect(next(f).reason).toContain('tow')
+  const station = {
+    id: 'earth',
+    pose: portPose(),
+    range: 1000,
+    ready: false,
+    selected: false,
+    docked: false,
+  } as const
+  const near = { ...lowOrbit('earth'), station }
+  expect(next(near).reason).toContain('Guided approach')
+  expect(next(near).reason).not.toMatch(/Quote transfer|tow/)
+  expect(next({ ...f, station }).reason).not.toMatch(/Quote transfer|tow|Guided approach/)
+  expect(next({ ...near, station: { ...station, range: 1001 } }).reason).toContain('Quote transfer')
+  for (const change of [{ docked: true }, { selected: true }])
+    expect(next({ ...near, station: { ...station, ...change } }).reason).not.toContain(
+      'Space stations',
+    )
+  expect(next(lowOrbit('venus')).reason).not.toContain('Space stations')
+  expect(
+    next({ ...f, nodes: [{ time: 300, prograde: 2, normal: 0, radial: 0 }] }).reason,
+  ).not.toContain('Quote transfer')
+})
+
 it('keeps two same-seed histories independent across commands, aliases, cancellations and modes', () => {
   const first = createProgression('sol', 1),
     second = createProgression('sol', 1)

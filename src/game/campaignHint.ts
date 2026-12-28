@@ -1,7 +1,9 @@
 import { relativeState } from '../core'
-import type { Destination, Flight, Journal, Session, Star } from '../core/contracts'
+import type { Destination, Flight, Journal, Star } from '../core/contracts'
+import { pilotRange, portNames } from '../core/ports'
+import { fuelStation, type GuideSession } from './guide'
 import { fuelLabel, quoteJump, stationJumpBlock } from './jump'
-import { dustRange, scanRange } from './payload'
+import { dustRange, jumpCost, scanRange } from './payload'
 import { targetName } from './targetName'
 import { driveTrade, price } from './upgradeCosts'
 import { dataAward, journalLimit, validateJournal, validId, validStar } from './validation'
@@ -49,7 +51,7 @@ function offer(j: Journal, item: 'jump' | 'scanner', purpose: string) {
   const amount = cost.data + ' data' + (cost.resources ? ' + ' + materials(cost.resources) : '')
   return {
     unmet,
-    review: hint('Review ' + label, 'Flights → Upgrades · ' + amount + '. ' + purpose),
+    review: hint('Review ' + label, ('Flights → Upgrades · ' + amount + '. ' + purpose).trimEnd()),
   }
 }
 
@@ -164,17 +166,8 @@ function travel(f: Flight, j: Journal, o: Observations, atHome: boolean) {
 }
 
 /** On demand, after an observed tick. No commands, forecasts or catalogue queries. */
-export function campaignHint(
-  {
-    flight: f,
-    journal: j,
-    planner,
-    autopilot,
-    panel,
-    scanProgress,
-  }: Pick<Session, 'flight' | 'journal' | 'planner' | 'autopilot' | 'panel' | 'scanProgress'>,
-  o: Observations,
-): CampaignHint | null {
+export function campaignHint(session: GuideSession, o: Observations): CampaignHint | null {
+  const { flight: f, journal: j, planner, autopilot, panel, scanProgress } = session
   // The caller authenticates voyage.home and the journal seed against the
   // same authority. Never derive a home from the first visit or the target.
   if (j.mode === 'sandbox' || !validStar(o.home)) return null
@@ -233,9 +226,29 @@ export function campaignHint(
       'Finish scanning',
     ])
 
+  const port = fuelStation(session)
+  const next = nextStep(f, j, o, atHome, !!port)
+  if (!port) return next
+  const stop =
+    port === 'beforeEarth'
+      ? 'For fuel before Earth, check ' + portNames.moon
+      : 'For fuel, check ' + portNames[port]
+  const local = f.station && f.station.range <= pilotRange
+  const route = local
+    ? 'Flights → Space stations.'
+    : 'Flights → Space stations → Quote transfer. Review the transfer or tow if offered.'
+  const dock = 'Within 1 km, try Guided approach → Capture → Service ship.'
+  return { ...next, reason: `${next.reason}\n${stop}. ${route} ${dock}` }
+}
+
+function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasStation: boolean) {
   const drive = j.upgrades.jump
   if (!drive) {
-    const next = offer(j, 'jump', 'Reserve this amount for paid travel before buying other gear.')
+    const next = offer(
+      j,
+      'jump',
+      hasStation ? '' : 'Reserve this amount for paid travel before buying other gear.',
+    )
     if (!next.unmet.length) return next.review
     const trade = driveTrade(j)
     if (trade)
@@ -258,6 +271,9 @@ export function campaignHint(
   if (o.destination) return travel(f, j, o, atHome)
   const localSurvey = survey(f, j, [])
   if (localSurvey) return localSurvey
+  // At a fuel stop, explain an unaffordable jump before optional purchases.
+  if (hasStation && f.ship.fuel < jumpCost(drive, f.outfit, f.merit).fuelKg)
+    return travel(f, j, o, atHome)
   if (atHome) {
     // A visit to the Sun alone need not be a return from another star.
     const local = new Set(f.sources.map((s) => s.body.id))

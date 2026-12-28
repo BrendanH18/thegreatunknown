@@ -1,5 +1,7 @@
-import type { Flight, Journal } from '../core/contracts'
-import { dustRange } from './payload'
+import { floorRadius } from '../autopilot/orbits'
+import type { Flight, Journal, PortId, Session } from '../core/contracts'
+import { pilotRange, portIds } from '../core/ports'
+import { baseJumpFuelKg, dustRange } from './payload'
 import { driveTrade } from './upgradeCosts'
 
 export const complete = 'Survey complete · Explore another world'
@@ -7,6 +9,8 @@ export const burnArmed = 'Burn armed · steer to cancel'
 const earthScan = 'Scan Earth'
 const earthDust = 'Collect Earth dust'
 const moonScan = 'Scan the Moon'
+const lunarScan = 'Lunar orbit · Scan the Moon'
+const scanningHint = 'Keep the scan target in range'
 const moonDust = 'Collect Moon dust'
 const home = 'Return to Earth orbit'
 const apsisTolerance = 0.001 // metres
@@ -141,6 +145,109 @@ export function flightWarning(f: Flight, surface?: SurfacePower) {
   return hazard(f, f.altitude, p.x * v.x + p.y * v.y + p.z * v.z < 0, surface)
 }
 
+export type GuideSession = Pick<
+  Session,
+  'flight' | 'journal' | 'panel' | 'assignment' | 'planner' | 'autopilot' | 'scanProgress'
+>
+
+// Match the transfer's preferred onward reserve. A stock lunar arrival
+// usually has more, so suggest checking the return leg below half a tank.
+const onwardFuel = 2 * baseJumpFuelKg + 100
+
+export function fuelStation(s: GuideSession): PortId | 'beforeEarth' | undefined {
+  const { flight: f, journal: j, planner, autopilot } = s
+  if (
+    (j?.mode !== 'sol' && j?.mode !== 'unknown') ||
+    s.panel !== 'flight' ||
+    s.assignment ||
+    s.scanProgress !== 0 ||
+    planner?.guidance ||
+    planner?.state === 'computing' ||
+    autopilot?.engaged ||
+    (autopilot && autopilot.phase !== 'idle') ||
+    f?.sources?.[0]?.body.id !== 'sun'
+  )
+    return
+  const { ship, primary, orbit, station, controls } = f
+  const id = primary?.body.id as PortId
+  if (!(ship?.fuel >= 0 && ship.fuel < 9000) || !portIds.includes(id)) return
+  const returning =
+    id === 'moon' &&
+    j.mode === 'sol' &&
+    j.objective !== complete &&
+    j.sampled?.includes('earth') &&
+    j.sampled.includes('moon')
+  if (!returning && ship.fuel >= onwardFuel) return
+
+  // The pose drops out beyond 30 km. A local station can still quote a
+  // transfer there. Neither a safe orbit nor a quote guarantees a docking.
+  if (
+    ship.frameId !== id ||
+    !f.sources.includes(primary) ||
+    ship.landed ||
+    f.excursion ||
+    ship.hold === 'pilot' ||
+    !(ship.integrity > 0 && ship.integrity <= 1 && ship.heat >= 0 && ship.heat < 1) ||
+    f.paused ||
+    f.warp !== 1 ||
+    f.rails ||
+    f.nodes?.length !== 0 ||
+    (station && (station.id !== id || station.docked || station.selected)) ||
+    (station && station.range <= pilotRange && !ship.fuel) ||
+    !controls ||
+    !orbit ||
+    f.density !== 0 ||
+    flightWarning(f)
+  )
+    return
+  for (const axis in controls) if (controls[axis as keyof typeof controls] !== 0) return
+  const radius = primary.body.radius + f.altitude
+  if (
+    orbit.periapsis > floorRadius(primary.body, null) &&
+    orbit.periapsis <= radius + apsisTolerance &&
+    boundOrbit(orbit, radius) &&
+    orbit.apoapsis < primary.soi
+  )
+    return returning ? 'beforeEarth' : id
+}
+
+// Keep this out of the journal. The exact completion string records the
+// return to Earth across saves, including a return with an empty tank.
+export function stationHint(s: GuideSession) {
+  const stop = fuelStation(s)
+  if (!stop) return
+  const goal = s.journal.objective
+  if (
+    goal === earthScan ||
+    goal === earthDust ||
+    goal === lunarScan ||
+    goal === moonDust ||
+    goal === scanningHint
+  )
+    return
+  return stop === 'beforeEarth'
+    ? 'Fuel for Earth · Flights → Space stations'
+    : 'Low fuel · Flights → Space stations'
+}
+
+function boundOrbit(
+  orbit: Flight['orbit'],
+  distance: number,
+): orbit is Flight['orbit'] & { apoapsis: number } {
+  const { energy, apoapsis, period, periapsis } = orbit
+  return (
+    energy < 0 &&
+    Number.isFinite(energy) &&
+    period !== null &&
+    period > 0 &&
+    Number.isFinite(period) &&
+    apoapsis !== null &&
+    Number.isFinite(apoapsis) &&
+    apoapsis >= periapsis - apsisTolerance &&
+    apoapsis >= distance - apsisTolerance
+  )
+}
+
 export function instruction(
   goal: string,
   f: Flight,
@@ -159,7 +266,7 @@ export function instruction(
   const warning = hazard(f, height, inbound)
   if (warning) return warning
   const forecast = forecastEnd(f)
-  if (scanning) return 'Keep the scan target in range'
+  if (scanning) return scanningHint
   // Keep flight hazards above survey advice, even away from the Sol course.
   if (survey) return survey
   const opening = goal === earthScan || goal === earthDust
@@ -185,22 +292,13 @@ export function instruction(
   )
     return 'Check orbit telemetry'
   const { energy, apoapsis, period, periapsis } = orbit
-  const bound =
-    energy < 0 &&
-    Number.isFinite(energy) &&
-    period !== null &&
-    period > 0 &&
-    Number.isFinite(period) &&
-    apoapsis !== null &&
-    Number.isFinite(apoapsis) &&
-    apoapsis >= periapsis - apsisTolerance &&
-    apoapsis >= distance - apsisTolerance
+  const bound = boundOrbit(orbit, distance)
   const escape = energy >= 0 && Number.isFinite(energy) && period === null && apoapsis === null
   if (!bound && !escape) return 'Check orbit telemetry'
-  const captured = bound && apoapsis < primary.soi
+  const captured = bound && orbit.apoapsis < primary.soi
   if (goal === home && local && captured) return complete
   if (!selected) return 'Target Earth'
-  if (local && captured && height <= limit) return sample ? moonDust : 'Lunar orbit · Scan the Moon'
+  if (local && captured && height <= limit) return sample ? moonDust : lunarScan
 
   const { throttle, strafe, lift, surge } = f.controls
   const hasFuel = ship.fuel > 0 && ship.deltaV > 0
@@ -226,7 +324,10 @@ export function instruction(
 
   const lunarOrbit = target.body.orbit
   const belowMoon =
-    destination === 'moon' && bound && lunarOrbit && apoapsis < lunarOrbit.periapsis - target.soi
+    destination === 'moon' &&
+    bound &&
+    lunarOrbit &&
+    orbit.apoapsis < lunarOrbit.periapsis - target.soi
   if (!forecast && !f.nodes.length && hasFuel && belowMoon) return 'Autopilot → Fly to… → Moon'
   if (!forecast)
     return destination === 'earth' ? 'Track Earth range for return' : 'Track range to the Moon'
