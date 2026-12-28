@@ -211,3 +211,6 @@ files and sends each change through independent Claude review.
 | Lead | `bx_36afs9mc` | Check the storage message and stop writes for an already unreadable device slot after refocusing |
 | G60 | `bx_vx2ya54q` | Follow a mistaken first Add through correction and execution, including oversize prograde and late time |
 | RA46 | `bx_gnz3mj2d` | Review the combined browser transfer and shared location changes including G57 and G58 |
+| RA47 | `bx_qv7uvavd` | Recheck the paid transfer and tow confirmation, including controls and both phone orientations |
+| RA48 | `bx_cww9ub3p` | Recheck opening choices, Flights refresh and the archive, protected writes and conflicting or unreadable slots |
+| Lead | `bx_u2zgqret` | Measure the high-speed descent after taking over from Approach and show braking advice before the stopping distance |

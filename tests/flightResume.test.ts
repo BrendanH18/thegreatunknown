@@ -717,6 +717,24 @@ test('survey warnings follow the last earned change through delayed commits, eve
   expect(progress.surveySave()).toBe('blocked')
 })
 
+test('a revision marker cannot turn an unreadable flight into a loadable update on focus', async () => {
+  const { progress, slot, player, ticks, write, autosave, hide, failed } = setup()
+  Object.assign(slot, { unreadable: true, header: undefined, revision: 0 })
+  player.state.mockResolvedValue({ revision: 2 })
+  window.dispatchEvent(new Event('focus'))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(progress.surveySave()).toBe('storage')
+  expect(progress.status()).toContain('Autosave unavailable')
+  expect(failed).toHaveBeenCalledWith(progress.status())
+  ticks.nav.target = 'mars'
+  progress.observe()
+  hide()
+  await vi.advanceTimersByTimeAsync(11000)
+  expect(slot.revision).toBe(0)
+  expect(write).not.toHaveBeenCalled()
+  expect(autosave.write).not.toHaveBeenCalled()
+})
+
 test('focus checks the local revision without advancing the selection or trusting another tab', async () => {
   const { progress, player, slot, write, ticks, hide, autosave } = setup()
   const focus = async () => {

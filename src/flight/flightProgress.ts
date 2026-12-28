@@ -102,8 +102,12 @@ export function flightProgress(
   function stopStaleFlight() {
     conflict = true
     clearTimeout(timer)
+    // A marker alone doesn't tell us that an unreadable slot has a
+    // usable update. Protect the slot without promising a flight to load.
     report(
-      'Another flight changed on this device. This tab cannot save. Load the updated flight via Flights.',
+      slot.unreadable
+        ? 'Autosave unavailable · Check this device’s save in Flights.'
+        : 'Another flight changed on this device. This tab cannot save. Load the updated flight via Flights.',
     )
   }
 
@@ -446,7 +450,7 @@ export function flightProgress(
     wait,
     saved,
     surveySave(): SurveySave {
-      if (conflict) return 'stale'
+      if (conflict) return slot.unreadable ? 'storage' : 'stale'
       if (changedPilot) return 'pilot'
       if (error || slot.unreadable) return 'storage'
       if (log.saveProblem()) return rewardGeneration ? 'blockedWithRewards' : 'blocked'
