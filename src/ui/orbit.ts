@@ -10,6 +10,21 @@ import type { LessonEditor } from './lesson'
 import './system.css'
 import './orbit.css'
 
+// The chart is recreated when reopened. Remember which delays have actually
+// elapsed in this flight. A restored plan with no history gets full precision.
+const originalDelay = new WeakMap<Burn, number>()
+
+function preciseDelay(time: number, reference: number) {
+  const offset = time - reference
+  const rounded = Number(offset.toFixed(6))
+  return rounded + reference === time ? rounded : offset
+}
+
+// Never present a future burn as zero seconds away.
+function shortDelay(seconds: number) {
+  return Number(seconds.toFixed(3)) || seconds
+}
+
 const teachingSteps = new Set([
   'edit',
   'correct',
@@ -56,7 +71,7 @@ const markup = `
   <div class="clock"></div>
   ${fields
     .map((key, i) => {
-      const label = ['T+ (s)', 'Prograde', 'Normal', 'Radial'][i]
+      const label = ['<span class="timeLabel">T+ (s)</span>', 'Prograde', 'Normal', 'Radial'][i]
       const slider = `<input aria-label="Adjust ${key}" type="range" step="1">`
       return `<div class="component"><label>${label}
         <input type="number" name="${key}" step="any" aria-label="${key} ${i ? 'in metres per second' : 'in seconds from reference'}"></label>
@@ -78,7 +93,7 @@ const markup = `
   <div class="message" role="status"></div>
   <details class="flightModel"><summary>Flight model and units</summary>
     <p class="chartData"></p>
-    <p><span class="epochNote"></span> T+ is measured from the paused flight time. Velocity components in m/s. Forecast uses instantaneous burns, without atmospheric drag or manual thrust. Pe and Ap mark sampled periapsis and apoapsis. All radii from centre. Each patched conic is shown face-on in the direction of travel. The chart preserves sample radii and swept angles, omitting tilt between planes. Drag a square along the existing forecast or use the time field or slider. Ticks mark planned burns. The ring shows the draft until you apply it. ≈ marks interpolation between samples.</p>
+    <p><span class="epochNote"></span> T+ is measured from the paused flight time. Velocity components in m/s. Forecast uses instantaneous burns, without atmospheric drag or manual thrust. Pe and Ap mark sampled periapsis and apoapsis. All radii from centre. Each patched conic is shown face-on in the direction of travel. The chart preserves sample radii and swept angles, omitting tilt between planes. Drag a square along the existing forecast or use the time field or slider. Ticks mark planned burns. The ring shows the draft until you apply it. ≈ marks a rounded delay or interpolation between samples.</p>
   </details>
   </div>
 </aside>`
@@ -128,9 +143,21 @@ export function createOrbit(
   const geometry = find<HTMLElement>('.geometry')
   const dragHint = find<HTMLElement>('.legend span')
   const ticks = find<HTMLElement>('.ticks')
+  const timeLabel = find<HTMLElement>('.timeLabel')
   let track: Track = []
-  let drag: { id: number; x: number; y: number; original: string; dirty: boolean } | undefined
+  let drag:
+    | {
+        id: number
+        x: number
+        y: number
+        original: string
+        epoch: number | undefined
+        dirty: boolean
+      }
+    | undefined
   let plan: Burn[] = []
+  let offsets = new Map<number, number>()
+  let epoch: number | undefined
   let selected = -1
   let reference = NaN
   let now = 0,
@@ -151,7 +178,7 @@ export function createOrbit(
   /** What comes back when the computer stops. Not a burn that it has started. */
   let behind: readonly Burn[] | null = null
   let follow = false
-  let requested: number | undefined
+  let requested: { time: number; offset: number } | undefined
   let snapshot: LessonEditor | undefined
   const moon = lunarDraft(find('.lunar'), () => {
     next = 0
@@ -163,6 +190,7 @@ export function createOrbit(
     const change = () => {
       dirty = true
       if (key === 'time') {
+        epoch = undefined
         follow = true
         next = Math.min(next, performance.now() + 40)
       }
@@ -182,20 +210,25 @@ export function createOrbit(
   function draft(): Burn {
     const burn = { time: 0, prograde: 0, normal: 0, radial: 0 }
     for (const c of controls) burn[c.key] = c.number.valueAsNumber
-    burn.time += reference
+    // Only an actual T+ edit can move a scheduled burn.
+    burn.time = epoch ?? burn.time + reference
     return burn
   }
   function populate(node?: Burn) {
     const absolute = node?.time ?? (plan.at(-1)?.time ?? now) + 60
     const offset = absolute - reference
-    // Keep decimal T+ concise only when the precise scheduled epoch survives.
-    const rounded = Number(offset.toFixed(6))
-    const kept = rounded + reference === absolute ? rounded : offset
+    epoch = absolute
+    // Preserve the pilot's decimals at the original pause, including after
+    // Reset. Only shorten a computed delay, never a Moon course suggestion.
+    const original = offsets.get(absolute)
     const computed = !node || (own !== null && node === plan[0])
+    const elapsed = original !== undefined && original + reference !== absolute
+    const shown =
+      computed || elapsed ? shortDelay(offset) : (original ?? preciseDelay(absolute, reference))
     for (const { key, number, slider } of controls) {
-      const value = key === 'time' ? kept : (node?.[key] ?? 0)
+      const value = node?.[key] ?? 0
       // Nobody typed the decimals of a fresh burn or of the autopilot's.
-      number.value = String(computed ? Number(value.toFixed(1)) : value)
+      number.value = String(key === 'time' ? shown : computed ? Number(value.toFixed(1)) : value)
       slider.value = number.value
     }
   }
@@ -233,7 +266,13 @@ export function createOrbit(
       `Δv  ${Number.isFinite(sum) ? sum.toFixed(1) : '—'} / ${budget.toFixed(1)} m/s`,
     )
     write(find('.clock'), `From now ${delay(node.time - now)} · Δv in m/s`)
-    write(find('.epochNote'), `T₀ ${reference} s from J2000 TDB.`)
+    const time = controls[0]!.number
+    const approximate = epoch !== undefined && time.valueAsNumber + reference !== epoch
+    write(timeLabel, approximate ? 'T+ (s) ≈' : 'T+ (s)')
+    const exact = approximate ? ` Exact T+ ${node.time - reference} s.` : ''
+    const description = approximate ? 'Rounded.' + exact : null
+    if (time.ariaDescription !== description) time.ariaDescription = description
+    write(find('.epochNote'), `T₀ ${reference} s from J2000 TDB.${exact}`)
     const timeline = controls[0]!.slider
     const reading = timeline.value + ' seconds from now'
     if (timeline.ariaValueText !== reading) timeline.ariaValueText = reading
@@ -341,6 +380,7 @@ export function createOrbit(
       x: e.clientX,
       y: e.clientY,
       original: controls[0]!.number.value,
+      epoch,
       dirty,
     }
     revealTime()
@@ -358,7 +398,8 @@ export function createOrbit(
   }
   canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
     if (e.pointerId !== drag?.id) return
-    controls[0]!.number.value = drag.original
+    controls[0]!.number.value = controls[0]!.slider.value = drag.original
+    epoch = drag.epoch
     dirty = drag.dirty
     drag = undefined
     next = 0
@@ -371,7 +412,10 @@ export function createOrbit(
     ready = false
     execute.disabled = true
     snapshot = undefined
-    requested = focusTime
+    requested =
+      focusTime === undefined
+        ? undefined
+        : { time: focusTime, offset: controls[0]!.number.valueAsNumber }
     if (editPlan.ariaExpanded === 'true') expandEditor(false)
     // Apply may become disabled on the very next sample. Keep keyboard
     // focus in the editor without implicitly arming the execution button.
@@ -491,6 +535,20 @@ export function createOrbit(
 
       if (changed || !Number.isFinite(reference)) {
         drag = undefined
+        // Applying a velocity edit replaces all node objects. Match those
+        // copies by epoch and drop any offsets no longer in the plan.
+        offsets = new Map(
+          nodes.map((node) => {
+            const initial =
+              requested?.time === node.time
+                ? requested.offset
+                : (offsets.get(node.time) ??
+                  originalDelay.get(node) ??
+                  preciseDelay(node.time, now))
+            originalDelay.set(node, initial)
+            return [node.time, initial]
+          }),
+        )
         plan = nodes.map((n) => ({ ...n }))
         pick.length = 0
         plan.forEach((n, i) => option(pick, i, `${burnName(i, !!own)} · ${delay(n.time - now)}`))
@@ -498,14 +556,16 @@ export function createOrbit(
         select(
           Math.max(
             0,
-            plan.findIndex((n) => n.time === requested),
+            plan.findIndex((n) => n.time === requested?.time),
           ),
         )
         requested = undefined
         const burn = plan[0]
+        const seconds = burn ? shortDelay(burn.time - now) : 0
+        const rounded = burn && seconds + now !== burn.time
         write(
           find('.burnSummary'),
-          burn ? `Prograde ${burn.prograde} m/s · T+${Math.round(burn.time - now)} s` : '',
+          burn ? `Prograde ${burn.prograde} m/s · T+${rounded ? '≈' : ''}${seconds} s` : '',
         )
       }
       const suggestion = moon.update(session, ready)
