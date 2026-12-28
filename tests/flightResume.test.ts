@@ -148,6 +148,30 @@ test('a recovery choice left open never adopts a copy that another tab replaced 
   )
 })
 
+test('when another tab retires the displayed copy, recheck its reservation before continuing', async () => {
+  const protectExisting = vi.fn()
+  const read = vi.fn().mockResolvedValueOnce(flightCopy('first', 2)).mockResolvedValue(undefined)
+  const { flown, exchange } = resume(
+    {
+      autosave: { read, reserved: 'existing', protectExisting },
+      archive: {
+        inspect: async (mode: Mode) => ({
+          mode,
+          revision: mode === 'sol' ? 1 : 0,
+          seed: 1,
+          time: 0,
+          savedAt: 1,
+        }),
+      },
+    },
+    (choices) => choices.find((choice) => choice.source === 'autosave'),
+    (choices) => choices.find((choice) => choice.source === 'device'),
+  )
+  expect(await flown).toBe(true)
+  expect(protectExisting).toHaveBeenCalledOnce()
+  expect(protectExisting).toHaveBeenCalledBefore(exchange)
+})
+
 test('an interrupted edit takes precedence over its own parent even when the clock moves backwards', async () => {
   for (const parentDate of [undefined, 50, 100]) {
     const copy = { ...flightCopy('replacement', 50), baseRevision: 4, replacing: true }

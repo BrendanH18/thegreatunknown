@@ -1067,3 +1067,205 @@ test('Account & saves transfers one copy of identical browser and recovery fligh
     await pilot.close()
   }
 })
+
+function earthWithTarget(target: string) {
+  return legacy(3).replace('"targetId":"earth"', '"targetId":"' + target + '"')
+}
+
+const interruptedEarth: Seed[] = [
+  { text: legacy(3), kind: 'backup' },
+  { text: earthWithTarget('moon'), date: savedAt + 60000 },
+  { text: earthWithTarget('mars'), kind: 'recovery' },
+]
+
+test('keeping the current device flight archives the interruption and allows a new exit copy', async ({
+  page,
+}) => {
+  test.setTimeout(180000)
+  const ready = { timeout: 60000 }
+  await lowDetail(page)
+  await page.goto('/privacy.html')
+  await seed(page, interruptedEarth)
+  const read = () => flightStorage(page, 'sol')
+  const prior = (await read())!
+  await page.goto('/play')
+  const device = button(page, 'Continue Exploration · Earth')
+  await device.click(ready)
+  await expect(button(page, 'Cancel')).toBeFocused()
+  await expect(page.locator('#status')).toContainText('Preserved copies')
+  await capture(page, 'keep-current')
+  await page.keyboard.press('Escape')
+  expect(await read()).toEqual(prior)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await device.click()
+  const keep = button(page, 'Keep current flight')
+  await expect(keep).toBeInViewport({ ratio: 1 })
+  await capture(page, 'keep-current-phone')
+  await keep.click()
+  const target = button(page, 'Select target')
+  await expect(target).toHaveAccessibleDescription('Moon', ready)
+  expect(await read()).toEqual({ ...prior, auto: null })
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  await button(page, 'Preserved copies · Exploration · Earth').click()
+  const preserved = page.locator('dialog.preserved')
+  await expect(preserved.locator('li strong')).toHaveText('Earth orbit · 1 world surveyed', ready)
+  await capture(page, 'archived-interruption')
+  const download = page.waitForEvent('download')
+  await preserved.getByRole('button', { name: /^Export copy/ }).click()
+  const file = readFileSync(await (await download).path(), 'utf8')
+  expect(JSON.parse(file)).toEqual(JSON.parse(earthWithTarget('mars')))
+  await preserved.locator('.closePreserved').click()
+  await button(page, 'Return to flight').click()
+  await expect(target).toHaveAccessibleDescription('Moon', ready)
+  await target.click()
+  await button(page, 'Sun').evaluate((node: HTMLElement) => {
+    node.click()
+    window.dispatchEvent(new Event('pagehide'))
+  })
+  await expect.poll(read, ready).toMatchObject({
+    slot: prior.slot,
+    backup: prior.backup,
+    auto: { target: 'sun' },
+  })
+  await page.reload()
+  await expect(target).toHaveAccessibleDescription('Sun', ready)
+  await expect.poll(read, ready).toMatchObject({
+    slot: { target: 'sun' },
+    backup: prior.backup,
+    auto: null,
+  })
+  await page.reload()
+  await expect(target).toHaveAccessibleDescription('Sun', ready)
+})
+
+test('an unplayable device flight cannot retire an interrupted flight', async ({ page }) => {
+  test.setTimeout(90000)
+  const ready = { timeout: 60000 }
+  await lowDetail(page)
+  await page.goto('/privacy.html')
+  const invalid = JSON.parse(earthWithTarget('moon'))
+  invalid.record.voyage.snapshot.ship.position = { x: 100, y: 200, z: 300 }
+  await seed(page, [...interruptedEarth, { text: JSON.stringify(invalid) }])
+  const prior = await flightStorage(page, 'sol')
+  await page.goto('/play')
+  await button(page, 'Continue Exploration · Earth').click(ready)
+  await button(page, 'Keep current flight').click()
+  await expect(page.locator('#status')).toContainText('Could not load that flight', ready)
+  expect(await flightStorage(page, 'sol')).toEqual(prior)
+  await button(page, 'Recover Exploration · Earth').click()
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)
+})
+
+test('a later interruption during device loading and a failed archive both leave recovery available', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(180000)
+  const ready = { timeout: 60000 }
+  await lowDetail(page)
+  await page.goto('/privacy.html')
+  await seed(page, interruptedEarth)
+  const read = () => flightStorage(page, 'sol')
+  const prior = (await read())!
+  const other = await context.newPage()
+  await other.goto('/privacy.html')
+  await page.bringToFront()
+  await page.goto('/play')
+  const device = button(page, 'Continue Exploration · Earth')
+  const keep = button(page, 'Keep current flight')
+  await device.click(ready)
+  // Hold the export digest after the chosen flight has loaded. Another tab
+  // replaces the interruption before our preservation transaction starts.
+  await page.evaluate(() => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle)
+    crypto.subtle.digest = async (algorithm, input) => {
+      if (new TextDecoder().decode(input).includes('"targetId":"mars"')) {
+        crypto.subtle.digest = digest
+        document.body.dataset.archiving = 'true'
+        await new Promise<void>((resolve) =>
+          window.addEventListener('resume-archive', () => resolve(), { once: true }),
+        )
+      }
+      return digest(algorithm, input)
+    }
+  })
+  await keep.click()
+  await expect(page.locator('body')).toHaveAttribute('data-archiving', 'true', ready)
+  await seed(other, [{ text: earthWithTarget('sun'), kind: 'recovery' }])
+  const newer = (await read())!
+  expect(newer.auto?.id).not.toBe(prior.auto?.id)
+  await page.evaluate(() => window.dispatchEvent(new Event('resume-archive')))
+  await expect(page.locator('#status')).toContainText('changed in another tab', ready)
+  expect(await read()).toEqual(newer)
+  await other.close()
+  await device.click()
+  // Reject the whole transaction after queuing the export and deletion.
+  await page.evaluate(() => {
+    const remove = IDBObjectStore.prototype.delete
+    IDBObjectStore.prototype.delete = function (key) {
+      const request = remove.call(this, key)
+      if (Array.isArray(key) && key[0] === 'autosave') {
+        IDBObjectStore.prototype.delete = remove
+        this.transaction.abort()
+      }
+      return request
+    }
+  })
+  await keep.click()
+  await expect(page.locator('#status')).toContainText('Could not archive', ready)
+  expect(await read()).toEqual(newer)
+  await device.click()
+  await button(page, 'Continue without archiving').click()
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
+  expect(await read()).toEqual(newer)
+  await page.reload()
+  await button(page, 'Recover Exploration · Earth').click(ready)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Sun', ready)
+})
+
+test('an offline pilot can archive only the same mode without touching other saves or uploads', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'chromium', 'Isolated account fixture')
+  test.setTimeout(150000)
+  const ready = { timeout: 60000 }
+  const pilot = await setup(page)
+  try {
+    await lowDetail(page)
+    await seed(page, interruptedEarth)
+    await seed(
+      page,
+      [
+        ...interruptedEarth,
+        { text: earthWithTarget('moon'), kind: 'pending' },
+        { text: legacy(6) },
+      ],
+      pilot.account,
+    )
+    await page.evaluate(({ selection, user }) => localStorage.setItem(selection, user), {
+      selection,
+      user: pilot.user,
+    })
+    await page.route('**/api/saves**', (route) => route.abort())
+    const read = () => flightStorage(page, 'sol', true)
+    const prior = (await read())!
+    expect(prior.slot.pending).toBe(prior.slot.digest)
+    const guest = await flightStorage(page, 'sol')
+    const sandbox = await flightStorage(page, 'sandbox', true)
+    await page.goto(pilot.origin + '/play')
+    await button(page, 'Continue Sandbox').click(ready)
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+    expect(await read()).toEqual(prior)
+    await page.reload()
+    await button(page, 'Continue Exploration · Earth').click(ready)
+    await button(page, 'Keep current flight').click()
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
+    expect(await read()).toEqual({ ...prior, auto: null })
+    expect(await flightStorage(page, 'sol')).toEqual(guest)
+    expect((await flightStorage(page, 'sandbox', true))?.slot).toEqual(sandbox?.slot)
+    expect(await pilot.files('sol')).toEqual([])
+  } finally {
+    await pilot.close()
+  }
+})

@@ -37,11 +37,14 @@ import {
   isRow,
   isSaveDate,
   observe,
+  recoveryKey,
   stamp,
   transact,
   type LocalHistory,
   type Row,
 } from './archiveStorage'
+import type { Autosave } from './autosave'
+import { captureHistory } from './history'
 import {
   compareOriginal,
   encodeOriginal,
@@ -1006,6 +1009,79 @@ function archive(profile?: PlayerProfile) {
       return !!selected?.checkpoint && selected.checkpoint !== selected.digest
     },
     commitId: (header: SlotHeader) => selections.get(header)?.commitId,
+    // Keep the chosen device revision, its backup and its sync queue intact.
+    // Package the interrupted pose (and any independent launch pose) as
+    // portable files. Validate the structure locally even without a catalogue
+    // connection. Import still verifies the world and the physical start.
+    preserveInterruption(
+      selected: SlotHeader,
+      copy: Autosave,
+      caller: AbortSignal,
+      checkPlayer: () => void,
+    ) {
+      const { mode } = selected
+      return run(mode, caller, async (signal) => {
+        async function file(record: FlightRecord, details: SaveDetails) {
+          const saved = describe(record, 1)
+          if (saved.mode !== mode) conflict()
+          const bytes = await serialize(
+            saved,
+            { ...record, voyage: captureHistory(record.voyage) },
+            signal,
+          )
+          const digest = await checksum(bytes)
+          const key = preserved(mode, digest)
+          const row = { bytes, digest }
+          return {
+            key,
+            digest,
+            keep(store: IDBObjectStore, original: unknown) {
+              preserve(store, key, row, original)
+              // An identical preserved file can already have a known date.
+              if (original === absent)
+                store.put({ ...details, mode, digest }, preservedInfo(mode, digest))
+            },
+          }
+        }
+        if (!selections.has(selected)) conflict()
+        const flight = await file(
+          copy.record,
+          saveDetails(copy.record, copy.savedAt, copy.approach),
+        )
+        const launch =
+          copy.launch && (await file(copy.launch, saveDetails(copy.launch, undefined, 'unchecked')))
+        const { row, mark, header } = await current(mode, signal, { selection: selected })
+        if (row === absent) conflict()
+        match(selected, header)
+        const result = await transact(
+          open,
+          mode,
+          signal,
+          {
+            write: true,
+            track: mode,
+            copy: recoveryKey,
+            original: flight.key,
+            ...(launch && { backup: launch.key }),
+          },
+          (device, store, revision, pending, original, earlier) => {
+            checkPlayer()
+            if (revision !== mark || !isRow(device) || !equalRows(device, row)) conflict()
+            const recovery = pending as Autosave | null
+            if (
+              recovery?.id !== copy.id ||
+              recovery.savedAt !== copy.savedAt ||
+              recovery.record.voyage.snapshot.journal.mode !== mode
+            )
+              conflict()
+            flight.keep(store, original)
+            if (launch && launch.digest !== flight.digest) launch.keep(store, earlier)
+            store.delete(recoveryKey)
+          },
+        )
+        if (result === absent) conflict()
+      })
+    },
     // Reading a transfer card must not lock the mode or compete for the
     // three foreground opens used when the pilot returns to Saved flights.
     async summary(mode: Mode, signal: AbortSignal) {

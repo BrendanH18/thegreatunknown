@@ -89,7 +89,10 @@ function commit(
   })
 }
 
-export function recoverySlot(namespace?: string) {
+export function recoverySlot(
+  namespace?: string,
+  preserve?: (header: SlotHeader, copy: Autosave, signal: AbortSignal) => Promise<void>,
+) {
   const open = connections(namespace)
   let connection: Promise<IDBDatabase | null> | undefined
   let ready: IDBDatabase | undefined
@@ -155,6 +158,16 @@ export function recoverySlot(namespace?: string) {
     },
     get reserved() {
       return reserved
+    },
+    async keepCurrent(header: SlotHeader, copy: Autosave, signal: AbortSignal) {
+      if (disposed || !preserve || header.mode !== copy.record.voyage.snapshot.journal.mode)
+        throw new Error('Cannot archive this interruption')
+      await preserve(header, copy, signal)
+      // The transaction removed only the displayed copy. Another tab may
+      // already have taken its place, so compete for an empty key again.
+      reserved = undefined
+      first = 'empty'
+      owned = Promise.resolve(undefined)
     },
     async read(signal: AbortSignal): Promise<Autosave | undefined> {
       const value = await transact(open, recoveryKey, signal, {}, (row) => row)

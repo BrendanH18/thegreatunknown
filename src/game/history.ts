@@ -24,7 +24,7 @@ function check(condition: boolean): asserts condition {
   if (!condition) throw new RangeError('Invalid voyage history')
 }
 
-function capture(input: Save | History): History {
+export function captureHistory(input: Save | History): History {
   if (input?.version !== 1 && input?.version !== 2) throw Error('Incompatible history version')
   const snapshot = input.version === 1 ? input : input.snapshot
   // Bound the graph before making a detached copy, including on import.
@@ -152,7 +152,7 @@ export async function readHistory(
     if (last !== first) captures.push({ bodyId, time: last })
   }
   captures.sort((a, b) => a.time - b.time)
-  const record = Object.freeze(capture(input))
+  const record = Object.freeze(captureHistory(input))
   const { snapshot, prefix: p, events } = record
   const identities = await resolve(snapshot, authority, signal)
   signal.throwIfAborted()

@@ -468,6 +468,13 @@ export async function openGame(
       pending.throwIfAborted()
       if (id !== serial || disposed || !loss.ready(candidate)) throw new Error('Flight changed')
       if (restoring && !player.current()) throw new Error('Pilot changed')
+      // A failed verification or graphics startup must leave recovery available.
+      if (next.kind === 'load' && next.archiveInterruption) {
+        await next.archiveInterruption(pending)
+        pending.throwIfAborted()
+        if (id !== serial || disposed || !loss.ready(candidate) || !player.current())
+          throw new Error('Flight changed')
+      }
       if (next.kind === 'service' || next.kind === 'jump') {
         if (!previous?.ready() || previous !== view || current !== origin)
           throw Error('Flight changed')

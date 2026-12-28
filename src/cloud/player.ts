@@ -59,7 +59,6 @@ export function createPlayer(openWorld: OpenTransferWorld) {
   const session = config && owner ? playerSession(config, owner) : undefined
   const remote = session && remoteSaves(session)
   const namespace = config && owner ? config.origin + '/' + owner : undefined
-  const autosave = recoverySlot(namespace)
   const player = createPlayerArchive(
     namespace
       ? {
@@ -87,6 +86,9 @@ export function createPlayer(openWorld: OpenTransferWorld) {
           },
         }
       : undefined,
+  )
+  const autosave = recoverySlot(namespace, (header, copy, caller) =>
+    player.transfer.preserveInterruption(header, copy, caller, checkPlayer),
   )
   const { log } = player.transfer
   let history: CloudHistory = { sol: [], unknown: [], sandbox: [] }

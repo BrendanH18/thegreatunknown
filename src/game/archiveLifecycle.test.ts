@@ -301,6 +301,48 @@ it('cancelling the outgoing start check aborts the import and preserves both slo
   live.dispose()
 })
 
+it('archives both interrupted and launch poses only against the selected device flight', async () => {
+  const { live, transfer, row, store, add, put } = await device(await checkpoint(7))
+  const selected = await live.inspect(header.mode, signal)
+  await live.read(selected, authority, signal)
+  const copy = {
+    id: crypto.randomUUID(),
+    savedAt: Date.now(),
+    record: await checkpoint(6),
+    launch: await checkpoint(3),
+    approach: true as const,
+  }
+  const save = () => transfer.preserveInterruption(selected, copy, signal, () => {})
+  const compare = (device: storage.Row, revision: number, original: unknown) => {
+    vi.mocked(storage.transact).mockImplementationOnce(async (_open, key, _s, options, visit) => {
+      expect(key).toBe(header.mode)
+      expect(options).toMatchObject({ write: true, track: header.mode, copy: storage.recoveryKey })
+      return visit(device, store, revision, copy, original, storage.absent)
+    })
+  }
+  const changed = structuredClone(row)
+  changed.bytes[0] = 0
+  compare(changed, header.revision, storage.absent)
+  await expect(save()).rejects.toThrow(storage.ArchiveConflict)
+  compare(row, header.revision + 1, storage.absent)
+  await expect(save()).rejects.toThrow(storage.ArchiveConflict)
+  compare(row, header.revision, row)
+  await expect(save()).rejects.toThrow(storage.ArchiveConflict)
+  expect(add).not.toHaveBeenCalled()
+  expect(put).not.toHaveBeenCalled()
+  expect(store.delete).not.toHaveBeenCalled()
+  compare(row, header.revision, storage.absent)
+  await save()
+  for (const record of [copy.record, copy.launch]) {
+    const { mode, seed, time } = header
+    const bytes = await serialize({ mode, revision: 1, seed, time }, record, signal)
+    const digest = await checksum(bytes)
+    expect(add).toHaveBeenCalledWith({ bytes, digest }, ['preserved', header.mode, digest])
+  }
+  expect(store.delete).toHaveBeenCalledExactlyOnceWith(storage.recoveryKey)
+  live.dispose()
+})
+
 it('exports a preserved flight as exact JSON and still checks legacy binary originals', async () => {
   const { row, live } = await device(await checkpoint(4))
   const binary = encodeOriginal(row)

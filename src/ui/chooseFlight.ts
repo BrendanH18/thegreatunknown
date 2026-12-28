@@ -112,6 +112,26 @@ export function chooseFlight(
         () => finish(cloud),
       )
     }
+    function continueWith(device: OpeningChoice) {
+      const interrupted = options.find((o) => o.source === 'autosave' && o.mode === device.mode)
+      const keep = device.keepCurrent
+      if (!keep || !interrupted) return finish(device)
+      caution(
+        'Keep the current ' +
+          flightNames[device.mode] +
+          ' save on this device? The interrupted flight (' +
+          describe(interrupted) +
+          ') moves to Flights → New & saved flights → Preserved copies for export. You can then recover a new interruption.',
+        'Keep current flight',
+        'On this device · ' + describe(device),
+        () => finish({ ...device, load: keep }),
+      )
+      button(
+        'Continue without archiving',
+        'Ask again next time. New interruptions cannot be saved until you choose.',
+        () => finish(device),
+      )
+    }
     function restart() {
       const local = previous
         ? 'Your first change, even selecting a target, backs up this save in Flights.' +
@@ -151,7 +171,7 @@ export function chooseFlight(
         button(
           title,
           source + ' · ' + describe(option),
-          () => (option.replaces ? confirm(option) : finish(option)),
+          () => (option.replaces ? confirm(option) : continueWith(option)),
           options.length === 1 && !option.replaces ? 'continue' : undefined,
         )
       }

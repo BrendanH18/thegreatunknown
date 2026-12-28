@@ -2,16 +2,23 @@ import type { FlightPlayer } from '../cloud/player'
 import { flightDate, saveModes } from '../core/cloudProtocol'
 import type { Mode, SlotHeader } from '../core/contracts'
 import type { FlightStart } from '../core/flightStart'
+import { ArchiveConflict } from '../game/archiveStorage'
 import { followsCommit, type Autosave } from '../game/autosave'
 import { saveDetails, type SaveDetails } from '../game/saveDetails'
 import { checkCloud, chooseFlight } from '../ui/chooseFlight'
 
 export type SavedFlight =
-  | { kind: 'load'; header: SlotHeader; checkpoint?: true }
+  | {
+      kind: 'load'
+      header: SlotHeader
+      checkpoint?: true
+      archiveInterruption?(signal: AbortSignal): Promise<void>
+    }
   | { kind: 'recover'; autosave: Autosave; previous?: SlotHeader }
 
 // A second tab can finish saving while the chooser or its new view opens.
 export class RecoveryChanged extends Error {}
+class PreservationFailed extends Error {}
 
 export interface OpeningChoice extends SaveDetails {
   mode: Mode
@@ -21,6 +28,8 @@ export interface OpeningChoice extends SaveDetails {
   replaces?: boolean
   /** A stale recovery, unrelated device flight or offline fork needs a choice. */
   review?: boolean
+  /** Only the device flight paired with a displayed interruption has this choice. */
+  keepCurrent?(): Promise<SavedFlight>
   load(): Promise<SavedFlight>
 }
 
@@ -83,6 +92,10 @@ async function available(
     })
   }
   const autosave = await checkpoint
+  // A second tab can resolve the conflict while this chooser is open.
+  // Recheck the key before carrying a now-empty reservation into flight.
+  if (!autosave && player.autosave.reserved === 'existing')
+    await player.autosave.protectExisting(signal)
   if (autosave && (!only || autosave.record.voyage.snapshot.journal.mode === only)) {
     const { mode } = autosave.record.voyage.snapshot.journal
     const previous = inspected.get(mode)
@@ -92,6 +105,25 @@ async function available(
         : autosave.baseRevision !== previous?.revision &&
           !followsCommit(autosave, previous, player.commitId)
     if (!review) supersede(mode)
+    const device = choices.find((choice) => choice.mode === mode && choice.source === 'device')
+    if (device && previous) {
+      device.keepCurrent = async () => ({
+        kind: 'load',
+        header: previous,
+        async archiveInterruption(pending) {
+          try {
+            await player.autosave.keepCurrent(
+              previous,
+              autosave,
+              AbortSignal.any([pending, AbortSignal.timeout(15000)]),
+            )
+          } catch (error) {
+            if (error instanceof ArchiveConflict) throw new RecoveryChanged()
+            throw new PreservationFailed()
+          }
+        },
+      })
+    }
     choices.push({
       mode,
       source: 'autosave',
@@ -240,10 +272,12 @@ export async function continueFlight(
       return
     } catch (error) {
       signal.throwIfAborted()
-      failure =
-        error instanceof RecoveryChanged
-          ? 'The autosave changed in another tab. Review the available flights.'
-          : 'Could not load that flight. Try again or choose another flight.'
+      if (error instanceof RecoveryChanged || error instanceof ArchiveConflict)
+        failure = 'The autosave changed in another tab. Review the available flights.'
+      else if (error instanceof PreservationFailed)
+        failure =
+          'Could not archive the interrupted flight. Check device storage or continue without archiving.'
+      else failure = 'Could not load that flight. Try again or choose another flight.'
     }
   }
   throw new Error('Pilot changed')
