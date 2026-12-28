@@ -427,11 +427,13 @@ export function createTutorial() {
     }
     if (earth && signal.stationContact && (!outcome || outcome === 'stopped'))
       return nodes.length ? 'clearPlan' : 'clearStation'
-    // Once the late node has left the planner there is nothing to update.
-    // Let the pilot enter a new draft immediately, just as the hint says.
-    if (outcome === 'stopped' && late && !fired && !nodes.length) {
+    // An unfired attempt can be replaced directly, including when the
+    // pilot starts typing instead of using Try again. A partial firing
+    // still needs a deliberate retry from the new orbit.
+    if (outcome === 'stopped' && !fired && !nodes.length && (late || signal.draft)) {
       outcome = null
       accepted = undefined
+      if (!late || f.time < burnTime) burnTime = NaN
       late = retrying = false
     }
     // Leaving a retry preview cancels the comparison, not the aborted
@@ -442,10 +444,10 @@ export function createTutorial() {
     // pilot retime that node, including when guidance could not align.
     if (nodes.length === 1 && panel === 'orbit' && !signal.newBurn) {
       const status = nodeStatus(s)
-      if (status === 'revise' || status === 'late') {
-        if (!signal.draft) return status
+      const retiming = status === 'saved' && outcome === 'stopped'
+      if (signal.draft && (status === 'revise' || status === 'late' || retiming))
         return recipe(signal.draft, f.time) ? 'update' : 'correct'
-      }
+      if (status === 'revise' || status === 'late') return status
     }
     // The pilot can open Orbit directly after Abort, bypassing the lesson
     // button. Keep Review visible, but verify the same paused forecast
@@ -575,11 +577,12 @@ export function createTutorial() {
         !signal.draft &&
         !signal.stationContact
       ) {
-        const added = stage === 'add' && signal.event === 'added'
+        // Suggest a full minute in the editor. Once committed, the same
+        // timing and safety checks apply as for a reopened saved node.
+        const added = (stage === 'add' || stage === 'correct') && signal.event === 'added'
         const applied =
-          (added || stage === 'update') &&
           draftEpoch === s.flight.time &&
-          recipe(node, s.flight.time)
+          ((added && plan(s) === 'saved') || (stage === 'update' && recipe(node, s.flight.time)))
         const reopened = !outcome && !Number.isFinite(epoch) && tracked(node)
         if (applied || ((signal.event === 'review' || reopened) && plan(s) === 'saved')) {
           retrying = outcome === 'stopped' && signal.event === 'review' && !fired
@@ -591,7 +594,7 @@ export function createTutorial() {
         }
       }
       stage = next(s, signal)
-      if (stage === 'add' || stage === 'update') draftEpoch = s.flight.time
+      if (stage === 'add' || stage === 'update' || stage === 'correct') draftEpoch = s.flight.time
       if (
         !armed &&
         stage !== 'compare' &&

@@ -570,6 +570,84 @@ it('offers a later time when guidance cannot align before ignition', () => {
   dispose()
 })
 
+it.each(['retime', 'expire'] as const)(
+  'credits a fresh draft after abort and %s without Try again',
+  (action) => {
+    const { act, advance, ticks, ready, render, dispose } = setup('sol', surveyed(), undefined, {
+      live: true,
+    })
+    const node = { time: ticks.current().time + 60, prograde: 10, normal: 0, radial: 0 }
+    ticks.nav.nodes = [node]
+    act({ type: 'panel', panel: 'orbit' })
+    ready()
+    const editor = { ...idle, canExecute: true }
+    expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
+    act({ type: 'execute' })
+    advance(120)
+    act({ type: 'abortBurn' })
+    expect(render!(idle)).toMatchObject({ stage: 'stopped', plan: 'saved' })
+    if (action === 'expire') advance(60 * 60)
+    act({ type: 'panel', panel: 'orbit' })
+    const draft = { ...node, time: ready().flight.time + 60 }
+    render!(editor)
+    expect(render!({ ...idle, draft })).toMatchObject({
+      stage: action === 'retime' ? 'update' : 'add',
+    })
+    act({ type: 'burn', nodes: [draft] })
+    ready()
+    expect(render!(editor)).toMatchObject({ stage: 'compare' })
+    act({ type: 'execute' })
+    advance(62 * 60)
+    expect(ticks.planning.outcome).toBe('complete')
+    expect(render!(idle)).toMatchObject({ stage: 'check' })
+    dispose()
+  },
+)
+
+it('rechecks a shorter valid lead as it would the same saved node', () => {
+  const { act, advance, ticks, ready, render, dispose } = setup('sol', surveyed(), undefined, {
+    live: true,
+  })
+  render!(idle, 'replay')
+  act({ type: 'panel', panel: 'orbit' })
+  const draft = { time: ready().flight.time + 30, prograde: 10, normal: 0, radial: 0 }
+  expect(render!({ ...idle, draft })).toMatchObject({
+    stage: 'correct',
+    adjustment: { field: 'time' },
+  })
+  act({ type: 'burn', nodes: [draft] })
+  ready()
+  expect(render!({ ...idle, canExecute: true })).toMatchObject({ stage: 'compare' })
+  act({ type: 'execute' })
+  advance(32 * 60)
+  expect(ticks.planning.outcome).toBe('complete')
+  expect(render!(idle)).toMatchObject({ stage: 'check' })
+  dispose()
+})
+
+it('clears the missed-ignition reminder if the pilot removes a late burn before its time', () => {
+  const { act, advance, ticks, ready, render, dispose } = setup('sol', surveyed(), undefined, {
+    live: true,
+  })
+  ticks.nav.nodes = [{ time: ticks.current().time + 0.6, prograde: 10, normal: 0, radial: 0 }]
+  act({ type: 'panel', panel: 'orbit' })
+  ready()
+  const editor = { ...idle, canExecute: true }
+  expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
+  act({ type: 'execute' })
+  advance(2)
+  expect(render!(idle)).toMatchObject({ stage: 'expired' })
+  act({ type: 'panel', panel: 'orbit' })
+  ready()
+  act({ type: 'burn', nodes: [] })
+  ready()
+  expect(render!(idle)).toMatchObject({ stage: 'edit' })
+  act({ type: 'panel', panel: 'flight' })
+  advance(120)
+  expect(render!(idle)).toMatchObject({ stage: 'orbit' })
+  dispose()
+})
+
 it('can plan the suggested replacement once a late node has passed', () => {
   const { act, advance, ticks, ready, render, dispose } = setup('sol', surveyed(), undefined, {
     live: true,
