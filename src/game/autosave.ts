@@ -46,12 +46,14 @@ interface Owner {
   mode: Mode
 }
 
+type Refresh = { key: 'pendingCommit' | 'id'; value: string }
+
 function commit(
   db: IDBDatabase,
   checkpoint: Autosave,
   delayed: boolean,
   insert: boolean,
-  refreshOf?: string,
+  refresh?: Refresh,
 ) {
   return new Promise<boolean>((resolve, reject) => {
     const tx = db.transaction('slots', 'readwrite')
@@ -73,14 +75,14 @@ function commit(
     // Queue a warm write synchronously inside the lifecycle event. A cold
     // open or an earlier insert yields before starting the transaction,
     // letting another tab queue a more recent checkpoint first.
-    if ((!delayed && !refreshOf) || insert) return put()
+    if ((!delayed && !refresh) || insert) return put()
     const request = store.get(recoveryKey)
     request.onsuccess = () => {
       const stored = request.result as Autosave | undefined
-      // The commit ID orders a refresh even if the clock went backwards.
+      // An exact ID orders a refresh even if the clock went backwards.
       // Only delayed writes without that identity rely on timestamps.
-      if (refreshOf && stored && stored.pendingCommit !== refreshOf) return
-      if (!refreshOf && stored && stored.savedAt > checkpoint.savedAt) return
+      if (refresh && stored && stored[refresh.key] !== refresh.value) return
+      if (!refresh && stored && stored.savedAt > checkpoint.savedAt) return
       try {
         put()
       } catch (error) {
@@ -247,6 +249,15 @@ export function recoverySlot(
           delayed = true
           await owned
         }
+        // A legacy recovery can be claimed in two tabs without a prior
+        // commit UUID. Compare its exact copy ID before a reward replaces
+        // it. A warm first insert still queues without yielding.
+        let refresh: Refresh | undefined
+        if (refreshOf) refresh = { key: 'pendingCommit', value: refreshOf }
+        else if (pendingCommit && !first) {
+          const owner = await owned
+          if (owner?.mode === next.mode) refresh = { key: 'id', value: owner.id }
+        }
         if (waiting !== next) return false
         waiting = undefined
         if (reserved) return false
@@ -254,11 +265,12 @@ export function recoverySlot(
         // A verified write can race the transaction. Follow its outcome without
         // losing the last committed or claimed ID if this replacement fails.
         const previous = owned
-        const result = commit(db, checkpoint, delayed, first === 'empty', refreshOf)
-        if (first === 'empty') first = result
+        const insert = first === 'empty' || (!!pendingCommit && !refresh)
+        const result = commit(db, checkpoint, delayed, insert, refresh)
+        if (insert) first = result
         owned = result.then(
           (written) => {
-            if (!written && (first === result || refreshOf)) reserved = 'existing'
+            if (!written && (first === result || refresh)) reserved = 'existing'
             if (first === result) first = undefined
             return written ? next : previous
           },

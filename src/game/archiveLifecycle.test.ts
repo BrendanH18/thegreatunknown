@@ -7,6 +7,7 @@ import { checksum, createFlightArchive, createPlayerArchive } from './archive'
 import { serialize } from './archiveCodec'
 import { BackupPreservationError, encodeOriginal, reviewLimit } from './archiveRecovery'
 import * as storage from './archiveStorage'
+import { recoverySlot } from './autosave'
 import { currentRecord, flightEnvelope, verifyFlight } from './flightRecord'
 import { createProgression, readHistory } from './index'
 
@@ -128,6 +129,46 @@ async function device(record: FlightRecord, damaged = false) {
   const { live, transfer } = createPlayerArchive({ namespace: 'test', changed() {} })
   return { row, put, add, store, access, observe, live, transfer }
 }
+
+it.each([true, false])(
+  'a reward can refresh a legacy interruption only while its claimed ID matches (%s)',
+  async (matches) => {
+    const record = await checkpoint(7)
+    const id = crypto.randomUUID()
+    // Two tabs claimed the same older copy with no pending commit. The
+    // other tab may already have replaced it, even with an earlier date.
+    const stored = { id: matches ? id : crypto.randomUUID(), savedAt: 1, record }
+    const request = { result: stored, onsuccess: undefined as (() => void) | undefined }
+    const put = vi.fn()
+    const tx = {
+      objectStore: () => ({ get: () => request, put }),
+      commit: vi.fn(),
+      oncomplete: undefined as (() => void) | undefined,
+    }
+    const db = {
+      transaction() {
+        queueMicrotask(() => {
+          request.onsuccess?.()
+          tx.oncomplete?.()
+        })
+        return tx
+      },
+      close: vi.fn(),
+    }
+    vi.spyOn(storage, 'connections').mockReturnValue(async () => db as unknown as IDBDatabase)
+    const slot = recoverySlot()
+    try {
+      await slot.prepare()
+      slot.claim(id, 'sandbox')
+      const written = await slot.write(record, 1, false, crypto.randomUUID())
+      expect(written).toBe(matches)
+      expect(put).toHaveBeenCalledTimes(matches ? 1 : 0)
+      expect(slot.reserved).toBe(matches ? undefined : 'existing')
+    } finally {
+      slot.dispose()
+    }
+  },
+)
 
 it.each([3, 4, 5, 6, 7] as const)(
   'reads v%i without modifying bytes, digest or revision until save',
