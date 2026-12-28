@@ -271,3 +271,5 @@ and run non-browser checks on their respective Boats.
 | OP14 | `bx_75y38xq3` | G20–39 and shared evidence, decisions, journey checks and historic route results |
 | OP15 | `bx_776b8cuj` | G40–59 and lead evidence, integration, visual coverage and superseded findings |
 | OP19 | `bx_5untvmnt` | G70 and G71, last fare consent, completed surveys, reachable trade alternatives and campaign guidance |
+| OP18 | `bx_hevdu6um` | Launch, recovery and refresh across ready and stale guest and account flights after G69, G76, tagged links and sign-in fixes |
+| OP21 | `bx_runufs7y` | G73 and G74, fuel refusal guidance, Titan and Saturn capture after reload and solar transfer integration |
