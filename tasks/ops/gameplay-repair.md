@@ -462,3 +462,12 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_ury2vq38` | Final · Check active tutorial, abort and comparison against HUD budget in webkit on the revised cockpit and exit tests |
 | Lead | `bx_7kppcxht` | Final · Measure offered lesson, cockpit, first ignition and feedback in webkit on the revised cockpit and exit tests |
 | G109 | `bx_kaj2zspk` | Check a low-eccentricity dust pass when circularization costs a jump fare, preserving affordable automatic choices |
+| Lead | `bx_n3768c4r` | Final · Chromium · Survey before and after a verified Moon departure save on the revised capture and warning build |
+| Lead | `bx_6mmkjves` | Final · Chromium · Stock Moon survey, paid jumps, Meridian service on the revised capture and warning build |
+| Lead | `bx_7h2se9hm` | Final · WebKit · Survey before and after a verified Moon departure save on the revised capture and warning build |
+| Lead | `bx_3yspyqsr` | Final · WebKit · Stock Moon survey, paid jumps, Meridian service on the revised capture and warning build |
+| Lead | `bx_pevnprkd` | Final · Chromium · Teaching and flying freely across screen sizes |
+| Lead | `bx_agf8a8yq` | Final · Both independent Exploration flights and saves |
+| Lead | `bx_8mx5spfg` | Final · Observatory return and opening guidance |
+| Lead | `bx_tpez58un` | Final · WebKit · Teaching and flying freely across screen sizes |
+| Lead | `bx_6u9a4h7s` | Final · Flight controls, survey coverage and sound capacity |
