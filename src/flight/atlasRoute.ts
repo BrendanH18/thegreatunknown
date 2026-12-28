@@ -94,6 +94,7 @@ export function createAtlasRoute(
     return Object.freeze({
       ...value,
       blocked,
+      freeService: journal.mode === 'sandbox',
       ...(prep &&
         !blocked && {
           preparation: flight.paused

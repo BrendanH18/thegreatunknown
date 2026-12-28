@@ -172,7 +172,8 @@ test('holds Sirius through Vega switch attempts and releases only on rejection',
   await expect(vega).toContainText('Vega')
   const box = (await vega.boundingBox())!
   await button(page, 'Review jump').click()
-  await button(page, 'Confirm jump').press('Enter')
+  await expect(button(page, 'Jump anyway')).toHaveAccessibleDescription(/340 kg left.*160 kg short/)
+  await button(page, 'Jump anyway').press('Enter')
   await expect(button(page, 'Browse stars')).toBeDisabled()
   await expect(button(page, 'Sol')).toBeDisabled()
   await capture(page, 'pending')
@@ -251,7 +252,7 @@ test.describe('touch', () => {
     await tap('Review jump')
     await tap('Cancel')
     await tap('Review jump')
-    await tap('Confirm jump')
+    await tap('Jump anyway')
     await expect(button(page, 'Filter list')).toBeDisabled()
     await expect(button(page, 'Browse stars')).toBeDisabled()
     await tap('Local')

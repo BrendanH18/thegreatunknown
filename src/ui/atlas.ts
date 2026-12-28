@@ -26,11 +26,12 @@ const markup = `
   <article>
     <div class="identity" aria-live="polite" aria-atomic="true"><small></small><strong></strong><button class="focus" disabled>Focus</button></div>
     <div class="route"></div><div class="bearing"></div><div class="type"></div>
-    <div class="fuel"></div><div role="status"></div>
+    <div class="fuel"></div><div role="status" id="jump-status"></div>
+    <div class="jumpReserve" id="jump-warning" aria-live="polite" aria-atomic="true"></div>
     <div class="actions">
       <button class="browse">Find a star</button>
       <button class="inspect" aria-haspopup="dialog" disabled>Star details</button>
-      <button class="review" disabled>Review jump</button>
+      <button class="review" aria-describedby="jump-status jump-warning" disabled>Review jump</button>
     </div>
   </article>
   <div class="catalogue">
@@ -46,7 +47,8 @@ const markup = `
 </aside>
 <dialog aria-label="Confirm jump">
   <small>Jump request</small><h3></h3><p></p>
-  <div class="actions"><button autofocus>Cancel</button><button class="confirm">Confirm jump</button></div>
+  <div class="jumpReserve" id="jump-risk"></div>
+  <div class="actions"><button autofocus>Cancel</button><button class="confirm" aria-describedby="jump-risk">Confirm jump</button></div>
 </dialog>`
 
 // Only navigation preferences survive a hidden tab. The returning pilot
@@ -84,6 +86,8 @@ export const createAtlas = (
   const profileView = profile(dialog)
   const status = find('article [role=status]')
   const fuel = find('.fuel')
+  const warning = find('#jump-warning')
+  const risk = find('#jump-risk')
   const focus = button('.focus')
   const previous = button('.pages button')
   const next = button('.pages button:last-child')
@@ -209,6 +213,7 @@ export const createAtlas = (
       approved &&
       (message ||
         !q ||
+        q.freeService !== approved.freeService ||
         q.fuelKg !== approved.fuelKg ||
         q.availableKg !== approved.availableKg ||
         q.afterJumpSeconds !== approved.afterJumpSeconds)
@@ -217,9 +222,13 @@ export const createAtlas = (
       canvas.focus()
     }
     if (fuel.textContent !== text) fuel.textContent = text
+    const caution = message ? '' : (route?.warning ?? '')
+    if (warning.textContent !== caution) warning.textContent = caution
     const feedback =
       message ||
-      (changed ? 'Quote changed · Review again' : (q?.preparation ?? 'Eligible for jump'))
+      (changed
+        ? 'Quote changed · Review again'
+        : (q?.preparation ?? (caution ? '' : 'Eligible for jump')))
     if (status.textContent !== feedback) status.textContent = feedback
     if (review.disabled !== !!message) {
       const recover = document.activeElement === review
@@ -461,7 +470,11 @@ export const createAtlas = (
     find('dialog p').textContent =
       selected.star.id + ' · ' + range(selected.distance) + '\n' + fuel.textContent
     confirm.ariaLabel = find('dialog h3').textContent
-    confirm.ariaDescription = find('dialog p').textContent
+    risk.textContent = warning.textContent
+    button('.confirm').textContent = risk.textContent ? 'Jump anyway' : 'Confirm jump'
+    confirm.ariaDescription = [find('dialog p').textContent, risk.textContent]
+      .filter(Boolean)
+      .join('\n')
     confirm.showModal()
     button('dialog button[autofocus]').focus()
   }
@@ -477,6 +490,7 @@ export const createAtlas = (
     controls()
     inspect.disabled = true
     review.disabled = true
+    warning.textContent = ''
     status.textContent = 'Jump requested · ' + pending
     canvas.focus()
     const { id, name, position, spectralClass, absoluteMagnitude, mass, temperature } =

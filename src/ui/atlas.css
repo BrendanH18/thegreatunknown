@@ -111,6 +111,14 @@
   & [role='status'] {
     color: var(--gold);
   }
+  & .jumpReserve:not(:empty) {
+    white-space: pre-line;
+    text-wrap: pretty;
+    border-radius: 0 5px 5px 0;
+    &::first-line {
+      font-weight: 750;
+    }
+  }
   & .actions,
   & .pages {
     display: flex;
@@ -234,6 +242,30 @@
     line-height: 1.8;
     color: var(--ice);
   }
+  & dialog:has(.jumpReserve:not(:empty)) {
+    width: min(400px, 94%);
+    & .confirm:enabled {
+      background: transparent;
+      border: 1px solid;
+      color: #ffcca0;
+    }
+    & button[autofocus] {
+      background: var(--gold);
+      color: #101b2a;
+      font-weight: 700;
+    }
+    @media (max-height: 400px) {
+      padding: 10px 14px;
+      & small {
+        display: none;
+      }
+      & h3,
+      & p {
+        margin: 4px 0;
+        line-height: 1.35;
+      }
+    }
+  }
   & :is(.browse, .back) {
     display: none;
   }
@@ -276,6 +308,21 @@
     }
   }
   @media (max-width: 640px) and (orientation: portrait), (max-height: 540px) {
+    /* Keep the warning and review controls together above the star data. */
+    &:not(.searching) article:has(.jumpReserve:not(:empty)) {
+      display: flex;
+      flex-direction: column;
+      & :is(.route, .bearing, .type) {
+        order: 1;
+      }
+      & .route {
+        margin-top: 16px;
+      }
+      & .jumpReserve {
+        margin-bottom: 0;
+        font-size: 13px;
+      }
+    }
     & .catalogue {
       min-height: 202px;
     }
@@ -293,6 +340,9 @@
   @media (max-width: 640px) and (orientation: portrait) {
     &[open] {
       grid-template-rows: auto minmax(205px, 1fr) clamp(194px, 32dvh, 258px);
+    }
+    &[open]:not(.searching):has(article .jumpReserve:not(:empty)) {
+      grid-template-rows: auto minmax(175px, 1fr) clamp(236px, 42dvh, 320px);
     }
   }
   @media (max-width: 600px) and (orientation: landscape), (max-width: 350px) {
