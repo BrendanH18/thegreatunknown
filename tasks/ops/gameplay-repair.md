@@ -193,3 +193,7 @@ files and sends each change through independent Claude review.
 | Lead | `bx_ga764m92` | Flight controls, survey coverage and sound capacity |
 | Lead | `bx_kry2djw8` | Observatory return and opening guidance |
 | G53 | `bx_upydjr3h` | Recognise an unfired revised lesson node once its remaining time becomes valid via the Orbit shortcut, without credit for custom thrust |
+| Lead | `bx_wy9pbdq3` | Compare narrow instruments and touch controls with new autosave warnings and Flights enabled |
+| Lead | `bx_7jn28zft` | Prevent an engine cut throughout the upright local approach and offer a visible descent recovery control |
+| RA40 | `bx_87kmmmwz` | Combined station physics, emergency recovery, paid actions and Stormwatch service recheck |
+| RA41 | `bx_ubvhesag` | First flight, Orbit lesson credit, chart edits, burn execution, timing and recovery including G53 |
