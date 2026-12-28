@@ -479,3 +479,5 @@ and run non-browser checks on their respective Boats.
 | G112 | `bx_5f958hss` | Reproduce the two OP51 cases that spent a promised jump fare on a fast Jupiter approach and keep consent honest |
 | Lead | `bx_e9kcsygy` | Repeat the signed-in interruption timing in ordinary play and after replacement, checking reconnect and backup ownership |
 | OP54 | `bx_b7fhmvvf` | Recheck OP49 centred tap and flight readability for custom burns and OP44 controls across the integrated cockpit |
+| G113 | `bx_vac7z399` | Check the cockpit when a pilot deliberately hides the tips and the burn stays armed, including Abort and the instrument readings |
+| OP53 | `bx_eh7yxuhh` | Recheck the two low-fuel moon passes after interrupted flight and the fallback to a cheaper departure |
