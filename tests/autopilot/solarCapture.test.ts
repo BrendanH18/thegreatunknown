@@ -68,3 +68,54 @@ it.each([
   expect(quote.summary).toMatch(/^Orbit about /)
   expect(quote.captureRisk).toBeUndefined()
 })
+
+it.each([
+  { level: 1, excess: 12_000, fuel: 3000, retained: 0 },
+  { level: 3, excess: 25_500, fuel: 18_000, retained: 0 },
+  { level: 3, excess: 24_500, fuel: 18_000, retained: 500 },
+])(
+  'prices the fare at risk before braking at Jupiter with engine $level and $excess m/s excess',
+  { timeout: 30_000 },
+  ({ level, excess, fuel, retained }) => {
+    const start = inbound('jupiter', excess)
+    start.ship.fuel = fuel
+    const c = cockpit(start, { level })
+    const quote = c.quote({ program: 'transfer', targetId: 'jupiter' }).quote!
+    expect(quote).toMatchObject({ underway: true, fuelAfter: retained })
+    expect(quote.captureRisk).toBeUndefined()
+    expect(quote.summary).toMatch(/^High point uncertain.*may cost a jump.*Encounter in/)
+    expect(quote.summary).not.toContain('×')
+    expect(quote.summary.includes('may use all fuel')).toBe(retained === 0)
+    const budget = deltaVLeft(c.ship, level) - deltaVLeft({ ...c.ship, fuel: retained }, level)
+    expect(quote.deltaV).toBeCloseTo(budget, 6)
+    expect(quote.legs.map(({ label }) => label)).toEqual([
+      'Capture at Jupiter',
+      'Corrections',
+      'Steering reserve',
+    ])
+    expect(quote.legs[2]!.deltaV).toBe(25)
+    const route = { destination: 'jupiter', underway: true }
+    const advice = transferReserve(c.play.read(), quote.fuelAfter!, route)
+    expect(advice.confirm).toBe(retained === 0)
+    expect(advice.warning).toContain(retained ? 'one jump only' : 'could be stranded')
+    const sandbox = { journal: createProgression('sandbox', 1).journal, flight: c.flight() }
+    expect(transferReserve(sandbox, quote.fuelAfter!, route).confirm).toBe(false)
+    expect(c.ship.fuel).toBe(fuel)
+
+    const trip = journey(c, 'jupiter')
+    expect(trip.message).toMatch(/^In orbit .* at Jupiter$/)
+    expect(trip.clearance.get('jupiter')).toBeGreaterThan(0)
+    expect(c.ship.fuel).toBeGreaterThan(retained)
+    expect(c.ship.fuel).toBeLessThan(retained + 100)
+  },
+)
+
+it('keeps a single affordable fare and the high point on a slower Jupiter approach', () => {
+  const start = inbound('jupiter', 11_500)
+  start.ship.fuel = 3000
+  const c = cockpit(start, { level: 1 })
+  const quote = c.quote({ program: 'transfer', targetId: 'jupiter' }).quote!
+  expect(quote.fuelAfter).toBe(500)
+  expect(quote.summary).toMatch(/^Orbit about /)
+  expect(transferReserve(c.play.read(), quote.fuelAfter!).confirm).toBe(false)
+})

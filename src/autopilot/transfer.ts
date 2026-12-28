@@ -752,16 +752,19 @@ export function createTransfer(
       ? (drifting ? 'in up to ' : 'in ') + duration(flight)
       : duration(flight) + ' after departure'
     if (!priced) return result(legs, margin, arrival, 'capture', timing)
-    // On a resumed solar coast the approach is known, but the quoted
-    // orbit still assumes an approximate braking loss. Keep the price
-    // and pilot's choice even if guidance cannot fly that capture.
-    if (
-      path &&
-      !drifting &&
-      sourceOf(tree, ship.frameId).body.kind === 'star' &&
-      !(yield* canBrake(situation, target, priced.end.periapsis, excess, margin))
-    )
-      return result(legs, margin, arrival, 'capture', timing)
+    // Check the quoted reserve first. As in flight, only try a lower
+    // reserve if the finite burn cannot capture within that budget.
+    if (path && !drifting && sourceOf(tree, ship.frameId).body.kind === 'star') {
+      const tiers = onwardFuel
+        .filter((kg) => kg <= priced.kg)
+        .map((kg) => onwardSpeed(situation, kg))
+      const kept = yield* canBrake(situation, target, priced.end.periapsis, excess, margin, tiers)
+      if (kept === null) return result(legs, margin, arrival, 'capture', timing)
+      if (kept !== tiers[0]) {
+        legs[0] = { ...legs[0]!, deltaV: total - reserve - margin - kept }
+        return result(legs, margin, arrival, 'fare', timing)
+      }
+    }
     // If corrections cost less than allowed, we may keep another fare
     // instead of bringing the far side down. Include any known push either way.
     const best = required === push ? base : price(push)

@@ -313,15 +313,16 @@ export function captureFloor(situation: Situation, targetId: string, excess: num
   return least * (1 + turnLoss(situation, least, arrival / parking))
 }
 
-/** A long braking burn can cost more than turnLoss predicts. Check the
- * nominal unbound approach once with the flight solver, allowing it to
- * spend even the onward fuel before we warn that capture may fail. */
+/** A long braking burn can cost more than turnLoss predicts. Return the
+ * first onward reserve (m/s) the nominal capture can keep, or null if
+ * even spending it all fails. */
 export function* canBrake(
   situation: Situation,
   { body, soi }: GravitySource,
   periapsis: number,
   excess: number,
   corrections: number,
+  reserves: readonly number[],
 ) {
   // At sphere entry, energy fixes the speed and angular momentum fixes
   // its transverse component. The plane is immaterial to a two-body burn.
@@ -335,8 +336,14 @@ export function* canBrake(
     velocity: vec(-inward, across),
     fuel: mass * Math.exp(-corrections / exhaust) - situation.ship.dryMass,
   }
-  const leg = yield* capture({ ...situation, ship }, body.id)
-  return leg.kind !== 'stop'
+  // Keep the reserve aboard. With no spending limit the solver can use
+  // it to lower the far side even when a wider orbit would save a fare.
+  const entry = { ...situation, ship }
+  for (const leave of reserves) {
+    const leg = yield* capture(entry, body.id, leave)
+    if (leg.kind !== 'stop') return leave
+  }
+  return null
 }
 
 /** Climb clear of the target before braking there. */
