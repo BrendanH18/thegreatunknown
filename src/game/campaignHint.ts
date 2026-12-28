@@ -2,7 +2,10 @@ import { relativeState } from '../core'
 import type { Destination, Flight, Journal, Star } from '../core/contracts'
 import { dockingFuel, pilotRange, portNames } from '../core/ports'
 import {
+  complete,
   considerDetour,
+  driveFunding,
+  fareLevel,
   flightWarning,
   fuelStation,
   localFunding,
@@ -79,7 +82,7 @@ function height(f: Flight, source: Flight['primary']) {
   return Math.sqrt(x * x + y * y + z * z) - source.body.radius
 }
 
-function survey(f: Flight, j: Journal, needs: string[]) {
+function survey(f: Flight, j: Journal, needs: string[], coast = false) {
   const { target, primary, sources } = f
   const limit = scanRange(j.upgrades.scanner, f.outfit, f.merit)
   // Prefer an achievable action over a distant selection. Only suggest a
@@ -107,11 +110,10 @@ function survey(f: Flight, j: Journal, needs: string[]) {
     if (distance > range) {
       if (
         source === primary &&
-        j.mode === 'sol' &&
-        !j.upgrades.jump &&
-        considerDetour(f) &&
-        f.orbit.periapsis - radius <= range &&
-        !flightWarning(f)
+        (coast
+          ? f.orbit.apoapsis && f.orbit.apoapsis < primary.soi
+          : j.mode === 'sol' && !j.upgrades.jump && considerDetour(f)) &&
+        f.orbit.periapsis - radius <= range
       )
         return hint(
           'Coast to periapsis',
@@ -147,6 +149,31 @@ function survey(f: Flight, j: Journal, needs: string[]) {
     )
   }
   return approach
+}
+
+// Waiting out cooldown cannot fix a shortfall. A cheaper drive may still
+// put Sol in reach, either now or after earning the missing funds here.
+function shortFare(f: Flight, j: Journal, fare: number) {
+  const warning = `Not enough fuel for the ${fuelLabel(fare)} fare. `
+  const level = fareLevel(f, j, 1)
+  const via = driveFunding(f, j, level)
+  const local = survey(f, j, [], true)
+  const selected = local && f.target?.body.id === local.targetId
+  if (level && via) {
+    const cost = fuelLabel(jumpCost(level, f.outfit, f.merit).fuelKg)
+    const route = warning + `Jump drive ${level} lowers the fare to ${cost}.`
+    if (typeof via === 'number' && !selected) return offer(j, 'jump', route).review
+    if (local && (selected || local.targetId === f.primary.body.id)) {
+      const buy =
+        typeof via === 'number'
+          ? 'See Flights → Upgrades.'
+          : 'Use survey earnings in Flights → Upgrades.'
+      return { ...local, reason: `${route} ${local.reason} ${buy}` }
+    }
+  }
+  const reason = warning + 'Check Flights → New & saved flights for an earlier checkpoint.'
+  if (selected) return { ...local, reason: reason + ' ' + local.reason }
+  return hint('Check fuel reserves', reason)
 }
 
 function travel(f: Flight, j: Journal, o: Observations, atHome: boolean) {
@@ -223,7 +250,12 @@ export function campaignHint(session: GuideSession, o: Observations): CampaignHi
     return hint('Check ship status', 'Campaign guidance needs flight in open space.', [
       'Flightworthy ship',
     ])
-  if (planner?.guidance || autopilot?.phase === 'steering' || ship.hold === 'pilot')
+  if (
+    planner?.guidance ||
+    autopilot?.phase === 'steering' ||
+    autopilot?.phase === 'burning' ||
+    ship.hold === 'pilot'
+  )
     return hint('Monitor burn guidance', 'Finish or abort guidance before reviewing a jump.', [
       'Idle guidance',
     ])
@@ -260,6 +292,20 @@ export function campaignHint(session: GuideSession, o: Observations): CampaignHi
     return hint('Monitor the scan', 'Keep the target in range. Pausing cancels the scan.', [
       'Finish scanning',
     ])
+  if (autopilot?.engaged && autopilot.request?.program === 'transfer')
+    return hint('Monitor Autopilot', 'Check survey range and upgrade costs after arrival.')
+  const warning = flightWarning(f)
+  if (warning) return hint('Check flight safety', warning)
+  if (
+    j.mode === 'sol' &&
+    primary.body.id === 'sun' &&
+    f.target?.body.parentId === 'sun' &&
+    !o.destination
+  )
+    return hint(
+      'Review the transfer',
+      'Autopilot → Fly to… · Check the course and fuel before continuing.',
+    )
 
   const port = fuelStation(session)
   const next = nextStep(f, j, o, atHome, !!port)
@@ -280,6 +326,21 @@ export function campaignHint(session: GuideSession, o: Observations): CampaignHi
 
 function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasStation: boolean) {
   const drive = j.upgrades.jump
+  if (j.mode === 'sol' && !atHome && drive) {
+    const fare = jumpCost(drive, f.outfit, f.merit).fuelKg
+    if (f.ship.fuel < fare) return shortFare(f, j, fare)
+  }
+  const detour = atHome && j.mode === 'sol' && considerDetour(f)
+  if (
+    detour &&
+    !hasStation &&
+    j.objective === complete &&
+    !o.destination &&
+    f.target === f.primary
+  ) {
+    const selected = survey(f, j, [], true)
+    if (selected?.targetId === f.primary.body.id) return selected
+  }
   if (!drive) {
     const next = offer(
       j,
@@ -313,14 +374,20 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
   // An available local survey still matters at home, e.g. a lunar pass
   // after buying a drive. A resolved jump selection always gets its recheck.
   if (o.destination || (!atHome && solReturn(f, j) === 'last')) return travel(f, j, o, atHome)
-  const localSurvey = survey(f, j, [])
-  if (localSurvey) return localSurvey
+  const via = detour ? returnViaStar(f, j) : undefined
+  const returnFirst =
+    !hasStation &&
+    (!f.target || f.target.body.id === 'earth') &&
+    (via === 'jump' || typeof via === 'number')
+  if (!returnFirst) {
+    const localSurvey = survey(f, j, [], via === 'scan' || via === 'dust')
+    if (localSurvey) return localSurvey
+  }
   // At a fuel stop, explain an unaffordable jump before optional purchases.
   if (hasStation && f.ship.fuel < jumpCost(drive, f.outfit, f.merit).fuelKg)
     return travel(f, j, o, atHome)
   if (atHome) {
-    if (j.mode === 'sol' && considerDetour(f)) {
-      const via = returnViaStar(f, j)
+    if (detour) {
       if (typeof via === 'number')
         return offer(j, 'jump', `Reach level ${via} to afford both jumps back to Earth.`).review
       return travel(f, j, o, atHome)

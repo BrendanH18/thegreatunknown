@@ -280,23 +280,44 @@ export function solReturn(f: Flight, j: Journal) {
   if (j.mode !== 'sol' || f.target || !j.upgrades.jump) return
   const fare = jumpCost(j.upgrades.jump, f.outfit, f.merit).fuelKg
   if (f.ship.fuel >= fare) return f.ship.fuel < 2 * fare ? 'last' : 'spare'
+  if (f.ship.fuel >= 0) return 'short'
 }
 
-// The completed survey stops writing instructions into the journal. Keep
-// its return marker intact and only advise an idle pilot without local fuel.
+// Keep the return marker intact. Even an unfinished survey can leave the
+// pilot short of a fare after a deliberate jump away from Sol.
 export function returnHint(s: GuideSession) {
   const { flight: f, journal: j } = s
-  if (j.mode !== 'sol' || j.objective !== complete) return
+  if (j.mode !== 'sol') return
   if (f.sources[0]?.body.id !== 'sun') {
-    if (solReturn(f, j) !== 'last' || !idleOrbit(s)) return
+    const fare = solReturn(f, j)
+    if (!fare || fare === 'spare' || !idleOrbit(s)) return
+    if (fare === 'short') {
+      const via = driveFunding(f, j, fareLevel(f, j, 1))
+      if (typeof via === 'number') return 'Flights → Upgrades → Jump drive ' + (j.upgrades.jump + 1)
+      if (via === 'scan') return 'Low fuel · Target ' + f.primary.body.name + ' → Scan'
+      if (via === 'dust') return 'Target ' + f.primary.body.name + ' → Collect dust'
+      return 'Low fuel · Check saved flights'
+    }
+    if (j.objective !== complete) return
     return j.cooldown > 0 ? 'Drive cooling · Wait in flight' : 'Maps → Galaxy → Sol · Review jump'
   }
+  if (j.objective !== complete) return
   const id = f.primary.body.id
   if (!considerDetour(f) || portIds.some((port) => port === id) || !idleOrbit(s)) return
   const status = surveyStatus(j, id)
-  if (f.target && f.target.body.id !== 'earth' && (f.target !== f.primary || status !== 'sampled'))
-    return
-  return backToEarth(f, j, scanRange(j.upgrades.scanner, f.outfit, f.merit), status)
+  const range = scanRange(j.upgrades.scanner, f.outfit, f.merit)
+  if (f.target && f.target.body.id !== 'earth') {
+    if (f.target !== f.primary) return
+    if (status !== 'sampled') {
+      const scan = status === 'scan'
+      const limit = scan ? range : dustRange(f.primary.body)
+      if (f.altitude <= limit) return scan ? 'Scan ' + f.primary.body.name : 'Collect orbital dust'
+      if (f.orbit.periapsis - f.primary.body.radius <= limit)
+        return scan ? 'Scan near periapsis' : 'Collect dust near periapsis'
+      return
+    }
+  }
+  return backToEarth(f, j, range, status)
 }
 
 // A trade is a fallback. A new local survey can pay the shortfall while
@@ -319,28 +340,36 @@ export function localFunding(
   return available
 }
 
-// Jumping back to Sol puts the ship at Earth, but the first jump has to
-// leave Sol. Check both fares before suggesting a purchase or a departure.
-// A pilot who flew straight to Venus can earn a drive on the next low pass.
-export function returnViaStar(f: Flight, j: Journal, status?: SurveyStatus) {
-  const { ship, outfit, merit } = f
-  const level = j.upgrades.jump
-  if (level && ship.fuel >= 2 * jumpCost(level, outfit, merit).fuelKg) return 'jump'
+// From Venus the first jump has to leave Sol. From another star only
+// the second fare is needed. Compare the fitted, unrounded price.
+export function fareLevel(f: Flight, j: Journal, fares: 1 | 2) {
+  for (let level = j.upgrades.jump || 1; level <= drivePrices.length; level++)
+    if (f.ship.fuel >= fares * jumpCost(level, f.outfit, f.merit).fuelKg) return level
+}
 
+export function driveFunding(
+  f: Flight,
+  j: Journal,
+  level: number | undefined,
+  status?: SurveyStatus,
+) {
+  if (!level) return
+  if (level === j.upgrades.jump) return 'jump'
   let data = j.data
   let resources = j.resources
-  for (let next = level + 1; next <= drivePrices.length; next++) {
+  for (let next = j.upgrades.jump + 1; next <= level; next++) {
     const cost = drivePrices[next - 1]!
     data -= cost.data
     resources -= cost.resources
-    if (ship.fuel < 2 * jumpCost(next, outfit, merit).fuelKg) continue
-    // A cheaper fare may need more than one purchase. Name the final level.
-    if (data >= 0 && resources >= 0) return next
-    const earn = localFunding(f, j, data, resources, status)
-    if (earn) return earn
-    if (next === 1 && driveTrade(j)) return 'trade'
-    return
   }
+  if (data >= 0 && resources >= 0) return level
+  const earn = localFunding(f, j, data, resources, status)
+  if (earn) return earn
+  if (level === 1 && driveTrade(j)) return 'trade'
+}
+
+export function returnViaStar(f: Flight, j: Journal, status?: SurveyStatus) {
+  return driveFunding(f, j, fareLevel(f, j, 2), status)
 }
 
 function backToEarth(f: Flight, j: Journal, range: number, status: SurveyStatus) {
