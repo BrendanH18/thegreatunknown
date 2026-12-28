@@ -1,0 +1,1439 @@
+{
+  "inputs": {
+    "aligning-inspect": "Tap Inspect",
+    "aligning-warp": "BracketRight",
+    "waiting-inspect": "KeyF",
+    "waiting-warp": "BracketRight",
+    "burning-inspect": "Tap Inspect",
+    "burning-warp": "BracketRight"
+  },
+  "before": {
+    "retained": {
+      "aligning-inspect-320x480": "webkit",
+      "waiting-warp-320x480": "webkit",
+      "burning-inspect-320x480": "chromium",
+      "burning-inspect-390x844": "chromium"
+    },
+    "chromium": {
+      "aligning-inspect-320x480": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 292,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 24167,
+          "ticks": 292
+        }
+      },
+      "aligning-inspect-390x844": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 300,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 37216,
+          "ticks": 300
+        }
+      },
+      "aligning-warp-320x480": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 308,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 23120,
+          "ticks": 308
+        }
+      },
+      "aligning-warp-390x844": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 316,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 35328,
+          "ticks": 316
+        }
+      },
+      "burning-inspect-320x480": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3848,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 25194,
+          "ticks": 3848
+        }
+      },
+      "burning-inspect-320x640": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            640
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3872,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 640,
+          "occupied": 33993,
+          "ticks": 3872
+        }
+      },
+      "burning-inspect-390x480": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3864,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 480,
+          "occupied": 36281,
+          "ticks": 3864
+        }
+      },
+      "burning-inspect-390x844": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3856,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 38795,
+          "ticks": 3856
+        }
+      },
+      "burning-warp-320x480": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3880,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 24019,
+          "ticks": 3880
+        }
+      },
+      "burning-warp-390x844": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3888,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 36909,
+          "ticks": 3888
+        }
+      },
+      "waiting-inspect-320x480": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1824,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 24126,
+          "ticks": 1824
+        }
+      },
+      "waiting-inspect-390x844": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1832,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 37190,
+          "ticks": 1832
+        }
+      },
+      "waiting-warp-320x480": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1840,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 23574,
+          "ticks": 1840
+        }
+      },
+      "waiting-warp-390x844": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1848,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 36037,
+          "ticks": 1848
+        }
+      }
+    },
+    "webkit": {
+      "aligning-inspect-320x480": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 292,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 24177,
+          "ticks": 292
+        }
+      },
+      "aligning-inspect-390x844": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 300,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 36918,
+          "ticks": 300
+        }
+      },
+      "aligning-warp-320x480": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 308,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 23128,
+          "ticks": 308
+        }
+      },
+      "aligning-warp-390x844": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 316,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 35031,
+          "ticks": 316
+        }
+      },
+      "burning-inspect-320x480": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3848,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 25183,
+          "ticks": 3848
+        }
+      },
+      "burning-inspect-320x640": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            640
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3872,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 640,
+          "occupied": 33786,
+          "ticks": 3872
+        }
+      },
+      "burning-inspect-390x480": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3864,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 480,
+          "occupied": 36181,
+          "ticks": 3864
+        }
+      },
+      "burning-inspect-390x844": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3856,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 38496,
+          "ticks": 3856
+        }
+      },
+      "burning-warp-320x480": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3880,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 24008,
+          "ticks": 3880
+        }
+      },
+      "burning-warp-390x844": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3888,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 36607,
+          "ticks": 3888
+        }
+      },
+      "waiting-inspect-320x480": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1824,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 24134,
+          "ticks": 1824
+        }
+      },
+      "waiting-inspect-390x844": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1832,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 36879,
+          "ticks": 1832
+        }
+      },
+      "waiting-warp-320x480": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1840,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 23602,
+          "ticks": 1840
+        }
+      },
+      "waiting-warp-390x844": {
+        "frame": {
+          "build": "5e3da0642d9b80e085d14be14a6839cfc4c1982f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1848,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 35728,
+          "ticks": 1848
+        }
+      }
+    }
+  },
+  "after": {
+    "retained": {
+      "aligning-inspect-320x480": "webkit",
+      "aligning-warp-320x480": "chromium",
+      "waiting-inspect-320x480": "chromium",
+      "waiting-warp-320x480": "webkit",
+      "burning-inspect-320x480": "chromium",
+      "burning-warp-320x480": "webkit",
+      "burning-inspect-390x844": "chromium",
+      "burning-inspect-390x480": "chromium",
+      "burning-inspect-320x640": "chromium"
+    },
+    "chromium": {
+      "aligning-inspect-320x480": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 292,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 21760,
+          "ticks": 292
+        }
+      },
+      "aligning-inspect-390x844": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 300,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 37013,
+          "ticks": 300
+        }
+      },
+      "aligning-warp-320x480": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 308,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 20485,
+          "ticks": 308
+        }
+      },
+      "aligning-warp-390x844": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 316,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 35130,
+          "ticks": 316
+        }
+      },
+      "burning-inspect-320x480": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3848,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 22645,
+          "ticks": 3848
+        }
+      },
+      "burning-inspect-320x640": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            640
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3872,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 640,
+          "occupied": 28845,
+          "ticks": 3872
+        }
+      },
+      "burning-inspect-390x480": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3864,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 480,
+          "occupied": 27162,
+          "ticks": 3864
+        }
+      },
+      "burning-inspect-390x844": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3856,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 38601,
+          "ticks": 3856
+        }
+      },
+      "burning-warp-320x480": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3880,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 21272,
+          "ticks": 3880
+        }
+      },
+      "burning-warp-390x844": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3888,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 36715,
+          "ticks": 3888
+        }
+      },
+      "waiting-inspect-320x480": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1824,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 21714,
+          "ticks": 1824
+        }
+      },
+      "waiting-inspect-390x844": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1832,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 36992,
+          "ticks": 1832
+        }
+      },
+      "waiting-warp-320x480": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1840,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 20905,
+          "ticks": 1840
+        }
+      },
+      "waiting-warp-390x844": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1848,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 35839,
+          "ticks": 1848
+        }
+      }
+    },
+    "webkit": {
+      "aligning-inspect-320x480": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 292,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 21704,
+          "ticks": 292
+        }
+      },
+      "aligning-inspect-390x844": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 300,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 36711,
+          "ticks": 300
+        }
+      },
+      "aligning-warp-320x480": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 308,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 20433,
+          "ticks": 308
+        }
+      },
+      "aligning-warp-390x844": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 316,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 34829,
+          "ticks": 316
+        }
+      },
+      "burning-inspect-320x480": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3848,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 22603,
+          "ticks": 3848
+        }
+      },
+      "burning-inspect-320x640": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            640
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3872,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 640,
+          "occupied": 28850,
+          "ticks": 3872
+        }
+      },
+      "burning-inspect-390x480": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3864,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 480,
+          "occupied": 27103,
+          "ticks": 3864
+        }
+      },
+      "burning-inspect-390x844": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3856,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 38298,
+          "ticks": 3856
+        }
+      },
+      "burning-warp-320x480": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3880,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 21224,
+          "ticks": 3880
+        }
+      },
+      "burning-warp-390x844": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "100%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 3888,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 36409,
+          "ticks": 3888
+        }
+      },
+      "waiting-inspect-320x480": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1824,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 21661,
+          "ticks": 1824
+        }
+      },
+      "waiting-inspect-390x844": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1832,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 36680,
+          "ticks": 1832
+        }
+      },
+      "waiting-warp-320x480": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            320,
+            480
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1840,
+          "input": "touch"
+        },
+        "count": {
+          "width": 320,
+          "height": 480,
+          "occupied": 20837,
+          "ticks": 1840
+        }
+      },
+      "waiting-warp-390x844": {
+        "frame": {
+          "build": "95f2fdd2fac9ed245a55c6543fa78701ad699f5f",
+          "backend": "webgl2",
+          "preset": "low",
+          "viewport": [
+            390,
+            844
+          ],
+          "dpr": 1,
+          "sound": "fresh",
+          "camera": "cockpit",
+          "throttle": "0%",
+          "palette": "standard",
+          "font": "14px",
+          "ticks": 1848,
+          "input": "touch"
+        },
+        "count": {
+          "width": 390,
+          "height": 844,
+          "occupied": 35529,
+          "ticks": 1848
+        }
+      }
+    }
+  }
+}
