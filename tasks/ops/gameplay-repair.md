@@ -65,3 +65,11 @@ files and sends each change through independent Claude review.
 | RA5 | `bx_d3ws3tre` | Transfer estimates, reserves, station advice and full guest campaign |
 | RA6 | `bx_ypw6v9pk` | Station service, paid transfers, emergency recovery and jump geometry |
 | RA7 | `bx_kbkv4th4` | Stormwatch high orbit, outward mission and service |
+
+## Follow-up playthroughs and integration
+
+| Assignment | Boat | Focus |
+| --- | --- | --- |
+| G25 | `bx_aphe52bs` | Autopilot route review on small phones |
+| G26 | `bx_f3pjx43d` | Fly the outward mission in the game with real controls |
+| Lead | `bx_xvcvvugn` | Optional fast-forward on extended unpowered transfer coasts |
