@@ -253,6 +253,19 @@
   }
 }
 
+/* On a short tablet both sound choices return beside the flight plan
+   after Abort. Use the same outlined labels as on smaller split screens. */
+@media (720px <= width <= 960px) and (510px < height < 640px) {
+  #hud:has(
+      .tgu.cockpit:not(.paused) > .guidance[hidden] ~ .lesson[data-stage='offer'] ~ section[hidden]
+    )
+    > .flight-sound:has([aria-expanded='false']) {
+    --sound-glass: none;
+    --sound-shadow: var(--sound-outline);
+    --sound-link: underline;
+  }
+}
+
 /* On split screens the overhead display stays centred. Keep the burn
    readings above it and the log and sound either side of the sight,
    even when Hide tips replaces the lesson with Replay. */

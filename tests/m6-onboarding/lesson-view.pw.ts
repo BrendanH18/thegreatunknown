@@ -258,6 +258,16 @@ async function cockpitLesson(page: Page, profile: keyof typeof screens) {
 }
 
 const split = { width: 471, height: 511 }
+// End at the narrow split so the tap exercises the original Abort overlap.
+const customViews = [
+  ...screens.large,
+  { width: 800, height: 540 },
+  { width: 720, height: 540 },
+  { width: 320, height: 480 },
+  { width: 390, height: 640 },
+  { width: 390, height: 844 },
+  split,
+]
 
 async function armCustomBurn(page: Page, state: 'busy' | 'offer') {
   await page.setViewportSize(split)
@@ -280,13 +290,9 @@ async function armCustomBurn(page: Page, state: 'busy' | 'offer') {
 }
 
 for (const state of ['busy', 'offer'] as const) {
-  test(`Abort stops a custom burn in the split-screen cockpit · ${state}`, async ({ page }) => {
+  test(`Abort stops a custom burn in the cockpit · ${state}`, async ({ page }) => {
     const { button, guidance, frame, feedback } = await armCustomBurn(page, state)
-    for (const { width, height } of [
-      { width: 600, height: 800 },
-      { width: 720, height: 540 },
-      split,
-    ]) {
+    for (const { width, height } of [{ width: 600, height: 800 }, ...customViews]) {
       await page.setViewportSize({ width, height })
       await advance(page, 8)
       await expect(guidance).toBeVisible()
@@ -298,18 +304,27 @@ for (const state of ['busy', 'offer'] as const) {
     await expect(guidance).toBeHidden()
     await expect(feedback).toContainText('Burn aborted')
     await reachable(button('Inspect plan'))
-    await frame(`${state}-tapped`, instrumentFace(split.width, split.height))
+    for (const { width, height } of customViews) {
+      await page.setViewportSize({ width, height })
+      await advance(page, 5)
+      await frame(`${state}-tapped-${width}x${height}`, instrumentFace(width, height))
+    }
   })
 
   test(`Hide tips keeps the armed cockpit clear until Abort · ${state}`, async ({ page }) => {
     const { button, guidance, stage, feedback, frame } = await armCustomBurn(page, state)
-    const face = instrumentFace(split.width, split.height)
-    async function replayFrame(name: string) {
+    async function replayFrame(name: 'hidden' | 'aborted' | 'coast', sizes = customViews) {
       await stage('replay')
-      await reachable(button('Replay lesson'))
-      await reachable(button('Pause'))
-      await opening(page, `${state}-${name}`, true, face)
-      expect((await page.evaluate(layout)).issues, name).toEqual([])
+      for (const { width, height } of sizes) {
+        await page.setViewportSize({ width, height })
+        await advance(page, 5)
+        const label = `${state}-${name}-${width}x${height}`
+        await reachable(button('Replay lesson'))
+        await reachable(button('Pause'))
+        if (name === 'hidden') await reachable(button('Abort burn'))
+        await opening(page, label, true, instrumentFace(width, height))
+        expect((await page.evaluate(layout)).issues, label).toEqual([])
+      }
     }
 
     await button('Hide tips').tap()
@@ -317,7 +332,6 @@ for (const state of ['busy', 'offer'] as const) {
     await expect(feedback).toBeVisible()
     await expect(feedback).toContainText('Burn armed')
     await expect(guidance.locator('.remaining')).toHaveText('20.00 m/s')
-    await reachable(button('Abort burn'))
     await replayFrame('hidden')
 
     await button('Abort burn').tap()
@@ -328,13 +342,14 @@ for (const state of ['busy', 'offer'] as const) {
     await replayFrame('aborted')
     await advance(page, 360)
     await expect(page.locator('.mission:not(.feedback) .objective')).toBeVisible()
-    await replayFrame('coast')
+    // The objective takes over from the short-lived log and may wrap.
+    await replayFrame('coast', [{ width: 390, height: 640 }, split])
 
     await button('Replay lesson').tap()
     await advance(page, 8)
     await stage('busy')
     await reachable(button('Inspect plan'))
-    await frame(`${state}-replayed`, face)
+    await frame(`${state}-replayed`, instrumentFace(split.width, split.height))
   })
 }
 
