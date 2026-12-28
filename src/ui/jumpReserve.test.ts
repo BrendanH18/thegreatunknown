@@ -6,14 +6,14 @@ import { parked, type Pilot } from '../../tests/autopilot/transferFlight'
 import { approachTo, finish, situationAt } from '../autopilot/arrival.fixture'
 import { createTransfer } from '../autopilot/transfer'
 import type { FlightRecord } from '../core/contracts'
-import { portPose } from '../core/ports'
+import { portPose, stagingRange } from '../core/ports'
 import { arrivalTime } from '../flight/arrival'
 import { telemetry, zeroControls } from '../flight/telemetry'
 import { createProgression } from '../game'
 import { apsisSpeed, kepler } from '../physics/kepler'
 import { planMeeting } from '../physics/meeting'
 import { makePort, seatShip } from '../physics/ports'
-import { times, unit, vec } from '../physics/vectors'
+import { add, times, unit, vec } from '../physics/vectors'
 import { sample } from '../render/precision/route'
 import { createShip } from '../ship'
 import { engineExhaust } from '../ship/burn'
@@ -304,6 +304,39 @@ it.each([
     }
   },
 )
+
+it.each([
+  ['iapetus', 27_429_804],
+  ['phoebe', 54_441_036],
+] as const)('does not send a serviced ship back to Shepherd for %s', (targetId, time) => {
+  const port = makePort(system, 'saturn')!
+  const pose = portPose()
+  const departure = (time: number) => {
+    port.sample(time, pose)
+    const position = add(pose.position, pose.out, stagingRange)
+    const ship = createShip(port.bodyId, { ...pose, position })
+    ship.fuel = 17_950
+    return cockpit({ ship, time })
+  }
+  const c = departure(time)
+  const request = { program: 'transfer', targetId } as const
+  const quote = c.quote(request)
+  expect(quote).toMatchObject({ state: 'refused', needsFuel: true })
+  // This test cockpit omits stations. Supply the nearby port as live flight does.
+  const station = {
+    id: port.bodyId,
+    pose,
+    range: stagingRange,
+    selected: false,
+    docked: false,
+    ready: false,
+  }
+  const { flight, journal } = c.play.read()
+  const advice = transferAlternative({ flight: { ...flight, station }, journal }, targetId, quote)
+  expect(advice).toMatch(/near Shepherd.*time.*recheck/i)
+  expect(advice).not.toMatch(/Dock|Space stations/)
+  expect(departure(time + 6 * 86_400).quote(request).state).toBe('ready')
+})
 
 it('keeps the Shepherd detour out of unpriced, unsafe and incoming flight advice', () => {
   const c = cockpit(parked('saturn', arrivalTime, { height: 100_000_000, fuel: 3000 }))

@@ -22,7 +22,7 @@ const shepherdDeparture =
 const tankKg = 18_000
 // These moons priced above a full tank from Shepherd even at engine 3.
 const shortFromShepherd = new Set(['tethys', 'dione', 'rhea', 'hyperion'])
-// Only these departures were also ready with a stock engine at the berth.
+// Only these departures usually fit a stock engine at the berth.
 const readyFromShepherd = new Set(['titan', 'iapetus', 'phoebe'])
 
 // A priced refusal can also be an incoming encounter. Around Saturn,
@@ -112,10 +112,14 @@ export function transferAlternative(
   if (
     (canSuggestLift || canSuggestShepherd) &&
     shortfallDeltaV > 0 &&
-    !fits &&
     stationDepartureOrbit(flight)
-  )
-    return canSuggestLift ? stormwatchDeparture : shepherdDeparture
+  ) {
+    // An immediate return to the same berth can repeat a bad departure
+    // window. The live station sample only exists within 30 km.
+    if (canSuggestShepherd && flight.station?.id === port)
+      return ' · You’re near Shepherd. Once clear, let time pass in flight and recheck the route.'
+    if (!fits) return canSuggestLift ? stormwatchDeparture : shepherdDeparture
+  }
   // A round trip through the Atlas always returns to Earth, even when
   // the unaffordable departure from Jupiter was for a different planet.
   const jovianDeparture = lift && local && shortfallDeltaV > 0
