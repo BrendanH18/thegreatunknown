@@ -35,14 +35,31 @@ function readDuringReload() {
   )
 }
 
-for (const [delay, busy] of [
-  [60, false],
-  [2700, false],
-  [2700, true],
-] as const) {
+// The slot is verified when the game broadcasts the save. The previous
+// recovery copy can still be retiring. Dispatch both actions in that task
+// without a Playwright round trip or a storage read in between.
+function collectOnSurveyReceipt() {
+  const saved = new BroadcastChannel('thegreatunknown.flight.sol')
+  saved.onmessage = () => {
+    const control = document.querySelector<HTMLButtonElement>('.scan')
+    if (control?.querySelector('span')?.textContent !== 'Collect' || control.disabled) return
+    saved.close()
+    control.click()
+    location.reload()
+  }
+  window.lunarClock.schedule(5 * 60, '.scan span', 'Collect')
+}
+
+for (const { delay, busy, receipt } of [
+  { delay: 60 },
+  { delay: 2700 },
+  { delay: 2700, busy: true },
+  { delay: 2700, busy: true, receipt: true },
+]) {
   const interrupted = delay === 2700
   const reload = interrupted ? 'immediate' : 'ordinary'
-  test(`a ${delay} s countdown saves a survey and dust through ${reload} reload${busy ? ' with a busy archive' : ''}`, async ({
+  const when = receipt ? ' on the survey save receipt' : busy ? ' with a busy archive' : ''
+  test(`a ${delay} s countdown saves a survey and dust through ${reload} reload${when}`, async ({
     page,
   }) => {
     test.setTimeout(180_000)
@@ -70,38 +87,48 @@ for (const [delay, busy] of [
       for (let i = 0; i < 7; i++) await page.keyboard.press('[')
       await expect(page.locator('.factor')).toHaveText('1×')
     }
+    if (receipt) await expect.poll(async () => (await storage())?.slot.surveys, ready).toBe(0)
     await button(/^Scan/).click()
-    const elapsed = interrupted ? 5 : 20
-    await advance(page, elapsed * 60)
-    await expect(guidance).toContainText(interrupted ? /aligning|waiting/ : 'waiting')
-    await expect(page.locator('.saveWait')).toBeHidden()
-    await expect.poll(async () => (await storage())?.slot.surveys, ready).toBe(1)
-    const collect = button(/^Collect/)
-    await expect(collect).toBeEnabled()
-    if (interrupted) {
-      // No frame or opportunity to finish an ordinary write after collecting.
+    const elapsed = receipt ? 4 : interrupted ? 5 : 20
+    if (receipt) {
       await Promise.all([
-        page.waitForEvent('framenavigated'),
-        collect.evaluate((control: HTMLElement) => {
-          control.click()
-          location.reload()
-        }),
+        page.waitForEvent('framenavigated', ready),
+        page.evaluate(collectOnSurveyReceipt),
       ])
     } else {
-      await collect.click()
-      await button('Flights').click()
-      await button('New & saved flights').click()
-      const menu = page.locator('dialog.flight-menu')
-      await expect(menu).toContainText('Autosaved on this device', ready)
-      await expect(menu).toContainText('Burn plan loads disarmed', ready)
-      await page.reload()
+      await advance(page, elapsed * 60)
+      await expect(guidance).toContainText(interrupted ? /aligning|waiting/ : 'waiting')
+      await expect(page.locator('.saveWait')).toBeHidden()
+      await expect.poll(async () => (await storage())?.slot.surveys, ready).toBe(1)
+      const collect = button(/^Collect/)
+      await expect(collect).toBeEnabled()
+      if (interrupted) {
+        // No frame or opportunity to finish an ordinary write after collecting.
+        await Promise.all([
+          page.waitForEvent('framenavigated'),
+          collect.evaluate((control: HTMLElement) => {
+            control.click()
+            location.reload()
+          }),
+        ])
+      } else {
+        await collect.click()
+        await button('Flights').click()
+        await button('New & saved flights').click()
+        const menu = page.locator('dialog.flight-menu')
+        await expect(menu).toContainText('Autosaved on this device', ready)
+        await expect(menu).toContainText('Burn plan loads disarmed', ready)
+        await page.reload()
+      }
     }
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
     await expect(guidance).toBeHidden()
     await expect(button('Select target')).toHaveAccessibleDescription('Earth')
-    await expect(page.locator('.scan')).toHaveAccessibleName(/^Inspect/)
     if (busy) {
       expect(await page.evaluate(() => sessionStorage.getItem('countdown-reader'))).toBe('pending')
+    }
+    await expect(page.locator('.scan')).toHaveAccessibleName(/^Inspect/)
+    if (busy) {
       await expect
         .poll(storage, ready)
         .toMatchObject({ slot: { surveys: 1, samples: 1 }, auto: null })
