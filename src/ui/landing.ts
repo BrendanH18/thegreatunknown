@@ -248,6 +248,7 @@ export function createLandingPanel(
     hasFuel = false,
     ticks = 1,
     nearGround = false,
+    inFinalApproach = false,
     roughApproach = false,
     settling = false,
     nightOn = false,
@@ -419,7 +420,7 @@ export function createLandingPanel(
     preset(0)
     // A short screen may be scrolled to the trim row. Put the
     // instruments and Settle back in view after stopping a traverse.
-    if (short?.matches && nearGround && event.detail) {
+    if (short?.matches && (nearGround || inFinalApproach) && event.detail) {
       rememberChoice(event)
       revealChoice(settle)
     }
@@ -761,6 +762,7 @@ export function createLandingPanel(
     flying = ready && phase !== 'supported'
     ticks = display.pace
     nearGround = near
+    inFinalApproach = ground.gap <= 40
     settling = display.settling
     nightOn = !!display.night
     rings = display.nightRings ?? 0
@@ -884,7 +886,7 @@ export function createLandingPanel(
       !paused &&
       flying &&
       !autoMenu &&
-      ground.gap <= 40 &&
+      inFinalApproach &&
       phase === 'free' &&
       !notice &&
       hasFuel &&

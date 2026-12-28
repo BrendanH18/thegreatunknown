@@ -714,6 +714,7 @@ test('a low hover shows how to land only at a clear site', async ({ page }) => {
 
 for (const [width, height] of [
   [320, 480],
+  [375, 553],
   [390, 844],
 ] as const) {
   test(`a slow sidestep at 8 m stops only after the site clears at ${width} × ${height}`, async ({
@@ -792,6 +793,10 @@ for (const [width, height] of [
     expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 0 })
     await publish(page, { east: 0, reading })
     await expect(pilot).toContainText('Settle −0.5 below')
+    const settle = button(page, /Settle/)
+    await reachable(settle)
+    await tap(settle)
+    expect(await last(page)).toEqual({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
   })
 }
 
