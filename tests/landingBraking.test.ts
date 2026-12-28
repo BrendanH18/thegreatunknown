@@ -107,6 +107,54 @@ it('allows the braking lean only during a powered Settle with room to level', as
   expect(lowFuelCue(display, depleted)).toBe(fuelAdvice)
 })
 
+it('waits for drift to stop only while the usual landing reserve is intact', async () => {
+  const { rate, step, play } = await approach('moon', 60)
+  rate(0)
+  const display = step()
+  const reading = { ...display.reading, gap: 4, north: -0.6 }
+  const braking = { ...display, reading }
+  const { flight } = play.present(1, 0)
+  // Eight seconds to descend, plus drift and the ordinary 15 s reserve.
+  const budget = (seconds: number) => ({
+    ...flight,
+    ship: { ...flight.ship, deltaV: seconds * reading.gravity },
+  })
+  expect(lowFuelCue(braking, budget(25))).toBe('Low fuel · Stopping drift')
+  expect(lowFuelCue(braking, budget(23))).toBe('Low fuel · Settle −0.5 now')
+  expect(lowFuelCue(braking, budget(8))).toBe('Impact risk · Try Settle −0.5')
+  expect(lowFuelCue({ ...braking, north: -1 }, budget(25))).toContain('Zero rates to stop')
+  expect(lowFuelCue({ ...braking, reading: { ...reading, north: -0.05 } }, budget(25))).toContain(
+    'Settle −0.5 now',
+  )
+})
+
+it('keeps the extra fuel warning if Settle is pressed before the stop', async () => {
+  const { rate, step, play } = await approach('moon', 60)
+  rate(0)
+  const display = step()
+  const reading = { ...display.reading, gap: 4, east: 0.6 }
+  const session = play.present(1, 0)
+  const flight = {
+    ...session.flight,
+    ship: { ...session.flight.ship, deltaV: 27 * reading.gravity },
+  }
+  const settling = { ...display, reading, vertical: -0.5 }
+  const stopped = { ...settling, reading: { ...reading, east: 0 } }
+  const rough = { ...stopped, siteHazard: 'Uneven ground' }
+  const advice = (view: typeof display) => panelDescentAdvice(view, { ...session, flight })
+  expect(advice({ ...display, reading })).toBe(fuelAdvice)
+  expect(advice(settling)).toBe(fuelAdvice)
+  expect(lowFuelCue(settling, flight)).toBe('Low fuel · Settle −0.5 active')
+  expect(advice(rough)).toBe(fuelAdvice)
+  expect(lowFuelCue(rough, flight)).toBe('Low fuel · Rough · Zero rates')
+  // Too low to recommend another sidestep, still too little fuel for a climb.
+  const lower = { ...rough, reading: { ...rough.reading, gap: 3.2 } }
+  expect(advice(lower)).toBe(fuelAdvice)
+  expect(lowFuelCue(lower, flight)).toBe('Low fuel · Uneven ground')
+  expect(advice(stopped)).toBe('')
+  expect(advice({ ...settling, vertical: 1 })).toBe('')
+})
+
 it('keeps a low sidestep within the slow Rate and clearance limits', async () => {
   const { rate, step, play } = await approach('moon', 40)
   rate(0)

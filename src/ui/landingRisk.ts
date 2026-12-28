@@ -12,6 +12,7 @@ const sidestepGap = 3.5
 const settleSpeed = 0.5
 const switchSeconds = 5
 const settleSeconds = 3
+const reserveSeconds = 15
 const sidestepSeconds = 2 * settleSeconds + 5
 
 // A ship already flying within the deck's touchdown limits doesn't need
@@ -144,14 +145,14 @@ function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
       return ship.deltaV < approachCost(reading, arrest) + (switchSeconds + settleSeconds) * gravity
     // Allow three seconds per tap to start and stop, and about five to
     // reach 1 m/s. A clear sample can be brief. Keep the extra allowance
-    // through crossings and braking until drift subsides.
+    // through braking and a low Settle until clear or the gear takes over.
     const moving = landing.east !== 0 || landing.north !== 0 || drift >= 0.08
+    const lowSettle = landing.vertical === -settleSpeed && landing.phase === 'free' && gap <= lowGap
     const sidestep =
       mode === 'rate' &&
-      landing.vertical === 0 &&
-      sidestepHeight(landing) &&
+      ((landing.vertical === 0 && sidestepHeight(landing)) || lowSettle) &&
       (moving || (landing.siteHazard || reading.hazard) === 'Uneven ground')
-    const reserve = (15 + (sidestep ? sidestepSeconds : 0)) * gravity
+    const reserve = (reserveSeconds + (sidestep ? sidestepSeconds : 0)) * gravity
     // Do not charge a ship already settling for climbing back to hover.
     if (gap > finalGap && ship.deltaV < approachCost(reading, arrest) + reserve) return true
     if (gap > finalGap && (mode !== 'rate' || landing.vertical >= 0))
@@ -220,7 +221,7 @@ export function canBrake(
     }
     need += Math.hypot(east, north)
   }
-  return ship.deltaV >= need + 15 * gravity
+  return ship.deltaV >= need + reserveSeconds * gravity
 }
 
 // Match the deck's final approach and allowance for ten seconds to react
@@ -385,6 +386,18 @@ export function lowFuelCue(
     (gap > 1.5 ? tilt < tiltLimit : settling && tilt < 6) &&
     drift <= Math.min(1.5, 0.75 + (0.09 * gravity * gap) / settleSpeed)
   const affordable = flight.ship.deltaV >= hold + drift
+  // After Zero rates a brief clear patch can still pass under the pads.
+  // Wait while the stop and descent still leave the ordinary reserve.
+  // Once we need that reserve, let Settle finish braking on the way down.
+  if (
+    lowMove &&
+    holding &&
+    !target &&
+    !hazard &&
+    drift >= 0.08 &&
+    flight.ship.deltaV >= hold + drift + reserveSeconds * gravity
+  )
+    return 'Low fuel · Stopping drift'
   if (!(rate && traverse) && !correcting && (drift >= 0.5 || tilt >= 5)) {
     // After Zero rates the ship can still be turning as drift crosses
     // 0.5 m/s. Keep the braking status until it levels enough to descend.

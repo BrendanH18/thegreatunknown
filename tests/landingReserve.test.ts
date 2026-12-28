@@ -399,6 +399,7 @@ async function stopAndLand(pilot: Awaited<ReturnType<typeof flight>>, delay: num
   pilot.react('Zero rates to stop', delay)
   pilot.rate(0)
   pilot.step(0.1)
+  for (let i = 0; i < 70 && pilot.fuelCue().includes('Stopping drift'); i++) pilot.step(0.1)
   pilot.react('Settle −0.5 now', delay)
   await pilot.settleAndLand()
 }
@@ -444,7 +445,23 @@ it.each([
   const pilot = await flight('mars', gap, fuel, 0)
   pilot.rate(0, 1)
   expect(pilot.waitForFuel(2, () => !!pilot.fuelCue(), 0.1).siteHazard).toBe('')
-  await stopAndLand(pilot, 2)
+  pilot.react('Zero rates to stop', 2)
+  pilot.rate(0)
+  let display = pilot.step(0.1)
+  expect(display.reading.east).toBeGreaterThan(0.3)
+  // The ordinary reserve is enough here. Keep the stop visible until the
+  // deck can offer its normal clear-hover instruction to choose Settle.
+  for (let i = 0; i < 70 && display.reading.east >= 0.08; i++) {
+    expect(pilot.fuelCue(), pilot.status()).toBe('Low fuel · Stopping drift')
+    display = pilot.step(0.1)
+  }
+  expect(display.siteHazard).toBe('')
+  expect(Math.hypot(display.reading.east, display.reading.north)).toBeLessThan(0.08)
+  expect(display.reading.tilt).toBeLessThan(5)
+  expect(pilot.fuelCue()).toBe('')
+  pilot.step(2)
+  expect(pilot.fuelCue()).toContain('Settle −0.5 now')
+  await pilot.settleAndLand()
 })
 
 it.each([4.5, 4.8])(
