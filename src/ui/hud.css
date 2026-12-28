@@ -524,6 +524,9 @@
       border-radius: 5px;
       box-shadow: inset 0 0 0 1px #9ec6e555;
       touch-action: none;
+      /* The pressed state below follows the control. A native tap
+         highlight can linger over the dialog that replaces it. */
+      -webkit-tap-highlight-color: transparent;
       & b {
         font-weight: inherit;
       }
