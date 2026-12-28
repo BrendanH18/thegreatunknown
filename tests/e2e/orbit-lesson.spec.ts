@@ -193,6 +193,56 @@ for (const stop of ['abort', 'pause']) {
   })
 }
 
+for (const [correction, action] of [
+  ['prograde', 'correcting Prograde from 20 to 10 m/s'],
+  ['time', 'changing T+65 s to T+60 s'],
+  ['coast', 'coasting from T+65 s to T+57 s'],
+] as const) {
+  test(`direct Execute credits a first Add after ${action}`, async ({ page }) => {
+    test.setTimeout(240_000)
+    const { button, chart, stage } = await openLesson(page)
+    const time = chart.locator('[name=time]')
+    const prograde = chart.locator('[name=prograde]')
+    const overspeed = correction === 'prograde'
+    await prograde.fill(overspeed ? '20' : '10')
+    if (!overspeed) await time.fill('65')
+    await button('Add burn').tap()
+    await expect(button('Update burn')).toBeVisible()
+    await stage('correct')
+    const field = overspeed ? prograde : time
+    await expect(field).toHaveAttribute('data-lesson-field', '')
+    await expect(field).toHaveValue(overspeed ? '20' : '65')
+    await snap(page, 'mistake-' + correction)
+    if (correction === 'coast') {
+      await button('Return to flight').tap()
+      await advance(page, 8 * 60)
+      await expect(button('Review saved burn')).toBeVisible()
+      await page.keyboard.press('m')
+      await expect(time).toHaveValue('57')
+    } else {
+      if (overspeed) await prograde.fill('10')
+      else await button('Use 60 s').tap()
+      await stage('update')
+      await expect(time).toHaveValue('60')
+      await expect(prograde).toHaveValue('10')
+      await button('Update burn').tap()
+    }
+    await stage('compare')
+    await expect(chart.locator('.altitudeDetail .rise')).toContainText('+35.4 km predicted')
+    await expect(page.locator('.mass')).toHaveText('18000 kg')
+    await button('Execute next burn').tap()
+    await stage('countdown')
+    await advance(page, (correction === 'coast' ? 59 : 62) * 60)
+    await stage('check')
+    await expect(page.locator('.objective')).toContainText('Burn complete · 0.000 m/s remaining')
+    await expect(page.locator('.mass')).toHaveText('17944 kg')
+    await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')
+    await snap(page, 'credited-' + correction)
+    await page.reload()
+    await stage('replay')
+  })
+}
+
 test('Orbit credits a revised burn after coasting into the lesson window', async ({ page }) => {
   test.setTimeout(240_000)
   const { button, chart, stage } = await openLesson(page)

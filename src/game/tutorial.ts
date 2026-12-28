@@ -316,7 +316,7 @@ export function createTutorial() {
   // Saves contain absolute nodes, not lesson provenance. A matching node
   // is only an offer to review. Recheck the scheduled ignition and
   // require a new paused forecast before any lesson can follow an execution.
-  function nodeStatus(s: Session, replaced = false) {
+  function nodeStatus(s: Session, committed = false) {
     if (s.planner?.guidance) return 'guiding'
     const f = s.flight
     const node = f.nodes[0]
@@ -329,17 +329,17 @@ export function createTutorial() {
       !atEarth(f) ||
       !Number.isFinite(node.time) ||
       !(f.ship.deltaV >= 20) ||
-      (outcome && (outcome !== 'stopped' || fired || (!replaced && node !== accepted)))
+      (outcome && (outcome !== 'stopped' || fired || (!committed && node !== accepted)))
     )
       return 'custom'
     if (node.time <= f.time + lead && node.prograde < 0 && node.normal === 0 && node.radial === 0)
       return 'revise'
     if (node.time > f.time + lead || !lessonImpulse(node))
-      return replaced || node === accepted ? 'correct' : 'custom'
+      return committed || node === accepted ? 'correct' : 'custom'
     scheduleBurn(f.ship, node.time, speed, engineExhaust(s.journal.upgrades.engine), 1, schedule)
     // Guidance checks actual pointing and spin through ignition. A fixed
     // alignment allowance here would reject burns the pilot can still fly.
-    return (replaced || !late) && schedule.ignition > f.time ? 'saved' : 'late'
+    return (committed || !late) && schedule.ignition > f.time ? 'saved' : 'late'
   }
 
   function plan(s: Session, editing = false) {
@@ -602,9 +602,10 @@ export function createTutorial() {
         // old guidance. Review the new plan from scratch before Execute.
         const rescheduled =
           signal.event === 'updated' && !!armed && !fired && s.flight.paused && !s.planner?.guidance
-        const replacement = rescheduled || (updated && draftEpoch === s.flight.time)
-        const status =
-          replacement || (added && draftEpoch === s.flight.time) ? nodeStatus(s, replacement) : null
+        // Keep a mistaken first Add available for the same field corrections
+        // as an Update. An unrelated plan has no matching lesson draft.
+        const committed = rescheduled || ((added || updated) && draftEpoch === s.flight.time)
+        const status = committed ? nodeStatus(s, true) : null
         // A longer delay can enter the lesson window while coasting. Restore
         // only this unfired edit's time. Orbit still has to verify its forecast.
         if (
@@ -616,7 +617,7 @@ export function createTutorial() {
         )
           burnTime = node.time
         const reopened = !outcome && !Number.isFinite(epoch) && tracked(node)
-        if (replacement && (status === 'correct' || status === 'revise' || status === 'late')) {
+        if (status === 'correct' || status === 'revise' || status === 'late') {
           // Follow edits to this node, but never reuse the cancelled burn's
           // timing or comparison. Only a verified correction can be tracked.
           accepted = node

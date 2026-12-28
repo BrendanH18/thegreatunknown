@@ -608,7 +608,7 @@ it.each(['retime', 'review', 'expire'] as const)(
   },
 )
 
-function openInterruptedBurn(stop: 'abort' | 'pause') {
+function openBurnEditor(start: 'first' | 'abort' | 'pause') {
   const remember = vi.fn()
   const run = setup('sol', surveyed(), undefined, {
     live: true,
@@ -616,21 +616,55 @@ function openInterruptedBurn(stop: 'abort' | 'pause') {
   })
   const { act, advance, ticks, ready, render } = run
   const node = { time: ticks.current().time + 60, prograde: 10, normal: 0, radial: 0 }
-  ticks.nav.nodes = [node]
   const editor = { ...idle, canExecute: true }
+  if (start === 'first') {
+    expect(render!(idle, 'replay')).toMatchObject({ stage: 'orbit' })
+    act({ type: 'panel', panel: 'orbit' })
+    const now = ready().flight.time
+    expect(render!(idle)).toMatchObject({ stage: 'edit' })
+    return { ...run, remember, editor, node, now }
+  }
+  ticks.nav.nodes = [node]
   act({ type: 'panel', panel: 'orbit' })
   ready()
   expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
   act({ type: 'execute' })
   advance(120)
-  if (stop === 'abort') act({ type: 'abortBurn' })
+  if (start === 'abort') act({ type: 'abortBurn' })
   act({ type: 'panel', panel: 'orbit' })
   const now = ready().flight.time
-  expect(render!(editor)).toMatchObject({ stage: stop === 'abort' ? 'review' : 'frozen' })
+  expect(render!(editor)).toMatchObject({ stage: start === 'abort' ? 'review' : 'frozen' })
   return { ...run, remember, editor, node, now }
 }
 
+it('keeps a mistaken Add on Skip and treats it as a pre-existing plan on replay', () => {
+  const { act, ticks, ready, render, dispose, editor, node } = openBurnEditor('first')
+  const custom = { ...node, prograde: 20 }
+  render!({ ...idle, draft: custom, newBurn: true })
+  act({ type: 'burn', nodes: [custom] })
+  ready()
+  expect(render!(editor)).toMatchObject({ stage: 'correct' })
+  const original = ticks.nav.nodes[0]
+  expect(render!(editor, 'dismiss')).toBe('replay')
+  expect(ticks.nav.nodes[0]).toBe(original)
+  expect(ticks.nav.nodes).toEqual([custom])
+  expect(render!(editor, 'replay')).toMatchObject({ stage: 'busy', plan: 'custom' })
+  expect(render!({ ...idle, draft: node })).toMatchObject({ stage: 'busy' })
+  act({ type: 'burn', nodes: [node] })
+  ready()
+  expect(render!(editor)).toMatchObject({ stage: 'busy', plan: 'saved' })
+  expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
+  expect(ticks.planning.display.guidance).toBeNull()
+  dispose()
+})
+
 it.each([
+  ['first', 'prograde', 20, true],
+  ['first', 'time', 65, true],
+  ['first', 'prograde', -10, true],
+  ['first', 'radial', 3, true],
+  ['first', 'prograde', 20, false],
+  ['first', 'time', 65, false],
   ['abort', 'time', 120, true],
   ['abort', 'normal', 3, true],
   ['abort', 'prograde', -10, true],
@@ -640,28 +674,31 @@ it.each([
   ['pause', 'prograde', -10, true],
   ['pause', 'time', 120, false],
 ] as const)(
-  '%s then commit %s = %i before flying (corrected %s)',
-  (stop, field, value, correct) => {
+  '%s plan with %s = %i before direct execution (corrected %s)',
+  (start, field, value, correct) => {
     const { act, advance, ticks, ready, render, dispose, remember, editor, node, now } =
-      openInterruptedBurn(stop)
+      openBurnEditor(start)
     const lesson = { ...node, time: now + 60 }
     const custom = { ...lesson, [field]: field === 'time' ? now + value : value }
-    render!({ ...idle, draft: custom })
+    render!({ ...idle, draft: custom, newBurn: start === 'first' })
     act({ type: 'burn', nodes: [custom] })
     ready()
     expect(ticks.planning.display.guidance).toBeNull()
     expect(render!(editor)).toMatchObject({ adjustment: { field } })
+    expect(ticks.nav.nodes).toEqual([custom])
     if (correct) {
       expect(render!({ ...idle, draft: lesson })).toMatchObject({ stage: 'update' })
+      expect(ticks.nav.nodes).toEqual([custom])
       act({ type: 'burn', nodes: [lesson] })
       ready()
       expect(render!({ ...idle, canExecute: false })).toMatchObject({ stage: 'invalid' })
       expect(render!(editor)).toMatchObject({ stage: 'compare' })
     }
+    expect(ticks.planning.display.guidance).toBeNull()
     expect(remember).not.toHaveBeenCalled()
     act({ type: 'execute' })
     expect(render!(idle)).toMatchObject({ stage: correct ? 'countdown' : 'busy' })
-    advance((!correct && field === 'time' ? 122 : 62) * 60)
+    advance((!correct && field === 'time' ? value + 2 : 62) * 60)
     expect(ticks.planning.outcome).toBe('complete')
     for (let i = 0; i < 2; i++)
       expect(render!(idle)).toMatchObject({ stage: correct ? 'check' : 'orbit' })
@@ -671,19 +708,21 @@ it.each([
 )
 
 it.each([
+  ['first', 65, 8, 'execute'],
+  ['first', 65, 8, 'custom'],
   ['abort', 65, 8, 'execute'],
   ['pause', 65, 8, 'retime'],
   ['pause', 120, 70, 'execute'],
   ['abort', 120, 70, 'retime'],
   ['abort', 65, 8, 'custom'],
 ] as const)(
-  '%s then revise to T+%i, coast %i s and %s via Orbit without Review',
-  (stop, lead, wait, action) => {
+  '%s plan at T+%i, coast %i s and %s via Orbit without Review',
+  (start, lead, wait, action) => {
     const { act, advance, ticks, ready, render, dispose, remember, editor, node, now } =
-      openInterruptedBurn(stop)
+      openBurnEditor(start)
     const custom = action === 'custom'
     const revised = { ...node, time: now + lead, normal: custom ? 3 : 0 }
-    render!({ ...idle, draft: revised })
+    render!({ ...idle, draft: revised, newBurn: start === 'first' })
     act({ type: 'burn', nodes: [revised] })
     ready()
     expect(render!(editor)).toMatchObject({ stage: 'correct', adjustment: { field: 'time' } })
