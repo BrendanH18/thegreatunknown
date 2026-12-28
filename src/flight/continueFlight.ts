@@ -1,7 +1,12 @@
 import type { FlightPlayer } from '../cloud/player'
 import { flightDate, saveModes } from '../core/cloudProtocol'
 import type { Mode, SlotHeader } from '../core/contracts'
-import { takeStartCommit, type FlightStart } from '../core/flightStart'
+import {
+  clearStartCommit,
+  readStartCommit,
+  rememberContinuedStart,
+  type FlightStart,
+} from '../core/flightStart'
 import { ArchiveConflict } from '../game/archiveStorage'
 import { followsCommit, type Autosave } from '../game/autosave'
 import { saveDetails, type SaveDetails } from '../game/saveDetails'
@@ -232,8 +237,8 @@ async function available(
 }
 
 // Ordinary entry follows the latest unambiguous save. A requested start
-// checks only its own slot. Auto-resume only its exact, unambiguous exit
-// write, still subject to cloud checks and verification during adoption.
+// checks only its own slot. A refresh can follow an exact exit write or
+// continued device save, subject to the same checks during adoption.
 export async function continueFlight(
   player: FlightPlayer,
   signal: AbortSignal,
@@ -242,7 +247,6 @@ export async function continueFlight(
 ): Promise<(FlightStart & { kind: 'new'; previous: SlotHeader | null }) | undefined> {
   const status = document.querySelector<HTMLElement>('#status')!
   const start = requested ?? defaultStart
-  const startCommit = takeStartCommit()
   let failure = ''
   while (player.current()) {
     status.textContent = 'Checking saved flights…'
@@ -256,12 +260,21 @@ export async function continueFlight(
     if (!player.current()) break
     const message = [failure, notice].filter(Boolean).join(' ')
     const fresh = { kind: 'new' as const, ...start, previous }
-    if (!message && !choices.length) return fresh
     const future = futureFlights(choices)
     const recent = recentFlights(choices, future)
-    const resume = !requested || (startCommit !== undefined && recent?.startCommit === startCommit)
+    const startCommit = requested && readStartCommit()
+    const matches =
+      startCommit &&
+      recent?.startCommit === startCommit.id &&
+      (!startCommit.continued ||
+        (recent.source === 'device' && !future.length && !player.attention(start.mode)))
+    const automatic = !message && (!requested || matches) && recent
+    // Consume exit IDs once. An interrupted reload may recheck Continue,
+    // but opening a new decision must retire it even if the pilot cancels.
+    if (startCommit && (!automatic || !startCommit.continued)) clearStartCommit()
+    if (!message && !choices.length) return fresh
     const choice =
-      (resume && !message && recent) ||
+      automatic ||
       (await chooseFlight(choices, message, signal, signIn, {
         future,
         start,
@@ -310,6 +323,19 @@ export async function continueFlight(
       signal.throwIfAborted()
       if (!player.current()) break
       await exchange(next, signal)
+      if (
+        requested &&
+        (!automatic || startCommit?.continued) &&
+        next.kind === 'load' &&
+        next.header.seed !== null &&
+        player.current()
+      ) {
+        // Use the flight actually chosen, which may have a different seed
+        // from the launch link. Only adoption verifies the selected header.
+        const { mode, seed } = next.header
+        const commit = choice.source === 'device' ? player.commitId(next.header) : undefined
+        rememberContinuedStart({ mode, seed }, commit)
+      }
       return
     } catch (error) {
       signal.throwIfAborted()

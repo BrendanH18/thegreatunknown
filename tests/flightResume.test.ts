@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FlightPlayer } from '../src/cloud/player'
 import type { FlightRecord, Mode, Progression, SlotHeader } from '../src/core/contracts'
+import type { FlightStart } from '../src/core/flightStart'
 import { ArchiveConflict } from '../src/game/archiveStorage'
 import { BackupPreservationError } from '../src/game/archiveRecovery'
 import { isPreview } from '../src/core/cloudProtocol'
@@ -110,7 +111,7 @@ test('a minute of skew is tolerated but future saves cannot decide between fligh
 
 // Open the resume screen over a fake pilot. Each answer picks from what is on offer.
 function resume(
-  overrides: object,
+  { requested, ...overrides }: Record<string, unknown> & { requested?: FlightStart },
   ...answers: ((choices: OpeningChoice[]) => OpeningChoice | undefined)[]
 ) {
   vi.stubGlobal('document', { querySelector: () => ({}) })
@@ -139,6 +140,7 @@ function resume(
     player as unknown as FlightPlayer,
     new AbortController().signal,
     exchange,
+    requested,
   ).then((fresh) => !fresh)
   return { flown, offers, exchange }
 }
@@ -146,8 +148,68 @@ const flightCopy = (id: string, savedAt: number) => ({
   id,
   savedAt,
   record: {
-    voyage: { snapshot: { journal: { mode: 'sol', discoveries: [] } } },
+    voyage: { snapshot: { journal: { mode: 'sol', seed: 1, discoveries: [] } } },
   } as unknown as FlightRecord,
+})
+
+test('a continued device slot still requires review if its identity, clock or sync changes', async () => {
+  const requested = { mode: 'sol', seed: 1 } as const
+  const id = crypto.randomUUID()
+  const saved = { ...requested, revision: 2, savedAt: Date.now() }
+  const device = {
+    requested,
+    archive: { inspect: async () => saved },
+    commitId: () => id,
+  }
+  const history = {
+    state: { pendingStart: 'mode=sol' },
+    replaceState(state: { pendingStart: string }) {
+      this.state = state
+    },
+  }
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('history', history)
+  const chosen = resume(device, ([flight]) => flight)
+  expect(await chosen.flown).toBe(true)
+  const entry = history.state
+  expect(entry).toEqual({ pendingStart: 'mode=sol', startCommit: { continued: id } })
+  const unchanged = resume(device)
+  expect(await unchanged.flown).toBe(true)
+  expect(unchanged.offers).toHaveLength(0)
+
+  for (const changed of [
+    { commitId: () => crypto.randomUUID() },
+    { commitId: () => undefined },
+    { archive: { inspect: async () => ({ ...saved, seed: 2 }) } },
+    { archive: { inspect: async () => ({ ...saved, savedAt: Date.now() + 90_000 }) } },
+    { signedIn: true, status: () => 'signIn' },
+    { signedIn: true, status: () => 'offline' },
+    {
+      signedIn: true,
+      attention: () => 'conflict',
+      history: () => [{ id: 'cloud', savedAt: Date.now() }],
+      state: async () => ({ revision: 2, pending: {}, base: null }),
+    },
+    {
+      autosave: {
+        read: async () => ({ ...flightCopy('unresolved', 123), baseRevision: 1 }),
+      },
+    },
+    {
+      // A linked interruption can share the device commit ID. Continue
+      // selected the device copy, so this is a new recovery decision.
+      autosave: {
+        read: async () => ({ ...flightCopy('linked', 123), baseRevision: 1, pendingCommit: id }),
+      },
+    },
+  ]) {
+    history.state = entry
+    const check = resume({ ...device, ...changed })
+    expect(await check.flown).toBe(false)
+    expect(check.offers).toHaveLength(1)
+    expect(check.exchange).not.toHaveBeenCalled()
+    expect(history.state).toEqual({ pendingStart: 'mode=sol' })
+  }
 })
 
 test('a network outage can resume one verified device flight without bypassing a sign-in or conflict decision', async () => {

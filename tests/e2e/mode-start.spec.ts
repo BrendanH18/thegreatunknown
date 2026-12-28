@@ -277,6 +277,12 @@ test('a verified exit write belongs only to the requested seed', async ({ page }
   await expect(button(page, 'Continue ' + unknownFlight)).toBeFocused(ready)
   expect(await page.evaluate(() => history.state?.startCommit)).toBeUndefined()
   expect((await flightStorage(page, 'unknown'))?.slot).toEqual(slot)
+  // Continue selects the saved galaxy, even though the link requested 7.
+  await button(page, 'Continue ' + unknownFlight).click()
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('World 1', ready)
+  expect(await page.evaluate(() => history.state.pendingStart)).toBe('mode=unknown&galaxy=42')
+  await page.reload()
+  await activeFlight(page, unknownFlight, 42)
   await retry(42)
   await activeFlight(page, unknownFlight, 42)
   expect(await page.evaluate(() => history.state?.pendingStart)).toBeUndefined()
@@ -402,6 +408,9 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
   await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
   await expect(page).toHaveURL('/play')
   await page.reload()
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
+  await page.goto('/')
+  await page.goto('/play')
   await expect(button(page, 'Select target')).toHaveAccessibleDescription('World 1', ready)
   await page.goto('/play?intro=1&mode=unknown')
   await expect(button(page, 'Continue ' + unknownFlight)).toHaveAccessibleDescription(
@@ -540,6 +549,23 @@ test('a competing save cannot be adopted by an open restart prompt', async ({ pa
   await updated.click()
   await expect(button(page, 'Select target')).toHaveAccessibleDescription('Sun', ready)
   expect(await storage()).toEqual(newer)
+  // The same mode and seed now belong to a different write. Require
+  // another choice and leave the new revision intact.
+  const writer = await context.newPage()
+  try {
+    await writer.goto('/play')
+    await button(writer, 'Select target').click(ready)
+    await button(writer, 'Mars').click()
+    await expect.poll(async () => (await storage())?.slot.target, ready).toBe('mars')
+  } finally {
+    await writer.close()
+  }
+  const latest = await storage()
+  await page.bringToFront()
+  await page.reload()
+  await expect(updated).toBeFocused(ready)
+  expect(await page.evaluate(() => history.state?.startCommit)).toBeUndefined()
+  expect(await storage()).toEqual(latest)
 })
 
 test('a returning pilot can explicitly fly Earth while Sandbox is the newest save', async ({
@@ -662,6 +688,13 @@ test('an expired sign-in keeps the requested flight through the account redirect
     await button(page, 'Start over…').click()
     await page.reload()
     await expect(button(page, 'Continue Exploration · Earth')).toBeFocused(ready)
+    expect((await flightStorage(page, 'sol', true))?.slot).toEqual(earth)
+    await button(page, 'Continue Exploration · Earth').click()
+    await expect(target).toHaveAccessibleDescription('Moon', ready)
+    await page.evaluate(() => sessionStorage.setItem('expired', '1'))
+    await page.reload()
+    await expect(button(page, 'Sign in')).toBeFocused(ready)
+    expect(await page.evaluate(() => history.state?.startCommit)).toBeUndefined()
     expect((await flightStorage(page, 'sol', true))?.slot).toEqual(earth)
 
     await expire('mode=sandbox')

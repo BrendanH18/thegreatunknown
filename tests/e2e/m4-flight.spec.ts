@@ -206,7 +206,23 @@ for (const abort of [false, true]) {
       await resume.tap()
       await expect(button('Select target')).toHaveAccessibleDescription('Earth', ready)
       await expect(page.locator('#return-transfer')).toBeHidden()
-      expect(await earth()).toEqual(before)
+      // Continue chose an older save. Reload twice before any edit or coast
+      // autosave, without changing either flight to influence date ordering.
+      for (let reload = 0; reload < 2; reload++) {
+        await page.reload()
+        await expect(button('Select target')).toHaveAccessibleDescription('Earth', ready)
+        await expect(page.locator('#return-transfer')).toBeHidden()
+        expect(await earth()).toEqual(before)
+        expect(await sandbox()).toEqual(original)
+      }
+      if (!pilot) {
+        // Starting fresh again supersedes Continue, even in the same slot.
+        await freshOrbit(page, true)
+        await button('Stay in orbit').tap()
+        await page.reload()
+        await expect(resume).toBeFocused(ready)
+        expect(await earth()).toEqual(before)
+      }
       // Neither the cleaned URL nor the fragment carries a choice to a new entry.
       await page.goto((pilot?.origin ?? '') + '/')
       await page.goto(copied + (abort ? '#fresh-orbit' : ''))

@@ -21,14 +21,44 @@ export function rememberStartCommit(commitId: string) {
   }
 }
 
-export function takeStartCommit() {
+// Continue refers to an already verified device flight. Unlike a queued
+// exit, it can be checked again on every refresh of this entry. A legacy
+// or imported save with no local write ID will need another choice.
+export function rememberContinuedStart(start: FlightStart, commitId: string | undefined) {
+  try {
+    history.replaceState(
+      {
+        ...history.state,
+        pendingStart: launchQuery(start).toString(),
+        ...(commitId && { startCommit: { continued: commitId } }),
+      },
+      '',
+    )
+  } catch {
+    // History is optional. Never change the save to influence resume order.
+  }
+}
+
+export function readStartCommit(): { id: string; continued: boolean } | undefined {
+  try {
+    const { pendingStart, startCommit } = window.history?.state ?? {}
+    if (!pendingStart) return
+    if (typeof startCommit === 'string') return { id: startCommit, continued: false }
+    if (typeof startCommit?.continued === 'string')
+      return { id: startCommit.continued, continued: true }
+  } catch {
+    // Without a local identity, run the usual occupied-slot checks.
+  }
+}
+
+export function clearStartCommit() {
   try {
     if (window.history?.state?.startCommit === undefined) return
-    const { startCommit, ...entry } = history.state
+    const entry = { ...history.state }
+    delete entry.startCommit
     history.replaceState(entry, '')
-    if (entry.pendingStart && typeof startCommit === 'string') return startCommit
   } catch {
-    // Without a one-use identity, run the usual occupied-slot checks.
+    // History can become unavailable during navigation.
   }
 }
 
