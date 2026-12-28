@@ -1,5 +1,6 @@
 import { relativeState } from '../core'
 import type { Flight, Journal, MissionScans, Mode, Outcome, Progression } from '../core/contracts'
+import { dustBrake, passGuide } from './dustPass'
 import {
   beforeTrade,
   cheaperDrive,
@@ -176,7 +177,12 @@ export function createProgression(
     if (cheaper === 'upgrade') return 'Flights → Upgrades → Jump drive ' + (j.upgrades.jump + 1)
     if (cheaper === 'trade' && exchange)
       return 'Upgrades · Trade ' + exchange.item + ' before scanning'
-    if (typeof cheaper === 'number') return lowDust
+    if (typeof cheaper === 'number' || cheaper === 'reserve') {
+      const brake = dustBrake(f, j)
+      if (typeof brake === 'number') return passGuide
+      if (brake === 'unsafe') return 'Low fuel · Check saved flights'
+      if (typeof cheaper === 'number') return lowDust
+    }
     if (cheaper === 'scan' || cheaper === 'dust') {
       const scan = cheaper === 'scan'
       if (f.target !== f.primary)

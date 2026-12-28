@@ -1,6 +1,7 @@
 import { relativeState } from '../core'
 import type { Destination, Flight, Journal, Star } from '../core/contracts'
 import { dockingFuel, pilotRange, portNames } from '../core/ports'
+import { dustBrake, keepsStationAllowance } from './dustPass'
 import {
   beforeTrade,
   cheaperDrive,
@@ -180,16 +181,49 @@ function shortFare(f: Flight, j: Journal, step?: ReturnType<typeof cheaperDrive>
   const route = warning + `Jump drive ${level} lowers the fare to ${fare}.`
   if (via === 'upgrade' && (j.mode === 'unknown' || !selected))
     return offer(j, 'jump', route).review
-  if (via === 'reserve')
-    return hint(
-      'Check fuel reserves',
-      `${route} No descent budget after reserving the fare and ${stationApproachFuelKg} kg for station approach. ${fallback}`,
-    )
   const { body } = f.primary
   const trade = driveTrade(j)
   const exchange = trade
     ? `Flights → Upgrades · Trade your ${trade.item} for Jump drive 1 before scanning. `
     : ''
+  if (j.mode === 'unknown' && (typeof via === 'number' || via === 'reserve')) {
+    const brake = dustBrake(f, j, level)
+    if (brake === 'unsafe')
+      return hint('Check fuel reserves', `${route} No safe dust pass to recommend. ${fallback}`)
+    if (typeof brake === 'number') {
+      const km = dustRange(body) / 1000 - 50
+      const { apoapsis, periapsis } = f.orbit
+      const nearTop =
+        apoapsis && apoapsis - body.radius - f.altitude <= 0.001 * (apoapsis - periapsis)
+      const allowance = keepsStationAllowance(brake, via)
+        ? `Keep ${stationApproachFuelKg} kg extra for station approach.`
+        : `You may have less than the usual ${stationApproachFuelKg} kg extra for station approach.`
+      const reserve = `Jump drive ${level} cuts the fare from ${fuelLabel(current)} to ${fare}. ${allowance}`
+      if (f.nodes.length)
+        return hint(
+          'Review your Orbit plan',
+          `Check existing burns before planning a dust pass. ${reserve}`,
+        )
+      if (!nearTop)
+        return hint(
+          'Coast to apoapsis',
+          `Maps → Autopilot → Coast to → Apoapsis. Reopen this guide there for a short retrograde burn to lower periapsis to ${km} km. ${trade ? 'Wait to trade or scan. ' : ''}\n${reserve}`,
+          [],
+          body.id,
+        )
+      return hint(
+        'Lower periapsis at apoapsis',
+        `Maps → Orbit → T+60 s · Prograde -${brake} m/s (retrograde) · Normal and Radial 0. Add burn → Execute next burn. Thrust stops automatically.\nCheck Autopilot for Pe near ${km} km, then Coast to → Periapsis. ${exchange}\n${reserve}`,
+        [],
+        body.id,
+      )
+    }
+  }
+  if (via === 'reserve')
+    return hint(
+      'Check fuel reserves',
+      `${route} No descent budget after reserving the fare and ${stationApproachFuelKg} kg for station approach. ${fallback}`,
+    )
   if (typeof via === 'number') {
     const km = dustRange(body) / 1000 - 50
     const scan = j.discoveries.some((d) => d.bodyId === body.id) ? '' : 'scan and '
@@ -200,13 +234,15 @@ function shortFare(f: Flight, j: Journal, step?: ReturnType<typeof cheaperDrive>
       body.id,
     )
   }
-  if (via === 'trade')
+  if (via === 'trade') {
+    const coast = f.altitude > dustRange(body) ? 'Autopilot → Coast to → Periapsis. ' : ''
     return hint(
       'Review drive trade-in',
-      `${exchange}${route} Scan ${body.name} and collect dust within ${dustRange(body) / 1000} km to buy Jump drive ${level}.`,
+      `${exchange}${route} ${coast}Scan ${body.name} and collect dust within ${dustRange(body) / 1000} km to buy Jump drive ${level}.`,
       [],
       body.id,
     )
+  }
   if (local && (selected || local.targetId === body.id)) {
     const buy =
       via === 'upgrade' ? 'See Flights → Upgrades.' : 'Use survey earnings in Flights → Upgrades.'
