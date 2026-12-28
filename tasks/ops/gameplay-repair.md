@@ -717,3 +717,4 @@ and run non-browser checks on their respective Boats.
 | G140 | `bx_aqd6bjya` | Repair OP88 in landingRisk. Warn early enough to switch to Approach and settle during a Rate, Manual or Level hover or descent. Keep healthy climbs clear. |
 | G141 | `bx_nkdnfwjz` | Reproduce OP88 in flight, add real reserve and pilot recovery tests in a separate file and check advice above 40 m on airless worlds. |
 | OP89 | `bx_qtnh5z79` | Opus 5.6 High recheck OP82 landings at 43591fa9. Verify G138 and lead's terrain, Rate and uphill collision handling, guidance and tests. |
+| OP90 | `bx_v7f9c23c` | Opus 5.6 High verify OP82 repeats at 43591fa9. Check G139 post-swap guard, intentional commands, tests and pictures. |
