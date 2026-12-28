@@ -92,6 +92,9 @@ the local handoff describes that assignment’s own captures.
 | [Chromium · Landing instruction after collecting in the same hover](lead/preview-sample.png) | 390 × 720 | `c91a8a15` |
 | [Chromium · Sample receipt with Controls open](lead/preview-tray.png) | 320 × 480 | `c91a8a15` |
 | [Chromium · Impact warning on taking Level](lead/level-now.png) | 390 × 844 | `01ba0ac8` |
+| [Chromium · Empty tank after a refused command](lead/dry-refusal.png) | 1280 × 720 | `c3d7302c` |
+| [Chromium · Impact warning after a refused Level hold](lead/level-refused.png) | 390 × 844 | `c3d7302c` |
+| [Chromium · Impact warning after a refused Retrograde hold](lead/retrograde-refused.png) | 390 × 844 | `c3d7302c` |
 | [WebKit · About seven minutes to apoapsis from Hyperion](lead/hyperion-high.png) | 390 × 844 | `8177aaba` |
 | [WebKit · Saturn braking quote from Hyperion](lead/hyperion-review.png) | 390 × 844 | `01ba0ac8` |
 | [WebKit · Resumed Saturn return from Hyperion](lead/hyperion-resume.png) | 390 × 844 | `01ba0ac8` |
