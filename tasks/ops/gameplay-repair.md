@@ -1013,3 +1013,4 @@ and run non-browser checks on their respective Boats.
 | G186 | `bx_s6jvkbra` | Trace and repair the WebKit loss after an immediate reload during Collect. Own the storage code and unit regressions. |
 | G187 | `bx_dkybjcch` | Reproduce and isolate the 2700 s interrupted reload on WebKit. Own browser checks for the restored sample and rewards. |
 | G188 | `bx_87bzxkqz` | Compare a clear-site stop with Settle while drifting under low fuel on Mercury, and seek a safe rule for the panel across the same worlds. |
+| OP126 | `bx_hpnfhggb` | Opus 5.6 High Recheck OP125 across the steep crossings, low gravity, recovery climb, restored Settle reach and tests through de7e332b. Compare literal flight decisions with the ship. |
