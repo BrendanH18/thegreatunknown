@@ -1,6 +1,11 @@
 import type { FlightPlayer } from '../cloud/player'
 import type { Progression, SlotHeader, SurveySave } from '../core/contracts'
-import { clearPendingStart, leaveSpot, rememberStartCommit } from '../core/flightStart'
+import {
+  clearPendingStart,
+  leaveSpot,
+  readStartCommit,
+  rememberStartCommit,
+} from '../core/flightStart'
 import { BackupPreservationError } from '../game/archiveRecovery'
 import { ArchiveConflict } from '../game/archiveStorage'
 import type { FlightSlot, Passage } from './journey'
@@ -331,7 +336,13 @@ export function flightProgress(
     // write. Keep its ID for reload without touching the other tab's copy.
     if (preserved?.generation === generation && preserved.revision === slot.revision)
       return preserved.commitId
-    if (player.autosave.reserved) return
+    if (player.autosave.reserved) {
+      // With recovery occupied at launch, the archive can still finish
+      // this exact edit. Do not displace a previously verified Continue
+      // choice with an unconfirmed jump or service write.
+      if (writing === generation && !readStartCommit()?.continued) return pendingCommit
+      return
+    }
     try {
       return capture(log.checkpoint(), pendingCommit ?? crypto.randomUUID())
     } catch {

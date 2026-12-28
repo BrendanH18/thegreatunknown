@@ -1095,6 +1095,38 @@ test('a new scene leaves a reserved interruption with its original flight', asyn
   expect(autosave.clear).not.toHaveBeenCalled()
 })
 
+test.each(['pagehide', 'beforeunload', 'edit', 'continue', 'no write'])(
+  'a recovery key reserved at launch leaves the right receipt on %s',
+  async (event) => {
+    const { progress, autosave, write, ticks } = setup({ reserved: true })
+    const state = {
+      pendingStart: 'mode=sol',
+      ...(event === 'continue' && { startCommit: { continued: 'selected' } }),
+    }
+    const history = { state, replaceState: vi.fn() }
+    vi.stubGlobal('history', history)
+    Object.assign(window, { history })
+    ticks.nav.target = 'mars'
+    progress.observe()
+    const saving = event === 'no write' ? undefined : progress.flush()
+    if (event === 'edit') ticks.nav.target = 'moon'
+    if (event === 'beforeunload') window.dispatchEvent(new Event('beforeunload'))
+    else progress.preserve()
+    progress.dispose()
+    await saving
+    expect(autosave.write).not.toHaveBeenCalled()
+    expect(autosave.clear).not.toHaveBeenCalled()
+    if (event === 'pagehide' || event === 'beforeunload') {
+      const commitId = write.mock.calls[0]![4]!.commitId
+      expect(commitId).toBeTruthy()
+      expect(history.replaceState).toHaveBeenCalledExactlyOnceWith(
+        { ...state, startCommit: commitId },
+        '',
+      )
+    } else expect(history.replaceState).not.toHaveBeenCalled()
+  },
+)
+
 test('an edit during the first save can refresh only the arrival it follows', async () => {
   const { progress, autosave, write, ticks, hide } = setup({ checkpoint: true })
   const arrival = write.mock.calls[0]![4]!.commitId
