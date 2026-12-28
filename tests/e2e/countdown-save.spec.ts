@@ -3,9 +3,46 @@ import { advance, installClock } from '../lunar/clock'
 import { flightStorage } from './flightStorage'
 import { open } from './lowDetail'
 
-for (const delay of [60, 2700]) {
+// A reader ahead of the exit write can keep WebKit from committing that
+// write before teardown. Use an independent connection and real requests.
+function readDuringReload() {
+  let archive: IDBOpenDBRequest
+  window.addEventListener(
+    'click',
+    (event) => {
+      if (!(event.target instanceof Element)) return
+      const action = event.target.closest('.scan')?.querySelector('span')?.textContent
+      if (action === 'Scan') {
+        archive = indexedDB.open('thegreatunknown-archive')
+        archive.onupgradeneeded = () => archive.transaction!.abort()
+      }
+      if (action !== 'Collect') return
+      // The click and reload both finish synchronously before this reader
+      // starts. Bound the requests in case navigation is cancelled.
+      queueMicrotask(() => {
+        const tx = archive.result.transaction('slots')
+        const store = tx.objectStore('slots')
+        let remaining = 500
+        function read() {
+          if (remaining-- > 0) store.getKey('sol').onsuccess = read
+        }
+        read()
+        sessionStorage.setItem('countdown-reader', 'pending')
+        tx.oncomplete = () => sessionStorage.setItem('countdown-reader', 'finished')
+      })
+    },
+    true,
+  )
+}
+
+for (const [delay, busy] of [
+  [60, false],
+  [2700, false],
+  [2700, true],
+] as const) {
   const interrupted = delay === 2700
-  test(`a ${delay} s countdown saves a survey and dust through ${interrupted ? 'immediate' : 'ordinary'} reload`, async ({
+  const reload = interrupted ? 'immediate' : 'ordinary'
+  test(`a ${delay} s countdown saves a survey and dust through ${reload} reload${busy ? ' with a busy archive' : ''}`, async ({
     page,
   }) => {
     test.setTimeout(180_000)
@@ -18,6 +55,7 @@ for (const delay of [60, 2700]) {
     const speed = chart.locator('[name=prograde]')
     const storage = () => flightStorage(page, 'sol')
     await page.addInitScript(installClock)
+    if (busy) await page.addInitScript(readDuringReload)
     await open(page)
     await expect(page.locator('#space')).toBeFocused(ready)
     await page.keyboard.press('m')
@@ -62,6 +100,12 @@ for (const delay of [60, 2700]) {
     await expect(guidance).toBeHidden()
     await expect(button('Select target')).toHaveAccessibleDescription('Earth')
     await expect(page.locator('.scan')).toHaveAccessibleName(/^Inspect/)
+    if (busy) {
+      expect(await page.evaluate(() => sessionStorage.getItem('countdown-reader'))).toBe('pending')
+      await expect
+        .poll(storage, ready)
+        .toMatchObject({ slot: { surveys: 1, samples: 1 }, auto: null })
+    }
     await button('Flights').click()
     await button('Upgrades').click()
     await expect(page.locator('.funds')).toHaveText('4 data · 2 resources')
