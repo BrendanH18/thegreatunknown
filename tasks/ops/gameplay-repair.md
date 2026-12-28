@@ -961,3 +961,47 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_semsz77j` | Keep Zero rates visible at the clear edge with drift at or above 0.5 m/s and check both sides on touch screens. |
 | OP125 | `bx_e6zwnuhc` | Opus 5.6 High Recheck the advice over uneven ground against OP123 and the rendered panel and timed tests, including the clear-site drift command. |
 | Lead | `bx_bw8dph64` | Build the integrated game after the surface guidance changes and prepare clean copies for all release checks. |
+| Lead | `bx_f55e5ugt` | Combined · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_yx5wyryx` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_qs3v6bke` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_sdcss667` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_mnnzqcjj` | Combined · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_e7cgenwd` | Combined · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_gy8fk2kr` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_xw8m7c2a` | Combined · chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_hzp3admn` | Combined · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_jch6gkma` | Combined · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_h4uzrv66` | Combined · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_hqjpqmqk` | Combined · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_f7dw6ff6` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_bh6wume6` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_uffhtfgu` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
+| Lead | `bx_5hhfd5ys` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
+| Lead | `bx_sb5hryw9` | Combined · Chromium · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_gz3p9h77` | Combined · WebKit · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_6abwpk97` | Combined · Chromium · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_c862vt2r` | Combined · WebKit · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_7hawh96j` | Combined · Chromium · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_8fkmvr7m` | Combined · WebKit · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_p6efd8jm` | Combined · Read and fly a restored solar coast in chromium |
+| Lead | `bx_f28bzdww` | Combined · Full lunar and transfer sweeps, style, static checks and local HTTP |
+| Lead | `bx_ysswu3cw` | Combined · First survey from Venus all the way home in chromium |
+| Lead | `bx_j2n6mf2n` | Combined · Buy an engine and trade it for the drive on reload at Venus in chromium |
+| Lead | `bx_p4jut6p9` | Combined · First survey from Venus all the way home in webkit |
+| Lead | `bx_gyckt8u2` | Combined · Read and fly a restored solar coast in webkit |
+| Lead | `bx_w25c5n65` | Use real touch events on the 375 × 667 lesson, read the orbit messages, interrupt a countdown and fly the remaining plan on an ordinary clock. |
+| Lead | `bx_czy7exjj` | Combined · Buy an engine and trade it for the drive on reload at Venus in webkit |
+| Lead | `bx_ukapr5hs` | Combined · Renderer pixels, idle and recovery, loopback HTTPS and Observatory revisit |
+| Lead | `bx_tqv6awgj` | Combined · Disposable PostgreSQL 16 and local archive verification, notices and shipped assets |
+| Lead | `bx_v84x6fjc` | Combined · Cold start, controls and device reporting in five desktop browsers |
+| Lead | `bx_uhe8bqrg` | Combined · chromium · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_vsrtytpc` | Combined · firefox · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_g6tgfyg6` | Combined · webkit · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_6jr642cz` | Combined · Original Earth Return deorbit check with the first burn setting |
+| Lead | `bx_pze8dtg6` | Combined · First burn, elapsed time and Moon course |
+| Lead | `bx_grdy37sw` | Combined · Chromium · Teaching and flying freely across screen sizes |
+| Lead | `bx_pa22ftjf` | Combined · WebKit · Teaching and flying freely across screen sizes |
+| G181 | `bx_4gvj4un7` | Resolve OP125's misleading steep and low-gravity traverse directions at both fuel levels. Own the panel logic and its direct tests. |
+| G182 | `bx_5tup8d9a` | Reproduce OP125's loss on Io and compare steep-ground flights on Mars, Moon, Mercury and Io before and after, following the real panel. Add a regression. |
+| G183 | `bx_xv4nwxyk` | Exercise Rate on Mimas, Dione and other low-gravity moons. Prove whether a temporary tilt causes repeated stops, test gear safety and add a flight regression. |
+| G184 | `bx_p95av8g9` | Test the actual phone panel when crossing a steep slope with low fuel. Follow up on slow, high-tilt crossings and compare accessible controls and warning text. |
