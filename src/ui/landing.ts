@@ -8,7 +8,14 @@ import type {
 } from '../core/contracts'
 import { flightWarning } from '../game/guide'
 import { createExpedition } from './expedition'
-import { brakeAdvice, canBrake, fuelAdvice, panelDescentAdvice, thrustAdvice } from './landingRisk'
+import {
+  brakeAdvice,
+  canBrake,
+  canTryApproach,
+  fuelAdvice,
+  panelDescentAdvice,
+  thrustAdvice,
+} from './landingRisk'
 import { focusFlight } from './menus'
 import { modal } from './movementKeys'
 import { measure, writeReading } from './readings'
@@ -792,6 +799,8 @@ export function createLandingPanel(
       const empty = throttleDemand > 0 ? 'No fuel · Thrust off' : 'Fuel exhausted'
       caution = caution ? caution + ' · ' + empty : empty
     }
+    if (caution === fuelAdvice && session && !hazard && canTryApproach(session.flight, display))
+      caution = 'Low fuel · Try Auto → Approach'
     // The mission below the gauges can be unrelated to the landing.
     // Rate holds altitude. Keep the next step visible over falling terrain
     // and warn in time to stop a sideways move into rising ground.
@@ -865,7 +874,7 @@ export function createLandingPanel(
         : local) &&
       canBrake(pausedFlight, display, local ? 'local' : 'orbital')
     // Pausing can retain the last local burn even when it will run dry.
-    const conditional = guided || (!local && power > 0 && descent !== fuelAdvice)
+    const conditional = guided || (!local && power > 0 && !urgent && descent !== fuelAdvice)
     const prediction =
       pausedFlight && !settling && phase !== 'supported'
         ? (flightWarning(pausedFlight, conditional ? 'powered' : 'unpowered') ?? '')

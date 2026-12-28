@@ -1055,7 +1055,7 @@ test('paused Settle and liftoff need no turn at a clear site with the gear down'
   await expect(forecast).toHaveClass(/ldCaution/)
 })
 
-test('live fuel advice warns before the hover reserve only for a clear shortfall', async ({
+test('live fuel advice offers Approach while there is time and fuel to use it', async ({
   page,
 }) => {
   await page.clock.install()
@@ -1074,11 +1074,24 @@ test('live fuel advice warns before the hover reserve only for a clear shortfall
   await show(-97, null, { ...low, gap: 1600, mode: 'level', throttle: 1 })
   await expect(warning).toHaveText('Low fuel · Impact risk')
   await show(0, null, { ...low, mode: 'rate', rate: -10, fuel: 300 })
-  await expect(warning).toBeEmpty()
-  await show(0, null, { ...low, mode: 'rate', rate: 3 })
-  await expect(warning).toBeEmpty()
-  await show(3, null, { ...low, mode: 'level' })
-  await expect(warning).toBeEmpty()
+  await expect(warning).toHaveText('Low fuel · Try Auto → Approach')
+  await expect(warning).toBeInViewport({ ratio: 0.99 })
+  await page.screenshot({ path: test.info().outputPath('fuel-approach.png') })
+  const auto = page.locator('.ldAuto')
+  await reachable(auto)
+  await tap(auto)
+  const approach = button(page, 'Approach')
+  await reachable(approach)
+  await tap(approach)
+  expect(await last(page)).toEqual({ type: 'mode', mode: 'approach' })
+  await show(0, null, { ...low, mode: 'rate', rate: -10, fuel: 300, tilt: 12 })
+  await expect(warning).toHaveText('Low fuel · Impact risk')
+  for (const mode of ['rate', 'level', 'manual'] as const) {
+    await show(3, null, { ...low, mode, rate: 3 })
+    await expect(warning).toHaveText('Low fuel · Impact risk')
+    await show(3, null, { ...low, mode, rate: 3, fuel: 300 })
+    await expect(warning).toBeEmpty()
+  }
   await show(0, null, { ...low, mode: 'ascent' })
   await expect(warning).toBeEmpty()
   await show(0, 'descend', low)
@@ -1114,6 +1127,8 @@ test('paused Rate budgets the drop from hover and the time holding a descent rat
   await expect(forecast).toHaveText('Impact risk without thrust')
   await expect(forecast).not.toHaveClass(/ldCaution/)
   await show(3, null, { mode: 'rate', rate: 3, gap: 3500, fuel: 100, throttle: 0.05 })
+  await expect(forecast).toHaveClass(/ldCaution/)
+  await show(3, null, { mode: 'rate', rate: 3, gap: 3500, fuel: 300, throttle: 0.05 })
   await expect(forecast).not.toHaveClass(/ldCaution/)
 })
 
@@ -1133,6 +1148,8 @@ test('paused Level and Manual distinguish a fuel shortfall from a powered climb'
       await expect(forecast).toHaveText('Impact risk without thrust')
       await expect(forecast).not.toHaveClass(/ldCaution/)
       await show(3, null, sample)
+      await expect(forecast).toHaveClass(/ldCaution/)
+      await show(3, null, { ...sample, fuel: 300 })
       await expect(forecast).not.toHaveClass(/ldCaution/)
     }
   }

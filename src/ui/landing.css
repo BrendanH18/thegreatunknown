@@ -511,8 +511,14 @@
       display: none;
     }
   }
+  /* Leave room for Rate assist on one line. Wrapping the status
+     pushes the bottom of Auto out of reach on short phones. */
+  @container (width < 336px) {
+    & .ldHead > svg {
+      display: none;
+    }
+  }
   @container (width < 295px) {
-    & .ldHead > svg,
     & .ldMark span {
       display: none;
     }
