@@ -34,7 +34,9 @@ test.describe('paused surface instruments', () => {
   test.use({ hasTouch: true })
 
   test('a shared hover stays read-only through pause, rotation and Flights', async ({ page }) => {
-    test.setTimeout(120000)
+    // Keep one untouched hover through three layouts. With two software
+    // renderers it can take two minutes just to reach Cut thrust.
+    test.setTimeout(240_000)
     await page.setViewportSize({ width: 390, height: 844 })
     await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
     const surface = deck(page)
@@ -130,6 +132,7 @@ test.describe('paused surface instruments', () => {
     await fold.tap()
     expect(await read()).toEqual(slot)
     await button(page, 'Cut thrust').tap()
+    await expect(surface.locator('.ldStatus')).toHaveText('Manual')
     await expect(surface.locator('.ldWarn')).toContainText('Slow descent')
     await pause.tap()
     await expect(forecast).toContainText('Impact risk · Thrust off')
