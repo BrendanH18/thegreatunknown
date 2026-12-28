@@ -1249,13 +1249,18 @@ alongside Exploration when loading, transferring or replacing a save.
   Settle. A late pilot can still brake and descend together.
 - Allow four seconds to stop a slow Settle over known uneven ground.
   Show the stop instruction half a metre earlier on descent. Keep
-  the original hover and fuel thresholds. Extending them too cost
-  two otherwise successful landings on the Moon and Mars.
+  the original hover and fuel thresholds. Extending them did not
+  improve the matched flights in the independent replay.
   A pilot who already asked to hover can finish braking below 3.5 m
   if the estimated stop stays clear of the gear. Keep the warning
   about fuel active through that change. Use the same decision over
   uneven ground with a larger fuel reserve. Adding fuel must not turn
   a safe request to stop into an instruction to climb.
+- Keep a slow powered sidestep going until the footprint clears.
+  Telling a pilot to stop over the same hazard can trap them in a
+  cycle of stops and starts. Name Zero rates even when the drift
+  warning replaces the pilot line. The pilot still chooses a heading
+  and when to stop. A narrow patch can pass before a late tap.
 - Ignore internal triangle seams when computing pad contact normals.
   Retain the need for three supporting feet and a stable hold. A ship
   balanced on two pads does not get a landing, a save or a free push.

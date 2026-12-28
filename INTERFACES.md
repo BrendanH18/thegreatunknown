@@ -2399,6 +2399,13 @@ plus vertical speed divided by the Rate damping of 1.5/s. This assumes
 unchanged ground height. A steep slope or unsafe move can still call
 for a climb.
 
+When a powered Rate hover is already moving sideways over uneven
+ground, keep **Zero rates once clear** through 40 m. The command
+requires a target up to 1 m/s, drift up to 1.1 m/s and tilt under
+10°. The 3 m stop margin still applies. After the site clears the
+drift caution can name Zero rates directly. Keep descent, fuel and
+terrain warnings ahead of the ordinary stop prompt.
+
 Landing contact uses Rapier’s internal edge correction
 on the terrain. It leaves the terrain heights, three-pad test,
 120-tick hold, crash limits and saved footprint unchanged.

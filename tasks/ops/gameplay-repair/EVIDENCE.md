@@ -1157,3 +1157,46 @@ line](lead/first/webkit-guest.png) appeared beside Continue playing,
 then the ship [reopened in orbit](lead/first/webkit-return.png).
 The tests for [account links](../../../tests/e2e/flight-cloud.spec.ts)
 also check the note for guests and selected pilots.
+
+## Pause on a taller phone
+
+With a 20 m/s burn armed at 375 × 667, Pause kept the flight log
+above the steering keys in both [chase](lead/stop/chase-paused.png)
+and [cockpit](lead/stop/cockpit-paused.png). The lead used Chromium
+on the build from `538e0deb`. Letting the log expire for 8.5 seconds
+left the ordinary objective hidden while the tray was open. Pitch
+cancelled guidance on resume. Pausing again kept the cancellation
+readable. The lead also checked 700, 736 and 812 px heights. The
+paused view scrolls to sound and credits.
+
+The specific overlap suspected in OP122 did not occur. The lead added
+375 × 667 to the [tray checks](../../../tests/e2e/control-tray.spec.ts).
+Both tests passed in Chromium and Linux WebKit. The earlier unit
+failures reproduced on the old HUD test double. All six tests in
+[the file](../../../src/flight/play.test.ts) passed with a typed double
+that starts with the tray closed.
+
+## When to stop moving sideways
+
+At 8 m the [old instruction](G178/HANDOFF.md) could tell the pilot
+to stop over the same uneven patch they were trying to leave.
+[Crossing](G179/crossing.png) now says **Zero rates once clear**.
+At 0.3 m/s the [clear site](G179/clear.png) names Zero rates again.
+At 0.5 m/s a caution replaced the action with a speed target.
+The lead reproduced that missing command on `a14fdff7`. After
+`af230976` it stayed visible at 1 m/s on a [small phone](lead/stop/short.png)
+in Chromium and a [taller phone](lead/stop/tall.png) in Linux WebKit.
+These are isolated instrument views with supplied readings. Both sizes
+passed touch checks in Chromium, Firefox and WebKit, including either
+side of 0.5 m/s and slight upward and downward motion.
+
+In the [flight comparison](G180/HANDOFF.md) the pilot stopped a
+6 m Settle after 0.3 seconds or descended at 0.2 m/s and took one
+second to tap. In both groups, 17 of 24 landed with the old command
+and all 24 landed with the new one. This assumes the pilot recognises
+the stop instruction on clear ground. A separate slow southbound
+pilot with three seconds between inputs landed four of six from
+5.5 m, down from six. On Mars the clear site passed before the pilot
+could start Settle. On the Moon the pilot missed a short warning on
+the way down. These are selected routes. The instructions do not
+choose a route or brake automatically.

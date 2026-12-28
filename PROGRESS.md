@@ -1939,3 +1939,11 @@ phone during countdown. On returning to the homepage a guest used
 to see the cloud message for pilots. Continue playing now identifies
 the local save. The lead also ran 15 steering and pause tests in
 each engine and the separate Chromium swipe test. They passed.
+
+The lead [checked both paused views](tasks/ops/gameplay-repair/EVIDENCE.md#pause-on-a-taller-phone)
+at 375 × 667 and updated the flight HUD stub after OP122. G178–180
+and the lead fixed [when the deck tells a pilot to stop](tasks/ops/gameplay-repair/EVIDENCE.md#when-to-stop-moving-sideways).
+The cue now distinguishes an uneven site from a clear one at a slow
+hover and names Zero rates as drift crosses 0.5 m/s. Both short and
+tall phone checks passed in three engines. A heading that crosses a
+narrow patch still requires a quick response.

@@ -104,8 +104,9 @@ belong to the revisions identified there.
    stopping and moving sideways worked even when the pilot took
    [four seconds to react](G177/HANDOFF.md). Adding fuel no longer
    redirected the pilot into a costly climb. Two other approaches
-   at that delay still ran dry. A late warning or a long crossing
-   can leave too little fuel.
+   at that delay still ran dry. The [stop instruction](EVIDENCE.md#when-to-stop-moving-sideways)
+   now follows the terrain through a slow sideways move. The pilot
+   needs to act promptly when a clear patch appears.
 
 ## Other routes and recovery
 
