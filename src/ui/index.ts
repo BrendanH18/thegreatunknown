@@ -49,14 +49,14 @@ const cancelReminder = ' · scan again to cancel'
 const saveWarnings: Record<SurveySave, readonly [string, string]> = {
   ready: ['', ''],
   blocked: [
-    'Autosave paused\nNew rewards at risk',
-    'Wait for autosave before reloading. Check New & saved flights for details.',
+    'Autosave paused',
+    'New rewards at risk. Wait for autosave before reloading. Check New & saved flights for details.',
   ],
   blockedWithRewards: [
-    'Reload loses rewards\nWait for autosave',
-    'Autosave paused. Check New & saved flights for details.',
+    'Reload loses rewards',
+    'Autosave paused. Wait for autosave before reloading. Check New & saved flights for details.',
   ],
-  pending: ['Rewards unsaved\nWait to reload', 'Wait for the local save to finish.'],
+  pending: ['Rewards unsaved', 'Wait to reload until the local save finishes.'],
   stale: [
     'Save changed\nReload loses rewards',
     'This tab cannot save. Open Flights, then New & saved flights to load the changed flight.',
@@ -510,6 +510,10 @@ export function createHud(
     const risk = journeys ? (session.surveySave?.() ?? (waiting ? 'blocked' : 'ready')) : 'ready'
     const [warningText, help] = saveWarnings[risk]
     write('#save-help', help)
+    if (scan.title !== help) {
+      scan.title = help
+      saveWait.classList.toggle('extended', warningText.includes('\n'))
+    }
     if (
       samples > 1 &&
       (journal.discoveries.length > discoveries || journal.sampled.length > collected)

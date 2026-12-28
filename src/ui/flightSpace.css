@@ -153,7 +153,26 @@
       grid-row: auto;
     }
   }
-  & .target .scan:has(+ .saveWait:not(:empty)) {
+  /* A normal pause or write must leave Scan, its range and Controls in
+     place. Fit the action, range limit and status within the 44px button. */
+  & .target .scan:has(+ .saveWait:not(:empty, .extended)) {
+    grid-row: 3;
+    font-size: 14px;
+    line-height: 1;
+    padding-block: 0 16px;
+    & kbd {
+      line-height: 1;
+      padding-block: 0;
+    }
+    & svg {
+      height: 14px;
+    }
+    & em,
+    & + .saveWait {
+      font-size: 12px;
+    }
+  }
+  & .target .scan:has(+ .saveWait.extended) {
     grid-row: 3;
     padding-bottom: 33px;
     @media (max-width: 760px), (max-height: 510px) {
@@ -170,7 +189,7 @@
   /* The open tray fixes the room above the footer. Keep the actionable
      height and range visible, with centre distance still in the description. */
   @media (max-width: 760px), (max-height: 510px) {
-    &:has(> section:not([hidden])) .target:has(.saveWait:not(:empty)) .range {
+    &:has(> section:not([hidden])) .target:has(.saveWait.extended) .range {
       margin: 0;
       min-height: 1.15em;
       & :is(.centreLabel, .centre) {
