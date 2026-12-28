@@ -4,7 +4,7 @@ import { lowDetail } from '../e2e/lowDetail'
 import { touchViewport } from '../e2e/touch'
 import { advance, installClock } from '../lunar/clock'
 import { instrumentFace } from './cockpit'
-import { opening, reachable, snap } from './view'
+import { opening, reachable, snap, steeringTray } from './view'
 
 test.use(touchViewport(320, 480))
 
@@ -315,11 +315,32 @@ for (const start of ['distant', 'offer', 'replay'] as const) {
             for (const reading of ['ignition', 'duration', 'pointing', 'remaining'])
               await expect(guidance.locator('.' + reading)).toBeInViewport({ ratio: 1 })
           }
-          await opening(page, label, true, instrumentFace(width, height))
+          const face = instrumentFace(width, height)
+          await opening(page, label, true, face)
           expect.soft((await page.evaluate(layout)).issues, label).toEqual([])
           await reachable(stop)
           await reachable(button('Pause'))
           for (const action of await lesson.locator('button:visible').all()) await reachable(action)
+
+          // Keep the same armed flight while opening the steering keys.
+          // The lesson occupies the right column only on taller screens.
+          const trayViews = automatic ? [768, 1280, split.width] : [800, 1024, split.width]
+          if (start !== (automatic ? 'offer' : 'distant') || !trayViews.includes(width)) continue
+          await button('Controls').tap()
+          await advance(page, 8)
+          await steeringTray(page, label, face)
+          expect.soft((await page.evaluate(layout)).issues, label + ' with controls').toEqual([])
+          await reachable(stop)
+          if (width === split.width || width === 1024) {
+            const sound = page.locator('.flight-sound .soundOptions')
+            await sound.tap()
+            await expect(sound).toHaveAttribute('aria-expanded', 'true')
+            await reachable(stop)
+            expect.soft((await page.evaluate(layout)).issues, label + ' with sound').toEqual([])
+            await sound.tap()
+          }
+          await button('Controls').tap()
+          await advance(page, 8)
         }
       }
 

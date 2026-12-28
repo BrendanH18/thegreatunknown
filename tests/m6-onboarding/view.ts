@@ -50,6 +50,28 @@ export async function opening(
   touch: boolean,
   face?: ReturnType<typeof instrumentFace>,
 ) {
+  const count = await measureHud(page, name, touch, face)
+  expect.soft(100 * count.occupied, name).toBeLessThanOrEqual(15 * count.width * count.height)
+}
+
+// A deliberately opened drawer gets its own measurements. Its controls
+// still need to leave the physical flight instruments readable.
+export async function steeringTray(
+  page: Page,
+  name: string,
+  face: ReturnType<typeof instrumentFace>,
+) {
+  await expect(page.locator('.tgu > section')).toBeVisible()
+  await expect(page.locator('.axes button:visible')).toHaveCount(16)
+  await measureHud(page, name + '-tray', true, face)
+}
+
+async function measureHud(
+  page: Page,
+  name: string,
+  touch: boolean,
+  face?: ReturnType<typeof instrumentFace>,
+) {
   const scene = await page.evaluate(() => ({
     build: document.documentElement.dataset.build,
     backend: document.querySelector<HTMLCanvasElement>('#space')!.dataset.backend,
@@ -100,5 +122,5 @@ export async function opening(
   expect(count.ticks).toBe(frame.ticks)
   expect(count.occupied).toBeGreaterThan(0)
   if (face) expect.soft(count.covered, name + ' covers cockpit instruments').toBe(0)
-  expect.soft(100 * count.occupied, name).toBeLessThanOrEqual(15 * count.width * count.height)
+  return count
 }

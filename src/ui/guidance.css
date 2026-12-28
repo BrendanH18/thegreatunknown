@@ -152,6 +152,91 @@
   }
 }
 
+/* When the steering keys are open, keep the burn on a single row above
+   the cockpit display. The feedback sits next to the burn on a short
+   tablet and below it if the lesson still needs the right column. */
+@media (width >= 471px) and (height > 510px) {
+  #hud
+    .tgu:not(.paused, .landingOpen, .stationOpen):has(> section:not([hidden]))
+    > .guidance:not([hidden]) {
+    top: calc(min(3vh, 34px) + 54px);
+    width: min(420px, 50% - var(--edge) - 4px);
+    padding: 5px 8px;
+    gap: 2px 6px;
+    font-size: 14px;
+    line-height: 1.2;
+    grid-template-columns: repeat(4, auto) max-content;
+    & .phase {
+      grid-column: 1 / 5;
+    }
+    & small {
+      letter-spacing: normal;
+    }
+    & .abort {
+      grid-area: 1/5/3;
+      padding: 0 4px;
+    }
+    @media (max-width: 840px) {
+      padding: 2px 4px;
+      gap: 1px 3px;
+      font-size: 13px;
+    }
+    & ~ .mission {
+      position: absolute;
+      top: calc(min(3vh, 34px) + 54px);
+      right: var(--edge);
+      margin: 0;
+      max-width: min(390px, 50% - var(--edge) - 8px);
+      box-sizing: border-box;
+    }
+    @media (width > 760px) and (height > 610px) {
+      & ~ .lesson {
+        position: absolute;
+        top: calc(min(3vh, 34px) + 54px);
+        margin: 0;
+        right: var(--edge);
+        max-width: min(420px, 50% - var(--edge) - 4px);
+        padding: 4px;
+        font-size: 14px;
+        line-height: 1.2;
+      }
+      & ~ .lesson ~ .mission {
+        top: calc(min(3vh, 34px) + 132px);
+        left: var(--edge);
+        right: auto;
+        font-size: 14px;
+        & small {
+          display: none;
+        }
+        @media (width >= 1100px) {
+          max-width: min(390px, 50% - var(--edge) - 30vh);
+        }
+      }
+    }
+    @media (max-width: 760px) {
+      top: 56px;
+      width: min(420px, 100% - 2 * var(--edge) - 46px);
+      & ~ .lesson {
+        position: absolute;
+        top: 156px;
+        margin: 0;
+        max-width: calc(100% - 2 * var(--edge));
+      }
+      & ~ .mission {
+        top: 111px;
+        left: var(--edge);
+        right: auto;
+        max-width: calc(100% - 2 * var(--edge) - 46px);
+        font-size: 13px;
+        line-height: 1.2;
+        & :is(small, svg) {
+          display: none;
+        }
+      }
+    }
+  }
+}
+
 /* Keep all four burn readings above the instruments. Away from Earth
    the lesson panel can be absent for the whole flight. */
 @media (min-width: 761px) and (height > 510px) {

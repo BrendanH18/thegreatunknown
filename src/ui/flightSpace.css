@@ -515,6 +515,13 @@
       background: none;
       box-shadow: none;
     }
+    /* Touch WebKit may keep Controls hovered after the tray closes. */
+    @media (hover: none) {
+      & .controls:not(:active, :focus-visible) {
+        background: none;
+        box-shadow: none;
+      }
+    }
   }
 }
 
@@ -1047,8 +1054,8 @@
     }
   }
   @media (min-width: 471px) and (max-width: 760px) and (min-height: 511px) {
-    & .tgu:has(> section:not([hidden])) > .guidance:not([hidden]),
-    & .tgu:has(> .lesson[data-guidance]) > .guidance:not([hidden]) {
+    & .tgu:is(.stationOpen, .landingOpen):has(> section:not([hidden])) > .guidance:not([hidden]),
+    & .tgu:has(> section[hidden]):has(> .lesson[data-guidance]) > .guidance:not([hidden]) {
       width: min(420px, 100% - 220px);
       & ~ .mission {
         margin-top: 122px;
@@ -1071,9 +1078,34 @@
     &:has(.tgu > section:not([hidden]), .tgu > .lesson[data-guidance]) > .flight-sound {
       top: calc(72px + env(safe-area-inset-top));
     }
+    /* The split-screen steering tray leaves one row below guidance.
+       Opening sound options must not cover Abort or Disengage. */
+    &:has(.tgu:not(.landingOpen, .stationOpen) > .guidance:not([hidden]) ~ section:not([hidden]))
+      > .flight-sound:has([aria-expanded='true']) {
+      top: calc(108px + env(safe-area-inset-top));
+      padding: 0 4px;
+      width: max-content;
+      flex-wrap: nowrap;
+      & span {
+        width: auto;
+        font-size: 12px;
+      }
+    }
+    &:has(> .flight-sound [aria-expanded='true'])
+      .tgu:not(.landingOpen, .stationOpen):has(> section:not([hidden]))
+      > .guidance:not([hidden])
+      ~ .mission {
+      max-width: calc(100% - 254px);
+    }
   }
   @media (min-width: 761px) and (max-width: 960px) and (min-height: 511px) {
     &:has(.tgu > section:not([hidden])) > .flight-sound {
+      top: calc(160px + env(safe-area-inset-top));
+    }
+  }
+  @media (width > 960px) and (height > 510px) {
+    &:has(.tgu:not(.landingOpen, .stationOpen) > .guidance:not([hidden]) ~ section:not([hidden]))
+      > .flight-sound:has([aria-expanded='true']) {
       top: calc(160px + env(safe-area-inset-top));
     }
   }
