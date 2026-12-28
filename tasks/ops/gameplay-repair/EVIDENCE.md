@@ -68,7 +68,10 @@ the local handoff describes that assignment’s own captures.
   test continues through braking. These are isolated guest sessions.
 * At 3% thrust over the Moon, selecting Level leaves the impact alert
   visible at 23.3 m. The older [G81](G81/HANDOFF.md) sequence showed
-  a four-second interruption. [G89](G89/HANDOFF.md) compares the
+  a four-second interruption. [G88](G88/HANDOFF.md) shows how
+  [Cut](G88/Cut-2.png) and [direct thrust](G88/Space-2.png) change the
+  warning and how the warning clears on a [climb](G88/climb.png).
+  [G89](G89/HANDOFF.md) compares the
   drag report with the corrected warning at the same moment over
   [Mars](G89/mars.png) and [Venus](G89/venus.png).
 * The [combined lesson measurements](lead/lesson.csv) come from the
@@ -86,6 +89,11 @@ the local handoff describes that assignment’s own captures.
   and [after](G85/after/burning-inspect-320x480.png) at 320 × 480.
   All 28 corrected masks passed. The largest share was 22,645 pixels
   out of a 23,040 pixel allowance.
+* [G90](G90/HANDOFF.md) follows the cockpit through burn completion.
+  The [original result](G90/before/chromium/complete-360x780.png)
+  passed the overlay budget while hiding the instrument readings.
+  The [new result](G90/after/chromium/complete-360x780.png) keeps
+  both the receipt and the measured change in apoapsis visible.
 
 ## Flight checks
 

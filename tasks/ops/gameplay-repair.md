@@ -380,3 +380,11 @@ and run non-browser checks on their respective Boats.
 | G95 | `bx_7ek6tmz2` | Fix OP33 long false warning on ordinary Moon Autopilot approach and review Rate and touchdown wording. Own controlledLanding, warning text and approach behaviour in src/ui/index.ts plus distinct tests |
 | G96 | `bx_ep2hbndf` | Address OP32 spent Moon destination at Jupiter and reachable scan priority in distant settled orbit. Own src/game/campaignHint.ts and related guide tests |
 | OP35 | `bx_7ja5bbfj` | Verify G93 page exit, interrupted replacement and revision behaviour with the previous consent and recovery changes |
+| Lead | `bx_y7g7565a` | chromium · Verify the physical instrument view in the coast cases |
+| Lead | `bx_ce7y96wc` | chromium · Verify the physical instrument view in the landscape cases |
+| Lead | `bx_75d8m36e` | chromium · Verify the physical instrument view in the large cases |
+| Lead | `bx_7km7tmy2` | chromium · Verify the physical instrument view in the portrait cases |
+| Lead | `bx_pfk4jqdx` | webkit · Verify the physical instrument view in the coast cases |
+| Lead | `bx_adcqpmcz` | webkit · Verify the physical instrument view in the landscape cases |
+| Lead | `bx_hp8v5rb7` | webkit · Verify the physical instrument view in the large cases |
+| Lead | `bx_fhf37xma` | webkit · Verify the physical instrument view in the portrait cases |
