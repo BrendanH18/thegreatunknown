@@ -749,6 +749,21 @@
         }
       }
     }
+    /* When warp and sound return, keep the result below the sight and
+       put the log in the old lesson row above the cockpit instruments.
+       On short phones warp already occupies the space below the sight. */
+    @media (height > 600px) {
+      &.cockpit > .guidance[hidden] ~ .lesson[data-stage='check'] {
+        position: absolute;
+        inset: calc(50% + 18px) var(--edge) auto;
+        /* Move the sound strip's reserved margin with the log. */
+        margin-top: 0 !important;
+        & ~ .mission.feedback {
+          position: static;
+          margin-top: calc(var(--sound-row, 54px) + 2px) !important;
+        }
+      }
+    }
     &
       > .lesson:is(
         [data-stage='orbit'],

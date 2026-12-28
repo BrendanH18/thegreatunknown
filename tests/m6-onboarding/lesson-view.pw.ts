@@ -90,7 +90,7 @@ test('an unarmed plan can expire and a partial burn still needs a new plan', asy
   await portraits('partial')
 })
 
-test('cockpit feedback stays clear of the active lesson through ignition', async ({ page }) => {
+test('cockpit feedback stays clear of the lesson through burn completion', async ({ page }) => {
   const { button, lesson, guidance, feedback, stage, frame } = await survey(page)
   await button('Open Orbit').tap()
   await button('Use 10 m/s').tap()
@@ -107,13 +107,17 @@ test('cockpit feedback stays clear of the active lesson through ignition', async
   const speaker = page.locator('.flight-sound .soundOptions')
   const phones = [
     { width: 320, height: 480 },
+    { width: 360, height: 780 },
     { width: 390, height: 844 },
   ]
 
   async function message(name: string, text: string | RegExp, sizes = phones) {
+    const complete = name === 'complete'
     for (const { width, height } of sizes) {
       await page.setViewportSize({ width, height })
-      await advance(page, 8)
+      // Fit all eight Inspect and warp captures inside the one-second firing.
+      await advance(page, 6)
+      await expect(feedback).toBeVisible()
       await expect(feedback).toHaveText(text, { useInnerText: true })
       await expect(log).toBeInViewport({ ratio: 1 })
       expect(
@@ -122,20 +126,47 @@ test('cockpit feedback stays clear of the active lesson through ignition', async
         ),
       ).toBe(true)
       const panel = (await log.boundingBox())!
-      const instruments = (await guidance.boundingBox())!
+      const tip = (await lesson.boundingBox())!
       const sight = (await page.locator('.bore').boundingBox())!
-      expect(panel.y).toBeGreaterThan(instruments.y + instruments.height)
-      // The physical display starts around 28% down the portrait frame.
-      expect(panel.y + panel.height).toBeLessThan(height * 0.28)
-      expect((await lesson.boundingBox())!.y).toBeGreaterThan(sight.y + sight.height)
+      if (complete) {
+        await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
+        await expect(guidance).toBeHidden()
+        const result = lesson.locator('.brief b')
+        await expect(result).toBeInViewport({ ratio: 1 })
+        await expect(result).toHaveText('Apoapsis raised by 35.4 km', { useInnerText: true })
+        await reachable(button('Open Orbit'))
+        await reachable(button('Skip lesson'))
+        await reachable(button('Decrease time warp'))
+        await reachable(button('Increase time warp'))
+      } else {
+        const instruments = (await guidance.boundingBox())!
+        expect(panel.y).toBeGreaterThan(instruments.y + instruments.height)
+      }
+      if (complete && height === 480) {
+        // Warp returns below the sight. Both messages fit above the readouts.
+        expect(tip.y + tip.height).toBeLessThan(panel.y)
+        expect(panel.y + panel.height).toBeLessThan(height * 0.3)
+      } else {
+        // The physical display starts around 28% down the portrait frame.
+        expect(panel.y + panel.height).toBeLessThan(height * 0.28)
+        expect(tip.y).toBeGreaterThan(sight.y + sight.height)
+      }
       await reachable(inspect)
-      await reachable(speaker)
+      if (complete && height > 600) {
+        await reachable(button('Enable sound'))
+        await reachable(button('Fly silent'))
+      } else await reachable(speaker)
       await frame(`${name}-${width}x${height}`)
-      if (width === 320 && height === 480 && name === 'burning-inspect') {
+      const shortFiring = width === 320 && height === 480 && name === 'burning-inspect'
+      if (shortFiring) {
         for (const reading of ['.centre', '.temperature'])
           await expect(page.locator('.target ' + reading)).toHaveCSS('clip-path', 'none')
+      }
+      if (complete || shortFiring) {
         await page.screenshot({
-          path: test.info().outputPath('feedback-daylight.png'),
+          path: test.info().outputPath(
+            complete ? `complete-daylight-${width}x${height}.png` : 'feedback-daylight.png',
+          ),
           style: '#space {visibility:hidden!important} html,body {background:white!important}',
         })
       }
@@ -170,9 +201,8 @@ test('cockpit feedback stays clear of the active lesson through ignition', async
   await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
   await advance(page, 120)
   await stage('check')
-  await expect(lesson).toContainText('Apoapsis raised by 35.4 km')
-  await expect(feedback).toContainText('Burn complete')
   await expect(page.locator('.thrust')).toHaveText('0%')
+  await message('complete', 'Burn complete · 0.000 m/s remaining')
 })
 
 test('a pilot can stop, retime and finish the lesson burn on a short phone', async ({ page }) => {
