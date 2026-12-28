@@ -3,6 +3,7 @@ import type { Destination, Flight, Journal, Session } from '../core/contracts'
 import { portPose } from '../core/ports'
 import { telemetry, zeroControls } from '../flight/telemetry'
 import { createEphemeris } from '../physics'
+import { kepler } from '../physics/kepler'
 import { createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { campaignHint } from './campaignHint'
@@ -14,7 +15,7 @@ import { journalLimit } from './validation'
 const system = solarSystem()
 const home = system.star
 const signals = { home, scanning: false, journalProblem: '' }
-function orbit(id: string, altitude = 400_000, speedRatio = 1) {
+function orbit(id: string, altitude = 400_000, speedRatio = 1, elapsed = 0) {
   const tree = createEphemeris(system)
   const b = tree.sources.find((s) => s.body.id === id)!.body
   const x = b.radius + altitude
@@ -22,6 +23,7 @@ function orbit(id: string, altitude = 400_000, speedRatio = 1) {
     position: { x, y: 0, z: 0 },
     velocity: { x: 0, y: speedRatio * Math.sqrt(b.mu / x), z: 0 },
   })
+  if (elapsed) Object.assign(ship, kepler(ship, b.mu, elapsed))
   const nav = {
     controls: zeroControls(),
     target: id,
@@ -31,7 +33,7 @@ function orbit(id: string, altitude = 400_000, speedRatio = 1) {
     nodes: [],
     trajectory: null,
   }
-  return telemetry(tree, nav, ship).read(ship, 100)
+  return telemetry(tree, nav, ship).read(ship, 100 + elapsed)
 }
 
 function earth(altitude?: number) {
@@ -221,6 +223,28 @@ it('checks the course on a high lunar flyby before offering to trade away the en
   expect(campaignHint(read(g.journal, wide), signals)?.title).toBe('Review the approach')
   expect(campaignHint(read(g.journal, settled), signals)?.title).toBe('Review drive trade-in')
 })
+
+it.each(['moon', 'venus', 'mars', 'callisto'])(
+  'uses the live scan window on a low %s flyby before suggesting a trade',
+  (id) => {
+    const g = funded()
+    expect(g.act({ type: 'upgrade', item: 'engine' }, earth()).accepted).toBe(true)
+    const f = orbit(id, 800_000, 1.5)
+    expect(f.orbit.apoapsis).toBeNull()
+    // A previous low point on an outbound pass is no longer an opportunity.
+    const leaving = orbit(id, 800_000, 1.5, 1200)
+    expect(leaving.altitude).toBeGreaterThan(1_000_000)
+    expect(leaving.orbit.periapsis).toBeCloseTo(f.orbit.periapsis)
+    expect(campaignHint(read(g.journal, leaving), signals)?.title).toBe('Review the approach')
+    expect(campaignHint(read(g.journal, f), signals)?.title).toBe('Scan ' + f.primary.body.name)
+    expect(g.act({ type: 'scan' }, f).accepted).toBe(true)
+    const afterScan = orbit(id, 800_000, 1.5, 4)
+    g.advance(afterScan, 4)
+    expect(campaignHint(read(g.journal, afterScan), signals)?.title).toBe('Review Jump drive 1')
+    expect(g.act({ type: 'upgrade', item: 'jump' }, afterScan).accepted).toBe(true)
+    expect(g.journal.upgrades).toMatchObject({ engine: 1, jump: 1 })
+  },
+)
 
 it('explains a deliberate last-fare shortfall even during cooldown and with a survey in reach', () => {
   const g = ready()

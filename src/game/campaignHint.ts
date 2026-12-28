@@ -2,6 +2,7 @@ import { relativeState } from '../core'
 import type { Destination, Flight, Journal, Star } from '../core/contracts'
 import { dockingFuel, pilotRange, portNames } from '../core/ports'
 import {
+  beforeTrade,
   complete,
   considerDetour,
   driveFunding,
@@ -9,11 +10,9 @@ import {
   flightWarning,
   fuelStation,
   jupiterDetour,
-  localFunding,
   solReturn,
   returnViaStar,
   surveyMoonPlan,
-  tradeCourse,
   type GuideSession,
 } from './guide'
 import { fuelLabel, quoteJump, stationJumpBlock } from './jump'
@@ -380,7 +379,11 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
     const trade = driveTrade(j)
     // Keep the opening Moon survey on course after a purchase at Earth.
     if (trade && (j.mode === 'unknown' || f.primary.body.id !== 'earth')) {
-      const course = tradeCourse(f)
+      const course = beforeTrade(f, j)
+      if (course === 'survey') {
+        const nearby = survey(f, j, next.unmet, true)
+        if (nearby) return nearby
+      }
       if (course === 'transfer')
         return hint(
           'Review the transfer',
@@ -391,8 +394,7 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
           'Review the approach',
           'Autopilot → Fly to… · Check whether you can enter orbit before trading your upgrade.',
         )
-      const cost = price('jump', 1)
-      if (!localFunding(f, j, j.data - cost.data, j.resources - cost.resources)) {
+      if (!course) {
         return hint(
           'Review drive trade-in',
           `Flights → Upgrades · Trade your ${trade.item} upgrade for Jump drive 1 before your next survey.`,

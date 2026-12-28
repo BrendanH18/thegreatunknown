@@ -70,9 +70,27 @@ it.each([1, 7, 42])(
       const close = circularStart(world, arrivalTime, 400_000, 0, 0, 0)
       expect(advice(close)?.title).toBe('Select World 2')
       expect(game.journal.objective).toContain('World 2 → Scan')
+      const flyby = { ...close, velocity: times(close.velocity, 1.5) }
+      expect(advice(flyby)?.title).toBe('Select World 2')
+      expect(game.journal.objective).toContain('World 2 → Scan')
+      const highPoint = circularStart(world, arrivalTime, 4_000_000, 0, 0, 0)
+      const periapsis = world.radius + 400_000
+      const apoapsis = world.radius + 4_000_000
+      const scale = Math.sqrt((2 * periapsis) / (apoapsis + periapsis))
+      const returning = { ...highPoint, velocity: times(highPoint.velocity, scale) }
+      expect(advice(returning)?.title).toBe('Coast to periapsis')
+      expect(game.journal.objective).toContain('periapsis')
       expect(advice(first)?.title).toBe('Review drive trade-in')
       expect(game.journal.objective).toContain('Trade engine')
       expect(game.journal.upgrades).toMatchObject({ engine: 1, jump: 0 })
+      nav.target = world.id
+      expect(advice(flyby)?.title).toBe('Scan World 2')
+      const flight = view.read(flyby, arrivalTime + 1000)
+      expect(game.act({ type: 'scan' }, flight).accepted).toBe(true)
+      game.advance(flight, 4)
+      expect(advice(flyby)?.title).toBe('Review Jump drive 1')
+      expect(game.act({ type: 'upgrade', item: 'jump' }, flight).accepted).toBe(true)
+      expect(game.journal.upgrades).toMatchObject({ engine: 1, jump: 1 })
     } finally {
       voyage.dispose()
     }

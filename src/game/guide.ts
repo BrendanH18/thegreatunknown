@@ -333,19 +333,19 @@ export function returnHint(s: GuideSession) {
 
 // A trade is a fallback. A new local survey can pay the shortfall while
 // keeping the first upgrade, provided the required rewards are in reach.
-export function localFunding(
+function localFunding(
   f: Flight,
   j: Journal,
   data: number,
   resources: number,
   status?: SurveyStatus,
+  low = f.orbit.periapsis - f.primary.body.radius,
 ) {
   const { body } = f.primary
   const available = status ?? surveyStatus(j, body.id)
   if (body.kind === 'star' || available === 'sampled') return
   const known = available === 'dust'
   if (data + (known ? 0 : dataAward(body.id)) < 0 || resources + 2 < 0) return
-  const low = f.orbit.periapsis - body.radius
   if (!known && low > scanRange(j.upgrades.scanner, f.outfit, f.merit)) return
   if (resources < 0 && low > dustRange(body)) return
   return available
@@ -389,6 +389,24 @@ export function tradeCourse(f: Flight) {
   if (f.ship.landed) return
   if (f.primary.body.kind === 'star') return 'transfer'
   if (strays(f, f.primary, f.orbit.apoapsis)) return 'approach'
+}
+
+// A current scan can pay for the drive even on a flyby. Count a later
+// pass through survey range only in a settled orbit. On a departure
+// the low point may already be behind the ship.
+export function beforeTrade(f: Flight, j: Journal) {
+  const course = tradeCourse(f)
+  if (course === 'transfer') return course
+  const drive = drivePrices[0]!
+  const survey = localFunding(
+    f,
+    j,
+    j.data - drive.data,
+    j.resources - drive.resources,
+    undefined,
+    course ? f.altitude : undefined,
+  )
+  return survey ? 'survey' : course
 }
 
 /** In a bound Jupiter orbit, after returnViaStar found no funded return. */
