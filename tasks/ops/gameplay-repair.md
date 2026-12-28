@@ -53,3 +53,15 @@ files and sends each change through independent Claude review.
 | G22 | `bx_yaq8tgxg` | Tug trajectory, clearance and release at high orbit |
 | G23 | `bx_fgy4epw8` | Stormwatch quote, revalidation, departure and recovery |
 | G24 | `bx_s6nwgevm` | Stormwatch review and confirmation on phones and desktop |
+
+## Independent reviews
+
+| Assignment | Boat | Focus |
+| --- | --- | --- |
+| RA1 | `bx_rbnk2exm` | Save safety, replacements, conflicting interruption and countdown records |
+| RA2 | `bx_2gwnjygt` | Launch selection, cloud and local recovery, browser transfer and clean links |
+| RA3 | `bx_9j7nqebu` | Lesson, countdown and manual coast |
+| RA4 | `bx_a8myaqha` | Controls, walking, landing and thrust |
+| RA5 | `bx_d3ws3tre` | Transfer estimates, reserves, station advice and full guest campaign |
+| RA6 | `bx_ypw6v9pk` | Station service, paid transfers, emergency recovery and jump geometry |
+| RA7 | `bx_kbkv4th4` | Stormwatch high orbit, outward mission and service |
