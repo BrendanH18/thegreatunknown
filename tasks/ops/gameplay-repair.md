@@ -379,3 +379,4 @@ and run non-browser checks on their respective Boats.
 | G94 | `bx_z7pzxy6f` | Fix OP33 impact warning range on fast falls in atmosphere. Own src/ui/landingRisk.ts, its new tests and the localRange test in src/ui/index.ts |
 | G95 | `bx_7ek6tmz2` | Fix OP33 long false warning on ordinary Moon Autopilot approach and review Rate and touchdown wording. Own controlledLanding, warning text and approach behaviour in src/ui/index.ts plus distinct tests |
 | G96 | `bx_ep2hbndf` | Address OP32 spent Moon destination at Jupiter and reachable scan priority in distant settled orbit. Own src/game/campaignHint.ts and related guide tests |
+| OP35 | `bx_7ja5bbfj` | Verify G93 page exit, interrupted replacement and revision behaviour with the previous consent and recovery changes |
