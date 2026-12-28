@@ -208,3 +208,6 @@ files and sends each change through independent Claude review.
 | G59 | `bx_qafrxpmg` | Confirm a low-fuel solar coast guest save, consent, correction, Mars capture and recovery through real controls |
 | Lead | `bx_824cqabt` | Reproduce and prevent an unintended transfer on a second tap while the station displays a new price |
 | RA45 | `bx_9x9kx46h` | Integrated campaign advice, lessons in context, paid jumps and mission evidence across the complete opening and outward journeys |
+| Lead | `bx_36afs9mc` | Check the storage message and stop writes for an already unreadable device slot after refocusing |
+| G60 | `bx_vx2ya54q` | Follow a mistaken first Add through correction and execution, including oversize prograde and late time |
+| RA46 | `bx_gnz3mj2d` | Review the combined browser transfer and shared location changes including G57 and G58 |
