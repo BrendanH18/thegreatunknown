@@ -693,3 +693,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_852n5aux` | Reproduce a stale orbital refusal after a transfer to Far Lantern, refuel and departure. Check invalidation when the pilot changes the situation. |
 | G132 | `bx_e7q88j2f` | Keep Approach usable under warp, make repeat requests idempotent and keep deferred handover safe through active guidance, trim and a slow estimate. |
 | G133 | `bx_echpv7sd` | Keep the nearby departure caution through moderate opening or lateral drift if the burn can cross the station before the predicted miss. Keep Move clear unobstructed. |
+| OP77 | `bx_gxmwh7c3` | Opus 5.6 High check of the compact landing deck, refusal messages over water and accidental cancellations when the command row changes. Verify the late service correction. |
