@@ -144,6 +144,55 @@ test('editing a paused countdown cancels ignition and lets the pilot review the 
   await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')
 })
 
+for (const stop of ['abort', 'pause']) {
+  test(`correcting a committed custom edit after ${stop} earns first burn credit`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000)
+    const { button, chart, stage } = await openLesson(page)
+    await button('Use 10 m/s').tap()
+    await button('Add burn').tap()
+    await stage('compare')
+    await button('Execute next burn').tap()
+    await advance(page, 120)
+    if (stop === 'abort') {
+      await button('Abort burn').tap()
+      await stage('stopped')
+    }
+    await page.keyboard.press('m')
+    await stage(stop === 'abort' ? 'review' : 'frozen')
+    const time = chart.locator('[name=time]')
+    const normal = chart.locator('[name=normal]')
+    await expect(time).toHaveValue('58')
+    if (stop === 'abort') await time.fill('120')
+    else await normal.fill('3')
+    await button('Update burn').tap()
+    await stage('correct')
+    await expect(button('Abort burn')).toBeHidden()
+    await expect(time).toHaveAttribute('data-lesson-field', '')
+    await button('Use 60 s').tap()
+    if (stop === 'pause') {
+      await expect(normal).toHaveAttribute('data-lesson-field', '')
+      await snap(page, 'correct-normal')
+      await button('Use 0 m/s').tap()
+    }
+    await stage('update')
+    await expect(time).toHaveValue('60')
+    await expect(normal).toHaveValue('0')
+    await button('Update burn').tap()
+    await stage('compare')
+    await expect(chart.locator('.altitudeDetail .rise')).toContainText('+35.4 km predicted')
+    await button('Execute next burn').tap()
+    await stage('countdown')
+    await advance(page, 62 * 60)
+    await stage('check')
+    await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')
+    await snap(page, 'corrected-' + stop)
+    await page.reload()
+    await stage('replay')
+  })
+}
+
 for (const wait of [6, 10, 20]) {
   test(`one lesson burn still counts after reading for ${wait} seconds in flight${wait === 6 ? ' with warp' : ''}`, async ({
     page,
