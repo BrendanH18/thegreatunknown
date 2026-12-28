@@ -293,3 +293,5 @@ and run non-browser checks on their respective Boats.
 | G83 | `bx_x5ytajz4` | OP25 separate missed passes from fuel exhaustion in approach estimates, cover the low-fuel Io Sandbox case and honest Refuel advice |
 | G84 | `bx_as9f2hvk` | OP25 verify and improve Jupiter onward choices and paid travel fallback when the Mars estimate is too high |
 | Lead | `bx_98v8r64u` | Longer climb out of Phoebe's orbit en route to Saturn. Confirm picker, coasting, pricing, engagement and resumed braking |
+| G85 | `bx_523mwtyj` | OP24 verify ordinary feedback during the actual tutorial burn in cockpit, including warp and Inspect, and correct any material overlap |
+| Lead | `bx_4a2jysdg` | OP24 keep a red landing alert visible during refused actions, check high hover sensitivity against actual descent |
