@@ -1319,9 +1319,10 @@ identical time. It still owns its own published and staged vectors.
   the mode, next revision and digest-bound `commitId` match its
   `pendingCommit`. This allows a later edit to resume without rotating
   the backup again. A different writer or a missing ID cannot prove
-  that relationship. A refresh may replace an existing interruption
-  record only when its previous commit ID matches, even if the clock
-  moved backwards. Other writes delayed by opening the database or by
+  that relationship. A refresh of an interruption must match the
+  previous commit ID, even if the clock moved backwards. A pilot
+  claiming an older record without that field must still match its
+  exact record ID and mode. Other writes delayed by opening the database or by
   an earlier insert compare dates within the transaction so an older
   capture cannot replace a newer checkpoint. A warm connection can queue
   the write and commit inside the page lifecycle event.
@@ -2045,6 +2046,13 @@ Landing does not itself certify a write. A safe flight with an outstanding rewar
 The HUD asks without taking a checkpoint. A reward earned when the ship
 cannot save gets an unsaved receipt. Keep the warning until the local
 writer verifies a snapshot at or after the latest reward generation.
+For a safe reward, queue the local interruption copy before starting
+the ordinary archive read. If another checkpoint is still saving,
+protect the edit against that write and rebase it only on success.
+A refresh must still own the same pending commit, or the same claimed
+record ID in the same mode on an older copy without a pending commit.
+Without an owner use an insert. Failed replacement or retirement
+retains the earlier identity. An occupied slot remains protected.
 Neither a queued write nor a fresh safe orbit proves the reward was
 saved. A cross-tab notification prompts a revision check. It carries
 no flight data and grants no write authority. Cloud sync has its own
@@ -2399,12 +2407,30 @@ plus vertical speed divided by the Rate damping of 1.5/s. This assumes
 unchanged ground height. A steep slope or unsafe move can still call
 for a climb.
 
-When a powered Rate hover is already moving sideways over uneven
-ground, keep **Zero rates once clear** through 40 m. The command
-requires a target up to 1 m/s, drift up to 1.1 m/s and tilt under
-10°. The 3 m stop margin still applies. After the site clears the
-drift caution can name Zero rates directly. Keep descent, fuel and
-terrain warnings ahead of the ordinary stop prompt.
+In a powered Rate hover, keep **Zero rates once clear** while moving
+sideways over uneven ground. Above 5 m through 40 m this also applies
+on a steep slope. Allow tilt under 27° there so Rate can make its
+normal turn, provided the vertical component of full thrust can still
+support the ship. At or below 5 m keep the 10° limit and only offer
+the low sidestep over uneven ground. Limit the target to 1 m/s and
+drift to 1.1 m/s. The projected stop must clear the 3 m gear margin.
+With less than three seconds spare the crossing cue can shorten to
+**Move until clear**.
+
+For a low climb away from rough ground, set Vertical to +1 m/s.
+While rising slowly with no sideways target, advise Zero rates at
+7 m, then Zero rates to hover. Low fuel can call for stopping sooner
+above 5 m or rule out another move. Launch at +3 m/s has its own
+departure instructions. After Zero rates, short portrait screens
+show the Rate axes over rough ground and Settle over a clear site.
+
+If a pilot already sees the command to stop on a clear patch when
+the fuel warning appears, keep that command only while a slow,
+powered crossing remains clear between 5 and 40 m. Require enough
+Δv for drift plus local gravity times the descent at 0.5 m/s and
+six seconds for the two taps. A hidden prompt does not count.
+With a shorter reserve, Settle may need to brake while descending.
+No cue forecasts the next footprint or takes control of the ship.
 
 Landing contact uses Rapier’s internal edge correction
 on the terrain. It leaves the terrain heights, three-pad test,

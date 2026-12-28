@@ -1278,3 +1278,19 @@ alongside Exploration when loading, transferring or replacing a save.
   beside Continue playing. A remembered pilot can have an expired
   session, so describe when cloud sync works without claiming that
   it has already happened.
+- Keep a slow sideways move going across a slope until the
+  footprint clears. Rate can lean about 26.6° on a small moon even
+  at a 1 m/s target. Use the 5 m climb warning to decide when that
+  turn is safe to suggest. Name the climb speed as well as the
+  height to stop. Keep Launch independent.
+- On a short phone, bring the Rate axes back after stopping on rough
+  ground and Settle after stopping over a clear patch. If a stop was
+  already visible when a fuel warning arrives, preserve it while the
+  footprint stays clear and there is fuel for two taps and descent.
+  Changing the command during a tap cost a landing on Mercury.
+  [The comparison](tasks/ops/gameplay-repair/G188/HANDOFF.md) also
+  records two narrow sites where the extra stop cost a landing.
+- Start protecting a safe reward before the archive checks its first
+  record. WebKit could discard an exit write queued behind that read.
+  Protect older interruptions by the actual copy the pilot claimed.
+  Only the verified archive write certifies the save.

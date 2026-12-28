@@ -32,6 +32,9 @@ belong to the revisions identified there.
    On a [fresh phone profile](EVIDENCE.md#a-fresh-guest-on-a-phone),
    Continue playing identified the browser save and brought the
    guest back to Earth with the lesson completed.
+   [Closing the tab during the lesson](EVIDENCE.md#closing-the-tab-during-the-first-countdown)
+   kept the sample and the time remaining. The pilot had to approve
+   ignition again.
 3. **Read the lesson at your own pace.** [Credit](G01/HANDOFF.md)
    follows the manoeuvre actually flown. A delayed or edited first
    burn still raised the far side by 35.4 km. The pilot can skip the
@@ -106,7 +109,11 @@ belong to the revisions identified there.
    redirected the pilot into a costly climb. Two other approaches
    at that delay still ran dry. The [stop instruction](EVIDENCE.md#when-to-stop-moving-sideways)
    now follows the terrain through a slow sideways move. The pilot
-   needs to act promptly when a clear patch appears.
+   needs to act promptly when a clear patch appears. After stopping,
+   the [next control on a phone](EVIDENCE.md#stopping-over-rough-or-clear-ground)
+   depends on the site. Adjust East or North to move off a slope.
+   Choose Settle on clear ground. During a slow climb the deck gives
+   a target speed and names the height to return to hover.
 
 ## Other routes and recovery
 
@@ -155,6 +162,14 @@ belong to the revisions identified there.
   fields do not become launch instructions.
 
 ## What interruption testing established
+
+On Linux WebKit, reloading in the same action as Collect could lose
+the sample. [G186](G186/HANDOFF.md) moved the recovery write ahead of
+the archive read and protected a newer edit in another tab.
+[G187](G187/HANDOFF.md) reproduced the loss three times with a busy
+archive. The corrected build kept the reward and a disarmed burn
+in Chromium, Chrome and WebKit. These were browser reloads with
+available storage. A killed process can still lose an unfinished write.
 
 The [replacement test](G93/HANDOFF.md) and [occupied recovery slot](G106/HANDOFF.md)
 exercise the moment IndexedDB commits and the game has yet to see the

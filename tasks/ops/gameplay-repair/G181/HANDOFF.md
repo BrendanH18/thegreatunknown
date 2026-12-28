@@ -1,5 +1,9 @@
 # G181 · Keep a slow Rate crossing over steep ground
 
+The thresholds below describe this candidate. The [integrated
+change](../G183/HANDOFF.md) extends the turn allowance down to just
+above 5 m, matching the climb instruction.
+
 The [landing deck](../../../../src/ui/landingRisk.ts) uses one crossing
 decision with and without a fuel warning. It now keeps **Zero rates once
 clear** on steep ground above 5 m, where the deck already offers a move.

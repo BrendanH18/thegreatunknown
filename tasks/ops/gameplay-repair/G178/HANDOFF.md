@@ -1,5 +1,9 @@
 # G178 · Stop once the site clears
 
+This records the first fix for uneven ground. [G181](../G181/HANDOFF.md)
+later found a premature stop on steep slopes and during a normal
+low-gravity turn. [G183](../G183/HANDOFF.md) covers the final 5 m cutoff.
+
 On `e5d337db`, a pilot who started a slow sidestep over uneven ground
 above 5.2 m could immediately see **Zero rates to stop**. Stopping on the
 same footprint brought back the instruction to move.

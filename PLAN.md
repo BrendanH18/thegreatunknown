@@ -488,6 +488,12 @@ Before recommending promotion, check all of the following on the combined build.
   saved report on small moons with and without a drive.
 - Allow the pilot time for each control. Check changes of direction
   over uneven ground and the transition from a paid climb to Galaxy.
+- Follow the landing cues across steep terrain, through a climb and
+  back to a hover. On a short phone check the next command is within
+  reach over both rough and clear ground.
+- Collect during a long countdown and reload while the archive is
+  busy. Keep the reward, leave the engine off and protect another
+  tab's recovery copy, including older saves.
 
 Record the outcomes in the [repair handoff](tasks/ops/gameplay-repair/HANDOFF.md)
 and [Opus 5.6 High log](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high).

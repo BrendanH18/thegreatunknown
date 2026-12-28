@@ -1947,3 +1947,21 @@ The cue now distinguishes an uneven site from a clear one at a slow
 hover and names Zero rates as drift crosses 0.5 m/s. Both short and
 tall phone checks passed in three engines. A heading that crosses a
 narrow patch still requires a quick response.
+
+G181–G185, G188 and the lead followed the [landing instructions](tasks/ops/gameplay-repair/EVIDENCE.md#where-to-stop-on-a-slope)
+over steep ground. Opus repeated the failing Io and Mimas crossings
+and landed both. The pilot can now follow a named climb speed back to
+hover. The panel puts [the next command](tasks/ops/gameplay-repair/EVIDENCE.md#stopping-over-rough-or-clear-ground)
+on screen after a stop. All 24 phone checks for that handover, clear
+ground and the late Io sidestep passed across three engines on
+`200bcda6`. A narrow clear patch can still pass before the ship brakes.
+
+The lead [left Earth during a countdown](tasks/ops/gameplay-repair/EVIDENCE.md#closing-the-tab-during-the-first-countdown),
+resumed from the homepage and completed the lesson with the sample.
+G186 and G187 then reproduced and fixed a separate lost sample on
+Linux WebKit when Collect and reload happened together. The busy
+reader lost the reward three times before the fix. The final
+ownership check passed six immediate reloads and 18 recovery tests
+in Chromium, Chrome and Linux WebKit. Opus confirmed that a second
+tab cannot replace a newer interruption when the original has no
+pending commit ID.

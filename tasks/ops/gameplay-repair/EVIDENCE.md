@@ -1200,3 +1200,90 @@ pilot with three seconds between inputs landed four of six from
 could start Settle. On the Moon the pilot missed a short warning on
 the way down. These are selected routes. The instructions do not
 choose a route or brake automatically.
+
+## Closing the tab during the first countdown
+
+On `50697699` a guest opened /play in Chromium at 375 × 667. A touch
+swipe brought the full [unarmed plan](lead/first/chromium-scroll.png)
+into view. The pilot reviewed the burn and chose Execute. The
+[last picture before leaving](lead/first/chromium-leave.png) shows
+49.2 seconds to ignition and the collected sample. The check then
+read the Earth slot, opened a second tab and closed the flight tab.
+Those steps took a few more seconds.
+
+Continue playing from the homepage opened [Flight recovered](lead/first/chromium-return.png)
+with zero thrust, no ignition timer and the same sample. **Review
+saved burn** showed [42.45 seconds remaining](lead/first/chromium-remaining.png)
+at 10 m/s prograde. After explicit execution the [measured rise](lead/first/chromium-done.png)
+was 35.4 km, 0.14 m below the preview. The guest kept one survey and
+one sample. This was an ordinary browser session with touch emulation
+and a real-time countdown. No account or outside request was needed.
+
+A separate test on that revision [lost the sample](lead/first/collect-lost.png)
+on Linux WebKit. It collected and reloaded in the same task, five
+seconds into a 2,700-second countdown. A competing archive reader
+made the loss repeatable. [The transaction trace](G187/HANDOFF.md)
+shows how an exit write could get stuck behind the read. With
+[earlier capture](G186/HANDOFF.md) all six immediate reloads passed,
+with and without a busy reader in Chromium, Chrome and WebKit.
+**Inspect**, 4 data, 2 resources and the unarmed 10 m/s plan at
+T+2695 survived. Those runs do not guarantee that an arbitrary
+process kill will let IndexedDB finish.
+
+## Stopping over rough or clear ground
+
+At 375 × 553 on Linux WebKit, a Moon flight stopped at 8.19 m.
+The deck said to [choose Settle](lead/stop/missing-settle.png)
+but showed only Zero rates and Pace. The panel used the 4 m
+ground warning to decide when to reveal Settle. Approach normally
+hands over near 8 m. The [phone test](../../../tests/landing-deck/panel.pw.ts)
+now taps the control without asking the browser to scroll it first.
+The two isolated panels show the row after stopping on clear ground
+at [320 × 480](lead/stop/settle-320.png) and [375 × 553](lead/stop/settle-375.png).
+They use supplied readings, with no scene behind the deck.
+
+The [orbital flight](../../../tests/m6-onboarding/approach.pw.ts)
+started at 100× and used the game’s Approach from lunar orbit.
+In this Linux WebKit run the [hover](lead/stop/warp-hover.png)
+was already over a clear site. The pilot chose
+[Rate and Settle](lead/stop/warp-rate.png), then
+[landed](lead/stop/warp-landed.png) with 7,150 kg and the instruction
+to scan. Chromium also landed. A different start can require a sidestep.
+
+Over rough ground, the same stop now brings the axes back into reach.
+On `08f9dd8b` East was completely outside the visible area after a
+climb on both short phones. At [320 × 480](lead/stop/axes-320.png)
+and [375 × 667](lead/stop/axes-375.png) the pilot can now choose East
+or North. A quick second tap where Zero rates used to be leaves the
+ship hovering. The [Io crossing](lead/stop/io-moving.png) keeps
+fuel in view as the row changes. The short climb, clear-site stop
+and late Io sidestep passed all 24 checks across Chromium, Firefox
+and Linux WebKit on `200bcda6`.
+
+## Where to stop on a slope
+
+Following the original instructions on [Io](G182/HANDOFF.md) led
+to repeated stops on the same slope and an empty tank at 82.8 s.
+From the same 8 m hover, a pilot tapping once a second now lands
+with 103.17 kg. On [Mimas and Dione](G183/HANDOFF.md) the ship
+could lean more than 10° as it turned. At 5.1 m, allowing that
+normal turn until the footprint cleared brought the supported
+landings from 12 of 24 to 24 of 24. [The touch checks](G184/HANDOFF.md)
+exercise both warnings with measured readings.
+
+A pilot too close to the slope can set Vertical to +1 m/s. The deck
+says [when to stop climbing](lead/stop/climb.png) near the 8 m hover.
+In [the Io flight](G185/HANDOFF.md), climbing after 7.5 s of Settle
+and stopping on cue led to a landing with 68.05 kg. The prompt applies
+to a slow climb. It leaves Launch and deliberate faster ascent alone.
+
+Over clear ground a new fuel warning used to replace **Zero rates**
+as the pilot reached for it. The [pending command](lead/stop/pending-stop.png)
+now stays in view if the reserve still covers braking, two taps and
+descent. On Mercury this kept the pilot on a clear site and left
+49.86 kg. [G188](G188/HANDOFF.md) found four more supported
+landings and two losses in 1,975 selected flights. On the two lost
+routes, stopping still carried the ship onto rough ground. The
+panel reads the current footprint. It cannot tell whether a clear
+patch will still be there after a slow tap and a braking manoeuvre.
+These selected routes measure how timing affects these cases. They do not predict player success rates.
