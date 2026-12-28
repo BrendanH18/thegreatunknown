@@ -806,3 +806,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_w3mvr9hm` | Exercise the same fuel advice on real control rows, keep a safe action visible through braking and verify abort priority. |
 | G151 | `bx_pt5chcnf` | Correct OP95's false choice between launch and a previous save. Use reachable survey actions, affordable ascent and existing Sandbox service. |
 | G152 | `bx_wtd272qn` | Fly OP95's low Mars or Io and below-mean Moon cases, including the existing Sandbox return to service. Supply real control and cost evidence. |
+| OP97 | `bx_93gtnkm5` | Opus 5.6 High recheck of OP94’s late crossing and drift hazards on the actual controller and gear. Check G150, the deck and short phone evidence. |
