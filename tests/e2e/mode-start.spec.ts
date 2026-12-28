@@ -126,10 +126,13 @@ test('the first briefing defaults to Earth and keeps a chosen distant galaxy acr
 })
 
 async function editAndReload(page: Page, name: string) {
-  await button(page, 'Select target').click(ready)
   await Promise.all([
     page.waitForEvent('framenavigated'),
     button(page, name).evaluate((target: HTMLElement) => {
+      if (Object.hasOwn(document, 'hidden')) {
+        Reflect.deleteProperty(document, 'hidden')
+        document.dispatchEvent(new Event('visibilitychange'))
+      }
       target.click()
       location.reload()
     }),
@@ -142,6 +145,7 @@ test('a reload during the first edit recovers that edit instead of repeating the
   await lowDetail(page)
   await page.goto('/play?mode=sandbox')
   const target = button(page, 'Select target')
+  await target.click(ready)
   await editAndReload(page, 'Moon')
   await expect(target).toHaveAccessibleDescription('Moon', ready)
   await expect
@@ -176,6 +180,19 @@ async function interruptFlight(page: Page, mode: 'sandbox' | 'sol') {
     await other.close()
   }
   await page.bringToFront()
+}
+
+// Headless tabs can stay visible together. Keep the first flight in the
+// background while the other tab flies, or a 30-second coast save can
+// consume its launch choice before the first edit. Resume in the same
+// task as the target change and reload.
+async function interruptBeforeEdit(page: Page) {
+  await button(page, 'Select target').click(ready)
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await interruptFlight(page, 'sandbox')
 }
 
 // Let the game verify the departure, then hold the first archive digest
@@ -301,7 +318,7 @@ test('a competing interruption cannot redirect an explicit start on first edit a
   await page.goto('/play?mode=unknown&galaxy=42')
   const target = button(page, 'Select target')
   await expect(target).toHaveAccessibleDescription('World 1', ready)
-  await interruptFlight(page, 'sandbox')
+  await interruptBeforeEdit(page)
   const previous = await flightStorage(page, 'sandbox')
   expect((await flightStorage(page, 'unknown'))?.slot.digest).toBeUndefined()
   await editAndReload(page, 'World 2')
@@ -373,7 +390,7 @@ test('a competing interruption of the same mode and seed still needs a choice', 
   await page.goto('/play?mode=sandbox')
   const target = button(page, 'Select target')
   await expect(target).toHaveAccessibleDescription('Earth', ready)
-  await interruptFlight(page, 'sandbox')
+  await interruptBeforeEdit(page)
   const previous = await flightStorage(page, 'sandbox')
   await editAndReload(page, 'Mars')
   const recover = button(page, 'Recover Sandbox')
